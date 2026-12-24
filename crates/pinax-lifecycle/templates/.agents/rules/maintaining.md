@@ -50,7 +50,7 @@ the hook, workflows, guardrails, or the skill's behavior:
    (the `pinax-template` comment at the top of this file) is the CLI's own.
 2. Rebuild each machine — the new build carries the updated template + CLI.
 3. On each machine, run **`pinax sync`** — the CLI refreshes the store mechanically (this manual,
-   missing buckets/scaffold, normalize, reindex, untrack) and stamps, **unless** the version gap
+   missing buckets/scaffold, `pinax.toml` cleared of the settings Pinax no longer has, normalize, reindex, untrack) and stamps, **unless** the version gap
    crosses a registered judgment migration, in which case it stops before stamping and
    **`/pinax --sync`** finishes the job (diff-and-ask frontmatter backfill, then stamp last).
    (The rebuild in step 2 — not sync — refreshes the hooks.) A store that was never encrypted

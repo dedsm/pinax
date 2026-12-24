@@ -3,7 +3,7 @@ source: tests/tests/health.rs
 expression: actual
 ---
 {
-  "schema": "pinax.day/1",
+  "schema": "pinax.day/2",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -72,7 +72,6 @@ expression: actual
       "owed_alert": 0,
       "line": null
     },
-    "badge": null,
     "line": "nothing pending"
   },
   "pick": [],

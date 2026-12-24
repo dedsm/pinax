@@ -31,13 +31,10 @@ A zero usually means "off" or "never": read the line `pinax config` prints for t
 ## `local.toml`: this machine only
 
 `$XDG_CONFIG_HOME/pinax/local.toml` (`~/.config/pinax/` by default) holds one
-`[stores."<absolute store path>"]` table per store with **only** `tasks.enabled`, the
-`notify.*` keys (a machine may be quiet, or have no dstask, while the store's schedule stays) and
-`session.agent`, in a `[stores."<path>".session]` table: the agent command a session on the
-store runs, a list of words (default `["claude"]`). `session.agent` is `local.toml`'s
-alone (`pinax.toml` refuses it), because the agent is a property of the machine. It is not in
-the store. Any other key is an error; a bad value is a warning in `pinax check` and an error in
-`pinax config --check`.
+`[stores."<absolute store path>"]` table per store with **only** `tasks.enabled` and the
+`notify.*` keys (a machine may be quiet, or have no dstask, while the store's schedule stays). It
+is not in the store. Any other key is an error; a bad value is a warning in `pinax check` and an
+error in `pinax config --check`.
 
 ## Page fields that override a setting
 

@@ -322,7 +322,7 @@ pub struct MeetArgs {
     /// Read only: every series, with where each stands.
     #[arg(long, group = "meet_read")]
     pub series: bool,
-    /// With --series, --prep or --list: the document (pinax.series/1, pinax.prep/1, pinax.meetings/1).
+    /// With --series, --prep or --list: the document (pinax.series/2, pinax.prep/2, pinax.meetings/1).
     #[arg(long)]
     pub json: bool,
 }
@@ -368,7 +368,7 @@ pub struct PerfArgs {
     /// Keep the generated Evidence region in the review page.
     #[arg(long)]
     pub write: bool,
-    /// The document (pinax.perf/1, or with --list pinax.reviews/1).
+    /// The document (pinax.perf/1, or with --list pinax.reviews/2).
     #[arg(long)]
     pub json: bool,
     /// Read every subject's reviews.
@@ -473,9 +473,6 @@ pub struct CaptureArgs {
     /// is not given.
     #[arg(long, value_name = "ITEM")]
     pub item: Option<String>,
-    /// The view it was captured from (a view id or module:<name>).
-    #[arg(long, value_name = "VIEW")]
-    pub from: Option<String>,
 }
 
 /// `log`'s arguments: the entry's message, or the page whose entries to list.
@@ -707,7 +704,7 @@ pub struct ActivityArgs {
 /// `day`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct DayArgs {
-    /// The pinax.day/1 document.
+    /// The pinax.day/2 document.
     #[arg(long)]
     pub json: bool,
     /// Every section, not just the pick list.

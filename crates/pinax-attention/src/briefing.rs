@@ -22,7 +22,7 @@ use strum::{IntoStaticStr, VariantArray};
 use crate::hygiene::{self, Upkeep};
 use crate::item::{Dated, DatedSource, Flag, Item, NextMilestone, ThresholdSource};
 use crate::limits::{Selected, groups};
-use crate::pick::{Candidate, More, Rank, badge, pick};
+use crate::pick::{Candidate, More, Rank, pick};
 use crate::token::{Key, Token, TokenSource, sorted};
 
 /// A limit group, in the order the day lists them.
@@ -72,11 +72,6 @@ pub enum Reason {
 impl Reason {
     pub fn name(self) -> &'static str {
         self.into()
-    }
-
-    /// Whether a pick for it needs the person today: what the app icon's badge counts.
-    pub fn needs_today(self) -> bool {
-        matches!(self, Reason::Overdue | Reason::OwedAlert | Reason::MeetingToday)
     }
 }
 
@@ -235,7 +230,6 @@ pub struct Summary {
     pub first_pick: Option<String>,
     pub more: More,
     pub balance: Balance,
-    pub badge: Option<String>,
     /// The ready-made summary line: it names no sensitive item, only counts.
     pub line: String,
 }
@@ -772,7 +766,6 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         first_pick: picked.first().map(|p| p.item.id.clone()),
         more,
         balance,
-        badge: badge(&picked),
         line: String::new(),
     };
     summary.line = summary_line(&summary, &limits, &picked);
@@ -953,7 +946,6 @@ fn summary_of_nothing(line: String) -> Summary {
         first_pick: None,
         more: Reason::VARIANTS.iter().map(|&r| (r, 0)).collect(),
         balance: Balance::default(),
-        badge: None,
         line,
     }
 }

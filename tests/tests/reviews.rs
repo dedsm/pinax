@@ -1,5 +1,5 @@
 //! Review cycles: `pinax perf --list` and the `review_missing` token (brain.py 6134–6212 the cycles, 8333–8359 the day's Prepare,
-//! 7987 and 8791 the token, 10868–10960 pinax.reviews/1; test_fast_reviews' Cycles, test_fast_day's Invariant,
+//! 7987 and 8791 the token, 10868–10960 pinax.reviews/2; test_fast_reviews' Cycles, test_fast_day's Invariant,
 //! test_fast_contracts' reviews golden).
 
 use std::fs;
@@ -175,12 +175,12 @@ fn ac5e_list_prints_each_subject_and_its_next_review() {
 }
 
 #[test]
-fn ac5e_list_json_gives_every_subject_as_pinax_reviews_1() {
+fn ac5e_list_json_gives_every_subject_as_pinax_reviews_2() {
     let s = listed_store();
     s.write("resources/review-prev.md", &review_page("2026-12-01", "done", None, "2026-11-01", BODY));
     s.write("resources/n-0000e1.md", &evidence_page(Some("pat-doe"), &["- 2026-12-02 — owned it"]));
     let doc = reviews(&s);
-    assert_eq!(doc["schema"], "pinax.reviews/1");
+    assert_eq!(doc["schema"], "pinax.reviews/2");
     assert_eq!(doc["date"], "2026-12-09");
     let subjects = doc["subjects"].as_array().expect("subjects");
     assert_eq!(subjects.len(), 2, "{doc}");
@@ -209,7 +209,7 @@ fn ac5e_list_json_gives_every_subject_as_pinax_reviews_1() {
     next["in_window"] = json!(0);
     assert_eq!(me["next"], next, "the first open review, its window the previous review's, exclusive");
     assert_eq!(me["cycle"], Value::Null);
-    assert_eq!(me["actions"], json!([]));
+    assert!(me.get("actions").is_none(), "{me}");
     let pat = &subjects[1];
     assert_eq!(
         pat["subject"],
@@ -290,7 +290,7 @@ fn ac5f_a_missing_review_is_a_token_with_its_remedy_and_a_prepare_item() {
             "kind": null, "status": null, "attention": null, "next": null, "people": [], "date": "2027-01-05",
             "days_until": 11, "age_days": null, "quiet_days": null, "quiet_threshold": null,
             "threshold_source": null, "next_milestone": null, "task": null, "sensitive": false, "flags": [],
-            "stem": null, "series": null, "actions": [], "context": null
+            "stem": null, "series": null, "context": null
         }])
     );
     let tokens: Vec<&str> =
@@ -419,7 +419,7 @@ fn ac5e_a_locked_store_answers_with_the_head_alone_and_the_text_refuses() {
     let s = Sandbox::new().at(NOW);
     s.locked_store();
     let doc = reviews(&s);
-    assert_eq!(doc["schema"], "pinax.reviews/1");
+    assert_eq!(doc["schema"], "pinax.reviews/2");
     assert_eq!((&doc["store"]["state"], &doc["store"]["version"]), (&json!("locked"), &Value::Null));
     assert_eq!(doc["store"]["remedy"], "pinax encrypt --unlock (needs your GPG key)");
     assert_eq!(doc["subjects"], json!([]));
@@ -519,4 +519,12 @@ fn ac5f_a_review_of_yours_does_not_cover_a_person_s_cycle() {
     s.write("resources/n-0000b1.md", &review_page("2027-01-08", "planned", None, "2026-12-01", BODY));
     let doc = health(&s, &["--json"]).json();
     assert_eq!(token(&doc, "review_missing").expect("Pat's is missing")["count"], 1);
+}
+
+#[test]
+fn ac118b_the_reviews_document_is_version_2_with_no_actions() {
+    let s = listed_store();
+    let doc = reviews(&s);
+    assert_eq!(doc["schema"], "pinax.reviews/2");
+    assert!(!doc.to_string().contains("\"actions\""), "{doc}");
 }

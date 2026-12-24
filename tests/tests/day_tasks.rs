@@ -265,8 +265,7 @@ fn a_task_matches_a_person_or_a_series_by_tag() {
 
 #[test]
 fn tasks_rank_in_the_pick() {
-    // test_fast_day: Pick.test_the_ranking_rules_in_order, with the owed reasons; and the badge counts an owed task
-    // past its alert (test_the_badge_counts_what_needs_the_person_today, less the meeting).
+    // test_fast_day: Pick.test_the_ranking_rules_in_order, with the owed reasons.
     let s = tagged();
     config(&s, &format!("{OWED}[due]\nlead_days = 3\n[day]\npick_max = 8\n"));
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
@@ -296,7 +295,6 @@ fn tasks_rank_in_the_pick() {
             "projects/q1.md"
         ]
     );
-    assert_eq!(doc["summary"]["badge"], "3");
 }
 
 #[test]

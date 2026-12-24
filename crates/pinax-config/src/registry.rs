@@ -38,15 +38,6 @@ impl ConfigKey {
     }
 }
 
-/// A key brain had and Pinax retired: accepted in a file with a warning, setting nothing.
-#[derive(Debug, PartialEq, Eq)]
-pub struct RetiredKey {
-    /// Its dotted name: `ui.order`.
-    pub key: &'static str,
-    /// Why it is gone, and what to do about it.
-    pub why: &'static str,
-}
-
 /// Which file may set a key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -81,8 +72,6 @@ pub enum Rule {
 pub struct ListRule {
     /// Whether it must hold at least one item.
     pub nonempty: bool,
-    /// Whether an item of whitespace alone is refused.
-    pub nonblank: bool,
     /// What each item must be.
     pub items: Items,
 }
@@ -90,8 +79,6 @@ pub struct ListRule {
 /// What each item of a list must be.
 #[derive(Debug)]
 pub enum Items {
-    /// Any string.
-    Any,
     /// One of these.
     Subset(&'static [&'static str]),
     /// A string matching this.
@@ -138,25 +125,9 @@ pub fn key(name: &str) -> Option<&'static ConfigKey> {
     REGISTRY.iter().find(|k| k.key == name)
 }
 
-/// The retired keys, in brain's order.
-pub fn retired_keys() -> &'static [RetiredKey] {
-    RETIRED
-}
-
-/// The retired key named `name`, if it is one.
-pub fn retired(name: &str) -> Option<&'static RetiredKey> {
-    RETIRED.iter().find(|k| k.key == name)
-}
-
 /// The names one level below `prefix` (every top-level name for an empty one), sorted: `limits` → `active`,
-/// `focus`, `tracking`. A retired key's names are among them, so a file that holds one is not told it is unknown.
+/// `focus`, `tracking`.
 pub fn children(prefix: &str) -> Vec<&'static str> {
-    below(prefix, REGISTRY.iter().map(|k| k.key).chain(RETIRED.iter().map(|k| k.key)))
-}
-
-/// The names one level below `prefix` that lead to a key in force, sorted: the near-miss suggestions, which never
-/// point at a retired key.
-pub fn live_children(prefix: &str) -> Vec<&'static str> {
     below(prefix, REGISTRY.iter().map(|k| k.key))
 }
 
@@ -204,13 +175,10 @@ const QUIET_OVER: &str = "page or ancestor `quiet_days`";
 const LOCAL: &str = "local.toml";
 const TAG_NOTE: &str = "letters, digits, _ . -";
 
-const VIEWS_GONE: &str = "brain's views are not part of Pinax; delete it";
-
-static RETIRED: &[RetiredKey] = &[
-    RetiredKey { key: "ui.order", why: VIEWS_GONE },
-    RetiredKey { key: "ui.show", why: VIEWS_GONE },
-    RetiredKey { key: "ui.hide", why: VIEWS_GONE },
-];
+/// The names pinax.toml is cleared of: brain's interface's settings, which `pinax sync` removes (D-039).
+pub const CLEARED_OF_STORE: &[&str] = &["ui"];
+/// The names a store's table in local.toml is cleared of, which only its owner removes (D-039).
+pub const CLEARED_OF_MACHINE: &[&str] = &["ui", "session"];
 
 fn list(items: &[&str]) -> Value {
     Value::List(items.iter().map(|s| (*s).to_owned()).collect())
@@ -236,7 +204,7 @@ fn subset(
     over: &'static str,
     doc: &'static str,
 ) -> ConfigKey {
-    let rule = Rule::List(ListRule { nonempty: true, nonblank: false, items: Items::Subset(of) });
+    let rule = Rule::List(ListRule { nonempty: true, items: Items::Subset(of) });
     ConfigKey { key, rule, default: list(default), scope, overridable_by: over, doc, note: None }
 }
 
@@ -432,11 +400,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
         },
         ConfigKey {
             key: "schema.extra_fields",
-            rule: Rule::List(ListRule {
-                nonempty: false,
-                nonblank: false,
-                items: Items::FieldName(Pattern::new(r"[a-z][a-z0-9_]*")),
-            }),
+            rule: Rule::List(ListRule { nonempty: false, items: Items::FieldName(Pattern::new(r"[a-z][a-z0-9_]*")) }),
             default: list(&[]),
             scope: Scope::Store,
             overridable_by: "",
@@ -477,15 +441,6 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             doc: "read dstask on this machine (false = the task source is off here)",
             note: None,
         },
-        ConfigKey {
-            key: "session.agent",
-            rule: Rule::List(ListRule { nonempty: true, nonblank: true, items: Items::Any }),
-            default: list(&["claude"]),
-            scope: Scope::LocalOnly,
-            overridable_by: "local.toml only",
-            doc: "the agent command a session runs, with PINAX_DIR set to this store",
-            note: Some("a command and its arguments, none blank"),
-        },
     ]);
     keys
 });
@@ -508,17 +463,15 @@ mod tests {
     }
 
     #[test]
-    fn nothing_about_encryption_or_the_retired_views_is_a_key() {
-        assert!(keys().iter().all(|k| !k.key.starts_with("encrypt.") && !k.key.starts_with("ui.")));
-        let names: Vec<&str> = retired_keys().iter().map(|k| k.key).collect();
-        assert_eq!(names, ["ui.order", "ui.show", "ui.hide"]);
-        assert!(names.iter().all(|k| key(k).is_none() && retired(k).is_some()));
+    fn nothing_about_encryption_or_a_cleared_name_is_a_key() {
+        let cleared = |k: &ConfigKey| CLEARED_OF_MACHINE.iter().any(|c| k.key.split('.').next() == Some(c));
+        assert!(keys().iter().all(|k| !k.key.starts_with("encrypt.") && !cleared(k)));
     }
 
     #[test]
     fn the_local_only_keys_are_brains_and_the_machine_keys_brains_and_pinaxs() {
         let of = |scope| keys().iter().filter(|k| k.scope == scope).map(|k| k.key).collect::<Vec<_>>();
-        assert_eq!(of(Scope::LocalOnly), ["tasks.enabled", "session.agent"]);
+        assert_eq!(of(Scope::LocalOnly), ["tasks.enabled"]);
         assert_eq!(
             of(Scope::Machine),
             ["notify.enabled", "notify.days", "notify.at", "notify.repeat", "activity.budget_seconds", "hooks.warm"]
@@ -542,10 +495,7 @@ mod tests {
         assert_eq!(children("limits.focus"), ["attentions", "kinds", "max", "owner", "statuses"]);
         let top = children("");
         assert!(top.windows(2).all(|w| w[0] < w[1]), "{top:?}");
-        assert!(top.contains(&"limits") && top.contains(&"session") && top.contains(&"ui"));
-        assert_eq!(children("ui"), ["hide", "order", "show"]);
-        assert!(!live_children("").contains(&"ui") && live_children("ui").is_empty());
-        assert_eq!(live_children("limits"), children("limits"));
+        assert!(top.contains(&"limits") && !top.contains(&"session") && !top.contains(&"ui"));
         assert!(children("limit").is_empty());
     }
 

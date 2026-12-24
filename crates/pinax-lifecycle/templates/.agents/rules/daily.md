@@ -8,7 +8,7 @@ description: "pinax day, the daily view: the pick list and how it is ranked, its
 `pinax day` is the answer to "what now". It reads the store, dstask and git in one pass,
 **never writes and never fetches** (it reports when the store last fetched), and exits 0
 whenever it ran. Without a store it says so. `--full` adds every section and the tokens,
-`--json` prints the `pinax.day/1` document, `--no-dstask` leaves dstask out. `pinax review` is
+`--json` prints the `pinax.day/2` document, `--no-dstask` leaves dstask out. `pinax review` is
 the long briefing; reach for it for "the state of things", `day` for "what next".
 
 - **Header and limits line:** the date, store version, source states (dstask, git, the activity
@@ -55,10 +55,10 @@ A **locked** store has nothing to read: `day` and `health` print one line (`pina
 
 ## Contracts
 
-`pinax day --json` is `pinax.day/1` and `pinax health --json` is `pinax.health/1`. Their JSON
+`pinax day --json` is `pinax.day/2` and `pinax health --json` is `pinax.health/1`. Their JSON
 Schemas are derived from the CLI's own types. Every key is always present (`null` or `[]` when empty), dates
-are `YYYY-MM-DD`, consumers ignore unknown keys, and the Claude Code pane prints
-`summary.line` without counting anything itself. A day item has a `type` (`page`, `milestone`,
+are `YYYY-MM-DD`, consumers ignore unknown keys, and `summary.line` is printed without counting
+anything again. A day item has a `type` (`page`, `milestone`,
 `task`, `meeting`, `review`), an `id`, its dates and threshold, and `sensitive` and `flags`.
 
 ## Notifications

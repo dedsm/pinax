@@ -406,7 +406,7 @@ fn a_per_machine_key_is_not_a_store_key() {
     refused(
         "[session]\nagent = [\"claude\"]\n",
         &[
-            "pinax.toml: session.agent: not a store key — it is per machine: set it under [stores.\"<path>\".session] in local.toml",
+            "pinax.toml: session: unknown table",
         ],
     );
 }

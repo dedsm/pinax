@@ -539,3 +539,56 @@ fn ac95a_a_brain_store_whose_raw_gitkeep_is_empty_is_adopted_in_one_commit_with_
     assert_eq!(s.read(".pinax-version"), "23\n");
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the store is clean");
 }
+
+#[test]
+fn ac118e_adopting_a_store_with_ui_gives_a_pinax_toml_without_it_in_the_one_commit() {
+    let s = Sandbox::new();
+    brain_store(&s);
+    s.write("brain.toml", "# mine\n[ui]\norder = [\"today\"]\n\n[quiet]\nfocus = 5\n");
+    brain_commit(&s, "2026-01-03", "store: 1 file");
+    let before = count(&s);
+    s.pinax(&["sync"]).ok();
+    assert_eq!(count(&s), before + 1, "one commit");
+    assert_eq!(s.read("pinax.toml"), "# mine\n[quiet]\nfocus = 5\n");
+    let run = s.pinax(&["check"]).ok();
+    assert!(!run.stdout.contains("ui") && !run.stderr.contains("ui:"), "{}{}", run.stdout, run.stderr);
+    let config = s.pinax(&["config", "--check"]).ok();
+    assert_eq!(config.said(), Vec::<&str>::new());
+}
+
+#[test]
+fn ac118f_a_brain_local_toml_moved_as_told_warns_and_keeps_its_other_settings() {
+    let s = Sandbox::new();
+    brain_store(&s);
+    fs::remove_file(s.local_toml()).expect("pinax's local.toml removed");
+    let store = s.store().display().to_string();
+    let local = format!(
+        "[stores.\"{store}\".session]\nagent = [\"codex\"]\n[stores.\"{store}\".ui]\norder = []\n\
+         [stores.\"{store}\".notify]\nenabled = false\n"
+    );
+    put(&brain_local(&s), &local);
+    s.pinax(&["sync"]).ok();
+    fs::rename(brain_local(&s), s.local_toml()).expect("moved as told");
+    let run = s.pinax(&["config", "--json"]).ok();
+    for name in ["session", "ui"] {
+        let warned = format!("warning: local.toml: {name}: no setting, ignored — delete it");
+        assert!(run.said().contains(&warned.as_str()), "{}", run.stderr);
+    }
+    let doc = run.json();
+    let row = doc["keys"].as_array().expect("keys").iter().find(|k| k["key"] == "notify.enabled").expect("the key");
+    assert_eq!((&row["value"], &row["source"]), (&serde_json::json!(false), &serde_json::json!("local.toml")));
+}
+
+#[test]
+fn ac118a_a_committed_capture_with_a_view_stops_no_adoption() {
+    let s = Sandbox::new();
+    brain_store(&s);
+    let path = "raw/inbox/2026-12-10-0800-e-355b6f74.md";
+    let text = "---\ncaptured: 2026-12-10 08:00\nfrom: today\n---\nx\n";
+    s.write(path, text);
+    brain_commit(&s, "2026-01-03", "raw: 1 file");
+    let before = count(&s);
+    s.pinax(&["sync"]).ok();
+    assert_eq!(count(&s), before + 1, "adopted in one commit");
+    assert_eq!(s.read(path), text);
+}

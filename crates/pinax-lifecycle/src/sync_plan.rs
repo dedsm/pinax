@@ -6,14 +6,15 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use pinax_commits::hooks::names;
-use pinax_config::scaffold::STORE_FILE;
+use pinax_config::registry;
+use pinax_config::scaffold::{self, STORE_FILE};
 use pinax_encryption::fixed::{GITATTRIBUTES, GITIGNORE};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::schema::PERSONAL_FILE;
 
-use crate::adopt::Adoption;
+use crate::adopt::{Adoption, BRAIN_CONFIG};
 use crate::ports::Change;
 use crate::version::{CLI_VERSION, STAMP, Stamp, StoreVersion};
 
@@ -88,6 +89,8 @@ pub enum Action {
     Remove,
     /// A brain file renamed as Pinax names it (`<brain's> → <Pinax's>`).
     Rename,
+    /// pinax.toml rewritten without the names it is cleared of.
+    Clear,
     /// A file whose generated regions brain opened, opened as Pinax opens them.
     Convert,
     /// Brain's hook shims replaced by Pinax's.
@@ -109,6 +112,7 @@ impl Action {
             Action::Replace => "replace",
             Action::Remove => "remove",
             Action::Rename => "rename",
+            Action::Clear => "clear",
             Action::Convert => "convert",
             Action::Hooks => "hooks",
             Action::Filter => "filter",
@@ -227,6 +231,12 @@ impl Plan {
         retired.sort_by(|a, b| parts(a.as_str()).cmp(&parts(b.as_str())));
         retired.dedup();
         steps.extend(retired.into_iter().map(|path| step(Action::Remove, path.as_str())));
+        // an adoption's pinax.toml is brain's file until its renames are made
+        let config = if renamed_config { BRAIN_CONFIG } else { STORE_FILE };
+        if files.read_text(&config).is_ok_and(|text| scaffold::cleared(&text).is_some()) {
+            let names = registry::CLEARED_OF_STORE.join(", ");
+            steps.push(step(Action::Clear, &format!("{STORE_FILE} ({names}, no setting)")));
+        }
         if let Some(adoption) = &adoption {
             steps.extend(adoption.converts.iter().map(|path| step(Action::Convert, path.as_str())));
             steps.push(step(Action::Hooks, &format!("{} (pinax's shims in place of brain's)", names())));

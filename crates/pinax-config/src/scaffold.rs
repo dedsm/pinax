@@ -1,7 +1,11 @@
 //! The scaffold (brain.py `_scaffold_text`, `_describe_valid`): every key a store's pinax.toml may set, commented out.
 
+use std::ops::Range;
+
+use toml_edit::{Document, Item, Table, Value as TomlValue};
+
 use crate::registry::{self, ConfigKey, Items, Rule, Scope};
-use crate::validate::STORE_NAME;
+use crate::validate::{self, STORE_NAME};
 
 /// The file the scaffold is the text of: a new store's pinax.toml.
 pub use crate::validate::STORE_FILE;
@@ -32,6 +36,85 @@ pub fn text() -> String {
     out.join("\n") + "\n"
 }
 
+/// The store's pinax.toml holding `text`, cleared of the names it no longer holds (D-039): each table's header down to
+/// its last key and the blank lines after that, or a dotted line alone, every other byte kept. `None` when it holds
+/// none, or is not TOML: it is then left as it is.
+pub fn cleared(text: &str) -> Option<String> {
+    validate::parse(STORE_NAME, text).ok()?;
+    let document = Document::parse(text).ok()?;
+    let mut gone = Vec::new();
+    for name in registry::CLEARED_OF_STORE {
+        if let Some(item) = document.as_table().get(name) {
+            lines_of(text, item, &mut gone);
+        }
+    }
+    if gone.is_empty() {
+        return None;
+    }
+    gone.sort_by_key(|range| range.start);
+    let (mut kept, mut from) = (String::new(), 0);
+    for range in gone {
+        kept.push_str(text.get(from..range.start).unwrap_or_default());
+        from = from.max(range.end);
+    }
+    kept.push_str(text.get(from..).unwrap_or_default());
+    Some(kept)
+}
+
+// The whole lines `range` touches.
+fn whole_lines(text: &str, range: Range<usize>) -> Range<usize> {
+    let start = text[..range.start].rfind('\n').map_or(0, |at| at + 1);
+    let end = text[range.end..].find('\n').map_or(text.len(), |at| range.end + at + 1);
+    start..end
+}
+
+fn lines_of(text: &str, item: &Item, gone: &mut Vec<Range<usize>>) {
+    match item {
+        Item::Value(value) => value_lines(text, value, gone),
+        Item::Table(table) => table_lines(text, table, gone),
+        Item::ArrayOfTables(tables) => tables.iter().for_each(|table| table_lines(text, table, gone)),
+        Item::None => {}
+    }
+}
+
+fn value_lines(text: &str, value: &TomlValue, gone: &mut Vec<Range<usize>>) {
+    match (value.span(), value) {
+        (Some(span), _) => gone.push(whole_lines(text, span)),
+        // a dotted key within an inline value has no span of its own
+        (None, TomlValue::InlineTable(table)) => table.iter().for_each(|(_, v)| value_lines(text, v, gone)),
+        (None, _) => {}
+    }
+}
+
+fn table_lines(text: &str, table: &Table, gone: &mut Vec<Range<usize>>) {
+    let mut held = Vec::new();
+    table.iter().for_each(|(_, item)| lines_of(text, item, &mut held));
+    let header = table.span().filter(|_| !table.is_dotted() && !table.is_implicit());
+    let Some(header) = header else {
+        gone.append(&mut held);
+        return;
+    };
+    let header = whole_lines(text, header);
+    // Its own keys, not those of a table under a header of its own, which is a block of its own.
+    let mut own = Vec::new();
+    table.iter().for_each(|(_, item)| own_values(text, item, &mut own));
+    let mut end = own.iter().map(|range| range.end).max().unwrap_or(header.end).max(header.end);
+    while let Some(line) = text[end..].split_inclusive('\n').next().filter(|line| line.trim().is_empty()) {
+        end += line.len();
+    }
+    gone.push(header.start..end);
+    gone.append(&mut held);
+}
+
+// The lines of the keys written under a table's own header, dotted ones included.
+fn own_values(text: &str, item: &Item, own: &mut Vec<Range<usize>>) {
+    match item {
+        Item::Value(value) => value_lines(text, value, own),
+        Item::Table(table) if table.is_dotted() => table.iter().for_each(|(_, item)| own_values(text, item, own)),
+        _ => {}
+    }
+}
+
 // brain's `_describe_valid`.
 fn valid(key: &ConfigKey) -> Option<String> {
     if let Some(note) = key.note {
@@ -43,7 +126,6 @@ fn valid(key: &ConfigKey) -> Option<String> {
         Rule::List(list) => match &list.items {
             Items::Subset(of) => Some(format!("any of {}", of.join(", "))),
             Items::Matching(pattern) | Items::FieldName(pattern) => Some(format!("each matching {pattern}")),
-            Items::Any => None,
         },
         Rule::Date => Some("a TOML date".to_owned()),
         Rule::Bool => Some("true or false".to_owned()),
@@ -55,6 +137,29 @@ fn valid(key: &ConfigKey) -> Option<String> {
 mod tests {
     use super::*;
     use crate::resolved::Resolved;
+
+    #[test]
+    fn the_cleared_names_go_with_their_own_lines_and_no_other_byte() {
+        for (held, left) in [
+            ("# mine\n[ui]\n# tabs\norder = [\"today\"]\n\n# rest\n[quiet]\n", "# mine\n# rest\n[quiet]\n"),
+            ("[ui]\r\norder = []\r\n\r\n[quiet]\r\n", "[quiet]\r\n"),
+            ("ui = { a.b = 1 } # x\nk = 1", "k = 1"),
+            ("[[ui]]\nx = 1\n[[ui]]\n[q]\n", "[q]\n"),
+            ("[ui]\na.b = \"\"\"\n\n\"\"\"\n# kept\n", "# kept\n"),
+            ("[ui]", ""),
+            ("ui.order = []\nui.hide = []\n[quiet]\n", "[quiet]\n"),
+            ("ui.order = []\n\n[quiet]\n", "\n[quiet]\n"),
+            ("[quiet]\n\n[ui]\norder = []\n", "[quiet]\n\n"),
+            ("[quiet]\n[ui]\nhide = []\n# kept\n", "[quiet]\n# kept\n"),
+            ("[ui]\n\n\n[quiet]\n", "[quiet]\n"),
+            ("[ui.a]\nx = 1\n\n[quiet]\n[ui]\ny = 2\n", "[quiet]\n"),
+        ] {
+            assert_eq!(cleared(held).as_deref(), Some(left), "{held:?}");
+        }
+        for untouched in ["", "[quiet]\nui = 1\n", "[ui]\nbroken = [\n"] {
+            assert_eq!(cleared(untouched), None, "{untouched:?}");
+        }
+    }
 
     #[test]
     fn every_line_is_a_comment_and_every_store_key_is_there() {

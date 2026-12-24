@@ -217,15 +217,15 @@ mod tests {
         assert_eq!(
             all.keys().collect::<Vec<_>>(),
             [
-                "pinax.day/1",
+                "pinax.day/2",
                 "pinax.evidence/1",
                 "pinax.health/1",
                 "pinax.links/1",
                 "pinax.meetings/1",
                 "pinax.perf/1",
-                "pinax.prep/1",
-                "pinax.reviews/1",
-                "pinax.series/1"
+                "pinax.prep/2",
+                "pinax.reviews/2",
+                "pinax.series/2"
             ]
         );
         for (id, schema) in &all {

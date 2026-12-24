@@ -76,17 +76,6 @@ fn about_a_page_whose_stem_another_file_shares_is_a_link_to_its_path() {
 }
 
 #[test]
-fn from_follows_about_and_is_quoted_when_it_must_be() {
-    let s = store();
-    let keys = "about: \"[[project-x]]\"\nfrom: browse\n";
-    let args = ["--about", "project-x", "--from", "browse", "ask when it is due"];
-    captured(&s, &args, "e-2d39f534", &content(keys, "ask when it is due\n"));
-    let s = store();
-    let keys = "from: \"module:reading-list\"\n";
-    captured(&s, &["--from", "module:reading-list", "note"], "e-a0e2541d", &content(keys, "note\n"));
-}
-
-#[test]
 fn the_pending_count_is_the_inbox_s_markdown_files() {
     let s = store();
     s.write("raw/inbox/2026-12-01-0800-e-00000001.md", "---\ncaptured: 2026-12-01 08:00\n---\none\n");
@@ -172,12 +161,11 @@ fn each_refusal_says_why_and_writes_nothing() {
         (&["--text", ""][..], "nothing to capture (empty input)"),
         (&["--title", "", "x"][..], "--title needs a file name"),
         (
-            &["--title", "t2", "--from", "today", "x"][..],
-            "--item and --from go with an inbox capture, not a named raw file",
+            &["--title", "t2", "--item", "i", "x"][..],
+            "--item goes with an inbox capture, not a named raw file",
         ),
         (&["--title", ".hidden", "x"][..], not_a_name),
         (&["--title", "a/b", "x"][..], "'a/b' is not a file name: letters, digits, dots, dashes and underscores"),
-        (&["--from", "a b", "x"][..], "--from 'a b' is not a valid value"),
         (&["--about", "no-such-page", "x"][..], "no page matching 'no-such-page'"),
         (&["--title", "t3", "--about", "no-such-page", "x"][..], "no page matching 'no-such-page'"),
     ] {
@@ -246,7 +234,7 @@ fn on(name: &str, findings: &[&str]) -> Vec<String> {
 #[test]
 fn a_capture_the_command_wrote_passes_check() {
     let s = store();
-    capture(&s, &["--about", "project-x", "--from", "today", "ask when it is due"]).ok();
+    capture(&s, &["--about", "project-x", "ask when it is due"]).ok();
     capture(&s, &["--title", "notes", "--about", "project-x", "body"]).ok();
     let run = s.pinax(&["check", "--strict"]).ok();
     assert_eq!(run.said(), Vec::<&str>::new());
@@ -259,8 +247,8 @@ fn a_well_formed_capture_has_no_finding() {
         Vec::<String>::new()
     );
     let every_key = "---\ncaptured: 2026-12-10 08:00\nabout: \"[[project-x]]\"\nitem: projects/project-x.md\n\
-                     from: today\n---\nx\n";
-    assert_eq!(inbox_warnings("2026-12-10-0800-e-ca9b6dfb.md", every_key), Vec::<String>::new());
+                     ---\nx\n";
+    assert_eq!(inbox_warnings("2026-12-10-0800-e-44574a6c.md", every_key), Vec::<String>::new());
 }
 
 #[test]
@@ -293,15 +281,15 @@ fn its_frontmatter_holds_only_a_capture_s_keys_each_one_value() {
         on(
             name,
             &[
-                "unknown key `module` (a capture holds captured, about, item, from)",
+                "unknown key `module` (a capture holds captured, about, item)",
                 "`about` must be one non-empty value"
             ]
         )
     );
-    let name = "2026-12-10-0800-e-cace15e9.md";
+    let name = "2026-12-10-0800-e-5fc5801c.md";
     assert_eq!(
-        inbox_warnings(name, "---\ncaptured: 2026-12-10 08:00\nitem: \"dstask:abc\"\nfrom: [a, b]\n---\nx\n"),
-        on(name, &["`from` must be one non-empty value"])
+        inbox_warnings(name, "---\ncaptured: 2026-12-10 08:00\nitem: [a, b]\n---\nx\n"),
+        on(name, &["`item` must be one non-empty value"])
     );
 }
 
@@ -348,4 +336,52 @@ fn the_inbox_is_judged_in_path_order_after_the_store_s_other_warnings_and_only_f
     );
     let run = s.pinax_in(&s.store(), &["check", "projects/project-x.md"]).ok();
     assert_eq!(run.said(), Vec::<&str>::new(), "a check of the paths named reads no inbox");
+}
+
+#[test]
+fn ac118a_capture_takes_no_view() {
+    let s = store();
+    let run = capture(&s, &["--from", "today", "x"]).code(2);
+    assert_eq!(run.stdout, "", "{}", run.stderr);
+    assert!(run.stderr.contains("--from"), "{}", run.stderr);
+    assert!(!s.store().join("raw").exists(), "wrote under raw/");
+    let help = capture(&s, &["--help"]).ok().stdout;
+    let lower = help.to_lowercase();
+    assert!(!lower.contains("--from") && !lower.contains("view"), "{help}");
+    assert!(help.contains("--item"), "{help}");
+}
+
+const WITH_VIEW: &str = "---\ncaptured: 2026-12-10 08:00\nfrom: today\n---\nx\n";
+const VIEW_WARNING: &str = "unknown key `from` (a capture holds captured, about, item)";
+const WITH_VIEW_PATH: &str = "raw/inbox/2026-12-10-0800-e-355b6f74.md";
+
+#[test]
+fn ac118a_a_committed_capture_with_a_view_warns_and_stops_no_commit() {
+    let s = Sandbox::new().at(NOW);
+    s.committed_store();
+    s.write(WITH_VIEW_PATH, WITH_VIEW);
+    s.commit_all_past_the_gate("store: an older CLI's capture");
+    let warned = s.pinax(&["check"]).ok();
+    assert_eq!(warned.warnings(), [format!("{WITH_VIEW_PATH}: {VIEW_WARNING}")]);
+    s.write("projects/later.md", &fm("Later", "project", "active", &[], ""));
+    s.pinax(&["commit", "projects/later.md"]).ok();
+    // a step for sync to commit, past the gate as an older CLI left the manual
+    let agents = s.read("AGENTS.md");
+    s.write("AGENTS.md", &format!("{agents}\nan older line\n"));
+    s.commit_all_past_the_gate("store: an older CLI's manual");
+    s.pinax(&["sync"]).ok();
+    assert_eq!(s.read("AGENTS.md"), agents, "sync committed its step");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+}
+
+#[test]
+fn ac118a_an_uncommitted_capture_with_a_view_is_refused_by_the_gate() {
+    let s = Sandbox::new().at(NOW);
+    s.committed_store();
+    s.write(WITH_VIEW_PATH, WITH_VIEW);
+    let before = s.git(&["rev-parse", "HEAD"]).ok().stdout;
+    let run = s.pinax(&["commit", WITH_VIEW_PATH]).code(1);
+    assert!(run.stderr.contains(VIEW_WARNING), "{}", run.stderr);
+    assert!(!run.stderr.contains("hash of its content"), "refused for its key alone: {}", run.stderr);
+    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, before);
 }

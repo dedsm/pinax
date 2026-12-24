@@ -367,13 +367,11 @@ fn the_summary() {
     let doc = s.day(&[]);
     assert_eq!(doc["summary"]["line"], "nothing pending");
     assert_eq!((&doc["pick"], &doc["summary"]["first_pick"]), (&json!([]), &Value::Null));
-    assert_eq!(doc["summary"]["badge"], Value::Null);
     config(&s, "[limits.active]\nmax = 1\n");
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05"), ("next", "agree scope")]));
     s.write("projects/w1.md", &project("W1", &[]));
     let doc = s.day(&[]);
     assert_eq!(doc["summary"]["line"], "active 2/1 ⚠ · 1 overdue · next: agree scope");
-    assert_eq!(doc["summary"]["badge"], "1");
     s.write("projects/s1.md", &project("S1", &[("due", "2026-12-12")]));
     let summary = &s.day(&[])["summary"];
     assert_eq!(
@@ -428,7 +426,7 @@ fn the_day_document() {
     let before = s.tree();
     let printed = s.pinax(&["day", "--json"]).ok();
     let doc = printed.json();
-    assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.day/1"), &json!(DAY)));
+    assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.day/2"), &json!(DAY)));
     assert_eq!(doc["generated_at"], "2026-12-09T09:00:00+00:00");
     assert_eq!(doc["store"], json!({"path": s.store().display().to_string(), "version": 23, "cli_version": 23}));
     assert_eq!(doc["config"], json!({"ok": true, "errors": []}));
@@ -443,7 +441,7 @@ fn the_day_document() {
         let mine: Vec<&String> = item.as_object().expect("an item").keys().collect();
         let keys = keys.get_or_insert_with(|| mine.clone());
         assert_eq!(&mine, keys);
-        assert_eq!(item["actions"], json!([]));
+        assert!(item.get("actions").is_none(), "{item}");
     }
     let page_item = item(&doc, "overdue", "projects/o1.md");
     assert_eq!(
@@ -566,4 +564,15 @@ fn an_empty_section_is_left_out_of_the_full_view_and_an_empty_pick_says_so() {
             "git off (not a git repository) · clock degraded (not a git repository) · encryption off (not a git repository)",
         ]
     );
+}
+
+#[test]
+fn ac118b_the_day_document_is_version_2_with_no_actions_and_no_badge() {
+    let s = store();
+    s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
+    let doc = s.pinax(&["day", "--json"]).ok().json();
+    assert_eq!(doc["schema"], "pinax.day/2");
+    assert!(doc["summary"].get("badge").is_none(), "{}", doc["summary"]);
+    let text = doc.to_string();
+    assert!(!text.contains("\"actions\""), "{text}");
 }

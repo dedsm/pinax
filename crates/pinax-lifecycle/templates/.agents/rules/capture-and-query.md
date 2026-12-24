@@ -9,7 +9,7 @@ description: "Workflows for capturing or ingesting information, answering questi
 
 0. **Process the inbox first if it has entries.** `raw/inbox/` holds one file per capture, made
    outside a session with **`pinax capture`** (the file names sort them oldest first). Each
-   says what it is about in its frontmatter (`about`, `item`, `from`): route it there (update an
+   says what it is about in its frontmatter (`about`, `item`): route it there (update an
    existing page, create one, file a dstask, reference an external issue, save it as reference
    knowledge in `resources/`, or drop it), then **`git rm` the file and commit both together**
    through `pinax commit` — the file count is the backlog, so nothing else needs tracking. A

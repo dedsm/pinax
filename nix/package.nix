@@ -6,9 +6,6 @@
   git-crypt,
   gnupg,
   dstask,
-  neovim,
-  # The editor baked in: the person's configured Neovim when the module is given one, a bare one otherwise.
-  nvim ? neovim,
 }:
 
 # Built with crane in two derivations: the crates' dependencies alone (deps), from a source crane reduces to the
@@ -49,16 +46,14 @@ craneLib.buildPackage (
     # The programs pinax runs, by absolute path, compiled in (root.rs's PINAX_BAKED_*): a git hook or an agent has none
     # of the person's profile on PATH, and the git-crypt path is written into a store's filter configuration. Compiled
     # in rather than set by a wrapper, so the binary the hook shims exec (its current_exe) is the one that knows them.
-    # Neovim is unused until an edit command exists (D-001).
     env = {
       PINAX_BAKED_GIT = "${git}/bin/git";
       PINAX_BAKED_GITCRYPT = "${git-crypt}/bin/git-crypt";
       PINAX_BAKED_GPG = "${gnupg}/bin/gpg";
       PINAX_BAKED_DSTASK = "${dstask}/bin/dstask";
-      PINAX_BAKED_NVIM = "${nvim}/bin/nvim";
     };
 
-    # Each contract's JSON schema, one file per contract (pinax.day/1 as pinax.day.v1.json), printed from the types by
+    # Each contract's JSON schema, one file per contract (pinax.day/2 as pinax.day.v2.json), printed from the types by
     # pinax-schemas, which is no program of the package.
     postInstall = ''
       schemas=$out/share/pinax/schemas
@@ -75,7 +70,6 @@ craneLib.buildPackage (
         deps
         git-crypt
         dstask
-        nvim
         ;
     };
 

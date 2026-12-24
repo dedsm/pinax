@@ -3,7 +3,7 @@ source: tests/tests/meet_contracts.rs
 expression: doc
 ---
 {
-  "schema": "pinax.prep/1",
+  "schema": "pinax.prep/2",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -40,8 +40,7 @@ expression: doc
     "open_topics": 1,
     "owe": 0,
     "owed": 0,
-    "tasks_state": "ok",
-    "actions": []
+    "tasks_state": "ok"
   },
   "topics": [
     {
@@ -62,6 +61,5 @@ expression: doc
     "path": "resources/n-0000a1/2026-12-02-n-0000a1.md",
     "lines": []
   },
-  "notes": [],
-  "actions": []
+  "notes": []
 }

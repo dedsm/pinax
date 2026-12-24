@@ -156,20 +156,20 @@ mod tests {
 
     #[test]
     fn a_well_formed_capture_has_no_finding() {
-        let text = "---\ncaptured: 2026-12-10 08:00\nabout: \"[[p]]\"\nitem: x\nfrom: today\n---\nhi\n";
+        let text = "---\ncaptured: 2026-12-10 08:00\nabout: \"[[p]]\"\nitem: x\n---\nhi\n";
         let page = "---\ntitle: P\n---\n";
         assert_eq!(said(&[(&named(text), text), ("projects/p.md", page)]), Vec::<String>::new());
     }
 
     #[test]
     fn its_findings_come_in_brain_s_order_the_about_last() {
-        let text = "---\ncaptured: 2026-12-10 0800\nzz: 1\nfrom:\nabout: \"[[gone]]\"\n---\n \n";
+        let text = "---\ncaptured: 2026-12-10 0800\nzz: 1\nitem:\nabout: \"[[gone]]\"\n---\n \n";
         let p = named(text);
         assert_eq!(
             said(&[(&p, text)]),
             [
-                format!("{p}: unknown key `zz` (a capture holds captured, about, item, from)"),
-                format!("{p}: `from` must be one non-empty value"),
+                format!("{p}: unknown key `zz` (a capture holds captured, about, item)"),
+                format!("{p}: `item` must be one non-empty value"),
                 format!("{p}: `captured` is missing or not `YYYY-MM-DD HH:MM`"),
                 format!("{p}: no text"),
                 format!("{p}: `about` [[gone]] names no single page"),

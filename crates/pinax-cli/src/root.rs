@@ -62,11 +62,6 @@ const BAKED_DSTASK: Option<&str> = option_env!("PINAX_BAKED_DSTASK");
 const BAKED_GITCRYPT: Option<&str> = option_env!("PINAX_BAKED_GITCRYPT");
 const BAKED_GPG: Option<&str> = option_env!("PINAX_BAKED_GPG");
 
-// The Neovim the package bakes in, kept in the binary (and so in its Nix closure) though no command opens an editor yet
-// (D-001).
-#[used]
-static BAKED_NVIM: Option<&str> = option_env!("PINAX_BAKED_NVIM");
-
 #[derive(Debug)]
 struct Environment {
     store_var: Option<OsString>,

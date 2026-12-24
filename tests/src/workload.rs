@@ -57,7 +57,7 @@ pub fn clean_store(now: &str) -> Sandbox {
 }
 
 impl Sandbox {
-    /// `pinax day --json <args>`, which must succeed: the document, valid against pinax.day/1.
+    /// `pinax day --json <args>`, which must succeed: the document, valid against pinax.day/2.
     #[track_caller]
     pub fn day(&self, args: &[&str]) -> serde_json::Value {
         let mut argv = vec!["day", "--json"];

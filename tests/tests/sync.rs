@@ -575,3 +575,112 @@ fn ac95b_sync_fills_a_current_store_s_empty_raw_gitkeep_and_commits_it() {
     assert_eq!(s.git(&["show", "--textconv", "HEAD:raw/.gitkeep"]).ok().stdout, GITKEEP, "the commit holds the fill");
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the store is clean");
 }
+
+/// A committed v23 store whose pinax.toml holds `toml`, as an older CLI left it.
+fn with_config(toml: &str) -> Sandbox {
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write("pinax.toml", toml);
+    commit_unchecked(&s);
+    s
+}
+
+const WITH_UI: &str = "# mine\n[ui]\n# tabs\norder = [\"today\"]\n\n# rest\n[quiet]\nfocus = 5\n";
+
+#[test]
+fn ac118d_sync_removes_the_ui_table_and_nothing_else_in_its_mechanical_commit() {
+    let s = with_config(WITH_UI);
+    let before = count(&s);
+    sync(&s, &[]).ok();
+    assert_eq!(s.read("pinax.toml"), "# mine\n# rest\n[quiet]\nfocus = 5\n");
+    assert_eq!(count(&s), before + 1);
+    assert!(s.git(&["log", "-1", "--format=%B"]).ok().stdout.contains(TRAILER.trim_start()));
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+    let again = sync(&s, &[]).ok();
+    assert!(again.stdout.contains("nothing to do"), "{}", again.stdout);
+    assert_eq!(count(&s), before + 1);
+}
+
+#[test]
+fn ac118d_a_dotted_line_goes_alone() {
+    let s = with_config("# a\nui.order = [\n  \"today\",\n] # why\n\n# b\n[quiet]\nfocus = 5\n");
+    sync(&s, &[]).ok();
+    assert_eq!(s.read("pinax.toml"), "# a\n\n# b\n[quiet]\nfocus = 5\n");
+}
+
+#[test]
+fn ac118d_a_dry_run_names_the_step_and_changes_nothing() {
+    let s = with_config(WITH_UI);
+    let before = whole(&s);
+    let plan = sync(&s, &["--dry-run"]).ok().stdout;
+    assert!(plan.contains("  clear    pinax.toml (ui, no setting)\n"), "{plan}");
+    assert_eq!(whole(&s), before);
+}
+
+#[test]
+fn ac118d_an_uncommitted_page_commits_first_then_the_store_syncs() {
+    let s = with_config(WITH_UI);
+    s.write("projects/later.md", &fm("Later", "project", "active", &[], ""));
+    s.pinax(&["commit", "projects/later.md"]).ok();
+    sync(&s, &[]).ok();
+    assert!(!s.read("pinax.toml").contains("[ui]"));
+}
+
+#[test]
+fn ac118d_a_pinax_toml_that_is_no_toml_is_left_as_it_is() {
+    let broken = "[ui]\norder = [\n";
+    let s = with_config(broken);
+    let plan = sync(&s, &["--dry-run"]).ok().stdout;
+    assert!(!plan.contains("clear"), "{plan}");
+    sync(&s, &[]).ok();
+    assert_eq!(s.read("pinax.toml"), broken);
+    let said = s.pinax(&["config", "--check"]).code(1).stderr;
+    assert!(said.contains("error: pinax.toml:2:"), "{said}");
+}
+
+fn told(s: &Sandbox, table: &str) -> String {
+    format!("{}: delete [stores.\"{}\".{table}", s.local_toml().display(), s.store().display())
+}
+
+#[test]
+fn ac118f_sync_changes_no_local_toml_and_names_what_to_delete_there() {
+    let s = with_config("[ui]\norder = []\n[quiet]\nfocus = 5\n");
+    let store = s.store().display().to_string();
+    let local = format!(
+        "[stores.\"{store}\".session]\nagent = [\"codex\"]\n[stores.\"{store}\".ui]\norder = []\nhide = []\n\
+         [stores.\"{store}\".notify]\nenabled = false\n"
+    );
+    s.write_local(&local);
+    let session = format!("{}] and the `agent` under it", told(&s, "session"));
+    let ui = format!("{}] and the `order`, `hide` under it", told(&s, "ui"));
+    let plan = sync(&s, &["--dry-run"]).ok().stdout;
+    assert!(plan.contains(&session) && plan.contains(&ui), "{plan}");
+    let run = sync(&s, &[]).ok();
+    assert!(run.stdout.contains(&session) && run.stdout.contains(&ui), "{}", run.stdout);
+    assert_eq!(std::fs::read_to_string(s.local_toml()).expect("local.toml"), local);
+    assert_eq!(s.read("pinax.toml"), "[quiet]\nfocus = 5\n", "it goes on");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "and commits");
+    s.write_local(&format!("[stores.\"{store}\".notify]\nenabled = false\n"));
+    let run = sync(&s, &[]).ok();
+    assert!(!run.stdout.contains("delete") && !run.stderr.contains("no setting"), "{}{}", run.stdout, run.stderr);
+}
+
+#[test]
+fn ac118f_a_dotted_or_inline_name_is_named_as_no_header() {
+    let s = with_config("[quiet]\nfocus = 5\n");
+    let store = s.store().display().to_string();
+    s.write_local(&format!("[stores.\"{store}\"]\nui.order = []\nsession = {{ agent = [\"codex\"] }}\n"));
+    let run = sync(&s, &["--dry-run"]).ok();
+    for (name, key) in [("ui", "order"), ("session", "agent")] {
+        let said = format!("delete `{name}` and the `{key}` under it from [stores.\"{store}\"]");
+        assert!(run.stdout.contains(&said), "{}", run.stdout);
+    }
+}
+
+#[test]
+fn ac118f_another_store_s_table_is_not_named() {
+    let s = with_config("[quiet]\nfocus = 5\n");
+    s.write_local("[stores.\"/elsewhere\".session]\nagent = [\"codex\"]\n");
+    let run = sync(&s, &[]).ok();
+    assert!(!run.stdout.contains("delete") && !run.stderr.contains("no setting"), "{}{}", run.stdout, run.stderr);
+}

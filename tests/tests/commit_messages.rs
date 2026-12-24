@@ -1,6 +1,6 @@
 //! The message `pinax commit` writes without `-m` (brain.py `_commit_message`; test_fast_commit_msg).
 
-use pinax_spec::{STAMP, Sandbox};
+use pinax_spec::{STAMP, Sandbox, fm};
 
 // A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
 // the message alone, whatever the files hold.
@@ -40,14 +40,14 @@ fn the_message_for_each_set_of_paths() {
         ("a log entry alone", &[], true, "log"),
         ("log.md as a path is the log entry, not a root-level file", &["log.md"], false, "log"),
         ("log.md beside a page", &["log.md", "projects/p1.md"], false, "projects: 1 file, log"),
-        ("modules are their own bucket", &["modules/a.toml", "modules/b.toml"], false, "modules: 2 files"),
+        ("modules/ counts as store", &["modules/a.toml", "modules/b.toml"], false, "store: 2 files"),
         (
-            "modules come after the pages",
+            "modules/ comes with the store's own files, after the pages",
             &["modules/a.toml", "resources/x.md", "log.md"],
             false,
-            "resources: 1 file; modules: 1 file, log",
+            "resources: 1 file; store: 1 file, log",
         ),
-        ("root-level files count as store", &["modules/a.toml", "AGENTS.md"], false, "modules: 1 file; store: 1 file"),
+        ("root-level files count as store", &["modules/a.toml", "AGENTS.md"], false, "store: 2 files"),
         ("a foreign directory counts as store", &["AGENTS.md", ".agents/rules/x.md"], false, "store: 2 files"),
         (
             "every bucket, in order",
@@ -65,7 +65,7 @@ fn the_message_for_each_set_of_paths() {
             ],
             false,
             "goals: 1 file; projects: 1 file; areas: 1 file; resources: 1 file; mocs: 1 file; archive: 1 file; raw: 1 \
-             file; log-archive: 1 file; modules: 1 file; store: 1 file",
+             file; log-archive: 1 file; store: 2 files",
         ),
         (
             "no page name in any message",
@@ -102,4 +102,22 @@ fn the_generated_files_count_only_alone() {
     s.stage("index.md", "# Index 1\n");
     assert_eq!(committed(&s, &["projects/p1.md"], false, 0), "projects: 1 file", "beside a page");
     assert_eq!(committed(&s, &["index.md"], false, 1), "store: 1 file", "alone");
+}
+
+#[test]
+fn ac118g_a_file_under_modules_counts_as_store() {
+    let s = store();
+    assert_eq!(committed(&s, &["modules/m.toml"], false, 0), "store: 1 file");
+    assert_eq!(committed(&s, &["modules/n.toml", "projects/p1.md"], false, 1), "projects: 1 file; store: 1 file");
+}
+
+#[test]
+fn ac118g_a_modules_part_already_in_history_is_still_generated() {
+    let s = store();
+    s.stage("projects/p1.md", &fm("P1", "project", "active", &[], ""));
+    let message = s.root().join("message");
+    for said in ["modules: 2 files", "projects: 1 file; modules: 1 file, log"] {
+        std::fs::write(&message, format!("{said}\n")).expect("the message");
+        s.pinax(&["hook", "commit-msg", message.to_str().expect("UTF-8")]).ok();
+    }
 }

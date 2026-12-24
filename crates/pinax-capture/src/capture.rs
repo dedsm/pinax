@@ -16,9 +16,7 @@ pub const INBOX_DIR: &str = "raw/inbox";
 
 /// The frontmatter keys a capture may hold, in the order it writes them (brain's `INBOX_KEYS` less `module`, which
 /// Pinax does not have).
-pub const KEYS: [&str; 4] = ["captured", "about", "item", "from"];
-
-const FROM_MAX: usize = 64;
+pub const KEYS: [&str; 3] = ["captured", "about", "item"];
 
 /// An inbox capture's id: `e-` and the first eight hex digits of the SHA-1 of the file's whole content.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,22 +84,6 @@ impl Title {
     }
 }
 
-/// The view a capture was made from: a view id or `module:<name>`, one to 64 of letters, digits and `_.:-`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FromView(String);
-
-impl FromView {
-    /// `given`, refused when it is not one.
-    pub fn new(given: &str) -> Result<FromView, Refusal> {
-        let ok = (1..=FROM_MAX).contains(&given.len())
-            && given.chars().all(|c| c.is_ascii_alphanumeric() || "_.:-".contains(c));
-        if !ok {
-            return Err(Refusal::new(RefusalCode::BadValue, format!("--from '{given}' is not a valid value")));
-        }
-        Ok(FromView(given.to_owned()))
-    }
-}
-
 const ITEM_MAX: usize = 300;
 
 /// The item a capture is about (a path, `dstask:<uuid>`, …): one line of 1 to 300 characters, not starting or
@@ -147,24 +129,14 @@ pub enum Capture {
     Named { path: RelPath, content: String },
 }
 
-/// The inbox capture of `text`, made at `when`, about the page `about` links to and the item `item`, from the view
-/// `from`.
-pub fn inbox(
-    when: LocalDateTime,
-    text: &Text,
-    about: Option<&PageRef>,
-    item: Option<&Item>,
-    from: Option<&FromView>,
-) -> Capture {
+/// The inbox capture of `text`, made at `when`, about the page `about` links to and the item `item`.
+pub fn inbox(when: LocalDateTime, text: &Text, about: Option<&PageRef>, item: Option<&Item>) -> Capture {
     let mut head = vec![format!("captured: {}", stamp(when))];
     if let Some(about) = about {
         head.push(format!("about: {}", scalar(about.as_str())));
     }
     if let Some(item) = item {
         head.push(format!("item: {}", scalar(&item.0)));
-    }
-    if let Some(from) = from {
-        head.push(format!("from: {}", scalar(&from.0)));
     }
     let content = format!("---\n{}\n---\n{}\n", head.join("\n"), text.body());
     let id = EntryId::of(&content);
@@ -240,20 +212,17 @@ mod tests {
 
     #[test]
     fn the_id_is_the_hash_of_the_whole_content() {
-        let Capture::Inbox { path, content, id } = inbox(at(9, 5), &text("x"), None, None, None) else {
-            panic!("inbox")
-        };
+        let Capture::Inbox { path, content, id } = inbox(at(9, 5), &text("x"), None, None) else { panic!("inbox") };
         assert_eq!(content, "---\ncaptured: 2026-12-09 09:05\n---\nx\n");
         assert_eq!(id.as_str(), "e-bf8f90cc", "sha1sum of the content");
         assert_eq!(path.as_str(), format!("raw/inbox/2026-12-09-0905-{id}.md"));
     }
 
     #[test]
-    fn about_and_from_are_written_in_that_order_quoted_when_they_must_be() {
+    fn about_is_quoted_and_the_text_ends_its_lines_with_a_newline() {
         let about = PageRef::to("p");
-        let from = FromView::new("module:m").expect("a view");
-        let c = inbox(at(12, 0), &text(" a\r\nb "), Some(&about), None, Some(&from));
-        assert_eq!(c.content(), "---\ncaptured: 2026-12-09 12:00\nabout: \"[[p]]\"\nfrom: \"module:m\"\n---\na\nb\n");
+        let c = inbox(at(12, 0), &text(" a\r\nb "), Some(&about), None);
+        assert_eq!(c.content(), "---\ncaptured: 2026-12-09 12:00\nabout: \"[[p]]\"\n---\na\nb\n");
     }
 
     #[test]
@@ -269,7 +238,7 @@ mod tests {
     }
 
     #[test]
-    fn titles_and_views_are_refused_outside_their_grammar() {
+    fn titles_are_refused_outside_their_grammar() {
         for good in ["a", "9", "a.b_c-d", "A1."] {
             assert!(Title::new(good).is_ok(), "{good}");
         }
@@ -277,12 +246,6 @@ mod tests {
             assert_eq!(Title::new(bad).map_err(|r| r.code()), Err(RefusalCode::BadValue), "{bad}");
         }
         assert_eq!(Title::new("").map_err(|r| r.code()), Err(RefusalCode::MissingArgument));
-        for good in ["today", "module:reading-list", "a_b.c", &"x".repeat(64)] {
-            assert!(FromView::new(good).is_ok(), "{good}");
-        }
-        for bad in ["", "a b", "a/b", &"x".repeat(65)] {
-            assert!(FromView::new(bad).is_err(), "{bad}");
-        }
     }
 
     #[test]
@@ -301,7 +264,7 @@ mod tests {
 
     #[test]
     fn a_path_already_taken_is_refused() {
-        let c = inbox(at(12, 0), &text("x"), None, None, None);
+        let c = inbox(at(12, 0), &text("x"), None, None);
         assert_eq!(c.taken(&MemoryStore::new()), None);
         let files = MemoryStore::new().with(c.path().clone(), "x");
         assert_eq!(c.taken(&files).map(|r| r.code()), Some(RefusalCode::PageExists));

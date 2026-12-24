@@ -1,5 +1,5 @@
 //! `pinax day`'s text (brain.py 9977–10098: `_when`, `_item_line`, `_sources_line`, `_FULL_SECTIONS`, `_counts_line`,
-//! `_day_text`), rendered from pinax.day/1's document.
+//! `_day_text`), rendered from pinax.day/2's document.
 
 use pinax_attention::briefing::{Reason, Section, SourceState, limit_segment};
 use pinax_attention::item::{Flag, ItemType};

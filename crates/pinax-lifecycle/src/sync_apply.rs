@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 
 use pinax_capture::log;
+use pinax_config::scaffold::{self, STORE_FILE};
 use pinax_kernel::clock::Clock;
 use pinax_kernel::message::{Mechanical, mechanical};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -383,6 +384,13 @@ fn apply<'o>(
             // A folder is made with the first file written in it; the cache is rebuilt once the store is synced.
             // the renames, the plan's first steps, are done above from the adoption's own paths
             Action::Mkdir | Action::Cache | Action::Rename => {}
+            Action::Clear => {
+                let text = store.files.read_text(&STORE_FILE).map_err(|why| cannot_be(&STORE_FILE, "read", &why))?;
+                if let Some(text) = scaffold::cleared(&text) {
+                    journal.put(&STORE_FILE, text.as_bytes())?;
+                    changed.push(STORE_FILE);
+                }
+            }
             Action::Convert => {
                 let path = rel(&step.target);
                 let text = store.files.read_text(&path).map_err(|why| cannot_be(&path, "read", &why))?;

@@ -167,7 +167,7 @@ fn object_at_value<'a>(root: &'a Value, schema: &'a Value) -> &'a Value {
 
 #[test]
 fn every_enum_of_the_contract_is_in_the_schema() {
-    let schema = pinax_spec::schema("pinax.day/1");
+    let schema = pinax_spec::schema("pinax.day/2");
     let pick = object_at(&schema, "/properties/pick");
     let item = object_at_value(&schema, &pick["properties"]["item"]);
     let reason = enum_of(&schema, &pick["properties"]["reason"]);

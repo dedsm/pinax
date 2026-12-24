@@ -58,7 +58,7 @@ Line ranges are brain.py (15,656 lines). The mapping is by behaviour, not struct
 | activity clock part 2 (_parse_raw 7613, _clock_log 7627, _clock_apply 7661, history 7796, uncommitted 7825, _activity 7861, effective 7902) | 7605–7926 | Activity, git | pinax-activity/src/{clock,effective,cache,budget}.rs, pinax-git/src/{history,activity_cache}.rs |
 | _quiet | 7927–7957 | Attention | pinax-attention/src/quiet.rs |
 | TOKEN_TABLE, FLAG_ORDER, REASONS | 7958–8003 | Attention | pinax-attention/src/token.rs |
-| actions/handoffs (UI) | 8004–8154 | dropped (actions: []) | — |
+| actions/handoffs (UI) | 8004–8154 | dropped | — |
 | items (_page_item 8189, _date_items 8256), _meeting_items 8298, _prepare_items 8333 | 8155–8359 | Attention, Meetings | attention/item.rs, meetings/{items,prepare}.rs |
 | limits 8360, person tags 8384, owed 8398, task age 8414 | 8360–8418 | Attention, Promises | attention/limits.rs, promises/people.rs |
 | balance 8419, pick 8447 | 8419–8484 | Attention | pinax-attention/src/{limits,pick}.rs |

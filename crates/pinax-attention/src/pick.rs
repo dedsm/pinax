@@ -1,4 +1,4 @@
-//! The pick (brain.py 8001–8002 `REASONS`, 8447–8474 `_pick`, 8924–8930 `_badge`).
+//! The pick (brain.py 8001–8002 `REASONS`, 8447–8474 `_pick`).
 
 use std::collections::BTreeSet;
 
@@ -85,12 +85,6 @@ impl Ord for SortRank {
     }
 }
 
-/// How many picks need the person today, as the app icon's text; none at 0. It never names anything.
-pub fn badge(pick: &[Picked]) -> Option<String> {
-    let n = pick.iter().filter(|p| p.reason.needs_today()).count();
-    (n > 0).then(|| n.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,12 +149,5 @@ mod tests {
             cand
         };
         assert_eq!(run(vec![quiet(30, "a"), quiet(60, "b")], 8, 0).0, ["b", "a"]);
-    }
-
-    #[test]
-    fn the_badge_counts_what_needs_the_person_today() {
-        let (picked, _) = pick(vec![over().remove(0), c(Reason::DueSoon, date("2026-12-12"), "s1")], 8, 0);
-        assert_eq!(badge(&picked).as_deref(), Some("1"));
-        assert_eq!(badge(&[]), None);
     }
 }

@@ -9,7 +9,7 @@ use pinax_kernel::difflib;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::ReadError;
 
-use crate::registry::{self, ConfigKey, Items, RetiredKey, Rule, Scope};
+use crate::registry::{self, ConfigKey, Items, Rule, Scope};
 use crate::toml_error::{self, SyntaxError};
 use crate::value::{Value, toml_type};
 
@@ -77,7 +77,7 @@ pub struct Validated {
     pub values: StoreValues,
     /// Its problems, in the order found.
     pub errors: Vec<ConfigError>,
-    /// The retired keys it holds.
+    /// The names it is to be cleared of.
     pub warnings: Vec<ConfigWarning>,
 }
 
@@ -103,7 +103,7 @@ pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
         }
     };
     let mut flat = Vec::new();
-    flatten(&table, "", &place, &mut flat, &mut found.errors, &mut found.warnings);
+    flatten(&table, "", &place, registry::CLEARED_OF_STORE, &mut flat, &mut found.errors, &mut found.warnings);
     for local in registry::keys().iter().filter(|k| k.scope == Scope::LocalOnly) {
         if flat.iter().any(|(k, _)| k.key == local.key) {
             flat.retain(|(k, _)| k.key != local.key);
@@ -143,6 +143,7 @@ pub(crate) fn flatten<'t>(
     table: &'t toml::Table,
     prefix: &str,
     place: &Place,
+    cleared: &[&'static str],
     out: &mut Vec<(&'static ConfigKey, &'t toml::Value)>,
     errors: &mut Vec<ConfigError>,
     warnings: &mut Vec<ConfigWarning>,
@@ -150,17 +151,17 @@ pub(crate) fn flatten<'t>(
     let children = registry::children(prefix);
     for (name, value) in table {
         let path = if prefix.is_empty() { name.clone() } else { format!("{prefix}.{name}") };
-        if !children.contains(&name.as_str()) {
-            let suggestion = difflib::close_matches(name, &registry::live_children(prefix), 1, NEAR_MISS)
+        if let Some(&name) = cleared.iter().find(|c| prefix.is_empty() && **c == name.as_str()) {
+            warnings.push(ConfigWarning { place: place.clone(), name });
+        } else if !children.contains(&name.as_str()) {
+            let suggestion = difflib::close_matches(name, &children, 1, NEAR_MISS)
                 .first()
                 .map(|near| if prefix.is_empty() { (*near).to_owned() } else { format!("{prefix}.{near}") });
             errors.push(place.error(Problem::Unknown { path, table: value.is_table(), suggestion }));
         } else if let Some(key) = registry::key(&path) {
             out.push((key, value));
-        } else if let Some(key) = registry::retired(&path) {
-            warnings.push(ConfigWarning { place: place.clone(), key });
         } else if let toml::Value::Table(inner) = value {
-            flatten(inner, &path, place, out, errors, warnings);
+            flatten(inner, &path, place, cleared, out, errors, warnings);
         } else {
             errors.push(place.error(Problem::NotATable { path, got: toml_type(value) }));
         }
@@ -211,11 +212,7 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFi
             for (i, item) in array.iter().enumerate() {
                 let index = i + 1;
                 let s = item.as_str().ok_or(ValueError::ItemType { index, got: toml_type(item) })?;
-                if rule.nonblank && s.trim().is_empty() {
-                    return Err(ValueError::ItemBlank { index });
-                }
                 match &rule.items {
-                    Items::Any => {}
                     Items::Subset(of) if !of.contains(&s) => {
                         return Err(ValueError::ItemChoice { item: s.to_owned(), choices: of });
                     }
@@ -320,23 +317,17 @@ impl fmt::Display for ConfigError {
     }
 }
 
-/// A retired key a file holds, and where (brain's `Config.warnings`).
+/// A name a file is to be cleared of, and where: ignored, whatever is under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigWarning {
     place: Place,
-    key: &'static RetiredKey,
-}
-
-impl ConfigWarning {
-    /// The retired key.
-    pub fn key(&self) -> &'static RetiredKey {
-        self.key
-    }
+    name: &'static str,
 }
 
 impl fmt::Display for ConfigWarning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}{}: retired, ignored — {}", self.place, self.key.key, self.key.why)
+        let remedy = if self.place.file == STORE_NAME { "`pinax sync` removes it" } else { "delete it" };
+        write!(f, "{}{}: no setting, ignored — {remedy}", self.place, self.name)
     }
 }
 
@@ -405,7 +396,7 @@ impl fmt::Display for Problem {
     }
 }
 
-// A table of several keys that are all machine keys is named `table.*` (brain's `tasks.enabled, session.agent and
+// A table of several keys that are all machine keys is named `table.*` (brain's `tasks.enabled and
 // notify.*`).
 fn machine_keys_named() -> String {
     let keys = registry::keys();
@@ -458,9 +449,6 @@ pub enum ValueError {
         index: usize,
         got: &'static str,
     },
-    ItemBlank {
-        index: usize,
-    },
     ItemChoice {
         item: String,
         choices: &'static [&'static str],
@@ -489,7 +477,6 @@ impl fmt::Display for ValueError {
             ValueError::NoSuchDate => f.write_str(toml_error::NO_SUCH_DATE),
             ValueError::Empty => f.write_str("must not be empty"),
             ValueError::ItemType { index, got } => write!(f, "item {index}: expected string, got {got}"),
-            ValueError::ItemBlank { index } => write!(f, "item {index}: must not be blank"),
             ValueError::ItemChoice { item, choices } => {
                 write!(f, "item \"{item}\" is not one of {}", choices.join(", "))
             }
@@ -627,16 +614,6 @@ mod tests {
     }
 
     #[test]
-    fn an_agent_command_has_no_blank_word() {
-        let agent = registry::key("session.agent").expect("session.agent");
-        assert_eq!(check_value(agent, &toml_value("[\"claude\", \" \"]")), Err(ValueError::ItemBlank { index: 2 }));
-        assert_eq!(
-            check_value(agent, &toml_value("[\"claude\", \"--x\"]")),
-            Ok(Value::List(vec!["claude".into(), "--x".into()]))
-        );
-    }
-
-    #[test]
     fn a_valid_file_gives_its_values_typed() {
         let found = validate("[quiet]\nordinary = 10\n[reviews]\ncycle = \"6m\"\nanchor = 2026-01-05\n");
         assert!(found.is_valid(), "{found:?}");
@@ -671,29 +648,19 @@ mod tests {
     }
 
     #[test]
-    fn a_retired_key_is_a_warning_and_sets_nothing() {
-        let found = validate("[ui]\norder = [\"today\"]\nhide = 3\n[quiet]\nfocus = 5\n");
+    fn a_cleared_name_is_one_warning_whatever_is_under_it_and_sets_nothing() {
+        let found = validate("[ui]\norder = [\"today\"]\nbogus = 1\n[quiet]\nfocus = 5\n");
         assert!(found.is_valid(), "{found:?}");
         let warned: Vec<String> = found.warnings.iter().map(ToString::to_string).collect();
-        assert_eq!(
-            warned,
-            [
-                "pinax.toml: ui.order: retired, ignored — brain's views are not part of Pinax; delete it",
-                "pinax.toml: ui.hide: retired, ignored — brain's views are not part of Pinax; delete it",
-            ]
-        );
+        assert_eq!(warned, ["pinax.toml: ui: no setting, ignored — `pinax sync` removes it"]);
         assert_eq!(found.values.keys().copied().collect::<Vec<_>>(), ["quiet.focus"]);
-        assert_eq!(errors("[ui]\nbogus = 1\n"), ["pinax.toml: ui.bogus: unknown key"]);
-        assert_eq!(errors("[ui]\nordr = []\n"), ["pinax.toml: ui.ordr: unknown key"]);
         assert_eq!(errors("[uii]\nx = 1\n"), ["pinax.toml: uii: unknown table"]);
+        assert_eq!(errors("[session]\n"), ["pinax.toml: session: unknown table"]);
     }
 
     #[test]
     fn the_machine_keys_are_named_as_brain_names_them_with_pinaxs_added() {
-        assert_eq!(
-            machine_keys_named(),
-            "tasks.enabled, session.agent, notify.*, activity.budget_seconds and hooks.warm"
-        );
+        assert_eq!(machine_keys_named(), "tasks.enabled, notify.*, activity.budget_seconds and hooks.warm");
     }
 
     #[test]
