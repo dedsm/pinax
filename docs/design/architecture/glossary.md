@@ -1013,7 +1013,8 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
 page of it, to a browser of this machine, and itself never writes and never fetches; a session it starts (Sessions,
 below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
-included, is a usage error), else at a free port the system gives. It prints one line, the address to open,
+included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
+computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
 under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax web`
 and run it again. Reloading an open page keeps it open until the run ends.
@@ -1078,9 +1079,16 @@ the store is. On every screen, when there is one, a list named `Sessions` holds 
 its program set, else the program's name>` and one of `Running` (it never said what it does), `Working`, `Waiting for
 you` (any other status it reports) or `Ended`, kept up to date. Its name opens it beside the page, whose lists `Above`,
 `Linked from` and `Log` are then under its body, and whose lines about a change are at the foot of its own part, over no
-row of the session's; it stays there while other pages are opened, until `Hide`: its screen, which takes keys and passes
-every byte both ways as it is (an ended one's last screen, as text), and `In a terminal: <hc> attach <address>`. Closing
-the browser or `pinax web` ends no session.
+row of the session's; it stays there while other pages are opened, until `Hide`: its screen (an ended one's last
+screen, as text), which takes keys and passes every byte both ways as it is, but for a paste (below), and `In a
+terminal: <hc> attach <address>`. Closing the browser or `pinax web` ends no session.
+
+Text pasted into a session's screen is sent with each line break in it (a carriage return and a line feed, or either
+alone) as one carriage return, and without its other control characters (Unicode's category Cc: Escape, and U+0080 to
+U+009F, among them) but the tab. When the program asked for pastes to be marked (bracketed paste, `ESC[?2004h`), it is
+sent between `ESC[200~` and `ESC[201~`, so nothing in it can end the paste. A program that did not ask gets the same
+text with no marks, each line break then being Enter, as in any terminal. A paste made before the screen is drawn is sent
+once it is, what is typed after it following it. What is typed is sent as it is.
 
 Without hc, in the place of `Start a session here`: `hc not found (<program>) — <remedy>`, or `hc speaks another
 protocol generation than 1 — set PINAX_HC to an hc of generation 1`, or `hc does not answer (<why>) — try `hc ls` in a
@@ -1455,8 +1463,10 @@ body 1 (at most 4), 2 to count; a finished page, a MOC and a person, org, event,
 `snoozed   <identity>  until <date>`.
 
 `pinax where --hook [--session S]` (no command class: it never unlocks) prints, one per line: `store: <store, links
-resolved>` unless it is the default store; `this session was started in the web app from <page> — "this page" means that
-one` when `PINAX_PAGE` holds a store path (anything else in it is passed over in silence); `this folder is the pinax store <other>, but pinax works in <store>: start
+resolved>` unless it is the default store; `this session was started in the web app from <page, quoted> — "this page"
+means that one` when `PINAX_PAGE` holds a store path with no control character, line or paragraph separator (U+2028,
+U+2029) or character of Unicode's format category (Cf) but the joiner U+200D (anything else in it is passed over in
+silence); `this folder is the pinax store <other>, but pinax works in <store>: start
 with PINAX_DIR=<other, quoted for a POSIX shell>` when D is inside another store (the nearest folder at or above it
 holding `.pinax-version`); in a locked store, the hooks line when they are missing
 and the locked line (as health's), and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked

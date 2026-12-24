@@ -25,6 +25,12 @@ pub enum Said {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Drawn {
+    Bytes(Vec<u8>),
+    OpeningWhole,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Start {
     pub program: String,
     pub folder: String,
@@ -42,7 +48,7 @@ pub trait Sessions: Send + Sync {
 
     fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Session>, Said>, String>;
 
-    fn open(&self, address: &str, size: Size) -> Result<Line<Vec<u8>, Said>, String>;
+    fn open(&self, address: &str, size: Size) -> Result<Line<Drawn, Said>, String>;
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -96,7 +102,7 @@ impl Sessions for HeldSessions {
         self.labelled(label).map(|sessions| self.line(sessions))
     }
 
-    fn open(&self, address: &str, _: Size) -> Result<Line<Vec<u8>, Said>, String> {
-        Ok(self.line(address.as_bytes().to_vec()))
+    fn open(&self, address: &str, _: Size) -> Result<Line<Drawn, Said>, String> {
+        Ok(self.line(Drawn::Bytes(address.as_bytes().to_vec())))
     }
 }

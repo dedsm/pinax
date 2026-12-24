@@ -222,7 +222,7 @@ program whole, as a paste; a page's name reaches the agent as a name; and who fi
 
 - **Size**: S: a declared bundle of two small rules, in two places, and a warning; three builds would cost more than the changes.
 - **Risk**: high: it is what stands between a stranger's text and a program that acts as the person.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST123
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/where.rs` passes, then `scripts/dev check`

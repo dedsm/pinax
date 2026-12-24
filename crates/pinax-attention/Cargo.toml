@@ -21,6 +21,7 @@ pinax-promises = { path = "../pinax-promises" }
 sha1_smol.workspace = true
 sha2.workspace = true
 strum.workspace = true
+unicode-general-category.workspace = true
 
 [dev-dependencies]
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }

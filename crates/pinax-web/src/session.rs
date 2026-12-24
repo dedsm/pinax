@@ -5,7 +5,7 @@ use pinax_views::contract::{NonAscii, dumps};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::ports::{Label, Line, Said, Sessions, Start};
+use crate::ports::{Drawn, Label, Line, Said, Sessions, Start};
 
 pub const STORE_LABEL: &str = "pinax.store";
 
@@ -111,6 +111,13 @@ fn stream<T: 'static>(
     }
 }
 
+fn drawn(drawn: Drawn) -> Message {
+    match drawn {
+        Drawn::Bytes(bytes) => Message::Bytes(bytes),
+        Drawn::OpeningWhole => Message::Bytes(Vec::new()),
+    }
+}
+
 fn listed(listed: &Listed) -> String {
     dumps(listed, NonAscii::Keep)
 }
@@ -146,7 +153,7 @@ impl StoreSessions {
         Box::new(move || {
             let held = sessions.labelled((STORE_LABEL, &store)).ok()?;
             held.iter().find(|session| session.address == address)?;
-            Some(Box::new(move || stream(sessions.open(&address, size), Message::Bytes, |why| why)))
+            Some(Box::new(move || stream(sessions.open(&address, size), drawn, |why| why)))
         })
     }
 }

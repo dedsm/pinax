@@ -45,7 +45,10 @@ The declaration gains each context, port and read in the story that first needs 
    since a browser sends one to every server on the same machine whatever its port. `Host` and `Origin` are checked on every
    request, a stream's opening included; a content policy allows the served origin alone. A store's text is never markup.
    Pinax prints the address and starts no browser: an opener would put the key in a process's arguments, which any
-   user of the machine can list.
+   user of the machine can list. The port is a free one each run unless `--port` fixes it, and a fixed one gives something
+   up: on a computer other people use too, one of them can serve the same port first and leave a page in the browser,
+   which has the app's origin and takes the next run's key. No check of the server's can tell that page from the app, so
+   `--port`'s help says it and advises the default.
 5. **Primer** (`@primer/react`, `@primer/primitives`) is the design system. An agent looks a component up before writing
    markup, uses it as it is, and changes the design when nothing fits; a component of our own comes last, from Primer's
    tokens, with a decision record.
@@ -58,7 +61,8 @@ The declaration gains each context, port and read in the story that first needs 
 8. A session runs in **hc** (herdr-core, Apache-2.0), protocol generation 1, reached through `hc connect` and found as
    every program Pinax runs is, by its variable (`PINAX_HC`, published) and then the PATH, but never baked in: the person's terminals must reach the same hc. Without it the app only
    loses sessions.
-9. xterm.js draws a session's screen: the bytes are the terminal's, and nothing in Pinax reads them. It styles its rows with
+9. xterm.js draws a session's screen: the bytes are the terminal's, and nothing in Pinax reads them but
+   the hc adapter, which looks for the end of the opening alone (D-042). It styles its rows with
    `<style>` elements and `style` attributes, which the content policy refuses, so the app gives it both through the
    style sheet's own interface (`web/src/policy.ts`, D-031) and the policy stays as it is.
 10. D-041 holds for the TypeScript too.
@@ -73,7 +77,8 @@ The declaration gains each context, port and read in the story that first needs 
     files, so an event that changed nothing is not told.
 14. A session's stream and the list of sessions are each a WebSocket, whose opening carries the token as a subprotocol (a
     browser lets a page set no header there), so it is in no address, and passes the checks of any request. What the
-    browser has drawn, it says, and hc is told, so a program that prints without end waits for the page. Each stream is an `hc
+    browser has drawn, it says, and hc is told, so a program that prints without end waits for the page. An empty
+    message to the browser says that the opening screen is whole. Each stream is an `hc
     connect` of its own, which ends with the socket; the session does not. The list of
     sessions goes one way, as the changes do (13), and is a stream because hc tells of a change only on a connection that is
     subscribed: one subscription lives as long as the page, and none is missed. A held request would subscribe again

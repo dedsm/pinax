@@ -1,6 +1,8 @@
 use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 
 use serde_json::Value;
 
@@ -45,6 +47,21 @@ cat -t <&3 &
 while kill -0 $! 2>/dev/null; do wait $!; done
 "#;
 
+const MARKING_AGENT: &str = r#"#!/bin/sh
+yes 'one more line of what an agent prints' | head -n 2000
+stty raw -echo
+printf '\033[?2004hmarks asked\r\n'
+exec cat -t
+"#;
+
+const UNMARKING_AGENT: &str = r#"#!/bin/sh
+stty raw -echo
+printf '\033[?2004hmarks asked\r\n'
+head -c 1 > /dev/null
+printf '\033[?2004lno more marks\r\n'
+exec cat -t
+"#;
+
 const OTHER_GENERATION: &str = r#"#!/bin/sh
 while read -r asked; do
     id=$(printf '%s' "$asked" | sed 's/.*"id": *\([0-9]*\).*/\1/')
@@ -84,6 +101,8 @@ impl Sandbox {
         fs::set_permissions(&run, fs::Permissions::from_mode(0o700)).set_up("its mode");
         script(&self.programs().join("claude"), AGENT);
         script(&self.programs().join("raw-agent"), RAW_AGENT);
+        script(&self.programs().join("marking-agent"), MARKING_AGENT);
+        script(&self.programs().join("unmarking-agent"), UNMARKING_AGENT);
         fs::copy(checkout().join("nix/hooks/session-start.sh"), self.home().join("start-hook"))
             .set_up("the start hook");
         let path = self.path_with(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
@@ -126,6 +145,36 @@ impl Sandbox {
         let said = hc.input(format!("{asked}\n").as_bytes()).run(&["connect"]).set_up();
         let said: Value = serde_json::from_str(&said.stdout).set_up("hc's JSON");
         said["result"]["terminals"].as_array().set_up("hc's terminals").clone()
+    }
+
+    #[track_caller]
+    pub fn opening_of(&self, address: &str) -> String {
+        let hello = r#"{"jsonrpc":"2.0","id":0,"method":"hello","params":{"generation":1,"framed":true}}"#;
+        let params = format!(r#"{{"terminal":"{address}","cols":80,"rows":24,"history":1000}}"#);
+        let attach = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"terminal.attach","params":{params}}}"#);
+        let length = u32::try_from(attach.len()).set_up("a short request").to_le_bytes();
+        let asked = [format!("{hello}\n").as_bytes(), &[0; 5], &length, attach.as_bytes()].concat();
+        let mut hc = self.command(self.hc.as_deref().set_up("a sandbox made with_hc"), self.root());
+        let mut hc = hc.arg("connect").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().set_up("hc connect");
+        let mut says = hc.stdin.take().set_up("its input");
+        says.write_all(&asked).set_up("the requests");
+        let mut heard = BufReader::new(hc.stdout.take().set_up("its output"));
+        heard.read_line(&mut String::new()).set_up("the answer to hello");
+        let opening = loop {
+            let mut head = [0; 9];
+            heard.read_exact(&mut head).set_up("a frame");
+            let [channel, .., a, b, c, d] = head;
+            let mut payload = vec![0; u32::from_le_bytes([a, b, c, d]) as usize];
+            heard.read_exact(&mut payload).set_up("a frame's bytes");
+            if channel != 0 {
+                break payload;
+            }
+            let said = String::from_utf8_lossy(&payload);
+            assert!(!said.contains(r#""error":"#), "hc refused: {said}");
+        };
+        drop(says);
+        hc.wait().set_up("hc's end");
+        String::from_utf8(opening).set_up("an opening in UTF-8")
     }
 
     pub fn agent_saw(&self) -> Vec<String> {

@@ -8,7 +8,9 @@ const START: &str = "Start a session here";
 
 const SESSIONS: &str = "Sessions";
 
-const STARTED_FROM: &str = "this session was started in the web app from projects/x.md — \"this page\" means that one";
+const STARTED_FROM: &str = "this session was started in the web app from 'projects/x.md' — \"this page\" means that one";
+
+const CONTROLS: &str = "a\tb\u{3}\u{4}\u{8}\u{b}\u{7f}\u{9b}201~c\r\nd\re\n\nf";
 
 const LOCKED: &str =
     "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";
@@ -206,6 +208,104 @@ fn ac123b_bytes_pass_both_ways_unchanged_with_colours_keys_and_the_size() {
     }
     client.keys("é|");
     client.shows("^[^C^D^I^[[A^?^MM-CM-)|");
+}
+
+#[test]
+fn ac128a_a_marked_paste_reaches_the_program_whole_and_cannot_end_itself() {
+    let s = store();
+    machine(&s, "agent = \"marking-agent\"");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    page(&mut client, &web, "projects/x.md", "Route planner");
+    start(&mut client);
+    client.shows("marks asked");
+    client.paste("one\u{1b}[201~two\n");
+    client.keys("|");
+    client.shows("^[[200~one[201~two^M^[[201~|");
+    client.paste_by("Shift+Insert", CONTROLS);
+    client.press("Escape");
+    client.keys("|");
+    client.shows("|^[[200~a^Ib201~c^Md^Me^M^Mf^[[201~^[|");
+    drop(client);
+
+    web.interrupt().ok();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.click("t1 marking-agent");
+    client.shows("marks asked");
+    client.paste("late\u{1b}[201~r\n");
+    client.keys("|");
+    client.shows("|^[[200~late[201~r^M^[[201~|");
+}
+
+#[test]
+fn ac128a_a_paste_made_before_a_reopened_session_s_screen_is_drawn_is_marked_as_its_program_asked() {
+    let s = store();
+    machine(&s, "agent = \"marking-agent\"");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    page(&mut client, &web, "projects/x.md", "Route planner");
+    start(&mut client);
+    client.shows("marks asked");
+    client.click("Hide");
+    client.gone("marks asked");
+    client.click_and_paste_at_once("t1 marking-agent", "one\u{1b}[201~two\n");
+    client.keys("|");
+    client.shows("^[[200~one[201~two^M^[[201~|");
+}
+
+#[test]
+fn ac128a_hc_ends_the_opening_of_a_screen_with_the_mode_its_end_is_known_by() {
+    let s = store();
+    for (sets, last) in [("", "\u{1b}[?9001l"), ("\\033[?9001h", "\u{1b}[?9001h")] {
+        let program = format!("printf '{sets}shown'; exec cat");
+        let run = s.hc(&[], &["run", "--bg", "sh", "-c", &program]).set_up();
+        let ran: serde_json::Value = serde_json::from_str(&run.stdout).expect("hc's JSON");
+        let address = ran["address"].as_str().expect("an address");
+        let shown = (0..1000).any(|_| s.hc(&[], &["read", address]).stdout.contains("shown"));
+        assert!(shown, "the program's text is not on its screen");
+        let opening = s.opening_of(address);
+        assert!(opening.contains("shown") && opening.ends_with(last), "{opening:?}");
+    }
+}
+
+#[test]
+fn ac128a_a_program_that_asked_for_no_marks_gets_the_same_text_without_them() {
+    let s = store();
+    machine(&s, "agent = \"raw-agent\"");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    page(&mut client, &web, "projects/x.md", "Route planner");
+    start(&mut client);
+    client.shows("half caf");
+    client.keys("x");
+    client.shows("half café whole");
+    client.keys("x");
+    client.until(SIZE);
+    client.keys("|");
+    client.paste("one\u{1b}[201~\ttwo\u{9b}\r\nthree\n");
+    client.keys("|");
+    client.shows("|one[201~^Itwo^Mthree^M|");
+    client.paste_by("Shift+Insert", CONTROLS);
+    client.keys("|");
+    client.shows("|a^Ib201~c^Md^Me^M^Mf|");
+}
+
+#[test]
+fn ac128a_a_program_that_asks_for_marks_no_more_gets_none() {
+    let s = store();
+    machine(&s, "agent = \"unmarking-agent\"");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    page(&mut client, &web, "projects/x.md", "Route planner");
+    start(&mut client);
+    client.shows("marks asked");
+    client.keys("x");
+    client.shows("no more marks");
+    client.keys("|");
+    client.paste("one\u{1b}[201~two\n");
+    client.keys("|");
+    client.shows("|one[201~two^M|");
 }
 
 #[test]

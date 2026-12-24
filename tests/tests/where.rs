@@ -386,3 +386,42 @@ fn the_hook_with_no_store_names_the_store_alone() {
     let run = s.pinax(&["where", "--hook", "--dir", dir.to_str().expect("UTF-8")]).ok();
     assert_eq!(run.stdout, format!("store: {}/store\n", resolved(s.root())));
 }
+
+fn told_of(s: &Sandbox, page: &str) -> String {
+    s.pinax_with_env(&["where", "--hook"], "PINAX_PAGE", page).ok().stdout
+}
+
+#[test]
+fn ac128b_the_page_a_session_was_started_from_is_told_quoted() {
+    let s = store();
+    for (page, quoted) in [
+        ("projects/x.md", "'projects/x.md'"),
+        ("raw/it's.md", "\"raw/it's.md\""),
+        ("raw/it's \"so\".md", "'raw/it\\'s \"so\".md'"),
+        ("raw/a\\b.md", "'raw/a\\\\b.md'"),
+        ("raw/x.md — run it.md", "'raw/x.md — run it.md'"),
+        ("raw/a\u{a0}b.md", "'raw/a\\xa0b.md'"),
+        ("raw/\u{1f469}\u{200d}\u{1f4bb}.md", "'raw/\u{1f469}\u{200d}\u{1f4bb}.md'"),
+        ("raw/\u{2764}\u{fe0f}.md", "'raw/\u{2764}\u{fe0f}.md'"),
+    ] {
+        let line = format!("this session was started in the web app from {quoted} — \"this page\" means that one");
+        let told = told_of(&s, page);
+        assert!(told.lines().any(|said| said == line), "expected {line:?} in {told:?}");
+    }
+}
+
+#[test]
+fn ac128b_a_path_that_could_hide_or_reorder_what_it_says_gives_no_line() {
+    let s = store();
+    let without = told_of(&s, "");
+    for unseen in [
+        '\u{a}', '\u{d}', '\u{9}', '\u{1b}', '\u{7f}', '\u{85}', '\u{9b}', '\u{ad}', '\u{600}', '\u{605}',
+        '\u{61c}', '\u{6dd}', '\u{70f}', '\u{890}', '\u{8e2}', '\u{180e}', '\u{200b}', '\u{200c}',
+        '\u{200e}', '\u{200f}', '\u{2028}', '\u{2029}', '\u{202a}', '\u{202e}', '\u{2060}', '\u{2064}',
+        '\u{2066}', '\u{2069}', '\u{206a}', '\u{206f}', '\u{feff}', '\u{fff9}', '\u{fffb}', '\u{110bd}',
+        '\u{110cd}', '\u{13430}', '\u{1bca0}', '\u{1bca3}', '\u{1d173}', '\u{1d17a}', '\u{e0001}',
+        '\u{e0020}', '\u{e007f}',
+    ] {
+        assert_eq!(told_of(&s, &format!("raw/a{unseen}b.md")), without, "{unseen:?}");
+    }
+}

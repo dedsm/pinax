@@ -64,7 +64,7 @@ async function addressOf({ from, address }: Shown, token: string, size: Size) {
   return typeof started === 'string' ? { failed: NOT_STARTED } : started
 }
 
-export function join(shown: Shown, size: Size, drawn: (bytes: ArrayBuffer) => void): Line {
+export function join(shown: Shown, size: Size, drawn: (bytes: ArrayBuffer) => void, whole: () => void): Line {
   const token = keptToken() ?? ''
   const waiting: Parameters<Line['say']>[0][] = []
   let line: Line | null = null
@@ -77,7 +77,11 @@ export function join(shown: Shown, size: Size, drawn: (bytes: ArrayBuffer) => vo
       token,
       started.session,
       size,
-      (said) => (typeof said === 'string' ? about(shown.id, { why: said }) : drawn(said)),
+      (said) => {
+        if (typeof said === 'string') about(shown.id, { why: said })
+        else if (said.byteLength) drawn(said)
+        else whole()
+      },
       () => about(shown.id, { over: true }),
     )
     waiting.splice(0).forEach(opened.say)

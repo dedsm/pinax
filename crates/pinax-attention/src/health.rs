@@ -1,6 +1,8 @@
 use std::path::Path;
 
+use pinax_kernel::py;
 use pinax_kernel::relpath::RelPath;
+use unicode_general_category::{GeneralCategory, get_general_category};
 
 use crate::token::{Class, Token};
 
@@ -39,9 +41,16 @@ pub fn store_lines(is_default: bool, resolved: &Path) -> Vec<String> {
     if is_default { Vec::new() } else { vec![format!("store: {}", resolved.display())] }
 }
 
+const JOINER: char = '\u{200d}';
+
+fn misleads(c: char) -> bool {
+    use GeneralCategory::{Control, Format, LineSeparator, ParagraphSeparator};
+    c != JOINER && matches!(get_general_category(c), Control | Format | LineSeparator | ParagraphSeparator)
+}
+
 pub fn started_from(page: &str) -> Option<String> {
-    let path = RelPath::new(page).ok().filter(|path| path.as_str() == page && !page.contains(char::is_control))?;
-    Some(format!("this session was started in the web app from {path} — \"this page\" means that one"))
+    RelPath::new(page).ok().filter(|path| path.as_str() == page && !page.contains(misleads))?;
+    Some(format!("this session was started in the web app from {} — \"this page\" means that one", py::repr(page)))
 }
 
 #[cfg(test)]
@@ -76,9 +85,11 @@ mod tests {
 
     #[test]
     fn the_page_a_session_was_started_from_is_named_when_it_is_a_path_of_the_store() {
-        let said = "this session was started in the web app from raw/a & b.md — \"this page\" means that one";
+        let said = "this session was started in the web app from 'raw/a & b.md' — \"this page\" means that one";
         assert_eq!(started_from("raw/a & b.md").as_deref(), Some(said));
-        for none in ["", "/x.md", "../x.md", "./x.md", "a//b.md", "x.md\ny", "x\u{1b}[2J.md"] {
+        for none in
+            ["", "/x.md", "../x.md", "./x.md", "a//b.md", "x.md\ny", "x\u{1b}[2J.md", "x\u{202e}.md", "x\u{2028}.md"]
+        {
             assert_eq!(started_from(none), None, "{none:?}");
         }
     }

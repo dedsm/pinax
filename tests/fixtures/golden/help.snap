@@ -354,7 +354,7 @@ Serve the day and its pages to this machine's browser: prints the address to ope
 Usage: pinax web [OPTIONS]
 
 Options:
-      --port <N>  The port to serve at, from 1 to 65535 (default: a free one)
+      --port <N>  The port to serve at, from 1 to 65535 (default: a free one each run). On a computer other people use too, keep the default: one of them can serve a fixed port first and leave a page in your browser that takes the next run's key
   -h, --help      Print help
 
 === health ===

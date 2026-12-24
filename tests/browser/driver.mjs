@@ -116,6 +116,33 @@ const ops = {
   press: ({ key }) => page.keyboard.press(key).then(() => null),
   click: ({ text }) => page.getByText(text, { exact: true }).filter({ visible: true }).click().then(() => null),
   keys: ({ text }) => page.keyboard.type(text).then(() => null),
+  async paste({ text, key }) {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    const held = await page.evaluate(async (put) => {
+      await navigator.clipboard.writeText(put)
+      return navigator.clipboard.readText()
+    }, text)
+    await page.keyboard.press(key)
+    return held === text
+  },
+  // In the turn that puts the screen on the page, so before any byte of the session can have reached it.
+  pasteAtOnce: ({ click, text }) =>
+    page.getByText(click, { exact: true }).evaluate(async (opens, put) => {
+      const screen = () => document.querySelector('[aria-label="Agent sessions"] textarea')
+      const there = new Promise((resolve) => {
+        const watch = new MutationObserver(() => {
+          if (!screen()) return
+          watch.disconnect()
+          const clipboardData = new DataTransfer()
+          clipboardData.setData('text/plain', put)
+          screen().dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+          resolve(true)
+        })
+        watch.observe(document.body, { childList: true, subtree: true })
+      })
+      opens.click()
+      return there
+    }, text),
   resize: ({ width, height }) => page.setViewportSize({ width, height }).then(() => null),
   // Asked again and again from outside: the app's content policy lets no script of the page's own evaluate a text.
   async until({ js }) {

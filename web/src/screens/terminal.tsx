@@ -42,6 +42,9 @@ function sizeIn(place: HTMLElement, font: string) {
   return cols > 1 && rows > 0 ? { cols, rows } : null
 }
 
+// D-042
+const asPasted = (text: string) => text.replace(/\r\n?|\n/g, '\r').replace(/(?![\t\r])\p{Cc}/gu, '')
+
 function drawnIn(place: HTMLElement, shown: Shown) {
   const { fontFamily, fontSize } = getComputedStyle(place)
   const terminal = new Terminal({
@@ -54,14 +57,33 @@ function drawnIn(place: HTMLElement, shown: Shown) {
     const size = sizeIn(place, `${terminal.options.fontSize}px ${fontFamily}`)
     if (size) terminal.resize(size.cols, size.rows)
   }
+  let untilWhole: (() => void)[] | null = []
+  const inTurn = (act: () => void) => (untilWhole?.length ? untilWhole.push(act) : act())
+  const whole = () => {
+    const kept = untilWhole ?? []
+    untilWhole = null
+    kept.forEach((act) => act())
+  }
+  const pasted = (event: ClipboardEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const text = asPasted(event.clipboardData?.getData('text/plain') ?? '')
+    const paste = () => terminal.paste(text)
+    if (untilWhole) untilWhole.push(paste)
+    else paste()
+  }
+  place.addEventListener('paste', pasted, { capture: true })
   terminal.open(place)
   fit()
-  const line = join(shown, terminal, (bytes) =>
-    terminal.write(new Uint8Array(bytes), () => line.say(`took ${bytes.byteLength}`)),
+  const line = join(
+    shown,
+    terminal,
+    (bytes) => terminal.write(new Uint8Array(bytes), () => line.say(`took ${bytes.byteLength}`)),
+    () => terminal.write('', whole),
   )
   const typed = new TextEncoder()
-  terminal.onData((text) => line.say(typed.encode(text)))
-  terminal.onBinary((bytes) => line.say(Uint8Array.from(bytes, (byte) => byte.charCodeAt(0))))
+  terminal.onData((text) => inTurn(() => line.say(typed.encode(text))))
+  terminal.onBinary((bytes) => inTurn(() => line.say(Uint8Array.from(bytes, (byte) => byte.charCodeAt(0)))))
   terminal.onResize(({ cols, rows }) => line.say(`size ${cols} ${rows}`))
   const sized = new ResizeObserver(fit)
   sized.observe(place)
@@ -73,6 +95,7 @@ function drawnIn(place: HTMLElement, shown: Shown) {
   terminal.focus()
   return () => {
     dark.removeEventListener('change', themed)
+    place.removeEventListener('paste', pasted, { capture: true })
     sized.disconnect()
     line.end()
     terminal.dispose()
