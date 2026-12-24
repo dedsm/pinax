@@ -512,3 +512,117 @@ A page that is slow, gone, locked or no longer followed is told apart from an em
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Command line (composition root)
 - **Commands**: `pinax web`
+
+### ST143: The plan changes where it is read, and every change can be undone
+
+A date, a status and what is in focus are changed by clicking them, on a page or in a row's menu. It is the first time the app writes: each change is one commit of that change alone, whatever else is being written, and `Undo` takes back
+that change alone. It adds no rule of its own: what may be written, and what the page becomes, is what `pinax set` and `pinax unset` say.
+
+- **AC143a** `test`: on an open project, initiative or goal the status under the title is a menu of `Active`, `Blocked` and `Not started`, and the date a button (`Give it a date` with none); on a project or an initiative, focus is one too, `Put in focus` or `In focus`. A row of these on Today and in the lists has a menu, shown on hover or focus, its place always
+  kept: `Move the date…` or `Give it a date…`, `Put in focus` or `Take out of focus` (none on a goal), `It is blocked` or `Not blocked any more`. The date's dialog offers a week later, two weeks later and the end of
+  the next month (from the date it has, or today when that has passed or there is none), and any other day; an empty one takes the date away. `Not started` writes `planned`, `Not blocked any more` and `Active` write `active`. Example: an `idea` reads as `Not started` already, so choosing that writes nothing.
+- **AC143b** `test`: a change writes the fields `pinax set` or `pinax unset` writes for it, `updated` and `started` among them, and commits them at once under the message `pinax commit` generates, through the gate, whose refusals hold. A change to what the page says already writes nothing and says nothing.
+- **AC143c** `test`: the commit holds that change and the generated files alone. When the page holds edits nobody committed, they are not in the commit and stay in the file as they were, and so do every other file's; what another session has staged is not in it either, and stays staged. Example: an agent has rewritten a page's `Current state` and not committed; the date is moved in the app; the commit's
+  differences in that page are `due` and `updated`, and `git diff` still shows the agent's text and nothing else. The fact that is changed is the one exception: with `due` 1 January committed, 15 January written by an agent and not committed, and so on the screen, moving it to 29 January leaves 29 January in both. When another session has staged that very page, nothing is written, since its commit would take the
+  change back: the app says that a session is about to save this page. A page never committed is not changed either: the app says so, and the command that saves it.
+- **AC143d** `test`: a change is made against what the screen shows. When that fact holds something else by then, nothing is written and the app says what it holds now; a change of anything else on the page refuses nothing.
+- **AC143e** `test`: each change answers at the foot of the window with a green line that names it (`Moved to 29 January`, `“Route planner” is now blocked`) and has `Undo`; Ctrl+Z is the same, but while something is typed or a session has the keys. The line leaves by its cross, the next change, or the second page opened after it, and says what it says to a screen reader.
+- **AC143f** `test`: `Undo` is a second commit, by the same rules, that puts back what the change replaced and nothing else: in the commit what was committed, in the file what the file had (in the example of AC143c, 1 January and 15 January), `updated` too. What anyone wrote since, on that page or elsewhere, stays. When one of those fields was changed since, it writes nothing and says so; `updated` alone never refuses it, and stays
+  when it was changed since. It takes back only a change this run of `pinax web` made, once. The approved flow refuses when anything on the page changed since; this holds instead, since an agent writing on the page would otherwise take the person's `Undo` away.
+- **AC143g** `test`: when nothing can be written (the gate refuses, the gate is not installed, another program holds git's index, the store was locked meanwhile, the page is gone or not valid), HEAD, the index and every file are as they were, and the app says in a red line what stopped it and what to do, in the words of the command line where it has them. One not answered
+  within 300 ms shows that it is on its way, no sooner, and a second click makes no second change.
+- **AC143h** `test`: a change needs the token and the app's own origin as every request does, and names one of these changes and a page: no request writes any other field, any other kind of page, a file that is no page, or a path outside the store. A sensitive page is none of these.
+- **AC143i** `test`: the screen shows the change at once, its groups and the side bar included, and does not mark it `Changed just now`; another window of the app does.
+- **AC143j** `doc`: a decision record says how the app writes, which D-043 does not: why a change is applied to the committed page and to the file apart, why undoing is a new commit and not git's revert, and which context owns it. The glossary's Web entry has the changes, their refusals and `Undo`.
+- **AC143k** `test`: keyboard alone, light and dark, no WCAG 2 A or AA violation, the menus and the dialog open included.
+
+`Done`, `Set aside` and the next step come with ST144. There is no question before a change. No picture shows the red line: it stands where the green one does, in the same shape.
+
+- **Design**: day-menu-light-wide.png, date-dialog-light-wide.png, day-step-done-light-wide.png, project-light-wide.png, project-dark-wide.png, project-light-narrow.png, approved 2026-12-24
+- **Size**: M: one mechanism, a change with its undo, proved with the three facts that need nothing but `pinax set`.
+- **Risk**: high: it writes and commits in a store other programs are writing in, on a request from a browser.
+- **Status**: open
+- **Depends on**: ST137, ST138
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Commits; git adapter; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST144: A step is finished, and what comes next is written
+
+What was done leaves the day in one gesture that also says what comes next, and goes into the page's history. Three outcomes are built together: finishing a step, finishing or setting aside the whole of it, and opening
+it again; each is one choice in the same menus, writes one status or one step with one line of the log, and would pay alone for that line and its undo. It works by ST143's rules: one commit of the change alone, refused when the fact it changes is no longer what the screen shows, and undone whole.
+
+- **AC144a** `test`: the band of an open project, initiative or goal has `Step done`, or `Set the next step` when it has none, and a row's menu `Step done, what next…` or `Set the next step…`. Either opens one dialog: the step that was done, struck through, and one line for what comes next; Enter saves. Left empty after a step that was done, the page has no next step; empty with none before, it cannot be saved.
+- **AC144b** `test`: a step that was done and what comes next are one commit: `next` as `pinax set` or `pinax unset` writes it, and the entry `- <today> — [[<page>]]: done: <the step>` in log.md, as `pinax commit --log` puts it, so entries nobody committed stay out of it. The page's `History` has it. Setting a first step writes no entry. A line of the page's text that starts `**Next:**` and says what the field said, as
+  the template asks, changes with it, and is left with nothing after it when there is no next step; one that says something else stays as it is. When another session has staged log.md, nothing is written, as for the page in AC143c.
+- **AC144c** `test`: the dialog has `That was all of it: finish`, the row's menu `All of it is done`, and the status menu `Done`: the page becomes what `pinax done` makes it and leaves Today and the side bar's tree. From the menus the entry is `- <today> — [[<page>]]: finished` and the next step stays as it is; from the dialog the step was done, so it is one entry, `- <today> — [[<page>]]: finished, the last step: <the step>`,
+  and the page has no next step. What is written in the dialog's field is not kept then.
+- **AC144d** `test`: the status menu has `Set aside`, and so has the row's menu on active work Pinax calls quiet: status `archived`, with the entry `- <today> — [[<page>]]: set aside`; the file stays where it is. On a finished page and on one set aside, the status menu has the three open states, written as in AC143a, and choosing one opens it again, with `finished` taken away and
+  no entry.
+- **AC144e** `test`: `Undo` takes back the fields and the log entry of one change together, and is refused, nothing written, when the entry is no longer in log.md as it was written. Undoing leaves no entry of its own.
+- **AC144f** `test`: the green line says `Step done, the next one is set`, `Step done`, `The next step is set`, `“<title>” is done`, `“<title>” is set aside` or `“<title>” is open again`. Keyboard alone, light and dark, no WCAG 2 A or AA violation, the dialog open included.
+
+- **Design**: day-menu-light-wide.png, step-dialog-light-wide.png, day-step-done-light-wide.png, project-light-wide.png, goal-light-wide.png, approved 2026-12-24
+- **Size**: M: a declared bundle of three outcomes through ST143's one way of writing, bound by the one new thing they share, a log entry written and taken back with the change.
+- **Risk**: high: it writes the log every session writes to, and closes work.
+- **Status**: open
+- **Depends on**: ST143
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_change.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Capture; Commits; git adapter; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST145: A promise is settled where it is read
+
+What the person owes, and what others owe them, turns red and stays so until someone types a command. One click now settles it, by what `pinax task done` does, and `Undo` brings it back by what `pinax task reopen` does.
+
+- **AC145a** `test`: on Today and in a person's `Between you`, each task has a button at its row's end, always shown: `Sent` for what the person owes, `Got it` for what they are owed, `Done` for one that is neither; on Today it is a tick with that name and the task's text for a screen reader. It finishes the task, the row leaves, and the counts and the sentence above follow at once.
+- **AC145b** `test`: the green line of ST143 says `Sent: <text>`, `Got it: <text>` or `Done: <text>`, with `Undo`, which makes the task what it was, every other change to it kept, and puts the row back. It undoes only what this run of `pinax web` finished, once. Nothing is written in the store and no commit is made there.
+- **AC145c** `test`: a task finished or changed elsewhere meanwhile, a task program that is off, absent, too slow or that changed another task in its place, and an `Undo` that can no longer be done each change nothing and say why in the red line, in the words `pinax task` has; when it was finished already the row leaves. A second click makes no second change.
+- **AC145d** `test`: a request names one task by its permanent id and finishes it, or undoes that; it needs the token and the app's origin, and no request adds, changes or starts a task, or sends the tasks anywhere.
+- **AC145e** `test`: keyboard alone, focus going to the next row when one leaves; light and dark, no WCAG 2 A or AA violation.
+
+A meeting's page has the same buttons when it can be held in the app, in a later story.
+
+- **Design**: day-light-wide.png, day-dark-wide.png, day-step-done-light-wide.png, person-light-wide.png, approved 2026-12-24
+- **Size**: S: one gesture over what `pinax task` does, in the two places that show tasks.
+- **Risk**: medium: it changes the person's tasks, outside the store, on a request from a browser, each change one that is undone.
+- **Status**: open
+- **Depends on**: ST139, ST143
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/web_person.rs` passes, then `scripts/dev check`
+- **Contexts**: Promises; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST146: What changed since you last looked
+
+Agents write in the store while nobody looks, and writing nobody has seen is not trusted. The app knows, for each page, which version was last seen on this computer, lists the pages that differ, and marks on the page what is new. It replaces, on a page, `Mark as read` and the
+words `Changed just now` and `Removed just now` of the glossary's Web entry; on Today they stay.
+
+- **AC146a** `test`: a page is seen when, after it was open, another screen is opened in the same window: the version last shown is then the one seen. Closing the window or losing the store leaves it unseen. Opening it from anywhere counts, the open page included when it changes while it is read. On the first run every page counts as seen as it is.
+- **AC146b** `test`: a page is new when it is not as it was seen: a section, a field but `updated`, or a line of the log that names it. What the activity clock takes for no change (a link rewritten, a reflow, a generated region, a mechanical commit's other edits) is none, nor is committing what was already read. A page made since is new, one removed is not listed. Uncommitted edits count.
+- **AC146c** `test`: the side bar has `What changed` under `Today`, with the number of pages that are new, and nothing beside it at none. Its screen has `Not seen yet`, the latest first: the page's icon and title, up to three lines of what is new, then `and <n> more`, and when (`today, 07:55`, `yesterday, 18:20`, a date; `not committed yet`). The lines name the section or the
+  fact: `Current state was rewritten`, `Risks was added`, `Tracker was removed`, `2 were added to Open questions`, `The date moved to 29 January`, `Now blocked`, `History has a new line: <the line>`, `A new page`.
+- **AC146d** `test`: a review or an evidence page is listed as `A review` or `Evidence`, with the names of the sections of Pinax's own template that changed and nothing else: no title, no person, no word of its text. Only one's own review says `Your review`.
+- **AC146e** `test`: `Already seen`, folded, has the pages last worked on in the last fourteen days that are not new, by the activity clock, the latest first, each with its date; reviews and evidence are not in it. `Mark all as seen` makes every page seen as it is now.
+- **AC146f** `test`: an open page marks what is new against the version last seen, as it marks what changes while it is open: `Changed`, `Just added` or `Removed`, the new sentences on a coloured ground, `What it said before` opening in place; a line of the history says `New`. The marks stay until the page is left. A blue line at the foot says `Changed since you last looked: <sections>`, with `Show me`, which goes to the first,
+  and a cross, which hides the line alone.
+- **AC146g** `test`: a change made in the app is never new on a page that had nothing new; on one that had, the page stays new until it is read.
+- **AC146h** `test`: what was seen is kept for each store on this machine, under the store's git directory beside the activity clock's file, never committed: page paths, commit ids and digests, never a word of a page, a title or a name. Two windows, two runs and an interruption leave it whole; one that cannot be read, or a commit it names that is gone, makes the pages it spoke of count as seen as they are, and the
+  screen says so once. No command but `pinax web` writes it.
+- **AC146i** `test`: in a store of 300 pages with 40 new, the first screen's request takes no longer than half as much again as with none, by the count of git processes run and of files read, which the test counts.
+- **AC146j** `doc`: a decision record says which context owns what was seen, why it is a version and never a text, and why the app does not say who wrote a change; the declaration and the glossary (the file, the side bar, the marks) follow.
+- **AC146k** `test`: keyboard alone, light and dark, wide and at 760 px, no WCAG 2 A or AA violation.
+
+Where the pictures differ, this holds: no row says who made a change (`By an agent session`), since no commit says it, and `Already seen` says when and not what.
+
+- **Design**: changed-light-wide.png, project-changed-light-wide.png, project-changed-dark-wide.png, project-changed-light-narrow.png, approved 2026-12-24
+- **Size**: M: one fact, what was seen, with the list and the marks that read it; neither says anything without it.
+- **Risk**: high: it gathers what is new from every page, the sensitive ones too, and adds a fact to the declaration.
+- **Status**: open
+- **Depends on**: ST138, ST140, ST143
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/web_live.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
+- **Contexts**: Activity; Views; Web; git adapter; Command line (composition root)
+- **Commands**: `pinax web`
