@@ -2663,3 +2663,51 @@ Expectations: about $1.40 less on an M story at medium risk, $0.90 on an S and $
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST127: Loop XLIX: a screen is designed before it is built, and looked at before it lands
+
+A change of what the web app shows is held to a design, as a change of behaviour is held to its tests. Decided on
+2026-12-24: every reviewer read code and none looked at the screen, so the day and the page landed correct, accessible and plain.
+A story that changes a screen starts from pictures a person approved, its build draws the screens it made, and a
+design reviewer looks at them before it can land. A story that changes no screen pays nothing for it. The design guide,
+`docs/design/web-app/guide.md`, and the first approved pictures land in a change to the specs of their own, before this story starts.
+
+- **AC127a** `test`: a story has a field `Design`, needed when its Contexts name `Web`: `<picture>, <picture>, approved <date>`, each a
+  picture under `docs/design/web-app/`, or `none: <reason>` for a change no eye would notice. The epic reader names as a problem
+  an open story whose Contexts name `Web` with no such field, a picture that is not there, no approval, a date that is
+  none, or a `none` with no reason. Any other story may have the field and needs none. The brief names each picture and
+  the guide for the builder to look at before it writes code.
+- **AC127b** `test`: one command of `scripts/dev` draws the app's screens from the built binary over invented stores, into a folder it
+  is given, a picture for each state the screens declare, light and dark, 1440 and 760 pixels wide, in the sandbox, and
+  lists them. The same code gives the same list, and a screen that declares no state fails it by name. The full check
+  draws one screen to prove the command, never all of them.
+- **AC127c** `test`: a reviewer `design` is due on a change that touches what the browser draws (the web app's source but its
+  generated types) or the words it is given, Views' for the day and a page included, and on no other. `review run` draws the
+  screens first, at the change and at its base, and briefs it with both, the guide, the story's criteria and its approved
+  pictures, or says there are none, when the base's are what it judges against. A drawing that fails is a failed review
+  run with its reason, never a review skipped. It starts beside the general reviewer.
+- **AC127d** `test`: its findings are recorded, answered, fixed and counted as every reviewer's, each naming the picture it is
+  seen in; a high or medium one is open until a commit fixes it or a reason answers it, and after a fix that changes
+  what is drawn the screens are drawn again for the reviewer of the fixes. Its cost is a role of its own in the report and the tally.
+- **AC127e** `test`: the pictures stay in the build's own records on the machine; the report published keeps their names and how many, never
+  an image, and the check of what a record may hold passes.
+- **AC127f** `doc`: the design reviewer judges by the guide's checklist, which its brief points at and never copies. A decision record
+  says why a screen is judged by looking at it and what was not taken (a comparison of pixels with a stored picture, which
+  refuses every wanted change and passes an ugly one). The epic format and its template hold the field, the loop's README
+  the reviewer and when it is due, AGENTS.md the command.
+- **AC127g** `check`: the design reviewer, run by the loop as this story leaves it on the busy day and a project's page as commit 9e632a4
+  draws them, names both of these: on the day, `Not in the list:` and its counts as a line of plain text; on the page, ten
+  fields listed raw before the page's text. If it misses one, the guide or the brief is corrected and it is run again; the build's
+  report says how many runs it took.
+
+Expectations: one more reviewer, about the general one's cost, on a story that changes a screen and nothing on any other;
+fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and was one).
+
+- **Size**: M: a field, a command and a reviewer. The field could ship alone, but it is a few lines beside the reviewer that reads
+  the pictures it names, and a build of its own would cost more than it.
+- **Risk**: medium: it adds a reviewer and a field to the loop's own scripts, and lets no change land that could not before.
+- **Status**: open
+- **Depends on**: ST122, ST123
+- **Open decisions**: the first approved pictures and the guide, which a person approves before this story starts
+- **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs && scripts/dev check`
+- **Contexts**: Build and verification
