@@ -67,6 +67,7 @@ pub fn auto_unlock(
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::time::Duration;
 
     use pinax_kernel::refusal::RefusalCode;
     use pinax_kernel::relpath::RelPath;
@@ -75,6 +76,9 @@ mod tests {
     use super::*;
     use crate::ports::{Checkout, MemoryGitCrypt, MemoryKeyring, MemoryRepo};
     use crate::state::{Cause, Locked};
+    use crate::unlock::UNLOCK_WAIT;
+
+    const PAST_THE_BOUND: Duration = Duration::from_secs(121);
 
     #[test]
     fn a_terminal_or_a_display_not_over_ssh_can_ask() {
@@ -140,14 +144,14 @@ mod tests {
 
     #[test]
     fn a_command_that_waited_for_another_unlock_never_asks_again() {
-        let (state, notes) = run(&MemoryGitCrypt { held: Some(true) });
+        let (state, notes) = run(&MemoryGitCrypt { held: Some(UNLOCK_WAIT) });
         assert!(state.is_ok_and(|s| s.needs_key()));
         assert_eq!(
             notes,
             "pinax: another command is unlocking the store: waiting for it\npinax: the other command's unlock did not \
              finish\n"
         );
-        let (state, _) = run(&MemoryGitCrypt { held: Some(false) });
+        let (state, _) = run(&MemoryGitCrypt { held: Some(PAST_THE_BOUND) });
         let refused = state.expect_err("refused");
         assert_eq!(refused.code(), RefusalCode::UnlockInProgress);
         assert_eq!(
@@ -161,7 +165,7 @@ mod tests {
     fn a_command_waits_out_an_unlock_past_its_key_but_not_one_still_asking_for_it() {
         let (repo, files) = locked_store();
         let revisions = MemoryRevisions::without_head();
-        let gitcrypt = MemoryGitCrypt { held: Some(false) };
+        let gitcrypt = MemoryGitCrypt { held: Some(PAST_THE_BOUND) };
         let unlock = Unlock {
             store: Path::new("/store"),
             repo: &repo,
@@ -171,12 +175,13 @@ mod tests {
             gitcrypt: &gitcrypt,
             keyring: &MemoryKeyring::default(),
         };
-        let mut notes = Vec::new();
-        assert!(unlock.await_in_progress(&mut notes).is_ok(), "still asking for the key: no wait");
-        assert!(notes.is_empty());
+        assert!(unlock.in_progress().is_none(), "still asking for the key: no wait");
         let repo = MemoryRepo::new(Checkout::Repository { has_key: true });
         let unlock = Unlock { repo: &repo, ..unlock };
-        let refused = unlock.await_in_progress(&mut notes).expect_err("waited past the bound");
+        let mut notes = Vec::new();
+        let another = unlock.in_progress().expect("past its key");
+        another.say(&mut notes);
+        let refused = another.wait().expect_err("waited past the bound");
         assert_eq!(refused.code(), RefusalCode::UnlockInProgress);
         assert_eq!(
             refused.message(),
@@ -186,5 +191,10 @@ mod tests {
             String::from_utf8(notes).expect("text"),
             "pinax: another command is unlocking the store: waiting for it to finish\n"
         );
+        let within = MemoryGitCrypt { held: Some(UNLOCK_WAIT) };
+        let unlock = Unlock { gitcrypt: &within, ..unlock };
+        assert_eq!(unlock.in_progress().expect("past its key").wait(), Ok(()));
+        let free = MemoryGitCrypt::default();
+        assert!(Unlock { gitcrypt: &free, ..unlock }.in_progress().is_none());
     }
 }

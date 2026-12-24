@@ -83,6 +83,10 @@ The declaration gains each context, port and read in the story that first needs 
     sessions goes one way, as the changes do (13), and is a stream because hc tells of a change only on a connection that is
     subscribed: one subscription lives as long as the page, and none is missed. A held request would subscribe again
     each time, and lose what changed between two of them. The list itself is asked for again at each notice either way (D-042).
+15. A screen asked for while another command is unlocking the store is answered at once, saying so, since requests are
+    answered one at a time and a wait there holds back the app's own files. The browser then asks for the unlock's end,
+    a second request the server holds, waited for on a thread of its own, up to the bound a command waits. The changes
+    (13) cannot tell it: an unlock that ends changes no byte of the store, and a store that is not watched has none.
 
 ## Rejected
 

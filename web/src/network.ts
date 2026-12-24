@@ -54,6 +54,8 @@ export const theChanges = (token: string) => ask<Answers['changes']>('GET', '/ap
 export const theChangesSince = (token: string, heard: number) =>
   ask<Answers['changes'] | null>('GET', `/api/changes?since=${heard}`, token)
 
+export const theUnlock = (token: string) => ask<Answers['screen'] | null>('GET', '/api/unlocked', token)
+
 export interface Size {
   cols: number
   rows: number

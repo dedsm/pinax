@@ -6,6 +6,10 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 
 const SECRET: &str = "Move the archive to Lisbon";
 
+const WAITING: &str = "another command is unlocking the store: waiting for it to finish";
+
+const UNLOCKING: &str = "Another command is unlocking the store. This page opens when it is done.";
+
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
@@ -257,6 +261,19 @@ fn locked_with_a_page() -> (Sandbox, String) {
     (s, key)
 }
 
+fn installs(s: &Sandbox, key: &str) {
+    let installed = s.installed_key(&s.store());
+    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("the key's directory");
+    std::fs::copy(key, &installed).expect("the key installed");
+}
+
+fn decrypts(s: &Sandbox, files: &[&str]) {
+    for rel in files {
+        let plain = std::fs::read_to_string(s.root().join("origin").join(rel)).expect("the origin's text");
+        s.write(rel, &plain);
+    }
+}
+
 #[test]
 fn ac120d_a_locked_store_says_so_with_its_remedy_and_the_page_follows_the_unlock() {
     let (s, key) = locked_with_a_page();
@@ -301,23 +318,18 @@ fn ac120d_a_load_waits_for_an_unlock_still_decrypting_and_an_interrupt_for_neith
     let mut client = s.client();
     client.open(web.address());
     client.shows("locked");
-    let installed = s.installed_key(&s.store());
-    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("the key's directory");
-    std::fs::copy(&key, &installed).expect("the key installed");
+    installs(&s, &key);
     let lock = s.hold_unlock_lock(&s.store());
     client.reload();
-    web.notes("another command is unlocking the store: waiting for it to finish");
+    web.notes(WAITING);
     s.filter_at(&s.store());
-    for rel in ["projects/archive-move.md", "projects/p.md", ".pinax-version"] {
-        let plain = std::fs::read_to_string(s.root().join("origin").join(rel)).expect("the origin's text");
-        s.write(rel, &plain);
-    }
+    decrypts(&s, &["projects/archive-move.md", "projects/p.md", ".pinax-version"]);
     drop(lock);
     client.shows(SECRET);
     s.git(&["config", "--local", "--unset", "filter.git-crypt.smudge"]).ok();
     let _lock = s.hold_unlock_lock(&s.store());
     client.reload();
-    web.notes("another command is unlocking the store: waiting for it to finish");
+    web.notes(WAITING);
     web.interrupt().ok();
 }
 
@@ -349,4 +361,150 @@ fn ac120a_the_default_store_under_a_fixed_clock_is_refused_before_anything_is_se
     let run = s.pinax(&["--store", s.default_store().to_str().expect("UTF-8"), "web"]).code(1);
     assert_eq!(run.stdout, "");
     assert!(run.said().concat().contains("refusing `web` on the default store"), "{}", run.stderr);
+}
+
+fn unlocked_with_a_page() -> Sandbox {
+    let (s, key) = locked_with_a_page();
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    s
+}
+
+fn changes(s: &Sandbox, next: &str) {
+    s.write("projects/archive-move.md", &project(SECRET, &[("due", "2026-12-05"), ("next", next)]));
+}
+
+#[track_caller]
+fn heard_nothing_of_the_store(client: &mut Client) {
+    let heard = client.traffic();
+    assert!(!heard.iter().any(|h| h.body.contains(SECRET)), "{heard:?}");
+}
+
+#[track_caller]
+fn waits(client: &mut Client) {
+    client.shows(UNLOCKING);
+    let text = client.text();
+    assert!(text.contains("Locked store"), "{text}");
+    for never in ["pinax ", "--unlock", SECRET] {
+        assert!(!text.contains(never), "expected no {never:?} in:\n{text}");
+    }
+}
+
+#[test]
+fn ac133a_while_a_screen_waits_for_an_unlock_the_app_opens_in_that_browser_and_in_another() {
+    let s = unlocked_with_a_page();
+    let (mut web, unspent) = (s.serve(&[]), s.serve(&[]));
+    let mut client = opened(&s, &web);
+    let _lock = s.hold_unlock_lock(&s.store());
+    changes(&s, "Call the harbour");
+    web.notes(WAITING);
+    let app = client.request("GET", web.origin(), &[]).map(|said| said.status);
+    assert_eq!(app, Ok(200), "the app is answered while a screen waits");
+    waits(&mut client);
+    client.reload();
+    waits(&mut client);
+    let loaded = client.traffic();
+    let files: Vec<&Heard> = loaded.iter().filter(|h| !h.url.contains("/api/")).collect();
+    assert!(files.len() > 1, "expected the app's files: {files:?}");
+    let mut another = s.client();
+    another.open(web.address());
+    another.shows("already used");
+    for file in files {
+        let said = another.request(&file.method, &file.url, &[]).expect("an answer");
+        assert_eq!((said.status, &said.body), (200, &file.body), "{}", file.url);
+    }
+    another.open(unspent.address());
+    waits(&mut another);
+    waits(&mut client);
+}
+
+#[test]
+fn ac133a_a_request_without_the_token_is_refused_while_a_screen_waits_as_it_is_at_any_time() {
+    let s = unlocked_with_a_page();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    let lock = s.hold_unlock_lock(&s.store());
+    changes(&s, "Call the harbour");
+    waits(&mut client);
+    drop(lock);
+    client.shows("Call the harbour");
+    let asked = client.traffic();
+    let asked: Vec<&Heard> = asked.iter().filter(|h| h.sent.iter().any(|(name, _)| name == "authorization")).collect();
+    assert!(!asked.is_empty(), "expected requests that carry the token");
+    let _lock = s.hold_unlock_lock(&s.store());
+    changes(&s, "Call the bank");
+    waits(&mut client);
+    let host = format!("127.0.0.1:{}", web.port());
+    for asked in asked {
+        refused(&mut client, asked, &with(&[], "host", &host));
+        refused(&mut client, asked, &with(&sent(asked), "origin", "http://evil.example"));
+    }
+}
+
+#[test]
+fn ac133b_an_unlock_that_ends_with_the_store_still_locked_leaves_todays_locked_page() {
+    let (s, key) = locked_with_a_page();
+    installs(&s, &key);
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("pinax encrypt");
+    let before = client.text();
+    let lock = s.hold_unlock_lock(&s.store());
+    client.reload();
+    waits(&mut client);
+    client.eval("globalThis.neverReloaded = true");
+    drop(lock);
+    client.gone(UNLOCKING);
+    closed(&mut client, "Locked store", &remedy(&s), "This page opens");
+    assert_eq!(client.text(), before, "the locked page as it was, its message and its command");
+    assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
+}
+
+#[test]
+fn ac133c_a_browser_closed_while_it_waits_holds_back_no_other_and_an_interrupt_ends_the_run() {
+    let s = unlocked_with_a_page();
+    let web = s.serve(&[]);
+    let mut closed = opened(&s, &web);
+    let mut client = s.client();
+    client.open_let_in_as(&mut closed, web.origin());
+    client.shows(SECRET);
+    let lock = s.hold_unlock_lock(&s.store());
+    changes(&s, "Call the harbour");
+    waits(&mut closed);
+    waits(&mut client);
+    drop(closed);
+    drop(lock);
+    client.shows("Call the harbour");
+    let _lock = s.hold_unlock_lock(&s.store());
+    changes(&s, "Call the bank");
+    waits(&mut client);
+    web.interrupt().ok();
+}
+
+#[test]
+fn ac133c_a_store_half_unlocked_is_never_shown_and_an_unlock_still_asking_for_its_key_is_not_waited_for() {
+    let (s, key) = locked_with_a_page();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("pinax encrypt");
+    let lock = s.hold_unlock_lock(&s.store());
+    client.reload();
+    closed(&mut client, "Locked store", &remedy(&s), UNLOCKING);
+    installs(&s, &key);
+    s.filter_at(&s.store());
+    decrypts(&s, &["projects/archive-move.md"]);
+    waits(&mut client);
+    client.reload();
+    waits(&mut client);
+    heard_nothing_of_the_store(&mut client);
+    client.goto(&format!("{}/projects/archive-move.md", web.origin()));
+    waits(&mut client);
+    heard_nothing_of_the_store(&mut client);
+    decrypts(&s, &["projects/p.md", ".pinax-version"]);
+    client.reload();
+    waits(&mut client);
+    heard_nothing_of_the_store(&mut client);
+    drop(lock);
+    client.shows(SECRET);
 }

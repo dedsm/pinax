@@ -315,6 +315,24 @@ fn an_unlock_waits_for_another_commands_unlock() {
 }
 
 #[test]
+fn a_command_that_waited_reads_what_the_unlock_configured_meanwhile() {
+    let s = Sandbox::new();
+    let key = locked(&s);
+    let installed = s.installed_key(&s.store());
+    std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
+    std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
+    let lock = s.hold_unlock_lock(&s.store());
+    let mut run = s.start(&[], &["q"]);
+    run.until("pinax: another command is unlocking the store: waiting for it to finish");
+    s.filter_at(&s.store());
+    for (rel, text) in [(".pinax-version", "23\n".to_owned()), (PAGE, "# p\n".to_owned()), (Q, q_page())] {
+        s.write(rel, &text);
+    }
+    drop(lock);
+    run.finish().ok();
+}
+
+#[test]
 fn a_command_waits_while_an_unlock_is_still_decrypting() {
     let s = Sandbox::new();
     let key = locked(&s);

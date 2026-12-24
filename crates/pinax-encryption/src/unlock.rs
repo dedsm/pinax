@@ -11,7 +11,7 @@ use pinax_kernel::store::{CRYPT_HEADER, Revisions, StoreFiles, StoreWriter, is_c
 use crate::filters::{quoted, set_filter};
 use crate::fixed::is_plaintext_path;
 use crate::keys::{is_key, key_path, recipient_key, sample};
-use crate::ports::{Entry, GitCrypt, Held, Keyring, RepoProbe};
+use crate::ports::{Entry, GitCrypt, Held, Keyring, LetGo, RepoProbe};
 use crate::state::{CryptState, UNLOCK_COMMAND, crypt_state};
 
 pub const UNLOCK_WAIT: Duration = Duration::from_secs(120);
@@ -49,6 +49,26 @@ pub struct Unlock<'a> {
     pub keyring: &'a dyn Keyring,
 }
 
+pub struct InProgress(LetGo);
+
+impl InProgress {
+    pub fn say(&self, notes: &mut dyn Write) {
+        note(notes, "another command is unlocking the store: waiting for it to finish");
+    }
+
+    pub fn wait(self) -> Result<(), Refusal> {
+        (self.0)(UNLOCK_WAIT).map_err(|_| {
+            Refusal::new(
+                RefusalCode::UnlockInProgress,
+                format!(
+                    "another command is still unlocking this store (waited {} s): let it finish, then run this again",
+                    UNLOCK_WAIT.as_secs()
+                ),
+            )
+        })
+    }
+}
+
 fn locked(message: String) -> Refusal {
     Refusal::new(RefusalCode::StoreLocked, message)
 }
@@ -83,21 +103,9 @@ impl Unlock<'_> {
         })
     }
 
-    pub fn await_in_progress(&self, notes: &mut dyn Write) -> Result<(), Refusal> {
-        let Some(dir) = self.repo.lock_dir() else {
-            return Ok(());
-        };
-        let mut asking = || self.state().needs_key();
-        let mut waiting = || note(notes, "another command is unlocking the store: waiting for it to finish");
-        self.gitcrypt.await_free(&dir, UNLOCK_WAIT, &mut asking, &mut waiting).map_err(|_| {
-            Refusal::new(
-                RefusalCode::UnlockInProgress,
-                format!(
-                    "another command is still unlocking this store (waited {} s): let it finish, then run this again",
-                    UNLOCK_WAIT.as_secs()
-                ),
-            )
-        })
+    pub fn in_progress(&self) -> Option<InProgress> {
+        let let_go = self.gitcrypt.held_elsewhere(&self.repo.lock_dir()?)?;
+        (!self.state().needs_key()).then_some(InProgress(let_go))
     }
 
     pub fn run(

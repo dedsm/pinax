@@ -173,6 +173,14 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn open_let_in_as(&mut self, other: &mut Client, url: &str) {
+        let kept = other.eval("JSON.stringify(sessionStorage)");
+        self.open(url);
+        self.eval(&format!("void Object.assign(sessionStorage, JSON.parse({kept}))"));
+        self.reload();
+    }
+
+    #[track_caller]
     pub fn goto(&mut self, url: &str) {
         self.ask("goto", json!({"url": url}));
     }

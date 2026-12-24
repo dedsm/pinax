@@ -265,9 +265,14 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     };
     if !env.under_git
         && !matches!(command, Command::Init(_) | Command::Clone(_))
-        && let Err(refusal) = cx.unlock().await_in_progress(&mut io::stderr())
+        && let Some(another) = cx.unlock().in_progress()
     {
-        return refused(&refusal);
+        another.say(&mut io::stderr());
+        let ended = another.wait();
+        repo.forget();
+        if let Err(refusal) = ended {
+            return refused(&refusal);
+        }
     }
     if command.commits() && fixed && !repo.fixed_clock_commits() {
         return refused(&fixed_clock_commit());

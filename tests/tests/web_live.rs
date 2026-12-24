@@ -592,6 +592,79 @@ fn ac122e_a_page_still_loading_when_the_store_locks_never_shows_what_it_read() {
     holds_nothing_of_the_store(&mut client);
 }
 
+const UNLOCKING: &str = "Another command is unlocking the store. This page opens when it is done.";
+
+#[test]
+fn ac133b_every_screen_waits_for_the_unlock_and_shows_with_no_reload_when_it_ends() {
+    let (s, _) = unlocked_store();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Renew the lease");
+    client.follow("Renew the lease");
+    client.shows("With the landlord.");
+    client.eval("globalThis.neverReloaded = true");
+    let lock = s.hold_unlock_lock(&s.store());
+    s.write(ROUTE, &route("Opening words.\n"));
+    client.shows(UNLOCKING);
+    client.shows("Locked store");
+    holds_nothing_of_the_store(&mut client);
+    client.back();
+    client.shows(UNLOCKING);
+    holds_nothing_of_the_store(&mut client);
+    drop(lock);
+    client.shows("Renew the lease");
+    client.gone(UNLOCKING);
+    client.follow("Renew the lease");
+    client.shows("With the landlord.");
+    client.back();
+    client.shows("Wednesday 9 December");
+    never_reloaded(&mut client);
+    assert_eq!(client.complaints(), Vec::<String>::new());
+}
+
+const STILL: &str =
+    "another command is still unlocking this store (waited 120 s): let it finish, then run this again";
+
+const PASS_THE_BOUND: &str = "((locked) => {
+    const real = globalThis.fetch;
+    const waiting = new Set();
+    globalThis.fetch = (at, given) => {
+        const answer = real(at, given);
+        if (at.startsWith('/api/changes')) return answer;
+        return new Promise((done, failed) => {
+            const pass = () => done(new Response(JSON.stringify({ locked })));
+            waiting.add(pass);
+            answer.finally(() => waiting.delete(pass)).then(done, failed);
+        });
+    };
+    globalThis.isWaiting = () => waiting.size > 0;
+    globalThis.passTheBound = () => waiting.forEach((pass) => pass());
+})";
+
+#[test]
+fn ac133b_the_browser_told_the_wait_passed_its_bound_shows_the_locked_page_with_that_message() {
+    let (s, _) = unlocked_store();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Renew the lease");
+    client.eval(&format!("({PASS_THE_BOUND})({STILL:?})"));
+    let lock = s.hold_unlock_lock(&s.store());
+    s.write(ROUTE, &route("Opening words.\n"));
+    client.shows(UNLOCKING);
+    client.until("isWaiting()");
+    client.eval("passTheBound()");
+    client.shows(STILL);
+    client.shows("Locked store");
+    client.gone(UNLOCKING);
+    holds_nothing_of_the_store(&mut client);
+    s.write(ROUTE, &route("Closing words.\n"));
+    client.shows(UNLOCKING);
+    drop(lock);
+    client.shows("Renew the lease");
+}
+
 #[test]
 fn ac122b_marks_and_lines_read_in_light_and_dark_at_700_pixels() {
     let s = store();

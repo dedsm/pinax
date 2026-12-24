@@ -30,7 +30,7 @@ use pinax_web::page::{Above, Beside, FieldShown, Linked, Logged, PageScreen, Tit
 use pinax_web::ports::StoreChanges;
 use pinax_web::screen::{Screen, port_taken};
 use pinax_web::session::{Agent, StoreSessions};
-use pinax_web::site::Site;
+use pinax_web::site::{Site, UnlockEnds};
 use pinax_web_server::files::file;
 use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
@@ -58,6 +58,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let mut site = Site {
         door,
         file: &file,
+        unlocking: &|| unlocking(cx),
         day: &|| day(cx),
         page: &|path| page(cx, path),
         read: &|| reading(cx),
@@ -124,18 +125,26 @@ fn titles(pages: &[(RelPath, Page)]) -> Titles {
     }
 }
 
-fn waited<T>(cx: &Context<'_>, shut: impl Fn(Screen) -> T, read: impl FnOnce(&Context<'_>) -> T) -> T {
+fn unlocking(cx: &Context<'_>) -> Option<UnlockEnds> {
+    let repo = cx.git.remembering_nothing();
+    let another =
+        Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx }.unlock().in_progress()?;
+    another.say(&mut std::io::stderr());
+    Some(Box::new(move || another.wait().err().map(|refused| Screen::locked(&refused))))
+}
+
+fn read_unless_unlocking<T>(cx: &Context<'_>, shut: impl Fn(Screen) -> T, read: impl FnOnce(&Context<'_>) -> T) -> T {
     let repo = cx.git.remembering_nothing();
     let cx = &Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx };
-    if let Err(refused) = cx.unlock().await_in_progress(&mut std::io::stderr()) {
-        return shut(Screen::locked(&refused));
+    if cx.unlock().in_progress().is_some() {
+        return shut(Screen::unlocking());
     }
     repo.forget();
     read(cx)
 }
 
 fn day(cx: &Context<'_>) -> Screen {
-    waited(
+    read_unless_unlocking(
         cx,
         |shut| shut,
         |cx| {
@@ -153,7 +162,7 @@ fn day(cx: &Context<'_>) -> Screen {
 }
 
 fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
-    waited(cx, Some, |cx| {
+    read_unless_unlocking(cx, Some, |cx| {
         if !has_store(cx.store) {
             return Some(Screen::Absent(no_store(&store_key(cx.store))));
         }

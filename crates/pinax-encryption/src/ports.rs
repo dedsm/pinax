@@ -92,14 +92,10 @@ pub trait GitCrypt {
 
     fn lock(&self, dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy>;
 
-    fn await_free(
-        &self,
-        dir: &Path,
-        wait: Duration,
-        busy: &mut dyn FnMut() -> bool,
-        on_wait: &mut dyn FnMut(),
-    ) -> Result<(), Busy>;
+    fn held_elsewhere(&self, dir: &Path) -> Option<LetGo>;
 }
+
+pub type LetGo = Box<dyn FnOnce(Duration) -> Result<(), Busy> + Send>;
 
 pub trait Keyring {
     fn decrypt(&self, ciphertext: &[u8], batch: bool) -> Result<Vec<u8>, String>;
@@ -136,7 +132,7 @@ mod memory {
 
     use pinax_kernel::relpath::RelPath;
 
-    use super::{Busy, Checkout, Entry, GitCrypt, Held, Keyring, ObjectId, RepoProbe, StagedKey};
+    use super::{Busy, Checkout, Entry, GitCrypt, Held, Keyring, LetGo, ObjectId, RepoProbe, StagedKey};
 
     #[derive(Clone, Debug)]
     pub struct MemoryRepo {
@@ -244,7 +240,7 @@ mod memory {
 
     #[derive(Clone, Debug, Default)]
     pub struct MemoryGitCrypt {
-        pub held: Option<bool>,
+        pub held: Option<Duration>,
     }
 
     impl GitCrypt for MemoryGitCrypt {
@@ -280,31 +276,19 @@ mod memory {
             Err("no file system".to_owned())
         }
 
-        fn lock(&self, _dir: &Path, _wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy> {
+        fn lock(&self, _dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Result<Held, Busy> {
             match self.held {
                 None => Ok(Held::new(false, None)),
-                Some(lets_go) => {
+                Some(held) => {
                     on_wait();
-                    if lets_go { Ok(Held::new(true, None)) } else { Err(Busy) }
+                    if held <= wait { Ok(Held::new(true, None)) } else { Err(Busy) }
                 }
             }
         }
 
-        fn await_free(
-            &self,
-            _dir: &Path,
-            _wait: Duration,
-            busy: &mut dyn FnMut() -> bool,
-            on_wait: &mut dyn FnMut(),
-        ) -> Result<(), Busy> {
-            match self.held {
-                None => Ok(()),
-                Some(_) if busy() => Ok(()),
-                Some(lets_go) => {
-                    on_wait();
-                    if lets_go { Ok(()) } else { Err(Busy) }
-                }
-            }
+        fn held_elsewhere(&self, _dir: &Path) -> Option<LetGo> {
+            let held = self.held?;
+            Some(Box::new(move |wait| if held <= wait { Ok(()) } else { Err(Busy) }))
         }
     }
 

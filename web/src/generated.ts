@@ -129,7 +129,8 @@ export type Piece =
     };
 /**
  * What `/api/day` and `/api/page` answer when first asked: the day or a page, or what cannot be read, the store or the page, as the
- * command line says it, the remedy included.
+ * command line says it, the remedy included; or that another command is unlocking the store.
+ * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
 export type Screen =
   | {
@@ -140,6 +141,9 @@ export type Screen =
     }
   | {
       locked: string;
+    }
+  | {
+      unlocking: string;
     }
   | {
       absent: string;

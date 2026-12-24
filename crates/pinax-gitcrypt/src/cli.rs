@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use pinax_encryption::ports::{Busy, GitCrypt, Held, StagedKey};
+use pinax_encryption::ports::{Busy, GitCrypt, Held, LetGo, StagedKey};
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::Tool;
 
@@ -127,22 +127,8 @@ impl GitCrypt for GitCryptCli<'_> {
         held
     }
 
-    fn await_free(
-        &self,
-        dir: &Path,
-        wait: Duration,
-        busy: &mut dyn FnMut() -> bool,
-        on_wait: &mut dyn FnMut(),
-    ) -> Result<(), Busy> {
-        let mut waited = false;
-        let free = lock::await_free(dir, wait, busy, &mut || {
-            waited = true;
-            on_wait();
-        });
-        if waited {
-            (self.moved)();
-        }
-        free
+    fn held_elsewhere(&self, dir: &Path) -> Option<LetGo> {
+        lock::held_elsewhere(dir)
     }
 }
 
@@ -200,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn a_wait_for_another_unlock_the_lock_and_a_run_say_the_store_may_have_moved() {
+    fn the_lock_and_a_run_say_the_store_may_have_moved() {
         let dir = tempfile::tempdir().expect("a directory");
         let moved = std::cell::Cell::new(0);
         let program = dir.path().join("git-crypt");
@@ -219,15 +205,9 @@ mod tests {
             Box::new(|| moved.set(moved.get() + 1)),
         );
         let free = Duration::ZERO;
-        assert_eq!(gc.await_free(dir.path(), free, &mut || false, &mut || ()), Ok(()));
-        assert_eq!(moved.get(), 0, "nothing waited for");
         drop(gc.lock(dir.path(), free, &mut || ()).expect("taken at once"));
         assert_eq!(moved.get(), 1, "the lock taken, whatever the wait");
-        let other = gitcrypt(dir.path()).lock(dir.path(), free, &mut || ()).expect("held by another");
-        assert_eq!(gc.await_free(dir.path(), free, &mut || false, &mut || ()), Err(Busy));
-        assert_eq!(moved.get(), 2, "waited");
-        drop(other);
         assert!(gc.init().is_ok());
-        assert_eq!(moved.get(), 3, "git-crypt ran");
+        assert_eq!(moved.get(), 2, "git-crypt ran");
     }
 }
