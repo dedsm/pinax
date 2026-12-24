@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
 
+use pinax_activity::clock::Dating;
 use pinax_capture::log::entries_for;
 use pinax_config::registry::label;
 use pinax_config::resolved::Resolved;
@@ -22,6 +23,7 @@ use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
 use pinax_views::day_text::{PageWords, Titles};
+use pinax_views::find::{self, FoundWords};
 use pinax_views::head::no_store;
 use pinax_views::page::fields;
 use pinax_views::work::{self, ListName, SideWords, Work};
@@ -37,7 +39,7 @@ use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
 use super::day::{Read, read};
-use super::state::{Ask, briefed};
+use super::state::{Ask, activity, briefed, budget};
 use super::{Context, Ran, Stop, unreadable};
 use crate::args::WebArgs;
 use crate::root::{PAGE_VAR, STORE_VAR};
@@ -65,6 +67,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         page: &|path| page(cx, path),
         side: &|| side(cx),
         list: &|name| list(cx, name),
+        find: &|words| find(cx, words),
         read: &|| reading(cx),
         news: followed.is_ok().then(|| News::from(reading(cx))),
         sessions,
@@ -204,6 +207,26 @@ fn list(cx: &Context<'_>, name: ListName) -> Screen {
     )
 }
 
+fn find(cx: &Context<'_>, words: &str) -> FoundWords {
+    read_unless_unlocking(
+        cx,
+        |_| FoundWords::shut(),
+        |cx| {
+            if shut_store(cx).is_some() {
+                return FoundWords::shut();
+            }
+            let pages = store_pages(&cx.universe.files(), cx.files);
+            if !find::is_blank(words) {
+                return find::find(&pages, words);
+            }
+            let dating: Vec<Dating<'_>> = pages.iter().map(|(path, page)| (path, Some(page))).collect();
+            let config = cx.config().unwrap_or_else(|_| Resolved::defaults());
+            let dates = activity(cx, budget(&config), &dating).dates;
+            find::lately(&pages, &dates.into_iter().map(|(path, dated)| (path, dated.date)).collect())
+        },
+    )
+}
+
 fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
     read_unless_unlocking(cx, Some, |cx| {
         if let Some(shut) = shut_store(cx) {
@@ -241,7 +264,7 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Pa
             beside: Beside::default(),
         };
     }
-    let list = held.as_ref().and_then(ListName::of);
+    let list = pages.iter().find(|(at, _)| at == path).and_then(|node| ListName::of(node, &RefIndex::of(&pages)));
     let held = held.map(|page| fields(&page, &cx.extra_fields())).unwrap_or_default();
     PageScreen {
         tab,

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use pinax_activity::clock::{Dating, Sources, read};
+use pinax_activity::clock::{Activity, Dating, Sources, read};
 use pinax_attention::briefing::{Briefing, Git, Reading, briefing, empty, locked};
 use pinax_attention::hygiene::{ConfigRead, NOW_PAGE, NowPage, Upkeep};
 use pinax_attention::item::DatedSource;
@@ -71,6 +71,15 @@ pub(super) fn git(cx: &Context<'_>) -> Git {
     }
 }
 
+pub fn budget(config: &Resolved) -> Option<Duration> {
+    let seconds = config.value("activity.budget_seconds").as_int().and_then(|s| u64::try_from(s).ok())?;
+    (seconds > 0).then(|| Duration::from_secs(seconds))
+}
+
+pub fn activity(cx: &Context<'_>, budget: Option<Duration>, dating: &[Dating<'_>]) -> Activity {
+    read(&Sources { history: cx.git, cache: cx.git, clock: cx.clock, budget }, dating)
+}
+
 pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let path = cx.store.display().to_string();
     if !has_store(cx.store) {
@@ -136,9 +145,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let listed = cx.universe.files();
     let Paged { pages, bodies, lines, unreadable } = paged(cx, &listed);
     let dating: Vec<Dating<'_>> = pages.iter().map(|l| (&l.path, Some(&l.page))).collect();
-    let budget = config.value("activity.budget_seconds").as_int().and_then(|s| u64::try_from(s).ok()).unwrap_or(0);
-    let budget = (budget > 0 && !ask.unbounded).then(|| Duration::from_secs(budget));
-    let activity = read(&Sources { history: cx.git, cache: cx.git, clock: cx.clock, budget }, &dating);
+    let activity = activity(cx, if ask.unbounded { None } else { budget(&config) }, &dating);
     let tasks = read_tasks(Settings::of(&config), ask.no_dstask, cx.tasks);
     let nodes: Vec<(RelPath, Page)> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
     let mentions = if tasks.tasks().is_empty() {

@@ -130,7 +130,7 @@ export type Piece =
 /**
  * A list of the side bar, by the word of its address.
  */
-export type ListName = "goals" | "projects" | "areas";
+export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "other";
 /**
  * What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or what cannot be read, the store or the page, as the
  * command line says it, the remedy included; or that another command is unlocking the store.
@@ -159,9 +159,14 @@ export type Screen =
       unreadable: string;
     };
 /**
- * The kind of a piece of work, which its icon says.
+ * How what is said at a row's right presses, which its colour says.
  */
-export type WorkKind = "goal" | "initiative" | "project" | "area";
+export type Presses = "late" | "today" | "nothing";
+/**
+ * What a page is, which its icon says: a review is evidence too, and a page is any other.
+ */
+export type PageKind =
+  "goal" | "initiative" | "project" | "area" | "person" | "meeting" | "organisation" | "review" | "page";
 /**
  * What `/api/sessions` says, again at each change: the store's sessions, or what is missing for one.
  */
@@ -177,6 +182,10 @@ export type Listed =
  */
 export type State = "Running" | "Working" | "Waiting for you" | "Ended";
 /**
+ * The kind of a piece of work, which its icon says.
+ */
+export type WorkKind = "goal" | "initiative" | "project" | "area";
+/**
  * What a start answers: the new session's address, or why there is none.
  */
 export type Started =
@@ -188,14 +197,16 @@ export type Started =
     };
 
 /**
- * Every answer the app reads.
+ * Every answer the app reads, and what it sends to find a page.
  */
 export interface Answers {
   changes: Changes;
   followed: Followed;
+  found: FoundWords;
   listed: Listed;
   screen: Screen;
   side: SideWords;
+  sought: Sought;
   started: Started;
   token: Token;
 }
@@ -316,7 +327,7 @@ export interface RowWords {
   why: string;
 }
 /**
- * A list of one kind of work, as its screen says it; `none` is what it says when no title holds the words typed.
+ * A list of one kind of page, as its screen says it; `none` is what it says when no title holds the words typed.
  */
 export interface ListWords {
   groups: ListGroup[];
@@ -334,14 +345,32 @@ export interface ListGroup {
  */
 export interface ListRow {
   at: AtRight | null;
-  kind: WorkKind;
+  kind: PageKind;
   line: string | null;
   path: string;
   title: string;
 }
 export interface AtRight {
-  late: boolean;
+  presses: Presses;
   said: string;
+}
+/**
+ * The pages found, at most twenty: what stands over them, and what is said under them, that there are more, that
+ * none was found, or that the store cannot be read.
+ */
+export interface FoundWords {
+  heading: string | null;
+  note: string | null;
+  rows: FoundRow[];
+}
+/**
+ * A page found: the page above it or its summary, or whom a review or evidence is about.
+ */
+export interface FoundRow {
+  kind: PageKind;
+  line: string | null;
+  path: string;
+  title: string;
 }
 /**
  * A session of this store's: its address in hc, what it is called, what it does, and the line that opens it in a
@@ -387,6 +416,12 @@ export interface Branch {
 export interface BranchPage {
   kind: WorkKind;
   path: string;
+}
+/**
+ * The words typed to find a page, in the body of what asks for them.
+ */
+export interface Sought {
+  words: string;
 }
 /**
  * What a key is exchanged for.

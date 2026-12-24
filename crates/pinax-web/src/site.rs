@@ -1,13 +1,14 @@
 use data_encoding::BASE64URL_NOPAD;
 use form_urlencoded::parse;
 use pinax_kernel::relpath::RelPath;
+use pinax_views::find::FoundWords;
 use pinax_views::work::{ListName, SideWords};
 use sha2::{Digest, Sha256};
 
 use crate::answer::{Answer, App, File, Reply, Request, Status};
 use crate::changes::{News, Reading};
 use crate::door::Door;
-use crate::screen::{Followed, Screen, Token};
+use crate::screen::{Followed, Screen, Sought, Token};
 use crate::session::{Agent, Size, StoreSessions};
 
 const APP: &str = "index.html";
@@ -29,6 +30,7 @@ pub struct Site<'a> {
     pub page: &'a dyn Fn(&str) -> Option<Screen>,
     pub side: &'a dyn Fn() -> SideWords,
     pub list: &'a dyn Fn(ListName) -> Screen,
+    pub find: &'a dyn Fn(&str) -> FoundWords,
     pub read: &'a dyn Fn() -> Reading,
     pub news: Option<News>,
     pub sessions: StoreSessions,
@@ -41,6 +43,7 @@ enum Asked<'r> {
     Page(Option<String>),
     Side,
     List(Option<ListName>),
+    Found,
     Changes(Option<u64>),
     Unlocked,
     File(&'r str),
@@ -54,6 +57,7 @@ impl Asked<'_> {
             "/api/page" => Asked::Page(given(request, "path")),
             "/api/side" => Asked::Side,
             "/api/list" => Asked::List(given(request, "of").and_then(|of| ListName::named(&of))),
+            "/api/find" => Asked::Found,
             "/api/changes" => Asked::Changes(request.query.as_deref().and_then(heard)),
             "/api/unlocked" => Asked::Unlocked,
             "/" => Asked::File(APP),
@@ -65,7 +69,7 @@ impl Asked<'_> {
 
     fn is_asked_by(&self, method: &str) -> bool {
         match self {
-            Asked::Token => method == "POST",
+            Asked::Token | Asked::Found => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
             Asked::Side | Asked::List(_) | Asked::Changes(_) | Asked::Unlocked | Asked::File(_) => method == "GET",
         }
@@ -103,7 +107,7 @@ fn shown(request: &Request, read: impl FnOnce() -> Option<Screen>) -> Answer {
 impl App for Site<'_> {
     fn takes_a_body(&self, head: &Request) -> bool {
         head.method == "POST"
-            && matches!(Asked::of(head), Asked::Day | Asked::Page(_))
+            && matches!(Asked::of(head), Asked::Day | Asked::Page(_) | Asked::Found)
             && self.door.is_ours(head)
             && self.door.admits(head)
     }
@@ -181,6 +185,10 @@ impl Site<'_> {
             Asked::Page(path) => shown(request, || path.and_then(|path| (self.page)(&path))),
             Asked::Side => Answer::json(&(self.side)()),
             Asked::List(list) => shown(request, || list.map(|list| (self.list)(list))),
+            Asked::Found => match serde_json::from_slice(&request.body) {
+                Ok(Sought { words }) => Answer::json(&(self.find)(&words)),
+                Err(_) => Answer::no(Status::Unreadable),
+            },
             Asked::Changes(heard) => match self.news.as_ref().ok_or(Status::NotFound)?.since(heard) {
                 Some(changes) => Answer::json(&changes),
                 None => return Ok(Reply::Held),
@@ -312,6 +320,7 @@ mod tests {
                 page,
                 side: &side,
                 list: &list,
+                find: &|words| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
                 read: &store,
                 news,
                 sessions,
@@ -431,6 +440,7 @@ mod tests {
             page: &|_| None,
             side: &SideWords::shut,
             list: &|_| Screen::Absent(String::new()),
+            find: &|_| FoundWords::shut(),
             read: &Reading::default,
             news: None,
             sessions: StoreSessions { store: STORE.to_owned(), sessions: held() },
@@ -496,6 +506,25 @@ mod tests {
                 assert!(!asking.0.takes_a_body(&refused), "{refused:?}");
             }
             assert_eq!(read.get(), 1);
+        });
+    }
+
+    #[test]
+    fn what_is_typed_to_find_a_page_is_read_from_the_body_of_the_token_s_own_request_alone() {
+        with_site(|asking, key, _| {
+            let token = token(&asking.answer(&request("POST", "/api/token", Some(key))));
+            let typed = |secret: &str, body: &str| Request {
+                body: body.into(),
+                query: Some("words=route".to_owned()),
+                ..request("POST", "/api/find", Some(secret))
+            };
+            assert!(asking.0.takes_a_body(&typed(&token, "")) && !asking.0.takes_a_body(&typed(key, "")));
+            let answer = asking.answer(&typed(&token, "{\"words\": \"café\"}"));
+            let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
+            assert_eq!(said, serde_json::json!({"heading": null, "rows": [], "note": "café"}));
+            assert_eq!(asking.answer(&typed(&token, "")).status, Status::Unreadable);
+            assert_eq!(asking.answer(&typed(key, "{\"words\": \"café\"}")).status, Status::Refused);
+            assert_eq!(asking.answer(&request("GET", "/api/find", Some(&token))).status, Status::WrongMethod);
         });
     }
 

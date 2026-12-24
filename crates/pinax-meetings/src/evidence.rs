@@ -86,6 +86,10 @@ pub fn subject_key(page: &Page, index: &RefIndex<'_>) -> Subject {
     }
 }
 
+pub fn about(page: &Page, index: &RefIndex<'_>) -> Option<Subject> {
+    (is_evidence(page) || ShapeTag::PerfReview.on(page)).then(|| subject_key(page, index))
+}
+
 pub fn pages_of<'a>(pages: &'a [(RelPath, Page)], index: &RefIndex<'_>, key: &Subject) -> Vec<&'a (RelPath, Page)> {
     let mut mine: Vec<&(RelPath, Page)> =
         pages.iter().filter(|(_, p)| is_evidence(p) && subject_key(p, index) == *key).collect();

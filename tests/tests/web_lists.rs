@@ -1,5 +1,5 @@
 use pinax_spec::workload::{clean_store, page};
-use pinax_spec::{Client, Sandbox, Serving};
+use pinax_spec::{Client, Sandbox, Serving, evidence_page, meeting_with, review_page, series_page};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -136,12 +136,20 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     let side = |today: bool, goals: bool, projects: bool, areas: bool| {
-        json!([["Today", today], ["Goals 3", goals], ["Projects 9", projects], ["Areas 1", areas]])
+        json!([
+            ["Today", today],
+            ["Goals 3", goals],
+            ["Projects 9", projects],
+            ["Areas 1", areas],
+            ["People 0", false],
+            ["Meetings 0", false],
+            ["Other pages 1", false]
+        ])
     };
     entries_are(&mut client, side(true, false, false, false));
     client.shows("Your work");
     let text = client.text();
-    assert!(!text.contains("People") && !text.contains("Meetings"), "{text}");
+    assert!(!text.contains("Reviews") && !text.contains("Evidence"), "{text}");
     for (path, shows, marks) in [
         ("lists/goals", "This quarter", side(false, true, false, false)),
         ("lists/projects", "In focus", side(false, false, true, false)),
@@ -150,7 +158,6 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
         ("projects/ship.md", "Ship it", side(false, false, true, false)),
         ("goals/won.md", "Won already", side(false, true, false, false)),
         ("projects/route.md", "Route planner", side(false, false, false, false)),
-        ("resources/note.md", "A plain note", side(false, false, false, false)),
     ] {
         at(&mut client, &web, path, shows);
         entries_are(&mut client, marks);
@@ -159,7 +166,7 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
     let current: Value = client.eval(&format!("({TREE}).filter((row) => row[3]).map((row) => row[1])"));
     assert_eq!(current, json!(["Route planner"]));
     at(&mut client, &web, "projects/none.md", "othing here");
-    assert_eq!(entries(&mut client).as_array().map(Vec::len), Some(4));
+    assert_eq!(entries(&mut client).as_array().map(Vec::len), Some(7));
 }
 
 #[test]
@@ -396,7 +403,10 @@ fn ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_ope
             ["Today", false],
             [format!("Goals {goals}"), false],
             [format!("Projects {projects}"), true],
-            ["Areas 0", false]
+            ["Areas 0", false],
+            ["People 0", false],
+            ["Meetings 0", false],
+            ["Other pages 0", false]
         ])
     };
 
@@ -420,6 +430,11 @@ fn ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_ope
     assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
 }
 
+fn uncounted(marked: &str) -> Value {
+    let names = ["Today", "Goals", "Projects", "Areas", "People", "Meetings", "Other pages"];
+    names.iter().map(|name| json!([name, *name == marked])).collect()
+}
+
 #[test]
 fn ac134f_a_locked_store_shows_neither_titles_nor_counts() {
     let s = Sandbox::new().at(NOW).with_dstask();
@@ -434,7 +449,7 @@ fn ac134f_a_locked_store_shows_neither_titles_nor_counts() {
     let mut client = s.client();
     client.open_as(web.address(), "light", (1440, 900));
     client.shows("Locked store");
-    entries_are(&mut client, json!([["Today", true], ["Goals", false], ["Projects", false], ["Areas", false]]));
+    entries_are(&mut client, uncounted("Today"));
     at(&mut client, &web, "lists/projects", "Locked store");
     assert!(!client.text().contains("Secret"), "{}", client.text());
     assert_eq!(client.eval(TREE), json!([]));
@@ -452,7 +467,7 @@ fn ac134f_a_store_locked_while_a_list_is_open_takes_the_counts_and_the_titles_aw
     s.pinax(&["encrypt", "--lock"]).ok();
     client.shows("Locked store");
     client.gone("Secret project");
-    entries_are(&mut client, json!([["Today", false], ["Goals", false], ["Projects", true], ["Areas", false]]));
+    entries_are(&mut client, uncounted("Projects"));
     assert_eq!(client.eval(TREE), json!([]));
 }
 
@@ -582,16 +597,6 @@ fn ac134h_the_keyboard_reaches_every_row_and_the_tree_is_moved_in_with_the_arrow
     assert_eq!(reached.len(), 9);
 }
 
-fn violations(audit: &Value) -> Value {
-    let named_by_its_label = |at: &Value| {
-        at.as_str().is_some_and(|at| at.starts_with("<li") && at.contains("role=\"treeitem\"") && at.contains("aria-expanded=\"true\""))
-    };
-    let held = audit["violations"].as_array().expect("a list").iter().filter(|rule| {
-        rule["id"] != "label-content-name-mismatch" || !rule["at"].as_array().expect("a list").iter().all(named_by_its_label)
-    });
-    held.cloned().collect()
-}
-
 #[test]
 fn ac134h_no_wcag_violation_in_light_or_dark() {
     let s = listed();
@@ -608,16 +613,14 @@ fn ac134h_no_wcag_violation_in_light_or_dark() {
         ] {
             client.resize(width, 900);
             at(&mut client, &web, path, shows);
-            let audit = client.audit();
-            assert_eq!(violations(&audit), json!([]), "{path} at {width} in {scheme}");
+            assert_eq!(client.violations(), json!([]), "{path} at {width} in {scheme}");
             let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
             assert_eq!(client.eval(overflow), 0, "{path} at {width} in {scheme}");
             assert_eq!(client.complaints(), Vec::<String>::new());
         }
         toggle(&mut client);
         client.until(OVER_THE_PAGE);
-        let audit = client.audit();
-        assert_eq!(violations(&audit), json!([]), "the side bar over the page in {scheme}");
+        assert_eq!(client.violations(), json!([]), "the side bar over the page in {scheme}");
     }
 }
 
@@ -710,4 +713,334 @@ fn ac134e_a_page_in_a_folder_named_lists_keeps_its_address_and_a_stray_percent_n
     client.shows("Nothing is late");
     at(&mut client, &web, "lists/books.md", "To read in winter.");
     at(&mut client, &web, "raw/100%.md", "othing here");
+}
+
+#[track_caller]
+fn let_in(s: &Sandbox, web: &Serving<'_>, scheme: &str) -> Client {
+    let mut client = s.client();
+    client.open_as(web.address(), scheme, (1440, 900));
+    client.shows("Wednesday 9 December");
+    client
+}
+
+fn resource(title: &str, status: &str, tag: &str, fields: &[(&str, &str)]) -> String {
+    let tags = format!("[{tag}]");
+    let fields: Vec<(&str, &str)> = fields.iter().copied().chain((!tag.is_empty()).then_some(("tags", tags.as_str()))).collect();
+    page(title, "resource", status, CREATED, &fields)
+}
+
+fn meets(s: &Sandbox, sid: &str, date: &str, status: &str, topics: &[&str]) {
+    s.write(&format!("resources/{sid}/{date}-{sid}.md"), &meeting_with(sid, date, status, topics, &[]));
+}
+
+fn met() -> Sandbox {
+    let s = store();
+    for (slug, name, summary) in [
+        ("bo", "Bo Dahl", "Crane crew"),
+        ("ines", "Ines Carvalho", "Head of operations"),
+        ("noor", "noor Haddad", ""),
+        ("ravi", "Ravi Menon", "Port integrations"),
+        ("dag", "Dag Vik", "Finance"),
+        ("zoe", "Zoe Ames", "Customs"),
+        ("alma", "alma Aalto", "Harbour office"),
+        ("cy", "Cy Holm", ""),
+    ] {
+        s.write(&format!("resources/{slug}.md"), &resource(name, "active", "person", &[("summary", summary)]));
+    }
+    s.write("resources/gone.md", &resource("Gone Person", "archived", "person", &[]));
+    s.write("resources/n-aaaaaa.md", &series_page("1:1 with Bo Dahl", &["bo"], ""));
+    s.write("resources/n-bbbbbb.md", &series_page("harbour weekly", &["ines", "noor"], "").replace("1w", "2w"));
+    s.write("resources/n-cccccc.md", &series_page("Closed today", &["ravi"], "").replace("1w", "3m"));
+    s.write("resources/n-dddddd.md", &series_page("Late ones", &["dag"], "").replace("cadence: 1w\n", ""));
+    s.write(
+        "resources/n-eeeeee.md",
+        &series_page("Ended", &["cy"], "").replace("status: active", "status: archived"),
+    );
+    meets(&s, "n-aaaaaa", "2026-12-08", "planned", &["Rota", "↩ 2026-12-01#abc123 — Budget", "~~Dropped~~", "Talked through"]);
+    meets(&s, "n-aaaaaa", "2026-12-31", "planned", &["Only one"]);
+    meets(&s, "n-aaaaaa", "2027-01-05", "planned", &[]);
+    meets(&s, "n-bbbbbb", "2026-12-09", "planned", &[]);
+    meets(&s, "n-cccccc", "2026-12-09", "done", &["Was said"]);
+    meets(&s, "n-cccccc", "2026-12-16", "archived", &["Called off"]);
+    meets(&s, "n-dddddd", "2026-12-01", "planned", &["All said"]);
+    for (path, topic) in [
+        ("resources/n-aaaaaa/2026-12-08-n-aaaaaa.md", "- [ ] Talked through"),
+        ("resources/n-dddddd/2026-12-01-n-dddddd.md", "- [ ] All said"),
+    ] {
+        s.write(path, &s.read(path).replace(topic, &topic.replace("[ ]", "[x]")));
+    }
+    meets(&s, "n-eeeeee", "2026-12-20", "planned", &[]);
+    s
+}
+
+const PEOPLE: [(&str, bool); 7] = [
+    ("Today", false),
+    ("Goals 0", false),
+    ("Projects 0", false),
+    ("Areas 0", false),
+    ("People 8", true),
+    ("Meetings 6", false),
+    ("Other pages 0", false),
+];
+
+#[test]
+fn ac135a_people_are_those_met_regularly_then_everyone_else_with_the_next_meeting_planned() {
+    let s = met();
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    at(&mut client, &web, "lists/people", "You meet regularly");
+    assert_eq!(headings(&mut client), json!(["You meet regularly", "Everyone else"]));
+    client.lists(
+        "You meet regularly",
+        &[
+            &["Bo Dahl", "Crane crew", "Next 31 December"],
+            &["Dag Vik", "Finance"],
+            &["Ines Carvalho", "Head of operations", "Next today"],
+            &["noor Haddad", "Next today"],
+            &["Ravi Menon", "Port integrations"],
+        ],
+    );
+    client.lists("Everyone else", &[&["alma Aalto", "Harbour office"], &["Cy Holm", "Next 20 December"], &["Zoe Ames", "Customs"]]);
+    entries_are(&mut client, json!(PEOPLE));
+    at(&mut client, &web, "resources/bo.md", "Bo Dahl");
+    entries_are(&mut client, json!(PEOPLE));
+}
+
+#[test]
+fn ac135b_meetings_are_every_one_still_planned_by_date_then_the_regular_ones() {
+    let s = met();
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    at(&mut client, &web, "lists/meetings", "Coming");
+    assert_eq!(headings(&mut client), json!(["Coming", "Regular meetings"]));
+    client.lists(
+        "Coming",
+        &[
+            &["Late ones", "Nothing to talk about yet", "8 days late"],
+            &["1:1 with Bo Dahl", "2 topics, 1 carried over from last time", "1 day late"],
+            &["harbour weekly", "Nothing to talk about yet", "Today"],
+            &["Ended", "Nothing to talk about yet", "20 December"],
+            &["1:1 with Bo Dahl", "1 topic", "31 December"],
+            &["1:1 with Bo Dahl", "Nothing to talk about yet", "5 January 2027"],
+        ],
+    );
+    client.lists(
+        "Regular meetings",
+        &[
+            &["1:1 with Bo Dahl", "Every week"],
+            &["Closed today", "Every three months"],
+            &["harbour weekly", "Every two weeks"],
+            &["Late ones"],
+        ],
+    );
+    let counted = json!(PEOPLE.map(|(name, _)| (name, name.starts_with("Meetings"))));
+    entries_are(&mut client, counted.clone());
+    for (path, shows) in
+        [("resources/n-aaaaaa.md", "1:1 with Bo Dahl"), ("resources/n-cccccc/2026-12-09-n-cccccc.md", "Was said")]
+    {
+        at(&mut client, &web, path, shows);
+        entries_are(&mut client, counted.clone());
+    }
+    at(&mut client, &web, "lists/meetings", "Coming");
+    press_link(&mut client, "harbour weekly");
+    client.until("location.pathname === '/resources/n-bbbbbb/2026-12-09-n-bbbbbb.md'");
+}
+
+fn others() -> Sandbox {
+    let s = store();
+    s.person("pat");
+    s.write("resources/vik.md", &resource("port of Vik", "active", "org", &[]));
+    s.write("resources/kestrel.md", &resource("Kestrel Legal", "active", "org", &[("summary", "Contracts")]));
+    s.write("resources/closed.md", &resource("Closed Org", "archived", "org", &[]));
+    s.write("resources/tides.md", &resource("How the tides work", "active", "", &[("summary", "Twice a day")]));
+    s.write("resources/books.md", &resource("books to lend", "active", "", &[]));
+    s.write("resources/talk.md", &resource("A talk heard", "done", "event", &[]));
+    s.write("resources/fair.md", &resource("The boat fair", "planned", "event", &[]));
+    s.write("mocs/map.md", &page("Map of harbours", "moc", "active", CREATED, &[]));
+    s.write("resources/n-abc123.md", &evidence_page(Some("pat"), &["- 2026-12-02 — shipped it"]).replace("Evidence", "Praise kept"));
+    s.write("resources/mine.md", &evidence_page(None, &[]).replace("title: Evidence", "title: My own praise"));
+    s.write("resources/n-abc124.md", &review_page("2026-12-20", "planned", Some("pat"), CREATED, "").replace("Review", "Judgement"));
+    s.write(
+        "projects/judged.md",
+        &project("Judged as work", &[("tags", "[perf-review]"), ("subject", "[[pat]]"), ("attention", "focus")]),
+    );
+    s
+}
+
+#[test]
+fn ac135b_how_often_a_regular_meeting_is_held_is_said_in_words_up_to_ten() {
+    let s = store();
+    for (at, cadence) in ["1d", "1m", "10d", "14d", "12w"].iter().enumerate() {
+        let series = series_page(&format!("Meeting {at}"), &["pat"], "").replace("1w", cadence);
+        s.write(&format!("resources/n-aaaaa{at}.md"), &series);
+    }
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    at(&mut client, &web, "lists/meetings", "Regular meetings");
+    client.lists(
+        "Regular meetings",
+        &[
+            &["Meeting 0", "Every day"],
+            &["Meeting 1", "Every month"],
+            &["Meeting 2", "Every ten days"],
+            &["Meeting 3", "Every 14 days"],
+            &["Meeting 4", "Every 12 weeks"],
+        ],
+    );
+}
+
+#[test]
+fn ac135c_a_review_or_evidence_kept_as_a_meeting_is_in_neither_list_of_meetings_and_nobody_s_next() {
+    let s = store();
+    s.series("n-aaaaaa", "Harbour weekly", &["pat"]);
+    meets(&s, "n-aaaaaa", "2026-12-16", "planned", &[]);
+    s.write(
+        "resources/n-aaaaaa/2026-12-10-n-aaaaaa.md",
+        &meeting_with("n-aaaaaa", "2026-12-10", "planned", &["Judged"], &[]).replace("[event]", "[event, perf-review]"),
+    );
+    s.write("resources/n-bbbbbb.md", &series_page("Praise kept", &["pat"], "").replace("[series]", "[series, evidence]"));
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    at(&mut client, &web, "lists/meetings", "Coming");
+    client.lists("Coming", &[&["Harbour weekly", "Nothing to talk about yet", "16 December"]]);
+    client.lists("Regular meetings", &[&["Harbour weekly", "Every week"]]);
+    at(&mut client, &web, "lists/people", "You meet regularly");
+    client.lists("You meet regularly", &[&["pat", "Next 16 December"]]);
+}
+
+#[test]
+fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_or_evidence() {
+    let s = others();
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    at(&mut client, &web, "lists/other", "Organisations");
+    assert_eq!(headings(&mut client), json!(["Organisations", "Reference"]));
+    client.lists("Organisations", &[&["Kestrel Legal", "Contracts"], &["port of Vik"]]);
+    client.lists(
+        "Reference",
+        &[&["books to lend"], &["How the tides work", "Twice a day"], &["Map of harbours"], &["The boat fair"]],
+    );
+    let counts = |marked: &str| {
+        let names = ["Today", "Goals 0", "Projects 0", "Areas 0", "People 1", "Meetings 0", "Other pages 6"];
+        Value::from_iter(names.map(|name| json!([name, name == marked])))
+    };
+    entries_are(&mut client, counts("Other pages 6"));
+    for list in ["projects", "people", "meetings", "other"] {
+        client.goto(&format!("{}/lists/{list}", web.origin()));
+        client.until("document.querySelector('h1') !== null");
+        for heard in client.traffic() {
+            for told in ["Judge", "judged", "raise", "n-abc12", "mine.md"] {
+                assert!(!heard.body.contains(told) || heard.url.contains("/assets/"), "{told:?} is told by {}", heard.url);
+            }
+        }
+    }
+    for (path, shows, marked) in [
+        ("resources/talk.md", "A talk heard", "Other pages 6"),
+        ("resources/vik.md", "port of Vik", "Other pages 6"),
+        ("resources/mine.md", "My own praise", ""),
+        ("resources/n-abc123.md", "Praise kept", ""),
+        ("resources/n-abc124.md", "Judgement", ""),
+        ("projects/judged.md", "Judged as work", ""),
+    ] {
+        at(&mut client, &web, path, shows);
+        entries_are(&mut client, counts(marked));
+    }
+}
+
+#[test]
+fn ac135d_the_three_narrow_down_fold_after_twenty_keep_their_address_and_show_a_change_within_a_moment() {
+    let s = met();
+    for n in 0..22 {
+        s.write(&format!("resources/p{n:02}.md"), &resource(&format!("Person {n:02}"), "active", "person", &[]));
+        s.write(&format!("resources/o{n:02}.md"), &resource(&format!("Café {n:02}"), "active", "", &[]));
+        s.write(
+            &format!("resources/n-f000{n:02}.md"),
+            &series_page(&format!("Weekly {n:02}"), &["zoe"], ""),
+        );
+    }
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    for (entry, address_of, group, more, words, found) in [
+        ("People 30", "/lists/people", "Everyone else", "Show 4 more", "person 21", "Person 21"),
+        ("Meetings 6", "/lists/meetings", "Regular meetings", "Show 6 more", "WEEKLY 21", "Weekly 21"),
+        ("Other pages 22", "/lists/other", "Reference", "Show 2 more", "cafe 21", "Café 21"),
+    ] {
+        client.follow(entry);
+        client.shows(more);
+        assert_eq!(address(&mut client), address_of);
+        client.reload();
+        client.shows(more);
+        assert_eq!(client.items(group).len(), 20, "{group}");
+        client.click(more);
+        client.gone(more);
+        assert!(client.items(group).len() > 20, "{group}");
+        narrow(&mut client, words);
+        client.until(&format!("document.querySelectorAll('main ul[aria-labelledby] a').length === 1 && document.querySelector('main ul[aria-labelledby] a').textContent.includes({})", json!(found)));
+        narrow(&mut client, "zebra");
+        client.shows("No title here holds those words.");
+    }
+    at(&mut client, &web, "lists/people", "Zoe Ames");
+    client.eval("globalThis.neverReloaded = true");
+    s.pinax(&["set", "zoe", "title", "Zoe Berg"]).ok();
+    client.shows("Zoe Berg");
+    meets(&s, "n-f00000", "2026-12-10", "planned", &[]);
+    client.shows("Next 10 December");
+    client.follow("Meetings 7");
+    client.shows("Weekly 01");
+    s.write("resources/n-f00001.md", &series_page("Monthly now", &["zoe"], ""));
+    client.shows("Monthly now");
+    meets(&s, "n-f00001", "2026-12-11", "planned", &[]);
+    client.shows("11 December");
+    client.follow("Other pages 22");
+    client.shows("Café 01");
+    s.write("resources/vik.md", &resource("Port of Vik", "active", "org", &[]));
+    client.lists("Organisations", &[&["Port of Vik"]]);
+    client.until(&format!("({ENTRIES}).some(([entry]) => entry === 'Other pages 23')"));
+    client.until(&format!("({ENTRIES}).some(([entry]) => entry === 'Meetings 8')"));
+    assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
+}
+
+#[test]
+fn ac135d_the_keyboard_reaches_every_row_of_the_three() {
+    let s = met();
+    s.write("resources/tides.md", &resource("Tides", "active", "", &[]));
+    s.write("resources/vik.md", &resource("Vik", "active", "org", &[]));
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    for (path, shows, rows) in
+        [("lists/people", "Everyone else", 8), ("lists/meetings", "Regular meetings", 10), ("lists/other", "Reference", 2)]
+    {
+        at(&mut client, &web, path, shows);
+        client.eval("document.querySelector('input[placeholder=\"Narrow down\"]').focus()");
+        let links = client.eval("[...document.querySelectorAll('main ul[aria-labelledby] a')].map((at) => at.getAttribute('href'))");
+        let mut reached = Vec::new();
+        for _ in 0..rows {
+            client.press("Tab");
+            reached.push(client.eval("document.activeElement.getAttribute('href')"));
+        }
+        assert_eq!(json!(reached), links, "{path}");
+    }
+}
+
+#[test]
+fn ac135d_no_wcag_violation_in_the_three_in_light_or_dark() {
+    let s = met();
+    s.write("resources/tides.md", &resource("Tides", "active", "", &[("summary", "Twice a day")]));
+    s.write("resources/vik.md", &resource("Vik", "active", "org", &[]));
+    for scheme in ["light", "dark"] {
+        let web = s.serve(&[]);
+        let mut client = let_in(&s, &web, scheme);
+        for (width, path, shows) in [
+            (1440, "lists/people", "Next today"),
+            (760, "lists/meetings", "1 day late"),
+            (1440, "lists/other", "Organisations"),
+        ] {
+            client.resize(width, 900);
+            at(&mut client, &web, path, shows);
+            assert_eq!(client.violations(), json!([]), "{path} at {width} in {scheme}");
+            let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+            assert_eq!(client.eval(overflow), 0, "{path} at {width} in {scheme}");
+            assert_eq!(client.complaints(), Vec::<String>::new());
+        }
+    }
 }

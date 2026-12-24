@@ -58,6 +58,7 @@ published = [
   { part = "refusal-codes", paths = ["crates/pinax-kernel/src/refusal.rs"] },
   { part = "files", paths = ["crates/pinax-kernel/src/store.rs", "crates/pinax-kernel/src/manual_table.rs"] },
   { part = "messages", paths = ["crates/pinax-kernel/src/message.rs"] },
+  { part = "output", paths = ["crates/pinax-kernel/src/date.rs"] },
 ]
 reads = []
 uses = []
@@ -474,12 +475,13 @@ pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
-           "work"]
+           "work", "find"]
 owns = [
   "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2 tasks/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, and in what order",
-  "the lists of each kind of work and the side bar's tree: groups, order, dates and words (D-048)",
+  "the lists of each kind of page and the side bar's tree: groups, order, dates and words (D-048, D-049)",
+  "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks)",
 ]
 published = [
@@ -488,6 +490,7 @@ published = [
                              "crates/pinax-views/src/day_text/page.rs",
                              "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs",
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/work.rs",
+                             "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
                              "crates/pinax-views/src/words.rs"] },
 ]
 reads = [
@@ -529,7 +532,7 @@ published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "difflib"] },
   { context = "links", surface = ["resolved"] },
-  { context = "views", surface = ["contract", "day", "day_text", "work"] },
+  { context = "views", surface = ["contract", "day", "day_text", "work", "find"] },
 ]
 uses = []
 
@@ -548,7 +551,8 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/pieces.tsx", "web/src/screens/shut.tsx",
                                                     "web/src/screens/mark.tsx", "web/src/screens/news.tsx",
                                                     "web/src/screens/frame.tsx", "web/src/screens/side.tsx",
-                                                    "web/src/screens/list.tsx", "web/src/address.ts",
+                                                    "web/src/screens/list.tsx", "web/src/screens/find.tsx",
+                                                    "web/src/address.ts",
                                                     "web/src/app.tsx", "web/src/screens/sessions.tsx",
                                                     "web/src/sessions.ts"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]

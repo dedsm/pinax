@@ -29,9 +29,15 @@ function line(token: string, path: string, heard: (said: string | ArrayBuffer) =
   }
 }
 
-async function ask<T>(method: string, path: string, secret: string, given?: unknown): Promise<Asked<T>> {
+async function ask<T>(
+  method: string,
+  path: string,
+  secret: string,
+  given?: unknown,
+  signal?: AbortSignal,
+): Promise<Asked<T>> {
   const body = given === undefined ? undefined : JSON.stringify(given)
-  const answer = await fetch(path, { method, body, headers: { authorization: `Bearer ${secret}` } })
+  const answer = await fetch(path, { method, body, signal, headers: { authorization: `Bearer ${secret}` } })
   const said = await answer.text()
   if (answer.status === 403) return 'refused'
   if (answer.status === 404) return 'missing'
@@ -56,6 +62,9 @@ export const theScreen = (token: string, address: string) => ask<Answers['screen
 
 export const theScreenSince = (token: string, address: string, was: Answers['screen']) =>
   ask<Answers['followed']>('POST', asked(address), token, was)
+
+export const theFound = (token: string, sought: Answers['sought'], signal: AbortSignal) =>
+  ask<Answers['found']>('POST', '/api/find', token, sought, signal)
 
 export const theChanges = (token: string) => ask<Answers['changes']>('GET', '/api/changes', token)
 

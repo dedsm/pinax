@@ -1,5 +1,5 @@
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, Serving, fm, meeting_with, task};
+use pinax_spec::{Client, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, task};
 use serde_json::{Value, json};
 
 use crate::Draw;
@@ -295,4 +295,76 @@ pub fn goal_list(draw: Draw<'_>) {
 
 pub fn area_list(draw: Draw<'_>) {
     listing(draw, "lists/areas", "All areas");
+}
+
+fn peopled() -> Sandbox {
+    let s = worked();
+    for (slug, name, summary) in [
+        ("pat-doe", "Pat Doe", "Crane crew, Ostrand"),
+        ("sam-roe", "Sam Roe", "Head of operations"),
+        ("ada-lind", "Ada Lind", "Harbour office, Vik"),
+        ("kim-berg", "Kim Berg", "Shipping agent"),
+    ] {
+        s.write(
+            &format!("resources/{slug}.md"),
+            &fm(name, "resource", "active", &["person"], &format!("summary: {summary}\n")),
+        );
+    }
+    let topics = ["The winter rota", "↩ 2026-12-02#abc123 — The fuel dock"];
+    for (sid, date, topics) in [
+        ("n-abc123", "2026-12-08", &topics[..]),
+        ("n-abc123", "2026-12-16", &topics[..1]),
+        ("n-abc124", "2026-12-23", &[]),
+    ] {
+        s.write(&format!("resources/{sid}/{date}-{sid}.md"), &meeting_with(sid, date, "planned", topics, &[]));
+    }
+    s.write("resources/vik.md", &fm("Port of Vik", "resource", "active", &["org"], ""));
+    s.write("resources/kestrel.md", &fm("Kestrel Legal", "resource", "active", &["org"], "summary: Contracts\n"));
+    s.write("resources/tides.md", &fm("How the tide tables work", "resource", "active", &[], ""));
+    s.write("resources/books.md", &fm("Books to lend", "resource", "active", &[], "summary: And who has them now\n"));
+    s.write("resources/n-abc125.md", &evidence_page(Some("pat-doe"), &["- 2026-12-02 — kept the berths open"]));
+    s.write("resources/n-abc126.md", &review_page("2026-12-20", "planned", Some("pat-doe"), "2026-12-01", ""));
+    s
+}
+
+fn people_listing(draw: Draw<'_>, list: &str, shows: &str) {
+    let s = peopled();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, list, shows));
+}
+
+pub fn people_list(draw: Draw<'_>) {
+    people_listing(draw, "lists/people", "Everyone else");
+}
+
+pub fn meeting_list(draw: Draw<'_>) {
+    people_listing(draw, "lists/meetings", "Regular meetings");
+}
+
+pub fn other_list(draw: Draw<'_>) {
+    people_listing(draw, "lists/other", "Reference");
+}
+
+fn finding(draw: Draw<'_>, typed: &str, shows: &str) {
+    let s = peopled();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.shows("Find a page");
+    client.click("Find a page");
+    client.shows("Worked on lately");
+    client.keys(typed);
+    client.shows(shows);
+    draw(&mut client);
+}
+
+pub fn find_lately(draw: Draw<'_>) {
+    finding(draw, "", "Worked on lately");
+}
+
+pub fn find_found(draw: Draw<'_>) {
+    finding(draw, "pat", "About Pat Doe");
+}
+
+pub fn find_none(draw: Draw<'_>) {
+    finding(draw, "zebra", "No page has these words");
 }

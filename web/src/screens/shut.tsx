@@ -2,7 +2,7 @@ import type { Shut } from '../opening'
 import { Heading, PageLayout } from '../ui'
 import { Said } from './said'
 
-const WHY: Record<Shut, string> = {
+export const WHY: Record<Shut, string> = {
   used: 'This address was already used, and it works once.',
   'no key': 'This address holds no key.',
   ended: 'The `pinax web` that opened this page has ended.',

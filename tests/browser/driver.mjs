@@ -50,11 +50,12 @@ function heard(response) {
     method,
     url,
     sent: await request.allHeaders(),
+    posted: request.postData() ?? '',
     status,
     headers: await response.allHeaders(),
     body: await response.text().catch(() => ''),
   })
-  const asFarAsItCame = () => ({ method, url, sent: request.headers(), status, headers: response.headers(), body: '' })
+  const asFarAsItCame = () => ({ method, url, sent: request.headers(), posted: request.postData() ?? '', status, headers: response.headers(), body: '' })
   return { method, url, told: Promise.race([whole(), left.then(asFarAsItCame)]) }
 }
 
@@ -85,7 +86,7 @@ async function streams(context) {
   session.on('Network.webSocketHandshakeResponseReceived', ({ requestId, response }) => {
     const { url, sent } = opening.get(requestId)
     const at = url.replace(/^ws/, 'http')
-    const told = { method: 'GET', url: at, sent, status: response.status, headers: lower(response.headers), body: '' }
+    const told = { method: 'GET', url: at, sent, posted: '', status: response.status, headers: lower(response.headers), body: '' }
     traffic.push({ method: 'GET', url: at, told })
   })
   await session.send('Network.enable')
