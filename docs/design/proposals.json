@@ -4532,6 +4532,321 @@
       },
       "prices": "2026-12-21",
       "state": "open"
+    },
+    {
+      "id": "P79",
+      "retro": "2026-12-24T23:13:19.853Z",
+      "kind": "check",
+      "title": "P78 re-priced from landed tests: the web app's black-box tests share one headless browser a run, each test in a context of its own",
+      "why": "P78 is still open and assumed that half of a browser test's fixed cost was the launch, about 1.25 CPU s, to be measured before building. ST137's tests now bound it: a browser start costs at most about 3.3 CPU s with its node driver, whose share they do not separate, so the launch alone is still to be measured. The web tests have also doubled in number since: 68 tests and 228 CPU s in ST129, 138 tests and 752 CPU s in ST137, which is 61% of a suite now flagged at 1,241 CPU s against a median of 718. The design is P78's. scripts/dev starts one browser server inside the sandbox around the nextest run and stops it whatever the outcome. The driver connects to it, or launches its own when none is given. The paste tests, and those where a session or a wait outlives its browser, keep a browser of their own. No test is removed or weakened.",
+      "arithmetic": "Local CPU, divided by the speed factor, from ST137's last full check. ac137f starts five browsers and costs 20.9, so 4.2 each; a plain one-browser test of the same file costs about 4.2. ac137c starts one browser but opens three contexts, each on a `pinax web` of its own, and costs 6.1, so a further context with its server and page load costs about 0.9. A browser start is therefore about 3.3 of the 4.2. This is inferred from a few tests, not profiled. Each test would still start its node driver, whose share I could not separate, so I count 2.5 saved a start. By my count of the test files, about 124 tests start about 140 browsers. With about 16 left on their own: 124 x 2.5 = about 310 CPU s a full check, 25% of 1,241, which leaves about 930, close to the flag's line of 897 (125% of 718). At ST137's 8 gates that is about 2,500 CPU s a build. On CI (linux x64, 4 cores) the web tests took 234 and 246 test-seconds in the two shares, 480 of 796. Saving the same proportion (2.5 of 4.2, on 124 of 140 starts) is about 250 test-seconds, about 32 s off each share's wall, the longest of which was 277 s against the 180 s target. For minutes: ST137's 8 full checks took 15.2 min of wall, mostly the tests phase, so I set -1 on an M build, since wall follows load and the longest test as well as CPU. It adds no agent and no cache write.",
+      "files": [
+        "scripts/dev",
+        "tests/browser/driver.mjs",
+        "tests/browser/server.mjs",
+        "tests/src/web.rs",
+        ".claude/skills/pinax/test/dev-check.test.mjs",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "tests/browser/driver.mjs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/browser/server.mjs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/web.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/dev-check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -1
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "No guarantee's file changes, but one browser becomes state shared by tests running side by side: settle which tests keep their own, and how a crashed or leftover browser is told from a failing test. And measure the launch apart from its node driver before building, as P78 asked: the saving counted here assumes 2.5 CPU s of the 3.3. It would replace P78, not add to it."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P80",
+      "retro": "2026-12-24T23:13:19.853Z",
+      "kind": "check",
+      "title": "The reviewers are given what a browser costs: a unit cost for a browser started by a black-box test, and in the general reviewer's brief each test the change adds with its measured CPU",
+      "why": "The general reviewer is asked whether a change adds check time, but the config's unit costs name only a loop step, a test world and a test that starts the binary. None names a browser, now the costliest thing a test does. The gate flags a phase only when it grows past 25% in one build, so steady growth passes: the tests phase went from 881 CPU s in ST134 to 1,100 in ST135, which is +24.8%. The gate already records each test's CPU, so the brief can list the added ones, costliest first, at no measuring cost. The tests reviewer reads the tests before any code, when merging two scenarios is cheapest, so its brief would carry the unit cost and one question: does a test start more browsers than its criterion needs? This slows future growth, while the shared browser lowers the cost of what is already there.",
+      "arithmetic": "CPU the added tests cost per full check, from the tally's `added`: ST134 107 CPU s, ST135 137, ST137 158. Browser tests are nearly all of it. The tests phase's raw CPU went from 372 s in ST115 to 1,120 in ST137. Of the 16 extra browsers I count in tests that start more than one, about 11 are not needed by what the test proves: ac137f starts five to check one sentence over five stores, ac137g three, and five light-and-dark or two-case tests start two. At about 3.3 CPU s a start that is about 36 CPU s a check, 3% of the suite, 23 of it added by ST137 alone. With a shared browser the same change would save less, about 11 x 0.8 = 9 CPU s. It adds a few lines to two briefs, no agent, and well under a cent of cache writes. Any extra finding costs builder time I cannot price, so I expect 0 on both measures.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/test/review-diff.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-diff.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only adds facts to two briefs and drops none, though brief.mjs and config.json enforce the review guarantee and the risk floor. The one thing to watch is that the tests reviewer never trades a criterion's proof for a cheaper test."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P81",
+      "retro": "2026-12-24T23:13:19.853Z",
+      "kind": "script",
+      "title": "The report records where a build's minutes go: the wall of each loop step (red, each gate, each review round with its slowest reviewer) and the builder's own time between them, and the tally sums them by size",
+      "why": "Four of the seven crossed health measures are minutes, and nothing the loop keeps says which step they are spent in. `steps` holds each step's requests, dollars, context and findings, but no time. Only the full check's wall is recorded, and it explains under a fifth of a build. The open proposals that expect to save minutes (P75 on the gate, P70 on re-audits) cannot be ranked against each other without this. The data exists already: events.jsonl has each step's start and end, and each reviewer run the loop starts has its own start and transcript. The measure's decision would be which step a retro's proposal on minutes works on.",
+      "arithmetic": "Health: M medium 61.4 build min against a baseline of 32.8 (+87%), M high 68.5 against 39.9 (+72%), S medium 83 against 19.6 (+323%), S high 45.7 against 10.8 (+323%). The full checks' wall summed per build, against its build minutes: ST122 7.3 of 54.3, ST123 20.1 of 98.7, ST127 13.3 of 87.2, ST129 7.6 of 57, ST134 11.4 of 63.6, ST135 13.8 of 68.4, ST137 15.2 of 76.3. That is 88.7 of 505.5 minutes, 18%. The other 82%, about 60 minutes a build, is split between reviewers and the builder in a proportion nobody can state. It saves nothing by itself, so both expectations are 0. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/report.test.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It adds one measure read from records the loop already writes and changes no verdict of the judge, whose files it touches. Only durations may be published, never the times a step began or ended (D-037)."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P82",
+      "retro": "2026-12-24T23:13:19.853Z",
+      "kind": "model",
+      "title": "A trial (D-030): when the architecture reviewer is called again on fixes, that re-read runs on Sonnet, as the reviewer of the fixes does; its first read of a change stays on Opus",
+      "why": "Architecture is the costliest role after the builder: $46.67 over the 20 counted builds, 60 runs, $36.37 of it cache writes. About half of the spend I could split is re-reads of fixes, usually started beside the reviewer of the fixes, which reads the same commits on Sonnet. Sonnet 5.6 costs exactly half of Opus 5.6 for every kind of token. The first read, where the change is judged whole, would not move. This is not the dropped trial of the security reviewer on Sonnet, which moved a whole role. The judge should compare the re-reads' findings, later defects and red CI runs over five builds that have a re-read. Open P76 shrinks the same re-reads by narrowing their brief: the two savings overlap and do not add up.",
+      "arithmetic": "Twelve recent builds, all on today's models (ST118, ST122, ST123, ST125, ST127 to ST129, ST133 to ST135, ST137, ST151): 12 first reads for $11.21 and 20 re-reads for $10.79, $0.54 and about 77,000 tokens of cache writes each. At half the rates a re-read costs about $0.27, its cache writes $0.19 instead of $0.39. Saved per M build: ST118 $0.34, ST122 $0.63, ST123 $1.34, ST127 $0.50, ST129 $0.71, ST134 $0.47, ST135 $0.24, ST137 $0.67, a median of $0.56. On the six M medium ones the median is $0.49. I set -$0.5 and -$0.4 because Sonnet may take more turns. Three of the four S builds had no re-read, so their median does not move. In these builds architecture made 12 medium findings and none higher; the reports do not say which came from re-reads, though P76's notes show ST129's re-reads found one medium. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/review.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/models.test.mjs",
+        ".claude/skills/pinax/test/review-architecture.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/models.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-architecture.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.5
+        },
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": -0.4
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It puts a cheaper model on part of the review guarantee, David's call. Reviewer trials today name whole stories, so the config needs a way to name re-reads alone, the report must keep findings by read, and a fix that changes the declaration itself may deserve to stay on Opus."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
