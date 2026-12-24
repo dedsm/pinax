@@ -61,9 +61,9 @@ const readOnly = (argv) => {
   return READS.has(words[0])
 }
 // The programs a step runs that change nothing git answers: gh, which acts on GitHub alone, and the launcher's epic
-// reader, tests and full check, which read the checkout and write only their reports. The launcher's cargo is a write:
+// reader, tests, full check and drawing, which read the checkout and write only their reports. The launcher's cargo is a write:
 // the formatter rewrites the tree.
-const leavesGit = (argv) => path.basename(argv[0]) === 'gh' || (path.basename(argv[0]) === 'dev' && ['epic', 'test', 'check'].includes(argv[1]))
+const leavesGit = (argv) => path.basename(argv[0]) === 'gh' || (path.basename(argv[0]) === 'dev' && ['epic', 'test', 'check', 'draw'].includes(argv[1]))
 // A program run to its end, its argv as given (no shell): its status, its output, and whether it could start at all.
 export const run = (argv, { cwd = process.cwd(), input, env, timeout } = {}) => {
   const asked = !env && readOnly(argv) ? `${cwd}\0${argv.join('\0')}\0${input ?? ''}` : null
@@ -1314,6 +1314,11 @@ export const findingsSchema = (kind) => {
     type: 'object',
     properties: { severity: { type: 'string', enum: SEVERITIES }, title: text, where: { type: 'string' }, why: { type: 'string' } },
     required: ['severity', 'title', 'where', 'why'],
+  }
+  // A design finding names the picture it is seen in (D-047).
+  if (kind === 'design') {
+    finding.properties.picture = text
+    finding.required.push('picture')
   }
   const rerating =
     kind === 'general'

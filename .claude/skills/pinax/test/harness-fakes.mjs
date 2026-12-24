@@ -55,6 +55,18 @@ case $1 in
       if [[ -f $FAKE_DIR/fmt-writes ]]; then while IFS= read -r f; do echo "// formatted" >> "$f"; done < "$FAKE_DIR/fmt-writes"; fi
     fi
     exit 0 ;;
+  draw)
+    # The pictures of the app's screens, as the tree it runs in draws them: each holds its own name and its screen's
+    # source, so a picture differs between two trees when its screen does. A tree whose web/broken says so fails, its
+    # reason on stderr; each run is a line of $FAKE_DIR/draws: the tree it ran in and the commit there.
+    echo "$PWD $(git rev-parse HEAD)" >> "$FAKE_DIR/draws"
+    if [[ -s web/broken ]]; then echo "draw: the screen harbour declares no state" >&2; exit 1; fi
+    mkdir -p "$2"
+    for p in day-busy-light-wide day-busy-dark-narrow page-project-light-wide; do
+      { echo "PIXELS of $p"; cat "web/src/screens/\${p%%-*}.tsx" 2>/dev/null; } > "$2/$p.png"
+      echo "$p.png"
+    done
+    exit 0 ;;
   *) exit 2 ;;
 esac
 `

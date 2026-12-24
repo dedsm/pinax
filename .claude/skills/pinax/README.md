@@ -98,7 +98,7 @@ or S story and high for an M one); in a declared model trial (D-030), the trial'
 risk, a model trial that names its risks taking no story of another, and one of two models giving the story one of them
 ("A trial of two models", below). Nothing inside a session changes its effort, so
 the brief's effort holds only when the session starts at it: a session started at another effort builds at that one,
-and the tally counts it so. Every reviewer the loop starts (general, tests, security, architecture, docs, fix, audit,
+and the tally counts it so. Every reviewer the loop starts (general, tests, security, design, architecture, docs, fix, audit,
 spec) runs at high effort whatever the session's, on its configured model: the agent it runs as
 (`.claude/agents/pinax-reader.md`, the retro's proposer's too, which runs at high as well) sets it, `review brief` names it, and `review record` keeps the reviewer's requests
 by model and effort (`ran`) and says when it ran off it. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
@@ -141,7 +141,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   with their reasons as the epic reader gives them at `origin/main` (D-007), the risk never below what its diff already
   triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a reviewer before the code: the
   diff's paths do, D-010), the contexts its Contexts line declares, the models (the builder's, at its risk's and
-  size's effort or a declared model trial's, and each reviewer's), and the story's own section of its epic. It refuses a story declared below high whose Contexts name
+  size's effort or a declared model trial's, and each reviewer's), the approved pictures its Design field names with the guide, to look at before any code, or why it has none (D-047),
+  and the story's own section of its epic. It refuses a story declared below high whose Contexts name
   a context whose crate a high row of the risk table holds whole, held by the base or not, and a story declared low whose
   Contexts name a context whose crate the base does not hold: creating the crate generates files the risk table raises. An M story's
   size declared with no reason is a gap it names; an XS or S needs none. A flag (a done check long enough to prescribe
@@ -216,6 +217,19 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   reviewer still at work is left for a later call, one tried with nothing new since is not tried again); a transcript
   that ends without its block, or with one that does not parse, sends the builder to `review run <kind>`, never to ask
   it again.
+- **Design review** (D-047): due on a change to what the browser draws (the web app's source but its generated types) or to
+  the words it is given (the config's `design.paths`, and the files the declaration publishes for the contexts of
+  `design.published`, less `design.except`), and on no other, on Opus, beside the general reviewer. `review run`
+  first draws the app's screens with `scripts/dev draw`: at the change in the checkout, at the base in a clone the loop
+  keeps in `tmp/base` (its first build takes minutes, later ones what changed). A drawing that fails ends the run with its
+  reason, exit 1, no reviewer started and the review still due. The brief lists the pictures, those that differ from the
+  base's first, and points at the guide, its checklist and the pictures the story was approved by, or says there are none
+  and the base's are what it judges against. Each finding names the picture it is seen in, or is not recorded; it is
+  answered as any other. After a fix that changes what is drawn, the screens are drawn again for the reviewer of the
+  fixes, beside those the design reviewer saw, and its brief tells it to look. `review brief` of a reviewer that looks at
+  pictures draws them too, as `review run` does. The gate, which draws nothing, writes no brief for a reviewer that needs
+  pictures and says so. The pictures stay in the story's records (`pictures/<commit>/`), never published: the report
+  keeps their names and how many (`pictures`), and the reviewer's cost is its role's.
 - **Audit**: last before ready, once the other reviews are settled, a read-only reviewer on Sonnet reads the builder's
   own trail against the records (D-030): what it said, the commands it ran and how each ended, and the files it wrote,
   from the transcripts of every session that briefed the story, since its first brief (the script writes it into the
@@ -294,7 +308,7 @@ Every step takes the loop's folder from `origin/main` into `tmp/loop/loop/<commi
 so a change that edits the loop is never graded by its own edit. A copy taken before is run again when each of its files
 hashes to the blob `origin/main` holds and it holds no other, and node's compile cache (`tmp/loop/loop/.compiled/`)
 keeps the copy's modules compiled (D-036). Each git question a step asks is answered once between two of its writes
-(any program but a git command that only reads, gh and the launcher's epic reader, tests and full check is a write: its cargo, the formatter, rewrites the tree). `PINAX_LOOP=branch` runs the
+(any program but a git command that only reads, gh and the launcher's epic reader, tests, full check and drawing is a write: its cargo, the formatter, rewrites the tree). `PINAX_LOOP=branch` runs the
 checkout's own copy instead, for the change that first brings a loop to `main`, and in the loop's own tests; the records
 then name the source `branch`, and `ready` refuses that once `main` has a loop that the branch's differs from.
 
@@ -305,7 +319,7 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `testSteps`: the ceiling of the steps the loop's tests run, summed over the suite when `scripts/check.d/loop` runs it
   whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`).
 - `base`, `launcher`, `records`, `recordsBranch`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
-  check and test argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
+  check, test and draw argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own) and, in `nix`, the flag that adds the flake's checks to the check.
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
   The gate runs the full check once and counts a done command equal to it from that run; a done check that names
@@ -319,6 +333,9 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `oneBinary`: which test files are modules of one test binary (`files`, a pattern whose group is the module, the black-box
   tests' `tests/tests/<name>.rs`), the binary being their crate's one `[[test]]` target in its manifest: the gate
   names such a file by its module's tests (`<file>::<test>`, or `r#<file>::<test>` for a Rust keyword) in that binary.
+- `design`: what calls the design reviewer (`paths`, and the published files the declaration lists for the contexts in
+  `published`, less `except`), the `guide` and the heading of its `checklist`, the
+  folder the pictures are drawn into before the records take them (`drawn`) and the clone the base is drawn in (`base`).
 - `docsPaths`, `docsSkip`, `specPaths`: what calls for the docs reviewer, and what a change to the specs alone may
   touch.
 - `testPaths`: what a tests commit may hold, and every path the gate lists when it changed after red;
@@ -337,7 +354,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   declares, D-010; `criteria`: the pattern of the story ids a criterion opens with). The reader (`scripts/dev epic`,
   `xtask/`) is the one parser of an epic's Markdown: it gives a story's status, its size and its risk each with its
   reason, its done check's commands (each code span split at `&&`), the risk its done check's own `Risk:` sentence
-  states, its Refactor field and the lines of its section, as the tree has them or, with `--at <rev>`, as a commit
+  states, its Refactor field, its Design field (the approved pictures and their day, or why there is none) and the lines of its section, as the tree has them or, with `--at <rev>`, as a commit
   does; the brief asks it at `origin/main` for the declared calls and the done check, the gate at HEAD for the
   status, and neither reads an epic itself. `scripts/dev epic` fetches the workspace's crates first, as `test`,
   `check` and `cargo` do, since the reader runs offline: a cargo home that never fetched them reads epics too.

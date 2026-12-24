@@ -12,11 +12,11 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `docs/design/epics/` | The epics and their stories (`index.md` says the format); `scripts/dev epic` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
-| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/browser/driver.mjs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`; the dev shell names it in PINAX_BROWSERS), `tests/src/hc.rs` the hc the sessions run in (the dev shell's, PINAX_SPEC_HC, never the person's) and the agents they start, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
+| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/browser/driver.mjs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`; the dev shell names it in PINAX_BROWSERS), `tests/pictures/` the states of the web app's screens and the invented stores `scripts/dev draw` draws them over, `tests/src/hc.rs` the hc the sessions run in (the dev shell's, PINAX_SPEC_HC, never the person's) and the agents they start, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The epic reader |
 | `web/` | The web app's browser side (D-043): TypeScript and React on Primer, xterm.js for a session's screen, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts` and `web/src/storage.ts` alone reach theirs, and `web/src/generated.ts` is Pinax's own types |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
-| `scripts/dev` | Every command the build loop runs: `epic`, `test`, `check` (whose conformance checks `scripts/conformance` runs) |
+| `scripts/dev` | Every command the build loop runs: `epic`, `test`, `draw`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
@@ -150,6 +150,12 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   session is started by it: nothing inside a session changes its effort, so the brief's effort holds only when the
   session starts at it. Every reviewer the loop starts runs at high effort whatever the session's, as the agent it
   runs as (`.claude/agents/pinax-reader.md`) sets it.
+- `scripts/dev draw [--screens <dir>] (--list | <dir>) [<screen>…]`: the web app's screens drawn from the built binary over
+  invented stores, in the sandbox, into a folder of the checkout: a picture for each state a screen declares
+  (`tests/pictures/`), light and dark, 1440 and 760 px wide, listed on stdout. Look at them when you change a screen, beside
+  the guide and its pictures (`docs/design/web-app/`). A new screen declares its states there, or the command fails naming
+  it. The full check draws one screen, to prove the command; the design reviewer's run draws them all, at the change
+  and at its base (D-047).
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox, `web/dist` built
   first when the web app changed, as `test` and `check` do (`web/node_modules` is installed, before the sandbox, from
   `web/package-lock.json`, no package's scripts run). Never run a bare
@@ -177,7 +183,7 @@ wall; on CI by each test's wall: seconds are set only against the same machine's
 kind's), a run begun under a load past its cores is recorded as noisy and judged by nothing, and counts and shares are
 compared across machines.
 
-`test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
+`test`, `check` and `draw` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
 network, no agents, no display. The crates and the web app's npm packages are fetched before the sandbox starts, no
 package's script run. Never run a tool of `web/node_modules`, `npm` or `npx` bare, for the reason `cargo` is not:
 `scripts/dev conform <check>` runs one conformance check in the sandbox. A test that needs the network is wrong.

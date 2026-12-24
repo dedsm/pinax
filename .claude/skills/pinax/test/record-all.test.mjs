@@ -6,10 +6,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { RERATING, world, briefOf, builtToGate } from './harness.mjs'
+import { RERATING, world, briefOf } from './harness.mjs'
 
-
-const tested = { at: 'tested' }
 const CODE = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/guide.md': '# Guide\n\nThe thing.\n' }
 const nit = { severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'it is one' }
 const other = { severity: 'medium', title: 'a gap', where: 'docs/guide.md:1', why: 'it is missing' }
@@ -36,9 +34,7 @@ const startedAt = (w, id, n) => {
 }
 
 // A story built to its gate, which writes the briefs of the general and the docs reviewer it leaves due.
-const toGate = (w) => {
-  builtToGate(w, CODE)
-}
+const gated = { at: 'gated', code: CODE }
 // The reviews recorded, as the review record holds them: kind, agent and findings with their ids, never their time.
 const recorded = (w) =>
   fs
@@ -50,8 +46,7 @@ const recorded = (w) =>
     .sort((a, b) => a.kind.localeCompare(b.kind))
 
 test('ac103c_review_record_with_no_agent_id_records_every_finished_reviewer_as_recording_it_alone_would', () => {
-  const w = world('record-all', tested)
-  toGate(w)
+  const w = world('record-all', gated)
   w.reviewer('g2', briefOf(w.records, 'docs'), [other])
   w.reviewer('g1', briefOf(w.records, 'general'), [nit])
   startedAt(w, 'g1', 1)
@@ -63,8 +58,7 @@ test('ac103c_review_record_with_no_agent_id_records_every_finished_reviewer_as_r
   assert.deepEqual(recorded(w).map((r) => [r.kind, r.agent]), [['docs', 'g2'], ['general', 'g1']])
 
   // The same reviewers, recorded one at a time, in the order they were started.
-  const alone = world('record-alone', tested)
-  toGate(alone)
+  const alone = world('record-alone', gated)
   alone.reviewer('g1', briefOf(alone.records, 'general'), [nit])
   alone.reviewer('g2', briefOf(alone.records, 'docs'), [other])
   startedAt(alone, 'g1', 1)
@@ -76,8 +70,7 @@ test('ac103c_review_record_with_no_agent_id_records_every_finished_reviewer_as_r
 })
 
 test('ac103c_a_reviewer_recorded_is_not_recorded_again_and_none_waiting_is_refused', () => {
-  const w = world('record-all-none', tested)
-  toGate(w)
+  const w = world('record-all-none', gated)
   w.reviewer('g1', briefOf(w.records, 'general'), [nit])
   assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
   const before = recorded(w)
@@ -88,8 +81,7 @@ test('ac103c_a_reviewer_recorded_is_not_recorded_again_and_none_waiting_is_refus
 })
 
 test('ac103c_a_reviewer_still_working_is_left_for_a_later_call_and_one_handed_back_is_finished', () => {
-  const w = world('record-all-working', tested)
-  toGate(w)
+  const w = world('record-all-working', gated)
   handedBack(w, 'g1', 1, briefOf(w.records, 'general'), [nit])
   working(w, 'g2', 2, briefOf(w.records, 'docs'))
   const first = w.loop('review', 'record')
@@ -107,8 +99,7 @@ test('ac103c_a_reviewer_still_working_is_left_for_a_later_call_and_one_handed_ba
 })
 
 test('ac103c_a_reviewer_that_ended_without_its_findings_is_left_for_the_loop_to_start_again_as_recording_it_alone_would', () => {
-  const w = world('record-all-missed', tested)
-  toGate(w)
+  const w = world('record-all-missed', gated)
   w.reviewerSaying('g1', briefOf(w.records, 'general'), 'I read it and it looks fine.')
   w.reviewer('g2', briefOf(w.records, 'docs'), [other])
   const first = w.loop('review', 'record')
@@ -127,8 +118,7 @@ test('ac103c_a_reviewer_that_ended_without_its_findings_is_left_for_the_loop_to_
 })
 
 test('ac103c_a_reviewer_that_was_sent_a_message_after_handing_back_is_working_again', () => {
-  const w = world('record-all-resumed', tested)
-  toGate(w)
+  const w = world('record-all-resumed', gated)
   handedBack(w, 'g1', 1, briefOf(w.records, 'general'), [nit])
   const file = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents', 'agent-g1.jsonl')
   fs.appendFileSync(file, `${JSON.stringify({ type: 'user', timestamp: '2026-12-01T10:00:09.000Z', message: { role: 'user', content: 'End with the one fenced JSON block your brief asks for, and nothing after it.' } })}\n`)
@@ -139,8 +129,7 @@ test('ac103c_a_reviewer_that_was_sent_a_message_after_handing_back_is_working_ag
 })
 
 test('ac103c_a_general_review_with_no_re_rating_and_a_finding_with_no_title_are_refused_as_recording_them_alone_would', () => {
-  const w = world('record-all-refused', tested)
-  toGate(w)
+  const w = world('record-all-refused', gated)
   w.reviewer('g1', briefOf(w.records, 'general'), [nit], null)
   w.reviewer('g2', briefOf(w.records, 'docs'), [{ severity: 'low', title: '', where: 'x', why: 'y' }])
   startedAt(w, 'g1', 1)
@@ -154,8 +143,7 @@ test('ac103c_a_general_review_with_no_re_rating_and_a_finding_with_no_title_are_
 })
 
 test('ac103c_an_agent_not_told_a_brief_the_script_wrote_is_left_alone_beside_a_reviewer_that_was', () => {
-  const w = world('record-all-stranger', tested)
-  toGate(w)
+  const w = world('record-all-stranger', gated)
   w.reviewerSaying('x1', 'a-file-the-builder-wrote.md', `Done.\n\`\`\`json\n${JSON.stringify({ findings: [nit] })}\n\`\`\``)
   // Alone, a stranger is nothing to record: refused, as with no reviewer at all.
   assert.equal(w.loop('review', 'record').status, 2, 'a stranger alone is nothing to record')

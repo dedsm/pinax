@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, world, request, toolResult, usage, buildLines, reportOf, pushStory, landChange, build, series, tallied, changeOf, lineOf } from './harness.mjs'
+import { LOOP, world, request, toolResult, usage, buildLines, reportOf, landChange, build, series, tallied, changeOf, lineOf } from './harness.mjs'
 
 // The measures the loop keeps of itself, as its config declares them (ST80's AC114).
 const measuresOf = () => JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8')).measures
@@ -200,8 +200,7 @@ test("a build off the configured model is kept out of the judge's verdicts on lo
 })
 
 test('a report predicts no triggers, and the tally names no trigger miss', () => {
-  const w = world('no-predicted-triggers', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
-  pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
+  const w = world('no-predicted-triggers', { at: 'pushed', code: { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'scripts/check.d/more': '#!/bin/sh\n' }, config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   assert.equal(w.loop('ci').status, 0)
   assert.equal(w.loop('land').status, 0)
   assert.equal(w.loop('report', '--status', 'landed').status, 0)

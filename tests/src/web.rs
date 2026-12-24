@@ -260,6 +260,11 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn picture(&mut self, path: &Path, scheme: &str, (width, height): (u32, u32)) {
+        self.ask("picture", json!({"path": path, "scheme": scheme, "width": width, "height": height}));
+    }
+
+    #[track_caller]
     pub fn until(&mut self, js: &str) -> Value {
         let value = self.ask("until", json!({"js": js}));
         assert!(!value.is_null(), "expected {js} to hold on the page, which shows:\n{}", self.text());

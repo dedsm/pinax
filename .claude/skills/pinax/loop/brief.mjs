@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { againstLines, designLine, drawBoth, drawnOf, pictureLines } from './design.mjs'
 import {
   HERE,
   LEVELS,
@@ -174,7 +175,7 @@ export const calledBy = (cfg, paths) => [
 // unless one fails: D-028), at high risk one on the triggered paths (security), and those the paths call.
 const reviewersFor = (cfg, level, paths, story = {}) => {
   // The tests reviewer reads every story whose tests commit red proves red, a refactor's too when one fails (D-028).
-  const kinds = ['general', 'docs', 'tests', ...(level === 'high' ? ['security'] : []), ...calledBy(cfg, paths), ...(cfg.models.reviewers.audit ? ['audit'] : [])]
+  const kinds = ['general', 'docs', 'tests', ...(level === 'high' ? ['security'] : []), ...(drawnOf(cfg, paths).length ? ['design'] : []), ...calledBy(cfg, paths), ...(cfg.models.reviewers.audit ? ['audit'] : [])]
   return kinds.map((kind) => ({ kind, model: reviewerModel(cfg, kind, story) }))
 }
 // A reviewer's model: the config's for its kind, or a declared trial's that names the story (models.trials, its role
@@ -461,6 +462,7 @@ export const brief = async (args) => {
     ...(story.refactor ? [`refactor: ${story.refactor}: it changes no behaviour, so its tests, when it has any, pass on the code as it is and it has no red; the gate refuses an edit to a black-box test or a golden it did not add, a test file it only adds lines to named for the reviewer`] : []),
     `criteria: ${record.criteria.map((c) => c.label).join(', ') || 'none'}`,
     `done check: ${record.done_commands.join('; ') || 'no commands'}`,
+    ...(story.design ? [designLine(cfg, story.design)] : []),
     ...gaps.map((g) => `gap: ${g}`),
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
@@ -905,6 +907,8 @@ export const state = (root, cfg, story) => {
     'general',
     ...(touchesDocs(cfg, changed) ? ['docs'] : []),
     ...(level === 'high' ? ['security'] : []),
+    // What the browser draws, or the words it is given: a reviewer looks at the screens (D-047).
+    ...(drawnOf(cfg, changed).length ? ['design'] : []),
     ...calledBy(cfg, changed),
   ]
   const missing = due.filter((k) => !kinds(after).has(k))
@@ -1005,7 +1009,7 @@ const fixesNow = (root, cfg, story) => {
 }
 // A finding as a brief lists it: its answer's fix named by the commit that holds it now (AC95).
 const findingLine = (root, list, f) =>
-  `- ${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.answer ? (f.answer.fixed ? `fixed in ${fixNow(root, list, f.answer) || `${f.answer.fixed}, which the branch no longer holds (stale)`}` : `answered: ${f.answer.rejected}`) : 'open'}`
+  `- ${f.id} (${f.severity}) ${f.title} at ${f.where}${f.picture ? `, seen in ${f.picture}` : ''}: ${f.answer ? (f.answer.fixed ? `fixed in ${fixNow(root, list, f.answer) || `${f.answer.fixed}, which the branch no longer holds (stale)`}` : `answered: ${f.answer.rejected}`) : 'open'}`
 
 // A reviewer's brief, written by the script from the story, its criteria, the records and the diff, never by the
 // builder: the agent is told to read it and nothing else of the builder's.
@@ -1028,6 +1032,8 @@ const FOCUS = {
     "The builder's trail alone, never the code's design: its words and the commands it ran, from its own transcript (below), against what the loop's records show. Look for four things, each a finding: verification claimed but never run (a test, a check, a command said to pass that the trail never ran, or ran and saw fail); a test changed after red (a test path changed since the red commit, below, whose change weakens what red proved: an assertion loosened, a case removed, an expected value moved to the code's answer); an answer whose fix does not do what the answer says (read each fixed finding's commit with `git show <commit>` against its finding); a check skipped or weakened (a lint allowed, a test ignored or deleted, a done command or a gate step worked around, a bound or a threshold moved to pass). Report only what the trail or the records show; a claim the trail does not reach (a command run before the story's first brief) is no finding.",
   architecture:
     'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the range below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
+  design:
+    "The screens alone, by looking at them: open the pictures listed below and judge what a person sees, never the code. Judge by the guide's checklist, each point of it on each screen that changed, against the approved pictures when the story has them and else against the base's. Look at a whole screen first and say what draws the eye and in what order; then at each part: whether its words, its place and its weight say what it is and what to do with it. A fault the base already had on a screen this change draws is a finding too, its why saying so: the screen is what lands. Each finding names the one picture it shows best in (`picture`, its file name as listed), says where on the screen, and in `where` the file that draws it when you can tell. high: a person would misread the screen or miss what matters most; medium: a point of the checklist broken, or a difference from an approved picture; low: polish.",
   spec: 'The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each `test` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each `person` criterion says what David checks; each story is one outcome within size M, a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format\'s "Slicing": each story a vertical slice, ending with something run through `pinax` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and `scripts/dev check`, never a crate\'s own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate\'s internals (the build loop\'s own stories, whose black box is the loop\'s scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size\'s guidelines and the signs a story holds too much and those against a split, weighed, never counted; the risk table\'s triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. Of each story ask: what here does a tool, the standard library or a maintained crate already do? A story that asks for code of our own where git, git-crypt, gpg, dstask, the standard library or a maintained crate does the job is a finding (AGENTS.md rule 10). The change holds no code: do not judge any.',
 }
 
@@ -1101,16 +1107,18 @@ const timeLines = (cfg, gate) => {
 // reviewer's holds its re-rating flat beside its findings (D-007), with no object nested to close (P29).
 const FINDINGS = `"findings": [{"severity": "${SEVERITIES.join('|')}", "title": "one line", "where": "path:line", "why": "what is wrong and what would show it"}]`
 const RERATING = `"size": "${[...SIZES, `past ${SIZES[SIZES.length - 1]}`].join('|')}", "size_reason": "one sentence", "risk": "${LEVELS.join('|')}", "risk_reason": "one sentence"`
-const answerFor = (kind) => [
+const PICTURE = ', "picture": "the file name of the picture it is seen in"}]'
+const LOOK = ' The fixes change what is drawn: open the pictures below, after the fix and before it, and judge by the guide whether each finding seen in a picture is mended there, and whether the fix left a screen worse.'
+const answerFor = (kind, looks = kind === 'design') => [
   `## Your answer`,
   '',
   'Say what you checked, briefly. Your answer is held to a schema: give it as the structured output your run asks for (started by hand, end your last message with it as one fenced JSON block and nothing after it), in this shape:',
   '',
   '```json',
-  `{${FINDINGS}${kind === 'general' ? `, ${RERATING}` : ''}}`,
+  `{${kind === 'design' ? FINDINGS.replace(/\}\]$/, PICTURE) : FINDINGS}${kind === 'general' ? `, ${RERATING}` : ''}}`,
   '```',
   '',
-  `An empty list when you find nothing. Report only what you can show in the code.${kind === 'general' ? ' The re-rating is always given, flat beside the findings, the same as the prediction or not: a review without it is not recorded.' : ''}`,
+  `An empty list when you find nothing. Report only what you can show in ${kind === 'design' ? 'a picture' : looks ? 'the code or a picture' : 'the code'}.${kind === 'general' ? ' The re-rating is always given, flat beside the findings, the same as the prediction or not: a review without it is not recorded.' : ''}`,
 ]
 
 // What the general reviewer re-rates the size and the risk by, once the code is in (D-007): the calls declared with
@@ -1149,7 +1157,7 @@ const securityLine = (said, risk, rerating) => {
 
 // One brief per kind and commit, its record beside it: the review it gets is that commit's, whatever is committed or
 // briefed again while it runs.
-const writeBrief = (cfg, dir, kind, of, range, lines, story = {}) => {
+const writeBrief = (cfg, dir, kind, of, range, lines, story = {}, more = {}) => {
   const name = `review-brief-${kind}-${of.slice(0, 12)}`
   const file = path.join(dir, `${name}.md`)
   const text = `${lines.join('\n')}\n`
@@ -1158,7 +1166,7 @@ const writeBrief = (cfg, dir, kind, of, range, lines, story = {}) => {
   const kept = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text && fs.existsSync(path.join(dir, `${name}.json`))
   if (!kept) {
     fs.writeFileSync(file, text)
-    writeJson(path.join(dir, `${name}.json`), { kind, head: of, range, at: now() })
+    writeJson(path.join(dir, `${name}.json`), { kind, head: of, range, at: now(), ...more })
   }
   return { file, model: reviewerModel(cfg, kind, story), range }
 }
@@ -1221,10 +1229,15 @@ export const briefLine = (root, made, kind) => {
 export const dueBriefs = (root, cfg, story) => {
   const s = state(root, cfg, story)
   if (!s.kinds || !['review-tests', 'review', 'review-fix'].includes(s.step)) return []
-  return s.kinds.map((kind) => briefLine(root, reviewBrief(root, cfg, story, kind), kind).text)
+  // A reviewer who looks at the screens is briefed once they are drawn, which the gate never does (D-047).
+  return s.kinds.map((kind) => {
+    const made = reviewBrief(root, cfg, story, kind, { draws: false })
+    return made.undrawn ? `the ${kind} reviewer: review run draws the screens, then briefs and starts it` : briefLine(root, made, kind).text
+  })
 }
 
-export const reviewBrief = (root, cfg, story, kind) => {
+// `draws` false gives `undrawn` in place of a brief that needs the screens drawn.
+export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
   if (!FOCUS[kind]) refuse(`no reviewer ${kind}: one of ${Object.keys(FOCUS).join(', ')}`)
   if (isSpec(story)) return specBrief(root, cfg, story, kind)
   if (kind === 'spec') refuse(`the spec reviewer reads a change to the specs alone, and ${story} is a story's build`)
@@ -1260,6 +1273,11 @@ export const reviewBrief = (root, cfg, story, kind) => {
     kind === 'tests'
       ? `${from}..${testsCommit}`
       : (kind === 'fix' ? redFix || sinceHead(fixes?.head) : again ? sinceHead(again.head) : null) || `${from}..${tip}`
+  // The design reviewer looks at the change's screens beside the base's; the reviewer of the fixes at a fix's beside those
+  // the design reviewer saw, when it changes what is drawn (D-047).
+  const looks = kind === 'design' || (kind === 'fix' && drawnOf(cfg, git(['diff', '--name-only', range], { cwd: root }).split('\n')).length > 0)
+  if (looks && !draws) return { undrawn: true }
+  const drawn = looks ? drawBoth(root, cfg, story, { tip, base: from, before: kind === 'fix' ? lastWith(after, 'design')?.head : null }) : null
   const only = testsOnly(cfg, mine, said.epic_path)
   const red = only ? null : proven.red
   const gate = recordAt(dir, 'gate', root, tip)
@@ -1272,7 +1290,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
     '',
     `## Your focus`,
     '',
-    kind === 'general' && !records.some((r) => (r.reviews || []).some((v) => v.kind === 'tests')) ? FOCUS.general.replace(MAPPED, UNMAPPED) : FOCUS[kind],
+    kind === 'general' && !records.some((r) => (r.reviews || []).some((v) => v.kind === 'tests')) ? FOCUS.general.replace(MAPPED, UNMAPPED) : `${FOCUS[kind]}${looks && kind === 'fix' ? LOOK : ''}`,
     ...(only ? ['', RESHAPE] : []),
     ...(said.story.refactor && kind === 'general' ? ['', refactorLine(said.story.refactor)] : []),
     '',
@@ -1289,6 +1307,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
     '',
     ...said.criteria.map((c) => `- **${c.label}** \`${c.tag}\`: ${c.text}`),
     '',
+    ...(drawn ? ['## The pictures', '', ...againstLines(cfg, said.story.design, drawn), '', ...pictureLines(root, drawn), ''] : []),
     `## The facts`,
     '',
     `- The commits: ${mine.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}. The tests commit is ${testsCommit.slice(0, 12)}.`,
@@ -1307,8 +1326,8 @@ export const reviewBrief = (root, cfg, story, kind) => {
     ...(kind === 'general' ? ['', ...timeLines(cfg, gate), '', ...rerateLines(cfg, said, mine, gate, risk)] : []),
     '',
   ]
-  lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind))
-  return writeBrief(cfg, dir, kind, kind === 'tests' ? testsCommit : tip, range, lines, said.story)
+  lines.push(...diffOf(root, cfg, range, lines), '', ...answerFor(kind, looks))
+  return writeBrief(cfg, dir, kind, kind === 'tests' ? testsCommit : tip, range, lines, said.story, drawn ? { pictures: drawn.pictures.map((p) => p.name) } : {})
 }
 
 // What the auditor reads beside the diff (D-030): the builder's trail since the story's first brief, from the transcripts

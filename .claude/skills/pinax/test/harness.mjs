@@ -153,15 +153,13 @@ const start = (dir, { config, declaration, epic, story }) => {
 const templates = new Map()
 // The stages a world can start at, each the steps a test would otherwise replay to reach it: built once per test file's
 // process and options, as a snapshot under BASE/.snapshots/, and each world at that stage a copy of it.
+// Each is built from the one before it (`after`), so a step runs once for every stage past it.
 const STAGES = {
-  tested: (w) => builtToTests(w),
-  gated: (w) => builtToGate(w),
-  ready: (w) => pushStory(w, { push: false }),
-  pushed: (w) => pushStory(w),
-  landed: (w) => {
-    pushStory(w)
-    landStory(w)
-  },
+  tested: { build: (w) => builtToTests(w) },
+  gated: { after: 'tested', build: (w, code) => builtToGate(w, code) },
+  ready: { after: 'gated', build: (w) => pushStory(w, { push: false }) },
+  pushed: { after: 'ready', build: (w) => assert.equal(w.loop('push').status, 0) },
+  landed: { after: 'pushed', build: (w) => landStory(w) },
 }
 const snapshots = new Map()
 // A world: the clone, its remote, the fakes' folder and Claude Code's records, each test's own.
@@ -171,8 +169,8 @@ const snapshots = new Map()
 // An epic, given, is the planted epic's text in place of EPIC, as the base has it; a story, given, is laid over the
 // reader's answer for its story (epicJson's), its fields as the epic reader gives them: the loop reads no Markdown.
 // `at`, given, starts the world at a stage of STAGES; `copy` runs its steps as origin/main's copy (the named set that
-// proves it); `gitLog` logs every git call its steps make, each step's in `w.gitCalls`.
-export const world = (name, { config: tweak, declaration, epic = EPIC, story, at: stage, copy = false, gitLog = false } = {}) => {
+// proves it); `base` gives files origin/main holds before a stage's story, and `code` those its story builds, worlds that give the same sharing one snapshot; `gitLog` logs every git call its steps make, each step's in `w.gitCalls`.
+export const world = (name, { config: tweak, declaration, epic = EPIC, story, at: stage, base, code, copy = false, gitLog = false } = {}) => {
   const dir = path.join(BASE, name)
   const [remote, work, fake, claude] = ['remote.git', 'work', 'fake', 'claude'].map((n) => path.join(dir, n))
   const cfg = tweak && JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
@@ -180,8 +178,13 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story, at
   const begin = { config: cfg && JSON.stringify(cfg, null, 2), declaration: declaration && JSON.stringify(declaration, null, 2), epic, story }
   const key = JSON.stringify(begin)
   if (stage) {
-    const staged = JSON.stringify([stage, copy, key])
-    if (!snapshots.has(staged)) snapshots.set(staged, sharedSnapshot(BASE, { loop: LOOP, harness: HERE, files: [path.join(CHECKOUT, '.claude/agents/pinax-reader.md')] }, staged, (rel) => STAGES[stage](world(rel, { config: tweak, declaration, epic, story, copy }))))
+    const staged = JSON.stringify([stage, copy, key, base, code])
+    if (!snapshots.has(staged)) snapshots.set(staged, sharedSnapshot(BASE, { loop: LOOP, harness: HERE, files: [path.join(CHECKOUT, '.claude/agents/pinax-reader.md')] }, staged, (rel) => {
+      const { after, build } = STAGES[stage]
+      const w = world(rel, { config: tweak, declaration, epic, story, copy, ...(after && { at: after, base, ...(after !== 'tested' && { code }) }) })
+      if (base && !after) atBase(w, base)
+      build(w, code)
+    }))
     copyOf(snapshots.get(staged), dir)
   } else {
     if (!templates.has(key)) {
@@ -346,9 +349,7 @@ export const TABLE = {
 }
 // A story through its build: brief, tests, red, code, gate, empty reviews and audit, ready, push (unless told not to).
 export const pushStory = (w, { push = true, extra = {} } = {}) => {
-  if (w.stage !== 'tested') builtToTests(w)
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done'), ...extra }, 'feat(new): the thing')
-  assert.equal(w.loop('gate').status, 0)
+  if (w.stage !== 'gated') builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', ...extra })
   reviewBy(w, w.records, 'general', 'a1')
   reviewBy(w, w.records, 'audit', 'au1')
   assert.equal(w.loop('ready').status, 0)
@@ -493,6 +494,7 @@ const call = (text) => {
   const at = text.indexOf(':')
   return at < 0 ? [text.trim(), null] : [text.slice(0, at).trim(), text.slice(at + 1).trim() || null]
 }
+export const HELD = 'high: a wrong step here would skip a review'
 export const declaring = (risk, size = 'S: one small behaviour in one crate') => {
   const [[level, risk_reason], [sized, size_reason]] = [call(risk), call(size)]
   return { risk: level, risk_reason, size: sized, size_reason }

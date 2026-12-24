@@ -97,7 +97,7 @@ test('review record tells a block that does not parse, with the parser\'s messag
 })
 
 test("the general reviewer's brief lists each changed file of a context with published parts that no part of it names", () => {
-  const w = world('unnamed-published', { declaration: TABLE })
+  const w = world('unnamed-published', { at: 'tested', declaration: TABLE })
   builtToGate(w, {
     'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n',
     'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n',

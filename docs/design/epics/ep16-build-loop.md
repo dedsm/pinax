@@ -2706,7 +2706,7 @@ fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and 
 - **Size**: M: a field, a command and a reviewer. The field could ship alone, but it is a few lines beside the reviewer that reads
   the pictures it names, and a build of its own would cost more than it.
 - **Risk**: medium: it adds a reviewer and a field to the loop's own scripts, and lets no change land that could not before.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST122, ST123
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs && scripts/dev check`

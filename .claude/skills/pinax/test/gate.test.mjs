@@ -66,7 +66,7 @@ test('the gate lists every test path changed since red, fixtures and the harness
 const gateAt = (w) => JSON.parse(fs.readFileSync(path.join(w.records, `gate-${w.sh(['git', 'rev-parse', 'HEAD^{tree}'])}.json`), 'utf8'))
 
 test('the gate and the general reviewer\'s brief name a published file the change touches with the glossary unchanged, as a fact', () => {
-  const w = world('glossary-gap', { declaration: TABLE })
+  const w = world('glossary-gap', { at: 'tested', declaration: TABLE })
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n' })
   const gate = gateAt(w)
   assert.equal(gate.ok, true, `a fact, never a refusal: ${gate.why}`)
@@ -79,7 +79,7 @@ test('the gate and the general reviewer\'s brief name a published file the chang
   assert.match(said, /^- [^\n]*glossary[^\n]*`crates\/pinax-new\/src\/wire\.rs` \(contracts, New things\)/m, 'the general reviewer is told')
 
   // The same change with the glossary changed beside it: no gap.
-  const v = world('glossary-said', { declaration: TABLE })
+  const v = world('glossary-said', { at: 'tested', declaration: TABLE })
   builtToGate(v, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n', [GLOSSARY]: '# Glossary\n\nThe wire.\n' })
   assert.deepEqual(gateAt(v).glossary_gap, [], 'no gap once the glossary changes')
   assert.equal(v.loop('review', 'brief', 'general').status, 0)

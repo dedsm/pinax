@@ -43,7 +43,8 @@ step needs: a loop step its summary, a test or a check its result and its failur
 `tmp/` and read the lines you need of it (its end, a failure), never the whole.
 
 1. **Brief**: `loop.mjs brief <epic> <story>`. Not ready: stop and say why. It prints the story: its criteria, its
-   done check, its risk and the models.
+   done check, its risk and the models. When it names approved pictures, look at each and read the guide before any code,
+   and look at what you built with `scripts/dev draw` before the gate.
 2. **Tests**: black-box tests in `tests/tests/` that prove each criterion, each named for it (`ac<n>_...`). Commit
    test paths alone: `git commit -m "test(<crate>): <what>" -m "<why>" -m "Story: <id>"`.
 3. **Red**: `loop.mjs red`. Not red: fix in a new tests-only commit and run it again.

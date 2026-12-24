@@ -1,0 +1,161 @@
+mod stores;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use pinax_spec::{Client, bin, checkout};
+
+type Draw<'d> = &'d mut dyn FnMut(&mut Client);
+
+type State = (&'static str, fn(Draw<'_>));
+
+const SCREENS: [(&str, &[State]); 5] = [
+    (
+        "closed",
+        &[
+            ("absent", stores::absent),
+            ("missing", stores::missing),
+            ("locked", stores::locked),
+            ("unreadable", stores::unreadable),
+        ],
+    ),
+    ("day", &[("busy", stores::busy_day), ("quiet", stores::quiet_day), ("changed", stores::changed_day)]),
+    (
+        "page",
+        &[
+            ("project", stores::project_page),
+            ("changed", stores::changed_page),
+            ("long", stores::long_page),
+            ("plain", stores::plain_page),
+        ],
+    ),
+    ("shut", &[("used", stores::used_address), ("no-key", stores::no_key)]),
+    ("terminal", &[("session", stores::session)]),
+];
+
+const SHAPES: [(&str, u32, u32); 2] = [("wide", 1440, 900), ("narrow", 760, 900)];
+
+const SCHEMES: [&str; 2] = ["light", "dark"];
+
+const USAGE: &str = "usage: scripts/dev draw [--screens <folder>] (--list | <folder>) [<screen>…]";
+
+const FAILED: u8 = 1;
+
+const MISUSED: u8 = 2;
+
+struct Asked {
+    screens: PathBuf,
+    folder: Option<PathBuf>,
+    named: Vec<String>,
+}
+
+fn asked() -> Option<Asked> {
+    let (mut screens, mut listing, mut rest) = (checkout().join("web/src/screens"), false, Vec::new());
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--screens" => screens = args.next()?.into(),
+            "--list" => listing = true,
+            flag if flag.starts_with('-') => return None,
+            _ => rest.push(arg),
+        }
+    }
+    let folder =
+        if listing { None } else { Some(std::path::absolute((!rest.is_empty()).then(|| rest.remove(0))?).ok()?) };
+    Some(Asked { screens, folder, named: rest })
+}
+
+fn exports_a_screen(source: &str) -> bool {
+    let names = |line: &str| line.split(|c: char| !c.is_alphanumeric()).any(|word| word.ends_with("Screen"));
+    source.lines().any(|line| line.starts_with("export ") && names(line))
+}
+
+fn screens_in(folder: &Path) -> std::io::Result<Vec<String>> {
+    let mut screens = Vec::new();
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|kind| kind == "tsx") && exports_a_screen(&fs::read_to_string(&path)?) {
+            screens.extend(path.file_stem().map(|name| name.to_string_lossy().into_owned()));
+        }
+    }
+    screens.sort();
+    Ok(screens)
+}
+
+fn unmatched(app: &[String]) -> Vec<String> {
+    let declared = |name: &str| SCREENS.iter().any(|(screen, states)| *screen == name && !states.is_empty());
+    let undeclared = app.iter().filter(|screen| !declared(screen));
+    let gone = SCREENS.iter().filter(|(screen, _)| !app.iter().any(|held| held == screen));
+    undeclared
+        .map(|screen| format!("the screen {screen} declares no state: give it one in tests/pictures/main.rs"))
+        .chain(gone.map(|(screen, _)| format!("the app has no screen {screen}, whose states are declared")))
+        .collect()
+}
+
+fn names(screen: &str, state: &str) -> Vec<(String, &'static str, u32, u32)> {
+    let shapes = SHAPES.iter().flat_map(|shape| SCHEMES.map(|scheme| (shape, scheme)));
+    shapes
+        .map(|((shape, width, height), scheme)| {
+            (format!("{screen}-{state}-{scheme}-{shape}.png"), scheme, *width, *height)
+        })
+        .collect()
+}
+
+fn failed(whys: &[String], code: u8) -> ExitCode {
+    whys.iter().for_each(|why| eprintln!("draw: {why}"));
+    ExitCode::from(code)
+}
+
+fn main() -> ExitCode {
+    let Some(asked) = asked() else { return failed(&[USAGE.to_owned()], MISUSED) };
+    let app = match screens_in(&asked.screens) {
+        Ok(app) => app,
+        Err(why) => return failed(&[format!("{} cannot be read ({why})", asked.screens.display())], FAILED),
+    };
+    let wrong = unmatched(&app);
+    if !wrong.is_empty() {
+        return failed(&wrong, FAILED);
+    }
+    let unknown = asked.named.iter().filter(|name| !app.contains(name));
+    let unknown: Vec<String> = unknown.map(|name| format!("no screen {name}: one of {}", app.join(", "))).collect();
+    if !unknown.is_empty() {
+        return failed(&unknown, MISUSED);
+    }
+    let wanted = |screen: &str| asked.named.is_empty() || asked.named.iter().any(|name| name == screen);
+    let states: Vec<_> = SCREENS
+        .iter()
+        .filter(|(screen, _)| wanted(screen))
+        .flat_map(|(screen, states)| states.iter().map(move |(state, draw)| (names(screen, state), *draw)))
+        .collect();
+    if let Some(folder) = &asked.folder {
+        if !bin().is_file() {
+            return failed(&[format!("no pinax to draw from at {}", bin().display())], FAILED);
+        }
+        if let Err(why) = fs::create_dir_all(folder) {
+            return failed(&[format!("{} cannot be made ({why})", folder.display())], FAILED);
+        }
+        let drawn = std::thread::scope(|scope| {
+            let drawing: Vec<_> = states
+                .iter()
+                .map(|(names, draw)| {
+                    scope.spawn(move || {
+                        draw(&mut |client| {
+                            for (name, scheme, width, height) in names {
+                                client.picture(&folder.join(name), scheme, (*width, *height));
+                            }
+                        });
+                    })
+                })
+                .collect();
+            drawing.into_iter().map(|state| state.join().is_ok()).collect::<Vec<_>>()
+        });
+        let undrawn = states.iter().zip(drawn).filter(|(_, drawn)| !drawn);
+        let undrawn: Vec<String> = undrawn.map(|((names, _), _)| format!("{} was not drawn", names[0].0)).collect();
+        if !undrawn.is_empty() {
+            return failed(&undrawn, FAILED);
+        }
+    }
+    states.iter().flat_map(|(names, _)| names).for_each(|(name, ..)| println!("{name}"));
+    ExitCode::SUCCESS
+}

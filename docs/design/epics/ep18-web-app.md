@@ -247,6 +247,7 @@ own files, and a reload stayed blank until the unlock ended.
 - **AC133c** `test`: with one browser waiting and then closed, another browser's page opens as soon as the unlock ends. An interrupt
   while a request waits ends the run at once, as now. No answer shows a store half unlocked.
 
+- **Design**: none: only what the locked screen says changes; how it looks is not changed here
 - **Size**: S: one behaviour of the server, and one more text of a screen the app has.
 - **Risk**: high: it changes when the store is read beside an unlock, and what a request without the token is answered meanwhile.
 - **Status**: done
