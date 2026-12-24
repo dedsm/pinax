@@ -93,6 +93,7 @@ version = "0.1.0"
 dependencies = [
  "cargo_metadata",
  "globset",
+ "proc-macro2",
  "serde",
  "serde_json",
  "strum 0.27.2",
@@ -1008,13 +1009,12 @@ version = "0.1.0"
 dependencies = [
  "include_dir",
  "pinax-capture",
- "pinax-commits",
  "pinax-config",
  "pinax-encryption",
  "pinax-kernel",
- "pinax-links",
  "pinax-pages",
  "regex",
+ "sha1_smol",
  "shlex",
 ]
 

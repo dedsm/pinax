@@ -1,5 +1,3 @@
-//! `pinax evidence` and `new --evidence` (brain.py 4206–4367, 5822–6105, 6196–6306, 10795–10838).
-
 use std::fs;
 
 use pinax_spec::{Run, Sandbox, fm, golden, is_neutral};
@@ -311,7 +309,6 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 
 #[test]
 fn ac4d_the_document_matches_its_golden() {
-    // brain's `full` seed profile as far as evidence reads it: your own page with two lines
     let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write(
@@ -365,7 +362,6 @@ fn ac4e_check_finds_a_line_not_of_the_form_and_reads_no_comment() {
 
 #[test]
 fn ac4e_check_judges_each_line_by_the_whole_form() {
-    // brain's EvidenceFormat: each well-formed line passes, each near miss is one finding
     let s = store();
     for line in [
         "- 2026-12-20 — shipped the memo",
@@ -575,7 +571,6 @@ fn ac4e_the_gate_judges_the_form_of_new_lines_alone() {
     assert!(errors[0].starts_with(&format!("{OWN}:")), "{errors:?}");
     assert!(errors[0].ends_with(&format!("evidence line is not `{FORM}`: '- not a line'")), "{errors:?}");
     reset(&s);
-    // a malformed line already committed cannot be fixed in place: the gate leaves it to `check`
     s.write(OWN, &evidence_page(None, &["- not a line", COMMITTED[0], COMMITTED[1]]));
     s.git(&["add", "--", OWN]).set_up();
     s.commit_past_hooks("resources: 1 file");

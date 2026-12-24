@@ -15,15 +15,15 @@ const started = (w, ...args) => {
   return { json, text, said: json.status === 0 ? JSON.parse(json.out) : null }
 }
 
-test("start prints the session's command line at the effort the declared risk and size set, with /pinax:feat as its first message", () => {
+test("ac119d: start prints the session's command line with the installed session hook silenced, at the effort the declared risk and size set, with /pinax:feat as its first message", () => {
   const w = world('start-risk', { story: declaring(HIGH, M), config: (c) => (c.models.trials = []) })
   const { json, text, said } = started(w, 'EP1', 'ST01')
   assert.equal(json.status, 0, json.err)
   assert.equal(text.status, 0, text.err)
   assert.deepEqual(said.argv, ['claude', '--model', 'opus', '--effort', 'high', '/pinax:feat EP1 ST01'])
-  // The user's brain hook is silent in a build session (D-030).
-  assert.deepEqual(said.env, { SKIP_BRAIN_HOOK: '1' })
-  assert.equal(text.out, "SKIP_BRAIN_HOOK=1 claude --model opus --effort high '/pinax:feat EP1 ST01'\n", 'the command line alone, quoted for the shell')
+  // The installed session hook is silent in a build session (D-040).
+  assert.deepEqual(said.env, { SKIP_PINAX_HOOK: '1' })
+  assert.equal(text.out, "SKIP_PINAX_HOOK=1 claude --model opus --effort high '/pinax:feat EP1 ST01'\n", 'the command line alone, quoted for the shell')
   assert.ok(!fs.existsSync(path.join(w.records, 'brief.json')), 'start writes no brief: the session briefs the story itself')
 })
 

@@ -1,157 +1,131 @@
-# Pinax — hard parts, deliberate departures, open decisions
+# Pinax: hard parts and standing choices
 
-## 1. Hard parts (brain.py lines)
+What a change here is likely to break, and why it is as it is. What a command prints, writes and refuses is the
+glossary's; what git, git-crypt, gpg and the libraries make the code do is D-042; why code is our own is D-031.
 
-### 1.1 Frontmatter codec, byte parity (1436–1561)
-The quirks below are the format specification.
-- A page must start with `---\n`. The end is `find("\n---", 3)`, which also matches `\n----`.
-- Key regex `^([A-Za-z0-9_-]+):\s?(.*)$`. `#` comment lines are skipped. Rejected lines are recorded with line number +2.
-- Block lists use `^\s*-\s+` and split on the first `-`. Inline `[a, b]` splits on commas with no quote awareness. `_unquote` strips only matching outer quotes and does no escapes.
-- Serialisation order is FIELD_ORDER, then the original order. `tags` is always inline; an empty list is `[]`.
-- `_needs_quote`: the first char is one of `"'#[]{}>|*&!%@\``, or the value contains ":", or it has surrounding whitespace. Quoting uses `"` with no escaping.
-- The body gets one blank line after the frontmatter unless it already starts with "\n".
-- Python `str.splitlines()` splits on \r, \x0b, \x0c, \x1c–\x1e, \x85,   and  , not only \n. Find every splitlines call site (e.g. `_log_insert` 9375) and decide per site. G7 uses split("\n").
+## 1. Hard parts
 
-### 1.2 The difflib similarity matcher (7098, 7169, 990, 2487)
+### 1.1 The frontmatter codec
+The glossary's store format says the grammar. What surprises:
 
-A maintained crate (`similar`) sits behind `kernel::difflib`, with brain's cutoffs (0.5 renames, 0.6 config, 0.8 fields); its results may differ from brain's in edge cases (D-003). What brain does, for reference:
-- `_log_diff` opcodes and `_pair_renames` use ratio ≥ 0.5 after the real_quick_ratio/quick_ratio prefilters.
-- `get_close_matches` is used at cutoff 0.6 (config) and 0.8 (fields).
+- The end of the frontmatter is the first `\n---`, so a line `----` ends it too.
+- An inline list splits at every comma, quoted or not, and a quoted value is not escaped, so a value holding both a comma
+  and quotes does not survive an inline list.
+- A line that is no `key: value` is reported with its line in the file, not in the frontmatter.
+- A line ends at a line feed: a form feed, a lone carriage return or a U+2028 in a text is part of its line.
+- A value that is a list where text belongs is read as Python prints one, since stores hold such text (D-022).
+
+### 1.2 Similarity
+Two texts are alike by twice their matched characters over both lengths, computed by `similar`, behind the kernel's
+`difflib` (D-003). A deleted and an added page pair as a rename at 0.5, an unknown configuration key is guessed at 0.6
+and an unknown field at 0.8.
 
 ### 1.3 Time
-- brain uses local naive time everywhere.
-- generated_at is `astimezone().isoformat(timespec="seconds")` (9970).
-- `_fetched_at` is the FETCH_HEAD mtime in local time with an offset (8495).
-- dstask dates keep their own offset (`s[:10]`, 6650).
-- notify slots must hold across DST changes (9712–9959).
-- Tests run with TZ=Europe/Amsterdam and need TZDIR. The date-time library (jiff) handles TZ/TZDIR, including a fixed time that falls in a DST gap.
+- Dates and slots are local time. `generated_at` and the last fetch carry their offset, and a dstask date keeps the day
+  its own offset gives.
+- A notifier's slot holds across a daylight saving change (D-042).
+- The tests run with TZ=Europe/Amsterdam and need TZDIR.
 
-### 1.4 Staged reads fail closed (1161–1357, 2163–2267)
-- Brain reads every staged text through textconv (git-crypt diff), so a missing filter must fail. Pinax decrypts each blob through git's smudge filter (`cat-file --filters`), failing closed the same way. StagedTreeError → the verdict fails.
-- Brain takes the added lines from `diff --cached -U0 --textconv` in chunks of 200 paths ("Binary files" fails closed). Pinax diffs HEAD's decrypted text against the index's itself (`similar`), so no textconv runs and no diff is parsed.
-- The snapshot is cached by index stat in brain. In Pinax it is a value built once per command.
+### 1.4 Staged reads fail closed
+The gate decrypts each staged blob through git's smudge filter (`cat-file --filters`); one that cannot be decrypted
+fails the verdict, never passes unread. The added lines come from HEAD's decrypted text set against the index's, so no
+textconv runs and no diff is parsed. The staged tree is a value built once a command.
 
-### 1.5 git-crypt (7348–7604, 12918–13358)
-- Files under 22 bytes (e.g. .pinax-version, short captures) need the patched git-crypt 0.8.0. The patch guards `std::cout << rdbuf()` with `good() && peek() != eof`. The Nix package must carry it, and test_slow_tools proves it.
-- The commit path uses `--no-textconv` for "nothing to commit".
-- Re-smudge: write a temp file, replace, then `update-index --refresh`.
-- Unlock is serialised by a flock with a 120 s wait. Every command first waits for an unlock in progress.
-- `--lock` is refused when diff.cachetextconv is on.
-- Filters must use absolute paths with required=true. They are re-pointed on every Home Manager switch because Nix store paths change.
+### 1.5 git-crypt
+- A file under 22 bytes (`.pinax-version`, a short capture) needs the patched git-crypt the package carries
+  (`nix/git-crypt.nix`): the released one stops on it.
+- Unlocks take one lock and wait 120 seconds for it, and every command first waits for an unlock under way.
+- The filters name git-crypt by an absolute Nix store path, which changes with a new package, so they are pointed again
+  at each Home Manager switch (`pinax encrypt --repoint`).
 
-### 1.6 Fixed files and released blobs (7348–7432, 2725–3106)
-- G4 accepts the current bytes and any released blob id:
-  - .gitattributes 2ddd4e18…
-  - .gitignore bb16f8af… and c92fb9d0…
-  - .git-crypt/.gitattributes 665b10e8…
-- Pinax's .gitattributes text drops the word "brain:", so v23 adds a new id and keeps brain's. Otherwise P1 and --deep fail on old history.
+### 1.6 Fixed files and released blobs
+The gate takes a fixed file's current bytes and any blob a CLI ever released, an adopted history's among them (the
+glossary's "What an adopted history holds"). New text for a fixed file adds its blob to the released ones and drops none:
+otherwise the push check and `--deep` fail on the history before it.
 
-### 1.7 The activity clock (6993–7347, 7605–7926)
-- History is parsed from `git log --raw` with NUL separators.
-- Renames are paired by content similarity.
-- "Substance" ignores frontmatter churn (`_fold`).
-- Mechanical commits are recognised by subject or trailer, in both brain and pinax forms.
-- Uncommitted changes count for today. Areas take the newest of their descendants.
-- The cache stores paths, dates and ids only (no content, because the store is encrypted). It is keyed by algorithm version 2.
-- A budget of 2.0 s per call (unbounded for review) gives a partial state and the `clock` token.
-- Shallow clones need a remedy (fetch --unshallow).
+### 1.7 The activity clock
+- History is read once, and a page's last change of substance is kept in a cache that holds paths, dates and ids only:
+  the store is encrypted and the cache is not. A change to what counts as substance changes the cache's version.
+- A change confined to frontmatter that says nothing, and a reflow, is no substance; a mechanical commit is none of its
+  own whatever program made it. Uncommitted changes count for today, and an area takes the newest of its descendants.
+- A log entry beside a commit that changed only a page's frontmatter dates nothing: a review stamp with a "reviewed"
+  entry is no work.
+- `day` and `health` read it within a time budget; `review`, `health --notify`, `q --stale`, `activity` and `config
+  --page` have none. Past the budget every page is dated by its `created`, and the `clock` token says so.
+- A shallow clone's history is incomplete, so it is not read, and the remedy says how to fetch the rest.
 
-### 1.8 The briefing (8155–8921, 9512–9711, 9960–10113)
-- One computation feeds day, health and review. Token order, flag order and reason order are part of the output.
-- health exits 1 when tokens exist and 2 on an internal error. The hook text and the notify text derive from the same tokens.
-- Goldens (day, day-minimal, day-plain, health) must match after the `schema` rename.
+### 1.8 The briefing
+One computation feeds `day`, `health` and `review`: the order of the tokens, the flags and the reasons is output. The
+hook's text and the notifier's come from the same tokens. `health` exits 1 when there are tokens and 2 on an error of its
+own.
 
-### 1.9 Command refusals and auto-unlock (14157–14343)
-- The command classes (writer, page reader, contract read) decide what a locked or plain store refuses.
-- Contract reads return their own locked document.
-- Auto-unlock happens only when a pinentry can ask: brain checked DISPLAY/WAYLAND_DISPLAY/GPG_TTY, plus BRAIN_TEST_PINENTRY in tests.
+### 1.9 What a locked or plain store refuses
+A command's class (a writer, a page reader, a contract read) decides it, and a contract read gives its own locked
+document. A command unlocks the store by itself only when a pinentry can ask: a terminal, on stdin or named by GPG_TTY,
+or, but over SSH, a display or any macOS session.
 
-### 1.10 Hooks (12417–12731)
-- post-commit must never fail the commit.
-- On a push rejection it runs pull --rebase. On conflict it aborts and leaves a clear message.
-- The warm runs detached.
-- Under git, the hooks run with GIT_EXEC_PATH set, and GIT_DIR/GIT_INDEX_FILE may leak into child processes. The git adapter clears inherited GIT_* variables for invocations aimed at the store.
+### 1.10 Hooks
+- post-commit never fails the commit. A rejected push rebases once; a conflict aborts the rebase and says what to do.
+- The cache is warmed by a process of its own, which the hook does not wait for. One that cannot start is no failure: the
+  next reader builds the cache.
+- The staged reindex leaves a working copy it cannot read as it is, since it cannot know that nobody edited it.
 
-### 1.11 Adoption
-These old forms must be read as well as the new ones:
-- GEN_BEGIN marker
-- mechanical subject and trailer
-- GENERATED_MESSAGES
-- the gate mark
-- the hook shim marker
-- RELEASED_FIXED
-- the version file name
-- the config file name
+### 1.11 What is said and not refused, or refused and not repaired
+- A stamp that is not the CLI's format is a note in `check`, never an error, and the errors a store migration is about
+  are warnings until the store is stamped: a rebuild brings the new CLI before anyone runs `pinax sync`, and the gate
+  must not block the commits in between, the migration's own among them.
+- A notify ledger that cannot be used is never written afresh. `notify` and a notification under `repeat = change` stop
+  with its error, since one that stops arriving must say why; under `always` the notification needs no memory of the
+  last, so it is sent all the same.
+- A locked store's configuration is ciphertext, so its repeat policy is unknown: it notifies as under `change`, once and
+  not at every slot. A machine with no store is told nothing and fails nothing.
+- A capture whose `about` names no page is a warning even in the commit that adds it: the page may have moved since the
+  capture was made. A malformed capture is an error there, since nothing can fix one once committed.
+- An evidence line already committed cannot be fixed in place, so the gate judges the form of the added ones alone.
+- A file with no date in its name cannot age, so `health` does not wait for it to: captures none of which is dated are
+  flagged at once, as is a heavy raw file. An undated capture beside dated ones waits for the oldest of them.
+- A store never stamped is left so by sync: nobody knows what made it, so sync cannot vouch for it.
+- Links in `raw/`, `log.md` and `log-archive/` are not linted: the first is immutable and the others are history, so a
+  link may outlive its target. `mv` leaves `raw/` as it is too, and the root's AGENTS.md, CLAUDE.md and README.md, whose
+  links are examples.
+- A page's appearances leave out the files under `mocs/` that reindex writes, or one projection would count another.
+- `index.md` leaves out people, organisations and series, which files under `mocs/` list, and events and digests, which
+  their parents reach, so it stays short however many there are.
 
-Machine state that moves:
-- local.toml
-- notify ledger
-- activity cache
-- unlock lock
+### 1.12 What two sources must agree on
+- `rotate-log` keeps at least 20 entries however long they are, and `health` asks for a rotation only past that number:
+  otherwise long entries would leave a flag its own remedy cannot clear.
+- `config --defaults` and a new store's `pinax.toml` are one rendering of the registry.
+- A TOML syntax error is said in the library's words, on one line, at a line and a column Pinax works out: a new version
+  of the library may change the words.
 
-`_enclosing_store` (9613) finds a store by its version file, so it must accept .brain-version during adoption.
+## 2. Tactical patterns
 
-### 1.12 Other parity traps
-- TOML error positions (957): brain normalises Python tomllib messages, and Rust TOML errors read differently. Pin Pinax's own format, then normalise the goldens once.
-- `config --defaults` must equal the scaffold. Pinax renders both from the registry, so they cannot drift.
-- `die()` prints `brain: msg` and exits 1 from anywhere. Pinax returns typed refusals to the root.
-- Python `json.dumps(indent=2)` escapes non-ASCII (`ensure_ascii=True`) unless brain overrides it. Check every --json call site and match it byte for byte.
-- Within a key, sorting must follow Python's code-point order for strings (`sorted`), never locale.
+Used only where an invariant needs protecting (AGENTS.md rule 8), and plain functions over types elsewhere:
 
-## 2. brain.py practices deliberately NOT carried over
+- Gate: a verdict over a staged tree.
+- Encryption: the store's state as a state machine.
+- Commits: the write set (own paths only, no plaintext for an encrypted path, the log on both sides).
+- Pages: the write set as a value.
 
-| brain.py practice | where | replaced by |
-|---|---|---|
-| One 15,656-line module; the store found through a global `brain_dir()` and the environment everywhere | 365, passim | One crate per context. The store root is a value inside the adapters, built once at the composition root. The domain sees only RelPath. |
-| `BRAIN_TEST` branches spread through the clock, commit refusal, pinentry, warm, self command, seed, clock budget and real-store guard | 403–513, 568–611, 14215–14296, 12417–12731 | One test seam: FixedClock chosen at the root from PINAX_NOW. Budget and warm become real machine keys. The pinentry probe uses real env vars and a test gpg-agent. The shim uses current_exe. Fixed-clock commits need the store's git config opt-in. |
-| Random neutral ids with a seeded RNG for tests | 5236 | Derived ids: `n-` + 6 chars of base32(sha256("pinax.neutral/1\0" + shape + "\0" + local creation time + "\0" + n)), with n the smallest unused. Deterministic and contain no name. |
-| Hand-kept JSON schema files beside the code, plus a contract test comparing them | schemas/, test_fast_contracts | Schemas derived from the Views types and printed by the cli crate's `pinax-schemas` bin. Tests validate against the generated schemas. Goldens remain for content. |
-| templates/brain.toml as a hand copy, checked against `config --defaults` | 1392, test | One renderer in Configuration; the store's pinax.toml is rendered at init/sync. |
-| Docs/manual tables of verbs, keys, fields and tokens hand-written, with tests checking coverage | test_fast_docs, test_fast_manual | Generated tables in the manual from ManualTable contributors (registries). Prose stays hand-written. |
-| Message formats (MSG_*) separate from their recogniser regexes (GENERATED_MESSAGES) | 12184–12300 | One message enum in the kernel that both formats and parses (legacy variants included). |
-| Stringly typed outcomes: RunResult.state "ok"/"unavailable"/"timeout", crypt state strings, dstask states, findings as strings | 568, 7544, 6620 | Enums (RunOutcome, CryptState, TaskRead, Finding with a rule id) and RefusalCode. |
-| `die()` / `sys.exit` deep inside helpers | 1562–1738 and everywhere | Typed `Result<_, Refusal>` up to the root, which maps to exit statuses in one place. |
-| Exit-code guessing in the Nix wrapper ("≥2, or 1 with no text, = failure") | brain.nix healthRun | Documented exit statuses (glossary); the wrapper switches on them. |
-| Dicts as records (`_item` with `_ITEM_BLANK`, the `S` state dict, `_ReadCtx` lazies) | 8155–8921, 10430 | Structs with serde field order equal to the contract order. |
-| Subprocess output parsed in many places (porcelain, diff, log --raw, gpg colons, dstask JSON) | 1196, 2163, 7613, 12790, 6620 | One adapter per program parses its output once into types. |
-| Domain functions doing IO (parse_page reads files; `_state` runs git/dstask/fetch; validate reads the store) | passim | Pure domain over snapshots and ports. IO happens only in adapters. Domain tests use in-memory adapters. |
-| Contexts reaching into each other (`validate_page`→`_claim_problem`; `check`→modules/inbox/v20; `mv`→`_retag_hints`; reindex→meetings.md; `_state`→everything) | see code-map tangles | Public surfaces only, enforced by archcheck, with hook/contributor traits for plug-ins. |
-| UI concerns inside domain documents (`_actions_enabled`, actions, handoffs, `_ui_store` in read models) | 8004–8154, 10116–10374 | Dropped, `actions` with them (D-039). StoreHead comes from Encryption and Lifecycle. |
-| Module-level caches keyed by stat (`_snapshot`) | 1196 | An explicit snapshot value per command. |
-| Placeholder substitution in source (`@git@`, `@dstask@`, `@nvim@`, `@self@`) | brain.nix, 14994 | Tool paths compiled in through build-time env vars set by nix/package.nix; PINAX_* env overrides at runtime. |
-| argparse prefix abbreviation, and special handling of `--store` abbreviations | 15094 | clap without abbreviation (open decision 4.2). |
-| Broad `except Exception` in commands, printing "internal error" | 10109, health | Typed errors. The root turns unexpected errors into exit 2 with the same message shape. |
-| Tests importing brain internals in-process (the fast tier) | tests/test_fast_* | Domain unit tests with in-memory adapters, plus black-box acceptance tests through PINAX_BIN. |
-| Python-version shims (py39, lazy imports) | test_fast_py39 | Not applicable. |
-| Crypt state carrying the hooks flag (`_crypt_state(hooks=True)`) | 7544 | Two facts with two owners, combined only when rendered. |
-| BRAIN_TODAY and BRAIN_NOW as two inputs that may disagree (and die) | 403–513 | A single PINAX_NOW (open decision 4.3). |
-| Random Python `random.Random` anywhere | 390–512 | No randomness port at all; every id is derived. |
+## 3. Determinism
 
-Tactical DDD is used only where an invariant needs protecting:
-- Gate: a Verdict aggregate over a StagedTree.
-- Encryption: CryptState as a state machine.
-- Commits: the CommitWriteSet (own paths only, no plaintext for encrypted paths, log on both sides).
-- Pages: WriteSet as a value object.
+- The same input gives the same bytes: ordered maps and structs, never the order of a hash map.
+- Sorting is by code point, never by locale, and a contract's keys come in its struct's order.
+- The time in a document comes from the clock port.
+- Ids are derived, never random: a capture's `e-` and the first 8 hex digits of its text's SHA-1; a topic's date, `#` and
+  the first 6 of a SHA-1; a notifier token's first 16 of a SHA-256; a neutral id `n-` and 6 characters of the base32 of
+  a SHA-256 over its shape, its creation time and the smallest number not taken.
 
-Everything else is plain functions over types.
+## 4. Standing choices
 
-## 3. Determinism rules
-- Same input gives the same bytes.
-- BTreeMap/ordered structs everywhere, never HashMap iteration in output.
-- Sorting uses code-point order.
-- JSON key order is the struct field order.
-- The time in every document comes from the Clock port.
-- Ids are derived: capture `e-`+sha1[:8], topic date#sha1[:6], notify token sha256[:16], neutral ids as above.
-
-## 4. Open decisions for the owner
-1. **`actions` in day/series/prep/reviews:** dropped, the four contracts at /2: their argv ran through the out-of-scope `do` (D-039).
-2. **Flag abbreviation:** brain accepts unique prefixes (argparse default). Pinax takes exact flags only. This is a visible surface change.
-3. **PINAX_NOW only**, with no PINAX_TODAY; a date-only value means 12:00 local, as brain's TEST_TIME_OF_DAY.
-4. **`capture --json`:** brain's emits the out-of-scope brain.write/1, so Pinax drops it with --commit/--drop/--module.
-5. **ui.\* keys:** no settings; `pinax sync` removes them, an adoption included, and until then they are a warning (D-039).
-6. **Context switches:** default `auto` reproduces brain's detection (series/perf/evidence pages; workspaces.md). `off` hides the commands (ContextOff) and their tokens, findings and generated files.
-7. **Editor adapter:** not built, and the package carries no editor (D-039).
-8. **Notifications:** sent by the Nix wrapper (notify-send / the macOS notifier), as brain does, not by the binary.
-9. **Fixed-clock commits:** a store-local opt-in (`git config pinax.fixedClockCommits true`) replaces BRAIN_TEST_ALLOW_COMMIT.
-10. **Adoption and machine files:** sync reports the moves of ~/.config/brain/local.toml and ~/.local/state/brain/notify.json rather than performing them (one-time `mv` remedies printed). The alternative is to copy them.
-11. **Contract schemas:** generated by schemars-style derivation and not committed; Nix installs them under share/pinax/schemas. This assumes no consumer needs them committed, since the UI is out of scope.
+1. **No actions in the documents.** `day`, series, prep and reviews say what is, never a command line to run (D-039).
+2. **Flags are given whole.** No abbreviation of one is accepted.
+3. **One clock override.** PINAX_NOW, a date alone meaning 12:00 local.
+4. **Contexts.** `auto` has meetings and reviews on, and workspaces on when the store holds `workspaces.md`; `off` hides
+   their commands (ContextOff), tokens, findings and generated files.
+5. **No editor and no interface.** The package carries none, and `ui` settings are removed by sync (D-039).
+6. **Notifications are the wrapper's.** The Home Manager module sends them; the binary only says what is due.
+7. **Commits under a fixed clock** need the store's own git configuration to allow them
+   (`pinax.fixedClockCommits`), which only a test store sets.
+8. **The contracts' schemas** are derived from the types and installed under `share/pinax/schemas`, not committed.

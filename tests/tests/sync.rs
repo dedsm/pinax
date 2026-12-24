@@ -1,22 +1,17 @@
-//! `pinax sync [--dry-run]` (brain.py `cmd_sync`, 13763–14156, less adoption and the migrations below v22; the
-//! stamp, 14099–14105 and 14134–14153; the put-back, 14112–14131; test_slow_sync's Sync).
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm};
+use pinax_spec::{BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm};
 
 const TRAILER: &str = "\n\nPinax-Mechanical: true";
 const DIRTY: &str = "pinax: store has uncommitted changes — commit yours first (pinax commit) so the sync commits stay \
                      tight and revertible; if they belong to another session, wait for it to commit:";
 const THEN: &str =
-    "  then: normalize, reindex, untrack newly-ignored, commit; stamp unless the store was never stamped\n";
+    "  then: normalize, reindex, untrack newly-ignored, commit\n";
 const UNSTAMPED: &str = "the store has never been stamped — its schema state is unknown";
 const NOT_STAMPED: &str =
     "NOT stamped — check the store with `pinax check`, then stamp it with `pinax version --stamp`:";
 
-/// Everything a run could change: HEAD, the working tree's files, git's account of the tree and the index, and the
-/// repository's info/exclude.
 type Snapshot = (String, std::collections::BTreeMap<String, Vec<u8>>, String, Option<Vec<u8>>);
 
 fn snapshot(s: &Sandbox) -> Snapshot {
@@ -26,7 +21,6 @@ fn snapshot(s: &Sandbox) -> Snapshot {
     (head, s.tree(), status, exclude)
 }
 
-/// What a sync that fails must leave as it found it: `snapshot`'s, the index entry by entry, and the folders.
 fn whole(s: &Sandbox) -> (Snapshot, String, Vec<String>) {
     let index = s.git(&["ls-files", "-s", "-z"]).ok().stdout;
     let store = s.store();
@@ -41,7 +35,6 @@ fn whole(s: &Sandbox) -> (Snapshot, String, Vec<String>) {
     (snapshot(s), index, dirs)
 }
 
-/// Makes the pre-commit hook refuse every commit, saying so, after running `before` (shell).
 fn refuse_commits(s: &Sandbox, before: &str) {
     let refuse = s.root().join("refuse");
     fs::write(&refuse, format!("#!/bin/sh\n{before}echo 'refused by the gate' >&2\nexit 1\n")).expect("the program");
@@ -59,18 +52,15 @@ fn tracked(s: &Sandbox) -> Vec<String> {
     s.git(&["ls-files", "-z"]).ok().stdout.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect()
 }
 
-/// Stages every change in the store and commits it past the gate: what a store an older CLI made already holds.
 fn commit_unchecked(s: &Sandbox) {
     s.git(&["add", "-A"]).set_up();
     s.commit_past_hooks("store: an older CLI's files");
 }
 
-/// A committed store (`committed_store`) stamped 22, its manual brain v22's era (AGENTS.md's version comment v22).
-fn v22_store(s: &Sandbox) {
+fn older_manual_store(s: &Sandbox) {
     s.committed_store();
-    s.write(".pinax-version", "22\n");
     let agents = s.read("AGENTS.md");
-    s.write("AGENTS.md", &agents.replace("pinax-template v23", "pinax-template v22"));
+    s.write("AGENTS.md", &agents.replace("pinax-template v23", "pinax-template of an older CLI"));
     commit_unchecked(s);
 }
 
@@ -81,7 +71,7 @@ fn sync(s: &Sandbox, args: &[&str]) -> Run {
 #[test]
 fn ac1a_a_dry_run_prints_each_action_of_the_plan_and_changes_nothing() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     s.write(".gitattributes", BRAIN_GITATTRIBUTES);
     s.write(".gitignore", &format!("{GITIGNORE}drafts/\n"));
     fs::remove_file(s.store().join("CLAUDE.md")).expect("CLAUDE.md removed");
@@ -94,7 +84,7 @@ fn ac1a_a_dry_run_prints_each_action_of_the_plan_and_changes_nothing() {
     assert_eq!(
         run.stdout,
         format!(
-            "pinax sync (dry run, v22 → v23):\n  fixed    .gitattributes\n  fixed    .gitignore\n  exclude  drafts/\n  \
+            "pinax sync (dry run, v23 → v23):\n  fixed    .gitattributes\n  fixed    .gitignore\n  exclude  drafts/\n  \
              replace  AGENTS.md\n  create   CLAUDE.md\n  mkdir    goals\n  create   goals/.gitkeep\n  remove   \
              .agents/rules/retired.md\n{THEN}"
         )
@@ -131,7 +121,6 @@ fn ac1b_a_plain_store_is_refused_and_left_as_it_was() {
     let s = Sandbox::new();
     s.git_init();
     s.clean_store();
-    s.write(".pinax-version", "22\n");
     s.write("projects/p.md", &fm("P", "project", "todo", &[], ""));
     s.commit_all("store: 3 files");
     s.git(&["config", "pinax.fixedClockCommits", "true"]).set_up();
@@ -147,7 +136,7 @@ fn ac1b_a_plain_store_is_refused_and_left_as_it_was() {
 #[test]
 fn ac1b_a_dirty_tree_is_refused_and_left_as_it_was() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     s.write("mocs/now.md", &format!("{}\nan edit of mine\n", s.read("mocs/now.md")));
     s.write("projects/draft.md", &fm("Draft", "project", "planned", &[], ""));
     let before = snapshot(&s);
@@ -197,7 +186,7 @@ fn ac1b_a_deleted_template_stub_is_no_dirt_and_sync_puts_it_back() {
 #[test]
 fn ac1c_a_store_whose_gate_is_not_installed_is_refused_and_left_as_it_was() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     fs::remove_file(s.hooks_dir().join("pre-commit")).expect("the pre-commit hook removed");
     let before = snapshot(&s);
     let run = sync(&s, &[]).code(1);
@@ -226,22 +215,20 @@ fn ac1b_a_store_stamped_ahead_of_the_binary_is_refused_and_left_as_it_was() {
 }
 
 #[test]
-fn ac1b_a_store_below_v22_is_refused_before_anything_is_planned() {
+fn ac119a_a_stamp_below_23_is_refused_before_anything_is_planned() {
     let s = Sandbox::new();
     s.committed_store();
-    s.write(".pinax-version", "21\n");
+    s.write(".pinax-version", "22\n");
     fs::remove_file(s.store().join("CLAUDE.md")).expect("CLAUDE.md removed");
     commit_unchecked(&s);
-    for version in ["21", "20"] {
+    for version in ["22", "21", "1", "0", "-1"] {
         s.write(".pinax-version", &format!("{version}\n"));
         let before = snapshot(&s);
         for args in [&[][..], &["--dry-run"]] {
             let run = sync(&s, args).code(1);
             assert_eq!(
                 run.said(),
-                [format!(
-                    "pinax: store is v{version}, and pinax sync starts at v22 — bring it to v22 with `brain sync` first"
-                )],
+                [format!("pinax: store is v{version}, and pinax sync starts at v23")],
                 "{args:?}"
             );
             assert_eq!(run.stdout, "", "{args:?}: nothing is planned");
@@ -251,11 +238,10 @@ fn ac1b_a_store_below_v22_is_refused_before_anything_is_planned() {
 }
 
 #[test]
-fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_then_stamps_it_and_warms_the_activity_cache() {
+fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_and_warms_the_activity_cache() {
     let s = Sandbox::new();
     s.committed_store();
     let (agents, claude) = (s.read("AGENTS.md"), s.read("CLAUDE.md"));
-    s.write(".pinax-version", "22\n");
     s.write("AGENTS.md", "# An edited manual\n");
     fs::remove_file(s.store().join("CLAUDE.md")).expect("CLAUDE.md removed");
     s.write(".agents/rules/retired.md", "# A topic the manual no longer has\n");
@@ -265,7 +251,6 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_then_stamps_it_and_war
     s.git(&["add", "-A"]).set_up();
     s.git(&["add", "-f", "tmp/scratch.md"]).set_up();
     s.commit_past_hooks("store: an older CLI's files");
-    // A draft a working-tree reindex would list (a `todo` page is in no section until normalize names it `planned`).
     s.write("projects/draft.md", &fm("Draft", "project", "planned", &[], ""));
     let draft = s.read("projects/draft.md");
     let cache = s.store().join(".git/pinax/activity-v2.json");
@@ -276,19 +261,13 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_then_stamps_it_and_war
     let run = sync(&s, &[]).ok();
     assert_eq!(
         run.stdout,
-        "committed mechanical refresh: 3 template action(s), 5 file(s), 1 untracked\nstamped v23 — store is current\n"
+        "committed mechanical refresh: 3 template action(s), 5 file(s), 1 untracked\nstore already stamped v23\n"
     );
-    assert_eq!(count(&s), n + 2, "the refresh and the stamp");
+    assert_eq!(count(&s), n + 1, "the refresh alone, the stamp being right");
     assert_eq!(
-        s.git(&["log", "-2", "--format=%s"]).ok().stdout,
-        "pinax sync: stamp v23\npinax sync: mechanical refresh (v22 → v23)\n"
+        s.git(&["log", "-1", "--format=%B"]).ok().stdout.trim_end(),
+        format!("pinax sync: mechanical refresh (v23 → v23){TRAILER}")
     );
-    for message in s.git(&["log", "-2", "--format=%B%x00"]).ok().stdout.split('\0') {
-        if !message.trim().is_empty() {
-            assert!(message.trim_end().ends_with(TRAILER), "{message}");
-        }
-    }
-    assert_eq!(s.git(&["show", "--name-only", "--format=", "HEAD"]).ok().stdout, ".pinax-version\n", "stamped last");
     assert_eq!(s.read(".pinax-version"), "23\n");
     assert_eq!((s.read("AGENTS.md"), s.read("CLAUDE.md")), (agents, claude), "the manual is the template's");
     assert!(!s.store().join(".agents/rules/retired.md").exists());
@@ -297,7 +276,7 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_then_stamps_it_and_war
     assert!(tracked(&s).contains(&"areas/.gitkeep".to_owned()));
     assert!(!tracked(&s).contains(&"tmp/scratch.md".to_owned()), "the ignored file untracked");
     assert_eq!(s.read("tmp/scratch.md"), "scratch, ignored since\n", "and kept on disk");
-    assert!(s.read("log.md").contains("\n- 2026-01-15 — pinax sync: mechanical refresh, v22 → v23\n"));
+    assert!(s.read("log.md").contains("\n- 2026-01-15 — pinax sync: mechanical refresh, v23 → v23\n"));
     assert!(cache.is_file(), "the activity cache warmed");
     let index = s.read("index.md");
     assert!(index.contains("[[tracked]]") && !index.contains("[[draft]]"), "reindexed from the staged tree: {index}");
@@ -315,12 +294,11 @@ fn ac1c_sync_refreshes_the_store_in_one_mechanical_commit_then_stamps_it_and_war
 #[test]
 fn ac1c_sync_writes_the_fixed_files_moves_an_extra_ignore_line_to_info_exclude_and_makes_the_missing_scaffold() {
     let s = Sandbox::new();
-    v22_store(&s);
-    let agents = s.read("AGENTS.md").replace("pinax-template v22", "pinax-template v23");
+    older_manual_store(&s);
+    let agents = s.read("AGENTS.md").replace("pinax-template of an older CLI", "pinax-template v23");
     s.write(".gitattributes", BRAIN_GITATTRIBUTES);
     fs::remove_dir_all(s.store().join("goals")).expect("goals/ removed");
     commit_unchecked(&s);
-    // The owner's own ignore line, not committed: a fixed file sync rewrites is no dirt.
     s.write(".gitignore", &format!("{GITIGNORE}drafts/\n"));
     let exclude = s.store().join(".git/info/exclude");
 
@@ -328,8 +306,8 @@ fn ac1c_sync_writes_the_fixed_files_moves_an_extra_ignore_line_to_info_exclude_a
     assert_eq!(
         run.stdout,
         format!(
-            "moved to {}: drafts/\ncommitted mechanical refresh: 6 template action(s), 4 file(s), 0 untracked\nstamped \
-             v23 — store is current\n",
+            "moved to {}: drafts/\ncommitted mechanical refresh: 6 template action(s), 4 file(s), 0 untracked\nstore \
+             already stamped v23\n",
             exclude.display()
         )
     );
@@ -373,7 +351,7 @@ fn ac1c_a_store_never_stamped_is_refreshed_but_not_stamped_and_sync_says_why() {
 #[test]
 fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and_the_next_sync_succeeds() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     let other = fm("Other", "project", "planned", &[], "");
     s.write("projects/other.md", &other);
     s.write("goals/.gitkeep", "");
@@ -384,7 +362,6 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and
     s.commit_past_hooks("store: log.md never committed");
     s.write(".agents/rules/mine.md", "# A rule of mine, never committed\n");
     fs::write(s.store().join(".git/info/exclude"), "projects/old/\n").expect("an exclude rule");
-    // Another session edits a page while the commit runs, and the gate refuses the commit.
     refuse_commits(&s, "printf 'their edit\\n' >> projects/other.md\n");
     let (before, head) = (whole(&s), s.git(&["rev-parse", "HEAD"]).ok().stdout);
 
@@ -409,7 +386,7 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and
     fs::remove_file(s.hooks_dir().join("pre-commit")).expect("the refusing hook removed");
     s.install_hooks();
     let run = sync(&s, &[]).ok();
-    assert!(run.stdout.ends_with("stamped v23 — store is current\n"), "{}", run.stdout);
+    assert!(run.stdout.ends_with("store already stamped v23\n"), "{}", run.stdout);
     assert_eq!(s.read("goals/.gitkeep"), GITKEEP);
     assert_eq!(s.read("areas/.gitkeep"), GITKEEP);
     assert!(!s.store().join(".agents/rules/mine.md").exists());
@@ -421,7 +398,7 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and
 #[test]
 fn ac1d_a_step_that_fails_after_the_first_write_puts_back_what_sync_changed() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     s.write(".agents/rules/retired.md", "# A topic the manual no longer has\n");
     commit_unchecked(&s);
     let rules = s.store().join(".agents/rules");
@@ -443,7 +420,7 @@ fn ac1d_a_step_that_fails_after_the_first_write_puts_back_what_sync_changed() {
 #[test]
 fn ac1c_a_manual_file_is_replaced_in_place_its_mode_kept_even_when_read_only() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     let agents = s.store().join("AGENTS.md");
     fs::set_permissions(&agents, fs::Permissions::from_mode(0o444)).expect("read-only");
     let run = sync(&s, &[]).ok();
@@ -457,7 +434,7 @@ fn ac1c_a_manual_file_is_replaced_in_place_its_mode_kept_even_when_read_only() {
 #[test]
 fn ac1d_a_manual_file_that_is_a_link_is_never_written_through_and_the_store_is_put_back() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     fs::remove_file(s.store().join("CLAUDE.md")).expect("CLAUDE.md removed");
     std::os::unix::fs::symlink("AGENTS.md", s.store().join("CLAUDE.md")).expect("CLAUDE.md a link to AGENTS.md");
     commit_unchecked(&s);
@@ -474,7 +451,7 @@ fn ac1d_a_manual_file_that_is_a_link_is_never_written_through_and_the_store_is_p
 #[test]
 fn ac1b_the_fixed_clock_refuses_a_sync_unless_the_store_opts_in_and_never_its_dry_run() {
     let s = Sandbox::new();
-    v22_store(&s);
+    older_manual_store(&s);
     s.git(&["config", "--unset", "pinax.fixedClockCommits"]).set_up();
     let before = whole(&s);
     let run = sync(&s, &[]).code(1);
@@ -484,7 +461,7 @@ fn ac1b_the_fixed_clock_refuses_a_sync_unless_the_store_opts_in_and_never_its_dr
              config pinax.fixedClockCommits true`)"]
     );
     assert_eq!(whole(&s), before);
-    assert!(sync(&s, &["--dry-run"]).ok().stdout.starts_with("pinax sync (dry run, v22 → v23):\n"));
+    assert!(sync(&s, &["--dry-run"]).ok().stdout.starts_with("pinax sync (dry run, v23 → v23):\n"));
 }
 
 #[test]
@@ -576,7 +553,6 @@ fn ac95b_sync_fills_a_current_store_s_empty_raw_gitkeep_and_commits_it() {
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "the store is clean");
 }
 
-/// A committed v23 store whose pinax.toml holds `toml`, as an older CLI left it.
 fn with_config(toml: &str) -> Sandbox {
     let s = Sandbox::new();
     s.committed_store();
@@ -683,4 +659,103 @@ fn ac118f_another_store_s_table_is_not_named() {
     s.write_local("[stores.\"/elsewhere\".session]\nagent = [\"codex\"]\n");
     let run = sync(&s, &[]).ok();
     assert!(!run.stdout.contains("delete") && !run.stderr.contains("no setting"), "{}{}", run.stdout, run.stderr);
+}
+
+const BRAIN_LOCAL: &str = ".config/brain/local.toml";
+
+const BRAIN_NOTIFY: &str = ".local/state/brain/notify.json";
+
+fn plant_brain_s_files(s: &Sandbox) {
+    let table = format!("[stores.\"{}\".notify]\nenabled = false\n", s.store().display());
+    for (rel, text) in [(BRAIN_LOCAL, table.as_str()), (BRAIN_NOTIFY, "{\"schema\": 1, \"stores\": {}}\n")] {
+        let path = s.home().join(rel);
+        fs::create_dir_all(path.parent().expect("a parent")).expect("setting up the test: its folder");
+        fs::write(path, text).expect("setting up the test: a file of brain's in the home");
+    }
+}
+
+#[test]
+fn ac119a_a_store_stamped_by_brain_version_alone_is_refreshed_as_one_never_stamped_and_adopted_by_nothing() {
+    let s = Sandbox::new();
+    s.committed_store();
+    plant_brain_s_files(&s);
+    let toml = "[quiet]\nfocus = 5\n";
+    s.write("brain.toml", toml);
+    s.write(".brain-version", "22\n");
+    s.git(&["rm", "-q", "-f", ".pinax-version", "CLAUDE.md", "pinax.toml"]).set_up();
+    commit_unchecked(&s);
+    let claude_and_toml = "  create   CLAUDE.md\n  create   pinax.toml\n";
+    assert_eq!(
+        sync(&s, &["--dry-run"]).ok().stdout,
+        format!("pinax sync (dry run, v? → v23):\n{claude_and_toml}{THEN}")
+    );
+    let n = count(&s);
+    let run = sync(&s, &[]).code(1);
+    assert_eq!(run.stdout, "committed mechanical refresh: 2 template action(s), 2 file(s), 0 untracked\n");
+    assert_eq!(run.said(), [NOT_STAMPED, UNSTAMPED]);
+    assert_eq!(count(&s), n + 1, "the refresh alone");
+    assert_eq!(s.git(&["log", "-1", "--format=%s"]).ok().stdout, "pinax sync: mechanical refresh (v? → v23)\n");
+    assert_eq!((s.read("brain.toml").as_str(), s.read(".brain-version").as_str()), (toml, "22\n"), "left as they were");
+    assert!(!s.read("pinax.toml").contains("\nfocus = 5\n"), "the scaffold, not brain.toml's settings");
+    assert!(!s.store().join(".pinax-version").exists());
+}
+
+#[test]
+fn ac119a_a_current_store_s_sync_names_no_file_of_brain_s_in_the_store_or_the_home() {
+    let s = Sandbox::new();
+    s.committed_store();
+    plant_brain_s_files(&s);
+    s.write("brain.toml", "no toml [\n");
+    s.write(".brain-version", "22\n");
+    commit_unchecked(&s);
+    let homes = |s: &Sandbox| [BRAIN_LOCAL, BRAIN_NOTIFY].map(|rel| fs::read(s.home().join(rel)).expect("still there"));
+    let before = (snapshot(&s), homes(&s));
+    let plan = sync(&s, &["--dry-run"]).ok();
+    assert_eq!(
+        plan.stdout,
+        format!("pinax sync (dry run, v23 → v23):\n  noop     template files all present and current\n{THEN}")
+    );
+    let run = sync(&s, &[]).ok();
+    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!((plan.said(), run.said()), (Vec::<&str>::new(), Vec::<&str>::new()));
+    assert_eq!((snapshot(&s), homes(&s)), before);
+}
+
+#[test]
+fn ac119a_no_command_reads_brain_s_configuration_or_its_files_in_the_home() {
+    let s = Sandbox::new();
+    s.committed_store();
+    fs::remove_file(s.store().join("pinax.toml")).expect("setting up the test: no pinax.toml");
+    let said = |s: &Sandbox| {
+        [
+            &["config", "--json"][..],
+            &["config", "--check"],
+            &["check"],
+            &["health"],
+            &["day", "--json"],
+            &["notify", "--status"],
+            &["version"],
+            &["where"],
+        ]
+        .map(|args| {
+            let run = s.pinax(args);
+            (args, run.code, run.stdout, run.stderr)
+        })
+    };
+    let before = said(&s);
+    plant_brain_s_files(&s);
+    s.write("brain.toml", "[quiet]\nfocus = 5\n");
+    assert_eq!(said(&s), before);
+}
+
+#[test]
+fn ac119b_the_sync_of_an_adopted_store_that_is_current_finds_nothing_to_do() {
+    let s = Sandbox::new();
+    s.adopted_store();
+    let before = whole(&s);
+    let run = sync(&s, &[]).ok();
+    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
+    assert_eq!(run.said(), Vec::<&str>::new());
+    assert_eq!(whole(&s), before);
+    assert_eq!(s.read("PERSONAL.md"), BRAIN_PERSONAL, "sync replaces no PERSONAL.md");
 }

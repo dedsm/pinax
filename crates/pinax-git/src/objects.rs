@@ -1,7 +1,3 @@
-//! git's objects as the encryption rules read them (brain.py 2747–2765 `_decrypt_problems`, 2798–2855
-//! `_attribute_sources`, 2957–3049 `_object_types`, `_range_objects`, `_introducing_commits`, `_message_findings`,
-//! `_has_object`; 7296–7311 `_decrypt`). The working tree's attribute files are those `ls-files --others` lists (D-014).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 
@@ -18,8 +14,6 @@ use crate::pool::parallel_map;
 use crate::repo::{Repo, config_records};
 use crate::staged::{Unsmudged, failure};
 
-/// What each of git's pre-push lines (`<local ref> <local id> <remote ref> <remote id>`, brain.py 2989–3000) asks; a
-/// line of other than four words asks nothing and is left out.
 pub fn push_lines(text: &str) -> Vec<PushLine> {
     text.lines()
         .filter_map(|line| {
@@ -74,7 +68,6 @@ fn listed_refs(out: &[u8]) -> Result<Vec<RefName>, PushRangeError> {
         .collect()
 }
 
-// brain.py 2991–3001.
 fn added_blobs(out: &[u8]) -> BTreeMap<ObjectId, ObjectId> {
     let mut first = BTreeMap::new();
     for record in out.split(|b| *b == 1).skip(1) {
@@ -90,7 +83,6 @@ fn added_blobs(out: &[u8]) -> BTreeMap<ObjectId, ObjectId> {
     first
 }
 
-// A message is judged whole, whatever bytes it holds: anything but id and message pairs is an error.
 fn commit_messages(out: &[u8]) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
     let text = String::from_utf8_lossy(out);
     let mut fields: Vec<&str> = text.split('\0').collect();
@@ -140,8 +132,6 @@ impl Repo {
         let untracked = self
             .staged_output(index_file, "ls-files --others", ["ls-files", "-z", "--others"])
             .map(|out| names(&out).collect());
-        // git's path, relative to the store as pinax names it (brain.py 2835–2836): an absolute one from git would
-        // resolve the store's links (macOS's /var is /private/var) and name another path than the store's.
         let info = match self.layout(None) {
             Ok(layout) => {
                 let path = self.git.store().join(layout.info_attributes.trim());
@@ -176,8 +166,7 @@ impl PushRange for Repo {
     }
 
     fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError> {
-        // git (2.32 on) lists the blobs alone (`object:type=blob`), a blob a ref names among them (`--filter-provided-objects`
-        // leaves out the commits and tags named, never a blob).
+        // D-042
         let mut args: Vec<String> = ["rev-list", "--objects", "--filter=object:type=blob", "--filter-provided-objects"]
             .map(str::to_owned)
             .to_vec();
@@ -188,8 +177,6 @@ impl PushRange for Repo {
         };
         objects
             .into_iter()
-            // A path that is no store path, or a blob no tree holds, is read as an error, never passed over: the blob
-            // is still in the history.
             .map(|(id, path)| match path.as_deref().map(RelPath::new) {
                 Some(Ok(path)) => Ok((id, path)),
                 Some(Err(_)) => Err(PushRangeError(format!("git rev-list --objects: {path:?} is no store path"))),
@@ -247,7 +234,6 @@ mod tests {
              \u{1}{c2}\0\n:100644 100644 {a} {b} M\0x.md\0"
         );
         let id = |t: &str| ObjectId::parse(t).expect("an id");
-        // c1's second record's path starts with `:`: a path, never a record of its own.
         assert_eq!(added_blobs(out.as_bytes()), BTreeMap::from([(id(&a), id(&c1)), (id(&b), id(&c2))]));
     }
 

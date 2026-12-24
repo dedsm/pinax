@@ -1,5 +1,3 @@
-//! Page validation as `pinax check` reports it (brain.py `_bad_value`, `_near_miss`, `_field_findings`, `validate_page`).
-
 use pinax_spec::{Run, Sandbox, bucket, fm};
 
 const WITH_PAT: &str = "with:\n  - \"[[pat-doe]]\"\n";
@@ -66,7 +64,6 @@ fn each_field_on_its_shape_is_accepted() {
 
 #[test]
 fn a_shape_field_off_its_shape_or_badly_written_names_the_page() {
-    // (frontmatter lines, kind, tags, the page's error after "<path>: ")
     let rows: Vec<(&str, &str, &[&str], &str)> = vec![
         ("quiet_days: 5\n", "resource", &[], "'quiet_days' is allowed only on project, initiative or area pages"),
         ("horizon: half\n", "project", &[], "'horizon' is allowed only on goal pages"),
@@ -124,7 +121,6 @@ type ValueCase = (&'static str, String, &'static str, &'static [&'static str], O
 
 #[test]
 fn each_value_is_judged_by_its_field() {
-    // (field, value as written, kind, tags, None when accepted, else the page's error after "<path>: ")
     let mut rows: Vec<ValueCase> = Vec::new();
     for (name, lo, hi, kind, tags) in [
         ("quiet_days", 0, 365, "project", &[][..]),
@@ -192,7 +188,6 @@ fn each_value_is_judged_by_its_field() {
         .iter()
         .enumerate()
         .map(|(i, (name, value, kind, tags, _))| {
-            // A series needs its people, a review its date: neither is the case under test.
             let mut extra = match *tags {
                 ["series"] if *name != "with" => WITH_PAT.to_owned(),
                 ["perf-review"] => "due: 2027-01-08\n".to_owned(),
@@ -279,7 +274,6 @@ fn a_declared_field_is_never_a_near_miss_and_a_distant_key_is_unknown() {
     ]);
     s.write("pinax.toml", "[schema]\nextra_fields = [\"tag\"]\n");
     let run = check(&s).ok();
-    // `tagz` is 0.75 like `tags`, under the cutoff of 0.8: unknown, not a near miss.
     let keys = ["aliases", "cssclasses", "publish", "team", "tagz"];
     assert_eq!(run.warnings(), keys.map(|k| unknown("projects/d.md", k)));
 }
@@ -293,7 +287,6 @@ fn unreadable(rel: &str, line: usize, repr: &str) -> String {
 
 #[test]
 fn a_frontmatter_line_nothing_could_read_is_a_warning() {
-    // The page's frontmatter: the opening line, then title to started (lines 2–8), then the lines under test.
     let s = store(&[
         ("projects/c.md".into(), fm("T", "project", "active", &[], "next: [a,\n  b]\n")),
         ("projects/r.md".into(), fm("T", "project", "active", &[], "stray line\n  - orphan item\nit's: odd\n")),
@@ -382,7 +375,7 @@ fn progress_on_a_tracker_linked_page_is_an_error() {
     let run = check(&s).code(1);
     let error = |slug: &str| {
         format!(
-            "projects/{slug}.md: 'progress' on a tracker-linked page (v14) — the tracker holds the standings. Lift \
+            "projects/{slug}.md: 'progress' on a tracker-linked page — the tracker holds the standings. Lift \
              anything that is judgment rather than a reading into the body or `next`, then `pinax unset {slug} \
              progress`"
         )
@@ -428,7 +421,6 @@ fn a_page_missing_what_its_state_implies_is_warned() {
 
 #[test]
 fn a_digest_is_pinned_to_its_raw_file() {
-    // A valid sha256 that is not the raw file's.
     let sha = "0".repeat(64);
     let real = RAW_SHA256;
     let digest = |extra: &str| fm("T", "resource", "active", &["digest"], &format!("parent: \"[[a]]\"\n{extra}"));
@@ -494,7 +486,6 @@ fn with_and_subject_must_name_person_pages() {
             "resources/n-0000d2.md: 'subject' names [[x-page]], which is not a person page (tag person)",
         ]
     );
-    // A person deleted: the link lint's error, not this rule's.
     s.write("resources/n-0000a1.md", &fm("T", "resource", "active", &["series"], WITH_PAT));
     s.write("resources/n-0000d2.md", &fm("T", "resource", "active", &["evidence"], "subject: me\n"));
     std::fs::remove_file(s.store().join("resources/pat-doe.md")).expect("the person deleted");

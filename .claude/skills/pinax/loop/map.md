@@ -13,23 +13,22 @@ the brief of a story, the one next step from the branch's state, and each review
 - `calledBy` 168–170
 - `reviewerModel` 182–183
 - `modelTrialFor` 217–238
-- `citedOf` 291–317
-- `brief` 463–542
-- `start` 549–566
-- `reviewRecords` 569–581
-- `findingsOf` 582–582
-- `reratingOf` 586–591
-- `SEVERE` 592–592
-- `calledAgain` 624–634
-- `fixesFrom` 641–648
-- `onHead` 714–719
-- `fixBase` 720–724
-- `state` 839–994
-- `nextOf` 1011–1020
-- `next` 1022–1028
-- `briefLine` 1231–1239
-- `dueBriefs` 1243–1247
-- `reviewBrief` 1249–1333
+- `brief` 406–483
+- `start` 490–507
+- `reviewRecords` 510–522
+- `findingsOf` 523–523
+- `reratingOf` 527–532
+- `SEVERE` 533–533
+- `calledAgain` 565–575
+- `fixesFrom` 582–589
+- `onHead` 655–660
+- `fixBase` 661–665
+- `state` 780–935
+- `nextOf` 952–961
+- `next` 963–969
+- `briefLine` 1172–1180
+- `dueBriefs` 1184–1188
+- `reviewBrief` 1190–1274
 
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.

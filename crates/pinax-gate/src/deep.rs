@@ -1,14 +1,9 @@
-//! The deep findings over history (brain.py 3084–3106 `_deep_findings`, 13249–13258 `_deep_unavailable`).
-
 use pinax_encryption::state::CryptState;
 
 use crate::crypt_rules::attribute_sources;
 use crate::ports::{AttributeSources, PushRange, Range};
 use crate::push::{MARK, blob_findings, message_findings};
 
-/// The deep findings of the store at `store` in `state`, each a line starting with the mark: the history read
-/// through `history`, then G5 on `sources` (and GIT_ATTR_SOURCE when `attr_source_set`). None: a clean check; a ref
-/// or a history that cannot be read is a finding, never a clean check.
 pub fn deep(
     state: &CryptState,
     store: &str,

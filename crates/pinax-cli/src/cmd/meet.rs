@@ -1,5 +1,3 @@
-//! `pinax meet [REF] [--date D] [--topic T] [--prep | --list | --series] [--json]` (brain.py's `cmd_meet`).
-
 use std::collections::BTreeSet;
 use std::io::Write;
 
@@ -33,7 +31,6 @@ struct Read {
 }
 
 impl Read {
-    // dstask is asked only when `tasks`: the reads that show no promises never run it.
     fn of(cx: &Context<'_>, tasks: bool) -> Read {
         let pages = store_pages(&cx.universe.files(), cx.files);
         let sensitive = set(&pages).into_keys().collect();

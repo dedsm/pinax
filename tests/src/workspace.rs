@@ -1,11 +1,8 @@
-//! Workspaces: the directories a session starts in, and a store that keeps workspaces.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::{Sandbox, SetUp};
 
-/// workspaces.md as `pinax init` writes it: the scaffold's prose, then its two empty sections.
 pub const WORKSPACES: &str = "# Workspaces
 
 Which repositories and directories this pinax tracks, ignores, or will ask about
@@ -24,14 +21,11 @@ _(none)_
 ";
 
 impl Sandbox {
-    /// Makes the store's path a store `check` finds clean that keeps workspaces: the stamp, PERSONAL.md and
-    /// workspaces.md (`WORKSPACES`), so `contexts.workspaces = auto` is on.
     pub fn workspaces_store(&self) {
         self.clean_store();
         self.write("workspaces.md", WORKSPACES);
     }
 
-    /// Makes the folder `~/<rel>` (and its parents) under the sandbox's home; its path.
     #[track_caller]
     pub fn home_dir(&self, rel: &str) -> PathBuf {
         let dir = self.home().join(rel);
@@ -39,7 +33,6 @@ impl Sandbox {
         dir
     }
 
-    /// Makes `~/<rel>` a git repository with one commit and each of `remotes` (name, URL) added; its path.
     #[track_caller]
     pub fn repo_at(&self, rel: &str, remotes: &[(&str, &str)]) -> PathBuf {
         let dir = self.home_dir(rel);
@@ -52,8 +45,6 @@ impl Sandbox {
         dir
     }
 
-    /// The first 12 hex digits of the root commit of the repository at `dir`: its identity without a remote
-    /// (`git:<root[:12]>`).
     #[track_caller]
     pub fn root_commit(&self, dir: &Path) -> String {
         let run = self.git_in(dir, &["rev-list", "--max-parents=0", "HEAD"]).set_up();
@@ -61,7 +52,6 @@ impl Sandbox {
     }
 }
 
-/// `path` as pinax prints it: every link in it resolved.
 #[track_caller]
 pub fn resolved(path: &Path) -> String {
     fs::canonicalize(path).set_up(&format!("resolving {}", path.display())).display().to_string()

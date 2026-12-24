@@ -1,6 +1,3 @@
-//! The staged tree, as the commit gate reads it (the Gate's StagedTree; brain.py 1161–1357 `_snapshot`,
-//! `_staged_texts`, `_blobs`, `_decrypt`; 3438–3450). Every read fails closed.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -66,7 +63,6 @@ fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
 pub(crate) struct Snapshot {
     pub(crate) index: BTreeMap<String, String>,
     modes: BTreeMap<String, String>,
-    // No rule may pass an unreadable path over.
     unreadable: Option<String>,
     pub(crate) unmerged: BTreeSet<String>,
     head: BTreeMap<String, String>,
@@ -88,8 +84,6 @@ pub(crate) fn failure(verb: &str, out: &RunOutcome) -> String {
 }
 
 impl Repo {
-    /// The same repository, whose staged reads name `index` (a commit hook's GIT_INDEX_FILE, absolute, with the
-    /// directory pinax runs in) when that directory is in the store's own repository.
     pub fn with_hook_index(mut self, index: Option<(PathBuf, PathBuf)>) -> Repo {
         self.hook_index = index;
         self.own_index = OnceLock::new();
@@ -124,8 +118,6 @@ impl Repo {
         }
     }
 
-    // The hook's index is the store's own when the directory pinax runs in is in the store's repository: git commits
-    // that index, so another repository's never stands in for it.
     pub(crate) fn own_index(&self) -> Option<&Path> {
         self.own_index
             .get_or_init(|| {
@@ -164,7 +156,6 @@ impl Repo {
                 snap.index.insert(path.to_owned(), id.to_owned());
                 snap.modes.insert(path.to_owned(), mode.to_owned());
             } else {
-                // A conflict in progress: stages 1-3 are not what a commit records.
                 snap.unmerged.insert(path.to_owned());
             }
         }
@@ -184,7 +175,6 @@ impl Repo {
         Ok(snap)
     }
 
-    // `diff-files` never refreshes the index: a stat-dirty file counts as different, which only costs a decrypting read.
     fn worktree_differs(&self, snap: &Snapshot, paths: &[&str]) -> Result<BTreeSet<String>, StagedTreeError> {
         if paths.is_empty() {
             return Ok(BTreeSet::new());
@@ -256,7 +246,6 @@ impl Repo {
             found.insert((*id).to_owned(), body.to_vec());
             rest = rest.get(nl + 2 + size..).unwrap_or_default();
         }
-        // A blob's bytes are its id's: nothing changes them.
         let mut answers = self.git.answers();
         answers.blobs.extend(ids.iter().filter_map(|id| Some(((*id).to_owned(), found.get(*id)?.clone()))));
         Ok(found)
@@ -311,8 +300,6 @@ impl Repo {
         raw: &BTreeMap<String, Vec<u8>>,
         deadline: Option<Instant>,
     ) -> Result<Vec<(&'p str, Vec<u8>)>, BlobsStopped> {
-        // A worker stops at its share's first failure: the blobs after it are later in `blobs`, so the first failure
-        // in their order is still the answer.
         parallel_map(
             blobs,
             |(path, id)| {
@@ -326,7 +313,6 @@ impl Repo {
         .collect()
     }
 
-    // Of `blobs` (each a path and the blob it holds there), the texts this run has read, and the blobs it has not.
     fn read_before<'p, 'i>(&self, kept: Kept, blobs: &[(&'p str, &'i str)]) -> (Texts<'p>, Vec<(&'p str, &'i str)>) {
         let answers = self.git.answers();
         let held = match kept {
@@ -357,13 +343,9 @@ impl Repo {
         }
     }
 
-    // Each of `blobs` decrypted once a run, however many reads ask for it; the first failure in their order fails it.
     fn plaintexts<'p>(&self, blobs: &[(&'p str, &str)]) -> Result<Vec<(&'p str, Vec<u8>)>, StagedTreeError> {
         let (mut known, unread) = self.read_before(Kept::Decrypted, blobs);
         let raw = self.raw_blobs(&unread.iter().map(|(_, id)| *id).collect())?;
-        // An encrypted blob whose working file the staged read took is that file's text: git's checkout and `cat-file
-        // --filters` convert the blob alike. A plaintext blob is read as it is stored, which its file may not be (its
-        // line endings converted), so it is never taken from the file.
         let encrypted: Vec<(&str, &str)> =
             unread.iter().filter(|(_, id)| raw.get(*id).is_some_and(|b| is_ciphertext(b))).copied().collect();
         let (checked_out, _) = self.read_before(Kept::Staged, &encrypted);
@@ -376,14 +358,11 @@ impl Repo {
 
     pub(crate) fn working_file(&self, path: &str) -> Option<Vec<u8>> {
         let file = self.git.store().join(path);
-        // A link is never followed out of the store.
         std::fs::symlink_metadata(&file).ok().filter(std::fs::Metadata::is_file)?;
         std::fs::read(file).ok().filter(|bytes| !is_ciphertext(bytes))
     }
 }
 
-// A path that is not UTF-8 or no store path fails the read: a page the commit writes is never passed over. Only the
-// changes whose status letter is among `wanted` are read, as `--diff-filter` would keep them.
 fn name_status(out: &[u8], wanted: &str) -> Result<Vec<RelPath>, StagedTreeError> {
     let mut fields = out.split(|b| *b == 0).filter(|f| !f.is_empty());
     let mut found = Vec::new();
@@ -428,10 +407,7 @@ impl StagedTree for Repo {
             Change::Added => "A",
             Change::Modified => "MR",
         };
-        // Renames found whatever the person's diff.renames says (brain's porcelain diff, with git's default): a move
-        // git pairs whole (R100) is no change of these, while one it pairs with an edit is the new path's. The whole
-        // store's changes are one question, each kind of change read from its answer; a directory's is its own, since
-        // git pairs renames only within the paths it is asked about.
+        // D-042
         let mut args = vec!["diff", "--cached", "--name-status", "-z", "--find-renames"];
         let filter = format!("--diff-filter={wanted}");
         let dir = under.map(|d| format!("{d}/"));
@@ -455,7 +431,6 @@ impl StagedTree for Repo {
             .filter(|(p, id)| snap.head.get(*p).map(String::as_str) == Some(*id))
             .map(|(p, _)| *p)
             .collect();
-        // Each read is checked once made: a file git sees as changed since its entry is read from its blob instead.
         let mut working: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
         for path in same {
             if let Some(read) = self.working_file(path) {

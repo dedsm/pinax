@@ -1,9 +1,5 @@
-//! The token table (brain.py 7963–7995 `TOKEN_TABLE`, 8514–8518 `_token`): every signal a briefing can raise, its class
-//! and its remedy, declared once.
-
 use strum::{IntoStaticStr, VariantArray};
 
-/// Who a token is for: the store's upkeep, or the work itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum Class {
@@ -12,18 +8,15 @@ pub enum Class {
 }
 
 impl Class {
-    /// Every class, in its order.
     pub fn all() -> &'static [Class] {
         Class::VARIANTS
     }
 
-    /// As the contracts name it.
     pub fn name(self) -> &'static str {
         self.into()
     }
 }
 
-/// A token's key, in the table's order: the order tokens are reported in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "snake_case")]
 pub enum Key {
@@ -57,13 +50,10 @@ pub enum Key {
 }
 
 impl Key {
-    /// As the contracts name it.
     pub fn name(self) -> &'static str {
         self.into()
     }
 
-    /// Its class and its remedy (brain's `TOKEN_TABLE`, renamed by the glossary). `behind` and `ahead` name the
-    /// store in the remedy their token is given.
     pub fn row(self) -> (Class, &'static str) {
         use Class::{Store, Workload};
         match self {
@@ -98,42 +88,33 @@ impl Key {
     }
 }
 
-/// A signal raised: its key, how many things it counts, what it says, the line it adds to the Workload line, and its
-/// remedy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Token {
     pub key: Key,
     pub count: usize,
     pub detail: String,
-    /// What it adds to the Workload line (its detail unless it says it shorter).
     pub line: String,
     pub remedy: String,
 }
 
 impl Token {
-    /// Token `key` counting `count`, saying `detail`, with its table's remedy (brain's `_token`).
     pub fn new(key: Key, count: usize, detail: String) -> Token {
         Token { key, count, line: detail.clone(), detail, remedy: key.row().1.to_owned() }
     }
 
-    /// The same token, adding `line` to the Workload line in place of its detail.
     pub fn with_line(self, line: String) -> Token {
         Token { line, ..self }
     }
 
-    /// Its class.
     pub fn class(&self) -> Class {
         self.key.row().0
     }
 }
 
-/// The workload tokens a context raises beside the briefing's own (the Meetings context's `meetings`): the day and
-/// health read them through this port, so Attention never depends on the context.
 pub trait TokenSource {
     fn tokens(&self) -> Vec<Token>;
 }
 
-/// `tokens` in the table's order.
 pub fn sorted(mut tokens: Vec<Token>) -> Vec<Token> {
     tokens.sort_by_key(|t| t.key);
     tokens
@@ -144,7 +125,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_keys_are_named_as_brain_names_them_in_its_order() {
+    fn each_key_has_its_published_name_in_order() {
         let names: Vec<&str> = Key::VARIANTS.iter().map(|k| k.name()).collect();
         assert_eq!(names[..4], ["version_drift", "overdue", "quiet", "goals"]);
         assert_eq!(names.last(), Some(&"encryption"));
@@ -153,7 +134,7 @@ mod tests {
     }
 
     #[test]
-    fn the_workload_tokens_are_brains_eight() {
+    fn the_workload_tokens_are_eight() {
         let workload: Vec<&str> =
             Key::VARIANTS.iter().filter(|k| k.row().0 == Class::Workload).map(|k| k.name()).collect();
         assert_eq!(workload, ["overdue", "quiet", "goals", "owed", "due_soon", "meetings", "review_missing", "limit"]);

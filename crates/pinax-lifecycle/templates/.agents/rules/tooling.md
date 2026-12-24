@@ -69,7 +69,7 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
 - **`init`, `clone`, `encrypt`, `hooks`, `version`, `sync`**: `pinax init` makes an encrypted
   store (no commit), `pinax clone` copies one and installs its hooks, `pinax encrypt` unlocks,
   locks, re-points the filter and reports the state (`encryption.md`), `pinax version` compares
-  the CLI and the store, `pinax sync` refreshes the manual and scaffold and stamps (refused in a
+  the CLI and the store, `pinax sync` refreshes the manual and scaffold (refused in a
   locked or plain store).
 - **Ambient vitals — `pinax health`**: the detectors compress into tokens, one line each with
   its remedy, silent with exit 0 when all is well. Each harness's SessionStart hook injects them,

@@ -1,13 +1,9 @@
-//! What brain's text rests on from Python's `str`: `str.isspace` and `repr`.
-//! Our own code: D-031, "Python str helpers".
+// D-031
 
-/// Whether Python's `str.isspace` is true for `c`: Unicode's White_Space, and the separators U+001C–U+001F.
 pub fn is_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
-/// `repr(s)`: in single quotes, or double quotes when it holds a single quote and no double one; the backslash, the
-/// quote, and the characters Python does not print escaped.
 pub fn repr(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut out = String::with_capacity(s.len() + 2);

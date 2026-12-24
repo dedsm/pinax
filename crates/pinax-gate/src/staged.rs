@@ -1,8 +1,3 @@
-//! The check of the staged tree, the commit gate (brain.py 3109–3342, `cmd_check` with `--staged`; 3438–3450).
-//!
-//! It judges what the commit records, never the working file another session may have moved on: the snapshot is read
-//! once from the StagedTree port, failing closed. Added lines are weighed against HEAD's (D-009).
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_config::validate::STORE_FILE;
@@ -27,13 +22,10 @@ use crate::sources::unread;
 use crate::verdict::Verdict;
 use crate::worktree::{judge_page, stopped};
 
-/// A staged tree that could not be read.
 pub const UNREADABLE_TREE: Rule = Rule::new("gate.staged-tree");
 
-/// A raw/ file the commit modifies in place.
 pub const RAW_IMMUTABLE: Rule = Rule::new("gate.raw-immutable");
 
-/// A store version that refuses the commit (the Store lifecycle context's verdict, which the caller gives worded).
 pub const VERSION_SKEW: Rule = Rule::new("gate.version-skew");
 
 fn unreadable_tree(error: &StagedTreeError) -> Finding {
@@ -44,8 +36,6 @@ fn version_errors(version: &[String]) -> impl Iterator<Item = Finding> + '_ {
     version.iter().map(|why| Finding::bare(Severity::Error, VERSION_SKEW, why.clone()))
 }
 
-/// The verdict of the gate on a store in `state` whose staged tree could not be read as `error` says: G1's, or the
-/// error where the configuration's findings would be, then the store version's verdicts (`version`, worded).
 pub fn unreadable(state: &CryptState, error: &StagedTreeError, version: &[String]) -> Verdict {
     if let Some(stopped) = stopped(state) {
         return stopped;
@@ -56,9 +46,6 @@ pub fn unreadable(state: &CryptState, error: &StagedTreeError, version: &[String
     verdict
 }
 
-/// The verdict of the encryption rules (G2–G5) on the index `tree` reads, in a store in `state`, with the
-/// repository's attribute `sources` and whether GIT_ATTR_SOURCE is set: none when the store is not unlocked (G1
-/// judges it) or every rule holds; otherwise every finding, and the gate stops there.
 pub fn encryption(
     state: &CryptState,
     tree: &dyn StagedTree,
@@ -72,8 +59,6 @@ pub fn encryption(
     (!found.is_empty()).then(|| Verdict::stopped_with(found))
 }
 
-/// The raw/ files among `modified` whose edit the gate refuses: each but a `.gitkeep`'s fill. A copy that cannot be
-/// read is no fill, so it is refused as an edit, as before the fill passed.
 fn captures_edited(tree: &dyn StagedTree, modified: Vec<RelPath>) -> Vec<RelPath> {
     let fill = |p: &RelPath| {
         let one = std::slice::from_ref(p);
@@ -84,7 +69,6 @@ fn captures_edited(tree: &dyn StagedTree, modified: Vec<RelPath>) -> Vec<RelPath
     modified.into_iter().filter(|p| !(is_gitkeep(p) && fill(p))).collect()
 }
 
-/// The staged tree as the commit records it, read once.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Snapshot {
     listed: Vec<RelPath>,
@@ -99,7 +83,6 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// The snapshot of `tree`, or why it could not be read.
     pub fn read(tree: &dyn StagedTree) -> Result<Snapshot, StagedTreeError> {
         let listed = tree.listed()?;
         let written: Vec<RelPath> =
@@ -110,16 +93,12 @@ impl Snapshot {
         wanted.extend(written.iter().cloned());
         let wanted: Vec<RelPath> = wanted.into_iter().collect();
         let texts = tree.texts(&wanted)?;
-        // Every markdown file the commit writes: its pages' rules and G7 read the lines it adds.
         let held: Vec<RelPath> = written.iter().filter(|p| texts.contains_key(*p)).cloned().collect();
         let heads = tree.head_texts(&held)?;
         let added =
             held.iter().map(|p| (p.clone(), added_lines(heads.get(p).map(String::as_str), &texts[p]))).collect();
         let raw_modified = captures_edited(tree, tree.changed(Change::Modified, Some(RAW_DIR))?);
         let new_files = tree.changed(Change::Added, None)?;
-        // What the commit writes and removes, read as brain reads it (ACMT, without renames): each path the index
-        // holds as HEAD does not (a new path, a file moved whole, another object, another type), and each path HEAD
-        // holds that the index does not.
         let index = tree.entries()?;
         let head = tree.head()?;
         let has_head = head.is_some();
@@ -129,68 +108,48 @@ impl Snapshot {
         Ok(Snapshot { listed, texts, written, added, raw_modified, new_files, touched, removed, has_head })
     }
 
-    /// The paths the index holds.
     pub fn listed(&self) -> &[RelPath] {
         &self.listed
     }
 
-    /// The paths the commit adds; the text of each page among them (`.md`) is the snapshot's.
     pub fn new_files(&self) -> &[RelPath] {
         &self.new_files
     }
 
-    /// The markdown files the commit adds, copies or modifies, whose pages it judges; the text of each is the
-    /// snapshot's.
     pub fn written(&self) -> &[RelPath] {
         &self.written
     }
 
-    /// Each path the index holds as HEAD does not (a new path, a file moved whole, another object or another type):
-    /// what the commit writes, sorted.
     pub fn touched(&self) -> &[RelPath] {
         &self.touched
     }
 
-    /// The paths HEAD holds that the index does not: what the commit removes, sorted.
     pub fn removed(&self) -> &[RelPath] {
         &self.removed
     }
 
-    /// Whether there is a HEAD: false for a root commit.
     pub fn has_head(&self) -> bool {
         self.has_head
     }
 }
 
-/// The store's files as the commit records them: a path the index does not hold is missing.
 impl StoreFiles for Snapshot {
     fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
         self.texts.get(path).map(|text| text.as_bytes().to_vec()).ok_or(ReadError::Missing)
     }
 }
 
-/// What the gate judges, and what it knows of the store.
 pub struct Staged<'a> {
-    /// The store's crypt state.
     pub state: &'a CryptState,
-    /// The staged tree.
     pub snapshot: &'a Snapshot,
-    /// The working tree, where a digest's raw file is looked up (brain reads it there).
     pub working: Store<'a>,
-    /// The configuration's findings, from the index.
     pub config: &'a dyn FindingSource,
-    /// The store version's verdicts on the commit (the Store lifecycle context's), each worded.
     pub version: &'a [String],
-    /// The fields the index's configuration declares.
     pub extra: &'a BTreeSet<String>,
-    /// Whether the store is stamped at the CLI's format.
     pub synced: bool,
-    /// The store's path as a remedy names it, quoted for a command line.
     pub store: &'a str,
 }
 
-/// The verdict of the gate on `staged`; with `store_pass` false (paths were named), the whole store's pass is left
-/// out, as brain leaves it.
 pub fn check(staged: &Staged<'_>, store_pass: bool) -> Verdict {
     if let Some(stopped) = stopped(staged.state) {
         return stopped;
@@ -294,7 +253,6 @@ mod tests {
 
         fn changed(&self, change: Change, _under: Option<&str>) -> Result<Vec<RelPath>, StagedTreeError> {
             Ok(match change {
-                // No HEAD here: what the commit writes, it adds.
                 Change::Written | Change::Added => self.written.clone(),
                 Change::Modified => self.raw.clone(),
             })
@@ -393,7 +351,6 @@ mod tests {
         let v = verdict(&tree);
         assert_eq!(said(v.errors()), Vec::<String>::new(), "nothing added: nothing refused");
         assert_eq!(v.warnings().count(), 2, "the unknown key and the milestone: {v:?}");
-        // HEAD's page lacks the unknown key (line 7) and the body (9–12).
         let head = "---\ntitle: T\nkind: project\nstatus: idea\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n";
         tree.head.insert(at.clone(), head.to_owned());
         let v = verdict(&tree);

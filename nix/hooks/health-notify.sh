@@ -1,7 +1,7 @@
 # The notifier the module's timer runs: pinax decides whether a slot is due (`pinax notify --claim`, the store's days
 # and time) and what there is to say (`pinax health --notify`, which applies the repeat policy); this sends it. Its
 # arguments are the sender, a command given the message as one more argument. It acts on pinax's exit statuses alone,
-# and says every failure, never silence (brain.nix's mkHealthNotify): notify --claim exits 0 when a slot is due and 3
+# and says every failure, never silence: notify --claim exits 0 when a slot is due and 3
 # when none is; health --notify exits 0 with nothing to send, 1 with its lines, 2 when it broke.
 set -u -o pipefail
 

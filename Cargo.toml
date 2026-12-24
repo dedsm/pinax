@@ -16,7 +16,7 @@ bstr = "1"
 cargo_metadata = "0.23"
 clap = { version = "4", features = ["derive"] }
 globset = "0.4"
-# The tests crate's goldens (D-003): the published output that must match brain's, byte for byte, as snapshots.
+# The tests crate's goldens (D-003): the published output, byte for byte, as snapshots.
 insta = "1"
 # pinax-lifecycle (D-003): the manual and the store's scaffold, embedded in the binary as a directory tree.
 include_dir = "0.7"
@@ -29,9 +29,9 @@ jsonschema = { version = "0.66", default-features = false }
 path-clean = "1"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
-# pinax-links: wikilinks and markdown links (brain's `re` patterns, a lookbehind aside); pinax-config: the registry's
-# value patterns (brain's `re.fullmatch`), shown in its messages as written; pinax-pages: the field registry's value
-# patterns and the tracker links (brain's `re`). `perf` keeps the crate's fast engines and literal search: without
+# pinax-links: wikilinks and markdown links; pinax-config: the registry's
+# value patterns, shown in its messages as written; pinax-pages: the field registry's value
+# patterns and the tracker links. `perf` keeps the crate's fast engines and literal search: without
 # them every pattern runs on its slowest engine, and the commands that read every page's links cost ten times the
 # instructions. Of Unicode, only \w, \d, \s, \b (unicode-perl) and (?i) (unicode-case) are used: no pattern names a
 # general category, script, age, boolean property or segment.
@@ -40,21 +40,24 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 # pinax-views (D-003, D-001 §11): each contract's JSON schema derived from its type, never kept by hand.
 schemars = "1"
 shellexpand = { version = "3", default-features = false, features = ["base-0", "path"] }
+# archcheck (D-041): a comment is what no token covers, so the scan needs each token's place (`span-locations`).
+proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # pinax-meetings (D-003): a neutral id is base32 (Crockford's alphabet, in lower case) of a sha256, through its own
 # alphabet's Specification.
 data-encoding = "2.11"
-# pinax-pages (D-003): a digest's pin to its raw file, the sha256 of its bytes (brain's `hashlib.sha256`); pinax-attention:
+# pinax-pages (D-003): a digest's pin to its raw file, the sha256 of its bytes; pinax-attention:
 # a notify token's id; pinax-meetings: a neutral id's digest.
 sha2 = "0.10"
-# pinax-encryption's tests: git's blob id of a fixed file's bytes (SHA-1 over `blob <len>\0<bytes>`).
+# pinax-lifecycle: the released PERSONAL.md known by its bytes; pinax-capture: an entry's id; pinax-encryption's tests:
+# git's blob id of a fixed file's bytes (SHA-1 over `blob <len>\0<bytes>`).
 sha1_smol = "1"
 # tools/archcheck: every part of the published language, listed from its enum (`VariantArray`), so no copy is kept.
 strum = { version = "0.27", features = ["derive"] }
-# pinax-encryption (D-003): a filter command split into words as Python's `shlex.split` splits it; pinax-capture:
-# rotate-log's commit line quoted as Python's `shlex.quote` quotes it.
+# pinax-encryption (D-003): a filter command split into words as a POSIX shell splits it; pinax-capture:
+# rotate-log's commit line quoted for one.
 shlex = "2"
 # kernel::difflib (D-003): the sequence matcher behind the near-miss suggestions (ratio, get_close_matches).
 similar = "2"

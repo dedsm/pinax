@@ -1,6 +1,3 @@
-//! A folder's workspace and its identity (brain.py 13410–13462, 13681–13690: `normalize_remote`, `workspace_of`,
-//! `_ws_candidates`, `_ws_key`).
-
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -10,7 +7,6 @@ use serde::Serialize;
 
 use crate::ports::DirProbe;
 
-/// How a workspace is known: by its repository, or by its path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -18,8 +14,6 @@ pub enum Kind {
     Path,
 }
 
-/// A folder's workspace: its identity (`key`), the folder's path from the repository's root (`sub`, empty at the root
-/// and for a path workspace), the root (the folder itself for a path workspace) and how it is known.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Workspace {
     pub key: String,
@@ -47,11 +41,7 @@ static REMOTE: LazyLock<Remote> = LazyLock::new(|| {
     }
 });
 
-/// A remote's URL as an identity: `git@github.com:x/y.git`, `https://github.com/x/y` and `ssh://git@host:22/x/y.git`
-/// are `host/x/y`, the host in lower case. None for a local-path remote, which names a place on one machine rather
-/// than a project.
-///
-/// Our own code: D-031, "remote normalisation".
+// D-031
 pub fn normalize_remote(url: &str) -> Option<String> {
     let r = &*REMOTE;
     let u = url.trim();
@@ -71,8 +61,6 @@ pub fn normalize_remote(url: &str) -> Option<String> {
     (!host.is_empty() && !path.is_empty()).then(|| format!("{}/{path}", host.to_lowercase()))
 }
 
-/// The workspace of `dir` (absolute, its links resolved), `home` being the home directory (its links resolved) and
-/// `probe` answering for git about `dir`.
 pub fn workspace_of(dir: &Path, home: Option<&Path>, probe: &dyn DirProbe) -> Workspace {
     if let Some(root) = probe.toplevel() {
         let sub = match dir.strip_prefix(&root) {
@@ -80,7 +68,6 @@ pub fn workspace_of(dir: &Path, home: Option<&Path>, probe: &dyn DirProbe) -> Wo
             Err(_) => String::new(),
         };
         let mut remotes = probe.remotes();
-        // origin first, then the others by name
         remotes.sort_by(|(a, _), (b, _)| (a != "origin", a).cmp(&(b != "origin", b)));
         let key = remotes.iter().find_map(|(_, url)| normalize_remote(url)).or_else(|| {
             let mut roots = probe.root_commits();
@@ -100,8 +87,6 @@ pub fn workspace_of(dir: &Path, home: Option<&Path>, probe: &dyn DirProbe) -> Wo
 }
 
 impl Workspace {
-    /// The claims that would cover this workspace, most specific first: a repository's subfolders up to its root, or a
-    /// path's folders up to (not including) the home or `/`.
     pub fn candidates(&self) -> Vec<String> {
         match self.kind {
             Kind::Git => {
@@ -124,8 +109,6 @@ impl Workspace {
         }
     }
 
-    /// The identity `track`, `ignore` and `snooze` record: the workspace's, or with `subdir` its subfolder's, which
-    /// only a subfolder of a repository has.
     pub fn claim(&self, subdir: bool) -> Result<String, Refusal> {
         if !subdir {
             return Ok(self.key.clone());
@@ -137,7 +120,6 @@ impl Workspace {
     }
 }
 
-/// The refusal of `track`, `ignore` and `snooze` in a folder that is not there: `dir` as the person named it.
 pub fn not_a_directory(dir: &Path) -> Refusal {
     Refusal::new(RefusalCode::BadValue, format!("not a directory: {}", dir.display()))
 }

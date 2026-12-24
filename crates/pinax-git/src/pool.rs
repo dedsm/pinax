@@ -1,9 +1,7 @@
-//! The adapter's worker pool (brain's `_DECRYPT_WORKERS`).
-//! Our own code: D-031, "worker pool".
+// D-031
 
 pub(crate) const WORKERS: usize = 8;
 
-// None for an item no worker read: one after a stop in its share, or one whose worker panicked.
 pub(crate) fn parallel_map<T: Sync, R: Send>(
     items: &[T],
     f: impl Fn(&T) -> R + Sync,
@@ -51,7 +49,6 @@ mod tests {
         let doubled = parallel_map(&items, |n| n * 2, |_| false);
         assert_eq!(doubled, items.iter().map(|n| Some(n * 2)).collect::<Vec<_>>());
         let failed = parallel_map(&items, |n| if *n == 0 { panic!("worker") } else { *n }, |_| false);
-        // 20 items over 8 workers: 3 a share, so the first worker's three are lost, the rest kept.
         assert_eq!(&failed[..4], [None, None, None, Some(3)]);
         assert!(parallel_map(&[] as &[usize], |n| *n, |_| false).is_empty());
     }
@@ -68,7 +65,6 @@ mod tests {
             },
             |n| *n == 4,
         );
-        // 4 is the second item of the second share (3, 4, 5): 5 is never read, every other share is read whole.
         assert_eq!(&answers[3..7], [Some(3), Some(4), None, Some(6)]);
         assert_eq!(read.load(std::sync::atomic::Ordering::SeqCst), 19);
     }

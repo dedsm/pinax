@@ -1,5 +1,3 @@
-//! The scaffold (brain.py `_scaffold_text`, `_describe_valid`): every key a store's pinax.toml may set, commented out.
-
 use std::ops::Range;
 
 use toml_edit::{Document, Item, Table, Value as TomlValue};
@@ -7,10 +5,8 @@ use toml_edit::{Document, Item, Table, Value as TomlValue};
 use crate::registry::{self, ConfigKey, Items, Rule, Scope};
 use crate::validate::{self, STORE_NAME};
 
-/// The file the scaffold is the text of: a new store's pinax.toml.
 pub use crate::validate::STORE_FILE;
 
-/// The scaffold's text.
 pub fn text() -> String {
     let mut out = vec![
         format!("# {STORE_NAME} — this store's settings, read by every pinax command."),
@@ -36,9 +32,6 @@ pub fn text() -> String {
     out.join("\n") + "\n"
 }
 
-/// The store's pinax.toml holding `text`, cleared of the names it no longer holds (D-039): each table's header down to
-/// its last key and the blank lines after that, or a dotted line alone, every other byte kept. `None` when it holds
-/// none, or is not TOML: it is then left as it is.
 pub fn cleared(text: &str) -> Option<String> {
     validate::parse(STORE_NAME, text).ok()?;
     let document = Document::parse(text).ok()?;
@@ -61,7 +54,6 @@ pub fn cleared(text: &str) -> Option<String> {
     Some(kept)
 }
 
-// The whole lines `range` touches.
 fn whole_lines(text: &str, range: Range<usize>) -> Range<usize> {
     let start = text[..range.start].rfind('\n').map_or(0, |at| at + 1);
     let end = text[range.end..].find('\n').map_or(text.len(), |at| range.end + at + 1);
@@ -80,7 +72,6 @@ fn lines_of(text: &str, item: &Item, gone: &mut Vec<Range<usize>>) {
 fn value_lines(text: &str, value: &TomlValue, gone: &mut Vec<Range<usize>>) {
     match (value.span(), value) {
         (Some(span), _) => gone.push(whole_lines(text, span)),
-        // a dotted key within an inline value has no span of its own
         (None, TomlValue::InlineTable(table)) => table.iter().for_each(|(_, v)| value_lines(text, v, gone)),
         (None, _) => {}
     }
@@ -95,7 +86,6 @@ fn table_lines(text: &str, table: &Table, gone: &mut Vec<Range<usize>>) {
         return;
     };
     let header = whole_lines(text, header);
-    // Its own keys, not those of a table under a header of its own, which is a block of its own.
     let mut own = Vec::new();
     table.iter().for_each(|(_, item)| own_values(text, item, &mut own));
     let mut end = own.iter().map(|range| range.end).max().unwrap_or(header.end).max(header.end);
@@ -106,7 +96,6 @@ fn table_lines(text: &str, table: &Table, gone: &mut Vec<Range<usize>>) {
     gone.append(&mut held);
 }
 
-// The lines of the keys written under a table's own header, dotted ones included.
 fn own_values(text: &str, item: &Item, own: &mut Vec<Range<usize>>) {
     match item {
         Item::Value(value) => value_lines(text, value, own),
@@ -115,7 +104,6 @@ fn own_values(text: &str, item: &Item, own: &mut Vec<Range<usize>>) {
     }
 }
 
-// brain's `_describe_valid`.
 fn valid(key: &ConfigKey) -> Option<String> {
     if let Some(note) = key.note {
         return Some(note.to_owned());

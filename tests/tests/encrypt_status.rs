@@ -1,5 +1,3 @@
-//! `pinax encrypt --status [--json]` (brain.py `_crypt_state`, `_filter_problem`, `_encrypt_status`, `_state_refusal`).
-
 use std::os::unix::fs::PermissionsExt;
 
 use pinax_spec::{CRYPT_HEADER, GITATTRIBUTES, PAGE, Sandbox};
@@ -263,7 +261,6 @@ fn a_filter_that_cannot_run_locks_a_store_whose_key_is_here() {
     s.git(&["config", "filter.git-crypt.required", "yes"]).ok();
     assert_eq!(state(&s).0, "unlocked", "yes is true");
 
-    // A key set with no value (`required` alone in its section), which git reads as true.
     s.git(&["config", "--unset", "filter.git-crypt.required"]).ok();
     check(&s, filter("filter.git-crypt.required is not true"));
     let config = s.root().join("store/.git/config");

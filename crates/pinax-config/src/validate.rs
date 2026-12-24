@@ -1,6 +1,3 @@
-//! The validation of a configuration file against the registry (brain.py `_parse_toml`, `_flatten_config`,
-//! `_validate_config_values`, `_check_value`, `_cross_key_errors`, `_config_from_texts`).
-
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -17,22 +14,17 @@ pub(crate) const STORE_NAME: &str = "pinax.toml";
 
 pub(crate) const LOCAL_NAME: &str = "local.toml";
 
-/// The store's configuration file.
 pub const STORE_FILE: RelPath = RelPath::from_static(STORE_NAME);
 
 const NEAR_MISS: f32 = 0.6;
 
-/// Why a configuration file could not be read at all (brain's `ConfigUnavailable`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unavailable {
-    /// It is still git-crypt's ciphertext.
     Locked { file: &'static str },
-    /// It is not text, or not a file that can be read.
     Unreadable { file: &'static str, error: ReadError },
 }
 
 impl Unavailable {
-    // brain's `_read_text_or_none`.
     pub(crate) fn text_of(file: &'static str, read: Result<String, ReadError>) -> Result<Option<String>, Unavailable> {
         match read {
             Ok(text) => Ok(Some(text)),
@@ -55,43 +47,30 @@ impl fmt::Display for Unavailable {
     }
 }
 
-/// The frontmatter fields built into the CLI, which `schema.extra_fields` may not name again: the caller passes them
-/// in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BuiltinFields<'a>(pub &'a [&'a str]);
 
 impl BuiltinFields<'_> {
-    /// Whether `name` is one of them.
     fn contains(&self, name: &str) -> bool {
         self.0.contains(&name)
     }
 }
 
-/// The values a valid file sets, by key, each of the type its rule gives.
 pub type StoreValues = BTreeMap<&'static str, Value>;
 
-/// What the validation of pinax.toml found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Validated {
-    /// The values it sets: none unless it has no problem, since a file with a problem contributes nothing.
     pub values: StoreValues,
-    /// Its problems, in the order found.
     pub errors: Vec<ConfigError>,
-    /// The names it is to be cleared of.
     pub warnings: Vec<ConfigWarning>,
 }
 
 impl Validated {
-    /// Whether the file has no problem.
     pub fn is_valid(&self) -> bool {
         self.errors.is_empty()
     }
 }
 
-/// What the store's pinax.toml, holding `text`, sets, its problems and its warnings. Every problem is found, in
-/// brain's order: unknown names (with the closest known one at the 0.6 cutoff) and values where a table goes, then the
-/// per-machine keys, then the values off their rule; only when all of those are fine, the rules between keys.
-/// `builtin` are the frontmatter fields built into the CLI.
 pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
     let place = Place::store();
     let mut found = Validated { values: StoreValues::new(), errors: Vec::new(), warnings: Vec::new() };
@@ -128,8 +107,6 @@ pub fn validate(text: &str, builtin: BuiltinFields<'_>) -> Validated {
     found
 }
 
-// toml's syntax error, or brain's at a date the calendar has no day for (year 0), which toml reads and brain's reader
-// refuses.
 pub(crate) fn parse(file: &'static str, text: &str) -> Result<toml::Table, ConfigError> {
     let syntax = |error| ConfigError { place: Place { file, table: None }, problem: Problem::Syntax(error) };
     let table: toml::Table = text.parse().map_err(|e| syntax(toml_error::locate(text, &e)))?;
@@ -168,7 +145,6 @@ pub(crate) fn flatten<'t>(
     }
 }
 
-// brain's `_check_value`.
 pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFields<'_>) -> Result<Value, ValueError> {
     let wrong = |expected| ValueError::Type { expected, got: toml_type(raw) };
     match &key.rule {
@@ -195,8 +171,6 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFi
             Ok(Value::Str(s.to_owned()))
         }
         Rule::Date => match raw {
-            // A date the calendar has no day for (year 0) is refused with the file (`parse`); a value checked on
-            // its own is refused here, in the same words.
             toml::Value::Datetime(toml::value::Datetime { date: Some(d), time: None, offset: None }) => {
                 let date = Date::new(i32::from(d.year), d.month, d.day).map_err(|_| ValueError::NoSuchDate)?;
                 Ok(Value::Date(Some(date)))
@@ -231,7 +205,6 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFi
     }
 }
 
-// brain's `_cross_key_errors`.
 fn cross_key(values: &StoreValues) -> Vec<RuleBroken> {
     let get = |name: &str| values.get(name).or_else(|| registry::key(name).map(|k| &k.default));
     let text = |name| get(name).and_then(Value::as_str).unwrap_or_default();
@@ -252,7 +225,6 @@ fn cross_key(values: &StoreValues) -> Vec<RuleBroken> {
     broken
 }
 
-// This store's own table is named by the file alone, as brain does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Place {
     file: &'static str,
@@ -287,7 +259,6 @@ impl fmt::Display for Place {
     }
 }
 
-/// A problem with a configuration file, and where it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigError {
     place: Place,
@@ -295,12 +266,10 @@ pub struct ConfigError {
 }
 
 impl ConfigError {
-    /// What is wrong.
     pub fn problem(&self) -> &Problem {
         &self.problem
     }
 
-    /// The name of the file it is in.
     pub fn file(&self) -> &'static str {
         self.place.file
     }
@@ -317,7 +286,6 @@ impl fmt::Display for ConfigError {
     }
 }
 
-/// A name a file is to be cleared of, and where: ignored, whatever is under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigWarning {
     place: Place,
@@ -331,30 +299,18 @@ impl fmt::Display for ConfigWarning {
     }
 }
 
-/// What is wrong in a configuration file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
-    /// The text is not TOML.
     Syntax(SyntaxError),
-    /// A name the registry lacks, a table or a key, with the closest one it has.
     Unknown { path: String, table: bool, suggestion: Option<String> },
-    /// A value where the registry has a table.
     NotATable { path: String, got: &'static str },
-    /// A per-machine key in the store's file.
     NotAStoreKey { key: &'static str },
-    /// A store's key in local.toml.
     NotAMachineKey { key: &'static str },
-    /// A table at the top of local.toml other than `stores`.
     LocalTable { name: String },
-    /// A value where local.toml has a store's table.
     TableExpected { got: &'static str },
-    /// A store named in local.toml by a path that is not absolute.
     NotAbsolute,
-    /// A second table in local.toml for a store another one names.
     SameStore { other: String },
-    /// A value off its key's rule.
     BadValue { key: &'static str, why: ValueError },
-    /// A rule between keys broken.
     Rule(RuleBroken),
 }
 
@@ -396,8 +352,6 @@ impl fmt::Display for Problem {
     }
 }
 
-// A table of several keys that are all machine keys is named `table.*` (brain's `tasks.enabled and
-// notify.*`).
 fn machine_keys_named() -> String {
     let keys = registry::keys();
     let table = |key: &str| key.rsplit_once('.').map_or("", |(t, _)| t).to_owned();
@@ -419,48 +373,19 @@ fn machine_keys_named() -> String {
     }
 }
 
-/// Why a value is off its key's rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ValueError {
-    Type {
-        expected: &'static str,
-        got: &'static str,
-    },
-    Range {
-        lo: i64,
-        hi: i64,
-        got: i64,
-    },
-    Choice {
-        choices: &'static [&'static str],
-        got: String,
-    },
-    Pattern {
-        value: String,
-        pattern: String,
-    },
-    NotADate {
-        got: &'static str,
-    },
-    /// A date the calendar has no day for.
+    Type { expected: &'static str, got: &'static str },
+    Range { lo: i64, hi: i64, got: i64 },
+    Choice { choices: &'static [&'static str], got: String },
+    Pattern { value: String, pattern: String },
+    NotADate { got: &'static str },
     NoSuchDate,
     Empty,
-    ItemType {
-        index: usize,
-        got: &'static str,
-    },
-    ItemChoice {
-        item: String,
-        choices: &'static [&'static str],
-    },
-    ItemPattern {
-        item: String,
-        pattern: String,
-    },
-    /// An item that names a frontmatter field built into the CLI.
-    BuiltinField {
-        item: String,
-    },
+    ItemType { index: usize, got: &'static str },
+    ItemChoice { item: String, choices: &'static [&'static str] },
+    ItemPattern { item: String, pattern: String },
+    BuiltinField { item: String },
 }
 
 impl fmt::Display for ValueError {
@@ -486,14 +411,10 @@ impl fmt::Display for ValueError {
     }
 }
 
-/// A rule between keys, broken.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RuleBroken {
-    /// The owed and waiting tags are the same tag.
     SameTag { tag: String },
-    /// A review anchor without a cycle, or a cycle without an anchor.
     AnchorWithoutCycle,
-    /// More pick-list places kept for focus work than the list holds.
     ReserveOverPick { reserve: i64, pick: i64 },
 }
 
@@ -548,7 +469,6 @@ mod tests {
         table.get("v").cloned().expect("v")
     }
 
-    // brain's `test_every_key`.
     fn wrong_type(rule: &Rule) -> &'static str {
         match rule {
             Rule::Int { .. } => "\"x\"",
@@ -659,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn the_machine_keys_are_named_as_brain_names_them_with_pinaxs_added() {
+    fn the_machine_keys_are_named_by_table_where_a_whole_table_is() {
         assert_eq!(machine_keys_named(), "tasks.enabled, notify.*, activity.budget_seconds and hooks.warm");
     }
 

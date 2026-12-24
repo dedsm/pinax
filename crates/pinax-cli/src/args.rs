@@ -1,5 +1,3 @@
-//! The argv surface, parsed by clap: flags are exact, never abbreviated (decision d-001).
-
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -26,8 +24,7 @@ use pinax_workspaces::file::SNOOZE_DAYS;
 pub struct Cli {
     /// The store for this run (before the verb), as PINAX_DIR sets it; wins over PINAX_DIR.
     ///
-    /// Taken as given, an empty value included: the root refuses an empty one (`--store needs a path`, exit 1) as
-    /// brain does, where clap's own check would make it a usage error.
+    /// Taken as given, an empty value included: an empty one is refused (`--store needs a path`, exit 1).
     #[arg(long, value_name = "PATH")]
     pub store: Option<OsString>,
 
@@ -35,19 +32,16 @@ pub struct Cli {
     pub command: Command,
 }
 
-/// The verbs.
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store.
     Today,
-    /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal (a brain store
-    /// not yet adopted is read by its .brain-version); with --stamp, writes the stamp.
+    /// The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with
+    /// --stamp, writes the stamp.
     Version(VersionArgs),
     /// Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's
-    /// templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit;
-    /// then the stamp in a second, unless the store was never stamped. A brain v22 store is adopted instead: its files
-    /// renamed, its hooks and git-crypt filter made Pinax's, and the stamp in the same commit. --dry-run prints the
-    /// plan.
+    /// templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit.
+    /// --dry-run prints the plan.
     Sync(SyncArgs),
     /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
     Config(ConfigArgs),
@@ -142,7 +136,6 @@ impl Command {
         }
     }
 
-    // A `--json` read is polled by tools (a prompt per poll is a storm); the activity warm is started by a hook.
     pub fn never_asks(&self) -> bool {
         match self {
             Command::Encrypt(args) => args.json,
@@ -154,7 +147,6 @@ impl Command {
             Command::Review(args) => args.json,
             Command::Activity(args) => args.json || args.warm,
             Command::Config(args) => args.json,
-            // the session hook, as brain leaves it out of the unlock (brain.py 14255)
             Command::Where(args) => args.json || args.hook,
             _ => false,
         }
@@ -162,27 +154,17 @@ impl Command {
 
     pub fn class(&self) -> CommandClass {
         match self {
-            // check judges the store's state itself (G1), as brain's guard leaves it to.
             Command::Today | Command::Encrypt(_) | Command::Check(_) => CommandClass::Other,
-            // The hooks work on the repository, whatever its state; each hook judges the state as its check does.
             Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
-            // init makes the store: there is no state yet for the table to refuse.
             Command::Init(_) => CommandClass::Other,
-            // clone makes the store as init does: nothing is there for the table to refuse yet.
             Command::Clone(_) => CommandClass::Other,
-            // The session hook answers a locked store itself, with the store lines and the locked line (brain's
-            // `_state_refusal`), and never unlocks it.
             Command::Where(args) if args.hook => CommandClass::Other,
             Command::Where(_) => CommandClass::PageReader,
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
-            // day reads whatever the state, and says what it could not read (the locked and empty documents).
             Command::Day(_) => CommandClass::Other,
-            // health reads whatever the state, as day does: a locked store is its `locked` token.
             Command::Health(_) => CommandClass::Other,
-            // notify reads the configuration and its ledger, outside the store, whatever the state.
             Command::Notify(_) => CommandClass::Other,
             Command::Version(args) if args.stamp => CommandClass::Writer,
-            // The dry run writes nothing, but reads the manual's files to compare them (brain's `_is_writer_cmd`).
             Command::Sync(args) if args.dry_run => CommandClass::PageReader,
             Command::Sync(_) => CommandClass::Writer,
             Command::Version(_) => CommandClass::Other,
@@ -191,16 +173,12 @@ impl Command {
             Command::Normalize(_) => CommandClass::Writer,
             Command::Links(args) if args.page().is_some() && args.json => CommandClass::ContractRead,
             Command::Links(_) => CommandClass::PageReader,
-            // meet's reads: a document answers a locked store with its head; the text forms read the pages.
             Command::Meet(args) if args.reads() && args.json => CommandClass::ContractRead,
             Command::Meet(args) if args.reads() => CommandClass::PageReader,
             Command::Meet(_) => CommandClass::Writer,
-            // evidence's list: a document answers a locked store with its head; the text reads the pages.
             Command::Evidence(args) if args.list && args.json => CommandClass::ContractRead,
             Command::Evidence(args) if args.list => CommandClass::PageReader,
             Command::Evidence(_) => CommandClass::Writer,
-            // perf's list: a document answers a locked store with its head; the other reads need the pages, and
-            // --new and --write write.
             Command::Perf(args) if args.list && args.json => CommandClass::ContractRead,
             Command::Perf(args) if args.list => CommandClass::PageReader,
             Command::Perf(args) if args.new || args.write => CommandClass::Writer,
@@ -223,7 +201,6 @@ impl Command {
     }
 }
 
-/// `version`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct VersionArgs {
     /// Write the stamp: .pinax-version, at the format this CLI writes.
@@ -231,7 +208,6 @@ pub struct VersionArgs {
     pub stamp: bool,
 }
 
-/// `sync`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct SyncArgs {
     /// Print the plan, change nothing.
@@ -239,8 +215,6 @@ pub struct SyncArgs {
     pub dry_run: bool,
 }
 
-/// `encrypt`'s flags: exactly one mode (`--status`, `--unlock`, `--lock`, `--verify-key`, `--repoint` or `--deep`),
-/// and what goes with it.
 #[derive(Debug, clap::Args)]
 #[command(group(
     ArgGroup::new("mode").required(true).args(["status", "unlock", "lock", "verify_key", "repoint", "deep"])
@@ -273,14 +247,12 @@ pub struct EncryptArgs {
     pub key_file: Option<PathBuf>,
 }
 
-/// `normalize`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct NormalizeArgs {
     /// The files to normalize, from the working directory; none: every page, and every empty .gitkeep.
     pub paths: Vec<PathBuf>,
 }
 
-/// `links`' flags.
 #[derive(Debug, clap::Args)]
 pub struct LinksArgs {
     /// List the pages linking to PAGE (a slug or a path) instead of linting.
@@ -295,13 +267,11 @@ pub struct LinksArgs {
 }
 
 impl LinksArgs {
-    // brain tests it for truth: an empty one lints.
     pub fn page(&self) -> Option<&str> {
         self.to.as_deref().filter(|to| !to.is_empty())
     }
 }
 
-/// `meet`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct MeetArgs {
     /// A series ID, or the person a 1:1 series is with.
@@ -332,13 +302,11 @@ impl MeetArgs {
         self.prep || self.list || self.series
     }
 
-    // brain tests it for truth: an empty one names none.
     pub fn named(&self) -> Option<&str> {
         self.reference.as_deref().filter(|r| !r.is_empty())
     }
 }
 
-/// `evidence`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct EvidenceArgs {
     /// [<person>] "<what happened, impact>": a first word naming a person page is the subject, else it is you.
@@ -360,7 +328,6 @@ pub struct EvidenceArgs {
     pub json: bool,
 }
 
-/// `perf`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct PerfArgs {
     /// The review page to gather for; with --new, the person it is for (none: you).
@@ -379,7 +346,6 @@ pub struct PerfArgs {
     pub new: bool,
 }
 
-/// `check`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct CheckArgs {
     /// The pages to check, from the working directory; none: every page, then the store's links and PERSONAL.md.
@@ -398,7 +364,6 @@ pub struct CheckArgs {
     pub pre_push: Option<Vec<String>>,
 }
 
-/// `set`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct SetArgs {
     /// The page: a slug, or a path from the store's root.
@@ -410,7 +375,6 @@ pub struct SetArgs {
     pub value: String,
 }
 
-/// `unset`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct UnsetArgs {
     /// The page: a slug, or a path from the store's root.
@@ -419,14 +383,12 @@ pub struct UnsetArgs {
     pub field: String,
 }
 
-/// The arguments of a verb that takes one page.
 #[derive(Debug, clap::Args)]
 pub struct PageArgs {
     /// The page: a slug, or a path from the store's root.
     pub page: String,
 }
 
-/// `tag`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct TagArgs {
     /// The page: a slug, or a path from the store's root.
@@ -436,7 +398,6 @@ pub struct TagArgs {
     pub changes: Vec<String>,
 }
 
-/// `mv`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct MvArgs {
     /// The page: a slug, or a path from the store's root.
@@ -454,7 +415,6 @@ pub struct MvArgs {
     pub neutral: bool,
 }
 
-/// `capture`'s arguments: the text, once, as the argument or as --text.
 #[derive(Debug, clap::Args)]
 pub struct CaptureArgs {
     /// The capture, or '-' to read stdin.
@@ -475,7 +435,6 @@ pub struct CaptureArgs {
     pub item: Option<String>,
 }
 
-/// `log`'s arguments: the entry's message, or the page whose entries to list.
 #[derive(Debug, clap::Args)]
 pub struct LogArgs {
     /// The entry: `- <today> — MESSAGE`.
@@ -486,13 +445,11 @@ pub struct LogArgs {
 }
 
 impl LogArgs {
-    // brain tests it for truth: an empty one writes.
     pub fn page(&self) -> Option<&str> {
         self.for_page.as_deref().filter(|page| !page.is_empty())
     }
 }
 
-/// `rotate-log`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct RotateLogArgs {
     /// Rotate only when log.md is longer than LINES.
@@ -506,7 +463,6 @@ pub struct RotateLogArgs {
     pub force: bool,
 }
 
-/// `reindex`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ReindexArgs {
     /// Write nothing: exit 1, naming the stale files, when reindex would change any.
@@ -518,7 +474,6 @@ pub struct ReindexArgs {
     pub staged: bool,
 }
 
-/// `hooks`' flags: neither is --check; --install checks after it installs, beside --check or not (as brain's).
 #[derive(Debug, clap::Args)]
 pub struct HooksArgs {
     /// Write each hook's shim and pin this store's core.hooksPath to the hooks directory, then check them.
@@ -529,7 +484,6 @@ pub struct HooksArgs {
     pub check: bool,
 }
 
-/// `init`'s arguments: where, and the GPG key the store's key is encrypted to.
 #[derive(Debug, clap::Args)]
 pub struct InitArgs {
     /// Where to make the store (absent: the store this run names); nothing may be there but an empty directory.
@@ -543,7 +497,6 @@ pub struct InitArgs {
     pub no_gpg: bool,
 }
 
-/// `clone`'s arguments: the store to clone, where, and the key that unlocks it.
 #[derive(Debug, clap::Args)]
 pub struct CloneArgs {
     /// The store's repository, as git clone takes it (a path is read from the working directory).
@@ -556,7 +509,6 @@ pub struct CloneArgs {
     pub key_file: Option<PathBuf>,
 }
 
-/// `where`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct WhereArgs {
     /// The folder to resolve (default: the working directory).
@@ -576,7 +528,6 @@ pub struct WhereArgs {
     pub all: bool,
 }
 
-/// The folder `track`, `ignore` and `snooze` answer for.
 #[derive(Debug, clap::Args)]
 pub struct PlaceArgs {
     /// The folder (default: the working directory).
@@ -587,7 +538,6 @@ pub struct PlaceArgs {
     pub subdir: bool,
 }
 
-/// `track`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct TrackArgs {
     /// The page that claims the workspace.
@@ -596,7 +546,6 @@ pub struct TrackArgs {
     pub place: PlaceArgs,
 }
 
-/// `snooze`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct SnoozeArgs {
     #[command(flatten)]
@@ -606,7 +555,6 @@ pub struct SnoozeArgs {
     pub days: i64,
 }
 
-// Each verb with the first clause of its help.
 pub struct VerbsTable;
 
 impl ManualTable for VerbsTable {
@@ -623,7 +571,6 @@ impl ManualTable for VerbsTable {
     }
 }
 
-/// `hook`'s arguments: the hook's name, and what git passes it.
 #[derive(Debug, clap::Args)]
 pub struct HookArgs {
     /// pre-commit, commit-msg, pre-push or post-commit.
@@ -633,7 +580,6 @@ pub struct HookArgs {
     pub rest: Vec<String>,
 }
 
-/// `commit`'s arguments.
 #[derive(Debug, clap::Args)]
 pub struct CommitArgs {
     /// The commit message; without it one is generated from the staged paths (`projects: 2 files, log`), naming no
@@ -650,7 +596,6 @@ pub struct CommitArgs {
     pub paths_from_stdin: bool,
 }
 
-/// `q`'s filters, each given one narrowing what it lists.
 #[derive(Debug, clap::Args)]
 pub struct QueryArgs {
     #[arg(long, value_parser = one_of::<Status>(Status::NAMES))]
@@ -663,7 +608,7 @@ pub struct QueryArgs {
     /// Due before today and not done.
     #[arg(long)]
     pub overdue: bool,
-    /// Due before DATE and not done (compared as text, as brain compares it: `2027` is before 2027).
+    /// Due before DATE and not done (compared as text: `2027` is before `2027-01-01`).
     #[arg(long, value_name = "YYYY-MM-DD")]
     pub due_before: Option<String>,
     /// Dated today through DAYS from now (a due date or an unticked dated milestone), soonest first; overdue and done
@@ -685,12 +630,11 @@ pub struct QueryArgs {
     /// Only pages whose parent chain reaches PAGE (an area's goals, their projects, and those projects' children).
     #[arg(long, value_name = "PAGE")]
     pub under: Option<String>,
-    /// The rows as JSON, brain's page JSON each.
+    /// The rows as JSON: a list, one object a page (its reference, its slug and the frontmatter fields a list shows).
     #[arg(long)]
     pub json: bool,
 }
 
-/// `activity`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ActivityArgs {
     /// Build the activity cache in full (no time budget).
@@ -701,7 +645,6 @@ pub struct ActivityArgs {
     pub json: bool,
 }
 
-/// `day`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct DayArgs {
     /// The pinax.day/2 document.
@@ -715,7 +658,6 @@ pub struct DayArgs {
     pub no_dstask: bool,
 }
 
-/// `health`'s flags: `--hook` and `--notify` go alone.
 #[derive(Debug, clap::Args)]
 #[command(group = ArgGroup::new("out_mode").multiple(false))]
 pub struct HealthArgs {
@@ -741,7 +683,6 @@ pub struct HealthArgs {
     pub notify: bool,
 }
 
-/// `notify`'s modes: one, alone.
 #[derive(Debug, clap::Args)]
 #[command(group = ArgGroup::new("mode").required(true).multiple(false))]
 pub struct NotifyArgs {
@@ -753,7 +694,6 @@ pub struct NotifyArgs {
     pub status: bool,
 }
 
-/// `review`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ReviewArgs {
     /// Window mode: what moved in the last DAYS (at most a century).
@@ -770,7 +710,6 @@ pub struct ReviewArgs {
     pub json: bool,
 }
 
-/// `new`'s arguments: the kind, the slug, the fields, and one shape at most.
 #[derive(Debug, clap::Args)]
 #[command(group = ArgGroup::new("shape").multiple(false))]
 pub struct NewArgs {
@@ -883,7 +822,6 @@ impl NewArgs {
         } else if self.event {
             Some(Box::new(Event))
         } else {
-            // brain tests the flag for truth: an empty one asks for no shape.
             self.digest_of
                 .clone()
                 .filter(|raw| !raw.is_empty())
@@ -905,13 +843,11 @@ fn token_class() -> impl TypedValueParser<Value = Class> {
         .map(|name| Class::all().iter().copied().find(|c| c.name() == name).expect("a name the classes list"))
 }
 
-// brain's `_days_arg`: a negative one is a usage error, never an empty answer.
 fn days(text: &str) -> Result<u64, String> {
     let n: i64 = text.parse().map_err(|_| format!("expected a whole number of days, got '{text}'"))?;
     u64::try_from(n).map_err(|_| format!("must be 0 or more, got {n}"))
 }
 
-/// `config`'s flags.
 #[derive(Debug, clap::Args)]
 pub struct ConfigArgs {
     /// The resolution chain of one page's settings.
@@ -928,7 +864,6 @@ pub struct ConfigArgs {
     pub defaults: bool,
 }
 
-// The verb's name as clap knows it, for refusals that name it (brain's guard names `args.cmd`, argparse's own).
 #[derive(Debug)]
 pub struct Invocation {
     pub cli: Cli,
@@ -938,7 +873,6 @@ pub struct Invocation {
 impl Invocation {
     pub fn parse() -> Invocation {
         let matches = Cli::command().get_matches();
-        // `subcommand_required` holds: a match without a verb never gets here.
         let verb = matches.subcommand_name().unwrap_or_default().to_owned();
         let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.format(&mut Cli::command()).exit());
         Invocation { cli, verb }

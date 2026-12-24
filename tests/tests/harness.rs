@@ -1,5 +1,3 @@
-//! The harness itself: the binary under test runs, in a sandbox that holds nothing of the caller's.
-
 use pinax_spec::Sandbox;
 
 #[test]
@@ -15,8 +13,6 @@ fn the_sandbox_hides_the_callers_home() {
     assert!(!s.store().exists());
 }
 
-// A step of a test's world that fails says it failed in the setup (`SETUP`), which the build loop's red step never
-// counts as red: a helper that builds the world, and a test's own step of setup ended with `Run::set_up`.
 #[test]
 #[should_panic(expected = "setting up the test: ")]
 fn a_helper_that_builds_the_world_fails_in_the_setup() {
@@ -37,21 +33,20 @@ fn a_step_of_the_setup_the_test_runs_itself_fails_in_the_setup() {
 
 type Make = fn(&Sandbox);
 
-// Each kind of starting store the harness offers, by what it is.
-const STARTING: [(&str, Make); 6] = [
+const STARTING: [(&str, Make); 7] = [
     ("encrypted", Sandbox::crypt_store),
     ("opted in", Sandbox::opted_in_store),
     ("committed", Sandbox::committed_store),
     ("hooked", Sandbox::hooked_store),
     ("locked clone", Sandbox::locked_clone),
     ("locked and hooked", Sandbox::locked_store),
+    ("adopted", Sandbox::adopted_store),
 ];
 
 fn head(s: &Sandbox) -> String {
     s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned()
 }
 
-// Every kind of starting store, made once in a sandbox of this test's own.
 #[test]
 fn the_starting_stores_are_made() {
     for (kind, make) in STARTING {
@@ -61,11 +56,6 @@ fn the_starting_stores_are_made() {
     }
 }
 
-// A starting store is built once a test run and copied into each test that asks for it: once another test, in a
-// process of its own as nextest runs each, has made every kind, a test's setup starts no git-crypt run for it (the
-// ceiling: none), the copy is the one build (its commit), and it is the test's own (at its path, clean without
-// git-crypt cleaning a file again, naming no other sandbox, and changed by nothing another does, an edit in place
-// included).
 #[test]
 fn ac106a_each_starting_store_is_built_once_and_copied_into_each_test_starting_no_git_crypt() {
     let exe = std::env::current_exe().expect("the test binary");
@@ -114,8 +104,6 @@ fn ac106a_each_starting_store_is_built_once_and_copied_into_each_test_starting_n
     }
 }
 
-// The setup of a store already built in this run, encrypted and committed, starts no git-crypt run, and a test's own
-// work in it is counted as before: the counter sees git's filter runs.
 #[test]
 fn ac106a_git_crypt_runs_are_counted_through_git() {
     let s = Sandbox::new().counting_crypt_runs();
@@ -126,8 +114,6 @@ fn ac106a_git_crypt_runs_are_counted_through_git() {
     assert!(s.crypt_runs() > before, "staging an encrypted file cleans it through git-crypt, which is counted");
 }
 
-// The black-box tests build as one test binary: the binary running this test lists the tests of every file under
-// tests/tests, each named by its file and its name.
 #[test]
 fn ac106b_the_black_box_tests_build_as_one_binary() {
     let exe = std::env::current_exe().expect("the test binary");
@@ -142,7 +128,7 @@ fn ac106b_the_black_box_tests_build_as_one_binary() {
         .filter_map(|t| t.split_once("::"))
         .map(|(f, _)| f.trim_start_matches("r#"))
         .collect();
-    for file in ["harness", "adopt", "commit", "init"] {
+    for file in ["harness", "activity", "commit", "init"] {
         assert!(files.contains(file), "the binary holds {file}.rs's tests, named {file}::<test>: it lists {files:?}");
     }
     let on_disk = std::fs::read_dir(pinax_spec::checkout().join("tests/tests"))

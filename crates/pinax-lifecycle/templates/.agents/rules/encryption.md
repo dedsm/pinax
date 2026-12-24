@@ -21,7 +21,7 @@ confidential; a sensitive page has a neutral ID (`meetings-and-reviews.md`).
 |---|---|---|
 | unlocked | the key is in this clone and the filter names git-crypt | everything |
 | locked | a fresh clone, or after `--lock`: every file, this manual included, is ciphertext | `pinax encrypt --unlock` (needs your GPG key), `--repoint`, `hooks --install`, `version`. Nothing else: **do not run `git add` or edit a file** |
-| plain | a repository that was never encrypted (a v19 store) | reading. Every writer, `commit` and `sync` refuse: create an encrypted store with `pinax init` and copy the content in |
+| plain | a repository that was never encrypted | reading. Every writer, `commit` and `sync` refuse: create an encrypted store with `pinax init` and copy the content in |
 
 A `locked` message that starts with `pinax hooks --install` means the clone has no hooks (a plain
 `git clone`): install them first. Never `git clone` a store.
@@ -45,7 +45,7 @@ unlocked clone stages plaintext and pushes it); then
 ## Commits: generated messages only
 
 A commit message is plaintext on the remote forever, so only generated ones are accepted
-(`projects: 2 files, log`, `pinax sync: stamp v21`). `pinax commit <paths…>` with **no `-m`**
+(`projects: 2 files, log`, `pinax sync: mechanical refresh (v23 → v23)`). `pinax commit <paths…>` with **no `-m`**
 writes it; the narrative goes in `--log "<entry>"`, which lands in the encrypted `log.md`. A
 `-m` with free text, a merge commit and git's own messages (a plain `git revert`'s) are refused:
 rebase, never merge. **Never `--no-verify`** on a commit or a push, and never name a page

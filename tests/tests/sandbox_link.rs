@@ -1,7 +1,3 @@
-//! The sandbox reached through a link: every run names the store, its home and its GnuPG home under a symbolic link,
-//! as macOS names its temporary directories through `/var` → `/private/var`. The real-store guard compares stores as they
-//! resolve (brain's `_store_key`).
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,8 +16,6 @@ fn every_run_names_the_sandbox_through_a_link_and_the_directory_it_names_elsewhe
     assert_ne!(s.root(), s.real());
     let resolved = fs::canonicalize(s.root()).expect("the link resolves");
     assert_eq!(resolved, fs::canonicalize(s.real()).expect("the directory resolves"));
-    // The real directory is canonical, so the link's parent is compared as it resolves (macOS names the temporary
-    // directory through `/var` → `/private/var`).
     let parent = s.root().parent().expect("the link's parent");
     assert_eq!(Some(fs::canonicalize(parent).expect("the parent resolves").as_path()), s.real().parent());
 

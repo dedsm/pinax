@@ -1,26 +1,19 @@
-//! The Gate's own findings (brain.py 2698–2707 `_config_tracking_warning`; 3121–3125 G1; 3190 a page still ciphertext).
-
 use pinax_config::validate::STORE_FILE;
 use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::finding::{Finding, Rule, Severity};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles};
 
-/// G1: only an unlocked store (or a directory that is no repository) is checked.
 pub const STORE_STATE: Rule = Rule::new("gate.store-state");
 
-/// A page the check had to read and could not.
 pub const UNREAD_PAGE: Rule = Rule::new("gate.unread-page");
 
-/// A store configuration git does not carry.
 pub const UNTRACKED_CONFIG: Rule = Rule::new("gate.untracked-config");
 
-/// G1's error for a locked or plain store, which stops the check; none for one it may judge.
 pub fn store_state(state: &CryptState) -> Option<Finding> {
     state.message().map(|message| Finding::bare(Severity::Error, STORE_STATE, message))
 }
 
-/// The error for the file at `path` that could not be read as `error` says.
 pub fn unread(path: &RelPath, error: &ReadError) -> Finding {
     match error {
         ReadError::Locked => Finding::error(UNREAD_PAGE, path, format!("still ciphertext — run `{UNLOCK_COMMAND}`")),
@@ -28,8 +21,6 @@ pub fn unread(path: &RelPath, error: &ReadError) -> Finding {
     }
 }
 
-/// The warning for a pinax.toml that is in the working tree of an unlocked store's repository but not in its index:
-/// untracked, or ignored when git does not list it among the files it sees (`listed`).
 pub fn untracked_config(
     state: &CryptState,
     files: &dyn StoreFiles,

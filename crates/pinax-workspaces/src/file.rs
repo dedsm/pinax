@@ -1,6 +1,3 @@
-//! workspaces.md (brain.py 13381–13531, 13692–13756): the workspaces to ignore for good and those snoozed until a
-//! date, in its two sections, which the CLI rewrites in place; everything else in the file is the person's.
-
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -11,10 +8,8 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use regex::Regex;
 
-/// The file's path in the store.
 pub const WORKSPACES: RelPath = RelPath::from_static("workspaces.md");
 
-/// How many days a snooze lasts unless `--days` says otherwise.
 pub const SNOOZE_DAYS: i64 = 30;
 
 const SECTIONS: [&str; 2] = ["Ignored", "Snoozed"];
@@ -32,8 +27,6 @@ fn heading(line: &str) -> Option<&str> {
     HEADING.captures(line).and_then(|c| c.get(1)).map(|m| m.as_str())
 }
 
-/// workspaces.md as read: its text, and each section's entries (its key, and the date the line holds: since when it
-/// is ignored, until when it is snoozed; empty when it holds none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct File {
     text: String,
@@ -42,9 +35,6 @@ pub struct File {
 }
 
 impl File {
-    /// The file the store holds, or `scaffold` (the file a new store starts with, the Lifecycle context's) when it has
-    /// none, or one that cannot be read as text; a file still ciphertext is never the scaffold, and is said
-    /// (`ReadError::Locked`).
     pub fn read(files: &dyn StoreFiles, scaffold: &str) -> Result<File, ReadError> {
         let text = match files.read_text(&WORKSPACES) {
             Ok(text) => text,
@@ -75,31 +65,25 @@ impl File {
         if i == 0 { &mut self.ignored } else { &mut self.snoozed }
     }
 
-    /// Whether either section names `key`.
     pub fn names(&self, key: &str) -> bool {
         self.ignored.contains_key(key) || self.snoozed.contains_key(key)
     }
 
-    /// Drops `key` from both sections.
     pub fn forget(&mut self, key: &str) {
         self.ignored.remove(key);
         self.snoozed.remove(key);
     }
 
-    /// Ignores `key` from `today` on, in place of any other answer.
     pub fn ignore(&mut self, key: &str, today: Date) {
         self.forget(key);
         self.ignored.insert(key.to_owned(), today.to_string());
     }
 
-    /// Snoozes `key` until `until`, in place of any other answer.
     pub fn snooze(&mut self, key: &str, until: Date) {
         self.forget(key);
         self.snoozed.insert(key.to_owned(), until.to_string());
     }
 
-    /// The file's text with its two sections rewritten in place (appended when it lacks one), everything else kept:
-    /// runs of blank lines are one blank line, and the text ends with one newline.
     pub fn text(&self) -> String {
         let body = |name: &str| -> Vec<String> {
             let items = if name == SECTIONS[0] { &self.ignored } else { &self.snoozed };
@@ -138,7 +122,6 @@ impl File {
     }
 }
 
-/// The day a snooze of `days` days from `today` ends: refused when it is not a day after today (or past the calendar).
 pub fn until(today: Date, days: i64) -> Result<Date, Refusal> {
     let refused = || Refusal::new(RefusalCode::BadValue, "--days must be at least 1");
     if days < 1 {
@@ -147,8 +130,6 @@ pub fn until(today: Date, days: i64) -> Result<Date, Refusal> {
     today.add_days(days).ok_or_else(refused)
 }
 
-/// Whether the workspace commands run, `setting` being `contexts.workspaces` in force: `on` always, `off` never, and
-/// `auto` when the store holds workspaces.md (in whatever state); refused with ContextOff otherwise.
 pub fn switched_on(setting: Switch, files: &dyn StoreFiles) -> Result<(), Refusal> {
     let why = match setting {
         Switch::On => return Ok(()),

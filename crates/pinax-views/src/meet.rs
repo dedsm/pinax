@@ -1,7 +1,3 @@
-//! `pinax meet`'s reads, as text and as pinax.series/2, pinax.prep/2 and pinax.meetings/1 (brain.py 10690–10794:
-//! `_series_entry`, `_series_list`, `_series_doc`, `_series_text`, `_prep_doc`, `_meetings_doc`; 5592–5641 `_meet_prep`;
-//! `cmd_meet`'s `--list`).
-
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::meet::{Entry, Prep, Promised, newest_first, title};
@@ -14,7 +10,6 @@ use crate::contract::{Contract, SchemaName};
 use crate::head::{Made, StoreHead};
 use crate::links::PageRef;
 
-/// Which pages are sensitive.
 pub type Sensitive<'a> = &'a dyn Fn(&RelPath) -> bool;
 
 fn page_ref(path: &RelPath, page: &Page, sensitive: Sensitive<'_>) -> PageRef {
@@ -119,13 +114,11 @@ impl Contract for SeriesDoc {
     const MAJOR: u32 = 2;
 }
 
-/// `--series`: every series, as text and as a document.
 pub struct SeriesList<'a> {
     pub entries: Vec<Entry<'a>>,
 }
 
 impl SeriesList<'_> {
-    /// One line per series: its stem, its title, where it stands; `(no series)` without one.
     pub fn text(&self) -> String {
         if self.entries.is_empty() {
             return "(no series)\n".to_owned();
@@ -140,7 +133,6 @@ impl SeriesList<'_> {
             .collect()
     }
 
-    /// The document, made as `made` says, of the store `store` says.
     pub fn document(
         view: Option<&Self>,
         made: Made,
@@ -245,13 +237,11 @@ impl Contract for PrepDoc {
     const MAJOR: u32 = 2;
 }
 
-/// `--prep`: one series, as text and as a document.
 pub struct PrepView<'a> {
     pub prep: Prep<'a>,
 }
 
 impl PrepView<'_> {
-    /// The text: where the series stands, its open topics, its promises, the last decisions, the notes.
     pub fn text(&self, today: Date) -> String {
         let p = &self.prep;
         let st = &p.entry.state;
@@ -280,7 +270,6 @@ impl PrepView<'_> {
         format!("{}\n", out.join("\n"))
     }
 
-    /// The document, made as `made` says, of the store `store` says.
     pub fn document(
         view: Option<&Self>,
         made: Made,
@@ -356,20 +345,17 @@ impl Contract for MeetingsDoc {
     const MAJOR: u32 = 1;
 }
 
-/// `--list`: one series' meetings, as text and as a document.
 pub struct MeetingList<'a> {
     pub state: SeriesState<'a>,
 }
 
 impl MeetingList<'_> {
-    /// One line per meeting, newest first: its date, held or planned, its path.
     pub fn text(&self) -> String {
         newest_first(&self.state)
             .map(|m| format!("{}  {}  {}\n", m.date, if m.held() { "held   " } else { "planned" }, m.path))
             .collect()
     }
 
-    /// The document, made as `made` says, of the store `store` says.
     pub fn document(view: Option<&Self>, made: Made, store: StoreHead, sensitive: Sensitive<'_>) -> MeetingsDoc {
         MeetingsDoc {
             schema: SchemaName::default(),

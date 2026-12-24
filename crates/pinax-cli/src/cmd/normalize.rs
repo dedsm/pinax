@@ -1,8 +1,3 @@
-//! `pinax normalize [paths]` (brain.py's `cmd_normalize`).
-//!
-//! Two departures from brain, both because a writer reaches only its store's files: a path named outside the store is
-//! refused, and a page that cannot be read stops the run before any file is written.
-
 use std::io::Write;
 use std::path::Path;
 

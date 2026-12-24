@@ -1,5 +1,3 @@
-//! The encryption gate G2-G7 (brain.py 2725–2950 `_gate_encryption`, `_fixed_problems`, `_check_commit_msg`).
-
 use std::fs;
 use std::os::unix::fs::symlink;
 
@@ -38,7 +36,6 @@ fn joined(a: &[u8], b: &[u8]) -> Vec<u8> {
 #[test]
 fn every_bypass_is_refused_with_its_message_and_the_gate_stops_there() {
     let s = store();
-    // G2: a filter overridden at add, a blob written past the filters, a link, a submodule
     s.write("projects/p1.md", &page("P1", ""));
     s.add_past_the_filter(&["projects/p1.md"]);
     s.stage_raw("projects/p2.md", b"plain\n", "100644");
@@ -46,21 +43,18 @@ fn every_bypass_is_refused_with_its_message_and_the_gate_stops_there() {
     s.git(&["add", "projects/link.md"]).ok();
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned();
     s.git(&["update-index", "--add", "--cacheinfo", &format!("160000,{head},vendor")]).ok();
-    // G2 and G5: a nested .gitattributes and info/attributes switch the filter off
     s.write("raw/.gitattributes", "* !filter !diff\n");
     s.write("raw/2026-12-09-a.md", "doc\n");
     s.git(&["add", "raw/2026-12-09-a.md"]).ok();
     s.write(".git/info/attributes", "resources/** !filter !diff\n");
     s.write("resources/2026-12-09-b.md", "doc\n");
     s.git(&["add", "resources/2026-12-09-b.md"]).ok();
-    // G3: what an edit in a locked checkout stages, a working file encrypted twice, an empty file, an empty .gitkeep
     s.stage_raw("PERSONAL.md", &joined(&s.blob("HEAD:PERSONAL.md"), b"appended\n"), "100644");
     s.write_bytes("projects/p.md", &s.blob("HEAD:projects/p.md"));
     s.git(&["add", "projects/p.md"]).ok();
     s.write("projects/empty.md", "");
     s.write("projects/.gitkeep", "");
     s.git(&["add", "projects/empty.md", "projects/.gitkeep"]).ok();
-    // G5: one in the index, a case variant in the working tree, attr.tree, GIT_ATTR_SOURCE
     s.stage_raw("areas/.gitattributes", b"# nothing\n", "100644");
     s.write("sub/.GitAttributes", "* !filter\n");
     let tree = s.git(&["rev-parse", "HEAD^{tree}"]).ok().stdout.trim().to_owned();
@@ -113,8 +107,6 @@ fn every_bypass_is_refused_with_its_message_and_the_gate_stops_there() {
 
 #[test]
 fn what_the_gate_lets_through() {
-    // Comments in info/attributes, a core.attributesFile (the root .gitattributes outranks it: the blob is still
-    // ciphertext), and a binary capture whose textconv diff shows a marker (G7 reads markdown alone).
     let s = store();
     s.write(".git/info/attributes", "# comments only\n\n");
     let attrs = s.root().join("attrs");
@@ -211,7 +203,7 @@ fn the_fixed_files_hold_today_s_bytes_and_git_crypt_s_directory_its_own() {
             vec![format!(".git-crypt/.gitattributes: {FIXED}")],
         ),
         (
-            "brain's released .gitattributes is history's, never a commit's",
+            "a released .gitattributes is history's, never a commit's",
             &|| s.stage_raw(".gitattributes", BRAIN_GITATTRIBUTES.as_bytes(), "100644"),
             vec![format!(".gitattributes: {FIXED}")],
         ),

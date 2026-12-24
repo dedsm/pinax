@@ -1,6 +1,3 @@
-//! The field registry's findings on one page (brain.py 2445–2559: `_label`, `_field_allowed`, `_bad_value`,
-//! `_near_miss`, `_field_findings`).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -21,7 +18,6 @@ const NEAR_MISS_CUTOFF: f32 = 0.8;
 const REFERENCE: &str = r"\[\[[^\]]+\]\]";
 
 fn full_match(pattern: &'static str, text: &str) -> bool {
-    // Constant patterns: a bad one fails loudly.
     static COMPILED: LazyLock<BTreeMap<&'static str, Regex>> = LazyLock::new(|| {
         FIELDS
             .iter()

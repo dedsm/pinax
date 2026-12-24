@@ -1,6 +1,3 @@
-//! Reading the open tasks (brain.py 6620–6647 `_dstask_read`) and a capture item's project page (14829–14841
-//! `_task_project_page`).
-
 use pinax_config::resolved::Resolved;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::Page;
@@ -13,21 +10,16 @@ const ENABLED: &str = "tasks.enabled";
 const TIMEOUT: &str = "tasks.timeout_seconds";
 const ITEM_PREFIX: &str = "dstask:";
 
-/// What the configuration says of reading dstask.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
-    /// `tasks.enabled`: whether this machine reads dstask at all.
     pub enabled: bool,
-    /// `tasks.timeout_seconds`: how long a dstask call may take.
     pub timeout_seconds: u64,
 }
 
 impl Settings {
-    /// The settings `config` holds: the registry declares both keys and their defaults, so it always holds them.
     pub fn of(config: &Resolved) -> Settings {
         Settings {
             enabled: config.value(ENABLED).as_bool().expect("the registry declares tasks.enabled a boolean"),
-            // The registry bounds the key at 1 to 10 seconds: every value it resolves is one.
             timeout_seconds: config
                 .value(TIMEOUT)
                 .as_int()
@@ -37,14 +29,10 @@ impl Settings {
     }
 }
 
-/// The open tasks, as `settings` let them be read from `tasks`; `skip` when the command asked not to read dstask.
 pub fn read(settings: Settings, skip: bool, tasks: &dyn Tasks) -> TaskRead {
     read_with(settings, skip, |timeout| tasks.show_open(timeout), Task::is_open)
 }
 
-/// The resolved tasks, as `settings` let them be read from `tasks` (a review's kept promises, brain's
-/// `_dstask_read(verb="show-resolved")`, which keeps the tasks whose status is `resolved`); `Skipped`, `Off`,
-/// `Unavailable` and `Absent` as `read` has them.
 pub fn read_resolved(settings: Settings, skip: bool, tasks: &dyn Tasks) -> TaskRead {
     read_with(settings, skip, |timeout| tasks.show_resolved(timeout), |t| t.status == "resolved")
 }
@@ -63,9 +51,6 @@ fn read_with(settings: Settings, skip: bool, ask: impl FnOnce(u64) -> Answer, ke
     }
 }
 
-/// The page of the project the dstask task a capture's `item` names (`dstask:<uuid>`) belongs to: the one page among
-/// `pages` gives (the store's pages with frontmatter) its `project` names. None when the item names no dstask task, dstask
-/// cannot say (`read` is asked only for such an item), the task has no project, or no single page carries that name.
 pub fn project_page(
     item: &str,
     read: impl FnOnce() -> TaskRead,

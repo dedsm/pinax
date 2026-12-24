@@ -1,6 +1,3 @@
-//! Performance reviews: `new --perf-review`, and `pinax perf` (brain.py 4206–4367 `cmd_new`'s perf branch, 6307–6552:
-//! `_perf_window`, `_perf_collect`, `_perf_region`, `_write_perf_region`, `_perf_new` and `cmd_perf`).
-
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -32,30 +29,21 @@ fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// Whether `page` is a perf review.
 pub fn is_review(page: &Page) -> bool {
     ShapeTag::PerfReview.on(page)
 }
 
-/// Whether the review `page` is finished: done or archived, and so frozen.
 pub fn finished(page: &Page) -> bool {
     matches!(page.text("status"), Some("done" | "archived"))
 }
 
-/// The perf-review flags of `new`, as given.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Flags<'a> {
-    /// `--perf-review`.
     pub perf_review: bool,
-    /// `--due`.
     pub due: Option<&'a str>,
-    /// `--subject`: a person, or `me`.
     pub subject: Option<&'a str>,
 }
 
-/// The review `flags` ask `new <kind>` for, created at `at` (today `today`), or none when `--perf-review` is not
-/// given; refused, in brain's order, when it is asked of a kind but a resource, when it has no `--due`, and when the
-/// subject is a value its field refuses.
 pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> Result<Option<PerfReview>, Refusal> {
     if !flags.perf_review {
         return Ok(None);
@@ -76,7 +64,6 @@ pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> R
     Ok(Some(PerfReview { subject, at }))
 }
 
-/// A perf-review page to create: about the person `subject` (coerced), or about you; and when it is created.
 #[derive(Clone, Debug)]
 pub struct PerfReview {
     subject: Option<Value>,
@@ -120,8 +107,6 @@ impl ShapeCreator for PerfReview {
     }
 }
 
-/// What `perf --new` asks `new` for: the review the cycle `cycle` calls for, of `person` (none for yours), with the
-/// shape it is created as.
 pub fn requested(
     cycle: &Cycle<'_>,
     person: Option<&Node>,
@@ -149,8 +134,6 @@ pub fn requested(
     Ok((request, PerfReview { subject, at }))
 }
 
-/// The person page `named` names (none for you: no name, or `me`) among the pages `index` resolves; refused when it is
-/// no person page.
 pub fn person_named<'a>(named: Option<&str>, index: &RefIndex<'a>) -> Result<Option<&'a Node>, Refusal> {
     let Some(named) = named.filter(|n| !n.is_empty() && *n != "me") else { return Ok(None) };
     index
@@ -160,8 +143,6 @@ pub fn person_named<'a>(named: Option<&str>, index: &RefIndex<'a>) -> Result<Opt
         .ok_or_else(|| bad(format!("'{named}' is not a person page")))
 }
 
-/// The cycle `perf --new` is asked about: the one of `person` (none for yours) among `cycles`; refused when none is
-/// declared for them, and when a review already covers its date.
 pub fn cycle_for<'a, 'c>(person: Option<&Node>, cycles: &'c [Cycle<'a>]) -> Result<&'c Cycle<'a>, Refusal> {
     let key = person.map_or(Subject::Me, |(path, _)| Subject::Person(path.to_string()));
     let Some(cycle) = cycles.iter().find(|c| c.subject == key) else {
@@ -177,7 +158,6 @@ pub fn cycle_for<'a, 'c>(person: Option<&Node>, cycles: &'c [Cycle<'a>]) -> Resu
     Ok(cycle)
 }
 
-/// The days a review gathers: from `from` (not `from` itself when `exclusive`) to `to`, both days in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Window {
     pub from: Date,
@@ -186,14 +166,11 @@ pub struct Window {
 }
 
 impl Window {
-    /// Whether `date` is in it.
     pub fn holds(&self, date: Option<Date>) -> bool {
         date.is_some_and(|d| (if self.exclusive { d > self.from } else { d >= self.from }) && d <= self.to)
     }
 }
 
-/// The window of the review `review`, due `due`, of the subject `key` among `pages`: from the latest earlier review of
-/// the same subject, exclusive; else from the creation of the subject's evidence page, else of the review itself.
 pub fn window(review: &Node, pages: &[Node], index: &RefIndex<'_>, key: &Subject, due: Date) -> Window {
     let earlier = pages
         .iter()
@@ -209,22 +186,18 @@ pub fn window(review: &Node, pages: &[Node], index: &RefIndex<'_>, key: &Subject
     Window { from: evidence.or_else(|| created(&review.1)).unwrap_or(due), exclusive: false, to: due }
 }
 
-/// The store a review is gathered from: its pages with frontmatter, their references, its configuration, the entry
-/// lines of `log.md` and then of `log-archive/`, and what dstask holds, open and resolved, on `today`.
 #[derive(Clone, Copy)]
 pub struct World<'a> {
     pub pages: &'a [Node],
     pub index: &'a RefIndex<'a>,
     pub config: &'a Resolved,
     pub log: &'a [LogLine],
-    /// Each page's milestones, ticked and all, as the Pages context counts them.
     pub milestones: &'a BTreeMap<RelPath, (usize, usize)>,
     pub open: &'a TaskRead,
     pub resolved: &'a TaskRead,
     pub today: Date,
 }
 
-/// A work page that started or finished in the window.
 #[derive(Clone, Debug)]
 pub struct WorkPage<'a> {
     pub path: &'a RelPath,
@@ -233,18 +206,15 @@ pub struct WorkPage<'a> {
     pub status: Option<String>,
     pub started: Option<String>,
     pub finished: Option<String>,
-    /// The milestones ticked, and all of them.
     pub milestones: (usize, usize),
 }
 
-/// An entry of the log: its date and its text.
 #[derive(Clone, Debug)]
 pub struct LogLine {
     pub date: Date,
     pub text: String,
 }
 
-/// A log entry in the window that names a work page.
 #[derive(Clone, Debug)]
 pub struct LogEntry {
     pub date: Date,
@@ -252,7 +222,6 @@ pub struct LogEntry {
     pub text: String,
 }
 
-/// A meeting held in the window with the review's subject.
 #[derive(Clone, Debug)]
 pub struct Held {
     pub date: Date,
@@ -260,7 +229,6 @@ pub struct Held {
     pub series: String,
 }
 
-/// A task's id as dstask printed it: a number, other text, or none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LineId {
     Number(i64),
@@ -268,7 +236,6 @@ pub enum LineId {
     Missing,
 }
 
-/// A task as the review lists it.
 #[derive(Clone, Debug)]
 pub struct TaskLine {
     pub uuid: String,
@@ -294,7 +261,6 @@ impl TaskLine {
     }
 }
 
-/// What dstask says of the subject's promises: how reading it went, and the tasks when it answered.
 #[derive(Clone, Debug)]
 pub struct Promises {
     pub state: ReadState,
@@ -305,11 +271,9 @@ pub struct Promises {
     pub late: Vec<TaskLine>,
 }
 
-/// Everything a review gathers.
 #[derive(Clone, Debug)]
 pub struct Collected<'a> {
     pub review: &'a RelPath,
-    /// `me`, or the person's stem.
     pub subject: String,
     pub window: Window,
     pub evidence: Vec<Line>,
@@ -320,10 +284,9 @@ pub struct Collected<'a> {
     pub today: Date,
 }
 
-// Our own code: D-031, "log link pattern".
+// D-031
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[([^\]]+)\]\]").expect("a valid pattern"));
 
-/// The review `review` (a perf review with a valid `due`, which the caller has checked) gathered from `world`.
 pub fn collect<'a>(review: &'a Node, due: Date, world: &World<'a>) -> Collected<'a> {
     let (pages, index) = (world.pages, world.index);
     let key = subject_key(&review.1, index);
@@ -412,10 +375,10 @@ fn work_of<'a>(review: &Node, win: &Window, world: &World<'a>) -> (Vec<WorkPage<
             }
         }
         for target in targets {
-            let full = names.iter().find(|n| n.as_str() == target).or_else(|| {
-                // a stem names the page whose stem it is
-                names.iter().rev().find(|n| n.rsplit('/').next() == Some(target))
-            });
+            let full = names
+                .iter()
+                .find(|n| n.as_str() == target)
+                .or_else(|| names.iter().rev().find(|n| n.rsplit('/').next() == Some(target)));
             if let Some(full) = full {
                 log.push(LogEntry { date: day, path: format!("{full}.md"), text: entry.text.clone() });
             }
@@ -470,7 +433,6 @@ fn promises(person: Option<&Node>, win: &Window, world: &World<'_>) -> Promises 
 }
 
 impl Collected<'_> {
-    /// The generated Evidence region: only what was collected, dated, and what dstask could not say.
     pub fn region(&self) -> String {
         let win = &self.window;
         let from = if win.exclusive { format!("after {}", win.from) } else { format!("from {}", win.from) };
@@ -532,7 +494,6 @@ impl Collected<'_> {
         out.join("\n")
     }
 
-    /// What `pinax perf` prints: the region without its two marker lines.
     pub fn text(&self) -> String {
         let region = self.region();
         let lines: Vec<&str> = region.split('\n').collect();
@@ -544,8 +505,6 @@ static REGION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)<!-- BEGIN generated: pinax perf[^\n]*?-->.*?<!-- END generated -->").expect("a valid pattern")
 });
 
-/// The review body `body` with `region` as its generated Evidence region: the one there replaced, else put under
-/// `## Evidence` (before `## Outcome`, or at the end, when the heading is missing).
 pub fn with_region(body: &str, region: &str) -> String {
     if REGION.is_match(body) {
         return REGION.replace(body, NoExpand(region)).into_owned();
@@ -581,24 +540,19 @@ pub fn with_region(body: &str, region: &str) -> String {
     lines.join("\n")
 }
 
-/// The review `review` with `region` kept in its body and `updated` today: the text to write.
 pub fn written(review: &Page, region: &str, today: Date) -> String {
     let mut page = review.clone();
     page.set("updated", Value::Text(today.to_string()));
     with_body(&page, &with_region(review.body(), region))
 }
 
-/// One review of a subject, as `--list` gives it.
 #[derive(Clone, Copy, Debug)]
 pub struct ReviewRow<'a> {
     pub node: &'a Node,
-    /// Its `due`, when it is a real date.
     pub due: Option<Date>,
-    /// The days from today to it.
     pub days_until: Option<i64>,
 }
 
-/// A subject's first open review: its row, its window, and how many of the subject's evidence lines are in it.
 #[derive(Clone, Copy, Debug)]
 pub struct NextReview<'a> {
     pub row: ReviewRow<'a>,
@@ -606,7 +560,6 @@ pub struct NextReview<'a> {
     pub in_window: usize,
 }
 
-/// A subject's evidence: its page, how many lines of the evidence form it holds, and the first of them as stored.
 #[derive(Clone, Debug)]
 pub struct EvidenceSummary<'a> {
     pub page: &'a Node,
@@ -614,11 +567,8 @@ pub struct EvidenceSummary<'a> {
     pub latest: Option<(Date, String)>,
 }
 
-/// One subject of `--list`: you, or a person, with their evidence, their reviews, the first one still open and where
-/// their cycle stands (the next date and whether it is missing).
 #[derive(Clone, Debug)]
 pub struct SubjectEntry<'a> {
-    /// The person page; none for you.
     pub person: Option<&'a Node>,
     pub evidence: Option<EvidenceSummary<'a>>,
     pub reviews: Vec<ReviewRow<'a>>,
@@ -627,14 +577,11 @@ pub struct SubjectEntry<'a> {
 }
 
 impl SubjectEntry<'_> {
-    /// Who it is: `Me`, or the person's title, else their stem.
     pub fn title(&self) -> String {
         self.person.map_or_else(|| "Me".to_owned(), |(path, page)| title(path, page).to_owned())
     }
 }
 
-/// Every subject that has a cycle, a review or evidence, on `today`: you first, then the people (person pages only)
-/// by title (none sorting first), then path.
 pub fn subjects<'a>(pages: &'a [Node], index: &RefIndex<'a>, config: &Resolved, today: Date) -> Vec<SubjectEntry<'a>> {
     let cycles = crate::cycles::cycles(pages, index, config, today);
     let reviews: Vec<&'a Node> = pages.iter().filter(|(_, p)| is_review(p)).collect();

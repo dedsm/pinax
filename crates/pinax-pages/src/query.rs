@@ -1,5 +1,3 @@
-//! `pinax q` (brain.py 3771–3904: `page_json`, `is_live_work`, `cmd_query`).
-
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
@@ -16,31 +14,19 @@ const FINISHED: [Status; 2] = [Status::Done, Status::Archived];
 
 const UNDATED: &str = "9999-99-99";
 
-/// What `q` filters by; each one given must pass.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Filter {
-    /// `status` is this.
     pub status: Option<Status>,
-    /// `kind` is this.
     pub kind: Option<Kind>,
-    /// An item of `tags`, or a part of `tags` written as text (brain's `tag in tags`).
     pub tag: Option<String>,
-    /// `attention` is this.
     pub attention: Option<Attention>,
-    /// `due` is a date before today, and the page is not finished.
     pub overdue: bool,
-    /// `due` is a date that sorts before this text (brain's `due < args.due_before`, a comparison of strings), and
-    /// the page is not finished.
     pub due_before: Option<String>,
-    /// A due date or an unticked dated milestone from today through this many days on, and the page not finished.
     pub due_within: Option<u64>,
-    /// Live work not verified within this many days.
     pub unverified: Option<i64>,
-    /// The page is one of these: the descendants of the page `--under` names.
     pub under: Option<BTreeSet<RelPath>>,
 }
 
-/// A page `q` may list: its path, its frontmatter and the milestones of its body.
 #[derive(Clone, Debug)]
 pub struct Listed {
     pub path: RelPath,
@@ -48,7 +34,6 @@ pub struct Listed {
     pub milestones: Vec<Milestone>,
 }
 
-/// A page `q` lists, and the date `--due-within` found for it.
 #[derive(Clone, Copy, Debug)]
 pub struct Row<'a> {
     pub listed: &'a Listed,
@@ -88,7 +73,6 @@ impl Filter {
     fn pass(&self, listed: &Listed, today: Date) -> Option<Option<Date>> {
         let page = &listed.page;
         let is = |key: &str, name: Option<&str>| name.is_none_or(|n| page.text(key) == Some(n));
-        // A due date written as one reads the same as its text, so a comparison of the texts is one of the dates.
         let due_before =
             |limit: &str| date(page, "due").is_some_and(|d| d.to_string().as_str() < limit) && !is_finished(page);
         let passes = self.under.as_ref().is_none_or(|under| under.contains(&listed.path))
@@ -120,8 +104,6 @@ impl Filter {
     }
 }
 
-/// The pages among `pages` (the store's pages with frontmatter, in discovery's order) that pass `filter` on `today`,
-/// soonest first (the date `--due-within` found, else `due` as written), then by slug.
 pub fn query<'a>(filter: &Filter, today: Date, pages: &'a [Listed]) -> Vec<Row<'a>> {
     let mut rows: Vec<Row<'a>> =
         pages.iter().filter_map(|listed| filter.pass(listed, today).map(|near| Row { listed, near })).collect();
@@ -151,7 +133,6 @@ impl Row<'_> {
     }
 }
 
-/// The rows as `q` prints them, one line each, or `(no matches)`.
 pub fn text(rows: &[Row<'_>]) -> String {
     if rows.is_empty() {
         return "(no matches)\n".to_owned();
@@ -162,7 +143,6 @@ pub fn text(rows: &[Row<'_>]) -> String {
     })
 }
 
-/// A page as `q --json` prints it (brain's `page_json`): a field the page lacks is null.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PageJson {
     #[serde(rename = "ref")]
@@ -177,12 +157,10 @@ pub struct PageJson {
     pub due: Option<Value>,
     pub updated: Option<Value>,
     pub verified: Option<Value>,
-    /// The summary, else the title, when the summary is empty or missing.
     pub summary: Option<Value>,
 }
 
 impl PageJson {
-    /// The page at `path` whose frontmatter is `page`.
     pub fn of(path: &RelPath, page: &Page) -> PageJson {
         let field = |key: &str| page.get(key).cloned();
         let p = path.as_str();
@@ -203,7 +181,6 @@ impl PageJson {
     }
 }
 
-/// The rows as `q --json` prints them.
 pub fn json(rows: &[Row<'_>]) -> Vec<PageJson> {
     rows.iter().map(|r| PageJson::of(&r.listed.path, &r.listed.page)).collect()
 }

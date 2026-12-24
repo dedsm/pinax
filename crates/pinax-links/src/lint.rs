@@ -1,6 +1,3 @@
-//! The link lint and backlinks (brain.py 1780–1790, 1862–1945 and 2211–2265: `_LINT_EXEMPT_*`, `_store_md_files`,
-//! `_lint_sources`, `_link_universe`, `_link_problem`, `_link_lint`; 10621–10636: `_backlink_pages`).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -15,41 +12,31 @@ use pinax_pages::schema::PERSONAL_FILE;
 use crate::verbatim::lintable;
 use crate::wikilink::{is_external, markdown_targets, page_targets};
 
-/// The sources linted beside the pages, in order.
 pub const EXTRA_SOURCES: [RelPath; 2] = [RelPath::from_static("index.md"), PERSONAL_FILE];
 
 pub(crate) const EXAMPLE_FILES: [&str; 3] = ["AGENTS.md", "CLAUDE.md", "README.md"];
 
-// raw/ is immutable and log-archive/ is history, as log.md is: their links may outlive their targets.
 const EXEMPT_DIRS: [&str; 2] = ["raw", LOG_ARCHIVE_DIR];
 
-/// What is wrong with one link.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
-    /// A wikilink no file answers (an error).
     Broken { target: String },
-    /// A bare wikilink several files' stems answer, each named (an error).
     Ambiguous { target: String, matches: Vec<String> },
-    /// A markdown link to a relative path (a warning).
     RelativeMarkdown { target: String },
 }
 
-/// A link's problem, and the file that holds the link.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkProblem {
     pub path: RelPath,
     pub problem: Problem,
 }
 
-/// What the lint found: the errors (broken and ambiguous links) and the warnings (relative markdown links), each in
-/// the sources' order, a source's targets sorted.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
     pub errors: Vec<LinkProblem>,
     pub warnings: Vec<LinkProblem>,
 }
 
-/// A source the lint had to read that is still ciphertext: index.md or PERSONAL.md.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StillCiphertext(pub RelPath);
 
@@ -118,17 +105,13 @@ fn readable_pages(listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Source> {
     discover::pages(listed).iter().filter_map(|p| Source::read(files, p).ok()).collect()
 }
 
-/// The error on the file at `path` when the wikilink target `target` it holds names no single markdown file among
-/// `listed` (what git sees), as `check` reports it: what a writer asks of a reference it is about to save.
 pub fn unresolved(listed: &[RelPath], path: &RelPath, target: &str) -> Option<Finding> {
     Universe::of(listed).problem(target).map(|problem| unresolved_finding(path, &problem))
 }
 
-/// The link lint of the store whose files are `files`, those git sees (its PageUniverse) being `listed`.
 pub fn lint(listed: &[RelPath], files: &dyn StoreFiles) -> Result<Report, StillCiphertext> {
     let known = Universe::of(listed);
     let mut sources = readable_pages(listed, files);
-    // Only as git sees them: the universe holds no link out of the store and no device, which a read would follow.
     for extra in EXTRA_SOURCES.into_iter().filter(|extra| listed.contains(extra)) {
         match Source::read(files, &extra) {
             Ok(source) => sources.push(source),
@@ -153,15 +136,12 @@ pub fn lint(listed: &[RelPath], files: &dyn StoreFiles) -> Result<Report, StillC
     Ok(report)
 }
 
-/// A page that links to another, and its frontmatter when it has some.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Backlink {
     pub path: RelPath,
     pub page: Option<Page>,
 }
 
-/// The pages that link to the file at `to` (by its stem or by its path), sorted by path; `to` itself is none. A page
-/// that cannot be read is skipped, as the health and check report it. `listed` is the files git sees.
 pub fn backlinks(to: &RelPath, listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Backlink> {
     let by_stem = stem(to.as_str());
     let by_path = to.as_str().strip_suffix(".md").unwrap_or(to.as_str());
@@ -200,14 +180,12 @@ impl fmt::Display for LinkProblem {
     }
 }
 
-/// A wikilink no file answers, or several do.
 pub const UNRESOLVED_LINK: Rule = Rule::new("links.unresolved");
 
 fn unresolved_finding(path: &RelPath, problem: &Problem) -> Finding {
     Finding::error(UNRESOLVED_LINK, path, problem.to_string())
 }
 
-/// A markdown link to a relative path.
 pub const RELATIVE_LINK: Rule = Rule::new("links.relative");
 
 impl FindingSource for Report {

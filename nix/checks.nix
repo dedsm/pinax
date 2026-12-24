@@ -1,5 +1,5 @@
 # The checks of what the flake builds beyond the binary's own tests: the package's contents, the hook programs against
-# a fake pinax for each exit status (brain.nix's hookTests and notifyTests), and the Home Manager module's evaluation
+# a fake pinax for each exit status and the Home Manager module's evaluation
 # and activation step.
 {
   pkgs,

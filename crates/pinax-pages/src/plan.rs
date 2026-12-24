@@ -1,13 +1,8 @@
-//! What a writer will do, computed before anything is written (brain.py 4420–4466: `Plan`, `_apply_plan`,
-//! `_emit_plan`).
-
 use std::collections::BTreeSet;
 
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 
-/// The store a writer plans in: its files, those git sees (or a walk finds), and the fields its configuration
-/// declares.
 #[derive(Clone, Copy)]
 pub struct Store<'a> {
     pub files: &'a dyn StoreFiles,
@@ -15,26 +10,22 @@ pub struct Store<'a> {
     pub extra: &'a BTreeSet<String>,
 }
 
-/// One file to write: its path and its new text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Write {
     pub path: RelPath,
     pub text: String,
 }
 
-/// The files a writer changes, in the order it says so, each once.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WriteSet {
     writes: Vec<Write>,
 }
 
 impl WriteSet {
-    /// The writes, in order.
     pub fn writes(&self) -> &[Write] {
         &self.writes
     }
 
-    /// Whether nothing changes.
     pub fn is_empty(&self) -> bool {
         self.writes.is_empty()
     }
@@ -51,14 +42,12 @@ impl WriteSet {
     }
 }
 
-/// A file a writer had to read and could not: still ciphertext, not text, or not readable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unreadable {
     pub path: RelPath,
     pub error: ReadError,
 }
 
-/// A writer's plan: its write set, the paths of it that do not exist yet, and the lines it prints once applied.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Plan {
     set: WriteSet,
@@ -67,17 +56,14 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// The files it writes.
     pub fn set(&self) -> &WriteSet {
         &self.set
     }
 
-    /// The files of its write set that are not there yet, in the order it planned them.
     pub fn created(&self) -> &[RelPath] {
         &self.created
     }
 
-    /// The lines the verb prints once the write set is applied.
     pub fn out(&self) -> &[String] {
         &self.out
     }

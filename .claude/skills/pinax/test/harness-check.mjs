@@ -123,8 +123,9 @@ export const changeTree = (name, tweak = null) => {
   sh(['git', 'push', '-q', 'origin', 'main'])
   write('bin/cargo', FAKE_CARGO, 0o755)
   write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
-  // archcheck notes it ran, and fails while $D/archcheck-fails is there.
-  write('target/debug/archcheck', '#!/usr/bin/env bash\necho archcheck >> "$D/checks"\n[[ ! -e "$D/archcheck-fails" ]] || { echo "archcheck: A1 crossed"; exit 1; }\n', 0o755)
+  // archcheck notes it ran, and fails while $D/archcheck-fails is there; prose's question of it, the comments of the
+  // Rust code, finds none and is not that check.
+  write('target/debug/archcheck', '#!/usr/bin/env bash\n[[ ${1-} != --comments ]] || exit 0\necho archcheck >> "$D/checks"\n[[ ! -e "$D/archcheck-fails" ]] || { echo "archcheck: A1 crossed"; exit 1; }\n', 0o755)
   fs.writeFileSync(path.join(dir, 'tests'), 'a::one\n')
   const commit = (files, subject) => {
     for (const [rel, text] of Object.entries(files)) write(rel, text)

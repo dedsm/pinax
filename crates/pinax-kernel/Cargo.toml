@@ -9,8 +9,7 @@ repository.workspace = true
 [dependencies]
 # The calendar (D-003): a date's validity and its arithmetic, on jiff's civil dates (no clock, no time zone).
 jiff.workspace = true
-# The commit message language (D-003): the recogniser of the messages pinax and brain write, each form made a pattern
-# as brain's `_fmt_regex` makes it.
+# The commit message language (D-003): the recogniser of the messages a store's history holds, each form made a pattern.
 regex.workspace = true
 similar.workspace = true
 strum.workspace = true

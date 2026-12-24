@@ -1,6 +1,3 @@
-//! `pinax track`, `pinax ignore` and `pinax snooze` (brain.py 13694–13756; test_slow_encryption's writers on a locked or plain
-//! store, test_fast_clock's snooze). brain has no direct test of the rest.
-
 use pinax_spec::{Sandbox, WORKSPACES, fm, resolved};
 
 const DAY: &str = "2026-12-09";
@@ -103,7 +100,6 @@ fn track_refuses_a_page_that_cannot_claim() {
         refused(&s, &["track", "widget", "--dir", arg(&s.home().join("missing"))]),
         format!("pinax: not a directory: {}", s.home().join("missing").display())
     );
-    // a folder outside the home is an absolute path, which a shared store cannot use
     let elsewhere = s.root().join("elsewhere");
     std::fs::create_dir_all(&elsewhere).expect("a folder");
     let key = resolved(&elsewhere);
@@ -154,7 +150,6 @@ fn ignore_refuses_a_tracked_workspace() {
 
 #[test]
 fn snooze_counts_its_days_from_the_clock() {
-    // test_fast_clock: snooze counts from the fixed clock
     let s = Sandbox::new().at("2030-01-01T09:00:00Z");
     s.workspaces_store();
     let dir = s.home_dir("example-dir");
@@ -176,8 +171,6 @@ fn snooze_subdir_names_the_subfolder() {
     );
 }
 
-// Every command is refused when workspaces are switched off but the session hook, which never fails a session: it says its
-// store lines alone.
 #[test]
 fn every_command_is_refused_when_workspaces_are_switched_off() {
     let dir_args = |s: &Sandbox| s.home_dir("code/widget").to_str().expect("UTF-8").to_owned();
@@ -261,15 +254,12 @@ fn the_commit_gate_judges_the_claims_the_commit_records() {
                git:<root-commit>, or ~/path (`pinax track` writes the right form)";
     let twice = "repos: 'github.com/acme/widget' is claimed by b, c — one live page per workspace (an area can claim a \
                  repo several projects share; a project can claim a subfolder with //path)";
-    // a claim the working tree alone holds is no commit's
     s.write("projects/a.md", &claim("A", "not-an-identity"));
     s.pinax(&["check", "--staged"]).ok();
     s.stage("projects/a.md", &claim("A", "not-an-identity"));
     s.stage("projects/b.md", &claim("B", "github.com/acme/widget"));
     s.stage("projects/c.md", &claim("C", "github.com/acme/widget"));
     assert_eq!(s.pinax(&["check", "--staged"]).code(1).errors(), [bad, twice]);
-    // paths named leave out the store's pass: the gate still judges every page the commit writes, as it judges their
-    // other fields, and the working tree's check only the pages named
     for page in ["projects/a.md", "projects/b.md"] {
         assert_eq!(s.pinax_in(&s.store(), &["check", "--staged", page]).code(1).errors(), [bad], "{page}");
     }
@@ -279,7 +269,6 @@ fn the_commit_gate_judges_the_claims_the_commit_records() {
 
 #[test]
 fn a_locked_or_plain_store_refuses_every_answer() {
-    // test_slow_encryption: every writer refuses up front in a locked or plain store; where reads pages
     let locked = Sandbox::new().at(DAY);
     locked.locked_store();
     let plain = store();

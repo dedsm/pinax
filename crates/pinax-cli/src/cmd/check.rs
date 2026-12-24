@@ -1,8 +1,3 @@
-//! `pinax check [paths] [--staged] [--strict] [--commit-msg F] [--pre-push REMOTE URL]` (brain.py's `cmd_check`).
-//! Inbox findings 3308–3311 (3301–3303 for the commit's captures); `validate_page` 2616–2619; workspace claims
-//! 3312–3318; the fixed clock's refusal 3125–3126; `--commit-msg` 3110–3111; `--pre-push` 3112–3116 (stdin read
-//! whole, D-011).
-
 use std::io::{self, Read, Write};
 use std::path::Path;
 
@@ -46,7 +41,6 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     if let Some(remote) = args.pre_push.as_ref().and_then(|words| words.first()) {
         return push(remote, cx, err);
     }
-    // G1 before anything else of the store is read: a locked or plain store's files are never looked at.
     let state = cx.crypt_state();
     if let Some(stopped) = stopped(&state) {
         return report(&stopped, None, args.strict, err);
@@ -78,7 +72,6 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     };
     let named: Vec<RelPath> = args.paths.iter().filter_map(|p| cx.in_store(p)).collect();
     let target = if args.paths.is_empty() { Target::Store } else { Target::Paths(&named) };
-    // Version drift is a note, never a finding: the verdict and its exit status are the Gate's alone.
     let note = stamp::note(&store_version(cx.files));
     let mut verdict = check(&tree, target);
     let claims = workspaces_on(&loaded, cx.files).then(|| store_pages(&listed, cx.files));
@@ -107,8 +100,6 @@ fn claims_of<'a>(pages: impl IntoIterator<Item = &'a (RelPath, Page)>) -> Vec<Fi
     pages.into_iter().flat_map(|(path, page)| claim_findings(path, page)).collect()
 }
 
-// The index's stamp is read apart from the snapshot: one that cannot be read still leaves HEAD's and the working
-// stamp to judge, and its failure is reported once.
 pub(super) fn stamps(tree: &dyn StagedTree, cx: &Context<'_>) -> Stamps {
     let staged = tree.texts(&[STAMP]).ok().and_then(|mut texts| texts.remove(&STAMP));
     let working = match store_version(cx.files) {
@@ -147,7 +138,6 @@ fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
 
 fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Write) -> Ran {
     let tree: &dyn StagedTree = cx.git;
-    // G2–G5 first, on raw bytes: when any fails, the rules below would read ciphertext, so the gate stops there.
     if let Some(stopped) = staged::encryption(state, tree, || tree.attribute_sources(), cx.attr_source_set) {
         return report(&stopped, None, args.strict, err);
     }
@@ -176,7 +166,6 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
                 store: &store,
             };
             let mut verdict = staged::check(&staged, args.paths.is_empty());
-            // the switch's file as the working tree holds it: the snapshot reads only what the gate judges
             let claims = workspaces_on(&loaded, cx.files);
             if claims {
                 verdict.extend(claims_of(&store_pages(snapshot.written(), &snapshot)));
@@ -197,7 +186,6 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
     report(&verdict, note, args.strict, err)
 }
 
-// With no HEAD (a root commit) N2 and prepend-only find nothing.
 fn neutral_rules(snapshot: &Snapshot, tree: &dyn StagedTree) -> Vec<Finding> {
     let pages = store_pages(snapshot.listed(), snapshot);
     let touched: BTreeSet<RelPath> = snapshot.touched().iter().cloned().collect();

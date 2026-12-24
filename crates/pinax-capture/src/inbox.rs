@@ -1,24 +1,18 @@
-//! The inbox's captures: the `.md` files directly in `raw/inbox/` (brain.py 6678–6687, `_inbox_names` and
-//! `_inbox_count`).
-
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 
 use crate::capture::INBOX_DIR;
 use crate::findings::Name;
 
-/// The date a capture at `path` was taken, as its name says; none for a file added by hand under another name.
 pub fn captured_on(path: &RelPath) -> Option<Date> {
     let name = path.as_str().rsplit('/').next().unwrap_or_default();
     Name::of(name).and_then(|n| n.date.parse().ok())
 }
 
-/// The inbox's captures among `files` (the store's files): each `.md` file directly in `raw/inbox/`, once, by path.
 pub fn captures(files: &[RelPath]) -> Vec<&RelPath> {
     crate::markdown_in(files, INBOX_DIR)
 }
 
-/// How many captures the inbox holds: its pending entries.
 pub fn pending(files: &[RelPath]) -> usize {
     captures(files).len()
 }

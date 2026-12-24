@@ -21,7 +21,7 @@ record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design
 review that touches those paths calls the architecture reviewer again, on the fixes since. A `tests` reviewer (Opus) reads the
 tests commits of every story with a red before the build, whatever its risk (D-028): each criterion proven by a test
 named for it that failed at red, a wrong implementation that would pass named, the published language asserted alone,
-brain's cases the criteria reach that no test covers, and the text against brain's cited lines; `next` names `build`
+the glossary's cases the criteria reach that no test covers, and the text against the glossary; `next` names `build`
 only once its findings are answered. A `fix` reviewer reads the fixes, at high risk, once a critical or high finding
 of any record was fixed (the tests reviewer's included), or once any finding after the tests was fixed, from where they
 begin or since its own last review, once after the last commit that fixed one; a review first due after the fixes never

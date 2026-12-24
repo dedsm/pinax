@@ -1,9 +1,5 @@
-//! `pinax set`, `pinax unset` and `pinax done` (brain.py 4468–4659; test_fast_fields, test_fast_plan, test_fast_horizon,
-//! test_fast_store_flag and the writer rows of test_slow_encryption).
-
 use pinax_spec::{Sandbox, fm};
 
-// After the pages' own dates, as brain's tests have it.
 const DAY: &str = "2026-12-09";
 
 fn store() -> Sandbox {
@@ -45,7 +41,6 @@ fn series(s: &Sandbox, sid: &str, with: &str) {
     s.write(&format!("resources/{sid}.md"), &fm("Series", "resource", "active", &["series"], &with));
 }
 
-// brain's `goal` in test_fast_horizon.
 fn goal(title: &str, horizon: Option<&str>, parent: Option<&str>) -> String {
     let mut extra = String::new();
     if let Some(h) = horizon {
@@ -59,7 +54,6 @@ fn goal(title: &str, horizon: Option<&str>, parent: Option<&str>) -> String {
 
 #[test]
 fn set_writes_the_field_in_its_place_and_stamps_updated() {
-    // test_fast_plan: test_set_unset_and_done_plan_exactly_what_they_apply.
     let s = store();
     s.write("projects/project-x.md", &fm("Project X", "project", "active", &[], ""));
     let out = wrote(&s, &["set", "project-x", "next", "walk the scripts"], Some("projects/project-x.md"));
@@ -91,7 +85,6 @@ fn the_second_identical_set_writes_nothing() {
 
 #[test]
 fn a_value_may_start_with_a_dash() {
-    // test_fast_plan: test_a_value_or_a_topic_may_start_with_a_dash.
     let s = store();
     s.write("projects/project-x.md", &fm("Project X", "project", "active", &[], ""));
     let out = wrote(&s, &["set", "project-x", "next", "-1 day: ring them"], Some("projects/project-x.md"));
@@ -134,7 +127,6 @@ fn a_status_that_crosses_into_active_or_done_stamps_its_date() {
 
 #[test]
 fn a_status_set_to_the_one_the_page_has_stamps_nothing() {
-    // An area is active without ever having started: setting it active again invents no start date.
     let s = store();
     let area = fm("A", "area", "active", &[], "").replace("started: 2026-12-01\n", "");
     s.write("areas/a.md", &area);
@@ -183,7 +175,6 @@ fn set_refuses_before_it_reads_the_page() {
 
 #[test]
 fn set_and_unset_round_trip_every_plain_field() {
-    // test_fast_fields: test_set_and_unset_round_trip_every_plain_field.
     let s = store();
     s.write("projects/p1.md", &fm("p1", "project", "active", &[], ""));
     s.write("goals/g1.md", &fm("g1", "goal", "active", &[], ""));
@@ -216,7 +207,6 @@ fn set_and_unset_round_trip_every_plain_field() {
 
 #[test]
 fn set_refuses_what_validation_refuses() {
-    // test_fast_fields: test_set_refuses_what_validation_refuses.
     let s = store();
     s.write("projects/p1.md", &fm("p1", "project", "active", &[], ""));
     s.write("goals/g1.md", &fm("g1", "goal", "active", &[], ""));
@@ -248,8 +238,6 @@ fn set_refuses_what_validation_refuses() {
 
 #[test]
 fn a_series_through_the_verbs() {
-    // test_fast_fields: test_a_series_through_the_verbs: tagged a series before it has its `with`, which check
-    // reports, then the series fields set, and check, normalize and links clean.
     let s = store();
     person(&s, "pat-doe");
     s.pinax(&["new", "resource", "n-0000a1"]).ok();
@@ -271,7 +259,6 @@ fn a_series_through_the_verbs() {
 
 #[test]
 fn with_takes_a_comma_list_of_people() {
-    // test_fast_fields: test_with_values.
     let s = store();
     series(&s, "n-0000a1", "pat-doe");
     person(&s, "sam-roe");
@@ -306,7 +293,6 @@ fn with_must_name_person_pages() {
 
 #[test]
 fn subject_takes_me_or_a_person() {
-    // test_fast_fields: test_subject_takes_me_or_a_person.
     let s = store();
     s.write("resources/n-0000d1.md", &fm("Review", "resource", "active", &["perf-review"], "due: 2027-01-08\n"));
     person(&s, "pat-doe");
@@ -324,7 +310,6 @@ fn subject_takes_me_or_a_person() {
 
 #[test]
 fn set_parent_refuses_a_cycle_and_takes_a_page_not_there_yet() {
-    // test_fast_fields: test_set_parent_refuses_a_cycle.
     let s = store();
     s.write("areas/c1.md", &fm("c1", "area", "active", &[], ""));
     s.write("areas/c2.md", &fm("c2", "area", "active", &[], "parent: \"[[c1]]\"\n"));
@@ -338,7 +323,6 @@ fn set_parent_refuses_a_cycle_and_takes_a_page_not_there_yet() {
         "pinax: refusing to write invalid page:\n  areas/c1.md: parent cycle: c1 → c1 — break it with `pinax unset \
          <page> parent`"
     );
-    // Links are the gate's: a parent not written yet is no refusal.
     let out = wrote(&s, &["set", "c1", "parent", "example-area-that-does-not-exist-yet"], Some("areas/c1.md"));
     assert_eq!(out, "areas/c1.md: parent = [[example-area-that-does-not-exist-yet]]\n");
     assert!(s.read("areas/c1.md").contains("\nparent: \"[[example-area-that-does-not-exist-yet]]\"\n"));
@@ -346,7 +330,6 @@ fn set_parent_refuses_a_cycle_and_takes_a_page_not_there_yet() {
 
 #[test]
 fn set_refuses_a_horizon_nesting_error_it_would_add() {
-    // test_fast_horizon: test_set_refuses_what_check_would_refuse.
     let s = store();
     s.write("goals/g1.md", &goal("G1", Some("year"), None));
     s.write("goals/g2.md", &goal("G2", Some("quarter"), Some("g1")));
@@ -426,7 +409,6 @@ fn unset_removes_a_key_the_registry_does_not_know() {
 
 #[test]
 fn unset_refuses_a_horizon_nesting_error_it_would_add() {
-    // test_fast_horizon: test_unset_refuses_what_check_would_refuse.
     let s = store();
     s.write("goals/y1.md", &goal("Y1", Some("year"), None));
     s.write("goals/h1.md", &goal("H1", Some("half"), Some("y1")));
@@ -528,7 +510,6 @@ fn a_plain_store_refuses_each_writer() {
 
 #[test]
 fn a_writer_follows_the_store_flag() {
-    // test_fast_store_flag: test_a_writer_follows_the_store_flag, with `set`.
     let s = store();
     s.write("projects/p.md", &fm("P", "project", "active", &[], ""));
     let other = s.root().join("other");

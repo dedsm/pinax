@@ -1,5 +1,3 @@
-//! `pinax tag PAGE (+tag|-tag)…` (brain.py 4536–4594; test_fast_fields' TagVerb).
-
 use pinax_spec::{Sandbox, fm};
 
 fn store() -> Sandbox {
@@ -87,7 +85,6 @@ fn a_page_without_tags_gets_the_field_in_its_place() {
 
 #[test]
 fn bad_arguments_are_refused() {
-    // test_fast_fields: TagVerb.test_bad_arguments.
     let s = store();
     s.write("resources/r1.md", &fm("r1", "resource", "active", &[], ""));
     s.write("projects/bare.md", "# bare\n");
@@ -121,7 +118,6 @@ fn a_series_may_be_tagged_before_it_has_its_with() {
 
 #[test]
 fn removing_the_person_tag_is_refused_where_it_breaks_a_page() {
-    // test_fast_fields: TagVerb.test_removing_the_person_tag.
     let s = store();
     person(&s, "pat-doe", "");
     s.write("resources/n-0000a1.md", &fm("Series", "resource", "active", &["series"], "with:\n  - \"[[pat-doe]]\"\n"));
@@ -148,7 +144,6 @@ fn removing_the_person_tag_is_refused_where_it_breaks_a_page() {
 
 #[test]
 fn a_store_already_broken_does_not_block_removing_a_person_tag() {
-    // Only new findings count: a page that already names a non-person blocks nothing.
     let s = store();
     s.write("resources/x-page.md", &fm("x-page", "resource", "active", &[], ""));
     s.write("resources/n-0000a1.md", &fm("Series", "resource", "active", &["series"], "with:\n  - \"[[x-page]]\"\n"));

@@ -1,6 +1,3 @@
-//! `pinax where` (brain.py 13359–13692, 9613–9639; test_slow_hooks' SessionHooksNameTheStore, test_fast_remedies' where --hook,
-//! test_slow_encryption's session hooks on a locked store). brain has no direct test of identities and claims.
-
 use pinax_spec::{Sandbox, fm, resolved};
 
 const DAY: &str = "2026-12-09";
@@ -53,7 +50,6 @@ fn a_repository_is_its_normalised_remote() {
             &[("upstream", "https://github.com/up/tool"), ("origin", "https://github.com/me/tool")],
             "github.com/me/tool",
         ),
-        // a local-path remote names a place on one machine: the next remote, by name, names the project
         ("local", &[("a", "/srv/git/tool.git"), ("b", "https://example.com/b/tool")], "example.com/b/tool"),
     ];
     for (rel, remotes, want) in cases {
@@ -71,7 +67,6 @@ fn without_a_remote_a_repository_is_its_root_commit_and_a_folder_its_path() {
     assert_eq!(doc["workspace"], format!("git:{}", s.root_commit(&local)).as_str());
     assert_eq!(doc["kind"], "git");
 
-    // a repository with no commit and no remote has no identity of its own: it is a folder
     let empty = s.home_dir("code/empty");
     s.git_init_at(&empty);
     let doc: serde_json::Value = serde_json::from_str(&where_at(&s, &empty, &["--json"])).expect("JSON");
@@ -89,14 +84,12 @@ fn without_a_remote_a_repository_is_its_root_commit_and_a_folder_its_path() {
 #[test]
 fn an_undecided_folder_names_the_pages_it_looks_like_and_the_live_areas() {
     let s = store();
-    // the repository's name in the slug or the title (10), in links (5), each mention in the body (1, at most 4)
     page(&s, "projects/widget.md", "Widget", "project", "active", "");
     page(&s, "projects/tools.md", "Tools", "project", "active", "links:\n  - https://example.com/acme/widget\n");
     s.write(
         "resources/notes.md",
         &format!("{}\nThe widget, the widget and the widget again.\n", fm("Notes", "resource", "active", &[], "")),
     );
-    // one passing mention is no lead; a finished page, a person and a MOC are never suggested
     s.write("resources/once.md", &format!("{}\nA widget.\n", fm("Once", "resource", "active", &[], "")));
     page(&s, "projects/widget-old.md", "Widget", "project", "done", "finished: 2026-12-02\n");
     s.write("resources/widget-person.md", &fm("Widget", "resource", "active", &["person"], ""));
@@ -187,7 +180,6 @@ fn the_most_specific_claim_wins_and_a_finished_page_claims_nothing() {
         where_at(&s, &repo, &[]),
         "workspace  github.com/acme/mono\ntracked    by platform (active) via 'github.com/acme/mono'\n"
     );
-    // two live pages on one claim: the first in the store's order (projects before areas) is the owner, the others listed
     page(&s, "projects/rival.md", "Rival", "project", "active", &repos(&["github.com/acme/mono"]));
     let doc: serde_json::Value = serde_json::from_str(&where_at(&s, &repo, &["--json"])).expect("JSON");
     assert_eq!((doc["page"].as_str(), doc["others"].clone()), (Some("rival"), serde_json::json!(["platform"])));
@@ -211,7 +203,6 @@ fn ignored_and_snoozed_folders_until_the_snooze_ends() {
         (doc["state"].as_str(), doc["claim"].as_str(), doc["until"].as_str()),
         (Some("snoozed"), Some("~/code/later"), Some("2026-12-20"))
     );
-    // the last day of a snooze still counts; the day after, it is undecided again
     let s = s.at("2026-12-20");
     assert!(where_at(&s, &later, &[]).contains("snoozed"));
     let s = s.at("2026-12-21");
@@ -267,7 +258,6 @@ fn all_lists_every_claim_then_the_ignored_and_the_snoozed() {
 
 #[test]
 fn the_hook_asks_once_about_an_undecided_workspace() {
-    // test_fast_remedies: the where hook points at the store's own rules
     let s = store();
     page(&s, "projects/widget.md", "Widget", "project", "active", "");
     page(&s, "areas/home.md", "Home", "area", "active", "");
@@ -328,7 +318,6 @@ fn the_hook_says_nothing_more_in_the_store_or_an_ignored_or_snoozed_workspace() 
 
 #[test]
 fn the_hook_warns_from_inside_another_store() {
-    // test_slow_hooks: SessionHooksNameTheStore, where warns from another store's folder
     let s = store();
     let other = s.root().join("other");
     std::fs::create_dir_all(other.join("projects")).expect("another store");
@@ -348,8 +337,17 @@ fn the_hook_warns_from_inside_another_store() {
 }
 
 #[test]
+fn ac119a_a_folder_stamped_by_brain_version_alone_is_no_store_the_hook_warns_from() {
+    let s = store();
+    let other = s.root().join("other");
+    std::fs::create_dir_all(other.join("projects")).expect("a folder");
+    std::fs::write(other.join(".brain-version"), "23\n").expect("a stamp pinax does not read");
+    let text = where_at(&s, &other.join("projects"), &["--hook"]);
+    assert!(!text.contains("this folder is the pinax store"), "{text}");
+}
+
+#[test]
 fn the_hook_on_a_locked_store_says_it_is_locked() {
-    // test_slow_encryption: day and the session hooks say locked; the session hook never unlocks
     let s = Sandbox::new().at(DAY);
     s.locked_store();
     let dir = s.home_dir("code/widget");

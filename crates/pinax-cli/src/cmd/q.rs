@@ -1,5 +1,3 @@
-//! `pinax q` (brain.py's `cmd_query`, 3818–3904).
-
 use std::io::Write;
 
 use pinax_activity::clock::{Dating, Sources, read, warning};
@@ -37,9 +35,7 @@ pub fn run(args: &QueryArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     Ok(0)
 }
 
-// The page `--under` names is resolved before any page is read, as brain does.
 fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), Refusal> {
-    // brain tests the text flags for truth: an empty one filters nothing (`--due-before` and `--tag` below too).
     let under = args.under.as_deref().filter(|u| !u.is_empty()).map(|named| cx.page(named)).transpose()?;
     let catalog =
         Catalog::read(&cx.universe.files(), cx.files).map_err(|Unreadable { path, error }| unreadable(&path, error))?;
@@ -54,7 +50,6 @@ fn listed(args: &QueryArgs, cx: &Context<'_>) -> Result<(Filter, Vec<Listed>), R
         .collect();
     let under = under.map(|root| {
         let nodes: Vec<Node> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
-        // The walk reads the root's path alone: a page without frontmatter is a parent by its path and stem too.
         let root: Node = nodes
             .iter()
             .find(|n| n.0 == root)

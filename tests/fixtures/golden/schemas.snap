@@ -1,0 +1,3003 @@
+---
+source: tests/src/contract.rs
+expression: actual
+---
+{
+  "pinax.day/2": {
+    "$defs": {
+      "BalanceJson": {
+        "properties": {
+          "deep_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "others_quiet": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owed_alert": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deep_on",
+          "others_quiet",
+          "owed_alert",
+          "line"
+        ],
+        "type": "object"
+      },
+      "ClockJson": {
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "activity",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "off",
+              "skipped",
+              "degraded",
+              "absent",
+              "locked",
+              "plain",
+              "stale"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "ContextJson": {
+        "description": "A task item's context from the store: its project's page, the pages that mention it, its creation date.",
+        "properties": {
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/$defs/MentionJson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "created",
+          "project"
+        ],
+        "type": "object"
+      },
+      "DayConfig": {
+        "description": "Whether the configuration was valid, and what was wrong with it.",
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "errors",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "DayStore": {
+        "description": "The store the document read: its path as given, its stamp's number and the format this CLI writes.",
+        "properties": {
+          "cli_version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ItemJson": {
+        "description": "A day item: a page, a milestone, a task, a meeting or a review.",
+        "properties": {
+          "age_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "attention": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ContextJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days_until": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "flags": {
+            "items": {
+              "enum": [
+                "overdue",
+                "due_today",
+                "in_lead",
+                "in_window",
+                "owed_alert",
+                "over_threshold",
+                "stalled",
+                "orphaned",
+                "blocked",
+                "focus",
+                "tracking",
+                "over_limit",
+                "carried",
+                "planned_past",
+                "sensitive",
+                "unscheduled"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_milestone": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NextMilestoneJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "people": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "quiet_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "quiet_threshold": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TaskJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "threshold_source": {
+            "enum": [
+              "default",
+              "built-in",
+              "pinax.toml",
+              "local.toml",
+              "ancestor",
+              "page",
+              "flag",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "page",
+              "milestone",
+              "task",
+              "meeting",
+              "review"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "title",
+          "people",
+          "sensitive",
+          "flags",
+          "age_days",
+          "attention",
+          "context",
+          "date",
+          "days_until",
+          "kind",
+          "next",
+          "next_milestone",
+          "path",
+          "quiet_days",
+          "quiet_threshold",
+          "series",
+          "status",
+          "stem",
+          "task",
+          "threshold_source"
+        ],
+        "type": "object"
+      },
+      "LimitJson": {
+        "properties": {
+          "count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "enum": [
+              "focus",
+              "active",
+              "tracking"
+            ],
+            "type": "string"
+          },
+          "max": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "over": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "count",
+          "max",
+          "over",
+          "items"
+        ],
+        "type": "object"
+      },
+      "MentionJson": {
+        "description": "A page that mentions a task: the page, its own date, and the words of the first line that mentions it.",
+        "properties": {
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "$ref": "#/$defs/PageRef"
+          }
+        },
+        "required": [
+          "page",
+          "date",
+          "line"
+        ],
+        "type": "object"
+      },
+      "More": {
+        "properties": {
+          "due_lead": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "due_soon": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "focus": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "meeting_today": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "overdue": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owed_alert": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quiet": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overdue",
+          "owed_alert",
+          "due_lead",
+          "meeting_today",
+          "focus",
+          "owed",
+          "due_soon",
+          "quiet"
+        ],
+        "type": "object"
+      },
+      "NextMilestoneJson": {
+        "description": "A goal's next unticked dated milestone.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "text"
+        ],
+        "type": "object"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "PickJson": {
+        "properties": {
+          "item": {
+            "$ref": "#/$defs/ItemJson"
+          },
+          "rank": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "overdue",
+              "owed_alert",
+              "due_lead",
+              "meeting_today",
+              "focus",
+              "owed",
+              "due_soon",
+              "quiet"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "reason",
+          "item"
+        ],
+        "type": "object"
+      },
+      "RemoteJson": {
+        "properties": {
+          "ahead": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "behind": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetched_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "off",
+              "skipped",
+              "degraded",
+              "absent",
+              "locked",
+              "plain",
+              "stale"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "ahead",
+          "behind",
+          "detail",
+          "fetched_at"
+        ],
+        "type": "object"
+      },
+      "Sections": {
+        "properties": {
+          "blocked": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "due_soon": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "horizon": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "in_flight": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "owed": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "prepare": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "quiet": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "unscheduled": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/$defs/ItemJson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "overdue",
+          "owed",
+          "due_soon",
+          "meetings",
+          "prepare",
+          "in_flight",
+          "quiet",
+          "waiting",
+          "blocked",
+          "horizon",
+          "unscheduled"
+        ],
+        "type": "object"
+      },
+      "SourceJson": {
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "off",
+              "skipped",
+              "degraded",
+              "absent",
+              "locked",
+              "plain",
+              "stale"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "Sources": {
+        "properties": {
+          "clock": {
+            "$ref": "#/$defs/ClockJson"
+          },
+          "dstask": {
+            "$ref": "#/$defs/SourceJson"
+          },
+          "encryption": {
+            "$ref": "#/$defs/SourceJson"
+          },
+          "git": {
+            "$ref": "#/$defs/SourceJson"
+          },
+          "remote": {
+            "$ref": "#/$defs/RemoteJson"
+          }
+        },
+        "required": [
+          "dstask",
+          "git",
+          "clock",
+          "encryption",
+          "remote"
+        ],
+        "type": "object"
+      },
+      "SummaryJson": {
+        "properties": {
+          "balance": {
+            "$ref": "#/$defs/BalanceJson"
+          },
+          "blocked": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "due_lead": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "due_soon": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "first_pick": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "type": "string"
+          },
+          "meetings_today": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "more": {
+            "$ref": "#/$defs/More"
+          },
+          "over_limits": {
+            "items": {
+              "enum": [
+                "focus",
+                "active",
+                "tracking"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "overdue": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owed": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owed_alert": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quiet": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sensitive": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unscheduled": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waiting": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "overdue",
+          "owed",
+          "owed_alert",
+          "due_lead",
+          "due_soon",
+          "meetings_today",
+          "quiet",
+          "waiting",
+          "blocked",
+          "unscheduled",
+          "sensitive",
+          "over_limits",
+          "more",
+          "balance",
+          "line",
+          "first_pick"
+        ],
+        "type": "object"
+      },
+      "TaskJson": {
+        "description": "A task item's own parts, as dstask has them: its uuid, its id as dstask printed it (a number, else its text, else\nnull), its tags, its project and its priority.",
+        "properties": {
+          "id": true,
+          "priority": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "id",
+          "tags",
+          "project",
+          "priority"
+        ],
+        "type": "object"
+      },
+      "TokenJson": {
+        "description": "A token as the contracts publish it: no Workload line.",
+        "properties": {
+          "class": {
+            "enum": [
+              "store",
+              "workload"
+            ],
+            "type": "string"
+          },
+          "count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "remedy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "class",
+          "count",
+          "detail",
+          "remedy"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.day/2: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown\nenum values.",
+    "properties": {
+      "config": {
+        "$ref": "#/$defs/DayConfig"
+      },
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "limits": {
+        "items": {
+          "$ref": "#/$defs/LimitJson"
+        },
+        "type": "array"
+      },
+      "pick": {
+        "items": {
+          "$ref": "#/$defs/PickJson"
+        },
+        "type": "array"
+      },
+      "schema": {
+        "enum": [
+          "pinax.day/2"
+        ],
+        "type": "string"
+      },
+      "sections": {
+        "$ref": "#/$defs/Sections"
+      },
+      "sources": {
+        "$ref": "#/$defs/Sources"
+      },
+      "store": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DayStore"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "summary": {
+        "$ref": "#/$defs/SummaryJson"
+      },
+      "tokens": {
+        "items": {
+          "$ref": "#/$defs/TokenJson"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "config",
+      "sources",
+      "limits",
+      "summary",
+      "pick",
+      "sections",
+      "tokens",
+      "store"
+    ],
+    "title": "pinax.day/2",
+    "type": "object"
+  },
+  "pinax.evidence/1": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "LineJson": {
+        "description": "One evidence line as pinax.evidence/1 lists it.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person it came from, when its link names one."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page it points at, when its link names one."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "text",
+          "from",
+          "page"
+        ],
+        "type": "object"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.evidence/1: one subject's evidence lines, newest first. Every key is always present; consumers ignore unknown\nkeys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "lines": {
+        "items": {
+          "$ref": "#/$defs/LineJson"
+        },
+        "type": "array"
+      },
+      "page": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PageRef"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The subject's evidence page, when there is one."
+      },
+      "schema": {
+        "enum": [
+          "pinax.evidence/1"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "subject": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PageRef"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The person the evidence is about; null for you."
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "lines",
+      "page",
+      "subject"
+    ],
+    "title": "pinax.evidence/1",
+    "type": "object"
+  },
+  "pinax.health/1": {
+    "$defs": {
+      "ClockJson": {
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "activity",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "off",
+              "skipped",
+              "degraded",
+              "absent",
+              "locked",
+              "plain",
+              "stale"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "IssueJson": {
+        "description": "A token's key and its detail.",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "RemoteJson": {
+        "properties": {
+          "ahead": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "behind": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetched_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "off",
+              "skipped",
+              "degraded",
+              "absent",
+              "locked",
+              "plain",
+              "stale"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "ahead",
+          "behind",
+          "detail",
+          "fetched_at"
+        ],
+        "type": "object"
+      },
+      "SourceJson": {
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "unavailable",
+              "off",
+              "skipped",
+              "degraded",
+              "absent",
+              "locked",
+              "plain",
+              "stale"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "Sources": {
+        "properties": {
+          "clock": {
+            "$ref": "#/$defs/ClockJson"
+          },
+          "dstask": {
+            "$ref": "#/$defs/SourceJson"
+          },
+          "encryption": {
+            "$ref": "#/$defs/SourceJson"
+          },
+          "git": {
+            "$ref": "#/$defs/SourceJson"
+          },
+          "remote": {
+            "$ref": "#/$defs/RemoteJson"
+          }
+        },
+        "required": [
+          "dstask",
+          "git",
+          "clock",
+          "encryption",
+          "remote"
+        ],
+        "type": "object"
+      },
+      "TokenJson": {
+        "description": "A token as the contracts publish it: no Workload line.",
+        "properties": {
+          "class": {
+            "enum": [
+              "store",
+              "workload"
+            ],
+            "type": "string"
+          },
+          "count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "remedy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "class",
+          "count",
+          "detail",
+          "remedy"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.health/1: the store's vitals and the workload's tokens.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "hook": {
+        "type": "string"
+      },
+      "issues": {
+        "items": {
+          "$ref": "#/$defs/IssueJson"
+        },
+        "type": "array"
+      },
+      "ok": {
+        "type": "boolean"
+      },
+      "schema": {
+        "enum": [
+          "pinax.health/1"
+        ],
+        "type": "string"
+      },
+      "sources": {
+        "$ref": "#/$defs/Sources"
+      },
+      "tokens": {
+        "items": {
+          "$ref": "#/$defs/TokenJson"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "ok",
+      "tokens",
+      "issues",
+      "sources",
+      "hook"
+    ],
+    "title": "pinax.health/1",
+    "type": "object"
+  },
+  "pinax.links/1": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.links/1: the pages that link to a page. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "from": {
+        "items": {
+          "$ref": "#/$defs/PageRef"
+        },
+        "type": "array"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "schema": {
+        "enum": [
+          "pinax.links/1"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "to": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PageRef"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "from",
+      "to"
+    ],
+    "title": "pinax.links/1",
+    "type": "object"
+  },
+  "pinax.meetings/1": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "MeetingJson": {
+        "description": "A meeting as pinax.meetings/1 lists it.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "description": "`held` or `planned`.",
+            "type": "string"
+          },
+          "stem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "status",
+          "path",
+          "stem"
+        ],
+        "type": "object"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.meetings/1: one series' meetings, newest first. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "meetings": {
+        "items": {
+          "$ref": "#/$defs/MeetingJson"
+        },
+        "type": "array"
+      },
+      "schema": {
+        "enum": [
+          "pinax.meetings/1"
+        ],
+        "type": "string"
+      },
+      "series": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PageRef"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "meetings",
+      "series"
+    ],
+    "title": "pinax.meetings/1",
+    "type": "object"
+  },
+  "pinax.perf/1": {
+    "$defs": {
+      "EvidenceLine": {
+        "description": "An evidence line in the window.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "text",
+          "from",
+          "page"
+        ],
+        "type": "object"
+      },
+      "HeldJson": {
+        "description": "A meeting held in the window.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "series": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "path",
+          "series"
+        ],
+        "type": "object"
+      },
+      "LogJson": {
+        "description": "A log entry in the window.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "path",
+          "text"
+        ],
+        "type": "object"
+      },
+      "PromisesJson": {
+        "description": "What dstask says of the subject's promises: how reading it went, and the lists (none when it could not say).",
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kept": {
+            "items": {
+              "$ref": "#/$defs/TaskJson"
+            },
+            "type": "array"
+          },
+          "late": {
+            "items": {
+              "$ref": "#/$defs/TaskJson"
+            },
+            "type": "array"
+          },
+          "owed": {
+            "items": {
+              "$ref": "#/$defs/TaskJson"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/$defs/TaskJson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "owed",
+          "waiting",
+          "kept",
+          "late",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "TaskJson": {
+        "description": "A task as the review lists it.",
+        "properties": {
+          "id": {
+            "description": "dstask's id as it printed it: a number, other text, or null."
+          },
+          "resolved": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "id",
+          "summary",
+          "resolved",
+          "since"
+        ],
+        "type": "object"
+      },
+      "WindowJson": {
+        "description": "The window a review gathers, as both documents write it.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "from_exclusive": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "from_exclusive",
+          "to"
+        ],
+        "type": "object"
+      },
+      "WorkPageJson": {
+        "description": "A work page that started or finished in the window.",
+        "properties": {
+          "finished": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "milestones": {
+            "description": "The milestones ticked, and all of them.",
+            "items": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "started": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "milestones",
+          "finished",
+          "kind",
+          "started",
+          "status"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.perf/1: what a review's evidence region is assembled from. Every key is always present; consumers ignore\nunknown keys.",
+    "properties": {
+      "evidence": {
+        "items": {
+          "$ref": "#/$defs/EvidenceLine"
+        },
+        "type": "array"
+      },
+      "log": {
+        "items": {
+          "$ref": "#/$defs/LogJson"
+        },
+        "type": "array"
+      },
+      "meetings": {
+        "items": {
+          "$ref": "#/$defs/HeldJson"
+        },
+        "type": "array"
+      },
+      "pages": {
+        "items": {
+          "$ref": "#/$defs/WorkPageJson"
+        },
+        "type": "array"
+      },
+      "review": {
+        "type": "string"
+      },
+      "schema": {
+        "enum": [
+          "pinax.perf/1"
+        ],
+        "type": "string"
+      },
+      "subject": {
+        "description": "`me`, or the person's stem.",
+        "type": "string"
+      },
+      "tasks": {
+        "$ref": "#/$defs/PromisesJson"
+      },
+      "window": {
+        "$ref": "#/$defs/WindowJson"
+      }
+    },
+    "required": [
+      "schema",
+      "review",
+      "subject",
+      "window",
+      "evidence",
+      "pages",
+      "log",
+      "meetings",
+      "tasks"
+    ],
+    "title": "pinax.perf/1",
+    "type": "object"
+  },
+  "pinax.prep/2": {
+    "$defs": {
+      "DecisionsJson": {
+        "description": "The decisions of a series' latest held meeting.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "path",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "PromisesJson": {
+        "description": "A series' promises: how reading dstask went, why it gave nothing, and the tasks each way.",
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owe": {
+            "items": {
+              "$ref": "#/$defs/TaskJson"
+            },
+            "type": "array"
+          },
+          "owed": {
+            "items": {
+              "$ref": "#/$defs/TaskJson"
+            },
+            "type": "array"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "owe",
+          "owed",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "SeriesJson": {
+        "description": "A series where it stands, as pinax.series/2 and pinax.prep/2 list it.",
+        "properties": {
+          "cadence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cadence_label": {
+            "description": "`every <cadence>`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days_until": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_label": {
+            "description": "`today`, `in Nd` or `Nd ago`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "one_to_one": {
+            "type": "boolean"
+          },
+          "open_topics": {
+            "description": "How many topics are still open.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "owe": {
+            "description": "How many tasks I owe the series' people, and how many they owe me.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owed": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its planned meeting on its next date."
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "tasks_state": {
+            "description": "How reading dstask went, as Promises' task read names it.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "with": {
+            "description": "The people it is with.",
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive",
+          "with",
+          "one_to_one",
+          "overdue",
+          "open_topics",
+          "owe",
+          "owed",
+          "tasks_state",
+          "cadence",
+          "cadence_label",
+          "days_until",
+          "last",
+          "next",
+          "next_label",
+          "planned",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TaskJson": {
+        "description": "A dstask task as the contracts list it.",
+        "properties": {
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Its id as dstask printed it: a number, else its text, else null."
+          },
+          "people": {
+            "description": "The people it is with, sorted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "since": {
+            "description": "The date it was created.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "id",
+          "summary",
+          "tags",
+          "project",
+          "priority",
+          "people",
+          "due",
+          "since"
+        ],
+        "type": "object"
+      },
+      "TopicJson": {
+        "description": "A topic still open, as pinax.prep/2 lists it.",
+        "properties": {
+          "carried": {
+            "description": "Whether the latest held page already carried it from an earlier one.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "`<origin>#<hash>`.",
+            "type": "string"
+          },
+          "origin": {
+            "description": "The date it was first raised.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "text",
+          "carried"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.prep/2: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "last_decisions": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DecisionsJson"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "notes": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "promises": {
+        "$ref": "#/$defs/PromisesJson"
+      },
+      "schema": {
+        "enum": [
+          "pinax.prep/2"
+        ],
+        "type": "string"
+      },
+      "series": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SeriesJson"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "topics": {
+        "items": {
+          "$ref": "#/$defs/TopicJson"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "topics",
+      "promises",
+      "notes",
+      "last_decisions",
+      "series"
+    ],
+    "title": "pinax.prep/2",
+    "type": "object"
+  },
+  "pinax.reviews/2": {
+    "$defs": {
+      "CycleJson": {
+        "description": "A subject's declared cycle.",
+        "properties": {
+          "missing": {
+            "type": "boolean"
+          },
+          "next_date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "next_date",
+          "missing"
+        ],
+        "type": "object"
+      },
+      "EvidenceJson": {
+        "description": "A subject's evidence.",
+        "properties": {
+          "count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LatestJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "$ref": "#/$defs/PageRef"
+          }
+        },
+        "required": [
+          "page",
+          "count",
+          "latest"
+        ],
+        "type": "object"
+      },
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "LatestJson": {
+        "description": "The first of a subject's evidence lines.",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "text"
+        ],
+        "type": "object"
+      },
+      "NextJson": {
+        "description": "A subject's first open review, its window and the evidence lines in it.",
+        "properties": {
+          "days_until": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "in_window": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/$defs/WindowJson"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive",
+          "window",
+          "in_window",
+          "days_until",
+          "due",
+          "status"
+        ],
+        "type": "object"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "ReviewJson": {
+        "description": "A review of a subject.",
+        "properties": {
+          "days_until": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive",
+          "days_until",
+          "due",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SubjectJson": {
+        "description": "One subject of pinax.reviews/2.",
+        "properties": {
+          "cycle": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CycleJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EvidenceJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NextJson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/$defs/ReviewJson"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person; null for you."
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "reviews",
+          "cycle",
+          "evidence",
+          "next",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "WindowJson": {
+        "description": "The window a review gathers, as both documents write it.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "from_exclusive": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "from_exclusive",
+          "to"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.reviews/2: every subject's reviews, evidence and cycle. Every key is always present; consumers ignore unknown\nkeys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "schema": {
+        "enum": [
+          "pinax.reviews/2"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "subjects": {
+        "items": {
+          "$ref": "#/$defs/SubjectJson"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "subjects"
+    ],
+    "title": "pinax.reviews/2",
+    "type": "object"
+  },
+  "pinax.series/2": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "SeriesJson": {
+        "description": "A series where it stands, as pinax.series/2 and pinax.prep/2 list it.",
+        "properties": {
+          "cadence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cadence_label": {
+            "description": "`every <cadence>`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days_until": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_label": {
+            "description": "`today`, `in Nd` or `Nd ago`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "one_to_one": {
+            "type": "boolean"
+          },
+          "open_topics": {
+            "description": "How many topics are still open.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "owe": {
+            "description": "How many tasks I owe the series' people, and how many they owe me.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owed": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its planned meeting on its next date."
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stem": {
+            "type": "string"
+          },
+          "tasks_state": {
+            "description": "How reading dstask went, as Promises' task read names it.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "with": {
+            "description": "The people it is with.",
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive",
+          "with",
+          "one_to_one",
+          "overdue",
+          "open_topics",
+          "owe",
+          "owed",
+          "tasks_state",
+          "cadence",
+          "cadence_label",
+          "days_until",
+          "last",
+          "next",
+          "next_label",
+          "planned",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.series/2: every series where it stands. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "schema": {
+        "enum": [
+          "pinax.series/2"
+        ],
+        "type": "string"
+      },
+      "series": {
+        "items": {
+          "$ref": "#/$defs/SeriesJson"
+        },
+        "type": "array"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "series"
+    ],
+    "title": "pinax.series/2",
+    "type": "object"
+  }
+}

@@ -1,5 +1,3 @@
-//! `pinax config --page P [--json]` (brain.py `_config_page` 11914–11968, `_resolve_field` 2374–2444).
-
 use pinax_spec::{Run, Sandbox};
 use serde_json::{Value, json};
 
@@ -46,7 +44,6 @@ fn chain(setting: &Value) -> Vec<(String, bool)> {
         .collect()
 }
 
-// brain's `test_config_page_prints_the_chain`, the whole text and document of it.
 #[test]
 fn a_project_shows_its_settings_their_chain_and_its_activity() {
     let s = store();
@@ -117,7 +114,7 @@ fn a_project_shows_its_settings_their_chain_and_its_activity() {
 type Row<'a> = (&'a str, &'a str, &'a str, i64, &'a str, &'a [&'a str]);
 
 #[test]
-fn quiet_days_follows_brains_worked_table() {
+fn quiet_days_is_resolved_page_kind_then_default() {
     let table: &[Row<'_>] = &[
         ("focus", "", "active", 5, "pinax.toml quiet.focus", &[]),
         (
@@ -161,7 +158,6 @@ fn quiet_days_follows_brains_worked_table() {
     }
 }
 
-// brain's `test_the_nearest_ancestor_wins`.
 #[test]
 fn the_nearest_ancestor_that_sets_a_field_wins() {
     let s = store();
@@ -236,7 +232,7 @@ fn a_person_shows_its_alert_its_review_cycle_and_its_dstask_tag() {
     let shown = text(&s, "pat-doe");
     let rows: Vec<&str> =
         shown.lines().filter_map(|l| l.split_whitespace().next()).filter(|w| w.contains('_')).collect();
-    assert_eq!(rows, ["owed_alert_days", "review_cycle", "review_anchor", "dstask_tag"], "brain's order");
+    assert_eq!(rows, ["owed_alert_days", "review_cycle", "review_anchor", "dstask_tag"], "the registry's order");
     assert!(shown.contains("\nowed_alert_days  5            page\n"), "{shown}");
     assert!(shown.ends_with("\ndstask_tag       pat-doe      filename stem\n"), "{shown}");
 

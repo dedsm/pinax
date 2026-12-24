@@ -29,10 +29,11 @@ space=${PINAX_HERDR_SPACE:-$(herdr-app ls | jq -r '.spaces[] | select(.name == "
 [[ -n $space ]] || { echo "no herdr space named Pinax (or set PINAX_HERDR_SPACE)" >&2; exit 1; }
 
 # The session starts in the flake's dev shell: the terminal's login shell holds none of its tools (node, cargo, git-crypt…),
-# which every command the skills write needs. Remote control is on from the start, by its flag.
+# which every command the skills write needs. Remote control is on from the start, by its flag, and the
+# installed session hook is silent (SKIP_PINAX_HOOK): a build session never needs it (D-040).
 hc run --bg --json --name "$name" --cwd "$dir" --no-parent --label "herdr.space=$space" \
   nix develop --quiet --option warn-dirty false "$dir" -c \
-  claude --model "$model" --effort "$effort" --remote-control "$story" --strict-mcp-config --setting-sources project,local --settings "$settings" >/dev/null
+  env SKIP_PINAX_HOOK=1 claude --model "$model" --effort "$effort" --remote-control "$story" --strict-mcp-config --setting-sources project,local --settings "$settings" >/dev/null
 # The first `nix develop` on a machine builds the dev shell before claude starts: that is the wait's reason, and its failure says so.
 hc wait "$name" --timeout 300 --json >/dev/null ||
   { echo "$name: the session was not ready after 300 s (the dev shell may still be building): look at it in herdr" >&2; exit 1; }

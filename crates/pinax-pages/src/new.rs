@@ -1,5 +1,3 @@
-//! `pinax new KIND SLUG` (brain.py 3905–4362: the body skeletons and `cmd_new`).
-
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -168,7 +166,7 @@ const PERSON: &str = r#"
 
 ## Where we overlap
 
-<!-- Pages in this brain that involve them. -->
+<!-- Pages in this store that involve them. -->
 
 Part of [[people]].
 "#;
@@ -299,7 +297,6 @@ fn shape_skeleton(tag: ShapeTag) -> Option<&'static str> {
 
 const TAGGED_SHAPES: [ShapeTag; 3] = [ShapeTag::Person, ShapeTag::Org, ShapeTag::Event];
 
-/// What `new` is asked for: the flags as given, an empty text being none.
 #[derive(Clone, Debug)]
 pub struct Request {
     pub kind: Kind,
@@ -312,14 +309,11 @@ pub struct Request {
     pub due: Option<String>,
     pub horizon: Option<Horizon>,
     pub parent: Option<String>,
-    /// A comma list.
     pub tags: Option<String>,
 }
 
-/// The store a page is created in (the store every writer plans in).
 pub use crate::plan::Store;
 
-/// Why `new` writes nothing: a refusal with its code, or a file it had to read and could not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NewError {
     Refused(Refusal),
@@ -350,8 +344,6 @@ fn exists(files: &dyn StoreFiles, path: &RelPath) -> bool {
     !matches!(files.read_prefix(path, 0), Err(ReadError::Missing))
 }
 
-/// The plan that creates the page `request` asks for, of the shape `shape` when one is given, in `store`, `links`
-/// answering for the Links context, today being `today`.
 pub fn new(
     request: &Request,
     shape: Option<&dyn ShapeCreator>,
@@ -464,8 +456,6 @@ pub fn new(
     if kind == Kind::Goal {
         errors.extend(horizon_added(&path, &page, store)?);
     }
-    // A shape that pins a reference to a person (a series' `with`) is judged against the whole store, as `set` judges
-    // one (brain's `_store_findings` when the shape pins fields).
     let refers = fields::FIELDS.iter().any(|f| f.refers_to.is_some() && page.has(f.name));
     if shape.is_some() && refers {
         errors.extend(set::store_findings(&path, &page, store, links)?);

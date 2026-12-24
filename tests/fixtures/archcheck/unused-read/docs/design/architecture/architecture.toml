@@ -1,0 +1,119 @@
+# A planted tree for tools/archcheck (tests/tests/archcheck.rs): unused-read, the passing tree with one crossing
+# planted. pages reads config and does not depend on it: an unused read fails A2 (D-004, D-040).
+
+[project]
+name = "pinax"
+binary = "pinax"
+store_format = 23
+env_prefix = "PINAX_"
+contract_prefix = "pinax."
+default_store = "~/pinax"
+glossary = "docs/design/architecture/glossary.md"
+architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
+
+# ---------------------------------------------------------------- shared kernel
+[[context]]
+id = "kernel"
+name = "Kernel"
+kind = "supporting"
+pattern = "shared-kernel"
+crate = "crates/pinax-kernel"
+paths = ["crates/pinax-kernel/**"]
+surface = ["date", "relpath", "store"]
+owns = [
+  "calendar dates as newtypes",
+  "RelPath: store-relative path newtype",
+  "StoreFiles port",
+]
+reads = []
+uses = []
+
+# ---------------------------------------------------------------- core
+[[context]]
+id = "pages"
+name = "Pages"
+kind = "core"
+pattern = "hexagon"
+crate = "crates/pinax-pages"
+paths = ["crates/pinax-pages/**"]
+surface = ["page"]
+owns = ["page schema"]
+reads = [{ context = "kernel", surface = ["date"] }, { context = "config", surface = ["registry"] }]
+uses = []
+
+# ---------------------------------------------------------------- supporting
+[[context]]
+id = "config"
+name = "Configuration"
+kind = "supporting"
+pattern = "hexagon"
+crate = "crates/pinax-config"
+paths = ["crates/pinax-config/**"]
+surface = ["registry"]
+owns = ["the config key registry"]
+reads = []
+uses = []
+
+# ---------------------------------------------------------------- adapters (one per outside program)
+[[context]]
+id = "fs"
+name = "File system adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-fs"
+paths = ["crates/pinax-fs/**"]
+surface = ["store"]
+implements = ["kernel::StoreFiles"]
+reads = [{ context = "kernel", surface = ["store"] }]
+uses = ["file system"]
+
+# ---------------------------------------------------------------- composition root
+[[context]]
+id = "cli"
+name = "Command line (composition root)"
+kind = "interface"
+pattern = "composition root"
+crate = "crates/pinax-cli"
+paths = ["crates/pinax-cli/**"]
+surface = []
+owns = [
+  "argv surface, exit statuses",
+  "choosing adapters",
+]
+reads = "all contexts and adapters"
+uses = ["argv", "environment", "stdout/stderr", "exit status", "current_exe"]
+
+# ---------------------------------------------------------------- non-runtime areas
+[[context]]
+id = "tooling"
+name = "Build and verification"
+kind = "tooling"
+pattern = "tooling"
+paths = ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock", "nix/**", "scripts/**", "tools/**", "xtask/**",
+         "rustfmt.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
+reads = []
+uses = ["cargo", "clippy", "nix"]
+
+[[context]]
+id = "acceptance"
+name = "Acceptance tests"
+kind = "tooling"
+pattern = "black-box tests (PINAX_BIN)"
+paths = ["tests/**"]
+reads = []
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "temp dirs"]
+
+[[context]]
+id = "docs"
+name = "Documentation"
+kind = "tooling"
+pattern = "docs"
+paths = ["docs/**", "README.md", "LICENSE", "AGENTS.md", "CLAUDE.md", "tmp/**"]
+reads = []
+uses = []
+
+# ---------------------------------------------------------------- ports
+[[port]]
+name = "StoreFiles"
+defined_in = "kernel"
+adapters = ["fs (disk)"]

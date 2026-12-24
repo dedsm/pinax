@@ -1400,8 +1400,8 @@ const readerOnce = (root, { brief, model, effort, schema }) =>
       '--session-id',
       session,
     ]
-    // Its own session, never the builder's; the owner's brain hook silenced, as in a build session.
-    const env = { ...process.env, SKIP_BRAIN_HOOK: '1' }
+    // Its own session, never the builder's; the installed session hook silenced, as in a build session.
+    const env = { ...process.env, SKIP_PINAX_HOOK: '1' }
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k]
     const started = now()
     let child

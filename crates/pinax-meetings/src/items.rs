@@ -1,6 +1,3 @@
-//! The meetings the day and health show (brain.py 8298–8332 `_meeting_items`, 8785–8787 the `meetings` token), reaching
-//! Attention through its DatedSource and TokenSource ports.
-
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
@@ -17,8 +14,6 @@ use crate::state::{Node, SeriesState, grace, is_active, is_series};
 
 const LEAD_DAYS: &str = "meetings.lead_days";
 
-/// The store the meeting items come from: its pages with frontmatter, their references, its configuration, the
-/// sensitive pages, and today; the items computed once, for the day and for the token both.
 pub struct Meetings<'a> {
     pages: &'a [Node],
     index: &'a RefIndex<'a>,
@@ -29,8 +24,6 @@ pub struct Meetings<'a> {
 }
 
 impl<'a> Meetings<'a> {
-    /// The meetings of `pages` (`index` resolving their references) under `config`, `sensitive` the sensitive pages,
-    /// on `today`.
     pub fn new(
         pages: &'a [Node],
         index: &'a RefIndex<'a>,

@@ -1,6 +1,3 @@
-//! `pinax evidence` (brain.py's `cmd_evidence`): a line prepended to the subject's evidence page, or its lines with
-//! `--list`.
-
 use std::collections::BTreeSet;
 use std::io::Write;
 

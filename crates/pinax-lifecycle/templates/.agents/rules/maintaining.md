@@ -49,20 +49,18 @@ the hook, workflows, guardrails, or the skill's behavior:
 1. Change the template, the CLI or the skill in the pinax repository; the store format version
    (the `pinax-template` comment at the top of this file) is the CLI's own.
 2. Rebuild each machine — the new build carries the updated template + CLI.
-3. On each machine, run **`pinax sync`** — the CLI refreshes the store mechanically (this manual,
-   missing buckets/scaffold, `pinax.toml` cleared of the settings Pinax no longer has, normalize, reindex, untrack) and stamps, **unless** the version gap
-   crosses a registered judgment migration, in which case it stops before stamping and
-   **`/pinax --sync`** finishes the job (diff-and-ask frontmatter backfill, then stamp last).
-   (The rebuild in step 2 — not sync — refreshes the hooks.) A store that was never encrypted
-   (`plain`) is not synced. Sync runs in place: never copy, move or back up the store around it
-   (git history and the auto-push are the backup, a revert the rollback).
+3. On each machine, run **`pinax sync`** — the CLI refreshes the store mechanically (this
+   manual, missing buckets/scaffold, `pinax.toml` cleared of the settings Pinax no longer has,
+   normalize, reindex, untrack) in one commit. It never writes the stamp: a store that has none
+   is checked with `pinax check`, then stamped with `pinax version --stamp`. (The rebuild in
+   step 2 — not sync — refreshes the hooks.) A store that was never encrypted (`plain`) is not
+   synced. Sync runs in place: never copy, move or back up the store around it (git history and
+   the auto-push are the backup, a revert the rollback).
 
 `pinax check` prints a note whenever the store's `.pinax-version` is behind the CLI, so a machine
-that has rebuilt but not synced says so on every commit. The stamp is written **last**, after the
-migration succeeds — an interrupted sync therefore leaves the store visibly behind rather than
-silently claiming to be current (which would make the next sync skip it).
+that has rebuilt but not synced says so on every commit. A sync that is interrupted or refused puts the store back as it was.
 
 Nothing creates a missing store for you: `pinax init <dir>` makes an encrypted one and
 `pinax clone <url> <dir>` copies one. Neither updates an existing store's content — `pinax sync`
-(plus `/pinax --sync` when a judgment backfill is pending) is how existing stores catch up.
+is how existing stores catch up.
 Pure content edits (adding/updating pages) need none of this.

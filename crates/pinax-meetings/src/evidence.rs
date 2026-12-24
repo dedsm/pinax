@@ -1,7 +1,3 @@
-//! Evidence pages and their lines (brain.py 5822–5851 the line's form and `_section_lines`, 5282–5290
-//! `_subject_key`, 4216–4300 `cmd_new`'s evidence branch, 6196–6288 `_after_leading_comment`, `_evidence_page_for` and
-//! `cmd_evidence`, 10795–10838 the lines `pinax.evidence/1` lists).
-
 use std::sync::LazyLock;
 
 use pinax_kernel::date::{Date, LocalDateTime};
@@ -20,7 +16,6 @@ use crate::meet::with_body;
 use crate::neutral::{derive, taken};
 use crate::topics::{clean, heading_range};
 
-/// The form an evidence line takes, as refusals and findings name it.
 pub const FORM: &str = "- YYYY-MM-DD — <what happened, impact>[ — [[page]]][ (from [[person]])]";
 
 const SECTION: &str = "Evidence";
@@ -31,21 +26,16 @@ static PAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" — \[\[([^\[\]\n]
 static FROM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r" \(from \[\[([^\[\]\n]+)\]\]\)$").expect("a valid pattern"));
 
-/// One evidence line, read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub date: Date,
-    /// What happened, trimmed.
     pub text: String,
-    /// The reference inside the page's link, when the line points at one.
     pub page: Option<String>,
-    /// The reference inside the source's link, when the line names one.
     pub from: Option<String>,
 }
 
-/// The line `line` (its trailing whitespace aside), when it has the evidence form.
 pub fn parse(line: &str) -> Option<Line> {
-    // Our own code: D-031, "evidence line parser".
+    // D-031
     let line = line.trim_end_matches(is_space);
     let head = HEAD.captures(line)?;
     let date: Date = head[1].parse().ok()?;
@@ -65,8 +55,6 @@ pub fn parse(line: &str) -> Option<Line> {
     Some(Line { date, text: strip(rest).to_owned(), page, from })
 }
 
-/// The lines under `## Evidence` in `text` that say something, each with its number in `text` (from 1), as written;
-/// none without the section.
 pub fn section(text: &str) -> Vec<(usize, &str)> {
     let cleaned = clean(text);
     let clean: Vec<&str> = cleaned.split('\n').collect();
@@ -75,26 +63,20 @@ pub fn section(text: &str) -> Vec<(usize, &str)> {
     (start + 1..end).filter(|&i| !strip(clean[i]).is_empty()).map(|i| (i + 1, raw[i])).collect()
 }
 
-/// The lines under `## Evidence` in `text`, as written.
 pub fn lines_of(text: &str) -> Vec<String> {
     section(text).into_iter().map(|(_, l)| l.to_owned()).collect()
 }
 
-/// Whether `page` is an evidence page.
 pub fn is_evidence(page: &Page) -> bool {
     ShapeTag::Evidence.on(page)
 }
 
-/// Who an evidence page is about.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Subject {
-    /// You: no `subject`, an empty one, or `me`.
     Me,
-    /// Someone: the path of the page `subject` names, else the reference as written when it names no single page.
     Person(String),
 }
 
-/// Who the evidence page `page` is about, `index` resolving its `subject`.
 pub fn subject_key(page: &Page, index: &RefIndex<'_>) -> Subject {
     match page.get("subject") {
         Some(Value::Text(subject)) if !matches!(strip(subject), "" | "me") => Subject::Person(
@@ -104,7 +86,6 @@ pub fn subject_key(page: &Page, index: &RefIndex<'_>) -> Subject {
     }
 }
 
-/// The evidence pages of `pages` about `key`, by path.
 pub fn pages_of<'a>(pages: &'a [(RelPath, Page)], index: &RefIndex<'_>, key: &Subject) -> Vec<&'a (RelPath, Page)> {
     let mut mine: Vec<&(RelPath, Page)> =
         pages.iter().filter(|(_, p)| is_evidence(p) && subject_key(p, index) == *key).collect();
@@ -120,20 +101,13 @@ fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-/// The evidence flags of `new`, as given.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Flags<'a> {
-    /// `--evidence`.
     pub evidence: bool,
-    /// `--subject`: a person, or `me`.
     pub subject: Option<&'a str>,
-    /// `--perf-review`, which takes `--subject` too (`perf::asked` judges it).
     pub perf_review: bool,
 }
 
-/// The evidence page `flags` ask `new <kind>` for, created at `at` (today `today`), or none when `--evidence` is not
-/// given; refused, in brain's order, when it is asked of a kind but a resource, when `--subject` comes without it, and
-/// when the subject is a value its field refuses.
 pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> Result<Option<Evidence>, Refusal> {
     if flags.evidence && kind != Kind::Resource {
         return Err(bad("--evidence applies to `new resource`"));
@@ -155,7 +129,6 @@ pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> R
     Ok(Some(Evidence { subject, at }))
 }
 
-/// An evidence page to create: about the person `subject` (coerced), or about you; and when it is created.
 #[derive(Clone, Debug)]
 pub struct Evidence {
     subject: Option<Value>,
@@ -199,7 +172,6 @@ impl ShapeCreator for Evidence {
     }
 }
 
-/// What `pinax evidence` is given: its words (a person first, perhaps), and `--page`, `--from` and `--date`.
 #[derive(Clone, Copy, Debug)]
 pub struct Request<'a> {
     pub words: &'a [String],
@@ -236,9 +208,6 @@ fn page_for<'a>(
     }
 }
 
-/// `pinax evidence [<person>] "<text>"` over `pages` (`listed`, every file git sees), `resolve` resolving `--page`:
-/// the page written and its new text, its line on top of its `## Evidence` section and `updated` today; refused, in
-/// brain's order, with nothing written.
 pub fn prepend(
     request: &Request<'_>,
     pages: &[(RelPath, Page)],
@@ -293,7 +262,6 @@ pub fn prepend(
     };
     let (path, page) = page_for(pages, &index, &key, who)?;
     let mut body = insert(page.body(), &line);
-    // brain leaves a line put at the file's end without its newline; a text file ends with one
     if !body.ends_with('\n') {
         body.push('\n');
     }
@@ -349,7 +317,6 @@ fn insert(body: &str, line: &str) -> String {
     raw.join("\n")
 }
 
-/// One line as `--list` gives it: its date, its text, and the pages its links name (when one page each does).
 #[derive(Clone, Debug)]
 pub struct Listed<'a> {
     pub date: Date,
@@ -358,8 +325,6 @@ pub struct Listed<'a> {
     pub from: Option<&'a (RelPath, Page)>,
 }
 
-/// A subject's evidence: the subject (none for you), its evidence page (the first by path, when there is one), and
-/// that page's lines of the evidence form, as stored (newest first).
 #[derive(Clone, Debug)]
 pub struct Listing<'a> {
     pub subject: Option<&'a (RelPath, Page)>,
@@ -367,8 +332,6 @@ pub struct Listing<'a> {
     pub lines: Vec<Listed<'a>>,
 }
 
-/// The evidence of the subject `named` names (you, when none is named) among `pages`, `index` being theirs; refused
-/// when `named` is no person page.
 pub fn listing<'a>(
     pages: &'a [(RelPath, Page)],
     index: &RefIndex<'a>,

@@ -1,6 +1,3 @@
-//! Where the activity clock's cache lives (Activity's ActivityCache; brain.py 7757–7794 `_activity_cache_path`,
-//! `_cache_read`, `_cache_write`).
-
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -29,8 +26,6 @@ impl ActivityCache for Repo {
             file.write_all(bytes)?;
             file.persist(dir.join(name)).map(drop).map_err(|e| e.error)
         });
-        // Gone without: the next read recomputes what the cache would have held (the temporary file is removed when
-        // it is dropped).
         drop(written);
     }
 }
@@ -73,7 +68,6 @@ mod tests {
             repo.git_dir.get().cloned().and_then(Result::ok),
             Some(fs::canonicalize(dir.path().join(".git")).expect("it"))
         );
-        // Once known, the folder is taken from the run's memory, not from git again.
         let elsewhere = tempfile::tempdir().expect("a directory");
         let moved = Repo::new(Tool::find("git", "PINAX_GIT", None, None), dir.path().join("none"));
         moved.git_dir.get_or_init(|| Ok(elsewhere.path().to_path_buf()));

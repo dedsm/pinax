@@ -1,6 +1,3 @@
-//! The sensitive set (brain.py 5247–5280 and 4796–4806, `_person_subject`, `_sensitive_kind`, `_sensitive_paths` and
-//! `_stem_is_neutral`): the pages whose very file name would say who they are about, and where each belongs.
-
 use std::collections::BTreeMap;
 
 use pinax_config::switches::{ContextSwitch, Switch};
@@ -13,8 +10,6 @@ use pinax_pages::schema::ShapeTag;
 
 use crate::neutral::is_neutral;
 
-/// Whether the meetings and reviews commands run, `setting` being `contexts.meetings` in force: refused with
-/// ContextOff when it is `off`; `auto` runs them, and with no such page they find nothing.
 pub fn switched_on(setting: Switch) -> Result<(), Refusal> {
     match setting {
         Switch::Off => Err(Refusal::new(
@@ -29,23 +24,17 @@ pub fn switched_on(setting: Switch) -> Result<(), Refusal> {
     }
 }
 
-/// What makes a page sensitive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sensitive {
-    /// A series.
     Series,
-    /// A meeting page of a series.
     Meeting,
-    /// A perf-review or evidence page about a person.
     Report,
 }
 
-/// Whether `page`'s `subject` names someone other than its owner.
 pub fn person_subject(page: &Page) -> bool {
     matches!(page.get("subject"), Some(Value::Text(subject)) if !matches!(strip(subject), "" | "me"))
 }
 
-/// What makes `page` sensitive, `index` resolving its `parent`, or none.
 pub fn kind(page: &Page, index: &RefIndex<'_>) -> Option<Sensitive> {
     if ShapeTag::Series.on(page) {
         return Some(Sensitive::Series);
@@ -56,26 +45,21 @@ pub fn kind(page: &Page, index: &RefIndex<'_>) -> Option<Sensitive> {
     index.parent_of(page).filter(|(_, parent)| ShapeTag::Series.on(parent)).map(|_| Sensitive::Meeting)
 }
 
-/// Every sensitive page of `pages` (the store's pages with frontmatter), by path.
 pub fn set(pages: &[(RelPath, Page)]) -> BTreeMap<RelPath, Sensitive> {
     let index = RefIndex::of(pages);
     pages.iter().filter_map(|(path, page)| Some((path.clone(), kind(page, &index)?))).collect()
 }
 
-/// A meeting page's date: the date its file name at `path` starts with.
 pub fn meeting_date(path: &RelPath) -> Option<Date> {
     let name = stem(path.as_str());
     name.get(..11).filter(|p| p.ends_with('-')).and_then(|p| p[..10].parse().ok())
 }
 
-/// Where a meeting page of the series `series_id` on `date` sits.
 pub fn meeting_path(series_id: &str, date: Date) -> RelPath {
     RelPath::new(&format!("resources/{series_id}/{date}-{series_id}.md")).expect("a store path")
 }
 
-/// Whether the page `page` at `path`, sensitive as `kind` says, already sits at its neutral path. The whole path is
-/// judged, never the stem alone: git-crypt leaves folder names in plaintext (brain judged the stem alone,
-/// `_stem_is_neutral`).
+// D-042
 pub fn at_neutral_path(path: &RelPath, page: &Page, kind: Sensitive, index: &RefIndex<'_>) -> bool {
     if kind != Sensitive::Meeting {
         return path.as_str().split('/').count() == 2 && is_neutral(stem(path.as_str()));

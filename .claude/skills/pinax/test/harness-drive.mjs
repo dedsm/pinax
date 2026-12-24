@@ -37,6 +37,7 @@ if [[ $1 == ls ]]; then echo '{"spaces":[{"name":"Pinax","id":"s1","tabs":[{"id"
 // finds, then the loop's own command as the skills write it.
 const CLAUDE = `#!/usr/bin/env bash
 printf '%s\\n' "$@" > "$FAKE_DIR/session-argv"
+env | grep -o '^SKIP_[A-Z]*_HOOK=.*' > "$FAKE_DIR/session-skips"
 for tool in ${DEV_SHELL_TOOLS.join(' ')}; do
   if command -v "$tool" > /dev/null; then echo "$tool: found"; else echo "$tool: missing"; fi
 done > "$FAKE_DIR/session-tools"
@@ -75,8 +76,9 @@ export const driven = (w, owner, { waitFails = false } = {}) => {
   executable(path.join(w.fake, 'bin/herdr-app'), HERDR)
   executable(path.join(w.fake, 'login/claude'), CLAUDE)
   executable(path.join(w.fake, 'login/nix'), NIX)
-  // The owner's login shell holds the system's own tools (the stand-in scripts/dev reads with cat and grep), none of the dev shell's.
-  for (const tool of ['bash', 'cat', 'grep']) fs.symlinkSync(onPath(tool), path.join(w.fake, 'login', tool))
+  // The owner's login shell holds the system's own tools (the stand-in scripts/dev reads with cat and grep, and the
+  // session is started through env), none of the dev shell's.
+  for (const tool of ['bash', 'cat', 'env', 'grep']) fs.symlinkSync(onPath(tool), path.join(w.fake, 'login', tool))
   // The dev shell's stand-ins reach the session alone: drive/start's own node scripts run on the real node.
   for (const tool of DEV_SHELL_TOOLS) executable(path.join(w.fake, 'devshell', tool), STAND_IN(tool))
   // `waitFails`: the session never becomes ready, as a first dev shell that takes too long. Else a start that fails is an
@@ -96,6 +98,7 @@ export const driven = (w, owner, { waitFails = false } = {}) => {
     failed,
     sent: read('hc-calls').split('\n').some((l) => l.startsWith('send ')),
     argv,
+    skips: read('session-skips').split('\n').filter(Boolean),
     settings: given === undefined || argv.indexOf('--settings') < 0 ? null : JSON.parse(given),
     tools: Object.fromEntries(read('session-tools').split('\n').filter(Boolean).map((l) => l.split(': '))),
     ran: read('session-ran').split('\n').filter(Boolean),

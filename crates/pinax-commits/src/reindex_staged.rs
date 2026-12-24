@@ -1,5 +1,3 @@
-//! `pinax reindex --staged` (brain.py 12375–12412, `_reindex_staged`), what the pre-commit hook runs.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -18,9 +16,6 @@ impl StoreFiles for Staged {
     }
 }
 
-/// Regenerates the generated files from the staged tree of `index`, staging each that changed (never as plaintext
-/// where `encrypted` says it must be ciphertext) and writing its working copy in `files` when that copy was the
-/// staged one. The generated files are index.md and those `providers` give (the composition root wires them).
 pub fn reindex_staged(
     providers: &[&dyn GeneratedFile],
     index: &dyn Index,
@@ -50,7 +45,6 @@ pub fn reindex_staged(
         let working = match files.read_text(&path) {
             Ok(text) => Some(text),
             Err(ReadError::Missing) => None,
-            // A working copy that cannot be read is one this run cannot know is unedited: it stays.
             Err(_) => continue,
         };
         if working.as_ref() == was {

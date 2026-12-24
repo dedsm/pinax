@@ -1,11 +1,7 @@
-//! A page's texts as the lints of what the author wrote read them (brain.py 6697–6701 `_blank_generated`, `_lintable`;
-//! `PageTexts`, D-009).
-
 use pinax_pages::texts::PageTexts;
 
 use crate::{region, verbatim};
 
-/// The texts of a page written `text`.
 pub fn texts(text: &str) -> PageTexts {
     let blanked = region::blank(text);
     let lintable = verbatim::lintable(&blanked);

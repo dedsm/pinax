@@ -1,5 +1,3 @@
-//! The activity clock's rename pairing (brain.py 7169–7207 `_pair_renames`, 7661–7754 `_clock_apply`).
-
 use pinax_spec::Sandbox;
 use serde_json::Value;
 
@@ -36,7 +34,6 @@ fn pages(s: &Sandbox) -> Value {
 
 #[test]
 fn a_moved_page_keeps_its_date_unless_the_move_changed_its_substance() {
-    // Over git-crypt: the blobs a move pairs by are read decrypted, as every other blob is.
     let s = Sandbox::new().at(NOW);
     s.crypt_store();
     for n in ["linker", "other", "ren-exact", "ren-ws", "ren-edit"] {
@@ -95,9 +92,6 @@ type Case<'a> = (&'a str, &'a [(&'a str, String)], &'a [(&'a str, String)], &'a 
 
 #[test]
 fn the_clock_pairs_deletions_and_additions_by_content() {
-    // Each case deletes pages and adds others in a mechanical commit, which dates nothing: a page the clock pairs
-    // carries its old path's date, one it leaves unpaired has none. Every old page is first worked on, on a day of
-    // its own.
     let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.git_init();
@@ -178,8 +172,6 @@ fn the_clock_pairs_deletions_and_additions_by_content() {
 
 #[test]
 fn a_log_entry_after_a_move_names_the_moved_page() {
-    // The page set the log's links resolve against follows the move: an entry naming the new stem dates the moved
-    // page, which kept its history.
     let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.git_init();

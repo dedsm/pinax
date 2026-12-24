@@ -1,9 +1,7 @@
-//! The manual `pinax init` ships (brain's test_fast_manual, test_fast_placeholders, the manual's part of test_fast_docs).
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::Sandbox;
+use pinax_spec::{Sandbox, dated_by_a_version_before_23, golden, schemas};
 
 const AGENTS_MAX: u64 = 22_000;
 const RULES_MAX: u64 = 9_000;
@@ -25,6 +23,69 @@ fn the_manual_a_new_store_holds() {
     no_shipped_file_runs_a_command_in_the_default_store(&s);
     the_config_rules_cover_every_config_table(&s);
     nothing_shipped_names_a_placeholder_leak(&s);
+}
+
+fn named(text: &str) -> String {
+    joined(text).to_lowercase().replace("second brain", "").replace("second-brain", "")
+}
+
+#[test]
+fn ac119c_no_help_names_brain_but_in_second_brain_nor_dates_a_rule_by_an_old_version() {
+    let s = Sandbox::new();
+    let mut helps = vec![("pinax".to_owned(), s.pinax(&["--help"]).ok().stdout)];
+    helps.extend(verbs(&s).into_iter().map(|v| {
+        let text = s.pinax(&[&v, "--help"]).ok().stdout;
+        (v, text)
+    }));
+    assert!(helps.len() > 20, "{}", helps.len());
+    for (verb, text) in helps {
+        assert!(!named(&text).contains("brain"), "{verb} --help:\n{text}");
+        assert_eq!(dated_by_a_version_before_23(&text), Vec::<String>::new(), "{verb} --help:\n{text}");
+    }
+}
+
+#[test]
+fn ac119i_every_help_is_the_one_its_golden_holds() {
+    let s = Sandbox::new();
+    let mut text = s.pinax(&["--help"]).ok().stdout;
+    for verb in verbs(&s) {
+        text.push_str(&format!("\n=== {verb} ===\n{}", s.pinax(&[&verb, "--help"]).ok().stdout));
+    }
+    golden("help", &text);
+}
+
+#[test]
+fn ac119i_every_contract_s_schema_is_the_one_its_golden_holds() {
+    golden("schemas", &serde_json::to_string_pretty(schemas()).expect("JSON"));
+}
+
+#[test]
+fn ac119c_the_manual_names_no_brain_and_dates_no_rule_by_an_old_version() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    for rel in ["AGENTS.md", "CLAUDE.md", "PERSONAL.md", "README.md", "index.md", "log.md", "pinax.toml", "workspaces.md"] {
+        let text = read(&s, rel);
+        assert!(!named(&text).contains("brain"), "{rel} names brain:\n{text}");
+        assert_eq!(dated_by_a_version_before_23(&text), Vec::<String>::new(), "{rel}");
+    }
+    for path in rules_files(&s) {
+        let text = fs::read_to_string(&path).expect("a rules file");
+        assert!(!named(&text).contains("brain"), "{} names brain:\n{text}", name(&path));
+        assert_eq!(dated_by_a_version_before_23(&text), Vec::<String>::new(), "{}", name(&path));
+    }
+}
+
+#[test]
+fn ac119c_q_says_how_dates_compare_and_what_its_json_gives_in_its_own_words() {
+    let help = joined(&Sandbox::new().pinax(&["q", "--help"]).ok().stdout);
+    let after = |flag: &str| {
+        let at = help.rfind(flag).unwrap_or_else(|| panic!("{flag} in {help}"));
+        help[at..].split(" --").next().expect("its text").to_owned()
+    };
+    let due_before = after("--due-before <YYYY-MM-DD>");
+    assert!(due_before.contains("compared as text") && due_before.contains("`2027` is before `2027-01-01`"), "{due_before}");
+    let json = after("--json");
+    assert!(json.contains("a list, one object a page") && json.contains("frontmatter"), "{json}");
 }
 
 fn read(s: &Sandbox, rel: &str) -> String {
@@ -122,7 +183,6 @@ fn the_config_table_has_a_row_per_key(s: &Sandbox) {
             && !key.is_empty()
             && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         {
-            // A key's line, `# max = 0`; a description line may hold ` = ` too.
             keys.push(format!("{table}.{key}"));
         }
     }
@@ -282,10 +342,6 @@ fn what_each_file_says(s: &Sandbox) {
         "pinax tick",
         "pinax edit",
         "pinax pages",
-        "`brain",
-        "brain.toml",
-        "BRAIN_",
-        "brain-",
         "app.md",
     ] {
         assert!(!manual.contains(never), "the manual must not say {never:?}");
@@ -325,7 +381,6 @@ fn the_config_rules_cover_every_config_table(s: &Sandbox) {
 }
 
 fn nothing_shipped_names_a_placeholder_leak(s: &Sandbox) {
-    // Spelled in pieces so this file does not trip its own scan.
     let fixed = ["Yubi".to_owned() + "Key", "day".to_owned() + "-30", "day".to_owned() + " 30"];
     let mut hits = Vec::new();
     let mut dirs = vec![s.store()];

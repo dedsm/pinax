@@ -1,7 +1,3 @@
-//! The check of the working tree (brain.py 3109–3342, `cmd_check` without `--staged`).
-//!
-//! Each rule is its owner's; the Gate decides which run, in what order, and how much each finding weighs (D-008, D-009).
-
 use std::collections::BTreeSet;
 
 use pinax_encryption::state::CryptState;
@@ -24,46 +20,29 @@ use crate::verdict::Verdict;
 
 const DEFERRED: &str = "  [deferred until the store is synced]";
 
-/// What a check judges.
 #[derive(Clone, Copy, Debug)]
 pub enum Target<'a> {
-    /// Every page, then the whole store's pass.
     Store,
-    /// These pages alone, by their paths in the store.
     Paths(&'a [RelPath]),
 }
 
-/// The working tree a check reads, and what it knows of the store.
 pub struct Worktree<'a> {
-    /// The store's crypt state.
     pub state: &'a CryptState,
-    /// The store's files.
     pub files: &'a dyn StoreFiles,
-    /// The files git sees (or a walk finds).
     pub listed: &'a [RelPath],
-    /// The store's paths in the index.
     pub revisions: &'a dyn Revisions,
-    /// The configuration's findings.
     pub config: &'a dyn FindingSource,
-    /// The fields the store declares (`schema.extra_fields`).
     pub extra: &'a BTreeSet<String>,
-    /// Whether the store is stamped at the CLI's format.
     pub synced: bool,
-    /// The store's markdown files (pages' discovery), which G7 reads.
     pub markdown: &'a [RelPath],
-    /// The repository's attribute sources, read when G5 judges them.
     pub attributes: &'a dyn Fn() -> AttributeSources,
-    /// Whether GIT_ATTR_SOURCE is set.
     pub attr_source_set: bool,
 }
 
-/// G1: the verdict on a store in `state` when that state stops the check (locked or plain), before anything else of
-/// the store is read; none when the store may be judged.
 pub fn stopped(state: &CryptState) -> Option<Verdict> {
     store_state(state).map(Verdict::stopped_at)
 }
 
-/// The verdict on `target` in the working tree `tree` (G1 included, for a caller that read the store first).
 pub fn check(tree: &Worktree<'_>, target: Target<'_>) -> Verdict {
     if let Some(stopped) = stopped(tree.state) {
         return stopped;

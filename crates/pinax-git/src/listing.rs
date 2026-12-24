@@ -1,5 +1,3 @@
-//! git's `-z` listings, split here once (no port of brain's `_git_unquote`, D-003).
-
 use pinax_kernel::relpath::RelPath;
 
 pub(crate) fn fields(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
@@ -14,8 +12,6 @@ pub(crate) fn store_paths(bytes: &[u8]) -> impl Iterator<Item = RelPath> + '_ {
     fields(bytes).filter_map(|p| std::str::from_utf8(p).ok()).filter_map(|p| RelPath::new(p).ok())
 }
 
-// The path of each record of `ls-files -s -z`, as `ls-files -z` names them: one an entry, an unmerged path once a
-// stage.
 pub(crate) fn staged_paths(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
     fields(bytes).filter_map(|record| record.iter().position(|b| *b == b'\t').map(|tab| &record[tab + 1..]))
 }

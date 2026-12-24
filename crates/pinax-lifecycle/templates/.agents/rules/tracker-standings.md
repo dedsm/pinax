@@ -5,7 +5,7 @@ description: "What a page may say about external tracker state — issue and pro
 
 # Pages hold the design; the tracker holds the standings
 
-The sharp edge of **Systems of record** in `AGENTS.md`, and **enforced** since v14. A page stops restating external
+The sharp edge of **Systems of record** in `AGENTS.md`, and **enforced**. A page stops restating external
 state: no story counts, no project statuses, no PR ledgers, no `progress` mirroring a tracker
 number. What stays is what no other system holds — invariants, decisions and their reasoning,
 counting rules, orderings that are unrecoverable if got wrong, and cross-system correspondences

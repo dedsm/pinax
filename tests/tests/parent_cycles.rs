@@ -1,5 +1,3 @@
-//! Parent cycles in `pinax check` (brain.py 2301–2373, `_RefIndex`, `_parent_cycles`, `_cycle_errors`; test_fast_fields' Ancestors).
-
 use pinax_spec::{Sandbox, fm};
 
 fn store(pages: &[(&str, &str)]) -> Sandbox {

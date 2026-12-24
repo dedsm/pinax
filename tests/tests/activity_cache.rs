@@ -1,5 +1,3 @@
-//! The activity cache and `pinax activity --warm` (brain.py 7757–7822 `_cache_read`, `_cache_write`, 11985–12016 `_warm`).
-
 use pinax_spec::Sandbox;
 use serde_json::Value;
 
@@ -151,8 +149,6 @@ fn a_failing_git_writes_no_cache_and_warm_says_so() {
 
 #[test]
 fn a_failing_working_tree_read_still_leaves_the_history_s_cache() {
-    // The history read succeeded before the working tree's failed: its cache (history only, valid) is written, though
-    // this run's dates fall back to `created`.
     let s = store().with_failing_git("diff-index");
     let doc = s.pinax(&["activity", "--json"]).ok().json();
     assert_eq!(doc["clock"]["state"], "degraded");

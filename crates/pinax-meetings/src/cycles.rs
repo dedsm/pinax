@@ -1,7 +1,3 @@
-//! Review cycles (brain.py 6134–6212, `_next_cycle_date` and `_review_cycles`): the cycle you declare (`reviews.cycle`
-//! and `reviews.anchor` in pinax.toml) and each person's (`review_cycle` and `review_anchor` on their page), and where
-//! each stands: the next review date, whether a review of the subject already covers it, and whether it is missing.
-
 use pinax_config::resolved::Resolved;
 use pinax_kernel::date::{Cadence, Date};
 use pinax_pages::page::Page;
@@ -15,8 +11,6 @@ const CYCLE: &str = "reviews.cycle";
 const ANCHOR: &str = "reviews.anchor";
 pub(crate) const LEAD_DAYS: &str = "reviews.lead_days";
 
-/// The smallest `anchor + k·cycle` (k from 0) that is not before `today`. None when a candidate is past the
-/// calendar's end, or does not move past the one before it (no cycle does, with a count of at least 1).
 pub fn next_date(anchor: Date, cycle: Cadence, today: Date) -> Option<Date> {
     let mut previous = None;
     for k in 0u32.. {
@@ -32,32 +26,21 @@ pub fn next_date(anchor: Date, cycle: Cadence, today: Date) -> Option<Date> {
     None
 }
 
-/// A page's `due`, when it is a real date.
 pub fn due_of(page: &Page) -> Option<Date> {
     page.text("due")?.parse().ok()
 }
 
-/// One declared cycle and where it stands.
 #[derive(Clone, Debug)]
 pub struct Cycle<'a> {
-    /// Whose it is: you, or the person page's path.
     pub subject: Subject,
-    /// The person page, none for yours.
     pub person: Option<&'a Node>,
-    /// The cycle as written.
     pub cycle: String,
-    /// The next review date.
     pub date: Date,
-    /// The days until it.
     pub days: i64,
-    /// Whether a review of the subject has its `due` within half a cycle of it.
     pub covered: bool,
-    /// Whether it is inside `reviews.lead_days` and not covered.
     pub missing: bool,
 }
 
-/// The review cycles declared among `pages` (the store's pages with frontmatter, `index` resolving their references)
-/// and in `config`, and where each stands on `today`: yours first, then each person's in the pages' order.
 pub fn cycles<'a>(pages: &'a [Node], index: &RefIndex<'a>, config: &Resolved, today: Date) -> Vec<Cycle<'a>> {
     let mut declared: Vec<(Subject, Option<&Node>, String, Date)> = Vec::new();
     let own = config.value(CYCLE).as_str().unwrap_or_default();
@@ -83,7 +66,6 @@ pub fn cycles<'a>(pages: &'a [Node], index: &RefIndex<'a>, config: &Resolved, to
             .iter()
             .filter(|(_, p)| ShapeTag::PerfReview.on(p) && subject_key(p, index) == subject)
             .filter_map(|(_, p)| due_of(p))
-            // within half a cycle: twice the distance within the whole cycle's days
             .any(|due| 2 * due.days_since(date).abs() <= span);
         let days = date.days_since(today);
         out.push(Cycle { subject, person, cycle, date, days, covered, missing: days <= lead && !covered });

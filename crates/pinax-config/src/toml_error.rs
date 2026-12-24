@@ -1,26 +1,17 @@
-//! Where a TOML syntax error is (brain.py `_toml_error_position`), from the span the `toml` crate's error carries.
-
-/// A syntax error, placed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyntaxError {
-    /// From 1.
     pub line: usize,
-    /// From 1, in characters.
     pub column: usize,
-    /// What the parser said, on one line.
     pub message: String,
 }
 
-/// `err`, which parsing `text` gave, placed in `text`.
 pub fn locate(text: &str, err: &toml::de::Error) -> SyntaxError {
     let (line, column) = place(text, err.span().map(|s| s.start));
     SyntaxError { line, column, message: one_line(err.message()) }
 }
 
-/// Brain's words for a date TOML reads that the calendar has no day for (year 0).
 pub const NO_SUCH_DATE: &str = "Invalid date or datetime";
 
-/// The first date in `text` the calendar has no day for, placed at its value.
 pub fn no_such_date(text: &str) -> Option<SyntaxError> {
     let document = toml::de::DeTable::parse(text).ok()?;
     let offset = first_year_0(document.get_ref().values())?;
@@ -39,8 +30,6 @@ fn first_year_0<'v, 'i: 'v>(values: impl Iterator<Item = &'v toml::Spanned<toml:
         .min()
 }
 
-// Past the last line with content, an error is placed at the end of that line. Unlike brain, one at the first column
-// of that line is not moved: it is where it says it is.
 fn place(text: &str, offset: Option<usize>) -> (usize, usize) {
     let lines: Vec<&str> = text.split('\n').collect();
     let last = lines.iter().rposition(|l| !l.trim().is_empty()).unwrap_or(0);

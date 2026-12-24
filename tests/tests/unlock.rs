@@ -1,7 +1,3 @@
-//! `pinax encrypt --unlock [--key-file F]` (brain.py `_encrypt_unlock`, `_resmudge`, `_unlock_lock`, `_await_unlock_in_progress`,
-//! `cmd_encrypt`, `_recipient_key`; brain's test_slow_encryption Unlock cases, test_fast_encryption's mode refusals,
-//! test_clone_then_unlock_with_gpg).
-
 use std::path::{Path, PathBuf};
 
 use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm};
@@ -83,7 +79,6 @@ fn a_locked_clone_unlocks_with_a_key_file() {
 fn a_callers_repository_never_moves_the_unlock() {
     let s = Sandbox::new();
     let key = locked(&s);
-    // The key installed, the files still ciphertext: the unlock decrypts them with the key git-crypt finds itself.
     let installed = s.installed_key(&s.store());
     std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
     std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
@@ -114,7 +109,6 @@ fn an_unlock_installs_the_hooks() {
 fn a_working_file_whose_ciphertext_is_not_heads_keeps_its_content() {
     let s = Sandbox::new();
     let key = locked(&s);
-    // An older ciphertext of a page HEAD holds, encrypted by the origin's clean filter.
     let older = s.root().join("older.md");
     std::fs::write(&older, fm("first version", "project", "active", &[], "")).expect("setting up the test: older");
     let oid = s.git_in(&origin(&s), &["hash-object", "-w", "--path", Q, older.to_str().expect("UTF-8")]).set_up();
@@ -147,7 +141,6 @@ fn an_unlock_stopped_by_a_file_that_will_not_decrypt_heals_on_the_next_one() {
         "{}",
         run.stderr
     );
-    // The file decrypted before it had its index entry refreshed: git lists the tampered page, never a decrypted one.
     let listed = porcelain(&s, &s.store());
     let listed: Vec<&str> = listed.lines().map(|l| &l[3..]).collect();
     assert!(listed.contains(&PAGE), "{listed:?}");
@@ -165,7 +158,6 @@ fn an_unlock_stopped_by_a_file_that_will_not_decrypt_heals_on_the_next_one() {
 fn files_an_interrupted_unlock_decrypted_without_the_index_heal_on_the_next_one() {
     let s = Sandbox::new();
     let key = locked(&s);
-    // An unlock stopped after the key, the filter and one file, before the index learnt of it.
     let installed = s.installed_key(&s.store());
     std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
     std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
@@ -327,7 +319,6 @@ fn a_command_waits_while_an_unlock_is_still_decrypting() {
     let s = Sandbox::new();
     let key = locked(&s);
     let want = on(&s, &origin(&s), &["q"]).ok().stdout;
-    // Past the key: the state already says unlocked while the files are still ciphertext.
     let installed = s.installed_key(&s.store());
     std::fs::create_dir_all(installed.parent().expect("a parent")).expect("setting up the test: the key directory");
     std::fs::copy(&key, &installed).expect("setting up the test: the key installed");
@@ -405,7 +396,6 @@ fn each_recipient_is_tried_in_turn_until_gpg_opens_one() {
     let (to, from) = (s.store(), origin.to_str().expect("UTF-8").to_owned());
     s.git_in(s.root(), &["clone", "-q", &from, to.to_str().expect("UTF-8")]).set_up();
     s.install_hooks();
-    // The recipient that sorts first is one gpg cannot decrypt here.
     let first = if main < second { &main } else { &second };
     s.write_bytes(&format!("{}/{first}.gpg", pinax_spec::RECIPIENTS), b"not an OpenPGP message\n");
     let run = s.pinax(&["encrypt", "--unlock"]).ok();

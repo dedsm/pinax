@@ -23,10 +23,12 @@ comments, 315 of the tests and 132 of the glossary, whose store format is define
    count brain's mechanical commits as work and the checks over history would refuse a store's past.
 4. The declaration changes with the build. `[project]` loses `adopts` and `parity`: A2 is equality, always, which the
    declaration already meets (tried 2026-12-24). Store lifecycle loses the module `adopt` from its surface, its owned
-   adoption, the published path that names it, its read of Links, which only the adoption used, and the `migrations` it lists
-   and never had; it owns the recognition of brain's untouched `PERSONAL.md`. The `owns` of
-   Kernel, Pages, Links, Encryption, Activity and Meetings say what each owns in Pinax's terms; the brain forms that Kernel and
-   Encryption recognise stay theirs, and Links' brain marker goes, every adopted store's pages having been rewritten.
+   adoption, the published path that names it, its reads of Links and Commits, which only the adoption used, and the
+   `migrations` it lists and never had; the modules it named and never read (Pages' `normalize`, Encryption's `filters`
+   and `keys`, Capture's `inbox`) go from its reads; it owns the recognition of brain's untouched `PERSONAL.md`. The
+   `owns` of Kernel, Pages, Links, Encryption, Activity and Meetings say what each owns in Pinax's terms; the brain
+   forms that Kernel and Encryption recognise stay theirs, and Links' brain marker goes, every adopted store's pages
+   having been rewritten.
 5. Finished stories, the decision records and the proposals list keep it: they are the record of why.
 
 This replaces what D-024 and D-028 say of brain's cited lines, D-003's "Brain is the reference for the function" and
@@ -50,6 +52,11 @@ session start with, now `SKIP_PINAX_HOOK`. The rest of each stands. D-025 is sup
 An edge case the glossary and the tests do not cover has no answer to look up: it is decided and written down when it
 is met. Brain's source stays in the history of nixos-config, for a question about an old store. A brain store found
 later cannot be adopted by a new Pinax; an older build of it can.
+
+Sync takes a store at the CLI's own format, or one never stamped, which it leaves so. No step of it writes the stamp:
+the one it had could not be reached once the adoption was gone. The change that raises the store format brings that step back with its
+migration. Until then `check` and `health` tell a store stamped below the format to run `pinax sync`, and sync refuses
+it and says why.
 
 ## Reversal
 

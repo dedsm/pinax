@@ -1,8 +1,3 @@
-//! The index a commit stages and records (the Commits context's Index; brain.py `_git_store` calls in
-//! `_classify_path`, `_git_add`, `_stage_text`, `cmd_commit` and `_reindex_staged`), and what a sync asks of the index
-//! and the working tree besides (brain.py `cmd_sync`'s status, `_head_holds_template`, untracking, `_info_exclude`
-//! and `_sync_put_back`, 13896–14131).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::PathBuf;
@@ -32,8 +27,6 @@ fn why(out: &RunOutcome) -> String {
 }
 
 impl Repo {
-    // The index is the hook's own when a commit hook gave one (GIT_INDEX_FILE): the one whose staged paths were checked is
-    // the one committed.
     fn on_index<I, S>(&self, args: I) -> Result<Prepared<'_>, IndexError>
     where
         I: IntoIterator<Item = S>,
@@ -65,7 +58,6 @@ impl Repo {
         }
     }
 
-    // Staging changes the index, so nothing read before it stands for it after.
     fn fresh(&self) -> Repo {
         Repo {
             git: self.git.clone(),
@@ -78,8 +70,6 @@ impl Repo {
     }
 }
 
-// An index step's failure as the port says it: git's reason (the fixed clock's never reaches a sync, which the
-// composition root refuses first).
 fn said(error: IndexError) -> String {
     match error {
         IndexError::FixedClock(why) | IndexError::Git(why) => why,
@@ -97,6 +87,7 @@ impl SyncRepo for Repo {
         fields(&out).map(change).collect()
     }
 
+    // D-042
     fn head_holds(&self, path: &RelPath, bytes: &[u8]) -> bool {
         let head = self.git.run(["rev-parse", "--verify", "-q", &format!("HEAD:{path}")]).ok();
         let args = ["hash-object".to_owned(), "--stdin".to_owned(), format!("--path={path}")];
@@ -135,8 +126,6 @@ impl SyncRepo for Repo {
         Index::listed(self).map_err(said)
     }
 
-    // The names go in on stdin, so no count of them meets the argument limit, and as paths, not pathspecs: `rm` with
-    // thousands of pathspecs matches each against every entry.
     fn untrack_ignored(&self) -> Result<usize, String> {
         let out = self.index_output(["ls-files", "-c", "-i", "-z", "--exclude-standard"]).map_err(said)?;
         let count = names(&out).count();
@@ -151,7 +140,6 @@ impl SyncRepo for Repo {
     }
 
     fn stage(&self, paths: &[RelPath]) -> Result<(), String> {
-        // `git add -A` of no path would stage the whole tree.
         if paths.is_empty() {
             return Ok(());
         }
@@ -181,7 +169,6 @@ impl SyncRepo for Repo {
     }
 }
 
-// `XY path`: each letter the porcelain format's for one side.
 fn change(record: &[u8]) -> Result<Change, String> {
     let record = String::from_utf8_lossy(record);
     let unread = || format!("git status: an entry pinax cannot read: {record:?}");
@@ -202,8 +189,6 @@ impl Index for Repo {
     }
 
     fn in_head(&self, path: &RelPath) -> Result<bool, IndexError> {
-        // git says no (exit 128) as it says there is no HEAD: either way, HEAD does not hold it. A git that did not
-        // run says nothing.
         match self.git.run(["cat-file", "-e", &format!("HEAD:{path}")]) {
             RunOutcome::Ok(_) => Ok(true),
             out if out.did_not_run() => Err(IndexError::Git(why(&out))),
@@ -242,9 +227,7 @@ impl Index for Repo {
     }
 
     fn listed(&self) -> Result<Vec<RelPath>, IndexError> {
-        // The index's entries, as every read of it asks: their paths are what `ls-files --cached` lists.
         let out = self.index_output(["ls-files", "-s", "-z"])?;
-        // A path that is not a store path names no page and no generated file.
         Ok(staged_paths(&out).filter_map(|n| RelPath::new(&String::from_utf8_lossy(n)).ok()).collect())
     }
 
@@ -381,8 +364,6 @@ mod tests {
     #[test]
     fn the_ignored_files_are_untracked_however_many_their_names_past_the_argument_limit() {
         let (dir, repo) = repo(&[("a.md", "a\n")]);
-        // Each name 765 bytes through folders of 250 (macOS takes a path of 1,024 at most), so 2,900 files make the
-        // 2.2 MB.
         let deep =
             ["ignored".to_owned()].into_iter().chain((0..3).map(|_| "x".repeat(249))).collect::<Vec<_>>().join("/");
         std::fs::create_dir_all(dir.path().join(&deep)).expect("the folders");
@@ -416,7 +397,6 @@ mod tests {
         for (k, v) in [("user.name", "t"), ("user.email", "t@pinax.invalid"), ("commit.gpgsign", "false")] {
             git(dir.path(), &["config", k, v]);
         }
-        // The store's default index holds another change; the hook's index (a copy) holds this commit's.
         std::fs::write(dir.path().join("theirs.md"), "t\n").expect("written");
         git(dir.path(), &["add", "theirs.md"]);
         let gitdir = dir.path().join(".git");

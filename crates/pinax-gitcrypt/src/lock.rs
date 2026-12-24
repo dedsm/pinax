@@ -1,7 +1,3 @@
-//! The unlock lock (brain's `_open_unlock_lock`, `_flock_within`): an advisory lock on `pinax/unlock.lock` in a git
-//! directory (std's `File::lock`). Its waits poll the non-blocking lock until a deadline: std offers no lock with a
-//! timeout, and no crate is worth adding for the loop (D-003).
-
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
@@ -33,6 +29,7 @@ fn try_take(file: &File, mode: Mode) -> Result<bool, ()> {
     }
 }
 
+// D-031
 fn take_within(file: &File, mode: Mode, wait: Duration) -> Result<(), Busy> {
     let deadline = Instant::now() + wait;
     loop {
@@ -50,7 +47,6 @@ pub(crate) fn lock(dir: &Path, wait: Duration, on_wait: &mut dyn FnMut()) -> Res
         .parent()
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| OpenOptions::new().create(true).append(true).open(&path));
-    // No lock file to be had: the unlock refuses on its own terms, if it must.
     let Ok(file) = opened else {
         return Ok(Held::new(false, None));
     };
@@ -124,7 +120,6 @@ mod tests {
     #[test]
     fn a_lock_let_go_within_the_wait_is_taken() {
         let dir = tempfile::tempdir().expect("a directory");
-        // The other holder lets go as soon as the wait begins: no test sleeps or reads the clock.
         let mut other = Some(held_elsewhere(dir.path()));
         let held = lock(dir.path(), Duration::from_secs(30), &mut || drop(other.take())).expect("taken once let go");
         assert!(held.waited);

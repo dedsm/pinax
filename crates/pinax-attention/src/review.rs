@@ -1,6 +1,3 @@
-//! The review (brain.py 8922–9312: `cmd_review`, `_review_window`, `_review_dated_json`, `_horizon_json`; 6929–6992
-//! `_collect`, 6566–6583 `_read_focus` and `_recent_log`, 6859–6891 `_goal_rollup`): the read-only briefing and the weekly cut.
-
 use pinax_capture::inbox::captures;
 use pinax_capture::log::entry_dates;
 use pinax_kernel::date::Date;
@@ -15,18 +12,14 @@ use crate::briefing::{Briefing, Reading, Source, unverified};
 use crate::hygiene::{DIGEST_MIN_BYTES, now_warning};
 use crate::item::{Item, ItemType, NextMilestone};
 
-/// A page longer than this many lines wants splitting (brain's `OVERSIZE_LINES`).
 pub const OVERSIZE_LINES: usize = 300;
 
-/// A raw file is heavy, and the review lists it undigested, from this many KiB.
 pub const DIGEST_MIN_KIB: u64 = DIGEST_MIN_BYTES / 1024;
 
 const WIDTH_MAX: usize = 34;
 
 const FOCUS_MARK: &str = "**▶ Current focus:**";
 
-/// A page as the review lists it: its path, its frontmatter, and its days since its activity when the review shows
-/// them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     pub path: RelPath,
@@ -34,12 +27,9 @@ pub struct Line {
     pub quiet: Option<i64>,
 }
 
-/// A goal of the quarter: the goal, its milestones (done, total) when it has any, its two flags, and its live
-/// children.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GoalLine {
     pub goal: Line,
-    /// The name its `parent` gives, when it has one.
     pub parent: Option<String>,
     pub milestones: Option<(usize, usize)>,
     pub orphaned: bool,
@@ -47,7 +37,6 @@ pub struct GoalLine {
     pub children: Vec<Line>,
 }
 
-/// A goal beyond the quarter: the goal, its horizon, the days until it is due, its milestones and its next one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HorizonLine {
     pub goal: Line,
@@ -57,7 +46,6 @@ pub struct HorizonLine {
     pub next_milestone: Option<NextMilestone>,
 }
 
-/// An overdue item: the day's item, and its page (a milestone's too) when it has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Overdue {
     pub item: Item,
@@ -65,13 +53,11 @@ pub struct Overdue {
 }
 
 impl Overdue {
-    /// Whether the review lists it as a page (a page or a review), else by the day's item line.
     pub fn is_page(&self) -> bool {
         matches!(self.item.kind_of, ItemType::Page | ItemType::Review) && self.page.is_some()
     }
 }
 
-/// A heavy raw file no digest compiles: its path, its size in KiB, and its age by the date its name opens with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Undigested {
     pub path: RelPath,
@@ -79,11 +65,9 @@ pub struct Undigested {
     pub age_days: Option<i64>,
 }
 
-/// The review: what its text and its JSON both say.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReviewView {
     pub date: Date,
-    /// The page column's width: the longest reference among the pages, at most 34.
     pub width: usize,
     pub focus_pointer: Option<String>,
     pub goals: Vec<GoalLine>,
@@ -94,29 +78,21 @@ pub struct ReviewView {
     pub blocked: Vec<Line>,
     pub unverified: Vec<Line>,
     pub overdue: Vec<Overdue>,
-    /// The pages quiet past their threshold, quietest first, each with its days.
     pub quiet: Vec<Line>,
-    /// `--stale N`, which the quiet list's title names.
     pub stale: Option<i64>,
     pub clock: Source,
-    /// The degraded clock's notice, shown above the quiet list.
     pub clock_warning: Option<String>,
-    /// The pages past `OVERSIZE_LINES`, longest first, each with its lines.
     pub oversized: Vec<(Line, usize)>,
     pub unreadable: Vec<RelPath>,
     pub undigested: Vec<Undigested>,
     pub digest_drift: Vec<Line>,
-    /// What is wrong with the `now` page, and what to do about it.
     pub now_warning: Option<String>,
-    /// The newest log entries, each without its `- `.
     pub log: Vec<String>,
     pub dstask: Source,
     pub tasks: Vec<Task>,
     pub inbox_pending: usize,
 }
 
-/// What the review reads beside the reading: index.md's text, each page's lines (in the reading's order), and how many
-/// log entries to show.
 pub struct ReviewReads<'a> {
     pub index: Option<&'a str>,
     pub lines: &'a [usize],
@@ -132,12 +108,10 @@ fn milestones(listed: &Listed) -> Option<(usize, usize)> {
     (total > 0).then(|| (listed.milestones.iter().filter(|m| m.ticked).count(), total))
 }
 
-/// The review of `reading`, whose briefing is `briefing`.
 pub fn review(reading: &Reading<'_>, briefing: &Briefing, reads: &ReviewReads<'_>) -> ReviewView {
     let today = reading.today;
     let rollup = &briefing.rollup;
     let listed = |path: &RelPath| reading.pages.iter().find(|l| &l.path == path);
-    // the days since a page's activity: its effective activity when it is live work, else its own
     let quiet_of = |path: &RelPath| match rollup.quiet_days.get(path) {
         Some(days) => *days,
         None => reading.activity.dates.get(path).map(|d| today.days_since(d.date)),
@@ -243,8 +217,6 @@ pub fn review(reading: &Reading<'_>, briefing: &Briefing, reads: &ReviewReads<'_
     }
 }
 
-/// The weekly cut: the window's first and last days, the pages started, finished and touched (`updated`) inside it,
-/// the log entries in it, and the live work left untouched.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Window {
     pub start: Date,
@@ -256,8 +228,6 @@ pub struct Window {
     pub log_entries: usize,
 }
 
-/// The cut of the last `days` days to `today`, over `pages` and log.md's text `log` (brain's `_review_window`); none
-/// when the window would open before the calendar does.
 pub fn window(today: Date, days: i64, pages: &[Listed], log: Option<&str>) -> Option<Window> {
     let start = today.add_days(-days)?;
     let line = |l: &Listed| Line { path: l.path.clone(), page: l.page.clone(), quiet: None };

@@ -1,8 +1,3 @@
-//! The store's history, as the activity clock reads it (Activity's History; brain.py 7613–7645 `_parse_raw`,
-//! `_clock_log`; 7326–7343 `_blobs`; 7796–7844 `_clock_history`'s probes and `_clock_uncommitted`).
-//! git's `-z` output is parsed here, once (D-003: no port of `_git_unquote`); a read killed past the clock's budget is
-//! `Overrun` (brain's `_clock_git` timeout).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::time::{Duration, Instant};
@@ -95,9 +90,6 @@ fn stopped(e: BlobsStopped) -> HistoryError {
 }
 
 impl Repo {
-    // No read takes index.lock (a concurrent `git add` never meets it): the reads pass `--no-optional-locks`, and the
-    // working tree is read with the plumbing `diff-index`, never the `diff` porcelain, which refreshes a stat-dirty index
-    // under index.lock.
     fn run_within<I, S>(&self, args: I, within: Option<Duration>) -> Result<RunOutcome, Overrun>
     where
         I: IntoIterator<Item = S>,
@@ -131,7 +123,6 @@ impl History for Repo {
             Err(RunOutcome::TimedOut { .. }) => return Err(Overrun),
             Err(out) => return Ok(Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned())),
         };
-        // The cache's place, which the clock reads next: asked here once.
         self.git_dir.get_or_init(|| Ok(layout.git_dir));
         if layout.shallow {
             return Ok(Repository::Shallow);
@@ -151,6 +142,7 @@ impl History for Repo {
         let format = format();
         let range = since.map_or_else(|| "HEAD".to_owned(), |since| format!("{since}..HEAD"));
         let mut args = vec![
+            // D-042
             "--no-optional-locks",
             "log",
             "--no-merges",
@@ -180,7 +172,6 @@ impl History for Repo {
         within: Option<Duration>,
     ) -> Result<BTreeMap<BlobId, Vec<u8>>, HistoryError> {
         let deadline = within.map(|w| Instant::now() + w);
-        // One path per blob: the first that came with it says how it decrypts.
         let mut first: BTreeMap<&str, &str> = BTreeMap::new();
         for (id, path) in wanted {
             first.entry(id.0.as_str()).or_insert(path.as_str());

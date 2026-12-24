@@ -1,12 +1,5 @@
-//! archcheck: the architecture declaration (`docs/design/architecture/architecture.toml`) enforced on the tree in the
-//! working directory.
-//!
-//!   archcheck           checks A1-A5; exit 0 when every rule holds (notes fail nothing), 1 naming each crossing
-//!   archcheck --write   writes the generated files (A5): the clippy.toml files and the loop's table of the declaration
-//!
-//! Exit 2 is a usage error or a tree it cannot read (no declaration, cargo or git failing).
-
 mod clippy;
+mod comments;
 mod decisions;
 mod declaration;
 mod deps;
@@ -23,13 +16,15 @@ use deps::Workspace;
 use paths::Owners;
 use report::Report;
 
-const USAGE: &str = "usage: archcheck [--write]";
+const USAGE: &str = "usage: archcheck [--write | --comments [<root>]]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let write = match args.as_slice() {
         [] => false,
         [flag] if flag == "--write" => true,
+        [flag] if flag == "--comments" => return ended(refuse_comments(Path::new("."))),
+        [flag, root] if flag == "--comments" => return ended(refuse_comments(Path::new(root))),
         [flag] if flag == "-h" || flag == "--help" => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;
@@ -39,7 +34,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    match run(Path::new("."), write) {
+    ended(run(Path::new("."), write))
+}
+
+fn ended(held: Result<bool, String>) -> ExitCode {
+    match held {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
@@ -47,6 +46,14 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn refuse_comments(root: &Path) -> Result<bool, String> {
+    let refused = comments::refused(root, &paths::files(root)?)?;
+    for comment in &refused {
+        println!("{comment}");
+    }
+    Ok(refused.is_empty())
 }
 
 fn run(root: &Path, write: bool) -> Result<bool, String> {

@@ -1,6 +1,3 @@
-//! Pages: the schema, field registry, frontmatter codec, discovery, validation, lints and the page writers (brain.py
-//! 122–389, 1436–1561, 1700–1721, 1946–2210, 2301–2324, 3771–4750, 6689–6843).
-
 pub mod discover;
 pub mod done;
 pub mod event;

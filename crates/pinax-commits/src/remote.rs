@@ -1,20 +1,13 @@
-//! The remote's state, as the briefings read it (brain.py 8495–8513 `_fetched_at`, `_remote_source`; 9534–9572
-//! `_remote_state`).
-
 use std::time::Duration;
 
 use pinax_kernel::clock::Clock;
 
 use crate::ports::Remote;
 
-/// The variable that bounds the fetch, in whole seconds (brain's BRAIN_FETCH_TIMEOUT).
 pub const FETCH_TIMEOUT_VAR: &str = "PINAX_FETCH_TIMEOUT";
 
-/// The fetch's bound when PINAX_FETCH_TIMEOUT is unset or not a whole number of seconds.
 pub const FETCH_TIMEOUT: Duration = Duration::from_secs(4);
 
-/// The fetch's bound PINAX_FETCH_TIMEOUT's `value` gives: its whole seconds (a negative number, none), else the
-/// default.
 pub fn fetch_timeout(value: Option<&str>) -> Duration {
     match value.map(|v| v.trim().parse::<i64>()) {
         Some(Ok(seconds)) => Duration::from_secs(u64::try_from(seconds).unwrap_or(0)),
@@ -22,20 +15,13 @@ pub fn fetch_timeout(value: Option<&str>) -> Duration {
     }
 }
 
-/// How the store's branch stands against `origin`'s.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RemoteState {
     pub ahead: u64,
     pub behind: u64,
-    /// When the store last fetched: the local time to the second with its offset (`isoformat(timespec="seconds")`),
-    /// none when it never has.
     pub fetched_at: Option<String>,
 }
 
-/// The state of the store's branch against `origin` through `remote`, after a fetch bounded by `fetch` when it is
-/// given; none with no `origin`, a detached HEAD, or no `origin/<branch>`. It never fails: whatever cannot be had
-/// leaves the state the last fetch left, since a briefing must never fail on an offline laptop. When it last fetched
-/// is read in `clock`'s time zone.
 pub fn state(remote: &dyn Remote, clock: &dyn Clock, fetch: Option<Duration>) -> Option<RemoteState> {
     if !remote.has_origin() {
         return None;

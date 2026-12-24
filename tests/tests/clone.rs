@@ -1,5 +1,3 @@
-//! `pinax clone URL [DIR] [--key-file F]` (brain.py 12899–12917 `cmd_clone`).
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -98,7 +96,6 @@ fn a_clone_a_bare_pinax_reaches_needs_no_prefix() {
 fn a_relative_url_and_directory_are_read_from_the_working_directory() {
     let s = Sandbox::new();
     origin(&s);
-    // The working directory is the sandbox's root, which the process knows with every link resolved.
     let dest = fs::canonicalize(s.root()).expect("the root resolved").join("my clone");
     let run = s.pinax(&["clone", "origin", "my clone"]).ok();
     assert_eq!(run.stdout, cloned(&dest, &format!("PINAX_DIR='{}' pinax", dest.display())));

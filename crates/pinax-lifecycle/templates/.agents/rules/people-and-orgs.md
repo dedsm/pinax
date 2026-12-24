@@ -28,7 +28,7 @@ people with no Slack handle, no work email, and no job title.
   and — if they have a page — **`[[link]]` them from the page where they appear**: the generated
   where-they-appear column reflects the link graph, so a bare name-mention is invisible to it.
   Do this on every pinax update, not only on meeting captures.
-- **Organisations work the same way** (since v16): `mocs/orgs.md` is the directory table, a
+- **Organisations work the same way**: `mocs/orgs.md` is the directory table, a
   company that recurs across pages gets **`pinax new resource <slug> --org`** (`tags: [org]`,
   org skeleton: context, the current relationship, a dated history), its "Where they appear" cell
   is generated, and you `[[link]]` it where it appears instead of re-explaining it on every page.

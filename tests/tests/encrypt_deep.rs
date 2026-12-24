@@ -1,5 +1,3 @@
-//! `pinax encrypt --deep` (brain.py 3084–3106 `_deep_findings`, 13249–13285 `_deep_unavailable`).
-
 use pinax_spec::{BRAIN_GITATTRIBUTES, Run, Sandbox, fm};
 
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated\n";
@@ -46,7 +44,6 @@ fn a_clean_history_with_a_stash_passes() {
 fn each_finding_names_the_ref_it_came_from() {
     let s = pushed();
     let leak = plumb(&s, &[("projects/leak.md", b"plain\n")], "projects: 1 file", "refs/heads/leak");
-    // what a textconv cache keeps: decrypted text in a notes ref
     let note = s.root().join("note");
     std::fs::write(&note, "a sentence from a page\n").expect("setting up the test: a note");
     s.git(&["notes", "--ref", "textconv/git-crypt", "add", "-F", note.to_str().expect("UTF-8"), "HEAD"]).set_up();

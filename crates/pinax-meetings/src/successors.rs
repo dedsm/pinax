@@ -1,6 +1,3 @@
-//! Evidence is prepend-only, judged from HEAD (brain.py 5924–5980, `_evidence_successors`). Brain also asks git's rename
-//! pairing; the successor of an evidence page here is found by path, else by subject alone.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::finding::{Finding, Severity};
@@ -13,12 +10,8 @@ use pinax_pages::resolve::RefIndex;
 use crate::evidence::{is_evidence, lines_of, pages_of, subject_key};
 use crate::rules::PREPEND_ONLY;
 
-/// The committed lines each staged evidence page must keep last: {its path: [(the path HEAD held them at, the lines)]}.
 pub type Carried = BTreeMap<RelPath, Vec<(RelPath, Vec<String>)>>;
 
-/// The successors of the evidence pages HEAD holds at the paths the commit modifies or removes (`head`, each path's
-/// text in HEAD), in the staged tree whose pages with frontmatter are `pages` and whose files are `files`, `added`
-/// being the paths it adds; with the errors of a page whose lines have no successor.
 pub fn successors(
     head: &BTreeMap<RelPath, String>,
     pages: &[(RelPath, Page)],
@@ -89,7 +82,6 @@ pub fn successors(
     (carried, errors)
 }
 
-/// The error of a commit whose `paths` HEAD cannot give: prepend-only is never judged against nothing.
 pub fn unreadable(paths: &[RelPath], why: &str) -> Finding {
     let names: Vec<&str> = paths.iter().map(RelPath::as_str).collect();
     Finding::bare(

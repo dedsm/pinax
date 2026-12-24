@@ -1,9 +1,3 @@
-//! The clock adapter's FixedClock and local time zone through its public API (brain's TEST_TIME_OF_DAY,
-//! `fromisoformat`, `astimezone().replace(tzinfo=None)`).
-//!
-//! The zones are POSIX rules and TZif files the tests write into a TZDIR of their own, under names no real zone
-//! database has, so no answer depends on the machine's zone data.
-
 use std::fs;
 use std::path::Path;
 
@@ -94,7 +88,6 @@ fn zone_in(tzdir: &Path, name: &str) -> LocalZone {
     LocalZone::from(db.get(name).unwrap_or_else(|e| panic!("{name} is in TZDIR={}: {e}", tzdir.display())))
 }
 
-// The directory lives as long as the first value.
 fn amsterdam() -> (tempfile::TempDir, LocalZone) {
     let tzdir = tempfile::tempdir().expect("a TZDIR");
     install(tzdir.path(), "Test/Amsterdam", &amsterdam_tzif());
@@ -137,7 +130,6 @@ fn an_offset_or_z_is_converted_to_local_time() {
     let (_tzdir, ams) = amsterdam();
     let utc = LocalZone::utc();
     for (zone, value, now) in [
-        // The harness's DEFAULT_NOW.
         (&utc, "2026-01-15T09:00:00Z", "2026-01-15 09:00:00"),
         (&ams, "2026-01-15T09:00:00Z", "2026-01-15 10:00:00"),
         (&utc, "2030-01-02T08:00Z", "2030-01-02 08:00:00"),
@@ -146,7 +138,6 @@ fn an_offset_or_z_is_converted_to_local_time() {
         (&ams, "2030-01-02T08:00+01:00", "2030-01-02 08:00:00"),
         (&ams, "2030-07-01T10:00Z", "2030-07-01 12:00:00"),
         (&ams, "2030-07-01T12:00+02:00", "2030-07-01 12:00:00"),
-        // Across midnight: the date is local too.
         (&utc, "2030-01-02T23:30-05:00", "2030-01-03 04:30:00"),
         (&ams, "2030-01-02T23:30-05:00", "2030-01-03 05:30:00"),
         (&utc, "2030-01-02T00:15+05:30", "2030-01-01 18:45:00"),
@@ -169,7 +160,6 @@ fn the_fixed_clock_does_not_move() {
 
 #[test]
 fn the_time_elapsed_runs_under_the_fixed_clock_as_under_the_system_s() {
-    // A time budget is measured against it: a fixed date and time is no stopped watch.
     let fixed = clock("2030-01-02T08:05:07", &LocalZone::utc());
     let system = pinax_clock::system::SystemClock::new(LocalZone::utc());
     for c in [&fixed as &dyn Clock, &system] {
@@ -187,12 +177,10 @@ fn the_time_elapsed_runs_under_the_fixed_clock_as_under_the_system_s() {
 fn an_instant_converts_to_local_time_across_daylight_saving_changes() {
     let (_tzdir, ams) = amsterdam();
     for (value, now) in [
-        // Spring forward: 02:00 CET becomes 03:00 CEST at 01:00 UTC.
         ("2030-03-31T00:59:59Z", "2030-03-31 01:59:59"),
         ("2030-03-31T01:00Z", "2030-03-31 03:00:00"),
         ("2030-03-31T01:30Z", "2030-03-31 03:30:00"),
         ("2030-03-31T03:30+02:00", "2030-03-31 03:30:00"),
-        // Fall back: 03:00 CEST becomes 02:00 CET at 01:00 UTC, so 02:30 happens twice.
         ("2030-10-27T00:30Z", "2030-10-27 02:30:00"),
         ("2030-10-27T01:30Z", "2030-10-27 02:30:00"),
         ("2030-10-27T02:00Z", "2030-10-27 03:00:00"),
@@ -203,8 +191,6 @@ fn an_instant_converts_to_local_time_across_daylight_saving_changes() {
 
 #[test]
 fn a_local_time_in_a_daylight_saving_gap_or_overlap_is_kept_as_given() {
-    // 02:30 on 2030-03-31 never happens in Amsterdam and 02:30 on 2030-10-27 happens twice; brain keeps the naive
-    // value it was given, so a fixed local time is neither moved nor refused.
     let (_tzdir, ams) = amsterdam();
     for (value, now) in [
         ("2030-03-31T02:30", "2030-03-31 02:30:00"),
@@ -217,8 +203,6 @@ fn a_local_time_in_a_daylight_saving_gap_or_overlap_is_kept_as_given() {
     }
 }
 
-// Set in the child's environment: the local times it must read. The process's environment is the only way to give
-// jiff a TZ and a TZDIR, and changing this process's own is `unsafe`, which the workspace forbids.
 const CHILD: &str = "PINAX_CLOCK_TEST_ZONE";
 
 #[test]
@@ -233,7 +217,6 @@ fn the_system_zone_is_tz_read_in_tzdir() {
     let tzdir = tempfile::tempdir().expect("a TZDIR");
     install(tzdir.path(), "Test/Amsterdam", &amsterdam_tzif());
     let other = tempfile::tempdir().expect("another TZDIR");
-    // The same name in another TZDIR: a zone 05:30 ahead of UTC all year.
     install(other.path(), "Test/Amsterdam", &tzif(&[(19_800, false, "IST")], &[], "IST-5:30"));
     let file = tzdir.path().join("Test/Amsterdam");
     let file = file.to_str().expect("a UTF-8 path");
@@ -255,7 +238,6 @@ fn the_system_zone_is_tz_read_in_tzdir() {
         };
         let out = child.output().expect("this test binary runs");
         let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-        // A filter that matched no test would pass too: the child must have run this one.
         assert!(out.status.success() && said.contains("1 passed"), "TZ={tz:?} TZDIR={dir:?}:\n{said}");
     }
 }
@@ -265,7 +247,6 @@ fn a_zone_from_a_tzdir_a_tzif_file_or_a_posix_rule_is_local_time() {
     let tzdir = tempfile::tempdir().expect("a TZDIR");
     install(tzdir.path(), "Test/Amsterdam", &amsterdam_tzif());
     let other = tempfile::tempdir().expect("another TZDIR");
-    // The same name in another TZDIR: a zone 05:30 ahead of UTC all year.
     install(other.path(), "Test/Amsterdam", &tzif(&[(19_800, false, "IST")], &[], "IST-5:30"));
     let file = fs::read(tzdir.path().join("Test/Amsterdam")).expect("the zone file");
     let posix = |rule: &str| LocalZone::from(TimeZone::posix(rule).unwrap_or_else(|e| panic!("{rule} is read: {e}")));
@@ -283,7 +264,6 @@ fn a_zone_from_a_tzdir_a_tzif_file_or_a_posix_rule_is_local_time() {
         ("Test/Amsterdam in another TZDIR", zone_in(other.path(), "Test/Amsterdam"), "15:30:00", "15:30:00"),
         (CET, posix(CET), "12:00:00", "11:00:00"),
         ("IST-5:30", posix("IST-5:30"), "15:30:00", "15:30:00"),
-        // A TZDIR that holds no zone named UTC still has it.
         ("UTC", zone_in(tzdir.path(), "UTC"), "10:00:00", "10:00:00"),
     ] {
         assert_eq!(clock(summer, &zone).now(), local(&format!("2030-07-01 {in_summer}")), "TZ={tz} {summer}");

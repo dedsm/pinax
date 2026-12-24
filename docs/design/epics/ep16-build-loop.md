@@ -529,6 +529,8 @@ thing is, tried on a few M builds and judged against the builds before it.
 
 ## Reference
 
+What Pinax does is defined by the glossary (`docs/design/architecture/glossary.md`, the published language), the black-box tests (`tests/tests/`) and the decision records (`docs/design/decisions/`): AGENTS.md, "What defines Pinax". The finished stories below keep the words they were built from.
+
 The proposals and their arithmetic: `docs/design/proposals.json` (P2, P3, P4, from the EP1 retro; P5 to P9, from the EP2
 retro; P10 to P14, from the EP3 retro). P7 is accepted as David decided it, not as its record's title reads: the gate reports one number, and no line
 count refuses or flags a story (AC9). The loop: `.claude/skills/pinax/README.md`. Proofhouse's loop is the design it
@@ -544,7 +546,7 @@ loop's tests kept on macOS, where he will build Pinax too: ST68 lands what the e
 `perf/ci-speed` (draft pull request #2, never merged) measured to pay, and ST69 makes CI time a measure of the loop. ST70 and ST71 land the second round, on the branch `perf/nix-cache` (draft pull request
 #3, never merged): a binary cache for CI's Nix jobs, trusted by its pinned key and written only by pushes to `main`, and
 CI's downloads held to sums the repository pins. ST78 to ST80 build David's decisions of 2026-12-19 after the
-reinvention audits of that day (read at 5c56964, the loop's files unchanged since): brain maps what Pinax does, never
+reinvention audits of that day (read at 5c56964, the loop's files unchanged since): the reference says what Pinax does, never
 how, and the loop asks for it on every story (ST78, with the loop's tests run only when the loop changes, and the
 Refactor field EP17's swaps need); the loop's compatibility code, Proofhouse's leftovers, its second parser of the
 epics and its second map of the tree go (ST79); every measure names the decision it serves, the gate's CPU figure,

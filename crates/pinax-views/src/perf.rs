@@ -1,6 +1,3 @@
-//! `pinax perf`'s documents, pinax.perf/1 and pinax.reviews/2 (brain.py 6354–6475 `_perf_collect`'s document, 6542–6546
-//! `cmd_perf`'s `--json`; 10868–10960 `_reviews_doc` and `_reviews_text`).
-
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::meet::title;
@@ -130,18 +127,15 @@ impl Contract for PerfDoc {
     const MAJOR: u32 = 1;
 }
 
-/// `pinax perf <review>`: what was gathered, as the region and as a document.
 pub struct PerfView<'a> {
     pub collected: Collected<'a>,
 }
 
 impl PerfView<'_> {
-    /// The region's lines between its markers, as `pinax perf` prints them.
     pub fn text(&self) -> String {
         self.collected.text()
     }
 
-    /// The document.
     pub fn document(&self) -> PerfDoc {
         let c = &self.collected;
         let t = &c.tasks;
@@ -265,12 +259,10 @@ impl Contract for ReviewsDoc {
     const MAJOR: u32 = 2;
 }
 
-/// `perf --list`: every subject, as text and as a document.
 pub struct ReviewsList<'a> {
     pub subjects: Vec<SubjectEntry<'a>>,
 }
 
-/// The page `node` as the contracts name it.
 fn page_ref((path, page): &(RelPath, Page), sensitive: Sensitive<'_>) -> PageRef {
     PageRef {
         path: path.to_string(),
@@ -298,8 +290,6 @@ fn next_json(next: &NextReview<'_>, sensitive: Sensitive<'_>) -> NextJson {
 }
 
 impl ReviewsList<'_> {
-    /// `<title>: next review <due> (<n> evidence in its window)`, or `<title>: no open review`, per subject; `(no
-    /// reviews)` for none.
     pub fn text(&self) -> String {
         if self.subjects.is_empty() {
             return "(no reviews)\n".to_owned();
@@ -318,7 +308,6 @@ impl ReviewsList<'_> {
             .collect()
     }
 
-    /// The document, made as `made` says, of the store `store` says; `view` none for a store it cannot read.
     pub fn document(view: Option<&Self>, made: Made, store: StoreHead, sensitive: Sensitive<'_>) -> ReviewsDoc {
         let subjects = view
             .map(|v| {

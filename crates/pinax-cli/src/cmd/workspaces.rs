@@ -1,6 +1,3 @@
-//! `pinax where`, `track`, `ignore` and `snooze` (brain.py's `cmd_where`, `cmd_track`, `cmd_ignore`, `cmd_snooze`,
-//! 13625–13756). Every verb but the hook is refused with ContextOff when workspaces are switched off.
-
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -15,7 +12,7 @@ use pinax_fs::store::{enclosing, is_dir, store_key};
 use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::manual::template;
-use pinax_lifecycle::version::STAMPS;
+use pinax_lifecycle::version::STAMP;
 use pinax_pages::new::Store;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::store_pages;
@@ -34,11 +31,9 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let store = store_key(cx.store);
     let mut lines = if args.hook { store_lines(cx.default_store, &store) } else { Vec::new() };
     if args.hook {
-        let stamps: Vec<&str> = STAMPS.iter().map(RelPath::as_str).collect();
-        lines.extend(other_store(enclosing(&named, &stamps).as_deref(), &store));
+        lines.extend(other_store(enclosing(&named, STAMP.as_str()).as_deref(), &store));
     }
     if !is_dir(cx.store) {
-        // no store on this machine: say nothing else, fail nothing
         return said(&lines, out);
     }
     let crypt = cx.crypt_state();
@@ -48,7 +43,6 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     }
     let plain = args.hook && crypt == CryptState::Plain;
     if args.hook && switched(cx).is_err() {
-        // switched off: the session still hears where its store is and how it is kept, never a refusal
         lines.extend(plain.then(|| store_line(&plain_token())));
         return said(&lines, out);
     }
@@ -69,7 +63,6 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     };
     let found = match found {
         Ok(found) => found,
-        // a hook never breaks a session: what it could not read leaves the store lines alone
         Err(_) if args.hook => return said(&lines, out),
         Err(e) => return Err(unreadable(&WORKSPACES, e).into()),
     };

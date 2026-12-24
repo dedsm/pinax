@@ -1,6 +1,3 @@
-//! `pinax capture TEXT [--text --title --about --item]` (brain.py's `cmd_capture` without `--commit`, `--drop`
-//! and `--module`).
-
 use std::io::{self, Read, Write};
 
 use pinax_capture::capture::{self, Capture, Item, Text, Title};
@@ -26,7 +23,6 @@ pub fn run(args: &CaptureArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
 }
 
 fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
-    // An empty argument beside --text is none, as brain tests it for truth.
     let given = match (args.text.as_deref(), args.text_option.as_deref()) {
         (Some(argument), Some(_)) if !argument.is_empty() => {
             return Err(Refusal::new(RefusalCode::BadValue, "give the text once: as the argument or as --text"));
@@ -40,7 +36,6 @@ fn plan(args: &CaptureArgs, cx: &Context<'_>) -> Result<Capture, Refusal> {
         }
     };
     let text = Text::new(if given == "-" { stdin()? } else { given.to_owned() })?;
-    // An empty --about is none, and so is an empty --item beside --title, as brain tests them for truth.
     let about = args.about.as_deref().filter(|a| !a.is_empty());
     let link = || -> Result<Option<PageRef>, Refusal> {
         about.map(|named| Ok(capture::about(&cx.page(named)?, &cx.universe.files()))).transpose()

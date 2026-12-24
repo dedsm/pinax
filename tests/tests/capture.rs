@@ -1,5 +1,3 @@
-//! `pinax capture` and the inbox findings of `check` (brain.py `cmd_capture`, `_capture_file`, `_inbox_render`, `_inbox_findings`).
-
 use pinax_spec::{Run, Sandbox, fm};
 
 const NOW: &str = "2026-12-09T12:00:00Z";
@@ -186,7 +184,7 @@ fn empty_input_on_stdin_is_nothing_to_capture() {
 }
 
 #[test]
-fn brain_s_commit_drop_json_and_module_are_not_pinax_s() {
+fn capture_has_no_commit_drop_json_or_module_flag() {
     let s = store();
     for args in [&["x", "--json"][..], &["x", "--commit"], &["--drop", "e-00000000"], &["--module", "m", "x"]] {
         capture(&s, args).code(2);
@@ -365,7 +363,6 @@ fn ac118a_a_committed_capture_with_a_view_warns_and_stops_no_commit() {
     assert_eq!(warned.warnings(), [format!("{WITH_VIEW_PATH}: {VIEW_WARNING}")]);
     s.write("projects/later.md", &fm("Later", "project", "active", &[], ""));
     s.pinax(&["commit", "projects/later.md"]).ok();
-    // a step for sync to commit, past the gate as an older CLI left the manual
     let agents = s.read("AGENTS.md");
     s.write("AGENTS.md", &format!("{agents}\nan older line\n"));
     s.commit_all_past_the_gate("store: an older CLI's manual");

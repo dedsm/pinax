@@ -1,11 +1,7 @@
-//! Finding the program a tool's name means (brain.py's `_tool`): its PINAX_* variable, else the path the build baked
-//! in, else the bare name, which the system looks up on PATH.
-
 use std::ffi::{OsStr, OsString};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-/// A tool to run: its name, the variable that names it, and the program found for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tool {
     name: &'static str,
@@ -15,20 +11,14 @@ pub struct Tool {
     baked: bool,
 }
 
-/// Where a tool's program was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// Its variable named it.
     Variable,
-    /// The build baked its path in.
     Baked,
-    /// Its bare name, looked up on PATH.
     Path,
 }
 
 impl Tool {
-    /// The program `name` means: `set` (the value of its variable, `variable`) when not empty, else `baked` when
-    /// not empty, else `name` on PATH.
     pub fn find(name: &'static str, variable: &'static str, set: Option<&OsStr>, baked: Option<&str>) -> Tool {
         let baked = baked.filter(|b| !b.is_empty());
         let (program, source) = match (set.filter(|v| !v.is_empty()), baked) {
@@ -39,23 +29,18 @@ impl Tool {
         Tool { name, variable, program, source, baked: baked.is_some() }
     }
 
-    /// The program to start.
     pub fn program(&self) -> &OsStr {
         &self.program
     }
 
-    /// Where it was found.
     pub fn source(&self) -> Source {
         self.source
     }
 
-    /// Its name (`git-crypt`).
     pub fn name(&self) -> &'static str {
         self.name
     }
 
-    /// The absolute path of its program, when one is there to run: the program itself when it names a path, else the
-    /// first directory of `path` (PATH's value) that holds it; none when no executable file is there.
     pub fn locate(&self, path: Option<&OsStr>, cwd: &Path) -> Option<PathBuf> {
         let program = Path::new(&self.program);
         if program.components().count() > 1 || program.is_absolute() {
@@ -68,7 +53,6 @@ impl Tool {
             .find(|candidate| is_executable(candidate))
     }
 
-    /// What to do when its program does not run, which depends on where it was found.
     pub fn remedy(&self) -> String {
         let (name, var) = (self.name, self.variable);
         match self.source {
@@ -85,7 +69,6 @@ impl Tool {
     }
 }
 
-/// An existing regular file someone may execute (through any link).
 pub fn is_executable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }

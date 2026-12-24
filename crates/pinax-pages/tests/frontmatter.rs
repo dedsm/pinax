@@ -1,5 +1,3 @@
-//! The frontmatter codec: brain's quirk cases and proptest round trips.
-
 use pinax_pages::frontmatter::{parse, serialize};
 use pinax_pages::page::{Reject, Value};
 use proptest::prelude::*;
@@ -32,7 +30,6 @@ fn frontmatter_starts_with_the_fence_and_a_newline() {
 
 #[test]
 fn a_longer_fence_closes_it_too() {
-    // brain's `find("\n---", 3)`: `----` matches, and its last dash starts the body.
     let page = parse("---\na: 1\n----\nbody\n").expect("frontmatter");
     assert_eq!(page.get("a"), Some(&text("1")));
     assert_eq!(page.body(), "-\nbody\n");
@@ -65,7 +62,6 @@ fn a_key_is_letters_digits_dashes_and_underscores() {
 
 #[test]
 fn frontmatter_lines_nothing_could_read() {
-    // brain's test_fast_fields Rejects cases.
     let page = parse(
         "---\ntitle: T\nkind: project\nstatus: active\ntags: [a,\n  b]\nstray line without a colon\n  - orphan item\n\
          owner: me\n---\n\nbody\n",
@@ -110,7 +106,6 @@ fn lists_inline_and_in_blocks() {
 
 #[test]
 fn tags_of_one_empty_item_read_back_empty() {
-    // `tags` is written inline, and `[""]` comes out as `[]`.
     let page = parse("---\ntags:\n  - \"\"\n---\n").expect("frontmatter");
     assert_eq!(page.get("tags"), Some(&list(&[""])));
     assert_eq!(serialize(&page), "---\ntags: []\n---\n\n");
@@ -147,7 +142,7 @@ fn quotes_come_off_only_in_matching_pairs_with_no_escapes() {
 }
 
 #[test]
-fn values_are_written_quoted_as_brain_quotes_them() {
+fn values_are_written_quoted_when_the_grammar_needs_it() {
     let src = "---\nnext: \" x \"\nsummary: say \"hi\": now\ntitle: say \"hi\"\nowner: '@me'\nsource: a#b\n\
                tags: [\"#t\", b:c, plain]\nlinks:\n  - \"https://x\"\n  - y\nrepos: []\n---\n";
     assert_eq!(
@@ -172,21 +167,17 @@ fn comments_and_unread_lines_are_dropped_on_a_rewrite() {
 }
 
 #[test]
-fn python_whitespace_is_whitespace() {
-    // `\x1c`..`\x1f` are whitespace to Python's `strip` and `\s`, not to Rust's `char::is_whitespace`.
+fn unicode_whitespace_is_whitespace() {
     assert_eq!(fields("---\na:\x1cv\x1f\n---\n"), [("a".into(), text("v"))]);
     assert_eq!(fields("---\n\x1c\n---\n"), []);
 }
 
-// What brain's writing cannot read back as itself: a list item with a comma (an inline list splits on every one), or
-// `tags` of one empty item.
 fn lossy(page: &pinax_pages::page::Page) -> bool {
     let commas =
         page.order().iter().any(|k| matches!(page.get(k), Some(Value::List(i)) if i.iter().any(|x| x.contains(','))));
     commas || page.get("tags") == Some(&list(&[""]))
 }
 
-// A key that cannot start a fence or a list item.
 fn key() -> impl Strategy<Value = String> {
     prop_oneof![
         "[a-z][a-z0-9_-]{0,8}",
@@ -198,7 +189,6 @@ fn line() -> impl Strategy<Value = String> {
     "[a-zA-Z0-9 \t:#@'\"\\[\\]{}>|*&!%`.,_-]{0,12}"
 }
 
-// No comma: an inline list would split it.
 fn item() -> impl Strategy<Value = String> {
     "[a-zA-Z0-9 :#@'\"\\[\\]{}>|*&!%`._-]{0,10}"
 }
@@ -207,7 +197,6 @@ fn value() -> impl Strategy<Value = Value> {
     prop_oneof![line().prop_map(Value::Text), prop::collection::vec(item(), 0..4).prop_map(Value::List)]
 }
 
-// Each value written as brain would read it back as itself: text in double quotes, a list inline or in a block.
 fn written() -> impl Strategy<Value = (Vec<(String, Value)>, String, String)> {
     let fields = prop::collection::vec((key(), value(), any::<bool>()), 0..8);
     (fields, "[a-z\n#-]{0,20}").prop_map(|(fields, body)| {

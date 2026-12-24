@@ -1,6 +1,3 @@
-//! `pinax config --page P [--json]` (brain.py's `_config_page`, 11914–11968): one page's settings in force, each with
-//! the chain of layers that could set it.
-
 use std::io::Write;
 
 use pinax_activity::clock::{Dating, Sources, clock_json, read};
@@ -17,10 +14,8 @@ use serde::{Serialize, Serializer};
 use super::config::json_value;
 use super::{Context, Ran, json};
 
-// In brain's order.
 const SHOWN: [&str; 3] = ["kind", "status", "attention"];
 
-// In brain's order.
 const DATES: [&str; 4] = ["created", "updated", "verified", "due"];
 
 const NAME: usize = 16;
@@ -135,7 +130,6 @@ impl View {
     }
 }
 
-// Written in the order its entries come, as a Python dict keeps them.
 struct Ordered<'a, V>(Vec<(&'a str, V)>);
 
 impl<V: Serialize> Serialize for Ordered<'_, V> {
@@ -144,7 +138,6 @@ impl<V: Serialize> Serialize for Ordered<'_, V> {
     }
 }
 
-// Brain's shape and order (uncontracted).
 #[derive(Serialize)]
 struct Document<'a> {
     page: String,

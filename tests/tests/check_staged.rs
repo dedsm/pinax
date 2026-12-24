@@ -1,5 +1,3 @@
-//! `pinax check --staged`, the commit gate on the staged tree (brain.py `cmd_check` with `--staged`, `_snapshot`, `_staged_texts`).
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
@@ -305,7 +303,7 @@ fn a_renamed_page_is_not_judged_again() {
     s.commit_all("projects: u");
     s.git(&["mv", "projects/u.md", "projects/v.md"]).ok();
     let run = gate(&s).ok();
-    assert_eq!(run.said(), Vec::<&str>::new(), "a move adds no line of its own (brain lists renames apart)");
+    assert_eq!(run.said(), Vec::<&str>::new(), "a move adds no line of its own");
 }
 
 #[test]
@@ -408,7 +406,6 @@ fn a_textconv_that_fails_leaves_the_verdict_as_it_was() {
     s.stage(PAGE, &project("P", "\nfirst\n>>>>>>> kept\n<<<<<<< added\n"));
     let before = gate(&s).code(1);
     assert_eq!(before.errors(), [format!("{PAGE}: unresolved conflict markers")]);
-    // The added lines come from HEAD's text and the index's: a textconv git would run is never asked.
     let fail = s.root().join("fail-textconv");
     fs::write(&fail, "#!/bin/sh\nexit 1\n").expect("a script");
     fs::set_permissions(&fail, fs::Permissions::from_mode(0o755)).expect("its mode");
@@ -425,7 +422,6 @@ fn an_attribute_line_that_switches_the_diff_off_is_refused() {
     s.stage(PAGE, &project("P", "\nmore\n"));
     let info = s.store().join(".git/info/attributes");
     fs::write(&info, "*.md -diff\n").expect("info/attributes");
-    // G5 refuses the attribute line that switches the textconv off, before the staged tree is read.
     let run = gate(&s).code(1);
     assert_eq!(
         run.errors(),
@@ -472,7 +468,6 @@ fn a_staged_page_that_does_not_decrypt_is_an_error_never_skipped() {
     fs::write(&fail, "#!/bin/sh\nexit 1\n").expect("a script");
     fs::set_permissions(&fail, fs::Permissions::from_mode(0o755)).expect("its mode");
     s.git(&["config", "filter.git-crypt.smudge", &format!("{} smudge", fail.display())]).ok();
-    // G3 reads it first: the gate stops at its refusal, before the content rules would read nothing.
     let run = gate(&s).code(1);
     assert_eq!(run.errors(), ["projects/q.md: does not decrypt (tampered, or written by a locked checkout)"]);
 }
@@ -481,7 +476,6 @@ fn a_staged_page_that_does_not_decrypt_is_an_error_never_skipped() {
 fn every_page_of_a_large_staged_tree_is_read() {
     let s = store();
     let name = |n: usize| format!("projects/c{n:03}.md");
-    // Three pages for each of the reader's 8 workers, the bad one last: read only if the last share is read whole.
     for n in 0..24 {
         s.write(&name(n), &project("C", ""));
     }

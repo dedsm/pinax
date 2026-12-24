@@ -1,5 +1,3 @@
-//! A note leaving raw/ as an event page (brain.py 4759–4782, `_adopt_event`, and `cmd_mv`'s rules for raw/, 5067–5098).
-
 use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
@@ -17,20 +15,16 @@ use crate::validate::{self, RAW_DIR, validate_page};
 
 const KIND: Kind = Kind::Resource;
 
-/// The bucket an adopted note goes to: its kind's.
 pub fn bucket() -> Bucket {
     KIND.bucket()
 }
 
 static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#\s+(.+?)\s*$").expect("a valid pattern"));
 
-/// Whether `path` is under raw/.
 pub fn is_raw(path: &RelPath) -> bool {
     path.as_str().strip_prefix(RAW_DIR).is_some_and(|rest| rest.starts_with('/'))
 }
 
-/// Whether the file of raw/ at `path` may leave it, `event` being whether it is asked to as an event page: only then,
-/// and never an inbox capture, which is filed into a page instead.
 pub fn may_leave(path: &RelPath, event: bool) -> Result<(), Refusal> {
     if !event {
         let why = format!(
@@ -46,10 +40,6 @@ pub fn may_leave(path: &RelPath, event: bool) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The event page the note `text`, moved to `path`, becomes in `store`, `parent` being the page it serves. A note
-/// without frontmatter gets it (title from its first heading, `kind: resource`, `status: done`, `owner: me`, `created`
-/// from its file name's date, else `today`); either way it is tagged `event` and its `parent` set. InvalidPage when
-/// the page breaks the schema.
 pub fn adopt(
     path: &RelPath,
     text: &str,

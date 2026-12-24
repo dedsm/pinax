@@ -1,5 +1,3 @@
-//! The store's repository: encryption's RepoProbe and the kernel's Revisions, over git's output parsed here once.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -16,7 +14,6 @@ use crate::cmd::{Git, LAYOUT};
 use crate::listing::{entries, staged_paths, store_paths};
 use crate::staged::Snapshot;
 
-/// The repository at a store's path, reached through the git `tool` names.
 #[derive(Debug)]
 pub struct Repo {
     pub(crate) git: Git,
@@ -27,11 +24,8 @@ pub struct Repo {
     pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 }
 
-// HEAD's blobs: every read of HEAD's whole tree asks in these words.
 pub(crate) const HEAD_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "HEAD"];
 
-// The filter's keys, and `attr.tree`, which the attribute sources read: one read of the configuration. `^attr.tree$`
-// matches that key alone, since every key holds a dot, and names it as the key is written.
 const CONFIG_READ: [&str; 4] = ["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\.|^attr.tree$"];
 const CRYPT_READ: [&str; 4] = ["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\."];
 
@@ -46,14 +40,11 @@ pub(crate) struct Layout {
     pub(crate) head: Option<String>,
 }
 
-/// The store's git config key that opts it in to commits under the fixed clock (the test seam's).
 pub const FIXED_CLOCK_COMMITS: &str = "pinax.fixedClockCommits";
 
-/// The git verbs that record a commit (brain's `GIT_COMMIT_VERBS`).
 pub const COMMIT_VERBS: [&str; 8] = ["commit", "commit-tree", "merge", "cherry-pick", "revert", "rebase", "pull", "am"];
 
 impl Repo {
-    /// The repository at `store`, which git (found as `tool` says) is run on.
     pub fn new(tool: Tool, store: PathBuf) -> Repo {
         Repo {
             git: Git::new(tool, store),
@@ -65,24 +56,18 @@ impl Repo {
         }
     }
 
-    /// The variables git reads to find a repository (`git rev-parse --local-env-vars`, asked once a run): what another
-    /// program that runs git on the store (git-crypt) must not pass down either.
     pub fn local_vars(&self) -> Vec<std::ffi::OsString> {
         self.git.local_vars().to_vec()
     }
 
-    /// Forgets what git has said of the store this run: another program (git-crypt) has changed the repository, so
-    /// every question is asked again.
     pub fn forget(&self) {
         self.git.forget();
     }
 
-    /// Whether the store opts in to commits under the fixed clock (`git config pinax.fixedClockCommits true`).
     pub fn fixed_clock_commits(&self) -> bool {
         self.git.fixed_clock_commits()
     }
 
-    /// The same repository, every git verb that records a commit refused with `refusal` unless the store opts in.
     pub fn with_fixed_clock(mut self, refusal: Option<String>) -> Repo {
         self.git = self.git.with_fixed_clock(refusal);
         self
@@ -106,7 +91,6 @@ impl Repo {
         self.git_dir.get_or_init(|| self.layout(None).map(|l| l.git_dir)).as_ref().map(PathBuf::as_path)
     }
 
-    // A run cut short by `within` is the outcome it was; an answer of other than a line each is git's failure.
     pub(crate) fn layout(&self, within: Option<std::time::Duration>) -> Result<Layout, RunOutcome> {
         let out = self.git.run_for(LAYOUT, within);
         let said = match &out {
@@ -114,7 +98,6 @@ impl Repo {
             RunOutcome::Unavailable(failure) if failure.exit == Some(1) => &failure.stdout,
             _ => return Err(out),
         };
-        // Lines, not words: a path may hold a space.
         let text = String::from_utf8_lossy(said).into_owned();
         let mut lines: Vec<&str> = text.lines().collect();
         let head = match out {
@@ -140,8 +123,6 @@ impl Repo {
     }
 }
 
-/// The top level of the working tree `cwd` is in (`git rev-parse --show-toplevel`); none when `cwd` is in none, or git
-/// cannot say.
 pub fn toplevel(tool: &Tool, cwd: &Path) -> Option<PathBuf> {
     let out = pinax_exec::run::Command::new(tool.program())
         .args(["rev-parse", "--show-toplevel"])
@@ -154,8 +135,6 @@ pub fn toplevel(tool: &Tool, cwd: &Path) -> Option<PathBuf> {
 
 impl Revisions for Repo {
     fn at_head(&self, path: &RelPath) -> Result<Revision, RevisionError> {
-        // HEAD's whole listing, which every other read of HEAD's files asks for too: a directory is no entry of it,
-        // but the prefix of its files'.
         let listing = self.output(HEAD_TREE)?;
         let under = format!("{path}/");
         let mut found = Revision::Missing;
@@ -198,8 +177,6 @@ impl RepoProbe for Repo {
     }
 
     fn crypt_config(&self) -> BTreeMap<String, String> {
-        // A read that failed is asked again for the filter's keys alone, so a failure to read `attr.tree` is the
-        // attribute sources' to report, never a store with no filter.
         let out = match self.config_read() {
             RunOutcome::Ok(out) => out,
             RunOutcome::Unavailable(f) if f.exit == Some(1) && f.stderr.trim().is_empty() => return BTreeMap::new(),
@@ -218,7 +195,6 @@ impl RepoProbe for Repo {
     }
 
     fn tracked_files(&self) -> Vec<RelPath> {
-        // The index's entries, as every read of it asks: their paths are what `ls-files` lists.
         let Some(listing) = self.git.run(["ls-files", "-s", "-z"]).ok() else {
             return Vec::new();
         };
@@ -278,12 +254,12 @@ impl RepoProbe for Repo {
         if paths.is_empty() {
             return Some(Vec::new());
         }
-        // --stdin-paths reads a path a line: a path with a line break in it cannot be named.
         if paths.iter().any(|p| p.as_str().contains('\n')) {
             return None;
         }
         let input: String = paths.iter().map(|p| format!("{p}\n")).collect();
         let args: &[&str] =
+            // D-042
             if cleaned { &["hash-object", "--stdin-paths"] } else { &["hash-object", "--no-filters", "--stdin-paths"] };
         let out = self.git.run_with_input(args, input.into_bytes()).ok()?;
         let ids: Option<Vec<ObjectId>> = String::from_utf8_lossy(&out).lines().map(ObjectId::parse).collect();
@@ -304,9 +280,6 @@ impl RepoProbe for Repo {
     }
 
     fn is_true(&self, key: &str) -> bool {
-        // A key of the filter's is in the configuration read already: unset, or spelled `true` or `false` as pinax
-        // writes it, it needs no other question. Any other spelling is git's to read (yes, on, 1, a key without a
-        // value…), in every scope it reads.
         let lower = key.to_lowercase();
         if lower.starts_with("filter.git-crypt.") || lower.starts_with("diff.git-crypt.") {
             match self.crypt_config().get(&lower).map(String::as_str) {
@@ -330,8 +303,6 @@ impl Repo {
     }
 }
 
-// Each record of `config -z --get-regexp` is `<key>\n<value>`, or `<key>` alone for a key set without a value; later
-// scopes win, as they do in git.
 pub(crate) fn config_records(said: &[u8]) -> BTreeMap<String, String> {
     String::from_utf8_lossy(said)
         .split('\0')
@@ -360,7 +331,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    // Its own environment, so a GIT_DIR the caller exports never moves the test's writes onto another repository.
     pub(crate) fn git(dir: &Path, args: &[&str]) {
         let mut c = Command::new("git");
         c.env_clear().env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", "/dev/null").env("HOME", dir);

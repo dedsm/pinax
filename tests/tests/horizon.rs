@@ -1,5 +1,3 @@
-//! Horizon nesting in `pinax check` (brain.py 6800–6843, `_horizon_of` and `_horizon_errors`; test_fast_horizon's Nesting).
-
 use pinax_spec::{Sandbox, fm};
 
 fn store() -> Sandbox {
@@ -36,7 +34,6 @@ type Pair<'a> = (&'a str, Option<&'a str>, Option<&'a str>, Option<&'a str>);
 #[test]
 fn check_judges_every_pair() {
     let s = store();
-    // stem -> (parent horizon, child horizon, the remedy, or none for no error)
     let pairs: [Pair<'_>; 9] = [
         ("eq", None, None, Some("`pinax set eqp horizon half` or re-parent the child")),
         ("hh", Some("half"), Some("half"), Some("`pinax set hhp horizon year` or re-parent the child")),

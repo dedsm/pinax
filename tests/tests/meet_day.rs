@@ -1,6 +1,3 @@
-//! The meetings in `pinax day` and `pinax health` (brain.py 8298–8332 `_meeting_items`, `_state`'s meeting items;
-//! test_fast_series' DayAndTokens).
-
 use pinax_spec::workload::{DAY, clean_store, project};
 use pinax_spec::{Run, Sandbox, fm, meeting_page};
 use serde_json::{Value, json};
@@ -37,7 +34,6 @@ fn meetings<'a>(doc: &'a Value, name: &str) -> Vec<&'a Value> {
 
 #[test]
 fn an_overdue_series_everywhere_it_is_reported() {
-    // last held 12-09, so next 12-16, overdue from 12-17; a page due 12-10 is overdue beside it
     let at = |day: &str| {
         let s = store(day);
         meeting(&s, DAY, "done");

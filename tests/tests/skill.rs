@@ -1,9 +1,5 @@
-//! The skill the Home Manager module installs: the words in its description that choose it.
+use pinax_spec::{checkout, dated_by_a_version_before_23};
 
-use pinax_spec::checkout;
-
-/// The frontmatter's `description`, its first line's text and the indented lines that continue it, joined by single
-/// spaces as YAML folds them, whatever the scalar's style.
 fn description() -> String {
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let front = skill
@@ -15,6 +11,17 @@ fn description() -> String {
     let head = lines.next().expect("the frontmatter has a description");
     let first = head["description:".len()..].trim();
     std::iter::once(first).chain(lines.take_while(|l| l.starts_with(' ')).map(str::trim)).collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn ac119a_the_skill_tells_of_no_adoption_and_of_no_store_before_23() {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let text = skill.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    let rest = text.replace("second brain", "").replace("my brain", "");
+    assert!(!rest.contains("brain"), "the skill names brain:\n{rest}");
+    assert!(!rest.contains("adopts"), "the skill tells of an adoption:\n{rest}");
+    assert_eq!(dated_by_a_version_before_23(&skill), Vec::<String>::new(), "the skill dates a rule by an old version");
+    assert!(rest.contains("a store below v23"), "the skill says what sync refuses:\n{rest}");
 }
 
 #[test]

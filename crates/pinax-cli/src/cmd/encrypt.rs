@@ -1,6 +1,3 @@
-//! `pinax encrypt` in its modes: `--status`, `--deep`, `--unlock`, `--lock`, `--verify-key` and `--repoint` (brain.py's
-//! `_encrypt_status`, `cmd_encrypt`).
-
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -17,7 +14,6 @@ use super::{Context, Ran, Stop, install_hooks, json};
 use crate::args::EncryptArgs;
 use crate::root::expand_user;
 
-// Brain's shape, uncontracted (the glossary's "Contracts").
 #[derive(Serialize)]
 struct Status {
     state: &'static str,
@@ -177,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn the_json_is_brains_shape() {
+    fn the_json_has_its_published_shape() {
         assert_eq!(
             status(&CryptState::Off, true),
             "{\n  \"state\": \"off\",\n  \"detail\": \"not a git repository\",\n  \"remedy\": null,\n  \"hooks\": \

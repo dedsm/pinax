@@ -1,5 +1,3 @@
-//! The inbox findings (brain.py 10961–11022, `_inbox_findings`): whether each capture in the inbox is well formed.
-
 use std::cell::OnceCell;
 
 use pinax_kernel::date::Date;
@@ -15,19 +13,14 @@ use crate::inbox::captures;
 
 const MALFORMED: Rule = Rule::new("capture.malformed");
 
-// A warning wherever it is judged: the page may have moved since the capture was made.
 const ABOUT: Rule = Rule::new("capture.about");
 
-/// The inbox findings of the working tree, whose files are `files` (the store's files git sees), read from `store`.
 pub fn worktree(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Finding> {
     let texts: Vec<(&RelPath, String)> =
         captures(files).into_iter().filter_map(|path| Some((path, store.read_text(path).ok()?))).collect();
     judge(&texts, &|| store_pages(files, store), Severity::Warning)
 }
 
-/// The inbox findings of a commit (brain's `_inbox_findings` with `staged`): each capture among `added` (the files the
-/// commit adds) read from `store` (the staged tree, whose files are `files`); a malformed one is an error, since nothing
-/// can fix a committed capture but deleting it.
 pub fn staged(added: &[RelPath], files: &[RelPath], store: &dyn StoreFiles) -> Vec<Finding> {
     let texts: Vec<(&RelPath, String)> =
         captures(added).into_iter().filter_map(|path| Some((path, store.read_text(path).ok()?))).collect();
@@ -162,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn its_findings_come_in_brain_s_order_the_about_last() {
+    fn its_findings_come_in_order_the_about_last() {
         let text = "---\ncaptured: 2026-12-10 0800\nzz: 1\nitem:\nabout: \"[[gone]]\"\n---\n \n";
         let p = named(text);
         assert_eq!(

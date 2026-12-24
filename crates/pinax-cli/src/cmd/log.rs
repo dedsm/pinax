@@ -1,5 +1,3 @@
-//! `pinax log [MSG] [--for P]` (brain.py's `cmd_log` and `_append_log_entry`).
-
 use std::io::Write;
 
 use pinax_capture::log::{self, Message};

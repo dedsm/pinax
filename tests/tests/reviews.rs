@@ -1,7 +1,3 @@
-//! Review cycles: `pinax perf --list` and the `review_missing` token (brain.py 6134–6212 the cycles, 8333–8359 the day's Prepare,
-//! 7987 and 8791 the token, 10868–10960 pinax.reviews/2; test_fast_reviews' Cycles, test_fast_day's Invariant,
-//! test_fast_contracts' reviews golden).
-
 use std::fs;
 
 use pinax_spec::workload::clean_store;
@@ -72,7 +68,6 @@ fn refused(s: &Sandbox, argv: &[&str]) -> String {
 
 #[test]
 fn ac5c_the_next_review_date_counts_each_candidate_from_the_anchor() {
-    // (anchor, cycle, today, the next date)
     for (anchor, cycle_of, today, next) in [
         ("2026-01-05", "6m", "2026-12-09", "2027-01-05"),
         ("2026-01-05", "6m", "2027-01-05", "2027-01-05"),
@@ -101,7 +96,6 @@ fn ac5c_a_person_declares_their_cycle_on_their_page() {
     assert_eq!(subjects.len(), 1, "only the person who declares one: {doc}");
     assert_eq!(subjects[0]["subject"]["stem"], "pat-doe");
     assert_eq!(subjects[0]["cycle"], json!({"next_date": "2027-01-05", "missing": false}));
-    // a person's own cycle and yours are two subjects
     s.write("pinax.toml", &cycle("1m", "2026-01-31", 14));
     let doc = reviews(&s);
     let who: Vec<&Value> = doc["subjects"].as_array().expect("subjects").iter().map(|s| &s["title"]).collect();
@@ -242,7 +236,6 @@ fn ac5e_list_is_read_only_and_takes_no_review_or_other_flag() {
 
 #[test]
 fn ac5e_the_document_matches_its_golden() {
-    // brain's `full` seed profile as far as reviews reads it: your own evidence page and one open review
     let s = listed_store();
     let run = list(&s, &["--json"]).ok();
     let store = fs::canonicalize(s.store()).expect("the store exists");
@@ -256,7 +249,6 @@ fn ac5e_the_document_matches_its_golden() {
 #[test]
 fn ac5f_nothing_is_missing_until_a_cycle_is_declared_and_its_date_is_within_the_lead() {
     let declared = cycle("6m", "2026-01-05", 14);
-    // the next date is 2027-01-05 until that day is past; the lead is inclusive
     for (day, config, fires) in [
         ("2027-01-01", "", false),
         ("2026-12-09", declared.as_str(), false),
@@ -318,7 +310,6 @@ fn ac5f_the_page_the_cycle_asks_for_ends_the_token() {
 
 #[test]
 fn ac5f_a_review_within_half_a_cycle_of_the_date_covers_it() {
-    // every 6 months from 2026-01-05: the date is 2027-01-05, half a cycle is 90.5 days
     for (name, due, status, missing) in [
         ("within half a cycle", "2027-01-08", "planned", false),
         ("further than half a cycle", "2026-09-30", "planned", true),

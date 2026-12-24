@@ -43,10 +43,6 @@
     "skip": "^docs/|(^|/)fixtures/|(^|/)vendor/|^\\.claude/(?!skills/pinax/(?:loop|test)/)|(^|/)Cargo\\.lock$|(^|/)flake\\.lock$|(^|/)clippy\\.toml$|\\.(md|json|jsonl|snap)$"
   },
   "specs": { "doneWords": 250 },
-  "reference": {
-    "file": "~/Develop/personal/nixos-config/modules/home/agent-harness/skills/brain/brain.py",
-    "cited": "^Brain's behaviour \\(brain\\.py lines\\):(.*)$"
-  },
   "bounds": { "file": 32768, "total": 98304 },
   "decisions": "^docs/design/decisions/d-(\\d+)-[^/]+\\.md$",
   "dependencies": { "lock": "Cargo.lock" },
@@ -88,7 +84,6 @@
     "docs/design/epics/ep*.md",
     "docs/design/decisions/d-*.md",
     "docs/design/architecture/notes.md",
-    "docs/design/architecture/code-map.md",
     "README.md",
     "LICENSE"
   ],

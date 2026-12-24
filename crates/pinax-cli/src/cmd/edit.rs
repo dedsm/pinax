@@ -1,5 +1,3 @@
-//! `pinax set`, `unset`, `done` and `tag` (brain.py's `cmd_set`, `cmd_unset`, `cmd_done`, `cmd_tag`).
-
 use std::io::Write;
 
 use pinax_kernel::finding::Finding;

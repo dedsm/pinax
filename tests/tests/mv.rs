@@ -1,6 +1,3 @@
-//! `pinax mv` (brain.py 4752–4894, 4946–5192, `cmd_mv`; test_fast_fields, the mv cases of test_slow_commit and
-//! test_slow_encryption).
-
 use pinax_spec::{Run, Sandbox, fm};
 
 const DAY: &str = "2026-12-09";
@@ -40,7 +37,6 @@ fn notes(run: &Run) -> Vec<&str> {
 
 #[test]
 fn a_move_rewrites_path_links_and_leaves_bare_ones_that_still_resolve() {
-    // test_slow_commit: test_every_kind_of_path_in_one_commit's `mv p4 archive/p4`.
     let s = store();
     s.write("projects/p4.md", &fm("P4", "project", "done", &[], ""));
     s.write(
@@ -82,7 +78,6 @@ fn a_page_nothing_links_to_says_so() {
 
 #[test]
 fn a_rename_rewrites_every_link_outside_the_verbatim_spans() {
-    // test_fast_fields: test_mv_rewrites_links_in_personal_md, with every form a link takes.
     let s = store();
     s.write(
         "areas/example-area.md",
@@ -147,7 +142,6 @@ fn a_rename_rewrites_every_link_outside_the_verbatim_spans() {
 
 #[test]
 fn with_and_subject_are_links_mv_rewrites() {
-    // test_fast_fields: test_with_and_subject_are_links_for_backlinks_and_mv.
     let s = store();
     s.write("resources/pat-doe.md", &fm("pat-doe", "resource", "active", &["person"], ""));
     let with = "with:\n  - \"[[pat-doe]]\"\n";
@@ -385,7 +379,6 @@ fn a_rename_is_refused_while_bare_links_to_the_old_stem_are_ambiguous() {
 
 #[test]
 fn an_unlocked_store_takes_mv() {
-    // test_slow_commit: `mv` in a git store, whose old path git still lists until the move is committed.
     let s = Sandbox::new().at(DAY);
     s.crypt_store();
     s.write("projects/q.md", &fm("Q", "project", "done", &[], ""));
@@ -398,7 +391,6 @@ fn an_unlocked_store_takes_mv() {
 
 #[test]
 fn a_locked_store_refuses_mv() {
-    // test_slow_encryption: the WRITERS row `mv q r`.
     let s = Sandbox::new().at(DAY);
     s.locked_store();
     assert_eq!(

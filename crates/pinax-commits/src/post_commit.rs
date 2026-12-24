@@ -1,48 +1,30 @@
-//! The push after a commit (brain.py 12593–12714: `_hook_post_commit` and `_post_commit_push`).
-
 use pinax_gate::push::MARK;
 
 use crate::ports::{Remote, RemoteError};
 
-/// The variable that stops the hook's push: set for the git runs the push makes, so a replayed commit's hook pushes
-/// nothing (brain's BRAIN_AUTOPUSH).
 pub const AUTOPUSH_VAR: &str = "PINAX_AUTOPUSH";
 
-/// The variable a writer sets to `defer` to push after the commit itself (brain's BRAIN_HOOK_PUSH).
 pub const HOOK_PUSH_VAR: &str = "PINAX_HOOK_PUSH";
 
-/// The value of PINAX_HOOK_PUSH that defers the push.
 pub const DEFER: &str = "defer";
 
-/// The ssh command a push and a rebase run unless GIT_SSH_COMMAND names one: no prompt can hold a hook up.
 pub const BATCH_SSH: &str = "ssh -oBatchMode=yes";
 
-/// Whether the hook pushes: not inside the push's own git runs (PINAX_AUTOPUSH set and not empty), and not when a
-/// writer deferred it (PINAX_HOOK_PUSH=defer). `autopush` and `hook_push` are the variables' values.
 pub fn pushes(autopush: Option<&str>, hook_push: Option<&str>) -> bool {
     autopush.is_none_or(str::is_empty) && hook_push != Some(DEFER)
 }
 
-/// Whether the hook runs at all: PINAX_AUTOPUSH set and not empty stops it, warm included.
 pub fn runs(autopush: Option<&str>) -> bool {
     autopush.is_none_or(str::is_empty)
 }
 
-/// What the push came to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pushed {
-    /// The branch is on the remote.
     Pushed,
-    /// It is not: the first line of what went wrong.
     Failed(String),
-    /// Nothing to push to: no `origin`, or a detached HEAD.
     Skipped,
 }
 
-/// Pushes the store's branch to `origin` through `remote`; `say` receives each message the hook shows. A moved remote
-/// is rebased over and pushed again, on a clean tree only: uncommitted changes are usually another session's work, so
-/// they are never stashed or touched, and the commit waits for a later push. A rebase that stops on a conflict (git
-/// cannot merge ciphertext) is aborted. It never forces, and its outcome never fails the commit.
 pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
     if !remote.has_origin() {
         return Pushed::Skipped;
@@ -57,7 +39,6 @@ pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
     if let Some(refused) = gate_refused(&pushed, say) {
         return Pushed::Failed(refused);
     }
-    // Rejected: the remote likely moved.
     if !remote.is_clean() {
         say(&format!(
             "pinax: not pushed — the remote moved, and the store has other uncommitted changes (another session?). The \
@@ -87,7 +68,6 @@ pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
         }
         Err(e) => e,
     };
-    // git cannot merge ciphertext: a file both machines changed stops the rebase.
     let conflicted = remote.conflicted();
     remote.abort();
     if !conflicted.is_empty() {
@@ -106,7 +86,6 @@ pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
     Pushed::Failed(first(&pulled))
 }
 
-// The pre-push gate's refusal lines, the first of them: a refusal is never mistaken for a moved remote.
 fn gate_refused(e: &RemoteError, say: &mut dyn FnMut(&str)) -> Option<String> {
     let lines: Vec<&str> = e.stderr.lines().filter(|l| l.starts_with(MARK)).collect();
     let first = (*lines.first()?).to_owned();

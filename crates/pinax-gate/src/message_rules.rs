@@ -1,13 +1,8 @@
-//! G6: every commit message is a generated one (brain.py 2927–2950: `_message_text`, `_g6_ok`, `_check_commit_msg`).
-
 use pinax_kernel::message::is_generated;
 
-/// G6's refusal of a message that is not generated.
 pub const NOT_GENERATED: &str =
     "commit messages are generated: run `pinax commit` without -m; the narrative goes in --log";
 
-/// Whether `text`, a commit message as git stores it (trailing blank lines removed, comment lines kept), is a
-/// generated one.
 pub fn generated(text: &str) -> bool {
     let mut lines: Vec<&str> = text.split('\n').collect();
     while lines.last().is_some_and(|l| l.trim().is_empty()) {
@@ -16,8 +11,6 @@ pub fn generated(text: &str) -> bool {
     is_generated(&lines.join("\n"))
 }
 
-/// G6 on a commit message file, read as `read` says (its text, or why it could not be read): the error that refuses
-/// it, or none.
 pub fn commit_msg(read: Result<&str, &str>) -> Option<String> {
     match read {
         Ok(text) if generated(text) => None,

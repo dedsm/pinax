@@ -6,7 +6,6 @@
 name = "pinax"
 binary = "pinax"
 store_format = 23
-adopts = "brain store format v22"
 env_prefix = "PINAX_"
 contract_prefix = "pinax."
 default_store = "~/pinax"

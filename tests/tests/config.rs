@@ -1,5 +1,3 @@
-//! `pinax config [--json] [--defaults]` and its layers (brain.py `_config_from_texts`, `_scaffold_text`, `cmd_config`).
-
 use std::collections::BTreeMap;
 
 use pinax_spec::{Run, Sandbox, fixture};
@@ -591,7 +589,7 @@ fn an_invalid_file_shows_the_defaults_and_says_so() {
 }
 
 #[test]
-fn the_document_is_brains_shape_in_its_order() {
+fn the_document_holds_its_keys_in_the_contract_s_order() {
     let run = sandbox(None, None).pinax(&["config", "--json"]).ok();
     let start = "{\n  \"keys\": [\n    {\n      \"key\": \"limits.focus.max\",\n      \"value\": 0,\n      \
                  \"source\": \"default\",\n      \"default\": 0,\n      \"overridable_by\": \"\",\n      \"doc\": \

@@ -1,6 +1,3 @@
-//! A day item (brain.py 8157–8218 `_ITEM_BLANK`, `_item`, `_page_item`, 8789 `_milestone_id`; 7998–8000
-//! `FLAG_ORDER`; 8671–8680, a task's).
-
 use std::collections::BTreeSet;
 
 use pinax_config::resolved::Layer;
@@ -13,7 +10,6 @@ use pinax_promises::context::Context;
 use pinax_promises::task::Task;
 use strum::{IntoStaticStr, VariantArray};
 
-/// What an item is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum ItemType {
@@ -30,7 +26,6 @@ impl ItemType {
     }
 }
 
-/// A flag an item carries, in the order an item lists them (brain's `FLAG_ORDER`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "snake_case")]
 pub enum Flag {
@@ -58,7 +53,6 @@ impl Flag {
     }
 }
 
-/// Where an item's quiet threshold comes from, its layer without its detail (brain's `_source_class`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 pub enum ThresholdSource {
     #[strum(serialize = "default")]
@@ -82,7 +76,6 @@ impl ThresholdSource {
         self.into()
     }
 
-    /// The class of the layer a setting's value comes from.
     pub fn of(setting: &Setting) -> ThresholdSource {
         match setting.source() {
             Source::Config { layer: Layer::Default, .. } => ThresholdSource::Default,
@@ -95,14 +88,12 @@ impl ThresholdSource {
     }
 }
 
-/// A goal's next unticked dated milestone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NextMilestone {
     pub date: Date,
     pub text: String,
 }
 
-/// The series a meeting item stands for: its page, its title, and whether it is sensitive (a series always is).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SeriesRef {
     pub path: RelPath,
@@ -110,11 +101,9 @@ pub struct SeriesRef {
     pub sensitive: bool,
 }
 
-/// One entry of a section or of the pick. Every part is always there, none when it has no value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
     pub kind_of: ItemType,
-    /// What tells it apart from every other item: a page's path, a milestone's `<path>#m-<date>-<sha1 of its text>`.
     pub id: String,
     pub path: Option<RelPath>,
     pub title: String,
@@ -130,15 +119,11 @@ pub struct Item {
     pub quiet_threshold: Option<i64>,
     pub threshold_source: Option<ThresholdSource>,
     pub next_milestone: Option<NextMilestone>,
-    /// A task's own parts, as dstask has them; none on every other item.
     pub task: Option<Task>,
     pub sensitive: bool,
     flags: BTreeSet<Flag>,
-    /// A page's stem, the page of a milestone included.
     pub stem: Option<String>,
-    /// A task's context from the store; none on every other item.
     pub context: Option<Context>,
-    /// A meeting item's series; none on every other item.
     pub series: Option<SeriesRef>,
 }
 
@@ -147,7 +132,6 @@ pub(crate) fn truthy(page: &Page, key: &str) -> Option<String> {
 }
 
 impl Item {
-    /// The item for the page at `path`: its identity, and the flags its attention and status give.
     pub fn page(path: &RelPath, page: &Page) -> Item {
         let slug = stem(path.as_str()).to_owned();
         let attention = page.text("attention").map(str::to_owned);
@@ -186,8 +170,6 @@ impl Item {
         }
     }
 
-    /// The item for the dstask task `task`, with `people` and its `context`, its age counted to `today`: keyed by its
-    /// uuid, named by its summary, with no page.
     pub fn task(task: &Task, people: Vec<String>, context: Context, today: Date) -> Item {
         Item {
             kind_of: ItemType::Task,
@@ -215,8 +197,6 @@ impl Item {
         }
     }
 
-    /// The item for the dated milestone `text` on `date` of the page at `path`: the page's identity, its own id and
-    /// title, no `next` and no quiet figures.
     pub fn milestone(path: &RelPath, page: &Page, date: Date, text: &str) -> Item {
         let digest = sha1_smol::Sha1::from(text.as_bytes()).digest().to_string();
         Item {
@@ -228,8 +208,6 @@ impl Item {
         }
     }
 
-    /// An item of no page: `id` and `title`, of `kind_of`, with every other part none, and no flag (a review a cycle
-    /// asks for that has no page yet).
     pub fn pageless(kind_of: ItemType, id: String, title: String) -> Item {
         Item {
             kind_of,
@@ -257,7 +235,6 @@ impl Item {
         }
     }
 
-    /// Its flags, in their order.
     pub fn flags(&self) -> impl Iterator<Item = Flag> + '_ {
         self.flags.iter().copied()
     }
@@ -301,17 +278,13 @@ impl Item {
     }
 }
 
-/// The dated items a context contributes to the day beside the pages', the milestones' and the tasks' (brain's
-/// `_meeting_items`): those overdue and those upcoming, which the day reads through this port.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Dated {
     pub overdue: Vec<Item>,
     pub meetings: Vec<Item>,
-    /// What there is to prepare: the reviews due soon, and those a cycle asks for.
     pub prepare: Vec<Item>,
 }
 
-/// A context's dated items, as the day of the reading the context was given computes them.
 pub trait DatedSource {
     fn dated(&self) -> Dated;
 }

@@ -1,6 +1,3 @@
-//! `normalize`: the repair-on-drift pass over pages' frontmatter (brain.py 4662–4750: `_normalize_paths`,
-//! `_fill_gitkeeps`, `_store_gitkeeps`, `cmd_normalize`).
-
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
@@ -13,17 +10,12 @@ use crate::ports::PageUniverse;
 use crate::py;
 use crate::schema::{GITKEEP, SCAFFOLD_DATE, kind_synonym, status_synonym};
 
-/// What `normalize` reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
-    /// The store's pages, and its `.gitkeep`s.
     Store,
-    /// These files, in this order; one that is not there is skipped.
     Paths(Vec<RelPath>),
 }
 
-/// The write set that normalizes `target` in the store whose files are `files` (and, for the whole store, whose
-/// files git sees are `universe`), today being `today`.
 pub fn normalize(
     target: &Target,
     universe: &dyn PageUniverse,
@@ -57,7 +49,6 @@ pub fn normalize(
         }
     }
     for path in keeps {
-        // brain's `st_size == 0` on a regular file: anything that cannot be read is no empty `.gitkeep`.
         if files.read_prefix(&path, 1).is_ok_and(|b| b.is_empty()) {
             set.push(Write { path, text: GITKEEP.to_owned() });
         }
@@ -73,7 +64,6 @@ fn is_empty(value: Option<&Value>) -> bool {
     value.is_none_or(Value::is_falsy)
 }
 
-/// The normalize pass over `page`'s fields, today being `today`.
 pub fn normalize_page(page: &mut Page, today: Date) {
     let status = as_text(page.get("status")).to_lowercase();
     let status = status_synonym(&status).map_or(status, |s| s.name().to_owned());

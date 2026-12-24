@@ -1,6 +1,3 @@
-//! pinax.health/1 (brain.py 9673–9694 `_health`'s document; brain's `schemas/brain.health.v1.json`): the document
-//! `pinax health --json` prints.
-
 use pinax_attention::briefing::Sources;
 use pinax_attention::token::Token;
 use schemars::JsonSchema;
@@ -35,7 +32,6 @@ impl Contract for HealthDoc {
 }
 
 impl HealthDoc {
-    /// The document of `tokens` and `sources`, made at `made`, the hook saying `hook`.
     pub fn new(made: Made, tokens: &[Token], sources: &Sources, hook: String) -> HealthDoc {
         HealthDoc {
             schema: SchemaName::default(),

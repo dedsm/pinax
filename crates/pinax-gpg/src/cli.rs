@@ -1,19 +1,14 @@
-//! gpg run on a recipient file's bytes: `gpg --quiet [--batch] --decrypt`, with the caller's environment (GNUPGHOME,
-//! GPG_TTY, the agent's socket), so the person's own keys and pinentry answer.
-
 use std::ffi::OsString;
 
 use pinax_encryption::ports::Keyring;
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::Tool;
 
-/// gpg as a recipient file is decrypted with.
 pub struct GpgCli {
     tool: Tool,
 }
 
 impl GpgCli {
-    /// gpg as `tool` finds it.
     pub fn new(tool: Tool) -> GpgCli {
         GpgCli { tool }
     }

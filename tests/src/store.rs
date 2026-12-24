@@ -1,40 +1,29 @@
-//! Where the stores are: the sandbox's own (`PINAX_DIR`) and the default one.
-
 use std::path::PathBuf;
 
 use crate::starting::Runs;
-use crate::{Run, Sandbox};
+use crate::{BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
+
+pub const ADOPTED_PAGES: [(&str, &str); 3] = [("a", "2026-01-05"), ("b", "2026-01-05"), ("c", "2026-01-08")];
 
 impl Sandbox {
-    /// Where the store is (`PINAX_DIR`); it does not exist until a test or `pinax init` makes it.
     pub fn store(&self) -> PathBuf {
         self.root().join("store")
     }
 
-    /// The default store, `~/pinax` under the sandbox's home: what a run reaches with neither `--store` nor
-    /// `PINAX_DIR` (see `Sandbox::without`). It does not exist unless a test makes it.
     pub fn default_store(&self) -> PathBuf {
         self.home().join("pinax")
     }
 }
 
 impl Sandbox {
-    /// `pinax init --no-gpg`: the store's path made a new store, as a person starts one (its manual, its repository on
-    /// `main` with git-crypt's key and the filter, its stamp and its hooks, nothing committed). The run, which the
-    /// test judges: an init that fails is the code's failure, never the setup's.
     pub fn initialised_store(&self) -> Run {
         self.initialised_store_with(&["--no-gpg"])
     }
 
-    /// `pinax init <args>`, into the store's path: an init with the key `args` choose (`--gpg-key K`, `--no-gpg`, or
-    /// none for git's user.signingkey).
     pub fn initialised_store_with(&self, args: &[&str]) -> Run {
         self.pinax(&[&["init"], args].concat())
     }
 
-    /// Makes the store's path a new store (`initialised_store`) with every file it holds committed, past the hooks (the
-    /// gate's first commit costs seconds no test of what follows needs): the store opted in to fixed-clock commits and
-    /// the activity warm off, so it ends current (v23) and clean, its hooks the real ones.
     #[track_caller]
     pub fn committed_store(&self) {
         self.starting("committed", Runs::Pinax, Sandbox::build_committed_store);
@@ -47,5 +36,49 @@ impl Sandbox {
         self.warm("off");
         self.git(&["add", "-A"]).set_up();
         self.commit_past_hooks("store: the new store's files");
+    }
+
+    #[track_caller]
+    pub fn adopted_store(&self) {
+        self.starting("adopted", Runs::Pinax, Sandbox::build_adopted_store);
+    }
+
+    #[track_caller]
+    fn build_adopted_store(&self) {
+        self.committed_store();
+        let line = |slug: &str, text: &str| {
+            let rel = format!("projects/{slug}.md");
+            self.write(&rel, &format!("{}\n{text}\n", self.read(&rel)));
+        };
+        for (slug, _) in ADOPTED_PAGES {
+            let page = fm(&slug.to_uppercase(), "project", "active", &[], "").replace("2026-12-01", "2026-01-05");
+            self.write(&format!("projects/{slug}.md"), &page);
+        }
+        self.write(".gitattributes", BRAIN_GITATTRIBUTES);
+        self.write(".gitignore", BRAIN_GITIGNORE);
+        self.write("PERSONAL.md", BRAIN_PERSONAL);
+        self.pinax(&["reindex"]).set_up();
+        self.git(&["update-ref", "-d", "HEAD"]).set_up();
+        self.commit_on("2026-01-05", "store: 43 files");
+        line("c", "work on c");
+        self.commit_on("2026-01-08", "projects: 1 file");
+        for (i, message) in [
+            "brain sync: mechanical refresh (v? → v20)",
+            "brain sync: stamp v20",
+            "brain sync: mechanical refresh (v21 → v22)",
+            "brain sync: stamp v22",
+            "brain rotate-log: 3 entries",
+        ]
+        .iter()
+        .enumerate()
+        {
+            line("a", &format!("line {i} a command wrote"));
+            self.write(".gitignore", GITIGNORE);
+            self.commit_on("2026-01-09", message);
+        }
+        line("b", "a line a sync wrote");
+        self.commit_on("2026-01-10", "projects: 1 file\n\nBrain-Mechanical: true");
+        self.write(".gitattributes", GITATTRIBUTES);
+        self.commit_on("2026-01-12", "pinax sync: adopt brain v22 (v22 → v23)\n\nPinax-Mechanical: true");
     }
 }

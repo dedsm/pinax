@@ -1,6 +1,3 @@
-//! index.md's generated region (brain.py 3458–3569: `_select_quarter`, `_select_horizon`, `SECTIONS`, `_parent_slug`,
-//! `_index_line`, `_reindex_render`).
-
 use std::collections::BTreeSet;
 
 use pinax_pages::discover;
@@ -10,7 +7,6 @@ use pinax_pages::schema::{Bucket, Horizon, ShapeTag, Status};
 
 use crate::generated::{Catalog, Entry};
 
-/// What reindex starts an index.md from when the store has none.
 pub const HEAD: &str =
     "# Index — Pinax Store\n\nMaster catalog. One line per page.\n\n**▶ Current focus:** [[now]]\n\n";
 
@@ -32,7 +28,6 @@ struct Section {
     select: Select,
 }
 
-// brain's `SECTIONS`.
 const SECTIONS: &[Section] = &[
     Section { title: "Goals (this quarter)", buckets: &[Bucket::Goals], statuses: Some(LIVE), select: Select::Quarter },
     Section {
@@ -57,7 +52,6 @@ fn bucket(entry: &Entry) -> Option<Bucket> {
     discover::bucket_of(&entry.path)
 }
 
-// brain's `fields.get("status", "")`.
 fn status(entry: &Entry) -> String {
     entry.page.as_ref().and_then(|p| p.get("status")).map(|v| v.to_python_str()).unwrap_or_default()
 }
@@ -72,15 +66,11 @@ fn in_section(entry: &Entry, statuses: Option<&[Status]>, from: Bucket) -> bool 
     }
     let status = status(entry);
     match statuses {
-        // A page filed under archive/ is archived by where it is.
         Some(statuses) => from == Bucket::Archive || among(&status, statuses),
         None => !among(&status, FINISHED),
     }
 }
 
-// brain's `is_catalogued_elsewhere`: it intersects the shapes with `set(tags)`, which for a `tags` written as text is
-// its characters, so such a page is never catalogued elsewhere (`has_tag`, which the directories use, finds a tag as a
-// part of the text).
 fn catalogued_elsewhere(entry: &Entry) -> bool {
     let Some(Value::List(tags)) = entry.page.as_ref().and_then(|p| p.get("tags")) else { return false };
     ShapeTag::ALL.iter().any(|shape| shape.catalogued_elsewhere() && tags.iter().any(|t| t == shape.name()))
@@ -90,7 +80,6 @@ fn horizon(entry: &Entry) -> Horizon {
     entry.page.as_ref().map_or(Horizon::Quarter, Horizon::of)
 }
 
-// brain's `_parent_slug`.
 fn parent_slug(entry: &Entry) -> String {
     let value = entry.value("parent").unwrap_or_default();
     let target = ref_target(&value);
@@ -149,7 +138,6 @@ fn emit(
     }
 }
 
-/// The region's text between its markers, and the slugs of the pages it lists without a summary.
 pub fn render(catalog: &Catalog) -> (String, Vec<String>) {
     let mut missing_summary = Vec::new();
     let mut blocks = Vec::new();
@@ -218,7 +206,7 @@ mod tests {
         assert_eq!(
             section(&body, "Projects (end-stated)"),
             ["- [[c]] — `active` — C", "  - [[b]] — `active` — B", "    - [[a]] — `active` — A"],
-            "a page that is its own parent is listed nowhere, as brain lists it"
+            "a page that is its own parent is listed nowhere"
         );
         assert_eq!(missing, ["a", "b", "c", "d"]);
     }

@@ -1,6 +1,3 @@
-//! What Meetings adds to `mv` (brain.py 4785–4892 and 4946–5048: `_refuse_neutral_again`, N2's `_mv_n2_conflict`
-//! and `_print_mv_commit_plan`, `_mv_neutral`, `_meeting_path`, `_refuse_sensitive_move`).
-
 use std::collections::BTreeSet;
 
 use pinax_kernel::date::{Date, LocalDateTime};
@@ -27,11 +24,8 @@ fn page_at<'a>(pages: &'a [(RelPath, Page)], path: &RelPath) -> Option<&'a Page>
     pages.iter().find(|(p, _)| p == path).map(|(_, page)| page)
 }
 
-/// Whether a page claims a workspace, as the Workspaces context judges it (the composition root hands it over:
-/// Meetings reads no Workspaces).
 pub type Claims<'a> = &'a dyn Fn(&RelPath, &Page) -> bool;
 
-/// Meetings' part of an ordinary move, over the store's pages with frontmatter as they are before it.
 pub struct Guard<'a> {
     pub pages: &'a [(RelPath, Page)],
     pub claims: Claims<'a>,
@@ -136,22 +130,15 @@ fn commit_plan(
     Ok(lines)
 }
 
-/// `mv --neutral`, computed: the rename, what to say, and what is left to do.
 #[derive(Clone, Debug)]
 pub struct Neutral {
-    /// What to write and remove (Links' rename).
     pub renaming: Renaming,
-    /// The lines for stdout before reindex's: each page renamed, then the links rewritten.
     pub said: Vec<String>,
-    /// The series' old folder, to remove once its pages have left it (when it is empty).
     pub folder: Option<RelPath>,
-    /// N2's commit order, printed after reindex's lines.
     pub plan: Vec<String>,
-    /// The page's old stem and its new one, when they differ (the retag hints').
     pub stems: Option<(String, String)>,
 }
 
-/// `mv --neutral` of the page at `from` in `store`, `pages` its pages with frontmatter, at `at` (today `today`).
 pub fn neutral(
     from: &RelPath,
     store: &Store<'_>,

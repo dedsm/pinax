@@ -1,6 +1,3 @@
-//! A task's context from the store (brain.py 14768–14826 `_task_mentions`, `_mention_line`, `_task_context`; 5370–5374
-//! `_meeting_date`): the page its dstask `project:` names, the pages that mention it by uuid, and its creation date.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -22,8 +19,6 @@ static MEETING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4}-\d{2}-\d
 
 const LINE_MAX: usize = 200;
 
-/// A page as the day names it: its path, its title (its stem when it has none), and whether it is in the store's
-/// sensitive set, so a consumer counts it and never names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageLink {
     pub path: RelPath,
@@ -36,8 +31,6 @@ fn title(path: &RelPath, page: &Page) -> String {
     title.unwrap_or_else(|| stem(path.as_str()).to_owned())
 }
 
-/// One mention of a task in a page: the page's path and title, its own date, the uuid's prefix as written (lower
-/// case), and the line it is on (none for a mention in `links`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mention {
     path: RelPath,
@@ -51,8 +44,6 @@ fn page_date(path: &RelPath, field: Option<&str>) -> Option<Date> {
     field.and_then(|d| d.parse().ok()).or_else(|| MEETING.captures(stem(path.as_str())).and_then(|c| c[1].parse().ok()))
 }
 
-/// Every mention of a task among `pages`, each a page with its body, its generated regions blanked: in its `links`,
-/// then in its body line by line, in page order.
 pub fn mentions<'p>(pages: impl IntoIterator<Item = (&'p Node, &'p str)>) -> Vec<Mention> {
     let mut out = Vec::new();
     for ((path, page), body) in pages {
@@ -96,7 +87,6 @@ fn words(line: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// A page that mentions a task: the page, its own date, and the words of the first line that mentions it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Source {
     pub page: PageLink,
@@ -104,8 +94,6 @@ pub struct Source {
     pub line: Option<String>,
 }
 
-/// A task's context: the page its project names (when exactly one does), the pages that mention it, dated ones
-/// newest first then by path, and its creation date.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Context {
     pub project: Option<PageLink>,
@@ -113,7 +101,6 @@ pub struct Context {
     pub created: Option<Date>,
 }
 
-/// The store's pages, their mentions of tasks and its sensitive set, read once for every task's context.
 pub struct Contexts<'a> {
     index: RefIndex<'a>,
     mentions: &'a [Mention],
@@ -121,8 +108,6 @@ pub struct Contexts<'a> {
 }
 
 impl<'a> Contexts<'a> {
-    /// The contexts among `pages` (the store's pages with frontmatter), which hold `mentions`, the pages of
-    /// `sensitive` flagged.
     pub fn of(pages: &'a [Node], mentions: &'a [Mention], sensitive: &'a BTreeSet<RelPath>) -> Contexts<'a> {
         Contexts { index: RefIndex::of(pages), mentions, sensitive }
     }
@@ -131,7 +116,6 @@ impl<'a> Contexts<'a> {
         PageLink { path: path.clone(), title, sensitive: self.sensitive.contains(path) }
     }
 
-    /// The context of `task`.
     pub fn of_task(&self, task: &Task) -> Context {
         let uuid = task.uuid.to_lowercase();
         let mut by_page: BTreeMap<&RelPath, &Mention> = BTreeMap::new();
@@ -141,7 +125,6 @@ impl<'a> Contexts<'a> {
                 *kept = m;
             }
         }
-        // by path (the map's order), then dated ones newest first, undated last
         let mut sources: Vec<Source> = by_page
             .into_values()
             .map(|m| Source {

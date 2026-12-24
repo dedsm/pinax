@@ -1,5 +1,4 @@
-//! The frontmatter codec (brain.py 1438–1530: `parse_page`, `_unquote`, `_needs_quote`, `_emit_scalar`, `serialize`).
-//! Our own code: D-031, "frontmatter codec".
+// D-031
 
 use crate::fields;
 use crate::page::{Page, Reject, Value};
@@ -7,12 +6,10 @@ use crate::py;
 
 const FENCE: &str = "---";
 
-/// The page `text` holds, or `None` when it has no frontmatter.
 pub fn parse(text: &str) -> Option<Page> {
     if !text.starts_with("---\n") {
         return None;
     }
-    // brain's `text.find("\n---", 3)`: from the opening line's newline, so frontmatter may be empty.
     let end = text[3..].find("\n---").map(|i| i + 3)?;
     let fm = if end > 4 { &text[4..end] } else { "" };
     let after = &text[end + 4..];
@@ -95,12 +92,10 @@ fn needs_quote(s: &str) -> bool {
     "\"'#[]{}>|*&!%@`".contains(first) || s.contains(':') || py::strip(s) != s
 }
 
-/// A value as written (brain's `_emit_scalar`): in double quotes when it needs them, with nothing escaped.
 pub fn scalar(s: &str) -> String {
     if needs_quote(s) { format!("\"{s}\"") } else { s.to_owned() }
 }
 
-/// The text of `page`: its frontmatter as brain writes it, then its body.
 pub fn serialize(page: &Page) -> String {
     let known: Vec<&str> = fields::names().filter(|k| page.has(k)).collect();
     let others = page.order().iter().map(String::as_str).filter(|k| !known.contains(k) && page.has(k));
@@ -160,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn a_value_is_quoted_as_brain_quotes_it() {
+    fn a_value_is_quoted_only_where_it_would_read_otherwise() {
         for s in [
             "\"x", "'x", "#x", "[x", "]x", "{x", "}x", ">x", "|x", "*x", "&x", "!x", "%x", "@x", "`x", "a:b", " a",
             "a ",

@@ -1,5 +1,3 @@
-//! The pick (brain.py 8001–8002 `REASONS`, 8447–8474 `_pick`).
-
 use std::collections::BTreeSet;
 
 use pinax_kernel::date::Date;
@@ -8,15 +6,12 @@ use strum::VariantArray;
 use crate::briefing::{Picked, Reason};
 use crate::item::Item;
 
-/// What ranks candidates of one reason: a date (an undated one after every date, as brain's "9999-99-99"), or a
-/// number (the most quiet first, as its negation).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rank {
     Date(Option<Date>),
     Number(i64),
 }
 
-/// A candidate: its reason, what ranks it within its reason, and its item.
 #[derive(Clone, Debug)]
 pub struct Candidate {
     pub reason: Reason,
@@ -24,10 +19,8 @@ pub struct Candidate {
     pub item: Item,
 }
 
-/// What did not fit, by reason, every reason listed.
 pub type More = Vec<(Reason, usize)>;
 
-/// The pick from `candidates`: `pick_max` places, `reserve` of them for the focus items; and what did not fit.
 pub fn pick(candidates: Vec<Candidate>, pick_max: usize, reserve: usize) -> (Vec<Picked>, More) {
     let mut sorted = candidates;
     sorted.sort_by(|a, b| sort_key(a).cmp(&sort_key(b)));

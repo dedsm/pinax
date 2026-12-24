@@ -1,5 +1,3 @@
-//! `pinax commit` and `pinax reindex --staged` (brain.py `cmd_commit`, `_classify_path`, `_stageable`, `_reindex_staged`).
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
@@ -12,8 +10,6 @@ const NEWER: &str = "store v99 is newer than this CLI (v23): rebuild before comm
 
 const TODAY: &str = "2026-01-15";
 
-// A store opted in to fixed-clock commits, everything committed, whose hooks judge nothing: these tests are about
-// what a commit records.
 fn store() -> Sandbox {
     let s = Sandbox::new();
     s.passing_hooks_store();
@@ -82,7 +78,6 @@ fn every_kind_of_path_in_one_commit() {
     fs::remove_file(s.store().join("projects/p3.md")).expect("removed");
     s.pinax(&["mv", "p4", "archive/p4"]).ok();
     s.pinax(&["set", "p5", "summary", "changed"]).ok();
-    // A bare relative path is the store's whatever the working directory; `./` is the working directory's.
     let p2 = s.store().join("projects/p2.md");
     s.pinax_in(
         &s.store().join("projects"),
@@ -108,7 +103,6 @@ fn every_kind_of_path_in_one_commit() {
         assert_eq!(tracked(&s, path), kept, "{path}");
     }
     assert_eq!(count(&s), n + 2, "one commit of them all");
-    // Nothing left behind but the generated index.md, which the writers rewrote and the commit was not given.
     let status = s.git(&["status", "--porcelain", "--untracked-files=all"]).ok().stdout;
     let left: Vec<&str> = status.lines().filter(|l| &l[3..] != "index.md").collect();
     assert_eq!(left, Vec::<&str>::new());
@@ -299,7 +293,6 @@ fn a_committed_newer_stamp_cannot_be_hidden() {
 #[test]
 fn plaintext_is_never_staged_for_an_encrypted_path() {
     let s = store();
-    // A clean filter that passes plaintext through, which the crypt state cannot tell from git-crypt's.
     let fake = s.root().join("fake-git-crypt");
     fs::write(&fake, "#!/bin/sh\nexec cat\n").expect("written");
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
@@ -307,7 +300,6 @@ fn plaintext_is_never_staged_for_an_encrypted_path() {
     let why =
         "pinax: log.md: the clean filter did not encrypt it — refusing to stage plaintext (pinax encrypt --status)";
     refused(&s, &["--log", "mine"], why);
-    // With paths beside it, nothing is staged either: the log is checked before any path is.
     s.write("projects/mine.md", &project("Mine"));
     refused(&s, &["--log", "mine", "projects/mine.md"], why);
 }
@@ -315,7 +307,6 @@ fn plaintext_is_never_staged_for_an_encrypted_path() {
 #[test]
 fn whether_anything_is_staged_is_asked_of_the_blobs() {
     let s = store();
-    // A textconv that shows every file as the same text: a change it hides is still a change.
     let fake = s.root().join("fake-git-crypt");
     fs::write(&fake, "#!/bin/sh\necho same\n").expect("written");
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
@@ -466,7 +457,6 @@ fn the_staged_reindex_refreshes_the_directories_from_the_index() {
     assert!(people.contains("| [[pat]] | [[mine]] |"), "{people}");
     assert!(!people.contains("theirs"), "{people}");
     assert_eq!(s.read("mocs/people.md"), people);
-    // A staged directory is the commit's own, as index.md is.
     let n = count(&s);
     s.write("projects/other.md", &project("Other"));
     s.git(&["reset", "-q", "--", "projects/mine.md"]).ok();
@@ -474,7 +464,6 @@ fn the_staged_reindex_refreshes_the_directories_from_the_index() {
     assert_eq!(count(&s), n + 1);
 }
 
-/// Commits `path` holding `text`, which the gate refuses as an edit under raw/; then puts it back as the refusal says.
 #[track_caller]
 fn gate_refuses_raw_edit(s: &Sandbox, path: &str, text: &str) {
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;

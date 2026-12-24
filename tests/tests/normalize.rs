@@ -1,7 +1,3 @@
-//! `pinax normalize` (brain.py `parse_page`, `serialize`, `_normalize_paths`, `_fill_gitkeeps`, `_store_gitkeeps`,
-//! `_store_md_files`, `cmd_normalize`; the normalize cases of test_fast_fields and test_fast_encryption, the writer refusals of
-//! test_slow_encryption).
-
 use std::path::Path;
 
 use pinax_spec::{CRYPT_HEADER, GITKEEP, Sandbox};
@@ -94,7 +90,6 @@ fn a_page_without_an_owner_is_mine() {
 
 #[test]
 fn a_page_without_a_status_or_kind_gets_empty_ones() {
-    // brain's `str(page.fields.get("status", "")).lower()`: the field is written, empty.
     rewritten("---\ntitle: N\n---\nbody\n", "---\ntitle: N\nkind: \nstatus: \nowner: me\n---\n\nbody\n");
 }
 
@@ -108,7 +103,6 @@ fn a_bare_parent_is_a_wikilink() {
 
 #[test]
 fn a_bare_with_and_subject_are_wikilinks() {
-    // brain's test_normalize_wraps_a_bare_with_and_subject.
     let s = Sandbox::new();
     let person = canonical("pat-doe", "resource", "tags: [person]\n");
     s.write("resources/pat-doe.md", &person);
@@ -147,7 +141,7 @@ fn the_scaffold_date_is_today() {
 }
 
 #[test]
-fn a_rewrite_is_brain_s_serialisation() {
+fn a_rewrite_is_the_one_serialisation() {
     let input = "---\n# a comment\nmood: calm\ntitle: Ship: the thing\nstatus: WIP\nkind: project\nnext: \"do: it\"\n\
                  stray line without a colon\nrepos:\n  - github.com/x/y\n  - '#hash'\nlinks: []\ncreated: 2026-01-01\n\
                  updated: 2026-01-02\nextra_note: [one, two]\nsummary:  padded \n---\n# Body\ntext\n";
@@ -229,7 +223,6 @@ fn pages_are_listed_in_the_buckets_order_then_by_path() {
 
 #[test]
 fn an_empty_gitkeep_is_filled() {
-    // brain's test_normalize_fills_an_empty_gitkeep.
     let s = Sandbox::new();
     for dir in ["projects", "raw", "tmp", ".hidden"] {
         s.write(&format!("{dir}/.gitkeep"), "");
@@ -288,7 +281,6 @@ fn a_named_path_outside_the_store_is_refused() {
     s.write("projects/a.md", &canonical("A", "project", ""));
     let outside = s.root().join("elsewhere.md");
     std::fs::write(&outside, "---\ntitle: X\nstatus: wip\n---\n").expect("a file written");
-    // A departure from brain, which rewrites any file named: pinax writes inside its store only.
     let run = s.pinax(&["normalize", outside.to_str().expect("UTF-8")]).code(1);
     assert_eq!(
         run.said(),
@@ -318,7 +310,6 @@ fn in_a_git_store_hidden_dirs_and_tmp_are_out_and_paths_sort_by_their_parts() {
     let s = Sandbox::new();
     s.crypt_store();
     let drift = "---\ntitle: X\nkind: project\nstatus: wip\n---\n\nbody\n";
-    // git lists `a-b/x.md` before `a/x.md` ('-' sorts before '/'); brain's paths sort by their parts.
     for rel in ["projects/a-b/x.md", "projects/a/x.md", "projects/.drafts/x.md", "areas/.trash/y.md"] {
         s.write(rel, drift);
     }

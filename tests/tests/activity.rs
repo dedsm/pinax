@@ -1,6 +1,4 @@
-//! The activity clock (brain.py 6993–7168, 7605–7926, `cmd_activity` 11990–12016, `_stale_paths` 3791–3820).
-
-use pinax_spec::{Run, Sandbox};
+use pinax_spec::{ADOPTED_PAGES, Run, Sandbox};
 use serde_json::Value;
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -77,9 +75,6 @@ fn git_store() -> Sandbox {
 
 #[test]
 fn what_dates_a_page() {
-    // One history over git-crypt in which each page meets one rule, read once at the end: a rule that leaks into
-    // another page's date fails that page's assertion. Commit dates rise with the history except where a rule needs
-    // otherwise.
     let s = Sandbox::new().at(NOW);
     s.crypt_store();
     s.write("areas/a1.md", &page("areas/a1.md", "area", "active", "2026-09-01", ""));
@@ -127,11 +122,9 @@ fn what_dates_a_page() {
     append(&s, &format!("{P}lglink.md"), "see [[other]] for the contract\n");
     log_line(&s, "log.md", "2026-11-01", "made [[other]]");
     s.commit_on("2026-11-01", "store: 27 files");
-    // frontmatter stamps are no activity
     replace(&s, &format!("{P}stamps.md"), "verified: 2026-11-01", "verified: 2026-11-10");
     replace(&s, &format!("{P}stamps.md"), "owner: me", "owner: me\nnext: call them\ndue: 2027-01-01");
     s.commit_on("2026-11-10", "projects: 1 file");
-    // mechanical commits, by subject and by trailer, brain's and Pinax's, are no activity
     for (n, date, message) in [
         ("mech-bs", "2026-11-10", "brain sync: mechanical refresh (v19 → v20)"),
         ("mech-bt", "2026-11-11", "projects: 1 file\n\nBrain-Mechanical: true"),
@@ -141,15 +134,12 @@ fn what_dates_a_page() {
         append(&s, &format!("{P}{n}.md"), "mechanical line\n");
         s.commit_on(date, message);
     }
-    // the status line counts
     replace(&s, &format!("{P}status.md"), "status: active", "status: done\nfinished: 2026-11-15");
     s.commit_on("2026-11-15", "projects: 1 file");
     append(&s, &format!("{P}body.md"), "more notes\n");
     let body_sha = s.commit_on("2026-11-20", "projects: 1 file");
-    // a log-only commit counts on its author date, not the entry's own
     log_line(&s, "log.md", "2026-01-01", "called the vendor about [[lgonly]]");
     let lgonly_sha = s.commit_on("2026-11-20", "log");
-    // a log entry beside a frontmatter-only change is dropped; beside any body change, a reflow included, it counts
     replace(&s, &format!("{P}lgfm.md"), "verified: 2026-11-01", "verified: 2026-11-20");
     log_line(&s, "log.md", "2026-11-20", "weekly review: [[lgfm]]");
     append(&s, &format!("{P}lgbody.md"), "decided\n");
@@ -158,25 +148,20 @@ fn what_dates_a_page() {
     append(&s, &format!("{P}lgreflow.md"), "\n");
     log_line(&s, "log.md", "2026-11-20", "tidied [[lgreflow]] after the call");
     s.commit_on("2026-11-20", "projects: 3 files, log");
-    // a line in the log archive counts; labelled, heading and path links resolve
     log_line(&s, "log-archive/2026.md", "2026-11-21", "archived mention of [[lgarch]]");
     s.commit_on("2026-11-21", "log-archive: 1 file");
     for link in ["[[lglabel|the project]]", "[[lgheading#Notes]]", "[[projects/lgpath]]"] {
         log_line(&s, "log.md", "2026-11-22", &format!("about {link}"));
     }
     s.commit_on("2026-11-22", "log");
-    // a mechanical commit's log lines are no entries
     log_line(&s, "log-archive/2026.md", "2026-11-02", "an old entry about [[lgmech]]");
     s.commit_on("2026-11-25", "pinax rotate-log: 1 entries\n\nPinax-Mechanical: true");
-    // a move rewrites links elsewhere (a log line among them): no activity for the pages rewritten, but an entry
-    // beside a rewrite counts
     s.git(&["mv", &format!("{P}other.md"), &format!("{P}other2.md")]).ok();
     for rel in [format!("{P}linker.md"), format!("{P}lglink.md"), "log.md".to_owned()] {
         replace(&s, &rel, "[[other]]", "[[other2]]");
     }
     log_line(&s, "log.md", "2026-11-26", "called the vendor about [[lglink]], contract signed");
     let lglink_sha = s.commit_on("2026-11-26", "projects: 4 files, log");
-    // a merge commit is skipped, and the merged commits are read
     s.git(&["checkout", "-q", "-b", "side"]).ok();
     append(&s, &format!("{P}merged.md"), "side work\n");
     s.commit_on("2026-12-02", "projects: 1 file");
@@ -184,7 +169,6 @@ fn what_dates_a_page() {
     append(&s, &format!("{P}filler.md"), "main work\n");
     s.commit_on("2026-12-03", "projects: 1 file");
     s.git_on("2026-12-04", &["merge", "-q", "--no-ff", "-m", "projects: 1 file", "side"]).ok();
-    // the author date survives a rebase
     s.git(&["checkout", "-q", "-b", "side2"]).ok();
     append(&s, &format!("{P}rebased.md"), "side work\n");
     s.commit_on("2026-12-05", "projects: 1 file");
@@ -200,11 +184,8 @@ fn what_dates_a_page() {
     s.git(&["checkout", "-q", "main"]).ok();
     s.git(&["merge", "-q", "--ff-only", "side2"]).ok();
     assert_eq!(s.git(&["log", "-1", "--format=%as %cs"]).ok().stdout.trim(), "2026-12-05 2026-12-07");
-    // the area's grandchild is worked on
     append(&s, &format!("{P}c1.md"), "moving\n");
     s.commit_on("2026-12-08", "projects: 1 file");
-    // a rotation moves lines between log files: whatever the commit's message, moved lines are no entries, and a new
-    // line beside them is one; then the archive moves whole to another year's file
     rotate(&s, "log-archive/2026.md");
     log_line(&s, "log.md", "2026-12-08", "called about [[beside]]");
     s.commit_on("2026-12-08", "log-archive: 1 file, log");
@@ -212,7 +193,6 @@ fn what_dates_a_page() {
     s.write("log-archive/2025.md", &archive);
     std::fs::remove_file(s.store().join("log-archive/2026.md")).expect("removed");
     s.commit_on(TODAY, "log-archive: 2 files");
-    // uncommitted: a frontmatter-only change is no activity, a body change is today's
     replace(&s, &format!("{P}fmonly.md"), "verified: 2026-11-01", &format!("verified: {TODAY}"));
     append(&s, &format!("{P}draft.md"), "draft\n");
 
@@ -260,8 +240,6 @@ fn what_dates_a_page() {
     assert_eq!(pages[format!("{P}lglink.md")]["evidence"], format!("log entry in commit {}", &lglink_sha[..7]));
     assert_eq!(pages[format!("{P}draft.md")]["evidence"], "uncommitted change");
 
-    // An area is dated by its descendants and a goal stalls only with every live child; `--stale` stands in for
-    // every threshold, a blocked page's included.
     let stale = refs(&s, &["--stale", "5"]);
     for quiet in ["b1", "stamps", "lgfm", "mech-pt"] {
         assert!(stale.iter().any(|r| r == quiet), "{quiet} is quiet: {stale:?}");
@@ -278,7 +256,6 @@ fn activity_prints_each_page_s_date_and_its_evidence() {
     s.write("resources/notes.md", "# Notes\n\nno frontmatter here\n");
     s.commit_on("2026-11-20", "store: 4 files");
     let sha = s.git(&["rev-parse", "--short=7", "HEAD"]).ok().stdout.trim().to_owned();
-    // a page git does not track yet is dated by `created` alone
     project(&s, &format!("{P}new.md"), "2026-12-01");
     let json = s.pinax(&["activity", "--json"]).ok();
     assert_eq!(
@@ -319,7 +296,6 @@ fn without_git_the_clock_is_degraded_and_dates_by_created_alone() {
     let run = s.pinax(&["activity"]).ok();
     assert_eq!(run.said(), ["clock degraded: not a git repository"]);
     assert_eq!(run.stdout, "2026-10-01  projects/p1.md  (created)\n");
-    // q --stale names the degraded clock on stderr, and judges on `created`
     let run = s.pinax(&["q", "--stale", "30"]).ok();
     assert_eq!(
         run.said(),
@@ -340,7 +316,6 @@ fn a_repository_with_no_commit_dates_by_created() {
 
 #[test]
 fn a_shallow_clone_gives_the_clock_created_only_and_says_so() {
-    // A page worked on yesterday, created 69 days ago: quiet only to the shallow clone's `created`-only clock.
     let s = git_store();
     project(&s, &format!("{P}px.md"), "2026-10-01");
     s.commit_on("2026-10-01", "store: 3 files");
@@ -385,8 +360,6 @@ fn a_git_that_fails_degrades_the_clock() {
 
 #[test]
 fn reading_the_working_tree_never_writes_the_index() {
-    // A stat-dirty page (its content unchanged) is read and compared, never refreshed into the index: a concurrent
-    // `git add` must not meet an index.lock.
     let s = git_store();
     project(&s, &format!("{P}px.md"), "2026-10-01");
     s.commit_on("2026-11-01", "store: 3 files");
@@ -433,8 +406,6 @@ fn per_kind() -> Sandbox {
 #[test]
 fn q_stale_lists_live_work_quiet_past_the_flag() {
     let s = per_kind();
-    // a1 by its grandchild c1, g1 by its live child, g5 by its own activity; b1's block does not hide it from the
-    // flag; planned, idea and done work is no live work
     assert_eq!(refs(&s, &["--stale", "30"]), ["a2", "b1", "c2", "c4", "c5", "g2", "g4"]);
     assert_eq!(refs(&s, &["--stale", "30", "--all"]), ["a2", "b1", "c2", "c4", "c5", "dn", "g2", "g4", "id", "pl"]);
     assert_eq!(refs(&s, &["--stale", "30", "--kind", "goal"]), ["g2", "g4"]);
@@ -455,7 +426,6 @@ fn q_stale_s_flag_beats_quiet_days_and_activity_beats_the_stamps() {
     s.commit_on("2026-11-29", "projects: 1 file");
     append(&s, "projects/p2.md", "step\n");
     s.commit_on("2026-12-08", "projects: 1 file");
-    // p2's stamps say today: its activity says yesterday
     replace(&s, "projects/p2.md", "updated: 2026-09-01", &format!("updated: {TODAY}"));
     replace(&s, "projects/p2.md", "verified: 2026-09-01", &format!("verified: {TODAY}"));
     assert_eq!(refs(&s, &["--stale", "5"]), ["p1"]);
@@ -466,7 +436,6 @@ fn q_stale_s_flag_beats_quiet_days_and_activity_beats_the_stamps() {
 #[test]
 fn q_stale_takes_a_whole_number_of_days() {
     let s = git_store();
-    // the parser's own words: a refused value, never an unknown flag
     for (bad, said) in [
         ("-1", "must be 0 or more, got -1"),
         ("x", "expected a whole number of days, got 'x'"),
@@ -483,4 +452,14 @@ fn a_locked_store_refuses_activity() {
     s.locked_store();
     let run = s.pinax(&["activity"]).code(1);
     assert_eq!(run.said(), ["pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)"]);
+}
+
+#[test]
+fn ac119b_the_clock_passes_over_what_brain_s_syncs_committed_in_an_adopted_store() {
+    let s = Sandbox::new().at("2026-01-15");
+    s.adopted_store();
+    let doc = activity(&s);
+    for (slug, date) in ADOPTED_PAGES {
+        assert_eq!(doc["pages"][format!("projects/{slug}.md")]["date"], date, "{slug}: {}", doc["pages"]);
+    }
 }

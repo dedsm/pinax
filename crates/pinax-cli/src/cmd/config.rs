@@ -1,8 +1,3 @@
-//! `pinax config [--page P] [--check] [--json] [--defaults]` (brain.py's `cmd_config`); `--page` is `config_page`'s.
-//!
-//! Brain's table also lists rules compiled into the CLI (`log.max_lines`, `snooze.days`, …), and its JSON holds them
-//! under `builtin`; here the table has none and `builtin` is empty.
-
 use std::io::{self, Write};
 
 use pinax_config::resolved::Resolved;
@@ -118,7 +113,6 @@ impl Document<'_> {
     }
 }
 
-// brain's `_config_json_value`: a date as its ISO text, an unset one as null.
 pub(super) fn json_value(value: &Value) -> serde_json::Value {
     match value {
         Value::Int(n) => (*n).into(),
@@ -175,7 +169,6 @@ mod tests {
         let clock = StoppedClock(LocalDateTime::new(date, 9, 0, 0).expect("a time"));
         let repo = MemoryRepo::new(Checkout::NotARepository);
         let revisions = MemoryRevisions::without_head();
-        // Never run: `config` reads no staged tree.
         let git = Repo::new(Tool::find("git", "PINAX_GIT", None, None), PathBuf::from("/s"));
         let cx = Context {
             clock: &clock,
@@ -195,7 +188,6 @@ mod tests {
             keyring: &pinax_encryption::ports::MemoryKeyring::default(),
             home: None,
             config_home: None,
-            state_home: None,
             fixed_clock: true,
             attr_source_set: false,
             exe: Err("unknown"),

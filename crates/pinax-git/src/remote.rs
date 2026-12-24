@@ -1,6 +1,3 @@
-//! The store's branch and its `origin` (the Commits context's Remote; brain.py 12643–12714, `_post_commit_push`'s
-//! git runs, and 8495–8503, 9534–9572 the remote's state; D-019).
-
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
@@ -15,7 +12,6 @@ use crate::repo::Repo;
 const ORIGIN: &str = "origin";
 
 impl Repo {
-    /// The same repository, its fetches, pushes and rebases (and their abort) run with each of `vars` set.
     pub fn with_remote_env(mut self, vars: Vec<(OsString, OsString)>) -> Repo {
         self.remote_env = vars;
         self
@@ -76,12 +72,10 @@ impl Remote for Repo {
     }
 
     fn abort(&self) {
-        // Nothing to abort is no failure: the store is as it was committed either way.
         let _ = self.remote_run(["rebase", "--abort"]);
     }
 
     fn fetch(&self, branch: &str, limit: Duration) {
-        // A fetch that fails or times out leaves the state the last one left: nothing to report.
         if let Ok(command) = self.git.command(["fetch", "--quiet", ORIGIN, branch]) {
             let _ = self.remote_env.iter().fold(command, |c, (key, value)| c.env(key, value)).timeout(limit).run();
         }
@@ -96,9 +90,7 @@ impl Remote for Repo {
     }
 
     fn fetched(&self) -> Option<i64> {
-        // Found through git, not `.git/FETCH_HEAD` (brain's, which takes a linked worktree's remote for never fetched).
         let named = self.layout(None).ok()?.fetch_head.trim_end_matches('\r').to_owned();
-        // git names it from the store, where it runs (`-C`), unless the path is absolute.
         let path = self.git.store().join(Path::new(&named));
         let modified = std::fs::metadata(path).ok()?.modified().ok()?;
         let seconds = match modified.duration_since(UNIX_EPOCH) {

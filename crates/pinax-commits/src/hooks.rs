@@ -1,6 +1,3 @@
-//! The hook protocol (brain.py 12417–12557 and 12717–12729: `_hook_marker`, `_hook_shim`, `_shim_target`,
-//! `_hooks_problems`, `_install_hooks`, `cmd_hooks`, `HOOKS`, `cmd_hook`).
-
 use std::fmt;
 use std::path::Path;
 
@@ -8,30 +5,21 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::ports::{HookFile, HooksDir};
 
-/// The shims' version, in their marker.
 pub const VERSION: u32 = 1;
 
-/// A shim's mode: executable by everyone, written by its owner.
 pub const MODE: u32 = 0o755;
 
-/// The hooks Pinax installs, each a shim running `pinax hook <name>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hook {
-    /// Regenerates the generated files from the staged tree, then runs the commit gate.
     PreCommit,
-    /// G6 on the message git is about to record.
     CommitMsg,
-    /// P1 on what git is about to push.
     PrePush,
-    /// The push after a commit, then the activity warm.
     PostCommit,
 }
 
 impl Hook {
-    /// Every hook, in the order Pinax names them.
     pub const ALL: [Hook; 4] = [Hook::PreCommit, Hook::CommitMsg, Hook::PrePush, Hook::PostCommit];
 
-    /// git's name for it.
     pub fn name(self) -> &'static str {
         match self {
             Hook::PreCommit => "pre-commit",
@@ -41,7 +29,6 @@ impl Hook {
         }
     }
 
-    /// The hook `name` names: `pinax: unknown hook '<name>' (hooks: …)` when none does.
     pub fn parse(name: &str) -> Result<Hook, Refusal> {
         Hook::ALL
             .into_iter()
@@ -49,13 +36,10 @@ impl Hook {
             .ok_or_else(|| Refusal::new(RefusalCode::BadValue, format!("unknown hook '{name}' (hooks: {})", names())))
     }
 
-    /// The line that marks its shim: `# pinax-hook <name> v<VERSION>`.
     pub fn marker(self) -> String {
         format!("# pinax-hook {} v{VERSION}", self.name())
     }
 
-    /// Its shim: the marker, and the line that runs `program`'s `hook <name>` with git's arguments, `program` quoted
-    /// for a POSIX shell. The shim only names the binary, so a fix ships with it and nothing holds a copy.
     pub fn shim(self, program: &str) -> String {
         let program = shlex::try_quote(program).map_or_else(|_| program.to_owned(), |q| q.into_owned());
         format!("#!/bin/sh\n{}\nexec {program} hook {} \"$@\"\n", self.marker(), self.name())
@@ -68,17 +52,14 @@ impl fmt::Display for Hook {
     }
 }
 
-/// Every hook's name, `, `-joined.
 pub fn names() -> String {
     Hook::ALL.map(Hook::name).join(", ")
 }
 
-/// What is said once the hooks are installed in `location`: `installed <names> in <location>`.
 pub fn installed(location: &Path) -> String {
     format!("installed {} in {}", names(), location.display())
 }
 
-/// The words a shim runs before `hook` (the binary's own command), or none when it has no `exec … hook …` line.
 pub fn target(text: &str) -> Option<Vec<String>> {
     let line = text.lines().find_map(|l| l.strip_prefix("exec "))?;
     let words = shlex::split(line)?;
@@ -86,7 +67,6 @@ pub fn target(text: &str) -> Option<Vec<String>> {
     Some(words[..at].to_vec())
 }
 
-/// Why git would not run the store's hooks, in order; empty when it would. Nothing is repaired.
 pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
     let mut problems = Vec::new();
     for hook in Hook::ALL {
@@ -132,9 +112,6 @@ pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
     problems
 }
 
-/// Writes each hook's shim, running `program`, where its file differs, makes each executable, and pins the store's own
-/// `core.hooksPath` to the hooks directory (a global one would divert git elsewhere and silently drop the gate). A shim
-/// another tool wrote, brain's included, is replaced.
 pub fn install(dir: &dyn HooksDir, program: &str) -> Result<(), Refusal> {
     for hook in Hook::ALL {
         dir.write(hook.name(), &hook.shim(program), MODE).map_err(|why| {
@@ -148,32 +125,6 @@ pub fn install(dir: &dyn HooksDir, program: &str) -> Result<(), Refusal> {
         .map_err(|why| Refusal::new(RefusalCode::BadValue, format!("could not pin core.hooksPath:\n{}", why.trim())))
 }
 
-/// The hook files as they were before an `install`, for `put_back`.
-pub struct Before(Vec<(Hook, HookFile)>);
-
-/// The hook files `dir` holds now.
-pub fn before(dir: &dyn HooksDir) -> Before {
-    Before(Hook::ALL.into_iter().map(|hook| (hook, dir.read(hook.name()))).collect())
-}
-
-/// Writes back each hook file `before` read, with its mode; the hook that cannot be written, and why.
-pub fn put_back(dir: &dyn HooksDir, before: Before) -> Result<(), Refusal> {
-    // a hook that was no file, or no text, is left as the install wrote it: the port writes, never removes
-    for (hook, file) in before.0 {
-        if let HookFile::Present { executable, text: Some(text) } = file {
-            let mode = if executable { MODE } else { PLAIN };
-            dir.write(hook.name(), &text, mode).map_err(|why| {
-                Refusal::new(RefusalCode::BadValue, format!("cannot put back the {hook} hook: {why}"))
-            })?;
-        }
-    }
-    Ok(())
-}
-
-const PLAIN: u32 = 0o644;
-
-/// Refuses a commit when git would not run the store's hooks: the commit would skip its gate (brain's
-/// `_require_hooks`). The refusal names the remedy, then each problem on a line of its own.
 pub fn require(dir: &dyn HooksDir) -> Result<(), Refusal> {
     let problems = problems(dir);
     if problems.is_empty() {
@@ -185,7 +136,6 @@ pub fn require(dir: &dyn HooksDir) -> Result<(), Refusal> {
     ))
 }
 
-/// The first line `pinax hooks` says when the check fails, before each problem.
 pub const NOT_INSTALLED: &str = "pinax hooks: commit gate not installed — `pinax hooks --install`:";
 
 #[cfg(test)]
@@ -228,20 +178,6 @@ mod tests {
             *self.pinned.borrow_mut() = true;
             Ok(())
         }
-    }
-
-    #[test]
-    fn put_back_writes_each_hook_that_was_a_file_as_it_was() {
-        let dir = Dir::default();
-        dir.files.borrow_mut().insert("pre-commit".into(), (Some("brain's\n".into()), true));
-        dir.files.borrow_mut().insert("pre-push".into(), (Some("plain\n".into()), false));
-        let saved = before(&dir);
-        install(&dir, "pinax").expect("written");
-        put_back(&dir, saved).expect("put back");
-        let files = dir.files.borrow();
-        assert_eq!(files["pre-commit"], (Some("brain's\n".into()), true));
-        assert_eq!(files["pre-push"], (Some("plain\n".into()), false));
-        assert_eq!(files["commit-msg"].0, Some(Hook::CommitMsg.shim("pinax")), "no file before: the shim stays");
     }
 
     #[test]

@@ -1,13 +1,8 @@
-//! A meeting page's sections as `meet` reads and writes them (brain.py 5292–5331 `_heading_range`, `Topic`, the topic
-//! patterns and `TOPICS_COMMENT`; 5332–5367 `_topic_id` and `_topics_of`; 5565–5574 `_decisions_of`; 5641–5685
-//! `_topic_problem` and `_add_topic`).
-
 use std::sync::LazyLock;
 
 use pinax_links::blanking::texts;
 use regex::Regex;
 
-/// The comment a Topics section opens with.
 pub const TOPICS_COMMENT: [&str; 2] = [
     "<!-- Checkboxes: tick a topic once it has been talked through. `pinax meet` copies every still-open",
     "     topic of the series here, marked with an arrow. Drop one on purpose by striking it: - [ ] ~~text~~ -->",
@@ -20,41 +15,31 @@ static MARK: LazyLock<Regex> =
 
 static STRUCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^~~(.*)~~$").expect("a valid pattern"));
 
-/// One topic of a meeting page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Topic {
-    /// `<origin date>#<hash>`.
     pub id: String,
-    /// Its words as the page has them now.
     pub text: String,
     pub ticked: bool,
     pub struck: bool,
-    /// Whether it was carried from an earlier meeting.
     pub carried: bool,
-    /// Its line in the body, from 0.
     pub line: usize,
 }
 
-/// `text` trimmed, each run of whitespace one space (Python's `' '.join(text.split())`).
 pub fn collapsed(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The identity of a topic first raised on `date` saying `text`.
 pub fn topic_id(date: &str, text: &str) -> String {
     let digest = sha1_smol::Sha1::from(collapsed(text).as_bytes()).digest().to_string();
     format!("{date}#{}", &digest[..6])
 }
 
-/// `body` as the lints read it: generated regions and verbatim spans blanked, each line where it was.
 pub fn clean(body: &str) -> String {
     texts(body).lintable().to_owned()
 }
 
-/// The section `## <name>` of `clean`'s lines: its heading's line and the line its section ends before (the next `#`
-/// or `##` heading, or the end).
 pub fn heading_range(clean: &[&str], name: &str) -> Option<(usize, usize)> {
-    // Our own code: D-031, "heading matcher".
+    // D-031
     let heading = |line: &str| {
         line.strip_prefix("##").is_some_and(|rest| rest.starts_with(char::is_whitespace) && rest.trim() == name)
     };
@@ -68,7 +53,6 @@ fn is_section_break(line: &str) -> bool {
     (hashes == 1 || hashes == 2) && line[hashes..].starts_with(|c: char| c.is_whitespace())
 }
 
-/// The topics of a meeting on `date` whose body is `body`, in their order.
 pub fn topics_of(body: &str, date: &str) -> Vec<Topic> {
     let cleaned = clean(body);
     let raw: Vec<&str> = body.split('\n').collect();
@@ -105,7 +89,6 @@ pub fn topics_of(body: &str, date: &str) -> Vec<Topic> {
     out
 }
 
-/// The lines of the `## Decisions` section of `body` that say something, trimmed.
 pub fn decisions_of(body: &str) -> Vec<String> {
     let cleaned = clean(body);
     let raw: Vec<&str> = body.split('\n').collect();
@@ -114,8 +97,6 @@ pub fn decisions_of(body: &str) -> Vec<String> {
     (start + 1..end).filter(|&i| !clean[i].trim().is_empty()).map(|i| raw[i].trim().to_owned()).collect()
 }
 
-/// Why `topic` (collapsed) cannot be a topic line, or none when it can: nothing in it may read as the carry arrow, a
-/// struck topic or a comment.
 pub fn topic_problem(topic: &str) -> Option<&'static str> {
     if topic.is_empty() {
         return Some("the topic is empty");

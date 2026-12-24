@@ -12,7 +12,7 @@ the red tests and the reviewers (D-028). What each step does in full is in the l
 "Each step").
 
 A build session starts at the model and the effort its brief sets: `node .claude/skills/pinax/loop/loop.mjs start
-<epic> <story>` prints its command line (`SKIP_BRAIN_HOOK=1 claude --model … --effort … '/pinax:feat …'`), which the owner
+<epic> <story>` prints its command line (`SKIP_PINAX_HOOK=1 claude --model … --effort … '/pinax:feat …'`), which the owner
 runs.
 
 ## Current state
@@ -43,7 +43,7 @@ step needs: a loop step its summary, a test or a check its result and its failur
 `tmp/` and read the lines you need of it (its end, a failure), never the whole.
 
 1. **Brief**: `loop.mjs brief <epic> <story>`. Not ready: stop and say why. It prints the story: its criteria, its
-   departures from brain, the brain lines that define its behaviour, its done check, its risk and the models.
+   done check, its risk and the models.
 2. **Tests**: black-box tests in `tests/tests/` that prove each criterion, each named for it (`ac<n>_...`). Commit
    test paths alone: `git commit -m "test(<crate>): <what>" -m "<why>" -m "Story: <id>"`.
 3. **Red**: `loop.mjs red`. Not red: fix in a new tests-only commit and run it again.

@@ -1,5 +1,3 @@
-//! The limit groups (brain.py 8360–8381 `_limit_groups`, 8003 `LIMIT_GROUPS`).
-
 use pinax_config::resolved::Resolved;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::Page;
@@ -7,7 +5,6 @@ use strum::VariantArray;
 
 use crate::briefing::{Group, GroupKey};
 
-/// What the selectors read of a page: its kind, status, attention and owner, as written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Selected<'a> {
     pub kind: Option<&'a str>,
@@ -17,7 +14,6 @@ pub struct Selected<'a> {
 }
 
 impl<'a> Selected<'a> {
-    /// What the selectors read of `page`.
     pub fn of(page: &'a Page) -> Selected<'a> {
         Selected {
             kind: page.text("kind"),
@@ -28,8 +24,6 @@ impl<'a> Selected<'a> {
     }
 }
 
-/// Each group's pages among `pages` (the store's pages with frontmatter, as the selectors read them), by `config`'s
-/// `limits.<group>.*`.
 pub fn groups(pages: &[(RelPath, Selected<'_>)], config: &Resolved) -> Vec<Group> {
     GroupKey::VARIANTS
         .iter()
@@ -40,7 +34,6 @@ pub fn groups(pages: &[(RelPath, Selected<'_>)], config: &Resolved) -> Vec<Group
             let owner = config.value(&at("owner")).as_str().unwrap_or("any");
             let selects = |page: &Selected<'_>| {
                 let named = |names: &[String], value: Option<&str>| value.is_some_and(|v| names.iter().any(|n| n == v));
-                // An empty attention is no attention, `none`; an empty owner is `me`.
                 let attention = page.attention.filter(|a| !a.is_empty()).unwrap_or("none");
                 let mine = page.owner.filter(|o| !o.is_empty()).unwrap_or("me") == "me";
                 named(kinds, page.kind)

@@ -1,5 +1,3 @@
-//! `pinax links [--to P] [--strict] [--json]` (brain.py's `cmd_links`).
-
 use std::io::Write;
 
 use pinax_encryption::refusal::still_ciphertext;
@@ -17,7 +15,6 @@ use serde::Serialize;
 use super::{Context, Ran, Stop, json};
 use crate::args::LinksArgs;
 
-// Brain's shape, uncontracted.
 #[derive(Serialize)]
 struct Lint {
     errors: Vec<String>,

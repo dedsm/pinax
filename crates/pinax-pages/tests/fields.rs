@@ -1,5 +1,3 @@
-//! The field registry (brain's test_fast_fields `Registry` cases).
-
 use pinax_pages::fields::{FIELDS, FieldType, field, is_builtin, names, position};
 use pinax_pages::schema::{Kind, ShapeTag};
 

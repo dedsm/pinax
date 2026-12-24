@@ -1,6 +1,3 @@
-//! `pinax perf <review> [--write] [--json]`, `perf --list [--json]` and `perf --new [<person>]` (brain.py's
-//! `cmd_perf`).
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 

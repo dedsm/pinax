@@ -1,7 +1,3 @@
-//! Neutral ids (brain.py 5224–5245, `_taken_stems` and `_neutral_id`): `n-` and six characters of Crockford's base32
-//! in lower case, derived from the shape, the creation time and a counter, never random; nothing of the page's subject
-//! goes into it. The digest is the `sha2` crate's and the base32 `data-encoding`'s (D-003).
-
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -22,13 +18,10 @@ static CROCKFORD: LazyLock<Encoding> = LazyLock::new(|| {
     spec.encoding().expect("thirty-two distinct symbols")
 });
 
-/// Whether `stem` is a neutral id: `n-` and six characters of the alphabet (brain's `NEUTRAL_RE`).
 pub fn is_neutral(stem: &str) -> bool {
     stem.strip_prefix("n-").is_some_and(|id| id.len() == LENGTH && id.chars().all(|c| ALPHABET.contains(c)))
 }
 
-/// Every name a new id must avoid in the store whose files git sees are `listed`: each markdown file's stem, and each
-/// folder's name under a bucket (a series' meetings live in a folder named after it).
 pub fn taken(listed: &[RelPath]) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     for path in listed {
@@ -46,8 +39,6 @@ pub fn taken(listed: &[RelPath]) -> BTreeSet<String> {
     names
 }
 
-/// The neutral id of a page of `shape` (its tag: `series`, `perf-review`, `evidence`) created at `at`, the first that
-/// is none of `taken`.
 pub fn derive(shape: &str, at: LocalDateTime, taken: &BTreeSet<String>) -> String {
     (0u64..)
         .map(|n| {

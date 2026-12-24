@@ -1,6 +1,3 @@
-//! The contracts' published output: each `--json` document naming a contract is validated against its schema and held to
-//! its golden under `tests/fixtures/golden/` (brain's `tests/golden/`; `jsonschema`, D-003).
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::sync::OnceLock;
@@ -9,7 +6,7 @@ use serde_json::Value;
 
 use crate::fixture;
 
-fn schemas() -> &'static BTreeMap<String, Value> {
+pub fn schemas() -> &'static BTreeMap<String, Value> {
     static SCHEMAS: OnceLock<BTreeMap<String, Value>> = OnceLock::new();
     SCHEMAS.get_or_init(|| {
         let path = std::env::var_os("PINAX_SCHEMAS")
@@ -28,14 +25,11 @@ pub(crate) fn validate(doc: &Value) {
     assert!(errors.is_empty(), "the document is not a valid {id}:\n{}", errors.join("\n"));
 }
 
-/// The schema of contract `id` (`pinax.day/2`), as `pinax-schemas` printed it.
 #[track_caller]
 pub fn schema(id: &str) -> Value {
     schemas().get(id).cloned().unwrap_or_else(|| panic!("{id} is no contract pinax-schemas prints"))
 }
 
-// insta reads switches that make a mismatch pass or rewrite the golden from a config file at the workspace root and from
-// INSTA_* variables, neither of which is a path the gate lists: a golden judges only when none is set, so each is refused here.
 #[track_caller]
 fn insta_judges() {
     let root = crate::checkout();
@@ -59,7 +53,6 @@ fn insta_judges() {
     );
 }
 
-/// `actual` is the golden `name`, `tests/fixtures/golden/<name>.snap`; a document it holds is valid against its contract.
 #[track_caller]
 pub fn golden(name: &str, actual: &str) {
     insta_judges();
@@ -70,4 +63,11 @@ pub fn golden(name: &str, actual: &str) {
     settings.set_snapshot_path(fixture("golden"));
     settings.set_prepend_module_to_snapshot(false);
     settings.bind(|| insta::assert_snapshot!(name, actual));
+}
+
+pub fn dated_by_a_version_before_23(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| w.strip_prefix('v').and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n < 23))
+        .map(str::to_owned)
+        .collect()
 }

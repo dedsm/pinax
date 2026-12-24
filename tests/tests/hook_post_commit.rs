@@ -1,5 +1,3 @@
-//! The post-commit hook's push (brain.py 12593–12714 `_hook_post_commit`, `_post_commit_push`).
-
 use std::path::Path;
 
 use pinax_spec::{PAGE, Run, Sandbox, fm};
@@ -99,7 +97,6 @@ fn a_push_the_pre_push_gate_refuses_is_not_rebased() {
     commit_quietly(&s, "p6", "my own words");
     let remote = s.remote_head();
     let before = head(&s);
-    // Another session's uncommitted edit: a refusal taken for a moved remote would say the tree is not clean.
     s.write(PAGE, &format!("{}\nanother session's edit\n", fm("P", "project", "active", &[], "")));
     let run = s.hook(&["post-commit"], &[]).ok();
     let said = run.said();
@@ -119,7 +116,6 @@ fn a_moved_remote_is_rebased_over_with_a_clean_tree() {
     let theirs = fm("Theirs", "resource", "active", &[], "");
     s.push_from(&clone, "resources/theirs.md", &theirs, "resources: 1 file");
 
-    // Another session's uncommitted edit: the commit is left unpushed, the edit untouched.
     let edit = format!("{}\nanother session's edit\n", fm("P", "project", "active", &[], ""));
     s.write(PAGE, &edit);
     let run = commit_page(&s, "p1");

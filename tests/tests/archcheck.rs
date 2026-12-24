@@ -1,5 +1,3 @@
-//! tools/archcheck's rules A1-A5 and its generated files, on planted trees.
-
 use std::path::PathBuf;
 
 use pinax_spec::{Run, Sandbox, archcheck, checkout};
@@ -142,7 +140,6 @@ fn clippy_toml_is_generated_for_every_non_adapter_crate_and_the_tests_crate() {
     t.generate();
     for rel in GENERATED {
         assert!(t.exists(rel), "expected {rel} generated");
-        // Brain's "no sleeps in tests", and no sleep in domain code either: every generated file bans it.
         assert!(
             t.read(rel).contains("std::thread::sleep"),
             "expected {rel} to ban std::thread::sleep:\n{}",
@@ -230,9 +227,6 @@ fn parts(table: &serde_json::Value) -> Vec<(String, String)> {
 
 #[test]
 fn the_loops_table_names_every_part_of_the_published_language() {
-    // The parts the declaration may publish, whether a context publishes them or not, so a reader takes them from the
-    // table and keeps no copy: among them the environment variables and the output pinned outside the contracts (the
-    // version line, the encryption state, the --json shapes that are not contracts).
     let t = Tree::plant("passing");
     t.generate();
     let table = t.json(TABLE);
@@ -291,8 +285,6 @@ const PAGES_OWNS: &str = "owns = [\"page schema\"]";
 
 #[test]
 fn the_loops_table_gives_each_contexts_crate_and_its_ports() {
-    // Pages lists a port of its own and one the kernel defines; the kernel's comes from its `[[port]]` entry alone (D-010):
-    // the brief reads a context's crate root and the files declaring its ports from the table.
     let t = Tree::plant("passing");
     t.edit(DECLARATION, PAGES_OWNS, &format!("{PAGES_OWNS}\nports = [\"PageUniverse\", \"StoreFiles\"]"));
     t.append(DECLARATION, "[[port]]\nname = \"PageUniverse\"\ndefined_in = \"pages\"\nadapters = []\n");
@@ -314,7 +306,6 @@ fn the_loops_table_gives_each_contexts_crate_and_its_ports() {
 
 #[test]
 fn a_port_a_context_lists_that_no_entry_declares_is_refused() {
-    // A misspelt port name would otherwise reach the loop's table as a false fact.
     let t = Tree::plant("passing");
     t.edit(DECLARATION, PAGES_OWNS, &format!("{PAGES_OWNS}\nports = [\"StoreFile\"]"));
     t.track();
@@ -323,7 +314,6 @@ fn a_port_a_context_lists_that_no_entry_declares_is_refused() {
 
 #[test]
 fn a_port_defined_in_a_context_the_declaration_does_not_hold_is_refused() {
-    // A misspelt context would otherwise publish the port as defined outside every context.
     let t = Tree::plant("passing");
     t.edit(DECLARATION, "defined_in = \"kernel\"", "defined_in = \"kernal\"");
     t.track();
@@ -340,7 +330,6 @@ fn a_port_declared_twice_is_refused() {
 
 #[test]
 fn a_port_defined_outside_every_context_has_no_context_in_the_table() {
-    // A port the binary only reaches outside itself (a notifier) is listed with no context that defines it.
     let t = Tree::plant("passing");
     t.edit(DECLARATION, PAGES_OWNS, &format!("{PAGES_OWNS}\nports = [\"Notifier\"]"));
     t.append(DECLARATION, "[[port]]\nname = \"Notifier\"\ndefined_in = \"outside the binary\"\nadapters = []\n");
@@ -379,7 +368,6 @@ fn a_published_part_outside_its_contexts_paths_fails() {
 
 #[test]
 fn a_published_glob_across_contexts_fails() {
-    // A glob that reaches every crate's hook files is no one context's part.
     let t = Tree::plant("passing");
     t.edit(
         DECLARATION,
@@ -392,8 +380,6 @@ fn a_published_glob_across_contexts_fails() {
 
 #[test]
 fn a_published_glob_matching_another_contexts_file_fails() {
-    // The cli claims crates/x/** (which holds nothing), so crates/*/src/lib.rs reads as one of its paths; the files
-    // it matches are the kernel's, the pages' and the fs adapter's.
     let t = Tree::plant("passing");
     t.edit(DECLARATION, "paths = [\"crates/pinax-cli/**\"]", "paths = [\"crates/pinax-cli/**\", \"crates/x/**\"]");
     t.edit(
@@ -441,7 +427,6 @@ fn an_unknown_part_is_refused() {
 
 #[test]
 fn an_unknown_key_in_a_context_is_refused() {
-    // A misspelt key would otherwise be dropped unread: here the cli's published parts, under a name nothing reads.
     let t = Tree::plant("passing");
     t.edit(DECLARATION, "published = [\n  { part = \"commands\"", "publishes = [\n  { part = \"commands\"");
     t.track();
@@ -462,7 +447,6 @@ fn a_glossary_that_is_no_file_fails() {
 
 #[test]
 fn a_published_path_that_names_no_file_fails_once_its_crate_exists() {
-    // The cli's arguments move to another module and the declaration is not told: the glossary gap would go quiet.
     let t = Tree::plant("passing");
     t.generate();
     t.s.write("crates/pinax-cli/src/flags.rs", &t.read("crates/pinax-cli/src/args.rs"));
@@ -488,7 +472,6 @@ fn a_published_path_of_a_crateless_context_that_names_no_file_fails() {
 
 #[test]
 fn a_published_path_is_a_note_while_its_crate_is_not_written() {
-    // config declares a crate that does not exist yet: the path it publishes is a note, as an unused read is (D-004).
     let t = Tree::plant("passing");
     t.append(
         DECLARATION,
@@ -508,7 +491,6 @@ fn a_published_path_is_a_note_while_its_crate_is_not_written() {
 
 #[test]
 fn a_published_path_is_a_note_while_the_surface_module_it_names_is_not_written() {
-    // The kernel's surface declares a message module, not written yet: the path that publishes it is a note.
     let t = Tree::plant("passing");
     t.edit(
         DECLARATION,
@@ -559,9 +541,6 @@ fn the_bans_follow_the_declaration() {
 
 #[test]
 fn the_bans_leave_adapters_tooling_the_cli_and_the_tests_crate_their_own_io() {
-    // The passing tree's fs adapter reads files, its cli reads argv and the environment and returns an ExitCode,
-    // its tests crate makes directories, spawns the binary and reads the environment, and its tooling crates read
-    // files and spawn processes: clippy, with the generated files in place, finds nothing.
     let t = Tree::plant("passing");
     t.generate();
     let run = t.clippy(&["--workspace", "--all-targets"]);
@@ -590,7 +569,6 @@ fn io_outside_an_adapter_is_banned() {
 
 #[test]
 fn a_context_that_uses_the_file_system_may_reach_it_and_nothing_else() {
-    // The bans follow `uses`: declared to use the file system, pages may read files, and is still banned the rest.
     let t = Tree::plant("io-outside-an-adapter");
     t.edit(DECLARATION, PAGES_READS_AND_USES, &PAGES_READS_AND_USES.replace("uses = []", "uses = [\"file system\"]"));
     t.generate();
@@ -618,7 +596,6 @@ fn code_outside_every_context_fails() {
 
 #[test]
 fn a_path_in_two_contexts_fails() {
-    // README.md is the docs context's; the tooling context claims it too.
     let t = Tree::plant("passing");
     t.generate();
     t.edit(DECLARATION, "paths = [\"Cargo.toml\", ", "paths = [\"README.md\", \"Cargo.toml\", ");
@@ -629,7 +606,6 @@ fn a_path_in_two_contexts_fails() {
 const DECISIONS: &str = "docs/design/decisions";
 
 impl Tree {
-    // The tree committed, its commit made the base (`origin/main`) a branch's records are held against.
     fn based(&self) {
         self.track();
         self.s.git(&["commit", "-q", "-m", "base"]).ok();
@@ -643,9 +619,7 @@ fn a_decision_record_whose_number_the_base_holds_in_another_file_fails() {
     t.generate();
     t.s.write(&format!("{DECISIONS}/d-001-the-first.md"), "# D-001: the first\n");
     t.based();
-    // The base checked against itself finds nothing.
     passes(t.check());
-    // A branch takes the number the base already holds, in a record of its own.
     t.s.write(&format!("{DECISIONS}/d-001-another-lane.md"), "# D-001: another lane\n");
     t.track();
     crosses(
@@ -670,7 +644,6 @@ fn two_decision_records_of_the_tree_with_one_number_fail() {
 
 #[test]
 fn with_no_base_to_read_the_numbers_are_a_note() {
-    // A clone with no origin/main (CI's shallow checkout of a pull request): nothing to compare, nothing failed.
     let t = Tree::plant("passing");
     t.generate();
     t.s.write(&format!("{DECISIONS}/d-003-alone.md"), "# D-003: alone\n");
@@ -682,7 +655,6 @@ fn with_no_base_to_read_the_numbers_are_a_note() {
 
 #[test]
 fn an_undeclared_read_fails() {
-    // The fs adapter depends on pinax-pages, which its reads do not name; every declared crate exists.
     let t = Tree::plant("undeclared-read");
     t.generate();
     crosses(t.check(), "A2", &["fs", "pages"]);
@@ -690,7 +662,6 @@ fn an_undeclared_read_fails() {
 
 #[test]
 fn an_undeclared_read_fails_while_building_too() {
-    // With a declared crate missing, A2 still refuses a dependency the reads do not name ("nothing more").
     let t = Tree::plant("undeclared-read");
     t.append(DECLARATION, CRATELESS_CONTEXT);
     t.generate();
@@ -698,30 +669,38 @@ fn an_undeclared_read_fails_while_building_too() {
 }
 
 #[test]
-fn an_unused_read_while_building_passes_with_a_note() {
-    // pages reads config, whose crate does not exist yet: a note, not a failure.
-    let t = Tree::plant("unused-read-while-building");
-    assert!(!t.exists("crates/pinax-config"), "the fixture's config crate must be missing");
+fn ac119e_an_unused_read_is_refused_while_a_declared_crate_is_missing_too() {
+    let t = Tree::plant("unused-read");
+    std::fs::remove_dir_all(t.root().join("crates/pinax-config")).expect("setting up the test: the config crate gone");
+    t.edit("crates/pinax-cli/Cargo.toml", "pinax-config = { path = \"../pinax-config\" }\n", "");
+    t.track();
     t.generate();
-    let run = passes(t.check());
-    let text = said(&run);
-    assert!(text.to_lowercase().contains("note"), "expected a note for the unused read:\n{text}");
-    assert!(text.contains("pages") && text.contains("config"), "expected the note to name pages and config:\n{text}");
+    let run = t.check();
+    assert!(!said(&run).lines().any(|l| l.contains("note") && l.contains("reads")), "never a note:\n{}", said(&run));
+    crosses(run, "A2", &["pages", "config"]);
 }
 
 #[test]
-fn an_unused_read_with_every_crate_present_but_no_parity_declared_passes_with_a_note() {
-    // Every declared crate exists, but the project does not declare parity: the read is still a note (D-025).
-    let t = Tree::plant("unused-read-at-parity");
-    t.edit(DECLARATION, "parity = true\n", "");
+fn ac119e_no_key_of_the_declaration_makes_an_unused_read_a_note() {
+    let t = Tree::plant("unused-read");
+    t.edit(DECLARATION, "[project]\n", "[project]\nparity = false\n");
     t.generate();
-    let run = passes(t.check());
-    assert!(said(&run).contains("A2 pages"), "expected the note to name pages:\n{}", said(&run));
+    let run = t.check();
+    assert_eq!(run.code, 1, "{}", said(&run));
+    assert!(!said(&run).lines().any(|l| l.contains("note") && l.contains("reads")), "never a note:\n{}", said(&run));
 }
 
 #[test]
-fn an_unused_read_at_parity_fails() {
-    let t = Tree::plant("unused-read-at-parity");
+fn ac119e_the_checkout_s_declaration_says_neither_parity_nor_what_it_adopts() {
+    let text = std::fs::read_to_string(checkout().join(DECLARATION)).expect("the declaration reads");
+    for key in ["parity", "adopts"] {
+        assert!(!text.lines().any(|l| l.split('=').next().is_some_and(|k| k.trim() == key)), "{key} is declared");
+    }
+}
+
+#[test]
+fn ac119e_an_unused_read_is_refused() {
+    let t = Tree::plant("unused-read");
     assert!(t.exists("crates/pinax-config/Cargo.toml"), "the fixture's config crate must be present");
     t.generate();
     crosses(t.check(), "A2", &["pages", "config"]);
@@ -729,8 +708,6 @@ fn an_unused_read_at_parity_fails() {
 
 #[test]
 fn an_import_past_the_public_surface_fails() {
-    // pages imports pinax_kernel::relpath (a kernel surface module its reads do not name, inside a grouped use), and
-    // the cli imports pinax_pages::internal (public to Rust, but not in pages' surface).
     let t = Tree::plant("past-the-public-surface");
     t.generate();
     crosses(t.check(), "A3", &["relpath", "internal"]);
@@ -738,7 +715,6 @@ fn an_import_past_the_public_surface_fails() {
 
 #[test]
 fn a_domain_crate_on_an_adapter_fails() {
-    // pages declares the read of fs and depends on it: A2 holds, A4 does not.
     let t = Tree::plant("domain-depends-on-adapter");
     t.generate();
     crosses(t.check(), "A4", &["pages", "fs"]);
@@ -746,8 +722,6 @@ fn a_domain_crate_on_an_adapter_fails() {
 
 #[test]
 fn the_checkouts_table_names_each_contexts_published_parts() {
-    // The parts the build loop's glossary gap reads, each from the context that owns it including the
-    // machine's local.toml.
     let root = checkout();
     let text = std::fs::read_to_string(root.join(TABLE)).unwrap_or_else(|e| panic!("expected {TABLE} generated: {e}"));
     let table: serde_json::Value =
@@ -766,7 +740,6 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     has("views", "contracts", "crates/pinax-views/**");
     has("commits", "hook-protocol", "crates/pinax-commits/**");
     has("clock", "test-seam", "crates/pinax-clock/src/fixed.rs");
-    // Each context's crate and its ports: the gate lists History, which the activity context defines.
     assert_eq!(context(&table, "kernel")["crate"], "crates/pinax-kernel");
     assert!(
         ports(context(&table, "kernel")).contains(&port("Clock", "kernel")),
@@ -774,17 +747,11 @@ fn the_checkouts_table_names_each_contexts_published_parts() {
     );
     assert!(ports(context(&table, "gate")).contains(&port("History", "activity")), "a port defined in another context");
     assert!(ports(context(&table, "pages")).contains(&port("PageUniverse", "pages")));
-    // The contexts whose crates are still to come own store files the glossary pins too: the
-    // frontmatter grammar, buckets and .gitkeep text, the pinax markers and generated files, raw/inbox and log.md,
-    // workspaces.md, meetings.md.
     has("pages", "files", "crates/pinax-pages/src/frontmatter.rs");
     has("links", "files", "crates/pinax-links/src/region.rs");
     has("capture", "files", "crates/pinax-capture/src/log.rs");
     has("workspaces", "files", "crates/pinax-workspaces/src/file.rs");
     has("meetings", "files", "crates/pinax-meetings/src/generated.rs");
-    // Every other fact the glossary pins, from the context that owns it, an adapter's included: the commit
-    // message language and the gate's mark, the check's exit status, the activity, notify and unlock state files, the
-    // --json shapes that are not contracts, the version line, and the environment variables.
     has("kernel", "messages", "crates/pinax-kernel/src/message.rs");
     has("gate", "messages", "crates/pinax-gate/src/push.rs");
     has("gate", "exit-statuses", "crates/pinax-gate/src/verdict.rs");
@@ -842,13 +809,11 @@ fn the_checkouts_generated_files_ban_what_the_story_names() {
             "SystemTime::now",
             "Instant::now",
             "std::thread::sleep",
-            // The workspace's date library's now() functions: the third-party real clock.
             "jiff::Timestamp::now",
             "jiff::Zoned::now",
         ],
     );
 
-    // The cli uses no file system: the guard's store_key reaches it through the fs adapter, and canonicalize is banned.
     let cli = read("crates/pinax-cli/clippy.toml");
     has(
         "crates/pinax-cli/clippy.toml",

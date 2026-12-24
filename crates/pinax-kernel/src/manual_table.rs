@@ -1,28 +1,19 @@
-//! The manual's generated tables: a context contributes each as a `ManualTable` (AGENTS.md rule 4).
-
-/// A table of the manual: its header and its rows, each a cell per column, in markdown already (code spans and all).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
-    /// The column headings.
     pub header: Vec<String>,
-    /// The rows, each as many cells as the header.
     pub rows: Vec<Vec<String>>,
 }
 
 impl Table {
-    /// A table with the headings `header` and no rows yet.
     pub fn new(header: &[&str]) -> Table {
         Table { header: header.iter().map(|&h| h.to_owned()).collect(), rows: Vec::new() }
     }
 
-    /// The same table with one more row.
     pub fn row(mut self, cells: Vec<String>) -> Table {
         self.rows.push(cells);
         self
     }
 
-    /// The table in markdown: the header, the rule under it, then a line per row, each ending in a newline. A `|`
-    /// in a cell is escaped, so it never splits it.
     pub fn markdown(&self) -> String {
         let line = |cells: &[String]| {
             let cells: Vec<String> = cells.iter().map(|c| c.replace('|', "\\|")).collect();
@@ -37,12 +28,9 @@ impl Table {
     }
 }
 
-/// A table a context contributes to the manual, under the name its template marks it by.
 pub trait ManualTable {
-    /// The name the manual's templates mark its place by (`<!-- pinax:table <name> -->`).
     fn name(&self) -> &'static str;
 
-    /// The table, from the declaration it lists.
     fn table(&self) -> Table;
 }
 

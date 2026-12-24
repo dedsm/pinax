@@ -1,6 +1,3 @@
-//! The clock's own rename pairing (brain.py 7169–7207 `_pair_renames`): git's history is read without its rename
-//! detection, so a commit that moves a page deletes one path and adds another.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::difflib::ratio_of;
@@ -9,10 +6,9 @@ use pinax_kernel::relpath::RelPath;
 use crate::ports::BlobId;
 use crate::substance::decode;
 
-// git's default similarity.
 const SIMILAR: f32 = 0.5;
 
-// Equal blob ids first, then by the ratio of their lines (at least one half), greedily from the highest, ties by path.
+// D-031
 pub(crate) fn pair(
     dels: &[(RelPath, BlobId)],
     adds: &[(RelPath, BlobId)],
@@ -49,7 +45,6 @@ pub(crate) fn pair(
     for (dpath, did) in &rest_d {
         for (apath, aid) in &rest_a {
             let (a, b) = (&lines[did], &lines[aid]);
-            // An upper bound of the ratio, from the lengths alone (difflib's `real_quick_ratio`).
             let bound = 2.0 * a.len().min(b.len()) as f32 / (a.len() + b.len()) as f32;
             if bound < SIMILAR {
                 continue;
@@ -94,8 +89,7 @@ mod tests {
     }
 
     #[test]
-    fn deletions_and_additions_pair_as_brain_pairs_them() {
-        // test_fast_activity's `test_rename_pairing`: (name, deleted, added, texts, pairs).
+    fn deletions_and_additions_pair_by_equal_blobs_then_by_likeness() {
         type Case = (&'static str, Vec<(&'static str, char)>, Vec<(&'static str, char)>, Vec<(char, Vec<u8>)>);
         let cases: Vec<(Case, Vec<(&str, &str)>)> = vec![
             (

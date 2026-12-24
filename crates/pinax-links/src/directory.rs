@@ -1,6 +1,3 @@
-//! The directories, mocs/people.md and mocs/orgs.md (brain.py 3615–3731: `DIRECTORIES`, `PEOPLE_COL_RE`,
-//! `_table_cells`, `_directory_render`).
-
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -15,11 +12,9 @@ const PEOPLE: RelPath = RelPath::from_static("mocs/people.md");
 
 const ORGS: RelPath = RelPath::from_static("mocs/orgs.md");
 
-/// The directories, each with the tag its rows' pages carry.
 pub static DIRECTORIES: [Directory; 2] =
     [Directory { path: PEOPLE, tag: ShapeTag::Person }, Directory { path: ORGS, tag: ShapeTag::Org }];
 
-// Counting these would put one projection into another: each directory links its entries' pages.
 pub(crate) const NOT_APPEARANCES: [RelPath; 3] = [PEOPLE, ORGS, MEETINGS];
 
 static COLUMN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)where\s+they\s+appear").expect("a valid pattern"));
@@ -28,7 +23,6 @@ static SEPARATOR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\s|:-]+$").e
 
 static WIKILINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[[^\]\n]*\]\]").expect("a valid pattern"));
 
-/// A directory MOC, and the tag its rows' pages carry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Directory {
     pub path: RelPath,

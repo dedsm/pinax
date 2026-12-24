@@ -1,5 +1,3 @@
-//! `pinax hooks [--install|--check]` (brain.py's `cmd_hooks`, 12541–12557).
-
 use std::io::Write;
 
 use pinax_commits::hooks::{NOT_INSTALLED, install, problems};
@@ -35,7 +33,6 @@ fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<
     Ok(())
 }
 
-// brain's `_install_hooks`: what `hooks --install` does, and an unlock does first, silently.
 pub fn install_hooks(cx: &Context<'_>) -> Result<(), Refusal> {
     let exe = cx.exe.map_err(|why| {
         Refusal::new(

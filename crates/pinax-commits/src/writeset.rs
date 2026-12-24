@@ -1,6 +1,3 @@
-//! The write set of a commit (brain.py 12083–12180: `_generated_files`, `_classify_path`, `_stageable`, `_git_add`,
-//! `_stage_text`, `_covered`).
-
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles, is_ciphertext};
@@ -8,21 +5,14 @@ use pinax_links::generated::{GeneratedFile, INDEX};
 
 use crate::ports::{Index, IndexError};
 
-/// The files the staged reindex regenerates from the staged tree, which may be staged without anyone having asked:
-/// index.md and the file of each provider the composition root wires (`providers`).
 pub fn generated_files(providers: &[&dyn GeneratedFile]) -> Vec<RelPath> {
     std::iter::once(INDEX.clone()).chain(providers.iter().map(|p| p.path())).collect()
 }
-/// Where a path is: what staging it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Found {
-    // In the working tree: `add -A` stages its content, or the deletion of what is gone under it.
     Tree,
-    // In the index alone, gone from the working tree: `add -A` stages its deletion.
     Index,
-    // In HEAD alone: already a staged deletion, nothing to add.
     Head,
-    // Nowhere: a typo.
     Nowhere,
 }
 
@@ -39,8 +29,6 @@ fn find(path: &RelPath, files: &dyn StoreFiles, index: &dyn Index) -> Result<Fou
     Ok(Found::Nowhere)
 }
 
-// Every path is classified first: one that is nowhere refuses the commit before anything is staged (a typo must not
-// become a half-staged commit).
 fn stageable(paths: &[RelPath], files: &dyn StoreFiles, index: &dyn Index) -> Result<Vec<RelPath>, Refusal> {
     let mut todo = Vec::new();
     let mut unknown = Vec::new();
@@ -90,9 +78,6 @@ fn add(paths: &[RelPath], index: &dyn Index) -> Result<(), Refusal> {
         .map_err(|e| Refusal::new(RefusalCode::BadValue, format!("staging failed:\n{}", e.to_string().trim())))
 }
 
-/// The write set of a commit: the paths it owns, found in the working tree, the index or HEAD, with no staged path it
-/// does not own, and the log entry's blob, checked, when it has one. Only `WriteSet::claim` builds one, and only it
-/// stages paths.
 #[derive(Debug)]
 pub struct WriteSet {
     todo: Vec<RelPath>,
@@ -100,8 +85,6 @@ pub struct WriteSet {
 }
 
 impl WriteSet {
-    /// Claims `paths` (sorted, each once) for a commit: every one classified before anything is staged, and refused
-    /// while a path it does not own is staged (neither among `paths`, under one of them, nor one of `generated`).
     pub fn claim(
         paths: &[RelPath],
         generated: &[RelPath],
@@ -117,28 +100,22 @@ impl WriteSet {
         Ok(WriteSet { todo, log: None })
     }
 
-    /// The same write set, with the log entry's blob.
     pub fn with_log(self, log: CheckedBlob) -> WriteSet {
         WriteSet { log: Some(log), ..self }
     }
 
-    /// Stages it: the paths, then the log's blob.
     pub fn stage(&self, index: &dyn Index) -> Result<(), Refusal> {
         add(&self.todo, index)?;
         self.log.as_ref().map_or(Ok(()), |blob| place(blob, index))
     }
 }
 
-/// A blob written through the clean filter its path takes, known to be ciphertext where it must be. Only
-/// `checked_blob` builds one, and only it is placed in the index.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedBlob {
     path: RelPath,
     id: String,
 }
 
-/// A blob of `text` for `path`, written through the filter `path` takes, and refused when it must be encrypted
-/// (`encrypted`) and did not come out as ciphertext.
 pub fn checked_blob(path: &RelPath, text: &str, encrypted: bool, index: &dyn Index) -> Result<CheckedBlob, Refusal> {
     let blob = index
         .hash(path, text)
@@ -161,8 +138,6 @@ fn place(blob: &CheckedBlob, index: &dyn Index) -> Result<(), Refusal> {
         .map_err(|e| Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be staged ({e})")))
 }
 
-/// Stages `text` at `path` without touching its working file, never as plaintext when `encrypted` (brain's
-/// `_stage_text`).
 pub fn stage_text(path: &RelPath, text: &str, encrypted: bool, index: &dyn Index) -> Result<(), Refusal> {
     place(&checked_blob(path, text, encrypted, index)?, index)
 }
@@ -207,7 +182,6 @@ mod tests {
 
     #[test]
     fn a_path_in_head_alone_is_already_a_deletion() {
-        // `git rm`: gone from the working tree and the index.
         let index = MemoryIndex::new(&[("old.md", "o")], MemoryStore::new());
         index.add(&[path("old.md")]).expect("staged");
         assert_eq!(stageable(&[path("old.md")], &MemoryStore::new(), &index), Ok(Vec::new()));

@@ -1,5 +1,3 @@
-//! `pinax init` (brain.py `cmd_init`, 12808–12880; test_slow_hooks' Init and test_slow_encryption's InitWithGpg).
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -71,7 +69,6 @@ fn init_makes_an_unlocked_store_on_main_with_its_hooks_and_nothing_committed() {
     }
     assert!(dest.join(".agents/rules/encryption.md").is_file());
     assert!(!dest.join("examples").exists());
-    assert!(!dest.join("brain.toml").exists());
     assert!(dest.join(".git/git-crypt/keys/default").is_file());
     let gc = git_crypt();
     for (key, verb) in [
@@ -108,7 +105,6 @@ fn init_makes_the_store_store_names_and_the_first_commit_names_it() {
 #[test]
 fn a_relative_directory_is_made_from_the_working_directory_and_printed_as_a_shell_reads_it() {
     let s = Sandbox::new();
-    // The process knows the root with every link resolved (the link it is, and on macOS /var's to /private/var).
     let dest = fs::canonicalize(s.root()).expect("the root resolved").join("my store");
     let run = s.pinax(&["init", "my store", "--no-gpg"]).ok();
     let quoted = format!("'{}'", dest.display());
@@ -169,7 +165,6 @@ fn without_a_key_init_refuses_and_makes_nothing() {
 #[test]
 fn a_key_git_crypt_refuses_is_its_failure_and_the_store_is_rolled_back() {
     let s = Sandbox::new();
-    // git-crypt runs the sandbox's gpg: the sandbox stops what it starts.
     s.gpg(&["--list-keys"]);
     let run = s.initialised_store_with(&["--gpg-key", "NOSUCHKEY0000"]).code(1);
     assert!(run.stderr.contains("pinax: git-crypt add-gpg-user failed: "), "{}", run.stderr);
@@ -208,7 +203,6 @@ fn init_refuses_a_place_that_is_taken() {
     let run = s.pinax(&["init", path(&link), "--no-gpg"]).code(1);
     assert_eq!(run.stderr.lines().last(), Some(format!("pinax: {} {NOT_EMPTY}", link.display()).as_str()));
     assert!(fs::symlink_metadata(&link).is_ok(), "the link was removed");
-    // Nor a link to an empty directory: init would fill the directory it names, and empty it on its way out.
     let target = s.root().join("target");
     fs::create_dir(&target).expect("a directory");
     let linked = s.root().join("linked");
@@ -221,7 +215,6 @@ fn init_refuses_a_place_that_is_taken() {
 #[test]
 fn a_failure_after_the_store_is_made_removes_it() {
     let s = Sandbox::new();
-    // A git-crypt that runs but fails: git's repository is made before it runs.
     let failing = s.root().join("failing-git-crypt");
     fs::write(&failing, "#!/bin/sh\necho 'simulated failure' >&2\nexit 1\n").expect("a program");
     fs::set_permissions(&failing, fs::Permissions::from_mode(0o755)).expect("its mode");

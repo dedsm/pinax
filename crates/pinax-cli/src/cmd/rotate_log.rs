@@ -1,5 +1,3 @@
-//! `pinax rotate-log [--threshold --keep --force]` (brain.py's `cmd_rotate_log`): commits nothing.
-
 use std::io::Write;
 
 use pinax_capture::rotate::{Limits, Rotation, Unread, rotate};

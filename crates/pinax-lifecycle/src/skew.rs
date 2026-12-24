@@ -1,36 +1,23 @@
-//! The store version's verdicts on a commit (brain.py 3393–3418: `_visible_store_version`, `_stamp_drop_error`,
-//! `_skew_error`).
-
 use std::fmt;
 
 use crate::version::{CLI_VERSION, STAMP, Stamp};
 
-/// The three copies of the stamp a commit is judged by, each the number it reads as: none when there is no copy, it
-/// cannot be read, or it is no number.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Stamps {
-    /// HEAD's.
     pub head: Option<Stamp>,
-    /// The index's: what the commit records.
     pub staged: Option<Stamp>,
-    /// The working tree's.
     pub working: Option<Stamp>,
 }
 
 impl Stamps {
-    /// The store's version as the guard judges it: the highest of the three, so deleting or garbling one copy in the same
-    /// commit hides nothing.
     pub fn visible(&self) -> Option<&Stamp> {
         [&self.head, &self.staged, &self.working].into_iter().flatten().max()
     }
 }
 
-/// Why a commit is refused for the store's version.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Skew {
-    /// The store is stamped newer than this CLI, which fails closed: it does not know the store's rules.
     Newer(Stamp),
-    /// The commit would drop the stamp HEAD has; `store` is the store's path as the remedy names it.
     DropsStamp { head: Stamp, store: String },
 }
 
@@ -49,8 +36,6 @@ impl fmt::Display for Skew {
     }
 }
 
-/// The verdicts on a commit whose stamps are `stamps`, in the store at `store` (its path as a remedy names it): a
-/// store newer than the CLI, then a dropped stamp; none for a commit the store's version allows.
 pub fn verdicts(stamps: &Stamps, store: &str) -> Vec<Skew> {
     let mut found = Vec::new();
     if let Some(v) = stamps.visible().filter(|v| **v > Stamp::of(CLI_VERSION)) {

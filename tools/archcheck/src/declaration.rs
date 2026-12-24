@@ -1,7 +1,3 @@
-//! The architecture declaration (`docs/design/architecture/architecture.toml`), parsed into types once. Keys archcheck
-//! does not judge are left to their readers; a context's keys are all known here, so a misspelt one is refused rather
-//! than dropped unread.
-
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -11,8 +7,6 @@ pub const PATH: &str = "docs/design/architecture/architecture.toml";
 
 const READS_ALL: &str = "all contexts and adapters";
 
-// The context that holds the black-box tests: its crate gets a generated clippy.toml, as the other crate-less
-// contexts' (tooling, docs) do not.
 pub const ACCEPTANCE: &str = "acceptance";
 
 #[derive(Debug, Deserialize)]
@@ -30,16 +24,11 @@ pub struct Port {
     pub defined_in: String,
 }
 
-// The values of a port's `defined_in` that name no context: a port the binary reaches outside itself, and one no code
-// defines yet.
 const DEFINED_OUTSIDE: [&str; 2] = ["outside the binary", "none"];
 
 #[derive(Debug, Deserialize)]
 pub struct Project {
     pub glossary: String,
-    // Whether the code has reached parity: then A2 is equality, before it only "nothing more" (D-004, D-025).
-    #[serde(default)]
-    pub parity: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -59,7 +48,6 @@ pub struct Context {
     #[serde(default)]
     pub uses: Vec<String>,
     pub pattern: String,
-    // The keys archcheck reads nowhere, known so that `deny_unknown_fields` refuses only a key no reader knows.
     #[serde(default, rename = "owns")]
     _owns: Vec<String>,
     #[serde(default, rename = "implements")]
@@ -162,8 +150,6 @@ impl Declaration {
                 }
             }
         }
-        // A port is declared once, and a context lists only declared ones: the loop's table says where each is
-        // defined, and a misspelt name must not become a false fact there.
         let mut names = BTreeSet::new();
         for p in &declaration.ports {
             if !names.insert(p.name.as_str()) {

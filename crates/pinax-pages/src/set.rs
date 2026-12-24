@@ -1,6 +1,3 @@
-//! `pinax set PAGE FIELD VALUE` and `pinax unset PAGE FIELD` (brain.py 4365–4419 and 4468–4631: `SETTABLE`,
-//! `_coerce_field`, `_store_findings`, `_plan_set`, `_plan_unset`).
-
 use pinax_kernel::date::Date;
 use pinax_kernel::finding::Finding;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -18,18 +15,12 @@ use crate::resolve::ref_target;
 use crate::schema::{Attention, Kind, Status};
 use crate::validate::{self, REQUIRED, refers_to, validate_page};
 
-/// What only the Links context can say about a page a writer is about to save: the writer asks, the caller answers.
 pub trait StoreLinks {
-    /// The error on the page at `path` when `target`, a reference it holds, names no single file of the store (a
-    /// broken or an ambiguous link).
     fn unresolved(&self, path: &RelPath, target: &str) -> Option<Finding>;
 
-    /// An error for each loop of `parent` among `pages` (the store's pages with frontmatter) through the page at
-    /// `path`.
     fn cycles_through(&self, pages: &[(RelPath, Page)], path: &RelPath) -> Vec<Finding>;
 }
 
-/// Why a writer of one page writes nothing: a refusal with its code, or a file it had to read and could not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditError {
     Refused(Refusal),
@@ -52,8 +43,6 @@ pub(crate) fn bad(why: impl Into<String>) -> EditError {
     EditError::Refused(Refusal::new(RefusalCode::BadValue, why))
 }
 
-/// The page at `path`, read from the store's files: Unreadable when it cannot be read as text, NoFrontmatter when it
-/// has none.
 pub fn read(files: &dyn StoreFiles, path: &RelPath) -> Result<Page, EditError> {
     let text =
         files.read_text(path).map_err(|error| EditError::Unreadable(Unreadable { path: path.clone(), error }))?;
@@ -84,7 +73,6 @@ fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
 
-/// What `set` is asked to write: a settable field and a value that is not blank, as given.
 #[derive(Clone, Debug)]
 pub struct Setting {
     field: &'static Field,
@@ -92,8 +80,6 @@ pub struct Setting {
 }
 
 impl Setting {
-    /// `field` set to `value` on the page `named` names (named only for the remedy of an empty value): FieldNotSettable
-    /// unless the registry marks the field settable, BadValue when the value is blank.
     pub fn parse(named: &str, field_name: &str, value: &str) -> Result<Setting, Refusal> {
         let Some(field) = field(field_name).filter(|f| f.settable) else {
             let mut settable: Vec<String> = FIELDS.iter().filter(|f| f.settable).map(|f| f.name.to_owned()).collect();
@@ -102,7 +88,6 @@ impl Setting {
                 format!("field '{field_name}' is not settable via `set` (settable: {})", py::repr_list(&settable));
             return Err(Refusal::new(RefusalCode::FieldNotSettable, why));
         };
-        // An empty value would write `next: ` and read as set to every query: removal is `unset`'s job.
         if strip(value).is_empty() {
             let why = format!("empty value for '{field_name}' — use `pinax unset {named} {field_name}` to remove it");
             return Err(Refusal::new(RefusalCode::BadValue, why));
@@ -115,8 +100,6 @@ fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, EditError> {
     crate::fields::coerce(f, value, today).map_err(EditError::Refused)
 }
 
-/// The plan that writes `setting` on the page at `path` in `store`, today being `today`, `links` answering for the
-/// Links context.
 pub fn set(
     setting: &Setting,
     path: &RelPath,
@@ -132,8 +115,6 @@ pub fn set(
                 let names: Vec<String> = Status::NAMES.iter().map(|n| (*n).to_owned()).collect();
                 return Err(bad(format!("status must be one of {}", py::repr_list(&names))));
             };
-            // Only a status that crosses into active or done is a lifecycle event: re-setting the one the page has
-            // invents no date (an area is active without ever having started).
             if page.get("status") != Some(&text(value)) {
                 let stamp = match status {
                     Status::Active => Some("started"),
@@ -212,12 +193,10 @@ pub(crate) fn with_page(on_disk: Vec<(RelPath, Page)>, path: &RelPath, page: &Pa
     pages
 }
 
-/// What `unset` is asked to remove: any field but a required one.
 #[derive(Clone, Debug)]
 pub struct Unsetting(String);
 
 impl Unsetting {
-    /// `field`, removed: FieldNotSettable when it is required (removing it would leave the page invalid).
     pub fn parse(field: &str) -> Result<Unsetting, Refusal> {
         if REQUIRED.contains(&field) {
             let required: Vec<String> = REQUIRED.iter().map(|r| (*r).to_owned()).collect();
@@ -228,8 +207,6 @@ impl Unsetting {
     }
 }
 
-/// The plan that removes `unsetting`'s field from the page at `path` in `store`, today being `today`: no write when
-/// the page lacks it.
 pub fn unset(unsetting: &Unsetting, path: &RelPath, store: &Store<'_>, today: Date) -> Result<Plan, EditError> {
     let field = unsetting.0.as_str();
     let mut page = read(store.files, path)?;
@@ -240,7 +217,6 @@ pub fn unset(unsetting: &Unsetting, path: &RelPath, store: &Store<'_>, today: Da
     }
     page.set("updated", Value::Text(today.to_string()));
     let mut errors = errors(path, &page, store);
-    // Unsetting a goal's horizon makes it a quarter goal: the nesting rule holds here as in `set` and `new`.
     if ["horizon", "parent"].contains(&field) && is_goal(&page) {
         errors.extend(horizon::added(&on_disk(store)?, path, &page));
     }
@@ -252,9 +228,6 @@ pub fn unset(unsetting: &Unsetting, path: &RelPath, store: &Store<'_>, today: Da
     Ok(plan)
 }
 
-/// The plan that adds `item` to the list field `field` of the page at `path` in `store`, `updated` stamped `today`.
-/// The page is refused when the write would break it (its validation's errors and the errors `more` finds) or when the
-/// field holds a value that is no list. It prints nothing.
 pub fn add_item(
     path: &RelPath,
     field: &str,
@@ -267,7 +240,6 @@ pub fn add_item(
     let mut items = match page.get(field) {
         Some(Value::List(items)) => items.clone(),
         None => Vec::new(),
-        // a value that is no list is never replaced: the page is refused with what its validation says of it
         Some(_) => return Err(invalid(INVALID, &errors(path, &page, store))),
     };
     items.push(item.to_owned());

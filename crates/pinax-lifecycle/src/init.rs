@@ -1,6 +1,3 @@
-//! A new store (brain.py's `cmd_init`, 12808–12880): what it holds, how it is made (undone whole when a step fails)
-//! and what `pinax init` says.
-
 use std::io::Write;
 use std::path::Path;
 
@@ -17,26 +14,17 @@ use crate::ports::{Place, RepoSetup};
 use crate::stamp;
 use crate::version::{CLI_VERSION, STAMP};
 
-/// The key the store's key is encrypted to: the one given (`--gpg-key`), git's user.signingkey (the default), or
-/// none (`--no-gpg`: a symmetric key the owner exports).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key<'a> {
-    /// `--gpg-key K`, passed to git-crypt as given.
     Given(&'a str),
-    /// Neither flag: git's user.signingkey, as the new repository reads it.
     Signing,
-    /// `--no-gpg`.
     None,
 }
 
-/// A step of the making run by an outside program, whose failure init reports with what the program said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    /// `git init`: the repository.
     GitInit,
-    /// `git-crypt init`: the store's key.
     GitCryptInit,
-    /// `git-crypt add-gpg-user`: the key encrypted to a GPG key.
     AddGpgUser,
 }
 
@@ -58,28 +46,16 @@ impl Step {
     }
 }
 
-/// The steps of init that other contexts own, each run in the new store; the composition root wires each to its
-/// owner. A step that refuses says so in its owner's words.
 pub struct Owners<'a> {
-    /// git-crypt is found, before anything is made (the Encryption context's GitCrypt).
     pub git_crypt: &'a dyn Fn() -> Result<(), Refusal>,
-    /// `git-crypt init`: what it said when it failed.
     pub crypt_init: &'a dyn Fn() -> Result<(), String>,
-    /// `git-crypt add-gpg-user` for the key: what it said when it failed.
     pub add_gpg_user: &'a dyn Fn(&str) -> Result<(), String>,
-    /// The filter pointed at git-crypt and required, as an unlock sets it.
     pub filter: &'a dyn Fn() -> Result<(), Refusal>,
-    /// The scaffold's pages normalized from the clock, silently (the Pages context's normalize).
     pub normalize: &'a dyn Fn() -> Result<(), Refusal>,
-    /// The hooks installed and their problems, none when they verify (the Commits context's).
     pub hooks: &'a dyn Fn() -> Result<Vec<String>, Refusal>,
-    /// The store's encryption state once made.
     pub state: &'a dyn Fn() -> CryptState,
 }
 
-/// Makes the store `setup` reaches at `dest`, encrypted to `key`, its manual's tables this context's and those
-/// `contributed`; `encrypting to` said on `notes`. Refused before anything is made when the place is taken or git-crypt
-/// is not found; once something is made, a step that fails removes it all, and its refusal is returned.
 pub fn make(
     dest: &Path,
     key: Key<'_>,
@@ -96,7 +72,6 @@ pub fn make(
     (owners.git_crypt)()?;
     let files =
         files(contributed).map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))?;
-    // A place that changed since it was looked at is left as it is: create undoes only its own work.
     setup.create(place).map_err(|why| failed(Step::GitInit, &why))?;
     let made = steps(key, setup, writer, &files, owners, notes);
     if made.is_err() {
@@ -123,7 +98,6 @@ fn steps(
     }
     (owners.crypt_init)().map_err(|why| failed(Step::GitCryptInit, &why))?;
     if let Some(key) = key {
-        // A note that cannot be written changes nothing about the run.
         let _ = writeln!(notes, "{}", encrypting_to(&key));
         (owners.add_gpg_user)(&key).map_err(|why| failed(Step::AddGpgUser, &why))?;
     }
@@ -140,8 +114,6 @@ fn steps(
     }
 }
 
-/// Every file of a new store, by its path: the scaffold with the manual's tables (this context's and those
-/// `contributed`), the fixed files and `pinax.toml`.
 pub fn files(contributed: &[&dyn ManualTable]) -> Result<Vec<(RelPath, Vec<u8>)>, MissingTable> {
     let mut files = manual::render(contributed)?;
     files.push((RelPath::from_static(".gitattributes"), GITATTRIBUTES.as_bytes().to_vec()));
@@ -168,12 +140,10 @@ fn failed(step: Step, why: &str) -> Refusal {
     Refusal::new(step.code(), format!("{} failed: {}", step.name(), why.trim()))
 }
 
-/// A file of the new store that could not be written.
 pub fn unwritten(path: &RelPath, why: &str) -> Refusal {
     cannot_be(path, "written", why)
 }
 
-// A store file a step could not read, write or remove: `<path>: cannot be <what> (<why>)`.
 pub(crate) fn cannot_be(path: &RelPath, what: &str, why: impl std::fmt::Display) -> Refusal {
     Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be {what} ({why})"))
 }
@@ -193,8 +163,6 @@ fn encrypting_to(key: &str) -> String {
     format!("encrypting to {key}")
 }
 
-/// What init prints once the store at `dest` is made: where, and the first commit, which names the store
-/// (`PINAX_DIR=<dest>`) unless it is `bare`, the store a bare `pinax` reaches.
 pub fn initialised(dest: &Path, bare: Option<&Path>) -> String {
     let quoted = quote(dest);
     let pinax = pinax_for(dest, bare);
@@ -206,12 +174,10 @@ pub fn initialised(dest: &Path, bare: Option<&Path>) -> String {
     )
 }
 
-// brain.py's `_brain_for`: bare when `dest` is `bare`, else `PINAX_DIR=<dest> pinax`, the path shell-quoted.
 pub(crate) fn pinax_for(dest: &Path, bare: Option<&Path>) -> String {
     if bare == Some(dest) { "pinax".to_owned() } else { format!("PINAX_DIR={} pinax", quote(dest)) }
 }
 
-// Python's `shlex.quote`.
 pub(crate) fn quote(path: &Path) -> String {
     let text = path.to_string_lossy();
     shlex::try_quote(&text).map_or_else(|_| text.to_string(), |q| q.into_owned())
@@ -319,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn init_runs_each_step_in_brain_s_order_and_leaves_the_store_stamped() {
+    fn init_runs_each_step_in_order_and_leaves_the_store_stamped() {
         let ground = Ground::free();
         let store = MemoryStore::new();
         let (made, notes) = run(&ground, Key::Given("ABCD"), "", &store);

@@ -1,5 +1,3 @@
-//! The notification schedule and what a notification sends (brain.py 9712–9959).
-
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -11,8 +9,6 @@ use strum::VariantArray;
 use crate::ports::{LedgerError, NotifyLedger, slot_text};
 use crate::token::{Class, Token};
 
-/// When a notification goes out again: every slot with something to say, or only when it changed. Its variants are
-/// in the order of the registry's `notify.repeat` values, which name them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, VariantArray)]
 pub enum Repeat {
     Always,
@@ -20,7 +16,6 @@ pub enum Repeat {
 }
 
 impl Repeat {
-    /// As `notify.repeat` names it.
     pub fn name(self) -> &'static str {
         REPEATS[self as usize]
     }
@@ -30,21 +25,16 @@ impl Repeat {
     }
 }
 
-/// The store's schedule, from its configuration in force.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Schedule {
     pub enabled: bool,
-    /// The weekdays it fires on, Monday 0, as configured (in order, for the status).
     pub days: Vec<u8>,
-    /// The time of day, hour and minute.
     pub at: (u8, u8),
     pub repeat: Repeat,
 }
 
 impl Schedule {
-    /// The schedule `config` sets (`notify.enabled`, `notify.days`, `notify.at`, `notify.repeat`).
     pub fn of(config: &Resolved) -> Schedule {
-        // a resolved configuration holds each key validated; its defaults stand in for a value of another shape
         let defaults = Resolved::defaults();
         let days = |c: &Resolved| -> Option<Vec<u8>> {
             c.value("notify.days")
@@ -67,7 +57,6 @@ impl Schedule {
         }
     }
 
-    // Naive local date-times, never zoned ones, as brain's: a slot a DST change skips fires at the first reading after it.
     fn slot_on(&self, day: LocalDateTime, offset: i64) -> Option<LocalDateTime> {
         let date = day.date().add_days(offset)?;
         if !self.days.contains(&date.weekday()) {
@@ -76,17 +65,14 @@ impl Schedule {
         LocalDateTime::new(date, self.at.0, self.at.1, 0).ok()
     }
 
-    /// The newest slot not after `now`; none when the schedule has no day (the registry refuses an empty list).
     pub fn latest(&self, now: LocalDateTime) -> Option<LocalDateTime> {
         (0..8).filter_map(|back| self.slot_on(now, -back)).find(|slot| *slot <= now)
     }
 
-    /// The first slot after `now`.
     pub fn next(&self, now: LocalDateTime) -> Option<LocalDateTime> {
         (0..8).filter_map(|ahead| self.slot_on(now, ahead)).find(|slot| *slot > now)
     }
 
-    /// Whether a slot is due at `now`, `last` the last one claimed (none on a first claim), and the latest slot.
     pub fn decide(&self, last: Option<LocalDateTime>, now: LocalDateTime) -> (bool, Option<LocalDateTime>) {
         let slot = self.latest(now);
         let due = match (slot, last) {
@@ -98,8 +84,6 @@ impl Schedule {
     }
 }
 
-/// `--claim`: whether a slot is due for the store `key` at `now`, claiming it when it is. A store's first claim
-/// records the latest slot even when it is not due, so the next one fires. Disabled notifications are never due.
 pub fn claim(
     ledger: &dyn NotifyLedger,
     key: &str,
@@ -126,8 +110,6 @@ pub fn claim(
     Ok(due)
 }
 
-/// What `--status` prints of the store at `store`, on `schedule` (`why` the configuration's first problem), its
-/// ledger reading `ledger` at `path`, at `now`.
 pub fn status_lines(
     store: &Path,
     schedule: &Schedule,
@@ -165,16 +147,11 @@ pub fn status_lines(
     lines
 }
 
-/// What makes a token the same token across runs: its key and its count, hashed (the first 16 hex digits of the
-/// SHA-256 of `<key>\0<count>`).
 pub fn token_id(token: &Token) -> String {
     let digest = Sha256::digest(format!("{}\0{}", token.key.name(), token.count));
     digest.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
-/// The lines of `tokens` (in the order sent) and whether they are worth sending, `seen` the ids the last
-/// notification carried. `always` sends every token, unmarked; `change` sends when the set differs from `seen` in
-/// either direction, marking each token not in it `new:`. No token is never sent.
 pub fn lines(tokens: &[&Token], seen: &[String], repeat: Repeat) -> (Vec<String>, bool) {
     if repeat == Repeat::Always {
         return (tokens.iter().map(|t| t.detail.clone()).collect(), !tokens.is_empty());
@@ -190,10 +167,6 @@ pub fn lines(tokens: &[&Token], seen: &[String], repeat: Repeat) -> (Vec<String>
     (lines, !tokens.is_empty() && now != known)
 }
 
-/// What `health --notify` prints for the store `key`: its `tokens`, the workload's first, as `repeat` sends them. The
-/// set is remembered in the ledger (ids only), so under `change` what clears and returns is new again. Under `always`
-/// remembering is best effort (a ledger it cannot use is the claim's error, never repaired here); under `change` a
-/// ledger it cannot use is the error.
 pub fn notification(
     ledger: &dyn NotifyLedger,
     key: &str,
@@ -249,7 +222,6 @@ mod tests {
 
     #[test]
     fn the_latest_slot_is_the_newest_one_not_after_now() {
-        // 2026-12-07 is a Monday
         let week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
         for (days, when, now, want) in [
             (&["mon"][..], "10:00", "2026-12-07T10:00", "2026-12-07T10:00"),
@@ -289,7 +261,6 @@ mod tests {
             ("...and only once", Some("2026-12-14T10:00"), "2026-12-15T08:15", &mon10, false, None),
             ("a first run fires no slot from an earlier day", None, "2026-12-08T11:00", &mon10, false, None),
             ("a first run fires today's slot", None, "2026-12-07T23:00", &mon10, true, None),
-            // 2027-03-28 is the spring-forward Sunday in Central Europe: 02:30 never happens.
             ("DST: before the skipped slot", Some("2027-03-21T02:30"), "2027-03-28T01:59", &sun0230, false, None),
             (
                 "DST: the first run after it",
@@ -366,7 +337,6 @@ mod tests {
         assert_ne!(token_id(&tok(Key::Overdue, 1, "1 overdue")), token_id(&tok(Key::Overdue, 2, "2 overdue")));
         let aged = token_id(&tok(Key::Inbox, 1, "inbox 1 pending (oldest 22d)"));
         assert_eq!(aged, token_id(&tok(Key::Inbox, 1, "inbox 1 pending (oldest 23d)")));
-        // brain's hashlib.sha256(b"inbox\x001").hexdigest()[:16]
         assert_eq!(aged, "1d1f51f9d7c6fa51");
     }
 

@@ -62,7 +62,8 @@ test('ac105f: review run starts each reviewer as the pinax-reader agent, at its 
   readOnlyAllowed(argv)
   assert.equal(opt(argv, '--permission-mode'), 'dontAsk', 'what is not allowed is refused, never asked')
   assert.match(opt(argv, '--session-id'), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
-  assert.equal(env.SKIP_BRAIN_HOOK, '1', "the owner's brain hook silenced")
+  assert.equal(env.SKIP_PINAX_HOOK, '1', "the installed session hook silenced (AC119d)")
+  assert.equal(env.SKIP_BRAIN_HOOK, null, 'no other variable set')
   assert.equal(env.CLAUDECODE, null, 'not told it runs inside the build session')
   // The schema is the one review record checks: the four severities, and the general reviewer's re-rating required.
   const schema = JSON.parse(opt(argv, '--json-schema'))

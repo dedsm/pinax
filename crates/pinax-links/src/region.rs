@@ -1,5 +1,3 @@
-//! Generated regions (brain.py 344–349 and 6697–6701, `GEN_REGION_RE` and `_blank_generated`).
-
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -8,22 +6,15 @@ static REGION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)<!-- BEGIN generated:[^\n]*?-->.*?<!-- END generated -->").expect("a valid pattern")
 });
 
-/// The marker that opens the region `pinax reindex` writes in index.md (brain's `GEN_BEGIN`).
 pub const BEGIN: &str = "<!-- BEGIN generated: run `pinax reindex` — hand edits here are overwritten -->";
 
-/// The marker brain wrote where `BEGIN` goes: read as the region's opening and rewritten as `BEGIN`.
-pub const BRAIN_BEGIN: &str = "<!-- BEGIN generated: run `brain reindex` — hand edits here are overwritten -->";
-
-/// The marker that closes a generated region (brain's `GEN_END`).
 pub const END: &str = "<!-- END generated -->";
 
-/// `text` with the region `BEGIN` (or `BRAIN_BEGIN`) opens holding `body`, between `BEGIN` and `END` (brain's
-/// `_reindex_render`, 3571–3585). A text without a whole region keeps all it has and gets the region at its end. The
-/// region closes at the first `END` after its opening marker, where brain took the text's first `END`.
 pub fn rewrite(text: &str, body: &str) -> String {
     let region = format!("{BEGIN}\n\n{body}\n\n{END}");
-    let opened = [BEGIN, BRAIN_BEGIN].into_iter().filter_map(|m| text.find(m).map(|at| (at, m.len()))).min();
-    let whole = opened.and_then(|(at, len)| text[at + len..].find(END).map(|end| (at, at + len + end + END.len())));
+    let body_of = |at: usize| at + BEGIN.len();
+    let whole =
+        text.find(BEGIN).and_then(|at| text[body_of(at)..].find(END).map(|end| (at, body_of(at) + end + END.len())));
     match whole {
         Some((start, end)) => {
             let before = text[..start].trim_end_matches('\n');
@@ -38,7 +29,6 @@ pub fn rewrite(text: &str, body: &str) -> String {
     }
 }
 
-/// `text` with each generated region emptied of everything but its newlines.
 pub fn blank(text: &str) -> String {
     REGION
         .replace_all(text, |c: &regex::Captures<'_>| c[0].chars().filter(|&ch| ch == '\n').collect::<String>())
@@ -60,8 +50,8 @@ mod tests {
     fn the_region_is_rewritten_between_the_first_opening_marker_and_the_end_after_it() {
         let region = format!("{BEGIN}\n\nnew\n\n{END}");
         assert_eq!(rewrite(&format!("a\n\n\n{BEGIN}\nold\n{END}\n\n\nb\n"), "new"), format!("a\n\n{region}\n\nb\n"));
-        assert_eq!(rewrite(&format!("a\n{BRAIN_BEGIN}\nold\n{END}\n \n"), "new"), format!("a\n\n{region}\n"));
-        let both = format!("{BRAIN_BEGIN}\nx\n{END}\n{BEGIN}\ny\n{END}");
+        assert_eq!(rewrite(&format!("a\n{BEGIN}\nold\n{END}\n \n"), "new"), format!("a\n\n{region}\n"));
+        let both = format!("{BEGIN}\nx\n{END}\n{BEGIN}\ny\n{END}");
         assert_eq!(rewrite(&both, "new"), format!("\n\n{region}\n\n{BEGIN}\ny\n{END}"), "the first marker opens it");
         let early = format!("a\n{END}\n{BEGIN}\nold\n{END}\nb");
         assert_eq!(rewrite(&early, "new"), format!("a\n{END}\n\n{region}\n\nb"), "an END before it closes nothing");

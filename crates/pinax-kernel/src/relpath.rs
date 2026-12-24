@@ -1,26 +1,15 @@
-//! Store-relative paths: brain's POSIX `rel` strings (`projects/p1.md`) as a type.
-
 use std::borrow::Cow;
 use std::fmt;
 use std::str::FromStr;
 
-/// A path inside the store, relative to its root: `/`-separated segments, none empty, `.` or `..`, with no NUL.
-///
-/// Built from text by `RelPath::new`, which reads `.` and repeated slashes away and refuses what would leave the
-/// store; a constant is `RelPath::from_static`, checked when it is compiled. The derived ordering is the text's.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RelPath(Cow<'static, str>);
 
-/// Why text is not a store-relative path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelPathError {
-    /// Nothing is left once `.` and empty segments are read away: the store's root, not a file in it.
     Empty,
-    /// It starts at the file system's root.
     Absolute,
-    /// A `..` segment: it would climb out of the store.
     ParentDir,
-    /// A NUL byte, which no file name holds.
     Nul,
 }
 
@@ -54,8 +43,6 @@ const fn check_normal(s: &str) -> Result<(), RelPathError> {
 }
 
 impl RelPath {
-    /// The path `text` names, from the store's root: `.` segments and repeated or trailing slashes read away, as
-    /// brain's `Path` reads them; an absolute path, a `..` segment, a NUL or nothing left is refused.
     pub fn new(text: &str) -> Result<RelPath, RelPathError> {
         if text.starts_with('/') {
             return Err(RelPathError::Absolute);
@@ -76,8 +63,6 @@ impl RelPath {
         Ok(RelPath(Cow::Owned(joined)))
     }
 
-    /// A path written in the code, already in normal form (no empty, `.` or `..` segment, no leading slash): a
-    /// constant that breaks the rule fails to compile.
     pub const fn from_static(text: &'static str) -> RelPath {
         match check_normal(text) {
             Ok(()) => RelPath(Cow::Borrowed(text)),
@@ -85,7 +70,6 @@ impl RelPath {
         }
     }
 
-    /// The path's text: `/`-separated, from the store's root.
     pub fn as_str(&self) -> &str {
         &self.0
     }

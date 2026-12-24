@@ -1,7 +1,3 @@
-//! `pinax review`'s JSON and text (brain.py 8922–9312: `_fmt`, `_fmt_goal`, `_fmt_horizon`, `_horizon_json`,
-//! `_goal_json`, `_review_dated_json`, `cmd_review`, `_review_window`). Its JSON is no versioned contract: brain's has
-//! no `schema` key.
-
 use std::fmt::Write as _;
 
 use pinax_attention::briefing::{Source, SourceState};
@@ -24,7 +20,6 @@ fn page_json(line: &Line) -> PageJson {
     PageJson::of(&line.path, &line.page)
 }
 
-/// A count of done milestones of a total.
 #[derive(Clone, Debug, Serialize)]
 pub struct MilestonesJson {
     pub done: usize,
@@ -35,7 +30,6 @@ fn milestones_json(m: Option<(usize, usize)>) -> Option<MilestonesJson> {
     m.map(|(done, total)| MilestonesJson { done, total })
 }
 
-/// A page with its quiet days.
 #[derive(Clone, Debug, Serialize)]
 pub struct QuietJson {
     #[serde(flatten)]
@@ -43,7 +37,6 @@ pub struct QuietJson {
     pub quiet_days: Option<i64>,
 }
 
-/// A goal of the quarter (brain's `_goal_json`).
 #[derive(Clone, Debug, Serialize)]
 pub struct GoalJson {
     #[serde(flatten)]
@@ -55,14 +48,12 @@ pub struct GoalJson {
     pub children: Vec<QuietJson>,
 }
 
-/// A goal's next milestone.
 #[derive(Clone, Debug, Serialize)]
 pub struct NextJson {
     pub date: String,
     pub text: String,
 }
 
-/// A goal beyond the quarter (brain's `_horizon_json`).
 #[derive(Clone, Debug, Serialize)]
 pub struct HorizonJson {
     #[serde(flatten)]
@@ -73,8 +64,6 @@ pub struct HorizonJson {
     pub next_milestone: Option<NextJson>,
 }
 
-/// An overdue item (brain's `_review_dated_json`): its page's keys (for a milestone, its page's; null for a task), its
-/// title for a milestone or a task, then its type, id, date and days until it, and a task's own parts.
 #[derive(Clone, Debug, Serialize)]
 pub struct OverdueJson {
     #[serde(rename = "ref")]
@@ -129,7 +118,6 @@ impl OverdueJson {
     }
 }
 
-/// A page with its lines.
 #[derive(Clone, Debug, Serialize)]
 pub struct LinesJson {
     #[serde(flatten)]
@@ -137,7 +125,6 @@ pub struct LinesJson {
     pub lines: usize,
 }
 
-/// A heavy raw file no digest compiles.
 #[derive(Clone, Debug, Serialize)]
 pub struct UndigestedJson {
     pub path: String,
@@ -145,7 +132,6 @@ pub struct UndigestedJson {
     pub age_days: Option<i64>,
 }
 
-/// How a source stood: its state and why.
 #[derive(Clone, Debug, Serialize)]
 pub struct StateJson {
     pub state: &'static str,
@@ -158,7 +144,6 @@ impl StateJson {
     }
 }
 
-/// `pinax review --json`.
 #[derive(Clone, Debug, Serialize)]
 pub struct ReviewDoc {
     pub date: String,
@@ -254,7 +239,6 @@ fn head(line: &Line, width: usize) -> String {
     format!("{:<width$} {:<8}", reference_of(line), field(&line.page, "status"))
 }
 
-// brain's `_fmt`.
 fn page_line(line: &Line, width: usize) -> String {
     let mut bits = head(line, width);
     if let Some(q) = line.quiet {
@@ -273,7 +257,6 @@ fn page_line(line: &Line, width: usize) -> String {
     out
 }
 
-// brain's `_fmt_goal`.
 fn goal_block(g: &GoalLine, width: usize) -> String {
     let page = &g.goal.page;
     let mut bits = head(&g.goal, width);
@@ -309,7 +292,6 @@ fn goal_block(g: &GoalLine, width: usize) -> String {
     lines.join("\n")
 }
 
-// brain's `_fmt_horizon`.
 fn horizon_line(h: &HorizonLine, width: usize) -> String {
     let page = &h.goal.page;
     let horizon: &str = h.horizon.into();
@@ -344,7 +326,6 @@ fn section(out: &mut Vec<String>, title: String, lines: Vec<String>, none: bool)
     out.extend(lines.into_iter().map(|l| format!("  {l}")));
 }
 
-/// The review's text (brain's `cmd_review`), ending with a newline.
 pub fn text(view: &ReviewView) -> String {
     let w = view.width;
     let mut out = vec![format!("pinax — {}", view.date)];
@@ -429,7 +410,6 @@ pub fn text(view: &ReviewView) -> String {
     out.join("\n") + "\n"
 }
 
-/// `pinax review --since N --json` (brain's `_review_window`).
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowDoc {
     pub window_start: String,
@@ -456,7 +436,6 @@ impl WindowDoc {
     }
 }
 
-/// The weekly cut's text, ending with a newline.
 pub fn window_text(w: &Window) -> String {
     let names = |lines: &[Line]| {
         if lines.is_empty() {

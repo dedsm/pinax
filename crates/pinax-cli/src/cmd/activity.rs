@@ -1,5 +1,3 @@
-//! `pinax activity [--warm] [--json]` (brain.py's `_warm` and `cmd_activity`, 11985–12016).
-
 use std::io::Write;
 
 use pinax_activity::clock::{Activity, Dating, Sources, State, json as activity_json, read, text};
@@ -23,7 +21,6 @@ fn computed(cx: &Context<'_>, pages: &[(RelPath, Option<Page>)]) -> Activity {
     read(&Sources { history: cx.git, cache: cx.git, clock: cx.clock, budget: None }, &dating)
 }
 
-// brain's `_warm`: the full build (no budget), written to the cache, said nowhere.
 pub(super) fn warm(cx: &Context<'_>) {
     computed(cx, &pages(cx));
 }
