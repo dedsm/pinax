@@ -1,5 +1,5 @@
 ---
-status: accepted, reversed for the loop's own stories by D-034
+status: accepted, reversed for the loop's own stories by D-034, amended by D-040
 date: 2026-12-20
 ---
 
