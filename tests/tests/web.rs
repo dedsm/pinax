@@ -340,7 +340,7 @@ fn ac120d_a_store_not_encrypted_is_read_as_the_day_reads_it() {
     s.commit_on("2026-12-01", "the store");
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
-    client.shows("encryption plain (not encrypted)");
+    client.shows("store is not encrypted (plain)");
 }
 
 #[test]

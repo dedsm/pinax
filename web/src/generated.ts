@@ -5,7 +5,7 @@
  */
 export type Screen =
   | {
-      day: Day;
+      day: PageWords;
     }
   | {
       locked: string;
@@ -22,251 +22,36 @@ export interface Answers {
   token: Token;
 }
 /**
- * The day's contract, and the words `pinax day` puts it in: `words.picks` in the order of `day.pick`.
+ * The day as its page says it, part by part.
  */
-export interface Day {
-  day: DayDoc;
-  words: DayWords;
-}
-/**
- * pinax.day/2: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown
- * enum values.
- */
-export interface DayDoc {
-  config: DayConfig;
-  date: string;
-  generated_at: string;
-  limits: LimitJson[];
-  pick: PickJson[];
-  schema: "pinax.day/2";
-  sections: Sections;
-  sources: Sources;
-  store: DayStore | null;
-  summary: SummaryJson;
-  tokens: TokenJson[];
-}
-/**
- * Whether the configuration was valid, and what was wrong with it.
- */
-export interface DayConfig {
-  errors: string[];
-  ok: boolean | null;
-}
-export interface LimitJson {
-  count: number;
-  items: string[];
-  key: "focus" | "active" | "tracking";
-  max: number;
-  over: boolean;
-}
-export interface PickJson {
-  item: ItemJson;
-  rank: number;
-  reason: "overdue" | "owed_alert" | "due_lead" | "meeting_today" | "focus" | "owed" | "due_soon" | "quiet";
-}
-/**
- * A day item: a page, a milestone, a task, a meeting or a review.
- */
-export interface ItemJson {
-  age_days: number | null;
-  attention: string | null;
-  context: ContextJson | null;
-  date: string | null;
-  days_until: number | null;
-  flags: (
-    | "overdue"
-    | "due_today"
-    | "in_lead"
-    | "in_window"
-    | "owed_alert"
-    | "over_threshold"
-    | "stalled"
-    | "orphaned"
-    | "blocked"
-    | "focus"
-    | "tracking"
-    | "over_limit"
-    | "carried"
-    | "planned_past"
-    | "sensitive"
-    | "unscheduled"
-  )[];
-  id: string;
-  kind: string | null;
-  next: string | null;
-  next_milestone: NextMilestoneJson | null;
-  path: string | null;
-  people: string[];
-  quiet_days: number | null;
-  quiet_threshold: number | null;
-  sensitive: boolean;
-  series: PageRef | null;
-  status: string | null;
-  stem: string | null;
-  task: TaskJson | null;
-  threshold_source: "default" | "built-in" | "pinax.toml" | "local.toml" | "ancestor" | "page" | "flag" | null;
-  title: string;
-  type: "page" | "milestone" | "task" | "meeting" | "review";
-}
-/**
- * A task item's context from the store: its project's page, the pages that mention it, its creation date.
- */
-export interface ContextJson {
-  created: string | null;
-  project: PageRef | null;
-  sources: MentionJson[];
-}
-/**
- * A page as the contracts name it.
- */
-export interface PageRef {
-  path: string;
-  sensitive: boolean;
-  stem: string;
-  title: string;
-}
-/**
- * A page that mentions a task: the page, its own date, and the words of the first line that mentions it.
- */
-export interface MentionJson {
-  date: string | null;
-  line: string | null;
-  page: PageRef;
-}
-/**
- * A goal's next unticked dated milestone.
- */
-export interface NextMilestoneJson {
-  date: string;
-  text: string;
-}
-/**
- * A task item's own parts, as dstask has them: its uuid, its id as dstask printed it (a number, else its text, else
- * null), its tags, its project and its priority.
- */
-export interface TaskJson {
-  id: unknown;
-  priority: string;
-  project: string;
-  tags: string[];
-  uuid: string;
-}
-export interface Sections {
-  blocked: ItemJson[];
-  due_soon: ItemJson[];
-  horizon: ItemJson[];
-  in_flight: ItemJson[];
-  meetings: ItemJson[];
-  overdue: ItemJson[];
-  owed: ItemJson[];
-  prepare: ItemJson[];
-  quiet: ItemJson[];
-  unscheduled: ItemJson[];
-  waiting: ItemJson[];
-}
-export interface Sources {
-  clock: ClockJson;
-  dstask: SourceJson;
-  encryption: SourceJson;
-  git: SourceJson;
-  remote: RemoteJson;
-}
-export interface ClockJson {
-  detail: string | null;
-  kind: "activity" | null;
-  state: "ok" | "unavailable" | "off" | "skipped" | "degraded" | "absent" | "locked" | "plain" | "stale";
-}
-export interface SourceJson {
-  detail: string | null;
-  state: "ok" | "unavailable" | "off" | "skipped" | "degraded" | "absent" | "locked" | "plain" | "stale";
-}
-export interface RemoteJson {
-  ahead: number | null;
-  behind: number | null;
-  detail: string | null;
-  fetched_at: string | null;
-  state: "ok" | "unavailable" | "off" | "skipped" | "degraded" | "absent" | "locked" | "plain" | "stale";
-}
-/**
- * The store the document read: its path as given, its stamp's number and the format this CLI writes.
- */
-export interface DayStore {
-  cli_version: number;
-  path: string;
-  version: number | null;
-}
-export interface SummaryJson {
-  balance: BalanceJson;
-  blocked: number;
-  due_lead: number;
-  due_soon: number;
-  first_pick: string | null;
-  line: string;
-  meetings_today: number;
-  more: More;
-  over_limits: ("focus" | "active" | "tracking")[];
-  overdue: number;
-  owed: number;
-  owed_alert: number;
-  quiet: number;
-  sensitive: number;
-  unscheduled: number;
-  waiting: number;
-}
-export interface BalanceJson {
-  deep_on: string[];
-  line: string | null;
-  others_quiet: number;
-  owed_alert: number;
-}
-export interface More {
-  due_lead: number;
-  due_soon: number;
-  focus: number;
-  meeting_today: number;
-  overdue: number;
-  owed: number;
-  owed_alert: number;
-  quiet: number;
-}
-/**
- * A token as the contracts publish it: no Workload line.
- */
-export interface TokenJson {
-  class: "store" | "workload";
-  count: number;
-  detail: string;
-  key: string;
-  remedy: string;
-}
-/**
- * The day as `pinax day` words it, part by part.
- */
-export interface DayWords {
+export interface PageWords {
   balance: string | null;
-  counts: string[];
+  counts: string;
   date: string;
+  groups: GroupWords[];
+  left_out: string;
   limits: string[];
   nothing: string;
-  picks: PickWords[];
+  picks: RowWords[];
   sources: string[];
 }
 /**
- * A pick: why it is one, and its item.
+ * Items no pick shows: how many of what, and the items under the group's name.
  */
-export interface PickWords {
-  item: ItemWords;
-  reason: string;
+export interface GroupWords {
+  count: string;
+  items: RowWords[];
+  name: string;
 }
 /**
- * An item as the day's text says it: `flags` every flag it has, `milestone` its next one.
+ * An item as the day's page says it: `why` it is there, by how many `days`, and the rest in one `line`.
  */
-export interface ItemWords {
-  facts: string[];
-  flags: string[];
-  milestone: string | null;
-  next: string | null;
+export interface RowWords {
+  days: string | null;
+  line: string | null;
+  overdue: boolean;
   title: string;
+  why: string;
 }
 /**
  * What a key is exchanged for.

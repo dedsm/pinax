@@ -209,6 +209,11 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn click(&mut self, text: &str) {
+        self.ask("click", json!({"text": text}));
+    }
+
+    #[track_caller]
     pub fn eval(&mut self, js: &str) -> Value {
         self.ask("eval", json!({"js": js}))
     }

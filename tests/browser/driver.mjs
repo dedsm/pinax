@@ -78,6 +78,7 @@ const ops = {
   leaves: () => page.locator('body').evaluateAll(LEAVES),
   items: ({ list }) => page.getByRole('list', { name: list }).getByRole('listitem').evaluateAll(LEAVES),
   press: ({ key }) => page.keyboard.press(key).then(() => null),
+  click: ({ text }) => page.getByText(text, { exact: true }).click().then(() => null),
   eval: ({ js }) => page.evaluate(js).then((value) => value ?? null),
   cookies: () => page.context().cookies(),
   traffic: () => Promise.all(traffic),

@@ -52,6 +52,7 @@ pub struct Ask {
 pub struct Briefed {
     pub briefing: Briefing,
     pub store: Option<DayStore>,
+    pub pages: Vec<(RelPath, Page)>,
     pub config: DayConfig,
     pub window: i64,
     pub locked: bool,
@@ -76,6 +77,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         return Briefed {
             briefing: empty(),
             store: None,
+            pages: Vec::new(),
             config,
             window: 14,
             locked: false,
@@ -90,6 +92,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         return Briefed {
             briefing: locked(&crypt, &git),
             store: Some(DayStore { path, version: None, cli_version: CLI_VERSION }),
+            pages: Vec::new(),
             config: DayConfig { ok: None, errors: Vec::new() },
             window: 14,
             locked: true,
@@ -117,6 +120,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         return Briefed {
             briefing: empty(),
             store: None,
+            pages: Vec::new(),
             config: DayConfig { ok: Some(false), errors },
             window: 14,
             locked: false,
@@ -177,6 +181,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     Briefed {
         briefing,
         store: Some(DayStore { path, version, cli_version: CLI_VERSION }),
+        pages: nodes,
         config: DayConfig { ok: Some(errors.is_empty()), errors },
         window: config.value("due.window_days").as_int().unwrap_or(14),
         locked: false,

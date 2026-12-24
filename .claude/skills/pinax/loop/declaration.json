@@ -667,6 +667,7 @@
           "paths": [
             "crates/pinax-views/src/review.rs",
             "crates/pinax-views/src/day_text.rs",
+            "crates/pinax-views/src/day_text/page.rs",
             "crates/pinax-views/src/meet.rs"
           ]
         }

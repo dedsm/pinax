@@ -1,5 +1,7 @@
 use strum::{IntoStaticStr, VariantArray};
 
+use crate::briefing::SourceName;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum Class {
@@ -84,6 +86,35 @@ impl Key {
             Key::Hooks => (Store, "run `pinax hooks --install`"),
             Key::Locked => (Store, "pinax encrypt --unlock (needs your GPG key)"),
             Key::Encryption => (Store, "pinax encrypt --status"),
+        }
+    }
+
+    pub fn source(self) -> Option<SourceName> {
+        match self {
+            Key::Dstask | Key::DstaskUnmatched => Some(SourceName::Dstask),
+            Key::Hooks => Some(SourceName::Git),
+            Key::Behind | Key::Ahead => Some(SourceName::Remote),
+            Key::Locked | Key::Encryption => Some(SourceName::Encryption),
+            Key::Clock => Some(SourceName::Clock),
+            Key::VersionDrift
+            | Key::Overdue
+            | Key::Quiet
+            | Key::Goals
+            | Key::Unverified
+            | Key::Inbox
+            | Key::LogQuiet
+            | Key::LogSize
+            | Key::Undigested
+            | Key::DigestDrift
+            | Key::Unreadable
+            | Key::Links
+            | Key::NowRot
+            | Key::Config
+            | Key::Owed
+            | Key::DueSoon
+            | Key::Meetings
+            | Key::ReviewMissing
+            | Key::Limit => None,
         }
     }
 }

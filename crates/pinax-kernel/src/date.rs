@@ -75,6 +75,14 @@ impl Date {
         }
     }
 
+    pub fn worded(self) -> String {
+        self.0.strftime("%-d %B").to_string()
+    }
+
+    pub fn weekday_name(self) -> String {
+        self.0.strftime("%A").to_string()
+    }
+
     pub fn weekday(self) -> u8 {
         self.0.weekday().to_monday_zero_offset().unsigned_abs()
     }

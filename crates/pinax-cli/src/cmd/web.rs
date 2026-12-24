@@ -2,7 +2,11 @@ use std::io::{ErrorKind, Write};
 
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_fs::store::store_key;
-use pinax_views::day_text::DayWords;
+use pinax_kernel::relpath::RelPath;
+use pinax_meetings::meet::title;
+use pinax_pages::page::Page;
+use pinax_promises::people::persons;
+use pinax_views::day_text::{PageWords, Titles};
 use pinax_views::head::no_store;
 use pinax_web::door::Door;
 use pinax_web::screen::{Screen, port_taken};
@@ -33,6 +37,14 @@ fn interrupted() -> ! {
     std::process::exit(0)
 }
 
+fn titles(pages: &[(RelPath, Page)]) -> Titles {
+    let titled = |(path, page): &(RelPath, Page)| title(path, page).to_owned();
+    Titles {
+        pages: pages.iter().map(|page| (page.0.to_string(), titled(page))).collect(),
+        people: persons(pages).into_iter().map(|(slug, page)| (slug.to_owned(), titled(page))).collect(),
+    }
+}
+
 fn screen(cx: &Context<'_>) -> Screen {
     let repo = cx.git.remembering_nothing();
     let cx = &Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx };
@@ -40,7 +52,7 @@ fn screen(cx: &Context<'_>) -> Screen {
         return Screen::locked(&refused);
     }
     repo.forget();
-    let Read { doc, window, locked } = read(cx, false);
+    let Read { doc, tokens, pages, locked, .. } = read(cx, false);
     if doc.store.is_none() {
         return Screen::Absent(no_store(&store_key(cx.store)));
     }
@@ -48,8 +60,8 @@ fn screen(cx: &Context<'_>) -> Screen {
         Some(refused) => Screen::locked(&refused),
         None if locked => screen(cx),
         None => {
-            let words = DayWords::of(&doc, window);
-            Screen::day(doc, words)
+            let words = PageWords::of(&doc, &tokens, &titles(&pages));
+            Screen::day(words)
         }
     }
 }

@@ -1,0 +1,59 @@
+---
+source: tests/tests/web_day.rs
+expression: actual
+---
+pinax day — Wed 2026-12-09 · store v23 · dstask ok
+focus 1/2 · active 6/3 ⚠
+
+Pick
+  1. overdue     Renew the lease · due 2026-12-05 (4d ago) · over limit → call the bank
+  2. overdue     <b>Bold</b> & <img src=x onerror=alert(1)> · due 2026-12-06 (3d ago) · over limit
+  3. owed alert  Send Pat the notes · pat-doe · 5d old · owed alert
+  4. due lead    Book the train · due 2026-12-11 (in 2d) · over limit
+  5. meeting today Pat / me · meeting 2026-12-09 (today)
+  6. focus       Write the talk · over limit → the outline
+  7. due soon    Order the shelves · due 2026-12-20 (in 11d) · over limit
+  8. quiet       Learn to sail · quiet 99d > 21d · over limit
+
++ 1 waiting (5d) · 1 blocked
+
+Overdue (2)
+  Renew the lease · due 2026-12-05 (4d ago) · over limit → call the bank
+  <b>Bold</b> & <img src=x onerror=alert(1)> · due 2026-12-06 (3d ago) · over limit
+
+Owed (1)
+  Send Pat the notes · pat-doe · 5d old · owed alert
+
+Due soon (2)
+  Book the train · due 2026-12-11 (in 2d) · over limit
+  Order the shelves · due 2026-12-20 (in 11d) · over limit
+
+Meetings (1)
+  Pat / me · meeting 2026-12-09 (today)
+
+In flight (6)
+  Write the talk · over limit → the outline
+  Book the train · over limit
+  Renew the lease · over limit → call the bank
+  <b>Bold</b> & <img src=x onerror=alert(1)> · over limit
+  Learn to sail · over limit
+  Order the shelves · over limit
+
+Gone quiet (1)
+  Learn to sail · quiet 99d > 21d · over limit
+
+Waiting on others (1)
+  Get the keys back · pat-doe · 5d old
+
+Blocked (1)
+  Paint the hall
+
+Tokens
+  overdue [workload] 2 overdue — re-date it or finish it: pinax day
+  quiet [workload] 1 gone quiet — touch it or park it: pinax set <page> status planned
+  owed [workload] 1 owed, oldest 5d — answer or renegotiate it: pinax day
+  due_soon [workload] 1 due soon — plan it: pinax day
+  limit [workload] active 6>3 — park one: pinax set <page> status planned
+  clock [store] activity clock degraded (not a git repository) — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)
+
+git off (not a git repository) · clock degraded (not a git repository) · encryption off (not a git repository)

@@ -99,7 +99,7 @@ page shows, and the tests that hold them; that nothing is ranked or worded in th
 
 - **Size**: S: one screen's words and layout, over data it already receives.
 - **Risk**: low: it changes how one new screen reads, no rule, no write and nothing of what is refused.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST120
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_day.rs` passes, then `scripts/dev check`
