@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::has;
 use crate::day::{DayDoc, ItemJson, LimitJson, PickJson};
+use crate::words::{counted, dated, days_to};
 
 const GROUPS: [(Section, &str); 11] = [
     (Section::Overdue, "overdue"),
@@ -96,20 +97,8 @@ impl PageWords {
     }
 }
 
-fn counted(days: i64) -> String {
-    format!("{days} day{}", if days == 1 { "" } else { "s" })
-}
-
 fn some_days(days: Option<i64>) -> Option<String> {
     days.filter(|&d| d > 0).map(counted)
-}
-
-fn days_to(days: i64) -> String {
-    match days {
-        0 => "today".to_owned(),
-        d if d > 0 => format!("{} left", counted(d)),
-        d => format!("{} late", counted(-d)),
-    }
 }
 
 fn sentence(text: &str) -> String {
@@ -200,8 +189,7 @@ impl First {
 impl Teller<'_> {
     fn date(&self, text: &str) -> String {
         let Ok(date) = text.parse::<Date>() else { return text.to_owned() };
-        let said = date.worded();
-        if self.year == Some(date.year()) { said } else { format!("{said} {}", date.year()) }
+        dated(date, self.year)
     }
 
     fn people(&self, stems: &[String]) -> String {

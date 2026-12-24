@@ -1,4 +1,8 @@
+use data_encoding::BASE64URL_NOPAD;
 use form_urlencoded::parse;
+use pinax_kernel::relpath::RelPath;
+use pinax_views::work::{ListName, SideWords};
+use sha2::{Digest, Sha256};
 
 use crate::answer::{Answer, App, File, Reply, Request, Status};
 use crate::changes::{News, Reading};
@@ -10,6 +14,11 @@ const APP: &str = "index.html";
 
 const START: &str = "/api/session";
 
+// D-048
+pub fn kept_id(path: &RelPath) -> String {
+    BASE64URL_NOPAD.encode(&Sha256::digest(path.as_str())[..12])
+}
+
 pub type UnlockEnds = Box<dyn FnOnce() -> Option<Screen> + Send>;
 
 pub struct Site<'a> {
@@ -18,6 +27,8 @@ pub struct Site<'a> {
     pub unlocking: &'a dyn Fn() -> Option<UnlockEnds>,
     pub day: &'a dyn Fn() -> Screen,
     pub page: &'a dyn Fn(&str) -> Option<Screen>,
+    pub side: &'a dyn Fn() -> SideWords,
+    pub list: &'a dyn Fn(ListName) -> Screen,
     pub read: &'a dyn Fn() -> Reading,
     pub news: Option<News>,
     pub sessions: StoreSessions,
@@ -28,6 +39,8 @@ enum Asked<'r> {
     Token,
     Day,
     Page(Option<String>),
+    Side,
+    List(Option<ListName>),
     Changes(Option<u64>),
     Unlocked,
     File(&'r str),
@@ -39,10 +52,13 @@ impl Asked<'_> {
             "/api/token" => Asked::Token,
             "/api/day" => Asked::Day,
             "/api/page" => Asked::Page(given(request, "path")),
+            "/api/side" => Asked::Side,
+            "/api/list" => Asked::List(given(request, "of").and_then(|of| ListName::named(&of))),
             "/api/changes" => Asked::Changes(request.query.as_deref().and_then(heard)),
             "/api/unlocked" => Asked::Unlocked,
             "/" => Asked::File(APP),
             path if path.ends_with(".md") => Asked::File(APP),
+            path if path.starts_with("/lists/") => Asked::File(APP),
             path => Asked::File(path.trim_start_matches('/')),
         }
     }
@@ -51,7 +67,7 @@ impl Asked<'_> {
         match self {
             Asked::Token => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
-            Asked::Changes(_) | Asked::Unlocked | Asked::File(_) => method == "GET",
+            Asked::Side | Asked::List(_) | Asked::Changes(_) | Asked::Unlocked | Asked::File(_) => method == "GET",
         }
     }
 }
@@ -163,6 +179,8 @@ impl Site<'_> {
             Asked::Token => Answer::json(&Token { token: self.door.exchange(request).ok_or(Status::Refused)? }),
             Asked::Day => shown(request, || Some((self.day)())),
             Asked::Page(path) => shown(request, || path.and_then(|path| (self.page)(&path))),
+            Asked::Side => Answer::json(&(self.side)()),
+            Asked::List(list) => shown(request, || list.map(|list| (self.list)(list))),
             Asked::Changes(heard) => match self.news.as_ref().ok_or(Status::NotFound)?.since(heard) {
                 Some(changes) => Answer::json(&changes),
                 None => return Ok(Reply::Held),
@@ -187,7 +205,6 @@ mod tests {
     use std::sync::Arc;
 
     use pinax_kernel::refusal::{Refusal, RefusalCode};
-    use pinax_kernel::relpath::RelPath;
 
     use super::*;
     use crate::ports::{CountedSecrets, HeldSessions, Said, Start};
@@ -283,6 +300,8 @@ mod tests {
         };
         let news = Some(News::from(Reading::default()));
         let sessions = StoreSessions { store: STORE.to_owned(), sessions: held() };
+        let side = SideWords::shut;
+        let list = |_| Screen::Absent("list".to_owned());
         let (day, page) = (&day, &page);
         check(
             &mut Asking(Site {
@@ -291,6 +310,8 @@ mod tests {
                 unlocking: &unlocking,
                 day,
                 page,
+                side: &side,
+                list: &list,
                 read: &store,
                 news,
                 sessions,
@@ -408,6 +429,8 @@ mod tests {
             unlocking: &unlocking,
             day: &|| Screen::Absent(String::new()),
             page: &|_| None,
+            side: &SideWords::shut,
+            list: &|_| Screen::Absent(String::new()),
             read: &Reading::default,
             news: None,
             sessions: StoreSessions { store: STORE.to_owned(), sessions: held() },

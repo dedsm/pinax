@@ -52,7 +52,7 @@ fn is_one_of(page: &Page, key: &str, names: &[&str]) -> bool {
     page.text(key).is_some_and(|v| names.contains(&v))
 }
 
-fn is_finished(page: &Page) -> bool {
+pub fn is_finished(page: &Page) -> bool {
     is_one_of(page, "status", &FINISHED.map(Status::name))
 }
 

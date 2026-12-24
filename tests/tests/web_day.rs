@@ -456,7 +456,7 @@ fn ac125e_the_foot_says_a_task_of_no_person_and_nothing_of_what_is_well_or_unuse
     let web = s.serve(&[]);
     client.open(web.address());
     client.shows("Nothing is late or due soon.");
-    assert_eq!(told(&mut client), "Wednesday 9 December Nothing is late or due soon. Nothing to pick.");
+    assert_eq!(told(&mut client), "Pinax Wednesday 9 December Nothing is late or due soon. Nothing to pick.");
 }
 
 fn count(client: &mut Client) -> String {

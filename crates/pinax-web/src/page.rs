@@ -1,5 +1,6 @@
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
+use pinax_views::work::ListName;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +14,7 @@ pub struct PageScreen {
     pub title: String,
     pub retitled: Option<Mark>,
     pub tab: Option<String>,
+    pub list: Option<ListName>,
     pub fields: Vec<FieldShown>,
     pub body: Vec<Piece>,
     pub beside: Beside,
@@ -196,6 +198,7 @@ impl PageScreen {
             title: self.title.clone(),
             retitled: (self.title != was.title).then_some(retitled),
             tab: self.tab.clone(),
+            list: self.list,
             fields: compared(&was.fields, &self.fields),
             body: compared(&was.body, &self.body),
             beside: Beside {
@@ -260,6 +263,7 @@ mod tests {
             title: "A".to_owned(),
             retitled: None,
             tab: None,
+            list: None,
             fields: vec![field("next", "a"), field("due", "b")],
             body: Vec::new(),
             beside: Beside {

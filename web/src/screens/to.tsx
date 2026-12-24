@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from 'react'
 import { addressOf, go } from '../opening'
 import { Link } from '../ui'
 
-function follow(event: MouseEvent<HTMLAnchorElement>) {
+export function follow(event: MouseEvent<HTMLAnchorElement>) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
   go(event.currentTarget.pathname)

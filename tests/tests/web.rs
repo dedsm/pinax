@@ -172,6 +172,13 @@ fn ac120c_every_answer_is_checked_and_carries_the_policy_and_none_sets_a_cookie(
     }
     assert_eq!(client.cookies(), json!([]));
     assert_eq!(client.eval("document.cookie"), "");
+    client.resize(1440, 900);
+    client.until("document.querySelector('header button[aria-expanded=true]') !== null || document.querySelector('[aria-label=\"Lists\"]') !== null");
+    client.eval("document.querySelector('header button').click()");
+    client.until("document.cookie !== ''");
+    let token = client.eval("sessionStorage.getItem('pinax.token')").as_str().expect("the token").to_owned();
+    let kept = client.eval("document.cookie").as_str().expect("text").to_owned();
+    assert!(kept.starts_with("pinax.side=") && !kept.contains(';') && !kept.contains(&token), "{kept}");
     assert_eq!(client.complaints(), Vec::<String>::new());
 }
 

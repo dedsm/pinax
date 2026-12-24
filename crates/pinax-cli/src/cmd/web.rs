@@ -24,18 +24,20 @@ use pinax_promises::people::persons;
 use pinax_views::day_text::{PageWords, Titles};
 use pinax_views::head::no_store;
 use pinax_views::page::fields;
+use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::changes::{News, Reading};
 use pinax_web::door::Door;
 use pinax_web::page::{Above, Beside, FieldShown, Linked, Logged, PageScreen, Titled, body};
 use pinax_web::ports::StoreChanges;
 use pinax_web::screen::{Screen, port_taken};
 use pinax_web::session::{Agent, StoreSessions};
-use pinax_web::site::{Site, UnlockEnds};
+use pinax_web::site::{Site, UnlockEnds, kept_id};
 use pinax_web_server::files::file;
 use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
 use super::day::{Read, read};
+use super::state::{Ask, briefed};
 use super::{Context, Ran, Stop, unreadable};
 use crate::args::WebArgs;
 use crate::root::{PAGE_VAR, STORE_VAR};
@@ -61,6 +63,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         unlocking: &|| unlocking(cx),
         day: &|| day(cx),
         page: &|path| page(cx, path),
+        side: &|| side(cx),
+        list: &|name| list(cx, name),
         read: &|| reading(cx),
         news: followed.is_ok().then(|| News::from(reading(cx))),
         sessions,
@@ -161,13 +165,49 @@ fn day(cx: &Context<'_>) -> Screen {
     )
 }
 
+fn shut_store(cx: &Context<'_>) -> Option<Screen> {
+    if !has_store(cx.store) {
+        return Some(Screen::Absent(no_store(&store_key(cx.store))));
+    }
+    refusal(CommandClass::PageReader, &cx.crypt_state()).map(|refused| Screen::locked(&refused))
+}
+
+fn side(cx: &Context<'_>) -> SideWords {
+    read_unless_unlocking(
+        cx,
+        |_| SideWords::shut(),
+        |cx| {
+            if shut_store(cx).is_some() {
+                return SideWords::shut();
+            }
+            let pages = store_pages(&cx.universe.files(), cx.files);
+            work::side(&pages, cx.clock.today(), &kept_id)
+        },
+    )
+}
+
+fn list(cx: &Context<'_>, name: ListName) -> Screen {
+    read_unless_unlocking(
+        cx,
+        |shut| shut,
+        |cx| {
+            if let Some(shut) = shut_store(cx) {
+                return shut;
+            }
+            let read = briefed(cx, Ask { no_dstask: true, ..Ask::default() });
+            if read.locked {
+                return list(cx, name);
+            }
+            let quiet = read.briefing.rollup.quiet.iter().cloned().collect();
+            Screen::list(Work::new(&read.listed, cx.clock.today(), &quiet).list(name))
+        },
+    )
+}
+
 fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
     read_unless_unlocking(cx, Some, |cx| {
-        if !has_store(cx.store) {
-            return Some(Screen::Absent(no_store(&store_key(cx.store))));
-        }
-        if let Some(refused) = refusal(CommandClass::PageReader, &cx.crypt_state()) {
-            return Some(Screen::locked(&refused));
+        if let Some(shut) = shut_store(cx) {
+            return Some(shut);
         }
         let listed = cx.universe.files();
         let path = discover::markdown(&listed).find(|path| path.as_str() == named)?;
@@ -191,11 +231,21 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Pa
         Outward::Nameless => None,
     };
     if !discover::pages(listed).contains(path) {
-        return PageScreen { tab, title, retitled: None, fields: Vec::new(), body, beside: Beside::default() };
+        return PageScreen {
+            tab,
+            list: None,
+            title,
+            retitled: None,
+            fields: Vec::new(),
+            body,
+            beside: Beside::default(),
+        };
     }
+    let list = held.as_ref().and_then(ListName::of);
     let held = held.map(|page| fields(&page, &cx.extra_fields())).unwrap_or_default();
     PageScreen {
         tab,
+        list,
         title,
         retitled: None,
         fields: held.into_iter().map(|field| FieldShown::new(field.name, &field.values, &files)).collect(),

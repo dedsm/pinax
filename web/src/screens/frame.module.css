@@ -1,0 +1,49 @@
+.Frame {
+  min-height: 100vh;
+}
+
+.Top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-8);
+  height: var(--base-size-48);
+  padding: 0 var(--base-size-8);
+  background: var(--card-bgColor);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
+}
+
+.First {
+  margin-left: var(--base-size-8);
+}
+
+.Home {
+  color: var(--fgColor-default);
+}
+
+.Body {
+  display: flex;
+  align-items: flex-start;
+}
+
+.Side {
+  position: sticky;
+  top: var(--base-size-48);
+  flex: 0 0 calc(var(--base-size-128) * 2 + var(--base-size-16));
+  height: calc(100vh - var(--base-size-48));
+  overflow-y: auto;
+  background: var(--card-bgColor);
+  border-right: var(--borderWidth-thin) solid var(--borderColor-default);
+}
+
+.Main {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(100vh - var(--base-size-48));
+}
+
+.Ground {
+  background: var(--page-header-bgColor);
+}

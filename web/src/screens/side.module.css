@@ -1,0 +1,14 @@
+.Side {
+  padding: var(--base-size-8) 0;
+}
+
+.Work {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-default);
+  margin-top: var(--base-size-8);
+  padding: var(--base-size-8) var(--base-size-8) 0;
+}
+
+.Heading {
+  color: var(--fgColor-muted);
+  padding: var(--base-size-4) var(--base-size-8);
+}

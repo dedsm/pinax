@@ -1,5 +1,6 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_views::day_text::PageWords;
+use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -7,7 +8,7 @@ use crate::changes::Changes;
 use crate::page::PageScreen;
 use crate::session::{Listed, Started};
 
-/// What `/api/day` and `/api/page` answer when first asked: the day or a page, or what cannot be read, the store or the page, as the
+/// What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or what cannot be read, the store or the page, as the
 /// command line says it, the remedy included; or that another command is unlocking the store.
 /// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -15,6 +16,7 @@ use crate::session::{Listed, Started};
 pub enum Screen {
     Day(Box<PageWords>),
     Page(Box<PageScreen>),
+    List(Box<ListWords>),
     Locked(String),
     Unlocking(String),
     Absent(String),
@@ -47,6 +49,7 @@ pub struct Token<'a> {
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
+    pub side: SideWords,
     pub followed: Followed,
     pub changes: Changes,
     pub token: Token<'a>,
@@ -81,6 +84,10 @@ impl Screen {
 
     pub fn page(page: PageScreen) -> Screen {
         Screen::Page(Box::new(page))
+    }
+
+    pub fn list(words: ListWords) -> Screen {
+        Screen::List(Box::new(words))
     }
 
     pub fn unlocking() -> Screen {

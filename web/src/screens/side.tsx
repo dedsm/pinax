@@ -1,0 +1,128 @@
+import { type MouseEvent, type ReactNode, useState } from 'react'
+import { listAddress } from '../address'
+import type { Branch, ListName, SideWords, WorkKind } from '../generated'
+import { addressOf, go } from '../opening'
+import { keep, keepUnfolded } from '../side'
+import {
+  GoalIcon,
+  Heading,
+  IterationsIcon,
+  NavList,
+  ProjectIcon,
+  RocketIcon,
+  StackIcon,
+  SunIcon,
+  Text,
+  TreeView,
+} from '../ui'
+import { follow } from './to'
+import styles from './side.module.css'
+
+const ICONS: Record<ListName, ReactNode> = {
+  goals: <GoalIcon />,
+  projects: <ProjectIcon />,
+  areas: <IterationsIcon />,
+}
+
+export const KINDS: Record<WorkKind, ReactNode> = {
+  goal: <GoalIcon />,
+  initiative: <RocketIcon />,
+  project: <ProjectIcon />,
+  area: <IterationsIcon />,
+}
+
+const holds = ({ page, under }: Branch, at: string): boolean => page?.path === at || under.some((one) => holds(one, at))
+
+interface TreeProps {
+  work: Branch[]
+  at: string
+  unfolded: Record<string, boolean>
+  leave: () => void
+}
+
+function Work({ work, at, unfolded, leave }: TreeProps) {
+  const [folds, setFolds] = useState<{ at: string; folded: ReadonlySet<string> }>({ at, folded: new Set() })
+  if (folds.at !== at) setFolds({ at, folded: new Set() })
+  const { folded } = folds
+  const branch = (one: Branch) => {
+    const way = one.under.some((under) => holds(under, at))
+    const expanded = !folded.has(one.id) && (way || (unfolded[one.id] ?? one.unfolded))
+    const fold = (open: boolean) => {
+      const next = new Set(folded)
+      if (open) next.delete(one.id)
+      else next.add(one.id)
+      setFolds({ at, folded: next })
+      keepUnfolded(one.id, open)
+    }
+    const path = one.page?.path ?? null
+    const select = (to: string) => {
+      leave()
+      go(addressOf(to))
+    }
+    return (
+      <TreeView.Item
+        key={one.id}
+        id={one.id}
+        current={path === at}
+        expanded={expanded}
+        onExpandedChange={fold}
+        onSelect={path === null ? undefined : () => select(path)}
+      >
+        <TreeView.LeadingVisual>{one.page ? KINDS[one.page.kind] : <StackIcon />}</TreeView.LeadingVisual>
+        {one.title}
+        {one.under.length > 0 && <TreeView.SubTree>{one.under.map(branch)}</TreeView.SubTree>}
+      </TreeView.Item>
+    )
+  }
+  return <TreeView aria-label="Your work">{work.map(branch)}</TreeView>
+}
+
+export interface SideProps {
+  words: SideWords
+  at: string
+  list: ListName | 'today' | null
+  unfolded: Record<string, boolean>
+  leave: () => void
+}
+
+export function SideBar({ words, at, list, unfolded, leave }: SideProps) {
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    leave()
+    follow(event)
+  }
+  return (
+    <div className={styles.Side}>
+      <NavList aria-label="Lists">
+        <NavList.Item href="/" onClick={open} aria-current={list === 'today' ? 'page' : undefined}>
+          <NavList.LeadingVisual>
+            <SunIcon />
+          </NavList.LeadingVisual>
+          {words.today}
+        </NavList.Item>
+        <NavList.Divider />
+        {words.lists.map((entry) => (
+          <NavList.Item
+            key={entry.list}
+            href={listAddress(entry.list)}
+            onClick={open}
+            aria-current={list === entry.list ? 'page' : undefined}
+          >
+            <NavList.LeadingVisual>{ICONS[entry.list]}</NavList.LeadingVisual>
+            {entry.name}
+            {entry.count !== null && <NavList.TrailingVisual>{` ${entry.count}`}</NavList.TrailingVisual>}
+          </NavList.Item>
+        ))}
+      </NavList>
+      {words.work.length > 0 && (
+        <section className={styles.Work}>
+          <Heading as="h2" variant="small" className={styles.Heading}>
+            <Text size="small">{words.heading}</Text>
+          </Heading>
+          <Work work={words.work} at={at} unfolded={unfolded} leave={leave} />
+        </section>
+      )}
+    </div>
+  )
+}
+
+export const showSide = (shown: boolean) => keep({ shown })
