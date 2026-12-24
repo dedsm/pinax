@@ -10,6 +10,7 @@ mod pages;
 mod series;
 mod starting;
 mod store;
+mod web;
 pub mod workload;
 mod workspace;
 
@@ -24,6 +25,7 @@ pub use hooks::HOOKS;
 pub use pages::{BRAIN_PERSONAL, GITKEEP, PERSONAL, STAMP, bucket, fm};
 pub use series::{dated, evidence_page, is_neutral, meeting_page, meeting_with, review_page, series_page};
 pub use store::ADOPTED_PAGES;
+pub use web::{Client, Heard, Serving};
 pub use workspace::{WORKSPACES, resolved};
 
 use std::fs;

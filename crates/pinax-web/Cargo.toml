@@ -1,0 +1,22 @@
+[package]
+name = "pinax-web"
+description = "Pinax's web app, its server's side: which request is which view, who may ask, and what an answer holds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+data-encoding.workspace = true
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-views = { path = "../pinax-views" }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle.workspace = true
+
+[lints]
+workspace = true

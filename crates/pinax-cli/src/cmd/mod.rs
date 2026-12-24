@@ -30,6 +30,7 @@ mod state;
 mod sync;
 mod today;
 mod version;
+mod web;
 mod workspaces;
 
 use std::collections::BTreeSet;
@@ -257,6 +258,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Commit(args) => commit::run(args, cx, out, err),
         Command::Activity(args) => activity::run(args, cx, out, err),
         Command::Day(args) => day::run(args, cx, out),
+        Command::Web(args) => web::run(args, cx, out),
         Command::Health(args) => health::run(args, cx, out, err),
         Command::Notify(args) => notify::run(args, cx, out, err),
         Command::Review(args) => review::run(args, cx, out, err),

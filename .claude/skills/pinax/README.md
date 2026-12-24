@@ -172,7 +172,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   epic, no decision record it adds may take a number `origin/main` already holds in another file, every test path
   changed since the red commit is listed (a fixture and the harness named as such), and each dependency the change adds
   is listed (the lock file's packages from outside the workspace whose name the base holds none of, the config's
-  `dependencies.lock`; D-028), a fact the general reviewer judges. A refactor may not edit or delete a black-box test or
+  `dependencies.lock`, and the npm packages the web app's manifest names, the others its lock gains counted,
+  `dependencies.npm`; D-028), a fact the general reviewer judges. A refactor may not edit or delete a black-box test or
   a golden it did not add, judged on the net change from the base; a test file it only adds lines to is named for the
   reviewer. A change that touches the loop's paths must have its loop tests run by the full check (a file generated from
   elsewhere, the config's `generated`, is no change of the loop's). A rebase that leaves the change as it was (the

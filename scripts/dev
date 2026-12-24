@@ -13,6 +13,8 @@
 #       Doctests run in check, not here.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
+#   scripts/dev conform <check> [<arg>…]
+#       One conformance check (scripts/check.d/<check>), in the sandbox: for one that runs the web app's npm packages.
 #   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every
@@ -29,7 +31,7 @@
 #       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
-#       each phase (formatting, clippy, build, tests, doctests) and each conformance check started and ended, with
+#       each phase (the web app, formatting, clippy, build, tests, doctests) and each conformance check started and ended, with
 #       its own CPU (its processes' user and system time, from bash's `time`), and for clippy and the build the
 #       dependencies (none: a warm build) and the workspace's crates they compiled, and the load average at its
 #       start and end, the gate's record of what each phase spent and how it was measured; tests.tsv: each test of
@@ -49,7 +51,7 @@
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
 #
-# test and check fetch crates first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
+# test, check, cargo and conform fetch the crates and the web app's npm packages first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
 # /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
 # network, no /run/user (so no gpg or ssh agent, no display), and no askpass, token or store variable. On a system
 # without bubblewrap (macOS), or in CI, they run as they are: CI's runners are throwaway machines.
@@ -64,9 +66,13 @@ cd "$here"
 if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
     for tool in cargo cargo-nextest git-crypt gpg dstask node; do
         if ! command -v "$tool" >/dev/null; then
-            exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
+            enter=1
         fi
     done
+    # The browsers the black-box tests open the web app in: the flake's, never the caller's own.
+    if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} ]]; then
+        exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
+    fi
 fi
 
 usage() {
@@ -79,6 +85,30 @@ share_ok() {
     [[ $1 =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && ((BASH_REMATCH[1] <= BASH_REMATCH[2])) && return
     echo "scripts/dev: --tests-share takes <i>/<n>, 1 <= i <= n, not '$1'" >&2
     exit 2
+}
+
+# What the build needs from the network, fetched before the sandbox starts: the crates, and the web app's packages
+# (web/node_modules, installed again when it is not what web/package-lock.json says, each package checked against the sum
+# the lock pins and no install script run, whatever web/.npmrc says).
+fetched() {
+    cargo fetch -q
+    # A change no Rust phase reads builds no app, and a tree the loop's tests plant holds none.
+    if [[ ${1-} == documents || ${1-} == loop || ! -d web ]]; then return; fi
+    local installed=web/node_modules/.installed-lock.json
+    if ! cmp -s web/package-lock.json "$installed"; then
+        npm ci --prefix web --ignore-scripts --silent --prefer-offline
+        cp web/package-lock.json "$installed"
+    fi
+}
+
+# The web app, built into web/dist, which pinax-web-server builds into the binary: again when a file it is made of
+# is newer than the last build.
+web_app() {
+    [[ -d web ]] || return 0
+    local from=(web/src web/index.html web/package.json web/package-lock.json web/vite.config.ts web/tsconfig.json)
+    if [[ ! -f web/dist/index.html || -n $(find "${from[@]}" -newer web/dist/index.html -print -quit) ]]; then
+        (cd web && node_modules/.bin/vite build --logLevel warn)
+    fi
 }
 
 # The package name of the crate a path is in: the nearest Cargo.toml above it, under crates/, tools/ or xtask/.
@@ -162,6 +192,7 @@ inside_test() {
         node --test "${report[@]}" "${loop_tests[@]}" || status=1
     fi
     ((${#exprs[@]})) || return "$status"
+    web_app || return 101
     # The pinax, archcheck and xtask binaries the black-box tests drive, and the contracts' schemas they validate against.
     cargo build --offline -q -p pinax-cli -p archcheck -p xtask || return 101
     export_binaries || return 101
@@ -312,7 +343,7 @@ clippy_phase() {
     counted clippy --offline --workspace --all-targets -q -- -D warnings
 }
 build_phase() {
-    counted build --offline -q -p pinax-cli -p archcheck -p xtask || return
+    counted build --offline -q -p pinax-cli -p archcheck -p xtask -p pinax-web || return
     export_binaries
 }
 tests_phase() {
@@ -388,6 +419,7 @@ inside_phases() {
         if ((i == 1)); then timed "build (archcheck)" counted build --offline -q -p archcheck; fi
         return
     fi
+    if [[ -d web ]]; then timed "web app" web_app; fi
     if ((i == 1)); then
         timed formatting cargo fmt --all --check
         timed clippy clippy_phase
@@ -466,7 +498,7 @@ case $1 in
     test)
         shift
         (($#)) || usage
-        cargo fetch -q
+        fetched
         sandboxed test "$@"
         ;;
     check)
@@ -482,7 +514,13 @@ case $1 in
                 *) usage ;;
             esac
         done
-        cargo fetch -q
+        since=()
+        for ((o = 0; o < ${#opts[@]}; o++)); do [[ ${opts[o]} == --since ]] && since=(--since "${opts[o + 1]}"); done
+        class=all
+        if [[ " ${opts[*]} " != *' --no-run '* ]]; then
+            class=$(node .claude/skills/pinax/loop/touches.mjs --class ${since[@]+"${since[@]}"} 2>/dev/null) || class=all
+        fi
+        fetched "${class%%:*}"
         # The machine the check runs on and this run's speed factor, measured before any phase starts and outside the
         # sandbox, which hides the power state (scripts/machine.mjs): beside the reports, which the gate keeps.
         for ((o = 0; o < ${#opts[@]}; o++)); do
@@ -505,16 +543,23 @@ case $1 in
         (($#)) || usage
         # Commands that only resolve and edit manifests need the registry and run no project code: outside the sandbox.
         case $1 in add | remove | update | generate-lockfile | fetch | tree | metadata) exec cargo "$@" ;; esac
-        cargo fetch -q
+        fetched
         sandboxed cargo "$@"
+        ;;
+    conform)
+        shift
+        [[ -n ${1-} && $1 != */* && -x scripts/check.d/$1 ]] || usage
+        fetched
+        sandboxed conform "$@"
         ;;
     __inside)
         shift
         case $1 in
+            conform) shift; "scripts/check.d/$1" "${@:2}" ;;
             test) shift; inside_test "$@" ;;
             check) shift; inside_check "$@" ;;
             phases) shift; inside_phases "$@" ;;
-            cargo) shift; cargo --offline "$@" ;;
+            cargo) shift; web_app && cargo --offline "$@" ;;
             *) usage ;;
         esac
         ;;

@@ -34,6 +34,8 @@ pinax-meetings = { path = "../pinax-meetings" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-promises = { path = "../pinax-promises" }
 pinax-views = { path = "../pinax-views" }
+pinax-web = { path = "../pinax-web" }
+pinax-web-server = { path = "../pinax-web-server" }
 pinax-workspaces = { path = "../pinax-workspaces" }
 serde.workspace = true
 serde_json.workspace = true

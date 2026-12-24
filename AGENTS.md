@@ -12,8 +12,9 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `docs/design/epics/` | The epics and their stories (`index.md` says the format); `scripts/dev epic` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
-| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
+| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/browser/driver.mjs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`; the dev shell names it in PINAX_BROWSERS), `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The epic reader |
+| `web/` | The web app's browser side (D-043): TypeScript and React on Primer, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts` and `web/src/storage.ts` alone reach theirs, and `web/src/generated.ts` is Pinax's own types |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
@@ -147,7 +148,9 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   session is started by it: nothing inside a session changes its effort, so the brief's effort holds only when the
   session starts at it. Every reviewer the loop starts runs at high effort whatever the session's, as the agent it
   runs as (`.claude/agents/pinax-reader.md`) sets it.
-- `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox. Never run a bare
+- `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox, `web/dist` built
+  first when the web app changed, as `test` and `check` do (`web/node_modules` is installed, before the sandbox, from
+  `web/package-lock.json`, no package's scripts run). Never run a bare
   `cargo`: it runs outside the sandbox. An agent's shell may have the dev shell's tools on its PATH (a
   checkout can pin direnv's PATH in its ignored `.claude/settings.local.json`) or none; `scripts/dev` enters the dev
   shell and the sandbox either way.
@@ -173,7 +176,9 @@ kind's), a run begun under a load past its cores is recorded as noisy and judged
 compared across machines.
 
 `test` and `check` run in a bubblewrap sandbox: the checkout and the cargo home writable, a fresh empty home, no
-network, no agents, no display. Crates are fetched before the sandbox starts. A test that needs the network is wrong.
+network, no agents, no display. The crates and the web app's npm packages are fetched before the sandbox starts, no
+package's script run. Never run a tool of `web/node_modules`, `npm` or `npx` bare, for the reason `cargo` is not:
+`scripts/dev conform <check>` runs one conformance check in the sandbox. A test that needs the network is wrong.
 
 Run every command directly, never through `bash -c`/`sh -c` and never after `cd … &&`: those ask the person at the
 desk for approval, and the build runs unattended. Put anything longer in a script under `tmp/scratch/` and run it.
@@ -192,6 +197,8 @@ there is one. The checks are the source of their own rules: read the script, not
 | `archcheck` | a break of the declaration, a generated file stale or missing, a decision-record number taken twice | `scripts/dev cargo run -q -p archcheck` | `scripts/dev cargo run -q -p archcheck -- --write` |
 | `prose` | a comment in Rust code but the two kinds rule 11 allows; story, criterion and proposal ids and a person's name in what those hold and in the living documents | `scripts/check.d/prose`, once archcheck is built (`scripts/dev cargo build -p archcheck`); `--documents` reads the living documents alone, with nothing built | remove them (rule 11) |
 | `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
+| `web` | in `web/`: what Primer's lint of components and of styles refuses, a plain control, an inline style, a value outside the design system's tokens, a deprecated component, an experimental one not under the number of a decision record that names it, the design system imported outside `web/src/ui/`, the clock, storage or the network outside its one file, a comment but a decision record's number; a type error; TypeScript prettier would change | `scripts/dev conform web` | the code; its formatting with `scripts/dev conform web --write` |
+| `web-types` | `web/src/generated.ts` out of step with Pinax's own types | `scripts/dev conform web-types`, once `scripts/dev cargo build -p pinax-web` ran | `scripts/dev conform web-types --write` |
 | `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
 
 ## On macOS

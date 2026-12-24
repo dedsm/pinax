@@ -64,6 +64,17 @@ impl Repo {
         self.git.forget();
     }
 
+    pub fn remembering_nothing(&self) -> Repo {
+        Repo {
+            git: self.git.remembering_nothing(),
+            hook_index: self.hook_index.clone(),
+            snapshot: OnceLock::new(),
+            git_dir: OnceLock::new(),
+            own_index: OnceLock::new(),
+            remote_env: self.remote_env.clone(),
+        }
+    }
+
     pub fn fixed_clock_commits(&self) -> bool {
         self.git.fixed_clock_commits()
     }

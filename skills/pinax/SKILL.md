@@ -91,9 +91,10 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      names its **area** in `parent`; every live project names a goal, or an area when no goal
      covers it.
    - **What now** → `pinax day` (`.agents/rules/daily.md`): the pick list and why each item is
-     on it. The limits and thresholds are the store's **configured limits** (`pinax config`,
-     `.agents/rules/config.md`): never quote a number from memory. A `Workload:` line in the
-     session text is information: mention it only if asked.
+     on it. **`pinax web`** shows the same day in the user's browser: they run it, since it serves
+     until interrupted and its address works once. The limits and thresholds are the store's
+     **configured limits** (`pinax config`, `.agents/rules/config.md`): never quote a number from
+     memory. A `Workload:` line in the session text is information: mention it only if asked.
    - **1:1s, meetings, reviews** (`.agents/rules/meetings-and-reviews.md`) → `pinax meet
      <person>` makes the meeting page (open topics carried), `pinax evidence "<what, impact>"`
      adds a dated line the moment something happens, `pinax perf <review>` assembles a review's

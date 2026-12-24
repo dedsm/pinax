@@ -1,0 +1,78 @@
+use std::borrow::Cow;
+
+use pinax_views::contract::{NonAscii, dumps};
+use serde::Serialize;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub host: Option<String>,
+    pub origin: Option<String>,
+    pub authorization: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    Ok,
+    Refused,
+    NotFound,
+    WrongMethod,
+}
+
+impl Status {
+    pub fn code(self) -> u16 {
+        match self {
+            Status::Ok => 200,
+            Status::Refused => 403,
+            Status::NotFound => 404,
+            Status::WrongMethod => 405,
+        }
+    }
+}
+
+pub struct File {
+    pub kind: String,
+    pub bytes: &'static [u8],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    pub status: Status,
+    pub kind: Cow<'static, str>,
+    pub body: Cow<'static, [u8]>,
+}
+
+pub const HEADERS: [(&str, &str); 6] = [
+    (
+        "content-security-policy",
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src \
+         'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    ),
+    ("cache-control", "no-store"),
+    ("cross-origin-opener-policy", "same-origin"),
+    ("cross-origin-resource-policy", "same-origin"),
+    ("referrer-policy", "no-referrer"),
+    ("x-content-type-options", "nosniff"),
+];
+
+impl Answer {
+    pub(crate) fn file(file: File) -> Answer {
+        Answer { status: Status::Ok, kind: file.kind.into(), body: file.bytes.into() }
+    }
+
+    pub(crate) fn json<T: Serialize>(value: &T) -> Answer {
+        let body = dumps(value, NonAscii::Keep).into_bytes().into();
+        Answer { status: Status::Ok, kind: "application/json".into(), body }
+    }
+
+    pub(crate) fn no(status: Status) -> Answer {
+        let said: &'static [u8] = match status {
+            Status::Ok => b"",
+            Status::Refused => b"refused\n",
+            Status::NotFound => b"nothing here\n",
+            Status::WrongMethod => b"not asked that way\n",
+        };
+        Answer { status, kind: "text/plain; charset=utf-8".into(), body: said.into() }
+    }
+}

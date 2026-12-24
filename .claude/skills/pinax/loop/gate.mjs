@@ -247,13 +247,30 @@ const lockedOf = (text) =>
       .filter(([name, , source]) => name && source)
       .map(([name, version]) => [name, version]),
   )
+// What an npm lock file holds: every package's name, and the version of each the manifest itself asks for (the one at
+// the top, whatever copy another package holds of its own).
+const npmOf = (text) => {
+  const packages = JSON.parse(text || '{}').packages || {}
+  const { dependencies = {}, devDependencies = {} } = packages[''] || {}
+  const names = new Set(Object.keys(packages).filter(Boolean).map((at) => at.split('node_modules/').at(-1)))
+  const chosen = new Map(Object.keys({ ...dependencies, ...devDependencies }).map((name) => [name, packages[`node_modules/${name}`]?.version]))
+  return { names, chosen }
+}
 // The dependencies a change adds: each package of the config's lock file (dependencies.lock) at HEAD whose name the
-// base's holds none of, a version bump of one there being no new dependency.
+// base's holds none of, a version bump of one there being no new dependency; and each package the web app's manifest
+// names that its lock file (dependencies.npm) at the base did not name, with how many others that lock gains, which those
+// bring: named one by one, hundreds would hide the ones chosen.
 export const dependenciesAdded = (root, cfg, from, tip) => {
   const lock = cfg.dependencies?.lock || 'Cargo.lock'
   const before = lockedOf(blobAt(root, from, lock)?.toString('utf8'))
   const after = lockedOf(blobAt(root, tip, lock)?.toString('utf8'))
-  return [...after].filter(([name]) => !before.has(name)).map(([name, version]) => `${name} ${version}`).sort()
+  const crates = [...after].filter(([name]) => !before.has(name)).map(([name, version]) => `${name} ${version}`).sort()
+  const npm = cfg.dependencies?.npm
+  if (!npm) return crates
+  const [was, is] = [from, tip].map((rev) => npmOf(blobAt(root, rev, npm)?.toString('utf8')))
+  const chosen = [...is.chosen.keys()].filter((name) => !was.chosen.has(name)).sort()
+  const others = [...is.names].filter((name) => !was.names.has(name) && !chosen.includes(name)).length
+  return [...crates, ...chosen.map((name) => `npm ${name} ${is.chosen.get(name)}`), ...(others ? [`${others} other npm packages (${npm})`] : [])]
 }
 
 // What a refactor may not change (the config's refactor.kept: the black-box tests and the goldens), judged on the net

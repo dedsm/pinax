@@ -14,6 +14,7 @@ enum Reach {
     FileSystem,
     Processes,
     Network,
+    Random,
     Environment,
     Clock,
 }
@@ -38,6 +39,8 @@ const GRANTS: &[(&str, &[Reach])] = &[
     ("DSTASK_GIT_REPO", &[Reach::Environment]),
     ("local time zone", &[Reach::Environment, Reach::FileSystem]),
     ("system clock", &[Reach::Clock]),
+    ("loopback socket", &[Reach::Network]),
+    ("random source", &[Reach::Random]),
 ];
 
 struct Bans {
@@ -117,7 +120,7 @@ const BANS: &[Bans] = &[
             "std::os::unix::net::UnixListener",
             "std::os::unix::net::UnixStream",
         ],
-        reason: "Pinax reaches no network",
+        reason: NETWORK_REASON,
     },
     Bans {
         reach: Reach::Environment,
@@ -148,28 +151,34 @@ const BANS: &[Bans] = &[
 ];
 
 struct ThirdParty {
+    reach: Reach,
     krate: &'static str,
     reason: &'static str,
     methods: &'static [&'static str],
     types: &'static [&'static str],
 }
 
+const NETWORK_REASON: &str = "the only socket is the loopback one `pinax web` serves at, the web server adapter's";
+
 const CLOCK_REASON: &str = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW";
 
 const THIRD_PARTY: &[ThirdParty] = &[
     ThirdParty {
+        reach: Reach::Clock,
         krate: "chrono",
         reason: CLOCK_REASON,
         methods: &["chrono::Local::now", "chrono::Utc::now"],
         types: &[],
     },
     ThirdParty {
+        reach: Reach::Clock,
         krate: "jiff",
         reason: CLOCK_REASON,
         methods: &["jiff::Timestamp::now", "jiff::Zoned::now"],
         types: &[],
     },
     ThirdParty {
+        reach: Reach::Clock,
         krate: "jiff",
         reason: "the local time zone and the zone database (TZ, TZDIR, the zone files) are the clock adapter's",
         methods: &[
@@ -194,10 +203,40 @@ const THIRD_PARTY: &[ThirdParty] = &[
         types: &["jiff::Zoned"],
     },
     ThirdParty {
+        reach: Reach::Clock,
         krate: "time",
         reason: CLOCK_REASON,
         methods: &["time::OffsetDateTime::now_local", "time::OffsetDateTime::now_utc"],
         types: &[],
+    },
+    ThirdParty {
+        reach: Reach::Random,
+        krate: "getrandom",
+        reason: "an unguessable value is the Secrets port's (the web server adapter)",
+        methods: &["getrandom::fill", "getrandom::fill_uninit", "getrandom::u32", "getrandom::u64"],
+        types: &[],
+    },
+    ThirdParty {
+        reach: Reach::Network,
+        krate: "tokio",
+        reason: NETWORK_REASON,
+        methods: &["tokio::runtime::Builder::build", "tokio::runtime::Runtime::new"],
+        types: &[
+            "tokio::net::TcpListener",
+            "tokio::net::TcpSocket",
+            "tokio::net::TcpStream",
+            "tokio::net::UdpSocket",
+            "tokio::net::UnixDatagram",
+            "tokio::net::UnixListener",
+            "tokio::net::UnixStream",
+        ],
+    },
+    ThirdParty {
+        reach: Reach::Network,
+        krate: "axum",
+        reason: NETWORK_REASON,
+        methods: &["axum::serve"],
+        types: &["axum::Router"],
     },
 ];
 
@@ -243,12 +282,10 @@ fn render(package: &str, c: &Context, third_party: &[&ThirdParty]) -> String {
     for bans in BANS.iter().filter(|b| !granted.contains(&b.reach)) {
         methods.extend(bans.methods.iter().map(|m| entry(m, bans.reason, platform_only(m))));
         types.extend(bans.types.iter().map(|t| entry(t, bans.reason, platform_only(t))));
-        if bans.reach == Reach::Clock {
-            for t in third_party {
-                methods.extend(t.methods.iter().map(|m| entry(m, t.reason, true)));
-                types.extend(t.types.iter().map(|ty| entry(ty, t.reason, true)));
-            }
-        }
+    }
+    for t in third_party.iter().filter(|t| !granted.contains(&t.reach)) {
+        methods.extend(t.methods.iter().map(|m| entry(m, t.reason, true)));
+        types.extend(t.types.iter().map(|ty| entry(ty, t.reason, true)));
     }
     methods.push(entry(SLEEP, SLEEP_REASON, false));
 

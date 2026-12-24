@@ -1,0 +1,57 @@
+use data_encoding::BASE64URL_NOPAD;
+use subtle::ConstantTimeEq;
+
+use crate::answer::Request;
+use crate::ports::Secrets;
+
+struct Secret(String);
+
+impl Secret {
+    fn drawn(secrets: &dyn Secrets) -> Result<Secret, String> {
+        secrets.unguessable().map(|bytes| Secret(BASE64URL_NOPAD.encode(&bytes)))
+    }
+
+    fn is(&self, given: &str) -> bool {
+        self.0.as_bytes().ct_eq(given.as_bytes()).into()
+    }
+}
+
+const HTTP_PORT: u16 = 80;
+
+pub struct Door {
+    port: u16,
+    host: String,
+    key: Option<Secret>,
+    token: Secret,
+}
+
+impl Door {
+    pub fn at(port: u16, secrets: &dyn Secrets) -> Result<Door, String> {
+        let (key, token) = (Secret::drawn(secrets)?, Secret::drawn(secrets)?);
+        let host = if port == HTTP_PORT { "127.0.0.1".to_owned() } else { format!("127.0.0.1:{port}") };
+        Ok(Door { port, host, key: Some(key), token })
+    }
+
+    pub fn address(&self) -> String {
+        let key = self.key.as_ref().map_or("", |key| &key.0);
+        format!("http://127.0.0.1:{}/#{key}", self.port)
+    }
+
+    pub(crate) fn is_ours(&self, request: &Request) -> bool {
+        let here = format!("http://{}", self.host);
+        request.host.as_ref() == Some(&self.host) && request.origin.as_ref().is_none_or(|origin| *origin == here)
+    }
+
+    pub(crate) fn exchange(&mut self, request: &Request) -> Option<&str> {
+        self.key.take_if(|key| bearer(request).is_some_and(|given| key.is(given)))?;
+        Some(&self.token.0)
+    }
+
+    pub(crate) fn admits(&self, request: &Request) -> bool {
+        bearer(request).is_some_and(|given| self.token.is(given))
+    }
+}
+
+fn bearer(request: &Request) -> Option<&str> {
+    request.authorization.as_deref()?.strip_prefix("Bearer ")
+}

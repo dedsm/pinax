@@ -1,0 +1,18 @@
+[package]
+name = "pinax-web-server"
+description = "Pinax's web server adapter: the loopback socket, the app's files built into the binary, and the system's random source"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum.workspace = true
+getrandom.workspace = true
+include_dir.workspace = true
+mime_guess.workspace = true
+pinax-web = { path = "../pinax-web" }
+tokio.workspace = true
+
+[lints]
+workspace = true

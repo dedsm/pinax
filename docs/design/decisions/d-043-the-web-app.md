@@ -16,8 +16,8 @@ Pinax. Its screens will be built by agents, which restyle and reinvent component
 The declaration gains each context, port and read in the story that first needs it:
 
 - the day's story: **Web** (interface; reads Kernel and Views; its port Secrets gives an unguessable value), **Web server
-  adapter** (reads Web; implements Secrets from the system's random source) and **Web app (the browser's side)** (`web/`,
-  no crate);
+  adapter** (reads Web, and the built app, which it holds; implements Secrets from the system's random source) and **Web
+  app (the browser's side)** (`web/`, no crate; reads the types of Web's answers);
 - the page's story: Links gives, for a link to a page, the line of the body that holds it or the field that does, and a
   body's links resolved; Capture gives the log's lines for a page, as it does now. The composition root hands both to
   Web, which reads Links' public surface for their types and never looks for a link itself;

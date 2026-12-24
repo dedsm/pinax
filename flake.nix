@@ -25,6 +25,17 @@
       ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       gitCryptFor = pkgs: pkgs.callPackage ./nix/git-crypt.nix { };
+      # The one browser the black-box tests open the web app in (tests/browser/driver.mjs), headless; web/package.json
+      # pins playwright-core, which drives it, at this version.
+      browsersFor =
+        pkgs:
+        pkgs.playwright-driver.browsers.override {
+          withChromium = false;
+          withChromiumHeadlessShell = true;
+          withFfmpeg = false;
+          withFirefox = false;
+          withWebkit = false;
+        };
       pinaxFor =
         pkgs:
         pkgs.callPackage ./nix/package.nix {
@@ -51,6 +62,7 @@
         default = pkgs.mkShell (
           import ./nix/ci-downloads.nix { inherit (pkgs) bash nodejs; }
           // {
+            PINAX_BROWSERS = browsersFor pkgs;
             packages =
               with pkgs;
               [

@@ -10,15 +10,20 @@ repository = "https://github.com/dedsm/pinax"
 
 [workspace.dependencies]
 anyhow = "1"
+# pinax-web-server (D-043): the web app's server, on the asynchronous runtime it needs, tokio, which lives there alone.
+axum = "0.8"
 # The tests crate: a copied starting store's paths swapped for its sandbox's, in bytes that may not be UTF-8.
 bstr = "1"
 # tools/archcheck (D-003): the workspace's packages and dependencies (A2), path globs (A1), Rust sources (A3).
 cargo_metadata = "0.23"
 clap = { version = "4", features = ["derive"] }
+# pinax-web-server: the system's random source, for the web app's key and token.
+getrandom = "0.4"
 globset = "0.4"
 # The tests crate's goldens (D-003): the published output, byte for byte, as snapshots.
 insta = "1"
-# pinax-lifecycle (D-003): the manual and the store's scaffold, embedded in the binary as a directory tree.
+# pinax-lifecycle (D-003): the manual and the store's scaffold, embedded in the binary as a directory tree;
+# pinax-web-server: the web app's built files.
 include_dir = "0.7"
 # Pinned exactly: archcheck bans, outside the adapters, every public way into its zone database as this version has
 # them (tools/archcheck/src/clippy.rs, THIRD_PARTY); a bump checks that list against the new version's callers of
@@ -26,6 +31,8 @@ include_dir = "0.7"
 jiff = { version = "=0.2.46", default-features = false, features = ["std"] }
 # The tests crate (D-003): every contract document a test reads validated against the schema derived from its type.
 jsonschema = { version = "0.66", default-features = false }
+# pinax-web-server: the content type of each file of the web app, by its extension.
+mime_guess = "2"
 path-clean = "1"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
@@ -61,7 +68,10 @@ strum = { version = "0.27", features = ["derive"] }
 shlex = "2"
 # kernel::difflib (D-003): the sequence matcher behind the near-miss suggestions (ratio, get_close_matches).
 similar = "2"
+# pinax-web: the web app's key and token compared in a time that says nothing of how much of a guess was right.
+subtle = "2"
 tempfile = "3"
+tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync"] }
 toml = "1"
 # What `pinax sync` clears from pinax.toml: the spans of each table and key, which say header from dotted. Its own
 # `remove` would take the comment above a removed table's header with it, which the owner keeps.

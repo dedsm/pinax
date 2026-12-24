@@ -103,6 +103,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   adopted history holds"). [Kernel, Encryption, Lifecycle]
 - **contract / StoreHead** — versioned JSON document pinax.<view>/N; its head {schema, date, generated_at, store}.
   [Views]
+- **web app** — the store in the browser, served by `pinax web` to the person who ran it: the app in `web/`, built into
+  the binary, and what serves it. [Web, Web app, Web server adapter]
 - **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Clock
   adapter/cli]
 
@@ -125,7 +127,7 @@ health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--s
 config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence
 [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version
 [--stamp] · today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
-[args] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
+[args] · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
 [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
 [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global
 --store PATH.
@@ -139,7 +141,7 @@ unstamped, notify error · 2 usage error, internal error · 3 notify: no slot du
 NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailable, NotFound, Ambiguous, InvalidSlug,
 PageExists, StemClash, NoFrontmatter, InvalidPage, FieldNotSettable, BadValue, ContextOff, ConfigInvalid, VersionSkew,
 DirtyTree, ForeignStaged, PlaintextStaged, NothingToCommit, FixedClockCommit, RealStoreGuard, GateFailed,
-MissingArgument.
+MissingArgument, PortTaken.
 
 ### Store format v23
 A store is a git repository whose every file but the three fixed ones and `.git-crypt/` is encrypted by git-crypt. It
@@ -1004,6 +1006,26 @@ without `--full`, `pinax day --full for everything`. An item line: its title (a 
 <path>)`, a task's its summary), a task's people joined by `, `, `due <date> (today|in <n>d|<n>d ago)`, an undated
 task's `<age>d old`, `quiet <n>d > <threshold>d` when over it, stalled, orphaned, over limit, owed alert, the next
 milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next>`.
+
+### Web
+`pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day to a
+browser of this machine, never writes and never fetches. It listens on 127.0.0.1 alone, at `--port` (1 to 65535;
+anything else, 0 included, is a usage error), else at a free port the system gives. It prints one line, the address to
+open, `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a
+load under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax
+web` and run it again. Reloading an open page keeps it open until the run ends.
+
+The page shows the day's date, limits, balance, picks (a list named `Pick`), counts and sources in the words of the
+day's text, which both take from one source; a pick shows every flag of its item, where the text names four. It shows no
+section and no token. Each load reads the store again, as `pinax day` does at that moment, so an unlock or a lock shows
+on the next. A load waits for an unlock under way as a command does (Encryption state), the note on standard error, and
+past the bound shows that refusal's message as a locked store. A locked store and no store are a page that says which,
+with the message and the remedy the command line gives.
+
+Each of these is exit 1: `pinax: port <n> is taken: give another with --port, or none for a free one` (PortTaken);
+`pinax: port <n> cannot be served at (<why>)`; `pinax: no port can be served at (<why>)`; `pinax: the system gives no
+random value: <why>`; `pinax: serving stopped (<why>)`. What the server's addresses answer is not published: both sides
+are the one binary (D-043).
 
 ### Health
 `pinax health [--stale DAYS] [--no-fetch] [--json] [--class store|workload] [--hook | --notify]` (no command class, as

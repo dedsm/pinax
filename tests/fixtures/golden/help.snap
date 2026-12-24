@@ -29,6 +29,7 @@ Commands:
   commit      Commit only the given paths (and the --log entry), with a message that names no page
   activity    The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an uncommitted change, else its created date) and its evidence
   day         The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches)
+  web         Serve the day to the browser, on this machine alone: prints the address to open, which works once, and serves until interrupted (read-only; never fetches)
   health      Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error)
   notify      The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
   review      The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
@@ -346,6 +347,15 @@ Options:
       --full       Every section, not just the pick list
       --no-dstask  Do not read dstask
   -h, --help       Print help
+
+=== web ===
+Serve the day to the browser, on this machine alone: prints the address to open, which works once, and serves until interrupted (read-only; never fetches)
+
+Usage: pinax web [OPTIONS]
+
+Options:
+      --port <N>  The port to serve at, from 1 to 65535 (default: a free one)
+  -h, --help      Print help
 
 === health ===
 Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error)

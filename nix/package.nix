@@ -1,6 +1,8 @@
 {
   lib,
   craneLib,
+  buildNpmPackage,
+  importNpmLock,
   jq,
   git,
   git-crypt,
@@ -10,7 +12,8 @@
 
 # Built with crane in two derivations: the crates' dependencies alone (deps), from a source crane reduces to the
 # manifests and Cargo.lock, so it changes only when they do; and the package, which reuses the dependencies' target
-# directory and compiles the workspace's crates. CI's binary cache then holds the dependencies across commits.
+# directory and compiles the workspace's crates, the web app (app) built into them. CI's binary cache then holds the
+# dependencies across commits.
 let
   src = lib.fileset.toSource {
     root = ../.;
@@ -22,6 +25,26 @@ let
       ../xtask
       ../tests
     ];
+  };
+  # The web app, web/dist: each npm package fetched by the sum web/package-lock.json pins, none of their scripts run.
+  app = buildNpmPackage {
+    pname = "pinax-web-app";
+    version = common.version;
+    src = lib.fileset.toSource {
+      root = ../web;
+      fileset = lib.fileset.unions [
+        ../web/package.json
+        ../web/package-lock.json
+        ../web/.npmrc
+        ../web/index.html
+        ../web/vite.config.ts
+        ../web/tsconfig.json
+        ../web/src
+      ];
+    };
+    npmDeps = importNpmLock { npmRoot = ../web; };
+    npmConfigHook = importNpmLock.npmConfigHook;
+    installPhase = "cp -r dist $out";
   };
   common = {
     inherit src;
@@ -42,6 +65,8 @@ craneLib.buildPackage (
   // {
     cargoArtifacts = deps;
     nativeBuildInputs = [ jq ];
+    # Where pinax-web-server's build reads it.
+    preBuild = "mkdir -p web && cp -r ${app} web/dist";
 
     # The programs pinax runs, by absolute path, compiled in (root.rs's PINAX_BAKED_*): a git hook or an agent has none
     # of the person's profile on PATH, and the git-crypt path is written into a store's filter configuration. Compiled
@@ -67,6 +92,7 @@ craneLib.buildPackage (
 
     passthru = {
       inherit
+        app
         deps
         git-crypt
         dstask

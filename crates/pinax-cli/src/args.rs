@@ -90,6 +90,9 @@ pub enum Command {
     Activity(ActivityArgs),
     /// The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches).
     Day(DayArgs),
+    /// Serve the day to the browser, on this machine alone: prints the address to open, which works once, and serves
+    /// until interrupted (read-only; never fetches).
+    Web(WebArgs),
     /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
     Health(HealthArgs),
     /// The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1
@@ -161,7 +164,7 @@ impl Command {
             Command::Where(args) if args.hook => CommandClass::Other,
             Command::Where(_) => CommandClass::PageReader,
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
-            Command::Day(_) => CommandClass::Other,
+            Command::Day(_) | Command::Web(_) => CommandClass::Other,
             Command::Health(_) => CommandClass::Other,
             Command::Notify(_) => CommandClass::Other,
             Command::Version(args) if args.stamp => CommandClass::Writer,
@@ -643,6 +646,13 @@ pub struct ActivityArgs {
     /// The clock's state and each page's date and evidence as JSON.
     #[arg(long)]
     pub json: bool,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct WebArgs {
+    /// The port to serve at, from 1 to 65535 (default: a free one).
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..))]
+    pub port: Option<u16>,
 }
 
 #[derive(Debug, clap::Args)]

@@ -45,7 +45,7 @@
   "specs": { "doneWords": 250 },
   "bounds": { "file": 32768, "total": 98304 },
   "decisions": "^docs/design/decisions/d-(\\d+)-[^/]+\\.md$",
-  "dependencies": { "lock": "Cargo.lock" },
+  "dependencies": { "lock": "Cargo.lock", "npm": "web/package-lock.json" },
   "generated": ["**/clippy.toml", ".claude/skills/pinax/loop/declaration.json"],
   "blackBox": {
     "check": "^scripts/dev check(?: --nix)?$",
@@ -55,7 +55,7 @@
     { "trigger": "the encryption state, git-crypt or gpg", "level": "high", "paths": ["crates/pinax-encryption/**", "crates/pinax-gitcrypt/**", "crates/pinax-gpg/**", "nix/git-crypt*", "nix/**/git-crypt*"] },
     { "trigger": "the commit gate or a commit's write set", "level": "high", "paths": ["crates/pinax-gate/**", "crates/pinax-commits/**", "crates/pinax-git/**"] },
     { "trigger": "the real-store guard or the store's selection", "level": "medium", "paths": ["crates/pinax-cli/src/root.rs", "crates/pinax-fs/src/store.rs"] },
-    { "trigger": "the sandbox, the dev commands or CI", "level": "medium", "paths": ["scripts/**", "flake.nix", "flake.lock", "nix/**", ".github/**", ".envrc"] },
+    { "trigger": "the sandbox, the dev commands or CI", "level": "medium", "paths": ["scripts/**", "flake.nix", "flake.lock", "nix/**", ".github/**", ".envrc", "web/*.js", "web/*.json", "web/*.ts", "web/.*"] },
     { "trigger": "the architecture declaration or its check", "level": "medium", "reviewer": "architecture", "paths": ["docs/design/architecture/architecture.toml", "tools/archcheck/**", "**/clippy.toml", "docs/design/decisions/**"] },
     { "trigger": "the loop's own scripts", "level": "medium", "paths": "loopPaths" }
   ],
