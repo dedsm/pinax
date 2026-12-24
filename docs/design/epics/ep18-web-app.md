@@ -5,8 +5,10 @@ current while agents and terminals write, marks what changed, and holds the agen
 on. It is a second face on what Pinax does and adds no rule of its own (D-043). It is made for a computer's screen, on
 the machine that holds the store.
 
-The stories go as far as reading and asking. Buttons with undo, the whole-store view, find, and the parts a store adds
-for itself follow in stories written once these are in use, since a session beside the page may replace many of them.
+How it looks and what a person does with it was approved on 2026-12-24 and is in `docs/design/web-app/`: the guide, the flows
+and a picture of each screen. The stories build it in this order: finding one's way, the day in its groups, every kind of page
+with a person's whole page and the reviews, changing things with undo, promises settled, what changed and what was seen, capture and
+the inbox, and holding a meeting. The parts a store adds for itself come after them.
 
 ## When it is done
 
@@ -252,4 +254,88 @@ own files, and a reload stayed blank until the unlock ended.
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web server adapter; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST134: The side bar, and the lists of what you work on
+
+From any screen, what else is there is one click away: today, a list of each kind of work, and the work itself as a tree.
+
+- **AC134a** `test`: every screen has a side bar: `Today`; `Goals`, `Projects` and `Areas`, each with how many rows its list holds; then `Your work`. The
+  screen that is open is marked in it. A kind whose list does not exist yet has no entry: the entries of the design come with their screens.
+- **AC134b** `test`: `Your work` holds the open goals, initiatives and projects, each under the nearest open one of them its `parent` chain names, a goal under a
+  goal included; a goal with none stands at the top, and any other work with none under `Under no goal`. Finished pages (`done`, `archived`) are not in it. A chain that loops shows
+  each page once. Example: a project under a finished initiative under an open goal stands right under the goal. Unfolded at first: what
+  holds something in focus, and the way to the open page.
+- **AC134c** `test`: `Projects` lists open projects and initiatives under `In focus`, `Active`, `Blocked`, `Not started` (`planned`, `idea`), each once, in the first that
+  fits. Its rows have the title, then `Next: <next>`, else `Under <the page above>`, else nothing; at the right how late it is, else its due date, else how long it has been quiet when Pinax
+  calls it quiet. `Goals` lists open goals under `This quarter`, `This half`, `This year`, by horizon (one with none is a quarter's, as Pinax reads it): the title, then `<n> of <n>
+  milestones reached. Next: <the next one>`, else the summary; at the right how late, else the due date. Both are ordered late first, then by due date, then by title.
+  `Areas` lists open areas by title under `All areas`: the summary, and at the right `<n> open`, the open goals, initiatives and projects anywhere under it. A group with nothing is not
+  shown. Twenty rows in a group, then `Show <n> more`, which shows the rest.
+- **AC134d** `test`: a box narrows the list to the rows whose title holds the words typed, letter case and accents aside, in the order they had, and says so when none does.
+- **AC134e** `test`: each list has an address that opens it, reloads and goes back to as it was left. A page's address stays its store path.
+- **AC134f** `test`: a page made, finished, renamed or moved shows in the side bar and in an open list within a moment, with no reload. A locked store shows neither titles nor counts.
+- **AC134g** `test`: under 1280 px, and beside an open session, the side bar is tucked away and a button opens it over the page. Whether it is shown, and what is
+  unfolded, is remembered between visits by neutral id: what the app itself stores in the browser holds no title and no path.
+- **AC134h** `test`: groups, order, dates and words come from the server; keyboard alone reaches every row, the tree moved in with the arrow keys; no WCAG 2 A or AA violation, light and dark.
+- **AC134i** `doc`: D-043's part on a router is weighed again, now that there is a third kind of address, and says what was chosen and why. The glossary's Web entry holds the side bar, the lists and their addresses.
+
+- **Design**: projects-light-wide.png, goals-light-wide.png, areas-light-wide.png, approved 2026-12-24
+- **Size**: M: a declared bundle of two ways to the same pages, the tree and the lists, bound by one frame and one new read of every page; two builds would each pay for both.
+- **Risk**: medium: it reads every page's title for each screen and adds addresses, though it writes nothing.
+- **Status**: open
+- **Depends on**: ST127, ST133
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_lists.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Activity; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST135: People, meetings and other pages have their lists
+
+The side bar gains `People`, `Meetings` and `Other pages`, each with a list that says who and what comes next.
+
+- **AC135a** `test`: `People` lists the open person pages under `You meet regularly`, those an open series is with, then `Everyone else`, each by name. A row has the name, the
+  page's summary, and at the right `Next <date>` or `Next today` when a meeting with them is planned.
+- **AC135b** `test`: `Meetings` lists `Coming`, every meeting page still planned, by date, one whose date has passed first, saying how late it is; its second line counts the open topics and
+  those carried over, or says `Nothing to talk about yet`. Then `Regular meetings`, every open series by title with how often it is held. One that was held is in neither, on its own
+  day too: it is reached from its series or its person. The side bar counts those coming. Example: of a meeting planned for yesterday, one planned for today and one held
+  today, `Coming` shows the first, `1 day late`, then the second.
+- **AC135c** `test`: `Other pages` lists the open pages no other list holds, by title: `Organisations`, then `Reference`, everything else, a page's summary under its title when it has one. Reviews and evidence are
+  left out of it and of every count, since each is about a person, and their own list comes with the pages of reviews; neither has an entry in the side bar yet.
+- **AC135d** `test`: the three have what the lists of work have: the box to narrow down, twenty rows and `Show n more`, an address, the entry marked, changes shown
+  within a moment, keyboard alone, and no WCAG 2 A or AA violation in light and dark.
+
+- **Design**: people-light-wide.png, meetings-light-wide.png, other-light-wide.png, approved 2026-12-24
+- **Size**: S: three more lists over the one the story before builds.
+- **Risk**: medium: a wrong rule here shows on a screen, beside a person, that a review about them exists.
+- **Status**: open
+- **Depends on**: ST134
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_lists.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Meetings and reviews; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST136: Find a page
+
+Any page is a few letters away, from anywhere in the app.
+
+- **AC136a** `test`: `Find a page` in the top bar, `/` or Ctrl+K opens a box over the screen, its field focused; Escape closes it and gives the focus back. Neither key
+  opens it while something is typed in a field or in a session, which gets the key.
+- **AC136b** `test`: it finds by title and by the page's file name, letter case and accents aside, every word typed being somewhere in either; a review and an evidence page are found by
+  the name of the person they are about too. Open pages come before finished ones, then those whose title starts with the words, then by title. Arrow keys choose, Enter opens. At most
+  twenty are shown, with how many more there are.
+- **AC136c** `test`: with nothing typed it shows the six pages worked on last, by Pinax's own clock of activity, the latest first, reviews and evidence left out: the box opens before anyone
+  asked for them, and the person they are about may be beside the screen. Here the approved picture, which has an evidence page among them, is not followed. With nothing found it says `No page has these words in its title or name.`
+- **AC136d** `test`: a row has the title and the page above it, else its summary; a review's or an evidence page's has the title and `About <person>`, `About you` for your own, and nothing else of it. Nothing of a page's text is searched or shown.
+- **AC136e** `test`: Pinax does the finding: what is typed goes to its own server in the request's body, with the token every request needs, never in an address, and nowhere else, and neither side keeps
+  it. Closed and opened again the field is empty, and the browser's storage and history hold none of it. Of a locked store nothing is found.
+
+- **Design**: find-light-wide.png, approved 2026-12-24
+- **Size**: S: one box and one more question the server answers over the pages it already reads for the side bar.
+- **Risk**: medium: it is the first screen that finds every page, reviews and evidence among them, though it writes nothing.
+- **Status**: open
+- **Depends on**: ST134
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_find.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Activity; Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
