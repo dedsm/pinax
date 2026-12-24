@@ -1,11 +1,11 @@
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use pinax_exec::run::{Command, Heard};
 use pinax_exec::tool::Tool;
-use pinax_web::ports::{Label, Line, Said, Sessions, Start};
+use pinax_web::ports::{Drawn, Label, Line, Said, Sessions, Start};
 use pinax_web::session::{Session, Size, State};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -207,13 +207,13 @@ impl Hc {
     }
 
     // D-042
-    fn last_screen(&self, address: &str) -> Result<Line<Vec<u8>, Said>, Fault> {
+    fn last_screen(&self, address: &str) -> Result<Line<Drawn, Said>, Fault> {
         let Screen { text } = self.ask("terminal.read", &json!({"terminal": address}))?;
         let drawn = text.lines().collect::<Vec<_>>().join("\r\n").into_bytes();
-        Ok(Line { gives: Box::new(std::iter::once(drawn)), takes: Box::new(|_| {}) })
+        Ok(Line { gives: Box::new(std::iter::once(Drawn::Bytes(drawn))), takes: Box::new(|_| {}) })
     }
 
-    fn attached(&self, address: &str, size: Size) -> Result<Line<Vec<u8>, Said>, Fault> {
+    fn attached(&self, address: &str, size: Size) -> Result<Line<Drawn, Said>, Fault> {
         let (mut says, heard) = self.found()?.converse().map_err(Fault::Away)?;
         let mut heard = BufReader::new(heard);
         let gone = |_| ended();
@@ -234,7 +234,7 @@ impl Hc {
             attached => attached?,
         };
         Ok(Line {
-            gives: Box::new(Screens { heard, channel }),
+            gives: Box::new(Screens { heard, channel, opening: Opening::Drawing }),
             takes: Box::new(move |said| tell(&mut says, channel, said)),
         })
     }
@@ -251,19 +251,44 @@ fn tell(says: &mut impl Write, channel: u32, said: Said) {
     let _ = frame::write(says, channel, kind, &payload);
 }
 
-struct Screens {
-    heard: BufReader<Heard>,
-    channel: u32,
+// D-042
+const FULL_FRAME: usize = 16384;
+
+const LAST_MODE: [&[u8; 8]; 2] = [b"\x1b[?9001l", b"\x1b[?9001h"];
+
+fn ends_the_opening(payload: &[u8]) -> bool {
+    payload.len() < FULL_FRAME || payload.windows(8).any(|part| LAST_MODE.iter().any(|mode| part == *mode))
 }
 
-impl Iterator for Screens {
-    type Item = Vec<u8>;
+enum Opening {
+    Drawing,
+    Whole,
+    Told,
+}
 
-    fn next(&mut self) -> Option<Vec<u8>> {
+struct Screens<R> {
+    heard: R,
+    channel: u32,
+    opening: Opening,
+}
+
+impl<R: Read> Iterator for Screens<R> {
+    type Item = Drawn;
+
+    fn next(&mut self) -> Option<Drawn> {
+        if matches!(self.opening, Opening::Whole) {
+            self.opening = Opening::Told;
+            return Some(Drawn::OpeningWhole);
+        }
         loop {
             let Frame { channel, kind, payload } = frame::read(&mut self.heard).ok()?;
             match kind {
-                Some(Kind::Data) if channel == self.channel => return Some(payload),
+                Some(Kind::Data) if channel == self.channel => {
+                    if matches!(self.opening, Opening::Drawing) && ends_the_opening(&payload) {
+                        self.opening = Opening::Whole;
+                    }
+                    return Some(Drawn::Bytes(payload));
+                }
                 Some(Kind::Close) if channel == self.channel => return None,
                 _ => {}
             }
@@ -349,7 +374,7 @@ impl Sessions for Hc {
         Ok(Line { gives: Box::new(changes), takes: Box::new(takes) })
     }
 
-    fn open(&self, address: &str, size: Size) -> Result<Line<Vec<u8>, Said>, String> {
+    fn open(&self, address: &str, size: Size) -> Result<Line<Drawn, Said>, String> {
         self.attached(address, size).map_err(|fault| self.told(fault))
     }
 }
@@ -378,6 +403,23 @@ mod tests {
             assert_eq!(shown(record("", "live", said(waits))).1, State::Waiting, "{waits}");
         }
         assert_eq!(shown(record("", "finished", Value::Null)).1, State::Ended);
+    }
+
+    #[test]
+    fn the_opening_is_told_whole_once_after_a_short_frame_or_a_full_one_that_holds_its_last_mode() {
+        let full = vec![b'a'; FULL_FRAME];
+        let last = [&full[8..], LAST_MODE[0]].concat();
+        let with_output = [&full[10..], LAST_MODE[1], b"ok"].concat();
+        for end in [b"b".to_vec(), last, with_output] {
+            let mut wire = Vec::new();
+            for part in [&full, &end, &b"c".to_vec()] {
+                frame::write(&mut wire, 7, Kind::Data, part).expect("written");
+            }
+            let screens = Screens { heard: wire.as_slice(), channel: 7, opening: Opening::Drawing };
+            let given =
+                [Drawn::Bytes(full.clone()), Drawn::Bytes(end), Drawn::OpeningWhole, Drawn::Bytes(b"c".to_vec())];
+            assert_eq!(screens.collect::<Vec<_>>(), given);
+        }
     }
 
     #[test]

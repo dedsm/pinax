@@ -90,6 +90,8 @@ walkdir = "2"
 
 # pinax-web: a block's text cut into sentences, as Unicode says (UAX 29).
 unicode-segmentation = "1"
+# pinax-attention: the characters of a path that could hide or reorder what a line says, by their Unicode category.
+unicode-general-category = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

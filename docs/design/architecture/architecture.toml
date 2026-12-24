@@ -274,7 +274,7 @@ published = [
                                  "crates/pinax-attention/src/item.rs", "crates/pinax-attention/src/hygiene.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["date", "clock", "relpath", "finding", "manual_table"] },
+  { context = "kernel", surface = ["date", "clock", "relpath", "finding", "manual_table", "py"] },
   { context = "pages", surface = ["page", "schema", "milestones", "horizon", "query"] },
   { context = "links", surface = ["graph", "inherit", "lint"] },
   { context = "config", surface = ["resolved"] },
@@ -504,7 +504,7 @@ crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
 surface = ["answer", "changes", "door", "page", "ports", "screen", "session", "site"]
 owns = [
-  "Sessions port: the terminals that carry a label, started, followed and opened, their bytes both ways unread",
+  "Sessions port: the terminals that carry a label, started, followed and opened, their bytes both ways unread, and when an opening screen is whole",
   "which sessions are the app's: the label `pinax.store` and the store it names",
   "Secrets port: an unguessable value",
   "StoreChanges port: told when the store may have changed",

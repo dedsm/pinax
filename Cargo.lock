@@ -1164,6 +1164,7 @@ dependencies = [
  "sha1_smol",
  "sha2",
  "strum 0.27.2",
+ "unicode-general-category",
 ]
 
 [[package]]

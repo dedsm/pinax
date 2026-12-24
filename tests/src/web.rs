@@ -231,6 +231,22 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn paste(&mut self, text: &str) {
+        self.paste_by("Control+Shift+V", text);
+    }
+
+    #[track_caller]
+    pub fn paste_by(&mut self, key: &str, text: &str) {
+        let held = self.ask("paste", json!({"text": text, "key": key}));
+        assert!(held == true, "the clipboard did not hold {text:?} as it is");
+    }
+
+    #[track_caller]
+    pub fn click_and_paste_at_once(&mut self, click: &str, text: &str) {
+        self.ask("pasteAtOnce", json!({"click": click, "text": text}));
+    }
+
+    #[track_caller]
     pub fn resize(&mut self, width: u32, height: u32) {
         self.ask("resize", json!({"width": width, "height": height}));
     }

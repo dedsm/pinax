@@ -124,6 +124,21 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   change its title many times a second.
 - Since 0.1.23 a server that hc starts by itself has the login environment and not its caller's, so a session is given
   every variable Pinax means it to have.
+- An attached terminal's stream begins with its screen and history, cut into frames of 16384 bytes, and the modes the
+  program set (whether it asked for pastes to be marked) are at its end. The protocol does not say where that end is, so
+  the first frame shorter than a full one is it, or a full one that holds the mode hc writes last (`ESC[?9001l`, or
+  `h` when the program set it; the program's next output may follow it in the same frame), and the port tells Web that the opening is whole, which
+  tells the browser (D-043, 14).
+
+### xterm.js: a paste
+
+- xterm.js puts the marks of a bracketed paste around the clipboard's text and leaves the text as it is, so an
+  end mark in it ends the paste and the rest is typed. The screen takes the paste event before xterm.js does, drops the
+  control characters and hands the text to xterm.js's own `paste`, which knows whether the program asked for marks.
+- It turns a line feed, alone or after a carriage return, into a carriage return. The screen does it first, since a line
+  feed is a control character too.
+- A screen just opened has not yet heard whether the program asked for marks, so a paste made before its opening is
+  drawn whole waits for it, and what is typed after that paste waits behind it.
 
 ### Files and processes
 
