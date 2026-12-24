@@ -41,10 +41,12 @@ printf 'half caf\303'
 head -c 1 <&3 > /dev/null
 printf '\251 whole\r\n'
 head -c 1 <&3 > /dev/null
-trap ruled WINCH
+trap resized=1 WINCH
 ruled
 cat -t <&3 &
-while kill -0 $! 2>/dev/null; do wait $!; done
+while kill -0 $! 2>/dev/null; do
+    if [ "$resized" ]; then resized=; ruled; else sleep 0.02; fi
+done
 "#;
 
 const MARKING_AGENT: &str = r#"#!/bin/sh
