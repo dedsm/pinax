@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-039 (items 1, 5 and 7)
+status: accepted, amended by D-039 (items 1, 5 and 7) and D-040 (item 10)
 date: 2026-12-12
 ---
 

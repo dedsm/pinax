@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-040 (item 2: no adoption)
 date: 2026-12-24
 ---
 

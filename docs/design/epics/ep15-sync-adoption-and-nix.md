@@ -289,3 +289,66 @@ own is being designed; what it needs is specified with it, not kept from the old
 - **Done when**: `scripts/dev test tests/tests/capture.rs tests/tests/day.rs tests/tests/meet_day.rs tests/tests/meet_contracts.rs tests/tests/reviews.rs tests/tests/config.rs tests/tests/config_check.rs tests/tests/sync.rs tests/tests/adopt.rs tests/tests/commit_messages.rs tests/tests/manual.rs && scripts/dev check --nix`
 - **Contexts**: Kernel; Attention (day, health, review); Configuration; Capture; Store lifecycle (manual and versions); Views; Command line (composition root); Build and verification
 - **Commands**: `pinax capture`, `pinax day`, `pinax meet`, `pinax perf`, `pinax config`, `pinax check`, `pinax commit`, `pinax sync`
+
+### ST119: Pinax stands alone: nothing in it leans on brain, and its code holds no comments
+
+Every store has moved from brain and brain is installed nowhere, so Pinax's rules, glossary, code, tests, help and build
+loop describe Pinax by itself, and `pinax sync` adopts no brain store. One bundle, nearly all of it deletion, for one
+reason (D-040): the reference, the adoption and the mentions go together, since each part left behind would name what
+the others removed. The comments go whole, not brain's alone, since the same pass reads every one (D-041).
+
+- **AC119a** `test`: `pinax sync` keeps a Pinax store current and adopts nothing. A store whose only stamp is
+  `.brain-version` is, to every command, a store never stamped, and no command reads `brain.toml` or brain's files in
+  the home. A stamp below 23 in `.pinax-version` is refused, exit 1 and nothing written: `pinax: store is v<N>, and
+  pinax sync starts at v23` (VersionSkew). The step that removes `[ui]`, and its warning, stay (D-039).
+- **AC119b** `test`: a store that was adopted keeps working as it is. Its history's brain messages, trailers and fixed
+  files are accepted by the checks over history and passed over by the activity clock as today; a `PERSONAL.md` that is
+  still brain's template gives no owner's-instructions line, known by its hash, with no copy of it kept; `pinax sync` of it, current, finds nothing to do.
+- **AC119c** `test`: no command's `--help` names brain but in "second brain". `pinax q --help` says how dates compare
+  and what `--json` gives in its own words. No message or manual page dates a rule by a version before 23: the
+  tracker-linked page's error loses its `(v14)`.
+- **AC119d** `test`: a story with no `Brain's behaviour` line gives briefs that name no brain, no missing reference and
+  no gap, and the loop's config has no `reference`; a finished story that holds the line is still read. The sessions the
+  loop and the drive skill start have `SKIP_PINAX_HOOK=1`, which silences the installed session hook, and no
+  `SKIP_BRAIN_HOOK`.
+- **AC119e** `test`: archcheck always holds a crate's dependencies equal to its declared reads: an unused read is
+  refused, never a note, and the declaration has no `parity` and no `adopts`.
+- **AC119f** `doc`: AGENTS.md says the glossary, the black-box tests and the decision records define what Pinax does,
+  and that where they are silent the story decides and the glossary records it. The epic format, its template, the
+  loop's README, its skills and its reviewers' instructions ask for no brain lines and no departures from brain. Each
+  epic's Reference section points at the same three, and this epic's outcome no longer adopts; their finished stories
+  stay as they are.
+- **AC119g** `doc`: the glossary defines every entry in its own words, the store format whole: where one says "brain's",
+  "as brain" or "unlike brain", it says what the binary does. The rename table, the adoption and the list of what was
+  removed go; one entry keeps the brain forms a store's history may hold. The architecture's notes keep only what still
+  holds, in Pinax's terms; the declaration changes as D-040 lists; `code-map.md`, the map from brain.py to the crates,
+  is deleted, and nothing names it.
+- **AC119h** `check`: the code, tests, tools, scripts, Nix files, skills, loop and living documents hold nothing of
+  brain, named or not: its name, its functions (`_balance`, `cmd_capture`), its line numbers, its version numbers before
+  23, "parity" with it, or "as Python does" for a reason. What stays is "second brain" and "my brain"; what recognises
+  a store's history, and its tests; the file names a test plants to show they are not read (AC119a); and the old line
+  of a finished story, where the loop still reads past it (AC119d). Outside the Rust code, where AC119i holds, a comment
+  that mentions any of these goes, unless it gives a reason the file cannot show, which then stays in Pinax's terms; Python's own rules are named only where the store's
+  text depends on one (D-022). A test is named for what it shows and asserts what it did. The full check passes on the
+  result, and the general reviewer searches the tree for each of these and names every file left.
+
+- **AC119i** `test`: `scripts/check.d/prose` refuses a comment in the Rust code (`crates/`, `tests/`, `tools/`,
+  `xtask/`), naming the file and the line, but for two: a `///` that a program prints or writes (a command's or a flag's
+  help, a description in a contract's JSON schema), and a line that is only the number of a decision record (`//
+  D-031`). A `//` inside a string is no comment. `tests/fixtures/` holds a planted failure of each kind and is skipped.
+  The checkout passes, its help and its JSON schemas unchanged but for what AC119c and AC119h change.
+- **AC119j** `doc`: rule 11 says the same, for the Rust code. A reason that would be lost, and that no name, test or
+  record holds, is given one of the three before its comment goes; the general reviewer reads the deletions for it.
+
+- **Size**: M: it touches every context and could be reverted in parts, two signs against one story, and stays whole:
+  outside `pinax sync` no context's rules change, only words, and most of it is deletion; split, each part would pay a
+  build's fixed cost and leave text naming what another part removed. What must be written is the glossary's entries
+  and the rules' account of the reference.
+- **Risk**: high: it edits comments in the gate, the encryption state, the commits and their adapters, whose floor is
+  high whatever the edit, and what is left must still read stores that were adopted.
+- **Status**: open
+- **Depends on**: ST118
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/sync.rs tests/tests/version.rs tests/tests/health.rs tests/tests/push_rules.rs tests/tests/activity.rs tests/tests/channel.rs tests/tests/skill.rs tests/tests/manual.rs tests/tests/where.rs tests/tests/check.rs tests/tests/archcheck.rs tests/tests/prose.rs .claude/skills/pinax/test && scripts/dev check --nix`
+- **Contexts**: Kernel; Pages; Links; Gate; Encryption; Commits; Activity; Attention (day, health, review); Configuration; Capture; Promises; Store lifecycle (manual and versions); Workspaces; Meetings and reviews; Views; File system adapter; git adapter; git-crypt adapter; gpg adapter; dstask adapter; clock adapter; process toolkit; Command line (composition root); Build and verification
+- **Commands**: `pinax sync`, `pinax version`, `pinax where`, `pinax check`, `pinax q`
