@@ -1,6 +1,7 @@
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import { createInterface } from 'node:readline'
+import { setTimeout as after } from 'node:timers/promises'
 
 const [manifest, browsers] = process.argv.slice(2)
 const require = createRequire(manifest)
@@ -11,6 +12,8 @@ let browser
 let page
 let traffic = []
 let complaints = []
+let shown
+let coming
 
 const LEAVES = (nodes) =>
   nodes.map((node) => {
@@ -31,16 +34,43 @@ async function launched() {
   return browser
 }
 
-async function heard(response) {
+function aDocument() {
+  const { promise: left, resolve: leave } = Promise.withResolvers()
+  return { left, leave }
+}
+
+// An answer still coming when its page is left may never be told whole: Playwright then waits for its body for ever. It
+// is told as far as it came. One of the page still open has to end.
+function heard(response) {
   const request = response.request()
-  return {
-    method: request.method(),
-    url: request.url(),
+  const [method, url, status] = [request.method(), request.url(), response.status()]
+  const opens = request.isNavigationRequest() && request.frame() === page.mainFrame()
+  const { left } = opens ? (coming ??= aDocument()) : shown
+  const whole = async () => ({
+    method,
+    url,
     sent: await request.allHeaders(),
-    status: response.status(),
+    status,
     headers: await response.allHeaders(),
     body: await response.text().catch(() => ''),
-  }
+  })
+  const asFarAsItCame = () => ({ method, url, sent: request.headers(), status, headers: response.headers(), body: '' })
+  return { method, url, told: Promise.race([whole(), left.then(asFarAsItCame)]) }
+}
+
+// A page's own moves within its document come here too, and leave nothing: no answer brought them.
+function arrived(frame) {
+  if (!coming || frame !== page.mainFrame()) return
+  shown.leave()
+  shown = coming
+  coming = undefined
+}
+
+async function ended({ method, url, told }) {
+  const never = after(WAIT, null, { ref: false }).then(() => {
+    throw new Error(`${method} ${url.split('#')[0]}: its answer began and never ended`)
+  })
+  return Promise.race([told, never])
 }
 
 // A stream's opening: the browser's `response` event leaves out a WebSocket's, which its own protocol tells.
@@ -55,7 +85,8 @@ async function streams(context) {
   session.on('Network.webSocketHandshakeResponseReceived', ({ requestId, response }) => {
     const { url, sent } = opening.get(requestId)
     const at = url.replace(/^ws/, 'http')
-    traffic.push({ method: 'GET', url: at, sent, status: response.status, headers: lower(response.headers), body: '' })
+    const told = { method: 'GET', url: at, sent, status: response.status, headers: lower(response.headers), body: '' }
+    traffic.push({ method: 'GET', url: at, told })
   })
   await session.send('Network.enable')
 }
@@ -67,7 +98,10 @@ const ops = {
     page = await context.newPage()
     traffic = []
     complaints = []
+    shown = aDocument()
+    coming = undefined
     page.on('response', (response) => traffic.push(heard(response)))
+    page.on('framenavigated', arrived)
     page.on('pageerror', (error) => complaints.push(String(error)))
     page.on('console', (message) => message.type() === 'error' && complaints.push(message.text()))
     await streams(context)
@@ -192,7 +226,7 @@ const ops = {
   },
   eval: ({ js }) => page.evaluate(js).then((value) => value ?? null),
   cookies: () => page.context().cookies(),
-  traffic: () => Promise.all(traffic),
+  traffic: () => Promise.all(traffic.map(ended)),
   complaints: async () => complaints,
   async audit() {
     await page.evaluate(require('axe-core').source)
