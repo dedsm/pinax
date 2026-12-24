@@ -547,7 +547,20 @@ fn ac122e_a_store_locked_while_the_browser_is_open_replaces_every_screen_with_th
     holds_nothing_of_the_store(&mut client);
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
     client.shows("Renew the lease");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    client.shows("Locked store");
+    holds_nothing_of_the_store(&mut client);
+    never_reloaded(&mut client);
+}
 
+#[test]
+fn ac122e_an_answer_on_its_way_when_the_store_locks_brings_nothing_back() {
+    let (s, _) = unlocked_store();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Renew the lease");
+    client.eval("globalThis.neverReloaded = true");
     hold_the_next_answer(&mut client, "POST");
     s.pinax(&["encrypt", "--lock"]).ok();
     client.eval("asked");
