@@ -46,6 +46,10 @@ impl Tags {
     }
 }
 
+pub fn persons(pages: &[Node]) -> BTreeMap<&str, &Node> {
+    pages.iter().filter(|(_, page)| ShapeTag::Person.on(page)).map(|node| (stem(node.0.as_str()), node)).collect()
+}
+
 pub struct People<'a> {
     tags: BTreeMap<String, Vec<String>>,
     persons: BTreeMap<&'a str, &'a Node>,
@@ -56,13 +60,11 @@ pub struct People<'a> {
 impl<'a> People<'a> {
     pub fn of(pages: &'a [Node], config: &'a Resolved) -> People<'a> {
         let mut tags: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let mut persons = BTreeMap::new();
         for node in pages {
             let slug = stem(node.0.as_str());
             let tag = || truthy(&node.1, "dstask_tag").unwrap_or_else(|| slug.to_owned());
             if ShapeTag::Person.on(&node.1) {
                 tags.entry(tag()).or_default().push(slug.to_owned());
-                persons.insert(slug, node);
             } else if ShapeTag::Series.on(&node.1) {
                 let with: Vec<String> = match node.1.get("with") {
                     Some(Value::List(items)) => items.clone(),
@@ -73,7 +75,7 @@ impl<'a> People<'a> {
                 tags.entry(tag()).or_default().extend(who);
             }
         }
-        People { tags, persons, index: RefIndex::of(pages), config }
+        People { tags, persons: persons(pages), index: RefIndex::of(pages), config }
     }
 
     pub fn of_task(&self, task: &Task) -> Vec<String> {

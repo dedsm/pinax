@@ -1015,9 +1015,31 @@ open, `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGI
 load under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax
 web` and run it again. Reloading an open page keeps it open until the run ends.
 
-The page shows the day's date, limits, balance, picks (a list named `Pick`), counts and sources in the words of the
-day's text, which both take from one source; a pick shows every flag of its item, where the text names four. It shows no
-section and no token. Each load reads the store again, as `pinax day` does at that moment, so an unlock or a lock shows
+The page says the day of `pinax day --json` in words of its own. Its heading is the date
+(`Thursday 24 December`; any other date shown is `5 January`, with its year when it is not the day's). Under it, the
+summary's counts that are not none (`<n> overdue, <n> owed too long, <n> due soon, <n> meeting(s) today.`, of `overdue`,
+`owed_alert`, `due_lead` and `meetings_today`, else `Nothing is late or due soon.`), a line for each limit passed (`<n>
+in focus|active|tracked, your limit is <max>.`), and the balance line.
+
+The picks are a list named `Pick`, in the day's order (`Nothing to pick.` when there is none), each a row of two columns.
+The first is why it is there: `Overdue` / `<n> days late`, `Owed too long` / `<n> days`, `Due today`, `Due tomorrow` or
+`Due in <n> days` (due_lead, due_soon), `Meeting` / `today`, `Focus`, `Owed` / `<n> days`, `Quiet` / `<n> days`; a number
+the item has not, or of 0 days owed or quiet, is left out. The second is the title (a milestone's `<text>, of <its page's
+title>`), then one line of what holds, in this order: `Blocked.`, `Stalled.`, `No live work serves it.` (orphaned), `Over
+your limit.`, `With <a task's people, by their pages' titles>.`, `Due <date>.` when the first column gives no days to it,
+`Then <date>: <next milestone>.`, `Next: <next>`. No other flag is shown.
+
+`Not in the list:` counts the items of the sections that no pick shows, each once, in the first of these groups that
+holds it: `overdue`, `owed`, `due later` (due_soon), `meetings` (`1 meeting`), `to prepare`, `blocked`, `waiting on
+others`, `gone quiet`, `under way` (in_flight), `with no date` (unscheduled), `further ahead` (horizon). Each opens in
+place to a list named as the group with a capital, its rows as a pick's: the first column is that name, then `<n> days
+late`, `today` or `<n> days left`, else a task's age (`<n> days`), else `<n> days quiet` (`<n> days` under `Gone
+quiet`); a blocked group's row does not say `Blocked.` again. With no such item the line is not there.
+
+At the foot, the day's tokens about a source, and no other: `dstask`, `dstask_unmatched`, `hooks`, `behind`, `ahead`,
+`encryption` and `clock`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
+
+Each load reads the store again, as `pinax day` does at that moment, so an unlock or a lock shows
 on the next. A load waits for an unlock under way as a command does (Encryption state), the note on standard error, and
 past the bound shows that refusal's message as a locked store. A locked store and no store are a page that says which,
 with the message and the remedy the command line gives.

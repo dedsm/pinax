@@ -1,27 +1,42 @@
-.Picks {
+.Rows {
   list-style: none;
   margin: var(--base-size-16) 0;
   padding: 0;
 }
 
-.Pick {
-  align-items: baseline;
+.Row {
   border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
   display: grid;
   gap: var(--base-size-16);
-  grid-template-columns: 2ch 14ch 1fr;
+  grid-template-columns: 18ch 1fr;
   padding: var(--base-size-12) 0;
 }
 
 .Item {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.Muted,
-.Line {
+.Overdue {
+  color: var(--fgColor-danger);
+}
+
+.Muted {
   color: var(--fgColor-muted);
 }
 
-.Line {
-  margin: var(--base-size-8) 0 0;
+.Group[open] {
+  flex-basis: 100%;
+}
+
+.Count {
+  color: var(--fgColor-link);
+  cursor: pointer;
+}
+
+.Foot {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+  color: var(--fgColor-muted);
+  margin-top: var(--base-size-24);
+  padding-top: var(--base-size-8);
 }

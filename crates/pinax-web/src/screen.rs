@@ -1,6 +1,5 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_views::day::DayDoc;
-use pinax_views::day_text::DayWords;
+use pinax_views::day_text::PageWords;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -8,16 +7,9 @@ use serde::Serialize;
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Screen {
-    Day(Box<Day>),
+    Day(Box<PageWords>),
     Locked(String),
     Absent(String),
-}
-
-/// The day's contract, and the words `pinax day` puts it in: `words.picks` in the order of `day.pick`.
-#[derive(Serialize, JsonSchema)]
-pub struct Day {
-    pub day: DayDoc,
-    pub words: DayWords,
 }
 
 /// What a key is exchanged for.
@@ -34,8 +26,8 @@ pub struct Answers<'a> {
 }
 
 impl Screen {
-    pub fn day(day: DayDoc, words: DayWords) -> Screen {
-        Screen::Day(Box::new(Day { day, words }))
+    pub fn day(words: PageWords) -> Screen {
+        Screen::Day(Box::new(words))
     }
 
     pub fn locked(refusal: &Refusal) -> Screen {
