@@ -229,3 +229,63 @@ it and the gate's `raw/` rule leaves out the `.gitkeep` fill alone.
 - **Done when**: `scripts/dev test tests/tests/adopt.rs tests/tests/sync.rs tests/tests/commit.rs && scripts/dev check`
 - **Contexts**: Gate; Store lifecycle (manual and versions); Command line (composition root)
 - **Commands**: `pinax sync`, `pinax commit`
+
+### ST118: Nothing of the discarded interface is left, and sync clears its settings
+
+Pinax offers, writes and installs nothing that only brain's discarded interface used, and `pinax sync` takes that
+interface's settings out of a store that still holds them. One bundle: each part is a few lines nobody reads, they go
+for one reason (D-039), and the settings can go only with the step that clears them from a store. Its outcomes: the
+capture's view, the empty `actions` and the `badge`, the settings, the message part, and the editor in the package.
+
+- **AC118a** `test`: `pinax capture --from today "x"` is a usage error (exit 2, nothing written), and `pinax capture
+  --help` names no view. `--item` and what it finds stay as they are. An inbox capture already committed that
+  holds `from:` is left as it is: `pinax check` gives it the warning of any other unknown key, which now names
+  `captured, about, item`, and it stops no later commit, sync or adoption. One not yet committed is refused by the gate
+  as any capture with an unknown key is; its text is captured again.
+- **AC118b** `test`: `pinax day --json` is `pinax.day/2`, with no `actions` in an item and no `badge` in `summary`;
+  `pinax meet --series --json` is `pinax.series/2`, `pinax meet <series> --prep --json` `pinax.prep/2` and `pinax perf
+  --list --json` `pinax.reviews/2`, with no `actions` anywhere. Every other key, value and order of the four is
+  unchanged, as is the text of each command, and the other contracts keep their versions.
+- **AC118c** `test`: `ui.order`, `ui.show`, `ui.hide` and `session.agent` are settings no longer: `pinax config` lists
+  none of them. A file that still holds `ui` (`pinax.toml`, or this store's table of `local.toml`) or `session` (that
+  table) gets one warning for each, whatever is under it, saying it is no setting and what removes it: `pinax sync` for
+  `pinax.toml`, deleting it for `local.toml`. Every other setting of the file stays in force and no commit is refused
+  for it. `session` in `pinax.toml`, never allowed there, is an unknown key.
+- **AC118d** `test`: `pinax sync` of a v23 store whose `pinax.toml` holds a `[ui]` table (or `ui.` keys) removes it in
+  its mechanical commit. What goes is the table's header, everything down to its last key, and the blank lines right
+  after that; every other byte stays, a comment above the header or after the last key included. So `# mine\n[ui]\n#
+  tabs\norder = ["today"]\n\n# rest\n[quiet]\nfocus = 5\n` becomes `# mine\n# rest\n[quiet]\nfocus = 5\n`. A dotted
+  `ui.order = …` line goes alone. `--dry-run` names the step and changes nothing; a second sync finds nothing to
+  do. Until then a store with `[ui]` and an uncommitted page
+  commits that page as usual, then syncs. A `pinax.toml` that is not valid TOML is left as it is
+  and reported as today.
+- **AC118e** `test`: adopting a brain v22 store whose `brain.toml` holds `[ui]` gives a `pinax.toml` without it, in the
+  adoption's one commit, and `pinax check` then reports nothing about it.
+- **AC118f** `test`: `pinax sync` changes no `local.toml`. When this store's table there holds `session` or `ui`, sync
+  names the file and what to delete, a table with its header (`[stores."/s".session]` and the `agent` under it), and
+  goes on. With that deleted the warning is gone. A brain `local.toml` holding them, moved as the adoption says, gives
+  the same warning and keeps its other settings (`notify.enabled = false` still holds).
+- **AC118g** `test`: a generated commit message counts a file under `modules/` as `store`, as any path outside the
+  store's own folders. A message already in history that holds a `modules` part (`modules: 2 files`) is still
+  recognised as generated, so the checks over history accept what they accepted.
+- **AC118h** `check`: the package carries no Neovim, and the Home Manager module has no `nvim` option; git, git-crypt,
+  gpg and dstask stay compiled in as they are.
+- **AC118i** `doc`: the store's manual names no Claude Code pane, view, `from` or `session.agent`. The glossary drops
+  each part above, and its claim that the manual names verbs still to be built (`update`, `template`), which it does
+  not. The declaration follows as D-039 lists. The architecture's notes no longer say
+  that `actions` is always `[]`, that `ui.*` is retired with a warning, or that Neovim is baked in for an editor to come.
+
+Brain's behaviour (brain.py lines): — (new)
+
+Departures from brain, decided 2026-12-24 (D-039): brain has each of these for its interface. An interface of Pinax's
+own is being designed; what it needs is specified with it, not kept from the old one.
+
+- **Size**: M: one outcome in small removals over several contexts, whose only new behaviour is sync's step; split, each
+  part would pay a build's fixed cost for a few deleted lines.
+- **Risk**: medium: sync edits the owner's own `pinax.toml`, which it never did, and four contracts change version.
+- **Status**: open
+- **Depends on**: ST35, ST37
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/capture.rs tests/tests/day.rs tests/tests/meet_day.rs tests/tests/meet_contracts.rs tests/tests/reviews.rs tests/tests/config.rs tests/tests/config_check.rs tests/tests/sync.rs tests/tests/adopt.rs tests/tests/commit_messages.rs tests/tests/manual.rs && scripts/dev check --nix`
+- **Contexts**: Kernel; Attention (day, health, review); Configuration; Capture; Store lifecycle (manual and versions); Views; Command line (composition root); Build and verification
+- **Commands**: `pinax capture`, `pinax day`, `pinax meet`, `pinax perf`, `pinax config`, `pinax check`, `pinax commit`, `pinax sync`
