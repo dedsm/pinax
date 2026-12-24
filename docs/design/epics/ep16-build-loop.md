@@ -2714,7 +2714,7 @@ fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and 
 
 ### ST150: Loop L: a change is called reviewed only when it was, and a failure says what failed
 
-Nine faults met on 2026-12-24 while the web app's stories were written and built. The first let two whole stories, ST145 and
+Eight faults met on 2026-12-24 while the web app's stories were written and built. The first let two whole stories, ST145 and
 ST146, land with no reviewer having read them: they were committed onto a change whose review was over, and `next` called
 it gated and reviewed. A review of them afterwards found three high findings.
 
@@ -2736,8 +2736,6 @@ it gated and reviewed. A review of them afterwards found three high findings.
   or what stopped it. A step that refuses ends it there.
 - **AC150f** `test`: `drive/start` prints why the loop refused a start, and `drive/watch` ends with 1 for a session that is not there or
   that ended with no report.
-- **AC150g** `test`: the workflow that builds the Mac package cancels no run in progress: its group, without `cancel-in-progress`, lets
-  the one running finish and keeps only the last of those waiting, as GitHub does for a group.
 - **AC150i** `test`: a commit of tests alone made after red's last proof and before the story's first commit of code is owed its red
   still when code is committed over it: `next` names red and the commit, and the gate refuses until red proved it. A test
   changed after the first commit of code stays as it is now: listed by the gate for the reviewer. Example: red proved the first
@@ -2746,17 +2744,49 @@ it gated and reviewed. A review of them afterwards found three high findings.
 - **AC150j** `test`: the commit `next` says a story landed at is on `main`. Example: a story was pushed at 9ecd350 and GitHub rebased its
   pull request to 380b313, which was merged: `next` says `landed at 380b313`, where today it says 9ecd350.
 - **AC150h** `doc`: the loop's README and the drive skill say when a spec is read again, what a picture's change runs and how the
-  driving scripts end; the feat skill says that a test corrected before the first commit of code is proved red again; AGENTS.md and the workflow's comments list the pictures and the guide among the documents, and say
-  that the Mac package is built after a merge, the last of several that wait.
+  driving scripts end; the feat skill says that a test corrected before the first commit of code is proved red again; AGENTS.md and the workflow's comments list the pictures and the guide among the documents.
 
 Expectations: no story lands unread; a spec with pictures takes minutes less on CI; two CI runs fewer for each build that lands
 beside a spec.
 
-- **Size**: M: a declared bundle of nine small changes of the loop, bound by the fixed cost of a build, which each alone would pay;
+- **Size**: M: a declared bundle of eight small changes of the loop, bound by the fixed cost of a build, which each alone would pay;
   each is reverted by its own commits.
 - **Risk**: high: AC150a changes when a review is due, AC150i when the tests' proof is, and AC150b which checks a change skips.
 - **Status**: open
 - **Depends on**: ST127
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST151: A Mac is asked for only when the cache lacks the package
+
+The Mac package is built into the cache after each merge, so that a Mac downloads it. On 2026-12-24, of 15 runs 3 failed since GitHub had no
+Mac free, 7 were cancelled by the next merge, and none failed on the code; most were for merges of documents, whose package is the
+one the cache already held. What `main` needs and what the cache holds are both known without a Mac.
+
+- **AC151a** `test`: a job on Linux asks Nix for the store path of the Mac package at `main`'s tip and asks the cache whether it holds it.
+  A Mac is asked for when it does not, or when the cache gives no clear answer, and otherwise the run ends green in that job, saying
+  the path and that it is there. Examples, on a stubbed cache: held, no Mac; not held, a Mac; an answer of 500 or none, a Mac.
+- **AC151b** `check`: the path Nix gives is what decides, with no list of files kept. `scripts/dev check --nix` shows that a tree that
+  differs from this one by an epic alone gives the same path, and that ones that differ by a crate's source, by `flake.lock` and by
+  the patch of git-crypt each give another.
+- **AC151c** `test`: it runs after each merge and once an hour, each time for `main`'s tip then, so a package no Mac took is asked for
+  again by the next hour's run and nothing is rerun by hand. The Mac's job is alone in its group, cancels none in progress, and of
+  those waiting the last is kept: whichever it is, it builds `main`'s tip as it is when a Mac takes it. A package built meanwhile
+  is downloaded, not built again.
+- **AC151d** `person`: after a day of merges, the workflow's runs show: green in the Linux job alone where the package was held; red where GitHub
+  had no Mac, and green in a later hour's run once it was built; cancelled where a newer run took a waiting one's place; and red
+  with the build's words where the package does not build.
+- **AC151e** `test`: the job on Linux holds no secret and writes nothing to the cache; only the Mac's job has the cache's environment, as now.
+- **AC151f** `doc`: AGENTS.md, the workflows' comments, the loop's README, D-026 and AC78 of this epic say that the cache is written by a
+  run on `main`, after a merge or at the hour, and never by a pull request's, and when a Mac is asked for; the drive skill no longer
+  tells the driver to rerun this workflow.
+- **AC151g** `test`: the loop's tests run when the workflow changes, or what decides whether a Mac is asked for.
+
+- **Size**: S: one workflow and the one question it asks first.
+- **Risk**: medium: it changes a workflow that holds the token of the cache Macs install from, at the hour as well as after a merge; the branch that may write there is `main` alone, as now.
+- **Status**: open
+- **Depends on**: ST127
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
 - **Contexts**: Build and verification
