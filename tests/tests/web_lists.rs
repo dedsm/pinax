@@ -2,6 +2,9 @@ use pinax_spec::workload::{clean_store, page};
 use pinax_spec::{Client, Sandbox, Serving, evidence_page, meeting_with, review_page, series_page};
 use serde_json::{Value, json};
 
+const NOT_IN_THE_TREE: &str =
+    "![...document.querySelectorAll('[role=tree]')].some((tree) => tree.innerText.includes('Berth feed'))";
+
 const NOW: &str = "2026-12-09T09:00:00Z";
 
 const CREATED: &str = "2026-12-01";
@@ -38,7 +41,7 @@ fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
 fn opened_at(s: &Sandbox, web: &Serving<'_>, size: (u32, u32)) -> Client {
     let mut client = s.client();
     client.open_as(web.address(), "light", size);
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     client
 }
 
@@ -375,7 +378,7 @@ fn ac134e_each_list_has_an_address_that_opens_it_reloads_and_goes_back_to_as_it_
     client.until("location.pathname === '/lists/projects' && scrollY === 300");
     assert_eq!(client.items("Active").len(), 30);
     client.follow("Today");
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     client.back();
     client.until("location.pathname === '/lists/projects'");
     assert_eq!(client.items("Active").len(), 30);
@@ -525,7 +528,7 @@ fn ac134g_what_is_shown_and_unfolded_is_remembered_by_neutral_id_with_no_title_o
     unfold(&mut client, "Loop one");
     client.shows("Loop two");
     fold(&mut client, "Cut port delays");
-    client.gone("Berth feed");
+    client.until(NOT_IN_THE_TREE);
     client.reload();
     client.shows("Loop two");
     assert_eq!(client.eval(TREE).as_array().map(|rows| rows.len()), Some(6));
@@ -537,7 +540,7 @@ fn ac134g_what_is_shown_and_unfolded_is_remembered_by_neutral_id_with_no_title_o
     toggle(&mut client);
     client.until(&format!("!({BESIDE_THE_PAGE})"));
     client.reload();
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     assert_eq!(client.eval(BESIDE_THE_PAGE), false);
     toggle(&mut client);
     client.until(BESIDE_THE_PAGE);
@@ -571,9 +574,9 @@ fn ac134h_the_keyboard_reaches_every_row_and_the_tree_is_moved_in_with_the_arrow
     client.press("ArrowUp");
     assert_eq!(client.eval(focused), "Cut port delays");
     client.press("ArrowLeft");
-    client.gone("Berth feed");
+    client.until(NOT_IN_THE_TREE);
     client.press("ArrowRight");
-    client.shows("Berth feed");
+    client.until(&format!("!({NOT_IN_THE_TREE})"));
     client.press("ArrowDown");
     client.press("ArrowDown");
     client.press("ArrowDown");
@@ -604,7 +607,7 @@ fn ac134h_no_wcag_violation_in_light_or_dark() {
         let web = s.serve(&[]);
         let mut client = s.client();
         client.open_as(web.address(), scheme, (1440, 900));
-        client.shows("Not in the list:");
+        client.shows("Wednesday 9 December");
         for (width, path, shows) in [
             (1440, "lists/projects", "In focus"),
             (1440, "lists/goals", "This quarter"),
@@ -630,19 +633,19 @@ fn ac134g_what_was_folded_is_still_folded_at_the_next_run_on_another_port() {
     let first = s.serve(&[]);
     let mut client = opened(&s, &first);
     fold(&mut client, "Cut port delays");
-    client.gone("Berth feed");
+    client.until(NOT_IN_THE_TREE);
     toggle(&mut client);
     client.until(&format!("!({BESIDE_THE_PAGE})"));
     let second = s.serve(&[]);
     assert_ne!(first.port(), second.port());
     client.goto(second.address());
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     client.until("document.querySelector('header button') !== null");
     assert_eq!(client.eval(BESIDE_THE_PAGE), false);
     toggle(&mut client);
     client.until(BESIDE_THE_PAGE);
     client.shows("Under no goal");
-    assert!(!client.text().contains("Berth feed"), "{}", client.text());
+    assert_eq!(client.eval(NOT_IN_THE_TREE), true, "{}", client.text());
     let kept = client.eval("document.cookie").as_str().expect("text").to_owned();
     for held in ["Office", "lease", "Loop", "port", "Cut", "projects", "goals"] {
         assert!(!kept.contains(held), "{held:?} is kept: {kept}");
@@ -685,7 +688,7 @@ fn ac134g_the_side_bar_opened_over_the_page_stays_shut_on_back() {
     client.follow("Projects 9");
     client.until("location.pathname === '/lists/projects'");
     client.back();
-    client.shows("Not in the list:");
+    client.shows("Wednesday 9 December");
     assert_eq!(client.eval(OVER_THE_PAGE), false);
 }
 

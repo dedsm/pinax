@@ -1,23 +1,105 @@
 .Rows {
   list-style: none;
-  margin: var(--base-size-16) 0;
+  margin: 0;
   padding: 0;
 }
 
-.Row {
-  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
-  display: grid;
-  gap: var(--base-size-16);
-  grid-template-columns: 18ch 1fr;
-  padding: var(--base-size-12) 0;
+.Sheet {
+  background: var(--card-bgColor);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-large);
+  box-shadow: var(--shadow-resting-small);
+  overflow: hidden;
 }
 
-.Item {
+.Sheet + .Sheet {
+  margin-top: var(--base-size-16);
+}
+
+.Band,
+.Head {
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-8);
+}
+
+.Band {
+  background: var(--bgColor-neutral-muted);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-muted);
+  padding: var(--base-size-12) var(--base-size-16);
+}
+
+.Part + .Part {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-default);
+}
+
+.Head {
+  margin-bottom: var(--base-size-12);
+}
+
+.Lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--base-size-128) * 3)), 1fr));
+  align-items: start;
+  gap: var(--base-size-24);
+  margin-top: var(--base-size-32);
+  margin-bottom: var(--base-size-16);
+}
+
+.List {
   min-width: 0;
+}
+
+.Row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--base-size-12);
+  padding: var(--base-size-12) var(--base-size-16);
   overflow-wrap: anywhere;
 }
 
-.Overdue {
+.Row + .Row {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Opens:hover {
+  background: var(--control-transparent-bgColor-hover);
+}
+
+.Link {
+  color: var(--fgColor-default);
+}
+
+.Row .Link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.Said {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.Line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--base-size-8);
+}
+
+.Tile {
+  display: inline-flex;
+  padding: var(--base-size-8);
+  border-radius: var(--borderRadius-medium);
+  background: var(--bgColor-neutral-muted);
+  color: var(--fgColor-muted);
+}
+
+.Blocked {
   color: var(--fgColor-danger);
 }
 
@@ -25,18 +107,79 @@
   color: var(--fgColor-muted);
 }
 
-.Group[open] {
-  flex-basis: 100%;
+.Beside {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 32ch), 1fr));
+  align-items: start;
+  gap: var(--base-size-24);
 }
 
-.Count {
-  color: var(--fgColor-link);
-  cursor: pointer;
+.Date {
+  display: flex;
+  gap: var(--base-size-12);
+  margin-top: var(--base-size-12);
 }
 
-.Foot {
+.Calendar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: flex-start;
+  width: var(--base-size-48);
+  padding: var(--base-size-4) 0;
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-medium);
+  background: var(--card-bgColor);
+}
+
+.Entry {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--base-size-8);
+  overflow-wrap: anywhere;
+}
+
+.Limit {
+  margin-top: var(--base-size-12);
+}
+
+.Name {
+  flex: 1;
+}
+
+.Source {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--base-size-8);
+  margin-top: var(--base-size-8);
+  overflow-wrap: anywhere;
+}
+
+.Row[data-marked]::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--base-size-4);
+  background: var(--bgColor-accent-emphasis);
+}
+
+.More {
   border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
-  color: var(--fgColor-muted);
-  margin-top: var(--base-size-24);
-  padding-top: var(--base-size-8);
+  padding: var(--base-size-4) var(--base-size-8);
+}
+
+.Title {
+  font-size: var(--text-body-size-medium);
+}
+
+.Sentence {
+  margin: 0;
+}
+
+.Limit > * + * {
+  margin-top: var(--base-size-8);
+}
+
+.Over {
+  color: var(--fgColor-attention);
 }

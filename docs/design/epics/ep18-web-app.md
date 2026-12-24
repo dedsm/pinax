@@ -364,7 +364,7 @@ tick on a promise and a row's menu, in the pictures, come with the stories that 
 - **Design**: day-light-wide.png, day-quiet-light-wide.png, day-small-light-wide.png, day-dark-wide.png, day-light-narrow.png, approved 2026-12-24
 - **Size**: M: one screen, whole, since its groups and what falls outside them are one rule.
 - **Risk**: medium: it changes the order `pinax day` gives, which agents read.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_day.rs tests/tests/web_live.rs tests/tests/day.rs tests/tests/meet_day.rs` passes, then `scripts/dev check`

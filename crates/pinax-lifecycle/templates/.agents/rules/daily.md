@@ -15,8 +15,8 @@ the long briefing; reach for it for "the state of things", `day` for "what next"
   clock, encryption, the remote), then each configured limit as `name used/max` with a warning
   mark when over. The numbers are the store's; never quote a limit you have not just read.
 - **The pick list** has `day.pick_max` places. Each item appears once, at its best reason, in
-  this order: `overdue`, `owed_alert` (an owed task past its alert), `due_lead` (inside its
-  lead), `meeting_today`, `focus` (a live `attention: focus` page with a `next`), `owed`,
+  this order: `overdue`, `owed_alert` (an owed task past its alert), `meeting_today`,
+  `due_lead` (inside its lead), `focus` (a live `attention: focus` page with a `next`), `owed`,
   `due_soon`, `quiet`. `day.focus_reserve` places are kept for `focus` work so a long overdue
   list cannot push it all off. What did not fit is counted on the counts line.
 - **Sections** (the keys of `sections` in the JSON): `overdue`, `owed`, `due_soon`, `meetings`,

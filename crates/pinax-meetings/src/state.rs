@@ -49,6 +49,10 @@ pub struct SeriesState<'a> {
     pub next: Option<Date>,
 }
 
+pub fn meeting_id(series: &RelPath, date: Date) -> String {
+    format!("{series}@{date}")
+}
+
 pub fn is_series(page: &Page) -> bool {
     ShapeTag::Series.on(page)
 }

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
 
@@ -14,6 +15,7 @@ use pinax_kernel::store::ReadError;
 use pinax_links::graph::ancestors;
 use pinax_links::lint::backlinks;
 use pinax_links::resolved::Files;
+use pinax_meetings::cycles::cycles;
 use pinax_meetings::meet::title;
 use pinax_meetings::sensitive::{Outward, outward, set};
 use pinax_pages::discover;
@@ -22,7 +24,7 @@ use pinax_pages::page::{Page, stem};
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
-use pinax_views::day_text::{PageWords, Titles};
+use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, FoundWords};
 use pinax_views::head::no_store;
 use pinax_views::page::fields;
@@ -124,12 +126,16 @@ fn configured(cx: &Context<'_>, page: &str, config: &Resolved) -> Result<Agent, 
     })
 }
 
-fn titles(pages: &[(RelPath, Page)]) -> Titles {
-    let titled = |(path, page): &(RelPath, Page)| title(path, page).to_owned();
-    Titles {
-        pages: pages.iter().map(|page| (page.0.to_string(), titled(page))).collect(),
-        people: persons(pages).into_iter().map(|(slug, page)| (slug.to_owned(), titled(page))).collect(),
-    }
+fn words(read: &Read) -> PageWords {
+    let Read { doc, tokens, pages, listed, tasks, today, meetings_on, resolved, unpicked, .. } = read;
+    let cycles = cycles(pages, &RefIndex::of(pages), resolved, *today);
+    let people: BTreeMap<String, String> = persons(pages)
+        .into_iter()
+        .map(|(slug, (path, page))| (slug.to_owned(), title(path, page).to_owned()))
+        .collect();
+    let around =
+        Around { today: *today, listed, tasks, cycles: &cycles, meetings: *meetings_on, people: &people, unpicked };
+    PageWords::of(doc, tokens, around)
 }
 
 fn unlocking(cx: &Context<'_>) -> Option<UnlockEnds> {
@@ -155,14 +161,15 @@ fn day(cx: &Context<'_>) -> Screen {
         cx,
         |shut| shut,
         |cx| {
-            let Read { doc, tokens, pages, locked, .. } = read(cx, false);
-            if doc.store.is_none() {
+            let read = read(cx, false);
+            let locked = read.locked;
+            if read.doc.store.is_none() {
                 return Screen::Absent(no_store(&store_key(cx.store)));
             }
             match refusal(CommandClass::PageReader, &cx.crypt_state()) {
                 Some(refused) => Screen::locked(&refused),
                 None if locked => day(cx),
-                None => Screen::day(PageWords::of(&doc, &tokens, &titles(&pages))),
+                None => Screen::day(words(&read)),
             }
         },
     )

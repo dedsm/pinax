@@ -18,6 +18,7 @@ use pinax_encryption::state::CryptState;
 use pinax_fs::store::{has_store, store_key};
 use pinax_gate::crypt_rules::attribute_sources;
 use pinax_gate::ports::StagedTree;
+use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, log_path};
 use pinax_lifecycle::manual::untouched_personal;
@@ -36,6 +37,7 @@ use pinax_pages::schema::PERSONAL_FILE;
 use pinax_pages::validate::{Store, digests, named_date};
 use pinax_promises::context;
 use pinax_promises::read::{Settings, read as read_tasks};
+use pinax_promises::task::Task;
 use pinax_views::day::{DayConfig, DayStore};
 
 use super::Context;
@@ -54,6 +56,10 @@ pub struct Briefed {
     pub store: Option<DayStore>,
     pub pages: Vec<(RelPath, Page)>,
     pub listed: Vec<Listed>,
+    pub tasks: Vec<Task>,
+    pub today: Date,
+    pub meetings_on: bool,
+    pub resolved: Resolved,
     pub config: DayConfig,
     pub window: i64,
     pub locked: bool,
@@ -89,6 +95,10 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
             store: None,
             pages: Vec::new(),
             listed: Vec::new(),
+            tasks: Vec::new(),
+            today: cx.clock.today(),
+            meetings_on: false,
+            resolved: Resolved::defaults(),
             config,
             window: 14,
             locked: false,
@@ -105,6 +115,10 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
             store: Some(DayStore { path, version: None, cli_version: CLI_VERSION }),
             pages: Vec::new(),
             listed: Vec::new(),
+            tasks: Vec::new(),
+            today: cx.clock.today(),
+            meetings_on: false,
+            resolved: Resolved::defaults(),
             config: DayConfig { ok: None, errors: Vec::new() },
             window: 14,
             locked: true,
@@ -134,6 +148,10 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
             store: None,
             pages: Vec::new(),
             listed: Vec::new(),
+            tasks: Vec::new(),
+            today: cx.clock.today(),
+            meetings_on: false,
+            resolved: Resolved::defaults(),
             config: DayConfig { ok: Some(false), errors },
             window: 14,
             locked: false,
@@ -161,12 +179,13 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let sensitive: BTreeSet<RelPath> =
         if meetings_on { pinax_meetings::sensitive::set(&nodes).into_keys().collect() } else { BTreeSet::new() };
     let index = RefIndex::of(&nodes);
-    let meetings = Meetings::new(&nodes, &index, &config, &sensitive, cx.clock.today());
-    let reviews = Reviews::new(&nodes, &index, &config, &sensitive, cx.clock.today());
+    let today = cx.clock.today();
+    let meetings = Meetings::new(&nodes, &index, &config, &sensitive, today);
+    let reviews = Reviews::new(&nodes, &index, &config, &sensitive, today);
     let dated: Vec<&dyn DatedSource> = if meetings_on { vec![&meetings, &reviews] } else { Vec::new() };
     let token_sources: Vec<&dyn TokenSource> = if meetings_on { vec![&meetings, &reviews] } else { Vec::new() };
     let reading = Reading {
-        today: cx.clock.today(),
+        today,
         sensitive: &sensitive,
         dated: &dated,
         token_sources: &token_sources,
@@ -189,13 +208,18 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         let index = cx.files.read_text(&INDEX).ok();
         review(&reading, &briefing, &ReviewReads { index: index.as_deref(), lines: &lines, log })
     });
+    let window = config.value("due.window_days").as_int().unwrap_or(14);
     Briefed {
         briefing,
         store: Some(DayStore { path, version, cli_version: CLI_VERSION }),
         pages: nodes,
         listed: pages,
+        tasks: tasks.tasks().to_vec(),
+        today,
+        meetings_on,
+        resolved: config,
         config: DayConfig { ok: Some(errors.is_empty()), errors },
-        window: config.value("due.window_days").as_int().unwrap_or(14),
+        window,
         locked: false,
         personal: cx.files.read_text(&PERSONAL_FILE).ok().filter(|text| !untouched_personal(text)),
         review,

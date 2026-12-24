@@ -1006,7 +1006,8 @@ Attention's DatedSource): each active series with a next meeting, by path, is ov
 `grace_days`, else `meetings.grace_days`, before today, or a planned meeting page dated before today: flags `overdue`,
 then `planned_past` when a planned page is past; the Overdue section, with the dated items by date then id) or, 0 to
 `meetings.lead_days` days ahead, upcoming (`due_today` at 0, else `in_lead`; the Meetings section, by date then id; the
-pick's `meeting_today` at 0, `summary.meetings_today` counting them); the item is the planned page of that date, else
+pick's `meeting_today` at 0, `summary.meetings_today` counting them; a series overdue by an earlier planned page that has
+one planned today is both, its today's item under today's date); the item is the planned page of that date, else
 the series page, as a page item, `type` meeting, `id` `<series path>@<date>`, `stem` the planned page's or null,
 `series` the series' PageRef, `title` the series' title, `next` null, `date` the next meeting, `days_until`, `people`
 the stems of its `with` that resolve, sorted, the quiet fields null. A series' next meeting is its earliest planned
@@ -1019,7 +1020,9 @@ pinax.day/2: `schema`, `date`, `generated_at`, `store` (`{path, version, cli_ver
 store, not the StoreHead), `config`, `sources` (dstask, git, clock with `kind` activity, encryption, remote: `{state,
 detail}`, the remote with `fetched_at`, `behind` and `ahead`, as Health says), `limits` (the groups with a maximum:
 `{key, count, max, over, items}`), `summary` (the counts, `over_limits`, `first_pick`, `more` by every reason,
-`balance`, `line`: `nothing pending` when it has nothing to say), `pick` (`{rank, reason, item}`), `sections` (overdue,
+`balance`, `line`: `nothing pending` when it has nothing to say), `pick` (`{rank, reason, item}`, the reasons in this
+order, each then by rank and id: `overdue`, `owed_alert`, `meeting_today`, `due_lead`, `focus`, `owed`, `due_soon`,
+`quiet`), `sections` (overdue,
 owed, due_soon, meetings, prepare, in_flight, quiet, waiting, blocked, horizon, unscheduled) and `tokens` (`{key, class,
 count, detail, remedy}`). Every item has every key; `series` null but on a meeting item, `sensitive` true only for a
 page of the Meetings context's sensitive set (while meetings are on). The `prepare` section (while meetings are on;
@@ -1063,33 +1066,48 @@ computer other people use too (D-043). It prints one line, the address to open,
 under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax web`
 and run it again. Reloading an open page keeps it open until the run ends.
 
-The page says the day of `pinax day --json` in words of its own. Its heading is the date
-(`Thursday 24 December`; any other date shown is `5 January`, with its year when it is not the day's). Under it, the
-summary's counts that are not none (`<n> overdue, <n> owed too long, <n> due soon, <n> meeting(s) today.`, of `overdue`,
-`owed_alert`, `due_lead` with each pick past its lead that says it is due, and `meetings_today`, else `Nothing is late or
-due soon.`), a line for each limit passed (`<n>
-in focus|active|tracked, your limit is <max>.`), and the balance line.
+The page says the day of `pinax day --json` in words of its own, which the server writes; its groups, order, dates and
+words are the server's, the browser only laying them out. Its heading is the date (`Thursday 24 December`; any other
+date shown is `5 January`, with its year when it is not the day's, but on `Coming up`'s tiles).
 
-The picks are a list named `Pick`, a name a screen reader says and the page does not show, in the day's order (`Nothing to pick.` when there is none), each a row of two columns.
-The first is why it is there: `Overdue` / `<n> days late`, `Owed too long` / `<n> days`, `Due today`, `Due tomorrow` or
-`Due in <n> days` (due_lead, due_soon), `Meeting` / `today`, `Focus`, `Owed` / `<n> days`, `Quiet` / `<n> days`; a number
-the item has not, or of 0 days owed or quiet, is left out. The second is the title (a milestone's `<text>, of <its page's
-title>`), then one line of what holds, in this order: `Blocked.`, `Stalled.`, `No live work serves it.` (orphaned), `Over
-your limit.`, `With <a task's people, by their pages' titles>.`, `Due <date>.` when the first column gives no days to it,
-`Then <date>: <next milestone>.`, `Next: <next>`. No other flag is shown.
+Under it, one sentence counting in words (up to ten) what is under `Late` and `Soon`, shown or not: `<n> thing(s) is/are
+late`, `<n> has/have been owed too long`, `<n> is/are due within a week` (`due soon` when one of them is due later than that; the first part alone saying
+`thing`) and `you meet <first names> today` (the people of each meeting of today, each once, two of one first name by their full
+names, a meeting with none by its title; past three, `<n> people`), joined by `, ` and `and`; else `Nothing is late, owed or due soon.`.
 
-`Not in the list:` counts the items of the sections that no pick shows, each once, in the first of these groups that
-holds it: `overdue`, `owed`, `due later` (due_soon), `meetings` (`1 meeting`), `to prepare`, `blocked`, `waiting on
-others`, `gone quiet`, `under way` (in_flight), `with no date` (unscheduled), `further ahead` (horizon). Each opens in
-place to a list named as the group with a capital, its rows as a pick's: the first column is that name, then `<n> days
-late`, `today` or `<n> days left`, else a task's age (`<n> days`), else `<n> days quiet` (`<n> days` under `Gone
-quiet`); a blocked group's row does not say `Blocked.` again. With no such item the line is not there.
+One sheet holds what needs the person, in groups, each under its name with its count, a group with nothing left out:
+`Late` (overdue, owed_alert), `Soon` (meeting_today, due_lead, and any other due_soon of the next seven days, today
+included, whatever picked it, quiet excepted), `In focus` (focus), `If there is time` (owed, quiet, any other due_soon). An owed task or
+a focus under `Soon` says when it is due. Each shows its picks in the pick's order; what is late, soon, in focus or owed and no pick shows (a focus with no next step among it) stands behind `Show <n>
+more`, in the pick's order. With no pick the sheet says `Nothing needs you today`, above any group, and, when a list below holds something, `What is
+waiting and what is open is below, if you want to get ahead.`.
 
-A row's title opens the page of its item (a milestone's, the page it is on); a task's and a review's still to schedule,
-which have no page, open nothing.
+Under the sheet, two lists hold every other open item of the day's sections but meetings and reviews, each once, with its
+count and four rows, then `Show <n> more`: `Waiting and blocked` (blocked, by id, then owed to the person, oldest first)
+and `Also open` (the rest: quiet first, longest first, then by due date, then title).
 
-At the foot, the day's tokens about a source, and no other: `dstask`, `dstask_unmatched`, `hooks`, `behind`, `ahead`,
-`encryption` and `clock`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
+A row is its title, which opens its item's page and whose link covers the whole row (a task's and a review's still to schedule have no page and open nothing; a review of the person is `Your review`,
+another's `Review of <name>`); `Blocked`, `Stalled`, `No live work
+serves it` when they hold; one line: a task's `To <people>` (owed) or `From <people>` (owed to the person), then `, for
+<page>` when the task names one, else `, from <page>` (the dated page that mentioned it last; a 1:1's, `your 1:1 on
+<date>`), either alone with a capital; a meeting's `<n> topic(s)[, <m> carried over from last time]` or `Nothing to talk
+about yet`; a milestone's `A milestone of <page>`; a review's `Covers <date> to <date>`; else a page's `Next: <next>`;
+and one time at the right: `<n> day(s) late`, `Owed for <n> day(s)`, `For <n> day(s)` (owed to the person), `Today`,
+`Due tomorrow`, `Due in <n> days` up to seven, `Due <date>` past that, `Quiet for <n> day(s)`; none when the item has
+none, or 0 days owed or quiet. What is late is red and what is soon amber, each beside its words.
+
+Beside the sheet, under it in a narrow window: `Coming up`, what has a date from today on and is not in the sheet, by
+date, each date written once on a tile (weekday and month in three letters, the day, no year), six dates then `Show <n> more`
+(entries); an entry's title opens its page: a meeting's planned page, else its series'; a review's, else the person's
+whose review has no page yet; a task and the person's own review to schedule open nothing. It holds meetings (the next of each
+active series and each planned page; `Every week`, the cadence in words, else `Meeting`), reviews (`Performance review`, and `, no page yet` for every review cycle with no page; yours is `Your review`, another's
+`Review of <name>`), and work due (`Due`, a goal's `Goal`, an undone milestone's `Milestone`, a task's `Task`), which may be in
+`Also open` too; while meetings are off it holds no meeting and no review. `How much you carry`: each limit `In focus`,
+`Active` or `Tracking`, `<count> of <max>`, past it `<n> over` in amber, with a bar. `About your store`, only when the
+day raises a token about a source, and no other: `dstask`, `dstask_unmatched`, `hooks`, `behind`, `ahead`, `encryption`
+and `clock`, each `<detail> — <remedy>`, the remedy left out when the detail ends with it.
+
+The page says no balance line, no `Over your limit` on a row and no next milestone on a row; `pinax day` does.
 
 A page's address is its store path (`http://127.0.0.1:<port>/projects/x.md`), of any markdown file of the store (what a
 wikilink can name; see Links). Its heading is the title (the frontmatter's, else the stem), as is the tab's, but the
@@ -1197,8 +1215,9 @@ on a load. What is sent first names the pages that changed or went and holds no 
 heading, a list item, a table row, a field, the title, an entry beside the body) that is new or differs says `Changed
 just now` and opens to the whole block as it was; a new one has nothing to open. In the body and the fields the
 sentences that differ are highlighted (in a code block, the lines). One removed leaves `Removed just now`, which opens
-to it. On the day a pick that is new or reads differently says `Changed just now` and opens to nothing, one gone leaves
-no line, there or at the foot, and what is not a pick is not marked. A mark is against the screen as it was opened or
+to it. On the day a row of the sheet or of a list that was not on the screen says `New`, one that reads differently `Changed
+just now`, in whichever group it now stands, and opens to nothing; one that only moved is not marked, one gone leaves no
+line, there or at the foot, and `Coming up` and what is beside it are not marked. A group or a list opens past its first rows when one of the hidden is marked. A mark is against the screen as it was opened or
 last marked as read, and stays until `Mark as read`, which takes every mark and line of the screen, or until the screen
 is left. What is out of view moves nothing in view. For it, and for a changed page the screen does not show, a line at
 the foot of the window says `<path> changed.`, by the page's path (a task's title on the day), with `Show it`, which

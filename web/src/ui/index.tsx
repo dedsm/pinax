@@ -18,20 +18,26 @@ export {
   Link,
   NavList,
   PageLayout,
+  ProgressBar,
   Spinner,
   Stack,
   Text,
   TextInput,
   TreeView,
 } from '@primer/react'
+// D-050
+export { Blankslate } from '@primer/react/experimental'
 export {
   AlertIcon,
   CalendarIcon,
+  ChecklistIcon,
   CommentDiscussionIcon,
   FileIcon,
   GoalIcon,
+  InfoIcon,
   IterationsIcon,
   LogIcon,
+  MilestoneIcon,
   OrganizationIcon,
   PersonIcon,
   ProjectIcon,
@@ -40,6 +46,7 @@ export {
   SidebarCollapseIcon,
   SidebarExpandIcon,
   StackIcon,
+  StopIcon,
   SunIcon,
 } from '@primer/octicons-react'
 

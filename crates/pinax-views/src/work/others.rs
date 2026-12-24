@@ -16,7 +16,7 @@ fn by_name(rows: &mut [ListRow]) {
     rows.sort_by_cached_key(|row| (row.title.to_lowercase(), row.path.clone()));
 }
 
-fn topics(meeting: &Meeting<'_>) -> String {
+pub(crate) fn topics(meeting: &Meeting<'_>) -> String {
     let open = open_topics([meeting]);
     let carried = open.iter().filter(|topic| topic.carried).count();
     let said = match open.len() {
@@ -75,7 +75,7 @@ impl Work<'_> {
             |node| {
                 let at = next.get(&node.0).map(|&date| {
                     if date == self.today {
-                        AtRight { said: "Next today".to_owned(), presses: Presses::Today }
+                        AtRight { said: "Next today".to_owned(), presses: Presses::Soon }
                     } else {
                         AtRight::plain(format!("Next {}", dated(date, Some(self.today.year()))))
                     }
@@ -112,7 +112,7 @@ impl Work<'_> {
 
     fn on(&self, date: Date) -> AtRight {
         match date.days_since(self.today) {
-            0 => AtRight { said: "Today".to_owned(), presses: Presses::Today },
+            0 => AtRight { said: "Today".to_owned(), presses: Presses::Soon },
             days if days < 0 => AtRight { said: days_to(days), presses: Presses::Late },
             _ => AtRight::plain(dated(date, Some(self.today.year()))),
         }
@@ -128,7 +128,7 @@ impl Work<'_> {
     }
 }
 
-fn capital(said: &str) -> String {
+pub(crate) fn capital(said: &str) -> String {
     let mut letters = said.chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }

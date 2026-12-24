@@ -8,7 +8,7 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::resolve::RefIndex;
 
-use crate::cycles::{Cycle, LEAD_DAYS, cycles, due_of};
+use crate::cycles::{Cycle, LEAD_DAYS, cycles, due_of, review_id};
 use crate::evidence::Subject;
 use crate::meet::title;
 use crate::perf::{finished, is_review};
@@ -67,7 +67,7 @@ impl<'a> Reviews<'a> {
                 }
                 _ => ("me", "Performance review to schedule".to_owned()),
             };
-            let mut item = Item::pageless(ItemType::Review, format!("review:{subject}@{}", cycle.date), title);
+            let mut item = Item::pageless(ItemType::Review, review_id(subject, cycle.date), title);
             if let Some((path, _)) = cycle.person {
                 item.people = vec![pinax_pages::page::stem(path.as_str()).to_owned()];
                 item.sensitive = true;

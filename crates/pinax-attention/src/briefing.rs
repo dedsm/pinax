@@ -8,7 +8,7 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::Node;
 use pinax_links::inherit::{Inheritance, PerPage, Setting};
-use pinax_pages::query::Listed;
+use pinax_pages::query::{Listed, dated_milestones};
 use pinax_pages::schema::{Horizon, Kind, is_live_work, is_work};
 use pinax_promises::context::{Contexts, Mention};
 use pinax_promises::people::{People, Tags};
@@ -18,7 +18,7 @@ use strum::{IntoStaticStr, VariantArray};
 use crate::hygiene::{self, Upkeep};
 use crate::item::{Dated, DatedSource, Flag, Item, NextMilestone, ThresholdSource};
 use crate::limits::{Selected, groups};
-use crate::pick::{Candidate, More, Rank, pick};
+use crate::pick::{Candidate, More, Rank, Unpicked, pick, unpicked};
 use crate::token::{Key, Token, TokenSource, sorted};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
@@ -53,8 +53,8 @@ impl Group {
 pub enum Reason {
     Overdue,
     OwedAlert,
-    DueLead,
     MeetingToday,
+    DueLead,
     Focus,
     Owed,
     DueSoon,
@@ -281,6 +281,7 @@ pub struct Briefing {
     pub sources: Sources,
     pub summary: Summary,
     pub pick: Vec<Picked>,
+    pub unpicked: Vec<Unpicked>,
     pub sections: Sections,
     pub rollup: Rollup,
 }
@@ -295,13 +296,6 @@ fn count(config: &Resolved, key: &str) -> usize {
 
 fn date_of(node: &Node, key: &str) -> Option<Date> {
     node.1.text(key).and_then(|t| t.parse().ok())
-}
-
-fn dated_milestones(listed: &Listed) -> Vec<(Date, String)> {
-    if !is_work(&listed.page) {
-        return Vec::new();
-    }
-    listed.milestones.iter().filter(|m| !m.ticked).filter_map(|m| m.dated.clone()).collect()
 }
 
 fn is_kind(node: &Node, kind: Kind) -> bool {
@@ -489,7 +483,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             continue;
         }
         let planned = has_status(node, &["planned"]);
-        let milestones = dated_milestones(listed);
+        let milestones: Vec<(Date, String)> = dated_milestones(listed).cloned().collect();
         let due = date_of(node, "due");
         if due.is_none() && milestones.is_empty() {
             continue;
@@ -563,7 +557,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
             is_work(&n.1)
                 && has_status(n, &["planned"])
                 && date_of(n, "due").is_none()
-                && dated_milestones(l).is_empty()
+                && dated_milestones(l).next().is_none()
         })
         .map(|(n, _)| {
             let mut item = pass.item(n);
@@ -577,7 +571,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         .filter(|(n, _)| is_kind(n, Kind::Goal) && is_live_work(&n.1) && Horizon::of(&n.1) != Horizon::Quarter)
         .map(|(n, l)| {
             let due = date_of(n, "due");
-            let mut upcoming = dated_milestones(l);
+            let mut upcoming: Vec<(Date, String)> = dated_milestones(l).cloned().collect();
             upcoming.sort();
             let mut item = pass.item(n);
             item.date = due;
@@ -657,13 +651,16 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         rank: Rank::Date(i.date),
         item: (*i).clone(),
     }));
+    let mut with_no_next = Vec::new();
     for node in nodes.iter().filter(|n| is_live_work(&n.1)) {
         let mut item = pass.item(node);
-        if item.attention.as_deref() == Some("focus") && item.next.is_some() {
+        if item.attention.as_deref() == Some("focus") {
             let due = date_of(node, "due");
             item.date = due;
             item.days_until = pass.days_until(due);
-            candidates.push(Candidate { reason: Reason::Focus, rank: Rank::Date(due), item });
+            let with_next = item.next.is_some();
+            let candidate = Candidate { reason: Reason::Focus, rank: Rank::Date(due), item };
+            if with_next { candidates.push(candidate) } else { with_no_next.push(candidate) }
         }
     }
     candidates.extend(by_age(Reason::Owed, &mut owed.iter().filter(|i| !i.has(Flag::OwedAlert))));
@@ -677,7 +674,8 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         rank: Rank::Number(-i.quiet_days.unwrap_or(0)),
         item: i.clone(),
     }));
-    let (picked, more) = pick(candidates, count(config, "day.pick_max"), count(config, "day.focus_reserve"));
+    let (picked, more) = pick(candidates.clone(), count(config, "day.pick_max"), count(config, "day.focus_reserve"));
+    let unpicked = unpicked(candidates.into_iter().chain(with_no_next).collect(), &picked);
 
     let limits: Vec<Group> = all_groups.iter().filter(|g| g.max > 0).cloned().collect();
     let quiet_paths: BTreeSet<&RelPath> = quiet.iter().map(|(n, _)| &n.0).collect();
@@ -726,7 +724,7 @@ pub fn briefing(reading: &Reading<'_>) -> Briefing {
         line: String::new(),
     };
     summary.line = summary_line(&summary, &limits, &picked);
-    Briefing { tokens, limits, sources: sources(reading), summary, pick: picked, sections, rollup }
+    Briefing { tokens, limits, sources: sources(reading), summary, pick: picked, unpicked, sections, rollup }
 }
 
 impl Item {
@@ -911,6 +909,7 @@ fn of_nothing(sources: Sources, tokens: Vec<Token>, line: String) -> Briefing {
         sources,
         summary: summary_of_nothing(line),
         pick: Vec::new(),
+        unpicked: Vec::new(),
         sections: Sections::default(),
         rollup: Rollup::default(),
     }

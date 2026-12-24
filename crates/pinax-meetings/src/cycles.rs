@@ -26,6 +26,10 @@ pub fn next_date(anchor: Date, cycle: Cadence, today: Date) -> Option<Date> {
     None
 }
 
+pub fn review_id(subject: &str, date: Date) -> String {
+    format!("review:{subject}@{date}")
+}
+
 pub fn due_of(page: &Page) -> Option<Date> {
     page.text("due")?.parse().ok()
 }

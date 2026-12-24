@@ -1,4 +1,4 @@
-mod others;
+pub(crate) mod others;
 
 use std::collections::BTreeMap;
 
@@ -178,12 +178,12 @@ pub struct AtRight {
 #[serde(rename_all = "lowercase")]
 pub enum Presses {
     Late,
-    Today,
+    Soon,
     Nothing,
 }
 
 impl AtRight {
-    fn plain(said: String) -> AtRight {
+    pub(crate) fn plain(said: String) -> AtRight {
         AtRight { said, presses: Presses::Nothing }
     }
 }

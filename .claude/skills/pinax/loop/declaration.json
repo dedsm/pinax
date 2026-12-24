@@ -650,7 +650,9 @@
             "crates/pinax-meetings/src/prepare.rs",
             "crates/pinax-meetings/src/perf.rs",
             "crates/pinax-meetings/src/evidence.rs",
-            "crates/pinax-meetings/src/successors.rs"
+            "crates/pinax-meetings/src/successors.rs",
+            "crates/pinax-meetings/src/state.rs",
+            "crates/pinax-meetings/src/cycles.rs"
           ]
         }
       ]
@@ -749,6 +751,7 @@
             "web/src/screens/side.tsx",
             "web/src/screens/list.tsx",
             "web/src/screens/find.tsx",
+            "web/src/screens/at.tsx",
             "web/src/address.ts",
             "web/src/app.tsx",
             "web/src/screens/sessions.tsx",

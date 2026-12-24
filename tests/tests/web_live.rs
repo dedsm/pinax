@@ -276,8 +276,14 @@ fn ac122b_what_stands_around_the_body_is_marked_too_and_a_mark_outlives_the_next
     client.gone(CHANGED);
 }
 
+const NEW: &str = "New";
+
+fn rows(client: &mut Client, named: &str) -> Vec<String> {
+    client.items(named).iter().map(|leaves| leaves.join(" | ")).collect()
+}
+
 fn picks(client: &mut Client) -> Vec<String> {
-    client.items("Pick").iter().map(|leaves| leaves.join(" ")).collect()
+    rows(client, "Late")
 }
 
 #[test]
@@ -294,15 +300,15 @@ fn ac122c_on_the_day_a_pick_new_or_read_differently_is_marked_until_read_or_left
     s.write("projects/o4.md", &project("Book the train", &[("due", "2026-12-04")]));
     client.shows("Book the train");
     let marked = |client: &mut Client| {
-        let marked: Vec<String> = picks(client).into_iter().filter(|row| row.contains(CHANGED)).collect();
-        assert_eq!(client.text().matches(CHANGED).count(), marked.len(), "nothing but picks is marked");
-        marked.iter().map(|row| row.replace(CHANGED, "").split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>()
+        let marked: Vec<String> =
+            picks(client).into_iter().filter(|row| row.split(" | ").any(|leaf| leaf == CHANGED || leaf == NEW)).collect();
+        marked
     };
-    let new = "Overdue 5 days late Book the train";
+    let new = "Book the train | New | 5 days late";
     assert_eq!(marked(&mut client), [new]);
     s.write("projects/o2.md", &project("Return the keys", &[("due", "2026-12-06"), ("next", "Find them")]));
     client.shows("Next: Find them");
-    let other = "Overdue 3 days late Return the keys Next: Find them";
+    let other = "Return the keys | Changed just now | Next: Find them | 3 days late";
     assert_eq!(marked(&mut client), [new, other], "a mark stays");
     assert_eq!(client.eval("document.querySelectorAll('main summary').length"), 0, "no earlier text is offered");
     std::fs::remove_file(s.store().join("projects/o1.md")).expect("a page removed");
@@ -312,7 +318,7 @@ fn ac122c_on_the_day_a_pick_new_or_read_differently_is_marked_until_read_or_left
     assert!(!text.contains(REMOVED) && !text.contains("projects/o1.md"), "{text}");
     client.click(READ);
     client.gone(CHANGED);
-    assert_eq!(picks(&mut client).len(), 3);
+    assert_eq!((picks(&mut client).len(), marked(&mut client).len()), (3, 0));
 
     s.write("projects/o3.md", &project("Sign the form", &[("due", "2026-12-07"), ("next", "Find a pen")]));
     client.shows(CHANGED);
@@ -323,6 +329,33 @@ fn ac122c_on_the_day_a_pick_new_or_read_differently_is_marked_until_read_or_left
     client.shows("Return the keys");
     assert_eq!(marked(&mut client), Vec::<String>::new(), "the screen was left");
     never_reloaded(&mut client);
+}
+
+#[test]
+fn ac137h_a_row_new_or_read_differently_is_marked_in_the_group_it_is_in_now_and_in_the_lists() {
+    let s = store();
+    s.write("projects/d1.md", &project("Book the train", &[("due", "2026-12-10")]));
+    s.write("projects/b1.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[]));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Paint the hall");
+    s.write("projects/d1.md", &project("Book the train", &[("due", "2026-12-05")]));
+    client.shows(CHANGED);
+    assert_eq!(rows(&mut client, "Late"), ["Book the train | Changed just now | 4 days late"]);
+    assert_eq!(rows(&mut client, "Soon"), Vec::<String>::new());
+    s.write("projects/b1.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[("next", "Wait")]));
+    s.write("projects/b2.md", &page("Sweep the yard", "project", "blocked", "2026-12-01", &[]));
+    client.shows("Sweep the yard");
+    client.shows("Next: Wait");
+    assert_eq!(
+        rows(&mut client, "Waiting and blocked"),
+        ["Paint the hall | Changed just now | Blocked | Next: Wait", "Sweep the yard | New | Blocked"]
+    );
+    assert_eq!(client.eval("document.querySelectorAll('main summary').length"), 0, "no earlier text is offered");
+    client.follow("Sweep the yard");
+    client.shows("owner");
+    assert_eq!(client.eval("location.pathname"), "/projects/b2.md");
 }
 
 fn long() -> Vec<String> {
@@ -394,7 +427,7 @@ fn ac122d_a_pick_that_changes_out_of_view_moves_nothing_and_a_line_offers_to_sho
     assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "a new first pick moved what is read");
     client.click(SHOW);
     assert_eq!(client.eval(&format!("({IN_VIEW})('Renew the lease')")), true);
-    assert_eq!(blocks(&mut client, CHANGED), ["Overdue 8 days late Renew the lease"]);
+    assert_eq!(blocks(&mut client, NEW), ["Renew the lease 8 days late"]);
     assert_eq!(client.eval("location.pathname"), "/");
 }
 
@@ -474,8 +507,8 @@ fn ac122c_a_screen_returned_to_while_answers_are_on_their_way_is_up_to_date_and_
     let mut client = s.client();
     client.open(web.address());
     client.shows("Next: Ask");
-    s.write(ROUTE, &route("Opening words.\n"));
-    client.shows(ROUTE);
+    s.write("resources/notes.md", &page("Notes", "resource", "active", "2026-12-01", &[]));
+    client.shows("resources/notes.md");
     client.follow("Renew the lease");
     client.shows("owner");
     s.write("projects/o1.md", &lease("Sign"));
