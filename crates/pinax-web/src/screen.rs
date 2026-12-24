@@ -1,13 +1,14 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_views::day_text::PageWords;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
+use crate::changes::Changes;
 use crate::page::PageScreen;
 
-/// What `/api/day` and `/api/page` answer: the day or a page, or what cannot be read, the store or the page, as the
+/// What `/api/day` and `/api/page` answer when first asked: the day or a page, or what cannot be read, the store or the page, as the
 /// command line says it, the remedy included.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Screen {
     Day(Box<PageWords>),
@@ -15,6 +16,22 @@ pub enum Screen {
     Locked(String),
     Absent(String),
     Unreadable(String),
+}
+
+/// What they answer when given the screen as it was shown: the screen now, and the same with what changed marked,
+/// if anything did.
+#[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Followed {
+    pub now: Screen,
+    pub marked: Option<Marked>,
+}
+
+/// What changed on a screen: on the day the picks, by their places in its list, and on a page each block.
+#[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Marked {
+    Day(Vec<usize>),
+    Page(Box<PageScreen>),
 }
 
 /// What a key is exchanged for.
@@ -27,7 +44,29 @@ pub struct Token<'a> {
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
+    pub followed: Followed,
+    pub changes: Changes,
     pub token: Token<'a>,
+}
+
+impl Followed {
+    pub(crate) fn of(was: &Screen, now: Screen) -> Followed {
+        let marked = match (was, &now) {
+            (Screen::Day(was), Screen::Day(now)) => {
+                let mut shown = was.picks.clone();
+                let same = |pick| shown.iter().position(|was| was == pick).map(|at| shown.swap_remove(at)).is_some();
+                let kept: Vec<bool> = now.picks.iter().map(same).collect();
+                let differ: Vec<usize> = (0..kept.len()).filter(|&at| !kept[at]).collect();
+                (!differ.is_empty()).then_some(Marked::Day(differ))
+            }
+            (Screen::Page(was), Screen::Page(now)) => {
+                let marked = now.since(was);
+                (marked != **now).then(|| Marked::Page(Box::new(marked)))
+            }
+            _ => None,
+        };
+        Followed { now, marked }
+    }
 }
 
 impl Screen {
@@ -49,4 +88,43 @@ pub fn port_taken(port: u16) -> Refusal {
         RefusalCode::PortTaken,
         format!("port {port} is taken: give another with --port, or none for a free one"),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use pinax_views::day_text::RowWords;
+
+    use super::*;
+
+    #[test]
+    fn a_pick_is_marked_when_no_row_read_so_before_wherever_it_stands() {
+        let row = |title: &str| RowWords {
+            why: "Focus".to_owned(),
+            overdue: false,
+            days: None,
+            title: title.to_owned(),
+            path: None,
+            line: None,
+        };
+        let day = |titles: &[&str]| {
+            Screen::day(PageWords {
+                date: String::new(),
+                counts: String::new(),
+                limits: Vec::new(),
+                balance: None,
+                picks: titles.iter().map(|title| row(title)).collect(),
+                nothing: String::new(),
+                left_out: String::new(),
+                groups: Vec::new(),
+                sources: Vec::new(),
+            })
+        };
+        for (was, now, marked) in [
+            (&["a", "b"][..], &["b", "a"][..], None),
+            (&["a", "b"], &["b"], None),
+            (&["a", "b"], &["c", "a", "a"], Some(Marked::Day(vec![0, 2]))),
+        ] {
+            assert_eq!(Followed::of(&day(was), day(now)).marked, marked, "{was:?} to {now:?}");
+        }
+    }
 }

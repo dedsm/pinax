@@ -1,11 +1,21 @@
 import type { Piece } from '../generated'
+import { keysOf } from '../keys'
 import { Checkbox, Heading, Link, Text } from '../ui'
+import markStyles from './mark.module.css'
+import { Marked } from './mark'
 import styles from './pieces.module.css'
 import { To } from './to'
 
 const HEADINGS = { 1: 'h2', 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' } as const
 
 const headingOf = (level: number) => HEADINGS[level as keyof typeof HEADINGS]
+
+function isTicked(piece: Piece): boolean {
+  if (piece.is === 'tick') return true
+  if (piece.is === 'marked' && piece.mark.how === 'gone') return false
+  const first = 'holds' in piece ? piece.holds[0] : undefined
+  return first !== undefined && first.is !== 'list' && isTicked(first)
+}
 
 function Shown(piece: Piece) {
   switch (piece.is) {
@@ -20,7 +30,9 @@ function Shown(piece: Piece) {
     case 'block':
       return (
         <pre className={styles.Block}>
-          <code>{piece.text}</code>
+          <code>
+            <Pieces of={piece.holds} />
+          </code>
         </pre>
       )
     case 'paragraph':
@@ -52,21 +64,34 @@ function Shown(piece: Piece) {
         </ol>
       )
     case 'item':
-      return piece.done === null ? (
-        <li>
+      return (
+        <li className={isTicked(piece) ? styles.Task : undefined}>
           <Pieces of={piece.holds} />
         </li>
-      ) : (
-        <li className={styles.Task}>
-          <Checkbox
-            checked={piece.done}
-            disabled
-            readOnly
-            aria-label={piece.done ? 'Done' : 'Not done'}
-            className={styles.Tick}
-          />
+      )
+    case 'line':
+      return <Pieces of={piece.holds} />
+    case 'tick':
+      return (
+        <Checkbox
+          checked={piece.done}
+          disabled
+          readOnly
+          aria-label={piece.done ? 'Done' : 'Not done'}
+          className={styles.Tick}
+        />
+      )
+    case 'marked':
+      return (
+        <Marked mark={piece.mark}>
           <Pieces of={piece.holds} />
-        </li>
+        </Marked>
+      )
+    case 'fresh':
+      return (
+        <mark className={markStyles.Fresh}>
+          <Pieces of={piece.holds} />
+        </mark>
       )
     case 'table':
       return (
@@ -131,4 +156,11 @@ function Shown(piece: Piece) {
   }
 }
 
-export const Pieces = ({ of }: { of: Piece[] }) => of.map((piece, at) => <Shown {...piece} key={at} />)
+const KEPT = ['list', 'table', 'quote']
+
+const nameOf = (piece: Piece) => (KEPT.includes(piece.is) ? piece.is : JSON.stringify(piece))
+
+export function Pieces({ of }: { of: Piece[] }) {
+  const keys = keysOf(of, nameOf)
+  return of.map((piece, at) => <Shown {...piece} key={keys[at]} />)
+}

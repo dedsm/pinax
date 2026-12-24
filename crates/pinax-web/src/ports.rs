@@ -2,6 +2,12 @@ pub trait Secrets {
     fn unguessable(&self) -> Result<[u8; 32], String>;
 }
 
+pub type Tell = Box<dyn Fn() + Send>;
+
+pub trait StoreChanges {
+    fn follow(&mut self, changed: Tell) -> Result<(), String>;
+}
+
 #[cfg(any(test, feature = "testing"))]
 #[derive(Default)]
 pub struct CountedSecrets(std::cell::Cell<u8>);

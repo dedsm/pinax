@@ -1,12 +1,13 @@
-import { useId } from 'react'
 import type { GroupWords, PageWords, RowWords } from '../generated'
+import { keysOf } from '../keys'
 import { Details, Heading, PageLayout, Stack, Text } from '../ui'
 import styles from './day.module.css'
+import { Changed } from './mark'
 import { Said } from './said'
 import { To } from './to'
 
-const Row = ({ why, overdue, days, title, path, line }: RowWords) => (
-  <li className={styles.Row}>
+const Row = ({ why, overdue, days, title, path, line, isChanged }: RowWords & { isChanged?: boolean }) => (
+  <li className={styles.Row} data-marked={isChanged ? (path ?? title) : undefined}>
     <Stack gap="none">
       <Text weight="semibold" className={overdue ? styles.Overdue : undefined}>
         {why}
@@ -15,6 +16,11 @@ const Row = ({ why, overdue, days, title, path, line }: RowWords) => (
         <Text size="small" className={styles.Muted}>
           {days}
         </Text>
+      )}
+      {isChanged && (
+        <span>
+          <Changed />
+        </span>
       )}
     </Stack>
     <Stack gap="none" className={styles.Item}>
@@ -35,8 +41,8 @@ const Group = ({ count, name, items }: GroupWords) => (
   </Details>
 )
 
-export function DayScreen(words: PageWords) {
-  const pick = useId()
+export function DayScreen({ words, marked }: { words: PageWords; marked: number[] }) {
+  const keys = keysOf(words.picks)
   return (
     <PageLayout containerWidth="large">
       <PageLayout.Header>
@@ -50,13 +56,10 @@ export function DayScreen(words: PageWords) {
         </Stack>
       </PageLayout.Header>
       <PageLayout.Content>
-        <Heading as="h2" variant="medium" id={pick}>
-          Pick
-        </Heading>
         {words.picks.length > 0 ? (
-          <ol aria-labelledby={pick} className={styles.Rows}>
+          <ol aria-label="Pick" className={styles.Rows}>
             {words.picks.map((pick, at) => (
-              <Row {...pick} key={at} />
+              <Row {...pick} isChanged={marked.includes(at)} key={keys[at]} />
             ))}
           </ol>
         ) : (

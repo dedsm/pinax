@@ -5,10 +5,10 @@ use pinax_attention::item::{Flag, ItemType};
 use pinax_attention::token::Token;
 use pinax_kernel::date::Date;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::has;
-use crate::day::{DayDoc, ItemJson, LimitJson, PickJson, SummaryJson};
+use crate::day::{DayDoc, ItemJson, LimitJson, PickJson};
 
 const GROUPS: [(Section, &str); 11] = [
     (Section::Overdue, "overdue"),
@@ -32,7 +32,7 @@ pub struct Titles {
 
 /// An item as the day's page says it: `why` it is there, by how many `days`, the `path` of its page when it has one,
 /// and the rest in one `line`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RowWords {
     pub why: String,
     pub overdue: bool,
@@ -43,7 +43,7 @@ pub struct RowWords {
 }
 
 /// Items no pick shows: how many of what, and the items under the group's name.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct GroupWords {
     pub count: String,
     pub name: String,
@@ -51,7 +51,7 @@ pub struct GroupWords {
 }
 
 /// The day as its page says it, part by part.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PageWords {
     pub date: String,
     pub counts: String,
@@ -84,7 +84,7 @@ impl PageWords {
         let weekday = today.map(Date::weekday_name).unwrap_or_default();
         PageWords {
             date: format!("{weekday} {}", teller.date(&doc.date)),
-            counts: counts(&doc.summary),
+            counts: counts(doc),
             limits: doc.limits.iter().filter(|limit| limit.over).map(passed).collect(),
             balance: doc.summary.balance.line.clone(),
             picks: doc.pick.iter().map(|pick| teller.row(First::of_pick(pick), &pick.item)).collect(),
@@ -121,12 +121,16 @@ fn capital(text: &str) -> String {
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
-fn counts(summary: &SummaryJson) -> String {
+fn counts(doc: &DayDoc) -> String {
+    let summary = &doc.summary;
+    let picked_past_the_lead =
+        |pick: &&PickJson| matches!(pick.reason.0, Reason::DueLead | Reason::DueSoon) && !has(&pick.item, Flag::InLead);
+    let due = summary.due_lead + doc.pick.iter().filter(picked_past_the_lead).count();
     let meetings = if summary.meetings_today == 1 { "meeting today" } else { "meetings today" };
     let said: Vec<String> = [
         (summary.overdue, "overdue"),
         (summary.owed_alert, "owed too long"),
-        (summary.due_lead, "due soon"),
+        (due, "due soon"),
         (summary.meetings_today, meetings),
     ]
     .into_iter()

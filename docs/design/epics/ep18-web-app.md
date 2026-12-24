@@ -161,7 +161,7 @@ day, met in the browser on 2026-12-24, ride with it, since it changes that scree
 
 - **Size**: M: one behaviour across every screen, its rules in one place.
 - **Risk**: medium: it adds a port to the declaration and a read to the file system adapter, though it writes nothing.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST121
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_day.rs` passes, then `scripts/dev check`

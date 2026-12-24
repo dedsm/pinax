@@ -75,6 +75,16 @@ const ops = {
         () => true,
         () => false,
       ),
+  gone: ({ text }) =>
+    page
+      .getByText(text)
+      .filter({ visible: true })
+      .first()
+      .waitFor({ state: 'hidden' })
+      .then(
+        () => true,
+        () => false,
+      ),
   text: () => page.evaluate(() => document.body.innerText),
   leaves: () => page.locator('body').evaluateAll(LEAVES),
   items: ({ list }) => page.getByRole('list', { name: list }).getByRole('listitem').evaluateAll(LEAVES),

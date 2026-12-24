@@ -1,8 +1,11 @@
+use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
 
 use pinax_capture::log::entries_for;
+use pinax_config::validate::STORE_FILE;
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_fs::store::{has_store, store_key};
+use pinax_fs::watch::DiskChanges;
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::ReadError;
 use pinax_links::graph::ancestors;
@@ -13,13 +16,16 @@ use pinax_meetings::sensitive::{Outward, outward, set};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
+use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
 use pinax_views::day_text::{PageWords, Titles};
 use pinax_views::head::no_store;
 use pinax_views::page::fields;
+use pinax_web::changes::{News, Reading};
 use pinax_web::door::Door;
-use pinax_web::page::{Beside, FieldShown, Linked, PageScreen, Titled, body, logged};
+use pinax_web::page::{Above, Beside, FieldShown, Linked, Logged, PageScreen, Titled, body};
+use pinax_web::ports::StoreChanges;
 use pinax_web::screen::{Screen, port_taken};
 use pinax_web::site::Site;
 use pinax_web_server::files::file;
@@ -39,13 +45,40 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let door = Door::at(listening.port(), &SystemSecrets).map_err(Stop::Failed)?;
     writeln!(out, "{}", door.address())?;
     out.flush()?;
-    let mut site = Site { door, file: &file, day: &|| day(cx), page: &|path| page(cx, path) };
-    let why = listening.serve(&mut |request| site.answer(request), interrupted);
+    let mut changes = DiskChanges::new(cx.store);
+    let followed = if has_store(cx.store) { changes.follow(listening.told_of_changes()) } else { Ok(()) };
+    if let Err(why) = &followed {
+        eprintln!("pinax: the store cannot be watched ({why}): a change shows when the page is loaded again");
+    }
+    let mut site = Site {
+        door,
+        file: &file,
+        day: &|| day(cx),
+        page: &|path| page(cx, path),
+        read: &|| reading(cx),
+        news: followed.is_ok().then(|| News::from(reading(cx))),
+    };
+    let why = listening.serve(&mut site, interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
 }
 
 fn interrupted() -> ! {
     std::process::exit(0)
+}
+
+fn reading(cx: &Context<'_>) -> Reading {
+    let listed = cx.git.remembering_nothing().files();
+    let pages: BTreeSet<RelPath> = discover::pages(&listed).into_iter().collect();
+    let shown: BTreeSet<RelPath> = discover::markdown(&listed).cloned().chain([STORE_FILE]).collect();
+    let mut read = Reading::default();
+    for path in listed {
+        let bytes = if shown.contains(&path) { cx.files.read_raw(&path).ok() } else { None };
+        match bytes {
+            Some(bytes) if pages.contains(&path) => read.page(path, &bytes),
+            bytes => read.file(path, bytes.as_deref()),
+        }
+    }
+    read
 }
 
 fn titles(pages: &[(RelPath, Page)]) -> Titles {
@@ -114,12 +147,13 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Pa
         Outward::Nameless => None,
     };
     if !discover::pages(listed).contains(path) {
-        return PageScreen { tab, title, fields: Vec::new(), body, beside: Beside::default() };
+        return PageScreen { tab, title, retitled: None, fields: Vec::new(), body, beside: Beside::default() };
     }
     let held = held.map(|page| fields(&page, &cx.extra_fields())).unwrap_or_default();
     PageScreen {
         tab,
         title,
+        retitled: None,
         fields: held.into_iter().map(|field| FieldShown::new(field.name, &field.values, &files)).collect(),
         body,
         beside: Beside {
@@ -129,10 +163,11 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Pa
                     from: titled(&from.path, from.page.as_ref()),
                     fields: from.fields,
                     lines: from.lines,
+                    mark: None,
                 })
                 .collect(),
             above: above(path, &pages),
-            log: entries_for(path, listed, cx.files).iter().map(|line| logged(line, &files)).collect(),
+            log: entries_for(path, listed, cx.files).iter().map(|line| Logged::new(line, &files)).collect(),
         },
     }
 }
@@ -141,7 +176,10 @@ fn titled(path: &RelPath, page: Option<&Page>) -> Titled {
     Titled::new(path, page.map_or_else(|| stem(path.as_str()), |page| title(path, page)))
 }
 
-fn above(path: &RelPath, pages: &[(RelPath, Page)]) -> Vec<Titled> {
+fn above(path: &RelPath, pages: &[(RelPath, Page)]) -> Vec<Above> {
     let Some(page) = pages.iter().find(|(at, _)| at == path) else { return Vec::new() };
-    ancestors(page, &RefIndex::of(pages)).into_iter().map(|(at, page)| titled(at, Some(page))).collect()
+    ancestors(page, &RefIndex::of(pages))
+        .into_iter()
+        .map(|(at, page)| Above { page: titled(at, Some(page)), mark: None })
+        .collect()
 }

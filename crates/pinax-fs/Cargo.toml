@@ -7,10 +7,12 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+notify.workspace = true
 path-clean.workspace = true
 pinax-attention = { path = "../pinax-attention" }
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-web = { path = "../pinax-web" }
 serde_json.workspace = true
 tempfile.workspace = true
 

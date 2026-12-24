@@ -1018,10 +1018,11 @@ stop `pinax web` and run it again. Reloading an open page keeps it open until th
 The page says the day of `pinax day --json` in words of its own. Its heading is the date
 (`Thursday 24 December`; any other date shown is `5 January`, with its year when it is not the day's). Under it, the
 summary's counts that are not none (`<n> overdue, <n> owed too long, <n> due soon, <n> meeting(s) today.`, of `overdue`,
-`owed_alert`, `due_lead` and `meetings_today`, else `Nothing is late or due soon.`), a line for each limit passed (`<n>
+`owed_alert`, `due_lead` with each pick past its lead that says it is due, and `meetings_today`, else `Nothing is late or
+due soon.`), a line for each limit passed (`<n>
 in focus|active|tracked, your limit is <max>.`), and the balance line.
 
-The picks are a list named `Pick`, in the day's order (`Nothing to pick.` when there is none), each a row of two columns.
+The picks are a list named `Pick`, a name a screen reader says and the page does not show, in the day's order (`Nothing to pick.` when there is none), each a row of two columns.
 The first is why it is there: `Overdue` / `<n> days late`, `Owed too long` / `<n> days`, `Due today`, `Due tomorrow` or
 `Due in <n> days` (due_lead, due_soon), `Meeting` / `today`, `Focus`, `Owed` / `<n> days`, `Quiet` / `<n> days`; a number
 the item has not, or of 0 days owed or quiet, is left out. The second is the title (a milestone's `<text>, of <its page's
@@ -1058,13 +1059,31 @@ then the lines of its body that do, as written; `Log`, the lines `pinax log --fo
 page (`log.md`, one in raw/) has its title and its body alone. `Day` goes back to the day. An address that names no
 markdown file of the store is `Nothing here`, the page's request for it answered 404 (the address too, unless it ends in
 `.md`: such an address is answered with the app whatever it names, so nothing tells a request without the token which
-pages there are); one that cannot be read shows that refusal's message. Back returns to a screen as it was left, unread
-again, where it was.
+pages there are); one that cannot be read shows that refusal's message. Back returns to a screen as it was left, where it
+was, its marks gone, read again only when the store changed meanwhile.
 
-Each load reads the store again, as `pinax day` does at that moment, so an unlock or a lock shows
-on the next. A load waits for an unlock under way as a command does (Encryption state), the note on standard error, and
-past the bound shows that refusal's message as a locked store. A locked store and no store are a page that says which,
-with the message and the remedy the command line gives.
+An open screen follows the store: a change to a file's bytes, whoever makes it and committed or not, shows within a
+moment, with no reload; what changes no byte of the store (a commit alone, a task, the hour) shows with the next one or
+on a load. What is sent first names the pages that changed or went and holds no text. On a page a block (a paragraph, a
+heading, a list item, a table row, a field, the title, an entry beside the body) that is new or differs says `Changed
+just now` and opens to the whole block as it was; a new one has nothing to open. In the body and the fields the
+sentences that differ are highlighted (in a code block, the lines). One removed leaves `Removed just now`, which opens
+to it. On the day a pick that is new or reads differently says `Changed just now` and opens to nothing, one gone leaves
+no line, there or at the foot, and what is not a pick is not marked. A mark is against the screen as it was opened or
+last marked as read, and stays until `Mark as read`, which takes every mark and line of the screen, or until the screen
+is left. What is out of view moves nothing in view. For it, and for a changed page the screen does not show, a line at
+the foot of the window says `<path> changed.`, by the page's path (a task's title on the day), with `Show it`, which
+goes to the mark or opens the page; a page gone is `<path> was removed.`. A change of the open page that alters nothing
+shown says nothing, nor does one of a file that is no page. A store locked, or gone, replaces every screen, those Back
+returns to included, with the page that says so, and an unlock shows the open one again. When the run ends, or the
+system cannot watch the store, an open screen says `This screen does not follow the store: pinax web has ended, or
+cannot watch it.`; for the second, standard error says too `pinax: the store cannot be watched (<why>): a change shows
+when the page is loaded again`. What a link in the store leads to is not watched, and a store made after the run began
+is followed from the next run.
+
+Each load reads the store again, as `pinax day` does at that moment. A load waits for an unlock under way as a command
+does (Encryption state), the note on standard error, and past the bound shows that refusal's message as a locked store.
+A locked store and no store are a page that says which, with the message and the remedy the command line gives.
 
 Each of these is exit 1: `pinax: port <n> is taken: give another with --port, or none for a free one` (PortTaken);
 `pinax: port <n> cannot be served at (<why>)`; `pinax: no port can be served at (<why>)`; `pinax: the system gives no

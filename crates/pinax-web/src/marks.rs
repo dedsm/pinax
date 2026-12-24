@@ -1,0 +1,414 @@
+use std::ops::Range;
+
+use pinax_kernel::difflib::{changes, ratio_of};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::body::Piece;
+
+const TRIED: usize = 2_500;
+
+const EMPTY: &str = "\u{fffc}";
+
+/// How a block reads against what the screen showed before: `was` is the whole block as it was.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "how", rename_all = "lowercase")]
+pub enum Mark {
+    New,
+    Changed { was: Vec<Piece> },
+    Gone { was: Vec<Piece> },
+}
+
+pub(crate) trait Block: Clone + std::hash::Hash + Ord {
+    fn kin(&self, other: &Self) -> bool;
+    fn words(&self) -> String;
+    fn changed(self, was: &Self) -> Self;
+    fn added(self) -> Self;
+    fn gone(self) -> Self;
+}
+
+pub(crate) fn compared<B: Block>(was: &[B], now: &[B]) -> Vec<B> {
+    let mut marked = Vec::with_capacity(now.len());
+    let mut from = 0;
+    for (old, new) in changes(was, now) {
+        marked.extend_from_slice(&now[from..new.start]);
+        from = new.end;
+        replaced(&was[old], &now[new], &mut marked);
+    }
+    marked.extend_from_slice(&now[from..]);
+    marked
+}
+
+fn replaced<B: Block>(was: &[B], now: &[B], marked: &mut Vec<B>) {
+    let (mut old, mut new) = (0, 0);
+    let between = |was: &[B], now: &[B]| {
+        let gone = was.iter().cloned().map(B::gone);
+        gone.chain(now.iter().cloned().map(B::added)).collect::<Vec<_>>()
+    };
+    for (i, j) in paired(was, now) {
+        marked.extend(between(&was[old..i], &now[new..j]));
+        marked.push(now[j].clone().changed(&was[i]));
+        (old, new) = (i + 1, j + 1);
+    }
+    marked.extend(between(&was[old..], &now[new..]));
+}
+
+// D-031
+fn paired<B: Block>(was: &[B], now: &[B]) -> Vec<(usize, usize)> {
+    if was.len() * now.len() > TRIED {
+        return (0..was.len().min(now.len())).filter(|&at| was[at].kin(&now[at])).map(|at| (at, at)).collect();
+    }
+    let said = |blocks: &[B]| blocks.iter().map(B::words).collect::<Vec<_>>();
+    let (old, new) = (said(was), said(now));
+    let words = |said: &[String], at: usize| said[at].split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+    let alike = |i: usize, j: usize| was[i].kin(&now[j]).then(|| 0.01 + ratio_of(&words(&old, i), &words(&new, j)));
+    let alike: Vec<Vec<Option<f32>>> = (0..was.len()).map(|i| (0..now.len()).map(|j| alike(i, j)).collect()).collect();
+    let mut best = vec![vec![0.0_f32; now.len() + 1]; was.len() + 1];
+    for i in (0..was.len()).rev() {
+        for j in (0..now.len()).rev() {
+            let kept = alike[i][j].map_or(0.0, |alike| alike + best[i + 1][j + 1]);
+            best[i][j] = kept.max(best[i + 1][j]).max(best[i][j + 1]);
+        }
+    }
+    let (mut i, mut j, mut pairs) = (0, 0, Vec::new());
+    while i < was.len() && j < now.len() {
+        if best[i][j] == best[i + 1][j] {
+            i += 1;
+        } else if best[i][j] == best[i][j + 1] {
+            j += 1;
+        } else {
+            pairs.push((i, j));
+            (i, j) = (i + 1, j + 1);
+        }
+    }
+    pairs
+}
+
+impl Piece {
+    fn holds(&self) -> Option<&[Piece]> {
+        match self {
+            Piece::Block { holds }
+            | Piece::Line { holds }
+            | Piece::Paragraph { holds }
+            | Piece::Heading { holds, .. }
+            | Piece::Quote { holds }
+            | Piece::List { holds, .. }
+            | Piece::Item { holds }
+            | Piece::Table { holds }
+            | Piece::Row { holds }
+            | Piece::Cell { holds, .. }
+            | Piece::Stress { holds }
+            | Piece::Strong { holds }
+            | Piece::Struck { holds }
+            | Piece::Outside { holds, .. }
+            | Piece::Marked { holds, .. }
+            | Piece::Fresh { holds } => Some(holds),
+            _ => None,
+        }
+    }
+
+    fn holding(&self, holds: Vec<Piece>) -> Piece {
+        let mut held = self.clone();
+        match &mut held {
+            Piece::Block { holds: held }
+            | Piece::Line { holds: held }
+            | Piece::Paragraph { holds: held }
+            | Piece::Heading { holds: held, .. }
+            | Piece::Quote { holds: held }
+            | Piece::List { holds: held, .. }
+            | Piece::Item { holds: held }
+            | Piece::Table { holds: held }
+            | Piece::Row { holds: held }
+            | Piece::Cell { holds: held, .. }
+            | Piece::Stress { holds: held }
+            | Piece::Strong { holds: held }
+            | Piece::Struck { holds: held }
+            | Piece::Outside { holds: held, .. }
+            | Piece::Marked { holds: held, .. }
+            | Piece::Fresh { holds: held } => *held = holds,
+            _ => {}
+        }
+        held
+    }
+
+    fn atom(&self) -> &str {
+        match self {
+            Piece::Text { text } => text,
+            Piece::Code { text } | Piece::Page { text, .. } | Piece::Nowhere { text, .. } if !text.is_empty() => text,
+            Piece::Break => "\n",
+            Piece::Tick { done: false } => "☐",
+            Piece::Tick { done: true } => "☑",
+            _ => EMPTY,
+        }
+    }
+
+    fn whole(self) -> Vec<Piece> {
+        vec![match self {
+            Piece::Item { .. } => Piece::List { start: None, holds: vec![self] },
+            Piece::Row { .. } => Piece::Table { holds: vec![self] },
+            _ => self,
+        }]
+    }
+
+    fn with_mark(self, mark: Mark) -> Piece {
+        match self {
+            Piece::Item { holds } => Piece::Item { holds: vec![Piece::Marked { mark, holds }] },
+            Piece::Row { mut holds } => {
+                match holds.last_mut() {
+                    Some(Piece::Cell { holds, .. }) => {
+                        *holds = vec![Piece::Marked { mark, holds: std::mem::take(holds) }];
+                    }
+                    _ => {
+                        holds.push(Piece::Cell { head: false, holds: vec![Piece::Marked { mark, holds: Vec::new() }] })
+                    }
+                }
+                Piece::Row { holds }
+            }
+            block => Piece::Marked { mark, holds: vec![block] },
+        }
+    }
+
+    fn inner(&self) -> &[Piece] {
+        self.holds().unwrap_or_default()
+    }
+}
+
+impl Block for Piece {
+    fn kin(&self, other: &Piece) -> bool {
+        match (self, other) {
+            (Piece::List { start, .. }, Piece::List { start: other, .. }) => start == other,
+            _ => std::mem::discriminant(self) == std::mem::discriminant(other),
+        }
+    }
+
+    fn words(&self) -> String {
+        match self.holds() {
+            Some(holds) => holds.iter().map(|held| held.words() + " ").collect(),
+            None => self.atom().to_owned(),
+        }
+    }
+
+    fn changed(self, was: &Piece) -> Piece {
+        let highlighted = match &self {
+            Piece::Item { holds } => return self.holding(compared(&spaced_as(was.inner(), holds), holds)),
+            Piece::List { .. } | Piece::Quote { .. } | Piece::Table { .. } => {
+                return self.holding(compared(was.inner(), self.inner()));
+            }
+            Piece::Row { holds } => {
+                let mut old = was.inner().iter();
+                let cells = holds.iter().map(|cell| {
+                    let old = old.next().map(Piece::inner).unwrap_or_default();
+                    cell.holding(fresh(old, cell.inner()))
+                });
+                self.holding(cells.collect())
+            }
+            Piece::Block { holds } => {
+                let lines = |text: &str| ends(text.split_inclusive('\n'));
+                self.holding(differing(was.inner(), holds, &lines))
+            }
+            _ => self.holding(fresh(was.inner(), self.inner())),
+        };
+        highlighted.with_mark(Mark::Changed { was: was.clone().whole() })
+    }
+
+    fn added(self) -> Piece {
+        self.with_mark(Mark::New)
+    }
+
+    fn gone(self) -> Piece {
+        let shell = match &self {
+            Piece::Item { .. } | Piece::Row { .. } => self.holding(Vec::new()),
+            _ => return Piece::Marked { mark: Mark::Gone { was: vec![self] }, holds: Vec::new() },
+        };
+        shell.with_mark(Mark::Gone { was: self.whole() })
+    }
+}
+
+pub(crate) fn fresh(was: &[Piece], now: &[Piece]) -> Vec<Piece> {
+    differing(was, now, &|text| {
+        ends(text.split_sentence_bounds().flat_map(|sentence| {
+            let said = sentence.trim_end();
+            [said, &sentence[said.len()..]].into_iter().filter(|part| !part.is_empty())
+        }))
+    })
+}
+
+fn spaced_as(was: &[Piece], now: &[Piece]) -> Vec<Piece> {
+    let is_loose = now.iter().any(|piece| matches!(piece, Piece::Paragraph { .. }));
+    let spaced = |piece: &Piece| match piece {
+        Piece::Line { holds } if is_loose => Piece::Paragraph { holds: holds.clone() },
+        Piece::Paragraph { holds } if !is_loose => Piece::Line { holds: holds.clone() },
+        _ => piece.clone(),
+    };
+    was.iter().map(spaced).collect()
+}
+
+fn ends<'t>(parts: impl Iterator<Item = &'t str>) -> Vec<usize> {
+    parts
+        .scan(0, |end, part| {
+            *end += part.len();
+            Some(*end)
+        })
+        .collect()
+}
+
+fn differing(was: &[Piece], now: &[Piece], cut: &dyn Fn(&str) -> Vec<usize>) -> Vec<Piece> {
+    let parts = |pieces: &[Piece]| {
+        let mut text = String::new();
+        said(pieces, &mut text);
+        let mut from = 0;
+        cut(&text)
+            .into_iter()
+            .map(|end| within(pieces, &mut 0, &(std::mem::replace(&mut from, end)..end)))
+            .collect::<Vec<_>>()
+    };
+    let (old, new) = (parts(was), parts(now));
+    let mut told = Vec::new();
+    let mut from = 0;
+    for (_, differs) in changes(&old, &new) {
+        told.extend(new[from..differs.start].concat());
+        from = differs.end;
+        let holds = new[differs].concat();
+        if !holds.is_empty() {
+            told.push(Piece::Fresh { holds });
+        }
+    }
+    told.extend(new[from..].concat());
+    told
+}
+
+fn said(pieces: &[Piece], text: &mut String) {
+    for piece in pieces {
+        match piece.holds() {
+            Some(holds) => said(holds, text),
+            None => text.push_str(piece.atom()),
+        }
+    }
+}
+
+fn within(pieces: &[Piece], at: &mut usize, wanted: &Range<usize>) -> Vec<Piece> {
+    let mut found = Vec::new();
+    for piece in pieces {
+        if let Some(holds) = piece.holds() {
+            let held = within(holds, at, wanted);
+            if !held.is_empty() {
+                found.push(piece.holding(held));
+            }
+            continue;
+        }
+        let (from, said) = (*at, piece.atom());
+        *at += said.len();
+        match piece {
+            Piece::Text { .. } => {
+                let (start, end) = (wanted.start.max(from), wanted.end.min(*at));
+                if start < end {
+                    found.push(Piece::Text { text: said[start - from..end - from].to_owned() });
+                }
+            }
+            _ if wanted.contains(&from) => found.push(piece.clone()),
+            _ => {}
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use pinax_links::resolved::Files;
+
+    use super::*;
+    use crate::body::{laid_out, text};
+
+    fn read(body: &str) -> Vec<Piece> {
+        laid_out(body, &Files::of(&[]).in_body(body))
+    }
+
+    fn told(pieces: &[Piece]) -> String {
+        let mut told = String::new();
+        for piece in pieces {
+            let within = |holds: &[Piece]| self::told(holds);
+            told += &match piece {
+                Piece::Marked { mark: Mark::New, holds } => format!("+({})", within(holds)),
+                Piece::Marked { mark: Mark::Changed { was }, holds } => {
+                    format!("~({} < {})", within(holds), within(was))
+                }
+                Piece::Marked { mark: Mark::Gone { was }, .. } => format!("-({})", within(was)),
+                Piece::Fresh { holds } => format!("[{}]", within(holds)),
+                Piece::Cell { holds, .. } => format!("{}|", within(holds)),
+                Piece::Strong { holds } => format!("*{}*", within(holds)),
+                Piece::Break => "/".to_owned(),
+                _ => piece.holds().map_or_else(|| piece.atom().to_owned(), within),
+            };
+        }
+        told
+    }
+
+    fn since(was: &str, now: &str) -> String {
+        told(&compared(&read(was), &read(now)))
+    }
+
+    #[test]
+    fn the_sentences_that_differ_are_the_fresh_ones() {
+        for (was, now, marked) in [
+            ("A is. B is. C is.", "A is. B was. C is.", "~(A is. [B was.] C is. < A is. B is. C is.)"),
+            ("A is. B is. C is.", "A was. B is. C was.", "~([A was.] B is. [C was.] < A is. B is. C is.)"),
+            ("A is.", "A is. B is.", "~(A is.[ B is.] < A is.)"),
+            ("A is. B is.", "A is.", "~(A is. < A is. B is.)"),
+            ("A is. B is.", "A is. **B** is.", "~(A is. [*B* is.] < A is. B is.)"),
+            ("**A is. B is.** C.", "**A is. B was.** C.", "~(*A is.** *[*B was.*] C. < *A is. B is.* C.)"),
+            ("A `x. y` is. B.", "A `x. z` is. B.", "~([A x. z is.] B. < A x. y is. B.)"),
+            ("- [ ] A. B.", "- [x] A. B.", "~([☑A.] B. < ☐A. B.)"),
+            ("## A", "# A", "~(A < A)"),
+            ("```\na\nb\n```", "```\na\nc\n```", "~(a\n[c] < a\nb)"),
+        ] {
+            assert_eq!(since(was, now), marked, "{was:?} to {now:?}");
+        }
+    }
+
+    #[test]
+    fn a_block_is_marked_where_it_stands() {
+        for (was, now, marked) in [
+            ("a\n\nb", "a\n\nb", "ab"),
+            ("a\n\nb", "a\n\nx y\n\nb", "a+(x y)b"),
+            ("a\n\nx\n\nb", "a\n\nb", "a-(x)b"),
+            ("- a\n- b\n  - c\n", "- a\n- d\n  - c\n", "a~([d] < b)c"),
+            ("- a\n", "- a\n- b\n  - c\n", "a+(bc)"),
+            ("- a\n- b\n", "- b\n", "-(a)b"),
+            ("- a\n- b\n", "- a\n- b\n\n- c\n", "ab+(c)"),
+            ("- a\n\n- b\n", "- a\n- c\n", "a~([c] < b)"),
+            ("> a\n>\n> b", "> a\n>\n> c", "a~([c] < b)"),
+            ("a", "- a", "-(a)+(a)"),
+            ("- a", "1. a", "-(a)+(a)"),
+            ("|a|b|\n|-|-|\n|c|d|\n", "|a|b|\n|-|-|\n|c|e|\n", "a|b|c|~([e] < c|d|)|"),
+            ("|a|b|\n|-|-|\n|c|d|\n", "|a|b|\n|-|-|\n|c|d|\n|e|f|\n", "a|b|c|d|e|+(f)|"),
+            ("|a|b|\n|-|-|\n|c|d|\n", "|a|b|\n|-|-|\n", "a|b|-(c|d|)|"),
+            ("---", "a", "-(\u{fffc})+(a)"),
+        ] {
+            assert_eq!(since(was, now), marked, "{was:?} to {now:?}");
+        }
+    }
+
+    #[test]
+    fn a_block_is_told_from_an_added_one_by_what_it_says() {
+        assert_eq!(since("one two three", "new here\n\none two four"), "+(new here)~([one two four] < one two three)");
+        assert_eq!(
+            since("one two three\n\nfour five six", "one two 3\n\nnew\n\nfour five 6"),
+            "~([one two 3] < one two three)+(new)~([four five 6] < four five six)"
+        );
+    }
+
+    #[test]
+    fn a_body_rewritten_whole_is_paired_in_its_order() {
+        let body = |word: &str| (0..60).map(|n| format!("{word} {n}")).collect::<Vec<_>>().join("\n\n");
+        let marked = compared(&read(&body("a")), &read(&body("b")));
+        assert_eq!(told(&marked[59..]), "~([b 59] < a 59)");
+    }
+
+    #[test]
+    fn nothing_to_say_is_still_a_piece() {
+        assert_eq!(compared(&[Piece::Rule], &[Piece::Rule]), [Piece::Rule]);
+        assert_eq!(fresh(&[], &[]), []);
+        assert_eq!(fresh(&[], &[text("a")]), [Piece::Fresh { holds: vec![text("a")] }]);
+    }
+}

@@ -42,6 +42,12 @@ and change what the lint reports. A line of three or more backticks or tildes, i
 fence; it closes on a line of the same character, at least as long, with only whitespace after; an unclosed fence runs
 to the end; then each HTML comment and inline code not starting inside an earlier span.
 
+### block pairing (`pinax-web`, `marks.rs`, `paired`)
+Where blocks were replaced, which new one is which old one reworded. The kernel's matcher (`similar`) pairs only equal
+items; a crate that compares trees (of HTML, of syntax) brings its own tree and edit script, none reads ours. The few lines
+keep the order and take the pairs whose words are most alike, by the matcher's ratio; past 2,500 pairs to try, a
+body rewritten whole, blocks pair in their order.
+
 ### web app lint rules (`web/eslint.config.js`)
 Two rules no lint has. `comment` refuses every comment but a line that is only a decision record's number: ESLint's
 `no-warning-comments` finds words, and none refuses a comment for being one. `recorded` lets a component Primer calls

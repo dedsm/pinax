@@ -685,6 +685,10 @@
         {
           "name": "Secrets",
           "defined_in": "web"
+        },
+        {
+          "name": "StoreChanges",
+          "defined_in": "web"
         }
       ],
       "published": [
@@ -695,7 +699,9 @@
             "crates/pinax-web/src/door.rs",
             "crates/pinax-web/src/screen.rs",
             "crates/pinax-web/src/page.rs",
-            "crates/pinax-web/src/body.rs"
+            "crates/pinax-web/src/body.rs",
+            "crates/pinax-web/src/marks.rs",
+            "crates/pinax-web/src/changes.rs"
           ]
         }
       ]
@@ -717,6 +723,8 @@
             "web/src/screens/page.tsx",
             "web/src/screens/pieces.tsx",
             "web/src/screens/shut.tsx",
+            "web/src/screens/mark.tsx",
+            "web/src/screens/news.tsx",
             "web/src/app.tsx"
           ]
         }
