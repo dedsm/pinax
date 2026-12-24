@@ -235,7 +235,10 @@ test("ac108d: the report records the class of the change CI ran on, from its net
   const classOf = (w, story = pushStory) => {
     story(w)
     w.answers(answers)
-    for (const step of ['ci', 'land']) assert.equal(w.loop(step).status, 0, `${step}: ${w.loop('next').out}`)
+    for (const step of ['ci', 'land']) {
+      const done = w.loop(step)
+      assert.equal(done.status, 0, `${step}: ${done.out}${done.err}`)
+    }
     assert.equal(w.loop('report', '--status', 'landed').status, 0)
     return JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).ci?.class
   }

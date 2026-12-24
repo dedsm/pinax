@@ -5,20 +5,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RED, world, reviewBy, nextOf } from './harness.mjs'
+import { EPIC, world, reviewBy, nextOf } from './harness.mjs'
 import { titleOf } from '../loop/gate.mjs'
 
 const gh = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
 const remoteHead = (w) => w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
 
 test("a story whose code commits are all fixes is titled fix, by the scope they name most, with the story's own title", () => {
-  const w = world('title-fix')
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn ac1_works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  reviewBy(w, w.records, 'tests', 't1')
+  const w = world('title-fix', { at: 'tested' })
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'fix(views): a first part')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() { }\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'fix(new): the thing')
   w.commit({ 'crates/pinax-new/src/b.rs': 'pub fn b() {}\n' }, 'fix(new): the other thing')

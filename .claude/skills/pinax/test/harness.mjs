@@ -358,13 +358,23 @@ export const pushStory = (w, { push = true, extra = {} } = {}) => {
 }
 // A pushed story's pull request, its checks passed (runs.json's answer), merged: the checkout at the base.
 export const landStory = (w) => {
-  for (const step of ['ci', 'land']) assert.equal(w.loop(step).status, 0, `${step}: ${w.loop('next').out}`)
+  for (const step of ['ci', 'land']) {
+    const done = w.loop(step)
+    assert.equal(done.status, 0, `${step}: ${done.out}${done.err}`)
+  }
 }
 // A reviewer's brief of a kind, as `review brief` wrote it in a records folder: its file.
 export const briefOf = (dir, kind) => {
   const name = fs.readdirSync(dir).filter((n) => new RegExp(`^review-brief-${kind}-[0-9a-f]{12}\\.md$`).test(n)).sort((a, b) => fs.statSync(path.join(dir, a)).mtimeMs - fs.statSync(path.join(dir, b)).mtimeMs).pop()
   assert.ok(name, `a ${kind} brief in ${dir}`)
   return path.join(dir, name)
+}
+// Several reviewers in one `review run`, side by side as a build runs them: `by` gives each kind its findings.
+export const reviewsBy = (w, by) => {
+  for (const [kind, findings] of Object.entries(by)) answering(w.fake, kind, [{ output: { findings, ...(kind === 'general' ? RERATING : {}) } }])
+  const ran = w.loop('review', 'run', ...Object.keys(by))
+  assert.equal(ran.status, 0, ran.out + ran.err)
+  return ran.out
 }
 // A reviewer briefed, started and recorded in one step (`review run <kind>`): the loop starts it, the stand-in for
 // Claude Code answering its findings (a general reviewer's with RERATING beside them). The id names nothing since the

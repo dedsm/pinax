@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# scripts/doc-examples: whether a crate of the checkout it runs in may hold a doc example, which the doctests would run:
+# exits 1 when none does, 0 when one may, git unable to tell among it. scripts/dev check asks it before the doctests.
+# An example is a fence anywhere on a /// or //! comment's line (a list item's, a blockquote's) or an indented code block
+# in one, a block doc comment, or a doc attribute (which may include a file), on one line or split by rustfmt, in any
+# Rust file git lists (tracked, or untracked and not ignored) but the trees tests/fixtures plants, which no crate holds.
+# Our own code: D-031, "doc example scan".
+set -uo pipefail
+status=0
+git grep -q --untracked -E \
+    -e '^[[:space:]]*//[/!].*(```|~~~)' \
+    -e '^[[:space:]]*//[/!]([[:space:]]{4,}|[[:space:]]*'$'\t'')[^[:space:]]' \
+    -e '^[[:space:]]*/\*[*!]' \
+    -e '(^[[:space:]]*|,[[:space:]]*|#!?\[(.*[^[:alnum:]_])?)doc[[:space:]]*=' \
+    -- '*.rs' ':!tests/fixtures' || status=$?
+((status != 1))

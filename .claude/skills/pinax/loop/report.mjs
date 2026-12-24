@@ -25,6 +25,7 @@ import {
   changeOf,
   ciWaitOf,
   classOf,
+  commitPatch,
   commits,
   config,
   currentStory,
@@ -249,6 +250,28 @@ const ranOnOf = (events) => {
   return (briefs.length ? briefs[briefs.length - 1] : known[0])?.loop?.commit || null
 }
 
+// The base a change started from: the parent its first commit was made on, before any rebase put another lane's commits
+// under it. A rebase keeps a commit's author, its time and its subject or, reworded, its patch, so the commit as it was
+// first made is the oldest of them in this worktree's reflog; with none there, the first commit's own parent.
+const startedFrom = (root, first) => {
+  const form = ['--format=%H%x09%at%x09%ae%x09%s']
+  const rowOf = (line) => {
+    const [sha, at, email, ...subject] = line.split('\t')
+    return { sha, by: `${at} ${email}`, subject: subject.join('\t') }
+  }
+  const own = rowOf(git(['log', '-1', ...form, first], { cwd: root }))
+  const held = (git(['log', '-g', ...form, 'HEAD'], { cwd: root, allow: true }) || '').split('\n').filter(Boolean).map(rowOf)
+  const made = held.findLast((r) => r.by === own.by && (r.subject === own.subject || commitPatch(root, r.sha) === commitPatch(root, first)))
+  return git(['rev-parse', '--verify', '-q', `${made?.sha || first}^`], { cwd: root, allow: true })
+}
+// When each path of a change to the specs alone was last committed to in the base it started from, in milliseconds: an
+// edit before that was made for the change that commit landed (P73). A path that base never held has no time.
+const committedBefore = (root, change) => {
+  const from = startedFrom(root, change.commits[0].sha)
+  const times = from ? change.paths.map((p) => [p, git(['log', '-1', '--format=%ct', from, '--', p], { cwd: root, allow: true })]) : []
+  return new Map(times.filter(([, at]) => at).map(([p, at]) => [p, Number(at) * 1000]))
+}
+
 export const report = async (args) => {
   const { opts } = options(args)
   const root = top()
@@ -295,6 +318,7 @@ export const report = async (args) => {
     events,
     transcript: fs.existsSync(transcript) ? transcript : null,
     paths: own ? change.paths : [],
+    since: own ? committedBefore(root, change) : new Map(),
     committed: own ? ms(git(['log', '-1', '--format=%aI', change.commits[0].sha], { cwd: root })) : NaN,
     others,
     earlier: earlier.sort((a, b) => Date.parse(a.span.start) - Date.parse(b.span.start))[0] || null,

@@ -51,6 +51,24 @@ with its cost and usage, and `--session-id` to name the session whose transcript
 - The builder runs `review run` in the background when it may outlast the Bash tool's foreground limit, ending its turn
   until it finishes, and spends no turn relaying a reviewer.
 
+## Amended (2026-12-24): which cache a reviewer writes
+
+Each session the loop starts, a reviewer's or the retro's proposer's, writes its cache at the 5-minute rate:
+`readerOnce` sets `FORCE_PROMPT_CACHING_5M=1` and takes out every variable of Claude Code's that sets another life for a
+cache (`ENABLE_PROMPT_CACHING_1H` and its Bedrock twin, the `…PROMPT_CACHE_TTL` family), whatever the environment the loop
+runs in holds. A cache written for an hour costs 2 times the input rate and one written for five minutes 1.25 times, and
+is read at the same rate; a reviewer runs start to end with no one to wait for, so its requests follow each other well
+inside five minutes. The builder's session, which waits on gates, reviews and CI, keeps the hour, as a person's keeps
+what it had: `start` says nothing of the cache.
+
+A docs review of the build that made the change, run by the loop as that build left it (Claude Code 2.1.355), recorded
+102,552 tokens written to its cache in 8 requests, all of them at the 5-minute rate and none at the hour's. The first
+four reviews of the same build, which `origin/main`'s loop ran, wrote theirs at the hour's rate, the
+general one 215,052 tokens: $1.72 at Opus's rates that day, $1.08 had they been written for five minutes.
+
+Reversed when a reviewer's requests are found more than five minutes apart often enough that writing the same context
+again costs more than the hour's rate did.
+
 ## Rejected
 
 - Keeping the builder's Agent tool and asking for a block more firmly: the miss is the model's, and only a schema

@@ -75,7 +75,7 @@ test("ac110b: push replaces the head GitHub's own rebase made, and still refuses
   const github = remoteRev(w, 'refs/heads/story/ST01')
   assert.notEqual(github, pushedOf(w).pr_head)
   rebaseHere(w)
-  assert.equal(w.loop('gate').status, 0, w.loop('next').out)
+  assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('ready').status, 0)
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.out + pushed.err)

@@ -1,7 +1,7 @@
 // The harness's stand-in for Claude Code's non-interactive mode (`claude -p`), which the loop starts each reviewer and
 // the retro's proposer through (not a test file itself); beside harness.mjs, which plants it first on every world's
 // PATH. Each run is logged a JSON line in $FAKE_DIR/claude-calls.jsonl (its argv, its folder, its start and end, the
-// variables it was given), writes its transcript where Claude Code writes a session's ($CLAUDE_CONFIG_DIR/projects/<the
+// variables it was given, those of its prompt cache apart), writes its transcript where Claude Code writes a session's ($CLAUDE_CONFIG_DIR/projects/<the
 // folder, every character but a letter or a digit made ->/<--session-id>.jsonl), and prints the one JSON result
 // `--output-format json` prints. What it answers is the next of $FAKE_DIR/answers/<kind>.json (a list, each
 // `{ "output": … }` its structured output, `{ "fail": "<why>" }` a run that fails, `{ "none": true }` a run that ends
@@ -48,7 +48,7 @@ const lines = [
   { type: 'assistant', timestamp: at, sessionId: session, message: { id: 'm-' + session, role: 'assistant', model, content: [{ type: 'text', text: 'Read.' }], usage } },
 ]
 fs.writeFileSync(path.join(project, session + '.jsonl'), lines.map((l) => JSON.stringify(l)).join('\\n') + '\\n')
-fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null } }) + '\\n')
+fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null }, cache: Object.fromEntries(Object.entries(process.env).filter(([k]) => /PROMPT_CACH/.test(k))) }) + '\\n')
 const result = { type: 'result', subtype: 'success', is_error: false, session_id: session, num_turns: 2, duration_ms: 10, total_cost_usd: 0.25, usage, modelUsage: { [model]: { inputTokens: 100, outputTokens: 20, costUSD: 0.25 } } }
 if (answer.fail) {
   process.stdout.write(JSON.stringify({ ...result, subtype: 'error_during_execution', is_error: true, result: answer.fail }) + '\\n')

@@ -2658,7 +2658,7 @@ Expectations: about $1.40 less on an M story at medium risk, $0.90 on an S and $
   named, tested and could be reverted by its own commits.
 - **Risk**: high: AC124b and AC124g change when a review is due, and the guarantee of a review must hold for all but the
   case AC124g names; `.claude/**` alone would be medium.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST119
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

@@ -73,9 +73,12 @@ The specs are the epics (`docs/design/epics/`, their format in `index.md`), the 
 `docs/design/proposals.json`. Each change to them goes through the spec path, in the `specs` checkout:
 
 1. `drive/spec reset`, then edit and commit there (`docs(build): …`, no `Story:` trailer).
-2. `drive/spec gate`: the full check of a documents-only change, and the spec reviewer's brief.
+2. `drive/spec gate`: the full check of a documents-only change, and the spec reviewer's brief. It refuses a problem the
+   change gives any epic that the base has not (`scripts/dev epic problems` lists them), and names those already there.
 3. `drive/spec review run`: the loop starts the reviewer and records its findings. Fix each in a commit, or answer it
-   in writing: `drive/spec review answer <id> --fixed <sha>` or `--reject "<reason>"`. Then `drive/spec gate` again.
+   in writing: `drive/spec review answer <id> --fixed <sha>` or `--reject "<reason>"`. Then `drive/spec gate` again. The architecture reviewer, when the change calls it, reads again
+   after a fix of a medium or higher finding, a commit that answers no finding or any change to the declaration, never
+   after fixes of low findings alone.
 4. `drive/spec-land` in the background: rebase, gate, ready, push, CI, land, report.
 
 A story states what, never how; its criteria are checked at a seam (`test`, `check`, `doc`, `person`), its size and

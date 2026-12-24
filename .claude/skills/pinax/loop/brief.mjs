@@ -561,17 +561,29 @@ const lastWith = (records, kind) => [...records].reverse().find((r) => (r.review
 
 // The reviewers a fix calls again (P27): each one a risk row names whose latest review is followed by a commit that
 // touches the row's paths (the architecture reviewer, on the declaration, its check or a decision record), with the
-// paths and the head of that review.
-export const calledAgain = (root, cfg, from, list, records) => {
+// paths and the head of that review. A commit `spared` takes in calls none.
+export const calledAgain = (root, cfg, from, list, records, spared = () => false) => {
   const out = []
   for (const row of (cfg.risk || []).filter((r) => r.reviewer)) {
     if (out.some((a) => a.kind === row.reviewer)) continue
     const last = lastWith(records, row.reviewer)
     if (!last) continue
-    const paths = [...new Set(sinceReview(root, from, list, last).flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(row.paths, p))
+    const paths = [...new Set(sinceReview(root, from, list, last).filter((c) => !spared(c, row)).flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(row.paths, p))
     if (paths.length) out.push({ kind: row.reviewer, head: last.head, paths })
   }
   return out
+}
+
+// In a change to the specs alone, the commits that call no reviewer again (AC124g): one that answers low findings and no
+// other, whoever made them, and changes none of the paths the reviewer's risk row names as always read again (its
+// `always`: the declaration). A commit that answers no finding is read, as a fix of a medium or higher finding is.
+const lowFixes = (root, list, records) => {
+  const answers = new Map()
+  for (const f of findingsOf(records)) {
+    const sha = f.answer?.fixed ? fixNow(root, list, f.answer) : null
+    if (sha) answers.set(sha, [...(answers.get(sha) || []), f.severity])
+  }
+  return (c, row) => (answers.get(c.sha) || ['none']).every((s) => s === 'low') && !c.files.some((f) => matches(row.always || [], f.path))
 }
 
 // Where the fixes the reviewer of the fixes reads begin (P27): its own latest review; before it, the first review of
@@ -763,17 +775,23 @@ const specState = (root, cfg, story) => {
   if (open.length) return go('fix', `findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`, `${ENTRY} review answer <id>`)
   const stale = staleOf(root, spec.commits, all)
   if (stale) return stale
-  // Once the round of fixes is answered, a reviewer the paths call reads it again: one re-read per round.
-  const again = calledAgain(root, cfg, from, spec.commits, records)
-  if (again.length) return reviewGo(dir, tip, againWhy(again[0]), [again[0].kind])
+  // Once the round of fixes is answered, a reviewer the paths call reads it again, one re-read per round; none for a
+  // round that answers low findings alone.
+  const again = calledAgain(root, cfg, from, spec.commits, records, lowFixes(root, spec.commits, records))
   // A critical or high finding fixed, in any record: a spec reviewer reads the change again, an architecture review
   // made since standing in for nothing.
   // The re-read is owed once: a spec review made after the last commit that fixed a critical or high finding settles
-  // it, and later rounds of lower fixes call no other.
-  if (fixedSince(root, from, spec.commits, records, lastWith(records, 'spec'), (f) => SEVERE.has(f.severity))) {
-    return reviewGo(dir, tip, 'a critical or high finding was fixed: a spec reviewer reads the change again', ['spec'])
+  // it, and later rounds of lower fixes call no other. Due with a reviewer called again, both start in one run.
+  const reread = fixedSince(root, from, spec.commits, records, lastWith(records, 'spec'), (f) => SEVERE.has(f.severity))
+  if (again.length || reread) {
+    const why = [...again.map(againWhy), ...(reread ? ['a critical or high finding was fixed: a spec reviewer reads the change again'] : [])]
+    return reviewGo(dir, tip, why.join('; '), [...again.map((a) => a.kind), ...(reread ? ['spec'] : [])])
   }
-  return outgoing(root, cfg, dir, story, tip)
+  // What the low findings' fixes changed of the paths a reviewer is called by, which it did not read: said, never hidden.
+  const unread = calledAgain(root, cfg, from, spec.commits, records)
+  const spared = unread.map((a) => `the ${a.kind} reviewer was not called again by the fixes of low findings since ${a.head.slice(0, 12)}, which change ${a.paths.join(', ')}`).join('; ')
+  const out = outgoing(root, cfg, dir, story, tip)
+  return spared && out.step === 'push' ? { ...out, why: `${out.why}; ${spared}`, spared } : out
 }
 
 // The one next step, from the branch's state and the scripts' records, never from anyone's word.
@@ -880,12 +898,13 @@ export const state = (root, cfg, story) => {
     return go('stop', `a ${ids.length > 1 ? 'rejected critical or high findings' : 'rejected critical or high finding'} (${ids.join(', ')}) waits for David`)
   }
   const changed = mine.flatMap((c) => c.files.map((f) => f.path))
-  // The security reviewer waits for the general review, whose re-rating says whether it is due; a general review with
-  // none (one recorded before re-ratings) leaves the declared risk at its floors to say it.
+  // The security reviewer starts beside the general one when the risk is high before any re-rating (as declared, or at a
+  // floor the diff's paths or the spec set, which no re-rating lowers); where the general reviewer's re-rating alone
+  // makes it high, the level is high only once that review is in, and security comes after it (AC124b).
   const due = [
     'general',
     ...(touchesDocs(cfg, changed) ? ['docs'] : []),
-    ...(kinds(after).has('general') && level === 'high' ? ['security'] : []),
+    ...(level === 'high' ? ['security'] : []),
     ...calledBy(cfg, changed),
   ]
   const missing = due.filter((k) => !kinds(after).has(k))
@@ -897,20 +916,25 @@ export const state = (root, cfg, story) => {
   const stale = staleOf(root, mine, all)
   if (stale) return stale
   // Once the round of fixes is answered, a reviewer the paths call reads it again when a fix after its review touches
-  // them: one re-read per round.
+  // them: one re-read per round, the reviewer of the fixes beside it when the same fixes owe both (AC124b).
   const again = calledAgain(root, cfg, from, mine, after)
-  if (again.length) return reviewGo(dir, tip, againWhy(again[0]), [again[0].kind])
   // The fix of a red CI run: the fix reviewer reads the commits since the red head (AC93).
-  if (redAt && !fixRead(root, from, mine, records, redAt)) {
-    return reviewGo(dir, tip, `CI failed at ${redAt.slice(0, 12)}: a reviewer reads the fix, the commits since it`, ['fix'], 'review-fix')
-  }
+  const redFix = Boolean(redAt) && !fixRead(root, from, mine, records, redAt)
   const fixes = fixesFrom(records, after, level)
   // At high risk every commit after the reviews is a fix the reviewer reads; on a fixed finding's ground the read is
   // owed once, settled by a review of the fixes made after the last commit that fixed one.
   const owed = fixes && (level === 'high' ? sinceReview(root, from, mine, fixes.record).length > 0 : fixedSince(root, from, mine, records, lastWith(records, 'fix'), () => true))
-  if (owed) {
-    return reviewGo(dir, tip, level === 'high' ? 'at high risk a reviewer reads the fixes' : fixes.severe ? 'a critical or high finding was fixed: a reviewer reads the fix' : 'a finding was fixed: a reviewer reads the fixes before ready', ['fix'], 'review-fix')
-  }
+  const fixWhy = redFix
+    ? `CI failed at ${redAt.slice(0, 12)}: a reviewer reads the fix, the commits since it`
+    : !owed
+      ? null
+      : level === 'high'
+        ? 'at high risk a reviewer reads the fixes'
+        : fixes.severe
+          ? 'a critical or high finding was fixed: a reviewer reads the fix'
+          : 'a finding was fixed: a reviewer reads the fixes before ready'
+  if (again.length) return reviewGo(dir, tip, [...again.map(againWhy), ...(fixWhy ? [fixWhy] : [])].join('; '), [...again.map((a) => a.kind), ...(fixWhy ? ['fix'] : [])])
+  if (fixWhy) return reviewGo(dir, tip, fixWhy, ['fix'], 'review-fix')
   // The audit (D-030): before ready, once a build's reviews are settled, a reviewer reads the builder's own trail (its
   // words and the commands it ran, from its transcript) against the records, its findings answered as any review's. An
   // audit stands for the trail up to its own head: a commit after it, other than a fix of the audit's own findings (which
@@ -996,7 +1020,7 @@ const FOCUS = {
     'Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit; the tests reviewer judged the tests red proved against the criteria before the build, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does is a finding, unless the decision record cited where it is written says why none does the job (AGENTS.md rule 10). A second mechanism beside one the context already has for the same job (a second source, provider, parser, id scheme or date routine where the crate or its context has one) is a finding (AGENTS.md rule 4). Each dependency the change adds, as the gate lists them below, is judged: one whose job a crate the workspace already has does is a finding (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false.',
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
-    'Security, on the triggered paths below alone (or, when none is triggered and the risk is high by the general reviewer\'s re-rating, on the whole diff, by the re-rating\'s reason below), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
+    'Security, on the triggered paths below alone (or, when none is triggered, or the risk is high by more than them, as declared, by the spec or by the general reviewer\'s re-rating, on the whole diff, by the reason the facts below give), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
   tests:
     "The tests commits alone, before any code is written: after the change the tests are the story's specification, so judge them as one. 1. Each `test` criterion naming the story is proven by a black-box test, named for it (`ac<n>_…`), that failed at red for the right reason: map each clause of each criterion (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven; the tests red found failing and already passing are named below. 2. No test is weaker than its criterion: for each criterion, name a wrong implementation that would pass these tests (one that skips a case, hard-codes an output, ignores a flag, or answers only the example), and make each one you find a finding. 3. The tests assert the published language alone: what a command prints, its exit and refusal codes, the store files it writes, its `--json`; an assertion that fixes a structure (a crate, a type, a file layout behind the published language) is a finding. 4. The glossary's cases: for each command on the story's Commands line, read the glossary's entry and the black-box tests it has, and name each case the criteria reach that no test covers; a contract's golden is an `insta` snapshot. 5. The text the tests assert matches the glossary's entries of the commands, or what the story says changes in them.",
   fix: 'The fixes alone: the diff since the last review, against the findings and the answers listed below. Is each fixed finding fixed, without breaking anything else?',
@@ -1110,6 +1134,19 @@ const rerateLines = (cfg, said, mine, gate, risk) => {
   ]
 }
 
+// Why the security reviewer reads a story (AC124b): what makes its risk high before any re-rating (declared so, a high
+// row its diff's paths trigger, the spec's own word), and the general reviewer's re-rating when that says high.
+const securityLine = (said, risk, rerating) => {
+  const declared = risk.declared || said.risk?.level
+  const why = [
+    ...(declared === 'high' ? [`declared high${said.declared?.risk_reason ? `, because "${said.declared.risk_reason}"` : ''}`] : []),
+    ...(risk.triggers || []).filter((t) => t.level === 'high').map((t) => `the diff's paths trigger high: ${t.trigger}: ${t.paths.join(', ')}`),
+    ...(risk.spec === 'high' ? ['the spec says high'] : []),
+    ...(rerating?.risk === 'high' ? [`re-rated high by the general reviewer, because "${rerating.risk_reason}"`] : []),
+  ]
+  return `- Why the security reviewer reads it: ${why.join('; ') || `asked for by hand, the risk ${risk.level}`}.`
+}
+
 // One brief per kind and commit, its record beside it: the review it gets is that commit's, whatever is committed or
 // briefed again while it runs.
 const writeBrief = (cfg, dir, kind, of, range, lines, story = {}) => {
@@ -1138,7 +1175,7 @@ const specBrief = (root, cfg, story, kind) => {
   const tip = head(root)
   const records = reviewRecords(root, cfg, story)
   // A reviewer the paths call again reads the fixes since its last review, while HEAD still holds it.
-  const again = calledAgain(root, cfg, from, spec.commits, records).find((a) => a.kind === kind)
+  const again = calledAgain(root, cfg, from, spec.commits, records, lowFixes(root, spec.commits, records)).find((a) => a.kind === kind)
   const range =
     again && git(['merge-base', '--is-ancestor', again.head, tip], { cwd: root, allow: true }) !== null ? `${again.head}..${tip}` : `${from}..${tip}`
   const gate = recordAt(dir, 'gate', root, tip)
@@ -1262,6 +1299,7 @@ export const reviewBrief = (root, cfg, story, kind) => {
     ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
     ...(redFix ? [`- CI failed at ${redAt.slice(0, 12)}, the story's pushed head: ${(readJson(path.join(dir, 'ci.json'))?.why || []).join('; ') || 'its record names no run'}. The fix is the commits since, ${range}: judge whether it fixes what failed, without breaking anything else.`] : []),
     ...(kind === 'general' ? [unnamedLine(root, from, tip), gapLine(root, from, tip), dependencyLine(gate)] : []),
+    ...(kind === 'security' ? [securityLine(said, risk, rerating)] : []),
     ...(kind === 'tests' ? testsLines(root, cfg, said, red) : []),
     ...(kind === 'audit' ? auditLines(root, cfg, story, dir) : []),
     ...contextLines(root, cfg, said),

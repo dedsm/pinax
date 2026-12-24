@@ -1,6 +1,8 @@
 # Epics
 
-Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scripts/dev epic` reads them.
+Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scripts/dev epic` reads them, and
+`scripts/dev epic problems` lists what keeps it from reading any of them, which a change to the specs alone may not add
+to.
 
 ## Format
 
@@ -59,7 +61,8 @@ Each epic is one file here, `ep<n>-<slug>.md`, written from `_template.md`. `scr
     check's own `Risk: high.` sentence; before the code no list of paths predicts a trigger or calls a reviewer: the
     diff's paths do, once there is one (D-010).
     Once the code is in, the general reviewer re-rates the size and the risk, each with a reason, lower or higher;
-    the highest re-rating, never below those floors, sets the security reviewer and the reviewer of the fixes, and
+    the highest re-rating, never below those floors, sets the security reviewer (which starts beside the general one
+    when the risk is high before any re-rating) and the reviewer of the fixes, and
     each build's report sets the declared calls beside the re-rated ones; a risk the story declares above them is a
     floor too: a raise declared so a reviewer reads the change holds against a lower re-rating, and the re-rating
     never calls fewer reviewers than it.

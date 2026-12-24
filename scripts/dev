@@ -3,6 +3,8 @@
 #
 #   scripts/dev epic <epic id | path | next> [--story <id>] [--at <rev>]
 #       The epic and the story to build, as JSON; exit 1 with the reasons when nothing is ready.
+#   scripts/dev epic problems [--at <rev>]
+#       Every epic's problems, as JSON: what keeps the reader from reading a story of it.
 #   scripts/dev test [--junit <file>] <path>…
 #       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file
 #       (tests/tests/<name>.rs, a module of the one black-box binary), one test in it (tests/tests/<name>.rs::<test
@@ -382,22 +384,6 @@ tests_phase() {
     return "$ran"
 }
 
-# Whether a crate may hold a doc example, which the doctests would run: a fence anywhere on a /// or //! comment's line
-# (a list item's, a blockquote's) or an indented code block in one, a block doc comment, or a doc attribute (which may
-# include a file), on one line or split by rustfmt, in any Rust file git lists (tracked, or untracked and not ignored)
-# but the trees tests/fixtures plants, which no crate holds;
-# where git cannot tell, one may. Our own code: D-031, "doc example scan".
-doc_examples() {
-    local status=0
-    git grep -q --untracked -E \
-        -e '^[[:space:]]*//[/!].*(```|~~~)' \
-        -e '^[[:space:]]*//[/!]([[:space:]]{4,}|[[:space:]]*'$'\t'')[^[:space:]]' \
-        -e '^[[:space:]]*/\*[*!]' \
-        -e '(^[[:space:]]*|,[[:space:]]*|#!?\[(.*[^[:alnum:]_])?)doc[[:space:]]*=' \
-        -- '*.rs' ':!tests/fixtures' || status=$?
-    ((status != 1))
-}
-
 # The check's Rust phases, which scripts/conformance runs beside the checks that need no build, each timed: of a
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last
 # when a crate holds a doc example.
@@ -435,7 +421,10 @@ inside_phases() {
     timed tests tests_phase "$junit" "$share"
     # The doctests, which nextest does not run, after it.
     if ((i == n)); then
-        if doc_examples; then
+        # Left out only on the scan's own word that no crate holds an example: a scan that cannot run says nothing.
+        local held=0
+        scripts/doc-examples || held=$?
+        if ((held != 1)); then
             timed doctests cargo test --offline --workspace --doc
         else
             echo "scripts/dev check: the doctests left out: no crate holds a doc example (a fence or an indented code" \

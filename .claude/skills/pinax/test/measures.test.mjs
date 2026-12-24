@@ -80,6 +80,29 @@ test('the runs of a change to the specs alone are listed apart, never in health 
   lineOf(text, 'changes to the specs alone, apart from the builds: 1 runs, $4.00')
 })
 
+test('ac124d: the four reports of specs-only runs measured wrongly stay as written, and the tally leaves them out of what stories cost, naming each and why', () => {
+  const w = world('ac124d-left-out')
+  built(w, 'ST10', 1, { dollars: 10 })
+  const wrong = { 'spec-88f3729d56bc': 178.2, 'spec-2dc9ff9ef9ee': 52.56, 'spec-8bda9925a775': 19.13, 'spec-109de865f7c4': 418.4 }
+  for (const [story, dollars] of Object.entries({ ...wrong, 'spec-0123456789ab': 4 })) {
+    w.report(story, reportOf(story, { dollars, at: '2026-12-10T02:00:00Z', start: '2026-12-10T01:50:00Z', end: '2026-12-10T02:00:00Z' }))
+  }
+  const bytes = () => Object.keys(wrong).map((story) => fs.readFileSync(path.join(w.work, 'tmp/loop', story, 'report.json'), 'utf8'))
+  const before = bytes()
+  const { out, text } = tallied(w)
+  assert.deepEqual(out.spec_runs.map((r) => [r.story, r.dollars]), [['spec-0123456789ab', 4]], 'the other run alone is counted')
+  lineOf(text, 'changes to the specs alone, apart from the builds: 1 runs, $4.00')
+  assert.deepEqual(bytes(), before, 'the reports as they were written')
+  assert.deepEqual(out.spec_runs_left_out.map((r) => r.story).sort(), Object.keys(wrong).sort())
+  for (const r of out.spec_runs_left_out) {
+    assert.ok(String(r.why).trim().length > 20, `${r.story} says why: ${r.why}`)
+    lineOf(text, 'left out', r.story, r.why)
+  }
+  // The one read by the first edit of its paths, however old, has a cause of its own.
+  const why = Object.fromEntries(out.spec_runs_left_out.map((r) => [r.story, r.why]))
+  assert.notEqual(why['spec-109de865f7c4'], why['spec-88f3729d56bc'])
+})
+
 test("the tally lists the builds whose context was compacted, and what the builder's reads cost to carry (P41, D-030)", () => {
   const w = world('compacted')
   const compactions = [{ at: '2026-12-10T01:20:00Z', step: 'gate', trigger: 'auto', pre_tokens: 366000, context_after: 41000, requests_after: 12, cache_read_after: 500000, findings_after: 3 }]

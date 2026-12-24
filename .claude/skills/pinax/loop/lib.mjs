@@ -1403,6 +1403,10 @@ const readerOnce = (root, { brief, model, effort, schema }) =>
     // Its own session, never the builder's; the installed session hook silenced, as in a build session.
     const env = { ...process.env, SKIP_PINAX_HOOK: '1' }
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k]
+    // Its cache written at the 5-minute rate: it runs start to end with no one to wait for (D-035). Every variable of
+    // Claude Code's that sets another life for a cache is taken out: some come before the one set here.
+    for (const k of Object.keys(env)) if (/PROMPT_CACHING_1H|PROMPT_CACHE_TTL/.test(k)) delete env[k]
+    env.FORCE_PROMPT_CACHING_5M = '1'
     const started = now()
     let child
     try {

@@ -166,13 +166,7 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
 })
 
 test('the gate, the reviews and ready stand by the tree they read: a reworded commit and the code squashed into one keep them all (D-030)', () => {
-  const w = world('by-tree')
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(new): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  reviewBy(w, w.records, 'tests', 't1')
+  const w = world('by-tree', { at: 'tested' })
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'feat(new): the thing')
   w.commit({ 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'docs(new): the story is done')
   assert.equal(w.loop('gate').status, 0)

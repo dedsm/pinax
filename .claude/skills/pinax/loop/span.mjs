@@ -3,8 +3,9 @@
 //
 // A feat build starts at its first brief in the session (else its first step there, else its first `loop.mjs brief`
 // in the transcript); a change to the specs alone at its own first event, its first edit of a path it changes or its
-// first commit, whichever came first, never an edit made inside another run's span and never a shell command that only
-// names a path (P10). It ends when its report is written. Another run of the session that overlaps it (a change to the
+// first commit, whichever came first, never an edit made inside another run's span, never one made before the last commit
+// to that path in the base the change started from, which was an earlier change's (P73), and never a shell command that
+// only names a path (P10). It ends when its report is written. Another run of the session that overlaps it (a change to the
 // specs made and reported in the middle of a build, in this worktree or another) is nested in it, and its span is left
 // out: its requests, its agents and its minutes are its own. The session's other runs are read from every report of the
 // session, the clone's shared copies among them (P10), never from this worktree's events alone. A later report of a run
@@ -113,17 +114,18 @@ const firstRequest = (transcript) => {
 const within = (spans, t) => spans.some((s) => t >= s.from && t <= s.to)
 const bounds = (s) => ({ ...s, from: ms(s.start), to: ms(s.end) })
 
-// The first tool call of the transcript that edits or writes one of `paths` (its file_path), outside the spans given:
-// its time, NaN when none did. A shell command that names the path is no write (P10).
+// The first tool call of the transcript that edits or writes one of `paths` (its file_path), outside the spans given and
+// no earlier than `since` says of that path: its time, NaN when none did. A shell command that names the path is no
+// write (P10).
 const WRITERS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-const firstWrite = (transcript, paths, others) => {
+const firstWrite = (transcript, paths, others, since) => {
   for (const line of readLines(transcript)) {
     const t = ms(line.timestamp)
     if (line.type !== 'assistant' || !Array.isArray(line.message?.content) || within(others, t)) continue
     for (const b of line.message.content) {
       if (!b || b.type !== 'tool_use') continue
       const file = WRITERS.has(b.name) ? String(b.input?.file_path || b.input?.notebook_path || '') : ''
-      if (file && paths.some((p) => file === p || file.endsWith(`/${p}`))) return t
+      if (file && paths.some((p) => (file === p || file.endsWith(`/${p}`)) && !(t < since.get(p)))) return t
     }
   }
   return NaN
@@ -182,12 +184,13 @@ export const sessionReports = (records, shared, session) => {
 
 // Where a run starts, in milliseconds: -Infinity (the session's start) when nothing says, null when `strict` asks for a
 // known start and none is found. `events` are the story's own (each with its session); a change to the specs gives its
-// `paths` and its first commit's time (`committed`); `earlier` is an earlier report of the run.
-export const startOf = ({ kind, story, session, events = [], transcript, paths = [], committed = NaN, others = [], earlier = null, strict = false }) => {
+// `paths`, the time each was last committed to before it (`since`, by path; none for a path no commit held) and its first
+// commit's time (`committed`); `earlier` is an earlier report of the run.
+export const startOf = ({ kind, story, session, events = [], transcript, paths = [], since = new Map(), committed = NaN, others = [], earlier = null, strict = false }) => {
   const outside = others.map(bounds)
   let start = NaN
   if (kind === 'specs') {
-    const wrote = transcript ? firstWrite(transcript, paths, outside) : NaN
+    const wrote = transcript ? firstWrite(transcript, paths, outside, since) : NaN
     start = Math.min(...[committed, wrote].filter(Number.isFinite))
   } else {
     const mine = events.filter((e) => e.session === session && Number.isFinite(ms(e.at)))

@@ -6,10 +6,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RED, RERATING, world, briefOf } from './harness.mjs'
+import { RERATING, world, briefOf, builtToGate } from './harness.mjs'
 
 
-const fast = { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) }
+const tested = { at: 'tested' }
 const CODE = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/guide.md': '# Guide\n\nThe thing.\n' }
 const nit = { severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'it is one' }
 const other = { severity: 'medium', title: 'a gap', where: 'docs/guide.md:1', why: 'it is missing' }
@@ -35,19 +35,9 @@ const startedAt = (w, id, n) => {
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/"timestamp":"[^"]*"/g, `"timestamp":"2026-12-01T10:00:0${n}.000Z"`))
 }
 
-// A story built to its gate with the general and the docs reviewer due.
+// A story built to its gate, which writes the briefs of the general and the docs reviewer it leaves due.
 const toGate = (w) => {
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  assert.equal(w.loop('review', 'brief', 'tests').status, 0)
-  w.reviewer('t1', briefOf(w.records, 'tests'), [])
-  assert.equal(w.loop('review', 'record', 'tests', 't1').status, 0)
-  w.commit({ ...CODE, 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
-  assert.equal(w.loop('gate').status, 0)
-  for (const kind of ['general', 'docs']) assert.equal(w.loop('review', 'brief', kind).status, 0)
+  builtToGate(w, CODE)
 }
 // The reviews recorded, as the review record holds them: kind, agent and findings with their ids, never their time.
 const recorded = (w) =>
@@ -60,7 +50,7 @@ const recorded = (w) =>
     .sort((a, b) => a.kind.localeCompare(b.kind))
 
 test('ac103c_review_record_with_no_agent_id_records_every_finished_reviewer_as_recording_it_alone_would', () => {
-  const w = world('record-all', fast)
+  const w = world('record-all', tested)
   toGate(w)
   w.reviewer('g2', briefOf(w.records, 'docs'), [other])
   w.reviewer('g1', briefOf(w.records, 'general'), [nit])
@@ -73,7 +63,7 @@ test('ac103c_review_record_with_no_agent_id_records_every_finished_reviewer_as_r
   assert.deepEqual(recorded(w).map((r) => [r.kind, r.agent]), [['docs', 'g2'], ['general', 'g1']])
 
   // The same reviewers, recorded one at a time, in the order they were started.
-  const alone = world('record-alone', fast)
+  const alone = world('record-alone', tested)
   toGate(alone)
   alone.reviewer('g1', briefOf(alone.records, 'general'), [nit])
   alone.reviewer('g2', briefOf(alone.records, 'docs'), [other])
@@ -86,7 +76,7 @@ test('ac103c_review_record_with_no_agent_id_records_every_finished_reviewer_as_r
 })
 
 test('ac103c_a_reviewer_recorded_is_not_recorded_again_and_none_waiting_is_refused', () => {
-  const w = world('record-all-none', fast)
+  const w = world('record-all-none', tested)
   toGate(w)
   w.reviewer('g1', briefOf(w.records, 'general'), [nit])
   assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
@@ -98,7 +88,7 @@ test('ac103c_a_reviewer_recorded_is_not_recorded_again_and_none_waiting_is_refus
 })
 
 test('ac103c_a_reviewer_still_working_is_left_for_a_later_call_and_one_handed_back_is_finished', () => {
-  const w = world('record-all-working', fast)
+  const w = world('record-all-working', tested)
   toGate(w)
   handedBack(w, 'g1', 1, briefOf(w.records, 'general'), [nit])
   working(w, 'g2', 2, briefOf(w.records, 'docs'))
@@ -117,7 +107,7 @@ test('ac103c_a_reviewer_still_working_is_left_for_a_later_call_and_one_handed_ba
 })
 
 test('ac103c_a_reviewer_that_ended_without_its_findings_is_left_for_the_loop_to_start_again_as_recording_it_alone_would', () => {
-  const w = world('record-all-missed', fast)
+  const w = world('record-all-missed', tested)
   toGate(w)
   w.reviewerSaying('g1', briefOf(w.records, 'general'), 'I read it and it looks fine.')
   w.reviewer('g2', briefOf(w.records, 'docs'), [other])
@@ -137,7 +127,7 @@ test('ac103c_a_reviewer_that_ended_without_its_findings_is_left_for_the_loop_to_
 })
 
 test('ac103c_a_reviewer_that_was_sent_a_message_after_handing_back_is_working_again', () => {
-  const w = world('record-all-resumed', fast)
+  const w = world('record-all-resumed', tested)
   toGate(w)
   handedBack(w, 'g1', 1, briefOf(w.records, 'general'), [nit])
   const file = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents', 'agent-g1.jsonl')
@@ -149,7 +139,7 @@ test('ac103c_a_reviewer_that_was_sent_a_message_after_handing_back_is_working_ag
 })
 
 test('ac103c_a_general_review_with_no_re_rating_and_a_finding_with_no_title_are_refused_as_recording_them_alone_would', () => {
-  const w = world('record-all-refused', fast)
+  const w = world('record-all-refused', tested)
   toGate(w)
   w.reviewer('g1', briefOf(w.records, 'general'), [nit], null)
   w.reviewer('g2', briefOf(w.records, 'docs'), [{ severity: 'low', title: '', where: 'x', why: 'y' }])
@@ -164,7 +154,7 @@ test('ac103c_a_general_review_with_no_re_rating_and_a_finding_with_no_title_are_
 })
 
 test('ac103c_an_agent_not_told_a_brief_the_script_wrote_is_left_alone_beside_a_reviewer_that_was', () => {
-  const w = world('record-all-stranger', fast)
+  const w = world('record-all-stranger', tested)
   toGate(w)
   w.reviewerSaying('x1', 'a-file-the-builder-wrote.md', `Done.\n\`\`\`json\n${JSON.stringify({ findings: [nit] })}\n\`\`\``)
   // Alone, a stranger is nothing to record: refused, as with no reviewer at all.

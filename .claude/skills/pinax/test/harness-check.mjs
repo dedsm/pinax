@@ -108,6 +108,7 @@ export const changeTree = (name, tweak = null) => {
   for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
     write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
   }
+  plantScan(work)
   write('scripts/check.d/tools', '#!/usr/bin/env bash\necho tools >> "$D/checks"\n', 0o755)
   write('.claude/skills/pinax/test/one.test.mjs', passing('one'))
   write('crates/pinax-kernel/src/lib.rs', 'pub fn kernel() {}\n')
@@ -158,7 +159,18 @@ export const changeTree = (name, tweak = null) => {
   // What touches.mjs --class answers here, the verdict scripts/dev check acts on: its first line.
   const touches = (...args) =>
     spawnSync('node', ['.claude/skills/pinax/loop/touches.mjs', '--class', ...args], { cwd: work, env: envOf(dir, GIT_ENV), encoding: 'utf8' }).stdout.split('\n')[0]
-  return { dir, work, sh, write, commit, check, touches }
+  // What the scan of doc examples answers here, the verdict scripts/dev check acts on: whether a crate may hold one.
+  const mayHoldExample = () => {
+    const done = spawnSync('scripts/doc-examples', [], { cwd: work, env: envOf(dir, GIT_ENV), encoding: 'utf8' })
+    assert.ok([0, 1].includes(done.status), `scripts/doc-examples answers by its status: ${done.status} ${done.error || done.stderr}`)
+    return done.status === 0
+  }
+  return { dir, work, sh, write, commit, check, touches, mayHoldExample }
+}
+// The scan scripts/dev asks whether a crate may hold a doc example, planted beside it.
+export const plantScan = (dir) => {
+  const scan = path.join(CHECKOUT, 'scripts/doc-examples')
+  if (fs.existsSync(scan)) fs.writeFileSync(path.join(dir, 'scripts/doc-examples'), fs.readFileSync(scan, 'utf8'), { mode: 0o755 })
 }
 export const EXAMPLE = '/// One.\n///\n/// ```\n/// assert_eq!(pinax_kernel::one(), 1);\n/// ```\npub fn one() -> u8 {\n    1\n}\n'
 export const RUST_PHASES = ['formatting', 'clippy', 'build', 'tests', 'doctests']

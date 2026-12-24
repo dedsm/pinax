@@ -79,7 +79,7 @@ fancy-regex has lookarounds, but a second, backtracking engine for two one-chara
 lines, and bounding the word by consuming its neighbours (`(?:^|[^a-z0-9])…`) would miss a word whose left neighbour
 ended the previous match.
 
-### doc example scan (`scripts/dev`, `doc_examples`)
+### doc example scan (`scripts/doc-examples`, which `scripts/dev check` asks)
 Whether the doctests would run any test is rustdoc's to say, but asking it is the build the scan saves: rustdoc compiles
 every library before it collects one example. `git grep` over the Rust files git lists (tracked, or untracked and not
 ignored) but the trees `tests/fixtures/` plants, which no crate holds, looks for what rustdoc may read as one: a fence anywhere on a `///` or `//!` comment's line (a list item's, a

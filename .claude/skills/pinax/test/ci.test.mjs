@@ -4,25 +4,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, world, RED, reviewBy, nextOf, specDir } from './harness.mjs'
+import { EPIC, world, reviewBy, nextOf, specDir } from './harness.mjs'
 
 test('a red CI run asks for its fix before the next story', () => {
-  const w = world('ci-red')
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  reviewBy(w, w.records, 'tests', 't1')
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
-  assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
-  w.reviewer('a1', path.join(w.records, file), [])
-  assert.equal(w.loop('review', 'record', 'general', 'a1').status, 0)
-  reviewBy(w, w.records, 'audit', 'au1')
-  assert.equal(w.loop('ready').status, 0)
-  assert.equal(w.loop('push').status, 0)
+  const w = world('ci-red', { at: 'pushed' })
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/8' }] })
   const ci = w.loop('ci')
   assert.equal(ci.status, 1)

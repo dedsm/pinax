@@ -177,6 +177,9 @@ export const gate = async () => {
   const notDone = spec ? null : epicStatus(root, cfg, said)
   if (notDone) why.push(notDone)
   why.push(...decisionClashes(root, cfg, from))
+  // A change to the specs alone leaves every epic as readable as its base had it (AC124f).
+  const epics = spec ? epicProblems(root, cfg, from) : null
+  if (epics) why.push(...epics.refused)
 
   // A change to the loop's paths runs the loop's tests in the check (scripts/check.d/loop): a passing check that wrote no
   // loop.xml skipped them, which stands only when no loop path changed.
@@ -205,6 +208,7 @@ export const gate = async () => {
     tests_changed,
     glossary_gap,
     dependencies_added,
+    ...(epics ? { epic_problems: { added: epics.added, standing: epics.standing } } : {}),
     tests_only: only,
     refactor: refactor ? { field: refactor, red: noRed ? false : Boolean(red?.ok), grown: kept.grown } : null,
     red: red ? red.commit : null,
@@ -225,6 +229,7 @@ export const gate = async () => {
     `  test paths changed since the red commit: ${tests_changed.join(', ') || 'none'}`,
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     `  dependencies added: ${dependencies_added.join(', ') || 'none'}${dependencies_added.length ? ': a fact for the general reviewer, who judges whether one the workspace already has does the job (AGENTS.md rule 10)' : ''}`,
+    ...(epics?.standing.length ? [`  problems the epics already had with the base, which refuse nothing here: ${epics.standing.join('; ')}`] : []),
     `  the full check${flake ? " with the flake's checks" : ''}: ${suite.wall_seconds} s wall`,
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
     ...(suite.phases ? measuredText(suite) : []),
@@ -312,6 +317,31 @@ const decisionClashes = (root, cfg, from) => {
       .filter((q) => q !== p && numberOf(q) === numberOf(p))
       .map((q) => `the decision record ${p} takes D-${String(numberOf(p)).padStart(3, '0')}, which ${cfg.base} already holds in ${q}: take the next free number`),
   )
+}
+
+// The problems the epic reader finds in the epics of a change to the specs alone (`scripts/dev epic problems`: the
+// tree's, or those of the commit `tip`), each `<epic>: <problem>`, set against those it finds in the base the change sits
+// on by the reader's key for each, which stays while the words list what changes elsewhere: one the base has not, in any
+// epic, touched by the change or not, refuses it, since the epic it is in could be read for no story until a build
+// mended it; one the base has too is named. A reader that gives no list refuses as well: silence is never taken for none.
+const epicProblems = (root, cfg, from, tip = null) => {
+  const read = (at) => {
+    const done = launch(root, cfg, ['epic', 'problems', ...(at ? ['--at', at] : [])])
+    let out = null
+    try {
+      out = JSON.parse(done.stdout)
+    } catch {}
+    if (Array.isArray(out?.problems)) return { all: out.problems.map((p) => ({ key: `${p.epic || p.path}: ${p.key || p.problem}`, said: `${p.epic || p.path}: ${p.problem}` })) }
+    const said = out?.not_ready?.join('; ') || (done.stderr || '').trim().split('\n').slice(-3).join(' ') || 'nothing'
+    return { failed: `the epic reader gave no list of the epics' problems ${at ? `at ${at === from ? 'the base ' : ''}${at.slice(0, 12)}` : 'at HEAD'} (exit ${done.status}: ${said}), so whether the change breaks one is unknown` }
+  }
+  const [now, before] = [read(tip), read(from)]
+  const failed = [now, before].map((r) => r.failed).filter(Boolean)
+  if (failed.length) return { refused: failed, added: [], standing: [] }
+  const had = new Set(before.all.map((p) => p.key))
+  const of = (held) => now.all.filter((p) => had.has(p.key) === held).map((p) => p.said)
+  const added = of(false)
+  return { refused: added.map((p) => `the change gives an epic a problem the base has not: ${p}`), added, standing: of(true) }
 }
 
 // Two measures of one story as one: its lines, code, tests, deleted and skipped added together.
@@ -635,7 +665,7 @@ export const ready = async () => {
   const file = recordFile(dir, 'ready', root, tip)
   const record = { commit: tip, tree: treeOf(root, tip), story, gate: path.basename(recordFile(dir, 'gate', root, tip)), review: latest.file, at: now() }
   writeJson(file, record)
-  return { data: { ...record, ready: true }, text: `ready at ${tip.slice(0, 12)}: push it`, story }
+  return { data: { ...record, ready: true }, text: `ready at ${tip.slice(0, 12)}: push it${s.spared ? `\n  ${s.spared}` : ''}`, story }
 }
 
 // A change reaches main through a pull request, as one commit (D-026): only a HEAD with its ready record goes, and only
@@ -903,7 +933,8 @@ const pullOf = (root, number) => {
 // ruleset on main aside: it merges only the head CI passed (`--match-head-commit`), and only when that head is on the
 // base's tip as fetched now. A branch behind the base (another story merged first), or one whose red was another's that
 // the base has fixed since, is rebased by GitHub (`gh pr update-branch --rebase`, the one squashed commit on the base's
-// tip, no local rebase and no new gate: CI's full check is the proof), its new head and base recorded, and `next` names
+// tip, no local rebase and no new gate: CI's full check is the proof, and for a change to the specs alone the epic
+// reader's list, asked of the rebased head before the merge), its new head and base recorded, and `next` names
 // ci again, then land; GitHub refusing a branch as behind takes the same way. A rebase GitHub cannot make (a conflict)
 // sends the build to rebase locally, gate and push again. Once merged, the checkout's branch is reset to the base, and the
 // land record names the merge, which the report reads.
@@ -940,6 +971,18 @@ export const land = async () => {
   const onto = git(['rev-parse', '--verify', '-q', `${cfg.base}^{commit}`], { cwd: root, allow: true })
   const known = Boolean(git(['cat-file', '-e', `${pushed.pr_head}^{commit}`], { cwd: root, allow: true }) !== null)
   if (redFixed || (onto && known && !isAncestor(root, onto, pushed.pr_head))) return updateBranch(root, cfg, story, dir, pushed, redFixed ? 'its red was fixed on' : 'was behind')
+  // A change to the specs alone that GitHub rebased sits on a base its gate never read: the two together may break an epic
+  // neither breaks alone (a story id each adds), which no check of CI's asks (AC124f).
+  if (isSpec(story) && pushed.pr_head !== tip) {
+    const { refused } = epicProblems(root, cfg, onto, pushed.pr_head)
+    if (refused.length) {
+      return {
+        status: 1,
+        text: `pull request #${number} is not merged: on ${cfg.base} as it is now, ${refused.join('; ')}: rebase onto it here (git rebase ${cfg.base}), mend it in a commit, gate again, then ready and push`,
+        story,
+      }
+    }
+  }
   const subject = `${pushed.subject || `Merge ${pushed.branch}`} (#${number})`
   // The merge commit, which `git log --first-parent` shows, says what the story did: its title, a short description, its
   // trailers (D-028); a push recorded before D-028 has its trailers alone.

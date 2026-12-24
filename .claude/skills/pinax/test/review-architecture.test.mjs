@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, builtToGate, briefText } from './harness.mjs'
+import { EPIC, world, RED, briefOf, reviewBy, reviewsBy, nextOf, specDir, builtToGate, briefText } from './harness.mjs'
 
 test("a story's change to the declaration or its check needs the architecture reviewer before it is ready", () => {
   const w = world('architecture')
@@ -19,8 +19,7 @@ test("a story's change to the declaration or its check needs the architecture re
   reviewBy(w, w.records, 'tests', 't1')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [toml]: '[contexts]\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
-  reviewBy(w, w.records, 'general', 'g1')
-  reviewBy(w, w.records, 'docs', 'd1')
+  reviewsBy(w, { general: [], docs: [] })
   let next = nextOf(w)
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
@@ -63,9 +62,7 @@ const TOML = 'docs/design/architecture/architecture.toml'
 test('once the architecture reviewer has read a change, a fix that changes the declaration, its check or a decision record calls it again on the fixes since', () => {
   const w = world('architecture-again', { at: 'tested' })
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [TOML]: '[contexts]\n' })
-  reviewBy(w, w.records, 'general', 'g1', [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
-  reviewBy(w, w.records, 'docs', 'd1')
-  reviewBy(w, w.records, 'architecture', 'a1')
+  reviewsBy(w, { general: [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }], docs: [], architecture: [] })
   // A fix of the code alone calls no one again.
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the nit')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
@@ -148,8 +145,7 @@ test('a decision record calls the architecture reviewer at its first review', ()
   const w = world('architecture-decision', { at: 'tested' })
   const record = 'docs/design/decisions/d-009-a-choice.md'
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [record]: '# D-009: A choice\n' })
-  reviewBy(w, w.records, 'general', 'g1')
-  reviewBy(w, w.records, 'docs', 'd1')
+  reviewsBy(w, { general: [], docs: [] })
   const next = nextOf(w)
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)

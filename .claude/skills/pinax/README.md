@@ -173,7 +173,11 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   changed since the red commit is listed (a fixture and the harness named as such), and each dependency the change adds
   is listed (the lock file's packages from outside the workspace whose name the base holds none of, the config's
   `dependencies.lock`, and the npm packages the web app's manifest names, the others its lock gains counted,
-  `dependencies.npm`; D-028), a fact the general reviewer judges. A refactor may not edit or delete a black-box test or
+  `dependencies.npm`; D-028), a fact the general reviewer judges. A change to the specs alone may give no epic, one it
+  does not touch included, a problem the epic reader does not have with the base (`scripts/dev epic problems`, at HEAD
+  and at the base the change left): each is refused by its epic and its words before any review, a problem already on
+  the base is named and refuses nothing, by the reader's `key` for each, which stays while a problem's words list what
+  changes elsewhere, and a reader that gives no list refuses. A refactor may not edit or delete a black-box test or
   a golden it did not add, judged on the net change from the base; a test file it only adds lines to is named for the
   reviewer. A change that touches the loop's paths must have its loop tests run by the full check (a file generated from
   elsewhere, the config's `generated`, is no change of the loop's). A rebase that leaves the change as it was (the
@@ -184,8 +188,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   its tests, the manifests that add only what the tests use: the lock file keeping every package it held, the root
   manifest adding `[workspace.dependencies]` entries only test manifests name.
 - **Review**: general always, which re-rates the size and the risk from the code, each with a reason (a review without
-  it is not recorded); docs when the change touches the docs; security once the general review is in and the risk is
-  high (the highest re-rating, never below its floors); architecture, on Opus, when the change touches the declaration,
+  it is not recorded); docs when the change touches the docs; security when the risk is high: beside the general one
+  when it is high before any re-rating (declared so, by the diff's paths or by the spec's own word), after it when its
+  re-rating alone makes it high, its brief giving which as the reason it reads; architecture, on Opus, when the change touches the declaration,
   its check or a decision record. Each brief is the script's, from the story, the criteria, the facts and the diff
   (inlined, each file's diff up to 32 KB and 96 KB in all), never the builder's notes. `review run` is the one command
   a review takes (D-035): it briefs the reviewers `next` names (or the kinds given), starts each side by side as
@@ -198,7 +203,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   (`--agents`), and none of the checkout's settings loaded (`--setting-sources ''`), its answer held to
   the JSON Schema `lib.mjs` generates from what `review record` checks (`--json-schema`: the severities, and the general
   reviewer's re-rating), its session named (`--session-id`) so its transcript is found, the builder's session variables
-  removed and the installed session hook silenced; and records each from its structured output, numbering the findings (R1, R2, …),
+  removed, the installed session hook silenced and its cache written for five minutes (`FORCE_PROMPT_CACHING_5M`, every
+  variable that asks for another life taken out; the builder's session keeps its own); and records each from its structured output, numbering the findings (R1, R2, …),
   with its session, transcript and cost (dollars, turns, tokens), which the report counts under its role, every run's,
   a failed one's too, kept in the story's `reader-runs.jsonl`. A run that fails, ends without valid output or gives an
   answer the record refuses is started again once; twice, both reasons are printed and nothing of it is
@@ -226,7 +232,10 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   that fixed a finding (at high risk, after every commit since its review). A change to the specs alone that fixed a
   critical or high finding owes one spec re-read the same way: settled by a spec review made after the last commit that
   fixed one. A fix after the architecture review that changes the declaration, its check or a decision record calls the
-  architecture reviewer again.
+  architecture reviewer again, the reviewer of the fixes beside it in the same `review run` when they owe both. In a
+  change to the specs alone, a commit that answers low findings and no other calls it not again; the fix of a medium or
+  higher finding, whoever made it, a commit that answers no finding and any change to the declaration do. `next` and
+  `ready` name the paths such fixes changed that the reviewer did not read again.
 - **Ready**: the gate's record for HEAD's tree passed, the review is settled and no answer is stale; it writes the
   record `push` looks for.
 - **Push**: only with its ready record and only when `origin/main`'s tip is under HEAD. It keeps the story's commits
@@ -255,7 +264,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   rebase, so `land` waits for the head GitHub reports to change (the config's `ci.update` seconds at most, looking every
   `ci.poll`), records the new head as the pushed one and names `ci`; when none shows in time it says so and names
   `land` again, which follows the head GitHub shows by then (only its rebase of the pushed head: a head pushed there by
-  other hands is refused, as `ci` refuses it), with no rebase here. GitHub cannot sign its commit, so when commits are
+  other hands is refused, as `ci` refuses it), with no rebase here. A change to the specs alone that GitHub rebased has the
+  epic reader's problems asked of its new head before the merge, against the base it now sits on: one the two together
+  make (a story id each adds) is refused, named, and goes back to be mended here. GitHub cannot sign its commit, so when commits are
   signed here `land` signs it again (its tree, parent, message and dates kept) and sends it in its place with a lease;
   a rebase GitHub refuses (a conflict), or a signature that fails, is the builder's: `land` names the local path (rebase
   here, gate again, ready and push). `main` allows merge commits alone; GitHub's update by rebase is its own operation, not
@@ -348,7 +359,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   D-010); a row's `paths` a list of globs, or the name of another key whose list it takes (the loop's row reads
   `loopPaths`); a row's `reviewer` the reviewer its paths call whatever the risk, a story's or a specs-only change's
   (`architecture`, on the declaration, its check and the decision records, which as docs raise no risk), and call
-  again on a fix after its review that touches them, on the fixes since; `loopPaths`: the loop's own paths, one list
+  again on a fix after its review that touches them, on the fixes since; a row's `always` the paths of it that call it
+  again in a change to the specs alone even in a fix of low findings (the declaration); `loopPaths`: the loop's own paths, one list
   (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
   docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop job read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
@@ -559,7 +571,9 @@ A push to the branch runs no CI and needs no pull request, and `main`'s ruleset 
 A run's report says what the run is (`kind`: `feat` for a story's build, `specs` for a change to the specs alone, the
 line's first word too); a specs-only run counts the session's work from its first edit of a path it changes or its
 first commit, whichever came first, never from a shell command that only names the path, nor the retro or the task
-before it. Each report is also kept in the clone's shared git directory and shared through `origin` ("Where the records
+before it. An edit made before the last commit to that path in the base the change started from is an earlier change's
+and never its start; that base is the parent its first commit was first made on (read from the worktree's reflog, so a
+rebase onto another lane's landing, a squash or its own merge moves nothing). Each report is also kept in the clone's shared git directory and shared through `origin` ("Where the records
 are"), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose worktree is
 gone, or that another machine ran, is still tallied. For the builder it records what its reads cost to carry
 (`carry`, D-030): each tool result's tokens (the context's growth to the next request, less that request's output,
@@ -571,7 +585,11 @@ leaves out: each request's re-read of its context, its output and its cache writ
 and by step over the counted builds, sums the steps by size, naming a build whose report predates them as not
 measured, and lists each compacted build with its compactions and the findings recorded after them. The tally, `health` and the
 retro's rhythm count landed stories alone, never a stopped run; the runs of a change to the specs alone are listed
-apart (`spec_runs`: their dollars and minutes by role, per run and in all), never in health. The tally counts each
+apart (`spec_runs`: their dollars and minutes by role, per run and in all), never in health. Four of them were
+measured wrongly and cannot be measured again: the config's `specRuns.leftOut` names each with why, and the tally leaves
+them out of those figures and lists them (`spec_runs_left_out`), their reports as they were written:
+`spec-88f3729d56bc`, `spec-2dc9ff9ef9ee` and `spec-8bda9925a775`, charged from the start of their session, and
+`spec-109de865f7c4`, whose span opened at an edit an earlier landed change had made. The tally counts each
 role's reads (a file read through `rtk read` among them).
 
 A report counts its own run (`span.mjs`): a feat build from its first brief in the session, a change to the specs
@@ -662,7 +680,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
 | The builder's own requests by loop step, with their dollars by kind of token, their mean context and the findings answered in each, by size (`steps`) | who fixes findings and at what context, when to compact | never |
-| The runs of a change to the specs alone, apart from the builds (`spec_runs`) | what writing and reviewing stories costs | never |
+| The runs of a change to the specs alone, apart from the builds, and those left out, each with why (`spec_runs`, `spec_runs_left_out`) | what writing and reviewing stories costs | never |
 | The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never |
 | A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines count | never |
 | The check's phases, each its wall and its own CPU (`phases`) | the general reviewer's added-time finding | never |
@@ -747,7 +765,7 @@ gate takes that as the change's full check, and sets its phases only against a b
 check, the loop's own files alone, or documents alone, read from the phases it ran), never one class against another. A
 change of any other file, of both classes' files, of no file, or one it cannot tell runs every check. The doctests,
 which rustdoc builds for every library before it knows whether one holds an example, run only when a crate may hold a
-doc example (`scripts/dev`'s scan, D-031: a fence anywhere on a `///` or `//!` comment's line or an indented code block
+doc example (the scan `scripts/doc-examples`, D-031: a fence anywhere on a `///` or `//!` comment's line or an indented code block
 in one, a block doc comment or a doc attribute, split by rustfmt or not, in any Rust file git lists, committed or not;
 where git cannot tell, they run); with none, the check leaves them out, says why, and times no doctests phase.
 
