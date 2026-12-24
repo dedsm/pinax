@@ -54,6 +54,15 @@ pub enum Items {
     Subset(&'static [&'static str]),
     Matching(Pattern),
     FieldName(Pattern),
+    Label,
+}
+
+pub const OWN_LABEL: &str = "pinax.";
+
+pub const LABEL_FORM: &str = "<name>=<value>, the name none that starts pinax.";
+
+pub fn label(text: &str) -> Option<(&str, &str)> {
+    text.split_once('=').filter(|(name, _)| !name.is_empty() && !name.starts_with(OWN_LABEL))
 }
 
 #[derive(Debug)]
@@ -393,6 +402,24 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             doc: "read dstask on this machine (false = the task source is off here)",
             note: None,
         },
+        ConfigKey {
+            key: "web.agent",
+            rule: Rule::Text { pattern: Pattern::new(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*"), allow_empty: false },
+            default: Value::Str("claude".to_owned()),
+            scope: Scope::LocalOnly,
+            overridable_by: "local.toml only",
+            doc: "the program a session started in the web app runs, by its name",
+            note: None,
+        },
+        ConfigKey {
+            key: "web.labels",
+            rule: Rule::List(ListRule { nonempty: false, items: Items::Label }),
+            default: list(&[]),
+            scope: Scope::LocalOnly,
+            overridable_by: "local.toml only",
+            doc: "labels hc gives each session started in the web app, `<name>=<value>` each, beside Pinax's own",
+            note: None,
+        },
     ]);
     keys
 });
@@ -423,7 +450,7 @@ mod tests {
     #[test]
     fn the_local_only_keys_and_the_machine_keys_are_these() {
         let of = |scope| keys().iter().filter(|k| k.scope == scope).map(|k| k.key).collect::<Vec<_>>();
-        assert_eq!(of(Scope::LocalOnly), ["tasks.enabled"]);
+        assert_eq!(of(Scope::LocalOnly), ["tasks.enabled", "web.agent", "web.labels"]);
         assert_eq!(
             of(Scope::Machine),
             ["notify.enabled", "notify.days", "notify.at", "notify.repeat", "activity.budget_seconds", "hooks.warm"]
@@ -449,6 +476,15 @@ mod tests {
         assert!(top.windows(2).all(|w| w[0] < w[1]), "{top:?}");
         assert!(top.contains(&"limits") && !top.contains(&"session") && !top.contains(&"ui"));
         assert!(children("limit").is_empty());
+    }
+
+    #[test]
+    fn a_label_is_a_name_not_pinax_s_own_and_a_value() {
+        assert_eq!(label("a=b=c"), Some(("a", "b=c")));
+        assert_eq!(label("pinaxed="), Some(("pinaxed", "")));
+        for wrong in ["", "a", "=b", "pinax.store=/x", "pinax.=x"] {
+            assert_eq!(label(wrong), None, "{wrong:?}");
+        }
     }
 
     #[test]

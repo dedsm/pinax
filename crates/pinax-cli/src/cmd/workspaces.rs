@@ -2,7 +2,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use pinax_attention::briefing::locked;
-use pinax_attention::health::{store_line, store_lines};
+use pinax_attention::health::{started_from, store_line, store_lines};
 use pinax_attention::hygiene::plain_token;
 use pinax_config::resolved::Resolved;
 use pinax_config::switches::{ContextSwitch, Switch};
@@ -31,6 +31,7 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let store = store_key(cx.store);
     let mut lines = if args.hook { store_lines(cx.default_store, &store) } else { Vec::new() };
     if args.hook {
+        lines.extend(cx.page_from.and_then(started_from));
         lines.extend(other_store(enclosing(&named, STAMP.as_str()).as_deref(), &store));
     }
     if !is_dir(cx.store) {

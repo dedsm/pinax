@@ -36,6 +36,7 @@ pub struct Resolved {
     entries: Vec<Entry>,
     errors: Vec<ConfigError>,
     local_errors: Vec<ConfigError>,
+    local_concern: Option<ConfigError>,
     warnings: Vec<ConfigWarning>,
     notes: Vec<NoTable>,
     leftovers: Vec<Leftover>,
@@ -51,6 +52,7 @@ impl Resolved {
             entries,
             errors: Vec::new(),
             local_errors: Vec::new(),
+            local_concern: None,
             warnings: Vec::new(),
             notes: Vec::new(),
             leftovers: Vec::new(),
@@ -77,6 +79,7 @@ impl Resolved {
                 resolved.apply(values, Layer::Local);
             }
             resolved.local_errors = layer.errors;
+            resolved.local_concern = layer.concern;
             resolved.warnings.extend(layer.warnings);
             resolved.notes = layer.notes;
             resolved.leftovers = layer.leftovers;
@@ -115,6 +118,10 @@ impl Resolved {
 
     pub fn local_errors(&self) -> &[ConfigError] {
         &self.local_errors
+    }
+
+    pub fn local_problem_that_may_concern_this_store(&self) -> Option<&ConfigError> {
+        self.local_concern.as_ref()
     }
 
     pub fn problems(&self) -> impl Iterator<Item = &ConfigError> {

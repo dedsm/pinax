@@ -6,4 +6,5 @@ mod marks;
 pub mod page;
 pub mod ports;
 pub mod screen;
+pub mod session;
 pub mod site;

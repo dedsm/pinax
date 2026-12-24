@@ -1,6 +1,7 @@
 import type { Answers } from './generated'
 import { exchange, theChanges, theChangesSince, theScreen, theScreenSince } from './network'
 import { type Kept, type Line, inView, linesOf } from './place'
+import { followSessions } from './sessions'
 import { keepToken, keptToken } from './storage'
 
 export type Shut = 'used' | 'no key' | 'ended' | 'silent'
@@ -202,6 +203,7 @@ async function entered(): Promise<Opened> {
   if (!token) return shut('no key')
   const told = await theChanges(token)
   if (told === 'refused') return shut('ended')
+  followSessions()
   if (told === 'missing') see({ following: false })
   else void followFrom(told.at)
   return read(location.pathname)

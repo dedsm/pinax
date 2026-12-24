@@ -114,6 +114,7 @@ fn valid(key: &ConfigKey) -> Option<String> {
         Rule::List(list) => match &list.items {
             Items::Subset(of) => Some(format!("any of {}", of.join(", "))),
             Items::Matching(pattern) | Items::FieldName(pattern) => Some(format!("each matching {pattern}")),
+            Items::Label => Some(format!("each {}", registry::LABEL_FORM)),
         },
         Rule::Date => Some("a TOML date".to_owned()),
         Rule::Bool => Some("true or false".to_owned()),

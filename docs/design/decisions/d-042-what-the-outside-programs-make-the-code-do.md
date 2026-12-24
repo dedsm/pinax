@@ -111,6 +111,20 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 - A recipient file is a few hundred bytes. Only a regular file within a bound reaches gpg, never a device or a FIFO a
   link leads to.
 
+### hc
+
+- `hc connect` speaks the protocol on its own stdin and stdout, starting hc's server when none runs, answers what it was
+  asked before its input ends, and ends with it. In plain mode a message is a line; an attached screen needs frames, which begin right after
+  the answer to `hello`.
+- A terminal's address (`t7`) is its own for good, and one with a `/` is another machine's, whose store of the same path is
+  another store: it is no session of this one.
+- An ended terminal cannot be attached to; its last screen is read as text.
+- After `events.subscribe` a plain connection carries only notices, so the list is asked for again, whole, at each notice
+  that can change it, rather than each notice applied to a copy; notices that came together ask once, since a program may
+  change its title many times a second.
+- Since 0.1.23 a server that hc starts by itself has the login environment and not its caller's, so a session is given
+  every variable Pinax means it to have.
+
 ### Files and processes
 
 - A writer reaches only its store's files (D-006): no link, of a folder on the way or of the file, carries a write or a
@@ -159,6 +173,10 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 - The epic reader has no fallback to `target/debug`: one found there may be older than the source.
 - jiff takes a zone only from the process's environment, and changing one's own is `unsafe`, which the workspace forbids,
   so the clock adapter's zone test runs itself as a child.
+- The sessions' tests run the real hc, not a stub: what they prove (bytes, sizes, a life past the app's) is its work, and a
+  stub would prove itself. It is the one the flake pins (`PINAX_SPEC_HC`), in a home, a runtime directory and an hc session of the
+  sandbox's own, stopped with it; every other sandbox names an hc that is not there. Its login profile gives the
+  sandbox's PATH, since an hc that takes the login environment would find the person's own `claude` first.
 
 ### Order that matters
 

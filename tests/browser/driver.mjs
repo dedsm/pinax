@@ -43,6 +43,23 @@ async function heard(response) {
   }
 }
 
+// A stream's opening: the browser's `response` event leaves out a WebSocket's, which its own protocol tells.
+async function streams(context) {
+  const session = await context.newCDPSession(page)
+  const opening = new Map()
+  const lower = (headers) => Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]))
+  session.on('Network.webSocketCreated', ({ requestId, url }) => opening.set(requestId, { url }))
+  session.on('Network.webSocketWillSendHandshakeRequest', ({ requestId, request }) => {
+    opening.get(requestId).sent = lower(request.headers)
+  })
+  session.on('Network.webSocketHandshakeResponseReceived', ({ requestId, response }) => {
+    const { url, sent } = opening.get(requestId)
+    const at = url.replace(/^ws/, 'http')
+    traffic.push({ method: 'GET', url: at, sent, status: response.status, headers: lower(response.headers), body: '' })
+  })
+  await session.send('Network.enable')
+}
+
 const ops = {
   async open({ url, scheme, width, height }) {
     const context = await (await launched()).newContext({ colorScheme: scheme, viewport: { width, height } })
@@ -53,6 +70,7 @@ const ops = {
     page.on('response', (response) => traffic.push(heard(response)))
     page.on('pageerror', (error) => complaints.push(String(error)))
     page.on('console', (message) => message.type() === 'error' && complaints.push(message.text()))
+    await streams(context)
     await page.goto(url)
   },
   reload() {
@@ -88,8 +106,25 @@ const ops = {
   text: () => page.evaluate(() => document.body.innerText),
   leaves: () => page.locator('body').evaluateAll(LEAVES),
   items: ({ list }) => page.getByRole('list', { name: list }).getByRole('listitem').evaluateAll(LEAVES),
+  async lists({ list, items }) {
+    const wanted = JSON.stringify(items)
+    for (const end = Date.now() + WAIT; Date.now() < end; await page.waitForTimeout(50)) {
+      if (JSON.stringify(await ops.items({ list })) === wanted) return true
+    }
+    return false
+  },
   press: ({ key }) => page.keyboard.press(key).then(() => null),
   click: ({ text }) => page.getByText(text, { exact: true }).filter({ visible: true }).click().then(() => null),
+  keys: ({ text }) => page.keyboard.type(text).then(() => null),
+  resize: ({ width, height }) => page.setViewportSize({ width, height }).then(() => null),
+  // Asked again and again from outside: the app's content policy lets no script of the page's own evaluate a text.
+  async until({ js }) {
+    for (const end = Date.now() + WAIT; Date.now() < end; await page.waitForTimeout(50)) {
+      const held = await page.evaluate(js)
+      if (held) return held
+    }
+    return null
+  },
   follow: ({ link }) =>
     page
       .getByRole('link', { name: link, exact: true })
@@ -125,6 +160,10 @@ const ops = {
         const chunks = []
         for await (const chunk of response) chunks.push(chunk)
         resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString() })
+      })
+      request.on('upgrade', (response, socket) => {
+        socket.destroy()
+        resolve({ status: response.statusCode, headers: response.headers, body: '' })
       })
       request.setTimeout(WAIT, () => request.destroy(new Error('no answer')))
       request.on('error', (error) => resolve({ refused: error.code ?? String(error) }))

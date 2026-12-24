@@ -125,7 +125,8 @@ Used only where an invariant needs protecting (AGENTS.md rule 8), and plain func
 4. **Contexts.** `auto` has meetings and reviews on, and workspaces on when the store holds `workspaces.md`; `off` hides
    their commands (ContextOff), tokens, findings and generated files.
 5. **No editor.** The package carries none, and `ui` settings are removed by sync (D-039). The one interface beside the
-   command line is the web app `pinax web` serves, which reads the store and shows what the commands compute (D-043).
+   command line is the web app `pinax web` serves, which reads the store, shows what the commands compute
+   and starts an agent beside a page (D-043).
 6. **Notifications are the wrapper's.** The Home Manager module sends them; the binary only says what is due.
 7. **Commits under a fixed clock** need the store's own git configuration to allow them
    (`pinax.fixedClockCommits`), which only a test store sets.

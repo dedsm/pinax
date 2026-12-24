@@ -7,7 +7,7 @@ const CONFIG: &str = "pinax.toml";
 
 const CRYPT_HEADER: &[u8] = b"\0GITCRYPT\0";
 
-const MACHINE_KEYS: &str = "tasks.enabled, notify.*, activity.budget_seconds and hooks.warm";
+const MACHINE_KEYS: &str = "tasks.enabled, web.agent, web.labels, notify.*, activity.budget_seconds and hooks.warm";
 
 fn sandbox(pinax: Option<&str>, local: Option<&str>) -> Sandbox {
     let s = Sandbox::new();

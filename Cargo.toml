@@ -10,8 +10,9 @@ repository = "https://github.com/dedsm/pinax"
 
 [workspace.dependencies]
 anyhow = "1"
-# pinax-web-server (D-043): the web app's server, on the asynchronous runtime it needs, tokio, which lives there alone.
-axum = "0.8"
+# pinax-web-server (D-043): the web app's server, on the asynchronous runtime it needs, tokio, which lives there alone;
+# `ws`: a session's stream.
+axum = { version = "0.8", features = ["ws"] }
 # The tests crate: a copied starting store's paths swapped for its sandbox's, in bytes that may not be UTF-8.
 bstr = "1"
 # tools/archcheck (D-003): the workspace's packages and dependencies (A2), path globs (A1), Rust sources (A3).
@@ -38,8 +39,8 @@ notify = "8"
 path-clean = "1"
 # pinax-web: a page's body read as markdown (CommonMark, with GitHub's tables, task lists and strikethrough).
 pulldown-cmark = "0.13"
-# pinax-web: the path a page's address holds.
-percent-encoding = "2"
+# pinax-web: what a request's query names.
+form_urlencoded = "1"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
 # pinax-links: wikilinks and markdown links; pinax-config: the registry's

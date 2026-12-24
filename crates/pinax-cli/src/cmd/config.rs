@@ -127,6 +127,7 @@ pub(super) fn json_value(value: &Value) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
 
     use pinax_config::ports::MachineConfig;
     use pinax_config::validate::STORE_FILE;
@@ -137,6 +138,7 @@ mod tests {
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
     use pinax_pages::ports::MemoryUniverse;
+    use pinax_web::ports::{HeldSessions, Sessions};
 
     use super::*;
 
@@ -170,6 +172,7 @@ mod tests {
         let repo = MemoryRepo::new(Checkout::NotARepository);
         let revisions = MemoryRevisions::without_head();
         let git = Repo::new(Tool::find("git", "PINAX_GIT", None, None), PathBuf::from("/s"));
+        let sessions: Arc<dyn Sessions> = Arc::new(HeldSessions::default());
         let cx = Context {
             clock: &clock,
             store: Path::new("/s"),
@@ -186,6 +189,8 @@ mod tests {
             tasks: &NoTasks,
             gitcrypt: &MemoryGitCrypt::default(),
             keyring: &pinax_encryption::ports::MemoryKeyring::default(),
+            sessions: &sessions,
+            page_from: None,
             home: None,
             config_home: None,
             fixed_clock: true,

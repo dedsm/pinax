@@ -1,7 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStderr, ChildStdout, Stdio};
+use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Stdio};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -128,20 +128,10 @@ impl Command {
     // D-042
     pub fn run(&self) -> RunOutcome {
         let name = Path::new(&self.program).display().to_string();
-        let mut c = std::process::Command::new(&self.program);
-        c.args(&self.args)
-            .stdin(if self.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+        let mut c = self.prepared();
+        c.stdin(if self.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if let Some(dir) = &self.cwd {
-            c.current_dir(dir);
-        }
-        for key in &self.removed {
-            c.env_remove(key);
-        }
-        for (key, value) in &self.set {
-            c.env(key, value);
-        }
         let mut child = match c.spawn() {
             Ok(child) => child,
             Err(e) => return RunOutcome::Unavailable(Failure::without_output(spawn_detail(&name, &e))),
@@ -184,8 +174,51 @@ impl Command {
     pub fn detach(&self) -> Result<(), String> {
         use std::os::unix::process::CommandExt;
         let name = Path::new(&self.program).display().to_string();
+        let mut c = self.prepared();
+        c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
+        c.spawn().map(drop).map_err(|e| spawn_detail(&name, &e))
+    }
+}
+
+pub type Says = ChildStdin;
+
+pub struct Heard {
+    child: Child,
+    stdout: ChildStdout,
+}
+
+impl Read for Heard {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        self.stdout.read(into)
+    }
+}
+
+impl Drop for Heard {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Command {
+    pub fn converse(&self) -> Result<(Says, Heard), String> {
+        let name = Path::new(&self.program).display().to_string();
+        let mut child = self
+            .prepared()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| spawn_detail(&name, &e))?;
+        match (child.stdin.take(), child.stdout.take()) {
+            (Some(says), Some(stdout)) => Ok((says, Heard { child, stdout })),
+            _ => Err(format!("{name}: no pipes")),
+        }
+    }
+
+    fn prepared(&self) -> std::process::Command {
         let mut c = std::process::Command::new(&self.program);
-        c.args(&self.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
+        c.args(&self.args);
         if let Some(dir) = &self.cwd {
             c.current_dir(dir);
         }
@@ -195,7 +228,7 @@ impl Command {
         for (key, value) in &self.set {
             c.env(key, value);
         }
-        c.spawn().map(drop).map_err(|e| spawn_detail(&name, &e))
+        c
     }
 }
 
@@ -234,6 +267,8 @@ fn collect(handle: JoinHandle<Vec<u8>>) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::BufRead;
+
     use super::*;
 
     fn sh(script: &str) -> Command {
@@ -250,6 +285,25 @@ mod tests {
         sh(script).args(["warm", fifo_arg]).detach().expect("started");
         assert_eq!(std::fs::read_to_string(&fifo).expect("its output"), "warm|");
         let missing = Command::new("/nonexistent/pinax").detach();
+        assert_eq!(missing, Err("/nonexistent/pinax: not found".to_owned()));
+    }
+
+    #[test]
+    fn a_program_is_spoken_to_and_heard_line_by_line_until_its_input_ends() {
+        let script = "while read -r line; do echo \"heard $line\"; done; echo over";
+        let (mut says, heard) = sh(script).converse().expect("started");
+        let mut heard = io::BufReader::new(heard);
+        for word in ["one", "two"] {
+            writeln!(says, "{word}").expect("said");
+            let mut line = String::new();
+            heard.read_line(&mut line).expect("a line");
+            assert_eq!(line, format!("heard {word}\n"));
+        }
+        drop(says);
+        let mut rest = String::new();
+        heard.read_to_string(&mut rest).expect("the rest");
+        assert_eq!(rest, "over\n");
+        let missing = Command::new("/nonexistent/pinax").converse().map(drop);
         assert_eq!(missing, Err("/nonexistent/pinax: not found".to_owned()));
     }
 

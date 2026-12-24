@@ -65,7 +65,7 @@ One line per term that crosses contexts or clashes. Owner in brackets.
 - **log entry** — `- YYYY-MM-DD — text` in log.md, newest first; **rotate** — moving old entries to yearly archives.
   [Capture]
 - **config key / layer / machine key / cleared name** — registry entry; default < pinax.toml < local.toml; local-only
-  keys (tasks.enabled) and machine keys (notify.*, activity.budget_seconds, hooks.warm), which a store's local.toml
+  keys (tasks.enabled, web.agent, web.labels) and machine keys (notify.*, activity.budget_seconds, hooks.warm), which a store's local.toml
   table may set; cleared names (`ui` in pinax.toml; `ui` and `session` in this store's table of local.toml), names that
   are no setting, ignored whatever is under them with one warning each, `warning: pinax.toml: ui: no setting, ignored —
   `pinax sync` removes it` or `warning: local.toml: <name>: no setting, ignored — delete it`, the file's other settings
@@ -105,6 +105,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   [Views]
 - **web app** — the store in the browser, served by `pinax web` to the person who ran it: the app in `web/`, built into
   the binary, and what serves it. [Web, Web app, Web server adapter]
+- **session** — an agent running in an hc terminal the web app started for this store; it outlives the app. Clash: not
+  the agent's own session, which `--session` names. [Web, hc adapter]
 - **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Clock
   adapter/cli]
 
@@ -757,7 +759,7 @@ review not done or archived, with `window` and `in_window`, or null), cycle ({ne
 `pinax.toml` is TOML, a table for each part of a key's name before its last dot (`limits.focus.max` is `max` in
 `[limits.focus]`). Its keys, their defaults and what each sets are the registry's, which `pinax config --defaults` prints
 as the `pinax.toml` a new store gets, every line commented out: `# [<table>]`, then for each key `# <what it sets>
-(<the values it takes>)` and `# <name> = <default>`; `tasks.enabled`, local.toml's alone, is not among them. A key left
+(<the values it takes>)` and `# <name> = <default>`; those that are local.toml's alone (`tasks.enabled`, `web.agent`, `web.labels`) are not among them. A key left
 out keeps its default.
 
 `pinax config [--json]` lists the settings in force. First, on stderr, a `warning:` line for each cleared name (its entry
@@ -1009,11 +1011,12 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
-page of it, to a browser of this machine, never writes and never fetches. It listens on 127.0.0.1 alone, at `--port` (1
-to 65535; anything else, 0 included, is a usage error), else at a free port the system gives. It prints one line, the
-address to open, `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0
-at once, a load under way or not. The address works once: opened again, in any tab or browser, the page says so and to
-stop `pinax web` and run it again. Reloading an open page keeps it open until the run ends.
+page of it, to a browser of this machine, and itself never writes and never fetches; a session it starts (Sessions,
+below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+included, is a usage error), else at a free port the system gives. It prints one line, the address to open,
+`http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
+under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax web`
+and run it again. Reloading an open page keeps it open until the run ends.
 
 The page says the day of `pinax day --json` in words of its own. Its heading is the date
 (`Thursday 24 December`; any other date shown is `5 January`, with its year when it is not the day's). Under it, the
@@ -1061,6 +1064,33 @@ markdown file of the store is `Nothing here`, the page's request for it answered
 `.md`: such an address is answered with the app whatever it names, so nothing tells a request without the token which
 pages there are); one that cannot be read shows that refusal's message. Back returns to a screen as it was left, where it
 was, its marks gone, read again only when the store changed meanwhile.
+
+**Sessions.** A page has `Start a session here`, in a bar above it. It runs `web.agent` (local.toml only; one program's
+name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,
+protocol generation 1), in the store's folder, with no argument and two variables: `PINAX_PAGE`, the page's store path,
+and `PINAX_DIR`, the store. What else is in its environment is hc's. A name that is one of hc's templates starts the
+template. The session carries the labels of `web.labels` (local.toml only; a list, empty by default, of texts
+`<name>=<value>`, split at the first `=`, the name neither empty nor starting `pinax.`; another is refused: `web.labels:
+item "<text>" does not match <name>=<value>, the name none that starts pinax.`) and `pinax.store=<store, links
+resolved>`. The hc terminals of this machine whose `pinax.store` is this store are its sessions, and the app lists and
+reaches no other: a request that names another is answered 404, as one to start from a path that is no markdown file of
+the store is. On every screen, when there is one, a list named `Sessions` holds them, each `<hc's address> <the title
+its program set, else the program's name>` and one of `Running` (it never said what it does), `Working`, `Waiting for
+you` (any other status it reports) or `Ended`, kept up to date. Its name opens it beside the page, whose lists `Above`,
+`Linked from` and `Log` are then under its body, and whose lines about a change are at the foot of its own part, over no
+row of the session's; it stays there while other pages are opened, until `Hide`: its screen, which takes keys and passes
+every byte both ways as it is (an ended one's last screen, as text), and `In a terminal: <hc> attach <address>`. Closing
+the browser or `pinax web` ends no session.
+
+Without hc, in the place of `Start a session here`: `hc not found (<program>) — <remedy>`, or `hc speaks another
+protocol generation than 1 — set PINAX_HC to an hc of generation 1`, or `hc does not answer (<why>) — try `hc ls` in a
+terminal`, or `hc refused (<its reason>)`; everything else works. A session that cannot start says so there: `<agent>
+cannot be started (<hc's reason>) — put it on PATH, or name another program as web.agent in local.toml`; and `No session
+was started: <problem>` when a configuration file cannot be read, or local.toml holds a problem anywhere but inside the
+table of another store, never the default program in the place of the one named; and `No session was started: `pinax
+web` does not answer, or the page is gone.` When the list can no longer be followed, `The sessions are no longer
+followed: reload the page.`, and when a live session's screen cannot, `This screen is no longer followed: open the
+session again.` Opening the app asks hc for its list, which starts hc's server when none runs.
 
 An open screen follows the store: a change to a file's bytes, whoever makes it and committed or not, shows within a
 moment, with no reload; what changes no byte of the store (a commit alone, a task, the hour) shows with the next one or
@@ -1425,7 +1455,8 @@ body 1 (at most 4), 2 to count; a finished page, a MOC and a person, org, event,
 `snoozed   <identity>  until <date>`.
 
 `pinax where --hook [--session S]` (no command class: it never unlocks) prints, one per line: `store: <store, links
-resolved>` unless it is the default store; `this folder is the pinax store <other>, but pinax works in <store>: start
+resolved>` unless it is the default store; `this session was started in the web app from <page> — "this page" means that
+one` when `PINAX_PAGE` holds a store path (anything else in it is passed over in silence); `this folder is the pinax store <other>, but pinax works in <store>: start
 with PINAX_DIR=<other, quoted for a POSIX shell>` when D is inside another store (the nearest folder at or above it
 holding `.pinax-version`); in a locked store, the hooks line when they are missing
 and the locked line (as health's), and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked
@@ -1457,10 +1488,10 @@ can claim a repo several projects share; a project can claim a subfolder with //
 the pages the commit writes and, on the store's pass, the claims the index holds.
 
 ### Tools
-Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_DSTASK, PINAX_GITCRYPT, PINAX_GPG; empty means
-unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_DSTASK`, `PINAX_BAKED_GITCRYPT`,
+Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_DSTASK, PINAX_GITCRYPT, PINAX_GPG, PINAX_HC; empty
+means unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_DSTASK`, `PINAX_BAKED_GITCRYPT`,
 `PINAX_BAKED_GPG`… read at compile time; none in a dev build; the Nix package compiles in its git, dstask, patched
-git-crypt and gpg) > PATH. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
+git-crypt and gpg; never hc, which must be the person's own, that their terminals reach) > PATH. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
 objects as the repository holds them, as a push sends them: a replace ref can hide a plaintext commit or blob from the
 gate), without the variables `git rev-parse --local-env-vars` lists (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE…), so a
 caller's repository never moves the store; the index a commit hook on the store is given (GIT_INDEX_FILE under `git

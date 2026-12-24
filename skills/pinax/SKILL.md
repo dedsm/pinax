@@ -92,7 +92,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      covers it.
    - **What now** → `pinax day` (`.agents/rules/daily.md`): the pick list and why each item is
      on it. **`pinax web`** shows the same day, and any page, in the user's browser: they run it,
-     since it serves until interrupted and its address works once. The limits and thresholds are the store's
+     since it serves until interrupted and its address works once. A session
+     started there is told its page: "this page" is that one. The limits and thresholds are the store's
      **configured limits** (`pinax config`, `.agents/rules/config.md`): never quote a number from
      memory. A `Workload:` line in the session text is information: mention it only if asked.
    - **1:1s, meetings, reviews** (`.agents/rules/meetings-and-reviews.md`) → `pinax meet

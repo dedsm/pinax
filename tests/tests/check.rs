@@ -152,7 +152,7 @@ fn local_toml_never_fails_the_check() {
     assert_eq!(
         run.warnings(),
         ["local.toml: limits.focus.max: not a machine key — a store's table in local.toml holds only \
-             tasks.enabled, notify.*, activity.budget_seconds and hooks.warm"]
+             tasks.enabled, web.agent, web.labels, notify.*, activity.budget_seconds and hooks.warm"]
     );
     check(&s, &["--strict"]).code(1);
 }

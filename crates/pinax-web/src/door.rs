@@ -16,6 +16,8 @@ impl Secret {
     }
 }
 
+pub const STREAM: &str = "pinax";
+
 const HTTP_PORT: u16 = 80;
 
 pub struct Door {
@@ -40,6 +42,11 @@ impl Door {
     pub(crate) fn is_ours(&self, request: &Request) -> bool {
         let here = format!("http://{}", self.host);
         request.host.as_ref() == Some(&self.host) && request.origin.as_ref().is_none_or(|origin| *origin == here)
+    }
+
+    pub(crate) fn admits_stream(&self, protocols: &str) -> bool {
+        let mut offered = protocols.split(',').map(str::trim);
+        offered.next() == Some(STREAM) && offered.next().is_some_and(|given| self.token.is(given))
     }
 
     pub(crate) fn exchange(&mut self, request: &Request) -> Option<&str> {

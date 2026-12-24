@@ -2,6 +2,7 @@ use std::ffi::{OsStr, OsString};
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
@@ -18,15 +19,19 @@ use pinax_fs::store::{DiskStore, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
 use pinax_gitcrypt::cli::GitCryptCli;
 use pinax_gpg::cli::GpgCli;
+use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_web::ports::Sessions;
 
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
 use crate::cmd::{self, Context};
 
-const STORE_VAR: &str = "PINAX_DIR";
+pub(crate) const STORE_VAR: &str = "PINAX_DIR";
 
 const NOW_VAR: &str = "PINAX_NOW";
+
+pub(crate) const PAGE_VAR: &str = "PINAX_PAGE";
 
 const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
 const STATE_HOME_VAR: &str = "XDG_STATE_HOME";
@@ -36,6 +41,7 @@ const DEFAULT_STORE: &str = "pinax";
 const GIT_VAR: &str = "PINAX_GIT";
 const DSTASK_VAR: &str = "PINAX_DSTASK";
 const DSTASK_REPO_VAR: &str = "DSTASK_GIT_REPO";
+const HC_VAR: &str = "PINAX_HC";
 const DSTASK_REPO: &str = ".dstask";
 
 const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
@@ -69,6 +75,8 @@ struct Environment {
     dstask_repo: Option<PathBuf>,
     gitcrypt_var: Option<OsString>,
     gpg_var: Option<OsString>,
+    hc_var: Option<OsString>,
+    page_from: Option<String>,
     path_var: Option<OsString>,
     under_git: bool,
     pinentry: Pinentry,
@@ -223,6 +231,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         Tool::find("dstask", DSTASK_VAR, env.dstask_var.as_deref(), BAKED_DSTASK),
         env.dstask_repo.clone().or_else(|| env.home.as_ref().map(|home| home.join(DSTASK_REPO))),
     );
+    let hc = Tool::find("hc", HC_VAR, env.hc_var.as_deref(), None);
+    let sessions: Arc<dyn Sessions> = Arc::new(Hc::new(hc, env.path_var.clone(), env.cwd.clone()));
     let cx = Context {
         clock,
         store: &store.path,
@@ -239,6 +249,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         tasks: &dstask,
         gitcrypt: &gitcrypt,
         keyring: &gpg,
+        sessions: &sessions,
+        page_from: env.page_from.as_deref(),
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
         fixed_clock: fixed,
@@ -302,6 +314,8 @@ impl Environment {
             dstask_repo: nonempty(DSTASK_REPO_VAR).map(PathBuf::from),
             gitcrypt_var: nonempty(GITCRYPT_VAR),
             gpg_var: nonempty(GPG_VAR),
+            hc_var: nonempty(HC_VAR),
+            page_from: nonempty(PAGE_VAR).and_then(|page| page.into_string().ok()),
             path_var: nonempty("PATH"),
             under_git: nonempty(GIT_EXEC_PATH_VAR).is_some(),
             pinentry: Pinentry {
@@ -397,6 +411,8 @@ mod tests {
             dstask_repo: None,
             gitcrypt_var: None,
             gpg_var: None,
+            hc_var: None,
+            page_from: None,
             path_var: None,
             under_git: false,
             pinentry: Pinentry::default(),

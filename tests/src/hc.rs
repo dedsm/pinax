@@ -1,0 +1,148 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+use crate::{Run, Sandbox, SetUp, bin, checkout};
+
+const AGENT: &str = r#"#!/bin/sh
+{
+    echo "ran ${0##*/} with $#"
+    echo "in $(pwd -P)"
+    echo "page ${PINAX_PAGE-none}"
+    echo "skip ${SKIP_PINAX_HOOK-unset}"
+    pinax where --hook
+} > "$HOME/agent-saw" 2>/dev/null
+printf '{"cwd":"%s","session_id":"s1"}' "$PWD" | bash "$HOME/start-hook" claude-code > "$HOME/hook-said" 2>/dev/null
+echo ready
+while read -r word; do
+    case $word in
+        work) printf '\033]7501;state=working\033\\' ;;
+        flood) yes 'one more line of what an agent prints' | head -n 40000 ;;
+        wait) printf '\033]7501;state=blocked:kind=question\033\\' ;;
+        end) echo "bye now"; exit 0 ;;
+    esac
+    echo "did $word"
+done
+"#;
+
+const RAW_AGENT: &str = r#"#!/bin/sh
+stty raw -echo
+exec 3<&0
+ruled() {
+    set -- $(stty size <&3)
+    printf '\033[2J\033[H\033[38;2;10;120;30mgreen\033[0m\r\n%s rows %s columns\r\n' "$1" "$2"
+    printf '%s\r\n' "$(printf "%${2}s" | tr ' ' '=')"
+}
+printf 'half caf\303'
+head -c 1 <&3 > /dev/null
+printf '\251 whole\r\n'
+head -c 1 <&3 > /dev/null
+trap ruled WINCH
+ruled
+cat -t <&3 &
+while kill -0 $! 2>/dev/null; do wait $!; done
+"#;
+
+const OTHER_GENERATION: &str = r#"#!/bin/sh
+while read -r asked; do
+    id=$(printf '%s' "$asked" | sed 's/.*"id": *\([0-9]*\).*/\1/')
+    echo '{"jsonrpc":"2.0","id":'"$id"',"error":{"code":-32000,"message":"protocol generation 1 not supported","data":{"kind":"unsupported_generation","hint":"this core speaks generation 2"}}}'
+done
+"#;
+
+#[track_caller]
+fn script(at: &Path, text: &str) {
+    fs::create_dir_all(at.parent().set_up("a parent")).set_up("the programs' directory");
+    fs::write(at, text).set_up("a program");
+    fs::set_permissions(at, fs::Permissions::from_mode(0o755)).set_up("a program's mode");
+}
+
+impl Sandbox {
+    fn programs(&self) -> PathBuf {
+        self.real().join("bin")
+    }
+
+    #[track_caller]
+    fn path_with(&self, rest: impl Iterator<Item = PathBuf>) -> String {
+        let pinax = bin().parent().set_up("pinax's directory").to_path_buf();
+        let path = std::env::join_paths([self.programs(), pinax].into_iter().chain(rest)).set_up("a PATH");
+        path.into_string().ok().set_up("a PATH in UTF-8")
+    }
+
+    #[track_caller]
+    pub fn with_hc(mut self) -> Sandbox {
+        let pinned =
+            std::env::var_os("PINAX_SPEC_HC").set_up("PINAX_SPEC_HC, the dev shell's hc (run through scripts/dev)");
+        let hc = self.programs().join("hc");
+        fs::create_dir_all(self.programs()).set_up("the programs' directory");
+        std::os::unix::fs::symlink(pinned, &hc).set_up("hc on PATH");
+        self.hc = Some(hc);
+        let run = self.root().join("run");
+        fs::create_dir_all(&run).set_up("a runtime directory");
+        fs::set_permissions(&run, fs::Permissions::from_mode(0o700)).set_up("its mode");
+        script(&self.programs().join("claude"), AGENT);
+        script(&self.programs().join("raw-agent"), RAW_AGENT);
+        fs::copy(checkout().join("nix/hooks/session-start.sh"), self.home().join("start-hook"))
+            .set_up("the start hook");
+        let path = self.path_with(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+        let login = format!("PATH='{path}'\nexport PATH\n");
+        fs::write(self.home().join(".profile"), login).set_up("what a login shell reads");
+        let run = run.to_str().set_up("UTF-8").to_owned();
+        self.without("PINAX_HC")
+            .with_env("PATH", &path)
+            .with_env("SHELL", "/bin/sh")
+            .with_env("XDG_RUNTIME_DIR", &run)
+            .with_env("HC_SESSION", "spec")
+            .with_env("HC_QUIET_MS", "1")
+    }
+
+    #[track_caller]
+    pub fn without_hc(self) -> Sandbox {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let kept = std::env::split_paths(&path).filter(|dir| !dir.join("hc").exists());
+        let path = self.path_with(kept.collect::<Vec<_>>().into_iter());
+        self.without("PINAX_HC").with_env("PATH", &path)
+    }
+
+    #[track_caller]
+    pub fn with_hc_of_another_generation(self) -> Sandbox {
+        let at = self.programs().join("hc");
+        script(&at, OTHER_GENERATION);
+        let at = at.to_str().set_up("UTF-8").to_owned();
+        self.with_env("PINAX_HC", &at)
+    }
+
+    #[track_caller]
+    pub fn hc(&self, env: &[(&str, &str)], args: &[&str]) -> Run {
+        self.runner(self.hc.as_deref().set_up("a sandbox made with_hc")).env(env).run(args)
+    }
+
+    #[track_caller]
+    pub fn terminals(&self) -> Vec<Value> {
+        let asked = r#"{"jsonrpc":"2.0","id":1,"method":"terminal.list","params":{"all":true}}"#;
+        let hc = self.runner(self.hc.as_deref().set_up("a sandbox made with_hc"));
+        let said = hc.input(format!("{asked}\n").as_bytes()).run(&["connect"]).set_up();
+        let said: Value = serde_json::from_str(&said.stdout).set_up("hc's JSON");
+        said["result"]["terminals"].as_array().set_up("hc's terminals").clone()
+    }
+
+    pub fn agent_saw(&self) -> Vec<String> {
+        let saw = fs::read_to_string(self.home().join("agent-saw")).unwrap_or_default();
+        saw.lines().map(str::to_owned).collect()
+    }
+
+    #[track_caller]
+    pub fn start_hook_said(&self) -> String {
+        let said = fs::read_to_string(self.home().join("hook-said")).set_up("what the start hook said");
+        let said: Value = serde_json::from_str(&said).set_up("the start hook's JSON");
+        said["hookSpecificOutput"]["additionalContext"].as_str().set_up("what it tells the agent").to_owned()
+    }
+
+    pub(crate) fn stop_hc(&self) {
+        if let Some(hc) = &self.hc {
+            let _ = self.command(hc, self.root()).args(["server", "stop"]).output();
+        }
+    }
+}

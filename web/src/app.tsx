@@ -1,4 +1,5 @@
 import { Activity, Suspense, use, useLayoutEffect, useSyncExternalStore } from 'react'
+import styles from './app.module.css'
 import type { Answers } from './generated'
 import { type Opened, type Visit, heardOut, onVisits, visitsSeen } from './opening'
 import { stayInPlace } from './place'
@@ -7,6 +8,8 @@ import { DayScreen } from './screens/day'
 import { News } from './screens/news'
 import { PageScreen } from './screens/page'
 import { ShutScreen } from './screens/shut'
+import { SessionsPanel } from './screens/sessions'
+import { onSessions, sessionsSeen } from './sessions'
 import { Spinner } from './ui'
 
 const APP = 'Pinax'
@@ -49,11 +52,20 @@ function Shown({ visit, following }: { visit: Visit; following: boolean }) {
 
 export function App() {
   const { visits, at, following } = useSyncExternalStore(onVisits, visitsSeen)
-  return [...visits].map(([place, visit]) => (
-    <Activity key={visit.id} mode={place === at ? 'visible' : 'hidden'}>
-      <Suspense fallback={<Spinner />}>
-        <Shown visit={visit} following={following} />
-      </Suspense>
-    </Activity>
-  ))
+  const { shown } = useSyncExternalStore(onSessions, sessionsSeen)
+  const open = visits.get(at)
+  return (
+    <div className={shown ? styles.Beside : undefined}>
+      {open && <SessionsPanel visit={open} />}
+      <div className={styles.Visits}>
+        {[...visits].map(([place, visit]) => (
+          <Activity key={visit.id} mode={place === at ? 'visible' : 'hidden'}>
+            <Suspense fallback={<Spinner />}>
+              <Shown visit={visit} following={following} />
+            </Suspense>
+          </Activity>
+        ))}
+      </div>
+    </div>
+  )
 }

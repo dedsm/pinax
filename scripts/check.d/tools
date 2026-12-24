@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # The tool versions the flake pins, as CI's macOS jobs install them without Nix (.github/tools.env): rustc, cargo-nextest,
-# git-crypt (built from source with nix/git-crypt-short-files.patch), dstask, node, and bash (GNU_BASH: $BASH is bash's
+# git-crypt (built from source with nix/git-crypt-short-files.patch), dstask, node, hc (the one PINAX_SPEC_HC names, never on PATH), and bash (GNU_BASH: $BASH is bash's
 # own; built from GNU's release and its patches by .github/actions/bash); and the SHA-256 of each file CI downloads in
 # place of Nix, which its actions check every download against (bash's release and its patches, node's archive for each
-# platform CI runs). The versions are read from the tools on PATH, the sums from the dev shell's environment
-# (nix/ci-downloads.nix: nixpkgs' own pins for bash, the ones that file pins for node); in the dev shell they are the
+# platform CI runs, hc's for macOS). The versions are read from the tools on PATH, the sums from the dev shell's environment
+# (nix/ci-downloads.nix: nixpkgs' own pins for bash, the ones that file pins for node and hc); in the dev shell they are the
 # flake's, on CI's macOS job the ones it installed and the sums it checked, so the check also proves that job runs
 # what the flake pins. After a flake.lock update, regenerate the file in the dev shell:
 #   nix develop -c scripts/check.d/tools --write
@@ -30,9 +30,11 @@ NEXTEST=$(version cargo nextest --version)
 GIT_CRYPT=$(version git-crypt --version)
 DSTASK=$(version dstask version)
 NODE=$(version node --version)
+HC=$(version "${PINAX_SPEC_HC:-hc}" --version)
 GNU_BASH=$(version bash --version)
 GNU_BASH_SHA256=$(sum GNU_BASH_SHA256)
 GNU_BASH_PATCHES_SHA256=$(sum GNU_BASH_PATCHES_SHA256)
+HC_SHA256_DARWIN_ARM64=$(sum HC_SHA256_DARWIN_ARM64)
 NODE_SHA256_DARWIN_ARM64=$(sum NODE_SHA256_DARWIN_ARM64)
 NODE_SHA256_LINUX_X64=$(sum NODE_SHA256_LINUX_X64)"
 

@@ -12,9 +12,9 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `docs/design/epics/` | The epics and their stories (`index.md` says the format); `scripts/dev epic` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
-| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/browser/driver.mjs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`; the dev shell names it in PINAX_BROWSERS), `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
+| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/browser/driver.mjs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`; the dev shell names it in PINAX_BROWSERS), `tests/src/hc.rs` the hc the sessions run in (the dev shell's, PINAX_SPEC_HC, never the person's) and the agents they start, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The epic reader |
-| `web/` | The web app's browser side (D-043): TypeScript and React on Primer, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts` and `web/src/storage.ts` alone reach theirs, and `web/src/generated.ts` is Pinax's own types |
+| `web/` | The web app's browser side (D-043): TypeScript and React on Primer, xterm.js for a session's screen, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts` and `web/src/storage.ts` alone reach theirs, and `web/src/generated.ts` is Pinax's own types |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
@@ -53,7 +53,7 @@ Never read or write a real store.
    part, in a row for a part the glossary lists, is no map change but rule 7's bookkeeping, fixed in the story whose
    finding asks for it (D-005).
 2. **The domain is pure.** Domain code takes values and returns values. The clock, randomness, the file system,
-   environment variables, processes (git, git-crypt, gpg, dstask) and the terminal are reached only through ports
+   environment variables, processes (git, git-crypt, gpg, dstask, hc) and the terminal are reached only through ports
    (traits in the domain crate) implemented in adapter crates. Domain tests use in-memory adapters: no temp
    directories, no processes, no real time. Clippy's bans (`clippy.toml`) hold it outside adapter crates; they are
    generated from the declaration, never edited.
@@ -238,9 +238,10 @@ platform); a red run is fixed before the story merges. CI's Nix jobs read the bi
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
 which a machine that installs Pinax may read too (macOS's package is built by `.github/workflows/mac-package.yml` after each merge, which nothing waits for): Nix trusts only the public key the workflow pins, only a push to `main` (a merge) writes
 it, never a pull request's run (the package jobs, naming the environment `cachix`, which only `main` may deploy to), and a cache that is down or cold costs a build, never a failed job.
-CI's jobs without Nix download node's release archive from nodejs.org and, on macOS, GNU bash's release and its patches
-from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the SHA-256 `.github/tools.env` pins
-(the flake's, from `nix/ci-downloads.nix`) and refused on a mismatch, never against a sum fetched beside the file.
+CI's jobs without Nix download node's release archive from nodejs.org and, on macOS, hc's from releases.herdr.dev and
+GNU bash's release and its patches from ftp.gnu.org (built once, then kept in GitHub's cache), each checked against the
+SHA-256 `.github/tools.env` pins (the flake's, from `nix/ci-downloads.nix`) and refused on a mismatch, never against a
+sum fetched beside the file.
 
 ## Never
 

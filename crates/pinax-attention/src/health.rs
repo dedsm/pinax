@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use pinax_kernel::relpath::RelPath;
+
 use crate::token::{Class, Token};
 
 pub fn status(tokens: &[Token]) -> u8 {
@@ -37,6 +39,11 @@ pub fn store_lines(is_default: bool, resolved: &Path) -> Vec<String> {
     if is_default { Vec::new() } else { vec![format!("store: {}", resolved.display())] }
 }
 
+pub fn started_from(page: &str) -> Option<String> {
+    let path = RelPath::new(page).ok().filter(|path| path.as_str() == page && !page.contains(char::is_control))?;
+    Some(format!("this session was started in the web app from {path} — \"this page\" means that one"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,6 +72,15 @@ mod tests {
             ]
         );
         assert_eq!(hook_text(&[], None), "");
+    }
+
+    #[test]
+    fn the_page_a_session_was_started_from_is_named_when_it_is_a_path_of_the_store() {
+        let said = "this session was started in the web app from raw/a & b.md — \"this page\" means that one";
+        assert_eq!(started_from("raw/a & b.md").as_deref(), Some(said));
+        for none in ["", "/x.md", "../x.md", "./x.md", "a//b.md", "x.md\ny", "x\u{1b}[2J.md"] {
+            assert_eq!(started_from(none), None, "{none:?}");
+        }
     }
 
     #[test]
