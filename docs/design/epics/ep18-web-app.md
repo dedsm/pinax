@@ -290,9 +290,10 @@ From any screen, what else is there is one click away: today, a list of each kin
 - **Contexts**: Pages; Activity; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
-### ST135: People, meetings and other pages have their lists
+### ST135: Everyone and everything else is listed, and any page is found
 
-The side bar gains `People`, `Meetings` and `Other pages`, each with a list that says who and what comes next.
+The side bar gains `People`, `Meetings` and `Other pages`, each with a list that says who and what comes next. Any page is a few letters away, from
+anywhere in the app.
 
 - **AC135a** `test`: `People` lists the open person pages under `You meet regularly`, those an open series is with, then `Everyone else`, each by name. A row has the name, the
   page's summary, and at the right `Next <date>` or `Next today` when a meeting with them is planned.
@@ -304,38 +305,67 @@ The side bar gains `People`, `Meetings` and `Other pages`, each with a list that
   left out of it and of every count, since each is about a person, and their own list comes with the pages of reviews; neither has an entry in the side bar yet.
 - **AC135d** `test`: the three have what the lists of work have: the box to narrow down, twenty rows and `Show n more`, an address, the entry marked, changes shown
   within a moment, keyboard alone, and no WCAG 2 A or AA violation in light and dark.
+- **AC135e** `test`: `Find a page` in the top bar, `/` or Ctrl+K opens a box over the screen, its field focused; Escape closes it and gives the focus back. Neither key
+  opens it while something is typed in a field or in a session, which gets the key.
+- **AC135f** `test`: it finds by title and by the page's file name, letter case and accents aside, every word typed being somewhere in either; a review and an evidence page are found by
+  the name of the person they are about too. Open pages come before finished ones, then those whose title starts with the words, then by title. Arrow keys choose, Enter opens. At most
+  twenty are shown, with how many more there are.
+- **AC135g** `test`: with nothing typed it shows the six pages worked on last, by Pinax's own clock of activity, the latest first, reviews and evidence left out: the box opens before anyone
+  asked for them, and the person they are about may be beside the screen. Here the approved picture, which has an evidence page among them, is not followed. With nothing found it says `No page has these words in its title or name.`
+- **AC135h** `test`: a row has the title and the page above it, else its summary; a review's or an evidence page's has the title and `About <person>`, `About you` for your own, and nothing else of it. Nothing of a page's text is searched or shown.
+- **AC135i** `test`: Pinax does the finding: what is typed goes to its own server in the request's body, with the token every request needs, never in an address, and nowhere else, and neither side keeps
+  it. Closed and opened again the field is empty, and the browser's storage and history hold none of it. Of a locked store nothing is found.
 
-- **Design**: people-light-wide.png, meetings-light-wide.png, other-light-wide.png, approved 2026-12-24
-- **Size**: S: three more lists over the one the story before builds.
+- **Design**: people-light-wide.png, meetings-light-wide.png, other-light-wide.png, find-light-wide.png, approved 2026-12-24
+- **Size**: M: a declared bundle of three lists and the box that finds a page, which a person could use apart. They are small, over a read
+  that is there already, and hold one rule about reviews and evidence between them, so one build and one review of that rule cost less than two.
 - **Risk**: medium: a wrong rule here shows on a screen, beside a person, that a review about them exists.
 - **Status**: open
 - **Depends on**: ST134
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_lists.rs` passes, then `scripts/dev check`
-- **Contexts**: Pages; Meetings and reviews; Views; Web; Command line (composition root)
+- **Done when**: `scripts/dev test tests/tests/web_lists.rs tests/tests/web_find.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Activity; Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
-### ST136: Find a page
+### ST137: Today, in groups that say what to act on
 
-Any page is a few letters away, from anywhere in the app.
+The day says what is late, what comes soon, what is in focus and what there is time for, and everything else open has its place on the
+same screen. It replaces what AC125a to AC125e, AC122c, AC122g and the glossary's Web entry say of the day's words, columns and `Not in the list`, and
+the tests that hold them.
 
-- **AC136a** `test`: `Find a page` in the top bar, `/` or Ctrl+K opens a box over the screen, its field focused; Escape closes it and gives the focus back. Neither key
-  opens it while something is typed in a field or in a session, which gets the key.
-- **AC136b** `test`: it finds by title and by the page's file name, letter case and accents aside, every word typed being somewhere in either; a review and an evidence page are found by
-  the name of the person they are about too. Open pages come before finished ones, then those whose title starts with the words, then by title. Arrow keys choose, Enter opens. At most
-  twenty are shown, with how many more there are.
-- **AC136c** `test`: with nothing typed it shows the six pages worked on last, by Pinax's own clock of activity, the latest first, reviews and evidence left out: the box opens before anyone
-  asked for them, and the person they are about may be beside the screen. Here the approved picture, which has an evidence page among them, is not followed. With nothing found it says `No page has these words in its title or name.`
-- **AC136d** `test`: a row has the title and the page above it, else its summary; a review's or an evidence page's has the title and `About <person>`, `About you` for your own, and nothing else of it. Nothing of a page's text is searched or shown.
-- **AC136e** `test`: Pinax does the finding: what is typed goes to its own server in the request's body, with the token every request needs, never in an address, and nowhere else, and neither side keeps
-  it. Closed and opened again the field is empty, and the browser's storage and history hold none of it. Of a locked store nothing is found.
+- **AC137a** `test`: the picks stand in one sheet, in Pinax's order within each group, under `Late` (overdue, owed_alert), `Soon` (meeting_today, due_lead, and a due_soon of the next seven days, today
+  included), `In focus` (focus) and `If there is time` (owed, quiet, and any other due_soon), each with its count and shown only when it has something. What is late, soon, in focus or
+  owed and no pick shows, since the picks are limited, stands in its group too, behind `Show <n> more`, and is in the group's count. Example: with no setting of its own for dates, a store shows a
+  project due tomorrow under `Soon`.
+- **AC137b** `test`: a meeting of today is picked before everything that is not late, what is due today included, in `pinax day` too: its text, its `--json` and the page give one order. Example: a 1:1 today,
+  then a project due today, then one due in three days. The glossary and the manual a store holds say so.
+- **AC137c** `test`: a row has its title, one second line and, at the right, one time: `5 days late`, `Owed for 14 days` (`For 5 days` when it is owed to you), `Today`, `Due tomorrow`, `Due in 4
+  days` up to seven, `Due 29 January` past them, or `Quiet for 24 days`. The second line is, for a task, `To <person>` when you owe it or `From <person>` when they do, then `, for <page>` when it
+  names one, else `, from <page>`, the dated page that mentions it last (a 1:1's is `your 1:1 on 10 December`); for a meeting, its open topics and how many were carried over; for a
+  milestone, `A milestone of <page>`; for a review, the time it covers, or that it has no page yet; else `Next: <next>`. Before it stand, when they hold, `Blocked`, `Stalled` and `No live work serves
+  it`. Late is red and soon amber, each beside a word.
+- **AC137d** `test`: every open item of the day's sections that the sheet does not hold is once in one of two lists under it: `Waiting and blocked`, what is blocked or owed to you; `Also open`,
+  the rest but meetings and reviews, quiet work first, the longest quiet leading, then by due date, then by title. Four rows each, then `Show <n> more`.
+- **AC137e** `test`: beside the sheet, `Coming up` has what has a date from today on and is not in the sheet, by date, each date written once: meetings, reviews (one still to be scheduled included, on its
+  day too, with `no page yet`), and work that is due; work may stand under `Also open` as well. Six dates, then `Show <n> more`.
+- **AC137f** `test`: under the date one sentence counts, in words, what `Late` and `Soon` hold: what is late, owed too long, due within a week, and whom you meet today; or `Nothing is late, owed or due soon.`
+  With no pick the sheet says `Nothing needs you today`.
+- **AC137g** `test`: `How much you carry` has each limit with its count and maximum, and past it `<n> over` in amber. `About your store` is there only when the day raises a token for a
+  source, with what to type.
+- **AC137h** `test`: a row that is new or reads differently is marked `New` or `Changed just now` in the group it is in now, with no earlier text to open; the row opens its page as any other. How long a
+  mark stays, and that a row gone leaves no line, is as it was.
+- **AC137i** `test`: groups, order, dates and words come from the server. Light and dark, no WCAG 2 A or AA violation; at 760 px what is beside the sheet falls below it, with no
+  sideways scrolling.
 
-- **Design**: find-light-wide.png, approved 2026-12-24
-- **Size**: S: one box and one more question the server answers over the pages it already reads for the side bar.
-- **Risk**: medium: it is the first screen that finds every page, reviews and evidence among them, though it writes nothing.
+The page no longer says the balance line, `Over your limit` on a row, which `How much you carry` says once, or a row's next milestone, which its page has; `pinax day` keeps all three. The
+tick on a promise and a row's menu, in the pictures, come with the stories that change things.
+
+- **Design**: day-light-wide.png, day-quiet-light-wide.png, day-small-light-wide.png, day-dark-wide.png, day-light-narrow.png, approved 2026-12-24
+- **Size**: M: one screen, whole, since its groups and what falls outside them are one rule.
+- **Risk**: medium: it changes the order `pinax day` gives, which agents read.
 - **Status**: open
 - **Depends on**: ST134
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_find.rs` passes, then `scripts/dev check`
-- **Contexts**: Pages; Activity; Meetings and reviews; Views; Web; Command line (composition root)
-- **Commands**: `pinax web`
+- **Done when**: `scripts/dev test tests/tests/web_day.rs tests/tests/web_live.rs tests/tests/day.rs tests/tests/meet_day.rs` passes, then `scripts/dev check`
+- **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); Meetings and reviews; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`, `pinax day`
