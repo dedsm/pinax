@@ -1,0 +1,229 @@
+use pinax_spec::workload::{clean_store, page, project};
+use pinax_spec::{Client, Sandbox, Serving, fm, meeting_with, task};
+use serde_json::{Value, json};
+
+use crate::Draw;
+
+const NOW: &str = "2026-12-09T09:00:00Z";
+
+const TODAY: &str = "Wednesday 9 December";
+
+const ROUTE: &str = "projects/route.md";
+
+const LONG: &str = "Agree with the harbour master on the winter berths, the fuel dock and the new timetable for 2027";
+
+const PLAN: &str = "
+The harbour closes at **six** in winter, so the last boat leaves at five. The timetable follows from [[winter-hours]].
+
+## The plan
+
+1. Ask the harbour master for the winter hours
+2. Draw the route on the chart
+   - North side first, it is the sheltered one
+3. Sail it once with Sam Roe
+
+> A route nobody has sailed is a drawing.
+
+| Port | Boats | Last departure |
+| --- | --- | --- |
+| North | 12 | 17:00 |
+| South | 4 | 16:30 |
+
+## Milestones
+
+- [x] 2026-12-01 — winter hours agreed
+- [ ] 2026-12-20 — route sailed once
+- [ ] 2027-01-15 — timetable printed
+";
+
+fn store() -> Sandbox {
+    clean_store(NOW).with_hc()
+}
+
+fn at(s: &Sandbox, address: &str, shows: &str) -> Client {
+    let mut client = s.client();
+    client.open(address);
+    client.shows(shows);
+    client
+}
+
+fn on_page(s: &Sandbox, web: &Serving<'_>, path: &str, shows: &str) -> Client {
+    let mut client = at(s, web.address(), TODAY);
+    client.goto(&format!("{}/{path}", web.origin()));
+    client.shows(shows);
+    client
+}
+
+fn owed(uuid: &str, summary: &str, tag: &str, created: &str) -> Value {
+    let mut task = task(uuid, 1, &[tag, "pat-doe"], "");
+    task["summary"] = json!(summary);
+    task["created"] = json!(format!("{created}T10:00:00Z"));
+    task
+}
+
+fn busy() -> Sandbox {
+    let s = store();
+    s.write(
+        "pinax.toml",
+        "[due]\nlead_days = 3\n[day]\npick_max = 8\n[limits.focus]\nmax = 2\n[limits.active]\nmax = 6\n[tasks]\n\
+         owed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 3\n",
+    );
+    for (slug, name) in [("pat-doe", "Pat Doe"), ("sam-roe", "Sam Roe")] {
+        s.write(&format!("resources/{slug}.md"), &fm(name, "resource", "active", &["person"], ""));
+    }
+    for (slug, title, fields) in [
+        ("lease", "Renew the lease", &[("due", "2026-12-05"), ("next", "call the bank")][..]),
+        ("keys", "Return the keys of the old workshop", &[("due", "2026-12-08")]),
+        ("talk", "Write the talk", &[("attention", "focus"), ("next", "the outline")]),
+        ("train", "Book the train", &[("due", "2026-12-11")]),
+        ("berths", LONG, &[("due", "2026-12-12"), ("next", "send the draft to the harbour master")]),
+        ("shelves", "Order the shelves", &[("due", "2026-12-20")]),
+        ("lamps", "Choose the lamps", &[("due", "2026-12-22")]),
+        ("market", "Watch the market", &[("attention", "tracking")]),
+    ] {
+        s.write(&format!("projects/{slug}.md"), &project(title, fields));
+    }
+    s.write("projects/sail.md", &page("Learn to sail", "project", "active", "2026-09-01", &[]));
+    s.write("projects/hall.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[]));
+    s.tasks(&json!([
+        owed("11111111-1111-4111-8111-111111111111", "Send Pat the notes", "they-wait", "2026-12-02"),
+        owed("22222222-2222-4222-8222-222222222222", "Get the keys back", "i-wait", "2026-12-04"),
+    ]));
+    for (sid, title, who) in [("n-abc123", "Pat / me", "pat-doe"), ("n-abc124", "Harbour weekly", "sam-roe")] {
+        s.series(sid, title, &[who]);
+        s.write(&format!("resources/{sid}/2026-12-09-{sid}.md"), &meeting_with(sid, "2026-12-09", "planned", &[], &[]));
+    }
+    s
+}
+
+pub fn busy_day(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    draw(&mut at(&s, web.address(), "Not in the list:"));
+}
+
+pub fn quiet_day(draw: Draw<'_>) {
+    let s = store();
+    let web = s.serve(&[]);
+    draw(&mut at(&s, web.address(), "Nothing is late"));
+}
+
+pub fn changed_day(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), "Not in the list:");
+    s.write("projects/lease.md", &project("Renew the lease", &[("due", "2026-12-04"), ("next", "sign it")]));
+    client.shows("sign it");
+    draw(&mut client);
+}
+
+fn sailing(body: &str) -> Sandbox {
+    let s = store();
+    let fields = [
+        ("due", "2026-12-20"),
+        ("next", "Call the harbour"),
+        ("attention", "focus"),
+        ("tags", "[sea, boats]"),
+        ("summary", "A winter timetable the crew can keep"),
+        ("parent", "[[far]]"),
+    ];
+    s.write(ROUTE, &(project("Route planner", &fields) + body));
+    s.write("goals/far.md", &page("Sail far", "goal", "active", "2026-12-01", &[("horizon", "year")]));
+    s.write("resources/winter-hours.md", &fm("Winter hours", "resource", "active", &["reference"], ""));
+    s.write("projects/crew.md", &(project("Find a crew", &[]) + "\nNobody signs on before [[route]] is drawn.\n"));
+    s.write("log.md", "# Log\n\n- 2026-12-04 — [[route]] winter hours agreed with the harbour\n");
+    s
+}
+
+pub fn project_page(draw: Draw<'_>) {
+    let s = sailing(PLAN);
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, ROUTE, "Sail it once"));
+}
+
+pub fn changed_page(draw: Draw<'_>) {
+    let s = sailing(PLAN);
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    s.pinax(&["set", "route", "next", "Send the harbour the chart"]).ok();
+    client.shows("Send the harbour the chart");
+    draw(&mut client);
+}
+
+pub fn long_page(draw: Draw<'_>) {
+    let s = store();
+    let many: String = (1..=40).map(|day| format!("- Berth {day}: asked, answered and written down\n")).collect();
+    s.write(ROUTE, &format!("{}\n## Berths\n\n{many}", project(LONG, &[("due", "2026-12-05")])));
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, ROUTE, "Berth 40"));
+}
+
+pub fn plain_page(draw: Draw<'_>) {
+    let s = store();
+    s.write("projects/bare.md", "# Plain\n\nNo fields at all, and one line of text.\n");
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "projects/bare.md", "No fields at all"));
+}
+
+pub fn absent(draw: Draw<'_>) {
+    let s = Sandbox::new().at(NOW);
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), "no pinax store");
+    client.eval(
+        "(() => {
+            const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            while (texts.nextNode()) {
+                const text = texts.currentNode;
+                text.data = text.data.replace(/\\/\\S+\\/store/g, '/home/pat/pinax');
+            }
+        })()",
+    );
+    client.shows("/home/pat/pinax");
+    draw(&mut client);
+}
+
+pub fn missing(draw: Draw<'_>) {
+    let s = store();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "projects/none.md", "Nothing here"));
+}
+
+pub fn locked(draw: Draw<'_>) {
+    let s = Sandbox::new().at(NOW).with_dstask();
+    s.locked_store();
+    let web = s.serve(&[]);
+    draw(&mut at(&s, web.address(), "Locked store"));
+}
+
+pub fn unreadable(draw: Draw<'_>) {
+    let s = store();
+    s.write(ROUTE, "");
+    std::fs::write(s.store().join(ROUTE), b"# Route \xff\n").expect("a page that is not text");
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, ROUTE, "Cannot be read"));
+}
+
+pub fn used_address(draw: Draw<'_>) {
+    let s = store();
+    let web = s.serve(&[]);
+    at(&s, web.address(), TODAY);
+    draw(&mut at(&s, web.address(), "already used"));
+}
+
+pub fn no_key(draw: Draw<'_>) {
+    let s = store();
+    let web = s.serve(&[]);
+    draw(&mut at(&s, web.origin(), "holds no key"));
+}
+
+pub fn session(draw: Draw<'_>) {
+    let s = store();
+    s.write(ROUTE, &(project("Route planner", &[("due", "2026-12-20")]) + PLAN));
+    s.write("resources/winter-hours.md", &fm("Winter hours", "resource", "active", &["reference"], ""));
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.shows("Start a session here");
+    client.click("Start a session here");
+    client.shows("ready");
+    draw(&mut client);
+}

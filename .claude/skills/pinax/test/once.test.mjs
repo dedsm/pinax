@@ -170,8 +170,8 @@ test("ac105d: any other world runs the branch's loop, and a story whose loop is 
   const said = JSON.parse(fs.readFileSync(path.join(w.records, 'brief.json'), 'utf8'))
   assert.equal(said.loop.source, 'branch')
   // Ready asks only that the branch's loop be origin/main's: a world's is until a test changes it.
-  const clean = world('ac105d-ready')
-  pushStory(clean, { push: false })
+  const clean = world('ac105d-ready', { at: 'ready' })
+  assert.equal(clean.loop('ready').status, 0)
 })
 
 test("ac105d: ready still refuses a change whose loop is not origin/main's when the branch's loop ran it", () => {

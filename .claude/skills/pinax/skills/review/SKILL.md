@@ -1,6 +1,6 @@
 ---
 description: Review a story's change with fresh read-only reviewers the loop's script briefs, and record their findings
-argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|security|tests|fix|architecture|audit]'
+argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|design|security|tests|fix|architecture|audit]'
 ---
 
 Reviews the change a story's commits make ahead of `origin/main` (each with its `Story: <id>` trailer), as
@@ -15,7 +15,9 @@ docs, and a re-rating of the size and the risk from the code, each with a reason
 recorded); the docs one when the change touches the docs; the security one when the risk is high (the
 highest re-rating, never below what the story declares, what the diff triggers or a spec's `Risk: high.`): beside the
 general one when it is high before any re-rating, after it when the re-rating alone makes it high, on the paths that
-raised it, or on the whole diff by the reason its brief gives; the
+raised it, or on the whole diff by the reason its brief gives; the design one (Opus) when the change touches what the
+browser draws or the words it is given: it looks at the screens `review run` draws at the change and at its base, by the
+guide's checklist and the story's approved pictures, each finding naming its picture (D-047); the
 architecture one (Opus) when the change, a story's or the specs', touches the declaration, its check or a decision
 record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`): AGENTS.md rules 1 to
 5, the declaration against the code, the generated files and a decision record in the same change; a fix after its

@@ -144,6 +144,27 @@ const ops = {
       return there
     }, text),
   resize: ({ width, height }) => page.setViewportSize({ width, height }).then(() => null),
+  // The whole page, as a person comes to it: from its top, nothing under the pointer, nothing blinking. The window is made
+  // as tall as the page, so what is fixed to its foot is drawn at the foot, never across the middle; a page that grows
+  // with the window is drawn whole from the window as it was.
+  async picture({ path, scheme, width, height }) {
+    const settled = () =>
+      page.evaluate(async () => {
+        await document.fonts.ready
+        for (let frame = 0; frame < 2; frame++) await new Promise((resolve) => requestAnimationFrame(resolve))
+        return document.documentElement.scrollHeight
+      })
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height })
+    await page.mouse.move(0, 0)
+    await page.evaluate(() => scrollTo(0, 0))
+    const whole = Math.max(height, await settled())
+    await page.setViewportSize({ width, height: whole })
+    if ((await settled()) > whole) await page.setViewportSize({ width, height })
+    await settled()
+    await page.screenshot({ path, fullPage: true, animations: 'disabled', caret: 'hide' })
+    return null
+  },
   // Asked again and again from outside: the app's content policy lets no script of the page's own evaluate a text.
   async until({ js }) {
     for (const end = Date.now() + WAIT; Date.now() < end; await page.waitForTimeout(50)) {

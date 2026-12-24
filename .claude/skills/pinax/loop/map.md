@@ -6,29 +6,39 @@ of the loop, what it does, and its exported functions with their lines: read the
 ## brief.mjs
 the brief of a story, the one next step from the branch's state, and each reviewer's brief.
 
-- `declaredOf` 96–112
-- `contextsOf` 147–148
-- `glossaryGap` 154–161
-- `gapText` 163–163
-- `calledBy` 168–170
-- `reviewerModel` 182–183
-- `modelTrialFor` 217–238
-- `brief` 406–483
-- `start` 490–507
-- `reviewRecords` 510–522
-- `findingsOf` 523–523
-- `reratingOf` 527–532
-- `SEVERE` 533–533
-- `calledAgain` 565–575
-- `fixesFrom` 594–601
-- `onHead` 667–672
-- `fixBase` 673–677
-- `state` 798–959
-- `nextOf` 976–985
-- `next` 987–993
-- `briefLine` 1209–1217
-- `dueBriefs` 1221–1225
-- `reviewBrief` 1227–1312
+- `declaredOf` 97–113
+- `contextsOf` 148–149
+- `glossaryGap` 155–162
+- `gapText` 164–164
+- `calledBy` 169–171
+- `reviewerModel` 183–184
+- `modelTrialFor` 218–239
+- `brief` 407–485
+- `start` 492–509
+- `reviewRecords` 512–524
+- `findingsOf` 525–525
+- `reratingOf` 529–534
+- `SEVERE` 535–535
+- `calledAgain` 567–577
+- `fixesFrom` 596–603
+- `onHead` 669–674
+- `fixBase` 675–679
+- `state` 800–963
+- `nextOf` 980–989
+- `next` 991–997
+- `briefLine` 1217–1225
+- `dueBriefs` 1229–1237
+- `reviewBrief` 1240–1331
+
+## design.mjs
+a screen looked at before it lands (D-047).
+
+- `drawnOf` 11–15
+- `picturesOf` 23–28
+- `drawBoth` 69–81
+- `pictureLines` 84–95
+- `againstLines` 98–103
+- `designLine` 106–109
 
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
@@ -163,13 +173,13 @@ what the build loop's scripts share.
 - `keepCommits` 1292–1301
 - `SEVERITIES` 1305–1305
 - `TEXT` 1310–1310
-- `findingsSchema` 1311–1327
-- `readerAgent` 1332–1342
-- `readerTools` 1345–1345
-- `readerAllowed` 1359–1362
-- `READER_RUNS` 1364–1364
-- `readerRuns` 1456–1472
-- `readerEffort` 1477–1477
+- `findingsSchema` 1311–1332
+- `readerAgent` 1337–1347
+- `readerTools` 1350–1350
+- `readerAllowed` 1364–1367
+- `READER_RUNS` 1369–1369
+- `readerRuns` 1461–1477
+- `readerEffort` 1482–1482
 
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.
@@ -210,12 +220,12 @@ the proof that a story's tests failed before its code.
 ## report.mjs
 a feat run's report, written by a script from Claude Code's own records of the session (M0.01n, taken into M0.01zf), however the run ends.
 
-- `report` 275–497
+- `report` 276–500
 
 ## review.mjs
 a reviewer's brief, its findings and their answers.
 
-- `review` 353–364
+- `review` 356–367
 
 ## span.mjs
 a run's span, and what the session and its agents spent in it (P32): the one reading the report writes, so a run is never counted two ways (EP16's AC48 to AC50).

@@ -17,6 +17,12 @@
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
 #   scripts/dev conform <check> [<arg>…]
 #       One conformance check (scripts/check.d/<check>), in the sandbox: for one that runs the web app's npm packages.
+#   scripts/dev draw [--screens <dir>] (--list | <dir>) [<screen>…]
+#       The web app's screens, drawn in the sandbox from the binary built now, over invented stores, into <dir> (inside
+#       the checkout): a picture for each state a screen declares (tests/pictures), light and dark, 1440 and 760 px
+#       wide, named <screen>-<state>-<light|dark>-<wide|narrow>.png and listed on stdout. --list lists them and draws
+#       none; a screen named draws it alone; --screens reads the app's screens from another folder than web/src/screens.
+#       Exit 1 names a screen that declares no state, and one that could not be drawn.
 #   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every
@@ -53,7 +59,7 @@
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks.
 #
-# test, check, cargo and conform fetch the crates and the web app's npm packages first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
+# test, check, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
 # /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
 # network, no /run/user (so no gpg or ssh agent, no display), and no askpass, token or store variable. On a system
 # without bubblewrap (macOS), or in CI, they run as they are: CI's runners are throwaway machines.
@@ -225,6 +231,15 @@ inside_test() {
     fi
     ((ran)) && return "$ran"
     return "$status"
+}
+
+inside_draw() {
+    # Its list alone is stdout's: what a build says goes to stderr.
+    web_app >&2 || return
+    cargo build --offline -q -p pinax-cli >&2 || return
+    cargo build --offline -q -p pinax-spec --bin pinax-pictures >&2 || return
+    binaries
+    "$here/target/debug/pinax-pictures" "$@"
 }
 
 inside_check() {
@@ -536,6 +551,25 @@ case $1 in
         fetched
         sandboxed cargo "$@"
         ;;
+    draw)
+        shift
+        # The folder is the first word that is no option's: the sandbox can write none outside the checkout.
+        words=("$@") folder=
+        for ((w = 0; w < ${#words[@]}; w++)); do
+            case ${words[w]} in
+                --screens) w=$((w + 1)) ;;
+                --list) folder=- && break ;;
+                *) folder=${words[w]} && break ;;
+            esac
+        done
+        [[ -n $folder ]] || usage
+        if [[ $folder != - && $(node -p 'require("path").resolve(process.argv[1])' "$folder")/ != "$here"/* ]]; then
+            echo "scripts/dev draw: $folder is outside the checkout, where the sandbox writes nothing" >&2
+            exit 2
+        fi
+        fetched >&2
+        sandboxed draw "$@"
+        ;;
     conform)
         shift
         [[ -n ${1-} && $1 != */* && -x scripts/check.d/$1 ]] || usage
@@ -548,6 +582,7 @@ case $1 in
             conform) shift; "scripts/check.d/$1" "${@:2}" ;;
             test) shift; inside_test "$@" ;;
             check) shift; inside_check "$@" ;;
+            draw) shift; inside_draw "$@" ;;
             phases) shift; inside_phases "$@" ;;
             cargo) shift; web_app && cargo --offline "$@" ;;
             *) usage ;;

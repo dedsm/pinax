@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
-import { RERATING, world, reviewsBy, nextOf, declaring, builtToGate, briefText } from './harness.mjs'
+import { RERATING, world, reviewsBy, nextOf, declaring, HELD, builtToGate, briefText } from './harness.mjs'
 
 // One `review run` of the reviewers next names: each started while the others run, none waited for alone.
 const sideBySide = (w, kinds) => {
@@ -28,8 +28,7 @@ const reasonOf = (brief) => {
 }
 
 test('ac124b: a declared high risk starts the security reviewer beside the general one, its brief giving that as the reason, and the audit stays last', () => {
-  const w = world('ac124b-declared', { story: declaring('high: a wrong step here would skip a review') })
-  builtToGate(w)
+  const w = world('ac124b-declared', { at: 'gated', story: declaring(HELD) })
   sideBySide(w, ['general', 'security'])
   const why = reasonOf(briefText(w.records, 'security'))
   assert.match(why, /declared high/)
@@ -47,8 +46,7 @@ test("ac124b: a high floor the diff's paths or the spec set starts the security 
   assert.match(why, /crates\/pinax-gate\/src\/lib\.rs/)
   assert.doesNotMatch(why, /declared high/)
 
-  const spec = world('ac124b-spec', { story: { done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.', spec_risk: 'high' } })
-  builtToGate(spec)
+  const spec = world('ac124b-spec', { at: 'gated', story: { done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.', spec_risk: 'high' } })
   sideBySide(spec, ['general', 'security'])
   assert.match(reasonOf(briefText(spec.records, 'security')), /the spec says high/)
 })

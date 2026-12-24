@@ -1,9 +1,13 @@
+mod design;
+
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+
+use design::Design;
 
 const EPICS: &str = "docs/design/epics";
 
@@ -26,6 +30,7 @@ struct Story {
     contexts: Vec<String>,
     commands: Vec<String>,
     refactor: Option<String>,
+    design: Option<Design>,
     section: Option<Section>,
     #[serde(skip)]
     has_files: bool,
@@ -102,6 +107,13 @@ impl Source {
                 fs::read_to_string(rel).with_context(|| format!("reading {rel} (run from the checkout's root)"))
             }
             Source::At(rev) => git(&["show", &format!("{rev}:{rel}")]),
+        }
+    }
+
+    fn holds(&self, rel: &str) -> bool {
+        match self {
+            Source::Tree => Path::new(rel).is_file(),
+            Source::At(rev) => git(&["cat-file", "-e", &format!("{rev}:{rel}")]).is_ok(),
         }
     }
 
@@ -269,17 +281,24 @@ fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
     why
 }
 
-fn context_names(source: &Source) -> Result<Vec<String>, String> {
+struct Contexts {
+    names: Vec<String>,
+    drawn: Vec<String>,
+}
+
+fn declared_contexts(source: &Source) -> Result<Contexts, String> {
     let text = source.read(TABLE).map_err(|e| format!("{TABLE} cannot be read ({e:#})"))?;
     let table: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{TABLE} is not JSON ({e})"))?;
     let all = table["contexts"].as_array().ok_or_else(|| format!("{TABLE} holds no contexts"))?;
-    Ok(all.iter().filter_map(|c| c["name"].as_str().map(str::to_string)).collect())
+    let name = |c: &serde_json::Value| c["name"].as_str().map(str::to_string);
+    let drawn = all.iter().filter(|c| c["id"].as_str().is_some_and(|id| design::DRAWN.contains(&id)));
+    Ok(Contexts { names: all.iter().filter_map(name).collect(), drawn: drawn.filter_map(name).collect() })
 }
 
 fn load_all(source: &Source) -> Result<Vec<Epic>> {
-    let names = context_names(source);
+    let names = declared_contexts(source);
     let mut epics: Vec<Epic> =
-        source.epics()?.into_iter().map(|p| Ok(parse(&source.read(&p)?, p, &names))).collect::<Result<_>>()?;
+        source.epics()?.into_iter().map(|p| Ok(parse(&source.read(&p)?, p, &names, source))).collect::<Result<_>>()?;
     let held: Vec<(String, String)> =
         epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.clone(), s.id.clone()))).collect();
     for epic in &mut epics {
@@ -294,7 +313,7 @@ fn load_all(source: &Source) -> Result<Vec<Epic>> {
     Ok(epics)
 }
 
-fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic {
+fn parse(text: &str, path: String, names: &Result<Contexts, String>, source: &Source) -> Epic {
     let mut epic = Epic {
         path,
         id: String::new(),
@@ -388,6 +407,7 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
                         "Contexts" => story.contexts = contexts(&value),
                         "Commands" => story.commands = commands(&value),
                         "Refactor" => story.refactor = Some(value).filter(|v| !v.is_empty()),
+                        "Design" => story.design = Some(Design::of(&value)),
                         "Files" => story.has_files = true,
                         _ => {}
                     }
@@ -415,12 +435,15 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
         }
         if e.status != "done" {
             epic.problems.extend(declared(e, names));
+            let drawn = names.as_ref().map_or(&[][..], |held| &held.drawn);
+            let design = design::problems(&e.id, e.design.as_ref(), &e.contexts, drawn, source);
+            epic.problems.extend(design.into_iter().map(Fault::from));
         }
     }
     epic
 }
 
-fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<Fault> {
+fn declared(e: &Story, names: &Result<Contexts, String>) -> Vec<Fault> {
     let mut out: Vec<Fault> = Vec::new();
     for word in &e.how_to {
         out.push(
@@ -453,7 +476,7 @@ fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<Fault> {
     }
     match names {
         Err(why) => out.push(format!("story {}'s Contexts cannot be checked: {why}", e.id).into()),
-        Ok(names) => {
+        Ok(Contexts { names, .. }) => {
             for name in e.contexts.iter().filter(|n| !names.contains(n)) {
                 let key = format!("story {} names the context {name:?}, which the declaration does not hold", e.id);
                 out.push(Fault { said: format!("{key}: it holds {}", names.join("; ")), key });

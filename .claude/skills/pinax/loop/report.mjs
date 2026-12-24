@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
+import { picturesOf } from './design.mjs'
 import { cleanRecord, keepReport, shareRecords, shareText, whoOf } from './records.mjs'
 import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {
@@ -474,6 +475,8 @@ export const report = async (args) => {
       // By reviewer kind, each with its severities: the judge counts the general reviewer's (P33).
       by_kind: findingsByKind(reviews),
     },
+    // The screens drawn for its reviewers, by name: the pictures themselves stay in the build's records (D-047).
+    pictures: picturesOf(dir),
     usage,
     // What the builder's tool results cost to carry, by tool and by step, and each compaction of its session (D-030,
     // P41).

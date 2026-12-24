@@ -12,6 +12,11 @@ autotests = false
 name = "spec"
 path = "spec.rs"
 
+# Draws the web app's screens over invented stores (scripts/dev draw): the harness's stores and its browser.
+[[bin]]
+name = "pinax-pictures"
+path = "pictures/main.rs"
+
 [dependencies]
 bstr.workspace = true
 insta.workspace = true

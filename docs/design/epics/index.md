@@ -85,6 +85,14 @@ to.
     change touches while it leaves the glossary unchanged, a fact for the reviewer, never a refusal. A done story
     keeps its Files list and its Read line as history, and the reader ignores both (an open story names no files to
     read: D-024).
+  - **Design**: the pictures the story's screens were approved by, and the day:
+    `- **Design**: day-light-wide.png, day-dark-wide.png, approved 2026-12-24`, each the file name of a picture under
+    `docs/design/web-app/`; or `none: <reason>` for a change no eye would notice, or for one that
+    changes a screen's words and leaves its look as it is. A story whose Contexts name `Web` or `Web app (the browser's
+    side)` needs it: while it is open, the epic reader names as a problem of its epic a field left out, a picture that is not
+    there, no approval, a date that is none, or a `none` with no reason. Any other story may have it and needs none. The brief
+    gives the builder the pictures and the guide (`docs/design/web-app/guide.md`) to look at before any code, and the
+    design reviewer judges the screens against them (D-047).
   - **Commands** (optional): the commands the story adds or extends, `` `pinax <verb>`, `pinax <verb>` ``, each a verb
     the glossary's Command-line surface lists or one the story adds; left out when the story touches no command. A
     command a criterion or the prose only mentions (another story's, or one the story runs) is not on it. The

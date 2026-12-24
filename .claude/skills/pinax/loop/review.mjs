@@ -66,7 +66,7 @@ const settle = (record) => {
 
 const brief = (root, cfg, story, rest) => {
   const [kind] = rest
-  if (!kind) refuse('usage: review brief <general|docs|security|tests|fix|spec|architecture|audit>')
+  if (!kind) refuse('usage: review brief <general|docs|design|security|tests|fix|spec|architecture|audit>')
   const made = reviewBrief(root, cfg, story, kind)
   const line = briefLine(root, made, kind)
   return { data: { story, kind, ...made, effort: line.effort, file: line.file }, text: line.text, story }
@@ -95,7 +95,7 @@ const recordOne = (root, cfg, story, kind, agentId, opts) => {
 // re-rating beside them, and its run (its session, transcript and cost) when the loop started it.
 // Why the record refuses a reviewer's answer, or null: what review record checks, which a run the loop started is held
 // to before it is recorded (D-035).
-const findingsRefused = (kind, data) => {
+const findingsRefused = (kind, data, pictures = []) => {
   if (!data || !Array.isArray(data.findings)) return 'it ended with no findings block (a fenced JSON {"findings": [...]})'
   // A finding with no title, or with a severity outside the four, is the reviewer's to say again: none of its block is
   // recorded, so no finding stands at a severity nobody gave it.
@@ -106,6 +106,8 @@ const findingsRefused = (kind, data) => {
     if (!SEVERITIES.includes(String(f.severity ?? '').trim().toLowerCase())) {
       said.push(`finding ${i + 1}${f.title ? ` ("${String(f.title).trim()}")` : ''} has the severity ${f.severity === undefined ? 'none' : JSON.stringify(f.severity)}, not one of ${SEVERITIES.join(', ')}`)
     }
+    // A design finding is seen in a picture its brief listed (D-047).
+    if (kind === 'design' && !pictures.includes(f.picture)) said.push(`finding ${i + 1} names ${f.picture ? `the picture ${f.picture}, which was not drawn` : 'no picture it is seen in'}`)
     return said
   })
   if (malformed.length) return `its findings are not recorded: ${malformed.join('; ')}`
@@ -118,7 +120,7 @@ const findingsRefused = (kind, data) => {
 
 const recordData = (root, cfg, story, kind, { id, data, model, briefed, ran, run = null }) => {
   const agent = { id }
-  const refused = findingsRefused(kind, data)
+  const refused = findingsRefused(kind, data, briefed.pictures)
   if (refused) return { status: 1, text: `the ${kind} reviewer ${agent.id}: ${refused}: start it again with review run ${kind}, which the loop runs itself`, story }
   const rerating = kind === 'general' ? reratingIn(data) : null
   // The reviewer's requests by model and effort, as its transcript shows them, beside the effort its agent sets.
@@ -136,6 +138,7 @@ const recordData = (root, cfg, story, kind, { id, data, model, briefed, ran, run
     title: String(f.title).trim(),
     where: String(f.where || '').trim(),
     why: String(f.why || '').trim(),
+    ...(kind === 'design' ? { picture: f.picture } : {}),
     answer: null,
   }))
   // Kept by the tree reviewed (D-030): a squash or a reword of the same tree keeps the review.
@@ -157,7 +160,7 @@ const recordData = (root, cfg, story, kind, { id, data, model, briefed, ran, run
   ]
   writeJson(file, settle(out))
   const lines = findings.length
-    ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}: ${f.why}`)
+    ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}${f.picture ? `, seen in ${f.picture}` : ''}: ${f.why}`)
     : [`the ${kind} reviewer found nothing`]
   if (offOf(ran, { effort }).effort) lines.push(`the ${kind} reviewer ${agent.id} ran off its effort (${effort}): ${splitText(ran)}`)
   if (rerating) {
@@ -261,7 +264,7 @@ const runReviewers = async (root, cfg, story, rest) => {
   const effort = readerEffort(root) || 'high'
   const ran = await readerRuns(
     root,
-    briefs.map(({ kind, made }) => ({ brief: made.file, model: made.model, effort, schema: findingsSchema(kind), check: (data) => findingsRefused(kind, data) })),
+    briefs.map(({ kind, made }) => ({ brief: made.file, model: made.model, effort, schema: findingsSchema(kind), check: (data) => findingsRefused(kind, data, readJson(made.file.replace(/\.md$/, '.json'))?.pictures) })),
   )
   const dir = recordsOf(root, cfg, story)
   // Every run the loop started, a failed one's too, so the report counts each under its role (D-035).

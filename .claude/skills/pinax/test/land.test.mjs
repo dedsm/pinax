@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, world, pushStory, landStory, reviewBy, nextOf, specDir, reportOf, tallied } from './harness.mjs'
+import { EPIC, world, landStory, reviewBy, nextOf, specDir, reportOf, tallied } from './harness.mjs'
 import { fast, remoteRev } from './harness-ci.mjs'
 
 // The story's own last commit, which push squashed into HEAD (D-030), as its record names it.
@@ -114,8 +114,7 @@ test("ci never follows a head pushed to the story's branch by other hands, a fix
 })
 
 test("a merged story's own commits stay in the clone under refs/pinax/landed, and its report reads them from its land record once they are gone", () => {
-  const w = world('land-kept', fast)
-  pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
+  const w = world('land-kept', { ...fast, at: 'pushed', code: { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'scripts/check.d/more': '#!/bin/sh\n' } })
   const tip = builtOf(w)
   landStory(w)
   assert.equal(w.sh(['git', 'rev-parse', 'refs/pinax/landed/ST01']), tip)

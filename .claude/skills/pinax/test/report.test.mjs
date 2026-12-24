@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, EPIC, RERATING, atBase, world, request, toolResult, usage, buildLines, pushStory, specDir, declaring, builtToGate, briefOf } from './harness.mjs'
+import { LOOP, EPIC, RERATING, atBase, world, request, toolResult, usage, buildLines, specDir, declaring, builtToGate, briefOf } from './harness.mjs'
 
 // ST63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
 // at on its line.
@@ -182,10 +182,9 @@ test('a change to the specs alone is charged from its first edit, never from a s
 })
 
 test("each build's report sets the predicted risk, size and cost beside what happened, the loop its brief ran on, and CI's red runs", () => {
-  const w = world('forecast', { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
+  const w = world('forecast', { at: 'pushed', code: { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'scripts/check.d/more': '#!/bin/sh\n' }, config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const start = w.sh(['git', 'rev-parse', 'origin/main'])
   // The Files predict no trigger; the code also changes a dev command, which raises one.
-  pushStory(w, { extra: { 'scripts/check.d/more': '#!/bin/sh\n' } })
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/8' }] })
   assert.equal(w.loop('ci').status, 1)
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/8' }] })

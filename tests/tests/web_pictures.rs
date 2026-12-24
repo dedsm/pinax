@@ -1,0 +1,160 @@
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use pinax_spec::{Client, Sandbox, checkout};
+
+const SHAPES: [(&str, u32); 4] = [("light-wide", 1440), ("dark-wide", 1440), ("light-narrow", 760), ("dark-narrow", 760)];
+
+struct Drawn {
+    code: Option<i32>,
+    list: Vec<String>,
+    said: String,
+}
+
+#[track_caller]
+fn draw(args: &[&str]) -> Drawn {
+    draw_from(&pinax_spec::bin(), args)
+}
+
+#[track_caller]
+fn draw_from(pinax: &Path, args: &[&str]) -> Drawn {
+    let program = std::env::var_os("NEXTEST_BIN_EXE_pinax-pictures").map(PathBuf::from);
+    let program = program.expect("expected the program `scripts/dev draw` runs, pinax-pictures");
+    let out = Command::new(program).env("PINAX_BIN", pinax).args(args).output().expect("it runs");
+    Drawn {
+        code: out.status.code(),
+        list: String::from_utf8(out.stdout).expect("UTF-8").lines().map(str::to_owned).collect(),
+        said: String::from_utf8_lossy(&out.stderr).into_owned(),
+    }
+}
+
+fn files(folder: &Path) -> BTreeSet<String> {
+    let Ok(held) = fs::read_dir(folder) else { return BTreeSet::new() };
+    held.map(|entry| entry.expect("an entry").file_name().into_string().expect("UTF-8")).collect()
+}
+
+#[track_caller]
+fn size(picture: &[u8]) -> (u32, u32) {
+    assert!(picture.starts_with(b"\x89PNG\r\n\x1a\n"), "expected a PNG");
+    let at = |from: usize| u32::from_be_bytes(picture[from..from + 4].try_into().expect("four bytes"));
+    (at(16), at(20))
+}
+
+const GROUND: &str = "(async (bytes) => {
+    const drawn = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: 'image/png' }));
+    const pen = new OffscreenCanvas(drawn.width, drawn.height).getContext('2d');
+    pen.drawImage(drawn, 0, 0);
+    const [red, green, blue] = pen.getImageData(2, drawn.height - 2, 1, 1).data;
+    return red + green + blue;
+})";
+
+fn ground(client: &mut Client, picture: &[u8]) -> u64 {
+    client.eval(&format!("{GROUND}({picture:?})")).as_u64().expect("a brightness")
+}
+
+#[track_caller]
+fn states(list: &[String]) -> BTreeSet<String> {
+    let names = list.iter().map(|name| {
+        let shape = SHAPES.iter().find_map(|(shape, _)| name.strip_suffix(&format!("-{shape}.png")));
+        shape.unwrap_or_else(|| panic!("expected {name} to say light or dark, wide or narrow")).to_owned()
+    });
+    names.collect()
+}
+
+fn screens(folder: &Path) -> Vec<String> {
+    let sources = files(folder).into_iter().filter(|name| name.ends_with(".tsx"));
+    let drawn = sources.filter(|name| {
+        let text = fs::read_to_string(folder.join(name)).expect("a screen's source");
+        text.lines().any(|line| line.starts_with("export ") && line.contains("Screen"))
+    });
+    drawn.map(|name| name.trim_end_matches(".tsx").to_owned()).collect()
+}
+
+#[test]
+fn ac127b_a_screen_is_drawn_in_each_of_its_states_light_and_dark_and_at_both_widths_and_listed() {
+    let s = Sandbox::new();
+    let folder = s.root().join("pictures");
+    let drawn = draw(&[folder.to_str().expect("UTF-8"), "day"]);
+    assert_eq!(drawn.code, Some(0), "{}", drawn.said);
+    let states = states(&drawn.list);
+    assert!(states.len() > 1 && states.iter().all(|state| state.starts_with("day-")), "{states:?}");
+    let all: BTreeSet<String> =
+        states.iter().flat_map(|state| SHAPES.map(|(shape, _)| format!("{state}-{shape}.png"))).collect();
+    assert_eq!(drawn.list.iter().cloned().collect::<BTreeSet<_>>(), all, "each state in each shape");
+    assert_eq!(drawn.list.len(), all.len(), "each listed once: {:?}", drawn.list);
+    assert_eq!(files(&folder), all, "what it lists is what it drew");
+    let mut client = s.client();
+    client.open("about:blank");
+    for state in &states {
+        for width in ["wide", "narrow"] {
+            let [light, dark] = ["light", "dark"].map(|scheme| {
+                let picture = fs::read(folder.join(format!("{state}-{scheme}-{width}.png"))).expect("a picture");
+                ground(&mut client, &picture)
+            });
+            assert!(light > 600 && dark < 200, "{state}, {width}: light {light}, dark {dark}");
+        }
+    }
+    let mut seen = BTreeSet::new();
+    for state in &states {
+        for (shape, width) in SHAPES {
+            let picture = fs::read(folder.join(format!("{state}-{shape}.png"))).expect("a picture");
+            assert_eq!(size(&picture).0, width, "{state}-{shape}");
+            assert!(seen.insert(picture), "{state}-{shape} is another picture again");
+        }
+    }
+    let listed = draw(&["--list", "day"]);
+    assert_eq!((listed.code, listed.list), (Some(0), drawn.list), "{}", listed.said);
+}
+
+#[test]
+fn ac127b_the_pictures_are_drawn_from_the_built_binary() {
+    let s = Sandbox::new();
+    let folder = s.root().join("pictures");
+    let drawn = draw_from(&s.root().join("no-such-pinax"), &[folder.to_str().expect("UTF-8"), "day"]);
+    assert_eq!((drawn.code, drawn.list), (Some(1), Vec::new()), "{}", drawn.said);
+    assert!(drawn.said.contains("no-such-pinax"), "{}", drawn.said);
+    assert_eq!(files(&folder), BTreeSet::new());
+}
+
+#[test]
+fn ac127b_the_list_is_the_same_each_time_and_holds_every_screen_of_the_app() {
+    let (first, again) = (draw(&["--list"]), draw(&["--list"]));
+    assert_eq!(first.code, Some(0), "{}", first.said);
+    assert_eq!(first.list, again.list);
+    let states = states(&first.list);
+    let screens = screens(&checkout().join("web/src/screens"));
+    assert!(["day", "page"].iter().all(|screen| screens.iter().any(|held| held == screen)), "{screens:?}");
+    for screen in screens {
+        let prefix = format!("{screen}-");
+        assert!(states.iter().any(|state| state.starts_with(&prefix)), "expected a picture of {screen} in {states:?}");
+    }
+}
+
+#[test]
+fn ac127b_a_screen_that_declares_no_state_fails_by_name_and_so_does_one_there_is_not() {
+    let s = Sandbox::new();
+    let planted = s.root().join("screens");
+    fs::create_dir_all(&planted).expect("the planted screens");
+    for entry in fs::read_dir(checkout().join("web/src/screens")).expect("the app's screens") {
+        let entry = entry.expect("an entry");
+        fs::copy(entry.path(), planted.join(entry.file_name())).expect("a screen copied");
+    }
+    let harbour = "export const HarbourScreen = () => null\n";
+    fs::write(planted.join("harbour.tsx"), harbour).expect("a screen that declares none");
+    fs::write(planted.join("piece.tsx"), "export const Piece = () => null\n").expect("a part of a screen");
+    let folder = s.root().join("pictures");
+    let (planted, out) = (planted.to_str().expect("UTF-8"), folder.to_str().expect("UTF-8"));
+    for asked in [&["--screens", planted, out][..], &["--screens", planted, "--list"], &["--screens", planted, out, "day"]] {
+        let drawn = draw(asked);
+        assert_eq!(drawn.code, Some(1), "{asked:?}: {}", drawn.said);
+        assert!(drawn.said.contains("harbour"), "{asked:?}: {}", drawn.said);
+        assert!(!drawn.said.contains("piece") && !drawn.said.contains("day"), "{asked:?}: {}", drawn.said);
+        assert_eq!(drawn.list, Vec::<String>::new(), "{asked:?}");
+    }
+    let unknown = draw(&[out, "lighthouse"]);
+    assert_eq!(unknown.code, Some(2), "{}", unknown.said);
+    assert!(unknown.said.contains("lighthouse"), "{}", unknown.said);
+    assert_eq!(files(&folder), BTreeSet::new(), "nothing is drawn");
+}

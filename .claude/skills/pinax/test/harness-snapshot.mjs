@@ -55,7 +55,8 @@ const codeOf = ({ loop, harness, files }) => {
 // list of files that name its folder last, which the others wait for (60 s at most, then build their own).
 // The loop steps its building ran are kept with it, and each process that starts a test at it notes them where
 // LOOP_TEST_STEPS names as one line, `snapshot <name> <steps>`, which scripts/check.d/loop counts once a suite whoever
-// built it and when: a suite's count is the same whether its snapshots are cold or warm.
+// built it and when: a suite's count is the same whether its snapshots are cold or warm. A snapshot built from another
+// keeps the other's line beside its own steps, and notes both.
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 const stepsIn = (file, build) => {
   const was = process.env.LOOP_TEST_STEPS
@@ -67,9 +68,10 @@ const stepsIn = (file, build) => {
     if (was === undefined) delete process.env.LOOP_TEST_STEPS
     else process.env.LOOP_TEST_STEPS = was
   }
-  const steps = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length : 0
+  const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean) : []
   fs.rmSync(file, { force: true })
-  return steps
+  const from = lines.filter((l) => l.startsWith('snapshot '))
+  return { steps: lines.length - from.length, from }
 }
 export const sharedSnapshot = (base, by, staged, build) => {
   const name = crypto.createHash('sha256').update(`${codeOf(by)}\0${staged}`).digest('hex').slice(0, 16)
@@ -77,7 +79,7 @@ export const sharedSnapshot = (base, by, staged, build) => {
   const done = `${at}.json`
   const ready = () => (fs.existsSync(done) ? { at, ...JSON.parse(fs.readFileSync(done, 'utf8')) } : null)
   const noted = (snapshot) => {
-    if (process.env.LOOP_TEST_STEPS) fs.appendFileSync(process.env.LOOP_TEST_STEPS, `snapshot ${name} ${snapshot.steps}\n`)
+    if (process.env.LOOP_TEST_STEPS) fs.appendFileSync(process.env.LOOP_TEST_STEPS, [...snapshot.from, `snapshot ${name} ${snapshot.steps}`].map((l) => `${l}\n`).join(''))
     return snapshot
   }
   if (ready()) return noted(ready())
@@ -98,8 +100,8 @@ export const sharedSnapshot = (base, by, staged, build) => {
     if (ready()) return noted(ready())
   }
   const own = mine ? at : `${at}-${process.pid}`
-  const steps = stepsIn(`${own}.steps`, () => build(path.relative(base, own)))
+  const { steps, from } = stepsIn(`${own}.steps`, () => build(path.relative(base, own)))
   const naming = namingOf(own)
-  if (mine) fs.writeFileSync(done, JSON.stringify({ naming, steps }))
-  return noted({ at: own, naming, steps })
+  if (mine) fs.writeFileSync(done, JSON.stringify({ naming, steps, from }))
+  return noted({ at: own, naming, steps, from })
 }

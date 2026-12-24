@@ -5,11 +5,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, world, pushStory, landStory, nextOf } from './harness.mjs'
+import { EPIC, world, pushStory, nextOf } from './harness.mjs'
 
 test("once a story's pushed head is in the base, next says it landed and points at the next ready story", () => {
-  const w = world('landed', { at: 'pushed' })
-  landStory(w)
+  const w = world('landed', { at: 'landed' })
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
   // The base moves past the story's push: another change lands on main.
   w.write('docs/design/epics/index.md', '# Epics\n')

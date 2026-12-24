@@ -4,10 +4,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { RERATING, world, TABLE, briefOf, reviewBy, nextOf, declaring, builtToGate, briefText } from './harness.mjs'
+import { RERATING, world, TABLE, briefOf, reviewBy, nextOf, HELD, declaring, builtToGate, briefText } from './harness.mjs'
 
 test('the general reviewer is given the declared calls and the facts, and review record refuses its review without a re-rating', () => {
-  const w = world('rerate-brief', { declaration: TABLE })
+  const w = world('rerate-brief', { at: 'tested', declaration: TABLE })
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'scripts/check.d/more': '#!/bin/sh\n' })
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   const said = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
@@ -63,8 +63,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   assert.match(next.why, /security/)
 
   // Re-rated low, a spec's own Risk: high. under it: the spec holds it there.
-  const spec = world('rerate-spec', { story: { done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.', spec_risk: 'high' } })
-  builtToGate(spec)
+  const spec = world('rerate-spec', { at: 'gated', story: { done_when: '`scripts/dev test tests/tests/a.rs && scripts/dev check`. Risk: high.', spec_risk: 'high' } })
   reviewBy(spec, spec.records, 'general', 'g1')
   next = nextOf(spec)
   assert.equal(next.step, 'review', next.why)
@@ -72,8 +71,7 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
 
   // Declared high above every path its diff triggers, and re-rated medium (ST76's case: declared high so the security
   // reviewer would read the harness's link): the declared risk is a floor, and the security reviewer is still due.
-  const down = world('rerate-down', { story: declaring('high: the security reviewer should read the harness\'s link') })
-  builtToGate(down)
+  const down = world('rerate-down', { at: 'gated', story: declaring(HELD) })
   assert.equal(down.loop('review', 'brief', 'general').status, 0)
   down.reviewer('g1', briefOf(down.records, 'general'), [], { ...RERATING, risk: 'medium', risk_reason: 'it adds a link and nothing else' })
   const held = down.loop('review', 'record', 'general', 'g1')

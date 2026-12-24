@@ -110,7 +110,7 @@ test('the loop keeps no map of the tree of its own: its own files are its config
 })
 
 test("a reviewer's brief gives each context the story declares, with its paths and the stories its reports name built in it", () => {
-  const w = world('context-lines', { declaration: TABLE })
+  const w = world('context-lines', { at: 'tested', declaration: TABLE })
   // A story built before, whose report names the context it declared.
   const before = { ...reportOf('ST00', { start: '2026-12-01T10:00:00Z', end: '2026-12-01T11:00:00Z', at: '2026-12-01T11:00:00Z' }), contexts: ['Kernel'] }
   fs.mkdirSync(path.join(path.dirname(w.records), 'ST00'), { recursive: true })
