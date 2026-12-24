@@ -1,0 +1,32 @@
+.Room {
+  height: var(--base-size-96);
+}
+
+.News {
+  align-items: end;
+  background-color: var(--overlay-bgColor);
+  border-top: var(--borderWidth-thin) solid var(--borderColor-default);
+  bottom: 0;
+  display: flex;
+  gap: var(--base-size-16);
+  justify-content: space-between;
+  left: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  padding: var(--base-size-8) var(--base-size-16);
+  position: fixed;
+  right: 0;
+}
+
+.Lines {
+  display: grid;
+  gap: var(--base-size-4);
+  min-width: 0;
+}
+
+.Line {
+  align-items: center;
+  display: flex;
+  gap: var(--base-size-8);
+  overflow-wrap: anywhere;
+}

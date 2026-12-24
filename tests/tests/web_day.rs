@@ -86,7 +86,7 @@ fn ac125a_the_head_says_the_date_the_counts_each_limit_passed_and_the_balance() 
     client.shows("Renew the lease");
     assert_eq!(heading(&mut client), "Wednesday 9 December");
     let text = told(&mut client);
-    let head = "2 overdue, 1 owed too long, 1 due soon, 1 meeting today. 6 active, your limit is 3. Pick";
+    let head = "2 overdue, 1 owed too long, 2 due soon, 1 meeting today. 6 active, your limit is 3. Overdue";
     assert!(text.contains(head), "expected {head:?} in:\n{text}");
 
     let s = quiet();
@@ -115,7 +115,7 @@ fn ac125a_the_head_says_the_date_the_counts_each_limit_passed_and_the_balance() 
     client.open(web.address());
     client.shows("Nothing is late or due soon.");
     let text = told(&mut client);
-    let head = "Nothing is late or due soon. 2 in focus, your limit is 1. 2 tracked, your limit is 1. Pick";
+    let head = "Nothing is late or due soon. 2 in focus, your limit is 1. 2 tracked, your limit is 1. Nothing to pick.";
     assert!(text.contains(head), "expected {head:?} in:\n{text}");
 
     let s = quiet();
@@ -136,7 +136,7 @@ fn ac125a_the_head_says_the_date_the_counts_each_limit_passed_and_the_balance() 
     client.open(web.address());
     client.shows("Nothing is late or due soon.");
     let text = told(&mut client);
-    let head = format!("Nothing is late or due soon. 2 active, your limit is 1. {line} Pick");
+    let head = format!("Nothing is late or due soon. 2 active, your limit is 1. {line} Quiet");
     assert!(text.contains(&head), "expected {head:?} in:\n{text}");
 }
 
@@ -456,7 +456,57 @@ fn ac125e_the_foot_says_a_task_of_no_person_and_nothing_of_what_is_well_or_unuse
     let web = s.serve(&[]);
     client.open(web.address());
     client.shows("Nothing is late or due soon.");
-    assert_eq!(told(&mut client), "Wednesday 9 December Nothing is late or due soon. Pick Nothing to pick.");
+    assert_eq!(told(&mut client), "Wednesday 9 December Nothing is late or due soon. Nothing to pick.");
+}
+
+fn count(client: &mut Client) -> String {
+    let leaves = client.leaves();
+    let counted = leaves.iter().find(|leaf| leaf.ends_with(" due soon.") || leaf.starts_with("Nothing is late"));
+    counted.unwrap_or_else(|| panic!("no count in {leaves:?}")).clone()
+}
+
+#[test]
+fn ac122g_the_count_leaves_out_no_row_that_says_it_is_due_and_the_list_has_its_name_without_a_heading() {
+    let s = quiet();
+    let picks = |max: u32| s.write("pinax.toml", &format!("[due]\nlead_days = 3\n[day]\npick_max = {max}\nfocus_reserve = 0\n"));
+    picks(9);
+    s.write("projects/o1.md", &project("Renew the lease", &[("due", "2026-12-05")]));
+    s.write("projects/s1.md", &project("Order the shelves", &[("due", "2026-12-13")]));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Order the shelves");
+    assert_eq!(rows(&mut client, PICKS), ["Overdue 4 days late Renew the lease", "Due in 4 days Order the shelves"]);
+    assert_eq!(count(&mut client), "1 overdue, 1 due soon.");
+    assert!(!client.leaves().contains(&PICKS.to_owned()), "{:?}", client.leaves());
+
+    s.write("projects/d1.md", &project("Book the train", &[("due", "2026-12-10")]));
+    client.reload();
+    client.shows("Book the train");
+    assert_eq!(count(&mut client), "1 overdue, 2 due soon.", "one inside the lead and one past it, each once");
+
+    std::fs::remove_file(s.store().join("projects/s1.md")).expect("a page removed");
+    picks(1);
+    client.reload();
+    client.shows("Not in the list:");
+    assert_eq!(rows(&mut client, PICKS), ["Overdue 4 days late Renew the lease"]);
+    assert_eq!(count(&mut client), "1 overdue, 1 due soon.", "the list has no room for the one due tomorrow");
+
+    std::fs::remove_file(s.store().join("projects/o1.md")).expect("a page removed");
+    std::fs::remove_file(s.store().join("projects/d1.md")).expect("a page removed");
+    s.write("projects/s1.md", &project("Order the shelves", &[("due", "2026-12-13")]));
+    client.reload();
+    client.shows("Order the shelves");
+    assert!(client.leaves().contains(&"1 due soon.".to_owned()), "{:?}", client.leaves());
+
+    let s = quiet();
+    s.write("projects/d1.md", &project("Sign the form", &[("due", "2026-12-09")]));
+    s.write("projects/d2.md", &project("Book the train", &[("due", "2026-12-10")]));
+    let web = s.serve(&[]);
+    client.open(web.address());
+    client.shows("Sign the form");
+    assert_eq!(rows(&mut client, PICKS), ["Due today Sign the form", "Due tomorrow Book the train"]);
+    assert_eq!(count(&mut client), "2 due soon.", "with no lead set");
 }
 
 #[test]

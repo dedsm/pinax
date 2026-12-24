@@ -1,0 +1,19 @@
+.Marked {
+  margin-bottom: var(--base-size-8);
+}
+
+.Says {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.Was {
+  border-left: var(--borderWidth-thick) solid var(--borderColor-attention-emphasis);
+  margin-top: var(--base-size-8);
+  padding-left: var(--base-size-12);
+}
+
+.Fresh {
+  background-color: var(--bgColor-attention-muted);
+  color: var(--fgColor-default);
+}

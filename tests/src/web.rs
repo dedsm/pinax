@@ -189,6 +189,12 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn gone(&mut self, text: &str) {
+        let gone = self.ask("gone", json!({"text": text})) == true;
+        assert!(gone, "expected no {text:?} left on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
     pub fn text(&mut self) -> String {
         self.ask("text", json!({})).as_str().expect("the page's text").to_owned()
     }

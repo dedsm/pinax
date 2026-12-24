@@ -1,14 +1,27 @@
 import type { Answers } from './generated'
-import { exchange, theDay, thePage } from './network'
+import { exchange, theChanges, theChangesSince, theScreen, theScreenSince } from './network'
+import { type Kept, type Line, inView, linesOf } from './place'
 import { keepToken, keptToken } from './storage'
 
 export type Shut = 'used' | 'no key' | 'ended' | 'silent'
 
-export type Opened = Answers['screen'] | { shut: Shut } | 'missing'
+type Screen = Answers['screen']
+
+export type Opened = Screen | { shut: Shut } | 'missing'
+
+type Pages = Answers['changes']['pages']
 
 export interface Visit {
   id: number
+  address: string
   opened: Promise<Opened>
+  now: Opened | null
+  marked: Answers['followed']['marked']
+  was: Opened | null
+  stale: boolean
+  kept: Kept | null
+  told: Pages | null
+  lines: Line[]
   top: number
   focused: HTMLElement | null
 }
@@ -21,6 +34,8 @@ interface Place {
 export const DAY = '/'
 
 export const addressOf = (path: string) => `/${path.split('/').map(encodeURIComponent).join('/')}`
+
+const pathOf = (address: string) => decodeURIComponent(address.slice(1))
 
 const shut = (why: Shut): Opened => ({ shut: why })
 
@@ -42,7 +57,7 @@ async function admitted(): Promise<Opened | null> {
 async function read(address: string): Promise<Opened> {
   const token = keptToken()
   if (!token) return shut('no key')
-  const screen = await (address === DAY ? theDay(token) : thePage(token, address.slice(1)))
+  const screen = await theScreen(token, address)
   return screen === 'refused' ? shut('ended') : screen
 }
 
@@ -51,24 +66,61 @@ const silent = () => shut('silent')
 interface Seen {
   visits: ReadonlyMap<number, Visit>
   at: number
+  following: boolean
 }
 
-let seen: Seen = { visits: new Map(), at: 0 }
+let seen: Seen = { visits: new Map(), at: 0, following: true }
 let made = 0
 let changed = () => {}
 
-const visit = (opened: Promise<Opened>, top = 0): Visit => ({ id: made++, opened, top, focused: null })
+const visit = (address: string, opened: Promise<Opened>, top = 0): Visit => ({
+  id: made++,
+  address,
+  opened,
+  now: null,
+  marked: null,
+  was: null,
+  stale: false,
+  kept: null,
+  told: null,
+  lines: [],
+  top,
+  focused: null,
+})
 
-function show(at: number, next: () => Visit) {
-  seen = { at, visits: seen.visits.has(at) ? seen.visits : new Map([...seen.visits, [at, next()]]) }
+function see(next: Partial<Seen>) {
+  seen = { ...seen, ...next }
   changed()
 }
 
+const each = (next: (visit: Visit) => Visit) => new Map([...seen.visits].map(([at, visit]) => [at, next(visit)]))
+
+const revise = (id: number, next: Partial<Visit>) =>
+  see({ visits: each((visit) => (visit.id === id ? { ...visit, ...next } : visit)) })
+
+const current = () => seen.visits.get(seen.at)
+
+function show(at: number, next: () => Visit) {
+  const back = seen.visits.get(at)
+  if (back) {
+    see({ at })
+    if (back.stale) void follow(null)
+    else revise(back.id, { was: back.now })
+    return
+  }
+  const shown = next()
+  see({ at, visits: new Map([...seen.visits, [at, shown]]) })
+  void shown.opened.then((now) => {
+    const isWaiting = [...seen.visits.values()].some(({ id, now }) => id === shown.id && now === null)
+    if (isWaiting) revise(shown.id, { now, was: now })
+  })
+}
+
 function leave() {
-  const left = seen.visits.get(seen.at)
+  const left = current()
   if (!left) return
-  left.top = scrollY
-  left.focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  revise(left.id, { top: scrollY, focused, marked: null, was: null, told: null, kept: null })
 }
 
 const keepPlace = () => history.replaceState({ at: seen.at, top: scrollY } satisfies Place, '')
@@ -77,9 +129,82 @@ export function go(address: string) {
   leave()
   keepPlace()
   const at = seen.at + 1
-  seen = { ...seen, visits: new Map([...seen.visits].filter(([kept]) => kept < at)) }
+  see({ visits: new Map([...seen.visits].filter(([kept]) => kept < at)) })
   history.pushState({ at, top: 0 } satisfies Place, '', address)
-  show(at, () => visit(read(address).catch(silent)))
+  show(at, () => visit(address, read(address).catch(silent)))
+}
+
+const isRead = (screen: Opened | null): screen is Screen =>
+  typeof screen === 'object' && screen !== null && ('day' in screen || 'page' in screen)
+
+const isShutStore = (screen: Opened) => typeof screen === 'object' && ('locked' in screen || 'absent' in screen)
+
+const pathsPicked = (screen: Opened | null) =>
+  isRead(screen) && 'day' in screen ? screen.day.picks.flatMap(({ path }) => path ?? []) : []
+
+let asks = 0
+
+async function follow(told: Pages | null): Promise<void> {
+  const open = current()
+  const token = keptToken()
+  if (!open || !token) return
+  await open.opened
+  const mine = ++asks
+  const was = told && seen.visits.get(seen.at)?.id === open.id ? (current()?.was ?? null) : null
+  const said = await (isRead(was) ? theScreenSince(token, open.address, was) : theScreen(token, open.address))
+  if (said === 'refused') return see({ following: false })
+  const { now, marked } = typeof said === 'object' && 'now' in said ? said : { now: said, marked: null }
+  if (isShutStore(now)) {
+    const nothing = { now, was: null, marked: null, told: null, kept: null, lines: [], stale: true }
+    see({ visits: each((visit) => ({ ...visit, ...nothing })) })
+    return mine !== asks && told ? follow(told) : undefined
+  }
+  const isMoved = told !== null && current()?.was !== was
+  if (mine !== asks || current()?.id !== open.id || isMoved) return told ? follow(told) : undefined
+  const left = pathsPicked(current()?.now ?? null).filter((path) => !pathsPicked(now).includes(path))
+  revise(open.id, {
+    now,
+    marked,
+    was: isRead(was) ? was : now,
+    stale: false,
+    told: told && told.filter(({ path }) => !left.includes(path)),
+    kept: inView(),
+  })
+}
+
+const TRIES = 3
+
+async function followFrom(from: number) {
+  const token = keptToken()
+  if (!token) return
+  let heard = from
+  for (let failed = 0; failed < TRIES;) {
+    try {
+      const told = await theChangesSince(token, heard)
+      if (typeof told === 'string') break
+      if (told) {
+        see({ visits: each((visit) => ({ ...visit, stale: true })) })
+        await follow(told.pages)
+        heard = told.at
+      }
+      failed = 0
+    } catch {
+      failed += 1
+    }
+  }
+  see({ following: false })
+}
+
+async function entered(): Promise<Opened> {
+  const refused = await admitted()
+  if (refused) return refused
+  const token = keptToken()
+  if (!token) return shut('no key')
+  const told = await theChanges(token)
+  if (told === 'refused') return shut('ended')
+  if (told === 'missing') see({ following: false })
+  else void followFrom(told.at)
+  return read(location.pathname)
 }
 
 export function open() {
@@ -91,10 +216,23 @@ export function open() {
     if (location.hash) return
     leave()
     const to = state as Place | null
-    show(to?.at ?? 0, () => visit(read(location.pathname).catch(silent), to?.top))
+    show(to?.at ?? 0, () => visit(location.pathname, read(location.pathname).catch(silent), to?.top))
   })
-  const opened = admitted().then((refused) => refused ?? read(location.pathname))
-  show(place?.at ?? 0, () => visit(opened.catch(silent), place?.top))
+  show(place?.at ?? 0, () => visit(location.pathname, entered().catch(silent), place?.top))
+}
+
+export function heardOut({ id, address, told, lines }: Visit) {
+  if (told) revise(id, { told: null, lines: linesOf(told, address === DAY ? null : pathOf(address), lines) })
+}
+
+export const markAsRead = ({ id, now }: Visit) =>
+  revise(id, { marked: null, was: now, lines: [], kept: inView(), told: null })
+
+export function showLine({ id, lines }: Visit, line: Line) {
+  revise(id, { lines: lines.filter((other) => other !== line) })
+  if (!line.mark) return go(addressOf(line.page))
+  line.mark.scrollIntoView({ block: 'center' })
+  line.mark.querySelector('summary')?.focus({ preventScroll: true })
 }
 
 export const visitsSeen = () => seen

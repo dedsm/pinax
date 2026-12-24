@@ -3,26 +3,31 @@ use std::collections::BTreeSet;
 use pinax_links::resolved::{Link, To};
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+use crate::marks::Mark;
 
 const DEEPEST: usize = 16;
 
 const OUTSIDE: [&str; 3] = ["http://", "https://", "mailto:"];
 
-/// A piece of a text, laid out as markdown says. What it holds is text, never markup.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+/// A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
+/// `marked` one a block that changed, and a `fresh` one what of it differs.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "is", rename_all = "lowercase")]
 pub enum Piece {
     Text { text: String },
     Code { text: String },
     Break,
+    Tick { done: bool },
     Rule,
-    Block { text: String },
+    Block { holds: Vec<Piece> },
+    Line { holds: Vec<Piece> },
     Paragraph { holds: Vec<Piece> },
     Heading { level: u8, holds: Vec<Piece> },
     Quote { holds: Vec<Piece> },
     List { start: Option<u64>, holds: Vec<Piece> },
-    Item { done: Option<bool>, holds: Vec<Piece> },
+    Item { holds: Vec<Piece> },
     Table { holds: Vec<Piece> },
     Row { holds: Vec<Piece> },
     Cell { head: bool, holds: Vec<Piece> },
@@ -32,9 +37,11 @@ pub enum Piece {
     Outside { to: String, holds: Vec<Piece> },
     Page { path: String, text: String },
     Nowhere { text: String, why: String },
+    Marked { mark: Mark, holds: Vec<Piece> },
+    Fresh { holds: Vec<Piece> },
 }
 
-fn text(text: impl Into<String>) -> Piece {
+pub(crate) fn text(text: impl Into<String>) -> Piece {
     Piece::Text { text: text.into() }
 }
 
@@ -109,8 +116,36 @@ fn words(piece: &Piece) -> &str {
 
 struct Open<'a> {
     tag: Option<Tag<'a>>,
-    done: Option<bool>,
     holds: Vec<Piece>,
+}
+
+fn is_inline(piece: &Piece) -> bool {
+    use Piece::{Break, Code, Nowhere, Outside, Page, Stress, Strong, Struck, Text, Tick};
+    matches!(
+        piece,
+        Text { .. }
+            | Code { .. }
+            | Break
+            | Tick { .. }
+            | Stress { .. }
+            | Strong { .. }
+            | Struck { .. }
+            | Outside { .. }
+            | Page { .. }
+            | Nowhere { .. }
+    )
+}
+
+fn in_lines(holds: Vec<Piece>) -> Vec<Piece> {
+    let mut lines = Vec::new();
+    for piece in holds {
+        match lines.last_mut() {
+            Some(Piece::Line { holds }) if is_inline(&piece) => holds.push(piece),
+            _ if is_inline(&piece) => lines.push(Piece::Line { holds: vec![piece] }),
+            _ => lines.push(piece),
+        }
+    }
+    lines
 }
 
 struct Builder<'a> {
@@ -148,7 +183,7 @@ impl<'a> Builder<'a> {
         match event {
             Event::Start(tag) => {
                 let tag = (self.open.len() <= DEEPEST).then_some(tag);
-                self.open.push(Open { tag, done: None, holds: Vec::new() });
+                self.open.push(Open { tag, holds: Vec::new() });
             }
             Event::End(_) => self.close(),
             Event::Text(said) | Event::InlineHtml(said) => self.say(&said),
@@ -162,18 +197,13 @@ impl<'a> Builder<'a> {
             Event::SoftBreak => self.add([text(" ")]),
             Event::HardBreak => self.add([Piece::Break]),
             Event::Rule => self.add([Piece::Rule]),
-            Event::TaskListMarker(done) => {
-                let item = self.open.iter_mut().rev().find(|open| open.tag == Some(Tag::Item));
-                if let Some(item) = item {
-                    item.done = Some(done);
-                }
-            }
+            Event::TaskListMarker(done) => self.add([Piece::Tick { done }]),
             Event::FootnoteReference(_) | Event::InlineMath(_) | Event::DisplayMath(_) => {}
         }
     }
 
     fn close(&mut self) {
-        let Some(Open { tag, done, mut holds }) = self.open.pop() else { return };
+        let Some(Open { tag, mut holds }) = self.open.pop() else { return };
         let made = match tag {
             Some(Tag::Paragraph) => Piece::Paragraph { holds },
             Some(Tag::HtmlBlock) => {
@@ -184,10 +214,10 @@ impl<'a> Builder<'a> {
             Some(Tag::BlockQuote(_)) => Piece::Quote { holds },
             Some(Tag::CodeBlock(_)) => {
                 let code: String = holds.iter().map(words).collect();
-                Piece::Block { text: code.strip_suffix('\n').unwrap_or(&code).to_owned() }
+                Piece::Block { holds: vec![text(code.strip_suffix('\n').unwrap_or(&code))] }
             }
             Some(Tag::List(start)) => Piece::List { start, holds },
-            Some(Tag::Item) => Piece::Item { done, holds },
+            Some(Tag::Item) => Piece::Item { holds: in_lines(holds) },
             Some(Tag::Table(_)) => Piece::Table { holds },
             Some(Tag::TableHead | Tag::TableRow) => Piece::Row { holds },
             Some(Tag::TableCell) => Piece::Cell { head: self.within(|tag| *tag == Tag::TableHead), holds },
@@ -225,7 +255,7 @@ impl<'a> Builder<'a> {
 pub fn laid_out(body: &str, links: &[Link]) -> Vec<Piece> {
     let marked = Marked::new(body, links);
     let source = marked.text();
-    let mut builder = Builder { marked: &marked, open: vec![Open { tag: None, done: None, holds: Vec::new() }] };
+    let mut builder = Builder { marked: &marked, open: vec![Open { tag: None, holds: Vec::new() }] };
     let read = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     for event in TextMergeStream::new(Parser::new_ext(&source, read)) {
         builder.read(event);
@@ -262,7 +292,7 @@ mod tests {
             [Piece::Table { holds: vec![row(vec![cell(true, text("x"))]), row(vec![cell(false, page("*A*"))])] }]
         );
         assert_eq!(read("*[[a|_b]]*"), [paragraph(vec![Piece::Stress { holds: vec![page("_b")] }])]);
-        assert_eq!(read("    [[a]]\n"), [Piece::Block { text: "[[a]]".to_owned() }]);
+        assert_eq!(read("    [[a]]\n"), [Piece::Block { holds: vec![text("[[a]]")] }]);
         assert_eq!(read("``[[a]]``"), [paragraph(vec![Piece::Code { text: "[[a]]".to_owned() }])]);
     }
 
@@ -296,6 +326,27 @@ mod tests {
         assert_eq!(
             read("<div>\n[[a]]\n</div>\n"),
             [paragraph(vec![text("<div>"), Piece::Break, page("a"), Piece::Break, text("</div>")])]
+        );
+    }
+
+    #[test]
+    fn an_item_s_words_are_a_line_and_its_box_stands_before_them() {
+        let line = |holds| Piece::Line { holds };
+        let item = |holds| Piece::Item { holds };
+        let list = |holds| Piece::List { start: None, holds };
+        assert_eq!(
+            read("- [x] a *b*\n  - c\n"),
+            [list(vec![item(vec![
+                line(vec![Piece::Tick { done: true }, text("a "), Piece::Stress { holds: vec![text("b")] }]),
+                list(vec![item(vec![line(vec![text("c")])])]),
+            ])])]
+        );
+        assert_eq!(
+            read("- [ ] a\n\n- b\n"),
+            [list(vec![
+                item(vec![paragraph(vec![Piece::Tick { done: false }, text("a")])]),
+                item(vec![paragraph(vec![text("b")])]),
+            ])]
         );
     }
 

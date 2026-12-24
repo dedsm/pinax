@@ -1,15 +1,17 @@
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, laid_out, linked};
+use crate::marks::{Block, Mark, compared, fresh};
 
 /// A markdown file of the store as its screen shows it: `tab` is all the browser keeps of it beside its address, the
 /// app's name when there is none, and a file that is no page has nothing `beside` it.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PageScreen {
     pub title: String,
+    pub retitled: Option<Mark>,
     pub tab: Option<String>,
     pub fields: Vec<FieldShown>,
     pub body: Vec<Piece>,
@@ -17,33 +19,49 @@ pub struct PageScreen {
 }
 
 /// A field of the page's frontmatter.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct FieldShown {
     pub name: String,
     pub value: Vec<Piece>,
+    pub mark: Option<Mark>,
 }
 
 /// What stands beside a page: the pages that link to it, those above it, the nearest first, and its log.
-#[derive(Default, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Beside {
     pub linked: Vec<Linked>,
-    pub above: Vec<Titled>,
-    pub log: Vec<Vec<Piece>>,
+    pub above: Vec<Above>,
+    pub log: Vec<Logged>,
 }
 
 /// A page by its title.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Titled {
     pub path: String,
     pub title: String,
 }
 
+/// A page above this one.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+pub struct Above {
+    pub page: Titled,
+    pub mark: Option<Mark>,
+}
+
+/// A line of the log that names this page.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+pub struct Logged {
+    pub line: Vec<Piece>,
+    pub mark: Option<Mark>,
+}
+
 /// A page that links to this one: the fields that hold the link, then the lines of its body that do.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Linked {
     pub from: Titled,
     pub fields: Vec<String>,
     pub lines: Vec<String>,
+    pub mark: Option<Mark>,
 }
 
 impl Titled {
@@ -56,13 +74,137 @@ impl FieldShown {
     pub fn new(name: String, values: &[String], files: &Files) -> FieldShown {
         let shown = values.iter().map(|value| linked(value, &files.in_field(&name, value)));
         let value = shown.collect::<Vec<_>>().join(&Piece::Text { text: ", ".to_owned() });
-        FieldShown { name, value }
+        FieldShown { name, value, mark: None }
     }
 }
 
-pub fn logged(line: &str, files: &Files) -> Vec<Piece> {
-    let entry = line.strip_prefix("- ").unwrap_or(line);
-    linked(entry, &files.in_text(entry))
+impl Logged {
+    pub fn new(line: &str, files: &Files) -> Logged {
+        let entry = line.strip_prefix("- ").unwrap_or(line);
+        Logged { line: linked(entry, &files.in_text(entry)), mark: None }
+    }
+}
+
+impl Titled {
+    fn link(&self) -> Piece {
+        Piece::Page { path: self.path.clone(), text: self.title.clone() }
+    }
+}
+
+impl Block for FieldShown {
+    fn kin(&self, other: &FieldShown) -> bool {
+        self.name == other.name
+    }
+
+    fn words(&self) -> String {
+        self.name.clone()
+    }
+
+    fn changed(self, was: &FieldShown) -> FieldShown {
+        let mark = Some(Mark::Changed { was: was.value.clone() });
+        FieldShown { value: fresh(&was.value, &self.value), mark, ..self }
+    }
+
+    fn added(self) -> FieldShown {
+        FieldShown { mark: Some(Mark::New), ..self }
+    }
+
+    fn gone(self) -> FieldShown {
+        FieldShown { name: self.name, value: Vec::new(), mark: Some(Mark::Gone { was: self.value }) }
+    }
+}
+
+impl Block for Above {
+    fn kin(&self, other: &Above) -> bool {
+        self.page.path == other.page.path
+    }
+
+    fn words(&self) -> String {
+        self.page.path.clone()
+    }
+
+    fn changed(self, was: &Above) -> Above {
+        Above { mark: Some(Mark::Changed { was: vec![was.page.link()] }), ..self }
+    }
+
+    fn added(self) -> Above {
+        Above { mark: Some(Mark::New), ..self }
+    }
+
+    fn gone(self) -> Above {
+        Above { mark: Some(Mark::Gone { was: vec![self.page.link()] }), ..self }
+    }
+}
+
+impl Block for Logged {
+    fn kin(&self, _: &Logged) -> bool {
+        false
+    }
+
+    fn words(&self) -> String {
+        String::new()
+    }
+
+    fn changed(self, _: &Logged) -> Logged {
+        self
+    }
+
+    fn added(self) -> Logged {
+        Logged { mark: Some(Mark::New), ..self }
+    }
+
+    fn gone(self) -> Logged {
+        Logged { mark: Some(Mark::Gone { was: self.line }), line: Vec::new() }
+    }
+}
+
+impl Linked {
+    fn whole(&self) -> Vec<Piece> {
+        let mut whole = vec![Piece::Paragraph { holds: vec![self.from.link()] }];
+        let said = self.fields.iter().chain(&self.lines);
+        whole.extend(said.map(|said| Piece::Paragraph { holds: vec![Piece::Text { text: said.clone() }] }));
+        whole
+    }
+}
+
+impl Block for Linked {
+    fn kin(&self, other: &Linked) -> bool {
+        self.from.path == other.from.path
+    }
+
+    fn words(&self) -> String {
+        self.from.path.clone()
+    }
+
+    fn changed(self, was: &Linked) -> Linked {
+        Linked { mark: Some(Mark::Changed { was: was.whole() }), ..self }
+    }
+
+    fn added(self) -> Linked {
+        Linked { mark: Some(Mark::New), ..self }
+    }
+
+    fn gone(self) -> Linked {
+        Linked { mark: Some(Mark::Gone { was: self.whole() }), ..self }
+    }
+}
+
+impl PageScreen {
+    pub(crate) fn since(&self, was: &PageScreen) -> PageScreen {
+        let retitled = Mark::Changed { was: vec![Piece::Text { text: was.title.clone() }] };
+        PageScreen {
+            title: self.title.clone(),
+            retitled: (self.title != was.title).then_some(retitled),
+            tab: self.tab.clone(),
+            fields: compared(&was.fields, &self.fields),
+            body: compared(&was.body, &self.body),
+            beside: Beside {
+                linked: compared(&was.beside.linked, &self.beside.linked),
+                above: compared(&was.beside.above, &self.beside.above),
+                log: compared(&was.beside.log, &self.beside.log),
+            },
+        }
+    }
 }
 
 pub fn body(text: &str, title: &str, files: &Files) -> Vec<Piece> {
@@ -99,5 +241,61 @@ mod tests {
         let shown = FieldShown::new("links".to_owned(), &["[[a".to_owned(), "a]]".to_owned()], &files);
         let text = |text: &str| Piece::Text { text: text.to_owned() };
         assert_eq!(shown.value, [text("[[a"), text(", "), text("a]]")]);
+    }
+
+    #[test]
+    fn what_stands_around_a_body_is_marked_by_its_name() {
+        let text = |text: &str| vec![Piece::Text { text: text.to_owned() }];
+        let field = |name: &str, value: &str| FieldShown { name: name.to_owned(), value: text(value), mark: None };
+        let titled = |path: &str, title: &str| Titled { path: path.to_owned(), title: title.to_owned() };
+        let above = |path: &str, title: &str| Above { page: titled(path, title), mark: None };
+        let linked = |path: &str, line: &str| Linked {
+            from: titled(path, "L"),
+            fields: Vec::new(),
+            lines: vec![line.to_owned()],
+            mark: None,
+        };
+        let logged = |line: &str| Logged { line: text(line), mark: None };
+        let was = PageScreen {
+            title: "A".to_owned(),
+            retitled: None,
+            tab: None,
+            fields: vec![field("next", "a"), field("due", "b")],
+            body: Vec::new(),
+            beside: Beside {
+                linked: vec![linked("l", "x"), linked("m", "y")],
+                above: vec![above("p", "P")],
+                log: vec![logged("one")],
+            },
+        };
+        let now = PageScreen {
+            title: "B".to_owned(),
+            fields: vec![field("due", "c"), field("tags", "d")],
+            beside: Beside {
+                linked: vec![linked("l", "z"), linked("n", "y")],
+                above: vec![above("p", "Q")],
+                log: vec![logged("two"), logged("one")],
+            },
+            ..was.clone()
+        };
+        assert_eq!(was.since(&was), was);
+        let marked = now.since(&was);
+        let changed = |was: &str| Some(Mark::Changed { was: text(was) });
+        assert_eq!(marked.retitled, changed("A"));
+        let fields: Vec<_> = marked.fields.iter().map(|field| (field.name.as_str(), field.mark.clone())).collect();
+        assert_eq!(
+            fields,
+            [("next", Some(Mark::Gone { was: text("a") })), ("due", changed("b")), ("tags", Some(Mark::New))]
+        );
+        let how = |mark: &Option<Mark>| match mark {
+            None => "same",
+            Some(Mark::New) => "new",
+            Some(Mark::Changed { .. }) => "changed",
+            Some(Mark::Gone { .. }) => "gone",
+        };
+        let linked: Vec<_> = marked.beside.linked.iter().map(|at| (at.from.path.as_str(), how(&at.mark))).collect();
+        assert_eq!(linked, [("l", "changed"), ("m", "gone"), ("n", "new")]);
+        assert_eq!(how(&marked.beside.above[0].mark), "changed");
+        assert_eq!(marked.beside.log.iter().map(|line| how(&line.mark)).collect::<Vec<_>>(), ["new", "same"]);
     }
 }

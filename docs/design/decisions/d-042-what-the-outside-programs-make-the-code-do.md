@@ -16,6 +16,15 @@ line is undone. A reader who finds the line still needs the reason, and some hav
 The reasons are kept here, by program. A line whose reason is not plain from its name and its tests cites this record.
 A new quirk goes here in the change that meets it.
 
+### The system's file events and the browser: how a change is followed
+
+- The watcher tells of a file opened or read as of one written. Pinax reads the store to answer, so events of access are
+  left out, or each reading would start the next.
+- A program that writes a file in place empties it first, and one that saves many takes a while. A change is told once
+  nothing was touched for 40 ms, or after half a second of touches without a pause.
+- Firefox gives up on a request not answered in five minutes. One held for a change is answered after a minute with
+  nothing, and asked again.
+
 ### git: how it is asked
 
 - A read that could refresh the index passes `--no-optional-locks`, and the working tree is read with the plumbing

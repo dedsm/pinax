@@ -23,12 +23,13 @@ The declaration gains each context, port and read in the story that first needs 
   has, which Pages declares, with their values; Meetings gives the name of a page that may leave the store, its neutral
   id. The composition root hands them to Web, which reads Links' public surface to ask it for a text's links and never
   looks for one itself;
-- the live changes' story: Web's port StoreChanges, which the file system adapter implements, so it reads Web's ports;
+- the live changes' story: Web's port StoreChanges, which the file system adapter implements, so it reads Web's ports; and
+  Web reads the kernel's sequence matcher (`difflib`), to find what differs between two readings of a screen;
 - the sessions' story: Web's port Sessions, and **hc adapter** (reads Web's ports and the process toolkit), which
   implements it. The page a session was started from is one of the store lines `pinax where --hook` prints: Attention
   words it, and the composition root reads `PINAX_PAGE` and hands it over, so it shows whatever `contexts.workspaces` says.
 
-1. **Web** is a pure context: which request is which view, who may ask, which open screen a change concerns, which
+1. **Web** is a pure context: which request is which view, who may ask, what changed and how a screen differs from what it showed, which
    sessions are the app's. It holds the ports for what it asks of the outside.
 2. **The web server adapter** holds the socket and the random source: axum, and the asynchronous runtime it needs, live
    there alone. **The hc adapter** starts and streams sessions. The file system adapter watches the store.
@@ -65,7 +66,20 @@ The declaration gains each context, port and read in the story that first needs 
 12. Whether an address names a page is told only to a request with the token: a page's address itself
     answers the app, whatever it names.
 
+13. An open screen hears of a change by a request the server holds until there is one, answered with the changed pages'
+    paths. The app then sends the screen as it showed it and is answered with the screen now and the same one marked, so
+    Web alone compares, and the server keeps no screen. A change is one of bytes: Web compares digests of the store's
+    files, so an event that changed nothing is not told.
+
 ## Rejected
+
+- **A stream of events** (`EventSource`, a WebSocket) for the changes. Neither can send the token as a header,
+  and a held request says as much with nothing left open to parse or to resume.
+- **The app comparing two screens itself.** It would need a second matcher and its own rule of what a block and a
+  sentence are, which the browser's side does not compute.
+- **The server keeping what each open screen showed.** It would hold decrypted text for tabs it cannot know are closed.
+- **notify's debouncer** for the wait until a burst of writes ends. It passes on the reads its watcher hears, Pinax's own
+  among them, so each reading would ask for the next.
 
 - **Carbon.** As complete, with a side panel and a date picker Primer lacks. Its help for agents is a hosted service that asks
   for an account, and it has no lint of its components that we found.
@@ -77,8 +91,8 @@ The declaration gains each context, port and read in the story that first needs 
 - **react-markdown** for a page's body. It reads markdown as well, for a tree of packages more in the browser's side,
   and would still need the wikilinks' marks.
 - **A router (React Router, TanStack Router, Wouter).** Each takes a screen it leaves off the page and restores at most the
-  scroll. Back must find the day as it was left, its groups open and the keyboard where it stood, with nothing read
-  again, so each screen left stays mounted in React's own `Activity`; what a router would add is a table of two addresses.
+  scroll. Back must find the day as it was left, its groups open and the keyboard where it stood, with nothing
+  read again unless the store changed, so each screen left stays mounted in React's own `Activity`; what a router would add is a table of two addresses.
   The history is reached in one file, `web/src/opening.ts`. A third kind of address, or one with parameters, is when to
   look again.
 - **The server runs `pinax` and parses its output.** One source of behaviour, at a process a click and a second parser of

@@ -21,6 +21,7 @@ enum Reach {
 
 const GRANTS: &[(&str, &[Reach])] = &[
     ("file system", &[Reach::FileSystem]),
+    ("file system events", &[Reach::FileSystem]),
     ("temp dirs", &[Reach::FileSystem]),
     ("flock", &[Reach::FileSystem]),
     ("processes", &[Reach::Processes]),
@@ -208,6 +209,13 @@ const THIRD_PARTY: &[ThirdParty] = &[
         reason: CLOCK_REASON,
         methods: &["time::OffsetDateTime::now_local", "time::OffsetDateTime::now_utc"],
         types: &[],
+    },
+    ThirdParty {
+        reach: Reach::FileSystem,
+        krate: "notify",
+        reason: "the store is watched through the StoreChanges port, implemented by the fs adapter",
+        methods: &["notify::recommended_watcher", "notify::Watcher::new"],
+        types: &["notify::PollWatcher"],
     },
     ThirdParty {
         reach: Reach::Random,

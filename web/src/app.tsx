@@ -1,17 +1,20 @@
 import { Activity, Suspense, use, useLayoutEffect, useSyncExternalStore } from 'react'
-import { type Opened, type Visit, onVisits, visitsSeen } from './opening'
+import type { Answers } from './generated'
+import { type Opened, type Visit, heardOut, onVisits, visitsSeen } from './opening'
+import { stayInPlace } from './place'
 import { ClosedScreen } from './screens/closed'
 import { DayScreen } from './screens/day'
+import { News } from './screens/news'
 import { PageScreen } from './screens/page'
 import { ShutScreen } from './screens/shut'
 import { Spinner } from './ui'
 
 const APP = 'Pinax'
 
-function screenOf(opened: Opened) {
+function screenOf(opened: Opened, marked: Answers['followed']['marked']) {
   if (opened === 'missing') return <ClosedScreen title="Nothing here" says="No page of the store is at this address." />
-  if ('day' in opened) return <DayScreen {...opened.day} />
-  if ('page' in opened) return <PageScreen {...opened.page} />
+  if ('day' in opened) return <DayScreen words={opened.day} marked={marked && 'day' in marked ? marked.day : []} />
+  if ('page' in opened) return <PageScreen {...(marked && 'page' in marked ? marked.page : opened.page)} />
   if ('locked' in opened) return <ClosedScreen title="Locked store" says={opened.locked} />
   if ('absent' in opened) return <ClosedScreen title="No store" says={opened.absent} />
   if ('unreadable' in opened) return <ClosedScreen title="Cannot be read" says={opened.unreadable} />
@@ -20,22 +23,36 @@ function screenOf(opened: Opened) {
 
 const tabOf = (opened: Opened) => (typeof opened === 'object' && 'page' in opened && opened.page.tab) || APP
 
-function Shown({ visit }: { visit: Visit }) {
-  const opened = use(visit.opened)
+function Shown({ visit, following }: { visit: Visit; following: boolean }) {
+  const opened = visit.now ?? use(visit.opened)
+  const { id, top, focused, kept, told } = visit
+  useLayoutEffect(() => {
+    scrollTo(0, top)
+    focused?.focus({ preventScroll: true })
+  }, [id, top, focused])
   useLayoutEffect(() => {
     document.title = tabOf(opened)
-    scrollTo(0, visit.top)
-    visit.focused?.focus({ preventScroll: true })
-  }, [opened, visit])
-  return screenOf(opened)
+  }, [opened])
+  useLayoutEffect(() => {
+    if (kept) stayInPlace(kept)
+  }, [kept])
+  useLayoutEffect(() => {
+    if (told) heardOut(visit)
+  }, [told, visit])
+  return (
+    <>
+      {screenOf(opened, visit.marked)}
+      <News visit={visit} following={following} />
+    </>
+  )
 }
 
 export function App() {
-  const { visits, at } = useSyncExternalStore(onVisits, visitsSeen)
+  const { visits, at, following } = useSyncExternalStore(onVisits, visitsSeen)
   return [...visits].map(([place, visit]) => (
     <Activity key={visit.id} mode={place === at ? 'visible' : 'hidden'}>
       <Suspense fallback={<Spinner />}>
-        <Shown visit={visit} />
+        <Shown visit={visit} following={following} />
       </Suspense>
     </Activity>
   ))

@@ -11,11 +11,20 @@ pub struct Request {
     pub host: Option<String>,
     pub origin: Option<String>,
     pub authorization: Option<String>,
+    pub body: Vec<u8>,
+}
+
+pub trait App {
+    fn takes_a_body(&self, head: &Request) -> bool;
+    fn answer(&mut self, request: &Request) -> Option<Answer>;
+    fn changed(&mut self);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     Ok,
+    Nothing,
+    Unreadable,
     Refused,
     NotFound,
     WrongMethod,
@@ -25,6 +34,8 @@ impl Status {
     pub fn code(self) -> u16 {
         match self {
             Status::Ok => 200,
+            Status::Nothing => 204,
+            Status::Unreadable => 400,
             Status::Refused => 403,
             Status::NotFound => 404,
             Status::WrongMethod => 405,
@@ -67,9 +78,14 @@ impl Answer {
         Answer { status: Status::Ok, kind: "application/json".into(), body }
     }
 
+    pub fn nothing_yet() -> Answer {
+        Answer::no(Status::Nothing)
+    }
+
     pub(crate) fn no(status: Status) -> Answer {
         let said: &'static [u8] = match status {
-            Status::Ok => b"",
+            Status::Ok | Status::Nothing => b"",
+            Status::Unreadable => b"not understood\n",
             Status::Refused => b"refused\n",
             Status::NotFound => b"nothing here\n",
             Status::WrongMethod => b"not asked that way\n",
