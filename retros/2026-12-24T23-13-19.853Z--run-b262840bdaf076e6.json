@@ -1,0 +1,24 @@
+{
+  "landed": 112,
+  "crossed": [
+    "M medium minutes",
+    "S medium dollars",
+    "S medium minutes",
+    "M high dollars",
+    "M high minutes",
+    "S high dollars",
+    "S high minutes"
+  ],
+  "proposals": [
+    "P79",
+    "P80",
+    "P81",
+    "P82"
+  ],
+  "test_speed": {
+    "proposal": "P79"
+  },
+  "cleaned": true,
+  "at": "2026-12-24T23:13:19.853Z",
+  "run": "run-b262840bdaf076e6"
+}
