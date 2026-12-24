@@ -165,6 +165,7 @@ pinax evidence [<person>] "<text>" # prepend a dated line to an evidence page (p
 pinax perf <review> [--write] | --new [<person>]      # assemble a review's evidence / create it
 pinax config [--page P | --check]  # every setting and where it came from
 pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, over a limit
+pinax task add|list|set|done       # your tasks (also start, stop, reopen)
 pinax web [--port N]               # the day and every page in the user's browser, an agent session beside one; serves until interrupted
 pinax review [--since DAYS] [--stale DAYS] [--log N] [--json]   # READ-ONLY briefing
 pinax q [--status S | --kind K | --tag T | --attention A | --overdue | --due-before D

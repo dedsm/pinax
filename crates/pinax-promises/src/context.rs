@@ -26,7 +26,7 @@ pub struct PageLink {
     pub sensitive: bool,
 }
 
-fn title(path: &RelPath, page: &Page) -> String {
+pub(crate) fn title(path: &RelPath, page: &Page) -> String {
     let title = page.get("title").filter(|v| !v.is_falsy()).map(Value::to_python_str);
     title.unwrap_or_else(|| stem(path.as_str()).to_owned())
 }

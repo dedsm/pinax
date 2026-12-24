@@ -10,7 +10,7 @@ use pinax_pages::frontmatter::{parse, serialize};
 use pinax_pages::page::{Page, Value, stem};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
-use pinax_promises::people::{People, Tags};
+use pinax_promises::people::{People, Tags, carries, own_tag, tag_of};
 use pinax_promises::task::{Task, TaskRead};
 use regex::{NoExpand, Regex};
 
@@ -92,7 +92,7 @@ impl<'a> World<'a> {
 
     fn series_tasks(&self, series: &SeriesState<'a>) -> Vec<&'a Task> {
         let tags = task_tags(series);
-        self.tasks.tasks().iter().filter(|t| t.tags.iter().any(|x| tags.contains(x))).collect()
+        self.tasks.tasks().iter().filter(|t| tags.iter().any(|tag| carries(&t.tags, tag))).collect()
     }
 
     pub fn promises(&self, series: &SeriesState<'a>) -> Promises<'a> {
@@ -154,12 +154,9 @@ fn sorted(mut tasks: Vec<&Task>) -> Vec<&Task> {
 }
 
 fn task_tags(series: &SeriesState<'_>) -> Vec<String> {
-    let tag = |page: &Page| page.text("dstask_tag").filter(|t| !t.is_empty()).map(str::to_owned);
-    match tag(series.page) {
+    match own_tag(series.page) {
         Some(own) => vec![own],
-        None => {
-            series.people.iter().map(|(p, page)| tag(page).unwrap_or_else(|| stem(p.as_str()).to_owned())).collect()
-        }
+        None => series.people.iter().map(|(p, page)| tag_of(p.as_str(), page)).collect(),
     }
 }
 
@@ -288,10 +285,7 @@ pub(crate) fn with_body(page: &Page, body: &str) -> String {
 }
 
 fn named_date(given: &str, today: Date) -> Result<Date, Refusal> {
-    if given == "today" {
-        return Ok(today);
-    }
-    given.parse().map_err(|_| bad(format!("--date '{given}' is not YYYY-MM-DD (or 'today')")))
+    Date::given(given, today).map_err(|_| bad(format!("--date '{given}' is not YYYY-MM-DD (or 'today')")))
 }
 
 pub fn plan(world: &World<'_>, series: &Node, date: Option<&str>, topic: Option<&str>) -> Result<Meet, Refusal> {

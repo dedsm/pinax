@@ -9,8 +9,8 @@ use pinax_pages::schema::ShapeTag;
 
 use crate::task::Task;
 
-const OWED_TAG: &str = "tasks.owed_tag";
-const WAITING_TAG: &str = "tasks.waiting_tag";
+pub(crate) const OWED_TAG: &str = "tasks.owed_tag";
+pub(crate) const WAITING_TAG: &str = "tasks.waiting_tag";
 const OWED_ALERT: &str = "tasks.owed_alert_days";
 
 fn truthy(page: &Page, key: &str) -> Option<String> {
@@ -26,11 +26,24 @@ pub struct Tags {
 impl Tags {
     pub fn of(config: &Resolved) -> Tags {
         let text = |key| config.value(key).as_str().unwrap_or_default().to_owned();
-        Tags { owed: text(OWED_TAG), waiting: text(WAITING_TAG) }
+        Tags { owed: text(OWED_TAG).to_lowercase(), waiting: text(WAITING_TAG).to_lowercase() }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn named(owed: &str, waiting: &str) -> Tags {
+        Tags { owed: owed.to_owned(), waiting: waiting.to_owned() }
     }
 
     fn carries(tag: &str, task: &Task) -> bool {
-        !tag.is_empty() && task.tags.iter().any(|t| t == tag)
+        !tag.is_empty() && carries(&task.tags, tag)
+    }
+
+    pub fn owed_tag(&self) -> Option<&str> {
+        Some(self.owed.as_str()).filter(|t| !t.is_empty())
+    }
+
+    pub fn waiting_tag(&self) -> Option<&str> {
+        Some(self.waiting.as_str()).filter(|t| !t.is_empty())
     }
 
     pub fn any(&self) -> bool {
@@ -44,6 +57,18 @@ impl Tags {
     pub fn waiting(&self, task: &Task) -> bool {
         Tags::carries(&self.waiting, task)
     }
+}
+
+pub fn carries(tags: &[String], tag: &str) -> bool {
+    tags.iter().any(|t| t.to_lowercase() == tag.to_lowercase())
+}
+
+pub fn own_tag(page: &Page) -> Option<String> {
+    truthy(page, "dstask_tag").map(|tag| tag.to_lowercase())
+}
+
+pub fn tag_of(path: &str, page: &Page) -> String {
+    own_tag(page).unwrap_or_else(|| stem(path).to_lowercase())
 }
 
 pub fn persons(pages: &[Node]) -> BTreeMap<&str, &Node> {
@@ -62,7 +87,7 @@ impl<'a> People<'a> {
         let mut tags: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for node in pages {
             let slug = stem(node.0.as_str());
-            let tag = || truthy(&node.1, "dstask_tag").unwrap_or_else(|| slug.to_owned());
+            let tag = || tag_of(node.0.as_str(), &node.1);
             if ShapeTag::Person.on(&node.1) {
                 tags.entry(tag()).or_default().push(slug.to_owned());
             } else if ShapeTag::Series.on(&node.1) {
@@ -79,8 +104,17 @@ impl<'a> People<'a> {
     }
 
     pub fn of_task(&self, task: &Task) -> Vec<String> {
-        let found: BTreeSet<&String> = task.tags.iter().filter_map(|t| self.tags.get(t)).flatten().collect();
+        let found: BTreeSet<&String> =
+            task.tags.iter().filter_map(|t| self.tags.get(&t.to_lowercase())).flatten().collect();
         found.into_iter().cloned().collect()
+    }
+
+    pub fn tags_with_someone<'t>(&self, task: &'t Task) -> impl Iterator<Item = &'t String> {
+        task.tags.iter().filter(|t| self.tags.get(&t.to_lowercase()).is_some_and(|who| !who.is_empty()))
+    }
+
+    pub fn page(&self, slug: &str) -> Option<&'a Node> {
+        self.persons.get(slug).copied()
     }
 
     pub fn owed_alert(&self, people: &[String], age: Option<i64>) -> Option<i64> {

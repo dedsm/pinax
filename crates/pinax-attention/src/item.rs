@@ -177,7 +177,7 @@ impl Item {
             path: None,
             title: task.summary.clone(),
             kind: None,
-            status: Some(task.status.clone()),
+            status: Some(task.status.to_string()),
             attention: None,
             next: None,
             people,

@@ -227,9 +227,11 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         Box::new(|| repo.forget()),
     );
     let gpg = GpgCli::new(Tool::find("gpg", GPG_VAR, env.gpg_var.as_deref(), BAKED_GPG));
+    let git_local_vars = || repo.local_vars();
     let dstask = Dstask::new(
         Tool::find("dstask", DSTASK_VAR, env.dstask_var.as_deref(), BAKED_DSTASK),
         env.dstask_repo.clone().or_else(|| env.home.as_ref().map(|home| home.join(DSTASK_REPO))),
+        &git_local_vars,
     );
     let hc = Tool::find("hc", HC_VAR, env.hc_var.as_deref(), None);
     let sessions: Arc<dyn Sessions> = Arc::new(Hc::new(hc, env.path_var.clone(), env.cwd.clone()));

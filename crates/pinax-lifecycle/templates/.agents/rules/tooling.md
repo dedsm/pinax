@@ -22,8 +22,8 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
 - **`review` writes nothing.** It is the generated half of a "now" page — the goals rollup
   (children, milestones, orphaned/stalled), focus, work grouped by `attention`, blocked, overdue,
   what's gone quiet, oversized pages, recent log, open dstask, pending inbox. Start any session
-  on this store with it. Because it produces that picture on demand and always current, there is
-  no reason left to hand-maintain a copy of it anywhere.
+  on this store with it. Never hand-maintain a copy of that
+  picture: this one is always current.
 - **`capture` is the zero-friction path in.** One line from any terminal, no session, no schema —
   which matters because second brains die at capture, not at retrieval. Substantial material
   (`- --title <slug>`) lands as its own immutable `raw/` file instead of an inbox capture.

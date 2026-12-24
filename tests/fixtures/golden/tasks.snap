@@ -1,0 +1,120 @@
+---
+source: tests/tests/task.rs
+expression: actual
+---
+{
+  "schema": "pinax.tasks/1",
+  "date": "2026-12-09",
+  "generated_at": "<generated_at>",
+  "store": {
+    "path": "<store>",
+    "version": 23,
+    "cli_version": 23,
+    "state": "unlocked",
+    "interrupted": false,
+    "remedy": null
+  },
+  "tasks": [
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "text": "first",
+      "state": "started",
+      "owed": [
+        {
+          "path": "resources/pat-doe.md",
+          "stem": "pat-doe",
+          "title": "Pat Doe",
+          "sensitive": false
+        }
+      ],
+      "waiting": [],
+      "with": [
+        {
+          "path": "resources/pat-doe.md",
+          "stem": "pat-doe",
+          "title": "Pat Doe",
+          "sensitive": false
+        }
+      ],
+      "page": {
+        "path": "projects/atlas.md",
+        "stem": "atlas",
+        "title": "Atlas",
+        "sensitive": false
+      },
+      "tags": [
+        "owed",
+        "pat-doe",
+        "q1"
+      ],
+      "due": "2026-12-20",
+      "created": "2026-12-01",
+      "age_days": 8
+    },
+    {
+      "id": "bbbbbbbb-0000-4000-8000-000000000002",
+      "text": "second",
+      "state": "open",
+      "owed": [],
+      "waiting": [],
+      "with": [],
+      "page": null,
+      "tags": [],
+      "due": null,
+      "created": "2026-12-02",
+      "age_days": 7
+    },
+    {
+      "id": "cccccccc-0000-4000-8000-000000000003",
+      "text": "third",
+      "state": "stopped",
+      "owed": [],
+      "waiting": [
+        {
+          "path": "resources/sam-roe.md",
+          "stem": "sam-roe",
+          "title": "Sam Roe",
+          "sensitive": false
+        }
+      ],
+      "with": [
+        {
+          "path": "resources/sam-roe.md",
+          "stem": "sam-roe",
+          "title": "Sam Roe",
+          "sensitive": false
+        }
+      ],
+      "page": null,
+      "tags": [
+        "sr",
+        "waiting"
+      ],
+      "due": null,
+      "created": "2026-12-03",
+      "age_days": 6
+    },
+    {
+      "id": "dddddddd-0000-4000-8000-000000000004",
+      "text": "fourth",
+      "state": "open",
+      "owed": [],
+      "waiting": [],
+      "with": [
+        {
+          "path": "resources/pat-doe.md",
+          "stem": "pat-doe",
+          "title": "Pat Doe",
+          "sensitive": false
+        }
+      ],
+      "page": null,
+      "tags": [
+        "pat-doe"
+      ],
+      "due": null,
+      "created": "2026-12-03",
+      "age_days": 6
+    }
+  ]
+}

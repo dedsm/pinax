@@ -1,6 +1,7 @@
 use std::fmt;
 
 use pinax_kernel::date::Date;
+use strum::IntoEnumIterator;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TaskId {
@@ -39,7 +40,7 @@ impl fmt::Display for TaskId {
 pub struct Task {
     pub uuid: String,
     pub id: TaskId,
-    pub status: String,
+    pub status: Status,
     pub tags: Vec<String>,
     pub project: String,
     pub summary: String,
@@ -49,15 +50,68 @@ pub struct Task {
     pub resolved: Option<Date>,
 }
 
-pub const OPEN: [&str; 3] = ["pending", "active", "paused"];
+const PREFIX: &str = "task:";
+
+#[derive(Clone, Debug, PartialEq, Eq, strum::Display, strum::EnumIter)]
+#[strum(serialize_all = "lowercase")]
+pub enum Status {
+    Pending,
+    Active,
+    Paused,
+    Resolved,
+    #[strum(to_string = "{0}")]
+    Other(String),
+}
+
+impl<S: Into<String>> From<S> for Status {
+    fn from(said: S) -> Status {
+        let said = said.into();
+        Status::iter()
+            .find(|known| !matches!(known, Status::Other(_)) && known.to_string() == said)
+            .unwrap_or(Status::Other(said))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "lowercase")]
+pub enum Progress {
+    Open,
+    Started,
+    Stopped,
+}
+
+pub fn reference(uuid: &str) -> String {
+    format!("{PREFIX}{}", uuid.get(..8).unwrap_or(uuid))
+}
+
+pub fn unreferenced(given: &str) -> &str {
+    given.strip_prefix(PREFIX).unwrap_or(given)
+}
 
 impl Task {
     pub fn age(&self, today: Date) -> Option<i64> {
         self.created.map(|c| today.days_since(c))
     }
 
+    pub fn reference(&self) -> String {
+        reference(&self.uuid)
+    }
+
+    pub fn progress(&self) -> Option<Progress> {
+        match self.status {
+            Status::Pending => Some(Progress::Open),
+            Status::Active => Some(Progress::Started),
+            Status::Paused => Some(Progress::Stopped),
+            Status::Resolved | Status::Other(_) => None,
+        }
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.status == Status::Resolved
+    }
+
     pub fn is_open(&self) -> bool {
-        OPEN.contains(&self.status.as_str())
+        self.progress().is_some()
     }
 }
 

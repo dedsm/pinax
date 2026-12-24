@@ -2999,5 +2999,209 @@ expression: actual
     ],
     "title": "pinax.series/2",
     "type": "object"
+  },
+  "pinax.tasks/1": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TaskEntry": {
+        "description": "A task as pinax.tasks/1 lists it.",
+        "properties": {
+          "age_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The task's whole permanent id.",
+            "type": "string"
+          },
+          "owed": {
+            "description": "The people it is with, when it carries the owed tag.",
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "open",
+              "started",
+              "stopped"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "waiting": {
+            "description": "The people it is with, when it carries the waiting tag.",
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          },
+          "with": {
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "state",
+          "owed",
+          "waiting",
+          "with",
+          "tags",
+          "age_days",
+          "created",
+          "due",
+          "page"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.tasks/1: the open tasks, oldest first. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "schema": {
+        "enum": [
+          "pinax.tasks/1"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "tasks": {
+        "items": {
+          "$ref": "#/$defs/TaskEntry"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "tasks"
+    ],
+    "title": "pinax.tasks/1",
+    "type": "object"
   }
 }

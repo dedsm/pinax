@@ -1,26 +1,30 @@
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::{Source, Tool};
-use pinax_promises::ports::{Answer, Tasks};
-use pinax_promises::task::{Task, TaskId};
+use pinax_promises::ports::{Answer, Change, ChangeError, Modification, NewTask, ProjectEdit, Reopening, Tasks};
+use pinax_promises::task::{Status, Task, TaskId, reference};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-#[derive(Clone, Debug)]
-pub struct Dstask {
+type LocalVars<'a> = &'a dyn Fn() -> Vec<OsString>;
+
+#[derive(Clone)]
+pub struct Dstask<'a> {
     tool: Tool,
     repo: Option<PathBuf>,
+    git_local_vars: LocalVars<'a>,
 }
 
-impl Dstask {
-    pub fn new(tool: Tool, repo: Option<PathBuf>) -> Dstask {
-        Dstask { tool, repo }
+impl<'a> Dstask<'a> {
+    pub fn new(tool: Tool, repo: Option<PathBuf>, git_local_vars: LocalVars<'a>) -> Dstask<'a> {
+        Dstask { tool, repo, git_local_vars }
     }
 }
 
-impl Tasks for Dstask {
+impl Tasks for Dstask<'_> {
     fn show_open(&self, timeout_seconds: u64) -> Answer {
         self.show("show-open", timeout_seconds)
     }
@@ -28,21 +32,265 @@ impl Tasks for Dstask {
     fn show_resolved(&self, timeout_seconds: u64) -> Answer {
         self.show("show-resolved", timeout_seconds)
     }
-}
 
-impl Dstask {
-    fn show(&self, verb: &str, timeout_seconds: u64) -> Answer {
-        if self.tool.source() != Source::Variable {
-            match &self.repo {
-                None => return Answer::Absent("no dstask repository: no home directory".into()),
-                Some(repo) if !repo.is_dir() => {
-                    return Answer::Absent(format!("no dstask repository at {}", repo.display()));
+    fn add(&self, task: &NewTask, timeout_seconds: u64) -> Result<(), String> {
+        let mut args = vec!["add".to_owned()];
+        args.extend(task.tags.iter().map(|tag| format!("+{tag}")));
+        args.extend(task.project.iter().map(|project| format!("project:{project}")));
+        args.extend(task.due.map(|due| format!("due:{due}")));
+        args.extend(["--".to_owned(), guard(&task.text)]);
+        self.ran(&args, &[], timeout_seconds).map(drop)
+    }
+
+    fn change(&self, uuid: &str, change: &Change, timeout_seconds: u64) -> Result<(), ChangeError> {
+        for _ in 0..ATTEMPTS {
+            let before = self.snapshot(timeout_seconds)?;
+            let target = before.iter().find(|t| t.uuid == uuid).ok_or_else(|| gone(uuid))?;
+            if change.reached(target) {
+                return Ok(());
+            }
+            if target.is_done() {
+                return Err(ChangeError::Finished);
+            }
+            let number = target.id.number().ok_or_else(|| gone(uuid))?;
+            let head =
+                self.commit(&[], &[], timeout_seconds).map_err(ChangeError::Failed)?.ok_or_else(|| gone(uuid))?;
+            let ran = self.run(number, change, timeout_seconds);
+            let after = self.snapshot(timeout_seconds)?;
+            let mut strayed = false;
+            for other in after.iter().filter(|t| t.uuid != uuid && change.reached(t)) {
+                if !differs(before.iter().find(|b| b.uuid == other.uuid), other) {
+                    continue;
                 }
-                Some(_) => {}
+                let lost = |why| ChangeError::Strayed { other: other.uuid.clone(), why };
+                let ours = self.ours(&head, change, number, other, timeout_seconds).map_err(lost)?;
+                for commit in ours {
+                    strayed = true;
+                    self.undo(&commit, &other.uuid, "Put back", timeout_seconds).map_err(lost)?;
+                }
+            }
+            let now = after.iter().find(|t| t.uuid == uuid);
+            if strayed {
+                continue;
+            }
+            if now.is_some_and(|now| change.reached(now)) {
+                return Ok(());
+            }
+            if let Err(why) = ran
+                && now.is_some_and(|now| now.id == target.id)
+            {
+                return Err(ChangeError::Failed(why));
             }
         }
-        let outcome =
-            Command::new(self.tool.program()).args([verb, "--"]).timeout(Duration::from_secs(timeout_seconds)).run();
+        Err(ChangeError::Failed("the tasks kept changing: run it again".to_owned()))
+    }
+
+    // D-042
+    fn reopen(&self, uuid: &str, timeout_seconds: u64) -> Result<Reopening, String> {
+        let file = |status: Status| format!("{status}/{uuid}.yml");
+        let finished = file(Status::Resolved);
+        let open: Vec<String> = [Status::Pending, Status::Active, Status::Paused].map(file).into();
+        let open: Vec<&str> = open.iter().map(String::as_str).collect();
+        let added = self.commit(&["--diff-filter=A"], &[&finished], timeout_seconds)?;
+        let Some(commit) = added.clone() else { return Ok(Reopening::NeverOpen) };
+        if added != self.commit(&["--diff-filter=D"], &open, timeout_seconds)? {
+            return Ok(Reopening::NeverOpen);
+        }
+        let files = format!(":(glob)*/{uuid}.yml");
+        if added != self.commit(&[], &[&files], timeout_seconds)? || self.edited(&files, timeout_seconds)? {
+            return Ok(Reopening::ChangedSince);
+        }
+        self.undo(&commit, uuid, "Reopened", timeout_seconds).map(|()| Reopening::Reopened)
+    }
+}
+
+const ATTEMPTS: u8 = 3;
+
+fn gone(uuid: &str) -> ChangeError {
+    ChangeError::Failed(format!("{} is no longer among the tasks as it was", reference(uuid)))
+}
+
+fn differs(before: Option<&Task>, after: &Task) -> bool {
+    before.is_none_or(|b| {
+        (&b.status, &b.tags, &b.project, b.due) != (&after.status, &after.tags, &after.project, after.due)
+    })
+}
+
+fn said(change: &Change) -> &'static str {
+    match change {
+        Change::Done => "Resolved",
+        Change::Start => "Started",
+        Change::Stop => "Stopped",
+        Change::Modify(_) => "Modified",
+        Change::ClearDue => "Edited",
+    }
+}
+
+// D-042
+fn needs_guard(text: &str) -> bool {
+    let text = text.trim_start_matches(' ');
+    let lower = text.to_lowercase();
+    let signed = text.len() > 1 && (text.starts_with('+') || text.starts_with('-'));
+    let named = ["project:", "due:", "due.", "template:"].iter().any(|p| lower.starts_with(p));
+    signed || named || matches!(text, "--" | "/" | "P0" | "P1" | "P2" | "P3")
+}
+
+fn guard(text: &str) -> String {
+    if needs_guard(text) { format!(" {text}") } else { text.to_owned() }
+}
+
+fn unguard(summary: &str) -> String {
+    summary.strip_prefix(' ').filter(|rest| needs_guard(rest)).unwrap_or(summary).to_owned()
+}
+
+fn modify_args(wanted: &Modification) -> Vec<String> {
+    let mut args = vec!["modify".to_owned()];
+    args.extend(wanted.tags.iter().map(|tag| format!("+{tag}")));
+    args.extend(wanted.untags.iter().map(|tag| format!("-{tag}")));
+    args.extend(wanted.project.iter().map(|project| match project {
+        ProjectEdit::Set(name) => format!("project:{name}"),
+        ProjectEdit::Leave(name) => format!("-project:{name}"),
+    }));
+    args.extend(wanted.due.map(|date| format!("due:{date}")));
+    args
+}
+
+// D-042
+fn cleared_due() -> Result<tempfile::NamedTempFile, String> {
+    let file = tempfile::NamedTempFile::new().and_then(|file| {
+        std::fs::write(file.path(), "due:\n")?;
+        Ok(file)
+    });
+    file.map_err(|e| format!("the due date cannot be cleared: {e}"))
+}
+
+fn editor_word(path: &std::path::Path) -> Result<&str, String> {
+    path.to_str()
+        .filter(|p| !p.contains(char::is_whitespace))
+        .ok_or_else(|| "the due date cannot be cleared: the temporary directory's path has a space".to_owned())
+}
+
+impl Dstask<'_> {
+    fn absent(&self) -> Option<String> {
+        if self.tool.source() == Source::Variable {
+            return None;
+        }
+        match &self.repo {
+            None => Some("no dstask repository: no home directory".into()),
+            Some(repo) if !repo.is_dir() => Some(format!("no dstask repository at {}", repo.display())),
+            Some(_) => None,
+        }
+    }
+
+    fn command(&self, timeout_seconds: u64) -> Command {
+        Command::new(self.tool.program())
+            .env_remove((self.git_local_vars)())
+            .timeout(Duration::from_secs(timeout_seconds))
+    }
+
+    fn ran(&self, args: &[String], env: &[(&str, String)], timeout_seconds: u64) -> Result<String, String> {
+        if let Some(why) = self.absent() {
+            return Err(why);
+        }
+        let command =
+            env.iter().fold(self.command(timeout_seconds).args(args), |command, (key, value)| command.env(*key, value));
+        match command.run() {
+            RunOutcome::Ok(out) => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
+            other => Err(plain(other.detail().unwrap_or("dstask failed"))),
+        }
+    }
+
+    fn snapshot(&self, timeout_seconds: u64) -> Result<Vec<Task>, ChangeError> {
+        let mut all = Vec::new();
+        for verb in ["show-open", "show-resolved"] {
+            match self.show(verb, timeout_seconds) {
+                Answer::Tasks(tasks) => all.extend(tasks),
+                Answer::Unavailable(why) | Answer::Absent(why) => return Err(ChangeError::Failed(why)),
+            }
+        }
+        Ok(all)
+    }
+
+    fn run(&self, number: i64, change: &Change, timeout_seconds: u64) -> Result<(), String> {
+        let step = |args: Vec<String>, env: &[(&str, String)]| {
+            let mut all = vec![number.to_string()];
+            all.extend(args);
+            all.push("--".to_owned());
+            self.ran(&all, env, timeout_seconds).map(drop)
+        };
+        match change {
+            Change::Done => step(vec!["done".into()], &[]),
+            Change::Start => step(vec!["start".into()], &[]),
+            Change::Stop => step(vec!["stop".into()], &[]),
+            Change::Modify(wanted) => step(modify_args(wanted), &[]),
+            Change::ClearDue => {
+                let cleared = cleared_due()?;
+                let editor = format!("cp {}", editor_word(cleared.path())?);
+                step(vec!["edit".into()], &[("EDITOR", editor)])
+            }
+        }
+    }
+
+    fn commit(&self, filters: &[&str], paths: &[&str], timeout_seconds: u64) -> Result<Option<String>, String> {
+        let filters = [&["-n1"], filters].concat();
+        Ok(self.commits(&filters, paths, timeout_seconds)?.into_iter().next())
+    }
+
+    fn commits(&self, filters: &[&str], paths: &[&str], timeout_seconds: u64) -> Result<Vec<String>, String> {
+        let mut args: Vec<String> = ["git", "log", "--format=%H"].map(str::to_owned).into();
+        args.extend(filters.iter().map(|f| (*f).to_owned()));
+        args.push("--".to_owned());
+        args.extend(paths.iter().map(|p| (*p).to_owned()));
+        let out = self.ran(&args, &[], timeout_seconds)?;
+        Ok(out.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect())
+    }
+
+    fn ours(
+        &self,
+        head: &str,
+        change: &Change,
+        number: i64,
+        other: &Task,
+        timeout_seconds: u64,
+    ) -> Result<Vec<String>, String> {
+        let line = format!("{} {number}: {}", said(change), guard(&other.summary));
+        let grep = format!("--grep={}", line.trim_end());
+        let files = format!(":(glob)*/{}.yml", other.uuid);
+        self.commits(&["-F", &grep, &format!("{head}..HEAD")], &[&files], timeout_seconds)
+    }
+
+    fn edited(&self, files: &str, timeout_seconds: u64) -> Result<bool, String> {
+        if let Some(why) = self.absent() {
+            return Err(why);
+        }
+        match self.command(timeout_seconds).args(["git", "diff", "--quiet", "HEAD", "--", files]).run() {
+            RunOutcome::Ok(_) => Ok(false),
+            RunOutcome::Unavailable(failure) if failure.exit == Some(1) => Ok(true),
+            other => Err(plain(other.detail().unwrap_or("dstask failed"))),
+        }
+    }
+
+    // D-042
+    fn undo(&self, commit: &str, uuid: &str, said: &str, timeout_seconds: u64) -> Result<(), String> {
+        let files = format!(":(glob)*/{uuid}.yml");
+        let git = |args: &[&str]| {
+            let mut all = vec!["git".to_owned()];
+            all.extend(args.iter().map(|a| (*a).to_owned()));
+            all.extend(["--".to_owned(), files.clone()]);
+            self.ran(&all, &[], timeout_seconds).map(drop)
+        };
+        let restore = |source: &str| git(&["restore", source, "--staged", "--worktree"]);
+        restore(&format!("--source={commit}~1"))?;
+        git(&["commit", "--no-gpg-sign", "-m", &format!("{said} {}", reference(uuid))]).inspect_err(|_| {
+            let _ = restore("--source=HEAD");
+        })
+    }
+
+    fn show(&self, verb: &str, timeout_seconds: u64) -> Answer {
+        if let Some(why) = self.absent() {
+            return Answer::Absent(why);
+        }
+        let outcome = self.command(timeout_seconds).args([verb, "--"]).run();
         match outcome {
             RunOutcome::Ok(out) => tasks(&out.stdout),
             RunOutcome::Unavailable(failure) if failure.did_not_run() && failure.detail.contains("not found") => {
@@ -51,6 +299,10 @@ impl Dstask {
             other => Answer::Unavailable(other.detail().unwrap_or("dstask failed").to_owned()),
         }
     }
+}
+
+fn plain(message: &str) -> String {
+    anstream::adapter::strip_str(message).to_string()
 }
 
 const NO_DATE_PREFIX: &str = "0001-";
@@ -135,10 +387,10 @@ impl From<Raw> for Task {
                 Some(RawId::Number(n)) => TaskId::Number(n),
                 Some(RawId::Other(other)) => TaskId::Text(text_of(other)),
             },
-            status: raw.status,
+            status: raw.status.into(),
             tags: raw.tags,
             project: raw.project,
-            summary: raw.summary,
+            summary: unguard(&raw.summary),
             priority: raw.priority,
             created: date_of(&raw.created),
             due: date_of(&raw.due),
@@ -222,11 +474,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let tool = Tool::find("dstask", "PINAX_DSTASK", None, None);
         let missing = dir.path().join("none");
-        let answer = Dstask::new(tool, Some(missing.clone())).show_open(1);
+        let answer = Dstask::new(tool, Some(missing.clone()), &Vec::new).show_open(1);
         assert_eq!(answer, Answer::Absent(format!("no dstask repository at {}", missing.display())));
         let tool = Tool::find("dstask", "PINAX_DSTASK", None, None);
         assert_eq!(
-            Dstask::new(tool, None).show_open(1),
+            Dstask::new(tool, None, &Vec::new).show_open(1),
             Answer::Absent("no dstask repository: no home directory".into())
         );
     }
@@ -236,7 +488,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let program = dir.path().join("dstask");
         let tool = Tool::find("dstask", "PINAX_DSTASK", Some(OsStr::new(program.as_os_str())), None);
-        let Answer::Absent(why) = Dstask::new(tool, Some(dir.path().into())).show_open(1) else { panic!("absent") };
+        let Answer::Absent(why) = Dstask::new(tool, Some(dir.path().into()), &Vec::new).show_open(1) else {
+            panic!("absent")
+        };
         assert!(why.ends_with("not found"), "{why}");
     }
 }
