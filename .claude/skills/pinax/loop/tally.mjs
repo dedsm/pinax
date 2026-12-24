@@ -1057,7 +1057,10 @@ export const tallyOf = (root, cfg, found = null) => {
   // judge and the models' verdict count those that ran on the configured model (all, last), and where the
   // work went counts every landed build (lastLanded).
   const passedOver = []
-  const { landed: every, all, apart, trials: inTrials, specs: specRuns } = builds(root, cfg, found || reports(root, cfg, passedOver))
+  const { landed: every, all, apart, trials: inTrials, specs: allSpecRuns } = builds(root, cfg, found || reports(root, cfg, passedOver))
+  // The specs-only runs measured wrongly (the config's specRuns.leftOut) stay as they were written and count nowhere.
+  const leftOut = new Map((cfg.specRuns?.leftOut || []).map((x) => [x.story, x.why]))
+  const specRuns = allSpecRuns.filter((r) => !leftOut.has(r.story))
   const last = all.slice(-(cfg.health.last || 20))
   const lastLanded = every.slice(-(cfg.health.last || 20))
   // Dollars against lines over the counted builds (P48): health and the judge read dollars against what lines predict.
@@ -1359,6 +1362,7 @@ export const tallyOf = (root, cfg, found = null) => {
     fit,
     model_trials: modelTrials,
     spec_runs: specRunsOf,
+    spec_runs_left_out: allSpecRuns.filter((r) => leftOut.has(r.story)).map((r) => ({ story: r.story, dollars: r.usage?.dollars ?? null, minutes: r.usage?.minutes ?? null, why: leftOut.get(r.story) })),
     compacted,
     carry: { ...carry, dollars: round(carry.dollars, 2) },
     steps,
@@ -1441,11 +1445,13 @@ const LINES = {
       : ['model trials: none declared'],
   spec_runs: (t, cfg) => {
     const rs = t.spec_runs.filter((r) => Number.isFinite(r.dollars))
-    if (!rs.length) return ['changes to the specs alone: none reported']
+    const without = t.spec_runs_left_out.map((r) => `left out of the specs' cost: ${r.story} (${money(r.dollars)}, ${r.minutes} min): ${r.why}`)
+    if (!rs.length) return ['changes to the specs alone: none reported', ...without]
     const roles = [...new Set(rs.flatMap((r) => Object.keys(r.roles)))].sort()
     return [
       `changes to the specs alone, apart from the builds: ${rs.length} runs, ${money(rs.reduce((n, r) => n + r.dollars, 0))} and ${round(rs.reduce((n, r) => n + (r.minutes || 0), 0), 1)} min in all, a median ${money(median(rs.map((r) => r.dollars)))} and ${round(median(rs.map((r) => r.minutes)), 1)} min; by role: ${roles.map((k) => `${k} ${money(rs.reduce((n, r) => n + (r.roles[k] || 0), 0))}`).join(', ')}`,
       ...rs.slice(-5).map((r) => `specs ${r.story} ${r.status}: ${money(r.dollars)}, ${r.minutes} min (${Object.entries(r.roles).map(([k, v]) => `${k} ${money(v)}`).join(', ')})`),
+      ...without,
     ]
   },
   compactions: (t, cfg) =>

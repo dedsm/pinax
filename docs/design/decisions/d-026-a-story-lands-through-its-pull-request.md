@@ -35,7 +35,9 @@ request merged with a merge commit.
    pull request's number, its body the story's trailers, so `git log --first-parent main` lists the stories by their
    trailers. A branch GitHub refuses as behind `main` is rebased by GitHub (`gh pr update-branch --rebase`: no local
    rebase and no new gate, CI's full check on both platforms is the proof, Linux alone
-   while the macOS jobs are off; the loop's tests run on Linux alone, D-038), its checks followed again, then merged; a
+   while the macOS jobs are off; the loop's tests run on Linux alone, D-038; for a change to the specs alone the epic
+   reader's problems too, asked of the rebased head against `main` before the merge, and a new one refuses it, since no
+   check of CI's asks it), its checks followed again, then merged; a
    rebase GitHub cannot make (a conflict) sends the build to rebase locally, gate and push again. After the merge the
    checkout's branch is reset to `origin/main`.
 4. **report** records the pull request (number, URL, branch), the squashed commit, the merge and the story's own

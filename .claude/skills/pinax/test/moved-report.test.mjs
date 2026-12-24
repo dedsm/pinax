@@ -8,12 +8,17 @@ import { test } from 'node:test'
 import { LOOP, world, pushStory, nextOf, reportOf as plantedReport } from './harness.mjs'
 import { LANE, byOtherHands, ciOf, fast, gateAt, otherCode, rebaseHere, remoteRev, reportOf } from './harness-ci.mjs'
 
+const assertNext = (w, how, step) => {
+  const next = nextOf(w)
+  assert[how](next.step, step, next.why)
+}
+
 test("ac110c: red's proof survives a rebase after push, and main's newer commits are never counted in it", () => {
   const w = world('ac110c-red', { ...fast, at: 'ready' })
   // main moves before the push: the story's commits are rebased, red's proof standing by their patch.
   w.land(LANE, 'feat(kernel): another lane')
   rebaseHere(w)
-  assert.equal(w.loop('gate').status, 0, w.loop('next').out)
+  assert.equal(w.loop('gate').status, 0)
   assert.equal(w.loop('ready').status, 0)
   assert.equal(w.loop('push').status, 0)
   const before = gateAt(w)
@@ -27,7 +32,7 @@ test("ac110c: red's proof survives a rebase after push, and main's newer commits
   assert.equal(after.red, before.red, 'proven by the same red, against the code as it stood before the build')
   assert.deepEqual(after.tests_changed, before.tests_changed, "main's test files are none of the story's")
   assert.equal(after.size.lines, before.size.lines, "main's newer lines are not the story's")
-  assert.equal(nextOf(w).step, 'push', nextOf(w).why)
+  assertNext(w, 'equal', 'push')
 })
 
 test("ac110c: a test changed after push and rebased with the squash is listed against red's proof, never hidden by it", () => {
@@ -57,7 +62,7 @@ test('ac110d: a pull request merged outside the loop, its CI passed, is reported
   assert.notEqual(next.step, 'land', next.why)
   // Its CI followed at the head that merged, then the report.
   for (let i = 0; i < 3 && nextOf(w).step === 'ci'; i++) assert.equal(w.loop('ci').status, 0)
-  assert.equal(nextOf(w).step, 'report', nextOf(w).why)
+  assertNext(w, 'equal', 'report')
   const stopped = w.loop('report', '--status', 'stopped')
   assert.equal(stopped.status, 0, stopped.err)
   assert.equal(reportOf(w).status, 'landed', 'a story merged by hand is never left stopped')
@@ -82,7 +87,7 @@ test('ac110d: a pull request merged outside the loop is not landed while CI is r
   w.sh(['gh', 'pr', 'merge', '5', '--merge', '--subject', 'merged by hand', '--body', 'Story: ST01'])
   for (let i = 0; i < 3 && nextOf(w).step === 'ci'; i++) w.loop('ci')
   assert.equal(ciOf(w).checked, merged, 'CI asked of the head that merged')
-  assert.notEqual(nextOf(w).step, 'report', nextOf(w).why)
+  assertNext(w, 'notEqual', 'report')
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 2, report.out + report.err)
 })
@@ -95,7 +100,7 @@ test("ac110d: a pull request whose merged head is neither the story's commit nor
   // The squash amended by hand on the moved main, another patch, then merged on GitHub.
   byOtherHands(w, 'other-merged', otherCode(1), { amend: true })
   w.sh(['gh', 'pr', 'merge', '5', '--merge', '--subject', 'merged by hand', '--body', 'Story: ST01'])
-  assert.notEqual(nextOf(w).step, 'report', nextOf(w).why)
+  assertNext(w, 'notEqual', 'report')
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 2, report.out + report.err)
 })

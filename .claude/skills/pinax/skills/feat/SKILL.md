@@ -64,7 +64,7 @@ step needs: a loop step its summary, a test or a check its result and its failur
 8. **Fix**: answer every finding, `--fixed <commit>` or `--reject "<why>"`. A rejected critical or high finding stops
    the build for the owner: say so with the finding and your reason, and go no further. After the fixes, gate again;
    `next` calls the reviewer of the fixes on any fixed finding, and the architecture reviewer again on a fix that
-   touches the declaration, its check or a decision record.
+   touches the declaration, its check or a decision record, both in one `review run` when both are due.
 9. **Ready, push, CI, land**: `loop.mjs ready`, `push`, `ci` (the Bash tool's timeout at 600000; again while it says
    running), `land`. `push` squashes the story into one commit with `git commit` (signed, its hooks run): HEAD is then
    that commit, and the story's own commits stay under `refs/pinax/landed/<id>`. A CI fix is a new commit on it. When

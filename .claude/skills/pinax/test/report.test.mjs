@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, EPIC, RERATING, world, request, toolResult, usage, buildLines, pushStory, specDir, declaring, builtToGate, briefOf } from './harness.mjs'
+import { LOOP, EPIC, RERATING, atBase, world, request, toolResult, usage, buildLines, pushStory, specDir, declaring, builtToGate, briefOf } from './harness.mjs'
 
 // ST63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
 // at on its line.
@@ -108,8 +108,17 @@ test('a change to the specs alone is reported as specs, counting its own work si
   assert.equal(said.usage.roles.builder.requests, 3, 'only the requests since the change began')
 })
 
+// The base's epic last committed before the edits these tests date in 2020: one made after that commit is the change's.
+const epicOf2019 = (w) => {
+  Object.assign(w.env, { GIT_AUTHOR_DATE: '2019-12-31T00:00:00Z', GIT_COMMITTER_DATE: '2019-12-31T00:00:00Z' })
+  atBase(w, { 'docs/design/epics/ep01-a.md': `${EPIC}\nA line.\n` }, 'docs(epics): a line')
+  delete w.env.GIT_AUTHOR_DATE
+  delete w.env.GIT_COMMITTER_DATE
+}
+
 test("a change to the specs alone counts its own editing from before its first commit", () => {
   const w = world('spec-editing')
+  epicOf2019(w)
   const epic = 'docs/design/epics/ep01-a.md'
   w.write(epic, `${EPIC}\nA clearer line.\n`)
   w.sh(['git', 'add', epic])
@@ -153,6 +162,7 @@ test("a run's report is also kept in the clone's shared git directory, where the
 
 test('a change to the specs alone is charged from its first edit, never from a shell command that only names its path', () => {
   const w = world('spec-shell')
+  epicOf2019(w)
   const epic = 'docs/design/epics/ep01-a.md'
   w.write(epic, `${EPIC}\nA clearer line.\n`)
   w.sh(['git', 'add', epic])

@@ -56,7 +56,7 @@
     { "trigger": "the commit gate or a commit's write set", "level": "high", "paths": ["crates/pinax-gate/**", "crates/pinax-commits/**", "crates/pinax-git/**"] },
     { "trigger": "the real-store guard or the store's selection", "level": "medium", "paths": ["crates/pinax-cli/src/root.rs", "crates/pinax-fs/src/store.rs"] },
     { "trigger": "the sandbox, the dev commands or CI", "level": "medium", "paths": ["scripts/**", "flake.nix", "flake.lock", "nix/**", ".github/**", ".envrc", "web/*.js", "web/*.json", "web/*.ts", "web/.*"] },
-    { "trigger": "the architecture declaration or its check", "level": "medium", "reviewer": "architecture", "paths": ["docs/design/architecture/architecture.toml", "tools/archcheck/**", "**/clippy.toml", "docs/design/decisions/**"] },
+    { "trigger": "the architecture declaration or its check", "level": "medium", "reviewer": "architecture", "always": ["docs/design/architecture/architecture.toml"], "paths": ["docs/design/architecture/architecture.toml", "tools/archcheck/**", "**/clippy.toml", "docs/design/decisions/**"] },
     { "trigger": "the loop's own scripts", "level": "medium", "paths": "loopPaths" }
   ],
   "deletions": { "trigger": "deletions", "level": "medium" },
@@ -66,6 +66,7 @@
     "scripts/dev",
     "scripts/conformance",
     "scripts/shares.mjs",
+    "scripts/doc-examples",
     "scripts/check.d/loop",
     "scripts/check.d/prose",
     ".github/workflows/ci.yml",
@@ -164,6 +165,15 @@
     }
   },
   "checkTime": { "threshold": 1.25, "least": 5 },
+  "specRuns": {
+    "about": "The reports of a change to the specs alone the tally leaves out of what writing and reviewing stories costs (spec_runs), each with why (ST124): measured wrongly, their transcripts no longer all here to measure them again, so they stay as they were written.",
+    "leftOut": [
+      { "story": "spec-88f3729d56bc", "why": "written before P10: its span opened at the start of the session, a shell command that only named one of its paths taken for its first edit" },
+      { "story": "spec-2dc9ff9ef9ee", "why": "written before P10: its span opened at the start of the session, a shell command that only named one of its paths taken for its first edit" },
+      { "story": "spec-8bda9925a775", "why": "written before P10: its span opened at the start of the session, a shell command that only named one of its paths taken for its first edit" },
+      { "story": "spec-109de865f7c4", "why": "written before ST124: its span opened at an edit made days earlier, to a path it changes, for a change that had already landed" }
+    ]
+  },
   "measures": {
     "about": "Every measure the report and the tally keep of the loop, each with the decision David makes with it and, where it has one, the point at which it retires (ST80): the tally prints each under its decision and names one past that point as due for deletion; a measure that informs no decision is deleted. `retires.rule` is how the tally knows the point: `retro` once a retro is held after the story `after` landed. `from` says whether ST80's table set it or its build found it beyond the table, for David to confirm.",
     "list": [

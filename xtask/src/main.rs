@@ -56,7 +56,19 @@ struct Epic {
     has_done: bool,
     criteria: Vec<Criterion>,
     stories: Vec<Story>,
-    problems: Vec<String>,
+    problems: Vec<Fault>,
+}
+
+#[derive(Debug, Clone)]
+struct Fault {
+    key: String,
+    said: String,
+}
+
+impl From<String> for Fault {
+    fn from(said: String) -> Self {
+        Fault { key: said.clone(), said }
+    }
 }
 
 #[derive(Serialize)]
@@ -68,6 +80,14 @@ struct Ready<'a> {
     criteria: &'a [Criterion],
     #[serde(skip_serializing_if = "Option::is_none")]
     not_ready: Option<Vec<String>>,
+}
+
+#[derive(Serialize)]
+struct Problem<'a> {
+    path: &'a str,
+    epic: &'a str,
+    key: &'a str,
+    problem: &'a str,
 }
 
 enum Source {
@@ -124,7 +144,8 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode> {
-    const USAGE: &str = "usage: xtask epic <epic id | path | next> [--story <id>] [--at <rev>]";
+    const USAGE: &str = "usage: xtask epic <epic id | path | next> [--story <id>] [--at <rev>]\n       \
+                         xtask epic problems [--at <rev>]";
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("epic") => {}
@@ -144,7 +165,20 @@ fn run() -> Result<ExitCode> {
         git(&["rev-parse", "--verify", "--quiet", &format!("{rev}^{{commit}}")])
             .with_context(|| format!("--at {rev}: no commit git can read by that name"))?;
     }
+    if target == "problems" && story_id.is_some() {
+        bail!("problems are every epic's, never one story's: {USAGE}");
+    }
     let epics = load_all(&source)?;
+    if target == "problems" {
+        let problems: Vec<Problem> = epics
+            .iter()
+            .flat_map(|e| {
+                e.problems.iter().map(|p| Problem { path: &e.path, epic: &e.id, key: &p.key, problem: &p.said })
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "problems": problems }))?);
+        return Ok(ExitCode::SUCCESS);
+    }
     let done: HashMap<&str, bool> =
         epics.iter().flat_map(|s| s.stories.iter().map(|e| (e.id.as_str(), e.status == "done"))).collect();
 
@@ -164,7 +198,7 @@ fn run() -> Result<ExitCode> {
     let mut reasons = Vec::new();
     for epic in chosen {
         if !epic.problems.is_empty() {
-            reasons.extend(epic.problems.iter().map(|p| format!("{}: {p}", epic.id)));
+            reasons.extend(epic.problems.iter().map(|p| format!("{}: {}", epic.id, p.said)));
             continue;
         }
         let candidates: Vec<&Story> = match &story_id {
@@ -252,7 +286,7 @@ fn load_all(source: &Source) -> Result<Vec<Epic>> {
         for story in &epic.stories {
             for (id, other) in &held {
                 if *id == story.id && *other != epic.id {
-                    epic.problems.push(format!("story {id} is also held by {other}"));
+                    epic.problems.push(format!("story {id} is also held by {other}").into());
                 }
             }
         }
@@ -363,20 +397,20 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
         }
     }
     if epic.id.is_empty() {
-        epic.problems.push("no `# <id>: <title>` heading".into());
+        epic.problems.push(String::from("no `# <id>: <title>` heading").into());
     }
     if !epic.has_done {
-        epic.problems.push("no `## When it is done` section".into());
+        epic.problems.push(String::from("no `## When it is done` section").into());
     }
     if epic.criteria.is_empty() {
-        epic.problems.push("no acceptance criteria".into());
+        epic.problems.push(String::from("no acceptance criteria").into());
     }
     for e in &epic.stories {
         for (name, empty) in
             [("Size", e.size.is_empty()), ("Status", e.status.is_empty()), ("Done when", e.done_when.is_empty())]
         {
             if empty {
-                epic.problems.push(format!("story {} has no {name}", e.id));
+                epic.problems.push(format!("story {} has no {name}", e.id).into());
             }
         }
         if e.status != "done" {
@@ -386,40 +420,43 @@ fn parse(text: &str, path: String, names: &Result<Vec<String>, String>) -> Epic 
     epic
 }
 
-fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<String> {
-    let mut out = Vec::new();
-    if !e.how_to.is_empty() {
-        out.push(format!(
-            "story {} says how to build it: its section holds {}: a story holds its outcome and its criteria, \
-             never a crate or a source path or the fixtures to make (docs/design/epics/index.md, Stories; D-028)",
-            e.id,
-            e.how_to.iter().map(|w| format!("`{w}`")).collect::<Vec<_>>().join(", ")
-        ));
+fn declared(e: &Story, names: &Result<Vec<String>, String>) -> Vec<Fault> {
+    let mut out: Vec<Fault> = Vec::new();
+    for word in &e.how_to {
+        out.push(
+            format!(
+                "story {} says how to build it: its section holds `{word}`: a story holds its outcome and its \
+                 criteria, never a crate or a source path or the fixtures to make (docs/design/epics/index.md, \
+                 Stories; D-028)",
+                e.id
+            )
+            .into(),
+        );
     }
     if e.has_files {
-        out.push(format!(
-            "story {} still lists Files: an open story declares its Contexts (and, if it likes, Commands) \
+        out.push(
+            format!(
+                "story {} still lists Files: an open story declares its Contexts (and, if it likes, Commands) \
              in their place (docs/design/epics/index.md, Format; D-010)",
-            e.id
-        ));
+                e.id
+            )
+            .into(),
+        );
     }
     if e.contexts.is_empty() {
         out.push(format!(
             "story {} has no Contexts: `- **Contexts**: <name>; <name>…`, the declaration's names of the contexts it \
              works in",
             e.id
-        ));
+        ).into());
         return out;
     }
     match names {
-        Err(why) => out.push(format!("story {}'s Contexts cannot be checked: {why}", e.id)),
+        Err(why) => out.push(format!("story {}'s Contexts cannot be checked: {why}", e.id).into()),
         Ok(names) => {
             for name in e.contexts.iter().filter(|n| !names.contains(n)) {
-                out.push(format!(
-                    "story {} names the context {name:?}, which the declaration does not hold: it holds {}",
-                    e.id,
-                    names.join("; ")
-                ));
+                let key = format!("story {} names the context {name:?}, which the declaration does not hold", e.id);
+                out.push(Fault { said: format!("{key}: it holds {}", names.join("; ")), key });
             }
         }
     }

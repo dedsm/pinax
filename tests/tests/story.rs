@@ -444,3 +444,72 @@ fn an_open_story_that_says_how_to_build_it_is_a_problem_of_its_epic_and_a_done_o
         assert!(!why.iter().any(|w| w.as_str().unwrap_or("").contains("says how to build it")), "{why:?}");
     }
 }
+
+#[test]
+fn ac124f_epic_problems_lists_the_problems_of_every_epic_in_the_tree_or_at_a_revision() {
+    let one = "- **AC1** `check`: (ST1) One line.\n";
+    let sound = planted(one, &format!("{READY}{ONE_CONTEXT}"));
+    let how_to = sound
+        .replace("# EP9:", "# EP8:")
+        .replace("### ST1:", "### ST2:")
+        .replace("What it does.", "What it does, in `crates/pinax-pages`.");
+    let twice = sound.replace("# EP9:", "# EP10:");
+    let s = Sandbox::new();
+    s.write(TABLE, PLANTED_TABLE);
+    s.git(&["init", "-q"]).set_up();
+    s.write(&format!("{EPICS}/ep9-planted.md"), &sound);
+    s.git(&["add", "-A"]).set_up();
+    s.git(&["commit", "-q", "-m", "a sound epic"]).set_up();
+    let problems = |args: &[&str]| xtask(&s, &[&["epic", "problems"][..], args].concat()).ok().json();
+    assert_eq!(problems(&[]), serde_json::json!({ "problems": [] }), "a sound epic has none, its story ready");
+
+    s.write(&format!("{EPICS}/ep8-planted.md"), &how_to);
+    s.write(&format!("{EPICS}/ep10-planted.md"), &twice);
+    let read = problems(&[]);
+    let all: Vec<[&str; 3]> = read["problems"]
+        .as_array()
+        .expect("a list of problems")
+        .iter()
+        .map(|p| ["path", "epic", "problem"].map(|k| p[k].as_str().unwrap_or_else(|| panic!("a problem's {k}: {p}"))))
+        .collect();
+    assert_eq!(all.len(), 3, "one problem in each epic: {all:?}");
+    for (path, epic, problem) in [
+        ("ep8-planted.md", "EP8", "story ST2 says how to build it: its section holds `crates/`"),
+        ("ep9-planted.md", "EP9", "story ST1 is also held by EP10"),
+        ("ep10-planted.md", "EP10", "story ST1 is also held by EP9"),
+    ] {
+        assert!(
+            all.iter().any(|[p, e, said]| *p == format!("{EPICS}/{path}") && *e == epic && said.starts_with(problem)),
+            "expected {epic}'s {problem:?}: {all:?}"
+        );
+    }
+    let none = serde_json::json!({ "problems": [] });
+    assert_eq!(problems(&["--at", "HEAD"]), none, "the epics as the commit holds them");
+
+    s.git(&["add", "-A"]).set_up();
+    s.git(&["commit", "-q", "-m", "the epics broken"]).set_up();
+    s.write(&format!("{EPICS}/ep8-planted.md"), &how_to.replace(", in `crates/pinax-pages`", ""));
+    s.write(&format!("{EPICS}/ep10-planted.md"), &twice.replace("### ST1:", "### ST3:"));
+    assert_eq!(problems(&[]), none, "the tree repaired");
+    assert_eq!(problems(&["--at", "HEAD"]), read, "the commit's problems, as the tree had them");
+    assert_eq!(problems(&["--at", "HEAD~1"]), none, "and those of the commit before it");
+}
+
+#[test]
+fn ac124f_a_problem_s_key_stays_while_its_words_list_what_changes_elsewhere() {
+    let fields = format!("{READY}- **Contexts**: Gardening\n");
+    let how = |said: &str| planted("- **AC1** `check`: (ST1) One line.\n", &format!("{said}\n\n{fields}"));
+    let s = Sandbox::new();
+    let keys = |text: &str, table: &str| -> Vec<String> {
+        s.write(TABLE, table);
+        s.write(&format!("{EPICS}/ep9-planted.md"), text);
+        let read = xtask(&s, &["epic", "problems"]).ok().json();
+        let listed = read["problems"].as_array().expect("a list of problems");
+        listed.iter().map(|p| p["key"].as_str().unwrap_or_else(|| panic!("a problem's key: {p}")).to_owned()).collect()
+    };
+    let more = keys(&how("In `crates/pinax-pages`, with `src/lib.rs`."), PLANTED_TABLE);
+    let fewer = keys(&how("In `crates/pinax-pages`."), &PLANTED_TABLE.replace("Attention (day, health, review)", "Attention"));
+    assert_eq!(more.len(), 3, "each word that says how to build it, and the context: {more:?}");
+    assert_eq!(fewer.len(), 2, "one word fewer: {fewer:?}");
+    assert!(fewer.iter().all(|k| more.contains(k)), "those that stay keep their keys: {more:?} {fewer:?}");
+}

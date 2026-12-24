@@ -20,6 +20,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
+| `scripts/doc-examples` | Whether a crate may hold a doc example, which `scripts/dev check` asks before the doctests |
 | `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
 | `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, and `/pinax:drive` (the session that starts the builds and lands the specs, its scripts in `drive/`), driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`, its reports and retros shared on `origin`'s `loop-records` branch, which holds no home path, person's name, host name, processor model, power state, clock, email address, key, session id or time a run began or ended and is never pushed by hand: D-037); `README.md` says how it works. A build starts with the brief, which prints the story's section; nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
@@ -135,7 +136,8 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   compile cache's key is new).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files).
 - `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that
-  commit holds them); it fetches the crates first, as `test` does, so it runs on a cargo home that never fetched them.
+  commit holds them); `scripts/dev epic problems [--at <rev>]`: every epic's problems, which the gate asks of a change
+  to the specs alone; it fetches the crates first, as `test` does, so it runs on a cargo home that never fetched them.
 - `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
   session, `claude` at the model and the effort the story's brief sets the builder (outside a declared model trial,
   Opus at the builder's effort its declared risk and size set: medium at low and medium risk, and at high risk medium

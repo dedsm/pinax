@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck } from './harness-check.mjs'
+import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck, plantScan } from './harness-check.mjs'
 
 const RUNNER = path.join(CHECKOUT, 'scripts/conformance')
 
@@ -49,6 +49,7 @@ const devTree = (name, tests) => {
     'bin/cargo': FAKE_CARGO,
     'target/debug/pinax-schemas': '#!/usr/bin/env bash\necho {}\n',
   })
+  plantScan(dir)
   fs.writeFileSync(path.join(dir, 'tests'), tests.map((t) => `${t}\n`).join(''))
   fs.mkdirSync(path.join(dir, 'xtask/src'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'xtask/src/lib.rs'), '/// ```\n/// assert!(true);\n/// ```\npub fn a() {}\n')
@@ -258,7 +259,10 @@ test('ac99b: a crate that holds a doc example has it run by scripts/dev check, a
   t.sh(['git', 'rm', '-q', 'crates/pinax-kernel/src/example.rs'])
   t.commit({}, 'refactor(kernel): no example')
   doctestsLeftOut(t.check(), 'no example left')
-  // Each way rustdoc finds an example, in any of the workspace's crates, not yet committed: the doctests run.
+  // Each way rustdoc finds an example, in any of the workspace's crates. Whole checks of one form show scripts/dev acts
+  // on the scan's verdict; every form, committed and not, is the verdict itself.
+  assert.equal(t.mayHoldExample(), false, 'no example left')
+  const checkedWhole = "a tilde fence in a crate's //! comment"
   const forms = {
     "a tilde fence in a crate's //! comment": ['tools/archcheck/src/lib.rs', '//! The check.\n//!\n//! ~~~rust\n//! assert!(true);\n//! ~~~\n'],
     'an indented fence': ['crates/pinax-kernel/src/lib.rs', 'pub struct K;\nimpl K {\n    /// One.\n    ///\n    ///   ```\n    ///   assert!(true);\n    ///   ```\n    pub fn one() {}\n}\n'],
@@ -280,19 +284,34 @@ test('ac99b: a crate that holds a doc example has it run by scripts/dev check, a
   for (const [form, [rel, text]] of Object.entries(forms)) {
     const had = fs.existsSync(path.join(t.work, rel)) ? fs.readFileSync(path.join(t.work, rel), 'utf8') : null
     t.write(rel, text)
-    const pending = t.check()
-    assert.equal(pending.status, 0, `${form}: ${pending.all}`)
-    assert.ok(doctestsRan(pending), `${form} (${rel}, not yet committed): the doctests run: ${pending.cargo}`)
+    assert.ok(t.mayHoldExample(), `${form} (${rel}, not yet committed): the scan finds it`)
+    if (form === checkedWhole) {
+      const pending = t.check()
+      assert.equal(pending.status, 0, `${form}: ${pending.all}`)
+      assert.ok(doctestsRan(pending), `${form} (${rel}, not yet committed): the doctests run: ${pending.cargo}`)
+    }
     // Committed, in a clean tree, as CI checks a pull request: its last share, over the range the push made.
     t.commit({ [rel]: text }, `feat: ${form}`)
-    const committed = t.check('--since', 'HEAD~1', '--tests-share', '2/2')
-    assert.equal(committed.status, 0, `${form}: ${committed.all}`)
-    assert.ok(doctestsRan(committed), `${form} (${rel}, committed): CI's last share runs the doctests: ${committed.cargo}`)
+    assert.ok(t.mayHoldExample(), `${form} (${rel}, committed): the scan finds it`)
+    if (form === checkedWhole) {
+      const committed = t.check('--since', 'HEAD~1', '--tests-share', '2/2')
+      assert.equal(committed.status, 0, `${form}: ${committed.all}`)
+      assert.ok(doctestsRan(committed), `${form} (${rel}, committed): CI's last share runs the doctests: ${committed.cargo}`)
+    }
     if (had === null) t.sh(['git', 'rm', '-q', rel])
     else t.write(rel, had)
     t.commit(had === null ? {} : { [rel]: had }, `revert: ${form}`)
+    // Each form is found by itself: with it taken out again, none is.
+    assert.equal(t.mayHoldExample(), false, `${form} taken out again`)
   }
-  doctestsLeftOut(t.check(), 'every form taken out again')
+  // scripts/dev asks the scan and keeps none of its own: a scan that answers none leaves the doctests out, whatever a
+  // crate holds.
+  const scan = path.join(t.work, 'scripts/doc-examples')
+  const real = fs.readFileSync(scan, 'utf8')
+  t.write('crates/pinax-kernel/src/example.rs', EXAMPLE)
+  fs.writeFileSync(scan, '#!/usr/bin/env bash\nexit 1\n')
+  doctestsLeftOut(t.check(), 'a scan that answers none')
+  fs.writeFileSync(scan, real)
   // A failing example fails the check, its failure printed.
   t.commit({ 'crates/pinax-kernel/src/example.rs': EXAMPLE }, 'feat(kernel): an example')
   fs.writeFileSync(path.join(t.dir, 'doctests-fail'), '')

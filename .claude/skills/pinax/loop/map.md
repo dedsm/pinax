@@ -20,28 +20,28 @@ the brief of a story, the one next step from the branch's state, and each review
 - `reratingOf` 527–532
 - `SEVERE` 533–533
 - `calledAgain` 565–575
-- `fixesFrom` 582–589
-- `onHead` 655–660
-- `fixBase` 661–665
-- `state` 780–935
-- `nextOf` 952–961
-- `next` 963–969
-- `briefLine` 1172–1180
-- `dueBriefs` 1184–1188
-- `reviewBrief` 1190–1274
+- `fixesFrom` 594–601
+- `onHead` 667–672
+- `fixBase` 673–677
+- `state` 798–959
+- `nextOf` 976–985
+- `next` 987–993
+- `briefLine` 1209–1217
+- `dueBriefs` 1221–1225
+- `reviewBrief` 1227–1312
 
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
 
-- `gate` 65–236
-- `dependenciesAdded` 263–274
-- `lastGated` 385–404
-- `ready` 603–639
-- `push` 653–779
-- `titleOf` 801–820
-- `describe` 859–886
-- `land` 910–982
-- `ci` 1095–1307
+- `gate` 65–241
+- `dependenciesAdded` 268–279
+- `lastGated` 415–434
+- `ready` 633–669
+- `push` 683–809
+- `titleOf` 831–850
+- `describe` 889–916
+- `land` 941–1025
+- `ci` 1138–1350
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -168,8 +168,8 @@ what the build loop's scripts share.
 - `readerTools` 1345–1345
 - `readerAllowed` 1359–1362
 - `READER_RUNS` 1364–1364
-- `readerRuns` 1452–1468
-- `readerEffort` 1473–1473
+- `readerRuns` 1456–1472
+- `readerEffort` 1477–1477
 
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.
@@ -210,7 +210,7 @@ the proof that a story's tests failed before its code.
 ## report.mjs
 a feat run's report, written by a script from Claude Code's own records of the session (M0.01n, taken into M0.01zf), however the run ends.
 
-- `report` 252–473
+- `report` 275–497
 
 ## review.mjs
 a reviewer's brief, its findings and their answers.
@@ -220,23 +220,23 @@ a reviewer's brief, its findings and their answers.
 ## span.mjs
 a run's span, and what the session and its agents spent in it (P32): the one reading the report writes, so a run is never counted two ways (EP16's AC48 to AC50).
 
-- `zero` 19–19
-- `add` 20–20
-- `sum` 21–21
-- `round` 22–22
-- `tokensOf` 28–33
-- `dollarsByKind` 35–44
-- `dollarsOf` 45–48
-- `measure` 52–101
-- `spanOfReport` 147–147
-- `othersOf` 151–159
-- `sessionReports` 163–181
-- `startOf` 186–202
-- `spanOf` 205–211
-- `spanRecord` 212–216
-- `insideOf` 217–217
-- `entriesOf` 223–254
-- `usageOf` 276–296
+- `zero` 20–20
+- `add` 21–21
+- `sum` 22–22
+- `round` 23–23
+- `tokensOf` 29–34
+- `dollarsByKind` 36–45
+- `dollarsOf` 46–49
+- `measure` 53–102
+- `spanOfReport` 149–149
+- `othersOf` 153–161
+- `sessionReports` 165–183
+- `startOf` 189–205
+- `spanOf` 208–214
+- `spanRecord` 215–219
+- `insideOf` 220–220
+- `entriesOf` 226–257
+- `usageOf` 279–299
 
 ## tally.mjs
 the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every few landed stories, or on a threshold newly crossed.
@@ -255,13 +255,13 @@ the retro's tally, a script over every run's report, this clone's and every othe
 - `baselineOf` 482–507
 - `factsOf` 774–781
 - `defectsOf` 811–828
-- `tallyOf` 1055–1378
-- `PRINTED` 1478–1478
-- `measuresOver` 1497–1497
-- `tally` 1499–1519
-- `health` 1532–1550
-- `proposalsSchema` 1558–1581
-- `retro` 1754–1768
+- `tallyOf` 1055–1382
+- `PRINTED` 1484–1484
+- `measuresOver` 1503–1503
+- `tally` 1505–1525
+- `health` 1538–1556
+- `proposalsSchema` 1564–1587
+- `retro` 1760–1774
 
 ## touches.mjs
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.

@@ -4,16 +4,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, epicJson, junit, world, RED, nodeJunit, GLOSSARY, TABLE, briefOf, builtToGate, reviewBy } from './harness.mjs'
+import { EPIC, epicJson, junit, world, RED, nodeJunit, GLOSSARY, TABLE, briefOf, builtToGate } from './harness.mjs'
 
 test('a gate on a failing check fails and names it', () => {
-  const w = world('gate-red')
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  reviewBy(w, w.records, 'tests', 't1')
-  w.answers({ 'test.exit': '0', 'check.exit': '1' })
+  const w = world('gate-red', { at: 'tested' })
+  w.answers({ 'check.exit': '1' })
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'feat(new): the thing')
   const gate = w.loop('gate')
   assert.equal(gate.status, 1)

@@ -57,6 +57,33 @@ test("ac105f: every run the loop started is counted under its role, a failed one
   assert.equal(said.usage.roles['reviewer:general']?.requests, 3, `three runs, two of them failed: ${JSON.stringify(said.usage.roles['reviewer:general'])}`)
 })
 
+test('ac124a: each session the loop starts writes its cache for five minutes, whatever the environment the loop runs in asks, and the builder keeps its own', () => {
+  const w = world('ac124a-cache', { at: 'gated' })
+  // Every variable of Claude Code's that sets how long a cache lives, asking for the hour or against the five minutes.
+  Object.assign(w.env, {
+    ENABLE_PROMPT_CACHING_1H: '1',
+    ENABLE_PROMPT_CACHING_1H_BEDROCK: '1',
+    CLAUDE_CODE_PROMPT_CACHE_TTL: '1h',
+    CLAUDE_CODE_MESSAGES_PROMPT_CACHE_TTL: '1h',
+    CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL: '1h',
+    FORCE_PROMPT_CACHING_5M: '0',
+  })
+  // A reviewer started again after a failed run, and the retro's proposer.
+  answering(w.fake, 'general', [{ fail: 'the API is down' }, { output: { findings: [], ...RERATING } }])
+  assert.equal(w.loop('review', 'run').status, 0)
+  answering(w.fake, 'retro', [{ output: { proposals: [assessed('a cheaper gate', ['.claude/skills/pinax/loop/gate.mjs'])], test_speed: { none: 'the suites ran within their measure' } } }])
+  const retro = w.loop('retro', 'run')
+  assert.equal(retro.status, 0, retro.out + retro.err)
+  const calls = claudeCalls(w.fake)
+  // The tests reviewer's run is in the world's start, from before the variables were set.
+  assert.deepEqual(calls.map((c) => c.kind).slice(-3), ['general', 'general', 'retro'])
+  for (const c of calls) assert.deepEqual(c.cache, { FORCE_PROMPT_CACHING_5M: '1' }, `the ${c.kind} run's cache variables`)
+  // The builder's session is started with nothing said of its cache.
+  const start = JSON.parse(w.loop('start', 'EP1', 'ST01', '--json').out)
+  assert.deepEqual(start.env, { SKIP_PINAX_HOOK: '1' })
+  assert.doesNotMatch(start.line, /CACH/)
+})
+
 // Each argument after a flag, up to the next flag.
 const listOf = (argv, name) => {
   const i = argv.indexOf(name)

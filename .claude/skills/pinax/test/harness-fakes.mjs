@@ -10,6 +10,14 @@ code() { cat "$FAKE_DIR/$1.exit" 2>/dev/null || echo 0; }
 echo "$*" >> "$FAKE_DIR/calls"
 case $1 in
   epic)
+    # Every epic's problems: epic-problems-<rev>.json at that revision (--at), else epic-problems-at.json;
+    # epic-problems.json in the tree; none planted: none.
+    if [[ \${2-} == problems ]]; then
+      answer=$FAKE_DIR/epic-problems.json
+      if [[ \${3-} == --at ]]; then answer=$FAKE_DIR/epic-problems-$4.json; [[ -f $answer ]] || answer=$FAKE_DIR/epic-problems-at.json; fi
+      cat "$answer" 2>/dev/null || echo '{"problems":[]}'
+      exit "$(code epic-problems)"
+    fi
     # The reader: epic-at.json at a revision (--at) when planted, else epic.json; the story done, not ready, once the
     # tree's epic marks it so, the one line of Markdown it reads.
     answer=$FAKE_DIR/epic.json at=

@@ -12,13 +12,16 @@ never reviews, retells or re-judges anything itself. The scripts are the build l
 
 Which reviewers: the general one always (correctness, each criterion's clauses mapped to an assertion, architecture,
 docs, and a re-rating of the size and the risk from the code, each with a reason, without which its review is not
-recorded); the docs one when the change touches the docs; the security one once the general review is in and the
-risk is high (the highest re-rating, never below what the diff triggers or a spec's `Risk: high.`), on the paths that
-raised it, or, when the re-rating alone made it high, on the whole diff by the re-rating's reason; the
+recorded); the docs one when the change touches the docs; the security one when the risk is high (the
+highest re-rating, never below what the story declares, what the diff triggers or a spec's `Risk: high.`): beside the
+general one when it is high before any re-rating, after it when the re-rating alone makes it high, on the paths that
+raised it, or on the whole diff by the reason its brief gives; the
 architecture one (Opus) when the change, a story's or the specs', touches the declaration, its check or a decision
 record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`): AGENTS.md rules 1 to
 5, the declaration against the code, the generated files and a decision record in the same change; a fix after its
-review that touches those paths calls the architecture reviewer again, on the fixes since. A `tests` reviewer (Opus) reads the
+review that touches those paths calls the architecture reviewer again, on the fixes since, beside the reviewer of the
+fixes when they owe both (in a change to the specs alone, fixes of low findings alone that leave the declaration as it
+was call it not again). A `tests` reviewer (Opus) reads the
 tests commits of every story with a red before the build, whatever its risk (D-028): each criterion proven by a test
 named for it that failed at red, a wrong implementation that would pass named, the published language asserted alone,
 the glossary's cases the criteria reach that no test covers, and the text against the glossary; `next` names `build`
