@@ -369,3 +369,69 @@ tick on a promise and a row's menu, in the pictures, come with the stories that 
 - **Done when**: `scripts/dev test tests/tests/web_day.rs tests/tests/web_live.rs tests/tests/day.rs tests/tests/meet_day.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`, `pinax day`
+
+### ST138: Work and reference pages read as designed
+
+A project, an initiative, a goal, an area or a page of reference says first what to know, then its text, and beside it who and what touches it. It replaces, with the tests that hold them and the
+glossary's Web entry: what AC121a says of the fields, of a wikilink with no words of its own and of a template's comment, and what AC121b says of the pages above, the backlinks and the log. Which pages, links and
+log lines there are stays, but that a review or an evidence page is no longer among the backlinks shown. People, meetings, reviews and evidence keep today's page until their own stories.
+
+- **AC138a** `test`: above the title, the pages above it, the furthest first, each a link; then the title with the icon of its kind. Under it, for a project, an initiative and a goal, its status in words (`Active`,
+  `Blocked`, `Not started`, `Done`, `Set aside`), its due date or how late it is, and `In focus`; for every kind, when it was last worked on, by Pinax's clock of activity. A finished page shows no due date.
+- **AC138b** `test`: a bar of the page's sections goes to each and marks the one being read; it is there from two sections on.
+- **AC138c** `test`: a sheet holds a band with the next step (`No next step is set` on open work that has none), the summary, left out when the text opens with the same words, then the sections in the page's order. An empty
+  section is not shown.
+- **AC138d** `test`: milestones are a line of steps with `<n> of <n> reached`, the next one marked, each date in words at the right. A decision, a heading under `Decisions` that ends in ` — <date>`, has its title, its reason and its date, newest first; one struck
+  through stays struck and stands after the others, by its date, whether the date is inside the strike or not: `### ~~Patch the old solver~~ — 2026-11-11` and `### ~~Patch the old solver — 2026-11-11~~` read the same. Five decisions show, and twelve items of any other list, then
+  `Show <n> more`. The date the page was last verified stands beside `Current state` when it has that section. Anything Pinax cannot read as a milestone or a decision is shown as written, in its place, and nothing of a page is lost.
+- **AC138e** `test`: `History` has the page's log lines, newest first, the date in words: five, then `Show <n> more`.
+- **AC138f** `test`: a goal has, after its milestones, `The work under it`; an area has the same rows first, under `Open work`. They are the open goals, initiatives and projects under it that no other open goal or initiative under it holds, in one list, late first, then by due
+  date, then by title, each as in the lists with `Blocked` before its next step. Eight show, then `Show <n> more`; an area then has `Show <n> finished`. Example: a project under an initiative under the goal is not in the goal's list, and the initiative is.
+- **AC138g** `test`: beside the sheet, `Details` (the other fields that hold a value, named in words, dates in words), `People` (the person pages it links to, with their summaries), `Mentioned in` (each page that links here with the sentence
+  that does, or `Sits under this page` for a parent), six of each, then `Show <n> more`. A block with nothing is not there. A review or an evidence page is not in `Mentioned in`, nor counted there.
+- **AC138h** `test`: a wikilink with no words of its own reads as the title of the page it opens; one to a review or an evidence page reads as it does now, by the name it holds, never by its title. A comment a template of Pinax's put in the page, in this version's words, is not shown,
+  and a section that holds nothing else counts as empty; any other comment is shown, as text, so nothing an agent reads is hidden from the person.
+- **AC138i** `test`: marks of a change, `Mark as read`, Back, a session beside the page and a locked store work as they did. Light and dark, no WCAG 2 A or AA violation; at 760 px what is beside falls below; a line of text is at most 80
+  characters; no sideways scrolling, a title of 90 characters included.
+
+Where the pictures differ, this holds: the order of the rows under a goal and an area, and no `Replaced on` under a struck decision, which no page says. The buttons that change something come with their own stories; until then a fact is text.
+
+- **Design**: project-light-wide.png, project-dark-wide.png, project-light-narrow.png, project-long-light-wide.png, goal-light-wide.png, area-light-wide.png, plain-light-wide.png, approved 2026-12-24
+- **Size**: M: one frame and what each of these kinds puts in it; a page half in the new look would be worse than either.
+- **Risk**: high: it shows text agents wrote in new places and rewrites how links in it read, on a screen that can type into a session.
+- **Status**: open
+- **Depends on**: ST134
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Links; Activity; Meetings and reviews; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
+
+### ST139: All you need before talking to a person, on their page
+
+A person's page says when you meet next and about what, what each owes the other, and the last talks with what they decided. A regular meeting's page lists every one held.
+What is known of their performance comes with the stories of reviews.
+
+- **AC139a** `test`: the band has the meeting planned with them that comes first, a group's included and named, in how many days, `Today`, or `1 day late` when its date passed, with its first four open topics, then `<n> more`. With none
+  planned there is no band.
+- **AC139b** `test`: `Between you` has what you owe them and what they owe you, side by side, the open tasks the day reads for them, each with how long; what you owe says `too long`, in words and red, when the day would. What they owe you
+  has no such limit. Without the task program, or its tags set, the block is not there.
+- **AC139c** `test`: `1:1s` has the last three held with them alone, newest first, over every regular 1:1 they have: the date, which opens that meeting, its decisions, then its topics. With one regular 1:1 it says how often it is, and `All <n> held` opens its
+  page; with two, each is named with its own `All <n> held`. `Also in` names the regular meetings of a group they are part of, each a link. With none of these, neither is there.
+- **AC139d** `test`: a regular meeting's page has how often it is under its title, the next one in its band, every one held under it in the same rows, twelve, then `Show <n> more`, and then its own sections (`Purpose`, `Agreements` and any other).
+- **AC139e** `test`: the rest is as on the pages of work: the pages above, the icon, when last worked on, the bar of sections, the summary, the sections, `History` and `Mentioned in`. Neither page shows a status while it is active, nor `Details`: a
+  person's fields say how often they are reviewed.
+- **AC139f** `test`: nothing of reviews or evidence, not that there are any, is on either page, in what the server sends for them, or on a meeting's page. Example: a person whose page has a review cycle, a review and evidence reads as
+  one without.
+- **AC139g** `test`: marks of a change, Back, a session beside the page and a locked store work as on the pages of work, as do widths, light and dark, and the WCAG 2 A and AA rules.
+
+`Performance`, `Make its page`, `Sent` and `Got it`, in the pictures, come with their own stories.
+
+- **Design**: person-light-wide.png, person-dark-wide.png, person-light-narrow.png, series-light-wide.png, approved 2026-12-24
+- **Size**: M: a declared bundle of a person's page and a regular meeting's, bound by the one new read of what past meetings decided, which both show in the same rows.
+- **Risk**: high: it gathers on one screen what is known about a person who may be beside it.
+- **Status**: open
+- **Depends on**: ST138
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
+- **Contexts**: Promises; Meetings and reviews; Views; Web; Command line (composition root)
+- **Commands**: `pinax web`
