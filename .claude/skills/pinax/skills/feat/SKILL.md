@@ -79,3 +79,10 @@ bookkeeping, fixed in this story; any other change to the architecture's map is 
 
 End with one message: landed or stopped, the pull request and its merge commit, the report's and health's lines, each
 finding and how it was answered, any choice you made beyond what the story says, and anything the loop got wrong.
+
+## On macOS
+
+Developing Pinax on macOS is supported, its loop and this skill included. The loop is tested on Linux alone, so on macOS
+a script may fail where Linux does not. An agent that meets such a failure fixes the loop rather than working around
+it, in a way that works on both platforms, not in a branch for macOS alone, the loop's tests still passing on Linux
+(D-038).

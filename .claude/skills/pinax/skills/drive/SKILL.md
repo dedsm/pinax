@@ -127,4 +127,4 @@ Report plainly: a stopped build is stopped, a red run is red, a figure measured 
 Developing Pinax on macOS is supported, its loop and this skill included, with the same tools (herdr, `hc`, Nix's
 dev shell). The loop is tested on Linux; on macOS it is best effort, so a script may fail there where Linux does not.
 An agent that meets such a failure fixes the loop rather than working around it, in a way that works on both
-platforms, the loop's tests still passing on Linux.
+platforms, not in a branch for macOS alone, the loop's tests still passing on Linux (D-038).

@@ -118,7 +118,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, against `origin/main`
   with the working tree's changes: otherwise it says it skipped them and why); `--junit` writes the JUnit reports of the tests it runs into `<dir>` (nextest's as `cargo.xml`, the
   loop's tests' as `loop.xml`, whole or not at all), which the loop's gate reads; `--without <check>` leaves that
-  conformance check out and says so (CI's check jobs leave out `loop`, which its loop jobs run; the gate never does);
+  conformance check out and says so (CI's check jobs leave out `loop`, which its loop job runs; the gate never does);
   `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests, balanced by their measured time
   (`scripts/shares.mjs` over `scripts/test-times.json`, which `scripts/test-times` refreshes; a test with no measure
   placed by count), the build in each,
@@ -196,6 +196,12 @@ there is one. The checks are the source of their own rules: read the script, not
 | `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
 | `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
 
+## On macOS
+
+Developing Pinax on macOS is supported, its loop included. The loop is tested on Linux alone (D-038), so on macOS it may
+fail where Linux does not. An agent that meets such a failure fixes the loop rather than working around it, in a way
+that works on both platforms, not in a branch for macOS alone, the loop's tests still passing on Linux.
+
 ## Commits
 
 Conventional Commits: `<type>(<crate without its pinax- prefix | build | nix>): <what>`, a body that says why, and
@@ -211,16 +217,16 @@ Commit, its body what the story did and its commits last, its `Story:` and `Fixe
 to `story/<id>` and opens the pull request with the same title and body; `loop.mjs land` merges it once its checks
 passed. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. The ruleset names the jobs it requires (`check (linux, nix)`, the job that
-passes when both Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and the three loop
-jobs): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
+passes when both Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
+1/1)`): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
 story's title, a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
 `main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop` in two jobs, each a
 share of the workspace's tests (`--tests-share`), a pull request of documents alone running only their checks in the
 first and skipping the rest of each job, a pull request of the loop's own files alone skipping every step of both but
-prose on Linux, ending in seconds while the loop jobs run its tests, and a merge whose tree is its pull request head's running no tests, compiling
+prose on Linux, ending in seconds while the loop job runs its tests, and a merge whose tree is its pull request head's running no tests, compiling
 in the first share only when its compile cache's key is new, so the cache it saves holds what pull requests restore;
-and the loop's tests in jobs of their own, one on Linux and two shares on macOS, which run them only when the pull request or the push touches the loop's paths (`loopPaths`) and otherwise end in seconds, saying so, and the flake's checks in a package job per
+and the loop's tests in a job of their own on Linux alone (D-038), which runs them only when the pull request or the push touches the loop's paths (`loopPaths`) and is no merge whose tree is its pull request head's, and otherwise ends in seconds, saying so, and the flake's checks in a package job per
 platform); a red run is fixed before the story merges. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
 which nothing outside CI uses: Nix trusts only the public key the workflow pins, only a push to `main` (a merge) writes
