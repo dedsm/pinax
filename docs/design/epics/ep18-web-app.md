@@ -198,3 +198,33 @@ A Claude Code session started from a page runs beside it, and outlives the brows
 - **Done when**: `scripts/dev test tests/tests/web_session.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Configuration; Web; Web server adapter; Command line (composition root)
 - **Commands**: `pinax web`, `pinax where`
+
+### ST128: A paste, a file's name or a taken port cannot act for the person
+
+A bundle of the three gaps a security read of the sessions found on 2026-12-24, each too small for a build of its own, and
+bound by one thing: each let a stranger's text or page act with the person's rights. A marked paste reaches a session's
+program whole, as a paste; a page's name reaches the agent as a name; and who fixes the port is told what that gives up.
+
+- **AC128a** `test`: when the program asked for pastes to be marked, text pasted into a session's screen cannot end its own paste: every
+  control character in it but a tab and a line break is dropped before it is sent. A line break, however the text writes it,
+  is sent as a carriage return inside the paste. Example: a paste of `one`, `ESC[201~`, `two` and a line break reaches the program as
+  the start of a paste, `one[201~two`, a carriage return and the end of the paste, nothing after it. A program that did not
+  ask gets the same text with no marks, its line breaks as Enter, as in any terminal; the glossary says so. What the
+  person types stays as it is, Escape included.
+- **AC128b** `test`: the line `pinax where --hook` gives for `PINAX_PAGE` holds the path quoted, as the glossary defines quoted: `this session was
+  started in the web app from 'projects/x.md' — "this page" means that one`, and for `raw/it's.md` the path reads `"raw/it's.md"`.
+  A path that holds a control character, a line or paragraph separator (U+2028, U+2029) or a character of Unicode's format
+  category (Cf, which holds the marks that change direction and the zero-width space) but the joiner U+200D gives no line, as one that
+  is no store path does now. Examples: a name with U+202E gives none; one with a no-break space, or an emoji joined by U+200D, gives its line.
+- **AC128c** `doc`: the help of `--port` and the decision record of the web app say what a fixed port gives up: on a computer other people use too, one
+  of them can serve the same port first and leave a page in the browser that takes the next run's key. The default, a free port each
+  run, is what the help advises there.
+
+- **Size**: S: a declared bundle of two small rules, in two places, and a warning; three builds would cost more than the changes.
+- **Risk**: high: it is what stands between a stranger's text and a program that acts as the person.
+- **Status**: open
+- **Depends on**: ST123
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/where.rs` passes, then `scripts/dev check`
+- **Contexts**: Attention (day, health, review); Web; Command line (composition root)
+- **Commands**: `pinax web`, `pinax where`
