@@ -1,0 +1,82 @@
+---
+status: accepted
+date: 2026-12-24
+---
+
+# D-043: The web app is a second face, on a ready-made design system
+
+## Context
+
+EP18 adds an app in the browser. Pinax's rules sit in pure contexts, a command computes its change as a plan and the
+command line applies it, and Views holds what is shown. An app that ranked, worded or wrote anything itself would be a second
+Pinax. Its screens will be built by agents, which restyle and reinvent components unless something stops them.
+
+## Decision
+
+The declaration gains each context, port and read in the story that first needs it:
+
+- the day's story: **Web** (interface; reads Kernel and Views; its port Secrets gives an unguessable value), **Web server
+  adapter** (reads Web; implements Secrets from the system's random source) and **Web app (the browser's side)** (`web/`,
+  no crate);
+- the page's story: Links gives, for a link to a page, the line of the body that holds it or the field that does, and a
+  body's links resolved; Capture gives the log's lines for a page, as it does now. The composition root hands both to
+  Web, which reads Links' public surface for their types and never looks for a link itself;
+- the live changes' story: Web's port StoreChanges, which the file system adapter implements, so it reads Web's ports;
+- the sessions' story: Web's port Sessions, and **hc adapter** (reads Web's ports and the process toolkit), which
+  implements it. The page a session was started from is one of the store lines `pinax where --hook` prints: Attention
+  words it, and the composition root reads `PINAX_PAGE` and hands it over, so it shows whatever `contexts.workspaces` says.
+
+1. **Web** is a pure context: which request is which view, who may ask, which open screen a change concerns, which
+   sessions are the app's. It holds the ports for what it asks of the outside.
+2. **The web server adapter** holds the socket and the random source: axum, and the asynchronous runtime it needs, live
+   there alone. **The hc adapter** starts and streams sessions. The file system adapter watches the store.
+3. The app is TypeScript and React in `web/`, built into the binary. It computes nothing Pinax could: no rank, no date,
+   no wording of a refusal. The clock, storage and the network are each used in one file of it. An answer is a contract
+   Views has already, or a type of Web's own for what no contract holds, so Views' published row is unchanged; the
+   TypeScript types are generated from both. Neither Web's types nor the app's addresses are published language: both
+   sides are one binary, and an address holds a port and a key that end with the run. The command, its flags, what it
+   prints, its config keys, `PINAX_HC`, `PINAX_PAGE` and the label `pinax.store` are.
+4. **Security.** Loopback only. A key that works once, carried after the address's `#` so it is in no request or log, is
+   exchanged for a token that ends with the run, which the page keeps for its tab's life and sends itself; never a cookie,
+   since a browser sends one to every server on the same machine whatever its port. `Host` and `Origin` are checked on every
+   request, a stream's opening included; a content policy allows the served origin alone. A store's text is never markup.
+   Pinax prints the address and starts no browser: an opener would put the key in a process's arguments, which any
+   user of the machine can list.
+5. **Primer** (`@primer/react`, `@primer/primitives`) is the design system. An agent looks a component up before writing
+   markup, uses it as it is, and changes the design when nothing fits; a component of our own comes last, from Primer's
+   tokens, with a decision record.
+6. Checks hold it: Primer's own lint of its components and of styles, both with nothing switched off; no plain control or
+   inline style in a screen; no deprecated component, and an experimental one only with a record. Primer is imported in `web/src/ui/`
+   alone, which passes its components on under the app's names and holds no design of its own, so changing the system
+   is that folder and a look at each screen.
+7. A session is found by a label of Pinax's own. Any other label is the machine's setting, passed on unread: Pinax knows
+   hc and not the terminal app over it, so where a session is shown is that app's business.
+8. A session runs in **hc** (herdr-core, Apache-2.0), protocol generation 1, reached through `hc connect` and found as
+   every program Pinax runs is, by its variable (`PINAX_HC`, published) and then the PATH, but never baked in: the person's terminals must reach the same hc. Without it the app only
+   loses sessions.
+9. xterm.js draws a session's screen: the bytes are the terminal's, and nothing in Pinax reads them.
+10. D-041 holds for the TypeScript too.
+
+## Rejected
+
+- **Carbon.** As complete, with a side panel and a date picker Primer lacks. Its help for agents is a hosted service that asks
+  for an account, and it has no lint of its components that we found.
+- **Mantine, Radix Themes, Fluent, Cloudscape.** No official lint of both components and styles that we know of.
+- **shadcn/ui.** It copies components into the project to be edited, the opposite of point 5.
+- **tmux** for the sessions. It keeps a terminal alive as well, but it draws its own screen, so a browser would show tmux's
+  rendering or parse its control mode, and it cannot tell whether an agent works or waits.
+- **A terminal process of Pinax's own.** The session would end with `pinax web`.
+- **The server runs `pinax` and parses its output.** One source of behaviour, at a process a click and a second parser of
+  Pinax's own text.
+- **Agent answers built into the app.** A session is the whole agent, already allowed what the person allows it.
+- **Always running, as a service.** A port open on a decrypted store all day, for a start of a moment.
+
+## Costs
+
+A second language with its own packages, built under Nix. The first asynchronous code. Browser tests, kept to what only
+a browser shows. The app looks like GitHub.
+
+## Reversal
+
+Three records in one epic for components of our own say the system does not fit. A session stream that cannot be drawn
+faithfully sends ST123 back to `hc attach` in a terminal, the app linking to it.
