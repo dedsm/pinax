@@ -193,10 +193,14 @@ pub(crate) fn check_value(key: &ConfigKey, raw: &toml::Value, builtin: BuiltinFi
                     Items::Matching(pattern) | Items::FieldName(pattern) if !pattern.matches(s) => {
                         return Err(ValueError::ItemPattern { item: s.to_owned(), pattern: pattern.to_string() });
                     }
+                    Items::Label if registry::label(s).is_none() => {
+                        let pattern = registry::LABEL_FORM.to_owned();
+                        return Err(ValueError::ItemPattern { item: s.to_owned(), pattern });
+                    }
                     Items::FieldName(_) if builtin.contains(s) => {
                         return Err(ValueError::BuiltinField { item: s.to_owned() });
                     }
-                    Items::Subset(_) | Items::Matching(_) | Items::FieldName(_) => {}
+                    Items::Subset(_) | Items::Matching(_) | Items::FieldName(_) | Items::Label => {}
                 }
                 items.push(s.to_owned());
             }
@@ -580,7 +584,10 @@ mod tests {
 
     #[test]
     fn the_machine_keys_are_named_by_table_where_a_whole_table_is() {
-        assert_eq!(machine_keys_named(), "tasks.enabled, notify.*, activity.budget_seconds and hooks.warm");
+        assert_eq!(
+            machine_keys_named(),
+            "tasks.enabled, web.agent, web.labels, notify.*, activity.budget_seconds and hooks.warm"
+        );
     }
 
     #[test]

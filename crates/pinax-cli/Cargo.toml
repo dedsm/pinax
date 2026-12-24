@@ -27,6 +27,7 @@ pinax-gate = { path = "../pinax-gate" }
 pinax-git = { path = "../pinax-git" }
 pinax-gitcrypt = { path = "../pinax-gitcrypt" }
 pinax-gpg = { path = "../pinax-gpg" }
+pinax-hc = { path = "../pinax-hc" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
@@ -46,6 +47,7 @@ shlex.workspace = true
 pinax-encryption = { path = "../pinax-encryption", features = ["testing"] }
 pinax-kernel = { path = "../pinax-kernel", features = ["testing"] }
 pinax-pages = { path = "../pinax-pages", features = ["testing"] }
+pinax-web = { path = "../pinax-web", features = ["testing"] }
 
 [lints]
 workspace = true

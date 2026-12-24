@@ -192,7 +192,7 @@ A Claude Code session started from a page runs beside it, and outlives the brows
 
 - **Size**: M: one capability over one new outside program.
 - **Risk**: high: the browser can type into a program that acts as the person.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST121
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs` passes, then `scripts/dev check`

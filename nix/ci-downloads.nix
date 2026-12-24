@@ -8,7 +8,12 @@
 # nodejs is: nixpkgs builds node from source and pins no prebuilt archive. After a flake.lock update that moves nodejs,
 # the dev shell's NODE_SHA256_* say so and tools' check fails until the sums below are those of the new release (from
 # its SHASUMS256.txt, whose signature the release keys verify: https://github.com/nodejs/node#verifying-binaries).
-{ bash, nodejs }:
+# hc's is pinned the same way, from https://releases.herdr.dev/core/<version>/manifest.json (macos-aarch64).
+{
+  bash,
+  nodejs,
+  herdr-core,
+}:
 let
   hex =
     hash:
@@ -22,6 +27,16 @@ let
     darwin-arm64 = "1d64136c8a43d648d1b3bad10797a4c995b1ca032d2bde8799de43b37f058fe5";
     linux-x64 = "4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb";
   };
+  hc = {
+    version = "0.1.20";
+    darwin-arm64 = "e58985d3fef6e909f33d3c5a4426e4898c81564a557d4636591cec9e3a06af26";
+  };
+  hcSum =
+    platform:
+    if hc.version == herdr-core.version then
+      hc.${platform}
+    else
+      "nix/ci-downloads.nix pins hc ${hc.version}'s archive, the flake's hc is ${herdr-core.version}: pin its sum";
   nodeSum =
     platform:
     if node.version == nodejs.version then
@@ -35,6 +50,7 @@ in
   GNU_BASH_PATCHES_SHA256 = toString (
     map (p: hex p.outputHash) (builtins.filter (p: p ? outputHash) bash.patches)
   );
+  HC_SHA256_DARWIN_ARM64 = hcSum "darwin-arm64";
   NODE_SHA256_DARWIN_ARM64 = nodeSum "darwin-arm64";
   NODE_SHA256_LINUX_X64 = nodeSum "linux-x64";
 }

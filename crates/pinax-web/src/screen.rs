@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::changes::Changes;
 use crate::page::PageScreen;
+use crate::session::{Listed, Started};
 
 /// What `/api/day` and `/api/page` answer when first asked: the day or a page, or what cannot be read, the store or the page, as the
 /// command line says it, the remedy included.
@@ -47,6 +48,8 @@ pub struct Answers<'a> {
     pub followed: Followed,
     pub changes: Changes,
     pub token: Token<'a>,
+    pub listed: Listed,
+    pub started: Started,
 }
 
 impl Followed {

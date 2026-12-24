@@ -71,8 +71,9 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
             enter=1
         fi
     done
-    # The browsers the black-box tests open the web app in: the flake's, never the caller's own.
-    if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} ]]; then
+    # The browsers the black-box tests open the web app in and the hc they run its sessions in: the flake's, never the
+    # caller's own.
+    if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} || -z ${PINAX_SPEC_HC:-} ]]; then
         exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
     fi
 fi

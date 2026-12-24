@@ -3,6 +3,8 @@ use std::borrow::Cow;
 use pinax_views::contract::{NonAscii, dumps};
 use serde::Serialize;
 
+use crate::session::Opening;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Request {
     pub method: String,
@@ -11,12 +13,20 @@ pub struct Request {
     pub host: Option<String>,
     pub origin: Option<String>,
     pub authorization: Option<String>,
+    pub opens: Option<String>,
     pub body: Vec<u8>,
+}
+
+pub enum Reply {
+    Answer(Answer),
+    Held,
+    Later(Box<dyn FnOnce() -> Reply + Send>),
+    Stream(Opening),
 }
 
 pub trait App {
     fn takes_a_body(&self, head: &Request) -> bool;
-    fn answer(&mut self, request: &Request) -> Option<Answer>;
+    fn answer(&mut self, request: &Request) -> Reply;
     fn changed(&mut self);
 }
 

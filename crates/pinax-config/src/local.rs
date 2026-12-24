@@ -11,6 +11,7 @@ use crate::validate::{
 pub(crate) struct LocalLayer {
     pub values: Option<StoreValues>,
     pub errors: Vec<ConfigError>,
+    pub concern: Option<ConfigError>,
     pub warnings: Vec<ConfigWarning>,
     pub notes: Vec<NoTable>,
     pub leftovers: Vec<Leftover>,
@@ -78,6 +79,7 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
     let table = match validate::parse(LOCAL_NAME, text) {
         Ok(table) => table,
         Err(e) => {
+            layer.concern = Some(e.clone());
             layer.errors.push(e);
             return layer;
         }
@@ -99,20 +101,29 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
     let here = machine.store_key(store);
     let mut seen: Vec<(PathBuf, &str)> = Vec::new();
     let (mut mine, mut own_errors) = (None, false);
+    let mut concern = (!layer.errors.is_empty()).then_some(0);
     for (path, value) in stores {
         let named = Place::local_table(path);
+        let is_elsewhere = path.starts_with('/') && machine.store_key(Path::new(path)) != here;
         let toml::Value::Table(inner) = value else {
+            if !is_elsewhere {
+                concern.get_or_insert(layer.errors.len());
+            }
             layer.errors.push(named.error(Problem::TableExpected { got: crate::value::toml_type(value) }));
             continue;
         };
         let mut key = None;
         if !path.starts_with('/') {
+            concern.get_or_insert(layer.errors.len());
             layer.errors.push(named.error(Problem::NotAbsolute));
         } else {
             let resolved = machine.store_key(Path::new(path));
             if let Some((_, other)) = seen.iter().find(|(k, _)| *k == resolved) {
+                if resolved == here {
+                    concern.get_or_insert(layer.errors.len());
+                    own_errors = true;
+                }
                 layer.errors.push(named.error(Problem::SameStore { other: (*other).to_owned() }));
-                own_errors = own_errors || resolved == here;
                 continue;
             }
             seen.push((resolved.clone(), path));
@@ -129,7 +140,10 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
         if own {
             layer.leftovers = leftovers(text, path, inner);
             mine = Some(good);
-            own_errors = own_errors || layer.errors.len() > before;
+            if layer.errors.len() > before {
+                concern.get_or_insert(before);
+                own_errors = true;
+            }
         }
     }
     match mine {
@@ -141,6 +155,7 @@ pub(crate) fn read(text: &str, store: &Path, machine: &dyn MachineConfig) -> Loc
         Some(values) if !own_errors => layer.values = Some(values),
         Some(_) => {}
     }
+    layer.concern = concern.and_then(|first| layer.errors.get(first)).cloned();
     layer
 }
 
@@ -216,6 +231,28 @@ mod tests {
         let layer = read_here("[stores.\"/stores/s\".notify]\nenabled = false\n[stores.\"/o\".notify]\nbogus = 1\n");
         assert!(layer.values.is_some());
         assert_eq!(errors(&layer), ["local.toml: stores.\"/o\": notify.bogus: unknown key"]);
+    }
+
+    #[test]
+    fn only_a_problem_inside_another_store_s_own_table_is_no_concern_of_this_store() {
+        let concern = |text: &str| read_here(text).concern.map(|error| error.to_string());
+        let sound = "[stores.\"/stores/s\".notify]\nenabled = false\n";
+        let elsewhere = "[stores.\"/o\".notify]\nbogus = 1\n[stores.\"/o/.\"]\n[stores]\n\"/p\" = 1\n";
+        for harmless in ["", sound, elsewhere] {
+            assert_eq!(concern(harmless), None, "{harmless}");
+        }
+        assert_eq!(concern(&format!("{elsewhere}{sound}")), None);
+        for (wrong, why) in [
+            ("[web]\nagent = \"a\"\n", "local.toml: "),
+            ("[stores.\"~/s\".web]\nagent = \"a\"\n", "local.toml: stores.\"~/s\": "),
+            ("[stores.\"/link\".web]\nagent = \"a\"\n", "local.toml: stores.\"/"),
+            ("[stores.\"/stores/s\".web]\nmine = 1\n", "local.toml: "),
+        ] {
+            let told = concern(&format!("{wrong}{sound}")).unwrap_or_default();
+            assert!(told.starts_with(why), "{wrong} gave {told:?}");
+        }
+        assert!(concern("[stores").is_some());
+        assert!(concern("stores = 3").is_some());
     }
 
     #[test]

@@ -210,6 +210,12 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn lists(&mut self, list: &str, items: &[&[&str]]) {
+        let held = self.ask("lists", json!({"list": list, "items": items}));
+        assert!(held == true, "expected {list:?} to hold {items:?}, not {:?}", self.items(list));
+    }
+
+    #[track_caller]
     pub fn press(&mut self, key: &str) {
         self.ask("press", json!({"key": key}));
     }
@@ -217,6 +223,23 @@ impl Client {
     #[track_caller]
     pub fn click(&mut self, text: &str) {
         self.ask("click", json!({"text": text}));
+    }
+
+    #[track_caller]
+    pub fn keys(&mut self, text: &str) {
+        self.ask("keys", json!({"text": text}));
+    }
+
+    #[track_caller]
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.ask("resize", json!({"width": width, "height": height}));
+    }
+
+    #[track_caller]
+    pub fn until(&mut self, js: &str) -> Value {
+        let value = self.ask("until", json!({"js": js}));
+        assert!(!value.is_null(), "expected {js} to hold on the page, which shows:\n{}", self.text());
+        value
     }
 
     #[track_caller]

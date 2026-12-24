@@ -147,6 +147,30 @@ export type Screen =
   | {
       unreadable: string;
     };
+/**
+ * What `/api/sessions` says, again at each change: the store's sessions, or what is missing for one.
+ */
+export type Listed =
+  | {
+      sessions: Session[];
+    }
+  | {
+      missing: string;
+    };
+/**
+ * What a session does: it works, waits for the person, has ended, or runs a program that never said which.
+ */
+export type State = "Running" | "Working" | "Waiting for you" | "Ended";
+/**
+ * What a start answers: the new session's address, or why there is none.
+ */
+export type Started =
+  | {
+      session: string;
+    }
+  | {
+      failed: string;
+    };
 
 /**
  * Every answer the app reads.
@@ -154,7 +178,9 @@ export type Screen =
 export interface Answers {
   changes: Changes;
   followed: Followed;
+  listed: Listed;
   screen: Screen;
+  started: Started;
   token: Token;
 }
 /**
@@ -271,6 +297,16 @@ export interface RowWords {
   path: string | null;
   title: string;
   why: string;
+}
+/**
+ * A session of this store's: its address in hc, what it is called, what it does, and the line that opens it in a
+ * terminal.
+ */
+export interface Session {
+  address: string;
+  attach: string;
+  name: string;
+  state: State;
 }
 /**
  * What a key is exchanged for.

@@ -2,6 +2,8 @@ use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
 
 use pinax_capture::log::entries_for;
+use pinax_config::registry::label;
+use pinax_config::resolved::Resolved;
 use pinax_config::validate::STORE_FILE;
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_fs::store::{has_store, store_key};
@@ -27,6 +29,7 @@ use pinax_web::door::Door;
 use pinax_web::page::{Above, Beside, FieldShown, Linked, Logged, PageScreen, Titled, body};
 use pinax_web::ports::StoreChanges;
 use pinax_web::screen::{Screen, port_taken};
+use pinax_web::session::{Agent, StoreSessions};
 use pinax_web::site::Site;
 use pinax_web_server::files::file;
 use pinax_web_server::secrets::SystemSecrets;
@@ -35,6 +38,7 @@ use pinax_web_server::server::listen;
 use super::day::{Read, read};
 use super::{Context, Ran, Stop, unreadable};
 use crate::args::WebArgs;
+use crate::root::{PAGE_VAR, STORE_VAR};
 
 pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let listening = listen(args.port).map_err(|why| match args.port {
@@ -50,6 +54,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     if let Err(why) = &followed {
         eprintln!("pinax: the store cannot be watched ({why}): a change shows when the page is loaded again");
     }
+    let sessions = StoreSessions { store: store_text(cx), sessions: cx.sessions.clone() };
     let mut site = Site {
         door,
         file: &file,
@@ -57,6 +62,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         page: &|path| page(cx, path),
         read: &|| reading(cx),
         news: followed.is_ok().then(|| News::from(reading(cx))),
+        sessions,
+        agent: &|page| agent(cx, page),
     };
     let why = listening.serve(&mut site, interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
@@ -79,6 +86,34 @@ fn reading(cx: &Context<'_>) -> Reading {
         }
     }
     read
+}
+
+fn store_text(cx: &Context<'_>) -> String {
+    store_key(cx.store).to_string_lossy().into_owned()
+}
+
+fn agent(cx: &Context<'_>, page: &str) -> Option<Result<Agent, String>> {
+    let repo = cx.git.remembering_nothing();
+    discover::markdown(&repo.files()).find(|path| path.as_str() == page)?;
+    Some(cx.config().map_err(|why| why.to_string()).and_then(|config| configured(cx, page, &config)))
+}
+
+fn configured(cx: &Context<'_>, page: &str, config: &Resolved) -> Result<Agent, String> {
+    if let Some(problem) = config.local_problem_that_may_concern_this_store() {
+        return Err(problem.to_string());
+    }
+    let labels = config.value("web.labels").as_list().unwrap_or_default();
+    Ok(Agent {
+        program: config.value("web.agent").as_str().unwrap_or_default().to_owned(),
+        labels: labels
+            .iter()
+            .filter_map(|text| label(text))
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect(),
+        environment: [(STORE_VAR, store_text(cx)), (PAGE_VAR, page.to_owned())]
+            .map(|(name, value)| (name.to_owned(), value))
+            .into(),
+    })
 }
 
 fn titles(pages: &[(RelPath, Page)]) -> Titles {

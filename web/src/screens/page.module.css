@@ -30,3 +30,9 @@
 .Muted {
   color: var(--fgColor-muted);
 }
+
+.Under {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+  margin-top: var(--base-size-24);
+  padding-top: var(--base-size-16);
+}

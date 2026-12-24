@@ -1,0 +1,14 @@
+.Beside {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 45ch), 1fr));
+}
+
+.Visits {
+  min-width: 0;
+}
+
+.Beside .Visits {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}

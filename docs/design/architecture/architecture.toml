@@ -502,8 +502,10 @@ kind = "interface"
 pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
-surface = ["answer", "changes", "door", "page", "ports", "screen", "site"]
+surface = ["answer", "changes", "door", "page", "ports", "screen", "session", "site"]
 owns = [
+  "Sessions port: the terminals that carry a label, started, followed and opened, their bytes both ways unread",
+  "which sessions are the app's: the label `pinax.store` and the store it names",
   "Secrets port: an unguessable value",
   "StoreChanges port: told when the store may have changed",
   "what changed since a browser last heard, by name alone, and what differs between two readings of a screen, block by block and sentence by sentence",
@@ -514,7 +516,8 @@ owns = [
 ]
 published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates/pinax-web/src/screen.rs",
                                                     "crates/pinax-web/src/page.rs", "crates/pinax-web/src/body.rs",
-                                                    "crates/pinax-web/src/marks.rs", "crates/pinax-web/src/changes.rs"] }]
+                                                    "crates/pinax-web/src/marks.rs", "crates/pinax-web/src/changes.rs",
+                                                    "crates/pinax-web/src/session.rs"] }]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "difflib"] },
   { context = "links", surface = ["resolved"] },
@@ -536,8 +539,9 @@ owns = [
 published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/screens/page.tsx",
                                                     "web/src/screens/pieces.tsx", "web/src/screens/shut.tsx",
                                                     "web/src/screens/mark.tsx", "web/src/screens/news.tsx",
-                                                    "web/src/app.tsx"] }]
-reads = [{ context = "web", surface = ["screen"] }]
+                                                    "web/src/app.tsx", "web/src/screens/sessions.tsx",
+                                                    "web/src/sessions.ts"] }]
+reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address (web/src/opening.ts)"]
 
@@ -661,8 +665,21 @@ paths = ["crates/pinax-web-server/**"]
 surface = ["files", "secrets", "server"]
 implements = ["web::Secrets"]
 published = [{ part = "output", paths = ["crates/pinax-web-server/src/secrets.rs"] }]
-reads = [{ context = "web", surface = ["answer", "ports"] }, { context = "webapp", surface = ["dist"] }]
+reads = [{ context = "web", surface = ["answer", "door", "ports", "session"] }, { context = "webapp", surface = ["dist"] }]
 uses = ["loopback socket", "random source", "signals (the interrupt that ends the run)"]
+
+[[context]]
+id = "hc"
+name = "hc adapter"
+kind = "adapter"
+pattern = "adapter"
+crate = "crates/pinax-hc"
+paths = ["crates/pinax-hc/**"]
+surface = ["sessions"]
+implements = ["web::Sessions"]
+published = [{ part = "output", paths = ["crates/pinax-hc/src/sessions.rs"] }]
+reads = [{ context = "web", surface = ["ports", "session"] }, { context = "exec", surface = ["run", "tool"] }]
+uses = ["hc (its protocol, generation 1, through `hc connect`)", "processes"]
 
 # ---------------------------------------------------------------- composition root
 [[context]]
@@ -716,7 +733,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "temp dirs", "node", "headless Chromium"]
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "hc", "temp dirs", "node", "headless Chromium"]
 
 [[context]]
 id = "docs"
@@ -820,6 +837,10 @@ adapters = ["webserver (the system's random source)", "web (in-memory)"]
 name = "StoreChanges"
 defined_in = "web"
 adapters = ["fs (the system's file events)"]
+[[port]]
+name = "Sessions"
+defined_in = "web"
+adapters = ["hc", "web (in-memory)"]
 [[port]]
 name = "Notifier"
 defined_in = "outside the binary"

@@ -11,7 +11,7 @@ testing = []
 
 [dependencies]
 data-encoding.workspace = true
-percent-encoding.workspace = true
+form_urlencoded.workspace = true
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
 pinax-views = { path = "../pinax-views" }

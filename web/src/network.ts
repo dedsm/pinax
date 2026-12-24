@@ -4,6 +4,30 @@ type Asked<T> = T | 'refused' | 'missing'
 
 const NOTHING_YET = 204
 
+export interface Line {
+  say: (said: string | Uint8Array<ArrayBuffer>) => void
+  end: () => void
+}
+
+function line(token: string, path: string, heard: (said: string | ArrayBuffer) => void, ended: () => void): Line {
+  const socket = new WebSocket(`ws://${location.host}${path}`, ['pinax', token])
+  const waiting: (string | Uint8Array<ArrayBuffer>)[] = []
+  socket.binaryType = 'arraybuffer'
+  socket.addEventListener('open', () => waiting.splice(0).forEach((said) => socket.send(said)))
+  socket.addEventListener('message', ({ data }) => heard(data))
+  socket.addEventListener('close', ended)
+  return {
+    say: (said) => {
+      if (socket.readyState === WebSocket.CONNECTING) waiting.push(said)
+      else if (socket.readyState === WebSocket.OPEN) socket.send(said)
+    },
+    end: () => {
+      socket.removeEventListener('close', ended)
+      socket.close()
+    },
+  }
+}
+
 async function ask<T>(method: string, path: string, secret: string, given?: unknown): Promise<Asked<T>> {
   const body = given === undefined ? undefined : JSON.stringify(given)
   const answer = await fetch(path, { method, body, headers: { authorization: `Bearer ${secret}` } })
@@ -14,7 +38,9 @@ async function ask<T>(method: string, path: string, secret: string, given?: unkn
   return (answer.status === NOTHING_YET ? null : JSON.parse(said)) as T
 }
 
-const asked = (address: string) => (address === '/' ? '/api/day' : `/api/page?path=${address.slice(1)}`)
+const inAQuery = (encoded: string) => encoded.replace(/[&+]/g, encodeURIComponent)
+
+const asked = (address: string) => (address === '/' ? '/api/day' : `/api/page?path=${inAQuery(address.slice(1))}`)
 
 export const exchange = (key: string) => ask<Answers['token']>('POST', '/api/token', key)
 
@@ -27,3 +53,22 @@ export const theChanges = (token: string) => ask<Answers['changes']>('GET', '/ap
 
 export const theChangesSince = (token: string, heard: number) =>
   ask<Answers['changes'] | null>('GET', `/api/changes?since=${heard}`, token)
+
+export interface Size {
+  cols: number
+  rows: number
+}
+
+export const startSession = (token: string, encoded: string, { cols, rows }: Size) =>
+  ask<Answers['started']>('POST', `/api/session?from=${inAQuery(encoded)}&cols=${cols}&rows=${rows}`, token)
+
+export const theSessions = (token: string, heard: (said: Answers['listed']) => void, ended: () => void) =>
+  line(token, '/api/sessions', (said) => heard(JSON.parse(String(said))), ended)
+
+export const theTerminal = (
+  token: string,
+  address: string,
+  { cols, rows }: Size,
+  heard: (said: string | ArrayBuffer) => void,
+  ended: () => void,
+) => line(token, `/api/session?at=${encodeURIComponent(address)}&cols=${cols}&rows=${rows}`, heard, ended)

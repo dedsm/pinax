@@ -1,0 +1,17 @@
+[package]
+name = "pinax-hc"
+description = "Pinax's hc adapter: the one place hc's protocol is spoken and its records are parsed, behind Web's Sessions port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-exec = { path = "../pinax-exec" }
+pinax-web = { path = "../pinax-web" }
+serde.workspace = true
+serde_json.workspace = true
+shlex.workspace = true
+
+[lints]
+workspace = true

@@ -6,14 +6,18 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::State;
+use axum::extract::ws::rejection::WebSocketUpgradeRejection;
+use axum::extract::ws::{self, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderMap, HeaderName, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use pinax_web::answer::{Answer, App, HEADERS, Request};
-use pinax_web::ports::Tell;
+use pinax_web::answer::{Answer, App, HEADERS, Reply, Request};
+use pinax_web::door::STREAM;
+use pinax_web::ports::{Line, Tell};
+use pinax_web::session::{Message, Opening};
 use tokio::net::TcpListener;
 use tokio::runtime::{Builder, Runtime};
 use tokio::signal::unix::{Signal, SignalKind, signal};
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::timeout;
 
 const LARGEST_SCREEN: usize = 64 << 20;
@@ -21,11 +25,11 @@ const LARGEST_SCREEN: usize = 64 << 20;
 // D-042
 const HELD: Duration = Duration::from_secs(60);
 
-type Asked = (Request, oneshot::Sender<Reply>);
+type Asked = (Request, oneshot::Sender<Said>);
 
-enum Reply {
-    Now(Answer),
-    Later(oneshot::Receiver<Answer>),
+enum Said {
+    Now(Reply),
+    Later(oneshot::Receiver<Reply>),
 }
 
 enum Heard {
@@ -77,18 +81,18 @@ impl Listening {
                 }
             })
         });
-        let mut held: Vec<(Request, oneshot::Sender<Answer>)> = Vec::new();
+        let mut held: Vec<(Request, oneshot::Sender<Reply>)> = Vec::new();
         for heard in heard {
             match heard {
                 Heard::Asked((request, reply)) if !reply.is_closed() => {
-                    let said = site.answer(&request).map_or_else(
-                        || {
+                    let said = match site.answer(&request) {
+                        Reply::Held => {
                             let (later, answered) = oneshot::channel();
                             held.push((request, later));
-                            Reply::Later(answered)
-                        },
-                        Reply::Now,
-                    );
+                            Said::Later(answered)
+                        }
+                        now => Said::Now(now),
+                    };
                     let _ = reply.send(said);
                 }
                 Heard::Asked(_) => {}
@@ -97,8 +101,8 @@ impl Listening {
                     site.changed();
                     for (request, later) in std::mem::take(&mut held) {
                         match site.answer(&request) {
-                            Some(answer) => drop(later.send(answer)),
-                            None => held.push((request, later)),
+                            Reply::Held => held.push((request, later)),
+                            now => drop(later.send(now)),
                         }
                     }
                 }
@@ -110,7 +114,14 @@ impl Listening {
     }
 }
 
-async fn ask(State(asks): State<Sender<Heard>>, method: Method, uri: Uri, headers: HeaderMap, body: Body) -> Response {
+async fn ask(
+    State(asks): State<Sender<Heard>>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+    body: Body,
+) -> Response {
     let mut request = Request {
         method: method.to_string(),
         path: uri.path().to_owned(),
@@ -118,6 +129,7 @@ async fn ask(State(asks): State<Sender<Heard>>, method: Method, uri: Uri, header
         host: given(&headers, header::HOST),
         origin: given(&headers, header::ORIGIN),
         authorization: given(&headers, header::AUTHORIZATION),
+        opens: upgrade.is_ok().then(|| given(&headers, header::SEC_WEBSOCKET_PROTOCOL).unwrap_or_default()),
         body: Vec::new(),
     };
     if method == Method::POST && is_let_in(&asks, &request).await {
@@ -125,17 +137,26 @@ async fn ask(State(asks): State<Sender<Heard>>, method: Method, uri: Uri, header
     }
     let (reply, answered) = oneshot::channel();
     let _ = asks.send(Heard::Asked((request, reply)));
-    let answer = match answered.await {
-        Ok(Reply::Now(answer)) => Ok(answer),
-        Ok(Reply::Later(answered)) => timeout(HELD, answered).await.unwrap_or_else(|_| Ok(Answer::nothing_yet())),
-        Err(ended) => Err(ended),
+    let mut reply = match answered.await {
+        Ok(Said::Now(reply)) => Some(reply),
+        Ok(Said::Later(answered)) => {
+            timeout(HELD, answered).await.map_or_else(|_| Some(Reply::Answer(Answer::nothing_yet())), Result::ok)
+        }
+        Err(_) => None,
     };
-    let mut response = match answer {
-        Ok(Answer { status, kind, body }) => {
+    while let Some(Reply::Later(later)) = reply {
+        reply = tokio::task::spawn_blocking(later).await.ok();
+    }
+    let mut response = match reply {
+        Some(Reply::Answer(Answer { status, kind, body })) => {
             let status = StatusCode::from_u16(status.code()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             (status, [(header::CONTENT_TYPE, kind.into_owned())], body.into_owned()).into_response()
         }
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Some(Reply::Stream(open)) => match upgrade {
+            Ok(upgrade) => upgrade.protocols([STREAM]).on_upgrade(|socket| carry(socket, open)),
+            Err(rejected) => rejected.into_response(),
+        },
+        Some(Reply::Held | Reply::Later(_)) | None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     for (name, value) in HEADERS {
         response.headers_mut().insert(HeaderName::from_static(name), header::HeaderValue::from_static(value));
@@ -147,6 +168,49 @@ async fn is_let_in(asks: &Sender<Heard>, head: &Request) -> bool {
     let (reply, answered) = oneshot::channel();
     let _ = asks.send(Heard::Knocked(head.clone(), reply));
     answered.await.unwrap_or(false)
+}
+
+async fn carry(mut socket: WebSocket, open: Opening) {
+    let Ok(Line { gives, mut takes }) = tokio::task::spawn_blocking(open).await else { return };
+    let (give, mut given) = mpsc::channel(1);
+    std::thread::spawn(move || {
+        for message in gives {
+            if give.blocking_send(message).is_err() {
+                break;
+            }
+        }
+    });
+    let (say, said) = channel();
+    std::thread::spawn(move || {
+        for message in said {
+            takes(message);
+        }
+    });
+    loop {
+        tokio::select! {
+            message = given.recv() => {
+                let sent = match message {
+                    Some(Message::Bytes(bytes)) => socket.send(ws::Message::Binary(bytes.into())).await,
+                    Some(Message::Text(text)) => socket.send(ws::Message::Text(text.into())).await,
+                    None => {
+                        let _ = socket.send(ws::Message::Close(None)).await;
+                        return;
+                    }
+                };
+                if sent.is_err() {
+                    return;
+                }
+            }
+            message = socket.recv() => {
+                let _ = match message {
+                    Some(Ok(ws::Message::Binary(bytes))) => say.send(Message::Bytes(bytes.into())),
+                    Some(Ok(ws::Message::Text(text))) => say.send(Message::Text(text.as_str().to_owned())),
+                    Some(Ok(ws::Message::Ping(_) | ws::Message::Pong(_))) => Ok(()),
+                    Some(Ok(ws::Message::Close(_)) | Err(_)) | None => return,
+                };
+            }
+        }
+    }
 }
 
 fn given(headers: &HeaderMap, name: HeaderName) -> Option<String> {

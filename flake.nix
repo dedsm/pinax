@@ -60,9 +60,11 @@
         # The sums of what CI downloads in place of Nix ride along as the shell's environment (nix/ci-downloads.nix),
         # for scripts/check.d/tools to write into .github/tools.env and check there.
         default = pkgs.mkShell (
-          import ./nix/ci-downloads.nix { inherit (pkgs) bash nodejs; }
+          import ./nix/ci-downloads.nix { inherit (pkgs) bash nodejs herdr-core; }
           // {
             PINAX_BROWSERS = browsersFor pkgs;
+            # The hc the black-box tests run the web app's sessions in (tests/src/hc.rs), never the person's own.
+            PINAX_SPEC_HC = "${pkgs.herdr-core}/bin/hc";
             packages =
               with pkgs;
               [

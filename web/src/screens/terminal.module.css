@@ -1,0 +1,6 @@
+.Screen {
+  flex: 1 1 0;
+  font: var(--text-codeBlock-shorthand);
+  min-height: 0;
+  overflow: hidden;
+}

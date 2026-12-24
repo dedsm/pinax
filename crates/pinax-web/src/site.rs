@@ -1,11 +1,14 @@
-use percent_encoding::percent_decode_str;
+use form_urlencoded::parse;
 
-use crate::answer::{Answer, App, File, Request, Status};
+use crate::answer::{Answer, App, File, Reply, Request, Status};
 use crate::changes::{News, Reading};
 use crate::door::Door;
 use crate::screen::{Followed, Screen, Token};
+use crate::session::{Agent, Size, StoreSessions};
 
 const APP: &str = "index.html";
+
+const START: &str = "/api/session";
 
 pub struct Site<'a> {
     pub door: Door,
@@ -14,6 +17,8 @@ pub struct Site<'a> {
     pub page: &'a dyn Fn(&str) -> Option<Screen>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: Option<News>,
+    pub sessions: StoreSessions,
+    pub agent: &'a dyn Fn(&str) -> Option<Result<Agent, String>>,
 }
 
 enum Asked<'r> {
@@ -29,7 +34,7 @@ impl Asked<'_> {
         match request.path.as_str() {
             "/api/token" => Asked::Token,
             "/api/day" => Asked::Day,
-            "/api/page" => Asked::Page(request.query.as_deref().and_then(named)),
+            "/api/page" => Asked::Page(given(request, "path")),
             "/api/changes" => Asked::Changes(request.query.as_deref().and_then(heard)),
             "/" => Asked::File(APP),
             path if path.ends_with(".md") => Asked::File(APP),
@@ -46,9 +51,13 @@ impl Asked<'_> {
     }
 }
 
-fn named(query: &str) -> Option<String> {
-    let path = percent_decode_str(query.strip_prefix("path=")?).decode_utf8().ok()?;
-    Some(path.into_owned())
+fn given(request: &Request, name: &str) -> Option<String> {
+    let query = request.query.as_deref()?;
+    parse(query.as_bytes()).find(|(given, _)| given == name).map(|(_, value)| value.into_owned())
+}
+
+fn size(request: &Request) -> Option<Size> {
+    Size::of(&given(request, "cols")?, &given(request, "rows")?)
 }
 
 fn heard(query: &str) -> Option<u64> {
@@ -78,16 +87,22 @@ impl App for Site<'_> {
             && self.door.admits(head)
     }
 
-    fn answer(&mut self, request: &Request) -> Option<Answer> {
+    fn answer(&mut self, request: &Request) -> Reply {
+        if let Some(protocols) = &request.opens {
+            return self.stream(request, protocols).unwrap_or_else(|no| Reply::Answer(Answer::no(no)));
+        }
+        if request.path == START {
+            return self.start(request).unwrap_or_else(|no| Reply::Answer(Answer::no(no)));
+        }
         if let Asked::Changes(heard) = Asked::of(request)
             && let Some(news) = &self.news
             && self.door.is_ours(request)
             && request.method == "GET"
             && self.door.admits(request)
         {
-            return news.since(heard).map(|changes| Answer::json(&changes));
+            return news.since(heard).map_or(Reply::Held, |changes| Reply::Answer(Answer::json(&changes)));
         }
-        Some(self.at_once(request))
+        Reply::Answer(self.at_once(request))
     }
 
     fn changed(&mut self) {
@@ -98,6 +113,44 @@ impl App for Site<'_> {
 }
 
 impl Site<'_> {
+    fn start(&self, request: &Request) -> Result<Reply, Status> {
+        if !self.door.is_ours(request) {
+            return Err(Status::Refused);
+        }
+        if request.method != "POST" {
+            return Err(Status::WrongMethod);
+        }
+        if !self.door.admits(request) {
+            return Err(Status::Refused);
+        }
+        let page = given(request, "from").ok_or(Status::NotFound)?;
+        let size = size(request).ok_or(Status::NotFound)?;
+        let start = self.sessions.start((self.agent)(&page).ok_or(Status::NotFound)?, size);
+        Ok(Reply::Later(Box::new(move || Reply::Answer(Answer::json(&start())))))
+    }
+
+    fn stream(&self, request: &Request, protocols: &str) -> Result<Reply, Status> {
+        if !self.door.is_ours(request) {
+            return Err(Status::Refused);
+        }
+        let followed = match (request.method.as_str(), request.path.as_str()) {
+            ("GET", "/api/sessions") => true,
+            ("GET", START) => false,
+            _ => return Err(Status::WrongMethod),
+        };
+        if !self.door.admits_stream(protocols) {
+            return Err(Status::Refused);
+        }
+        if followed {
+            return Ok(Reply::Stream(self.sessions.follow()));
+        }
+        let (address, size) = given(request, "at").zip(size(request)).ok_or(Status::NotFound)?;
+        let open = self.sessions.open(address, size);
+        Ok(Reply::Later(Box::new(move || {
+            open().map_or_else(|| Reply::Answer(Answer::no(Status::NotFound)), Reply::Stream)
+        })))
+    }
+
     fn at_once(&mut self, request: &Request) -> Answer {
         if !self.door.is_ours(request) {
             return Answer::no(Status::Refused);
@@ -125,12 +178,15 @@ impl Site<'_> {
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
 
     use pinax_kernel::refusal::{Refusal, RefusalCode};
     use pinax_kernel::relpath::RelPath;
 
     use super::*;
-    use crate::ports::CountedSecrets;
+    use crate::ports::{CountedSecrets, HeldSessions, Said, Start};
+    use crate::session::{Message, Session, State, Stream};
 
     const HERE: &str = "127.0.0.1:4000";
 
@@ -142,6 +198,7 @@ mod tests {
             host: Some(HERE.to_owned()),
             origin: None,
             authorization: secret.map(|secret| format!("Bearer {secret}")),
+            opens: None,
             body: Vec::new(),
         }
     }
@@ -150,12 +207,50 @@ mod tests {
 
     impl Asking<'_> {
         fn answer(&mut self, request: &Request) -> Answer {
-            self.0.answer(request).expect("an answer at once")
+            match self.0.answer(request) {
+                Reply::Answer(answer) => answer,
+                _ => panic!("expected an answer at once"),
+            }
         }
     }
 
     fn index(path: &str) -> Option<File> {
         (path == "index.html").then(|| File { kind: "text/html".to_owned(), bytes: b"<html>" })
+    }
+
+    const STORE: &str = "/s/pinax";
+
+    fn labels(all: &[(&str, &str)]) -> BTreeMap<String, String> {
+        all.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    fn held() -> Arc<HeldSessions> {
+        let session = |address: &str| Session {
+            address: address.to_owned(),
+            name: "claude".to_owned(),
+            state: State::Waiting,
+            attach: format!("hc attach {address}"),
+        };
+        let held = vec![
+            (session("t1"), labels(&[("pinax.store", STORE), ("a", "b")])),
+            (session("t2"), labels(&[("pinax.store", "/s/pinax2")])),
+            (session("t3"), labels(&[])),
+        ];
+        Arc::new(HeldSessions { held: held.into(), ..HeldSessions::default() })
+    }
+
+    fn agent(page: &str) -> Option<Result<Agent, String>> {
+        let given = [("a", "b"), ("pinax.store", "/elsewhere")];
+        if page == "bad.md" {
+            return Some(Err("local.toml: a problem".to_owned()));
+        }
+        (page == "raw/a & b.md").then(|| {
+            Ok(Agent {
+                program: "claude".to_owned(),
+                labels: given.map(|(name, value)| (name.to_owned(), value.to_owned())).to_vec(),
+                environment: labels(&[("PINAX_PAGE", page)]),
+            })
+        })
     }
 
     fn with_site(check: impl FnOnce(&mut Asking<'_>, &str, &Cell<usize>)) {
@@ -177,12 +272,39 @@ mod tests {
             store
         };
         let news = Some(News::from(Reading::default()));
-        check(&mut Asking(Site { door, file: &index, day: &day, page: &page, read: &store, news }), key, &read);
+        let sessions = StoreSessions { store: STORE.to_owned(), sessions: held() };
+        let (day, page) = (&day, &page);
+        check(
+            &mut Asking(Site { door, file: &index, day, page, read: &store, news, sessions, agent: &agent }),
+            key,
+            &read,
+        );
     }
 
     fn token(answer: &Answer) -> String {
         let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
         said["token"].as_str().expect("a token").to_owned()
+    }
+
+    fn now(reply: Reply) -> Reply {
+        match reply {
+            Reply::Later(later) => now(later()),
+            reply => reply,
+        }
+    }
+
+    fn answered(reply: Reply) -> Answer {
+        match now(reply) {
+            Reply::Answer(answer) => answer,
+            _ => panic!("expected an answer, not a stream"),
+        }
+    }
+
+    fn told(line: Stream) -> serde_json::Value {
+        match line.gives.collect::<Vec<_>>().as_slice() {
+            [Message::Text(text)] => serde_json::from_str(text).expect("JSON"),
+            other => panic!("expected one text, not {other:?}"),
+        }
     }
 
     #[test]
@@ -246,6 +368,8 @@ mod tests {
             page: &|_| None,
             read: &Reading::default,
             news: None,
+            sessions: StoreSessions { store: STORE.to_owned(), sessions: held() },
+            agent: &agent,
         });
         for (host, origin, status) in [
             ("127.0.0.1", Some("http://127.0.0.1"), Status::Ok),
@@ -269,7 +393,7 @@ mod tests {
             let token = token(&asking.answer(&request("POST", "/api/token", Some(key))));
             let first = asking.answer(&since(None, Some(&token)));
             assert_eq!(first.body.as_ref(), Answer::json(&serde_json::json!({"at": 0, "pages": []})).body.as_ref());
-            assert_eq!(asking.0.answer(&since(Some("since=0"), Some(&token))), None);
+            assert!(matches!(asking.0.answer(&since(Some("since=0"), Some(&token))), Reply::Held));
             for wrong in [None, Some(key)] {
                 assert_eq!(asking.answer(&since(Some("since=0"), wrong)).status, Status::Refused);
             }
@@ -281,7 +405,7 @@ mod tests {
             let told = asking.answer(&since(Some("since=0"), Some(&token)));
             let said: serde_json::Value = serde_json::from_slice(&told.body).expect("JSON");
             assert_eq!(said, serde_json::json!({"at": 1, "pages": [{"path": "projects/a.md", "gone": false}]}));
-            assert_eq!(asking.0.answer(&since(Some("since=1"), Some(&token))), None);
+            assert!(matches!(asking.0.answer(&since(Some("since=1"), Some(&token))), Reply::Held));
             asking.0.news = None;
             asking.0.changed();
             assert_eq!(asking.answer(&since(None, Some(&token))).status, Status::NotFound, "a store not watched");
@@ -333,6 +457,91 @@ mod tests {
                 let shell = site.answer(&request("GET", address, None));
                 assert_eq!((shell.status, shell.body.as_ref()), (Status::Ok, &b"<html>"[..]), "{address}");
             }
+        });
+    }
+
+    #[test]
+    fn a_stream_opens_with_the_token_for_a_session_of_the_store_alone() {
+        with_site(|site, key, _| {
+            let sessions = held();
+            site.0.sessions.sessions = sessions.clone();
+            let token = token(&site.answer(&request("POST", "/api/token", Some(key))));
+            let opened = |site: &mut Asking<'_>, path: &str, query: &str, protocols: &str| {
+                let query = Some(query.to_owned());
+                now(site.0.answer(&Request { query, opens: Some(protocols.to_owned()), ..request("GET", path, None) }))
+            };
+            let offered = format!("pinax, {token}");
+            let refusal = |reply: Reply| match reply {
+                Reply::Answer(answer) => answer.status,
+                _ => Status::Ok,
+            };
+            for wrong in ["", "pinax", "pinax, ", &token, &format!("other, {token}"), &format!("pinax, {key}")] {
+                for (path, query) in [("/api/sessions", ""), ("/api/session", "at=t1&cols=80&rows=24")] {
+                    assert_eq!(refusal(opened(site, path, query, wrong)), Status::Refused, "{wrong:?} {path}");
+                }
+            }
+            for none in ["at=t2&cols=80&rows=24", "at=t3&cols=80&rows=24", "at=t9&cols=80&rows=24", "at=t1", ""] {
+                assert_eq!(refusal(opened(site, "/api/session", none, &offered)), Status::NotFound, "{none}");
+            }
+            assert_eq!(refusal(opened(site, "/api/day", "", &offered)), Status::WrongMethod);
+            let bare =
+                Request { query: Some("at=t1&cols=80&rows=24".to_owned()), ..request("GET", "/api/session", None) };
+            assert_eq!(refusal(site.0.answer(&bare)), Status::WrongMethod);
+
+            let Reply::Stream(open) = opened(site, "/api/session", "at=t1&cols=80&rows=24", &offered) else {
+                panic!("a stream");
+            };
+            let mut line = open();
+            assert_eq!(line.gives.collect::<Vec<_>>(), [Message::Bytes(b"t1".to_vec())]);
+            (line.takes)(Message::Bytes(b"\x1b".to_vec()));
+            (line.takes)(Message::Text("what".to_owned()));
+            (line.takes)(Message::Text("took 2".to_owned()));
+            assert_eq!(*sessions.said.lock().expect("one thread"), [Said::Typed(b"\x1b".to_vec()), Said::Took(2)]);
+
+            let Reply::Stream(follow) = opened(site, "/api/sessions", "", &offered) else { panic!("a stream") };
+            let shown = serde_json::json!({"sessions": [{
+                "address": "t1", "name": "claude", "state": "Waiting for you", "attach": "hc attach t1"
+            }]});
+            assert_eq!(told(follow()), shown);
+            site.0.sessions.sessions =
+                Arc::new(HeldSessions { missing: Some("no hc".into()), ..HeldSessions::default() });
+            let Reply::Stream(follow) = opened(site, "/api/sessions", "", &offered) else { panic!("a stream") };
+            assert_eq!(told(follow()), serde_json::json!({"missing": "no hc"}));
+        });
+    }
+
+    #[test]
+    fn a_session_starts_from_a_page_there_is_with_the_store_s_own_label_over_any_other() {
+        with_site(|site, key, _| {
+            let sessions = held();
+            site.0.sessions.sessions = sessions.clone();
+            let start = |query: &str, secret: Option<&str>| Request {
+                query: Some(query.to_owned()),
+                ..request("POST", "/api/session", secret)
+            };
+            let there = "from=raw/a%20%26%20b.md&cols=90&rows=30";
+            assert_eq!(answered(site.0.answer(&start(there, Some(key)))).status, Status::Refused);
+            let token = token(&site.answer(&request("POST", "/api/token", Some(key))));
+            for none in ["from=x.md&cols=90&rows=30", "from=raw/a%20%26%20b.md", "cols=90&rows=30"] {
+                assert_eq!(answered(site.0.answer(&start(none, Some(&token)))).status, Status::NotFound, "{none}");
+            }
+            let bad = answered(site.0.answer(&start("from=bad.md&cols=90&rows=30", Some(&token))));
+            let said: serde_json::Value = serde_json::from_slice(&bad.body).expect("JSON");
+            assert_eq!(said, serde_json::json!({"failed": "No session was started: local.toml: a problem"}));
+            assert_eq!(*sessions.started.lock().expect("one thread"), []);
+            let reply = site.0.answer(&start(there, Some(&token)));
+            assert_eq!(*sessions.started.lock().expect("one thread"), [], "hc was asked before the next request");
+            let answer = answered(reply);
+            let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
+            assert_eq!(said, serde_json::json!({"session": "t1"}));
+            let started = Start {
+                program: "claude".to_owned(),
+                folder: STORE.to_owned(),
+                environment: labels(&[("PINAX_PAGE", "raw/a & b.md")]),
+                labels: labels(&[("a", "b"), ("pinax.store", STORE)]),
+                size: Size { cols: 90, rows: 30 },
+            };
+            assert_eq!(*sessions.started.lock().expect("one thread"), [started]);
         });
     }
 

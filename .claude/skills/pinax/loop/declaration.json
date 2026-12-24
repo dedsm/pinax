@@ -689,6 +689,10 @@
         {
           "name": "StoreChanges",
           "defined_in": "web"
+        },
+        {
+          "name": "Sessions",
+          "defined_in": "web"
         }
       ],
       "published": [
@@ -701,7 +705,8 @@
             "crates/pinax-web/src/page.rs",
             "crates/pinax-web/src/body.rs",
             "crates/pinax-web/src/marks.rs",
-            "crates/pinax-web/src/changes.rs"
+            "crates/pinax-web/src/changes.rs",
+            "crates/pinax-web/src/session.rs"
           ]
         }
       ]
@@ -725,7 +730,9 @@
             "web/src/screens/shut.tsx",
             "web/src/screens/mark.tsx",
             "web/src/screens/news.tsx",
-            "web/src/app.tsx"
+            "web/src/app.tsx",
+            "web/src/screens/sessions.tsx",
+            "web/src/sessions.ts"
           ]
         }
       ]
@@ -889,6 +896,24 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-web-server/src/secrets.rs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hc",
+      "name": "hc adapter",
+      "crate": "crates/pinax-hc",
+      "paths": [
+        "crates/pinax-hc/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-hc/src/sessions.rs"
           ]
         }
       ]

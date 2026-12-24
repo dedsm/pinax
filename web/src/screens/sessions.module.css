@@ -1,0 +1,54 @@
+.Open {
+  background-color: var(--bgColor-default);
+  border-left: var(--borderWidth-thin) solid var(--borderColor-muted);
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-8);
+  height: 100vh;
+  min-width: 0;
+  order: 1;
+  padding: var(--base-size-16);
+  position: sticky;
+  top: 0;
+}
+
+.Bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--base-size-8) var(--base-size-16);
+  max-height: 25vh;
+  overflow: auto;
+}
+
+.Bar:empty {
+  display: none;
+}
+
+.Closed {
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-muted);
+  padding: var(--base-size-8) var(--base-size-16);
+}
+
+.Held {
+  min-width: 0;
+}
+
+.List {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--base-size-8) var(--base-size-16);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.Item {
+  align-items: center;
+  display: flex;
+  gap: var(--base-size-8);
+}
+
+.Muted {
+  color: var(--fgColor-muted);
+}

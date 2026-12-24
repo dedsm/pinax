@@ -69,8 +69,9 @@ env:
 # What the jobs without Nix download, each file checked against the SHA-256 .github/tools.env pins and refused on a
 # mismatch, never against a sum fetched beside it (the pins are the flake's: nix/ci-downloads.nix, written into tools.env
 # by scripts/check.d/tools --write): node's release archive for the runner's platform from nodejs.org
-# (.github/actions/node, NODE_SHA256_DARWIN_ARM64 and NODE_SHA256_LINUX_X64), in the loop job and the macOS check; and
-# on macOS, whose bash is 3.2, GNU bash's release and its patches from ftp.gnu.org (.github/actions/bash,
+# (.github/actions/node, NODE_SHA256_DARWIN_ARM64 and NODE_SHA256_LINUX_X64), in the loop job and the macOS check; on
+# macOS, hc's from releases.herdr.dev (HC_SHA256_DARWIN_ARM64), for the tests of the web app's sessions;
+# and, since macOS's own bash is 3.2, GNU bash's release and its patches from ftp.gnu.org (.github/actions/bash,
 # GNU_BASH_SHA256 and GNU_BASH_PATCHES_SHA256, nixpkgs' own pins), built once and kept in GitHub's cache under its
 # version and source sum (the sums guard that build; a bash restored from the cache is not checked again). git-crypt is cloned at its tag and dstask fetched from its GitHub release, as before.
 jobs:
@@ -248,7 +249,7 @@ jobs:
 
   macos:
     name: check (macos, ${{ matrix.share }})
-    # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks.
+    # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks, and give the tests the browser that only the dev shell names (PINAX_BROWSERS).
     if: false
     runs-on: macos-latest
     timeout-minutes: 10
@@ -304,6 +305,17 @@ jobs:
         run: |
           gh release download "v$DSTASK" -R naggie/dstask -p dstask-darwin-arm64 -O "$HOME/.local/bin/dstask"
           chmod +x "$HOME/.local/bin/dstask"
+      # The hc the tests run the web app's sessions in, named to them alone and not on PATH.
+      - name: hc at the version the flake pins
+        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
+        run: |
+          dir=$RUNNER_TEMP/hc file=herdr-core-macos-aarch64.tar.gz
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/$file" "https://releases.herdr.dev/core/$HC/$file"
+          (cd "$dir" && echo "$HC_SHA256_DARWIN_ARM64  $file" | shasum -a 256 -c -)
+          tar -xzf "$dir/$file" -C "$dir" herdr-core
+          mv "$dir/herdr-core" "$dir/hc"
+          echo "PINAX_SPEC_HC=$dir/hc" >> "$GITHUB_ENV"
       - name: gnupg
         if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
         env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1 }

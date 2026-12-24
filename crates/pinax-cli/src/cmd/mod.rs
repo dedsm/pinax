@@ -36,6 +36,7 @@ mod workspaces;
 use std::collections::BTreeSet;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use path_clean::PathClean;
 use pinax_attention::ports::NotifyLedger;
@@ -64,6 +65,7 @@ use pinax_pages::resolve::resolve;
 use pinax_promises::ports::Tasks;
 use pinax_promises::read::{Settings, read};
 use pinax_promises::task::TaskRead;
+use pinax_web::ports::Sessions;
 
 use crate::args::Command;
 
@@ -88,6 +90,8 @@ pub struct Context<'a> {
     pub tasks: &'a dyn Tasks,
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
+    pub sessions: &'a Arc<dyn Sessions>,
+    pub page_from: Option<&'a str>,
     pub home: Option<&'a Path>,
     pub config_home: Option<&'a Path>,
     pub fixed_clock: bool,

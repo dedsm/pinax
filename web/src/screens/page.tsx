@@ -1,6 +1,7 @@
-import { type ReactNode, useId } from 'react'
+import { type ReactNode, useId, useSyncExternalStore } from 'react'
 import type { Above, Beside, Linked, Mark, PageScreen as PageShown, Titled } from '../generated'
 import { keysOf } from '../keys'
+import { onSessions, sessionsSeen } from '../sessions'
 import { Heading, PageLayout, Stack, Text } from '../ui'
 import { Marked } from './mark'
 import styles from './page.module.css'
@@ -81,37 +82,45 @@ const BesidePage = ({ linked, above, log }: Beside) => (
 
 const isBare = ({ linked, above, log }: Beside) => linked.length + above.length + log.length === 0
 
-export const PageScreen = ({ title, retitled, fields, body, beside }: PageShown) => (
-  <PageLayout containerWidth="xlarge" className={styles.Page}>
-    <PageLayout.Header>
-      <nav aria-label="Pinax">
-        <To path="">Day</To>
-      </nav>
-      <Marked mark={retitled}>
-        <Heading as="h1">{title}</Heading>
-      </Marked>
-    </PageLayout.Header>
-    <PageLayout.Content>
-      {fields.length > 0 && (
-        <dl className={styles.Fields}>
-          {fields.flatMap(({ name, value, mark }) => [
-            <dt key={name} className={styles.Muted}>
-              {name}
-            </dt>,
-            <dd key={`${name}:`} className={styles.Value}>
-              <Marked mark={mark}>
-                <Pieces of={value} />
-              </Marked>
-            </dd>,
-          ])}
-        </dl>
+export function PageScreen({ title, retitled, fields, body, beside }: PageShown) {
+  const narrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
+  return (
+    <PageLayout containerWidth="xlarge" className={styles.Page}>
+      <PageLayout.Header>
+        <nav aria-label="Pinax">
+          <To path="">Day</To>
+        </nav>
+        <Marked mark={retitled}>
+          <Heading as="h1">{title}</Heading>
+        </Marked>
+      </PageLayout.Header>
+      <PageLayout.Content>
+        {fields.length > 0 && (
+          <dl className={styles.Fields}>
+            {fields.flatMap(({ name, value, mark }) => [
+              <dt key={name} className={styles.Muted}>
+                {name}
+              </dt>,
+              <dd key={`${name}:`} className={styles.Value}>
+                <Marked mark={mark}>
+                  <Pieces of={value} />
+                </Marked>
+              </dd>,
+            ])}
+          </dl>
+        )}
+        <Pieces of={body} />
+        {!isBare(beside) && narrowed && (
+          <section aria-label="Beside the page" className={styles.Under}>
+            <BesidePage {...beside} />
+          </section>
+        )}
+      </PageLayout.Content>
+      {!isBare(beside) && !narrowed && (
+        <PageLayout.Pane aria-label="Beside the page" divider="line">
+          <BesidePage {...beside} />
+        </PageLayout.Pane>
       )}
-      <Pieces of={body} />
-    </PageLayout.Content>
-    {!isBare(beside) && (
-      <PageLayout.Pane aria-label="Beside the page" divider="line">
-        <BesidePage {...beside} />
-      </PageLayout.Pane>
-    )}
-  </PageLayout>
-)
+    </PageLayout>
+  )
+}

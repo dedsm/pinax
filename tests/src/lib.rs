@@ -4,6 +4,7 @@ mod dstask;
 mod env;
 mod git;
 mod gpg;
+mod hc;
 mod hooks;
 mod machine;
 mod pages;
@@ -63,11 +64,13 @@ pub struct Sandbox {
     extra: Vec<(String, Option<String>)>,
     gpg_used: std::cell::Cell<bool>,
     crypt_runs: std::cell::Cell<usize>,
+    hc: Option<PathBuf>,
 }
 
 impl Drop for Sandbox {
     fn drop(&mut self) {
         self.stop_gpg_agent();
+        self.stop_hc();
     }
 }
 
@@ -248,6 +251,7 @@ impl Sandbox {
             extra: Vec::new(),
             gpg_used: std::cell::Cell::new(false),
             crypt_runs: std::cell::Cell::new(0),
+            hc: None,
         }
     }
 
@@ -286,6 +290,7 @@ impl Sandbox {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("DSTASK_GIT_REPO", real.join("dstask"))
             .env("PINAX_DIR", root.join("store"))
+            .env("PINAX_HC", root.join("no-hc"))
             .env("PINAX_NOW", &self.now)
             .env("TZ", "UTC")
             .env("LANG", "C.UTF-8")
