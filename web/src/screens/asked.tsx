@@ -17,14 +17,16 @@ export const Field = ({ id, label, children }: { id: string; label: string; chil
   </div>
 )
 
+export const Told = ({ title, said, saving = false }: { title?: string; said: string | null; saving?: boolean }) => (
+  <div aria-live="polite" className={saving || said !== null ? styles.Refused : undefined}>
+    {saving && <Banner layout="compact" title="Saving…" />}
+    {!saving && said !== null && (
+      <Banner variant="critical" layout="compact" title={title} description={<Words text={said} />} />
+    )}
+  </div>
+)
+
 export function Refused({ title }: { title: string }) {
   const { saving, refused } = useSyncExternalStore(onChanging, changingSeen)
-  return (
-    <div aria-live="polite" className={saving || refused !== null ? styles.Refused : undefined}>
-      {saving && <Banner layout="compact" title="Saving…" />}
-      {!saving && refused !== null && (
-        <Banner variant="critical" layout="compact" title={title} description={<Words text={refused} />} />
-      )}
-    </div>
-  )
+  return <Told title={title} said={refused} saving={saving} />
 }

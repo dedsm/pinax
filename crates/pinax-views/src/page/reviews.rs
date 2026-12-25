@@ -4,7 +4,6 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::cycles::{Cycle, due_of};
 use pinax_meetings::evidence::{Line, Subject, about, is_evidence, pages_of, saved, subject_key, unsaved};
-use pinax_meetings::meet::title;
 use pinax_meetings::perf::{
     Collected, Kept, KeptPromise, TaskLine, Window, finished, is_review, kept, window, without_region,
 };
@@ -15,6 +14,7 @@ use pinax_promises::task::ReadState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::meetings::heading_of;
 use super::{Dates, Day, Fact, FactOf, named};
 use crate::words::{away, counted, dated, listed_in_words, near};
 use crate::work::AtRight;
@@ -197,7 +197,7 @@ impl Stands {
 }
 
 pub fn heading(node: &Node, index: &RefIndex<'_>) -> String {
-    if is_review(&node.1) { review_title(node, index) } else { title(&node.0, &node.1).to_owned() }
+    if is_review(&node.1) { review_title(node, index) } else { heading_of(node, index).to_owned() }
 }
 
 pub fn person_of<'a>(page: &Page, index: &RefIndex<'a>) -> Option<&'a Node> {

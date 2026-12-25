@@ -267,7 +267,7 @@ impl Filing<'_> {
         let left = written(cx, |store| {
             let logged = LogEdit::Adds(&entry);
             let kept = commit_whole::<Halt>(&[page.added(), filed.filed()], Some(logged), store, cx.git)?;
-            gives_a_page(cx, eyes, &page.path, &page.text, &entry);
+            gives_a_page(cx, eyes, &page.path, &page.text, Some(&entry));
             Ok(kept)
         })?;
         let path = Some(page.path.to_string());
@@ -286,7 +286,7 @@ fn undo<'c>(cx: &'c Context<'_>, eyes: &'c Shown, back: Back) -> Undo<'c> {
     })
 }
 
-fn is_linked(cx: &Context<'_>, page: &RelPath, entry: &str) -> bool {
+pub(super) fn is_linked(cx: &Context<'_>, page: &RelPath, entry: Option<&str>) -> bool {
     let listed = cx.universe.files();
     let pages = store_pages(&listed, cx.files);
     let index = RefIndex::of(&pages);
@@ -295,8 +295,9 @@ fn is_linked(cx: &Context<'_>, page: &RelPath, entry: &str) -> bool {
         let about = note.about.as_deref().and_then(|about| index.resolve(about));
         about.is_some_and(|(path, _)| path == page)
     };
-    entries.iter().any(|line| line == entry)
-        && (entries.iter().any(|line| line != entry)
+    let is_its_own = |line: &String| entry == Some(line.as_str());
+    (entry.is_none() || entries.iter().any(is_its_own))
+        && (entries.iter().any(|line| !is_its_own(line))
             || !backlinks(page, &listed, cx.files).is_empty()
             || notes(&listed, cx.files).into_iter().flatten().any(is_about))
 }
@@ -311,7 +312,7 @@ fn undone(cx: &Context<'_>, eyes: &Shown, back: &Back) -> Result<String, Halt> {
     let left = written(cx, |store| {
         if let Back::Started { page, title, entry, .. } = back
             && cx.files.read_text(&page.path).as_ref() == Ok(&page.text)
-            && is_linked(cx, &page.path, entry)
+            && is_linked(cx, &page.path, Some(entry))
         {
             return Err(Halt::Says(is_linked_to(title)));
         }
@@ -319,7 +320,7 @@ fn undone(cx: &Context<'_>, eyes: &Shown, back: &Back) -> Result<String, Halt> {
         match back {
             Back::Captured(_) | Back::TakenOff(_) => {}
             Back::Added { page, entry, .. } => gives_an_entry(cx, eyes, page, LogEdit::TakesBack(entry)),
-            Back::Started { page, entry, .. } => takes_a_page_back(cx, eyes, &page.path, entry),
+            Back::Started { page, entry, .. } => takes_a_page_back(cx, eyes, &page.path, Some(entry)),
         }
         Ok(kept)
     })?;

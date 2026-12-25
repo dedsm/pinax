@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_views::changed::Heading;
-use pinax_views::page::Day;
+use pinax_views::page::{Day, MeetingPart};
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -37,7 +37,8 @@ pub struct Part {
 /// A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
 /// `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
 /// which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
-/// reason. A `yet` stands where nothing is written, and says so.
+/// reason. The `topics` are those of a meeting, each a `topic` by its words as written, `carried` from an earlier
+/// meeting when it says so. A `yet` stands where nothing is written, and says so.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "is", rename_all = "lowercase")]
 pub enum Piece {
@@ -49,13 +50,15 @@ pub enum Piece {
     Block { holds: Vec<Piece> },
     Line { holds: Vec<Piece> },
     Paragraph { holds: Vec<Piece> },
-    Heading { level: u8, caption: Option<Caption>, holds: Vec<Piece> },
+    Heading { level: u8, part: Option<MeetingPart>, caption: Option<Caption>, holds: Vec<Piece> },
     Quote { holds: Vec<Piece> },
     List { start: Option<u64>, holds: Vec<Piece> },
     Item { holds: Vec<Piece> },
     Steps { holds: Vec<Piece> },
     Step { reached: Option<bool>, next: bool, at: Option<Day>, holds: Vec<Piece> },
-    Decision { struck: bool, at: Day, holds: Vec<Piece> },
+    Decision { struck: bool, at: Option<Day>, holds: Vec<Piece> },
+    Topics { holds: Vec<Piece> },
+    Topic { topic: String, ticked: bool, struck: bool, carried: Option<String>, holds: Vec<Piece> },
     Table { holds: Vec<Piece> },
     Row { holds: Vec<Piece> },
     Cell { head: bool, holds: Vec<Piece> },
@@ -326,7 +329,7 @@ impl<'a> Builder<'a> {
         }
         let made = match tag {
             Some(Tag::Paragraph | Tag::HtmlBlock) => Piece::Paragraph { holds },
-            Some(Tag::Heading { level, .. }) => Piece::Heading { level: level as u8, caption: None, holds },
+            Some(Tag::Heading { level, .. }) => Piece::Heading { level: level as u8, part: None, caption: None, holds },
             Some(Tag::BlockQuote(_)) => Piece::Quote { holds },
             Some(Tag::CodeBlock(_)) => {
                 let code: String = holds.iter().map(words).collect();

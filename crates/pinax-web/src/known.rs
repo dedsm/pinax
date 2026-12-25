@@ -1,5 +1,5 @@
 use pinax_kernel::relpath::RelPath;
-use pinax_views::page::{self, DECISIONS, Dates, MILESTONES, Reached, STATE};
+use pinax_views::page::{self, BECAUSE, DECISIONS, Dates, Day, MILESTONES, Reached, STATE};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::body::{Caption, Part, Piece, SECTION, spaced};
@@ -167,8 +167,8 @@ fn decided(pieces: Vec<Piece>, dates: Dates) -> Vec<Piece> {
     let read: Vec<Option<Piece>> = blocks.iter().map(|block| decision(block, dates)).collect();
     let mut decisions: Vec<Piece> = read.iter().flatten().cloned().collect();
     decisions.sort_by_key(|decision| match decision {
-        Piece::Decision { struck, at, .. } => (*struck, std::cmp::Reverse(at.on.clone())),
-        _ => (true, std::cmp::Reverse(String::new())),
+        Piece::Decision { struck, at, .. } => (*struck, std::cmp::Reverse(at.as_ref().map(|at| at.on.clone()))),
+        _ => (true, std::cmp::Reverse(None)),
     });
     let mut decisions = decisions.into_iter();
     let placed = blocks.into_iter().zip(read).map(|(block, read)| match read {
@@ -181,13 +181,38 @@ fn decided(pieces: Vec<Piece>, dates: Dates) -> Vec<Piece> {
 fn decision(block: &[Piece], dates: Dates) -> Option<Piece> {
     let (Piece::Heading { level: DECISION, holds, .. }, reason) = block.split_first()? else { return None };
     let (at, end) = dates.closing(&words(holds))?;
-    let mut title = within(holds, &mut 0, &(0..end));
+    Some(titled(within(holds, &mut 0, &(0..end)), Some(at), reason))
+}
+
+fn titled(mut title: Vec<Piece>, at: Option<Day>, reason: &[Piece]) -> Piece {
     let struck = matches!(title.as_slice(), [Piece::Struck { .. }]);
     if struck {
         title = title.iter().flat_map(Piece::inner).cloned().collect();
     }
-    let title = Piece::Heading { level: DECISION, caption: None, holds: title };
-    Some(Piece::Decision { struck, at, holds: [&[title], reason].concat() })
+    let title = Piece::Heading { level: DECISION, part: None, caption: None, holds: title };
+    Piece::Decision { struck, at, holds: [&[title], reason].concat() }
+}
+
+fn with_its_reason(item: &Piece) -> Option<Piece> {
+    let (Piece::Line { holds } | Piece::Paragraph { holds }, more) = item.inner().split_first()? else { return None };
+    let said = words(holds);
+    let end = said.find(BECAUSE);
+    let title = within(holds, &mut 0, &(0..end.unwrap_or(said.len())));
+    let because = end.map(|end| within(holds, &mut 0, &(end + BECAUSE.len()..said.len())));
+    let reason: Vec<Piece> = because.map(|holds| Piece::Paragraph { holds }).into_iter().chain(more.to_vec()).collect();
+    Some(titled(title, None, &reason))
+}
+
+pub(crate) fn decided_there(section: &str, read: &Reading<'_>) -> Vec<Piece> {
+    let whole = |item: &Piece, start| Piece::List { start, holds: vec![item.clone()] };
+    let each = |piece: Piece| match &piece {
+        Piece::List { start, holds } => {
+            let written = holds.iter().filter(|item| !item.inner().is_empty());
+            written.map(|item| with_its_reason(item).unwrap_or_else(|| whole(item, *start))).collect()
+        }
+        _ => vec![piece],
+    };
+    read.uncommented(section).into_iter().flat_map(each).collect()
 }
 
 fn blocks<'p>(pieces: &'p [Piece], found: &mut Vec<&'p Piece>) {
@@ -266,7 +291,7 @@ pub(crate) fn opens_with(pieces: &[Piece], summary: &str) -> bool {
     text.strip_prefix(&summary).is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
 }
 
-fn through(piece: &Piece) -> Option<Piece> {
+pub(crate) fn through(piece: &Piece) -> Option<Piece> {
     match piece {
         Piece::Marked { holds, .. } => holds.first().cloned(),
         _ => Some(piece.clone()),
@@ -308,7 +333,7 @@ mod tests {
                     "{}{} [{}]",
                     if *struck { "~" } else { "" },
                     holds.iter().map(|held| words(held.inner())).collect::<Vec<_>>().join("/"),
-                    at.on
+                    at.as_ref().map_or("", |at| &at.on)
                 )
             }
             _ => words(std::slice::from_ref(piece)),

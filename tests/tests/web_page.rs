@@ -2,7 +2,7 @@ use std::os::unix::fs::symlink;
 
 use pinax_spec::reading::{BAR, above, at, bar, headings, in_order, opened, under};
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, fm, meeting_with, series_page, task};
+use pinax_spec::{Client, Sandbox, fm, meeting_page, meeting_with, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -140,13 +140,14 @@ fn ac121a_a_page_s_body_is_rendered_at_its_store_path() {
 }
 
 #[test]
-fn ac121a_a_page_of_a_meeting_shows_its_kind_s_fields() {
+fn ac121a_a_page_kept_with_a_meeting_that_is_none_shows_its_kind_s_fields() {
     let s = store();
     s.series("n-abc123", "Pat and me", &["pat-doe", "sam-roe"]);
-    let meeting = s.meeting("n-abc123", "2026-12-01");
+    let kept = "resources/n-abc123/plan.md";
+    s.write(kept, &meeting_page("n-abc123", "2026-12-01"));
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
-    at(&mut client, &web, &meeting, "owner");
+    at(&mut client, &web, kept, "owner");
     let every = [
         ["kind", "resource"],
         ["status", "done"],
@@ -353,8 +354,8 @@ fn ac121c_a_sensitive_page_is_read_like_any_other_and_the_browser_keeps_its_neut
     client.shows("Pat and me");
     client.follow("Pat and me");
     client.shows("Pat gets a raise");
-    assert_eq!(heading(&mut client), json!([format!("1:1 with Pat — {day}")]));
-    client.follow("Pat and me");
+    assert_eq!(heading(&mut client), json!(["1:1 with Pat"]));
+    client.follow("All meetings");
     client.shows("Every week");
     assert_eq!(heading(&mut client), json!(["Pat and me"]));
     client.reload();

@@ -4,7 +4,9 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
 use pinax_views::change::Changeable;
-use pinax_views::page::{Dates, Day, Detail, Entry, Fact, FactOf, Met, NextStep, Owing, Performance, Reached, Review};
+use pinax_views::page::{
+    Dates, Day, Detail, Entry, Fact, FactOf, MeetingPage, Met, NextStep, Owing, Performance, Reached, Review,
+};
 use pinax_views::work::{ListRow, PageKind, Under};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -12,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::body::{Piece, Templates, linked, names, text};
 use crate::known::{known, mention, opens_with, says_checked, work_stands};
 use crate::marks::{Block, Mark, compared, fresh, merged, one};
+use crate::meetings::{MeetingShown, MeetingUnplanned, between_stands, moved};
 use crate::page::{FieldShown, Titled, body, fields_since, told};
 use crate::reviews::rearranged;
 pub use crate::reviews::{DueShown, EvidenceGroup, EvidenceRow, Lines, ReviewShown};
@@ -29,6 +32,8 @@ pub struct Sheet {
     pub change: Option<Changeable>,
     pub next: Option<Band>,
     pub to_come: Option<MeetingToCome>,
+    pub unplanned: Option<MeetingUnplanned>,
+    pub meeting: Option<MeetingShown>,
     pub summary: Option<Summary>,
     pub body: Vec<Piece>,
     pub work: Option<WorkUnder>,
@@ -128,6 +133,7 @@ pub struct SheetOf<'a> {
     pub reached: Option<Reached>,
     pub work: Option<Under>,
     pub met: Met,
+    pub meeting: Option<MeetingPage>,
     pub between: Vec<Owing>,
     pub review: Option<Review>,
     pub saved: Option<Vec<Entry>>,
@@ -190,7 +196,8 @@ pub(crate) fn about(line: Vec<Piece>, path: &str) -> Vec<Piece> {
 
 impl Sheet {
     pub fn new(of: SheetOf<'_>, read: Reading<'_>) -> Sheet {
-        let laid = body(of.body, of.title, read.files, read.templates);
+        let laid = of.meeting.as_ref().map_or(of.body, |meeting| &meeting.rest);
+        let laid = body(laid, of.title, read.files, read.templates);
         let summary = of.summary.map(|summary| Summary { said: read.linked(&summary), mark: None });
         let summary = summary.filter(|summary| !opens_with(&laid, &crate::known::words(&summary.said)));
         let body = known(laid, read.dates, of.checked, of.reached.as_ref());
@@ -200,6 +207,14 @@ impl Sheet {
                 (body, Some(review))
             }
             None => (body, None),
+        };
+        let body = match &of.meeting {
+            Some(meeting) => read.arranged(meeting, body),
+            None => body,
+        };
+        let stands = |first| match &of.meeting {
+            Some(meeting) => between_stands(meeting.stage, &body),
+            None => work_stands(&body, first),
         };
         let is_checked = says_checked(&body);
         let mut met = of.met;
@@ -219,10 +234,12 @@ impl Sheet {
             change: of.change,
             next: of.next.map(|next| Band { said: read.linked(&next.said), is_set: next.is_set, mark: None }),
             to_come,
+            unplanned: met.unplanned.take().map(|unplanned| read.unplanned(unplanned)),
+            meeting: of.meeting.as_ref().map(|meeting| read.meeting(meeting, &body)),
             summary,
-            talking: read.talking(met, of.between, &body),
+            talking: read.talking(met, of.between, stands(true)),
             work: of.work.map(|under| WorkUnder {
-                at: work_stands(&body, under.first),
+                at: stands(under.first),
                 first: under.first,
                 name: under.name,
                 rows: rows(under.rows),
@@ -243,9 +260,14 @@ impl Sheet {
     }
 
     pub(crate) fn since(&self, was: &Sheet) -> Sheet {
-        let body = match &self.review {
-            Some(_) => rearranged(&was.body, &self.body),
-            None => compared(&was.body, &self.body),
+        let body = match (&self.review, &self.meeting) {
+            (Some(_), _) => rearranged(&was.body, &self.body),
+            (_, Some(_)) => moved(&was.body, &self.body),
+            _ => compared(&was.body, &self.body),
+        };
+        let stands = |first| match &self.meeting {
+            Some(meeting) => between_stands(meeting.stage, &body),
+            None => work_stands(&body, first),
         };
         Sheet {
             kind: self.kind,
@@ -255,9 +277,11 @@ impl Sheet {
             change: self.change.clone(),
             next: one(was.next.as_ref(), self.next.as_ref()),
             to_come: to_come(was.to_come.as_ref(), self.to_come.as_ref(), &self.held),
-            talking: talking(was.talking.as_ref(), self.talking.as_ref(), &body),
+            unplanned: self.unplanned.clone(),
+            meeting: self.meeting.as_ref().map(|meeting| meeting.since(was.meeting.as_ref(), &body)),
+            talking: talking(was.talking.as_ref(), self.talking.as_ref(), stands(true)),
             summary: one(was.summary.as_ref(), self.summary.as_ref()),
-            work: work(was.work.as_ref(), self.work.as_ref(), &body),
+            work: work(was.work.as_ref(), self.work.as_ref(), stands),
             review: self.review.as_ref().map(|review| review.since(was.review.as_ref(), &body)),
             saved: self.saved.as_ref().map(|saved| compared(was.saved.as_deref().unwrap_or_default(), saved)),
             performance: self.performance.clone(),
@@ -280,6 +304,7 @@ impl Sheet {
             summary: self.summary,
             body: self.body,
             review: self.review.map(|review| review.among_what_is_around(now.review.as_ref())),
+            meeting: self.meeting.map(|meeting| meeting.among_what_is_around(now.meeting.as_ref())),
             saved: self.saved,
             history: self.history,
             details: self.details,
@@ -303,6 +328,8 @@ impl Sheet {
             people: merged(&was.people, &stood.people, &self.people),
             mentions: merged(&was.mentions, &stood.mentions, &self.mentions),
             to_come: told(was.to_come, &stood.to_come, &self.to_come),
+            unplanned: self.unplanned.clone(),
+            meeting: self.meeting.as_ref().map(|meeting| meeting.told(was.meeting, stood.meeting.as_ref())),
             talking: each(
                 was.talking,
                 stood.talking.as_ref(),
@@ -354,19 +381,26 @@ impl WorkUnder {
 }
 
 fn facts(was: &[FactShown], now: &[FactShown]) -> Vec<FactShown> {
+    let by_the_clock = |of: &FactOf| matches!(of, FactOf::Ahead | FactOf::Today | FactOf::Past);
+    let stands_now = now.iter().find(|fact| by_the_clock(&fact.of));
+    let as_it_stands = |fact: &FactShown| match stands_now {
+        Some(now) if by_the_clock(&fact.of) => now.clone(),
+        _ => fact.clone(),
+    };
+    let was: Vec<FactShown> = was.iter().map(as_it_stands).collect();
     let clocked = |facts: &[FactShown]| -> (Vec<FactShown>, Vec<FactShown>) {
         facts.iter().cloned().partition(|fact| !matches!(fact.of, FactOf::Next | FactOf::Worked))
     };
-    let ((was, _), (now, by_the_day)) = (clocked(was), clocked(now));
+    let ((was, _), (now, by_the_day)) = (clocked(&was), clocked(now));
     [compared(&was, &now), by_the_day].concat()
 }
 
-fn work(was: Option<&WorkUnder>, now: Option<&WorkUnder>, body: &[Piece]) -> Option<WorkUnder> {
+fn work(was: Option<&WorkUnder>, now: Option<&WorkUnder>, stands: impl Fn(bool) -> usize) -> Option<WorkUnder> {
     let shown = now.or(was)?;
     let rows =
         |of: fn(&WorkUnder) -> &[WorkRow]| compared(was.map(of).unwrap_or_default(), now.map(of).unwrap_or_default());
     Some(WorkUnder {
-        at: work_stands(body, shown.first),
+        at: stands(shown.first),
         first: shown.first,
         name: shown.name.clone(),
         rows: rows(|under| &under.rows),
@@ -396,10 +430,12 @@ impl Block for FactShown {
         let is_status =
             |of| matches!(of, FactOf::Active | FactOf::Blocked | FactOf::Waiting | FactOf::Done | FactOf::Aside);
         let is_state = |of| matches!(of, FactOf::Open | FactOf::Finished);
+        let is_stage = |of| matches!(of, FactOf::Ahead | FactOf::Today | FactOf::Past | FactOf::Held | FactOf::Aside);
         self.of == other.of
             || is_due(self.of) && is_due(other.of)
             || is_status(self.of) && is_status(other.of)
             || is_state(self.of) && is_state(other.of)
+            || is_stage(self.of) && is_stage(other.of)
     }
 
     fn words(&self) -> String {

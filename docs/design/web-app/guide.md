@@ -54,12 +54,12 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 | Where | What | With |
 |---|---|---|
-| Above the title | The pages above it, the furthest first | `Breadcrumbs` |
+| Above the title | The pages above it, the furthest first; last above a meeting, `All meetings`, those of its regular one | `Breadcrumbs` |
 | Title | Icon of its kind, title, `Start a session` at the right | `PageHeader` |
 | Under the title | Status, date and focus, each a button that changes it; when it was worked on | `ActionMenu`, `Button` |
 | Under that | The page's sections, to jump to; the one being read is underlined | `UnderlineNav` |
 | Top of the sheet | One blue band: the thing to know first | our `Lead` |
-| Sheet | The summary in 20 px, then the sections as written; an empty one is not shown, but for a meeting's `What you decided`, which says `Nothing decided yet.` beside its button, and a review's parts, which say what is still to be written | `Heading`, text |
+| Sheet | The summary in 20 px, then the sections as written; an empty one is not shown, but for a meeting's `What you decided`, which says `Nothing decided yet.` beside its button, its `To talk about` while a topic can be added there, and a review's parts, which say what is still to be written | `Heading`, text |
 | Decisions | Newest first, reason under each, date at the right edge; a replaced one struck through and dated | `Timeline` |
 | History | The log's lines, five, then `Show n more` | `Timeline`, condensed |
 | Pane | **Details**, **People**, **Mentioned in** with the sentence that names it | list, `ActionList` |
@@ -68,7 +68,8 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - **Goal** (`goal`): milestones on a `Timeline` with a bar, then the work under it as rows. **Area** (`area`): open work first, then the line held.
 - **Person** (`person`): all of them on one page, below.
 - **Regular meeting** (`series`): the band is the next one. Under it every one held: the date, what was decided, the topics; twelve, then `Show n more`.
-- **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics and a box to add one, then what you owe each other and what you decided; no notes and no green button yet.
+- **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics, each with a circle and no box, and a field to add one, then what you owe each other and what you decided; no notes and no green button yet.
+- **No page yet**: the band of the person and of the regular meeting says when you meet, with the same field.
 - **Meeting held** (`meeting-held`): the band is when you meet again. Then what was decided, what was talked about, the notes.
 - **Any other page** (`plain`) is plain text on the same sheet. That must look good too.
 

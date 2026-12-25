@@ -6,6 +6,10 @@ pub(crate) fn counted(days: i64) -> String {
     format!("{days} day{}", if days == 1 { "" } else { "s" })
 }
 
+pub(crate) fn on_a_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 pub(crate) fn capital(said: &str) -> String {
     let mut letters = said.chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()

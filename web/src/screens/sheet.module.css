@@ -136,6 +136,11 @@
   gap: var(--base-size-8);
 }
 
+.Adds {
+  flex: none;
+  margin-left: auto;
+}
+
 .Caption {
   flex: 1;
   color: var(--fgColor-muted);
@@ -191,6 +196,33 @@
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.Before {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--base-size-8);
+  padding: var(--base-size-8);
+  border-radius: var(--borderRadius-medium);
+}
+
+.Before:hover {
+  background: var(--control-transparent-bgColor-hover);
+}
+
+.Whole {
+  color: var(--fgColor-default);
+}
+
+.Whole::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.Whole:hover {
+  text-decoration: none;
 }
 
 .Neighbour {

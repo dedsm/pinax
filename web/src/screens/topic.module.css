@@ -1,0 +1,69 @@
+.Muted {
+  color: var(--fgColor-muted);
+}
+
+.Done {
+  color: var(--fgColor-done);
+}
+
+.Topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.Topic {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--base-size-12);
+  padding: var(--base-size-12) 0;
+}
+
+.Topic + .Topic {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Stands {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: calc(var(--text-body-size-large) * var(--text-body-lineHeight-large));
+}
+
+.Said {
+  flex: 1;
+  min-width: 0;
+  max-width: 76ch;
+  font: var(--text-body-shorthand-large);
+}
+
+.Under {
+  margin-top: var(--base-size-4);
+  font: var(--text-body-shorthand-medium);
+}
+
+.Under > :last-child {
+  margin-bottom: 0;
+}
+
+.When {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--base-size-8);
+  min-width: 0;
+}
+
+.Box {
+  margin-top: var(--base-size-12);
+}
+
+.Asks {
+  display: flex;
+  gap: var(--base-size-8);
+}
+
+.Asks > :first-child {
+  flex: 1;
+  min-width: 0;
+}

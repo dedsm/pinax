@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::{Client, Sandbox};
+use crate::{Client, Heard, Sandbox};
 
 pub const GENERATED: [&str; 3] = ["index.md", "mocs/people.md", "mocs/orgs.md"];
 
@@ -77,4 +77,65 @@ pub fn stopped(client: &mut Client, words: &[&str]) {
     }
     assert_eq!(tint(client, words[0]), "red", "{words:?}");
     assert!(!client.leaves().contains(&UNDO.to_owned()), "nothing was changed: {}", client.text());
+}
+
+#[track_caller]
+pub fn done(client: &mut Client, words: &str) {
+    answers(client, words);
+    assert_eq!(tint(client, words), "green", "{words}");
+}
+
+pub const FOCUSED: &str = "document.activeElement?.textContent?.trim()";
+
+#[track_caller]
+pub fn tab_to(client: &mut Client, js: &str) {
+    for _ in 0..80 {
+        if client.eval(js) == true {
+            return;
+        }
+        client.press("Tab");
+    }
+    panic!("the keyboard does not come to {js}: {}", client.text());
+}
+
+#[track_caller]
+pub fn press_in(client: &mut Client, scope: &str, button: &str) {
+    client.until(&format!(
+        "[...document.querySelectorAll({scope:?} + ' button')].filter((at) => at.checkVisibility() && at.textContent.trim() === {button:?}
+            && !at.matches(':disabled, [aria-disabled=true]')).map((at) => at.click()).length === 1"
+    ));
+}
+
+pub fn asked(client: &mut Client, says: &str) -> Heard {
+    let is_it = |heard: &Heard| {
+        heard.method == "POST"
+            && heard.posted.contains(says)
+            && !["/api/page", "/api/find"].iter().any(|other| heard.url.contains(other))
+    };
+    client.traffic().into_iter().rfind(is_it).expect("the request that asked for it")
+}
+
+pub fn sent(heard: &Heard) -> Vec<(String, String)> {
+    let kept = heard.sent.iter().filter(|(name, _)| !name.starts_with(':') && name != "content-length");
+    kept.cloned().collect()
+}
+
+#[track_caller]
+pub fn refused(client: &mut Client, s: &Sandbox, heard: &Heard, bodies: &[(&str, &str)]) {
+    let before = state(s);
+    for (from, to) in bodies {
+        let body = heard.posted.replacen(from, to, 1);
+        assert_ne!(body, heard.posted, "the request holds {from}");
+        let said = client.request_with(&heard.method, &heard.url, &sent(heard), &body).expect("an answer");
+        assert!((400..500).contains(&said.status), "{body}: {} {}", said.status, said.body);
+        assert_eq!(state(s), before, "{body}");
+    }
+    for (name, value) in
+        [("authorization", "Bearer 0000"), ("origin", "http://evil.example"), ("sec-fetch-site", "cross-site")]
+    {
+        let mut headers: Vec<_> = sent(heard).into_iter().filter(|(k, _)| k != name).collect();
+        headers.push((name.to_owned(), value.to_owned()));
+        let said = client.request_with(&heard.method, &heard.url, &headers, &heard.posted).expect("an answer");
+        assert_eq!((said.status, state(s)), (403, before.clone()), "{name}");
+    }
 }

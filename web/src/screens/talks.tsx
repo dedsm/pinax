@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { HeldRow, MeetingToCome, PromiseShown, RegularShown, Side, Talking, TalksShown } from '../generated'
 import { keysOf } from '../keys'
 import { CommentDiscussionIcon, CounterLabel, Heading, Text } from '../ui'
-import { At } from './at'
+import { At, Since } from './at'
 import { More, isMarkedItself, useCut } from './cut'
 import { Lead } from './lead'
 import { Marked } from './mark'
@@ -12,6 +12,7 @@ import { Settle } from './settle'
 import sheetStyles from './sheet.module.css'
 import styles from './talks.module.css'
 import { To } from './to'
+import { TopicBox } from './topic'
 
 export const BETWEEN = 'Between you'
 export const ALSO = 'Also in'
@@ -19,7 +20,18 @@ const NONE = 'No topics or decisions here'
 
 const isThere = ({ mark }: Pick<RegularShown, 'mark'>) => mark?.how !== 'gone'
 
-export function ToCome({ label, at, day, path, of, topics, more, mark }: MeetingToCome) {
+export function ToCome({
+  label,
+  at,
+  day,
+  path,
+  of,
+  topics,
+  more,
+  adds,
+  mark,
+  address,
+}: MeetingToCome & { address: string }) {
   const keys = keysOf(topics)
   return (
     <Lead icon={<CommentDiscussionIcon />}>
@@ -52,6 +64,7 @@ export function ToCome({ label, at, day, path, of, topics, more, mark }: Meeting
           </Text>
         )}
       </Marked>
+      {adds && isThere({ mark }) && <TopicBox adds={adds} address={address} />}
     </Lead>
   )
 }
@@ -67,7 +80,7 @@ function Promised({ id, said, since, settles, mark }: PromiseShown) {
           </Text>
           {since && (
             <div className={styles.Label}>
-              <At {...since} />
+              <Since {...since} />
             </div>
           )}
         </Marked>

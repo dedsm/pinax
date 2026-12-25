@@ -74,6 +74,8 @@ export const theChange = (token: string, change: Answers['change']) => write('/a
 
 export const theTask = (token: string, task: Answers['task']) => write('/api/task', token, task)
 
+export const theMeeting = (token: string, meeting: Answers['meeting']) => write('/api/meeting', token, meeting)
+
 export const theCapture = (token: string, capture: Answers['capture']) => write('/api/capture', token, capture)
 
 export const theNote = (token: string, note: Answers['note']) => write('/api/inbox', token, note)

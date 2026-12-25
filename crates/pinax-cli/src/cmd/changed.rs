@@ -456,16 +456,24 @@ fn keeps(cx: &Context<'_>, shown: &Shown, edit: &Edit) {
     }
 }
 
-pub fn gives_a_page(cx: &Context<'_>, shown: &Shown, page: &RelPath, text: &str, entry: &str) {
-    gives_an_entry(cx, shown, page, LogEdit::Adds(entry));
+pub fn gives_a_page(cx: &Context<'_>, shown: &Shown, page: &RelPath, text: &str, entry: Option<&str>) {
+    if let Some(entry) = entry {
+        gives_an_entry(cx, shown, page, LogEdit::Adds(entry));
+    }
     let files = Files::of(&cx.universe.files());
     let is_apart = is_told_apart(parse(text).as_ref());
-    let version = Version::new(text.as_bytes().to_vec(), vec![line_key(entry, &files)], is_apart);
+    let version = Version::new(
+        text.as_bytes().to_vec(),
+        entry.map(|entry| line_key(entry, &files)).into_iter().collect(),
+        is_apart,
+    );
     keeps(cx, shown, &Edit::Sees { path: page.clone(), version });
 }
 
-pub fn takes_a_page_back(cx: &Context<'_>, shown: &Shown, page: &RelPath, entry: &str) {
-    gives_an_entry(cx, shown, page, LogEdit::TakesBack(entry));
+pub fn takes_a_page_back(cx: &Context<'_>, shown: &Shown, page: &RelPath, entry: Option<&str>) {
+    if let Some(entry) = entry {
+        gives_an_entry(cx, shown, page, LogEdit::TakesBack(entry));
+    }
     shown.versions.borrow_mut().remove(page);
     shown.waiting.borrow_mut().remove(page);
     keeps(cx, shown, &Edit::Forgets(page.clone()));

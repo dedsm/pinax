@@ -1,3 +1,4 @@
+mod meetings;
 mod reviews;
 mod talks;
 
@@ -8,7 +9,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_links::lint::Backlink;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::title;
-use pinax_meetings::state::{is_series, is_under_a_series};
+use pinax_meetings::state::{is_series, is_under_a_series, meeting_of};
 use pinax_pages::fields::{FIELDS, is_builtin};
 use pinax_pages::milestones::{self, Milestone};
 pub use pinax_pages::new::{DECISIONS, STATE};
@@ -19,11 +20,18 @@ use pinax_pages::schema::{Attention, Kind, ShapeTag, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub use self::meetings::{
+    ALL_MEETINGS, Again, BECAUSE, DECISION_ADDED, MeetingPage, MeetingPart, NOTHING_DECIDED, Stage, TopicWritten,
+    UNDONE, carried_over, held_there, no_meeting, no_topic, takes_a_tick, takes_a_topic, ticked, topic_added,
+    unsaved_topic,
+};
 pub use self::reviews::{
     Counted, Due, Entry, Goes, Group, GroupOf, OtherReview, Part, Performance, Review, ReviewToCome, Saved, Stands,
     asked_for, heading, person_of,
 };
-pub use self::talks::{Coming, Met, Owing, Past, Promise, Regular, Talks, between};
+pub use self::talks::{
+    AddsTopic, Coming, Met, Owing, Past, Promise, Regular, Talks, Unplanned, between, between_those_of,
+};
 use crate::words::{ago, capital, dated, due};
 use crate::work::others::{how_often, next_on};
 use crate::work::{PageKind, said_of};
@@ -51,6 +59,11 @@ pub enum FactOf {
     Frozen,
     Covers,
     About,
+    Ahead,
+    Today,
+    Past,
+    Held,
+    On,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
@@ -99,8 +112,12 @@ fn is_work(page: &Page) -> bool {
     matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
 }
 
-pub fn is_plain(page: &Page, index: &RefIndex<'_>) -> bool {
+pub fn is_kept_with_a_meeting(page: &Page, index: &RefIndex<'_>) -> bool {
     !is_review_or_evidence(page) && is_under_a_series(page, index)
+}
+
+pub fn is_plain(node: &(RelPath, Page), index: &RefIndex<'_>) -> bool {
+    is_kept_with_a_meeting(&node.1, index) && meeting_of(node, index).is_none()
 }
 
 pub fn is_owed(page: &Page) -> bool {

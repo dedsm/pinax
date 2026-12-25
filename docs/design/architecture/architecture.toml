@@ -454,17 +454,19 @@ surface = ["neutral", "sensitive", "series", "topics", "state", "meet", "items",
 owns = [
   "neutral ids (derived, n-xxxxxx), the sensitive set and the name of a page that may leave the store",
   "series (with, cadence, grace), meetings, topics (date#sha1[:6]; carried/struck/ticked), meet procedures, meetings.md",
+  "the parts a meeting's page is written in, and what a topic added, one ticked and a decision change in its text, and what takes each back (D-064)",
   "N1/N2 rules and the findings of a moved sensitive page; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
   "review cycles; meeting and review dated items; review_missing token",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-meetings/src/generated.rs", "crates/pinax-meetings/src/topics.rs",
                              "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs",
-                             "crates/pinax-meetings/src/kept.rs",
+                             "crates/pinax-meetings/src/kept.rs", "crates/pinax-meetings/src/meet/change.rs",
                              "crates/pinax-meetings/src/neutral.rs", "crates/pinax-meetings/src/sensitive.rs"] },
   { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
                               "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs",
-                              "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/items.rs",
+                              "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/meet/change.rs",
+                              "crates/pinax-meetings/src/items.rs",
                               "crates/pinax-meetings/src/prepare.rs", "crates/pinax-meetings/src/perf.rs",
                               "crates/pinax-meetings/src/kept.rs",
                               "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/successors.rs",
@@ -495,6 +497,7 @@ owns = [
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
   "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it; and which pages of reviews and evidence are left out, on which pages, and the day such a page changed without them (D-054)",
+  "what a meeting's page shows before it, on its day and once held: its parts, their names and order, how it stands, what leads it and the meetings before it, and which changes a meeting takes as it stands; and the words of what is changed there (D-064)",
   "what a review's page, an evidence page and a person's performance show: the parts and their order, the groups of evidence, whose review it is, the time it covers, dates and counts, and which lines are told only when asked for (D-056)",
   "the lists of each kind of page, the side bar's tree and the work under a page: groups, order, dates and words (D-048, D-049, D-052)",
   "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
@@ -511,6 +514,7 @@ published = [
                              "crates/pinax-views/src/day_text/page.rs",
                              "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs",
                              "crates/pinax-views/src/page/talks.rs", "crates/pinax-views/src/page/reviews.rs",
+                             "crates/pinax-views/src/page/meetings.rs",
                              "crates/pinax-views/src/work/reviews.rs",
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
@@ -525,7 +529,7 @@ reads = [
                                    "change"] },
   { context = "links", surface = ["graph", "lint", "region", "resolved"] },
   { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
-  { context = "meetings", surface = ["series", "state", "meet", "evidence", "perf", "cycles"] },
+  { context = "meetings", surface = ["series", "state", "topics", "meet", "evidence", "perf", "cycles"] },
   { context = "promises", surface = ["task", "context", "list"] },
 ]
 uses = []
@@ -548,7 +552,7 @@ owns = [
   "the changes this run made that can still be undone, each by an unguessable id, once (D-055)",
   "which request is which view, and the headers of every answer, the content policy among them",
   "a body read as markdown, into pieces that are text and never markup",
-  "what of a body is known for what it is: its sections, its steps, its decisions and a template's comments, and the sentence of another page that links to it (D-052)",
+  "what of a body is known for what it is: its sections, its steps, its decisions, a meeting's topics and a template's comments, and the sentence of another page that links to it (D-052)",
   "whether words name a page that is left out, and so are not sent (D-054)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
@@ -559,6 +563,7 @@ published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates
                                                     "crates/pinax-web/src/session.rs", "crates/pinax-web/src/sheet.rs",
                                                     "crates/pinax-web/src/known.rs", "crates/pinax-web/src/talks.rs",
                                                     "crates/pinax-web/src/change.rs",
+                                                    "crates/pinax-web/src/meetings.rs",
                                                     "crates/pinax-web/src/reviews.rs"] }]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
@@ -598,6 +603,7 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/changed.tsx", "web/src/screens/since.tsx",
                                                     "web/src/screens/inbox.tsx", "web/src/screens/capture.tsx",
                                                     "web/src/screens/project.tsx", "web/src/screens/asked.tsx",
+                                                    "web/src/screens/topic.tsx", "web/src/screens/decision.tsx",
                                                     "web/src/screens/pick.tsx"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",

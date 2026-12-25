@@ -1,7 +1,10 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use pinax_spec::changing::{GENERATED, State, SAID, UNDO, answers, commits, committed, message, said, state, stopped, tint, touched};
+use pinax_spec::changing::{
+    FOCUSED, GENERATED, SAID, State, UNDO, answers, commits, committed, message, said, sent, state, stopped, tab_to, tint,
+    touched,
+};
 use pinax_spec::workload::page;
 use pinax_spec::{Client, Heard, Sandbox, Serving, series_page, task};
 use serde_json::{Value, json};
@@ -848,11 +851,6 @@ fn posted(client: &mut Client) -> Heard {
     heard.expect("the request that asked for the change")
 }
 
-fn sent(heard: &Heard) -> Vec<(String, String)> {
-    let kept = heard.sent.iter().filter(|(name, _)| !name.starts_with(':') && name != "content-length");
-    kept.cloned().collect()
-}
-
 fn again(client: &mut Client, heard: &Heard, body: &str) -> u64 {
     client.request_with(&heard.method, &heard.url, &sent(heard), body).expect("an answer").status
 }
@@ -1197,23 +1195,10 @@ fn ac143h_a_change_needs_the_token_and_the_app_s_own_origin_and_names_a_change_a
     assert_ne!(state(&s), before);
 }
 
-const FOCUSED: &str = "document.activeElement?.textContent?.trim()";
-
 #[track_caller]
 fn first_item_keeps_the_focus(client: &mut Client) {
     client.until("document.activeElement.matches('[role=menu] [role^=menuitem]') && document.querySelector('[role=menu] [role^=menuitem][tabindex=\"-1\"]') !== null");
     client.eval("new Promise((after_the_menu_s_own_timer) => setTimeout(after_the_menu_s_own_timer))");
-}
-
-#[track_caller]
-fn tab_to(client: &mut Client, js: &str) {
-    for _ in 0..80 {
-        if client.eval(js) == true {
-            return;
-        }
-        client.press("Tab");
-    }
-    panic!("Tab never reached {js}: {}", client.text());
 }
 
 #[test]

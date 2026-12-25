@@ -445,6 +445,7 @@ fn seen() -> FilterOptions {
 fn aria(role: &str) -> AriaRole {
     let known = [
         AriaRole::Button,
+        AriaRole::Checkbox,
         AriaRole::Heading,
         AriaRole::Link,
         AriaRole::Menuitem,

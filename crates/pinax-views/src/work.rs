@@ -25,7 +25,7 @@ use crate::inbox::InboxEntry;
 use crate::page::{FactOf, Reached, is_in_focus, kind_of, status_of, summary};
 use crate::words::{counted, dated, due};
 
-type Node = (RelPath, Page);
+pub(crate) type Node = (RelPath, Page);
 
 type Groups = Vec<(&'static str, Vec<ListRow>)>;
 

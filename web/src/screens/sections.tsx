@@ -51,9 +51,9 @@ function Said({ caption }: { caption: Caption | null }) {
   )
 }
 
-function Decided({ of }: { of: Piece[] }) {
+function Decided({ of, isWhole, ends }: { of: Piece[]; isWhole: boolean; ends: boolean }) {
   const decisions = of.filter(decisionOf)
-  const { shown, ...more } = useCut(decisions, DECISIONS, isMarked)
+  const { shown, ...more } = useCut(decisions, isWhole ? Infinity : DECISIONS, isMarked)
   const seen = of.filter((piece) => !decisionOf(piece) || shown.includes(piece))
   const runs: Piece[][] = []
   for (const piece of seen) {
@@ -64,7 +64,7 @@ function Decided({ of }: { of: Piece[] }) {
   return (
     <>
       {runs.map((run, at) =>
-        run[0] && decisionOf(run[0]) ? <Decisions of={run} key={at} /> : <Pieces of={run} key={at} />,
+        run[0] && decisionOf(run[0]) ? <Decisions of={run} ends={ends} key={at} /> : <Pieces of={run} key={at} />,
       )}
       <More {...more} />
     </>
@@ -80,17 +80,37 @@ export const Titled = ({ id, name, children }: { id: string; name: ReactNode; ch
   </div>
 )
 
-export function Section({ id, head, holds, before }: Part & { id: string; before?: ReactNode }) {
+export interface Around {
+  before?: ReactNode
+  beside?: ReactNode
+  after?: ReactNode
+  ticks?: string
+  isWhole?: boolean
+  ends?: boolean
+}
+
+export function Section({
+  id,
+  head,
+  holds,
+  before,
+  beside,
+  after,
+  ticks,
+  isWhole = false,
+  ends = false,
+}: Part & Around & { id: string }) {
   const heading = headingOf(head)
   const part = heading?.caption?.part
   return (
     <section className={styles.Section}>
       <Marked mark={head.is === 'marked' ? head.mark : null}>
-        <div className={styles.Head}>
+        <div className={`${styles.Head} ${beside ? styles.Counted : ''}`}>
           <Heading as="h2" variant="medium" id={id} className={styles.Jump}>
             <Pieces of={heading?.holds ?? []} />
           </Heading>
           <Said caption={heading?.caption ?? null} />
+          {beside}
         </div>
       </Marked>
       {part && (
@@ -103,9 +123,10 @@ export function Section({ id, head, holds, before }: Part & { id: string; before
         />
       )}
       {before}
-      <Within value={{ first: ITEMS, named: id }}>
-        {holds.some(decisionOf) ? <Decided of={holds} /> : <Pieces of={holds} />}
+      <Within value={{ first: ITEMS, named: id, ticks }}>
+        {holds.some(decisionOf) ? <Decided of={holds} isWhole={isWhole} ends={ends} /> : <Pieces of={holds} />}
       </Within>
+      {after}
     </section>
   )
 }
@@ -113,12 +134,12 @@ export function Section({ id, head, holds, before }: Part & { id: string; before
 interface SectionsProps {
   of: Part[]
   ids: string[]
-  before?: (head: Piece) => ReactNode
+  around?: (head: Piece) => Around
 }
 
-export const Sections = ({ of, ids, before }: SectionsProps) => {
+export const Sections = ({ of, ids, around }: SectionsProps) => {
   const keys = keysOf(of, ({ name }) => name)
-  return of.map((part, at) => <Section {...part} before={before?.(part.head)} id={ids[at] ?? ''} key={keys[at]} />)
+  return of.map((part, at) => <Section {...part} {...around?.(part.head)} id={ids[at] ?? ''} key={keys[at]} />)
 }
 
 export interface Stop {

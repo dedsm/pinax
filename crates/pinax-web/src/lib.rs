@@ -5,6 +5,7 @@ pub mod changes;
 pub mod door;
 mod known;
 mod marks;
+mod meetings;
 pub mod page;
 pub mod ports;
 mod reviews;

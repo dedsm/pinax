@@ -4,17 +4,12 @@ import { keysOf } from '../keys'
 import { CheckIcon, DotFillIcon, GitCommitIcon, Heading, HistoryIcon, MilestoneIcon, Text, Timeline } from '../ui'
 import { More, Within, isMarkedItself, useCut } from './cut'
 import styles from './known.module.css'
-import { Added, Marked, NEW } from './mark'
+import { Added, Marked, NEW, lifted } from './mark'
 import { Pieces, isMarked } from './pieces'
 
 type Of<Is extends Piece['is']> = Extract<Piece, { is: Is }>
 
 const LINES = 5
-
-function lifted(holds: Piece[]): { mark: Mark | null; holds: Piece[] } {
-  const [only] = holds
-  return only?.is === 'marked' ? only : { mark: null, holds }
-}
 
 function Step({ reached, next, at, holds }: Of<'step'>) {
   const said = lifted(holds)
@@ -65,9 +60,11 @@ function Decision({ struck, at, holds }: Of<'decision'>) {
         <Heading as="h3" variant="small" className={`${styles.Title} ${struck ? styles.Struck : ''}`}>
           {struck ? <del>{words}</del> : words}
         </Heading>{' '}
-        <Text size="medium" className={styles.At}>
-          {at.said}
-        </Text>
+        {at && (
+          <Text size="medium" className={styles.At}>
+            {at.said}
+          </Text>
+        )}
       </div>
       {reason.length > 0 && (
         <div className={`${styles.Reason} ${struck ? styles.Struck : ''}`}>
@@ -84,10 +81,11 @@ export function decisionOf(piece: Piece): Of<'decision'> | undefined {
   return held?.is === 'decision' ? held : undefined
 }
 
-export const Decisions = ({ of }: { of: Piece[] }) => {
+export const Decisions = ({ of, ends = false }: { of: Piece[]; ends?: boolean }) => {
+  const { named } = useContext(Within)
   const keys = keysOf(of)
   return (
-    <Timeline className={styles.Timeline} clipSidebar="start">
+    <Timeline aria-labelledby={named} className={styles.Timeline} clipSidebar={ends ? 'both' : 'start'}>
       {of.map((piece, at) => {
         const decision = decisionOf(piece)
         return (

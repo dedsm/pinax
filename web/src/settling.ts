@@ -28,7 +28,7 @@ export function leftBy(address: string | null, row: Element | null): Left | null
   }
 }
 
-function headingOf(name: string) {
+export function headingOf(name: string) {
   const heading = shown('[data-heads]').find((at) => at.dataset.heads === name) ?? shown('h1')[0]
   if (heading) heading.tabIndex = -1
   return heading

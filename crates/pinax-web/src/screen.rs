@@ -9,7 +9,7 @@ use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::change::{Answered, CaptureAsked, ChangeAsked, NoteAsked, TaskAsked, UndoAsked};
+use crate::change::{Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, TaskAsked, UndoAsked};
 use crate::changes::Changes;
 use crate::page::PageScreen;
 use crate::session::{Listed, Started, Titles, TitlesAsked};
@@ -126,7 +126,7 @@ pub struct Sought {
 }
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
-/// capture, to empty the Inbox and to name the pages of sessions.
+/// capture, to empty the Inbox, to change a meeting and to name the pages of sessions.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -141,6 +141,7 @@ pub struct Answers<'a> {
     pub capture: CaptureAsked,
     pub note: NoteAsked,
     pub task: TaskAsked,
+    pub meeting: MeetingAsked,
     pub undo: UndoAsked,
     pub answered: Answered,
     pub changes: Changes,

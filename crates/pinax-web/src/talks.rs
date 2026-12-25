@@ -1,20 +1,22 @@
 use std::collections::BTreeSet;
 
 use pinax_views::change::Settles;
-use pinax_views::page::{Coming, Day, FactOf, Met, Owing, Past, Regular};
+use pinax_views::page::{Coming, Day, FactOf, Met, Owing, Past, Regular, Unplanned};
 use pinax_views::work::AtRight;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, text};
-use crate::known::{decisions, inline, work_stands};
+use crate::known::{decisions, inline};
 use crate::marks::{Block, Mark, compared, merged, one};
+use crate::meetings::{MeetingUnplanned, TopicBox};
 use crate::page::{Titled, told};
 use crate::sheet::{FactShown, Reading, each, paragraphs};
 
 const TOPICS: usize = 4;
 
-/// The meeting to come: when, whose when it is a group's, and the first of what is to be talked about.
+/// The meeting to come: when, whose when that is not plain, the first of what is to be talked about, and where another
+/// topic goes when one is added here.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct MeetingToCome {
     pub label: String,
@@ -24,6 +26,7 @@ pub struct MeetingToCome {
     pub of: Option<String>,
     pub topics: Vec<Vec<Piece>>,
     pub more: usize,
+    pub adds: Option<TopicBox>,
     pub mark: Option<Mark>,
 }
 
@@ -113,7 +116,12 @@ impl Talking {
 }
 
 impl Reading<'_> {
-    fn topics(&self, words: &[String]) -> Vec<Vec<Piece>> {
+    pub(crate) fn unplanned(&self, of: Unplanned) -> MeetingUnplanned {
+        let page = of.of.map(|of| Titled::new(&of.path, &of.title));
+        MeetingUnplanned { label: of.label, of: page, adds: of.adds.into() }
+    }
+
+    pub(crate) fn topics(&self, words: &[String]) -> Vec<Vec<Piece>> {
         words.iter().map(|words| inline(words, self)).filter(|words| !self.names_unsaid(words)).collect()
     }
 
@@ -129,6 +137,7 @@ impl Reading<'_> {
             of: of.of,
             topics,
             more,
+            adds: of.adds.map(TopicBox::from),
             mark: None,
         }
     }
@@ -143,7 +152,7 @@ impl Reading<'_> {
         }
     }
 
-    pub(crate) fn talking(&self, met: Met, between: Vec<Owing>, body: &[Piece]) -> Option<Talking> {
+    pub(crate) fn talking(&self, met: Met, between: Vec<Owing>, at: usize) -> Option<Talking> {
         let regular = |of: Vec<Regular>| {
             let shown =
                 |of: Regular| RegularShown { page: Titled::new(&of.path, &of.title), held: of.held, mark: None };
@@ -176,7 +185,7 @@ impl Reading<'_> {
             .collect();
         let is_owed = sides.iter().any(|side| !side.promises.is_empty());
         let between = if is_owed { sides } else { Vec::new() };
-        let talking = Talking { at: work_stands(body, true), between, talks, groups: regular(met.groups) };
+        let talking = Talking { at, between, talks, groups: regular(met.groups) };
         (!talking.is_empty()).then_some(talking)
     }
 }
@@ -191,14 +200,14 @@ impl Talking {
     }
 }
 
-pub(crate) fn talking(was: Option<&Talking>, now: Option<&Talking>, body: &[Piece]) -> Option<Talking> {
+pub(crate) fn talking(was: Option<&Talking>, now: Option<&Talking>, at: usize) -> Option<Talking> {
     if was.is_none() && now.is_none() {
         return None;
     }
     let nothing = Talking::nothing();
     let (was, now) = (was.unwrap_or(&nothing), now.unwrap_or(&nothing));
     Some(Talking {
-        at: work_stands(body, true),
+        at,
         between: sides(&was.between, &now.between),
         talks: talks(was.talks.as_ref(), now.talks.as_ref()),
         groups: compared(&was.groups, &now.groups),
@@ -239,7 +248,7 @@ pub(crate) fn to_come(
     if let (Some(was), Some(now)) = (&mut was, now)
         && was.path == now.path
     {
-        (was.label, was.at) = (now.label.clone(), now.at.clone());
+        (was.label, was.at, was.adds) = (now.label.clone(), now.at.clone(), now.adds.clone());
     }
     one(was.as_ref(), now)
 }
@@ -438,6 +447,7 @@ mod tests {
             of: None,
             topics: vec![vec![text(topic)]],
             more: 0,
+            adds: None,
             mark: None,
         };
         let none = BTreeSet::new();

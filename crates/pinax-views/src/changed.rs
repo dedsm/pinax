@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::page::{is_in_focus, status_of};
-use crate::words::{capital, dated};
+use crate::words::{capital, dated, on_a_line};
 use crate::work::PageKind;
 
 pub const TITLE: &str = "What changed";
@@ -290,7 +290,7 @@ fn with_targets(text: &str, links: &[(&str, Link)], named: impl Fn(usize, &str) 
 
 pub fn line_key(line: &str, files: &Files) -> String {
     let links = targets(line, files);
-    let words = short(&folded(&with_targets(line, &links, |_, _| TARGET.to_owned())));
+    let words = short(&on_a_line(&with_targets(line, &links, |_, _| TARGET.to_owned())));
     std::iter::once(words).chain(links.iter().map(|(target, _)| short(target.trim()))).collect::<Vec<_>>().join(":")
 }
 
@@ -315,10 +315,6 @@ fn unseen_lines(seen: &[String], now: &[String], listed: &[RelPath]) -> Vec<usiz
     };
     let stands: BTreeSet<String> = listed.iter().flat_map(named).collect();
     unmatched.into_iter().filter(|&at| take(&|key| followed(key, &now[at], &stands)).is_none()).collect()
-}
-
-fn folded(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn is_a_move(was: &Link, now: &Link) -> bool {
@@ -380,7 +376,7 @@ fn sections<'t>(body: &'t str, title: &str, reads: &Reads<'_>) -> (&'t str, &'t 
 }
 
 fn as_read(text: &str) -> String {
-    folded(&region::blank(text))
+    on_a_line(&region::blank(text))
 }
 
 fn paragraphs(text: &str) -> Vec<&str> {
@@ -392,8 +388,8 @@ fn as_it_reads_now(was: &str, now: &str) -> String {
         return now.to_owned();
     }
     let was = regions_of(was, now);
-    let known: BTreeMap<String, &str> = paragraphs(now).into_iter().rev().map(|text| (folded(text), text)).collect();
-    paragraphs(&was).into_iter().map(|text| known.get(&folded(text)).copied().unwrap_or(text)).collect()
+    let known: BTreeMap<String, &str> = paragraphs(now).into_iter().rev().map(|text| (on_a_line(text), text)).collect();
+    paragraphs(&was).into_iter().map(|text| known.get(&on_a_line(text)).copied().unwrap_or(text)).collect()
 }
 
 fn regions_of(was: &str, now: &str) -> String {
@@ -413,15 +409,15 @@ fn values(value: Option<&Value>) -> Vec<String> {
     match value {
         None => Vec::new(),
         Some(Value::Text(text)) => {
-            let text = folded(text);
+            let text = on_a_line(text);
             let listed = text.strip_prefix('[').and_then(|rest| rest.strip_suffix(']'));
             match listed.filter(|listed| !listed.starts_with('[')) {
-                Some(listed) => listed.split(',').map(folded).filter(|item| !item.is_empty()).collect(),
+                Some(listed) => listed.split(',').map(on_a_line).filter(|item| !item.is_empty()).collect(),
                 None if text.is_empty() => Vec::new(),
                 None => vec![text],
             }
         }
-        Some(Value::List(items)) => items.iter().map(|item| folded(item)).collect(),
+        Some(Value::List(items)) => items.iter().map(|item| on_a_line(item)).collect(),
     }
 }
 
