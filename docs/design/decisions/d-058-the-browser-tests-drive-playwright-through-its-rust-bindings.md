@@ -107,6 +107,11 @@ that thread was the limit, whatever the number of browsers.
 **They draw with the fonts the flake pins**, and no others: Noto Sans for text and Liberation Mono for code, the first a Linux machine can have of the list the web app's design system names, through a
 fontconfig file that names their folder alone. Two builds had failed in CI for the width of a line. macOS's Chromium reads no such file and draws with the machine's.
 
+**Late answers are made by hand alone.** For a day the check ran the browser tests of each file a change edits a second time, each answer 1,500 ms
+late, here and in CI. That took up to 162 s of a share of CI and found one test of 379 that hung on how fast the app answers, so every build waited for a run that nearly always
+told it nothing new. Neither the check nor CI makes one now; `scripts/dev test --late` stays, to look into a test. What is given up: a test that hangs on the pace of an answer is met when it fails, on a slower
+machine, and not before it lands. Beside it a second proof went the same day, of the loop's: a test corrected once the code has begun is judged by the reviewer, and not proved to fail again, which took 6 to 8 minutes.
+
 **Late answers are a proxy of our own** (`tests/src/late.rs`): a run may have each answer the app gives a browser come later (`scripts/dev test --late`), to show the test that hangs on how fast the
 app answers. Each window goes to the app through a SOCKS proxy in the test's own process, which hands on what the app sent each time it is due, so an answer that goes on and a socket's messages come late as well,
 in their order. Nothing in use does that. Playwright's routes hold a whole answer, read its end before giving any of it, and reach no message a socket's server sends without taking the socket's place. Chromium's own emulated latency holds back the head of an answer and

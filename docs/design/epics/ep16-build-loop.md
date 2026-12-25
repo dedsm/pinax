@@ -2965,7 +2965,7 @@ builds. And the run with late answers, up to 162 s a share of CI, found one test
 
 - **Size**: S: four small changes that share no code, none of which leaves anything half done; they come together so that one build pays for them, not four.
 - **Risk**: medium: a share left out of what `main` requires would let a failing test merge, and two proofs go: the late run, and the second red of a test corrected late.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/browser.rs` passes, then `scripts/dev check`

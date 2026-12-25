@@ -23,9 +23,24 @@ the package job): other pull requests' and merges' runs waited for a runner, thr
 - A push to `main` whose tree is its pull request head's runs none of the loop's tests: the loop job's first step
   says so and ends it. `loop/touches.mjs --merge` answers whether a push is one, for that step and the check jobs'.
 
-The jobs that remain are `check (linux, 1/2)`, `check (linux, 2/2)`, `check (linux, nix)`, `package (linux, nix)`,
+The jobs that remain are the Linux check's four shares, `check (linux, 1/4)` to `check (linux, 4/4)` (two until
+2026-12-25), `check (linux, nix)`, which passes when all four did, `package (linux, nix)`,
 `loop tests (linux, 1/1)` and, while the macOS jobs are on, `check (macos, 1/2)`, `check (macos, 2/2)` and
 `package (macos, nix)`. This amends D-026's list of required checks and its proof for a landing after GitHub's rebase.
+
+None of them runs a browser test again with late answers: such a run is made by hand alone (D-058).
+
+The number of Linux shares is the fewest whose longest job is within 10% of the best, each number measured four times on 2026-12-25 on one
+tree, its compile cache warm, the three numbers side by side:
+
+| Linux shares | The longest check job, each run: s | Median | The whole run, each: s | Median |
+|---|---|---|---|---|
+| Two | 527, 582, 569, 558 | 564 | 542, 602, 586, 576 | 581 |
+| Three | 451, 456, 400, 453 | 452 | 467, 476, 418, 471 | 469 |
+| Four | 403, 420, 391, 417 | 410 | 421, 438, 410, 438 | 430 |
+
+Four, by a second: 10% over its median is 451 s. By their means (440 and 408 s) three would have passed, so the two are close to even, and three is the number
+to go back to if CI's jobs come to wait for a runner. One run in two shares had a browser test fail on a slow machine; its job took its whole time all the same.
 
 ## Rejected
 

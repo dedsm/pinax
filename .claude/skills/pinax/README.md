@@ -173,7 +173,10 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   named for it that failed at red, the tests already passing by name, and the glossary. `next` names `build` only once every one of its findings is answered: a fix is a
   tests-only commit, answered `--fixed`, which red proves again; a rejected critical or high finding stops for the
   owner. Code committed before the review skips nothing: the review of the tests commits stays due.
-- **Build**: a test fixed after red keeps the proof, and the gate lists it for the reviewer.
+- **Build**: the builder runs the tests of its own story, and leaves the others to the check and to CI. A test found wrong once
+  the code has begun is corrected in a commit made after the first commit of code: it keeps the proof there is, and the
+  gate lists it for the reviewer, who judges the correction. That is what is given up: it is not proved again, so a correction that makes a test
+  prove less is caught by the reviewer or not at all. A new test, for a criterion not yet proved, is still seen failing first.
 - **Gate**: on a clean tree. The whole suites run at a story's first gate and at the one `ready` asks for, on the tree
   that is pushed (D-062). A gate between them runs formatting, clippy and the conformance checks (`scripts/dev check
   --no-tests`), the test files the story adds or changes, each crate whose changed source holds unit tests, and the
@@ -545,10 +548,9 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   ranking holds it, and health names it with its own median and flags its growth as a suite's. A record from before
   the tests shared one misses most of what their browsers spent (nobody waited for the processes that draw), so the
   first builds after it are set against figures that were too low.
-  A run with late answers (`scripts/dev test --late <ms> <path>…`, and the check's second run, at 1,500 ms, of the browser tests of each test file
-  the change adds or edits, in CI each share its own: AGENTS.md, "Late answers") is a phase of its own in `phases.tsv`, `tests with late answers`, and writes no line in
-  `tests.tsv`: the suite's CPU, its slowest test, its count and the times CI's shares are balanced by stay the first run's. The gate prints its wall and CPU apart (`late` in its record) and never names it as grown;
-  the `ci` step reads each job's from its artifact, and health takes it out of the job's time and the run's before it flags them, and prints it. A test about
+  A run with late answers (`scripts/dev test --late <ms> <path>…`: AGENTS.md, "Late answers") is made by hand alone, to look into a test: neither the
+  check nor CI makes one (D-058), and it records no test's time. What is given up is that a test that hangs on the pace of an answer is met when it fails,
+  on a slower machine, and not before it lands. A report from when the check made one is read as any, the run's time in its job's and its check's. A test about
   how long an answer takes says so in its first line, `left_out_with_late_answers("<why>")`, and is left out, named with that reason.
   The check runs in the same sandbox in CI as here, with the same tools and the flake's fonts (`scripts/dev`'s help): what differs is the machine's
   speed, macOS, which has no such sandbox and draws with its own fonts, and what CI runs without Nix, in no sandbox: the loop's own tests and, for a change of the loop's own files alone, prose.
@@ -836,22 +838,21 @@ where git cannot tell, they run); with none, the check leaves them out, says why
 
 CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
 time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs
-`scripts/dev check --without loop` on Linux and on macOS, which leaves the loop's tests out and says so, on each in
-two jobs, each a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
+`scripts/dev check --without loop` on Linux, in four jobs, and on macOS, in two, which leaves the loop's tests out and says so, each job a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
 formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the
 last; on Linux a job of the name the
-ruleset on `main` requires, `check (linux, nix)`, passes when both shares did), and the loop's tests in a job of
+ruleset on `main` requires, `check (linux, nix)`, passes when all four shares did), and the loop's tests in a job of
 their own beside it, on Linux alone (D-038), which first asks `loop/touches.mjs` whether the push is a merge whose tree
 is its pull request head's, then fetches the pull request's or the push's base and asks whether the push touches the
 loop's paths, and when it is such a merge, or touches none, ends there, in seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
-installed: a pull request of documents alone runs their checks in share 1 and skips every other step (share 2 all of
-them), each job still a success for the ruleset; a pull request of the loop's own files alone skips every step of both
-shares but prose on Linux's share 1, ending in seconds, while the loop job runs its tests (archcheck, which needs a
+installed: a pull request of documents alone runs their checks in share 1 and skips every other step (the other shares all of
+them), each job still a success for the ruleset; a pull request of the loop's own files alone skips every step of every
+share but prose on Linux's share 1, ending in seconds, while the loop job runs its tests (archcheck, which needs a
 build, runs in the gate's full check); a push to `main` whose tree is its merged pull request head's, which
 passed on that tree, runs no tests, and in share 1 compiles (`scripts/dev check --no-run`: formatting, clippy, the build
 and the tests' build) only when its compile cache's key is new, so the cache it saves holds what pull requests then
 restore; any other pull request or push runs every check. While the macOS jobs are on (off for now), a run holds three of
-them, the check's two shares and the package job, of the five runners a free account holds at once, so the `ci` step's record of each job's start shows whether
+them, the macOS check's two shares and the package job, of the five runners a free account holds at once, so the `ci` step's record of each job's start shows whether
 one waits; the flake's checks run in a package job per platform. Compiled dependencies are cached by
 `Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of
 their own, the Cachix cache `dedsm-pinax`, which a machine that installs Pinax may read too (the flake names no
