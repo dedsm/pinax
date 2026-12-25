@@ -5,7 +5,7 @@ use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use pinax_spec::{Client, Sandbox, Serving, checkout};
 use serde_json::{Value, json};
@@ -645,33 +645,22 @@ fn ac154n_a_test_in_the_browser_of_its_run_starts_no_program_to_reach_it() {
     assert!(!programs_this_test_started().is_empty(), "one with a browser of its own starts it");
 }
 
-const HOW_LATE: &str = "(async () => {
-    const [read, how_late] = [{}, []]
-    const came = (kind, text) => {
-        for (const part of text.split('\\n').filter(Boolean)) {
-            const [name, sent] = part.split(' ')
-            ;(read[kind] ??= []).push(name)
-            how_late.push(Date.now() - sent)
-        }
+const HEARS_WHAT_COMES: &str = "void (async () => {
+    const came = (globalThis.came = [])
+    const note = (kind, text) => {
+        for (const part of text.split('\\n').filter(Boolean)) came.push([kind, part, performance.now()])
     }
-    const answer = await fetch('/stream')
+    const stream = await fetch('/stream')
     const socket = new WebSocket(`ws://${location.host}/socket`)
-    const closed = new Promise((done) => (socket.onclose = done))
-    socket.onmessage = ({ data }) => came('socket', data)
+    socket.onmessage = ({ data }) => note('socket', data)
     await new Promise((open) => (socket.onopen = open))
-    const answered = fetch('/next').then(async (next) => came('answer', await next.text()))
-    const [reader, text] = [answer.body.getReader(), new TextDecoder()]
-    for (let had = await reader.read(); !had.done; had = await reader.read()) came('stream', text.decode(had.value))
-    await Promise.all([closed, answered])
-    return { read, how_late }
+    void fetch('/answer').then(async (answer) => note('answer', await answer.text()))
+    globalThis.listens = true
+    const [reader, text] = [stream.body.getReader(), new TextDecoder()]
+    for (let had = await reader.read(); !had.done; had = await reader.read()) note('stream', text.decode(had.value))
 })()";
 
 const PARTS: usize = 10;
-
-fn a_part(n: usize) -> String {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).expect("after 1970").as_millis();
-    format!("part-{n} {now}\n")
-}
 
 fn base64(bytes: &[u8]) -> String {
     const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -683,33 +672,37 @@ fn base64(bytes: &[u8]) -> String {
     bytes.chunks(3).flat_map(four).collect()
 }
 
-fn serve_as_it_goes(listener: TcpListener) {
+fn serve_as_it_goes(listener: TcpListener, tell: Receiver<()>) {
     let mut goes_on = Vec::new();
     for mut stream in listener.incoming().map_while(Result::ok) {
         let mut asks = BufReader::new(&stream).lines().map_while(Result::ok).take_while(|line| !line.is_empty());
         let path = asks.next().and_then(|line| Some(line.split(' ').nth(1)?.to_owned())).unwrap_or_default();
         let key = asks.filter_map(|line| Some(line.split_once("Sec-WebSocket-Key: ")?.1.to_owned())).last();
         let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n";
-        if let Some(key) = key {
-            let accept = sha1_smol::Sha1::from(format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11")).digest().bytes();
-            let upgrade = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade";
-            let _ = write!(stream, "{upgrade}\r\nSec-WebSocket-Accept: {}\r\n\r\n", base64(&accept));
-            goes_on.push((stream, true));
-        } else if path == "/stream" {
-            let _ = write!(stream, "{head}");
-            goes_on.push((stream, false));
-        } else if path == "/next" {
-            for (mut stream, is_a_socket) in goes_on.drain(..) {
-                for part in (0..PARTS).map(a_part) {
-                    let framed = [0x81, u8::try_from(part.len()).expect("a short part")];
-                    let _ = stream.write_all(if is_a_socket { &framed } else { &[] });
-                    let _ = stream.write_all(part.as_bytes());
-                }
-                let _ = stream.write_all(if is_a_socket { &[0x88, 0] } else { &[] });
+        match path.as_str() {
+            "/socket" => {
+                let key = format!("{}258EAFA5-E914-47DA-95CA-C5AB0DC85B11", key.expect("a socket's key"));
+                let accept = base64(&sha1_smol::Sha1::from(key).digest().bytes());
+                let upgrade = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade";
+                let _ = write!(stream, "{upgrade}\r\nSec-WebSocket-Accept: {accept}\r\n\r\n");
+                goes_on.push((stream, true));
             }
-            let _ = write!(stream, "{head}{}", a_part(0));
-        } else {
-            let _ = write!(stream, "{head}<!doctype html><title>Goes</title>");
+            "/stream" => {
+                let _ = write!(stream, "{head}");
+                goes_on.push((stream, false));
+            }
+            "/answer" => {
+                tell.recv().expect("told to send");
+                let _ = writeln!(stream, "{head}part-0");
+                for (mut stream, is_a_socket) in goes_on.drain(..) {
+                    for part in (0..PARTS).map(|n| format!("part-{n}\n")) {
+                        let framed = [0x81, u8::try_from(part.len()).expect("a short part")];
+                        let _ = stream.write_all(if is_a_socket { &framed } else { &[] });
+                        let _ = stream.write_all(part.as_bytes());
+                    }
+                }
+            }
+            _ => drop(write!(stream, "{head}<!doctype html><title>Goes</title>")),
         }
     }
 }
@@ -718,19 +711,28 @@ fn serve_as_it_goes(listener: TcpListener) {
 fn ac154f_each_answer_and_all_that_is_sent_as_it_goes_comes_that_much_later_whole_and_in_order() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let origin = format!("http://{}", listener.local_addr().expect("its address"));
-    std::thread::spawn(move || serve_as_it_goes(listener));
-    let parts: Vec<_> = (0..PARTS).map(|n| format!("part-{n}")).collect();
-    for (late, own) in [(300, false), (2000, false), (300, true)] {
+    let (told, tell) = channel();
+    std::thread::spawn(move || serve_as_it_goes(listener, tell));
+    for (late, own) in [(300, false), (1400, false), (300, true)] {
         let s = Sandbox::new().with_env("PINAX_SPEC_LATE", &late.to_string());
         let mut client = if own { s.client_with_a_browser_of_its_own() } else { s.client() };
         client.open(&origin);
-        let had = client.eval(HOW_LATE);
-        let read = json!({ "answer": ["part-0"], "stream": parts, "socket": parts });
-        assert_eq!(had["read"], read, "whole and in order: an answer, one that goes on, and a socket's messages");
-        for how_late in had["how_late"].as_array().expect("how late each came") {
-            let how_late = how_late.as_i64().expect("milliseconds");
-            let is_so = (late - 5..late + 1500).contains(&how_late);
-            assert!(is_so, "each part {late} ms after it was sent, and not the longer the more were sent: {had}");
+        client.eval(HEARS_WHAT_COMES);
+        client.until("globalThis.listens");
+        let sent = client.eval("performance.now()").as_f64().expect("the page's clock");
+        told.send(()).expect("it listens");
+        client.until(&format!("came.length === {}", 2 * PARTS + 1));
+        let came = client.eval("came");
+        let came = came.as_array().expect("each part that came");
+        for (kind, parts) in [("answer", 1), ("stream", PARTS), ("socket", PARTS)] {
+            let of_it: Vec<_> = came.iter().filter(|part| part[0] == kind).collect();
+            let named: Vec<_> = of_it.iter().map(|part| part[1].clone()).collect();
+            assert_eq!(named, (0..parts).map(|n| json!(format!("part-{n}"))).collect::<Vec<_>>(), "{kind}, in order");
+            for part in of_it {
+                let how_late = part[2].as_f64().expect("when it came") - sent;
+                let is_so = (f64::from(late)..f64::from(late) + 1000.0).contains(&how_late);
+                assert!(is_so, "{kind}: each part {late} ms after it was sent, however many were: {part} came {how_late} ms after");
+            }
         }
     }
 }

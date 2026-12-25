@@ -213,9 +213,9 @@ test('ac154l: a run has one browser for each so many cores, one on a machine wit
   assert.deepEqual(together(dir, 'a b c').told, ['a 1 of 1', 'b 1 of 1', 'c 1 of 1'], 'one, on a machine with fewer cores than one is for')
 })
 
-test('ac154l: what the checkout says a browser is for gives a machine of 24 cores several, one of 4 one', () => {
+test('ac154l: what the checkout says a browser is for gives a machine of 4 cores and one of 24 one, as measured, and one of 48 two', () => {
   const { cores } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, 'tests/driver/browser.json'), 'utf8'))
-  assert.ok(cores > 4 && cores <= 12, `a browser for ${cores} cores`)
+  assert.deepEqual([4, 24, 48].map((n) => Math.max(1, Math.floor(n / cores))), [1, 1, 2], `a browser for ${cores} cores`)
 })
 
 test('ac154l: a browser that ends early fails its own tests alone, each told so, and is given to no other', () => {
