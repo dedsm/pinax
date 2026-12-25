@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
@@ -14,9 +15,11 @@ import { envOf, lines } from './harness-check.mjs'
 // A program that runs tests: each of $D/asking's (a line a test) asks for the browser of the run, and notes what it is
 // told; it fails when $D/fails is there. Then it notes what it was run with.
 const TESTS = `#!/usr/bin/env bash
+[[ ! -e $D/together ]] || { node $D/bin/together.mjs; exit; }
 while read -r t; do
   node -e '
     const asked = require("net").connect(process.env.PINAX_RUN_BROWSER ?? "/no-browser-of-the-run")
+    asked.write(process.pid + "\\n")
     const note = (said) => require("fs").appendFileSync(process.env.D + "/told", said + "\\n") ?? process.exit()
     asked.on("data", (said) => note(String(said).trim())).on("error", (e) => note(e.message))'
 done < "$D/asking"
@@ -30,9 +33,39 @@ if [[ $1 == nextest && $2 == list ]]; then echo "pinax-spec::spec a::one"; exit;
 [[ $1 == nextest ]] || exit 0
 exec bin/tests "$@"
 `
+// Tests that ask at once, as $D/together says: one a word, `<name>` a test that asks, `end:<k>` the end of the k-th browser
+// started, `leave:<name>` a test that leaves. What each is told goes to $D/told, a line each time, and what
+// had started when each was told beside it. A name asks as the same test each time.
+const TOGETHER = `import fs from 'node:fs'
+import net from 'node:net'
+const D = process.env.D
+const open = {}
+for (const word of fs.readFileSync(D + '/together', 'utf8').trim().split(' ')) {
+  const [what, which] = word.split(':')
+  if (what === 'leave') {
+    await new Promise((done) => open[which].on('close', done).end())
+    await new Promise((done) => setTimeout(done, 50))
+  } else if (what === 'end') {
+    const heard = Object.entries(open).filter(([, asked]) => asked.at === which)
+    const all = heard.map(([name, asked]) => new Promise((done) => asked.once('data', (said) => done(name + ' is told ' + said))))
+    fs.writeFileSync(D + '/end-' + which, '')
+    for (const said of await Promise.all(all)) fs.appendFileSync(D + '/told', said)
+  } else {
+    const asked = net.connect(process.env.PINAX_RUN_BROWSER)
+    asked.write(what + '\\n')
+    const said = JSON.parse(await new Promise((done) => asked.once('data', done)))
+    asked.at = said.at?.split('-').at(-1)
+    open[what] = asked
+    const started = fs.readFileSync(D + '/browser', 'utf8').split('\\n').filter((l) => l.startsWith('started')).length
+    fs.appendFileSync(D + '/told', what + ' ' + (said.gone ?? asked.at) + ' of ' + started + '\\n')
+  }
+}
+process.exit()
+`
 // The sandbox runs what follows its own options, as bwrap does.
 const BWRAP = `#!/usr/bin/env bash
-while [[ $1 != */scripts/dev ]]; do shift; done
+while (($#)) && [[ $1 != */scripts/dev ]]; do shift; done
+(($#)) || exit 0
 : > "$D/inside"
 "$@"; status=$?
 rm -f "$D/inside"
@@ -41,14 +74,20 @@ exit $status
 // Playwright's place, which notes the variables it is given and has none that names the tree. When $D/spends is there its
 // browser spends 0.4 s of CPU in a process of its own, which it waits for.
 const PLAYWRIGHT = `const fs = require('fs')
+let count = 0
 const tree = require('path').join(__dirname, '../../..')
 const note = (what) => fs.appendFileSync(tree + '/browser', what + '\\n')
 exports.chromium = {
   launchServer: async (options) => {
     note('started on ' + options.host + ' with ' + options.args + (fs.existsSync(tree + '/inside') ? ', in the sandbox' : ''))
     fs.writeFileSync(tree + '/given', JSON.stringify(process.env))
+    fs.writeFileSync(tree + '/fonts', options.env.FONTCONFIG_FILE || 'the machine\\'s')
     if (fs.existsSync(tree + '/spends')) require('child_process').spawnSync(process.execPath, ['-e', 'const end = process.cpuUsage().user + 400000; while (process.cpuUsage().user < end) {}'])
-    return { wsEndpoint: () => 'ws://the-browser', on: () => {}, process: () => ({ pid: 2 ** 30 }), close: async () => note('closed') }
+    const nth = ++count
+    const on = (what, ended) => {
+      const looks = setInterval(() => fs.existsSync(tree + '/end-' + nth) && (clearInterval(looks), ended(null, 'SIGKILL')), 10).unref()
+    }
+    return { wsEndpoint: () => 'ws://the-browser-' + nth, on, process: () => ({ pid: 2 ** 30 }), close: async () => note('closed') }
   },
 }
 `
@@ -64,10 +103,12 @@ const planted = (name) => {
     if (e.isFile()) write(`scripts/${e.name}`, fs.readFileSync(from, 'utf8'), fs.statSync(from).mode & 0o777)
   }
   write('tests/driver/node', fs.readFileSync(path.join(CHECKOUT, 'tests/driver/node'), 'utf8'), 0o755)
-  write('tests/driver/browser.json', '{ "args": ["--one-of-each-browser"] }\n')
+  write('tests/driver/browser.json', '{ "args": ["--one-of-each-browser"], "cores": 1000000 }\n')
+  write('fonts.conf', '<fontconfig/>\n')
   write('scripts/check.d/one', '#!/usr/bin/env bash\n', 0o755)
   write('bin/cargo', CARGO, 0o755)
   write('bin/tests', TESTS, 0o755)
+  write('bin/together.mjs', TOGETHER)
   write('bin/bwrap', BWRAP, 0o755)
   write('bin/uname', '#!/bin/sh\necho Linux\n', 0o755)
   write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
@@ -87,7 +128,7 @@ const dev = (dir, args, { asking = 0, fails = false } = {}) => {
   for (const f of ['told', 'browser', 'ran', 'fails']) fs.rmSync(path.join(dir, f), { force: true })
   fs.writeFileSync(path.join(dir, 'asking'), 'a test\n'.repeat(asking))
   if (fails) fs.writeFileSync(path.join(dir, 'fails'), '')
-  const env = envOf(dir, { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', PINAX_BROWSERS: '/pinned', CARGO_HOME: path.join(dir, 'cargo-home'), GH_TOKEN: "the person's" })
+  const env = envOf(dir, { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', PINAX_BROWSERS: '/pinned', PINAX_FONTS: path.join(dir, 'fonts.conf'), CARGO_HOME: path.join(dir, 'cargo-home'), GH_TOKEN: "the person's" })
   delete env.CI
   const done = spawnSync('scripts/dev', args, { cwd: dir, env, encoding: 'utf8', timeout: 120000 })
   return { status: done.status, all: `${done.stdout}${done.stderr}`, told: lines(dir, 'told'), browser: lines(dir, 'browser'), ran: lines(dir, 'ran') }
@@ -147,4 +188,62 @@ test("ac153f: the browser's CPU is in the tests phase, and in a line of its own 
   const none = dev(dir, ['check', '--junit', 'junit'])
   assert.equal(none.status, 0, none.all)
   assert.deepEqual(rows('tests.tsv').filter(([suite]) => suite === 'browser'), [], 'no line for a browser never started')
+})
+
+// How many browsers the runs of a planted tree have on this machine.
+const having = (dir, browsers) => fs.writeFileSync(path.join(dir, 'tests/driver/browser.json'), JSON.stringify({ args: ['--one-of-each-browser'], cores: os.availableParallelism() / browsers }))
+const together = (dir, words, args = ['test', 'tests/tests/a.rs']) => {
+  for (const f of fs.readdirSync(dir).filter((f) => f.startsWith('end-'))) fs.rmSync(path.join(dir, f))
+  fs.writeFileSync(path.join(dir, 'together'), words)
+  const done = dev(dir, args)
+  assert.equal(done.status, 0, done.all)
+  return done
+}
+
+test('ac154l: a run has one browser for each so many cores, one on a machine with fewer, the tests spread evenly over them, each started only when a test is given to it', () => {
+  const dir = planted('run-browser-several')
+  having(dir, 3)
+  const spread = together(dir, 'a b c d e f')
+  assert.deepEqual(spread.told, ['a 1 of 1', 'b 2 of 2', 'c 3 of 3', 'd 1 of 3', 'e 2 of 3', 'f 3 of 3'])
+  assert.equal(spread.browser.filter((l) => l === 'closed').length, 3, `each closed at the run's end: ${spread.browser}`)
+  // The one with the fewest tests in it now, not the next in turn; and a test that asks again is where it was.
+  assert.deepEqual(together(dir, 'a b c d leave:b e a').told, ['a 1 of 1', 'b 2 of 2', 'c 3 of 3', 'd 1 of 3', 'e 2 of 3', 'a 1 of 3'])
+  assert.deepEqual(together(dir, 'a leave:a b leave:b c').told, ['a 1 of 1', 'b 2 of 2', 'c 3 of 3'], 'spread evenly one after the other too')
+  having(dir, 0.5)
+  assert.deepEqual(together(dir, 'a b c').told, ['a 1 of 1', 'b 1 of 1', 'c 1 of 1'], 'one, on a machine with fewer cores than one is for')
+})
+
+test('ac154l: what the checkout says a browser is for gives a machine of 24 cores two, one of 4 one', () => {
+  const { cores } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, 'tests/driver/browser.json'), 'utf8'))
+  assert.ok(cores > 4 && cores <= 24, `a browser for ${cores} cores`)
+})
+
+test('ac154l: a browser that ends early fails its own tests alone, each told so, and is given to no other', () => {
+  const dir = planted('run-browser-ends')
+  having(dir, 2)
+  const ended = together(dir, 'a b c end:1 d e')
+  const why = 'it ended before the run did (SIGKILL)'
+  assert.deepEqual(ended.told, ['a 1 of 1', 'b 2 of 2', 'c 1 of 2', `a is told {"gone":"${why}"}`, `c is told {"gone":"${why}"}`, 'd 2 of 2', 'e 2 of 2'])
+  assert.deepEqual(together(dir, 'a b end:1 end:2 c').told.at(-1), `c ${why} of 2`, 'with none left, each test after is told why')
+})
+
+test('ac154l: the CPU of all the browsers of a run is in the one line `browser`', () => {
+  const dir = planted('run-browser-several-cpu')
+  having(dir, 2)
+  fs.writeFileSync(path.join(dir, 'spends'), '')
+  together(dir, 'a b', ['check', '--junit', 'junit'])
+  const own = lines(dir, 'junit/tests.tsv').map((l) => l.split('\t')).filter(([suite]) => suite === 'browser')
+  assert.equal(own.length, 1, `${own}`)
+  assert.ok(Number(own[0][3]) >= 0.8, `both browsers' 0.4 s: ${own[0]}`)
+})
+
+test("ac154a: the browsers of a run draw with the fonts the flake pins, and none starts without them", { skip: process.platform !== 'linux' }, () => {
+  const dir = planted('run-browser-fonts')
+  const drawn = dev(dir, ['draw', 'tmp/pictures'], { asking: 1 })
+  assert.equal(drawn.status, 0, drawn.all)
+  assert.deepEqual(lines(dir, 'fonts'), [path.join(dir, 'fonts.conf')])
+  fs.rmSync(path.join(dir, 'fonts.conf'))
+  const none = dev(dir, ['draw', 'tmp/pictures'], { asking: 1 })
+  assert.match(none.told[0], /"gone":".*PINAX_FONTS/, 'told why')
+  assert.deepEqual(none.browser, [], 'and none started')
 })
