@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// drive/pulse: one look at everything that builds. For each build with a session: its story, the session's state, how
+// long it has run, how full its context is, its last steps and how long ago each was, what it changed; then each build
+// paused or whose worktree stayed, each open pull request with its checks, and main's last CI run. `nothing builds` is a
+// line of its own. A build is a worktree drive/start made (its pinax-build file). drive/pulse --main prints the last alone,
+// for drive/watch; --reviewing <a story's records> prints yes or no, whether a review runs, for drive/pause.
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { config, projectDir, readJson, readLines, requestsOf, reviewRuns } from '../loop/lib.mjs'
+
+const work = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..')
+const main = path.join(work, 'main')
+const ran = (argv, cwd = main) => {
+  const done = spawnSync(argv[0], argv.slice(1), { cwd, encoding: 'utf8', timeout: 60000, maxBuffer: 1 << 28 })
+  return { ok: done.status === 0, status: done.status, out: (done.stdout || '').trim(), err: (done.stderr || done.error?.message || '').trim() }
+}
+const git = (dir, ...args) => ran(['git', ...args], dir).out
+const textOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '')
+const minutesSince = (at) => Math.max(0, Math.round((Date.now() - at) / 60000))
+const longOf = (minutes) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`)
+const counted = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`
+
+const askedOfGitHub = (args) => {
+  const done = ran(['gh', ...args])
+  try {
+    if (done.ok) return { list: JSON.parse(done.out || '[]') }
+  } catch {}
+  return { why: done.err.split('\n')[0] || 'its answer is no JSON' }
+}
+const mainLine = () => {
+  const { list, why } = askedOfGitHub(['run', 'list', '--branch', 'main', '--workflow', config().ci.workflow, '--limit', '1', '--json', 'status,conclusion,headSha,createdAt,url'])
+  if (!list) return `main: GitHub does not say how its last CI run is: ${why}`
+  const [run] = list
+  if (!run) return 'main: no CI run'
+  return `main: last CI run ${run.status === 'completed' ? run.conclusion : run.status} at ${run.headSha.slice(0, 12)}, begun ${minutesSince(Date.parse(run.createdAt))} min ago: ${run.url}`
+}
+// A check run says its end in `conclusion`, a commit status in `state`.
+const checksOf = (checks) => {
+  const said = checks.map((c) => ({ name: c.name || c.context, how: c.conclusion || (c.state === 'PENDING' ? '' : c.state) || '' }))
+  const passed = said.filter((c) => ['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(c.how))
+  const running = said.filter((c) => !c.how)
+  const failed = said.filter((c) => c.how && !passed.includes(c))
+  const parts = [...(passed.length ? [`${passed.length} passed`] : []), ...(running.length ? [`${running.length} running`] : []), ...(failed.length ? [`failed: ${failed.map((c) => c.name).join(', ')}`] : [])]
+  return parts.join(', ') || 'no check yet'
+}
+const pullLines = () => {
+  const { list, why } = askedOfGitHub(['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,title,headRefName,url,statusCheckRollup'])
+  if (!list) return [`GitHub does not say which pull requests are open: ${why}`]
+  return list.map((p) => `#${p.number} ${p.title} (${p.headRefName}): ${checksOf(p.statusCheckRollup || [])}: ${p.url}`)
+}
+
+// Every worktree drive/start made: its story, its records and what herdr says of its session (hc exits 3 for one it does
+// not know; any other failure says nothing of it).
+const builds = () =>
+  git(main, 'worktree', 'list', '--porcelain')
+    .split('\n')
+    .filter((l) => l.startsWith('worktree '))
+    .map((l) => l.slice('worktree '.length))
+    .filter((dir) => fs.existsSync(path.join(dir, '.git')))
+    .flatMap((dir) => {
+      const gitdir = git(dir, 'rev-parse', '--path-format=absolute', '--git-dir')
+      const story = textOf(path.join(gitdir, 'pinax-build'))
+      if (!story) return []
+      const asked = ran(['hc', 'get', path.basename(dir), '--json'])
+      const session = asked.ok ? JSON.parse(asked.out) : null
+      return [{ dir, story, gitdir, records: path.join(dir, 'tmp/loop', story), session, unknown: !asked.ok && asked.status !== 3 }]
+    })
+
+const contextOf = (b) => {
+  const id = textOf(path.join(b.gitdir, 'pinax-session'))
+  const last = id ? requestsOf(path.join(projectDir(b.dir, id), `${id}.jsonl`)).pop() : null
+  if (!last) return 'context not known yet'
+  const u = last.usage
+  const tokens = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0)
+  const { tokens: window } = config().models.window
+  return `context ${Math.round(tokens / 1000)}k tokens, ${Math.round((100 * tokens) / window)}% of ${window / 1000}k`
+}
+const stepsOf = (b) => {
+  const steps = readLines(path.join(b.records, 'events.jsonl'))
+    .slice(-4)
+    .map((e) => `${e.step}${e.exit ? ` (exit ${e.exit})` : ''} ${minutesSince(Date.parse(e.end || e.at))} min ago`)
+  return `${steps.join(', ') || 'no step yet'}${reviewRuns(b.records) ? '; a review runs' : ''}`
+}
+const changedOf = (b) => {
+  const from = git(b.dir, 'merge-base', 'origin/main', 'HEAD')
+  const commits = Number(git(b.dir, 'rev-list', '--count', `${from}..HEAD`))
+  const pending = git(b.dir, 'status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean)
+  const fresh = pending.filter((l) => l.startsWith('??')).length
+  const files = git(b.dir, 'diff', '--name-only', from).split('\n').filter(Boolean).length + fresh
+  if (!commits && !files) return 'nothing changed'
+  return `${counted(commits, 'commit')}, ${counted(files, 'file')}, ${pending.length} not committed`
+}
+const buildLines = (b) => {
+  const state = b.unknown ? 'herdr does not say how its session is' : String(b.session.status?.state ?? b.session.status ?? 'state not known')
+  const run = b.session?.created_ms ? `, running ${longOf(minutesSince(b.session.created_ms))}` : ''
+  return [`${b.story}: ${state}${run}, ${contextOf(b)}`, `  steps: ${stepsOf(b)}`, `  changed: ${changedOf(b)}`]
+}
+const stayedLines = (b) => {
+  if (fs.existsSync(path.join(b.records, 'paused.md'))) return [`${b.story}: paused: drive/start <epic> ${b.story} takes it up again (${path.join(b.records, 'paused.md')})`, `  changed: ${changedOf(b)}`]
+  const report = readJson(path.join(b.records, 'report.json'))
+  return [`${b.story}: no session, its worktree stayed (${b.dir}): ${report ? `its report says ${report.status}` : 'no report'}`, `  steps: ${stepsOf(b)}`, `  changed: ${changedOf(b)}`]
+}
+
+const look = () => {
+  const all = builds()
+  const building = all.filter((b) => b.unknown || b.session?.state === 'live')
+  return [...(building.length ? building.flatMap(buildLines) : ['nothing builds']), ...all.filter((b) => !building.includes(b)).flatMap(stayedLines), ...pullLines(), mainLine()]
+}
+const [asked, records] = process.argv.slice(2)
+console.log((asked === '--main' ? [mainLine()] : asked === '--reviewing' ? [reviewRuns(records) ? 'yes' : 'no'] : look()).join('\n'))

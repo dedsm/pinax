@@ -9,6 +9,7 @@ import { SEVERE, briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, r
 import {
   LEVELS,
   READER_RUNS,
+  REVIEWING,
   SEVERITIES,
   SIZES,
   briefedAgent,
@@ -263,10 +264,12 @@ const runReviewers = async (root, cfg, story, rest) => {
   if (!kinds.length) refuse(`no reviewer is due: the next step is ${s.step}: ${s.why}`)
   const briefs = kinds.map((kind) => ({ kind, made: reviewBrief(root, cfg, story, kind) }))
   const effort = readerEffort(root) || 'high'
+  const noted = path.join(recordsOf(root, cfg, story), REVIEWING)
+  writeJson(noted, { pid: process.pid, kinds, at: now() })
   const ran = await readerRuns(
     root,
     briefs.map(({ kind, made }) => ({ brief: made.file, model: made.model, effort, schema: findingsSchema(kind), check: (data) => findingsRefused(kind, data, readJson(made.file.replace(/\.md$/, '.json'))?.pictures) })),
-  )
+  ).finally(() => fs.rmSync(noted, { force: true }))
   const dir = recordsOf(root, cfg, story)
   // Every run the loop started, a failed one's too, so the report counts each under its role (D-035).
   fs.mkdirSync(dir, { recursive: true })

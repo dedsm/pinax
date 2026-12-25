@@ -2967,7 +2967,7 @@ A driver is a session, and what it learned went with it: on 2026-12-25 the look 
 
 - **Size**: S: two short scripts, two that do a little more, and the skill's text.
 - **Risk**: medium: it closes sessions, and one closed too early loses what a build knew.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST158
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

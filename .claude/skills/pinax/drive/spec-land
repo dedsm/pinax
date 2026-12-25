@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# drive/spec-land [<minutes>]: takes the specs checkout's committed, reviewed change to main: waits while a story's pull
-# request is open (40 minutes, or those given), then rebases onto origin/main, gate, ready, push, CI (rerunning a job
-# GitHub gave no runner, as the loop asks), land, report, and main compiled where it landed
-# (drive/compile-main, whose failure is said and is none of the landing's). Ends 0 only when it is merged, its last line `landed …`; any
-# step that refuses, or a wait that runs out, ends it there, 1, its last line what stopped it. CI can take 15 minutes or
-# more: run it in the background.
+# drive/spec-land [<minutes>]: takes the specs checkout's committed change to main: waits while a story's pull request is
+# open (40 minutes, or those given), rebases onto origin/main, then runs what the loop's next names until the change is
+# merged: the gate, the reviewers that are due, ready, push, CI (rerunning a job GitHub gave no runner, as the loop asks),
+# land; then the report, and main compiled where it landed (drive/compile-main, whose failure is said and is none of the
+# landing's). A commit made while it runs is what next is asked of, so it is gated and read before anything lands. Ends 0
+# only when it is merged, its last line `landed …`. What needs the driver (a finding, a conflict), a step that refuses or a
+# wait that runs out ends it there, 1, its last line what stopped it and how to go on: run it again then, and it takes up
+# where it stopped. CI can take 15 minutes or more: run it in the background.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 spec=$here/spec
@@ -25,38 +27,67 @@ while :; do
   sleep 60
 done
 
-# step <step>: runs it, what it said kept in $out and its last lines printed; one that refuses ends the landing.
+rebase() {
+  local said conflicts
+  said=$(git fetch -q origin 2>&1 && git rebase -q origin/main 2>&1) && return
+  conflicts=$(git diff --name-only --diff-filter=U | paste -sd' ')
+  [[ -z $conflicts ]] || stop rebase "origin/main conflicts in $conflicts: mend it in $PWD, git add it, git rebase --continue, then drive/spec-land again"
+  stop rebase "git rebase origin/main failed: $(paste -sd' ' <<<"$said"): mend it in $PWD, then drive/spec-land again"
+}
+# step <loop args>…: runs it, what it said kept in $out and its last lines printed, a review's whole. One that refuses ends
+# the landing, but where HEAD moved since next was asked: next is asked again, of the commit made meanwhile.
 step() {
   local status=0
   out=$("$spec" "$@" 2>&1) || status=$?
-  grep -v '^    ' <<<"$out" | tail -2
-  ((status == 0)) || stop "$1" "$(head -1 <<<"$out")$(grep -m1 '^  - ' <<<"$out" | sed 's/^  - /: /')"
+  if [[ $1 == review ]]; then echo "$out"; else grep -v '^    ' <<<"$out" | tail -2; fi
+  ((status == 0)) && return
+  [[ $(git rev-parse HEAD) == "$at" ]] || return 1
+  # Of several reviewers, the one that gave no answer.
+  stop "$1" "$(grep -m1 'no answer' <<<"$out" || head -1 <<<"$out")$(grep -m1 '^  - ' <<<"$out" | sed 's/^  - /: /'): $(onward "$1")"
 }
-git fetch -q origin && git rebase -q origin/main || stop rebase "git rebase origin/main failed"
-step gate
-next=$("$spec" next 2>&1)
-grep -q 'run ready, then push' <<<"$next" || stop gate "$(head -1 <<<"$next")"
-step ready
-step push
-# follow: CI on the pull request's head until it passed.
-follow() {
-  local run
-  for _ in 1 2 3 4 5 6 7 8; do
-    step ci
-    run=$(grep -o 'gh run rerun [0-9]* --failed' <<<"$out" | head -1 | awk '{print $3}')
-    if [[ -n $run ]]; then gh run rerun "$run" --failed; sleep 60; continue; fi
-    grep -q 'run ci again' <<<"$out" || return 0
-  done
-  stop ci "$(head -1 <<<"$out")"
+# onward <step>: how to go on once it failed. What failed stands in the loop's records until that step is asked again.
+onward() {
+  case $1 in
+    gate | ci) echo "mend it in a commit in $PWD, or ask it again with drive/spec $1 (once GitHub ran it again, for CI), then drive/spec-land" ;;
+    *) echo "mend what it names, then drive/spec-land again" ;;
+  esac
 }
-follow
-# GitHub may rebase the pull request instead of merging it: its new head's CI is followed, and it is landed again.
-for try in 1 2 3 4; do
-  step land
-  merged=$(grep -m1 '^merged' <<<"$out") && break
-  ((try == 4)) || follow
+rebase
+asked=0 lands=0 merged=
+while [[ -z $merged ]]; do
+  at=$(git rev-parse HEAD)
+  next=$("$spec" next --json 2>/dev/null) || stop next "$("$spec" next 2>&1 | head -1)"
+  name=$(jq -r .step <<<"$next") why=$(jq -r .why <<<"$next") run=$(jq -r '.run // ""' <<<"$next")
+  case $name in
+    gate) step gate ;;
+    review) step review run ;;
+    rebase) rebase ;;
+    push) if [[ $run == *" ready" ]]; then step ready; else step push && asked=0; fi ;;
+    ci)
+      ((asked++ < 8)) || stop ci "$why: drive/spec-land again follows it on"
+      step ci || continue
+      reruns=$(grep -o 'gh run rerun [0-9 ]*--failed' <<<"$out" | head -1 | tr -dc '0-9 ')
+      if [[ -n $reruns ]]; then
+        for run in $reruns; do gh run rerun "$run" --failed; done
+        sleep 60
+      fi
+      ;;
+    land)
+      step land || continue
+      merged=$(grep -m1 '^merged' <<<"$out")
+      # The landing puts the branch at origin/main: a commit made since it read HEAD is not in it any more.
+      late=$(git rev-parse -q --verify ORIG_HEAD)
+      if [[ -n $merged && -n $late && $late != "$at" ]] && git merge-base --is-ancestor "$at" "$late" && ! git merge-base --is-ancestor "$late" HEAD; then
+        echo "a commit made while it merged is not in it, nor on the branch any more: git cherry-pick ${at:0:12}..${late:0:12}, then drive/spec-land again"
+      fi
+      [[ -n $merged ]] || ((++lands < 4)) || stop land "$(head -1 <<<"$out"): GitHub rebased it at each of $lands tries: drive/spec-land again"
+      asked=0
+      ;;
+    fix) if [[ $why == "the gate failed"* ]]; then stop gate "$why: $(onward gate)"; else stop fix "$why: in $PWD, answer each with drive/spec review answer <id> --fixed <commit> or --reject \"<why>\", then drive/spec-land again"; fi ;;
+    stop) if [[ $why == "CI failed"* ]]; then stop ci "$why: $(onward ci)"; else stop stop "$why"; fi ;;
+    *) stop "$name" "$why" ;;
+  esac
 done
-[[ -n ${merged:-} ]] || stop land "$(head -1 <<<"$out")"
 "$spec" report 2>&1 | grep -v '^    ' | tail -2
 "$here/compile-main" 2>&1
 echo "landed: $merged"

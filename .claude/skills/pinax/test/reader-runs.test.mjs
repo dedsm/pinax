@@ -57,6 +57,20 @@ test("ac105f: every run the loop started is counted under its role, a failed one
   assert.equal(said.usage.roles['reviewer:general']?.requests, 3, `three runs, two of them failed: ${JSON.stringify(said.usage.roles['reviewer:general'])}`)
 })
 
+test('ac167d: a review is noted in the records while it runs, by the process that runs it, and no longer once it ended, answered or not', () => {
+  const w = world('ac167d-reviewing', { at: 'gated' })
+  const note = path.join(w.records, 'reviewing.json')
+  assert.ok(!fs.existsSync(note), 'a gate that wrote the briefs is no review that runs')
+  answering(w.fake, 'general', [{ fail: 'the API is down' }, { fail: 'the API is down' }])
+  assert.equal(w.loop('review', 'run').status, 1)
+  assert.ok(!fs.existsSync(note))
+  assert.equal(w.loop('review', 'run').status, 0)
+  assert.ok(!fs.existsSync(note))
+  const calls = claudeCalls(w.fake)
+  assert.equal(calls.length, 3)
+  for (const { noted } of calls) assert.ok(Number.isInteger(noted?.pid) && noted.kinds.includes('general'), JSON.stringify(noted))
+})
+
 test('ac124a: each session the loop starts writes its cache for five minutes, whatever the environment the loop runs in asks, and the builder keeps its own', () => {
   const w = world('ac124a-cache', { at: 'gated' })
   // Every variable of Claude Code's that sets how long a cache lives, asking for the hour or against the five minutes.

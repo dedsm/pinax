@@ -2,7 +2,9 @@
 # drive/start <epic> <story>: makes the story's worktree beside this one (<work>/<story in lower case>) at origin/main,
 # with main's compiled files and its Claude Code settings, and starts the story's build session there in a herdr terminal
 # named after the story, at the model and effort the loop's brief sets, inside the flake's dev shell and with remote control
-# on from its start. drive/watch or drive/remove removes the worktree.
+# on from its start. drive/watch or drive/remove removes the worktree. A story drive/pause paused has its worktree still: its
+# session starts there, at the model and effort it was briefed on, told to read the notes left, bring the branch to
+# origin/main and go on from what the loop's next says.
 set -euo pipefail
 (($# == 2)) || { echo "usage: drive/start <epic> <story>" >&2; exit 2; }
 epic=$1 story=$2
@@ -12,27 +14,43 @@ main=$work/main
 name=$(printf '%s' "$story" | tr '[:upper:]' '[:lower:]')
 dir=$work/$name
 [[ $name =~ ^[a-z0-9]+$ ]] || { echo "no story: $story" >&2; exit 2; }
-if [[ -e $dir ]]; then
+paused=
+if [[ -s $dir/tmp/loop/$story/paused.md ]]; then
+  known=0
+  session=$(hc get "$name" --json 2>/dev/null) || known=$?
+  ((known == 0 || known == 3)) || { echo "$story stays paused: hc does not say whether its session runs (hc get $name: exit $known)" >&2; exit 1; }
+  [[ $known == 3 || $(jq -r .state <<<"$session") != live ]] || { echo "$story has its session still: drive/pause $story closes it" >&2; exit 1; }
+  paused=1
+elif [[ -e $dir ]]; then
   echo "$dir is there already. To go on with its build, run \`/pinax:feat $epic $story\` in a session started there;" \
     "to remove it, drive/remove $story (with --abandon when its story did not land)" >&2
   exit 1
 fi
 
 git -C "$main" fetch -q origin
-git -C "$main" worktree add -q --detach "$dir" origin/main
-# Until its session starts, a start that fails takes its worktree with it: it holds nothing yet.
-trap 'git -C "$main" worktree remove --force "$dir"' EXIT
+if [[ -z $paused ]]; then
+  git -C "$main" worktree add -q --detach "$dir" origin/main
+  # Until its session starts, a start that fails takes its worktree with it: it holds nothing yet.
+  trap 'git -C "$main" worktree remove --force "$dir"' EXIT
+fi
 gitdir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir)
 # What drive/remove knows a worktree of this script's by.
 echo "$story" >"$gitdir/pinax-build"
 if [[ -f $main/.claude/settings.local.json ]]; then cp -p "$main/.claude/settings.local.json" "$dir/.claude/"; fi
 
-# What the loop says is read whole before its last line is taken: a start it refuses prints why.
-said=$(cd "$dir" && node .claude/skills/pinax/loop/loop.mjs start "$epic" "$story" 2>&1) || { echo "$said" >&2; exit 1; }
-line=$(tail -1 <<<"$said")
-[[ $line == *"claude --model"* ]] || { echo "$said" >&2; exit 1; }
-model=$(sed -E 's/.*--model ([^ ]+).*/\1/' <<<"$line")
-effort=$(sed -E 's/.*--effort ([^ ]+).*/\1/' <<<"$line")
+# A paused story keeps the model and effort of its brief: the loop refuses the start of one its branch already marks done.
+brief=$dir/tmp/loop/$story/brief.json
+if [[ -n $paused && -f $brief ]]; then
+  model=$(jq -er .models.builder.model "$brief")
+  effort=$(jq -er .models.builder.effort "$brief")
+else
+  # What the loop says is read whole before its last line is taken: a start it refuses prints why.
+  said=$(cd "$dir" && node .claude/skills/pinax/loop/loop.mjs start "$epic" "$story" 2>&1) || { echo "$said" >&2; exit 1; }
+  line=$(tail -1 <<<"$said")
+  [[ $line == *"claude --model"* ]] || { echo "$said" >&2; exit 1; }
+  model=$(sed -E 's/.*--model ([^ ]+).*/\1/' <<<"$line")
+  effort=$(sed -E 's/.*--effort ([^ ]+).*/\1/' <<<"$line")
+fi
 
 # The user's own settings but their hooks and plugins: the build loads the project's alone. A key the owner does not hold
 # is left out, never handed on as null: Claude Code refuses a null where it expects a boolean.
@@ -59,19 +77,27 @@ copied() {
   # drives): newer than what was compiled of it, it compiles again.
   (cd "$dir" && { git grep -lzF 'env!("CARGO_MANIFEST_DIR")' -- '*.rs' || true; } | xargs -0 -r touch)
 }
-lock=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)/pinax-loop/compile-main.lock
-mkdir -p "$(dirname "$lock")"
-copy=1
-(copied) 9>"$lock" || { copy=; rm -rf "$dir/target" "$dir/web/node_modules" "$dir/web/dist"; }
+copy=
+if [[ -z $paused ]]; then
+  lock=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)/pinax-loop/compile-main.lock
+  mkdir -p "$(dirname "$lock")"
+  copy=1
+  (copied) 9>"$lock" || { copy=; rm -rf "$dir/target" "$dir/web/node_modules" "$dir/web/dist"; }
+fi
 
 # The session starts in the flake's dev shell: the terminal's login shell holds none of its tools (node, cargo, git-crypt…),
 # which every command the skills write needs. Remote control is on from the start, by its flag, and the
 # installed session hook is silent (SKIP_PINAX_HOOK): a build session never needs it (D-040).
+# Its session's id is given, so drive/pulse finds its transcript among those of the reviewers it starts there.
+session=$(node -p 'crypto.randomUUID()')
 hc run --bg --json --name "$name" --cwd "$dir" --no-parent --label "herdr.space=$space" \
   nix develop --quiet --option warn-dirty false "$dir" -c \
-  env SKIP_PINAX_HOOK=1 claude --model "$model" --effort "$effort" --remote-control "$story" --strict-mcp-config --setting-sources project,local --settings "$settings" >/dev/null
+  env SKIP_PINAX_HOOK=1 claude --model "$model" --effort "$effort" --session-id "$session" --remote-control "$story" --strict-mcp-config --setting-sources project,local --settings "$settings" >/dev/null
 trap - EXIT
-if [[ -n $copy ]]; then
+echo "$session" >"$gitdir/pinax-session"
+if [[ -n $paused ]]; then
+  echo "$dir goes on as it was left"
+elif [[ -n $copy ]]; then
   echo "$dir starts as a copy of main, compiled"
 else
   # drive/remove waits for this lock.
@@ -85,5 +111,11 @@ hc wait "$name" --timeout 300 --json >/dev/null ||
 address=$(hc get "$name" --json | jq -r '.address')
 tab=$(herdr-app ls | jq -r --arg t "$address" '.spaces[].tabs[] | select(any(.terminals[]; .terminal == $t)) | .id')
 [[ -n $tab ]] && herdr-app do tab.rename --id "$tab" --name "$story" >/dev/null
-hc send "$name" "/pinax:feat $epic $story — build it through the loop without asking anyone. Do not run a retro. End with one message: landed or stopped, the pull request and its merge commit, the report's line, each finding and how it was answered, any choice you made beyond what the story says, and anything the loop got wrong."
+resume=
+if [[ -n $paused ]]; then
+  # Paused no more: these notes are read, and a later pause waits for its own.
+  mv "$dir/tmp/loop/$story/paused.md" "$dir/tmp/loop/$story/resumed.md"
+  resume=" This build was paused, and its earlier session closed: first read tmp/loop/$story/resumed.md, what that session knew and was about to do; then bring the branch to origin/main (commit or set aside what is not committed, git fetch origin, git rebase origin/main), and go on from what node .claude/skills/pinax/loop/loop.mjs next says. Do not brief it again unless next asks for it."
+fi
+hc send "$name" "/pinax:feat $epic $story — build it through the loop without asking anyone.$resume Do not run a retro. End with one message: landed or stopped, the pull request and its merge commit, the report's line, each finding and how it was answered, any choice you made beyond what the story says, and anything the loop got wrong."
 echo "started $story in $dir ($model, $effort): watch it with drive/watch $name $story"
