@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::{Sandbox, SetUp};
 
@@ -93,9 +93,18 @@ impl Sandbox {
 
 const BETWEEN: &str = r#"#!/bin/sh
 d=$(dirname "$0")
+if [ -f "$d/left" ]; then
+  left=$(cat "$d/left")
+  if [ "$left" -eq 0 ]; then
+    rm "$d/left"
+    kill -"$(cat "$d/signal")" "$PPID"
+    [ "$(cat "$d/signal")" = KILL ] && exit 1
+  fi
+  [ "$left" -eq 0 ] || echo $((left - 1)) > "$d/left"
+fi
 for arg in "$@"; do
   if [ "$arg" = "$(cat "$d/verb" 2>/dev/null)" ] && [ -f "$d/script" ]; then
-    mv "$d/script" "$d/ran"
+    if [ -f "$d/always" ]; then cp "$d/script" "$d/ran"; else mv "$d/script" "$d/ran"; fi
     sh "$d/ran" >&2 || exit 1
     break
   fi
@@ -127,6 +136,28 @@ impl Sandbox {
     }
 
     #[track_caller]
+    pub fn before_every(&self, verb: &str, script: &str) {
+        self.before_the_next(verb, script);
+        fs::write(self.real().join("dstask-between").join("always"), "").set_up("the wrapper's flag");
+    }
+
+    #[track_caller]
+    pub fn killed_after_calls(&self, calls: u32) {
+        self.signalled_after_calls("KILL", calls);
+    }
+
+    #[track_caller]
+    pub fn signalled_after_calls(&self, signal: &str, calls: u32) {
+        let dir = self.real().join("dstask-between");
+        fs::write(dir.join("signal"), signal).set_up("the signal");
+        fs::write(dir.join("left"), calls.to_string()).set_up("the calls left");
+    }
+
+    pub fn outlived_its_calls(&self) -> bool {
+        fs::remove_file(self.real().join("dstask-between").join("left")).is_ok()
+    }
+
+    #[track_caller]
     pub fn refuse_restores(&self) {
         fs::write(self.real().join("dstask-between").join("no-restore"), "").set_up("the wrapper's flag");
     }
@@ -138,7 +169,7 @@ impl Sandbox {
 }
 
 impl Sandbox {
-    fn tasks_repository(&self) -> PathBuf {
+    pub fn tasks_repository(&self) -> PathBuf {
         self.real().join("dstask")
     }
 
@@ -146,6 +177,29 @@ impl Sandbox {
     pub fn keep_tasks(&self) {
         let repo = self.tasks_repository();
         self.runner("git").run(&["init", "-q", repo.to_str().set_up("the repository's path is UTF-8")]).set_up();
+    }
+
+    #[track_caller]
+    pub fn tasks_remote(&self) -> PathBuf {
+        let far = self.real().join("far-tasks.git");
+        self.runner("git").run(&["init", "-q", "--bare", far.to_str().set_up("the remote's path is UTF-8")]).set_up();
+        self.sends_tasks_to(&far);
+        far
+    }
+
+    #[track_caller]
+    pub fn sends_tasks_to(&self, far: &Path) {
+        self.sends_tasks_to_the_remote_named("origin", far);
+    }
+
+    #[track_caller]
+    pub fn sends_tasks_to_the_remote_named(&self, name: &str, far: &Path) {
+        self.dstask(&["git", "remote", "add", name, far.to_str().set_up("the remote's path is UTF-8")]);
+    }
+
+    #[track_caller]
+    pub fn refs_of(&self, repository: &Path) -> String {
+        self.runner("git").cwd(repository).run(&["for-each-ref"]).set_up().stdout
     }
 
     #[track_caller]

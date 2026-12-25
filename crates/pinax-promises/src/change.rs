@@ -1,8 +1,16 @@
 use std::fmt;
 
-use crate::ports::{Change, ChangeError, Finish, Finishing, NewTask, Reopening, Tasks};
+use crate::ports::{Change, ChangeError, Finish, Finishing, NewTask, Reopening, SyncError, Tasks};
 use crate::read::{Settings, read, read_resolved};
 use crate::task::{Progress, ReadState, Task, TaskRead, reference, unreferenced};
+
+pub const SYNC_TIMEOUT_VAR: &str = "PINAX_TASK_SYNC_TIMEOUT";
+
+const SYNC_TIMEOUT_SECONDS: u64 = 120;
+
+pub fn sync_timeout_seconds(given: Option<&str>) -> u64 {
+    given.and_then(|text| text.trim().parse().ok()).unwrap_or(SYNC_TIMEOUT_SECONDS)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TaskError {
@@ -19,6 +27,7 @@ pub enum TaskError {
     NotATag(String),
     NotAPerson(String),
     Capitals(String),
+    NotSynced(String),
 }
 
 impl fmt::Display for TaskError {
@@ -38,6 +47,7 @@ impl fmt::Display for TaskError {
             TaskError::NotOneLine => f.write_str("a task's text is one line, and not empty"),
             TaskError::NotATag(text) => write!(f, "'{text}' is not a tag: one word, not starting with project:"),
             TaskError::NotAPerson(path) => write!(f, "{path} is not a person page (tag person)"),
+            TaskError::NotSynced(why) => write!(f, "tasks not synced: {why}"),
             TaskError::Capitals(path) => {
                 write!(f, "{path}: a task cannot be tied to a page whose name has capitals")
             }
@@ -46,7 +56,17 @@ impl fmt::Display for TaskError {
 }
 
 impl TaskError {
-    fn of(error: ChangeError, target: &Task) -> TaskError {
+    fn of_sync(error: SyncError, limit_seconds: u64) -> TaskError {
+        match error {
+            SyncError::Absent(why) => TaskError::Unreached { state: ReadState::Absent, why },
+            SyncError::TimedOut => {
+                TaskError::NotSynced(format!("the remote took more than {limit_seconds} s: run it again"))
+            }
+            SyncError::Refused(why) => TaskError::NotSynced(why),
+        }
+    }
+
+    pub(crate) fn of(error: ChangeError, target: &Task) -> TaskError {
         match error {
             ChangeError::Failed(why) => failed(why),
             ChangeError::Finished => TaskError::Finished(target.reference()),
@@ -165,6 +185,13 @@ impl Keeper<'_> {
         }
     }
 
+    pub fn sync(&self, limit_seconds: u64) -> Result<(), TaskError> {
+        if !self.settings.enabled {
+            return tasks_of(TaskRead::Off).map(drop);
+        }
+        self.tasks.sync(limit_seconds).map_err(|error| TaskError::of_sync(error, limit_seconds))
+    }
+
     pub fn reopen(&self, given: &str) -> Result<Outcome, TaskError> {
         self.reopened(self.find(given)?, None)
     }
@@ -183,5 +210,20 @@ impl Keeper<'_> {
             Reopening::ChangedSince => Err(TaskError::ChangedSince(id)),
             Reopening::NeverOpen => Err(TaskError::NeverOpen(id)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sync_is_stopped_after_two_minutes_unless_told_otherwise() {
+        assert_eq!([None, Some(""), Some("soon"), Some("-1")].map(sync_timeout_seconds), [120; 4]);
+        assert_eq!(sync_timeout_seconds(Some("5")), 5);
+        assert_eq!(
+            TaskError::of_sync(SyncError::TimedOut, sync_timeout_seconds(None)).to_string(),
+            "tasks not synced: the remote took more than 120 s: run it again"
+        );
     }
 }

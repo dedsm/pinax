@@ -134,6 +134,11 @@ pub fn run(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
             outcome_said(out, "reopened", outcome)
         }
         TaskCommand::Set(set) => modify(set, &run, out),
+        TaskCommand::Sync => {
+            run.keeper().sync(cx.task_sync_seconds).map_err(refusal)?;
+            writeln!(out, "tasks synced")?;
+            Ok(0)
+        }
     }
 }
 

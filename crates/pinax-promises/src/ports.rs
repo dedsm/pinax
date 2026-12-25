@@ -90,6 +90,13 @@ pub enum Reopening {
     NeverOpen,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SyncError {
+    Absent(String),
+    TimedOut,
+    Refused(String),
+}
+
 pub trait Tasks {
     fn show_open(&self, timeout_seconds: u64) -> Answer;
 
@@ -102,4 +109,6 @@ pub trait Tasks {
     fn finish(&self, uuid: &str, timeout_seconds: u64) -> Result<Finish, ChangeError>;
 
     fn reopen(&self, uuid: &str, only: Option<&Finishing>, timeout_seconds: u64) -> Result<Reopening, String>;
+
+    fn sync(&self, limit_seconds: u64) -> Result<(), SyncError>;
 }

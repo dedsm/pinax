@@ -1,5 +1,5 @@
 use pinax_spec::{Run, Sandbox, fm, task};
-use serde_json::json;
+use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T12:00:00Z";
 
@@ -21,111 +21,171 @@ fn mv(s: &Sandbox, args: &[&str]) -> Run {
     s.pinax(&argv).ok()
 }
 
-fn retags(run: &Run) -> Vec<&str> {
-    run.stdout.lines().filter(|l| l.starts_with("dstask ")).collect()
+fn real(prepare: impl Fn(Sandbox) -> Sandbox) -> Sandbox {
+    let s = prepare(Sandbox::new().at(NOW));
+    s.keep_tasks();
+    s.clean_store();
+    s.write("now.md", "# Now\n");
+    s
 }
 
-fn dstask_notes(run: &Run) -> Vec<&str> {
-    run.stderr.lines().filter(|l| l.contains("dstask")).collect()
+fn tags(s: &Sandbox, uuid: &str) -> Value {
+    s.kept_task(uuid)["tags"].clone()
+}
+
+fn says_nothing_of_tasks(run: &Run, why: &str) {
+    let said = format!("{}{}", run.stdout, run.stderr);
+    assert!(!said.contains("tagged") && !said.contains("dstask"), "{why}: {said}");
+}
+
+const FINISH: &str = "`pinax task list --tag pat-doe`";
+const FINISH_EACH: &str = "`pinax task set <id> --untag pat-doe --tag pat-roe`";
+
+fn how_to_finish(note: &str) {
+    assert!(note.contains(FINISH) && note.contains(FINISH_EACH), "{note}");
 }
 
 #[test]
-fn renaming_a_person_prints_the_retag_line_of_each_open_task_tagged_with_its_old_stem() {
-    let s = store();
+fn ac130a_renaming_a_person_puts_the_new_tag_on_each_open_task_that_carries_the_old_one() {
+    let s = real(|s| s);
     person(&s, "pat-doe", "");
-    s.tasks(&json!([
-        task("u1", 4, &["owed", "pat-doe"], ""),
-        task("u2", 5, &["errand"], ""),
-        task("u3", 9, &["pat-doe"], ""),
-    ]));
+    let owed = s.keeps_task("send the audit", &["owed", "pat-doe"], "2026-12-01");
+    let started = s.keeps_task("start it", &["pat-doe"], "2026-12-02");
+    let stopped = s.keeps_task("stop it", &["pat-doe"], "2026-12-03");
+    let other = s.keeps_task("buy milk", &["errand"], "2026-12-04");
+    let done = s.keeps_task("finished", &["pat-doe"], "2026-12-05");
+    for args in [["start", &started], ["start", &stopped], ["stop", &stopped], ["done", &done]] {
+        s.pinax(&[&["task"], &args[..]].concat()).ok();
+    }
     let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-    assert!(
-        run.stdout.ends_with("dstask 4 modify -pat-doe +pat-roe\ndstask 9 modify -pat-doe +pat-roe\n"),
-        "the retag lines come last on stdout:\n{}",
-        run.stdout
-    );
-    assert_eq!(retags(&run), ["dstask 4 modify -pat-doe +pat-roe", "dstask 9 modify -pat-doe +pat-roe"]);
-    assert_eq!(dstask_notes(&run), Vec::<&str>::new());
-    assert_eq!(s.dstask_calls(), ["show-open --"], "it asks for the open tasks with the double dash");
+    assert!(run.stdout.ends_with("\n3 task(s) now tagged +pat-roe\n"), "last on stdout:\n{}", run.stdout);
+    assert!(!run.stderr.contains("tagged"), "{}", run.stderr);
+    assert!(!run.stdout.contains("dstask"), "{}", run.stdout);
+    assert_eq!(tags(&s, &owed), json!(["owed", "pat-roe"]));
+    assert_eq!((tags(&s, &started), &s.kept_task(&started)["status"]), (json!(["pat-roe"]), &json!("active")));
+    assert_eq!((tags(&s, &stopped), &s.kept_task(&stopped)["status"]), (json!(["pat-roe"]), &json!("paused")));
+    assert_eq!(tags(&s, &other), json!(["errand"]));
+    assert_eq!(tags(&s, &done), json!(["pat-doe"]), "a finished task is left as it is");
     assert!(s.store().join("resources/pat-roe.md").exists(), "the move is written");
 }
 
 #[test]
-fn renaming_a_series_prints_the_retag_line_of_its_tasks() {
-    let s = store();
+fn ac130a_renaming_a_series_puts_its_new_tag_on_its_tasks() {
+    let s = real(|s| s);
     s.write("resources/sync-sam.md", &fm("Sync Sam", "resource", "active", &["series"], ""));
-    s.tasks(&json!([task("u1", 4, &["owed", "sync-sam"], "")]));
+    let task = s.keeps_task("bring the numbers", &["owed", "sync-sam"], "2026-12-01");
     let run = mv(&s, &["sync-sam", "--neutral"]);
-    let retags = retags(&run);
-    let [line] = retags.as_slice() else { panic!("one retag line: {retags:?}") };
-    let new = line.strip_prefix("dstask 4 modify -sync-sam +").expect("the old stem's tag replaced");
+    let line = run.stdout.lines().last().expect("a last line");
+    let new = line.strip_prefix("1 task(s) now tagged +").expect("what became of its tasks");
     assert!(pinax_spec::is_neutral(new), "by the neutral id: {line}");
+    let mut held = vec!["owed", new];
+    held.sort_unstable();
+    assert_eq!(tags(&s, &task), json!(held));
 }
 
 #[test]
-fn only_open_tasks_are_retagged() {
-    let s = store();
+fn ac130a_a_series_with_a_tag_of_its_own_keeps_it() {
+    let s = real(|s| s);
+    s.write("resources/sync-sam.md", &fm("Sync Sam", "resource", "active", &["series"], "dstask_tag: weekly\n"));
+    s.write("resources/sync-kim.md", &fm("Sync Kim", "resource", "active", &["series"], ""));
+    let kept = s.keeps_task("bring the numbers", &["sync-sam", "weekly"], "2026-12-01");
+    s.keeps_task("bring the plan", &["sync-kim"], "2026-12-01");
+    says_nothing_of_tasks(&mv(&s, &["sync-sam", "--neutral"]), "a series with a tag of its own");
+    assert_eq!(tags(&s, &kept), json!(["sync-sam", "weekly"]));
+    assert!(mv(&s, &["sync-kim", "--neutral"]).stdout.contains("\n1 task(s) now tagged +"));
+}
+
+#[test]
+fn ac130a_a_stem_with_capitals_is_its_tag_in_lower_case() {
+    let s = real(|s| s);
+    person(&s, "Pat-Doe", "");
+    let task = s.keeps_task("send the audit", &["pat-doe"], "2026-12-01");
+    let run = mv(&s, &["Pat-Doe", "resources/Pat-Roe"]);
+    assert!(run.stdout.ends_with("\n1 task(s) now tagged +pat-roe\n"), "{}", run.stdout);
+    assert_eq!(tags(&s, &task), json!(["pat-roe"]));
+    says_nothing_of_tasks(&mv(&s, &["Pat-Roe", "resources/pat-roe"]), "the same tag");
+    assert_eq!(tags(&s, &task), json!(["pat-roe"]));
+}
+
+#[test]
+fn ac130a_a_number_another_program_moved_puts_no_tag_on_another_task() {
+    let s = real(Sandbox::with_dstask_between);
     person(&s, "pat-doe", "");
-    let with = |uuid: &str, id: u32, status: &str| {
-        let mut t = task(uuid, id, &["pat-doe"], "");
-        t["status"] = json!(status);
-        t
-    };
-    s.tasks(&json!([
-        with("u1", 1, "pending"),
-        with("u2", 2, "active"),
-        with("u3", 3, "paused"),
-        with("u4", 4, "resolved")
-    ]));
-    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-    assert_eq!(
-        retags(&run),
-        ["dstask 1 modify -pat-doe +pat-roe", "dstask 2 modify -pat-doe +pat-roe", "dstask 3 modify -pat-doe +pat-roe"]
+    let task = s.keeps_task("send the audit", &["pat-doe"], "2026-12-01");
+    s.before_the_next(
+        "modify",
+        "dstask 1 done -- && dstask add -- other && dstask git revert --no-gpg-sign --no-edit HEAD~1",
     );
+    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
+    assert!(run.stdout.ends_with("\n1 task(s) now tagged +pat-roe\n"), "{}", run.stdout);
+    assert_eq!(tags(&s, &task), json!(["pat-roe"]));
+    let open: Vec<Value> = serde_json::from_str(&s.dstask(&["show-open", "--"])).expect("the open tasks");
+    let other = open.iter().find(|t| t["summary"] == "other").expect("the other task");
+    assert_eq!(other["tags"], json!([]));
 }
 
 #[test]
-fn a_page_with_a_dstask_tag_a_kept_stem_or_no_person_tag_prints_nothing_and_never_reads_dstask() {
+fn ac130a_a_person_with_no_open_task_or_a_tag_of_their_own_prints_nothing() {
+    let s = real(|s| s);
+    person(&s, "pat-doe", "");
+    person(&s, "sam-roe", "dstask_tag: lead\n");
+    person(&s, "kim-poe", "");
+    s.write("projects/p1.md", &fm("P1", "project", "active", &[], ""));
+    let tagged = ["sam-roe", "kim-poe", "p1"].map(|tag| (tag, s.keeps_task(tag, &[tag], "2026-12-01")));
+    says_nothing_of_tasks(&mv(&s, &["pat-doe", "resources/pat-poe"]), "no task carries it");
+    for (args, why) in [
+        (["sam-roe", "resources/sam-poe"], "a page with a tag of its own keeps it"),
+        (["kim-poe", "archive/kim-poe"], "a move that keeps the stem"),
+        (["p1", "projects/p2"], "a page that is neither a person nor a series"),
+    ] {
+        says_nothing_of_tasks(&mv(&s, &args), why);
+    }
+    for (tag, uuid) in tagged {
+        assert_eq!(tags(&s, &uuid), json!([tag]));
+    }
+    person(&s, "pat-doe", "");
+    let task = s.keeps_task("the proof", &["pat-doe"], "2026-12-01");
+    mv(&s, &["pat-doe", "resources/pat-roe"]);
+    assert_eq!(tags(&s, &task), json!(["pat-roe"]));
+}
+
+#[test]
+fn a_page_whose_tag_stays_never_reads_the_tasks() {
     let s = store();
     person(&s, "sam-roe", "dstask_tag: lead\n");
     person(&s, "kim-poe", "");
     s.write("projects/p1.md", &fm("P1", "project", "active", &[], ""));
-    s.tasks(&json!([
-        task("u4", 6, &["lead", "sam-roe"], ""),
-        task("u5", 7, &["kim-poe"], ""),
-        task("u6", 8, &["p1"], "")
-    ]));
-    for (args, why) in [
-        (["sam-roe", "resources/sam-poe"], "a page with a dstask_tag keeps its tag"),
-        (["kim-poe", "archive/kim-poe"], "a move that keeps the stem"),
-        (["p1", "projects/p2"], "a page that is neither a person nor a series"),
-    ] {
-        let run = mv(&s, &args);
-        assert_eq!(retags(&run), Vec::<&str>::new(), "{why}");
-        assert_eq!(dstask_notes(&run), Vec::<&str>::new(), "{why}");
+    for args in [["sam-roe", "resources/sam-poe"], ["kim-poe", "archive/kim-poe"], ["p1", "projects/p2"]] {
+        mv(&s, &args);
     }
-    assert_eq!(s.dstask_calls(), Vec::<String>::new(), "dstask is read only for a renamed person or series");
+    assert_eq!(s.dstask_calls(), Vec::<String>::new());
 }
 
 #[test]
-fn a_dstask_with_a_context_active_is_bypassed() {
-    let s = store();
+fn ac130a_a_refused_move_changes_no_task() {
+    let s = real(|s| s);
     person(&s, "pat-doe", "");
-    s.dstask_mode("context-empty");
-    s.tasks(&json!([task("u1", 4, &["pat-doe"], "")]));
-    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-    assert_eq!(retags(&run), ["dstask 4 modify -pat-doe +pat-roe"]);
-}
-
-fn unreadable(detail: &str) -> String {
-    format!(
-        "note: dstask could not be read ({detail}) — tasks tagged +pat-doe need `dstask <id> modify -pat-doe +pat-roe`"
-    )
+    person(&s, "pat-roe", "");
+    let task = s.keeps_task("send the audit", &["pat-doe"], "2026-12-01");
+    s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).code(1);
+    assert_eq!(tags(&s, &task), json!(["pat-doe"]));
+    mv(&s, &["pat-doe", "resources/pat-poe"]);
+    assert_eq!(tags(&s, &task), json!(["pat-poe"]));
 }
 
 #[test]
-fn an_unreadable_dstask_is_said_on_stderr_and_the_move_still_goes() {
-    for (mode, tasks, detail) in [
+fn ac130a_a_context_set_in_the_task_program_hides_no_task() {
+    let s = real(|s| s);
+    person(&s, "pat-doe", "");
+    let task = s.keeps_task("send the audit", &["pat-doe"], "2026-12-01");
+    s.dstask(&["context", "+errand"]);
+    assert!(mv(&s, &["pat-doe", "resources/pat-roe"]).stdout.ends_with("\n1 task(s) now tagged +pat-roe\n"));
+    assert_eq!(tags(&s, &task), json!(["pat-roe"]));
+}
+
+#[test]
+fn ac130b_tasks_that_cannot_be_read_are_said_on_stderr_and_the_move_stands() {
+    for (mode, tasks, why) in [
         ("exit1", json!([]), "dstask: simulated failure"),
         ("badjson", json!([]), "dstask output is not JSON"),
         ("json", json!({"tasks": []}), "dstask output is not JSON (a list of tasks)"),
@@ -135,61 +195,137 @@ fn an_unreadable_dstask_is_said_on_stderr_and_the_move_still_goes() {
         s.dstask_mode(mode);
         s.tasks(&tasks);
         let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-        assert_eq!(dstask_notes(&run), [unreadable(detail)], "{mode}");
-        assert_eq!(retags(&run), Vec::<&str>::new(), "{mode}");
+        let note = run.stderr.lines().find(|l| l.contains("tagged")).unwrap_or_else(|| panic!("{mode}: {}", run.stderr));
+        assert!(note.starts_with(&format!("note: tasks tagged +pat-doe could not be read ({why})")), "{mode}: {note}");
+        how_to_finish(note);
+        assert!(!run.stdout.contains("tagged"), "{mode}: {}", run.stdout);
         assert!(run.stdout.starts_with("moved resources/pat-doe.md → resources/pat-roe.md"), "{mode}");
+        assert!(s.store().join("resources/pat-roe.md").exists(), "{mode}");
     }
 }
 
 #[test]
-fn a_dstask_past_its_timeout_is_unavailable() {
+fn ac130b_tasks_past_their_timeout_are_not_waited_for() {
     let s = store();
     person(&s, "pat-doe", "");
     s.write("pinax.toml", "[tasks]\ntimeout_seconds = 1\n");
     s.dstask_mode("timeout");
     let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-    let notes = dstask_notes(&run);
-    assert_eq!(notes.len(), 1, "{notes:?}");
-    assert!(notes[0].starts_with("note: dstask could not be read ("), "{notes:?}");
-    assert!(notes[0].contains("timed out after 1s) — tasks tagged +pat-doe need"), "{notes:?}");
+    let note = run.stderr.lines().find(|l| l.contains("tagged")).expect("a note");
+    assert!(note.starts_with("note: tasks tagged +pat-doe could not be read ("), "{note}");
+    assert!(note.contains("timed out after 1s)"), "{note}");
+    how_to_finish(note);
+    assert!(s.store().join("resources/pat-roe.md").exists());
 }
 
 #[test]
-fn an_absent_or_switched_off_dstask_says_nothing() {
+fn ac130b_a_task_that_cannot_be_changed_is_counted_and_the_others_are_changed() {
+    let s = real(Sandbox::with_dstask_between);
+    person(&s, "pat-doe", "");
+    let tasks = ["one", "two", "three"].map(|text| s.keeps_task(text, &["pat-doe"], "2026-12-01"));
+    s.before_the_next("modify", "echo 'dstask: cannot' >&2; exit 1");
+    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
+    let note = run.stderr.lines().find(|l| l.contains("tagged")).expect("a note");
+    assert!(note.starts_with("note: 1 task(s) still tagged +pat-doe (dstask: cannot)"), "{note}");
+    how_to_finish(note);
+    assert!(run.stdout.ends_with("\n2 task(s) now tagged +pat-roe\n"), "{}", run.stdout);
+    let left: Vec<&String> = tasks.iter().filter(|uuid| tags(&s, uuid) == json!(["pat-doe"])).collect();
+    let [left] = left.as_slice() else { panic!("one task left: {left:?}") };
+    assert_eq!(tasks.iter().filter(|uuid| tags(&s, uuid) == json!(["pat-roe"])).count(), 2);
+    let listed = s.pinax(&["task", "list", "--tag", "pat-doe"]).ok().stdout;
+    let id = listed.split_whitespace().next().expect("the one still tagged");
+    assert_eq!(id, format!("task:{}", &left[..8]));
+    s.pinax(&["task", "set", id, "--untag", "pat-doe", "--tag", "pat-roe"]).ok();
+    assert_eq!(tags(&s, left), json!(["pat-roe"]), "what the note says finishes it");
+}
+
+#[test]
+fn ac130b_when_no_task_can_be_changed_each_is_counted_and_nothing_is_said_done() {
+    let s = store();
+    person(&s, "pat-doe", "");
+    s.tasks(&json!([
+        task("aaaaaaaa-1", 1, &["pat-doe"], ""),
+        task("bbbbbbbb-2", 2, &["pat-doe"], ""),
+        task("cccccccc-3", 3, &["errand"], "")
+    ]));
+    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
+    let note = run.stderr.lines().find(|l| l.contains("tagged")).expect("a note");
+    assert!(note.starts_with("note: 2 task(s) still tagged +pat-doe ("), "{note}");
+    how_to_finish(note);
+    assert!(!run.stdout.contains("tagged"), "{}", run.stdout);
+}
+
+#[test]
+fn ac130b_a_change_past_the_tasks_timeout_is_not_waited_for() {
+    let s = real(Sandbox::with_dstask_between);
+    person(&s, "pat-doe", "");
+    s.write("pinax.toml", "[tasks]\ntimeout_seconds = 1\n");
+    let task = s.keeps_task("one", &["pat-doe"], "2026-12-01");
+    s.before_the_next("modify", "kill -STOP $PPID");
+    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
+    let note = run.stderr.lines().find(|l| l.contains("tagged")).expect("a note");
+    assert!(note.starts_with("note: 1 task(s) still tagged +pat-doe ("), "{note}");
+    assert!(note.contains("timed out after 1s)"), "{note}");
+    assert_eq!(tags(&s, &task), json!(["pat-doe"]));
+    assert!(s.store().join("resources/pat-roe.md").exists());
+}
+
+#[test]
+fn ac130b_a_program_that_hangs_at_each_change_is_not_asked_for_every_task() {
+    let s = real(Sandbox::with_dstask_between);
+    person(&s, "pat-doe", "");
+    s.write("pinax.toml", "[tasks]\ntimeout_seconds = 1\n");
+    for text in ["one", "two", "three", "four", "five"] {
+        s.keeps_task(text, &["pat-doe"], "2026-12-01");
+    }
+    let asked = s.real().join("asked");
+    s.before_every("modify", &format!("echo asked >> {}; kill -STOP $PPID", asked.display()));
+    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
+    let note = run.stderr.lines().find(|l| l.contains("tagged")).expect("a note");
+    assert!(note.starts_with("note: 5 task(s) still tagged +pat-doe ("), "{note}");
+    let asked = std::fs::read_to_string(asked).expect("it was asked").lines().count();
+    assert!(asked < 3, "asked {asked} times");
+}
+
+#[test]
+fn ac130b_a_task_changed_though_the_program_failed_is_not_counted_as_left() {
+    let s = real(Sandbox::with_dstask_between);
+    person(&s, "pat-doe", "");
+    let task = s.keeps_task("one", &["pat-doe"], "2026-12-01");
+    s.before_the_next("modify", "dstask 1 modify +pat-roe -pat-doe -- && echo 'dstask: lost' >&2 && exit 1");
+    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
+    assert!(run.stdout.ends_with("\n1 task(s) now tagged +pat-roe\n"), "{}", run.stdout);
+    assert!(!run.stderr.contains("tagged"), "{}", run.stderr);
+    assert_eq!(tags(&s, &task), json!(["pat-roe"]));
+}
+
+#[test]
+fn ac130b_tasks_off_or_with_no_repository_say_nothing() {
     let s = store();
     person(&s, "pat-doe", "");
     s.tasks(&json!([task("u1", 4, &["pat-doe"], "")]));
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
-    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-    assert_eq!((retags(&run), dstask_notes(&run)), (vec![], vec![]), "off");
-    assert_eq!(s.dstask_calls(), Vec::<String>::new(), "a dstask switched off is never run");
+    says_nothing_of_tasks(&mv(&s, &["pat-doe", "resources/pat-roe"]), "off");
+    assert_eq!(s.dstask_calls(), Vec::<String>::new(), "tasks switched off are never read");
 
     let s = store();
     person(&s, "pat-doe", "");
     let nowhere = s.root().join("nowhere").join("dstask");
     let run = s.pinax_with_env(&["mv", "pat-doe", "resources/pat-roe"], "PINAX_DSTASK", nowhere.to_str().unwrap()).ok();
-    assert_eq!((retags(&run), dstask_notes(&run)), (vec![], vec![]), "a missing binary");
+    says_nothing_of_tasks(&run, "a missing program");
 
     let s = Sandbox::new().at(NOW).with_dstask_on_path().with_env("DSTASK_GIT_REPO", "/nonexistent/dstask");
     s.clean_store();
     s.write("now.md", "# Now\n");
     person(&s, "pat-doe", "");
     s.tasks(&json!([task("u1", 4, &["pat-doe"], "")]));
-    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-    assert_eq!((retags(&run), dstask_notes(&run)), (vec![], vec![]), "no repository");
-    assert_eq!(s.dstask_calls(), Vec::<String>::new(), "no repository: dstask is never run");
-}
+    says_nothing_of_tasks(&mv(&s, &["pat-doe", "resources/pat-roe"]), "no repository");
+    assert_eq!(s.dstask_calls(), Vec::<String>::new(), "no repository: the program is never run");
 
-#[test]
-fn without_pinax_dstask_the_dstask_on_path_reads_the_repository_dstask_git_repo_names() {
-    let s = Sandbox::new().at(NOW).with_dstask_on_path();
-    s.clean_store();
-    s.write("now.md", "# Now\n");
+    let s = store();
     person(&s, "pat-doe", "");
-    s.tasks(&json!([task("u1", 4, &["pat-doe"], "")]));
-    let run = mv(&s, &["pat-doe", "resources/pat-roe"]);
-    assert_eq!(retags(&run), ["dstask 4 modify -pat-doe +pat-roe"]);
-    assert_eq!(s.dstask_calls(), ["show-open --"]);
+    s.dstask_mode("exit1");
+    assert!(mv(&s, &["pat-doe", "resources/pat-roe"]).stderr.contains("could not be read"), "on, they are read");
 }
 
 fn capture_store() -> Sandbox {

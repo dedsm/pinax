@@ -72,7 +72,7 @@ things left for which one still runs the task program by hand.
 
 - **Size**: S: two small outcomes over what `pinax task` already does.
 - **Risk**: medium: `task sync` sends the tasks, which are not encrypted, to another machine and merges what others wrote, and neither is undone by one revert.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST129
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/dstask.rs tests/tests/neutral.rs tests/tests/manual.rs` passes, then `scripts/dev check`

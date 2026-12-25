@@ -353,6 +353,21 @@ fn what_each_file_says(s: &Sandbox) {
     assert!(manual.contains("configured limits"));
 }
 
+#[test]
+fn ac130d_the_manual_says_that_mv_carries_the_tasks_over() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    for file in ["people-and-orgs.md", "meetings-and-reviews.md"] {
+        let text = joined(&read(&s, &format!(".agents/rules/{file}")));
+        assert!(!text.contains("modify"), "{file}: no line of the task program's to run");
+        assert!(text.contains("puts the new stem's tag in place of the old one on each open task"), "{file}");
+    }
+    let people = joined(&read(&s, ".agents/rules/people-and-orgs.md"));
+    assert!(people.contains("`pinax task list --tag <old>`"), "how to finish what a move left");
+    assert!(people.contains("`pinax task set <id> --untag <old> --tag <new>`"), "how to finish what a move left");
+    assert!(whole_manual(&s).contains("pinax task sync"));
+}
+
 fn claude_md_imports_the_manual_then_personal_md(s: &Sandbox) {
     let imports: Vec<String> = read(s, "CLAUDE.md").lines().filter(|l| l.starts_with('@')).map(str::to_owned).collect();
     assert_eq!(imports, ["@AGENTS.md", "@PERSONAL.md"]);

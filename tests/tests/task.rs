@@ -1,6 +1,7 @@
 use std::fs;
+use std::path::{Path, PathBuf};
 
-use pinax_spec::{Run, Sandbox, fm, golden, series_page, task};
+use pinax_spec::{Run, Sandbox, copy_tree, fm, golden, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T12:00:00Z";
@@ -719,4 +720,717 @@ fn ac129a_a_tag_the_task_program_holds_in_capitals_is_read_by_meet() {
     s.tasks(&json!([stub_task("aaaaaaaa-0000-4000-8000-000000000001", 1, "promised", &["SR", "owed"], "2026-12-01", &[])]));
     let prep = s.pinax(&["meet", "sync-sam", "--prep"]).ok().stdout;
     assert!(prep.contains("promised"), "{prep}");
+}
+
+fn two_machines() -> (Sandbox, Sandbox, PathBuf) {
+    let (here, there) = (store(), store());
+    let far = here.tasks_remote();
+    there.sends_tasks_to(&far);
+    (here, there, far)
+}
+
+#[track_caller]
+fn synced(s: &Sandbox) {
+    assert_eq!(says(s, &["sync"]), "tasks synced");
+}
+
+#[track_caller]
+fn not_synced(s: &Sandbox) -> String {
+    let said = refuses(s, &["sync"]);
+    let why = said.strip_prefix("pinax: tasks not synced: ").unwrap_or_else(|| panic!("another refusal: {said}"));
+    why.to_owned()
+}
+
+fn file_of(s: &Sandbox, status: &str, whole: &str) -> PathBuf {
+    s.tasks_repository().join(status).join(format!("{whole}.yml"))
+}
+
+#[track_caller]
+fn whole(s: &Sandbox, id: &str) -> String {
+    held(s, id)["uuid"].as_str().expect("a uuid").to_owned()
+}
+
+fn finished(s: &Sandbox) -> Vec<Value> {
+    serde_json::from_str(&s.dstask(&["show-resolved", "--"])).expect("the finished tasks")
+}
+
+#[track_caller]
+fn hold_the_same(here: &Sandbox, there: &Sandbox) {
+    let all = |s: &Sandbox| {
+        let mut tasks = [kept(s), finished(s)].concat();
+        for task in &mut tasks {
+            task.as_object_mut().expect("a task").remove("id");
+        }
+        tasks.sort_by_key(|task| task["uuid"].as_str().map(str::to_owned));
+        tasks
+    };
+    assert_eq!(all(here), all(there));
+}
+
+#[test]
+fn ac130c_sync_exchanges_the_tasks_with_the_remote_both_ways() {
+    let (here, there, far) = two_machines();
+    let (a, b) = (add(&here, "a", &["--tag", "x"]), add(&here, "b", &[]));
+    synced(&here);
+    synced(&there);
+    assert_eq!(open_ids(&there), sorted(&[&a, &b]));
+
+    let (c, d) = (add(&here, "c", &[]), add(&there, "d", &[]));
+    says(&here, &["done", &a]);
+    says(&there, &["set", &b, "--due", "2026-12-30"]);
+    synced(&here);
+    synced(&there);
+    synced(&here);
+    hold_the_same(&here, &there);
+    assert_eq!(open_ids(&here), sorted(&[&b, &c, &d]));
+    assert_eq!(says(&there, &["reopen", &a]), format!("reopened task:{a} a"), "its history came with it");
+
+    synced(&there);
+    let sent = here.refs_of(&far);
+    synced(&there);
+    assert_eq!(here.refs_of(&far), sent, "with nothing new, nothing is sent");
+}
+
+#[test]
+fn ac130c_a_task_changed_on_one_machine_and_finished_on_the_other_is_both() {
+    let (here, there, _) = two_machines();
+    let ids: Vec<String> = ["a", "b", "c"].iter().map(|text| add(&here, text, &["--tag", "old"])).collect();
+    synced(&here);
+    synced(&there);
+    for id in &ids {
+        says(&here, &["set", id, "--untag", "old", "--tag", "new"]);
+        says(&there, &["done", id]);
+    }
+    let late = add(&here, "late", &[]);
+    synced(&there);
+    synced(&here);
+    synced(&there);
+    hold_the_same(&here, &there);
+    assert_eq!(open_ids(&here), [late]);
+    let done = finished(&here);
+    assert_eq!(done.len(), 3);
+    for task in done {
+        assert_eq!(task["tags"], json!(["new"]));
+    }
+}
+
+#[test]
+fn ac130c_no_other_command_exchanges_the_tasks() {
+    let (here, there, far) = two_machines();
+    let waiting = add(&there, "waiting on the remote", &[]);
+    synced(&there);
+    synced(&here);
+    says(&there, &["done", &waiting]);
+    let later = add(&there, "later", &[]);
+    synced(&there);
+    let sent = here.refs_of(&far);
+    let a = add(&here, "a", &["--with", "pat-doe"]);
+    let commands = |a: &str| {
+        for args in [&["task", "list"][..], &["task", "start", a], &["task", "stop", a], &["task", "set", a, "--tag", "x"], &["task", "done", a], &["task", "reopen", a], &["day"], &["review"]] {
+            here.pinax(args).ok();
+        }
+        assert_ne!(here.pinax(&["health"]).code, 2);
+    };
+    commands(&a);
+    here.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok();
+    assert_eq!(here.refs_of(&far), sent, "nothing is sent");
+    assert_eq!(open_ids(&here), sorted(&[&a, &waiting]), "nothing is received");
+    synced(&here);
+    assert_ne!(here.refs_of(&far), sent);
+    assert_eq!(open_ids(&here), sorted(&[&a, &later]));
+}
+
+#[test]
+fn ac130c_its_help_says_that_tasks_leave_this_machine_unencrypted() {
+    let help = says(&store(), &["sync", "--help"]);
+    assert!(help.contains("leave this machine unencrypted"), "{help}");
+}
+
+#[test]
+fn ac130c_no_remote_is_refused_with_how_to_set_one() {
+    let s = store();
+    let a = add(&s, "a", &[]);
+    let why = not_synced(&s);
+    let repository = s.tasks_repository();
+    let how = format!("git -C {} remote add origin <url>", repository.display());
+    assert!(why.contains(&how), "{why}");
+    assert_eq!(open_ids(&s), std::slice::from_ref(&a));
+    s.tasks_remote();
+    synced(&s);
+}
+
+#[test]
+fn ac130c_tasks_that_cannot_be_reached_or_a_locked_store_are_refused_as_any_task_command() {
+    let s = store();
+    s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
+    assert!(refuses(&s, &["sync"]).starts_with("pinax: tasks off: local.toml"));
+    let gone = store().with_env("DSTASK_GIT_REPO", "/nonexistent/tasks");
+    assert!(refuses(&gone, &["sync"]).starts_with("pinax: tasks absent: no dstask repository at /nonexistent/tasks"));
+    let locked = Sandbox::new().at(NOW);
+    locked.locked_store();
+    assert!(refuses(&locked, &["sync"]).starts_with("pinax: store is locked"));
+}
+
+#[test]
+fn ac130c_a_remote_that_cannot_be_reached_says_why_and_loses_nothing() {
+    let s = store();
+    let a = add(&s, "a", &[]);
+    s.sends_tasks_to(Path::new("/nonexistent/far.git"));
+    let why = not_synced(&s);
+    assert!(why.contains("/nonexistent/far.git"), "{why}");
+    assert_eq!(open_ids(&s), [a]);
+}
+
+fn conflicted() -> (Sandbox, Sandbox, PathBuf, String) {
+    let (here, there, far) = two_machines();
+    let a = add(&here, "a", &["--due", "2026-12-10"]);
+    synced(&here);
+    synced(&there);
+    says(&here, &["set", &a, "--due", "2026-12-20"]);
+    says(&there, &["set", &a, "--due", "2026-12-30"]);
+    add(&here, "only here", &[]);
+    add(&there, "only there", &[]);
+    synced(&there);
+    (here, there, far, a)
+}
+
+#[test]
+fn ac130c_a_conflict_says_where_it_stands_and_how_to_settle_it_and_loses_no_task() {
+    let (here, there, far, a) = conflicted();
+    let (before, sent) = (kept(&here), here.refs_of(&far));
+    for _ in 0..2 {
+        let why = not_synced(&here);
+        assert!(why.contains(&format!("task:{a}")), "{why}");
+        assert!(why.contains("they are as they were here, and nothing was sent"), "{why}");
+        assert_eq!(kept(&here), before, "this machine's tasks are as they were, and readable");
+        assert_eq!(here.refs_of(&far), sent, "the remote's too");
+    }
+    let repository = here.tasks_repository();
+    let why = not_synced(&here);
+    let git = |args: &[&str]| here.runner("git").cwd(&repository).run(args);
+    let file = file_of(&here, "pending", &whole(&here, &a));
+    assert_ne!(settle_as_told(&here, &why).code, 0, "the merge stops at the conflict");
+
+    let begun = not_synced(&here);
+    assert!(begun.contains(&format!("task:{a}")) && begun.contains("a merge"), "{begun}");
+    assert_eq!(here.refs_of(&far), sent);
+    git(&["add", "-A"]).ok();
+    let marked = not_synced(&here);
+    assert!(marked.contains(&format!("task:{a}")), "a file with git's marks is never sent: {marked}");
+    assert_eq!(here.refs_of(&far), sent);
+
+    let text = fs::read_to_string(&file).expect("the conflicted file");
+    let mut keep = true;
+    let settled: Vec<&str> = text
+        .lines()
+        .filter(|line| {
+            let mark = ["<<<<<<<", "=======", ">>>>>>>"].iter().any(|m| line.starts_with(m));
+            keep = if line.starts_with("=======") { false } else { keep || line.starts_with(">>>>>>>") };
+            keep && !mark
+        })
+        .collect();
+    fs::write(&file, settled.join("\n") + "\n").expect("the settled file");
+    git(&["add", "-A"]).ok();
+    synced(&here);
+    synced(&there);
+    hold_the_same(&here, &there);
+    assert_eq!(kept(&here).len(), 3);
+    assert!(held(&there, &a)["due"].as_str().expect("a date").starts_with("2026-12-20"));
+}
+
+#[test]
+fn ac130c_a_task_in_two_states_at_once_is_a_conflict_and_never_two_tasks() {
+    let (here, there, far) = two_machines();
+    let (a, b) = (add(&here, "a", &[]), add(&here, "b", &[]));
+    synced(&here);
+    synced(&there);
+    says(&here, &["start", &a]);
+    says(&there, &["done", &a]);
+    says(&there, &["set", &b, "--tag", "x"]);
+    synced(&there);
+    let (before, sent) = (kept(&here), here.refs_of(&far));
+    let why = not_synced(&here);
+    assert!(why.contains(&format!("task:{a}")) && !why.contains(&b), "{why}");
+    assert_eq!((kept(&here), here.refs_of(&far)), (before, sent));
+    let active = file_of(&here, "active", &whole(&here, &a));
+    settle_as_told(&here, &why);
+    assert!(not_synced(&here).contains(&format!("task:{a}")), "not settled yet");
+    fs::remove_file(active).expect("the task is the finished one");
+    here.runner("git").cwd(&here.tasks_repository()).run(&["add", "-A"]).ok();
+    synced(&here);
+    synced(&there);
+    hold_the_same(&here, &there);
+    assert_eq!(open_ids(&here), [b]);
+}
+
+#[test]
+fn ac130c_a_task_removed_on_one_machine_and_changed_on_the_other_touches_no_other_task() {
+    let (here, there, far) = two_machines();
+    let a = add(&here, "call the bank", &[]);
+    synced(&here);
+    synced(&there);
+    let file = file_of(&here, "pending", &whole(&here, &a));
+    here.dstask(&["git", "rm", "-q", file.to_str().expect("UTF-8")]);
+    here.dstask(&["git", "commit", "-qm", "another program"]);
+    let b = add(&here, "call the bank", &[]);
+    says(&there, &["set", &a, "--tag", "x"]);
+    synced(&there);
+    let sent = here.refs_of(&far);
+    let why = not_synced(&here);
+    assert!(why.contains(&format!("task:{a}")), "{why}");
+    assert_eq!(held(&here, &b)["tags"], json!([]), "a new task never takes another's change");
+    assert_eq!(here.refs_of(&far), sent);
+    settle_as_told(&here, &why);
+    here.runner("git").cwd(&here.tasks_repository()).run(&["add", "-A"]).ok();
+    synced(&here);
+    synced(&there);
+    hold_the_same(&here, &there);
+    assert_eq!((&held(&there, &a)["tags"], &held(&there, &b)["tags"]), (&json!(["x"]), &json!([])));
+}
+
+#[test]
+fn ac130c_machines_whose_tasks_began_apart_are_told_how_to_join_them() {
+    let (here, there, far) = two_machines();
+    let (a, b) = (add(&here, "a", &[]), add(&there, "b", &[]));
+    synced(&here);
+    let sent = here.refs_of(&far);
+    let why = not_synced(&there);
+    assert_eq!((open_ids(&there), here.refs_of(&far)), (vec![b.clone()], sent));
+    settle_as_told(&there, &why).ok();
+    synced(&there);
+    synced(&here);
+    assert_eq!(open_ids(&here), sorted(&[&a, &b]));
+    hold_the_same(&here, &there);
+}
+
+#[test]
+fn ac130c_the_remote_s_branch_is_followed_whatever_this_machine_calls_its_own() {
+    let (here, there, far) = two_machines();
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    there.dstask(&["git", "symbolic-ref", "HEAD", "refs/heads/another"]);
+    synced(&there);
+    let b = add(&there, "b", &[]);
+    synced(&there);
+    assert_eq!(here.refs_of(&far).lines().count(), 1, "one branch holds the tasks");
+    synced(&here);
+    assert_eq!(open_ids(&here), sorted(&[&a, &b]));
+}
+
+#[test]
+fn ac130c_a_remote_of_any_name_is_the_tasks_remote() {
+    let (here, there) = (store(), store());
+    let far = here.tasks_remote();
+    there.sends_tasks_to_the_remote_named("backup", &far);
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    synced(&there);
+    assert_eq!(open_ids(&there), std::slice::from_ref(&a));
+    says(&there, &["set", &a, "--due", "2026-12-20"]);
+    says(&here, &["set", &a, "--due", "2026-12-30"]);
+    synced(&here);
+    let why = not_synced(&there);
+    assert!(why.contains(" merge backup/"), "{why}");
+}
+
+const LIMIT: &str = "PINAX_TASK_SYNC_TIMEOUT";
+
+#[track_caller]
+fn stopped(s: &Sandbox, begun: &Path) {
+    for limit in ["1", "2", "4", "8", "16"] {
+        let run = s.pinax_with_env(&["task", "sync"], LIMIT, limit).code(1);
+        let said = format!("pinax: tasks not synced: the remote took more than {limit} s: run it again");
+        assert_eq!((run.said(), run.stdout.as_str()), (vec![said.as_str()], ""));
+        if begun.exists() {
+            break;
+        }
+    }
+}
+
+fn hanging(s: &Sandbox, name: &str) -> (PathBuf, PathBuf) {
+    let (script, pid) = (s.real().join(name), s.real().join(format!("{name}.pid")));
+    fs::write(&script, format!("#!/bin/sh\necho $$ > {}\nexec sleep 60\n", pid.display())).expect("the script");
+    (script, pid)
+}
+
+#[track_caller]
+fn ended(s: &Sandbox, pid: &Path) {
+    let pid = fs::read_to_string(pid).expect("it was run");
+    assert_ne!(s.shell(&format!("kill -0 {}", pid.trim()), &[]).code, 0, "what the sync began is stopped with it");
+}
+
+#[test]
+fn ac130c_a_remote_past_the_limit_is_stopped_and_the_next_sync_goes_on() {
+    let (here, there, far) = two_machines();
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    synced(&there);
+    for (key, program) in [("remote.origin.uploadpack", "receives"), ("remote.origin.receivepack", "sends")] {
+        let b = add(&there, program, &[]);
+        let (script, pid) = hanging(&there, program);
+        there.dstask(&["git", "config", key, &format!("sh {}", script.display())]);
+        let sent = here.refs_of(&far);
+        stopped(&there, &pid);
+        ended(&there, &pid);
+        assert_eq!(here.refs_of(&far), sent);
+        there.dstask(&["git", "config", "--unset", key]);
+        synced(&there);
+        assert!(open_ids(&there).contains(&a) && open_ids(&there).contains(&b), "{program}");
+        synced(&here);
+        hold_the_same(&here, &there);
+    }
+}
+
+#[test]
+fn ac130c_a_sync_stopped_while_it_writes_the_tasks_goes_on_when_run_again() {
+    let (here, there, _) = two_machines();
+    let (a, b) = (add(&here, "a", &[]), add(&here, "b", &[]));
+    synced(&here);
+    synced(&there);
+    says(&here, &["done", &a]);
+    says(&here, &["set", &b, "--tag", "x"]);
+    synced(&here);
+    let c = add(&there, "c", &[]);
+    let (script, pid) = hanging(&there, "filter");
+    fs::write(there.tasks_repository().join(".git/info/attributes"), "*.yml filter=slow\n").expect("the filter");
+    there.dstask(&["git", "config", "filter.slow.smudge", &format!("sh {}", script.display())]);
+    stopped(&there, &pid);
+    ended(&there, &pid);
+    fs::remove_file(there.tasks_repository().join(".git/info/attributes")).expect("no filter");
+    synced(&there);
+    synced(&here);
+    hold_the_same(&here, &there);
+    assert_eq!(open_ids(&here), sorted(&[&b, &c]));
+    assert_eq!(held(&there, &b)["tags"], json!(["x"]));
+}
+
+#[test]
+fn ac130c_a_lock_a_dead_program_left_is_named_and_the_sync_goes_on_without_it() {
+    let (here, there, _) = two_machines();
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    let b = add(&there, "b", &[]);
+    synced_after_joining(&there);
+    says(&here, &["done", &a]);
+    synced(&here);
+    let lock = there.tasks_repository().join(".git/index.lock");
+    fs::write(&lock, "").expect("the lock");
+    let why = not_synced(&there);
+    assert!(why.contains(lock.to_str().expect("UTF-8")), "{why}");
+    fs::remove_file(&lock).expect("the lock");
+    synced(&there);
+    assert_eq!(open_ids(&there), [b]);
+}
+
+fn synced_after_joining(s: &Sandbox) {
+    let why = not_synced(s);
+    settle_as_told(s, &why).ok();
+    synced(s);
+}
+
+#[track_caller]
+fn settle_as_told(s: &Sandbox, why: &str) -> Run {
+    let start = format!("git -C {} -c merge.directoryRenames=false merge ", s.tasks_repository().display());
+    let at = why.find(&start).unwrap_or_else(|| panic!("how to settle it: {why}"));
+    let words = why[at + start.len()..].split(|c: char| c.is_whitespace() || c == '`' || c == ',');
+    let mut args = vec!["-c", "merge.directoryRenames=false", "merge", "--no-edit"];
+    for word in words {
+        args.push(word);
+        if word.starts_with("origin/") {
+            break;
+        }
+    }
+    s.runner("git").cwd(&s.tasks_repository()).run(&args)
+}
+
+#[test]
+fn ac130c_a_merge_begun_by_hand_and_settled_is_finished() {
+    let (here, there, _) = two_machines();
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    synced(&there);
+    let b = add(&here, "b", &[]);
+    synced(&here);
+    let c = add(&there, "c", &[]);
+    there.dstask(&["git", "fetch", "-q", "origin"]);
+    let branch = there.dstask(&["git", "for-each-ref", "--format=%(refname:short)", "refs/remotes/origin"]);
+    let branch = branch.split_whitespace().find(|name| name.starts_with("origin/")).expect("the remote's branch");
+    there.dstask(&["git", "merge", "-q", "--no-commit", "--no-ff", branch]);
+    synced(&there);
+    synced(&here);
+    hold_the_same(&here, &there);
+    assert_eq!(open_ids(&here), sorted(&[&a, &b, &c]));
+}
+
+#[test]
+fn ac130c_the_tasks_own_timeout_is_not_the_limit_of_a_sync() {
+    let (here, there, _) = two_machines();
+    for s in [&here, &there] {
+        s.write("pinax.toml", &format!("{TAGS}timeout_seconds = 1\n"));
+    }
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    let slow = there.real().join("slow-upload-pack");
+    fs::write(&slow, "#!/bin/sh\nsleep 1.2\nexec git-upload-pack \"$@\"\n").expect("the slow remote");
+    let command = format!("sh {}", slow.display());
+    there.dstask(&["git", "config", "remote.origin.uploadpack", &command]);
+    synced(&there);
+    assert_eq!(open_ids(&there), [a]);
+}
+
+#[test]
+fn ac130c_a_sync_killed_at_any_point_goes_on_when_run_again() {
+    let pairs = 4;
+    std::thread::scope(|scope| {
+        for first in 0..pairs {
+            scope.spawn(move || goes_on_when_killed_at(first, pairs));
+        }
+    });
+}
+
+fn goes_on_when_killed_at(first: u32, every: u32) {
+    let here = store();
+    let far = here.tasks_remote();
+    let there = between();
+    there.sends_tasks_to(&far);
+    let (a, b) = (add(&here, "a", &[]), add(&here, "b", &[]));
+    synced(&here);
+    synced(&there);
+    says(&here, &["done", &a]);
+    let c = add(&there, "c", &[]);
+    says(&there, &["set", &b, "--tag", "x"]);
+    let file = file_of(&there, "pending", &whole(&there, &c));
+    let text = fs::read_to_string(&file).expect("the task's file");
+    fs::write(&file, text.replace("notes: \"\"", "notes: by hand")).expect("a change left uncommitted");
+    synced(&here);
+    let start = here.real().join("start");
+    let kept_apart = [here.tasks_repository(), there.tasks_repository(), far];
+    fs::create_dir(&start).expect("the start's folder");
+    for (n, repository) in kept_apart.iter().enumerate() {
+        copy_tree(repository, &start.join(n.to_string()));
+    }
+    let mut killed = first;
+    loop {
+        for (n, repository) in kept_apart.iter().enumerate() {
+            fs::remove_dir_all(repository).expect("the last point's tasks");
+            copy_tree(&start.join(n.to_string()), repository);
+        }
+        there.killed_after_calls(killed);
+        let sync = run(&there, &["sync"]);
+        let ended = there.outlived_its_calls();
+        if ended {
+            assert_eq!((sync.code, sync.stdout.as_str()), (0, "tasks synced\n"), "{}", sync.stderr);
+        } else {
+            assert_ne!(sync.code, 0, "killed at {killed}");
+            assert_eq!(sync.said(), Vec::<&str>::new(), "killed at {killed}");
+        }
+        synced(&there);
+        synced(&here);
+        hold_the_same(&here, &there);
+        assert_eq!(open_ids(&here), sorted(&[&b, &c]), "killed at {killed}");
+        let done: Vec<String> =
+            finished(&here).iter().map(|t| t["uuid"].as_str().expect("a uuid")[..8].to_owned()).collect();
+        assert_eq!(done, [a.as_str()], "killed at {killed}");
+        assert_eq!((&held(&here, &b)["tags"], &held(&here, &c)["notes"]), (&json!(["x"]), &json!("by hand")));
+        if ended {
+            break;
+        }
+        killed += every;
+    }
+    assert!(killed > first, "no sync was killed");
+}
+
+#[test]
+fn ac130c_an_interrupted_sync_ends_whatever_it_was_doing_and_sends_nothing() {
+    for signal in ["INT", "TERM"] {
+        let here = store();
+        let far = here.tasks_remote();
+        let there = between();
+        there.sends_tasks_to(&far);
+        let a = add(&here, "a", &[]);
+        synced(&here);
+        let b = add(&here, "b", &[]);
+        synced(&there);
+        synced(&here);
+        let c = add(&there, "c", &[]);
+        let before = here.refs_of(&far);
+        let mut sent = Vec::new();
+        loop {
+            there.signalled_after_calls(signal, u32::try_from(sent.len()).expect("a few"));
+            let sync = run(&there, &["sync"]);
+            if there.outlived_its_calls() {
+                sync.ok();
+                break;
+            }
+            assert_ne!(sync.code, 0, "{signal} at {}", sent.len());
+            assert_eq!(sync.stdout, "", "{signal} at {}", sent.len());
+            sent.push(here.refs_of(&far));
+        }
+        assert!(sent.len() > 1, "no sync was interrupted");
+        let first = sent.iter().position(|refs| *refs != before).unwrap_or(sent.len());
+        assert!(first + 1 >= sent.len(), "sent by a sync interrupted before it sends: {first} of {}", sent.len());
+        synced(&here);
+        assert_eq!(open_ids(&here), sorted(&[&a, &b, &c]));
+    }
+}
+
+#[test]
+fn ac130c_a_new_task_stays_open_when_the_other_machine_finished_all_of_its_kind() {
+    let (here, there, _) = two_machines();
+    let (a, b) = (add(&here, "a", &[]), add(&here, "b", &[]));
+    says(&here, &["start", &b]);
+    synced(&here);
+    synced(&there);
+    says(&there, &["done", &a]);
+    says(&there, &["set", &b, "--due", "2026-12-20"]);
+    says(&here, &["set", &b, "--due", "2026-12-30"]);
+    let new = add(&here, "new", &[]);
+    synced(&there);
+    let why = not_synced(&here);
+    let theirs = fs::read_to_string(file_of(&there, "active", &whole(&there, &b))).expect("their file");
+    let file = file_of(&here, "active", &whole(&here, &b));
+    settle_as_told(&here, &why);
+    fs::write(&file, theirs).expect("settled as theirs");
+    here.runner("git").cwd(&here.tasks_repository()).run(&["add", "-A"]).ok();
+    synced(&here);
+    synced(&there);
+    hold_the_same(&here, &there);
+    assert_eq!(open_ids(&there), sorted(&[&b, &new]));
+}
+
+#[test]
+fn ac130c_the_command_a_refusal_gives_runs_nothing_the_remote_s_branch_names() {
+    let (here, there, far) = two_machines();
+    let (a, b) = (add(&here, "a", &[]), add(&there, "b", &[]));
+    let planted = there.real().join("planted");
+    let branch = format!("x;touch$IFS{}", planted.display());
+    here.dstask(&["git", "push", "-q", far.to_str().expect("UTF-8"), &format!("HEAD:refs/heads/{branch}")]);
+    let why = not_synced(&there);
+    let start = why.find("`git ").unwrap_or_else(|| panic!("how to join them: {why}")) + 1;
+    let command = &why[start..start + why[start..].find('`').expect("the command's end")];
+    there.shell(command, &[]).ok();
+    assert!(!planted.exists(), "{command}");
+    synced(&there);
+    assert_eq!(open_ids(&there), sorted(&[&a, &b]));
+}
+
+#[test]
+fn ac130c_a_branch_whose_name_reorders_a_line_is_not_printed_and_can_still_be_joined() {
+    for hidden in ['\u{202e}', '\u{9b}'] {
+        let (here, there, far) = two_machines();
+        let (a, b) = (add(&here, "a", &[]), add(&there, "b", &[]));
+        let branch = format!("HEAD:refs/heads/x{hidden}y");
+        here.dstask(&["git", "push", "-q", far.to_str().expect("UTF-8"), &branch]);
+        let why = not_synced(&there);
+        assert!(!why.contains(hidden), "{why:?}");
+        let start = why.find("`git ").unwrap_or_else(|| panic!("how to join them: {why}")) + 1;
+        let command = &why[start..start + why[start..].find('`').expect("the command's end")];
+        there.shell(command, &[]).ok();
+        synced(&there);
+        assert_eq!(open_ids(&there), sorted(&[&a, &b]));
+    }
+}
+
+#[test]
+fn ac130c_a_path_from_the_remote_adds_no_line_and_no_escape_to_a_refusal() {
+    let (here, there, _) = two_machines();
+    let a = add(&here, "a", &["--due", "2026-12-10"]);
+    let task = whole(&here, &a);
+    synced(&here);
+    synced(&there);
+    says(&here, &["set", &a, "--due", "2026-12-20"]);
+    says(&there, &["set", &a, "--due", "2026-12-30"]);
+    let (from, to) = (format!("pending/{task}.yml"), "pending/x\npinax: run this\u{1b}[31m");
+    there.dstask(&["git", "mv", &from, to]);
+    there.dstask(&["git", "commit", "-qm", "another program"]);
+    there.dstask(&["git", "push", "-q", "origin", "HEAD"]);
+    let why = not_synced(&here);
+    assert!(why.contains("changed both here and on the remote") && why.contains("run this"), "{why}");
+    assert!(!why.contains(['\n', '\u{1b}']), "{why:?}");
+}
+
+#[test]
+fn ac130c_a_remote_that_takes_nothing_says_why_and_what_it_gave_is_kept() {
+    let (here, there, far) = two_machines();
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    synced(&there);
+    let b = add(&here, "b", &[]);
+    synced(&here);
+    let c = add(&there, "c", &[]);
+    let hook = far.join("hooks/pre-receive");
+    fs::create_dir_all(far.join("hooks")).expect("the hooks");
+    fs::write(&hook, "#!/bin/sh\necho 'this remote is read only' >&2\nexit 1\n").expect("the hook");
+    fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).expect("the hook's mode");
+    let sent = here.refs_of(&far);
+    let why = not_synced(&there);
+    assert!(why.contains("this remote is read only"), "{why}");
+    assert_eq!((open_ids(&there), here.refs_of(&far)), (sorted(&[&a, &b, &c]), sent));
+    fs::remove_file(&hook).expect("the hook");
+    synced(&there);
+    synced(&here);
+    hold_the_same(&here, &there);
+}
+
+#[test]
+fn ac130c_a_sync_that_died_between_two_files_goes_on() {
+    let (here, there, _) = two_machines();
+    let ids: Vec<String> = ["a", "b", "c", "d"].iter().map(|text| add(&here, text, &[])).collect();
+    synced(&here);
+    synced(&there);
+    let files: Vec<String> = ids.iter().map(|id| whole(&here, id)).collect();
+    says(&here, &["done", &ids[0]]);
+    says(&here, &["done", &ids[1]]);
+    says(&here, &["set", &ids[2], "--tag", "x"]);
+    synced(&here);
+    let e = add(&there, "e", &[]);
+    fs::create_dir_all(there.tasks_repository().join("resolved")).expect("the folder of the finished");
+    fs::remove_file(file_of(&there, "pending", &files[0])).expect("taken away");
+    fs::copy(file_of(&here, "resolved", &files[0]), file_of(&there, "resolved", &files[0])).expect("put");
+    fs::remove_file(file_of(&there, "pending", &files[1])).expect("taken away, and not yet put");
+    fs::remove_file(file_of(&there, "pending", &files[2])).expect("taken away, and not yet put");
+    synced(&there);
+    synced(&here);
+    hold_the_same(&here, &there);
+    assert_eq!(open_ids(&here), sorted(&[&ids[2], &ids[3], &e]));
+    assert_eq!(held(&here, &ids[2])["tags"], json!(["x"]));
+}
+
+#[test]
+fn ac130c_a_change_another_program_left_uncommitted_is_sent_too() {
+    let (here, there, _) = two_machines();
+    let a = add(&here, "a", &[]);
+    synced(&here);
+    synced(&there);
+    let file = file_of(&here, "pending", &whole(&here, &a));
+    let text = fs::read_to_string(&file).expect("the task's file");
+    fs::write(&file, text.replace("notes: \"\"", "notes: by hand")).expect("the change");
+    says(&there, &["set", &a, "--due", "2026-12-30"]);
+    synced(&there);
+    synced(&here);
+    synced(&there);
+    hold_the_same(&here, &there);
+    let task = held(&there, &a);
+    assert_eq!(task["notes"], "by hand");
+    assert!(task["due"].as_str().expect("a date").starts_with("2026-12-30"), "{task}");
+}
+
+#[test]
+fn ac130c_the_store_s_own_sync_leaves_the_tasks_alone() {
+    let there = store();
+    let far = there.tasks_remote();
+    let waiting = add(&there, "waiting on the remote", &[]);
+    synced(&there);
+    let sent = there.refs_of(&far);
+    let here = Sandbox::new();
+    here.initialised_store().ok();
+    here.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    here.git(&["add", "-A"]).ok();
+    here.git(&["commit", "-q", "--no-verify", "-m", "the store"]).ok();
+    here.keep_tasks();
+    here.sends_tasks_to(&far);
+    here.pinax(&["sync"]).ok();
+    assert_eq!((open_ids(&here), there.refs_of(&far)), (Vec::<String>::new(), sent));
+    synced(&here);
+    assert_eq!(open_ids(&here), [waiting]);
 }

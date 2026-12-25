@@ -166,6 +166,7 @@ pinax perf <review> [--write] | --new [<person>]      # assemble a review's evid
 pinax config [--page P | --check]  # every setting and where it came from
 pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, over a limit
 pinax task add|list|set|done       # your tasks (also start, stop, reopen)
+pinax task sync                    # exchange them with their remote, UNENCRYPTED: only when asked
 pinax web [--port N]               # the day and every page in the user's browser, an agent session beside one; serves until interrupted
                                    # the user changes dates, status, focus and next steps there, each a commit: your uncommitted
                                    # and staged work stays yours; retry a git command that meets .git/index.lock

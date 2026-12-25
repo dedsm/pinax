@@ -103,6 +103,7 @@ pub struct Context<'a> {
     pub exe: Result<&'a Path, &'a str>,
     pub default_store: bool,
     pub fetch_timeout: std::time::Duration,
+    pub task_sync_seconds: u64,
     pub autopush: Option<&'a str>,
     pub hook_push: Option<&'a str>,
 }

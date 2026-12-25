@@ -147,6 +147,10 @@ mod tests {
     struct NoTasks;
 
     impl pinax_promises::ports::Tasks for NoTasks {
+        fn sync(&self, _: u64) -> Result<(), pinax_promises::ports::SyncError> {
+            Ok(())
+        }
+
         fn show_open(&self, _: u64) -> pinax_promises::ports::Answer {
             pinax_promises::ports::Answer::Absent("none".into())
         }
@@ -226,6 +230,7 @@ mod tests {
             hook_push: None,
             default_store: false,
             fetch_timeout: std::time::Duration::ZERO,
+            task_sync_seconds: 0,
         };
         let args = ConfigArgs { page: None, check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());

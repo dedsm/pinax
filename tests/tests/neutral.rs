@@ -1,4 +1,4 @@
-use pinax_spec::{Run, Sandbox, dated, fm, is_neutral, series_page, task};
+use pinax_spec::{Run, Sandbox, dated, fm, is_neutral, series_page};
 
 const DAY: &str = "2026-12-16";
 
@@ -147,10 +147,11 @@ fn neutral_moves_a_misplaced_meeting_page_to_its_series_path() {
 
 #[test]
 fn neutral_renames_the_series_its_folder_every_meeting_and_its_tasks() {
-    let s = store().with_dstask();
+    let s = store();
+    s.keep_tasks();
     readable_series(&s);
     s.write("resources/2026-12-16-sync.md", &meeting("sync-sam", "2026-12-16", "planned"));
-    s.tasks(&serde_json::json!([task("u1", 4, &["owed", "sync-sam"], "")]));
+    let task = s.keeps_task("bring the numbers", &["owed", "sync-sam"], "2026-12-01");
     let run = mv(&s, &["sync-sam", "--neutral"]).ok();
     let arrows = renamed(&run);
     assert_eq!(arrows.len(), 4, "{}", run.stdout);
@@ -169,7 +170,8 @@ fn neutral_renames_the_series_its_folder_every_meeting_and_its_tasks() {
     assert!(s.read("projects/p1.md").contains(&format!("See [[{new}]] and [[resources/{new}]].")), "forms kept");
     let series = s.read(&format!("resources/{new}.md"));
     assert!(series.contains("with:\n  - \"[[sam-roe]]\"") && series.contains("updated: 2026-12-16"), "{series}");
-    assert!(run.stdout.contains(&format!("dstask 4 modify -sync-sam +{new}\n")), "{}", run.stdout);
+    assert!(run.stdout.ends_with(&format!("\n1 task(s) now tagged +{new}\n")), "{}", run.stdout);
+    assert!(s.kept_task(&task)["tags"].as_array().expect("tags").contains(&serde_json::json!(new)));
     s.pinax(&["check"]).ok();
 }
 

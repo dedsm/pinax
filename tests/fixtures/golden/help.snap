@@ -44,7 +44,7 @@ Commands:
   meet        A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed)
   evidence    Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's evidence (pinax.evidence/1)
   perf        Performance reviews: gather a review's evidence, list the reviews, create the next one
-  task        Your tasks: add, list, change, finish or reopen
+  task        Your tasks: add, list, change, finish, reopen or sync
   help        Print this message or the help of the given subcommand(s)
 
 Options:
@@ -538,7 +538,7 @@ Options:
   -h, --help   Print help
 
 === task ===
-Your tasks: add, list, change, finish or reopen
+Your tasks: add, list, change, finish, reopen or sync
 
 Usage: pinax task <COMMAND>
 
@@ -550,6 +550,7 @@ Commands:
   stop    Stop a started task
   reopen  Make a finished task open again, as it was before it was finished
   set     Change a task's marks, person, page, due date or tags
+  sync    Exchange the tasks with the remote their repository has. They leave this machine unencrypted
   help    Print this message or the help of the given subcommand(s)
 
 Options:
