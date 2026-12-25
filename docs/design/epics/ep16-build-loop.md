@@ -2904,6 +2904,29 @@ server where they took 23.7 in the browser. By file: `web_changed` 22, `web_day`
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_day.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_reviews.rs tests/tests/web_lists.rs tests/tests/web_find.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_inbox.rs tests/tests/web_session.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
+### ST158: A build has a worktree of its own, gone when it landed
+
+Two lanes were made once and never emptied: on 2026-12-25 they held 94 and 105 GB, nearly all of it what the compiler left. Builds are to run as many at once as are wanted, later beside a validator with a copy of its own, so each gets a worktree that goes when it landed, not lanes emptied one by one. `main` is kept compiled, and each new worktree starts as a copy of it: tried on 2026-12-25, the first compile took 27 s in the copy where it takes 3 minutes from nothing, and the copy a few seconds and no room on the disk.
+
+- **AC158a** `test`: `drive/start <epic> <story>` makes a worktree named after the story, in lower case, beside the others and at `origin/main`, with the Claude Code settings `main` has that git does not hold, and starts the build there. One already there is refused, with how to go on with its build or remove it.
+- **AC158b** `test`: the new worktree starts with `main`'s compiled files and its installed web packages, copied without taking room where the file system can, each source file with the time it has in `main`, so only what a story changes compiles again. Where it cannot, or `main` is not compiled at that commit, it starts compiling at once while the session reads.
+- **AC158h** `test`: after each landing, a story's or the specs', the script that landed or watched it brings `main` to `origin/main` and compiles there what the full check compiles, clippy's part and the tests', one such run at a time, and says when it is done; a copy is never taken while it runs. Past 30 GB its compiled files are emptied first. A `main` that holds changes is left as it is, and that is said.
+- **AC158i** `test`: the tests of a copy run the copy's own program, fixtures and web app, never those of the checkout it was copied from. Example: a test in the copy passes with `main` out of its sight.
+- **AC158c** `test`: once the story landed and its report is shared, `drive/watch` closes the session, keeps the story's records with its report in the clone's own folder, the pictures of its last run among them, and removes the worktree. One whose story did not land, or that holds a change or a commit `origin` has not, stays, and why is said.
+- **AC158d** `test`: `drive/remove <story>` removes one that is ready to go as AC158c does. With `--abandon` it removes one that is not, after printing the changes and commits that go with it, its records kept. Neither ever removes `main`, `specs` or a worktree `drive/start` did not make.
+- **AC158e** `test`: a check's phases are set against the last landed build measured alike on the same machine, whichever worktree made it.
+- **AC158f** `check`: the pull request gives how long a new worktree takes until its first test runs, copied and from nothing, and the design reviewer's first look at the base, which starts with nothing built too.
+- **AC158g** `doc`: a decision record amends D-028 and D-047 where they say a lane makes no worktree and keeps the base built. AGENTS.md says that agents make and remove none by hand: the loop's scripts do. The drive skill and the loop's README say worktree where they said lane and how `main` stays compiled, and the clearing of old test binaries goes. Both say a check is compared with one of the same machine, no longer of the same checkout.
+- **AC158j** `person`: the two lanes, which no script made, are removed by hand once no build is in them; the pull request gives the command.
+
+- **Size**: M: making a worktree and removing it are the two halves of one thing, what it starts from is what makes it worth having, and what each build is compared with must follow it.
+- **Risk**: medium: it removes folders, and one removed too early loses a build's work.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
 ### ST159: Loop LI: once the code is ready, all that judges it runs at once
 
 In two builds of 2026-12-25 the code was ready for its first check after 59 and 50 minutes, and landed after 140 and 109: the check, the reviewers, the fixes, the check again and CI each waited for the one before. The whole suite also ran both here and in CI, over the same tree, and with ST154 the two give the same
