@@ -10,11 +10,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use playwright_rs::protocol::Viewport;
 use serde_json::Value;
 use tokio::runtime::Runtime;
+use tokio::time::error::Elapsed;
 use tokio::time::timeout;
 
 use crate::browser::{Browser, Window, hidden};
 use crate::request::request;
-use crate::{LINE_WAIT, Run, Sandbox, SetUp, bin};
+use crate::{LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin};
 
 pub struct Serving<'s> {
     sandbox: &'s Sandbox,
@@ -62,7 +63,12 @@ impl Sandbox {
 
     #[track_caller]
     pub fn client(&self) -> Client {
-        Client::start(self)
+        Client::start(self, Whose::OfTheRun)
+    }
+
+    #[track_caller]
+    pub fn client_with_a_browser_of_its_own(&self) -> Client {
+        Client::start(self, Whose::ItsOwn)
     }
 }
 
@@ -121,9 +127,18 @@ impl Drop for Serving<'_> {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Whose {
+    OfTheRun,
+    ItsOwn,
+}
+
+const RUN_BROWSER: &str = "PINAX_RUN_BROWSER";
+
 pub struct Client {
     runtime: Runtime,
     env: HashMap<String, String>,
+    whose: Whose,
     browser: Option<Browser>,
     window: Option<Window>,
 }
@@ -138,6 +153,8 @@ pub struct Heard {
     pub headers: Value,
     pub body: String,
 }
+
+const ASKS_FOR_ITS_OWN: &str = "ask for client_with_a_browser_of_its_own";
 
 const LONG_LINES: &str = "(() => {
     const widest = (text) => {
@@ -159,23 +176,53 @@ const LONG_LINES: &str = "(() => {
 
 impl Client {
     #[track_caller]
-    fn start(sandbox: &Sandbox) -> Client {
+    fn start(sandbox: &Sandbox, whose: Whose) -> Client {
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().set_up("a runtime");
         let command = sandbox.command(Path::new("chromium"), sandbox.root());
         let text = |text: &OsStr| text.to_string_lossy().into_owned();
         let env = command.get_envs().filter_map(|(name, value)| Some((text(name), text(value?)))).collect();
-        Client { runtime, env, browser: None, window: None }
+        Client { runtime, env, whose, browser: None, window: None }
+    }
+
+    #[track_caller]
+    fn is_gone(&self, why: &str) -> ! {
+        let whose = if self.whose == Whose::ItsOwn { "the test's own browser" } else { "the browser of the run" };
+        panic!("{SETUP}{whose} is gone: {why}")
+    }
+
+    fn answered<T>(&self, asked: impl Future<Output = T>) -> Result<Result<T, Elapsed>, String> {
+        self.runtime.block_on(async {
+            let asked = timeout(LINE_WAIT, asked);
+            match &self.browser {
+                Some(browser) => browser.while_it_runs(asked).await,
+                None => Ok(asked.await),
+            }
+        })
+    }
+
+    #[track_caller]
+    fn is_no_fault_of_the_browser(&self) {
+        if let Some(browser) = &self.browser {
+            self.runtime.block_on(browser.still_answers()).unwrap_or_else(|why| self.is_gone(&why));
+        }
     }
 
     #[track_caller]
     fn ask<T, E: Display>(&self, op: &str, asked: impl Future<Output = Result<T, E>>) -> T {
-        let said = self.runtime.block_on(async { timeout(LINE_WAIT, asked).await });
+        let said = self.answered(asked).unwrap_or_else(|why| self.is_gone(&why));
+        if !matches!(said, Ok(Ok(_))) {
+            self.is_no_fault_of_the_browser();
+        }
         said.set_up(&format!("the browser answers {op}")).set_up(&format!("the browser, {op}"))
     }
 
     #[track_caller]
     fn is_done<T, E>(&self, op: &str, asked: impl Future<Output = Result<T, E>>) -> bool {
-        self.ask(op, async { Ok::<_, Infallible>(asked.await.is_ok()) })
+        let is_done = self.ask(op, async { Ok::<_, Infallible>(asked.await.is_ok()) });
+        if !is_done {
+            self.is_no_fault_of_the_browser();
+        }
+        is_done
     }
 
     #[track_caller]
@@ -192,17 +239,40 @@ impl Client {
     }
 
     #[track_caller]
+    fn its_browser(&self) -> Browser {
+        if self.whose == Whose::ItsOwn {
+            return self.ask("launch", Browser::launch(self.env.clone()));
+        }
+        let asked_on = self.env.get(RUN_BROWSER).cloned().or_else(|| std::env::var(RUN_BROWSER).ok());
+        let asked_on = asked_on.set_up(&format!("{RUN_BROWSER} (run through scripts/dev)"));
+        let joined = self
+            .answered(Browser::join(Path::new(&asked_on)))
+            .and_then(|joined| joined.map_err(|_| "it does not answer")?);
+        joined.unwrap_or_else(|why| self.is_gone(&why))
+    }
+
+    #[track_caller]
+    pub fn end_the_browser(&mut self) {
+        let is_shared_with_no_test = self.whose == Whose::ItsOwn || self.env.contains_key(RUN_BROWSER);
+        assert!(is_shared_with_no_test, "{SETUP}the browser is every test's: {ASKS_FOR_ITS_OWN}");
+        let _ = self.answered(self.window().end_the_browser());
+    }
+
+    #[track_caller]
     pub fn open(&mut self, url: &str) {
         self.open_as(url, "light", (1279, 800));
     }
 
     #[track_caller]
     pub fn open_as(&mut self, url: &str, scheme: &str, (width, height): (u32, u32)) {
+        if let Some(window) = self.window.take() {
+            self.ask("close", window.end());
+        }
         if self.browser.is_none() {
-            self.browser = Some(self.ask("launch", Browser::launch(self.env.clone())));
+            self.browser = Some(self.its_browser());
         }
         let browser = self.browser.as_ref().set_up("a browser");
-        let window = self.ask("window", browser.window(scheme, Viewport { width, height }));
+        let window = self.ask("window", browser.window(scheme, Viewport { width, height }, &self.env["TZ"]));
         self.ask("open", window.goto(url));
         self.window = Some(window);
     }
@@ -332,6 +402,7 @@ impl Client {
 
     #[track_caller]
     pub fn paste_by(&mut self, key: &str, text: &str) {
+        assert!(self.whose == Whose::ItsOwn, "{SETUP}the clipboard is one for a whole browser: {ASKS_FOR_ITS_OWN}");
         let held = self.ask("paste", self.window().paste(key, text));
         assert!(held, "the clipboard did not hold {text:?} as it is");
     }
@@ -425,21 +496,6 @@ impl Client {
     }
 
     #[track_caller]
-    pub fn undecided(&mut self) -> Value {
-        let is_of_one_character = |at: &Value| {
-            let html = at.as_str().unwrap_or_default();
-            let held = html.split_once('>').and_then(|(_, rest)| rest.split_once("</span>"));
-            html.contains("ActionList.TrailingVisual") && held.is_some_and(|(text, _)| text.trim().chars().count() == 1)
-        };
-        let is_too_short_to_judge = |rule: &Value| {
-            rule["id"] == "color-contrast" && rule["at"].as_array().expect("its places").iter().all(is_of_one_character)
-        };
-        let audit = self.audit();
-        let held = audit["incomplete"].as_array().expect("a list").iter();
-        held.filter(|rule| !is_too_short_to_judge(rule)).cloned().collect()
-    }
-
-    #[track_caller]
     pub fn violations(&mut self) -> Value {
         broken(&self.audit())
     }
@@ -473,7 +529,9 @@ impl Client {
 
 impl Drop for Client {
     fn drop(&mut self) {
-        self.window = None;
+        if let Some(window) = self.window.take() {
+            let _ = self.answered(window.end());
+        }
         if let Some(browser) = self.browser.take() {
             let _ = self.runtime.block_on(async { timeout(LINE_WAIT, browser.end()).await });
         }
@@ -487,7 +545,21 @@ impl Heard {
 }
 
 #[track_caller]
-fn broken(audit: &Value) -> Value {
+pub fn undecided(audit: &Value) -> Value {
+    let is_of_one_character = |at: &Value| {
+        let html = at.as_str().unwrap_or_default();
+        let held = html.split_once('>').and_then(|(_, rest)| rest.split_once("</span>"));
+        html.contains("ActionList.TrailingVisual") && held.is_some_and(|(text, _)| text.trim().chars().count() == 1)
+    };
+    let is_too_short_to_judge = |rule: &Value| {
+        rule["id"] == "color-contrast" && rule["at"].as_array().expect("its places").iter().all(is_of_one_character)
+    };
+    let held = audit["incomplete"].as_array().expect("a list").iter();
+    held.filter(|rule| !is_too_short_to_judge(rule)).cloned().collect()
+}
+
+#[track_caller]
+pub fn broken(audit: &Value) -> Value {
     let named_by_its_label = |at: &Value| {
         let html = at.as_str().unwrap_or_default();
         html.starts_with("<li") && html.contains("role=\"treeitem\"") && html.contains("aria-expanded=\"true\"")

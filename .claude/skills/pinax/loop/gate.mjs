@@ -474,7 +474,8 @@ const phasesAgainst = (root, cfg, story, from, reports, since) => {
 // test's CPU also divided by the speed factor (null with no factor), its share of its suite's CPU, the suite's test
 // count (the loop's from its JUnit report, its files apart) and its critical path: the longest test by CPU, which
 // bounds the wall of a suite whose tests run side by side, or the longest file of the loop's, whose tests run one
-// after another. Nothing when the check wrote no tests.tsv.
+// after another. The browser the workspace's tests share has a line of its own there (`browser`, scripts/with-browser): it
+// is that suite's `browser`, its CPU in the suite's and never a test. Nothing when the check wrote no tests.tsv.
 const round3 = (n) => Math.round(n * 1000) / 1000
 const fresh = (file, since) => {
   try {
@@ -503,16 +504,23 @@ const speedOf = (dir, since, phases) => {
   if (!rows) return machine ? { machine, noisy } : {}
   const factor = Number.isFinite(machine?.speed?.factor) && machine.speed.factor > 0 ? machine.speed.factor : null
   const suites = {}
+  let browser = null
   for (const [suite, name, wall, cpu, steps] of rows.split('\n').filter(Boolean).map((l) => l.split('\t'))) {
     if (!name || !Number.isFinite(Number(wall)) || !Number.isFinite(Number(cpu))) continue
-    const test = { name, seconds: Number(wall), cpu: Number(cpu), cpu_norm: factor ? round3(Number(cpu) / factor) : null, ...(suite === 'loop' ? { steps: stepsOf(steps) } : {}) }
+    const cost = { seconds: Number(wall), cpu: Number(cpu), cpu_norm: factor ? round3(Number(cpu) / factor) : null }
+    if (suite === 'browser') {
+      browser = cost
+      continue
+    }
+    const test = { name, ...cost, ...(suite === 'loop' ? { steps: stepsOf(steps) } : {}) }
     ;(suites[suite] = suites[suite] || []).push(test)
   }
   const loopCases = fresh(path.join(dir, 'loop.xml'), since) === null ? null : junitCases(path.join(dir, 'loop.xml')).length
   const out = {}
   for (const [name, tests] of Object.entries(suites)) {
-    const cpu = round3(tests.reduce((n, t) => n + t.cpu, 0))
-    for (const t of tests) t.share = cpu > 0 ? round3(t.cpu / cpu) : null
+    const shared = name === 'cargo' ? browser : null
+    const cpu = round3(tests.reduce((n, t) => n + t.cpu, shared?.cpu || 0))
+    for (const t of [...tests, ...(shared ? [shared] : [])]) t.share = cpu > 0 ? round3(t.cpu / cpu) : null
     const top = tests.reduce((m, t) => (!m || t.cpu > m.cpu ? t : m), null)
     out[name] = {
       count: name === 'loop' && loopCases !== null ? loopCases : tests.length,
@@ -520,6 +528,7 @@ const speedOf = (dir, since, phases) => {
       cpu,
       cpu_norm: factor ? round3(cpu / factor) : null,
       critical: { name: top.name, cpu_norm: top.cpu_norm },
+      ...(shared ? { browser: shared } : {}),
       tests,
     }
   }
@@ -532,7 +541,7 @@ const speedText = (suite) => {
   if (m) lines.push(`  measured on ${m.id} (${m.cpu}, ${m.cores} cores), speed factor ${m.speed?.factor ?? 'unknown'}`)
   if (suite.noisy) lines.push(`  noisy: a load of ${m.load} when the check began, past the machine's ${m.cores} cores: kept, set against nothing, and no flag`)
   for (const [name, x] of Object.entries(suite.suites || {})) {
-    lines.push(`  ${name} suite: ${x.count} tests${x.files ? ` in ${x.files} files` : ''}, ${x.cpu} CPU s${x.cpu_norm === null ? '' : ` (${x.cpu_norm} at the factor)`}, critical path ${x.critical.name}`)
+    lines.push(`  ${name} suite: ${x.count} tests${x.files ? ` in ${x.files} files` : ''}, ${x.cpu} CPU s${x.cpu_norm === null ? '' : ` (${x.cpu_norm} at the factor)`}${x.browser ? `, the browser of the run ${x.browser.cpu} of them` : ''}, critical path ${x.critical.name}`)
   }
   return lines
 }

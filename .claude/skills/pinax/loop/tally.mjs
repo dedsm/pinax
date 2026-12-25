@@ -535,16 +535,31 @@ const ciBuildOf = (r) => {
 // noisy build (a load past its cores) is kept, enters no median and raises no flag; a flag needs growth past
 // `threshold`, by `least` CPU seconds at least, in each of the machine's last `consecutive` quiet builds, never one
 // reading. A count and a share are the same anywhere: a test's share of its suite's CPU is set against the median of
-// every machine's last quiet builds, flagged the same way, and each suite's count against the build before.
+// every machine's last quiet builds, flagged the same way, and each suite's count against the build before. The browser
+// the workspace's tests share is in its suite's CPU and set against its own median, never counted or ranked as a test.
 const SPEED = { threshold: 1.25, last: 10, consecutive: 2, least: 1, share_least: 0.02 }
+const BROWSER = 'the browser of the run'
 // By its identity, never its processor: a record from before ST116 names it, one since does not.
 const machineKey = (m) => (m ? `${m.id}|${m.cores}` : null)
+// The build that brought the shared browser was measured by the gate before it, which wrote the browser as a suite of one
+// test: read as every record since, the browser its suite's.
+const suitesOf = ({ browser: apart, ...suites }) => {
+  const [shared] = apart?.tests || []
+  if (!shared || !suites.cargo) return suites
+  const sum = (x, y) => (Number.isFinite(x) && Number.isFinite(y) ? round(x + y, 3) : null)
+  const cpu = sum(suites.cargo.cpu, shared.cpu)
+  const shareOf = (t) => (cpu > 0 ? round(t.cpu / cpu, 3) : null)
+  const tests = (suites.cargo.tests || []).map((t) => ({ ...t, share: shareOf(t) }))
+  const { name, ...cost } = shared
+  return { ...suites, cargo: { ...suites.cargo, cpu, cpu_norm: sum(suites.cargo.cpu_norm, shared.cpu_norm), browser: { ...cost, share: shareOf(shared) }, tests } }
+}
 const speedBuildOf = (r) => {
   const s = [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => x?.suites && typeof x.suites === 'object')
   if (!s) return null
+  const suites = suitesOf(s.suites)
   // Each suite's tests by name, built once: health looks each test up in every build it sets against.
-  const byName = Object.fromEntries(Object.entries(s.suites).map(([suite, x]) => [suite, new Map((x.tests || []).map((t) => [t.name, t]))]))
-  return { story: r.story, at: r.at, machine: s.machine || null, key: machineKey(s.machine), noisy: s.noisy === true, suites: s.suites, byName }
+  const byName = Object.fromEntries(Object.entries(suites).map(([suite, x]) => [suite, new Map((x.tests || []).map((t) => [t.name, t]))]))
+  return { story: r.story, at: r.at, machine: s.machine || null, key: machineKey(s.machine), noisy: s.noisy === true, suites, byName }
 }
 const itemOf = (b, suite, name) => b.byName[suite]?.get(name) || null
 const speedHealthOf = (cfg, measured) => {
@@ -571,6 +586,7 @@ const speedHealthOf = (cfg, measured) => {
   }
   for (const [suite, x] of Object.entries(latest.suites)) {
     run(ofMachine, 'cpu', suite, null, (b) => b.suites[suite]?.cpu_norm, h.least)
+    run(ofMachine, 'browser', suite, null, (b) => b.suites[suite]?.browser?.cpu_norm, h.least)
     run(ofMachine, 'critical', suite, x.critical?.name, (b) => b.suites[suite]?.critical?.cpu_norm, h.least)
     for (const t of x.tests || []) {
       run(ofMachine, 'test', suite, t.name, (b) => itemOf(b, suite, t.name)?.cpu_norm, h.least)
@@ -586,21 +602,25 @@ const speedHealthOf = (cfg, measured) => {
     const xs = ofMachine.filter((b) => b !== latest).map(valueOf).filter(Number.isFinite).slice(-h.last)
     return xs.length ? round(median(xs), 1) : null
   }
+  const shared = latest.suites.cargo?.browser
+  const browser = shared ? { cpu_norm: shared.cpu_norm, median: medianOf((b) => b.suites.cargo?.browser?.cpu_norm) } : null
+  const browserText = (x) => (x.browser ? `, ${BROWSER} ${x.browser.cpu_norm ?? x.browser.cpu} of them${browser.median === null ? '' : ` (median ${browser.median})`}` : '')
   const suiteText = Object.entries(latest.suites)
     .map(([suite, x]) => {
       const m = medianOf((b) => b.suites[suite]?.cpu_norm)
-      return `${suite} ${x.cpu_norm ?? x.cpu} CPU s${m === null ? ', no median of its machine yet' : ` (median ${m})`}, critical path ${x.critical?.name} ${x.critical?.cpu_norm ?? '?'} CPU s`
+      return `${suite} ${x.cpu_norm ?? x.cpu} CPU s${m === null ? ', no median of its machine yet' : ` (median ${m})`}${browserText(x)}, critical path ${x.critical?.name} ${x.critical?.cpu_norm ?? '?'} CPU s`
     })
     .join('; ')
+  const NAMED = { cpu: () => 'suite', browser: () => BROWSER, critical: (f) => `critical path (${f.name})`, test: (f) => f.name }
   const flagText = (f) =>
     f.kind === 'share'
       ? `${f.suite} ${f.name}'s share ${f.value} past ${Math.round(h.threshold * 100)}% of its median ${f.median} over ${f.builds.join(', ')}`
-      : `${f.suite} ${f.kind === 'cpu' ? 'suite' : f.kind === 'critical' ? `critical path (${f.name})` : f.name} ${f.value} CPU s past ${Math.round(h.threshold * 100)}% of its median ${f.median} over ${f.builds.join(', ')}`
+      : `${f.suite} ${NAMED[f.kind](f)} ${f.value} CPU s past ${Math.round(h.threshold * 100)}% of its median ${f.median} over ${f.builds.join(', ')}`
   const where = `test speed of ${latest.story} on ${latest.machine?.id || 'an unrecorded machine'}`
   const line = latest.noisy
     ? `${where}: noisy (a load past its cores): kept, set against nothing, no flag; counts ${countText}`
     : `${where}: ${suiteText}; counts ${countText}; flagged: ${flags.map(flagText).join('; ') || 'none'}`
-  return { latest: latest.story, machine: latest.machine?.id || null, noisy: latest.noisy, flags, counts, threshold: h.threshold, line }
+  return { latest: latest.story, machine: latest.machine?.id || null, noisy: latest.noisy, flags, counts, browser, threshold: h.threshold, line }
 }
 // The costliest tests and files: by local CPU (the median of each over the last quiet builds' divided figures) and,
 // apart, by CI's wall on each runner kind (the median of each over its jobs' runs of that kind); and the tests each
@@ -1633,7 +1653,7 @@ const proposerBrief = (root, cfg) => {
     '',
     "## The test suites' speed",
     '',
-    "Every retro answers for the test suites' speed, a measure every change answers to (David's decision of 2026-12-21). The tally's `speed` gives it: each suite's CPU divided by its run's speed factor, its critical path and its tests' CPU, set only against the same machine's median; a noisy run (a load past its machine's cores) set against nothing; counts and shares across machines; `costliest`, the costliest tests and loop test files by local CPU and by CI's wall on each runner kind; and `added`, the tests each build added with their cost.",
+    "Every retro answers for the test suites' speed, a measure every change answers to (David's decision of 2026-12-21). The tally's `speed` gives it: each suite's CPU divided by its run's speed factor, its critical path, the browser its tests share and its tests' CPU, set only against the same machine's median; a noisy run (a load past its machine's cores) set against nothing; counts and shares across machines; `costliest`, the costliest tests and loop test files by local CPU and by CI's wall on each runner kind; and `added`, the tests each build added with their cost.",
     'Answer it in the block, as `"test_speed"`: either `{"proposal": "<the title of a proposal in this block>"}`, a proposal that makes the suites cheaper with its arithmetic from this measure (the CPU seconds or the wall it saves, on which machine or runner kind), or `{"none": "<reason>"}`, the measure\'s reason none is needed (its figures: no suite, critical path or test grown, and the costliest left as they are and why). A block that answers neither is not recorded.',
     '',
     '## What each proposal carries',

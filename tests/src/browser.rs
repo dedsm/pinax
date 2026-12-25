@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::future::pending;
+use std::io::{BufRead as _, BufReader, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -10,15 +12,24 @@ use playwright_rs::protocol::{
 };
 use playwright_rs::{Error, LaunchOptions, Result};
 use serde_json::{Value, json};
+use tokio::net::UnixStream;
 use tokio::sync::watch;
 use tokio::time::{interval, timeout};
 
 use crate::hearing::Hearing;
-use crate::{Heard, SETUP, SetUp, checkout};
+use crate::{Heard, LINE_WAIT, SETUP, SetUp, checkout};
 
 pub(crate) const WAIT: Duration = Duration::from_secs(20);
 
+// D-058
+const A_MINUTE_BEFORE_IT_STOPS: u64 = 60_000;
+
 const TURN: Duration = Duration::from_millis(50);
+
+// D-058
+const OF_EACH_BROWSER: &str = include_str!("../driver/browser.json");
+
+const ITS_SERVER: &str = "its server ended";
 
 const RULES: [&str; 5] = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -79,6 +90,7 @@ const AUDIT: &str = "async ([tags, exclude]) => {
 pub(crate) struct Browser {
     playwright: Playwright,
     browser: playwright_rs::Browser,
+    of_the_run: Option<UnixStream>,
 }
 
 pub(crate) struct Window {
@@ -92,17 +104,68 @@ impl Browser {
     pub(crate) async fn launch(env: HashMap<String, String>) -> Result<Browser> {
         runs_what_is_pinned();
         let playwright = Playwright::launch().await?;
-        let browser = playwright.chromium().launch_with_options(LaunchOptions::new().env(env)).await?;
-        Ok(Browser { playwright, browser })
+        let of_each: Value = serde_json::from_str(OF_EACH_BROWSER)?;
+        let options = LaunchOptions::new().env(env).args(serde_json::from_value(of_each["args"].clone())?);
+        let browser = playwright.chromium().launch_with_options(options).await?;
+        Ok(Browser { playwright, browser, of_the_run: None })
+    }
+
+    pub(crate) async fn join(asked_on: &Path) -> std::result::Result<Browser, String> {
+        runs_what_is_pinned();
+        let (at, server) =
+            its_address(asked_on).map_err(|why| format!("nothing answers at {}: {why}", asked_on.display()))?;
+        let at = at?;
+        let joined = async {
+            let playwright = Playwright::launch().await?;
+            let browser = playwright.chromium().connect(&at, None).await?;
+            Ok(Browser { playwright, browser, of_the_run: Some(server) })
+        };
+        joined.await.map_err(|why: Error| why.to_string())
     }
 
     pub(crate) async fn end(self) -> Result<()> {
-        self.browser.close().await?;
+        if self.of_the_run.is_none() {
+            self.browser.close().await?;
+        }
         self.playwright.shutdown().await
     }
 
-    pub(crate) async fn window(&self, scheme: &str, viewport: Viewport) -> Result<Window> {
-        let options = BrowserContextOptions::builder().color_scheme(scheme.to_owned()).viewport(viewport).build();
+    // D-058
+    pub(crate) async fn while_it_runs<T>(&self, asked: impl Future<Output = T>) -> std::result::Result<T, String> {
+        tokio::select! {
+            biased;
+            said = asked => Ok(said),
+            why = self.is_gone() => Err(why),
+        }
+    }
+
+    async fn is_gone(&self) -> String {
+        let Some(server) = &self.of_the_run else { return pending().await };
+        let mut told = [0; 4096];
+        let read = loop {
+            let _ = server.readable().await;
+            match server.try_read(&mut told) {
+                Err(why) if why.kind() == ErrorKind::WouldBlock => continue,
+                read => break read.unwrap_or_default(),
+            }
+        };
+        serde_json::from_slice(&told[..read])
+            .ok()
+            .and_then(|said| why_it_is_gone(&said))
+            .unwrap_or(ITS_SERVER.to_owned())
+    }
+
+    pub(crate) async fn still_answers(&self) -> std::result::Result<(), String> {
+        let asked = async { self.browser.new_context().await?.close().await };
+        let said = timeout(WAIT, self.while_it_runs(asked)).await;
+        let Err(why) = said.map_err(|_| "it no longer answers".to_owned())?? else { return Ok(()) };
+        let is_told_why = timeout(WAIT, self.is_gone());
+        Err(if self.of_the_run.is_some() { is_told_why.await.unwrap_or(why.to_string()) } else { why.to_string() })
+    }
+
+    pub(crate) async fn window(&self, scheme: &str, viewport: Viewport, zone: &str) -> Result<Window> {
+        let options = BrowserContextOptions::builder().color_scheme(scheme.to_owned()).viewport(viewport);
+        let options = options.timezone_id(zone.to_owned()).build();
         let context = self.browser.new_context_with_options(options).await?;
         let wait = WAIT.as_secs_f64() * 1000.0;
         context.set_default_timeout(wait).await;
@@ -116,6 +179,15 @@ impl Browser {
 impl Window {
     pub(crate) fn page(&self) -> &Page {
         &self.page
+    }
+
+    pub(crate) async fn end(self) -> Result<()> {
+        self.context.close().await
+    }
+
+    pub(crate) async fn end_the_browser(&self) -> Result<()> {
+        let session = self.context.new_cdp_session(&self.page).await?;
+        session.send("Browser.close", None).await.map(drop)
     }
 
     fn hearing(&self) -> std::sync::MutexGuard<'_, Hearing> {
@@ -257,7 +329,7 @@ impl Window {
 
     pub(crate) async fn time_stands_still(&self, at: &str) -> Result<()> {
         let (clock, at) = (self.context.clock(), self.moment(at).await?);
-        clock.install(ClockInstallOptions::default().time(at)).await?;
+        clock.install(ClockInstallOptions::default().time(at - A_MINUTE_BEFORE_IT_STOPS)).await?;
         clock.pause_at(at).await
     }
 
@@ -327,6 +399,23 @@ impl Window {
         let left_out = if but_a_session { json!([[".xterm"]]) } else { json!([]) };
         self.page.evaluate(AUDIT, json!([RULES, left_out])).await
     }
+}
+
+type Address = std::result::Result<String, String>;
+
+fn its_address(asked_on: &Path) -> std::io::Result<(Address, UnixStream)> {
+    let server = std::os::unix::net::UnixStream::connect(asked_on)?;
+    server.set_read_timeout(Some(LINE_WAIT))?;
+    let mut line = String::new();
+    BufReader::new(&server).read_line(&mut line)?;
+    let said: Value = serde_json::from_str(&line)?;
+    server.set_nonblocking(true)?;
+    let address = said["at"].as_str().map(str::to_owned);
+    Ok((address.ok_or_else(|| why_it_is_gone(&said).unwrap_or_default()), UnixStream::from_std(server)?))
+}
+
+fn why_it_is_gone(said: &Value) -> Option<String> {
+    said["gone"].as_str().map(str::to_owned)
 }
 
 fn runs_what_is_pinned() {

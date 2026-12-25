@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, lines } from './harness-check.mjs'
+import { envOf, lines, plantDriver } from './harness-check.mjs'
 
 // Each logs its call. The sandbox runs what follows its own options, as bwrap does; cargo's build makes the drawing
 // program, which lists a picture and fails when $D/fails is there.
@@ -40,7 +40,8 @@ test('ac127b: scripts/dev draw builds the app and draws its screens from it in t
   const dir = path.join(BASE, 'draw')
   fs.rmSync(dir, { recursive: true, force: true })
   for (const d of ['scripts', 'bin']) fs.mkdirSync(path.join(dir, d), { recursive: true })
-  fs.writeFileSync(path.join(dir, 'scripts/dev'), fs.readFileSync(path.join(CHECKOUT, 'scripts/dev'), 'utf8'), { mode: 0o755 })
+  for (const e of fs.readdirSync(path.join(CHECKOUT, 'scripts'), { withFileTypes: true })) if (e.isFile()) fs.copyFileSync(path.join(CHECKOUT, 'scripts', e.name), path.join(dir, 'scripts', e.name))
+  plantDriver(dir)
   for (const [name, text] of Object.entries(FAKES)) fs.writeFileSync(path.join(dir, 'bin', name), text, { mode: 0o755 })
   for (const d of ['web/src', 'web/node_modules/.bin']) fs.mkdirSync(path.join(dir, d), { recursive: true })
   for (const f of ['index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'node_modules/.installed-lock.json']) fs.writeFileSync(path.join(dir, 'web', f), '{}\n')
@@ -57,6 +58,7 @@ test('ac127b: scripts/dev draw builds the app and draws its screens from it in t
   const drawn = draw('tmp/pictures', 'day')
   assert.equal(drawn.status, 0, drawn.stdout + drawn.stderr)
   assert.equal(drawn.stdout, 'day-busy-light-wide.png\n', 'the list, and nothing beside it')
+  assert.doesNotMatch(drawn.stderr, /No such file/, 'every script it runs is planted')
   assert.ok(drawn.calls.includes('bwrap'), `in the sandbox: ${drawn.calls}`)
   const draws = drawn.calls.filter((c) => c.startsWith('draws '))
   assert.equal(draws.length, 1, drawn.calls.join('\n'))

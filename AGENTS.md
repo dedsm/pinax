@@ -12,7 +12,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `docs/design/epics/` | The epics and their stories (`index.md` says the format); `scripts/dev epic` reads them |
 | `docs/design/decisions/` | Decision records (`_template.md`) |
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
-| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/src/browser.rs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`), one of its own for each test, reached by `playwright-rs` (D-058), which downloads nothing: `scripts/dev` points it at the browser the flake pins (PINAX_BROWSERS) and, through `tests/driver/`, at the driver `web/package-lock.json` pins (`playwright-core`), which is given only the variables it reads, and no home; `tests/src/hearing.rs` holds what the page asked and was answered, `tests/src/request.rs` the requests a test makes with no browser, `tests/pictures/` the states of the web app's screens and the invented stores `scripts/dev draw` draws them over, `tests/src/hc.rs` the hc the sessions run in (the dev shell's, PINAX_SPEC_HC, never the person's) and the agents they start, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
+| `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/src/browser.rs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`), one for the whole run and a private window in it for each test (see "The browser of a run"), reached by `playwright-rs` (D-058), which downloads nothing: `scripts/dev` points it at the browser the flake pins (PINAX_BROWSERS) and, through `tests/driver/`, at the driver `web/package-lock.json` pins (`playwright-core`), which is given only the variables it reads, and no home; `tests/src/hearing.rs` holds what the page asked and was answered, `tests/src/request.rs` the requests a test makes with no browser, `tests/pictures/` the states of the web app's screens and the invented stores `scripts/dev draw` draws them over, `tests/src/hc.rs` the hc the sessions run in (the dev shell's, PINAX_SPEC_HC, never the person's) and the agents they start, `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The epic reader |
 | `web/` | The web app's browser side (D-043): TypeScript and React on Primer, xterm.js for a session's screen, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts` and `web/src/storage.ts` alone reach theirs, and `web/src/generated.ts` is Pinax's own types |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
@@ -20,6 +20,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
+| `scripts/with-browser`, `scripts/run-browser.mjs` | What `scripts/dev` runs the tests beside: the browser they share (see "The browser of a run") |
 | `scripts/doc-examples` | Whether a crate may hold a doc example, which `scripts/dev check` asks before the doctests |
 | `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
@@ -193,6 +194,17 @@ package's script run. Never run a tool of `web/node_modules`, `npm` or `npx` bar
 Run every command directly, never through `bash -c`/`sh -c` and never after `cd … &&`: those ask the person at the
 desk for approval, and the build runs unattended. Put anything longer in a script under `tmp/scratch/` and run it.
 Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
+
+### The browser of a run
+
+A run of `test`, of `draw`, of a share of `check` or of `cargo` has one headless browser, which its tests share: it starts
+inside the sandbox when the first test asks for it, a run that needs none starts none, and it ends with the run, passed,
+failed, interrupted or killed. `s.client()` gives a test a private window in it (cookies, storage, clock, held answers),
+closed when the test ends. A test that uses what a browser has only once, the clipboard, or that ends its browser, asks for
+`s.client_with_a_browser_of_its_own()`; the harness refuses either in the shared one. Look at each scheme and width with one
+client, one `open_as` after the other: each client starts Playwright's driver, about 0.4 CPU s. When the shared browser is
+gone each test it fails says so and why, and none is run again. Its CPU is in the check's tests phase and on a line of its
+own in `tests.tsv` (`browser`), never in a test's: a test whose CPU did not grow may still have made the browser's grow.
 
 ## Checks
 

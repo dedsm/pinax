@@ -2835,7 +2835,7 @@ Expectations, from the trial D-058 records: a simple test falls from 2.3 to abou
 
 - **Size**: M: a declared bundle of two outcomes in the same files, bound by the fixed cost of a build; spare starts are what sharing makes needless.
 - **Risk**: high: tests that ran apart now share a program, and what the loop records of their cost changes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST152
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_session.rs .claude/skills/pinax/test && scripts/dev check`

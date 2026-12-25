@@ -10,6 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
+import { plantDriver } from './harness-check.mjs'
 
 // The environment a planted run sees: none of this run's own test runner's or check's variables.
 const envOf = (dir, extra = {}) => {
@@ -24,7 +25,7 @@ const run = (dir, argv, extra = {}) => {
   return { status: done.status, out, err, all: out + err }
 }
 
-// A stand-in for cargo. `nextest run` runs each planted test ($D/tests, `<binary>::<name>` a line) as nextest does with
+// A stand-in for cargo. `nextest run` runs each planted test ($D/listed, `<binary>::<name>` a line) as nextest does with
 // the wrapper script the checkout's nextest config names for its profile: the wrapper's command line, then the test
 // binary (bin/fake-test) with `--exact <name> --nocapture`, NEXTEST_ATTEMPT_ID naming the test as nextest does
 // (`<run id>:<binary id>$<name>`). Every other command prints what the check reads of cargo and does nothing.
@@ -39,7 +40,7 @@ status=0
 while read -r t; do
   binary=pinax-spec::\${t%%::*} name=\${t#*::}
   NEXTEST_ATTEMPT_ID="run-1:$binary\\$$name" "./$wrapper" bin/fake-test --exact "$name" --nocapture || status=100
-done < "$D/tests"
+done < "$D/listed"
 exit $status
 `
 // A test binary: a test whose name holds `busy` spends about 0.4 s of CPU in a process it starts and waits for (the
@@ -65,13 +66,14 @@ const speedTree = (name, tests, loopFiles) => {
   for (const e of fs.readdirSync(path.join(CHECKOUT, 'scripts'), { withFileTypes: true })) {
     if (e.isFile()) fs.copyFileSync(path.join(CHECKOUT, 'scripts', e.name), path.join(dir, 'scripts', e.name))
   }
+  plantDriver(dir)
   fs.copyFileSync(path.join(CHECKOUT, 'scripts/check.d/loop'), path.join(dir, 'scripts/check.d/loop'))
   fs.mkdirSync(path.join(dir, 'bin'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'bin/cargo'), FAKE_CARGO, { mode: 0o755 })
   fs.writeFileSync(path.join(dir, 'bin/fake-test'), FAKE_TEST, { mode: 0o755 })
   fs.mkdirSync(path.join(dir, 'target/debug'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'target/debug/pinax-schemas'), '#!/usr/bin/env bash\necho {}\n', { mode: 0o755 })
-  fs.writeFileSync(path.join(dir, 'tests'), tests.map((t) => `${t}\n`).join(''))
+  fs.writeFileSync(path.join(dir, 'listed'), tests.map((t) => `${t}\n`).join(''))
   const at = path.join(dir, '.claude/skills/pinax/test')
   fs.mkdirSync(at, { recursive: true })
   for (const [file, text] of Object.entries(loopFiles)) fs.writeFileSync(path.join(at, file), text)

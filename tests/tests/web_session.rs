@@ -60,7 +60,11 @@ fn page(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str) {
 
 #[track_caller]
 fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
-    let mut client = s.client();
+    opened_in(s.client(), web)
+}
+
+#[track_caller]
+fn opened_in(mut client: Client, web: &Serving<'_>) -> Client {
     client.open(web.address());
     client.shows("Nothing is late");
     client
@@ -243,7 +247,7 @@ fn ac128a_a_marked_paste_reaches_the_program_whole_and_cannot_end_itself() {
     let s = store();
     machine(&s, "agent = \"marking-agent\"");
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
+    let mut client = opened_in(s.client_with_a_browser_of_its_own(), &web);
     page(&mut client, &web, "projects/x.md", "Route planner");
     start(&mut client);
     client.shows("marks asked");
@@ -258,7 +262,7 @@ fn ac128a_a_marked_paste_reaches_the_program_whole_and_cannot_end_itself() {
 
     web.interrupt().ok();
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
+    let mut client = opened_in(s.client_with_a_browser_of_its_own(), &web);
     opens(&mut client, SESSIONS, "Route planner");
     client.shows("marks asked");
     client.paste("late\u{1b}[201~r\n");
@@ -301,7 +305,7 @@ fn ac128a_a_program_that_asked_for_no_marks_gets_the_same_text_without_them() {
     let s = store();
     machine(&s, "agent = \"raw-agent\"");
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
+    let mut client = opened_in(s.client_with_a_browser_of_its_own(), &web);
     page(&mut client, &web, "projects/x.md", "Route planner");
     start(&mut client);
     client.shows("half caf");
@@ -323,7 +327,7 @@ fn ac128a_a_program_that_asks_for_marks_no_more_gets_none() {
     let s = store();
     machine(&s, "agent = \"unmarking-agent\"");
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
+    let mut client = opened_in(s.client_with_a_browser_of_its_own(), &web);
     page(&mut client, &web, "projects/x.md", "Route planner");
     start(&mut client);
     client.shows("marks asked");
@@ -1192,9 +1196,9 @@ fn ac141f_a_session_its_menus_and_its_notes_read_in_light_and_dark_wide_and_at_7
     machine(&s, "agent = \"not-there\"");
     let sessions: [&[&str]; 4] =
         [&["Route planner", "Waiting for you"], &["The harbour", "Ended"], &["The harbour", "Working"], &["Claude Code", "Running"]];
+    let mut client = s.client();
     for scheme in ["light", "dark"] {
         let web = s.serve(&[]);
-        let mut client = s.client();
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows("Nothing is late");
         for width in [1440, 760] {
@@ -1230,7 +1234,6 @@ fn ac141f_a_session_its_menus_and_its_notes_read_in_light_and_dark_wide_and_at_7
     let none = stored(Sandbox::new().at(NOW));
     for scheme in ["light", "dark"] {
         let web = none.serve(&[]);
-        let mut client = none.client();
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows("Nothing is late");
         page(&mut client, &web, "projects/x.md", "Agent sessions are off");

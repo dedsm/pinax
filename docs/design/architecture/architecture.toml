@@ -770,7 +770,7 @@ published = [
   { part = "contracts", paths = ["nix/package.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "loopback socket"]
 
 [[context]]
 id = "acceptance"

@@ -2,7 +2,7 @@ use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 
 use pinax_spec::workload::project;
-use pinax_spec::{Client, Heard, Sandbox, Serving};
+use pinax_spec::{Client, Heard, Sandbox, Serving, broken, undecided};
 use serde_json::json;
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -708,6 +708,7 @@ fn ac142e_each_screen_reads_in_light_and_dark_wide_and_at_760_pixels() {
     let (locked, _) = locked_with_a_page();
     let unlocking = unlocked_with_a_page();
     let none = Sandbox::new().at(NOW);
+    let mut client = s.client();
     for scheme in ["light", "dark"] {
         let [web, shut, waits, absent] = [&s, &locked, &unlocking, &none].map(|s| s.serve(&[]));
         let _lock = unlocking.hold_unlock_lock(&unlocking.store());
@@ -719,7 +720,6 @@ fn ac142e_each_screen_reads_in_light_and_dark_wide_and_at_760_pixels() {
             (waits.address(), None, LOCKED),
             (absent.address(), None, ABSENT),
         ] {
-            let mut client = s.client();
             client.open_as(address, scheme, (1440, 900));
             if let Some(then) = then {
                 client.shows(SECRET);
@@ -728,8 +728,9 @@ fn ac142e_each_screen_reads_in_light_and_dark_wide_and_at_760_pixels() {
             client.shows(title);
             for width in [1440, 760] {
                 client.resize(width, 900);
-                assert_eq!(client.undecided(), json!([]), "{title}, in {scheme} at {width}");
-                assert_eq!(client.violations(), json!([]), "{title}, in {scheme} at {width}");
+                let audit = client.audit();
+                assert_eq!(undecided(&audit), json!([]), "{title}, in {scheme} at {width}");
+                assert_eq!(broken(&audit), json!([]), "{title}, in {scheme} at {width}");
                 let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
                 assert_eq!(client.eval(overflow), 0, "{title}, in {scheme} at {width}");
             }
