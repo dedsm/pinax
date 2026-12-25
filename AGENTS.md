@@ -43,6 +43,16 @@ in edge cases that change no outcome a user relies on, or a message worded diffe
 no users yet, so nothing it has landed is owed compatibility or a migration; what a store's history holds is, since
 history cannot be rewritten (the glossary's "What an adopted history holds").
 
+**Who it is for.** A store is one person's, written on one machine. Nearly always one write happens at a time; at most
+two or three sessions have it open and write now and then. What that use meets is built for and tested: another
+session's edit is never lost, no page's text reaches a remote in the clear, a locked store stays shut. What it does
+not meet is not built for: git's own lock is enough between two writes, and a command that finds it taken says so and
+is run again; no retries, probes, recovery steps or tests for many writers, hostile local programs or a stop at every
+instant. The text of a page is edited by hand by people and agents, and that is noticed. The repository is Pinax's to
+handle: commits are to be made with `pinax commit` alone, and git's settings, the encryption and Pinax's own files are
+taken as Pinax left them. When a tool or library in use does the job but for a rare case, that case is asked about,
+with what it costs, and is never by itself a reason to build our own.
+
 Never read or write a real store.
 
 ## Rules
