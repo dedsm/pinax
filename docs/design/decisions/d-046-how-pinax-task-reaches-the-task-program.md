@@ -30,6 +30,10 @@ that its `uses` do not grow.
   real dstask beside the stub.
 - Promises gains the modules `change` (finding, adding, changing, finishing, reopening), `edit` (what the flags of a task
   make of it) and `list` in its surface. Views reads it, as D-045 said.
+- The port finishes a task by a question of its own (`finish`) beside the other changes, which gives back the finishing: a text only the adapter reads, here its commit's id, by which reopening can be held to that one and
+  refuse a later one. It is none when the adapter cannot tell, and the port says apart that somebody else finished the task first, for which the program finds no
+  open task of that number, and that the program failed or ran out of time and the task is finished all the same, which `pinax task` treats as done and the web app does not (D-055).
+  `change` still takes a finishing, for `pinax task done`, which asks only that the task be finished: what the program said on the way is dropped there, in the adapter.
 
 ## Rejected
 

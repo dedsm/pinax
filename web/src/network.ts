@@ -69,6 +69,8 @@ export const theScreenSince = (token: string, address: string, since: Answers['s
 
 export const theChange = (token: string, change: Answers['change']) => write('/api/change', token, change)
 
+export const theTask = (token: string, task: Answers['task']) => write('/api/task', token, task)
+
 export const theUndo = (token: string, undo: Answers['undo']) => write('/api/undo', token, undo)
 
 export const theFound = (token: string, sought: Answers['sought'], signal: AbortSignal) =>

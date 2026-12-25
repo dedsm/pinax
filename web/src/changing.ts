@@ -1,7 +1,8 @@
 import { after } from './clock'
 import type { Answers, Changeable, OpenWork, Wanted } from './generated'
-import { theChange, theUndo } from './network'
-import { isWriting, visitsSeen, written } from './opening'
+import { theChange, theTask, theUndo } from './network'
+import { type Left, focusNear, leftBy } from './settling'
+import { addressNow, isWriting, visitsSeen, written } from './opening'
 
 const ON_ITS_WAY = 300
 
@@ -14,6 +15,8 @@ const UNHEARD = {
 
 export interface Line {
   made: boolean
+  task: string | null
+  title: string | null
   said: string
   undo: string | null
   opened: number
@@ -34,11 +37,13 @@ interface Seen {
   line: Line | null
   saving: boolean
   asked: Asked | null
+  settled: number
 }
 
-let seen: Seen = { line: null, saving: false, asked: null }
+let seen: Seen = { line: null, saving: false, asked: null, settled: 0 }
 let changed = () => {}
 let from: string | null = null
+let left: Left | null = null
 let isLeft = false
 
 function see(next: Partial<Seen>) {
@@ -55,7 +60,9 @@ const pageOf = (place = '') => place.slice(place.indexOf(PLACE_ENDS))
 export function returnToPlace() {
   if (!isLeft) return
   isLeft = false
-  if (document.activeElement !== document.body || from === null) return
+  if (document.activeElement !== document.body) return
+  if (left) return left.address === addressNow() ? focusNear(left) : undefined
+  if (from === null) return
   const page = pageOf(from)
   const places = [...document.querySelectorAll<HTMLElement>('[data-changes]')].filter((at) => at.checkVisibility())
   const near = places.find((at) => pageOf(at.dataset.changes) === page)
@@ -67,36 +74,55 @@ export function isStill(line: Line, { opened, shuts }: Pick<Line, 'opened' | 'sh
   return opened - line.opened < PAGES && shuts === line.shuts
 }
 
-function say(made: boolean, { said, undo }: Pick<Line, 'said' | 'undo'>) {
+const nameOf = (task: string | null, isShown: boolean) => (task !== null && isShown ? `: ${task}` : '')
+
+const titled = (isUnsure: boolean, name: string) =>
+  `${isUnsure ? 'This may not have been done' : 'Nothing was changed'}${name}`
+
+function say({ said, undo, ...how }: Omit<Line, 'opened' | 'shuts'>) {
   const { opened, shuts } = visitsSeen()
   isLeft = true
-  see({ line: { made, said, undo, opened, shuts } })
+  see({ line: { ...how, said, undo, opened, shuts } })
 }
 
-async function make(write: Parameters<typeof written>[0]) {
+async function make(write: Parameters<typeof written>[0], task: string | null) {
   if (isWriting()) return
+  const { shuts } = visitsSeen()
   const soon = after(ON_ITS_WAY, () => see({ saving: true }))
-  const answered = await written(write).catch(() => 'refused' as const)
+  const answered = await written(write, task !== null).catch(() => 'refused' as const)
   soon()
   see({ saving: false })
-  if (answered === 'refused') say(false, UNHEARD)
-  else if (answered !== 'already') {
-    if ('made' in answered) say(true, answered.made)
-    else say(false, answered.stopped)
-  }
+  const isShown = shuts === visitsSeen().shuts
+  const name = nameOf(task, isShown)
+  if (answered === 'refused') say({ made: false, task, title: titled(task !== null, name), ...UNHEARD })
+  else if (answered === 'already' || ('made' in answered && !isShown)) settle()
+  else if ('made' in answered) say({ made: true, task, title: null, ...answered.made })
+  else say({ made: false, task, title: titled(answered.stopped.unsure, name), ...answered.stopped })
+}
+
+function settle() {
+  isLeft = true
+  see({ settled: seen.settled + 1 })
+}
+
+export function finishTask(row: Element | null, id: string, text: string) {
+  if (isWriting()) return
+  left = leftBy(addressNow(), row)
+  void make((token) => theTask(token, { done: id }), text)
 }
 
 export function change(place: string, path: string, wanted: Wanted) {
   from = place
+  left = null
   const asked: Answers['change'] = { path, change: wanted }
-  void make((token) => theChange(token, asked))
+  void make((token) => theChange(token, asked), null)
 }
 
 export function undo() {
   const { line } = seen
   if (!line?.undo || !isStill(line, visitsSeen())) return
-  const { undo } = line
-  void make((token) => theUndo(token, { undo }))
+  const { undo, task } = line
+  void make((token) => theUndo(token, { undo }), task)
 }
 
 export function dismiss() {
@@ -106,6 +132,7 @@ export function dismiss() {
 
 export function askFor(of: Asked['of'], place: string, asked: Open) {
   from = place
+  left = null
   see({ asked: { of, change: asked, shuts: visitsSeen().shuts } })
 }
 

@@ -47,6 +47,7 @@ use pinax_web_server::server::listen;
 use super::change::{change, no_change_half_written};
 use super::day::{Read, read};
 use super::perf::config;
+use super::settle::finish;
 use super::sheet::{self, Named, sheet};
 use super::state::{Ask, activity, briefed, budget};
 use super::{Context, Ran, Stop};
@@ -82,6 +83,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
         change: &|path, chosen| change(cx, path, chosen),
         gone: &no_work,
+        finish: &|uuid| finish(cx, uuid),
         undos: Undos::default(),
         secrets: &SystemSecrets,
         sessions,

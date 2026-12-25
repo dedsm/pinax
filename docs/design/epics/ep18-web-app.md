@@ -590,7 +590,7 @@ A meeting's page has the same buttons when it can be held in the app, in a later
 - **Design**: day-light-wide.png, day-dark-wide.png, day-step-done-light-wide.png, person-light-wide.png, approved 2026-12-24
 - **Size**: S: one gesture over what `pinax task` does, in the two places that show tasks.
 - **Risk**: medium: it changes the person's tasks, outside the store, on a request from a browser, each change one that is undone.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST139, ST143
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/web_person.rs` passes, then `scripts/dev check`

@@ -71,7 +71,7 @@ mod tests {
     use std::cell::Cell;
 
     use super::*;
-    use crate::ports::{Change, ChangeError, NewTask, Reopening};
+    use crate::ports::{Change, ChangeError, Finish, Finishing, NewTask, Reopening};
     use crate::task::Task;
 
     struct Stub {
@@ -106,7 +106,11 @@ mod tests {
             Ok(())
         }
 
-        fn reopen(&self, _: &str, _: u64) -> Result<Reopening, String> {
+        fn finish(&self, _: &str, _: u64) -> Result<Finish, ChangeError> {
+            Ok(Finish::Already)
+        }
+
+        fn reopen(&self, _: &str, _: Option<&Finishing>, _: u64) -> Result<Reopening, String> {
             Ok(Reopening::Reopened)
         }
     }

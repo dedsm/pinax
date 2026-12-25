@@ -227,8 +227,8 @@ async function follow(told: Pages | 'own' | null): Promise<void> {
 
 export const isWriting = () => writing
 
-async function showOwn({ path, at }: { path: string; at: number }) {
-  own.set(path, at)
+async function showOwn(made: { path: string | null; at: number } | null) {
+  if (made && made.path !== null) own.set(made.path, made.at)
   see({ visits: each((visit) => ({ ...visit, stale: true })) })
   void readSide()
   showing = follow('own').catch(() => {})
@@ -236,13 +236,14 @@ async function showOwn({ path, at }: { path: string; at: number }) {
   showing = null
 }
 
-export async function written(write: (token: string) => Promise<Answers['answered'] | 'refused'>) {
+export async function written(write: (token: string) => Promise<Answers['answered'] | 'refused'>, isOfATask: boolean) {
   const token = keptToken()
   if (!token) return 'refused'
   writing = true
   try {
     const answered = await write(token)
     if (typeof answered === 'object' && 'made' in answered) await showOwn(answered.made)
+    else if (isOfATask && answered !== 'refused') await showOwn(null)
     return answered
   } finally {
     writing = false
@@ -334,6 +335,8 @@ export function showLine({ id, lines }: Visit, line: Line) {
 }
 
 export const visitsSeen = () => seen
+
+export const addressNow = () => current()?.address ?? null
 
 export const onVisits = (tell: () => void) => {
   changed = tell

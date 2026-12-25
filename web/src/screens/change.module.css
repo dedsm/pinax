@@ -51,3 +51,8 @@
 .Struck::first-letter {
   text-transform: uppercase;
 }
+
+.Says {
+  display: inline-block;
+  padding-inline-end: var(--base-size-12);
+}

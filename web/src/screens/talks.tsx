@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { HeldRow, MeetingToCome, RegularShown, Side, Talking, TalksShown } from '../generated'
+import type { HeldRow, MeetingToCome, PromiseShown, RegularShown, Side, Talking, TalksShown } from '../generated'
 import { keysOf } from '../keys'
 import { CommentDiscussionIcon, CounterLabel, Heading, Text } from '../ui'
 import { At } from './at'
@@ -8,6 +8,7 @@ import { Lead } from './lead'
 import { Marked } from './mark'
 import { Pieces } from './pieces'
 import { ITEMS, Titled } from './sections'
+import { Settle } from './settle'
 import sheetStyles from './sheet.module.css'
 import styles from './talks.module.css'
 import { To } from './to'
@@ -55,11 +56,32 @@ export function ToCome({ label, at, day, path, of, topics, more, mark }: Meeting
   )
 }
 
+function Promised({ id, said, since, settles, mark }: PromiseShown) {
+  const titled = useId()
+  return (
+    <li className={styles.Promise} data-row={id}>
+      <div className={styles.Promised}>
+        <Marked mark={mark}>
+          <Text as="div" size="medium" id={titled}>
+            {said}
+          </Text>
+          {since && (
+            <div className={styles.Label}>
+              <At {...since} />
+            </div>
+          )}
+        </Marked>
+      </div>
+      {settles && isThere({ mark }) && <Settle settles={settles} text={said} titled={titled} />}
+    </li>
+  )
+}
+
 function Owed({ name, promises }: Side) {
   const id = useId()
   return (
     <div>
-      <Heading as="h3" variant="small" id={id} className={styles.Side}>
+      <Heading as="h3" variant="small" id={id} data-heads={name} className={styles.Side}>
         {name}
       </Heading>
       {!promises.some(isThere) && (
@@ -68,27 +90,15 @@ function Owed({ name, promises }: Side) {
         </Text>
       )}
       {promises.length > 0 && (
-        <ul aria-labelledby={id} className={styles.Rows}>
-          {promises.map(({ id, said, since, mark }) => (
-            <li key={id} className={styles.Promise}>
-              <Marked mark={mark}>
-                <Text as="div" size="medium">
-                  {said}
-                </Text>
-                {since && (
-                  <div className={styles.Label}>
-                    <At {...since} />
-                  </div>
-                )}
-              </Marked>
-            </li>
+        <ul aria-labelledby={id} data-rows={name} className={styles.Rows}>
+          {promises.map((promise) => (
+            <Promised {...promise} key={promise.id} />
           ))}
         </ul>
       )}
     </div>
   )
 }
-
 function Held({ day, path, decisions, topics, mark }: HeldRow) {
   const [decided, talked] = [keysOf(decisions), keysOf(topics)]
   return (

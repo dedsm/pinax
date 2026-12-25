@@ -207,6 +207,8 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   as Pinax's own git does: a caller's repository would otherwise take the commit.
 - A finishing commit holds whatever else was uncommitted, and git takes a status folder it emptied for a renamed one, so
   only the task's own files are restored from before it, never the commit reverted.
+- `done` of a number no open task has is refused as `no open task with ID <n> exists`. The task being finished afterwards, another program finished it; after any other failure
+  the finishing may be this one's.
 
 ### Order that matters
 

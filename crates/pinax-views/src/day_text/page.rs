@@ -20,7 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::VariantArray;
 
-use crate::change::Changeable;
+use crate::change::{Changeable, Settles, settled_as};
 use crate::day::{DayDoc, ItemJson, LimitJson};
 use crate::links::PageRef;
 use crate::words::capital;
@@ -89,7 +89,7 @@ pub struct RowFlag {
 }
 
 /// An item as the day's page says it: its title, what holds of it, one line, and one time. `id` tells it from another,
-/// and `change` is what its menu changes.
+/// `change` is what its menu changes and `settles` the task its button finishes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RowWords {
     pub id: String,
@@ -100,11 +100,12 @@ pub struct RowWords {
     pub line: Option<String>,
     pub at: Option<AtRight>,
     pub change: Option<Changeable>,
+    pub settles: Option<Settles>,
 }
 
 impl RowWords {
     pub fn reads_as(&self, other: &RowWords) -> bool {
-        let read = |row: &RowWords| RowWords { change: None, ..row.clone() };
+        let read = |row: &RowWords| RowWords { change: None, settles: None, ..row.clone() };
         read(self) == read(other)
     }
 }
@@ -467,6 +468,10 @@ impl<'a> Teller<'a, '_> {
             line: self.line(index, held),
             at: self.at(held, reason, soon),
             change: self.change(index, held),
+            settles: held.item.task.as_ref().map(|task| Settles {
+                task: task.uuid.clone(),
+                name: settled_as(held.is_in(Section::Owed), held.is_in(Section::Waiting)).to_owned(),
+            }),
         }
     }
 

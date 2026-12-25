@@ -191,6 +191,43 @@ pub fn day_after_a_step(draw: Draw<'_>) {
     draw(&mut client);
 }
 
+fn with_real_tasks(s: Sandbox) -> Sandbox {
+    let s = s.with_dstask_between();
+    s.keep_tasks();
+    s.keeps_task("Send Pat the notes", &["they-wait", "pat-doe"], "2026-12-02");
+    s.keeps_task("Ask for a room for the talk", &["they-wait", "pat-doe"], "2026-12-07");
+    s.keeps_task("Two names of who could learn the crane", &["i-wait", "pat-doe"], "2026-12-04");
+    s
+}
+
+pub fn settled_day(draw: Draw<'_>) {
+    let s = with_real_tasks(busy());
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.choose("button", "Sent: Send Pat the notes");
+    client.until("document.querySelector('[data-line]')?.textContent.includes('Undo')");
+    draw(&mut client);
+}
+
+pub fn unsettled_day(draw: Draw<'_>) {
+    let s = with_real_tasks(busy());
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    s.before_the_next("done", "echo 'the tasks cannot be written' >&2; exit 1");
+    client.choose("button", "Sent: Send Pat the notes");
+    client.shows("the tasks cannot be written");
+    draw(&mut client);
+}
+
+pub fn settled_person(draw: Draw<'_>) {
+    let s = with_real_tasks(talked());
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, PAT, "Between you");
+    client.choose("button", "Got it: Two names of who could learn the crane");
+    client.until("document.querySelector('[data-line]')?.textContent.includes('Undo')");
+    draw(&mut client);
+}
+
 pub fn first_step_dialog(draw: Draw<'_>) {
     let s = busy();
     let web = s.serve(&[]);

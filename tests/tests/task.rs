@@ -8,8 +8,7 @@ const NOW: &str = "2026-12-09T12:00:00Z";
 const TAGS: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
 fn prepare(s: &Sandbox) {
-    let repo = s.real().join("dstask");
-    s.runner("git").run(&["init", "-q", repo.to_str().expect("UTF-8")]).set_up();
+    s.keep_tasks();
     s.clean_store();
     s.write("pinax.toml", TAGS);
     person(s, "pat-doe", "");

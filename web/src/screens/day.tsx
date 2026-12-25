@@ -29,6 +29,7 @@ import { At } from './at'
 import { RowMenu } from './change'
 import styles from './day.module.css'
 import { Said } from './said'
+import { Settle } from './settle'
 import { KindIcon } from './side'
 import { follow } from './to'
 
@@ -46,11 +47,12 @@ const Title = ({ path, title, size, id }: { path: string | null; title: string; 
   )
 
 function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
-  const { kind, title, path, flags, line, at, change } = row
+  const { kind, title, path, flags, line, at, change, settles, id } = row
   const titled = useId()
   return (
     <li
       className={path === null ? styles.Row : `${styles.Row} ${styles.Opens}`}
+      data-row={id}
       data-marked={mark ? (path ?? title) : undefined}
     >
       <span className={styles.Tile}>
@@ -82,7 +84,11 @@ function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
         )}
       </div>
       {at !== null && <At {...at} />}
-      <RowMenu change={change} titled={titled} />
+      {settles ? (
+        <Settle settles={settles} text={title} titled={titled} tick />
+      ) : (
+        <RowMenu change={change} titled={titled} />
+      )}
     </li>
   )
 }
@@ -101,13 +107,13 @@ function Group({ group, marks, sheet }: { group: GroupWords; marks: Map<string, 
   return (
     <section className={sheet ? styles.Part : styles.List}>
       <div className={sheet ? styles.Band : styles.Head}>
-        <Heading as="h2" variant="small" className={sheet ? styles.Title : undefined}>
+        <Heading as="h2" variant="small" data-heads={name} className={sheet ? styles.Title : undefined}>
           {name}
         </Heading>
         <CounterLabel>{rows.length}</CounterLabel>
       </div>
       <div className={sheet ? undefined : styles.Sheet}>
-        <ul aria-label={name} className={styles.Rows}>
+        <ul aria-label={name} data-rows={name} className={styles.Rows}>
           {seen.map((row) => (
             <Row row={row} mark={marks.get(row.id)} key={row.id} />
           ))}

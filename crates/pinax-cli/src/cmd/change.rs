@@ -163,7 +163,7 @@ pub fn change<'c>(cx: &'c Context<'_>, named: &str, chosen: Chosen) -> Option<Ou
             return None;
         }
         Some(match changed(now, &path, &listed, page, chosen) {
-            Ok((said, made)) => Outcome::Made { said, undo: undo(cx, path, made) },
+            Ok((said, made)) => Outcome::Made { said, undo: Some(undo(cx, path, made)) },
             Err(Halt::Already) => Outcome::Already,
             Err(Halt::Says(said)) => Outcome::Stopped(said),
             Err(Halt::Refused(refusal)) => Outcome::Stopped(refusal.message().to_owned()),

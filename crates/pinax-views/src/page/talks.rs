@@ -11,6 +11,7 @@ use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
+use crate::change::{Settles, settled_as};
 use crate::words::counted;
 use crate::work::others::{how_often, pressing};
 use crate::work::{AtRight, Presses};
@@ -64,6 +65,7 @@ pub struct Promise {
     pub id: String,
     pub said: String,
     pub since: Option<AtRight>,
+    pub settles: Option<Settles>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -183,7 +185,11 @@ pub fn between(node: &(RelPath, Page), day: &Briefing, owes: bool, waits: bool) 
             _ if days <= 0 => AtRight::plain("Today".to_owned()),
             since => AtRight::plain(since),
         });
-        Promise { id: item.id.clone(), said: item.title.clone(), since }
+        let settles = item.task.as_ref().map(|task| Settles {
+            task: task.uuid.clone(),
+            name: settled_as(day.sections.owed.iter().any(|owed| owed.id == item.id), true).to_owned(),
+        });
+        Promise { id: item.id.clone(), said: item.title.clone(), since, settles }
     };
     let side = |name: String, items: &[Item]| {
         let theirs = items.iter().filter(|item| item.people.iter().any(|person| person == slug));

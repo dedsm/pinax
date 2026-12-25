@@ -28,7 +28,7 @@ fn bad(why: impl Into<String>) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)
 }
 
-fn refusal(error: TaskError) -> Refusal {
+pub(super) fn refusal(error: TaskError) -> Refusal {
     let message = error.to_string();
     let (code, remedy) = match &error {
         TaskError::NoTask(_) => (RefusalCode::NotFound, None),

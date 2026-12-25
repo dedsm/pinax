@@ -7,7 +7,7 @@ use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::change::{Answered, ChangeAsked, UndoAsked};
+use crate::change::{Answered, ChangeAsked, TaskAsked, UndoAsked};
 use crate::changes::Changes;
 use crate::page::PageScreen;
 use crate::session::{Listed, Started};
@@ -102,6 +102,7 @@ pub struct Answers<'a> {
     pub evidence: Lines,
     pub followed: Followed,
     pub change: ChangeAsked,
+    pub task: TaskAsked,
     pub undo: UndoAsked,
     pub answered: Answered,
     pub changes: Changes,
@@ -301,6 +302,7 @@ mod tests {
             line: Some(line.to_owned()),
             at: None,
             change: None,
+            settles: None,
         };
         let day = |groups: &[(&str, &str)], lists: &[(&str, &str)]| {
             let under = |rows: &[(&str, &str)]| {
