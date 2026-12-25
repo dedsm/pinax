@@ -1,3 +1,6 @@
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt as _;
+
 use pinax_spec::workload::project;
 use pinax_spec::{Client, Heard, Sandbox, Serving};
 use serde_json::json;
@@ -8,7 +11,15 @@ const SECRET: &str = "Move the archive to Lisbon";
 
 const WAITING: &str = "another command is unlocking the store: waiting for it to finish";
 
-const UNLOCKING: &str = "Another command is unlocking the store. This page opens when it is done.";
+const UNLOCKING: &str = "Another command is unlocking it. This page opens by itself once it is unlocked.";
+
+const LOCKED: &str = "Your store is locked";
+
+const UNLOCK: &str = "Run pinax encrypt --unlock in a terminal.";
+
+const ABSENT: &str = "There is no store here";
+
+const MAKE: &str = "Run pinax init to make one, or pinax clone <url> to bring one here. Then reload this page.";
 
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
@@ -225,12 +236,6 @@ fn ac120h_reloading_keeps_the_page_open_and_a_used_address_says_how_to_get_back_
 }
 
 #[track_caller]
-fn remedy(s: &Sandbox) -> String {
-    let doc = s.pinax(&["links", "--to", "archive-move", "--json"]).ok().json();
-    doc["store"]["remedy"].as_str().expect("a remedy").replace('`', "")
-}
-
-#[track_caller]
 fn closed(client: &mut Client, says: &str, remedy: &str, never: &str) {
     client.shows(says);
     let text = client.text().replace('`', "");
@@ -287,16 +292,14 @@ fn ac120d_a_locked_store_says_so_with_its_remedy_and_the_page_follows_the_unlock
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open(web.address());
-    let unlock = remedy(&s);
-    assert!(unlock.contains("pinax encrypt --unlock"), "{unlock}");
-    closed(&mut client, "locked", &unlock, "pinax init");
+    closed(&mut client, "locked", UNLOCK, "pinax init");
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
     client.reload();
     client.shows(SECRET);
-    assert!(!client.text().contains(&unlock), "{}", client.text());
+    assert!(!client.text().contains("--unlock"), "{}", client.text());
     s.pinax(&["encrypt", "--lock"]).ok();
     client.reload();
-    closed(&mut client, "locked", &unlock, SECRET);
+    closed(&mut client, "locked", UNLOCK, SECRET);
 }
 
 #[test]
@@ -305,10 +308,11 @@ fn ac120d_a_store_cloned_while_it_serves_is_read_as_it_is_on_the_next_load() {
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open(web.address());
-    client.shows("no pinax store");
+    client.shows(ABSENT);
     cloned(&s);
     client.reload();
-    closed(&mut client, "locked", &remedy(&s), "pinax init");
+    closed(&mut client, "locked", UNLOCK, BY_ITSELF);
+    client.shows("Pinax cannot follow your store");
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
     client.reload();
     client.shows(SECRET);
@@ -346,9 +350,7 @@ fn ac120d_no_store_says_so_with_its_remedy() {
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open(web.address());
-    let make = remedy(&s);
-    assert!(make.contains("pinax init"), "{make}");
-    closed(&mut client, "no pinax store", &make, "--unlock");
+    closed(&mut client, ABSENT, MAKE, "--unlock");
     assert!(!client.text().contains("locked"), "{}", client.text());
 }
 
@@ -390,7 +392,7 @@ fn heard_nothing_of_the_store(client: &mut Client) {
 fn waits(client: &mut Client) {
     client.shows(UNLOCKING);
     let text = client.text();
-    assert!(text.contains("Locked store"), "{text}");
+    assert!(text.contains(LOCKED), "{text}");
     for never in ["pinax ", "--unlock", SECRET] {
         assert!(!text.contains(never), "expected no {never:?} in:\n{text}");
     }
@@ -462,7 +464,7 @@ fn ac133b_an_unlock_that_ends_with_the_store_still_locked_leaves_todays_locked_p
     client.eval("globalThis.neverReloaded = true");
     drop(lock);
     client.gone(UNLOCKING);
-    closed(&mut client, "Locked store", &remedy(&s), "This page opens");
+    closed(&mut client, LOCKED, "Run pinax encrypt --repoint in a terminal.", "Another command");
     assert_eq!(client.text(), before, "the locked page as it was, its message and its command");
     assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
 }
@@ -497,7 +499,7 @@ fn ac133c_a_store_half_unlocked_is_never_shown_and_an_unlock_still_asking_for_it
     client.shows("pinax encrypt");
     let lock = s.hold_unlock_lock(&s.store());
     client.reload();
-    closed(&mut client, "Locked store", &remedy(&s), UNLOCKING);
+    closed(&mut client, LOCKED, UNLOCK, UNLOCKING);
     installs(&s, &key);
     s.filter_at(&s.store());
     decrypts(&s, &["projects/archive-move.md"]);
@@ -514,4 +516,223 @@ fn ac133c_a_store_half_unlocked_is_never_shown_and_an_unlock_still_asking_for_it
     heard_nothing_of_the_store(&mut client);
     drop(lock);
     client.shows(SECRET);
+}
+
+#[track_caller]
+fn says_in_one_screen(client: &mut Client, title: &str, says: &str, typed: &[&str]) {
+    client.shows(title);
+    let headings = "[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)";
+    assert_eq!(client.eval(headings), json!([title]));
+    assert!(client.text().contains(says), "expected {says:?} in:\n{}", client.text());
+    let commands = "[...document.querySelectorAll('code')].filter((at) => at.checkVisibility() && /^pinax /.test(at.textContent)).map((at) => at.textContent)";
+    assert_eq!(client.eval(commands), json!(typed), "{title}: a command only when it must be typed");
+}
+
+const BY_ITSELF: &str = "This page opens by itself once it is unlocked.";
+
+#[test]
+fn ac142c_no_such_page_says_where_it_looked_and_leads_to_finding_one() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.goto(&format!("{}/projects/berth%20planner.md", web.origin()));
+    let says = "Nothing in your store is at projects/berth planner.md. It may have been renamed or removed.";
+    says_in_one_screen(&mut client, "There is no page here", says, &[]);
+    let button = "[...document.querySelectorAll('main button')].find((at) => at.textContent === 'Find a page')";
+    client.until(&format!("!!{button}"));
+    client.eval(&format!("{button}.click()"));
+    client.until("document.activeElement.getAttribute('aria-label') === 'Title or name'");
+    client.keys("archive");
+    client.until("document.querySelectorAll('[role=\"option\"]').length === 1");
+    client.press("Enter");
+    client.until("location.pathname === '/projects/archive-move.md'");
+}
+
+#[test]
+fn ac142c_a_locked_store_says_what_to_type_for_what_keeps_it_locked() {
+    let (s, key) = locked_with_a_page();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    says_in_one_screen(&mut client, LOCKED, &format!("{UNLOCK} {BY_ITSELF}"), &["pinax encrypt --unlock"]);
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    client.shows(SECRET);
+    s.git(&["config", "--local", "filter.git-crypt.required", "false"]).ok();
+    client.reload();
+    let repoint = format!("Run pinax encrypt --repoint in a terminal. {BY_ITSELF}");
+    says_in_one_screen(&mut client, LOCKED, &repoint, &["pinax encrypt --repoint"]);
+    std::fs::remove_file(s.store().join(".git/hooks/pre-commit")).expect("a hook removed");
+    client.reload();
+    let hooks_first = format!("Run pinax hooks --install, then pinax encrypt --repoint in a terminal. {BY_ITSELF}");
+    says_in_one_screen(&mut client, LOCKED, &hooks_first, &["pinax hooks --install", "pinax encrypt --repoint"]);
+}
+
+#[test]
+fn ac142c_what_an_unlock_alone_does_not_open_says_what_does() {
+    let (s, _) = locked_with_a_page();
+    std::fs::remove_file(s.store().join(".git/hooks/pre-commit")).expect("a hook removed");
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    let hooks_first = format!("Run pinax hooks --install, then pinax encrypt --unlock in a terminal. {BY_ITSELF}");
+    says_in_one_screen(&mut client, LOCKED, &hooks_first, &["pinax hooks --install", "pinax encrypt --unlock"]);
+
+    let s = unlocked_with_a_page();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    std::fs::write(s.store().join("projects/archive-move.md"), b"\0GITCRYPT\0still so").expect("a page still locked");
+    client.goto(&format!("{}/projects/archive-move.md", web.origin()));
+    let says = format!("{UNLOCK} {BY_ITSELF}");
+    says_in_one_screen(&mut client, "This page is still locked", &says, &["pinax encrypt --unlock"]);
+
+    let (s, _) = locked_with_a_page();
+    let s = s.with_env("PINAX_GIT", "/nonexistent/git");
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    let title = "Pinax cannot tell whether your store is locked";
+    says_in_one_screen(&mut client, title, "Git does not run (/nonexistent/git", &[]);
+    let text = client.text();
+    assert!(text.contains("PINAX_GIT") && !text.contains("opens by itself"), "{text}");
+}
+
+#[test]
+fn ac142c_a_page_asked_of_a_run_that_has_ended_says_so() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    let port = web.port().to_string();
+    web.interrupt().ok();
+    client.shows("This is the page as it was at");
+    client.follow(SECRET);
+    let silent = "It does not answer. Run pinax web again and open the address it prints.";
+    says_in_one_screen(&mut client, "Pinax has stopped", silent, &["pinax web"]);
+    assert!(!client.text().contains("as it was at"), "{}", client.text());
+    let _again = s.serve(&["--port", &port]);
+    client.reload();
+    let ended = "The run that opened it has ended. Stop pinax web, run it again, and open the new address it prints.";
+    says_in_one_screen(&mut client, "This page is from an earlier run", ended, &["pinax web"]);
+}
+
+#[test]
+fn ac142c_a_store_being_unlocked_and_no_store_say_so() {
+    let s = unlocked_with_a_page();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    let _lock = s.hold_unlock_lock(&s.store());
+    client.reload();
+    says_in_one_screen(&mut client, LOCKED, UNLOCKING, &[]);
+
+    let none = Sandbox::new().at(NOW);
+    let web = none.serve(&[]);
+    let mut client = none.client();
+    client.open(web.address());
+    let at = std::fs::canonicalize(none.root()).expect("the sandbox").join("store");
+    let says = format!("Pinax looked for it at {}. {MAKE}", at.display());
+    says_in_one_screen(&mut client, ABSENT, &says, &["pinax init", "pinax clone <url>"]);
+}
+
+const BARS: &str = "[...document.querySelectorAll('header, nav')].filter((at) => at.checkVisibility()).length";
+
+#[test]
+fn ac142c_a_page_that_cannot_be_read_says_why_and_what_puts_it_right() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    let at = s.store().join("projects/archive-move.md");
+    std::fs::write(&at, b"# Move \xff\n").expect("a page that is not text");
+    client.goto(&format!("{}/projects/archive-move.md", web.origin()));
+    let not_text = "projects/archive-move.md is not saved as UTF\u{2011}8 text. Open it in an editor and save it with the \
+                    encoding UTF\u{2011}8. Then reload this page.";
+    says_in_one_screen(&mut client, "This page cannot be read", not_text, &[]);
+    std::fs::write(&at, "words").expect("a page");
+    std::fs::set_permissions(&at, Permissions::from_mode(0o000)).expect("a page nobody may read");
+    client.reload();
+    client.shows("This computer does not let Pinax open projects/archive-move.md (");
+    let refused = "Check the file. Then reload this page.";
+    says_in_one_screen(&mut client, "This page cannot be read", refused, &[]);
+}
+
+#[test]
+fn ac142c_an_address_that_does_not_open_says_why_and_how_to_get_in() {
+    let s = store();
+    let web = s.serve(&[]);
+    opened(&s, &web);
+    let mut client = s.client();
+    client.open(web.address());
+    let used = "Each address opens Pinax once, so nobody else can reuse it. Stop pinax web, run it again, and open the new \
+                address it prints.";
+    says_in_one_screen(&mut client, "This address was already used", used, &["pinax web"]);
+    assert_eq!(client.eval(BARS), 0, "a bar over a screen that serves nothing");
+    client.open(web.origin());
+    let how = "Its key is missing. Stop pinax web, run it again, and open the new address it prints.";
+    says_in_one_screen(&mut client, "This address does not open Pinax", how, &["pinax web"]);
+}
+
+#[test]
+fn ac142d_with_no_token_a_page_there_and_one_there_is_not_give_the_same_screen_and_a_locked_store_names_neither() {
+    let s = store();
+    let web = s.serve(&[]);
+    opened(&s, &web);
+    let key = web.address().rsplit('#').next().expect("the key").to_owned();
+    let mut client = s.client();
+    let mut told = |path: &str| {
+        client.open(&format!("{}/{path}#{key}", web.origin()));
+        client.shows("already used");
+        let text = client.text();
+        assert!(!text.contains("projects/") && !text.contains(SECRET), "{text}");
+        let mut heard: Vec<(u64, String)> = client.traffic().into_iter().map(|h| (h.status, h.body)).collect();
+        heard.sort();
+        (text, heard)
+    };
+    let there = told("projects/archive-move.md");
+    assert!(there == told("projects/none.md"), "a page that is not there is told apart");
+
+    let (s, _) = locked_with_a_page();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows(LOCKED);
+    let mut told = |path: &str| {
+        client.goto(&format!("{}/{path}", web.origin()));
+        closed(&mut client, LOCKED, UNLOCK, "projects/");
+        client.text()
+    };
+    let there = told("projects/archive-move.md");
+    assert_eq!(there, told("projects/none.md"));
+}
+
+#[test]
+fn ac142e_each_screen_reads_in_light_and_dark_wide_and_at_760_pixels() {
+    let s = store();
+    let (locked, _) = locked_with_a_page();
+    let unlocking = unlocked_with_a_page();
+    let none = Sandbox::new().at(NOW);
+    for scheme in ["light", "dark"] {
+        let [web, shut, waits, absent] = [&s, &locked, &unlocking, &none].map(|s| s.serve(&[]));
+        let _lock = unlocking.hold_unlock_lock(&unlocking.store());
+        let long = format!("{}/projects/{}.md", web.origin(), "a-long-name-with-no-end".repeat(8));
+        for (address, then, title) in [
+            (web.address(), Some(long.as_str()), "There is no page here"),
+            (web.address(), None, "This address was already used"),
+            (shut.address(), None, LOCKED),
+            (waits.address(), None, LOCKED),
+            (absent.address(), None, ABSENT),
+        ] {
+            let mut client = s.client();
+            client.open_as(address, scheme, (1440, 900));
+            if let Some(then) = then {
+                client.shows(SECRET);
+                client.goto(then);
+            }
+            client.shows(title);
+            for width in [1440, 760] {
+                client.resize(width, 900);
+                assert_eq!(client.undecided(), json!([]), "{title}, in {scheme} at {width}");
+                assert_eq!(client.violations(), json!([]), "{title}, in {scheme} at {width}");
+                let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+                assert_eq!(client.eval(overflow), 0, "{title}, in {scheme} at {width}");
+            }
+        }
+    }
 }

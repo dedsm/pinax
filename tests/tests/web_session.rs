@@ -448,6 +448,18 @@ fn names(heard: &Heard, address: &str) -> bool {
 }
 
 #[test]
+fn ac142b_once_the_run_ended_the_line_alone_says_what_to_do() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    page(&mut client, &web, "projects/x.md", "Start a session here");
+    web.interrupt().ok();
+    client.shows("Pinax has stopped");
+    let text = client.text();
+    assert!(!text.contains("The sessions are no longer followed") && !text.contains("reload the page"), "{text}");
+}
+
+#[test]
 fn ac123d_only_the_app_s_sessions_of_this_store_are_listed_or_reached() {
     let s = store();
     let near = format!("pinax.store={}2", resolved(&s.store()));

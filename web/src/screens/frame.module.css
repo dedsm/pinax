@@ -65,6 +65,12 @@
   min-height: calc(100vh - var(--base-size-48));
 }
 
+.Whole {
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+}
+
 .Ground {
   background: var(--page-header-bgColor);
 }

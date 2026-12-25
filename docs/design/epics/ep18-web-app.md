@@ -506,7 +506,7 @@ A page that is slow, gone, locked or no longer followed is told apart from an em
 - **Design**: loading-light-wide.png, stopped-light-wide.png, missing-light-wide.png, locked-light-wide.png, address-used-light-wide.png, approved 2026-12-24
 - **Size**: S: the words and look of screens the app has, and one new one, the shape while it waits.
 - **Risk**: medium: a request without the token is answered by some of these screens.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`

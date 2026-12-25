@@ -1064,7 +1064,7 @@ included, is a usage error), else at a free port the system gives, a new one eac
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
 under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax web`
-and run it again. Reloading an open page keeps it open until the run ends.
+and run it again (Screens with no page, below). Reloading an open page keeps it open until the run ends.
 
 The page says the day of `pinax day --json` in words of its own, which the server writes; its groups, order, dates and
 words are the server's, the browser only laying them out. Its heading is the date (`Thursday 24 December`; any other
@@ -1138,7 +1138,7 @@ sent with the sheet.
   `Set aside` (`archived`); when it is open and has a `due`, `<n> days late`, else `Due <date>`; `In focus`; and `Worked
   on today|yesterday|<n> days ago` by the activity clock. Of any other page, `Reference` for a reference and `Changed
   today|yesterday|<n> days ago`; an area's counts the pages under it.
-- A bar of the page's sections, from two on, goes to each and marks the one being read; a
+- A bar of the page's sections, from two on, goes to each and marks the one being read, in view far down the page until the yellow line below stands; a
   name past 60 letters is cut short there, told whole to a pointer and a screen reader, and stands in full over its section.
 - `Next step` and the `next` of a page that has one; `No next step is set` on an open project, initiative or goal that
   has none. Then the `summary`, unless the body's first paragraph opens with the same words.
@@ -1169,18 +1169,18 @@ sent with the sheet.
   evidence, each with `Sits under this page` when its `parent` is this one, else the first sentence of its body that holds
   the link, else its title alone.
 
-`Pinax` goes back to the day, as `Today` of the side bar does. An address that names no
-markdown file of the store is `Nothing here`, the page's request for it answered 404 (the address too, unless it ends in
-`.md` or starts `/lists/`: such an address is answered with the app whatever it names, so nothing tells a request without the token which
-pages there are); one that cannot be read shows that refusal's message. Back returns to a screen as it was left, where it
-was, its marks gone, read again only when the store changed meanwhile.
+`Pinax` goes back to the day, as `Today` of the side bar does. An address that names no markdown file of the store is
+`There is no page here`, the page's request for it answered 404. One that neither ends in `.md` nor starts `/lists/` is
+answered 404 itself, `nothing here` in plain text (any other is answered with the app whatever it names, so nothing
+tells a request without the token which pages there are). Back returns to a screen as it was left, where it was, its
+marks gone, read again only when the store changed meanwhile.
 
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
 `Pinax`, which goes to the day, and `Find a page`. Its entries are `Today` (the day, `/`), then `Goals`, `Projects`, `Areas`, `People`,
 `Meetings` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
 `/lists/other`, the lists), each with how many rows its list holds, `Meetings` with those coming alone, then `Your work`. A markdown file of the store
-under a folder `lists/` keeps its path; any other address that starts `/lists/` is `Nothing here`.
+under a folder `lists/` keeps its path; any other address that starts `/lists/` is `There is no page here`.
 The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list, a meeting's page `Meetings`, held or not, and a review's or an evidence page none. `Your work`
 holds the open (not `done` or `archived`) goals, initiatives and projects, but a review's, each under the nearest open one of them its
 `parent` chain names, a chain that loops cut at its first path; goals with none stand at the top, by horizon, and the
@@ -1220,7 +1220,8 @@ six pages whose own activity date is the latest, finished ones too, but no revie
 title, then the title of the page above it, else its summary; a review's and an evidence page's `About <person>`, or
 `About you`, whatever `contexts.meetings` says. The arrow keys choose, Enter opens, Escape closes. What is typed goes to
 Pinax's server alone, in a request's body, and is kept by neither side (D-049). Of a store that cannot be read it says
-`Nothing is found: the store cannot be read now.`
+`Nothing is found: the store cannot be read now.`, and once the run ended the title of the screen that says so
+(`Pinax has stopped.`, `This page is from an earlier run.`).
 
 **Sessions.** A page has `Start a session here`, in a bar above it. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,
@@ -1252,7 +1253,7 @@ terminal`, or `hc refused (<its reason>)`; everything else works. A session that
 cannot be started (<hc's reason>) — put it on PATH, or name another program as web.agent in local.toml`; and `No session
 was started: <problem>` when a configuration file cannot be read, or local.toml holds a problem anywhere but inside the
 table of another store, never the default program in the place of the one named; and `No session was started: `pinax
-web` does not answer, or the page is gone.` When the list can no longer be followed, `The sessions are no longer
+web` does not answer, or the page is gone.` When the list alone can no longer be followed, `The sessions are no longer
 followed: reload the page.`, and when a live session's screen cannot, `This screen is no longer followed: open the
 session again.` Opening the app asks hc for its list, which starts hc's server when none runs.
 
@@ -1273,18 +1274,49 @@ is left. What is out of view moves nothing in view. For it, and for a changed pa
 the foot of the window says `<path> changed.`, by the page's path (a task's title on the day), with `Show it`, which
 goes to the mark or opens the page; a page gone is `<path> was removed.`. A change of the open page that alters nothing
 shown says nothing, nor does one of a file that is no page. A store locked, or gone, replaces every screen, those Back
-returns to included, with the page that says so, and an unlock shows the open one again. When the run ends, or the
-system cannot watch the store, an open screen says `This screen does not follow the store: pinax web has ended, or
-cannot watch it.`; for the second, standard error says too `pinax: the store cannot be watched (<why>): a change shows
-when the page is loaded again`. What a link in the store leads to is not watched, and a store made after the run began
-is followed from the next run.
+returns to included, with the page that says so, and an unlock shows the open one again. When the run ends, a
+yellow line stays in view over the screen, which stays as it was: `Pinax has stopped`, `This is the page as it was at
+<hh:mm>. It no longer updates, and nothing you change here is kept. Run pinax web again and open the address it prints.`
+When the system cannot watch the store, or the store was made after the run began, the line is `Pinax cannot follow your
+store`, `This is the page as it was at <hh:mm>. It changes only when you reload it. Stop pinax web, run it again, and
+open the new address it prints.`; for the first, standard error says too `pinax: the store cannot be watched (<why>): a
+change shows when the page is loaded again`. The time is the browser's clock's: when the run was last heard of, or, for
+a screen that changed since it was read, one read later and a store never followed, when it was read. A store not
+followed gets the first line once the run ends. A load that follows the store again has no line.
+What a link in the store leads to is not watched.
 
 Each load reads the store again, as `pinax day` does at that moment. While an unlock a command would wait for is under
-way (Encryption state), the screen is the locked store's, `Locked store`, and says `Another command is unlocking the
-store. This page opens when it is done.`, with no command; the app itself is served meanwhile. It waits as a command
-does, the note on standard error, and is read again, with no reload, when the unlock ends; past the bound it shows that
-refusal's message as a locked store.
-A locked store and no store are a page that says which, with the message and the remedy the command line gives.
+way (Encryption state), the screen is the locked store's, and says `Another command is unlocking it. This page opens by
+itself once it is unlocked.`, with no command; the app itself is served meanwhile. It waits as a command
+does, the note on standard error, and is read again, with no reload, when the unlock ends; past the bound the
+locked store's screen says `Another command has not finished unlocking it. Let it finish. Then reload this page.`
+
+**Screens with no page.** A screen not there within 300 ms shows its shape, grey boxes where its title, rows and text
+will be, until it is. One that cannot show its page is a title, what is so and what to do, a command only when it must
+be typed:
+
+- `There is no page here`: `Nothing in your store is at <path>. It may have been renamed or removed.`, and the button
+  `Find a page`.
+- `Your store is locked`: `Run <command> in a terminal. This page opens by itself once it is unlocked.`, the command
+  the remedy's (`pinax encrypt --unlock` or `--repoint`), after `pinax hooks --install, then ` when the hooks come first.
+  A page still ciphertext in an unlocked store says the same as `This page is still locked`.
+- `Pinax cannot tell whether your store is locked`: `<why>. To put it right: <remedy>. Then reload this page.`, when git
+  does not run or cannot say where the repository is.
+- `There is no store here`: `Pinax looked for it at <store>. Run pinax init to make one, or pinax clone <url> to bring one
+  here. Then reload this page.`
+- `This page cannot be read`: `<path> is not saved as UTF‑8 text. Open it in an editor and save it with
+  the encoding UTF‑8. Then reload this page.`, or `This computer does not let Pinax open <path> (<why>). Check the file. Then reload
+  this page.`
+- An address or a tab that does not open the app, each ending `Stop pinax web, run it again, and open the new address
+  it prints.`: `This address was already used`, `Each address opens Pinax once, so nobody else can reuse it.`; `This
+  address does not open Pinax`, `Its key is missing.`; `This page is from an earlier run`, `The run that opened it has
+  ended.` These have no top bar when nothing of the store was served.
+- `Pinax has stopped`, for a page asked for once the run ended: `It does not answer. Run pinax web again and open the
+  address it prints.`
+
+`This page opens by itself` is left out when the store is not followed, but where another command unlocks it, and
+`Then reload this page` once the run ended. The yellow line stands over none of the last two kinds, nor, until the
+run ends, over `There is no store here` or a store another command unlocks.
 
 Each of these is exit 1: `pinax: port <n> is taken: give another with --port, or none for a free one` (PortTaken);
 `pinax: port <n> cannot be served at (<why>)`; `pinax: no port can be served at (<why>)`; `pinax: the system gives no

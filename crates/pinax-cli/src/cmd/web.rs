@@ -8,6 +8,7 @@ use pinax_config::registry::label;
 use pinax_config::resolved::Resolved;
 use pinax_config::validate::STORE_FILE;
 use pinax_encryption::refusal::{CommandClass, refusal};
+use pinax_encryption::state::UNLOCK_COMMAND;
 use pinax_fs::store::{has_store, store_key};
 use pinax_fs::watch::DiskChanges;
 use pinax_kernel::relpath::RelPath;
@@ -26,7 +27,7 @@ use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, FoundWords};
-use pinax_views::head::no_store;
+use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
 use pinax_views::page::{fields, is_plain};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::changes::{News, Reading};
@@ -43,7 +44,7 @@ use pinax_web_server::server::listen;
 use super::day::{Read, read};
 use super::sheet::{Named, sheet};
 use super::state::{Ask, activity, briefed, budget};
-use super::{Context, Ran, Stop, unreadable};
+use super::{Context, Ran, Stop};
 use crate::args::WebArgs;
 use crate::root::{PAGE_VAR, STORE_VAR};
 
@@ -57,8 +58,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     writeln!(out, "{}", door.address())?;
     out.flush()?;
     let mut changes = DiskChanges::new(cx.store);
-    let followed = if has_store(cx.store) { changes.follow(listening.told_of_changes()) } else { Ok(()) };
-    if let Err(why) = &followed {
+    let followed = has_store(cx.store).then(|| changes.follow(listening.told_of_changes()));
+    if let Some(Err(why)) = &followed {
         eprintln!("pinax: the store cannot be watched ({why}): a change shows when the page is loaded again");
     }
     let sessions = StoreSessions { store: store_text(cx), sessions: cx.sessions.clone() };
@@ -72,7 +73,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         list: &|name| list(cx, name),
         find: &|words| find(cx, words),
         read: &|| reading(cx),
-        news: followed.is_ok().then(|| News::from(reading(cx))),
+        news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
         sessions,
         agent: &|page| agent(cx, page),
     };
@@ -144,7 +145,7 @@ fn unlocking(cx: &Context<'_>) -> Option<UnlockEnds> {
     let another =
         Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx }.unlock().in_progress()?;
     another.say(&mut std::io::stderr());
-    Some(Box::new(move || another.wait().err().map(|refused| Screen::locked(&refused))))
+    Some(Box::new(move || another.wait().err().map(|_| Screen::still_unlocking())))
 }
 
 fn read_unless_unlocking<T>(cx: &Context<'_>, shut: impl Fn(Screen) -> T, read: impl FnOnce(&Context<'_>) -> T) -> T {
@@ -163,24 +164,29 @@ fn day(cx: &Context<'_>) -> Screen {
         |shut| shut,
         |cx| {
             let read = read(cx, false);
-            let locked = read.locked;
             if read.doc.store.is_none() {
-                return Screen::Absent(no_store(&store_key(cx.store)));
+                return Screen::absent(&store_text(cx), MAKES_A_STORE, BRINGS_A_STORE);
             }
-            match refusal(CommandClass::PageReader, &cx.crypt_state()) {
-                Some(refused) => Screen::locked(&refused),
-                None if locked => day(cx),
+            match locked(cx) {
+                Some(shut) => shut,
+                None if read.locked => day(cx),
                 None => Screen::day(words(&read)),
             }
         },
     )
 }
 
+fn locked(cx: &Context<'_>) -> Option<Screen> {
+    let state = cx.crypt_state();
+    refusal(CommandClass::PageReader, &state)?;
+    let remedy = state.remedy()?;
+    let typed = remedy.typed();
+    let told = !typed.is_empty();
+    Some(if told { Screen::locked(&typed) } else { Screen::untold(&state.detail(), &remedy.to_string()) })
+}
+
 fn shut_store(cx: &Context<'_>) -> Option<Screen> {
-    if !has_store(cx.store) {
-        return Some(Screen::Absent(no_store(&store_key(cx.store))));
-    }
-    refusal(CommandClass::PageReader, &cx.crypt_state()).map(|refused| Screen::locked(&refused))
+    if has_store(cx.store) { locked(cx) } else { Some(Screen::absent(&store_text(cx), MAKES_A_STORE, BRINGS_A_STORE)) }
 }
 
 fn side(cx: &Context<'_>) -> SideWords {
@@ -247,8 +253,9 @@ fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
                 shown(cx, path, &text, &listed).map_or_else(|| page(cx, named), |shown| Some(Screen::page(shown)))
             }
             Err(ReadError::Missing) => None,
-            Err(ReadError::Locked) => Some(Screen::locked(&unreadable(path, ReadError::Locked))),
-            Err(why) => Some(Screen::Unreadable(unreadable(path, why).message().to_owned())),
+            Err(ReadError::Locked) => Some(Screen::page_locked(&[UNLOCK_COMMAND])),
+            Err(ReadError::NotText) => Some(Screen::not_text(path.as_str())),
+            Err(why) => Some(Screen::unreadable(path.as_str(), &why.to_string())),
         }
     })
 }

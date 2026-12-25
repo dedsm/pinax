@@ -1,0 +1,13 @@
+.Ground {
+  padding: var(--base-size-24);
+}
+
+.Sheet {
+  max-width: calc(var(--base-size-128) * 6);
+  margin: var(--base-size-64) auto 0;
+  background: var(--card-bgColor);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-large);
+  box-shadow: var(--shadow-resting-small);
+  overflow-wrap: anywhere;
+}

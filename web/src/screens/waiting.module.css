@@ -1,0 +1,66 @@
+.Title {
+  max-width: 100%;
+  height: var(--base-size-32);
+  margin: var(--base-size-8) 0;
+}
+
+.Named {
+  display: flex;
+  gap: var(--base-size-8);
+  margin: var(--base-size-4) 0 var(--base-size-8);
+}
+
+.Kind {
+  flex: none;
+  width: var(--base-size-48);
+  height: var(--base-size-48);
+}
+
+.Text {
+  padding: var(--base-size-24);
+}
+
+.Group {
+  margin-bottom: var(--base-size-16);
+}
+
+.Sheet {
+  background: var(--card-bgColor);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-large);
+  box-shadow: var(--shadow-resting-small);
+}
+
+.Row {
+  display: flex;
+  gap: var(--base-size-12);
+  padding: var(--base-size-16);
+}
+
+.Row + .Row {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Tile {
+  width: var(--base-size-32);
+  height: var(--base-size-32);
+}
+
+.Said,
+.Lines {
+  display: grid;
+  gap: var(--base-size-12);
+}
+
+.Said {
+  flex: 1;
+}
+
+.Lines + .Lines {
+  margin-top: var(--base-size-32);
+}
+
+.Narrow {
+  max-width: calc(var(--base-size-128) * 3);
+  margin-bottom: var(--base-size-24);
+}

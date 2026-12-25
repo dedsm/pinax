@@ -186,8 +186,8 @@ export type Presses = "late" | "soon" | "nothing";
  */
 export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "other";
 /**
- * What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or what cannot be read, the store or the page, as the
- * command line says it, the remedy included; or that another command is unlocking the store.
+ * What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or why it cannot be
+ * shown: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
  * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
 export type Screen =
@@ -201,16 +201,16 @@ export type Screen =
       list: ListWords;
     }
   | {
-      locked: string;
+      locked: Closed;
     }
   | {
-      unlocking: string;
+      unlocking: Closed;
     }
   | {
-      absent: string;
+      absent: Closed;
     }
   | {
-      unreadable: string;
+      unreadable: Closed;
     };
 /**
  * What a row is of, which its icon says.
@@ -227,6 +227,10 @@ export type DayKind =
   | "page"
   | "task"
   | "milestone";
+/**
+ * What a sentence takes for granted: that the run goes on, or that it follows the store too.
+ */
+export type Needs = "run" | "following";
 /**
  * What `/api/sessions` says, again at each change: the store's sessions, or what is missing for one.
  */
@@ -272,10 +276,12 @@ export interface Answers {
 }
 /**
  * What changed in the store since the browser last heard, by name alone: every page that did, `at` the time to ask
- * from next.
+ * from next, and whether the store is followed: when it is not, nothing is ever told, and an answer says only that the
+ * run goes on.
  */
 export interface Changes {
   at: number;
+  followed: boolean;
   pages: PageChanged[];
 }
 /**
@@ -568,6 +574,16 @@ export interface ListWords {
 export interface ListGroup {
   name: string;
   rows: ListRow[];
+}
+/**
+ * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
+ * holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
+ */
+export interface Closed {
+  needs: Needs;
+  says: string;
+  then: string;
+  title: string;
 }
 /**
  * The pages found, at most twenty: what stands over them, and what is said under them, that there are more, that

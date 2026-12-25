@@ -10,17 +10,26 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 7] = [
+const SCREENS: [(&str, &[State]); 8] = [
     (
         "closed",
         &[
             ("absent", stores::absent),
             ("missing", stores::missing),
             ("locked", stores::locked),
+            ("unlocking", stores::unlocking),
             ("unreadable", stores::unreadable),
         ],
     ),
-    ("day", &[("busy", stores::busy_day), ("quiet", stores::quiet_day), ("changed", stores::changed_day)]),
+    (
+        "day",
+        &[
+            ("busy", stores::busy_day),
+            ("quiet", stores::quiet_day),
+            ("changed", stores::changed_day),
+            ("stopped", stores::stopped_day),
+        ],
+    ),
     ("find", &[("lately", stores::find_lately), ("found", stores::find_found), ("none", stores::find_none)]),
     (
         "list",
@@ -47,6 +56,7 @@ const SCREENS: [(&str, &[State]); 7] = [
     ),
     ("shut", &[("used", stores::used_address), ("no-key", stores::no_key)]),
     ("terminal", &[("session", stores::session)]),
+    ("waiting", &[("day", stores::waiting_day), ("list", stores::waiting_list), ("page", stores::waiting_page)]),
 ];
 
 const SHAPES: [(&str, u32, u32); 2] = [("wide", 1440, 900), ("narrow", 760, 900)];

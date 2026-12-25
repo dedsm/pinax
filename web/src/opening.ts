@@ -1,4 +1,5 @@
 import { listAt, pathAt } from './address'
+import { timeOfDay } from './clock'
 import type { Answers } from './generated'
 import { exchange, theChanges, theChangesSince, theScreen, theScreenSince, theUnlock } from './network'
 import { type Kept, type Line, inView, linesOf } from './place'
@@ -19,6 +20,7 @@ export interface Visit {
   address: string
   opened: Promise<Opened>
   now: Opened | null
+  asOf: string
   marked: Answers['followed']['marked']
   was: Opened | null
   stale: boolean
@@ -64,13 +66,15 @@ async function read(address: string): Promise<Opened> {
 
 const silent = () => shut('silent')
 
+export type Lost = 'ended' | 'unwatched'
+
 interface Seen {
   visits: ReadonlyMap<number, Visit>
   at: number
-  following: boolean
+  lost: Lost | null
 }
 
-let seen: Seen = { visits: new Map(), at: 0, following: true }
+let seen: Seen = { visits: new Map(), at: 0, lost: null }
 let made = 0
 let changed = () => {}
 
@@ -79,6 +83,7 @@ const visit = (address: string, opened: Promise<Opened>, top = 0): Visit => ({
   address,
   opened,
   now: null,
+  asOf: '',
   marked: null,
   was: null,
   stale: false,
@@ -96,6 +101,13 @@ function see(next: Partial<Seen>) {
 
 const each = (next: (visit: Visit) => Visit) => new Map([...seen.visits].map(([at, visit]) => [at, next(visit)]))
 
+function lose(why: Lost) {
+  if (seen.lost === why) return
+  const asOf = timeOfDay()
+  const isUpToDate = why === 'ended' && !seen.lost
+  see({ lost: why, visits: each((visit) => (isUpToDate && !visit.stale ? { ...visit, asOf } : visit)) })
+}
+
 const revise = (id: number, next: Partial<Visit>) =>
   see({ visits: each((visit) => (visit.id === id ? { ...visit, ...next } : visit)) })
 
@@ -105,7 +117,7 @@ function show(at: number, next: () => Visit) {
   const back = seen.visits.get(at)
   if (back) {
     see({ at })
-    if (back.stale) void follow(null)
+    if (back.stale && seen.lost !== 'ended') void follow(null)
     else revise(back.id, { was: back.now })
     return
   }
@@ -114,9 +126,9 @@ function show(at: number, next: () => Visit) {
   void shown.opened.then((now) => {
     const isWaiting = [...seen.visits.values()].some(({ id, now }) => id === shown.id && now === null)
     if (!isWaiting) return
-    revise(shown.id, { now, was: now, stale: isUnlocking(now) })
+    revise(shown.id, { now, asOf: timeOfDay(), was: now, stale: isUnlocking(now) })
     if (isShutStore(now)) emptySide()
-    else if (!seen.following) void readSide()
+    else if (seen.lost) void readSide()
     if (isUnlocking(now)) void followTheUnlock()
   })
 }
@@ -162,11 +174,20 @@ async function follow(told: Pages | null): Promise<void> {
   const mine = ++asks
   const was = told && seen.visits.get(seen.at)?.id === open.id ? (current()?.was ?? null) : null
   const said = await (isRead(was) ? theScreenSince(token, open.address, was) : theScreen(token, open.address))
-  if (said === 'refused') return see({ following: false })
+  if (said === 'refused') return lose('ended')
   const { now, marked } = typeof said === 'object' && 'now' in said ? said : { now: said, marked: null }
   if (isShutStore(now)) {
     emptySide()
-    const nothing = { now, was: null, marked: null, told: null, kept: null, lines: [], stale: true }
+    const nothing = {
+      now,
+      asOf: timeOfDay(),
+      was: null,
+      marked: null,
+      told: null,
+      kept: null,
+      lines: [],
+      stale: true,
+    }
     see({ visits: each((visit) => ({ ...visit, ...nothing })) })
     if (isUnlocking(now)) void followTheUnlock()
     return mine !== asks && told ? follow(told) : undefined
@@ -176,6 +197,7 @@ async function follow(told: Pages | null): Promise<void> {
   const left = pathsShown(current()?.now ?? null).filter((path) => !pathsShown(now).includes(path))
   revise(open.id, {
     now,
+    asOf: timeOfDay(),
     marked,
     was: isRead(was) ? was : now,
     stale: false,
@@ -192,10 +214,13 @@ async function followTheUnlock() {
   isFollowingAnUnlock = true
   const ended = await theUnlock(token).catch(() => 'refused' as const)
   isFollowingAnUnlock = false
-  if (typeof ended === 'string') return see({ following: false })
+  if (typeof ended === 'string') return lose('ended')
   void readSide()
-  if (ended) return see({ visits: each((visit) => (isUnlocking(visit.now) ? { ...visit, now: ended } : visit)) })
-  if (isUnlocking(current()?.now ?? null)) await follow(null).catch(() => see({ following: false }))
+  if (ended)
+    return see({
+      visits: each((visit) => (isUnlocking(visit.now) ? { ...visit, now: ended, asOf: timeOfDay() } : visit)),
+    })
+  if (isUnlocking(current()?.now ?? null)) await follow(null).catch(() => lose('ended'))
 }
 
 const TRIES = 3
@@ -219,7 +244,7 @@ async function followFrom(from: number) {
       failed += 1
     }
   }
-  see({ following: false })
+  lose('ended')
 }
 
 async function entered(): Promise<Opened> {
@@ -231,8 +256,9 @@ async function entered(): Promise<Opened> {
   if (told === 'refused') return shut('ended')
   followSessions()
   void readSide()
-  if (told === 'missing') see({ following: false })
-  else void followFrom(told.at)
+  if (told === 'missing') return 'missing'
+  if (!told.followed) lose('unwatched')
+  void followFrom(told.at)
   return read(location.pathname)
 }
 

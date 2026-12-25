@@ -1,11 +1,61 @@
-import { Heading, PageLayout } from '../ui'
-import { Said } from './said'
+import { type ReactNode, use } from 'react'
+import { pathAt } from '../address'
+import type { Closed } from '../generated'
+import type { Lost } from '../opening'
+import { AlertIcon, Blankslate, DatabaseIcon, LockIcon, TelescopeIcon } from '../ui'
+import styles from './closed.module.css'
+import { Finding } from './finding'
+import { Words, code } from './said'
 
-export const ClosedScreen = ({ title, says }: { title: string; says: string }) => (
-  <PageLayout containerWidth="large">
-    <PageLayout.Content>
-      <Heading as="h1">{title}</Heading>
-      <Said text={says} />
-    </PageLayout.Content>
-  </PageLayout>
+export type Why = 'locked' | 'absent' | 'unreadable'
+
+const ICONS: Record<Why, ReactNode> = {
+  locked: <LockIcon size={24} />,
+  absent: <DatabaseIcon size={24} />,
+  unreadable: <AlertIcon size={24} />,
+}
+
+interface NoPageProps {
+  icon: ReactNode
+  title: string
+  says: string
+  children?: ReactNode
+}
+
+export const NoPage = ({ icon, title, says, children }: NoPageProps) => (
+  <main className={styles.Ground}>
+    <div className={styles.Sheet}>
+      <Blankslate spacious>
+        <Blankslate.Visual>{icon}</Blankslate.Visual>
+        <Blankslate.Heading as="h1">{title}</Blankslate.Heading>
+        <Blankslate.Description>
+          <Words text={says} />
+        </Blankslate.Description>
+        {children}
+      </Blankslate>
+    </div>
+  </main>
 )
+
+const holds = (needs: Closed['needs'], lost: Lost | null) => (needs === 'run' ? lost !== 'ended' : lost === null)
+
+export const ClosedScreen = ({ why, closed, lost }: { why: Why; closed: Closed; lost: Lost | null }) => (
+  <NoPage
+    icon={ICONS[why]}
+    title={closed.title}
+    says={holds(closed.needs, lost) ? `${closed.says} ${closed.then}` : closed.says}
+  />
+)
+
+export function MissingScreen({ address }: { address: string }) {
+  const find = use(Finding)
+  return (
+    <NoPage
+      icon={<TelescopeIcon size={24} />}
+      title="There is no page here"
+      says={`Nothing in your store is at ${code(pathAt(address))}. It may have been renamed or removed.`}
+    >
+      {find && <Blankslate.DefaultAction onClick={find}>Find a page</Blankslate.DefaultAction>}
+    </NoPage>
+  )
+}

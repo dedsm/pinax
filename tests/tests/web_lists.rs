@@ -168,7 +168,7 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
     at(&mut client, &web, "projects/route.md", "Route planner");
     let current: Value = client.eval(&format!("({TREE}).filter((row) => row[3]).map((row) => row[1])"));
     assert_eq!(current, json!(["Route planner"]));
-    at(&mut client, &web, "projects/none.md", "othing here");
+    at(&mut client, &web, "projects/none.md", "here is no page here");
     assert_eq!(entries(&mut client).as_array().map(Vec::len), Some(7));
 }
 
@@ -389,7 +389,7 @@ fn ac134e_each_list_has_an_address_that_opens_it_reloads_and_goes_back_to_as_it_
     client.back();
     client.until("location.pathname === '/lists/projects'");
     assert_eq!(client.items("Active").len(), 12);
-    at(&mut client, &web, "lists/nothing", "othing here");
+    at(&mut client, &web, "lists/nothing", "here is no page here");
 }
 
 #[test]
@@ -451,9 +451,9 @@ fn ac134f_a_locked_store_shows_neither_titles_nor_counts() {
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open_as(web.address(), "light", (1440, 900));
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     entries_are(&mut client, uncounted("Today"));
-    at(&mut client, &web, "lists/projects", "Locked store");
+    at(&mut client, &web, "lists/projects", "Your store is locked");
     assert!(!client.text().contains("Secret"), "{}", client.text());
     assert_eq!(client.eval(TREE), json!([]));
     assert!(!client.traffic().iter().any(|heard| heard.body.contains("Secret") || heard.body.contains("GITCRYPT")));
@@ -468,7 +468,7 @@ fn ac134f_a_store_locked_while_a_list_is_open_takes_the_counts_and_the_titles_aw
     let mut client = opened(&s, &web);
     at(&mut client, &web, "lists/projects", "Secret project");
     s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     client.gone("Secret project");
     entries_are(&mut client, uncounted("Projects"));
     assert_eq!(client.eval(TREE), json!([]));
@@ -715,7 +715,7 @@ fn ac134e_a_page_in_a_folder_named_lists_keeps_its_address_and_a_stray_percent_n
     client.open(web.address());
     client.shows("Nothing is late");
     at(&mut client, &web, "lists/books.md", "To read in winter.");
-    at(&mut client, &web, "raw/100%.md", "othing here");
+    at(&mut client, &web, "raw/100%.md", "here is no page here");
 }
 
 #[track_caller]

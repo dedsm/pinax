@@ -1,5 +1,6 @@
-import { Suspense, use, useId, useSyncExternalStore } from 'react'
-import type { Visit } from '../opening'
+import { useId, useSyncExternalStore } from 'react'
+import { listAt } from '../address'
+import { DAY, type Visit } from '../opening'
 import { type Sessions, type Shown, hideSession, onSessions, openSession, sessionsSeen, startFrom } from '../sessions'
 import { Button, Heading, Stack, Text } from '../ui'
 import { Said } from './said'
@@ -9,12 +10,26 @@ import { TerminalScreen } from './terminal'
 const LOST = 'The sessions are no longer followed: reload the page.'
 const OVER = 'This screen is no longer followed: open the session again.'
 
-function Here({ visit, held, missing }: Sessions & { visit: Visit }) {
-  const opened = visit.now ?? use(visit.opened)
-  if (typeof opened === 'string' || !('page' in opened)) return null
+function isOfAPage({ now, address }: Visit) {
+  if (now === null) return address !== DAY && listAt(address) === null
+  return typeof now === 'object' && 'page' in now
+}
+
+function Start({ visit, held, missing }: Sessions & { visit: Visit }) {
   if (missing !== null) return <Said text={missing} />
   if (held === null) return null
   return <Button onClick={() => startFrom(visit.address.slice(1))}>Start a session here</Button>
+}
+
+function Here(props: Sessions & { visit: Visit }) {
+  if (!isOfAPage(props.visit) || (props.held === null && props.missing === null)) return null
+  return props.visit.now === null ? (
+    <div className={styles.Unseen}>
+      <Start {...props} />
+    </div>
+  ) : (
+    <Start {...props} />
+  )
 }
 
 function Held({ held, shown }: Sessions) {
@@ -68,17 +83,15 @@ function Opened({ held, shown }: { held: Sessions['held']; shown: Shown }) {
   )
 }
 
-export function SessionsPanel({ visit }: { visit: Visit }) {
+export function SessionsPanel({ visit, stopped }: { visit: Visit; stopped: boolean }) {
   const sessions = useSyncExternalStore(onSessions, sessionsSeen)
   const { held, shown, lost } = sessions
   return (
     <section aria-label="Agent sessions" className={shown ? styles.Open : undefined}>
       <div className={shown ? styles.Bar : `${styles.Bar} ${styles.Closed}`}>
-        <Suspense fallback={null}>
-          <Here {...sessions} visit={visit} />
-        </Suspense>
+        <Here {...sessions} visit={visit} />
         <Held {...sessions} />
-        {lost && <Said text={LOST} />}
+        {lost && !stopped && <Said text={LOST} />}
       </div>
       {shown && <Opened key={shown.id} held={held} shown={shown} />}
     </section>
