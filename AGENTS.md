@@ -16,7 +16,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `xtask/` | The epic reader |
 | `web/` | The web app's browser side (D-043): TypeScript and React on Primer, xterm.js for a session's screen, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts` and `web/src/storage.ts` alone reach theirs, and `web/src/generated.ts` is Pinax's own types |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
-| `scripts/dev` | Every command the build loop runs: `epic`, `test`, `draw`, `check` (whose conformance checks `scripts/conformance` runs) |
+| `scripts/dev` | Every command the build loop runs: `epic`, `test`, `compile`, `draw`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
@@ -122,6 +122,8 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   red step reads.
 - `scripts/dev test --late <ms> <path>…`: the browser tests at the paths with each answer the app gives that much later (see
   "Late answers").
+- `scripts/dev compile`: what the full check compiles (the web app, clippy's part, the binaries, the tests), and the
+  black-box tests as `test` compiles them alone, nothing run: what `drive/compile-main` keeps `main` compiled with.
 - `scripts/dev sandbox`: whether the sandbox starts on this machine, or why not.
 - `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-tests] [--nix]`: formatting, clippy with
   warnings denied, every test (the workspace through cargo-nextest, then its doctests when a crate holds a doc example: with none it
@@ -181,9 +183,9 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 
 CI and check time are measures every change answers to, as its dollars and minutes are. The gate records the full
 check's wall and own CPU per phase (from `phases.tsv`, which the check writes beside its JUnit reports: each phase's
-user and system time from bash's `time`, so another lane's work never counts, and the dependencies and the workspace's
+user and system time from bash's `time`, so another build's work never counts, and the dependencies and the workspace's
 crates clippy and the build compiled) and flags a phase by its own CPU, grown past the loop config's `checkTime`
-threshold against the base's last gated build measured alike (in the same checkout, warm, compiling the workspace's
+threshold against the base's last gated build measured alike (on the same machine, whichever worktree made it, warm, compiling the workspace's
 crates or none of them as this check did), a check measured cold set against nothing; the `ci` step records each run's
 and each job's wall and what each check job's compile cache restored, read from its cache (a step after rust-cache's
 restore names it warm, partial or cold), never predicted (`tmp/loop/<story>/ci.json`, kept in the report); health
@@ -199,7 +201,7 @@ wall; on CI by each test's wall: seconds are set only against the same machine's
 kind's), a run begun under a load past its cores is recorded as noisy and judged by nothing, and counts and shares are
 compared across machines.
 
-`test`, `check`, `draw`, `cargo` and `conform` run in a bubblewrap sandbox: the checkout and the cargo home's crates writable, a
+`test`, `check`, `compile`, `draw`, `cargo` and `conform` run in a bubblewrap sandbox: the checkout and the cargo home's crates writable, a
 fresh empty home, no network, no agents, no display, none of the caller's variables but those the check reads, and of the
 machine's own settings the short list `scripts/dev` holds (`MACHINE_FILES`). It is the same on every Linux machine, CI's
 included, and where it cannot start they fail and run nothing (D-065). Only cargo's commands that resolve or edit manifests and run no
@@ -305,5 +307,6 @@ sum fetched beside the file.
   which the gate lists for the reviewer.
 - Edit `clippy.toml` or another generated file by hand.
 - Add a dependency between context crates the declaration does not allow.
-- Create or remove a git worktree: each lane works in the checkout it was started in.
+- Create or remove a git worktree by hand: the loop's scripts do (`drive/start` makes a build's, `drive/watch` and
+  `drive/remove` remove it: D-066), and a build works in the one it was started in.
 - Act on the installed session hook's message (a session-start line about the owner's own store): it is never this work's.

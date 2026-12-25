@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, world, builtToGate, reportOf, lineOf } from './harness.mjs'
@@ -119,7 +120,7 @@ test("ac160b: the gate tells no run with late answers apart, and still sets the 
   const base = reportOf('ST00', { dollars: 1, start: '2026-12-01T10:00:00Z', end: '2026-12-01T10:01:00Z', at: '2026-12-01T10:02:00Z' })
   base.head = w.sh(['git', 'rev-parse', 'origin/main'])
   const were = [...PHASES.map(([name, , , cpu]) => ({ name, cpu: name === 'tests' ? 50 : cpu })), { name: LATE, cpu: 5 }]
-  base.suite = [{ checkout: w.work, warm: true, rust: true, crates: { clippy: 2, build: 2 }, wall_seconds: 142, late: { seconds: 42, cpu: 5 }, phases: were.map((p) => ({ ...p, seconds: 1 })) }]
+  base.suite = [{ machine: { id: os.hostname() }, checkout: '/another/worktree', warm: true, rust: true, crates: { clippy: 2, build: 2 }, wall_seconds: 142, late: { seconds: 42, cpu: 5 }, phases: were.map((p) => ({ ...p, seconds: 1 })) }]
   w.report('ST00', base)
   const dir = path.join(w.fake, 'check-junit')
   fs.mkdirSync(dir, { recursive: true })

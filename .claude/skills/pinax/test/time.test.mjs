@@ -4,6 +4,7 @@
 // in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, LOOP, world, pushStory, reportOf, builtToGate, briefOf } from './harness.mjs'
@@ -145,17 +146,17 @@ const phasesWith = (name, change, rows = PHASES) => rows.map((p) => (p[0] === na
 const FRESH = phasesWith('build', (p) => [p[0], p[1], p[2], 1, 0, 0], phasesWith('clippy', (p) => [p[0], p[1], p[2], 2, 0, 0]))
 const TIME = { threshold: 1.25, least: 5 }
 // A landed story whose report keeps its full check's phases (each with its wall and its own CPU), its head in the base;
-// its suite as `suite` overrides it. And one landed later from another checkout, its head not in this change's base:
+// its suite as `suite` overrides it. And one landed later, its head not in this change's base:
 // never the one compared.
 const landedBefore = (w, suite = {}, { story = 'ST00', minute = '31' } = {}) => {
   const r = reportOf(story, { dollars: 10, start: '2026-12-18T10:00:00Z', end: `2026-12-18T10:${minute}:00Z`, at: `2026-12-18T10:${minute}:00Z` })
   r.head = w.sh(['git', 'rev-parse', 'origin/main'])
   const phases = [['formatting', 1, 0.8], ['clippy', 30, 58], ['build', 8, 19], ['tests', 40, 100], ['scripts/check.d/loop', 50, 88]].map(([name, seconds, cpu]) => ({ name, seconds, cpu }))
-  r.suite = [{ commit: 'b'.repeat(40), wall_seconds: 120, checkout: w.work, warm: true, rust: true, crates: { clippy: 2, build: 2 }, phases, ...suite }]
+  r.suite = [{ commit: 'b'.repeat(40), wall_seconds: 120, machine: { id: os.hostname() }, checkout: '/another/worktree', warm: true, rust: true, crates: { clippy: 2, build: 2 }, phases, ...suite }]
   w.report(story, r)
   const elsewhere = reportOf('ST02', { dollars: 10, start: '2026-12-18T11:00:00Z', end: '2026-12-18T11:30:00Z', at: '2026-12-18T11:31:00Z' })
   elsewhere.head = 'c'.repeat(40)
-  elsewhere.suite = [{ commit: 'c'.repeat(40), wall_seconds: 60, phases: [{ name: 'tests', seconds: 10, cpu: 10 }] }]
+  elsewhere.suite = [{ commit: 'c'.repeat(40), wall_seconds: 60, machine: { id: os.hostname() }, warm: true, rust: true, phases: [{ name: 'tests', seconds: 10, cpu: 10 }] }]
   w.report('ST02', elsewhere)
 }
 
@@ -192,6 +193,20 @@ test("the gate records the full check's wall and own CPU per phase, and names ea
   assert.doesNotMatch(again.out + again.err, /\bload\b/)
 })
 
+test("ac158e: the gate sets a check's phases against the last landed build measured alike on this machine, whichever worktree made it", () => {
+  const w = world('gate-phases-machine', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
+  // Two landed builds of this machine, each in a worktree of its own, gone since; a later one of another machine's.
+  landedBefore(w, { checkout: '/work/st00' }, { story: 'ST00', minute: '10' })
+  landedBefore(w, { checkout: 'checkout-0123456789abcdef' }, { story: 'ST03', minute: '20' })
+  landedBefore(w, { machine: { id: 'machine-0123456789abcdef' }, checkout: w.work }, { story: 'ST04', minute: '40' })
+  plantPhases(w)
+  builtToGate(w)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+  const { suite } = readJson(path.join(w.records, `gate-${tip}.json`))
+  assert.equal(suite?.against, 'ST03')
+  assert.deepEqual(suite?.grew, [{ name: 'tests', cpu: 150, before: 100 }])
+})
+
 test("the gate leaves unflagged a phase whose wall grew on a loaded machine while its own CPU did not, and never flags one measured cold", () => {
   const w = world('gate-phases-apart', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)
@@ -214,14 +229,14 @@ test("the gate leaves unflagged a phase whose wall grew on a loaded machine whil
   assert.equal(cold.suite?.against, null)
   assert.match(said.out + said.err, /measured cold \(dependencies compiled: clippy 0, build 12\): set against none, never flagged as grown/)
 
-  // The base's last gated build measured in another checkout, or cold: set against none.
-  for (const [name, suite] of [['elsewhere', { checkout: '/another/checkout' }], ['cold base', { warm: false }]]) {
+  // The base's last gated build measured on another machine, or on one its report does not name, or cold: set against none.
+  for (const [name, suite] of [['elsewhere', { machine: { id: 'machine-0123456789abcdef' }, checkout: w.work }], ['unnamed', { machine: null, checkout: w.work }], ['cold base', { warm: false }]]) {
     landedBefore(w, suite)
     plantPhases(w)
     const apart = wholeGate(w)
     assert.equal(gateOf().suite?.against, null, name)
     assert.deepEqual(gateOf().suite?.grew, [], name)
-    assert.match(apart.out + apart.err, /set against: none: no landed build in the base measured its phases warm in this checkout/, name)
+    assert.match(apart.out + apart.err, /set against: none: no landed build in the base measured its phases warm on this machine/, name)
   }
 })
 
@@ -240,7 +255,7 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
   assert.equal(gateOf().suite?.rust, true)
   assert.equal(gateOf().suite?.against, null, 'no base that compiled the crates')
   assert.deepEqual(gateOf().suite?.grew, [])
-  assert.match(said.out + said.err, /set against: none: no landed build in the base measured its phases warm in this checkout compiling the workspace's crates as this check did/)
+  assert.match(said.out + said.err, /set against: none: no landed build in the base measured its phases warm on this machine compiling the workspace's crates as this check did/)
 
   // An earlier landed build that compiled them too: the check is set against it, past the later one that did not.
   landedBefore(w, {}, { story: 'ST00', minute: '20' })

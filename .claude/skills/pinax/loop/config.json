@@ -45,7 +45,7 @@
     "skip": "^docs/|(^|/)fixtures/|(^|/)vendor/|^\\.claude/(?!skills/pinax/(?:loop|test)/)|(^|/)Cargo\\.lock$|(^|/)flake\\.lock$|(^|/)clippy\\.toml$|\\.(md|json|jsonl|snap)$"
   },
   "design": {
-    "about": "The design reviewer (D-047): due on a change to a path the browser draws or is given its words by (`paths`, and the published files the declaration lists for the contexts of `published`, but `except`: the types generated from Pinax's own, and the door, whose words go to a terminal); `guide` and the title of its `checklist`, which its brief points at; `drawn`, where the launcher's draw command puts the pictures before the build's records take them; and `base`, the clone the base's screens are drawn in, kept so its build stays warm.",
+    "about": "The design reviewer (D-047): due on a change to a path the browser draws or is given its words by (`paths`, and the published files the declaration lists for the contexts of `published`, but `except`: the types generated from Pinax's own, and the door, whose words go to a terminal); `guide` and the title of its `checklist`, which its brief points at; `drawn`, where the launcher's draw command puts the pictures before the build's records take them; and `base`, the clone the base's screens are drawn in, which goes with the build's worktree: built from nothing at its first look, warm at its later ones (D-066).",
     "paths": [
       "web/src/**",
       "web/index.html",

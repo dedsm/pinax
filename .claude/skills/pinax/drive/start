@@ -1,18 +1,31 @@
 #!/usr/bin/env bash
-# drive/start <lane> <epic> <story>: puts a build lane at origin/main, clears its stale test binaries, and starts the
-# story's build session there in a herdr terminal named after the story, at the model and effort the loop's brief sets,
-# inside the flake's dev shell and with remote control on from its start.
-# The lane is a checkout beside this one (<work>/<lane>); it must hold no changes.
+# drive/start <epic> <story>: makes the story's worktree beside this one (<work>/<story in lower case>) at origin/main,
+# with main's compiled files and its Claude Code settings, and starts the story's build session there in a herdr terminal
+# named after the story, at the model and effort the loop's brief sets, inside the flake's dev shell and with remote control
+# on from its start. drive/watch or drive/remove removes the worktree.
 set -euo pipefail
-lane=$1 epic=$2 story=$3
+(($# == 2)) || { echo "usage: drive/start <epic> <story>" >&2; exit 2; }
+epic=$1 story=$2
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-dir=$(cd "$here/../../../../.." && pwd)/$lane
+work=$(cd "$here/../../../../.." && pwd)
+main=$work/main
 name=$(printf '%s' "$story" | tr '[:upper:]' '[:lower:]')
-[[ -d $dir ]] || { echo "no lane at $dir" >&2; exit 1; }
-[[ -z $(git -C "$dir" status --porcelain) ]] || { echo "$lane holds changes: commit or clear them first" >&2; exit 1; }
-git -C "$dir" fetch -q origin
-git -C "$dir" checkout -q --detach origin/main
-node "$here/sweep.mjs" "$dir/target"
+dir=$work/$name
+[[ $name =~ ^[a-z0-9]+$ ]] || { echo "no story: $story" >&2; exit 2; }
+if [[ -e $dir ]]; then
+  echo "$dir is there already. To go on with its build, run \`/pinax:feat $epic $story\` in a session started there;" \
+    "to remove it, drive/remove $story (with --abandon when its story did not land)" >&2
+  exit 1
+fi
+
+git -C "$main" fetch -q origin
+git -C "$main" worktree add -q --detach "$dir" origin/main
+# Until its session starts, a start that fails takes its worktree with it: it holds nothing yet.
+trap 'git -C "$main" worktree remove --force "$dir"' EXIT
+gitdir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir)
+# What drive/remove knows a worktree of this script's by.
+echo "$story" >"$gitdir/pinax-build"
+if [[ -f $main/.claude/settings.local.json ]]; then cp -p "$main/.claude/settings.local.json" "$dir/.claude/"; fi
 
 # What the loop says is read whole before its last line is taken: a start it refuses prints why.
 said=$(cd "$dir" && node .claude/skills/pinax/loop/loop.mjs start "$epic" "$story" 2>&1) || { echo "$said" >&2; exit 1; }
@@ -30,12 +43,42 @@ settings=$({ cat "$HOME/.claude/settings.json" 2>/dev/null || echo '{}'; } | jq 
 space=${PINAX_HERDR_SPACE:-$(herdr-app ls | jq -r '.spaces[] | select(.name == "Pinax") | .id' | head -1)}
 [[ -n $space ]] || { echo "no herdr space named Pinax (or set PINAX_HERDR_SPACE)" >&2; exit 1; }
 
+# copied: main's compiled files and web packages, sharing their blocks on the disk, and each source with the time it has in
+# main, by which cargo knows what it compiled. 1 where the file system shares no blocks or main is not compiled at this
+# commit: another holds its lock, compiling it (drive/compile-main), or it left no word of this one.
+copied() {
+  local at
+  at=$(git -C "$dir" rev-parse HEAD)
+  flock -s -n 9 || return 1
+  [[ $(cat "$main/target/compiled-at" 2>/dev/null) == "$at" && $(git -C "$main" rev-parse HEAD) == "$at" ]] || return 1
+  [[ -z $(git -C "$main" status --porcelain) ]] || return 1
+  cp -a --reflink=always "$main/target" "$dir/" 2>/dev/null || return 1
+  cp -a --reflink=always "$main/web/node_modules" "$main/web/dist" "$dir/web/" 2>/dev/null || return 1
+  (cd "$main" && git ls-files -z | xargs -0 cp -d --attributes-only --preserve=timestamps --parents -t "$dir") || return 1
+  # A source that holds the folder it was compiled in would find main's files from here (its fixtures, the program it
+  # drives): newer than what was compiled of it, it compiles again.
+  (cd "$dir" && { git grep -lzF 'env!("CARGO_MANIFEST_DIR")' -- '*.rs' || true; } | xargs -0 -r touch)
+}
+lock=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)/pinax-loop/compile-main.lock
+mkdir -p "$(dirname "$lock")"
+copy=1
+(copied) 9>"$lock" || { copy=; rm -rf "$dir/target" "$dir/web/node_modules" "$dir/web/dist"; }
+
 # The session starts in the flake's dev shell: the terminal's login shell holds none of its tools (node, cargo, git-crypt…),
 # which every command the skills write needs. Remote control is on from the start, by its flag, and the
 # installed session hook is silent (SKIP_PINAX_HOOK): a build session never needs it (D-040).
 hc run --bg --json --name "$name" --cwd "$dir" --no-parent --label "herdr.space=$space" \
   nix develop --quiet --option warn-dirty false "$dir" -c \
   env SKIP_PINAX_HOOK=1 claude --model "$model" --effort "$effort" --remote-control "$story" --strict-mcp-config --setting-sources project,local --settings "$settings" >/dev/null
+trap - EXIT
+if [[ -n $copy ]]; then
+  echo "$dir starts as a copy of main, compiled"
+else
+  # drive/remove waits for this lock.
+  mkdir -p "$dir/tmp"
+  (cd "$dir" && exec nohup flock "$gitdir/compiling" scripts/dev compile) </dev/null >"$dir/tmp/compile.log" 2>&1 &
+  echo "$dir starts with nothing compiled, and compiles now (tmp/compile.log there)"
+fi
 # The first `nix develop` on a machine builds the dev shell before claude starts: that is the wait's reason, and its failure says so.
 hc wait "$name" --timeout 300 --json >/dev/null ||
   { echo "$name: the session was not ready after 300 s (the dev shell may still be building): look at it in herdr" >&2; exit 1; }
@@ -43,4 +86,4 @@ address=$(hc get "$name" --json | jq -r '.address')
 tab=$(herdr-app ls | jq -r --arg t "$address" '.spaces[].tabs[] | select(any(.terminals[]; .terminal == $t)) | .id')
 [[ -n $tab ]] && herdr-app do tab.rename --id "$tab" --name "$story" >/dev/null
 hc send "$name" "/pinax:feat $epic $story — build it through the loop without asking anyone. Do not run a retro. End with one message: landed or stopped, the pull request and its merge commit, the report's line, each finding and how it was answered, any choice you made beyond what the story says, and anything the loop got wrong."
-echo "started $story in $lane ($model, $effort): watch it with drive/watch $name $story"
+echo "started $story in $dir ($model, $effort): watch it with drive/watch $name $story"

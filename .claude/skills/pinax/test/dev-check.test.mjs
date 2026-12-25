@@ -337,3 +337,35 @@ test('AC150b: a change to the specs alone that adds a picture or changes the gui
   t.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n' }, 'feat(kernel): a change')
   assert.match(t.touches(), /^all: /)
 })
+
+test("ac158h: scripts/dev compile compiles what the full check does, clippy's part and the tests', and runs no test and no check", () => {
+  const t = changeTree('compile')
+  // The web app, its packages installed and its build made by stand-ins that note when.
+  for (const rel of ['src/main.ts', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json']) t.write(`web/${rel}`, `${rel}\n`)
+  t.write('bin/npm', '#!/usr/bin/env bash\necho "npm $1" >> "$D/cargo-calls"\nmkdir -p web/node_modules/.bin\nprintf \'#!/usr/bin/env bash\\necho vite >> "$D/cargo-calls"\\nmkdir -p dist && echo app > dist/index.html\\n\' > web/node_modules/.bin/vite\nchmod +x web/node_modules/.bin/vite\n', 0o755)
+  const run = () => {
+    fs.rmSync(path.join(t.dir, 'cargo-calls'), { force: true })
+    const env = envOf(t.dir, { PATH: `${path.join(t.work, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
+    const done = spawnSync('scripts/dev', ['compile'], { cwd: t.work, env, encoding: 'utf8', timeout: 60000 })
+    return { status: done.status, all: `${done.stdout}${done.stderr}`, cargo: lines(t.dir, 'cargo-calls').filter((c) => !/^fetch\b/.test(c)) }
+  }
+  // Each call the full check compiles by, its JSON messages' format aside.
+  const plain = (calls) => calls.map((c) => c.replace('--message-format=json-render-diagnostics ', '')).filter((c) => /^(clippy|build) /.test(c))
+  const whole = t.check()
+  assert.equal(whole.status, 0, whole.all)
+  for (const made of ['dist', 'node_modules']) fs.rmSync(path.join(t.work, 'web', made), { recursive: true })
+  const done = run()
+  assert.equal(done.status, 0, done.all)
+  assert.deepEqual(plain(done.cargo), plain(whole.cargo))
+  // The app is built before what holds it is compiled.
+  assert.deepEqual(done.cargo.slice(0, 2), ['npm ci', 'vite'])
+  const tests = done.cargo.filter((c) => c.startsWith('nextest '))
+  // The tests as the check runs them, and the black-box ones as `test` runs them alone, whose dependencies cargo compiles
+  // apart: the first thing a build runs.
+  assert.deepEqual(tests.map((c) => /^nextest run .*--offline (.*) --no-run$/.exec(c)?.[1]), ['--workspace', '-p pinax-spec'], String(done.cargo))
+  assert.ok(!done.cargo.some((c) => /^(fmt|test) /.test(c)), String(done.cargo))
+  assert.deepEqual(lines(t.dir, 'checks').length, 2, "none but the full check's")
+  // One that does not compile fails.
+  fs.writeFileSync(path.join(t.dir, 'clippy-fails'), '')
+  assert.notEqual(run().status, 0)
+})

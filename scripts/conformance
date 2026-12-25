@@ -53,7 +53,7 @@ beside() { grep -qx '# check\.d: beside the build' "$1"; }
 # The time now in seconds, its decimal point a point whatever the locale.
 clock() { echo "${EPOCHREALTIME/,/.}"; }
 # Each check runs under bash's `time`, which reports the user and system seconds of the processes it waited for: the
-# check's own CPU, never another lane's. cpu_of <file> sums what it wrote there, its decimal point a point.
+# check's own CPU, never another build's. cpu_of <file> sums what it wrote there, its decimal point a point.
 TIMEFORMAT='%3U %3S'
 cpu_of() { awk '{ gsub(/,/, "."); printf "%.3f", $1 + $2 }' "$1" 2>/dev/null; }
 # The load average now (its last minute's), as the system gives it.

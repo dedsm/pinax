@@ -2921,7 +2921,7 @@ Two lanes were made once and never emptied: on 2026-12-25 they held 94 and 105 G
 
 - **Size**: M: making a worktree and removing it are the two halves of one thing, what it starts from is what makes it worth having, and what each build is compared with must follow it.
 - **Risk**: medium: it removes folders, and one removed too early loses a build's work.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

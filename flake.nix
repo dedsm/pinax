@@ -109,7 +109,9 @@
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
                 bubblewrap
                 util-linux
-              ];
+              ]
+              # flock, which util-linux gives on Linux.
+              ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ flock ];
           }
         );
       });

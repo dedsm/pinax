@@ -60,14 +60,15 @@ const executable = (file, text) => {
 }
 const onPath = (name) => (process.env.PATH || '').split(path.delimiter).map((d) => path.join(d, name)).find((f) => fs.existsSync(f))
 
-// `drive/start lane EP1 ST01` in world `w`, the owner's settings (`owner`, an object, or null for none) in their home: its
-// lane a clone of the world's remote beside the world's checkout, which holds the drive scripts as the checkout does.
+// `drive/start EP1 ST01` in world `w`, the owner's settings (`owner`, an object, or null for none) in their home: run from
+// a `main` that is a clone of the world's remote beside the world's checkout, with the drive scripts as the checkout has them.
 // Returns how the session was started and what it saw.
 export const driven = (w, owner, { waitFails = false } = {}) => {
   const dir = path.dirname(w.work)
   const home = path.join(dir, 'home')
-  fs.cpSync(DRIVE, path.join(w.work, '.claude/skills/pinax/drive'), { recursive: true })
-  w.sh(['git', 'clone', '-q', w.remote, path.join(dir, 'lane')], dir)
+  const main = path.join(dir, 'main')
+  w.sh(['git', 'clone', '-q', w.remote, main], dir)
+  fs.cpSync(DRIVE, path.join(main, '.claude/skills/pinax/drive'), { recursive: true })
   if (owner) {
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true })
     fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify(owner))
@@ -86,7 +87,7 @@ export const driven = (w, owner, { waitFails = false } = {}) => {
   if (waitFails) fs.writeFileSync(path.join(w.fake, 'wait-fails'), '')
   let failed
   try {
-    w.sh(['env', `HOME=${home}`, 'bash', path.join(w.work, '.claude/skills/pinax/drive/start'), 'lane', 'EP1', 'ST01'])
+    w.sh(['env', `HOME=${home}`, 'bash', path.join(main, '.claude/skills/pinax/drive/start'), 'EP1', 'ST01'])
   } catch (e) {
     failed = e.message
   }

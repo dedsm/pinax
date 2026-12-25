@@ -35,23 +35,23 @@ a screen looked at before it lands (D-047).
 
 - `drawnOf` 11–15
 - `picturesOf` 23–28
-- `drawBoth` 69–81
-- `pictureLines` 84–95
-- `againstLines` 98–103
-- `designLine` 106–109
+- `drawBoth` 70–82
+- `pictureLines` 85–96
+- `againstLines` 99–104
+- `designLine` 107–110
 
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
 
 - `gate` 80–296
 - `dependenciesAdded` 384–395
-- `lastGated` 531–550
-- `ready` 758–794
-- `push` 808–934
-- `titleOf` 956–975
-- `describe` 1014–1041
-- `land` 1066–1150
-- `ci` 1263–1477
+- `lastGated` 530–549
+- `ready` 757–793
+- `push` 807–933
+- `titleOf` 955–974
+- `describe` 1013–1040
+- `land` 1065–1149
+- `ci` 1262–1476
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -198,22 +198,22 @@ the loop's map (map.md beside it), generated from the loop's code: each file of 
 ## records.mjs
 the loop's records (each run's report, each retro's entry) written clean and shared through the repository, on a branch of origin of their own (the config's recordsBranch), so every machine's tally, health and retro count every machine's (D-037).
 
-- `sameCheckout` 161–161
-- `whoOf` 173–180
-- `cleanRecord` 235–282
-- `landedAt` 295–295
-- `publishedOf` 308–321
-- `fetchRecords` 336–344
-- `briefsOf` 365–377
-- `runsOf` 400–413
-- `retrosOf` 415–418
-- `buildMinutesOf` 421–432
-- `keepReport` 435–439
-- `keepRetro` 440–443
-- `shareRecords` 491–528
-- `shareText` 532–537
-- `readRecords` 539–547
-- `records` 556–642
+- `sameMachine` 160–160
+- `whoOf` 172–179
+- `cleanRecord` 234–281
+- `landedAt` 294–294
+- `publishedOf` 307–320
+- `fetchRecords` 335–343
+- `briefsOf` 364–376
+- `runsOf` 399–412
+- `retrosOf` 414–417
+- `buildMinutesOf` 420–431
+- `keepReport` 434–438
+- `keepRetro` 439–442
+- `shareRecords` 490–527
+- `shareText` 531–536
+- `readRecords` 538–546
+- `records` 555–641
 
 ## red.mjs
 the proof that a story's tests failed before its code.

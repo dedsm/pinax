@@ -605,7 +605,9 @@ fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
         client.open("about:blank");
         if what == "ends it" {
             client.end_the_browser();
-            is_told_the_browser_is_gone("it ended before the run did", || client.shows("anything"));
+            for _ in ["told", "told the same again"] {
+                is_told_the_browser_is_gone("it ended before the run did", || client.shows("anything"));
+            }
         }
         return;
     }

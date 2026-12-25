@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# drive/compile-main: brings <work>/main to origin/main and compiles there what the full check compiles (scripts/dev
+# compile), so a build's worktree starts as a copy of it (drive/start). One run at a time, never while a copy is taken;
+# drive/watch and drive/spec-land run it after each landing. Ends 1, saying why, where main holds changes or commits origin
+# has not, which it leaves as they are, or where it does not compile.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+main=$(cd "$here/../../../../.." && pwd)/main
+cd "$main"
+lock=$(git rev-parse --path-format=absolute --git-common-dir)/pinax-loop/compile-main.lock
+mkdir -p "$(dirname "$lock")"
+exec 9>"$lock"
+flock 9
+git fetch -q origin
+held=$(git status --porcelain; git log --oneline origin/main..HEAD)
+[[ -z $held ]] || { printf 'main is left as it is, not compiled: it holds what origin/main has not:\n%s\n' "$held" >&2; exit 1; }
+git merge -q --ff-only origin/main
+at=$(git rev-parse HEAD)
+if [[ $(cat target/compiled-at 2>/dev/null) == "$at" ]]; then
+  echo "main is compiled at ${at:0:12} already"
+  exit 0
+fi
+rm -f target/compiled-at
+# What cargo compiled of earlier sources stays until the folder goes: past 30 GB it is emptied.
+if [[ -d target ]] && (($(du -sk target | cut -f1) > 30 * 1024 * 1024)); then
+  echo "main's compiled files are past 30 GB: emptied"
+  rm -rf target
+fi
+began=$SECONDS
+scripts/dev compile || { echo "main does not compile at ${at:0:12}" >&2; exit 1; }
+echo "$at" >target/compiled-at
+echo "main compiled at ${at:0:12} in $((SECONDS - began)) s"

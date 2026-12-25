@@ -133,7 +133,7 @@ test('ac115a: a machine and a checkout keep one identity from run to run, and tw
   assert.deepEqual(seen(w), first)
 })
 
-test('ac115a: a full check is set against a kept one of this machine and checkout, and never one of another machine whose checkout has the same name', () => {
+test('ac115a: a full check is set against a kept one of this machine, and never one of another machine whose checkout has the same name', () => {
   const w = world('clean-compared', { at: 'gated' })
   // The check's phases as it writes them: warm, compiling a crate of the workspace.
   fs.writeFileSync(path.join(w.fake, 'check-junit', 'phases.tsv'), 'clippy\t1\t11\t20\t0\t1\ntests\t11\t30\t40\n')
