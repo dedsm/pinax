@@ -1,1 +1,1 @@
-{ "args": ["--no-zygote"], "cores": 24 }
+{ "args": ["--no-zygote", "--disable-smooth-scrolling"], "cores": 24 }

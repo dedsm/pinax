@@ -67,6 +67,7 @@ What a browser's CPU is measured by: Chromium's zygote starts the processes that
 `tests/driver/browser.json` says once for them all, so it waits for each of its processes itself and all are counted, for about 0.03 CPU s more a window. With one browser for the run, the same check spent 2,601 by the
 kernel's count. The browser waits for a
 page's process when its window closes, but not always when it is itself closed with the window open, so a test closes its window as it ends and only a killed one's last page may go uncounted. Neither figure holds the loop's own tests, which the check runs only on a change to the loop, about 1,000 to 1,200 CPU s more, and which use no browser.
+The same file turns Chromium's smooth scrolling off: a key pressed on a machine busy past its cores began a scroll whose animation was lost, about once in a few hundred, and the page stood still. Without it a key scrolls at once.
 
 The shared browser is started and held by the tooling context (`scripts/run-browser.mjs`), not by the tests' part, so the declaration names node, headless Chromium and the loopback socket for it too.
 Its server is Playwright's driver as well, and runs on the same `node` of `tests/driver`, with the same few variables and no home.
