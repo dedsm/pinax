@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # drive/spec-land [<minutes>]: takes the specs checkout's committed, reviewed change to main: waits while a story's pull
 # request is open (40 minutes, or those given), then rebases onto origin/main, gate, ready, push, CI (rerunning a job
-# GitHub gave no runner, as the loop asks), land and report. Ends 0 only when it is merged, its last line `landed …`; any
+# GitHub gave no runner, as the loop asks), land, report, and main compiled where it landed
+# (drive/compile-main, whose failure is said and is none of the landing's). Ends 0 only when it is merged, its last line `landed …`; any
 # step that refuses, or a wait that runs out, ends it there, 1, its last line what stopped it. CI can take 15 minutes or
 # more: run it in the background.
 set -uo pipefail
@@ -57,4 +58,5 @@ for try in 1 2 3 4; do
 done
 [[ -n ${merged:-} ]] || stop land "$(head -1 <<<"$out")"
 "$spec" report 2>&1 | grep -v '^    ' | tail -2
+"$here/compile-main" 2>&1
 echo "landed: $merged"

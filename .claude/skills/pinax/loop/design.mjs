@@ -27,7 +27,8 @@ export const picturesOf = (dir) => {
   return names.length ? { count: names.length, names } : null
 }
 
-// The base's tree, in a clone of this one that borrows its objects: never a worktree, and kept, so its build stays warm.
+// The base's tree, in a clone of this one that borrows its objects: never a worktree, and kept as long as the checkout is,
+// so the build's later looks find it built.
 const treeAt = (root, cfg, commit) => {
   const at = path.join(root, cfg.design.base)
   if (!fs.existsSync(path.join(at, '.git'))) {

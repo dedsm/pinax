@@ -8,7 +8,7 @@ skills `/pinax:<name>`. No marketplace and no install step.
 | `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, review, push (its pull request), CI, land, report |
 | `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
-| `/pinax:drive`  | `drive/`        | drives the build from one session: starts each story's build in a lane, lands the specs, follows CI, runs the retros, asks the owner what is theirs |
+| `/pinax:drive`  | `drive/`        | drives the build from one session: starts each story's build in a worktree of its own, keeps `main` compiled, lands the specs, follows CI, runs the retros, asks the owner what is theirs |
 
 ## The shape
 
@@ -73,8 +73,8 @@ the whole gate, `ready`, `push` and `ci`; while HEAD builds on a red head the st
 from the base that push left, so its red proof, gate and reviews stand. A pull request's red head stays off `main`, so
 the fix's range begins at the red head itself, found after a rebase by its own patch-id (D-026). The story lands once
 its newest head's CI passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed
-build. The fix's range and its size are its own commits from the base HEAD left, so a rebase onto a base another lane
-moved adds none of that lane's, and its review stands through it by the fix's own patch-id. A fix pushed by hand with
+build. The fix's range and its size are its own commits from the base HEAD left, so a rebase onto a base another build
+moved adds none of that build's, and its review stands through it by the fix's own patch-id. A fix pushed by hand with
 no gate is named by `next`, with the way through: build it again on the red head, gate and review it, and the landing
 finds it in the base by its patches. A red run whose failing jobs failed the same way at the head it was stacked on,
 another story's commit, is that run's: `ci` records it (`inherited`) with no verdict against this one, and passes once
@@ -103,6 +103,26 @@ and the tally counts it so. Every reviewer the loop starts (general, tests, secu
 spec) runs at high effort whatever the session's, on its configured model: the agent it runs as
 (`.claude/agents/pinax-reader.md`, the retro's proposer's too, which runs at high as well) sets it, `review brief` names it, and `review record` keeps the reviewer's requests
 by model and effort (`ran`) and says when it ran off it. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
+
+`drive/start <epic> <story>` first makes the build's worktree, `<work>/<story in lower case>`, at `origin/main` (D-066):
+the scripts make and remove a build's worktree, never an agent by hand. It starts as a copy of `main`: its `target/`, its
+`web/node_modules` and `web/dist`, their blocks shared on a file system that can (`cp --reflink=always`), each source with
+the time it has in `main`, by which cargo tells what changed, and `.claude/settings.local.json`. A source that holds
+`env!("CARGO_MANIFEST_DIR")` alone is made newer, so it compiles again and finds the copy's own files. Where there is no
+such copy to take, `scripts/dev compile` starts there at once, beside the session, its output in the worktree's
+`tmp/compile.log`.
+
+`main` stays compiled by `drive/compile-main`, which `drive/watch` and `drive/spec-land` run after each landing: it brings
+`<work>/main` to `origin/main`, empties its `target/` past 30 GB, runs `scripts/dev compile` there and leaves the commit in
+`target/compiled-at`. One runs at a time, and a copy is taken only while none does (a lock in the clone's `pinax-loop/`).
+A `main` that holds changes or commits of its own is left as it is, and it says so.
+
+`drive/remove <story>` closes the session, keeps `tmp/loop/<story>/` in the clone's `pinax-loop/builds/`, and removes the
+worktree, only when the story landed, its report is on `loop-records`, the worktree holds no change and no commit
+`origin/main` has not, and its session is not at work; else it says why it stays. `drive/watch` runs it once the build ended. `--abandon` removes one all
+the same, after printing what goes with it. With it or without, a worktree stays while `hc` does not say whether its
+session runs. It never removes a worktree `drive/start` did not make, which it knows by
+the file that one leaves in git's folder for the worktree (`pinax-build`).
 
 `drive/start` opens that session in a herdr terminal as the drive skill says: inside the flake's dev shell
 (`nix develop … -c claude …`), because the terminal's login shell holds none of the dev shell's tools and every command
@@ -503,16 +523,16 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
 - The full check writes when each of its phases (formatting, clippy, the build, the tests, the doctests, each
   conformance check) started and ended to `phases.tsv` beside its JUnit reports (`CHECK_TIMES`, `scripts/dev` and
   `scripts/conformance`), with each one's own CPU (the user and system seconds of its processes, from bash's `time`,
-  which counts the processes it waited for and so never another lane's work) and, for clippy and the build, the
+  which counts the processes it waited for and so never another build's work) and, for clippy and the build, the
   dependencies and the workspace's crates they compiled; the gate records each phase's wall and own CPU in its record
   (`suite.phases`), with its checkout, whether the build was warm (`suite.warm`: no dependency compiled) and whether
   it compiled the workspace's crates (`suite.rust`), sets each phase against the same phase in the base's last gated
-  build measured alike (the latest landed report that keeps them measured warm in this checkout, its check compiling
+  build measured alike (the latest landed report that keeps them measured warm on this machine, whichever worktree made it, its check compiling
   the workspace's crates or none of them as this one did: a loop-only build's clippy is no measure of a product
   build's; clippy and the build, whose CPU scales with the crates they compile, only against the same phase that
   compiled as many, named apart otherwise, `suite.apart`), and names a phase whose own CPU grew past `checkTime`'s
   threshold, so a slow test or a new dependency shows in the build that added it: the gate flags a phase by its own
-  CPU, never by its wall, which another lane's load stretches. A check measured cold is set against nothing.
+  CPU, never by its wall, which another build's load stretches. A check measured cold is set against nothing.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
   job's start, end and wall, and what each check job's compile cache restored, read from its cache, never predicted:
   a step after rust-cache's restore in `ci.yml` runs for warm (an exact hit, its `cache-hit`), partial (a previous
@@ -589,7 +609,8 @@ runs has it: `origin/main`'s.
 Each run's report and each retro's entry are on `loop-records` (the config's `recordsBranch`), a branch of `origin` of
 their own that shares no history with `main` (D-037): `reports/<story>--<run>.json` and `retros/<when>--<run>.json`, a
 file each, the run a hash of the session's id. A clone keeps what it recorded in its shared git directory too (`pinax-loop/reports/`, `pinax-loop/retros.jsonl`),
-and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the reviews, the events), which is never shared.
+and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the reviews, the events, the pictures), which is never
+shared and is kept in the clone's `pinax-loop/builds/<story>--<when>/` once its worktree goes.
 
 - **Written clean.** The repository is public and a push cannot be taken back, so a record is cleaned as it is written: a
   path under a home directory, a person's name (the git identity's, the machine account's, those the prose check
@@ -597,7 +618,7 @@ and a story's own folder, `tmp/loop/<story>/`, keeps the rest (the gates, the re
   written) and a host name are each replaced by a mark (`<home path>`, `<name>`, `<host>`), and the machine and the
   checkout it was measured in are named by identities made with a secret the machine keeps
   (`~/.local/state/pinax-loop/identity`, made at first use; deleted, the machine's later checks are compared with none of
-  its earlier ones). A full check is still set only against one of the same machine and checkout. Of a machine a
+  its earlier ones). A full check is still set only against one of the same machine. Of a machine a
   record holds its identity, its operating system and architecture, its core count, its load and the run's speed factor,
   which are all the measures need. It never holds the processor's model, the power state (the governor, the platform
   profile) or the clock: the fields are left out, and in a sentence a mark stands in their place (`<processor>`,
@@ -636,7 +657,7 @@ line's first word too); a specs-only run counts the session's work from its firs
 first commit, whichever came first, never from a shell command that only names the path, nor the retro or the task
 before it. An edit made before the last commit to that path in the base the change started from is an earlier change's
 and never its start; that base is the parent its first commit was first made on (read from the worktree's reflog, so a
-rebase onto another lane's landing, a squash or its own merge moves nothing). Each report is also kept in the clone's shared git directory and shared through `origin` ("Where the records
+rebase onto another build's landing, a squash or its own merge moves nothing). Each report is also kept in the clone's shared git directory and shared through `origin` ("Where the records
 are"), and the tally reads it there as well as in every live worktree, counting a run once, so a build whose worktree is
 gone, or that another machine ran, is still tallied. For the builder it records what its reads cost to carry
 (`carry`, D-030): each tool result's tokens (the context's growth to the next request, less that request's output,

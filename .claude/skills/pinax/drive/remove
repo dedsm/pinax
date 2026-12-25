@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# drive/remove <story> [--abandon]: closes the story's session and removes its worktree, its records of the build (its
+# pictures among them) kept in the clone's own folder, pinax-loop/builds/. Only once the story landed, its report is on
+# origin's records branch, the worktree holds no change and no commit origin/main has not, and its session is not at work: else it stays and why is
+# said, 1. --abandon removes one all the same, after printing the changes and commits that go with it, but not while hc
+# does not say whether its session runs: a session would lose its folder unseen. A worktree
+# drive/start did not make (main, specs, one made by hand) is never removed.
+set -euo pipefail
+usage() { echo "usage: drive/remove <story> [--abandon]" >&2; exit 2; }
+(($# == 1 || $# == 2)) && [[ $1 =~ ^[A-Za-z0-9]+$ && ${2:---abandon} == --abandon ]] || usage
+abandon=${2:-}
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+work=$(cd "$here/../../../../.." && pwd)
+main=$work/main
+name=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+dir=$work/$name
+[[ -e $dir ]] || { echo "no worktree at $dir" >&2; exit 1; }
+gitdir=
+[[ ! -f $dir/.git ]] || gitdir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir)
+[[ -n $gitdir && -f $gitdir/pinax-build ]] || { echo "$dir stays: drive/start did not make it" >&2; exit 1; }
+story=$(cat "$gitdir/pinax-build")
+common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir)
+records=$dir/tmp/loop/$story
+
+git -C "$dir" fetch -q origin
+changes=$(git -C "$dir" status --porcelain)
+# A commit GitHub rebased is on origin/main as the same patch.
+commits=$(git -C "$dir" log --oneline --cherry-pick --right-only origin/main...HEAD)
+# hc exits 3 for a session it does not know; any other failure says nothing of the session, which may be at work there.
+known=0
+session=$(hc get "$name" --json 2>/dev/null) || known=$?
+case $known in
+  0) state=$(jq -r '.state + "/" + ((.status.state? // .status) // "" | tostring)' <<<"$session") ;;
+  3) state= ;;
+  *) echo "$dir stays: hc does not say whether its session runs (hc get $name: exit $known)" >&2; exit 1 ;;
+esac
+
+# shared: whether origin's records branch holds this very report: the story's, of its time.
+shared() {
+  local branch at file
+  branch=$(jq -r .recordsBranch "$dir/.claude/skills/pinax/loop/config.json")
+  at=$(jq -r .at "$records/report.json")
+  git -C "$dir" fetch -q origin "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null || return 1
+  while read -r file; do
+    [[ $(git -C "$dir" show "origin/$branch:$file" | jq -r .at) != "$at" ]] || return 0
+  done < <(git -C "$dir" ls-tree -r --name-only "origin/$branch" reports/ | grep "^reports/$story--")
+  return 1
+}
+why=()
+if [[ $(jq -r .status "$records/report.json" 2>/dev/null) != landed ]]; then
+  why+=("$story did not land")
+elif ! shared; then
+  why+=("its report is not shared on origin yet")
+fi
+[[ -z $changes ]] || why+=("it holds changes")
+[[ -z $commits ]] || why+=("it holds commits origin/main has not")
+[[ $state != live/* || $state == live/idle || $state == live/done ]] || why+=("its session is still at work ($state)")
+if ((${#why[@]})); then
+  if [[ -n $abandon ]]; then echo "$dir goes, though:"; else echo "$dir stays:"; fi
+  printf '  %s\n' "${why[@]}"
+  if [[ -n $changes ]]; then printf 'changes:\n%s\n' "$changes"; fi
+  if [[ -n $commits ]]; then printf 'commits:\n%s\n' "$commits"; fi
+  if [[ -z $abandon ]]; then
+    echo "drive/remove $story once that is mended, or drive/remove $story --abandon to remove it all the same"
+    exit 1
+  fi
+fi
+
+if [[ $state == live/* ]]; then hc kill "$name" >/dev/null 2>&1 || true; fi
+if [[ -n $state ]]; then hc rm "$name" >/dev/null 2>&1 || true; fi
+if [[ -d $records ]]; then
+  kept=$common/pinax-loop/builds/$story--$(date +%Y%m%dT%H%M%S)
+  mkdir -p "$(dirname "$kept")"
+  cp -a "$records" "$kept"
+  echo "its records are kept in $kept"
+fi
+# The compile drive/start may have left running there ends first. Without --force git itself refuses a change made since.
+flock "$gitdir/compiling" git -C "$main" worktree remove ${abandon:+--force} "$dir"
+echo "$dir removed"

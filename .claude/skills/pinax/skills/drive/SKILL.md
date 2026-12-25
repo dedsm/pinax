@@ -1,10 +1,10 @@
 ---
-description: Drive Pinax's build from one session: pick the next stories, start their builds in lanes, land specs, follow CI, run retros, and keep the owner's decisions apart
+description: Drive Pinax's build from one session: pick the next stories, start each build in a worktree of its own, land specs, follow CI, run retros, and keep the owner's decisions apart
 argument-hint: ''
 ---
 
 The driver is the one session that keeps the build moving. It writes no product code: each story is built by its own
-session through `/pinax:feat`, started by `drive/start` in a lane, and the driver reads what it reports. The driver
+session through `/pinax:feat`, started by `drive/start` in a worktree of its own, and the driver reads what it reports. The driver
 writes the specs (stories, criteria, the retro's proposals), lands them through the spec path, follows CI, runs the
 retros, and brings the owner what only the owner decides. Read AGENTS.md and the loop's README
 (`.claude/skills/pinax/README.md`) before driving; every rule there holds here.
@@ -17,12 +17,18 @@ One bare clone, its worktrees side by side under `<work>/` (on the build machine
 
 | Checkout | Branch | For |
 |---|---|---|
-| `main` | `main` | the driver: fast-forward it to `origin/main` after every landing, change nothing in it but `tmp/` |
-| `lane2`, `lane3` | detached | one build each at a time; `drive/start` puts a lane at `origin/main` before each build |
+| `main` | `main` | the driver: kept at `origin/main` and compiled there by `drive/compile-main`; change nothing in it but `tmp/` |
+| `st<n>` | detached | one story's build; `drive/start` makes it at `origin/main`, `drive/watch` removes it once the story landed |
 | `specs` | `specs` | every change to the specs alone; `drive/spec reset` puts it at `origin/main` |
 
-Agents never create or remove a worktree: the owner sets these up once (`git worktree add <work>/<name>`), on each
-machine.
+The owner sets `main` and `specs` up once (`git worktree add <work>/<name>`), on each machine. No agent makes or removes a
+worktree by hand: `drive/start` makes each build's, and `drive/watch` and `drive/remove` remove it (D-066).
+
+A build's worktree starts as a copy of `main`'s compiled files, so only what the story changes compiles. `main` stays
+compiled by `drive/compile-main`, which `drive/watch` and `drive/spec-land` run after each landing, one at a time, saying
+when it is done: start the next build after that, or its worktree compiles from nothing. When it says `main` is left as it
+is, something was changed there: put it where it belongs, then run `drive/compile-main`. Run it too after a landing neither
+script watched.
 
 What is pending lives in the specs, never in the driver's own notes, so any session on any machine can take over: the
 stories still open (`scripts/dev epic next`), each story's open decisions, the proposals still open
@@ -43,10 +49,10 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
 ## Building a story
 
 1. `scripts/dev epic next` (or `--story <id>`) says which stories are ready: their dependencies landed, no open
-   decision. Two stories build at once only in different lanes and when they touch different files, the second started
+   decision. Two stories build at once only when they touch different files, the second started
    once the first has briefed (its `tmp/loop/<story>/brief.json`): a trial of two models gives a story its model by the
    turns the briefed ones hold.
-2. `drive/start <lane> <epic> <story>`: readies the lane and starts the session in a herdr terminal (the space named
+2. `drive/start <epic> <story>`: makes the story's worktree and starts the session there in a herdr terminal (the space named
    Pinax, or `PINAX_HERDR_SPACE`), at the model and effort `loop.mjs start` prints. The session runs in the flake's dev
    shell (`nix develop … -c claude`), so `node` and the other tools of `scripts/dev` are on its PATH whatever the
    terminal's login shell holds; it starts with remote control on (`--remote-control <story>`), no key typed by hand; and
@@ -54,16 +60,20 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
    `idleCompaction`, `modelSettings` and `statusLine` that the owner's file holds (never a key it lacks, as null), and
    their plugins turned off, never their hooks. Nothing in the session changes its effort afterwards.
 3. `drive/watch <name> <story>` in the background (its name is the story's id in lower case). It ends when the report
-   is written and the session idle, closes the session, and prints its last screen: the builder's final message. It
+   is written and the session idle, closes the session, and prints its last screen: the builder's final message. Once
+   the story landed it keeps the build's records in the clone (`pinax-loop/builds/`), removes the worktree and compiles
+   `main`; a worktree that holds what `origin/main` has not stays, and it says why. It
    ends 1 when the session is not there or ended with no report. `drive/start` prints why when the loop refuses the start.
-4. When it ends, read that message and the story's `tmp/loop/<story>/report.json` in its lane: landed or stopped, the
+4. When it ends, read that message and the story's report (`report.json` in the records `drive/watch` says it kept, or in
+   the worktree's `tmp/loop/<story>/` when that stays): landed or stopped, the
    pull request, cost and minutes, every finding with its answer, the builder's choices beyond the story, and what the
-   loop got wrong. Then `git merge --ff-only origin/main` here, write its follow-ups into the specs (above), and tell
+   loop got wrong. Then write its follow-ups into the specs (above), and tell
    the owner in a short report what landed, what it cost against its size's baseline, and every decision it left for
    them.
-5. A build that stops: read why before starting anything in that lane. A stale lane (`git -C <lane> status`) is
-   cleared only of files the build left in `tmp/`; a branch or a pull request it left is the loop's to finish
-   (`/pinax:feat` again in the same lane resumes it).
+5. A build that stops keeps its worktree: read why. A branch or a pull request it left is the loop's to finish
+   (`/pinax:feat` again, in a session started in that worktree, resumes it). `drive/remove <story>` removes a worktree once
+   it is ready to go, as `drive/watch` does, and says why it stays: a session still at work is one reason. One whose work is given up goes with `drive/remove <story> --abandon`, which
+   prints the changes and commits it loses: only on the owner's word. Neither removes one while `hc` gives no answer.
 
 Close only the sessions you started. Never answer a build session's question for the owner: a build that needs a
 decision stops and reports it.
@@ -124,7 +134,7 @@ counts and shares compare across machines.
 
 ## What is the owner's
 
-The driver decides the order of ready stories, the lanes, and reruns. The owner decides, and
+The driver decides the order of ready stories, how many build at once, and reruns. The owner decides, and
 the driver asks, one question at a time, ending its message with it:
 
 - every proposal; every change to an epic's intent or a criterion a build changed after red;

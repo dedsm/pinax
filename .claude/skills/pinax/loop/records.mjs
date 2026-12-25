@@ -156,9 +156,8 @@ const identity = (kind, what) => `${kind}-${crypto.createHmac('sha256', (secret 
 const IDENTITY = /^machine-[0-9a-f]{16}$/
 const machineId = (id) => (IDENTITY.test(id) ? id : identity('machine', id === os.hostname() ? '' : id))
 const checkoutId = (at) => (path.isAbsolute(at) ? identity('checkout', at) : at)
-// Whether a kept check was measured in this checkout of this machine: by its identity, or by its path in a record this
-// checkout holds from before.
-export const sameCheckout = (root, checkout) => checkout === root || checkout === checkoutId(root)
+// Whether a kept check was measured on this machine: by its identity, or by its host name in a record from before.
+export const sameMachine = (id) => Boolean(id) && (id === os.hostname() || id === machineId(os.hostname()))
 // A report as this machine reads its own from before: its machine and checkouts under the identities it now writes.
 const identified = (r) => {
   const own = (s) => s && typeof s === 'object' && (s.machine?.id === os.hostname() || path.isAbsolute(String(s.checkout || '')))

@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-040 and D-062 (the reviewer of the fixes)
+status: accepted, amended by D-040, D-062 (the reviewer of the fixes) and D-066 (who makes a worktree)
 date: 2026-12-20
 ---
 
@@ -56,7 +56,7 @@ squashed commit was made with `git commit-tree`, which ignores `commit.gpgsign`,
 4. **Nothing tells the builder how to build.** The feat skill keeps the steps alone (what each does in full is the
    README's); the brief prints brain's cited lines as a reference with no imperative and no glossary pointer or
    tools-first line; the scout agent is deleted; AGENTS.md's rules stay, as the architecture they are, and gain two
-   facts: Pinax has no users owed compatibility, and no session creates or removes a worktree. The feat skill says
+   facts: Pinax has no users owed compatibility, and no session creates or removes a worktree by hand (the loop's scripts do: D-066). The feat skill says
    not to run a retro: the session that started the build runs it.
 5. **A story says what, never how.** It holds its outcome, its criteria at the published language (under the story,
    each `AC<n>`, held once), its departures from brain with who decided, the brain reference and the fields. The epic

@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-062 (a fix after the round of reviews)
+status: accepted, amended by D-062 (a fix after the round of reviews) and D-066 (what the base's clone starts from)
 date: 2026-12-24
 ---
 
@@ -23,8 +23,9 @@ approved design and its guide (`docs/design/web-app/`) now say what a screen sho
 - A change to what the browser draws, or to the words it is given, calls a design reviewer: an agent that opens the
   pictures of the change and of its base, and judges them by the guide's checklist against the approved ones. Its
   findings are answered as any reviewer's. A drawing that fails fails the review.
-- The base is drawn in a clone kept inside the checkout, which borrows this repository's objects: a lane makes no worktree,
-  and a kept clone stays built.
+- The base is drawn in a clone kept inside the checkout, which borrows this repository's objects. It
+  goes with the build's worktree (D-066), so each build's first look at its base builds it from nothing, and its later
+  looks find it built.
 - The pictures stay in the build's records on the machine. The published report keeps their names.
 
 ## Rejected

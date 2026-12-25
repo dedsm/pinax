@@ -22,6 +22,9 @@
 #       fails so here, and not on a slower machine alone. A test about how long an answer takes is left out: it says so
 #       with its reason in its first line, left_out_with_late_answers("<why>"), and is printed by name with it. No
 #       test's time is recorded. Made by hand alone, to look into a test: neither the check nor CI makes one (D-058).
+#   scripts/dev compile
+#       What the full check compiles, and nothing run: the web app, clippy's part (a warning fails it), the binaries and
+#       the tests, the black-box ones as `test` compiles them alone too. drive/compile-main keeps `main` so, for a build's worktree to start as a copy of it.
 #   scripts/dev sandbox
 #       Whether the sandbox starts on this machine: exit 1, with why, when it does not.
 #   scripts/dev cargo <args>…
@@ -77,7 +80,7 @@
 # `cores` cores of the machine (tests/driver/browser.json), at least one, each started when a test is first given to it
 # and all ended with the run (scripts/with-browser).
 #
-# test, check, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network),
+# test, check, compile, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network),
 # then run in a bubblewrap sandbox, the same on every Linux machine, a desk or CI's: the Nix store read-only, the checkout
 # and the cargo home's crates writable, a fresh empty home and /tmp, and no network. Of the machine's own settings it
 # shows the files of MACHINE_FILES alone, never its system profile, its git's or cargo's configuration, or /run (so no gpg
@@ -412,7 +415,7 @@ load_now() {
 }
 # timed <phase> <command>…: the command, and one line appended to CHECK_TIMES when it is set (as scripts/conformance
 # writes each check's): the phase, its start and end, its own CPU (the user and system seconds of the processes it
-# waited for, from bash's `time` keyword: another lane's work never counts), the dependencies and the workspace's
+# waited for, from bash's `time` keyword: another build's work never counts), the dependencies and the workspace's
 # crates it compiled when it set `compiled` and `crates` (empty fields when not), and the load at its start and end;
 # its status kept.
 timed() {
@@ -460,6 +463,11 @@ clippy_phase() {
 build_phase() {
     counted build --offline -q -p pinax-cli -p archcheck -p xtask -p pinax-web || return
     export_binaries
+}
+# The tests of the packages named, built and not run. Cargo compiles a dependency again for each choice of packages that
+# asks other features of it: the whole workspace's, as the check runs them, is one, the black-box tests' alone another.
+tests_built() {
+    cargo nextest run --config-file scripts/nextest.toml --offline "$@" --no-run
 }
 # share_s_tests <i>/<n>: the workspace's tests of a share, `<binary id> <name>` a line, balanced by their measured time
 # (scripts/shares.mjs).
@@ -525,7 +533,7 @@ inside_phases() {
     timed build build_phase
     if ((no_run)); then
         echo "scripts/dev check: --no-run: the tests built, none run, nor the doctests"
-        timed "tests (built)" cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-run
+        timed "tests (built)" tests_built --workspace
         return
     fi
     if ((no_tests)); then
@@ -671,6 +679,11 @@ case $1 in
             scripts/mac-paths
         fi
         ;;
+    compile)
+        (($# == 1)) || usage
+        fetched
+        sandboxed compile
+        ;;
     cargo)
         shift
         (($#)) || usage
@@ -715,6 +728,7 @@ case $1 in
             conform) shift; "scripts/check.d/$1" "${@:2}" ;;
             test) shift; inside_test "$@" ;;
             check) shift; inside_check "$@" ;;
+            compile) web_app && clippy_phase && build_phase && tests_built --workspace && tests_built -p pinax-spec ;;
             draw) shift; inside_draw "$@" ;;
             phases) shift; inside_phases "$@" ;;
             cargo) shift; web_app && scripts/with-browser cargo --offline "$@" ;;

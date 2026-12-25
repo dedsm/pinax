@@ -1,15 +1,15 @@
 // gate.mjs: the gate, once per commit, and what a pull request and a landing ask of it. On a clean tree: the formatter
 // changes nothing, the full check passes, each failed check named with what
 // it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
-// load, and each phase's wall, set against the same phase in the base's last gated build measured alike: in this
-// checkout, warm, under a load within the config's bound), each command of the done check exits 0 (the full check run once, and a test command whose every file the
+// load, and each phase's wall, set against the same phase in the base's last gated build measured alike: on
+// this machine, whichever worktree made it, warm, under a load within the config's bound), each command of the done check exits 0 (the full check run once, and a test command whose every file the
 // check's own JUnit reports name counted from it, P35), the size is measured, the story is marked done in its epic (as the epic reader gives it at HEAD), and every test path changed since the red commit is listed, fixtures and the harness named as such. A
 // record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
 // its gate record and a settled review, squashed into one commit and opened as a pull request, `ci` watches what CI
 // makes of it, and `land` merges it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { sameCheckout } from './records.mjs'
+import { sameMachine } from './records.mjs'
 import { dueBriefs, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
 import {
   allRecords,
@@ -470,7 +470,7 @@ const sizeOf = (a, b) => {
 // What a phase must grow by to be named: its own CPU past `threshold` times the same phase's in the base's last gated
 // build measured alike, and by `least` CPU seconds at least, so a phase of a second that takes two is no signal (the
 // config's checkTime). Its own CPU, the user and system time of its processes as bash's `time` reports them, counts no
-// other program's work, so another lane's load never raises it (ST80).
+// other program's work, so another build's load never raises it (ST80).
 const timeCfg = (cfg) => ({ threshold: 1.25, least: 5, ...(cfg.checkTime || {}) })
 const round1 = (n) => Math.round(n * 10) / 10
 const numberOf = (s) => (s === undefined || String(s).trim() === '' || !Number.isFinite(Number(s)) ? null : Number(s))
@@ -508,8 +508,8 @@ const phasesOf = (dir, since) => {
   return phases.length ? { phases, compiled: counted(4), crates: counted(5) } : null
 }
 
-// The suite of a landed build's report set against: the last of its gates' that measured its phases warm in `checkout`
-// and did the same kind of work, compiling the workspace's crates (`rust`) or none of them, as this check did: a build
+// The suite of a landed build's report set against: the last of its gates' that measured its phases warm on this
+// machine, whichever worktree it ran in, and did the same kind of work, compiling the workspace's crates (`rust`) or none of them, as this check did: a build
 // that compiled none (a loop-only or a spec build) set against one that did would read clippy, the build and the
 // doctests as grown on every product build after it.
 // A check that runs no Rust phase (scripts/dev check on the loop config's documents alone, or its loop's own files
@@ -518,16 +518,15 @@ const phasesOf = (dir, since) => {
 // the loop's tests' check ran (the loop's own files alone), or neither (documents alone).
 const LOOP_CHECK = 'scripts/check.d/loop'
 const classOfPhases = (phases) => (phases.some((p) => p.name === 'tests') ? 'all' : phases.some((p) => p.name === LOOP_CHECK) ? 'loop' : 'documents')
-const comparable = (r, checkout, rust, kind) =>
+const comparable = (r, rust, kind) =>
   [...(Array.isArray(r.suite) ? r.suite : [])]
     .reverse()
-    .find((x) => Array.isArray(x?.phases) && sameCheckout(checkout, x.checkout) && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
+    .find((x) => Array.isArray(x?.phases) && sameMachine(x.machine?.id) && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
 
 // The base's last gated build: the latest landed story but this one whose report keeps its full check's phases
-// measured warm in this checkout, doing the same kind of work (a build measured cold, or in another checkout under its
-// own build cache, is no measure of this one, AC100), and whose head the base this change left holds (a build another
-// checkout landed after it is not its base's), from the reports the clone keeps (P10) and this worktree's records. Null
-// when none does.
+// measured warm on this machine, doing the same kind of work (a build measured cold, or on another machine, is no measure
+// of this one, AC100, AC158e), and whose head the base this change left holds (a build landed after it is not its
+// base's), from the reports the clone keeps (P10) and this worktree's records. Null when none does.
 export const lastGated = (root, cfg, story, from, rust = true, kind = 'all') => {
   const files = []
   const kept = path.join(sharedDir(root), 'reports')
@@ -541,10 +540,10 @@ export const lastGated = (root, cfg, story, from, rust = true, kind = 'all') => 
   return (
     files
       .map((f) => readJson(f))
-      .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, root, rust, kind) && Number.isFinite(Date.parse(r.at)))
+      .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, rust, kind) && Number.isFinite(Date.parse(r.at)))
       .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, root, rust, kind).phases, crates: comparable(r, root, rust, kind).crates || {} }))
+      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, rust, kind).phases, crates: comparable(r, rust, kind).crates || {} }))
       .pop() || null
   )
 }
@@ -671,7 +670,7 @@ const measuredText = (suite) => {
   if (suite.warm !== true || suite.rust === null) return ['  measured with no count of the dependencies compiled: set against none, never flagged as grown']
   if (!suite.against) {
     const kind = suite.rust ? "compiling the workspace's crates as this check did" : "compiling none of the workspace's crates, as this check did"
-    return [`  set against: none: no landed build in the base measured its phases warm in this checkout ${kind}`]
+    return [`  set against: none: no landed build in the base measured its phases warm on this machine ${kind}`]
   }
   if (!suite.apart?.length) return []
   return [`  compiled another number of the workspace's crates than ${suite.against}'s same phase, not set against it: ${suite.apart.map((a) => `${a.name} (${a.crates} crates, was ${a.before_crates ?? 'uncounted'})`).join(', ')}`]

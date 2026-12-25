@@ -74,6 +74,7 @@ case $1 in
       if [[ -f $FAKE_DIR/fmt-writes ]]; then while IFS= read -r f; do echo "// formatted" >> "$f"; done < "$FAKE_DIR/fmt-writes"; fi
     fi
     exit 0 ;;
+  compile) exit 0 ;;
   draw)
     # The pictures of the app's screens, as the tree it runs in draws them: each holds its own name and its screen's
     # source, so a picture differs between two trees when its screen does. A tree whose web/broken says so fails, its

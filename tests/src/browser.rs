@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::future::pending;
 use std::io::{BufRead as _, BufReader, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use playwright_rs::protocol::{
@@ -95,6 +95,7 @@ pub(crate) struct Browser {
     driver: Option<Playwright>,
     browser: playwright_rs::Browser,
     of_the_run: Option<UnixStream>,
+    why_it_went: OnceLock<String>,
 }
 
 pub(crate) struct Window {
@@ -111,7 +112,7 @@ impl Browser {
         let of_each: Value = serde_json::from_str(OF_EACH_BROWSER)?;
         let options = LaunchOptions::new().env(env).args(serde_json::from_value(of_each["args"].clone())?);
         let browser = playwright.chromium().launch_with_options(options).await?;
-        Ok(Browser { driver: Some(playwright), browser, of_the_run: None })
+        Ok(Browser { driver: Some(playwright), browser, of_the_run: None, why_it_went: OnceLock::new() })
     }
 
     pub(crate) async fn join(asked_on: &Path) -> std::result::Result<Browser, String> {
@@ -120,7 +121,7 @@ impl Browser {
             its_address(asked_on).map_err(|why| format!("nothing answers at {}: {why}", asked_on.display()))?;
         let at = at?;
         let browser = reached(&at).await.map_err(|why| why.to_string())?;
-        Ok(Browser { driver: None, browser, of_the_run: Some(server) })
+        Ok(Browser { driver: None, browser, of_the_run: Some(server), why_it_went: OnceLock::new() })
     }
 
     pub(crate) async fn end(self) -> Result<()> {
@@ -140,6 +141,9 @@ impl Browser {
 
     async fn is_gone(&self) -> String {
         let Some(server) = &self.of_the_run else { return pending().await };
+        if let Some(why) = self.why_it_went.get() {
+            return why.clone();
+        }
         let mut told = [0; 4096];
         let read = loop {
             let _ = server.readable().await;
@@ -148,10 +152,9 @@ impl Browser {
                 read => break read.unwrap_or_default(),
             }
         };
-        serde_json::from_slice(&told[..read])
-            .ok()
-            .and_then(|said| why_it_is_gone(&said))
-            .unwrap_or(ITS_SERVER.to_owned())
+        let said = serde_json::from_slice(&told[..read]).ok();
+        let why = said.and_then(|said| why_it_is_gone(&said)).unwrap_or(ITS_SERVER.to_owned());
+        self.why_it_went.get_or_init(|| why).clone()
     }
 
     pub(crate) async fn still_answers(&self) -> std::result::Result<(), String> {

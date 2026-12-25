@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-066 (which checks are compared)
 date: 2026-12-22
 ---
 
@@ -47,8 +47,9 @@ email address or a key.
   place in a sentence, a field of the machine's left out. Each record is read again before its push, as it is written
   and with its escapes read (`%41da`), and one that still holds any of them is not pushed: the loop names the record and
   the field, never the value.
-- **What stands for the machine and the checkout.** Two checks are compared only when one machine measured them in one
-  checkout, so a record names both by an identity: a keyed hash (HMAC-SHA-256) with a random secret the machine keeps in
+- **What stands for the machine and the checkout.** Two checks are compared only when one machine measured them,
+  whichever checkout they ran in (D-066), so a record names the machine by an identity, and the checkout by one too, which
+  says that two checks shared their compiled files and no more: a keyed hash (HMAC-SHA-256) with a random secret the machine keeps in
   `$XDG_STATE_HOME/pinax-loop/identity` (`~/.local/state` by default) and never publishes. A plain hash of a host name
   or a path is guessed by hashing guesses; this one is not.
 - **The loop's own words stay.** A field's name, or a whole value, that is a word of the loop's own code or config (a

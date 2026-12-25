@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # drive/watch <name> <story>: waits until the build session has written its story's report and gone idle (or ended),
-# then closes it and prints its last screen. Run it in the background; it gives up after 6 hours.
+# then closes it and prints its last screen; once the story landed, removes its worktree (drive/remove, which leaves one it
+# would lose work with and says why) and compiles main where it landed (drive/compile-main). Run it in the background; it
+# gives up after 6 hours.
 # It ends 0 when the report is written, 1 for a session that is not there, that ended with no report, or that it gave up on.
 set -uo pipefail
 name=$1 story=$2
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 written() { ls "$reports/$story--"*.json >/dev/null 2>&1; }
-reports="$(git rev-parse --git-common-dir)/pinax-loop/reports"
+reports="$(git rev-parse --path-format=absolute --git-common-dir)/pinax-loop/reports"
 start=$(date +%s)
 while :; do
   hc wait "$name" --timeout 600 --json >/dev/null 2>&1
@@ -23,4 +26,10 @@ while :; do
 done
 hc read "$name" | tail -60
 if [[ ${done:-} == 1 ]]; then hc kill "$name" >/dev/null 2>&1; hc rm "$name" >/dev/null 2>&1; echo "closed session $name"; fi
+if [[ ${ended:-1} == 0 ]]; then
+  "$here/remove" "$story" 2>&1
+  # Its latest report: a story stopped once and built again has one of each.
+  latest=$(ls -t "$reports/$story--"*.json | head -1)
+  if [[ $(jq -r .status "$latest") == landed ]]; then "$here/compile-main" 2>&1; fi
+fi
 exit "${ended:-1}"

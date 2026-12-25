@@ -1230,7 +1230,7 @@ const timeLines = (cfg, gate) => {
     return `${own}, was ${before.get(p.name)} CPU s in ${suite.against} (${d >= 0 ? '+' : ''}${d} CPU s)${grew.has(p.name) ? `, grown past ${threshold}%` : ''}`
   }
   const phases = suite?.phases
-    ? `- The full check's phases at HEAD${suite.against ? `, against the base's last gated build measured alike, ${suite.against}` : suite.warm === false ? ', measured cold (dependencies compiled), so set against none' : ', with no gated build measured warm in this checkout doing the same work to set them against'}: ${suite.phases.map(delta).join('; ')}.`
+    ? `- The full check's phases at HEAD${suite.against ? `, against the base's last gated build measured alike, ${suite.against}` : suite.warm === false ? ', measured cold (dependencies compiled), so set against none' : ', with no gated build measured warm on this machine doing the same work to set them against'}: ${suite.phases.map(delta).join('; ')}.`
     : "- The full check's phases at HEAD: not recorded (no gate measured them)."
   const costs = cfg.costs || {}
   return [
