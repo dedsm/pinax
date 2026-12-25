@@ -119,6 +119,8 @@ export const gate = async () => {
   // and own CPU as the check wrote them. The machine's CPU and load are no measure of the change (ST80).
   const suite = { wall_seconds: Math.round(Date.now() - since) / 1000, ...phasesAgainst(root, cfg, story, from, reports, since) }
   if (whole) Object.assign(suite, speedOf(reports, since, suite.phases))
+  const late = lateOf(suite.phases)
+  if (late) suite.late = { seconds: late.seconds, cpu: late.cpu }
   const checks = checksOf(root)
   if (check.status !== 0) {
     const failed = junitFailures(reports, since, { checks })
@@ -285,7 +287,7 @@ export const gate = async () => {
     `  dependencies added: ${dependencies_added.join(', ') || 'none'}${dependencies_added.length ? ': a fact for the general reviewer, who judges whether one the workspace already has does the job (AGENTS.md rule 10)' : ''}`,
     ...(epics?.standing.length ? [`  problems the epics already had with the base, which refuse nothing here: ${epics.standing.join('; ')}`] : []),
     ...(whole ? [] : [`  not the whole suites: formatting, clippy, the conformance checks and ${paths.join(', ') || 'no test, the story changing none'}`]),
-    `  the ${whole ? 'full ' : ''}check${flake ? " with the flake's checks" : ''}: ${suite.wall_seconds} s wall`,
+    `  the ${whole ? 'full ' : ''}check${flake ? " with the flake's checks" : ''}: ${suite.wall_seconds} s wall${late ? `, ${late.seconds} s of it (${late.cpu ?? '?'} CPU s) the tests run again with late answers, ${round1(suite.wall_seconds - late.seconds)} s without them` : ''}`,
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
     ...(whole && suite.phases ? measuredText(suite) : []),
     ...(whole ? speedText(suite) : []),
@@ -556,6 +558,11 @@ export const lastGated = (root, cfg, story, from, rust = true, kind = 'all') => 
 // the same phase that compiled as many: its CPU scales with them, so a broad change set against a narrow one is no
 // growth (`apart`, named, never flagged). A run measured cold, or with no count of what it compiled, is set against
 // nothing.
+// The check's second run of the browser tests, with late answers (scripts/dev's late_phase): how long it takes follows the
+// test files the change edits and the wait it adds, so its wall and CPU are told apart from the check's and set against no
+// other build's.
+export const LATE_PHASE = 'tests with late answers'
+const lateOf = (phases) => (phases || []).find((p) => p.name === LATE_PHASE) || null
 const phasesAgainst = (root, cfg, story, from, reports, since) => {
   const read = phasesOf(reports, since)
   if (!read) return { phases: null }
@@ -570,7 +577,7 @@ const phasesAgainst = (root, cfg, story, from, reports, since) => {
   const { threshold, least } = timeCfg(cfg)
   const grew = []
   const apart = []
-  for (const p of phases) {
+  for (const p of phases.filter((x) => x.name !== LATE_PHASE)) {
     const was = last.phases.find((x) => x.name === p.name)
     if (!was || !Number.isFinite(p.cpu) || !Number.isFinite(was.cpu)) continue
     const [mine, theirs] = [crates?.[p.name], last.crates[p.name]]
@@ -1365,7 +1372,7 @@ export const ci = async () => {
     r.jobs = (jobs || []).map((j) => {
       const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]
       const cache = cacheOf(cfg, j)
-      const { tests, machine } = jobTestsOf(artifacts, j.name)
+      const { tests, machine, late } = jobTestsOf(artifacts, j.name)
       return {
         name: j.name,
         status: j.status,
@@ -1376,6 +1383,7 @@ export const ci = async () => {
         wall_seconds: secondsBetween(started, ended),
         cache,
         cold: cache === null ? null : cache === 'cold',
+        late,
         tests,
         machine,
         runner: machine?.kind || null,
@@ -1470,7 +1478,7 @@ export const ci = async () => {
     `CI at ${tip.slice(0, 12)}${viaPr ? ` (pull request #${viaPr.number} at ${checked.slice(0, 12)})` : ''}: ${verdict}`,
     ...runs.flatMap((r) => [
       `  ${r.name}: ${r.conclusion || r.status} ${r.url}${r.wall_seconds !== null ? `, ${r.wall_seconds} s` : ''}${runCacheText(r)}`,
-      ...r.jobs.map((j) => `    ${j.name}: ${j.state}${j.wall_seconds !== null ? `, ${j.wall_seconds} s` : ''}${j.cache ? `, cache ${j.cache}` : ''}`),
+      ...r.jobs.map((j) => `    ${j.name}: ${j.state}${j.wall_seconds !== null ? `, ${j.wall_seconds} s` : ''}${j.cache ? `, cache ${j.cache}` : ''}${j.late ? `, ${j.late.seconds} s of it the tests run again with late answers` : ''}`),
     ]),
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
@@ -1479,12 +1487,12 @@ export const ci = async () => {
 // A CI job's tests as its artifact holds them: `junit-<its name>`, every run of characters but letters and
 // digits a `-`, as ci.yml names it. Each workspace test's wall from cargo.xml (its binary and name), each loop test
 // file's from loop.xml (the sum of its tests', which run one after another), and the machine it ran on. CI gives no
-// per-test CPU worth comparing; its walls are set only against runs of the same runner kind. Nulls when the job
-// uploaded none.
+// per-test CPU worth comparing; its walls are set only against runs of the same runner kind. And what the job's second run
+// with late answers took, whose tests are in none of these (null when it made none). Nulls when the job uploaded none.
 const artifactName = (job) => `junit-${String(job).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 const jobTestsOf = (artifacts, job) => {
   const at = artifacts && path.join(artifacts, artifactName(job))
-  if (!at || !fs.existsSync(at)) return { tests: null, machine: null }
+  if (!at || !fs.existsSync(at)) return { tests: null, machine: null, late: null }
   const tests = junitCases(path.join(at, 'cargo.xml')).map((c) => ({ suite: 'cargo', name: `${c.classname} ${c.name}`, seconds: c.seconds }))
   const files = new Map()
   for (const c of junitCases(path.join(at, 'loop.xml'))) {
@@ -1492,7 +1500,8 @@ const jobTestsOf = (artifacts, job) => {
     files.set(file, Math.round(((files.get(file) || 0) + (c.seconds || 0)) * 1000) / 1000)
   }
   tests.push(...[...files].map(([name, seconds]) => ({ suite: 'loop', name, seconds })))
-  return { tests, machine: readJson(path.join(at, 'machine.json')) || null }
+  const late = lateOf(phasesOf(at, 0)?.phases)
+  return { tests, machine: readJson(path.join(at, 'machine.json')) || null, late: late && { seconds: late.seconds, cpu: late.cpu } }
 }
 
 // A time GitHub gives, or null: an unset one (a job not ended reads 0001-01-01) is none.
