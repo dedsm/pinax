@@ -52,10 +52,7 @@ pub fn series_named<'a>(named: &str, path: &RelPath, world: &World<'a>) -> Resul
     if !ShapeTag::Person.on(&node.1) {
         return Err(bad(format!("'{named}' is neither a series nor a person page")));
     }
-    let only_them = |series: &&'a Node| {
-        let people = SeriesState::of(series, world.pages, world.index).people;
-        !people.is_empty() && people.iter().all(|(p, _)| p == path)
-    };
+    let only_them = |series: &&'a Node| SeriesState::of(series, world.pages, world.index).is_with_only(path);
     let found: Vec<&'a Node> =
         world.pages.iter().filter(|(_, p)| is_series(p) && is_active(p)).filter(only_them).collect();
     match found.as_slice() {

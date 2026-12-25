@@ -161,7 +161,18 @@ export type Piece =
  * What a page says of itself under its title, which its icon says too.
  */
 export type FactOf =
-  "active" | "blocked" | "waiting" | "done" | "aside" | "due" | "late" | "focus" | "reference" | "worked";
+  | "active"
+  | "blocked"
+  | "waiting"
+  | "done"
+  | "aside"
+  | "due"
+  | "late"
+  | "focus"
+  | "reference"
+  | "often"
+  | "next"
+  | "worked";
 /**
  * What a page is, which its icon says: a review is evidence too, and a page is any other.
  */
@@ -389,7 +400,7 @@ export interface FieldShown {
 }
 /**
  * A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
- * sections, a heading and what follows it, and the work under it stands `at` a place among them.
+ * sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them.
  */
 export interface Sheet {
   above: Crumbs;
@@ -403,6 +414,8 @@ export interface Sheet {
   next: Band | null;
   people: Neighbour[];
   summary: Summary | null;
+  talking: Talking | null;
+  to_come: MeetingToCome | null;
   work: WorkUnder | null;
 }
 /**
@@ -449,6 +462,76 @@ export interface Summary {
   mark: Mark | null;
   said: Piece[];
 }
+/**
+ * What stands on the page of a person or of a regular meeting, `at` a place among its sections.
+ */
+export interface Talking {
+  at: number;
+  between: Side[];
+  groups: RegularShown[];
+  talks: TalksShown | null;
+}
+/**
+ * What one of two people owes the other.
+ */
+export interface Side {
+  name: string;
+  promises: PromiseShown[];
+}
+/**
+ * An open task one owes the other, and how long it has been.
+ */
+export interface PromiseShown {
+  id: string;
+  mark: Mark | null;
+  said: string;
+  since: AtRight | null;
+}
+export interface AtRight {
+  presses: Presses;
+  said: string;
+}
+/**
+ * A regular meeting, and what is said of how many were held.
+ */
+export interface RegularShown {
+  held: string | null;
+  mark: Mark | null;
+  page: Titled;
+}
+/**
+ * The meetings held that are shown, of all that were, and the regular meetings they are of.
+ */
+export interface TalksShown {
+  held: number;
+  name: string;
+  often: FactShown | null;
+  regular: RegularShown[];
+  rows: HeldRow[];
+}
+/**
+ * A meeting held: its day, what was decided and what was talked about.
+ */
+export interface HeldRow {
+  day: Day;
+  decisions: Piece[][];
+  mark: Mark | null;
+  path: string;
+  topics: Piece[][];
+}
+/**
+ * The meeting to come: when, whose when it is a group's, and the first of what is to be talked about.
+ */
+export interface MeetingToCome {
+  at: AtRight | null;
+  day: Day;
+  label: string;
+  mark: Mark | null;
+  more: number;
+  of: string | null;
+  path: string;
+  topics: Piece[][];
+}
 export interface WorkUnder {
   at: number;
   finished: WorkRow[];
@@ -470,10 +553,6 @@ export interface ListRow {
   line: string | null;
   path: string;
   title: string;
-}
-export interface AtRight {
-  presses: Presses;
-  said: string;
 }
 /**
  * The day as its page says it, part by part: the sheet's `groups`, the `lists` under it and what stands beside them.

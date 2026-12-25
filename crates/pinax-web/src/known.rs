@@ -4,6 +4,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::body::{Caption, Part, Piece, spaced};
 use crate::marks::{said, within};
+use crate::sheet::Reading;
 
 const SECTION: u8 = 2;
 
@@ -194,9 +195,11 @@ fn decision(block: &[Piece], dates: Dates) -> Option<Piece> {
 fn blocks<'p>(pieces: &'p [Piece], found: &mut Vec<&'p Piece>) {
     for piece in pieces {
         match piece {
-            Piece::Paragraph { .. } | Piece::Line { .. } | Piece::Heading { .. } | Piece::Cell { .. } => {
-                found.push(piece)
-            }
+            Piece::Paragraph { .. }
+            | Piece::Line { .. }
+            | Piece::Heading { .. }
+            | Piece::Cell { .. }
+            | Piece::Block { .. } => found.push(piece),
             _ => blocks(piece.inner(), found),
         }
     }
@@ -219,19 +222,44 @@ fn goes(pieces: &[Piece], path: &str, at: &mut usize) -> Option<std::ops::Range<
     None
 }
 
-pub(crate) fn mention(pieces: &[Piece], path: &RelPath) -> Option<String> {
+pub(crate) fn mention(pieces: &[Piece], path: &RelPath, is_told: impl Fn(&[Piece]) -> bool) -> Option<String> {
     let mut read = Vec::new();
     blocks(pieces, &mut read);
     read.into_iter().find_map(|block| {
-        let holds: Vec<Piece> =
-            block.inner().iter().filter(|piece| !matches!(piece, Piece::Tick { .. })).cloned().collect();
+        let holds = untold(block.inner());
         let link = goes(&holds, path.as_str(), &mut 0)?;
         let text = words(&holds);
         let sentences = text.split_sentence_bound_indices();
-        let around = sentences.filter(|(from, said)| *from < link.end && from + said.len() > link.start);
-        let sentence: String = around.map(|(_, said)| said).collect();
-        Some(spaced(&sentence))
+        let mut around = sentences.filter(|(from, said)| *from < link.end && from + said.len() > link.start);
+        let (from, first) = around.next()?;
+        let to = around.last().map_or(from + first.len(), |(at, said)| at + said.len());
+        is_told(&within(&holds, &mut 0, &(from..to))).then(|| spaced(&text[from..to]))
     })
+}
+
+fn untold(holds: &[Piece]) -> Vec<Piece> {
+    holds.iter().filter(|piece| !matches!(piece, Piece::Tick { .. })).cloned().collect()
+}
+
+pub(crate) fn inline(words: &str, read: &Reading<'_>) -> Vec<Piece> {
+    match read.uncommented(words).as_slice() {
+        [Piece::Paragraph { holds }] => holds.clone(),
+        _ => read.linked(words),
+    }
+}
+
+pub(crate) fn decisions(section: &str, read: &Reading<'_>) -> Vec<Vec<Piece>> {
+    let laid = read.uncommented(section);
+    let whole = laid.iter().flat_map(|piece| match piece {
+        Piece::List { holds, .. } => holds.iter().collect(),
+        _ => vec![piece],
+    });
+    let mut decided = Vec::new();
+    for piece in whole.filter(|piece| !read.names_unsaid(std::slice::from_ref(piece))) {
+        blocks(std::slice::from_ref(piece), &mut decided);
+    }
+    let said = decided.into_iter().map(|block| untold(block.inner()));
+    said.filter(|decision| !words(decision).trim().is_empty()).collect()
 }
 
 pub(crate) fn opens_with(pieces: &[Piece], summary: &str) -> bool {
@@ -344,7 +372,7 @@ mod tests {
             ("| x |\n|-|\n| of [[a]] |\n", Some("of a")),
             ("`[[a]]`", None),
         ] {
-            assert_eq!(mention(&read(body), &path).as_deref(), sentence, "{body:?}");
+            assert_eq!(mention(&read(body), &path, |_| true).as_deref(), sentence, "{body:?}");
         }
     }
 }

@@ -1,0 +1,100 @@
+use serde_json::Value;
+
+use crate::{Client, Sandbox, Serving};
+
+#[track_caller]
+pub fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Wednesday 9 December");
+    client
+}
+
+#[track_caller]
+pub fn at(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str) {
+    client.goto(&format!("{}/{path}", web.origin()));
+    client.shows(shows);
+}
+
+pub fn above(client: &mut Client) -> Value {
+    client.eval(
+        "(() => {
+            const title = [...document.querySelectorAll('h1')].find((at) => at.checkVisibility());
+            const before = (at) => at.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING;
+            return [...document.querySelectorAll('main a')]
+                .filter((at) => at.checkVisibility() && before(at))
+                .map((at) => [at.textContent, decodeURIComponent(at.pathname)]);
+        })()",
+    )
+}
+
+const UNDER: &str = "(name) => {
+    const main = [...document.querySelectorAll('main')].find((at) => at.checkVisibility());
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    const found = [];
+    let inside = false;
+    while (walker.nextNode()) {
+        const at = walker.currentNode.parentElement;
+        const text = walker.currentNode.textContent.trim();
+        const heading = at.closest('h1, h2');
+        if (heading) inside = heading.textContent === name;
+        else if (inside && text && at.checkVisibility()) found.push(text);
+    }
+    return found;
+}";
+
+fn texts(found: &Value) -> Vec<String> {
+    found.as_array().expect("a list").iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
+}
+
+pub fn under(client: &mut Client, heading: &str) -> Vec<String> {
+    texts(&client.eval(&format!("({UNDER})({heading:?})")))
+}
+
+pub fn headings(client: &mut Client) -> Vec<String> {
+    texts(&client.eval(
+        "[...document.querySelectorAll('main h2')].filter((at) => at.checkVisibility() && at.clientWidth > 1)
+            .map((at) => at.textContent)",
+    ))
+}
+
+pub const BAR: &str = "[...document.querySelectorAll('main nav')]
+    .filter((at) => at.checkVisibility() && at.querySelector('a[aria-current]'))
+    .flatMap((at) => [...at.querySelectorAll('a')])";
+
+pub fn bar(client: &mut Client) -> Vec<String> {
+    texts(&client.eval(&format!("{BAR}.map((at) => at.textContent)")))
+}
+
+#[track_caller]
+pub fn in_order(client: &mut Client, texts: &[&str]) {
+    let leaves = client.leaves();
+    let mut from = 0;
+    for text in texts {
+        let found = leaves[from..].iter().position(|leaf| leaf == text);
+        from += found.unwrap_or_else(|| panic!("no {text:?} after {:?} in {leaves:?}", &leaves[..from])) + 1;
+    }
+}
+
+const BLOCKS: &str = "(says) => {
+    const leaves = (at) => {
+        const walker = document.createTreeWalker(at, NodeFilter.SHOW_TEXT);
+        const found = [];
+        while (walker.nextNode()) {
+            const text = walker.currentNode.textContent.trim();
+            if (text && walker.currentNode.parentElement.checkVisibility()) found.push([walker.currentNode, text]);
+        }
+        return found;
+    };
+    return leaves(document.body).filter(([, text]) => text === says).map(([mark]) => {
+        let block = mark.parentElement.closest('li, tr') ?? mark.parentElement;
+        const words = () => leaves(block).filter(([node]) => node !== mark).map(([, text]) => text).join(' ');
+        while (!words() && block !== document.body) block = block.parentElement;
+        return words();
+    });
+}";
+
+pub fn blocks(client: &mut Client, says: &str) -> Vec<String> {
+    let found = client.eval(&format!("({BLOCKS})({says:?})"));
+    found.as_array().expect("a list").iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
+}

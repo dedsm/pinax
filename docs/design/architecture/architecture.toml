@@ -481,6 +481,7 @@ owns = [
   "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2 tasks/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
+  "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it; and which pages of reviews and evidence are left out, on which pages, and the day such a page changed without them (D-054)",
   "the lists of each kind of page, the side bar's tree and the work under a page: groups, order, dates and words (D-048, D-049, D-052)",
   "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
   "the day's page: its groups, lists and Coming up, their order, dates and words (D-051)",
@@ -491,6 +492,7 @@ published = [
   { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs",
                              "crates/pinax-views/src/day_text/page.rs",
                              "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs",
+                             "crates/pinax-views/src/page/talks.rs",
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
                              "crates/pinax-views/src/words.rs"] },
@@ -525,6 +527,7 @@ owns = [
   "which request is which view, and the headers of every answer, the content policy among them",
   "a body read as markdown, into pieces that are text and never markup",
   "what of a body is known for what it is: its sections, its steps, its decisions and a template's comments, and the sentence of another page that links to it (D-052)",
+  "whether words name a page that is left out, and so are not sent (D-054)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
@@ -532,7 +535,7 @@ published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates
                                                     "crates/pinax-web/src/page.rs", "crates/pinax-web/src/body.rs",
                                                     "crates/pinax-web/src/marks.rs", "crates/pinax-web/src/changes.rs",
                                                     "crates/pinax-web/src/session.rs", "crates/pinax-web/src/sheet.rs",
-                                                    "crates/pinax-web/src/known.rs"] }]
+                                                    "crates/pinax-web/src/known.rs", "crates/pinax-web/src/talks.rs"] }]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
   { context = "links", surface = ["resolved"] },
@@ -561,7 +564,7 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/at.tsx",
                                                     "web/src/screens/sheet.tsx", "web/src/screens/lead.tsx",
                                                     "web/src/screens/sections.tsx", "web/src/screens/known.tsx",
-                                                    "web/src/screens/cut.tsx",
+                                                    "web/src/screens/cut.tsx", "web/src/screens/talks.tsx",
                                                     "web/src/address.ts", "web/src/clock.ts",
                                                     "web/src/app.tsx", "web/src/screens/sessions.tsx",
                                                     "web/src/sessions.ts"] }]

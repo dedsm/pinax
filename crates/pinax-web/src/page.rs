@@ -1,10 +1,12 @@
+use std::collections::BTreeSet;
+
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
 use pinax_views::work::ListName;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::body::{Piece, laid_out, linked};
+use crate::body::{Piece, laid_out, linked, names, text};
 use crate::marks::{Block, Mark, compared, fresh};
 use crate::sheet::Sheet;
 
@@ -103,6 +105,17 @@ impl FieldShown {
             }
         }
         FieldShown { name, value, mark: None }
+    }
+}
+
+impl Beside {
+    pub fn without(mut self, unsaid: &BTreeSet<RelPath>, files: &Files) -> Beside {
+        self.linked.retain(|linked| unsaid.iter().all(|page| page.as_str() != linked.from.path));
+        for linked in &mut self.linked {
+            linked.lines.retain(|line| !names(&[text(line.as_str())], unsaid, files));
+        }
+        self.log.retain(|logged| !names(&logged.line, unsaid, files));
+        self
     }
 }
 

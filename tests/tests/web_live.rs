@@ -1,6 +1,7 @@
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt as _;
 
+use pinax_spec::reading::blocks;
 use pinax_spec::workload::{page, project};
 use pinax_spec::{Client, Heard, Sandbox, Serving};
 use serde_json::{Value, json};
@@ -41,29 +42,6 @@ fn opened(s: &Sandbox, web: &Serving<'_>, path: &str, shows: &str) -> Client {
 #[track_caller]
 fn never_reloaded(client: &mut Client) {
     assert_eq!(client.eval("globalThis.neverReloaded === true"), true, "the page was loaded again");
-}
-
-const BLOCKS: &str = "(says) => {
-    const leaves = (at) => {
-        const walker = document.createTreeWalker(at, NodeFilter.SHOW_TEXT);
-        const found = [];
-        while (walker.nextNode()) {
-            const text = walker.currentNode.textContent.trim();
-            if (text && walker.currentNode.parentElement.checkVisibility()) found.push([walker.currentNode, text]);
-        }
-        return found;
-    };
-    return leaves(document.body).filter(([, text]) => text === says).map(([mark]) => {
-        let block = mark.parentElement.closest('li, tr') ?? mark.parentElement;
-        const words = () => leaves(block).filter(([node]) => node !== mark).map(([, text]) => text).join(' ');
-        while (!words() && block !== document.body) block = block.parentElement;
-        return words();
-    });
-}";
-
-fn blocks(client: &mut Client, says: &str) -> Vec<String> {
-    let found = client.eval(&format!("({BLOCKS})({says:?})"));
-    found.as_array().expect("a list").iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
 }
 
 fn highlighted(client: &mut Client) -> Value {
@@ -614,16 +592,8 @@ fn ac122c_a_screen_returned_to_while_answers_are_on_their_way_is_up_to_date_and_
 
 fn unlocked_store() -> (Sandbox, String) {
     let s = Sandbox::new().at(NOW).with_dstask();
-    let origin = s.root().join("origin");
-    s.crypt_store_at(&origin);
     let due = project("Renew the lease", &[("due", "2026-12-05")]) + "\nWith the landlord.\n";
-    std::fs::write(origin.join("projects/open.md"), due).expect("a page written");
-    s.commit_all_at(&origin, "projects: 1 file");
-    let (from, to) = (origin.to_str().expect("UTF-8").to_owned(), s.store());
-    s.git_in(s.root(), &["clone", "-q", &from, to.to_str().expect("UTF-8")]).set_up();
-    s.install_hooks();
-    let key = s.origin_key().to_str().expect("UTF-8").to_owned();
-    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    let key = s.clone_unlocked(&[("projects/open.md", &due)]);
     (s, key)
 }
 

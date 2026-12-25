@@ -8,6 +8,7 @@ mod hc;
 mod hooks;
 mod machine;
 mod pages;
+pub mod reading;
 mod series;
 mod starting;
 mod store;

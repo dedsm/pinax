@@ -4,6 +4,7 @@ use pinax_kernel::date::{Cadence, Date};
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::meet::title;
 use pinax_meetings::state::{Meeting, is_series, meeting_of, open_topics, people_of};
+use pinax_pages::page::Page;
 use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
 
@@ -25,6 +26,23 @@ pub(crate) fn topics(meeting: &Meeting<'_>) -> String {
         n => format!("{n} topics"),
     };
     if carried == 0 { said } else { format!("{said}, {carried} carried over from last time") }
+}
+
+pub(crate) fn pressing(date: Date, today: Date) -> Option<AtRight> {
+    match date.days_since(today) {
+        0 => Some(AtRight { said: "Today".to_owned(), presses: Presses::Soon }),
+        days if days < 0 => Some(AtRight { said: days_to(days), presses: Presses::Late }),
+        _ => None,
+    }
+}
+
+pub(crate) fn how_often(series: &Page) -> Option<String> {
+    let cadence: Cadence = series.text("cadence")?.parse().ok()?;
+    Some(capital(&cadence.worded()))
+}
+
+pub(crate) fn next_on(date: Date, today: Date) -> String {
+    if date == today { "Next today".to_owned() } else { format!("Next {}", dated(date, Some(today.year()))) }
 }
 
 impl Work<'_> {
@@ -74,11 +92,8 @@ impl Work<'_> {
             |(path, _)| met.contains(path),
             |node| {
                 let at = next.get(&node.0).map(|&date| {
-                    if date == self.today {
-                        AtRight { said: "Next today".to_owned(), presses: Presses::Soon }
-                    } else {
-                        AtRight::plain(format!("Next {}", dated(date, Some(self.today.year()))))
-                    }
+                    let said = next_on(date, self.today);
+                    if date == self.today { AtRight { said, presses: Presses::Soon } } else { AtRight::plain(said) }
                 });
                 self.row_of(node, PageKind::Person, said_of(&node.1, "summary"), at)
             },
@@ -100,23 +115,14 @@ impl Work<'_> {
             line: Some(topics(meeting)),
             at: Some(self.on(meeting.date)),
         });
-        let mut regular: Vec<ListRow> = self
-            .regular(&index)
-            .map(|node| {
-                let cadence = node.1.text("cadence").and_then(|cadence| cadence.parse::<Cadence>().ok());
-                self.row_of(node, PageKind::Meeting, cadence.map(|cadence| capital(&cadence.worded())), None)
-            })
-            .collect();
+        let mut regular: Vec<ListRow> =
+            self.regular(&index).map(|node| self.row_of(node, PageKind::Meeting, how_often(&node.1), None)).collect();
         by_name(&mut regular);
         vec![("Coming", coming.collect()), ("Regular meetings", regular)]
     }
 
     fn on(&self, date: Date) -> AtRight {
-        match date.days_since(self.today) {
-            0 => AtRight { said: "Today".to_owned(), presses: Presses::Soon },
-            days if days < 0 => AtRight { said: days_to(days), presses: Presses::Late },
-            _ => AtRight::plain(dated(date, Some(self.today.year()))),
-        }
+        pressing(date, self.today).unwrap_or_else(|| AtRight::plain(dated(date, Some(self.today.year()))))
     }
 
     pub(super) fn other(&self) -> Groups {

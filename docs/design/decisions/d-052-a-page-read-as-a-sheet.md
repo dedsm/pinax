@@ -31,12 +31,14 @@ guide names as a component of ours, as D-043 asks a record for.
 4. **A title of a review or an evidence page never reaches the browser from a sheet or a list.** Views names pages for
    others (`named`, `titles`, `mentions`, `above`): such a page by its stem, or not at all. The box that finds a page
    shows it, being asked for by its words (D-049). The plain pages of 6 keep their
-   `Above` and `Linked from`, titles included, until their own stories.
-5. **`Lead` is ours** (`web/src/screens/lead.tsx`): a blue band with an arrow, a caption and one line. Primer's `Banner`
+   `Above` and `Linked from`, titles included, until their own stories, but a meeting's, which tells nothing of a review
+   or of evidence there (D-054).
+5. **`Lead` is ours** (`web/src/screens/lead.tsx`): a blue band with an icon, an arrow unless another is given, and what is
+   to be known first: a next step, with a caption, or the meeting to come (D-054). Primer's `Banner`
    is a message that comes and goes, is announced as one, and has a title and a button of its own; a page's next step is
    its first line of text. It is a `div` with Primer's tokens, and holds no behaviour.
-6. A person, a series, its meetings, a review and evidence keep the page they had (`Laid::Plain`) until their own
-   stories.
+6. A series's meetings, a review and evidence keep the page they had (`Laid::Plain`) until their own stories. A person
+   and a series left it with D-054.
 
 ## Rejected
 

@@ -1120,12 +1120,13 @@ and a log line, a wikilink opens its file, never at a heading; one that names no
 `(more than one page)`, and opens nothing. A markdown link opens an `http`, `https` or `mailto` address; any other is its
 text, then `(<target>)`. An image is a link of its text, never loaded.
 
-*A page of a person, a series, a meeting of one, a review or evidence* shows its heading, then the fields the registry
+*A page of a meeting of a series, a review or evidence* shows its heading, then the fields the registry
 gives its kind and shapes, but the title, that hold a value, in the registry's order, then those `schema.extra_fields`
 adds, a list's values joined by `, `; then its body, a wikilink by its label, else what it names. Beside it, each list
 left out when empty: `Above`, the pages up the `parent` chain, the nearest first; `Linked from`, the pages `pinax links
 --to P --json` gives, in its order, each with the names of the fields that hold the link, in the page's order, then the
-lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. `Day` goes back to the day.
+lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. On a meeting's page neither list, nor
+what is sent for it, holds a review or evidence page, or a line that links to one. `Day` goes back to the day.
 
 *Any other markdown file* is a sheet (D-052). A file that is no page (`log.md`, one in raw/) has its heading and its body
 alone. In all of it a wikilink reads by its label, else as the title of the page it opens; one that opens a review or an
@@ -1168,6 +1169,32 @@ sent with the sheet.
   words; a finished page shows its `due` nowhere. `People`: the person pages that a field or the body links to, by title, with their summaries. `Mentioned in`: the pages `pinax links --to P --json` gives, but reviews and
   evidence, each with `Sits under this page` when its `parent` is this one, else the first sentence of its body that holds
   the link, else its title alone.
+
+*A page of a person or of a series* is a sheet too (D-054), its icon `Person` or `Meeting`, with these differences.
+
+- Under the heading, no status while it is `active`. A series says its `cadence` in words (`Every two weeks`) and `Next
+  <date>` or `Next today`, a meeting still planned from today on; then both say `Changed …`. There is no `Details`.
+- The band is the meeting page still planned that comes first: of a person, over every open series that is `with` them. It says
+  `Next meeting, in <n> days`, or `Next meeting` with `Today` or `<n> days late`; its date, which opens it; on a person's
+  page, the title of its series when others are in it; its first four open topics, then `<n> more`. With none planned there is no band.
+- After the summary and the text before the first section, `Between you`, of a person: `You owe <first name>` and `<first
+  name> owes you`, the day's `owed` and `waiting` tasks that name them, but one that links to a review or evidence, the oldest first, each with `<n> days` or `Today`, and `<n> days, too long`
+  when the day flags it `owed_alert`. A side whose tag is not set is not there; one with no task says `Nothing`; with no
+  task on either, or when the task program gives none, there is no block.
+- Then `1:1s`, of a person: the last three meetings held (`done`) of the series that are `with` them alone, ended ones
+  too, the latest first: its date, which opens it, each item under its `## Decisions` with all it holds but comments, then its topics but those
+  struck, or `No topics or decisions here`. With one such series it says its
+  cadence, unless it has ended, and `All <n> held`, or `None held yet`, opens it; with more, each is named before its own. An ended series nothing was held of is left out.
+  `Also in` names the open series that are `with` them and others, by title, each a link.
+- Of a series, `Held` with a count: every meeting held in the same rows, twelve, then `Show <n> more`.
+- `People` is on a series' page alone, without those above its heading. `Mentioned in` leaves out a page that stands on this
+  one already, a series or a meeting, when only its fields link here.
+- Nothing of a review or evidence is on them, nor sent: no field, no line of `History`, no page under `Mentioned in`, and no
+  sentence, summary of a person, task, topic or decision that links to one, which no count tells either; `Changed …` does
+  not take its date from such a line. The page's own text is whole, such a link in it read by what it names. A meeting's page
+  has no such page under `Linked from`, nor such a line there or in its log. The line at the foot of the window about a
+  changed page is no part of them: it names a review or evidence as it does any page, by its neutral path.
+- Both show the same with `contexts.meetings = off`: the switch is for what the day and the briefing say unasked.
 
 `Pinax` goes back to the day, as `Today` of the side bar does. An address that names no markdown file of the store is
 `There is no page here`, the page's request for it answered 404. One that neither ends in `.md` nor starts `/lists/` is
@@ -1261,9 +1288,10 @@ An open screen follows the store: a change to a file's bytes, whoever makes it a
 moment, with no reload; what changes no byte of the store (a commit alone, a task, the hour) shows with the next one or
 on a load. What is sent first names the pages that changed or went and holds no text. On a page a block (a paragraph, a
 heading, a list item, a table row, a field, the title, a milestone, a decision, the next step, what stands under or
-above the title, a row of the work under the page, an entry beside the body) that is new or differs says `Changed
+above the title, the band, a promise, a meeting held, a row of the work under the page, an entry beside the body) that is new or differs says `Changed
 just now` and opens to the whole block as it was; a new one has nothing to open. When a page was last worked on, how many
-milestones are reached and which is next are never marked. In the body, the fields and what stands around the title the
+milestones are reached and which is next, how long something is owed, how many meetings were held and in how many days the next one is are never marked, nor
+is a meeting held that leaves the last three, or comes back into them, as another does. In the body, the fields and what stands around the title the
 sentences that differ are highlighted (in a code block, the lines). A list cut short shows whole when what is marked in
 it would be out of sight. One removed leaves `Removed just now`, which opens
 to it. On the day a row of the sheet or of a list that was not on the screen says `New`, one that reads differently `Changed
