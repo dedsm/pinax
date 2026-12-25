@@ -700,7 +700,7 @@ Notes are written while talking, where an agent cannot type for the person, and 
 - **Size**: M: a declared bundle of the notes and the closing, bound by the one commit that saves both.
 - **Risk**: high: it replaces text the person wrote and commits two pages at once.
 - **Status**: open
-- **Depends on**: ST148
+- **Depends on**: ST148, ST159
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting.rs` passes, then `scripts/dev check`
 - **Contexts**: Meetings and reviews; Pages; Commits; Views; Web; Command line (composition root)
