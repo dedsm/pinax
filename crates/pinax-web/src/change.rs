@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use data_encoding::BASE64URL_NOPAD;
-use pinax_views::change::Wanted;
+use pinax_views::change::{Wanted, a_line};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +20,69 @@ pub struct ChangeAsked {
 #[serde(rename_all = "lowercase")]
 pub enum TaskAsked {
     Done(String),
+}
+
+/// Words the browser asks to capture, and the page they are about, if any.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureAsked {
+    pub text: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub about: Option<String>,
+}
+
+/// What the browser asks to do with a capture of the Inbox, named by its file and by the `mark` it was shown with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NoteAsked {
+    pub path: String,
+    pub mark: String,
+    pub filed: Filed,
+}
+
+/// Where a capture goes: into the history of a page, into a project started from it, or `off` the Inbox alone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+pub enum Filed {
+    History(String),
+    Project(ProjectAsked),
+    Off,
+}
+
+/// A project started from a capture: its title, the page it stands under and its first step, if any.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectAsked {
+    pub title: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub under: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub step: Option<String>,
+}
+
+impl Filed {
+    fn read(self) -> Option<Filed> {
+        Some(match self {
+            Filed::Project(ProjectAsked { title, under, step }) => {
+                let step = a_line(step.as_deref().unwrap_or_default())?;
+                Filed::Project(ProjectAsked { title: a_line(&title)??, under, step })
+            }
+            filed => filed,
+        })
+    }
+}
+
+impl CaptureAsked {
+    pub(crate) fn read(body: &[u8]) -> Option<CaptureAsked> {
+        serde_json::from_slice(body).ok().filter(|asked: &CaptureAsked| !asked.text.trim().is_empty())
+    }
+}
+
+impl NoteAsked {
+    pub(crate) fn read(body: &[u8]) -> Option<NoteAsked> {
+        let asked: NoteAsked = serde_json::from_slice(body).ok()?;
+        Some(NoteAsked { filed: asked.filed.read()?, ..asked })
+    }
 }
 
 /// A change the browser asks to take back, by the `undo` it was answered with.
@@ -45,15 +108,17 @@ pub(crate) enum Written {
     Already,
     Made { said: String, path: Option<String>, undo: Option<String> },
     Stopped { said: String, undo: Option<String>, unsure: bool },
+    Gone(String),
 }
 
 pub type Undo<'a> = Box<dyn Fn() -> Undone + 'a>;
 
 pub enum Outcome<'a> {
     Already,
-    Made { said: String, undo: Option<Undo<'a>> },
+    Made { said: String, path: Option<String>, undo: Option<Undo<'a>> },
     Stopped(String),
     Unsure(String),
+    Gone(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,29 +144,24 @@ fn stopped(said: String, undo: Option<String>) -> Written {
 }
 
 impl<'a> Undos<'a> {
-    pub(crate) fn made(
-        &mut self,
-        path: Option<&str>,
-        secrets: &dyn Secrets,
-        change: impl FnOnce() -> Option<Outcome<'a>>,
-    ) -> Option<Written> {
+    pub(crate) fn made(&mut self, secrets: &dyn Secrets, change: impl FnOnce() -> Outcome<'a>) -> Written {
         let id = match secrets.unguessable() {
             Ok(bytes) => BASE64URL_NOPAD.encode(&bytes),
-            Err(said) => return Some(stopped(said, None)),
+            Err(said) => return stopped(said, None),
         };
-        Some(match change()? {
+        match change() {
             Outcome::Already => Written::Already,
             Outcome::Stopped(said) => stopped(said, None),
             Outcome::Unsure(said) => Written::Stopped { said, undo: None, unsure: true },
-            Outcome::Made { said, undo } => {
-                let path = path.map(str::to_owned);
+            Outcome::Gone(said) => Written::Gone(said),
+            Outcome::Made { said, path, undo } => {
                 let undo = undo.map(|undo| {
                     self.0.insert(id.clone(), Made { path: path.clone(), undo });
                     id
                 });
                 Written::Made { said, path, undo }
             }
-        })
+        }
     }
 
     pub(crate) fn undone(&mut self, id: &str) -> Written {
@@ -123,6 +183,7 @@ impl Answered {
             Written::Already => Answered::Already,
             Written::Made { said, path, undo } => Answered::Made { said, path, at, undo },
             Written::Stopped { said, undo, unsure } => Answered::Stopped { said, undo, unsure },
+            Written::Gone(said) => Answered::Stopped { said, undo: None, unsure: false },
         }
     }
 }
@@ -145,9 +206,10 @@ mod tests {
         let mut undos = Undos::default();
         let mut made = || {
             let next = || ends.borrow_mut().pop().expect("an end");
-            let change = || Some(Outcome::Made { said: "made".to_owned(), undo: Some(Box::new(next)) });
-            match undos.made(Some("a.md"), &secrets, change) {
-                Some(Written::Made { undo: Some(id), path, .. }) if path.as_deref() == Some("a.md") => id,
+            let path = Some("a.md".to_owned());
+            let change = || Outcome::Made { said: "made".to_owned(), path, undo: Some(Box::new(next)) };
+            match undos.made(&secrets, change) {
+                Written::Made { undo: Some(id), path, .. } if path.as_deref() == Some("a.md") => id,
                 other => panic!("made, not {other:?}"),
             }
         };
@@ -166,11 +228,38 @@ mod tests {
     fn a_change_of_no_page_and_one_already_so_leave_nothing_to_undo() {
         let mut undos = Undos::default();
         let secrets = CountedSecrets::default();
-        assert_eq!(undos.made(Some("a.md"), &secrets, || None), None);
-        assert_eq!(undos.made(Some("a.md"), &secrets, || Some(Outcome::Already)), Some(Written::Already));
-        let no_way_back = || Some(Outcome::Made { said: "made".to_owned(), undo: None });
-        let made = undos.made(None, &secrets, no_way_back);
-        assert_eq!(made, Some(Written::Made { said: "made".to_owned(), path: None, undo: None }));
+        let gone = || Outcome::Gone("gone".to_owned());
+        assert_eq!(undos.made(&secrets, gone), Written::Gone("gone".to_owned()));
+        assert_eq!(undos.made(&secrets, || Outcome::Already), Written::Already);
+        let no_way_back = || Outcome::Made { said: "made".to_owned(), path: None, undo: None };
+        let made = undos.made(&secrets, no_way_back);
+        assert_eq!(made, Written::Made { said: "made".to_owned(), path: None, undo: None });
         assert!(undos.0.is_empty());
+    }
+
+    #[test]
+    fn what_is_done_with_a_capture_is_read_whole_or_not_at_all() {
+        let read = |filed: &str| {
+            let body = format!(r#"{{"path":"raw/inbox/a.md","mark":"m","filed":{filed}}}"#);
+            NoteAsked::read(body.as_bytes()).map(|asked| asked.filed)
+        };
+        let project = |title: &str, step: Option<&str>| {
+            let step = step.map(str::to_owned);
+            Some(Filed::Project(ProjectAsked { title: title.to_owned(), under: None, step }))
+        };
+        assert_eq!(read(r#"{"project":{"title":" A ","under":null,"step":" b "}}"#), project("A", Some("b")));
+        assert_eq!(read(r#"{"project":{"title":"A","under":null,"step":"  "}}"#), project("A", None));
+        assert_eq!(read(r#""off""#), Some(Filed::Off));
+        for bad in [
+            r#"{"project":{"title":" ","under":null,"step":null}}"#,
+            r#"{"project":{"title":"A\nB","under":null,"step":null}}"#,
+            r#"{"project":{"title":"A","under":null,"step":"b\nc"}}"#,
+            r#"{"project":{"title":"A","under":null}}"#,
+            r#"{"history":"a.md","off":null}"#,
+        ] {
+            assert_eq!(read(bad), None, "{bad}");
+        }
+        assert_eq!(CaptureAsked::read(br#"{"text":" \n","about":null}"#), None);
+        assert!(CaptureAsked::read(br#"{"text":"a\nb","about":null}"#).is_some());
     }
 }

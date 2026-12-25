@@ -168,8 +168,8 @@ pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, 
 pinax task add|list|set|done       # your tasks (also start, stop, reopen)
 pinax task sync                    # exchange them with their remote, UNENCRYPTED: only when asked
 pinax web [--port N]               # the day and every page in the user's browser, an agent session beside one; serves until interrupted
-                                   # the user changes dates, status, focus and next steps there, each a commit: your uncommitted
-                                   # and staged work stays yours; retry a git command that meets .git/index.lock
+                                   # the user changes dates, status, focus and next steps, captures and files raw/inbox/ there, each
+                                   # a commit: your other uncommitted and staged work stays yours; retry a git command that meets .git/index.lock
 pinax review [--since DAYS] [--stale DAYS] [--log N] [--json]   # READ-ONLY briefing
 pinax q [--status S | --kind K | --tag T | --attention A | --overdue | --due-before D
          | --due-within DAYS | --stale DAYS [--all] | --unverified [DAYS] | --under PAGE] [--json]

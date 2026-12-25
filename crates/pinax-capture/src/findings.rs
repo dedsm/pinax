@@ -21,10 +21,31 @@ pub fn worktree(files: &[RelPath], store: &dyn StoreFiles) -> Vec<Finding> {
     judge(&texts, &|| store_pages(files, store), Severity::Warning)
 }
 
-pub fn staged(added: &[RelPath], files: &[RelPath], store: &dyn StoreFiles) -> Vec<Finding> {
-    let texts: Vec<(&RelPath, String)> =
-        captures(added).into_iter().filter_map(|path| Some((path, store.read_text(path).ok()?))).collect();
-    judge(&texts, &|| store_pages(files, store), Severity::Error)
+// D-063
+pub fn staged(
+    added: &[RelPath],
+    files: &[RelPath],
+    store: &dyn StoreFiles,
+    last_removed: &dyn Fn(&RelPath) -> Result<Option<String>, String>,
+) -> Vec<Finding> {
+    let mut texts = Vec::new();
+    let mut unread = Vec::new();
+    for path in captures(added) {
+        let Ok(text) = store.read_text(path) else { continue };
+        let is_wrong = !wrong(path, &text, parse(&text).as_ref()).is_empty();
+        match is_wrong.then(|| last_removed(path)) {
+            Some(Ok(Some(held))) if held == text => continue,
+            Some(Err(why)) => {
+                let why = format!("what the history held of it last cannot be read ({why})");
+                unread.push(Finding::warning(MALFORMED, path, why).as_severity(Severity::Error));
+            }
+            _ => {}
+        }
+        texts.push((path, text));
+    }
+    let mut findings = judge(&texts, &|| store_pages(files, store), Severity::Error);
+    findings.extend(unread);
+    findings
 }
 
 fn judge(texts: &[(&RelPath, String)], pages: &dyn Fn() -> Vec<(RelPath, Page)>, malformed: Severity) -> Vec<Finding> {
@@ -32,58 +53,70 @@ fn judge(texts: &[(&RelPath, String)], pages: &dyn Fn() -> Vec<(RelPath, Page)>,
     let index = OnceCell::new();
     let mut findings = Vec::new();
     for (path, text) in texts {
-        let mut found = Vec::new();
-        let mut soft = Vec::new();
-        let name = path.as_str().rsplit('/').next().unwrap_or_default();
-        let named = Name::of(name);
-        match &named {
-            None => found.push("not named <YYYY-MM-DD>-<HHMM>-e-<8 hex>.md".to_owned()),
-            Some(n) if n.id != EntryId::of(text).as_str() => {
-                found.push(format!("the id in its name is not the hash of its content ({})", EntryId::of(text)));
-            }
-            Some(_) => {}
-        }
         let page = parse(text);
-        match &page {
-            None => found.push("no frontmatter: a capture opens with `---` and `captured: …`".to_owned()),
-            Some(page) => {
-                let mut keys: Vec<&str> = Vec::new();
-                for key in page.order() {
-                    if !keys.contains(&key.as_str()) {
-                        keys.push(key);
-                    }
-                }
-                for key in keys.into_iter().filter(|k| !KEYS.contains(k)) {
-                    found.push(format!("unknown key `{key}` (a capture holds {})", KEYS.join(", ")));
-                }
-                for key in KEYS {
-                    if page.get(key).is_some_and(|v| !matches!(v, Value::Text(s) if !s.is_empty())) {
-                        found.push(format!("`{key}` must be one non-empty value"));
-                    }
-                }
-                match page.text("captured").filter(|s| is_stamp(s)) {
-                    None => found.push("`captured` is missing or not `YYYY-MM-DD HH:MM`".to_owned()),
-                    Some(stamp) => {
-                        if named.as_ref().is_some_and(|n| n.stamp() != stamp) {
-                            found.push("its name's date and time are not its `captured` stamp".to_owned());
-                        }
-                    }
-                }
-                if let Some(about) = page.text("about").filter(|a| !a.is_empty()) {
-                    let index = index.get_or_init(|| RefIndex::of(read.get_or_init(pages)));
-                    if index.resolve(about).is_none() {
-                        soft.push(format!("`about` {about} names no single page"));
-                    }
-                }
-                if strip(page.body()).is_empty() {
-                    found.push("no text".to_owned());
-                }
-            }
-        }
+        let found = wrong(path, text, page.as_ref());
+        let about = page.as_ref().and_then(|page| page.text("about")).filter(|about| !about.is_empty());
+        let index = || index.get_or_init(|| RefIndex::of(read.get_or_init(pages)));
+        let soft = about
+            .filter(|about| index().resolve(about).is_none())
+            .map(|about| format!("`about` {about} names no single page"));
         findings.extend(found.into_iter().map(|m| Finding::warning(MALFORMED, path, m).as_severity(malformed)));
         findings.extend(soft.into_iter().map(|m| Finding::warning(ABOUT, path, m)));
     }
     findings
+}
+
+pub(crate) fn wrong(path: &RelPath, text: &str, page: Option<&Page>) -> Vec<String> {
+    let mut found = Vec::new();
+    let name = path.as_str().rsplit('/').next().unwrap_or_default();
+    let named = Name::of(name);
+    match &named {
+        None => found.push("not named <YYYY-MM-DD>-<HHMM>-e-<8 hex>.md".to_owned()),
+        Some(n) if n.id != EntryId::of(text).as_str() => {
+            found.push(format!("the id in its name is not the hash of its content ({})", EntryId::of(text)));
+        }
+        Some(_) => {}
+    }
+    found.extend(wrong_in_its_head(page));
+    let stamp = page.and_then(|page| page.text("captured")).filter(|stamp| is_stamp(stamp));
+    if stamp.is_some_and(|stamp| named.is_some_and(|named| named.stamp() != stamp)) {
+        found.push("its name's date and time are not its `captured` stamp".to_owned());
+    }
+    found.extend(no_text(page));
+    found
+}
+
+pub(crate) fn is_wrong_within(page: Option<&Page>) -> bool {
+    !wrong_in_its_head(page).is_empty() || no_text(page).is_some()
+}
+
+fn no_text(page: Option<&Page>) -> Option<String> {
+    page.filter(|page| strip(page.body()).is_empty()).map(|_| "no text".to_owned())
+}
+
+fn wrong_in_its_head(page: Option<&Page>) -> Vec<String> {
+    let Some(page) = page else {
+        return vec!["no frontmatter: a capture opens with `---` and `captured: …`".to_owned()];
+    };
+    let mut found = Vec::new();
+    let mut keys: Vec<&str> = Vec::new();
+    for key in page.order() {
+        if !keys.contains(&key.as_str()) {
+            keys.push(key);
+        }
+    }
+    for key in keys.into_iter().filter(|k| !KEYS.contains(k)) {
+        found.push(format!("unknown key `{key}` (a capture holds {})", KEYS.join(", ")));
+    }
+    for key in KEYS {
+        if page.get(key).is_some_and(|v| !matches!(v, Value::Text(s) if !s.is_empty())) {
+            found.push(format!("`{key}` must be one non-empty value"));
+        }
+    }
+    if !page.text("captured").is_some_and(is_stamp) {
+        found.push("`captured` is missing or not `YYYY-MM-DD HH:MM`".to_owned());
+    }
+    found
 }
 
 pub(crate) struct Name<'a> {
@@ -113,7 +146,7 @@ impl<'a> Name<'a> {
         shape.then(|| Name { date: &stem[..10], time: &stem[11..15], id: &stem[16..] })
     }
 
-    fn stamp(&self) -> String {
+    pub(crate) fn stamp(&self) -> String {
         format!("{} {}:{}", self.date, &self.time[..2], &self.time[2..])
     }
 }
@@ -188,6 +221,24 @@ mod tests {
         let not_hash = format!("{p}: the id in its name is not the hash of its content ({})", EntryId::of(""));
         let no_frontmatter = format!("{p}: no frontmatter: a capture opens with `---` and `captured: …`");
         assert_eq!(said(&[(p, "")]), [not_hash, no_frontmatter]);
+    }
+
+    #[test]
+    fn a_malformed_capture_that_comes_back_as_the_history_held_it_last_is_not_judged_again() {
+        let listed = ["a", "b", "c", "d"].map(|name| path(&format!("raw/inbox/{name}.md")));
+        let store = listed.iter().fold(MemoryStore::new(), |store, path| store.with(path.clone(), "as it was\n"));
+        let last_removed = |path: &RelPath| match path.as_str() {
+            "raw/inbox/a.md" => Ok(Some("as it was\n".to_owned())),
+            "raw/inbox/b.md" => Ok(Some("as it was\n\n".to_owned())),
+            "raw/inbox/c.md" => Ok(None),
+            _ => Err("git log: gone".to_owned()),
+        };
+        let found = staged(&listed, &listed, &store, &last_removed);
+        assert!(found.iter().all(Finding::is_error));
+        let unread = "raw/inbox/d.md: what the history held of it last cannot be read (git log: gone)";
+        let about = |name: &str| found.iter().filter(|f| f.to_string().contains(name)).count();
+        assert_eq!(["a.md", "b.md", "c.md", "d.md"].map(about), [0, 2, 2, 3]);
+        assert!(found.iter().any(|f| f.to_string().contains(unread)));
     }
 
     #[test]

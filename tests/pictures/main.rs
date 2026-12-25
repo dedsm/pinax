@@ -10,7 +10,7 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 9] = [
+const SCREENS: [(&str, &[State]); 10] = [
     ("changed", &[("unseen", stores::what_changed), ("none", stores::nothing_changed)]),
     (
         "closed",
@@ -40,6 +40,19 @@ const SCREENS: [(&str, &[State]); 9] = [
         ],
     ),
     ("find", &[("lately", stores::find_lately), ("found", stores::find_found), ("none", stores::find_none)]),
+    (
+        "inbox",
+        &[
+            ("notes", stores::inbox_notes),
+            ("none", stores::inbox_empty),
+            ("picking", stores::inbox_picking),
+            ("menu", stores::inbox_menu),
+            ("filed", stores::inbox_filed),
+            ("capture", stores::capture_dialog),
+            ("not-captured", stores::capture_refused),
+            ("project", stores::project_dialog),
+        ],
+    ),
     (
         "list",
         &[

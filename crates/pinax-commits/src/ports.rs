@@ -53,6 +53,8 @@ pub trait Index {
 
     fn place(&self, path: &RelPath, id: &str) -> Result<(), IndexError>;
 
+    fn remove(&self, path: &RelPath) -> Result<(), IndexError>;
+
     fn has_staged(&self) -> Result<bool, IndexError>;
 
     fn commit(&self, message: &str) -> Result<Recorded, IndexError>;
@@ -105,7 +107,7 @@ pub trait HeldIndex {
 
     fn commit(&self, message: &str, told: (&str, &str)) -> Result<Recorded, IndexError>;
 
-    fn is_committed(&self, path: &RelPath, id: &str) -> Result<bool, IndexError>;
+    fn is_committed(&self, path: &RelPath, id: Option<&str>) -> Result<bool, IndexError>;
 
     fn follow(self: Box<Self>, paths: &[RelPath]) -> Result<(), IndexError>;
 }
@@ -286,6 +288,11 @@ mod memory {
             Ok(())
         }
 
+        fn remove(&self, path: &RelPath) -> Result<(), IndexError> {
+            self.index.borrow_mut().remove(path.as_str());
+            Ok(())
+        }
+
         fn has_staged(&self) -> Result<bool, IndexError> {
             Ok(*self.index.borrow() != self.head)
         }
@@ -379,8 +386,9 @@ mod memory {
             &self.index
         }
 
-        fn stands(&self, _: &RelPath) -> Result<Stands, IndexError> {
-            Ok(self.stands)
+        fn stands(&self, path: &RelPath) -> Result<Stands, IndexError> {
+            let is_unknown = self.stands == Stands::Committed && self.index.indexed(path.as_str()).is_none();
+            Ok(if is_unknown { Stands::Unknown } else { self.stands })
         }
 
         fn commit(&self, message: &str, told: (&str, &str)) -> Result<Recorded, IndexError> {
@@ -388,7 +396,7 @@ mod memory {
             self.index.commit(message)
         }
 
-        fn is_committed(&self, _: &RelPath, _: &str) -> Result<bool, IndexError> {
+        fn is_committed(&self, _: &RelPath, _: Option<&str>) -> Result<bool, IndexError> {
             self.dies.clone().unwrap_or_else(|| Ok(!self.index.commits.borrow().is_empty()))
         }
 

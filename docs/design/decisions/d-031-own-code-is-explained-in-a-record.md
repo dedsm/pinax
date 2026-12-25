@@ -54,11 +54,13 @@ Two rules no lint has. `comment` refuses every comment but a line that is only a
 experimental be imported right under the number of a record that names it: Primer's lint and `no-restricted-imports` refuse
 one or allow one, and read no record. Every other rule of the app is Primer's, ESLint's or Stylelint's, configured.
 
-### xterm.js's styles (`web/src/policy.ts`)
+### The styles xterm.js and Primer bring with them (`web/src/policy.ts`)
 The app's content policy refuses inline styles, and xterm.js has no setting to do without them (its
 `documentOverride` does not reach every element it makes). So `document.createElement('style')`
 gives a stand-in whose text goes to a constructed style sheet, and a `<span>`'s `style` attribute is set through its
-`style` property: the same rules, by the interface the policy allows to the app's own script. Nothing else in the app makes either.
+`style` property: the same rules, by the interface the policy allows to the app's own script. Primer's element for what a
+screen reader is told makes a `<style>` too, for the shadow tree it stands in, which hides it: a shadow tree adopts the same
+sheets, or the words are drawn at the foot of the page. Nothing else in the app makes either.
 
 ### the size of a session's screen (`web/src/screens/terminal.tsx`)
 xterm.js's fit addon divides the room by the width xterm.js gives a cell, which is the whole row's width, rounded, over the columns

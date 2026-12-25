@@ -80,7 +80,8 @@ or, but over SSH, a display or any macOS session.
 - A locked store's configuration is ciphertext, so its repeat policy is unknown: it notifies as under `change`, once and
   not at every slot. A machine with no store is told nothing and fails nothing.
 - A capture whose `about` names no page is a warning even in the commit that adds it: the page may have moved since the
-  capture was made. A malformed capture is an error there, since nothing can fix one once committed.
+  capture was made. A malformed capture is an error there, since nothing can fix one once committed, but one
+  that comes back as the history held it last, as an `Undo` in the web app puts it back (D-063).
 - An evidence line already committed cannot be fixed in place, so the gate judges the form of the added ones alone.
 - A file with no date in its name cannot age, so `health` does not wait for it to: captures none of which is dated are
   flagged at once, as is a heavy raw file. An undated capture beside dated ones waits for the oldest of them.
@@ -126,8 +127,9 @@ Used only where an invariant needs protecting (AGENTS.md rule 8), and plain func
    their commands (ContextOff), tokens, findings and generated files.
 5. **No editor.** The package carries none, and `ui` settings are removed by sync (D-039). The one interface beside the
    command line is the web app `pinax web` serves, which shows what the commands compute, starts an
-   agent beside a page (D-043), and changes a page's date, status, focus and next step, each change a commit,
-   and finishes tasks in the task program, which is none (D-055).
+   agent beside a page (D-043), and changes a page's date, status, focus and next step, captures, and empties
+   the inbox into log.md or a new project's page, each change a commit, and finishes tasks in the task program, which
+   is none (D-055, D-063).
 6. **Notifications are the wrapper's.** The Home Manager module sends them; the binary only says what is due.
 7. **Commits under a fixed clock** need the store's own git configuration to allow them
    (`pinax.fixedClockCommits`), which only a test store sets.

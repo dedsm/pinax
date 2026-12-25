@@ -7,6 +7,7 @@ pub mod evidence;
 pub mod find;
 pub mod head;
 pub mod health;
+pub mod inbox;
 pub mod links;
 pub mod meet;
 pub mod page;

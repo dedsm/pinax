@@ -611,3 +611,35 @@ fn ac135e_no_wcag_violation_in_the_box_in_light_or_dark() {
         assert_eq!(client.complaints(), Vec::<String>::new());
     }
 }
+
+#[test]
+fn ac147a_when_nothing_is_found_the_words_can_be_captured() {
+    let s = store();
+    s.hooked_store();
+    s.write("projects/route.md", &project("Route planner", &[]));
+    s.commit_all_past_the_gate("store: a page");
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    client.goto(&format!("{}/projects/route.md", web.origin()));
+    client.offers("heading", "Route planner");
+    let offers = "[...document.querySelectorAll('[role=\"dialog\"] button')].filter((at) => at.textContent.trim() === 'Capture these words')";
+    open(&mut client);
+    client.shows("Worked on lately");
+    assert_eq!(client.eval(&format!("{offers}.length")), 0, "nothing is typed yet");
+    finds(&mut client, "route", &[&["Route planner"]]);
+    assert_eq!(client.eval(&format!("{offers}.length")), 0, "a page is found");
+    finds_none(&mut client, "Paint the hull");
+    client.until(&format!("{offers}.length === 1"));
+    client.press("Tab");
+    client.until("document.activeElement.textContent.trim() === 'Capture these words'");
+    client.press("Enter");
+    let field = "document.querySelector('[role=\"dialog\"] textarea')";
+    client.until(&format!("{field} !== null && document.activeElement === {field}"));
+    assert_eq!(client.eval(&format!("{field}.value")), "Paint the hull");
+    client.shows("What is it?");
+    client.press("Control+Enter");
+    client.shows("Captured");
+    is_shut(&mut client);
+    let held = s.git(&["show", "--textconv", "--format=", "HEAD", "--", "raw/inbox"]).ok().stdout;
+    assert!(held.contains("+Paint the hull\n") && held.contains("+about: \"[[route]]\"\n"), "{held}");
+}

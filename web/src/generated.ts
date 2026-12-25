@@ -270,7 +270,7 @@ export type GroupOf = "saved" | "talks" | "work" | "history" | "kept" | "late" |
  */
 export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "reviews" | "other";
 /**
- * What `/api/day` and `/api/list` answer when first asked: the day, a list or what changed, or why it cannot be shown,
+ * What `/api/day` and `/api/list` answer when first asked: the day, a list, what changed or the Inbox, or why it cannot be shown,
  * and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
  * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
@@ -286,6 +286,9 @@ export type Screen =
     }
   | {
       changed: ChangedWords;
+    }
+  | {
+      inbox: InboxWords;
     }
   | {
       locked: Closed;
@@ -334,9 +337,24 @@ export type Listed =
  */
 export type State = "Running" | "Working" | "Waiting for you" | "Ended";
 /**
+ * Where a capture goes: into the history of a page, into a project started from it, or `off` the Inbox alone.
+ */
+export type Filed =
+  | "off"
+  | {
+      history: string;
+    }
+  | {
+      project: ProjectAsked;
+    };
+/**
  * The kind of a piece of work, which its icon says.
  */
 export type WorkKind = "goal" | "initiative" | "project" | "area";
+/**
+ * Which pages are sought: any, those a capture can be about, or those a project can stand under.
+ */
+export type Among = "all" | "notes" | "projects";
 /**
  * What a start answers: the new session's address, or why there is none.
  */
@@ -355,17 +373,19 @@ export type TaskAsked = {
 };
 
 /**
- * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page and to
- * name the pages of sessions.
+ * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
+ * capture, to empty the Inbox and to name the pages of sessions.
  */
 export interface Answers {
   answered: Answered;
+  capture: CaptureAsked;
   change: ChangeAsked;
   changes: Changes;
   evidence: Lines;
   followed: Followed;
   found: FoundWords;
   listed: Listed;
+  note: NoteAsked;
   pages: TitlesAsked;
   screen: Screen;
   seen: SeenAsked;
@@ -377,6 +397,13 @@ export interface Answers {
   titles: Titles;
   token: Token;
   undo: UndoAsked;
+}
+/**
+ * Words the browser asks to capture, and the page they are about, if any.
+ */
+export interface CaptureAsked {
+  about: string | null;
+  text: string;
 }
 /**
  * A change the browser asks for: a page of work, and one fact of it.
@@ -502,6 +529,7 @@ export interface PageScreen {
   list: ListName | null;
   retitled: Mark | null;
   tab: string | null;
+  takes_notes: boolean;
   title: string;
   version: string | null;
 }
@@ -961,6 +989,34 @@ export interface UnseenRow {
   words: string[];
 }
 /**
+ * The Inbox: what stands under its title, or what is said with none, then the captures, the latest first.
+ */
+export interface InboxWords {
+  none: string | null;
+  notes: NoteWords[];
+  says: string | null;
+  title: string;
+}
+/**
+ * A capture: its words, when it was captured, the page it is about, and the name a project started from it is offered.
+ * `mark` stands for the file as it was read, and there is none when it could not be: then nothing is done with it.
+ */
+export interface NoteWords {
+  about: PageNamed | null;
+  mark: string | null;
+  name: string;
+  path: string;
+  text: string;
+  when: string;
+}
+/**
+ * A page a capture can be about, or a project stand under.
+ */
+export interface PageNamed {
+  path: string;
+  title: string;
+}
+/**
  * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
  * holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
  */
@@ -972,10 +1028,11 @@ export interface Closed {
 }
 /**
  * The pages found, at most twenty: what stands over them, and what is said under them, that there are more, that
- * none was found, or that the store cannot be read.
+ * none was found, or that the store cannot be read. `none` is when no page has the words typed, though it could be read.
  */
 export interface FoundWords {
   heading: string | null;
+  none: boolean;
   note: string | null;
   rows: FoundRow[];
 }
@@ -1001,6 +1058,22 @@ export interface Session {
   state: State;
 }
 /**
+ * What the browser asks to do with a capture of the Inbox, named by its file and by the `mark` it was shown with.
+ */
+export interface NoteAsked {
+  filed: Filed;
+  mark: string;
+  path: string;
+}
+/**
+ * A project started from a capture: its title, the page it stands under and its first step, if any.
+ */
+export interface ProjectAsked {
+  step: string | null;
+  title: string;
+  under: string | null;
+}
+/**
  * The pages sessions were started from, in the body of what asks for their titles.
  */
 export interface TitlesAsked {
@@ -1023,6 +1096,7 @@ export interface VersionShown {
 export interface SideWords {
   changed: ChangedEntry | null;
   heading: string;
+  inbox: InboxEntry;
   lists: Entry[];
   today: string;
   work: Branch[];
@@ -1031,6 +1105,13 @@ export interface SideWords {
  * What the side bar says of what changed: how many pages have news, unless the store cannot be read.
  */
 export interface ChangedEntry {
+  count: number | null;
+  name: string;
+}
+/**
+ * The side bar's entry for the Inbox: how many captures wait there, unsaid while the store cannot be read.
+ */
+export interface InboxEntry {
   count: number | null;
   name: string;
 }
@@ -1069,9 +1150,10 @@ export interface Since {
   was: Screen;
 }
 /**
- * The words typed to find a page, in the body of what asks for them.
+ * The words typed to find a page, in the body of what asks for them, and among which pages it is sought.
  */
 export interface Sought {
+  among: Among;
   words: string;
 }
 /**

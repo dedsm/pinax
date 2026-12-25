@@ -14,7 +14,7 @@ use crate::plan::{Plan, Unreadable};
 use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
 use crate::set::{self, StoreLinks};
 use crate::shapes::ShapeCreator;
-use crate::slug::Slug;
+use crate::slug::{Slug, named_after};
 use crate::validate::{self, validate_page};
 
 macro_rules! decisions {
@@ -568,6 +568,27 @@ pub fn new(
     plan.put(store.files, path.clone(), serialize(&page));
     plan.say(path.as_str());
     Ok(plan)
+}
+
+// D-063
+pub fn new_named_after_its_title(
+    request: Request,
+    store: &Store<'_>,
+    links: &dyn StoreLinks,
+    today: Date,
+) -> Result<Plan, NewError> {
+    let name = named_after(request.title.as_deref().unwrap_or_default());
+    let mut named = Request { slug: Some(name.clone()), ..request };
+    let mut tried = 1;
+    loop {
+        match new(&named, None, store, links, today) {
+            Err(NewError::Refused(why)) if [RefusalCode::PageExists, RefusalCode::StemClash].contains(&why.code()) => {
+                tried += 1;
+                named.slug = Some(format!("{name}-{tried}"));
+            }
+            planned => return planned,
+        }
+    }
 }
 
 fn text(value: &str) -> Value {

@@ -1,10 +1,21 @@
 import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { WHAT_CHANGED, listAt, pathAt } from '../address'
-import type { SideWords } from '../generated'
+import { INBOX, WHAT_CHANGED, listAt, pathAt } from '../address'
+import { askToCapture } from '../changing'
+import type { PageNamed, SideWords } from '../generated'
 import type { Visit } from '../opening'
 import { onSide, sideSeen } from '../side'
 import { isTyped } from '../typed'
-import { Button, Dialog, IconButton, Link, SearchIcon, SidebarCollapseIcon, SidebarExpandIcon, Text } from '../ui'
+import {
+  Button,
+  Dialog,
+  IconButton,
+  Link,
+  PlusIcon,
+  SearchIcon,
+  SidebarCollapseIcon,
+  SidebarExpandIcon,
+  Text,
+} from '../ui'
 import { isWide, onSize } from '../window'
 import { FindScreen } from './find'
 import { Finding } from './finding'
@@ -19,6 +30,7 @@ const inTree = (work: SideWords['work'], at: string): boolean =>
 function marked(visit: Visit, at: string, words: SideWords): Listed | null {
   if (visit.address === '/') return 'today'
   if (visit.address === WHAT_CHANGED) return 'changed'
+  if (visit.address === INBOX) return 'inbox'
   const list = words.lists.find((entry) => entry.list === listAt(visit.address))
   if (list) return list.list
   const opened = visit.now
@@ -51,6 +63,31 @@ function onKeyToFind(find: () => void) {
   return () => document.removeEventListener('keydown', pressed)
 }
 
+const TAKES_KEYS = '[role=dialog], [role=menu]'
+
+function isToCapture(event: KeyboardEvent) {
+  const { key, ctrlKey, altKey, metaKey, isComposing } = event
+  if (key !== 'n' || ctrlKey || altKey || metaKey || isComposing || isTyped(event)) return false
+  return document.querySelector(TAKES_KEYS) === null
+}
+
+function onKeyToCapture(capture: () => void) {
+  const pressed = (event: KeyboardEvent) => {
+    if (!isToCapture(event)) return
+    event.preventDefault()
+    event.stopPropagation()
+    capture()
+  }
+  document.addEventListener('keydown', pressed, true)
+  return () => document.removeEventListener('keydown', pressed, true)
+}
+
+function pageIn(visit: Visit | undefined): PageNamed | null {
+  const now = visit?.now
+  if (!visit || typeof now !== 'object' || now === null || !('page' in now) || !now.page.takes_notes) return null
+  return { path: pathAt(visit.address), title: now.page.title }
+}
+
 interface FrameProps {
   visit: Visit | undefined
   besideSession: boolean
@@ -69,6 +106,15 @@ export function Frame({ visit, besideSession, children }: FrameProps) {
     setFinding(true)
   }, [])
   useEffect(() => (served ? onKeyToFind(find) : undefined), [served, find])
+  const capture = useCallback(
+    (text: string) => {
+      setOpen(false)
+      setFinding(false)
+      askToCapture(text, pageIn(visit))
+    },
+    [visit],
+  )
+  useEffect(() => (served ? onKeyToCapture(() => capture('')) : undefined), [served, capture])
   const [openedAt, setOpenedAt] = useState(address)
   if (openedAt !== address) {
     setOpenedAt(address)
@@ -126,7 +172,14 @@ export function Frame({ visit, besideSession, children }: FrameProps) {
               <Text weight="normal">Find a page</Text>
             </Button>
           )}
-          <SessionsMenu />
+          <div className={styles.Last}>
+            <SessionsMenu />
+            {words && (
+              <Button leadingVisual={PlusIcon} aria-keyshortcuts="n" onClick={() => capture('')}>
+                Capture
+              </Button>
+            )}
+          </div>
         </header>
       )}
       <div className={styles.Body}>
@@ -140,7 +193,7 @@ export function Frame({ visit, besideSession, children }: FrameProps) {
           {side}
         </Dialog>
       )}
-      {finding && words && <FindScreen store={words} close={() => setFinding(false)} />}
+      {finding && words && <FindScreen store={words} close={() => setFinding(false)} capture={capture} />}
     </div>
   )
 }

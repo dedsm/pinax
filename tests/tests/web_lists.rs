@@ -141,6 +141,7 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
     let side = |today: bool, goals: bool, projects: bool, areas: bool| {
         json!([
             ["Today", today],
+            ["Inbox", false],
             ["Goals 3", goals],
             ["Projects 9", projects],
             ["Areas 1", areas],
@@ -168,7 +169,7 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
     let current: Value = client.eval(&format!("({TREE}).filter((row) => row[3]).map((row) => row[1])"));
     assert_eq!(current, json!(["Route planner"]));
     at(&mut client, &web, "projects/none.md", "here is no page here");
-    assert_eq!(entries(&mut client).as_array().map(Vec::len), Some(8));
+    assert_eq!(entries(&mut client).as_array().map(Vec::len), Some(9));
 }
 
 #[test]
@@ -403,6 +404,7 @@ fn ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_ope
     let side = |goals: usize, projects: usize| {
         json!([
             ["Today", false],
+            ["Inbox", false],
             [format!("Goals {goals}"), false],
             [format!("Projects {projects}"), true],
             ["Areas 0", false],
@@ -434,7 +436,7 @@ fn ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_ope
 }
 
 fn uncounted(marked: &str) -> Value {
-    let names = ["Today", "What changed", "Goals", "Projects", "Areas", "People", "Meetings", "Reviews", "Other pages"];
+    let names = ["Today", "What changed", "Inbox", "Goals", "Projects", "Areas", "People", "Meetings", "Reviews", "Other pages"];
     names.iter().map(|name| json!([name, *name == marked])).collect()
 }
 
@@ -783,8 +785,9 @@ fn met() -> Sandbox {
     s
 }
 
-const PEOPLE: [(&str, bool); 8] = [
+const PEOPLE: [(&str, bool); 9] = [
     ("Today", false),
+    ("Inbox", false),
     ("Goals 0", false),
     ("Projects 0", false),
     ("Areas 0", false),
@@ -932,7 +935,7 @@ fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_o
         &[&["books to lend"], &["How the tides work", "Twice a day"], &["Map of harbours"], &["The boat fair"]],
     );
     let counts = |marked: &str| {
-        let names = ["Today", "Goals 0", "Projects 0", "Areas 0", "People 1", "Meetings 0", "Reviews 2", "Other pages 6"];
+        let names = ["Today", "Inbox", "Goals 0", "Projects 0", "Areas 0", "People 1", "Meetings 0", "Reviews 2", "Other pages 6"];
         Value::from_iter(names.map(|name| json!([name, name == marked])))
     };
     entries_are(&mut client, counts("Other pages 6"));

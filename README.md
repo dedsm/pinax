@@ -72,7 +72,7 @@ From then on, talk to your agent. The commands it uses are yours too:
 | Command | What it does |
 |---|---|
 | `pinax day` | What to pick up today |
-| `pinax web` | The same day in your browser, and every page, served to this machine alone; a date, a status, what is in focus and the next step are changed there, and work is finished, each change a commit you can undo; a promise is settled there, and that can be undone too; with [hc](https://github.com/herdrdev/herdr-core) installed, an agent session beside a page |
+| `pinax web` | The same day in your browser, and every page, served to this machine alone; a date, a status, what is in focus and the next step are changed there, and work is finished, a thought is captured from any screen, and the inbox is emptied into a page's history or a new project, each change a commit you can undo; a promise is settled there, and that can be undone too; with [hc](https://github.com/herdrdev/herdr-core) installed, an agent session beside a page |
 | `pinax review` | The wider briefing: goals, focus, blocked, overdue, quiet |
 | `pinax q` | Find pages by their fields |
 | `pinax capture` | Put something in the inbox |

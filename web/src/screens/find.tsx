@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState
 import { type Found, foundFor } from '../find'
 import type { SideWords } from '../generated'
 import { addressOf, go } from '../opening'
-import { ActionList, Dialog, SearchIcon, Text, TextInput } from '../ui'
+import { ActionList, Button, Dialog, SearchIcon, Text, TextInput } from '../ui'
 import styles from './find.module.css'
 import { WHY } from './shut'
 import { KindIcon } from './side'
@@ -11,7 +11,13 @@ const rowsOf = (found: Found | null) => (found && 'rows' in found ? found.rows :
 
 const noteOf = (found: Found) => ('shut' in found ? `${WHY[found.shut].title}.` : found.note)
 
-export function FindScreen({ store, close }: { store: SideWords; close: () => void }) {
+interface FindProps {
+  store: SideWords
+  close: () => void
+  capture: (words: string) => void
+}
+
+export function FindScreen({ store, close, capture }: FindProps) {
   const [words, setWords] = useState('')
   const [answer, setAnswer] = useState<Found | null>(null)
   const [at, setAt] = useState<number | null>(null)
@@ -44,7 +50,7 @@ export function FindScreen({ store, close }: { store: SideWords; close: () => vo
   })
   useEffect(() => {
     const asking = new AbortController()
-    void foundFor(words, asking.signal).then((found) => {
+    void foundFor(words, 'all', asking.signal).then((found) => {
       if (!asking.signal.aborted) latest.current(found)
     })
     return () => asking.abort()
@@ -79,6 +85,7 @@ export function FindScreen({ store, close }: { store: SideWords; close: () => vo
 
   const heading = answer && 'heading' in answer ? answer.heading : null
   const note = answer && noteOf(answer)
+  const isNone = answer !== null && 'none' in answer && answer.none && words.trim() !== ''
   return (
     <Dialog
       title="Find a page"
@@ -148,6 +155,11 @@ export function FindScreen({ store, close }: { store: SideWords; close: () => vo
       <Text as="p" size="medium" role="status" className={note ? styles.Note : styles.Quiet}>
         {note}
       </Text>
+      {isNone && (
+        <Button className={styles.Capture} onClick={() => capture(words)}>
+          Capture these words
+        </Button>
+      )}
     </Dialog>
   )
 }

@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
+deunicode.workspace = true
 regex.workspace = true
 # `q --json`: the page JSON's rows, which the caller prints.
 serde.workspace = true

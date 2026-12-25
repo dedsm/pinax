@@ -23,6 +23,7 @@ pub struct PageScreen {
     pub tab: Option<String>,
     pub list: Option<ListName>,
     pub is_page: bool,
+    pub takes_notes: bool,
     pub version: Option<String>,
     pub laid: Laid,
 }
@@ -244,6 +245,7 @@ impl PageScreen {
             tab: self.tab.clone(),
             list: self.list,
             is_page: self.is_page,
+            takes_notes: self.takes_notes,
             version: self.version.clone(),
             laid: match (&was.laid, &self.laid) {
                 (Laid::Plain(was), Laid::Plain(now)) => Laid::Plain(now.since(was)),
@@ -396,6 +398,7 @@ mod tests {
             tab: None,
             list: None,
             is_page: true,
+            takes_notes: true,
             version: None,
             laid: Laid::Plain(plain.clone()),
         };

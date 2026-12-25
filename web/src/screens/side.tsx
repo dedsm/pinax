@@ -1,5 +1,5 @@
 import { type MouseEvent, type ReactNode, useState } from 'react'
-import { WHAT_CHANGED, listAddress } from '../address'
+import { INBOX, WHAT_CHANGED, listAddress } from '../address'
 import type { Branch, DayKind, ListName, PageKind, SideWords } from '../generated'
 import { addressOf, go } from '../opening'
 import { keep, keepUnfolded } from '../side'
@@ -10,6 +10,7 @@ import {
   FileIcon,
   GoalIcon,
   Heading,
+  InboxIcon,
   IterationsIcon,
   LogIcon,
   MilestoneIcon,
@@ -36,7 +37,7 @@ const ICONS: Record<ListName, ReactNode> = {
   other: <FileIcon />,
 }
 
-const KINDS: Record<PageKind | DayKind, typeof FileIcon> = {
+export const KINDS: Record<PageKind | DayKind, typeof FileIcon> = {
   goal: GoalIcon,
   initiative: RocketIcon,
   project: ProjectIcon,
@@ -103,7 +104,7 @@ function Work({ work, at, unfolded, leave }: TreeProps) {
   return <TreeView aria-label="Your work">{work.map(branch)}</TreeView>
 }
 
-export type Listed = ListName | 'today' | 'changed'
+export type Listed = ListName | 'today' | 'changed' | 'inbox'
 
 export interface SideProps {
   words: SideWords
@@ -138,6 +139,15 @@ export function SideBar({ words, at, list, unfolded, leave }: SideProps) {
             )}
           </NavList.Item>
         )}
+        <NavList.Item href={INBOX} onClick={open} aria-current={list === 'inbox' ? 'page' : undefined}>
+          <NavList.LeadingVisual>
+            <InboxIcon />
+          </NavList.LeadingVisual>
+          {words.inbox.name}
+          {Boolean(words.inbox.count) && (
+            <NavList.TrailingVisual className={styles.News}>{` ${words.inbox.count}`}</NavList.TrailingVisual>
+          )}
+        </NavList.Item>
         <NavList.Divider className={styles.Divider} />
         {words.lists.map((entry) => (
           <NavList.Item

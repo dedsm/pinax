@@ -9,10 +9,11 @@ use pinax_pages::page::{Page, stem};
 use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
+use crate::inbox::{holds_projects, takes_notes};
 use crate::work::{PageKind, above, said_of};
 
 type Node = (RelPath, Page);
@@ -21,13 +22,33 @@ const SHOWN: usize = 20;
 
 const LATELY: usize = 6;
 
+/// Which pages are sought: any, those a capture can be about, or those a project can stand under.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Among {
+    All,
+    Notes,
+    Projects,
+}
+
+impl Among {
+    pub fn holds(self, page: &Page) -> bool {
+        match self {
+            Among::All => true,
+            Among::Notes => takes_notes(page),
+            Among::Projects => holds_projects(page),
+        }
+    }
+}
+
 /// The pages found, at most twenty: what stands over them, and what is said under them, that there are more, that
-/// none was found, or that the store cannot be read.
+/// none was found, or that the store cannot be read. `none` is when no page has the words typed, though it could be read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct FoundWords {
     pub heading: Option<String>,
     pub rows: Vec<FoundRow>,
     pub note: Option<String>,
+    pub none: bool,
 }
 
 /// A page found: the page above it or its summary, or whom a review or evidence is about.
@@ -71,13 +92,14 @@ pub fn is_blank(words: &str) -> bool {
     words.trim().is_empty()
 }
 
-pub fn find(nodes: &[Node], words: &str) -> FoundWords {
+pub fn find(nodes: &[Node], words: &str, among: Among) -> FoundWords {
     let index = RefIndex::of(nodes);
     let typed = folded(words);
     let typed: Vec<&str> = typed.split_whitespace().collect();
     let start = typed.join(" ");
     let mut found: Vec<(bool, bool, String, &Node)> = nodes
         .iter()
+        .filter(|(_, page)| among.holds(page))
         .filter_map(|node| {
             let (path, page) = node;
             let name = folded(title(path, page));
@@ -93,6 +115,7 @@ pub fn find(nodes: &[Node], words: &str) -> FoundWords {
     found.sort_by(|a, b| (a.0, a.1, &a.2, &a.3.0).cmp(&(b.0, b.1, &b.2, &b.3.0)));
     let more = found.len().saturating_sub(SHOWN);
     FoundWords {
+        none: found.is_empty(),
         heading: None,
         rows: found.iter().take(SHOWN).map(|(.., node)| row(node, &index)).collect(),
         note: match more {
@@ -112,12 +135,12 @@ pub fn lately(nodes: &[Node], worked_on: &BTreeMap<RelPath, Date>) -> FoundWords
         .collect();
     dated.sort_by_cached_key(|(date, (path, page))| (Reverse(*date), folded(title(path, page)), path.clone()));
     let rows: Vec<FoundRow> = dated.into_iter().take(LATELY).map(|(_, node)| row(node, &index)).collect();
-    FoundWords { heading: (!rows.is_empty()).then(|| "Worked on lately".to_owned()), rows, note: None }
+    FoundWords { heading: (!rows.is_empty()).then(|| "Worked on lately".to_owned()), rows, note: None, none: false }
 }
 
 impl FoundWords {
     pub fn shut() -> FoundWords {
         let note = Some("Nothing is found: the store cannot be read now.".to_owned());
-        FoundWords { heading: None, rows: Vec::new(), note }
+        FoundWords { heading: None, rows: Vec::new(), note, none: false }
     }
 }

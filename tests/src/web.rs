@@ -554,8 +554,24 @@ pub fn undecided(audit: &Value) -> Value {
     let is_too_short_to_judge = |rule: &Value| {
         rule["id"] == "color-contrast" && rule["at"].as_array().expect("its places").iter().all(is_of_one_character)
     };
+    let is_an_end_of_a_focus_trap =
+        |at: &Value| at.as_str().is_some_and(|html| html.starts_with("<span class=\"sentinel\" tabindex=\"0\" "));
+    let is_only_the_trap_s_own = |rule: &Value| {
+        let places = rule["at"].as_array().expect("its places");
+        rule["id"] == "aria-hidden-focus" && places.iter().all(is_an_end_of_a_focus_trap)
+    };
+    let is_a_dialog_with_no_subtitle = |at: &Value| {
+        let html = at.as_str().unwrap_or_default();
+        html.starts_with("<div role=\"dialog\"") && html.contains("data-component=\"Dialog\"")
+    };
+    let is_only_a_subtitle_left_out = |rule: &Value| {
+        let places = rule["at"].as_array().expect("its places");
+        rule["id"] == "aria-valid-attr-value" && places.iter().all(is_a_dialog_with_no_subtitle)
+    };
     let held = audit["incomplete"].as_array().expect("a list").iter();
-    held.filter(|rule| !is_too_short_to_judge(rule)).cloned().collect()
+    let is_excused =
+        |rule: &Value| is_too_short_to_judge(rule) || is_only_the_trap_s_own(rule) || is_only_a_subtitle_left_out(rule);
+    held.filter(|rule| !is_excused(rule)).cloned().collect()
 }
 
 #[track_caller]

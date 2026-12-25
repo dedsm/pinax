@@ -3,12 +3,13 @@ use std::collections::BTreeMap;
 
 use pinax_views::changed::{ChangedWords, NOT_COMPARED};
 use pinax_views::day_text::{GroupWords, PageWords, RowWords};
-use pinax_views::find::FoundWords;
+use pinax_views::find::{Among, FoundWords};
+use pinax_views::inbox::InboxWords;
 use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::change::{Answered, ChangeAsked, TaskAsked, UndoAsked};
+use crate::change::{Answered, CaptureAsked, ChangeAsked, NoteAsked, TaskAsked, UndoAsked};
 use crate::changes::Changes;
 use crate::page::PageScreen;
 use crate::session::{Listed, Started, Titles, TitlesAsked};
@@ -32,7 +33,7 @@ pub enum Needs {
     Following,
 }
 
-/// What `/api/day` and `/api/list` answer when first asked: the day, a list or what changed, or why it cannot be shown,
+/// What `/api/day` and `/api/list` answer when first asked: the day, a list, what changed or the Inbox, or why it cannot be shown,
 /// and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
 /// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -42,6 +43,7 @@ pub enum Screen {
     Page(Box<PageScreen>),
     List(Box<ListWords>),
     Changed(Box<ChangedWords>),
+    Inbox(Box<InboxWords>),
     Locked(Closed),
     Unlocking(Closed),
     Absent(Closed),
@@ -116,14 +118,15 @@ pub struct Token<'a> {
     pub token: &'a str,
 }
 
-/// The words typed to find a page, in the body of what asks for them.
+/// The words typed to find a page, in the body of what asks for them, and among which pages it is sought.
 #[derive(Serialize, Deserialize, JsonSchema)]
 pub struct Sought {
     pub words: String,
+    pub among: Among,
 }
 
-/// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page and to
-/// name the pages of sessions.
+/// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
+/// capture, to empty the Inbox and to name the pages of sessions.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -135,6 +138,8 @@ pub struct Answers<'a> {
     pub evidence: Lines,
     pub followed: Followed,
     pub change: ChangeAsked,
+    pub capture: CaptureAsked,
+    pub note: NoteAsked,
     pub task: TaskAsked,
     pub undo: UndoAsked,
     pub answered: Answered,
@@ -229,12 +234,16 @@ impl Screen {
         Screen::Changed(Box::new(words))
     }
 
+    pub fn inbox(words: InboxWords) -> Screen {
+        Screen::Inbox(Box::new(words))
+    }
+
     pub fn in_a_line(&self) -> String {
         match self {
             Screen::Locked(shut) | Screen::Unlocking(shut) | Screen::Absent(shut) | Screen::Unreadable(shut) => {
                 format!("{}. {}", shut.title, shut.says)
             }
-            Screen::Day(_) | Screen::Page(_) | Screen::List(_) | Screen::Changed(_) => String::new(),
+            Screen::Day(_) | Screen::Page(_) | Screen::List(_) | Screen::Changed(_) | Screen::Inbox(_) => String::new(),
         }
     }
 

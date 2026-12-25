@@ -4,12 +4,12 @@ use data_encoding::BASE64URL_NOPAD;
 use form_urlencoded::parse;
 use pinax_kernel::relpath::RelPath;
 use pinax_views::change::Chosen;
-use pinax_views::find::FoundWords;
+use pinax_views::find::{Among, FoundWords};
 use pinax_views::work::{ListName, SideWords};
 use sha2::{Digest, Sha256};
 
 use crate::answer::{Answer, App, File, Reply, Request, Status};
-use crate::change::{Answered, ChangeAsked, Outcome, TaskAsked, UndoAsked, Undos, Written};
+use crate::change::{Answered, CaptureAsked, ChangeAsked, NoteAsked, Outcome, TaskAsked, UndoAsked, Undos, Written};
 use crate::changes::{News, Reading};
 use crate::door::Door;
 use crate::ports::Secrets;
@@ -22,6 +22,8 @@ const APP: &str = "index.html";
 const START: &str = "/api/session";
 
 const WHAT_CHANGED: &str = "changed";
+
+const INBOX: &str = "inbox";
 
 // D-048
 pub fn kept_id(path: &RelPath) -> String {
@@ -40,13 +42,15 @@ pub struct Site<'a> {
     pub list: &'a dyn Fn(ListName) -> Screen,
     pub changed: &'a dyn Fn() -> Option<Screen>,
     pub sees: &'a dyn Fn(&SeenAsked),
-    pub find: &'a dyn Fn(&str) -> FoundWords,
+    pub inbox: &'a dyn Fn() -> Screen,
+    pub find: &'a dyn Fn(&str, Among) -> FoundWords,
     pub titles: &'a dyn Fn(&BTreeSet<String>) -> BTreeMap<String, String>,
     pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: News,
-    pub change: &'a dyn Fn(&str, Chosen) -> Option<Outcome<'a>>,
-    pub gone: &'a dyn Fn(&str) -> String,
+    pub change: &'a dyn Fn(&str, Chosen) -> Outcome<'a>,
+    pub capture: &'a dyn Fn(&CaptureAsked) -> Outcome<'a>,
+    pub file_note: &'a dyn Fn(&NoteAsked) -> Outcome<'a>,
     pub finish: &'a dyn Fn(&str) -> Outcome<'a>,
     pub undos: Undos<'a>,
     pub secrets: &'a dyn Secrets,
@@ -61,10 +65,13 @@ enum Asked<'r> {
     Side,
     List(Option<ListName>),
     WhatChanged,
+    Inbox,
     Seen,
     Found,
     Titles,
     Change,
+    Capture,
+    Note,
     Task,
     Undo,
     Evidence(Option<String>),
@@ -82,12 +89,15 @@ impl Asked<'_> {
             "/api/side" => Asked::Side,
             "/api/list" => match given(request, "of") {
                 Some(of) if of == WHAT_CHANGED => Asked::WhatChanged,
+                Some(of) if of == INBOX => Asked::Inbox,
                 of => Asked::List(of.and_then(|of| ListName::named(&of))),
             },
             "/api/seen" => Asked::Seen,
             "/api/find" => Asked::Found,
             "/api/titles" => Asked::Titles,
             "/api/change" => Asked::Change,
+            "/api/capture" => Asked::Capture,
+            "/api/inbox" => Asked::Note,
             "/api/task" => Asked::Task,
             "/api/undo" => Asked::Undo,
             "/api/evidence" => Asked::Evidence(given(request, "of")),
@@ -102,13 +112,20 @@ impl Asked<'_> {
 
     fn is_asked_by(&self, method: &str) -> bool {
         match self {
-            Asked::Token | Asked::Found | Asked::Titles | Asked::Change | Asked::Task | Asked::Undo | Asked::Seen => {
-                method == "POST"
-            }
+            Asked::Token
+            | Asked::Found
+            | Asked::Titles
+            | Asked::Change
+            | Asked::Capture
+            | Asked::Note
+            | Asked::Task
+            | Asked::Undo
+            | Asked::Seen => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
             Asked::Side
             | Asked::List(_)
             | Asked::WhatChanged
+            | Asked::Inbox
             | Asked::Evidence(_)
             | Asked::Changes(_)
             | Asked::Unlocked
@@ -156,6 +173,8 @@ impl App for Site<'_> {
                     | Asked::Found
                     | Asked::Titles
                     | Asked::Change
+                    | Asked::Capture
+                    | Asked::Note
                     | Asked::Task
                     | Asked::Undo
                     | Asked::Seen
@@ -238,6 +257,7 @@ impl Site<'_> {
             Asked::Side => Answer::json(&(self.side)()),
             Asked::List(list) => shown(request, || list.map(|list| (self.list)(list).into())),
             Asked::WhatChanged => shown(request, || (self.changed)().map(Drawn::from)),
+            Asked::Inbox => shown(request, || Some((self.inbox)().into())),
             Asked::Seen => match serde_json::from_slice(&request.body) {
                 Ok(asked) => {
                     (self.sees)(&asked);
@@ -247,23 +267,33 @@ impl Site<'_> {
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Found => match serde_json::from_slice(&request.body) {
-                Ok(Sought { words }) => Answer::json(&(self.find)(&words)),
+                Ok(Sought { words, among }) => Answer::json(&(self.find)(&words, among)),
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Titles => match serde_json::from_slice(&request.body) {
                 Ok(TitlesAsked { pages }) => Answer::json(&Titles { titles: (self.titles)(&pages) }),
                 Err(_) => Answer::no(Status::Unreadable),
             },
-            Asked::Change => self.changes(&request.body),
-            Asked::Task => match serde_json::from_slice(&request.body) {
-                Ok(TaskAsked::Done(uuid)) => Answer::json(&self.writes(|site| {
-                    let finish = site.finish;
-                    site.undos.made(None, site.secrets, || Some(finish(&uuid)))
-                })),
-                Err(_) => Answer::no(Status::Unreadable),
-            },
+            Asked::Change => {
+                let asked = serde_json::from_slice::<ChangeAsked>(&request.body).ok();
+                let asked = asked.and_then(|asked| Some((asked.path, asked.change.chosen()?)));
+                let change = self.change;
+                self.makes(asked, |(path, chosen)| change(&path, chosen))
+            }
+            Asked::Capture => {
+                let capture = self.capture;
+                self.makes(CaptureAsked::read(&request.body), |asked| capture(&asked))
+            }
+            Asked::Note => {
+                let file_note = self.file_note;
+                self.makes(NoteAsked::read(&request.body), |asked| file_note(&asked))
+            }
+            Asked::Task => {
+                let finish = self.finish;
+                self.makes(serde_json::from_slice(&request.body).ok(), |TaskAsked::Done(uuid)| finish(&uuid))
+            }
             Asked::Undo => match serde_json::from_slice(&request.body) {
-                Ok(UndoAsked { undo }) => Answer::json(&self.writes(|site| Some(site.undos.undone(&undo)))),
+                Ok(UndoAsked { undo }) => self.writes(|site| site.undos.undone(&undo)),
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Evidence(of) => Answer::json(&of.and_then(|of| (self.evidence)(&of)).ok_or(Status::NotFound)?),
@@ -280,30 +310,19 @@ impl Site<'_> {
     }
 }
 
-impl Site<'_> {
-    fn changes(&mut self, asked: &[u8]) -> Answer {
-        let asked = serde_json::from_slice::<ChangeAsked>(asked).ok();
-        let Some((path, chosen)) = asked.and_then(|asked| Some((asked.path, asked.change.chosen()?))) else {
-            return Answer::no(Status::Unreadable);
-        };
-        let made = self.writes(|site| {
-            let change = site.change;
-            site.undos.made(Some(&path), site.secrets, || change(&path, chosen))
-        });
-        match made {
-            Some(answered) => Answer::json(&answered),
-            None => {
-                let gone = Answered::Stopped { said: (self.gone)(&path), undo: None, unsure: false };
-                Answer { status: Status::NotFound, ..Answer::json(&gone) }
-            }
-        }
+impl<'a> Site<'a> {
+    fn makes<T>(&mut self, asked: Option<T>, make: impl FnOnce(T) -> Outcome<'a>) -> Answer {
+        let Some(asked) = asked else { return Answer::no(Status::Unreadable) };
+        self.writes(|site| site.undos.made(site.secrets, || make(asked)))
     }
 
-    fn writes(&mut self, write: impl FnOnce(&mut Self) -> Option<Written>) -> Option<Answered> {
+    fn writes(&mut self, write: impl FnOnce(&mut Self) -> Written) -> Answer {
         self.changed();
         let written = write(self);
         self.changed();
-        written.map(|written| Answered::of(written, self.news.now()))
+        let is_gone = matches!(written, Written::Gone(_));
+        let answer = Answer::json(&Answered::of(written, self.news.now()));
+        if is_gone { Answer { status: Status::NotFound, ..answer } } else { answer }
     }
 }
 
@@ -318,7 +337,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::change::Undone;
+    use pinax_views::inbox::InboxWords;
+
+    use crate::change::{Undo, Undone};
     use crate::ports::{CountedSecrets, HeldSessions, Said, Start};
     use crate::session::{Held, Message, State, Stream};
 
@@ -391,10 +412,13 @@ mod tests {
         })
     }
 
-    fn change<'a>(page: &str, _: Chosen) -> Option<Outcome<'a>> {
-        let made =
-            || Outcome::Made { said: "made".to_owned(), undo: Some(Box::new(|| Undone::Made("undone".to_owned()))) };
-        (page == "projects/a.md").then(made)
+    fn made<'a>(path: Option<String>) -> Outcome<'a> {
+        let undo: Undo<'a> = Box::new(|| Undone::Made("undone".to_owned()));
+        Outcome::Made { said: "made".to_owned(), path, undo: Some(undo) }
+    }
+
+    fn change<'a>(page: &str, _: Chosen) -> Outcome<'a> {
+        if page == "projects/a.md" { made(Some(page.to_owned())) } else { Outcome::Gone(format!("{page} is gone")) }
     }
 
     fn titles(pages: &BTreeSet<String>) -> BTreeMap<String, String> {
@@ -441,11 +465,13 @@ mod tests {
                 sees: &|_| (),
                 evidence: &|_| None,
                 titles: &titles,
-                find: &|words| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
+                find: &|words, _| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
                 read: &store,
                 news,
                 change: &change,
-                gone: &|path| format!("{path} is gone"),
+                capture: &|_| made(None),
+                file_note: &|_| made(None),
+                inbox: &|| Screen::inbox(InboxWords::of(Vec::new())),
                 finish: &|_| Outcome::Already,
                 undos: Undos::default(),
                 secrets: &CountedSecrets::default(),
@@ -568,13 +594,15 @@ mod tests {
             page: &|_| None,
             side: &SideWords::shut,
             list: &|_| Screen::absent("", "make", "bring"),
-            find: &|_| FoundWords::shut(),
+            find: &|_, _| FoundWords::shut(),
             evidence: &|_| None,
             titles: &titles,
             read: &Reading::default,
             news: News::of_none_followed(),
             change: &change,
-            gone: &|_| String::new(),
+            capture: &|_| Outcome::Already,
+            file_note: &|_| Outcome::Already,
+            inbox: &|| Screen::absent("", "make", "bring"),
             finish: &|_| Outcome::Already,
             undos: Undos::default(),
             secrets: &CountedSecrets::default(),
@@ -668,11 +696,11 @@ mod tests {
                 ..request("POST", "/api/find", Some(secret))
             };
             assert!(asking.0.takes_a_body(&typed(&token, "")) && !asking.0.takes_a_body(&typed(key, "")));
-            let answer = asking.answer(&typed(&token, "{\"words\": \"café\"}"));
+            let answer = asking.answer(&typed(&token, "{\"words\": \"café\", \"among\": \"all\"}"));
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
-            assert_eq!(said, serde_json::json!({"heading": null, "rows": [], "note": "café"}));
+            assert_eq!(said, serde_json::json!({"heading": null, "rows": [], "note": "café", "none": false}));
             assert_eq!(asking.answer(&typed(&token, "")).status, Status::Unreadable);
-            assert_eq!(asking.answer(&typed(key, "{\"words\": \"café\"}")).status, Status::Refused);
+            assert_eq!(asking.answer(&typed(key, "{\"words\": \"café\", \"among\": \"all\"}")).status, Status::Refused);
             assert_eq!(asking.answer(&request("GET", "/api/find", Some(&token))).status, Status::WrongMethod);
         });
     }

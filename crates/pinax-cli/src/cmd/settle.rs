@@ -38,6 +38,7 @@ pub fn finish<'c>(cx: &'c Context<'_>, uuid: &str) -> Outcome<'c> {
         Ok(None) => Outcome::Already,
         Ok(Some(Finished { task, finishing })) => Outcome::Made {
             said: settled(settled_as(tags.owed(&task), tags.waiting(&task)), &task.summary),
+            path: None,
             undo: finishing.map(|finishing| undo(cx, task, finishing)),
         },
         Err(error) if error.leaves_unsure() => Outcome::Unsure(why(error)),

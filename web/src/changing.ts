@@ -1,8 +1,9 @@
 import { after } from './clock'
-import type { Answers, Changeable, OpenWork, Wanted } from './generated'
-import { theChange, theTask, theUndo } from './network'
+import { INBOX } from './address'
+import type { Answers, Changeable, Filed, NoteWords, OpenWork, PageNamed, ProjectAsked, Wanted } from './generated'
+import { theCapture, theChange, theNote, theTask, theUndo } from './network'
 import { type Left, focusNear, leftBy } from './settling'
-import { addressNow, isWriting, visitsSeen, written } from './opening'
+import { addressNow, addressOf, isWriting, visitsSeen, written } from './opening'
 
 const ON_ITS_WAY = 300
 
@@ -16,6 +17,8 @@ const UNHEARD = {
 export interface Line {
   made: boolean
   task: string | null
+  inInbox: boolean
+  started: string | null
   title: string | null
   said: string
   undo: string | null
@@ -27,20 +30,31 @@ export type Open = Changeable & { open: OpenWork }
 
 export const isOpen = (change: Changeable | null): change is Open => change !== null && change.open !== null
 
-interface Asked {
-  of: 'date' | 'step'
-  change: Open
-  shuts: number
+export type Note = NoteWords & { mark: string }
+
+type Asked = { shuts: number } & (
+  | { of: 'date' | 'step'; change: Open }
+  | { of: 'capture'; text: string; about: PageNamed | null }
+  | { of: 'project'; note: Note }
+)
+
+interface How {
+  task?: string
+  inInbox?: boolean
+  started?: string | null
+  asked?: Asked | null
+  goesTo?: (path: string | null) => string | null
 }
 
 interface Seen {
   line: Line | null
   saving: boolean
   asked: Asked | null
+  refused: string | null
   settled: number
 }
 
-let seen: Seen = { line: null, saving: false, asked: null, settled: 0 }
+let seen: Seen = { line: null, saving: false, asked: null, refused: null, settled: 0 }
 let changed = () => {}
 let from: string | null = null
 let left: Left | null = null
@@ -85,19 +99,38 @@ function say({ said, undo, ...how }: Omit<Line, 'opened' | 'shuts'>) {
   see({ line: { ...how, said, undo, opened, shuts } })
 }
 
-async function make(write: Parameters<typeof written>[0], task: string | null) {
+export const isAsked = (asked: Asked | null, shuts: number): asked is Asked =>
+  asked !== null && (asked.of === 'capture' || asked.shuts === shuts)
+
+function stays(how: How, title: string, { said, undo }: { said: string; undo: string | null }) {
+  const { task = null, started = null, asked } = how
+  if (asked && seen.asked === asked && isAsked(asked, visitsSeen().shuts)) see({ refused: said })
+  else say({ made: false, task, inInbox: false, started, title, said, undo })
+}
+
+function shut({ asked }: How) {
+  if (asked && seen.asked === asked) see({ asked: null, refused: null })
+}
+
+async function make(write: Parameters<typeof written>[0], how: How) {
+  const { task = null, inInbox = false, goesTo = () => null } = how
   if (isWriting()) return
   const { shuts } = visitsSeen()
+  see({ refused: null })
   const soon = after(ON_ITS_WAY, () => see({ saving: true }))
-  const answered = await written(write, task !== null).catch(() => 'refused' as const)
+  const answered = await written(write, task !== null, goesTo).catch(() => 'refused' as const)
   soon()
   see({ saving: false })
   const isShown = shuts === visitsSeen().shuts
   const name = nameOf(task, isShown)
-  if (answered === 'refused') say({ made: false, task, title: titled(task !== null, name), ...UNHEARD })
-  else if (answered === 'already' || ('made' in answered && !isShown)) settle()
-  else if ('made' in answered) say({ made: true, task, title: null, ...answered.made })
-  else say({ made: false, task, title: titled(answered.stopped.unsure, name), ...answered.stopped })
+  if (answered === 'refused') return stays(how, titled(task !== null, name), UNHEARD)
+  if (answered !== 'already' && 'stopped' in answered)
+    return stays(how, titled(answered.stopped.unsure, name), answered.stopped)
+  shut(how)
+  if (answered === 'already' || !isShown) return settle()
+  const { said, undo, path } = answered.made
+  const started = goesTo(path) === null ? null : path
+  say({ made: true, task, inInbox, started, title: null, said, undo })
 }
 
 function settle() {
@@ -108,21 +141,22 @@ function settle() {
 export function finishTask(row: Element | null, id: string, text: string) {
   if (isWriting()) return
   left = leftBy(addressNow(), row)
-  void make((token) => theTask(token, { done: id }), text)
+  void make((token) => theTask(token, { done: id }), { task: text })
 }
 
 export function change(place: string, path: string, wanted: Wanted) {
   from = place
   left = null
   const asked: Answers['change'] = { path, change: wanted }
-  void make((token) => theChange(token, asked), null)
+  void make((token) => theChange(token, asked), {})
 }
 
 export function undo() {
   const { line } = seen
   if (!line?.undo || !isStill(line, visitsSeen())) return
-  const { undo, task } = line
-  void make((token) => theUndo(token, { undo }), task)
+  const { undo, task, started } = line
+  const goesTo = () => (started !== null && addressNow() === addressOf(started) ? INBOX : null)
+  void make((token) => theUndo(token, { undo }), { task: task ?? undefined, started, goesTo })
 }
 
 export function dismiss() {
@@ -130,16 +164,46 @@ export function dismiss() {
   see({ line: null })
 }
 
-export function askFor(of: Asked['of'], place: string, asked: Open) {
+export function askFor(of: 'date' | 'step', place: string, asked: Open) {
   from = place
   left = null
-  see({ asked: { of, change: asked, shuts: visitsSeen().shuts } })
+  see({ refused: null, asked: { of, change: asked, shuts: visitsSeen().shuts } })
+}
+
+export function askToCapture(text: string, about: PageNamed | null) {
+  from = null
+  left = null
+  see({ asked: { of: 'capture', text, about, shuts: visitsSeen().shuts }, refused: null })
+}
+
+export function capture(text: string, about: PageNamed | null) {
+  const asked: Answers['capture'] = { text, about: about?.path ?? null }
+  void make((token) => theCapture(token, asked), { inInbox: true, asked: seen.asked })
+}
+
+function file({ path, mark }: Note, filed: Filed, how: How) {
+  void make((token) => theNote(token, { path, mark, filed }), how)
+}
+
+export function fileNote(row: Element | null, note: Note, filed: Filed) {
+  if (isWriting()) return
+  left = leftBy(addressNow(), row)
+  file(note, filed, {})
+}
+
+export function askToStart(row: Element | null, note: Note) {
+  left = leftBy(addressNow(), row)
+  see({ asked: { of: 'project', note, shuts: visitsSeen().shuts }, refused: null })
+}
+
+export function start(note: Note, project: ProjectAsked) {
+  file(note, { project }, { asked: seen.asked, goesTo: (path) => path && addressOf(path) })
 }
 
 function answer(wanted: (open: OpenWork) => Wanted) {
   const { asked } = seen
   leave()
-  if (asked && from !== null) change(from, asked.change.path, wanted(asked.change.open))
+  if (asked && 'change' in asked && from !== null) change(from, asked.change.path, wanted(asked.change.open))
 }
 
 export const moveTo = (due: string | null) => answer((open) => ({ due: { was: open.due, to: due } }))
@@ -150,7 +214,7 @@ export const finish = () => answer(({ standing, step }) => ({ finish: { was: sta
 
 export function leave() {
   isLeft = true
-  see({ asked: null })
+  see({ asked: null, refused: null })
 }
 
 export const changingSeen = () => seen

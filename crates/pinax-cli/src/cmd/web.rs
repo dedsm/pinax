@@ -27,10 +27,10 @@ use pinax_pages::page::{Page, stem};
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
-use pinax_views::change::no_work;
 use pinax_views::day_text::{Around, PageWords};
-use pinax_views::find::{self, FoundWords};
+use pinax_views::find::{self, Among, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
+use pinax_views::inbox::takes_notes;
 use pinax_views::page::{fields, heading, is_plain, named, unsaid};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::change::Undos;
@@ -42,13 +42,14 @@ use pinax_web::screen::{Drawn, Screen, port_taken};
 use pinax_web::session::{Agent, StoreSessions};
 use pinax_web::sheet::Lines;
 use pinax_web::site::{Site, UnlockEnds, kept_id};
-use pinax_web_server::files::file;
+use pinax_web_server::files;
 use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
 use super::change::{change, no_change_half_written};
 use super::changed::{Shown, changed, counted, first_seen, on_page, sees_these, uncounted};
 use super::day::{Read, read};
+use super::inbox::{capture, file, inbox, waiting};
 use super::perf::config;
 use super::settle::finish;
 use super::sheet::{self, Named, sheet};
@@ -76,7 +77,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let sessions = StoreSessions { store: store_text(cx), sessions: cx.sessions.clone() };
     let mut site = Site {
         door,
-        file: &file,
+        file: &files::file,
         unlocking: &|| unlocking(cx),
         day: &|| day(cx),
         page: &|path| page(cx, &eyes, path),
@@ -84,7 +85,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         list: &|name| list(cx, name),
         changed: &|| changed(cx, &eyes),
         sees: &|asked| sees_these(cx, &eyes, asked),
-        find: &|words| find(cx, words),
+        inbox: &|| inbox(cx),
+        find: &|words, among| find(cx, words, among),
         titles: &|pages| titles(cx, pages),
         evidence: &|of| evidence(cx, of),
         read: &|| {
@@ -95,7 +97,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         },
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
         change: &|path, chosen| change(cx, &eyes, path, chosen),
-        gone: &no_work,
+        capture: &|asked| capture(cx, &eyes, asked),
+        file_note: &|asked| file(cx, &eyes, asked),
         finish: &|uuid| finish(cx, uuid),
         undos: Undos::default(),
         secrets: &SystemSecrets,
@@ -236,7 +239,8 @@ fn side(cx: &Context<'_>, eyes: &Shown) -> SideWords {
             let pages = store_pages(&cx.universe.files(), cx.files);
             let today = cx.clock.today();
             let cycles = cycles(&pages, &RefIndex::of(&pages), &config(cx), today);
-            SideWords { changed: counted(cx, eyes), ..work::side(&pages, &cycles, today, &kept_id) }
+            let inbox = waiting(cx);
+            SideWords { changed: counted(cx, eyes), inbox, ..work::side(&pages, &cycles, today, &kept_id) }
         },
     )
 }
@@ -261,7 +265,7 @@ fn list(cx: &Context<'_>, name: ListName) -> Screen {
     )
 }
 
-fn find(cx: &Context<'_>, words: &str) -> FoundWords {
+fn find(cx: &Context<'_>, words: &str, among: Among) -> FoundWords {
     read_unless_unlocking(
         cx,
         |_| FoundWords::shut(),
@@ -270,8 +274,8 @@ fn find(cx: &Context<'_>, words: &str) -> FoundWords {
                 return FoundWords::shut();
             }
             let pages = store_pages(&cx.universe.files(), cx.files);
-            if !find::is_blank(words) {
-                return find::find(&pages, words);
+            if !find::is_blank(words) || among == Among::Projects {
+                return find::find(&pages, words, among);
             }
             let dating: Vec<Dating<'_>> = pages.iter().map(|(path, page)| (path, Some(page))).collect();
             let config = cx.config().unwrap_or_else(|_| Resolved::defaults());
@@ -378,6 +382,7 @@ fn shown(cx: &Context<'_>, eyes: &Shown, path: &RelPath, text: &str, listed: &[R
         title: node.map_or(title, |(_, page)| headed(page)),
         retitled: None,
         is_page,
+        takes_notes: is_page && node.is_some_and(|(_, page)| takes_notes(page)),
         version,
         laid,
     };

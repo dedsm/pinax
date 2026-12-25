@@ -17,6 +17,7 @@ import {
   changingSeen,
   dismiss,
   finish,
+  isAsked,
   isOpen,
   isStill,
   leave,
@@ -28,6 +29,8 @@ import {
   undo,
 } from '../changing'
 import type { Changeable } from '../generated'
+import { INBOX } from '../address'
+import { addressNow, go } from '../opening'
 import { isTyped } from '../typed'
 import {
   ActionList,
@@ -49,11 +52,12 @@ import {
   TextInput,
 } from '../ui'
 import styles from './change.module.css'
+import { onALine } from './asked'
+import { CaptureDialog } from './capture'
+import { ProjectDialog } from './project'
 import { Words } from './said'
 
 const LAST_DAY = '9999-12-31'
-
-const BREAKS = /[\p{Cc}\p{Zl}\p{Zp}]/gu
 
 interface ItemProps {
   icon: ReactNode
@@ -248,7 +252,7 @@ function StepDialog({ change: { title, open } }: { change: Open }) {
           ref={field}
           block
           value={next}
-          onChange={(event) => setNext(event.target.value.replace(BREAKS, ' '))}
+          onChange={(event) => setNext(onALine(event.target.value))}
           onKeyDown={pressed}
         />
         {isSet && (
@@ -331,13 +335,15 @@ function DateDialog({
 export function ChangeDialog({ shuts }: { shuts: number }) {
   const { asked } = useSyncExternalStore(onChanging, changingSeen)
   useLayoutEffect(returnToPlace, [asked])
-  if (asked?.shuts !== shuts) return null
+  if (!isAsked(asked, shuts)) return null
+  if (asked.of === 'capture') return <CaptureDialog {...asked} now={shuts} />
+  if (asked.of === 'project') return <ProjectDialog note={asked.note} />
   const Asks = asked.of === 'step' ? StepDialog : DateDialog
   return <Asks change={asked.change} />
 }
 
 function Said({ line }: { line: Line }) {
-  const { made, task, title, said, undo: id } = line
+  const { made, task, title, said, inInbox, undo: id } = line
   return (
     <Banner
       variant={made ? 'success' : 'critical'}
@@ -346,6 +352,12 @@ function Said({ line }: { line: Line }) {
       title={title ?? undefined}
       description={made ? undefined : <Words text={said} />}
       primaryAction={id !== null && <Banner.PrimaryAction onClick={undo}>Undo</Banner.PrimaryAction>}
+      secondaryAction={
+        inInbox &&
+        addressNow() !== INBOX && (
+          <Banner.SecondaryAction onClick={() => go(INBOX)}>Show the Inbox</Banner.SecondaryAction>
+        )
+      }
       onDismiss={dismiss}
     >
       {made && (
@@ -365,12 +377,13 @@ function onKeyToUndo(event: globalThis.KeyboardEvent) {
 }
 
 export function ChangeLine({ opened, shuts }: { opened: number; shuts: number }) {
-  const { line, saving, settled } = useSyncExternalStore(onChanging, changingSeen)
+  const { line, saving: isWaiting, asked, settled } = useSyncExternalStore(onChanging, changingSeen)
   useEffect(() => {
     document.addEventListener('keydown', onKeyToUndo)
     return () => document.removeEventListener('keydown', onKeyToUndo)
   }, [])
   useLayoutEffect(returnToPlace, [line, settled])
+  const saving = isWaiting && !isAsked(asked, shuts)
   const isShown = line !== null && isStill(line, { opened, shuts })
   return (
     <div aria-live="polite" className={saving || isShown ? styles.Foot : undefined}>
