@@ -2841,10 +2841,12 @@ Expectations, from the trial D-058 records: a simple test falls from 2.3 to abou
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_session.rs .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
 
-### ST154: What passes here passes in CI
+### ST154: What passes here passes in CI, and the browser tests wait less
 
 What passes at the desk passes in CI. On 2026-12-25 two large builds had a red run in CI after a full check that passed, for the width of a line in the fonts of CI's machines. The tools and the browser
 are the same in both places already; the fonts and the sandbox are not. Nor is the pace of an answer: a test that hangs on how fast the app answers passes here and fails on CI's slower machines, which was the red run of three builds that day.
+
+The second outcome is in the same scripts and harness: the browser tests wait for each other less. All of a run's tests share one browser, whose main process fills one core while others are idle, and each test starts a program it never uses.
 
 - **AC154a** `test`: the tests' browser and `scripts/dev draw`'s draw with fonts the flake pins and with no other, on every Linux machine: those the web app's own list of fonts names first there, for text and for code.
   Example: the same text has the same width to the pixel here and in CI, pinned in a test. Without the pinned fonts the test says so and fails; it never draws with the machine's.
@@ -2866,12 +2868,18 @@ are the same in both places already; the fonts and the sandbox are not. Nor is t
 - **AC154i** `test`: a late run is a phase of its own in what the check records. Its tests are in no record of each test's time, so the suite's CPU, the slowest test, the count of tests and the times CI's shares are balanced by
   stay those of the first run; its own wall and CPU are told apart, by the gate and by health.
 - **AC154j** `check`: the pull request says what AC154g adds to a full check and to each of CI's shares, for a change that edits the largest of those files.
+- **AC154l** `test`: a run's tests share several browsers on a machine with the cores for it, and one on a small one: how many cores a browser is for is said in one place. Example: at twelve, a machine of 24 cores has two and one of 4 has one. Each test has its private window in one of them, the tests
+  spread evenly over them, and a browser starts only when a test is given to it. One that ends early fails its own tests alone, each saying so. The CPU of all of them together is the one line `browser` of today.
+- **AC154m** `check`: the pull request gives the wall and the CPU of the same web tests with one, two and three browsers on the desk, taken in turns so a busy machine favours none, and with one and two in CI. The cores for a browser are chosen from them: the fewest browsers within 5% of the fastest on
+  the desk, provided CI's machine then gets no number slower for it by more than 5%.
+- **AC154n** `test`: a test in a shared browser starts no program of its own to reach it; one with a browser of its own may.
+- **AC154o** `doc`: AGENTS.md, the loop's README and D-058 say how many browsers a run has and how that is chosen, and none says any longer that each client of a shared browser costs a start.
 - **AC154k** `doc`: AGENTS.md and the loop's README say what a late run is, when the check makes one, and how a test about time is left out of it.
 
-Expectations: no run in CI red for a font, a setting of the machine or, in a test the change edits, the order of answers, after a check that passed; such a run cost the last builds about ten minutes each.
+Expectations: no run in CI red for a font, a setting of the machine or, in a test the change edits, the order of answers, after a check that passed; such a run cost the last builds about ten minutes each. The web tests end sooner: in the one trial on a quiet desk two browsers took 91 s where one took 145 s.
 
-- **Size**: M: one purpose, a check here that CI agrees with, by the fonts, the sandbox and the pace of answers; how many of the 278 browser tests fail when late is not known, and only a test's own wait is mended. The fonts and the sandbox could go first, and wait for ST153 because both parts change the same scripts and tests as it does.
-- **Risk**: high: it changes the sandbox every check runs in and what CI proves before a merge, grants one program what CI's machines forbid, adds a phase to the check and changes tests already on `main`.
+- **Size**: M: two outcomes in the same scripts and harness, a check here that CI agrees with and browser tests that wait less; the second is a few dozen lines, and alone would pay a whole build and be tested by the same files. How many of the 357 browser tests fail when late is not known, and only a test's own wait is mended. The fonts and the sandbox could go first, and wait for ST153 because both parts change the same scripts and tests as it does.
+- **Risk**: high: it changes the sandbox every check runs in and what CI proves before a merge, grants one program what CI's machines forbid, adds a phase to the check, changes tests already on `main`, spreads every browser test over several browsers, and reaches a part of a library that its releases may break (D-058).
 - **Status**: open
 - **Depends on**: ST153
 - **Open decisions**: none
