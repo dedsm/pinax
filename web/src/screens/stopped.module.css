@@ -6,7 +6,7 @@
 
 .Over ~ * {
   --sections-position: static;
-  --jump-room: calc(var(--base-size-128) + var(--base-size-64));
+  --jump-room: calc(var(--room-over, var(--base-size-48)) + var(--base-size-128) + var(--base-size-16));
 }
 
 .Over > .Room {

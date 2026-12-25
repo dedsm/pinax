@@ -53,18 +53,26 @@ impl Tool {
             .find(|candidate| is_executable(candidate))
     }
 
+    pub fn variable(&self) -> &'static str {
+        self.variable
+    }
+
     pub fn remedy(&self) -> String {
-        let (name, var) = (self.name, self.variable);
+        self.remedy_marking(str::to_owned)
+    }
+
+    pub fn remedy_marking(&self, mark: impl Fn(&str) -> String) -> String {
+        let (name, var, path) = (mark(self.name), mark(self.variable), mark("PATH"));
         match self.source {
             Source::Variable if self.baked => {
                 format!("set {var} to a {name} that runs, or unset it for the one pinax was built with")
             }
-            Source::Variable => format!("set {var} to a {name} that runs, or unset it for the {name} on PATH"),
+            Source::Variable => format!("set {var} to a {name} that runs, or unset it for the {name} on {path}"),
             Source::Baked => format!(
                 "the {name} pinax was built with ({}) does not run: reinstall pinax, or set {var} to a {name} that runs",
-                Path::new(&self.program).display()
+                mark(&Path::new(&self.program).display().to_string())
             ),
-            Source::Path => format!("put {name} on PATH, or set {var} to a {name} that runs"),
+            Source::Path => format!("put {name} on {path}, or set {var} to a {name} that runs"),
         }
     }
 }
@@ -126,5 +134,9 @@ mod tests {
             "the git pinax was built with (/b/git) does not run: reinstall pinax, or set PINAX_GIT to a git that runs"
         );
         assert_eq!(git(None, None).remedy(), "put git on PATH, or set PINAX_GIT to a git that runs");
+        assert_eq!(
+            git(None, None).remedy_marking(|name| format!("`{name}`")),
+            "put `git` on `PATH`, or set `PINAX_GIT` to a `git` that runs"
+        );
     }
 }

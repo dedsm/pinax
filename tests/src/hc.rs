@@ -6,7 +6,7 @@ use std::process::Stdio;
 
 use serde_json::Value;
 
-use crate::{Run, Sandbox, SetUp, bin, checkout};
+use crate::{Run, Sandbox, SetUp, bin, checkout, resolved};
 
 const AGENT: &str = r#"#!/bin/sh
 {
@@ -71,6 +71,15 @@ while read -r asked; do
 done
 "#;
 
+const REFUSING: &str = r#"#!/bin/sh
+while read -r asked; do
+    id=$(printf '%s' "$asked" | sed 's/.*"id": *\([0-9]*\).*/\1/')
+    echo '{"jsonrpc":"2.0","id":'"$id"',"error":{"code":-32000,"message":"the core is full"}}'
+done
+"#;
+
+const SILENT: &str = "#!/bin/sh\nexit 3\n";
+
 #[track_caller]
 fn script(at: &Path, text: &str) {
     fs::create_dir_all(at.parent().set_up("a parent")).set_up("the programs' directory");
@@ -129,8 +138,23 @@ impl Sandbox {
 
     #[track_caller]
     pub fn with_hc_of_another_generation(self) -> Sandbox {
+        self.with_hc_that(OTHER_GENERATION)
+    }
+
+    #[track_caller]
+    pub fn with_hc_that_refuses(self) -> Sandbox {
+        self.with_hc_that(REFUSING)
+    }
+
+    #[track_caller]
+    pub fn with_hc_that_ends_at_once(self) -> Sandbox {
+        self.with_hc_that(SILENT)
+    }
+
+    #[track_caller]
+    fn with_hc_that(self, does: &str) -> Sandbox {
         let at = self.programs().join("hc");
-        script(&at, OTHER_GENERATION);
+        script(&at, does);
         let at = at.to_str().set_up("UTF-8").to_owned();
         self.with_env("PINAX_HC", &at)
     }
@@ -138,6 +162,21 @@ impl Sandbox {
     #[track_caller]
     pub fn hc(&self, env: &[(&str, &str)], args: &[&str]) -> Run {
         self.runner(self.hc.as_deref().set_up("a sandbox made with_hc")).env(env).run(args)
+    }
+
+    #[track_caller]
+    pub fn session(&self, page: Option<&str>, program: &[&str]) -> String {
+        let store = format!("pinax.store={}", resolved(&self.store()));
+        let page = page.map(|page| format!("pinax.page={page}"));
+        let labels = [Some(&store), page.as_ref()].into_iter().flatten().flat_map(|label| ["--label", label]);
+        let args: Vec<&str> = ["run", "--bg"].into_iter().chain(labels).chain(program.iter().copied()).collect();
+        let ran: Value = serde_json::from_str(&self.hc(&[], &args).set_up().stdout).set_up("hc's JSON");
+        ran["address"].as_str().set_up("an address").to_owned()
+    }
+
+    #[track_caller]
+    pub fn tell(&self, address: &str, word: &str) {
+        self.hc(&[], &["send", "--force", address, word]).set_up();
     }
 
     #[track_caller]

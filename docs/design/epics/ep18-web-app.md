@@ -486,7 +486,7 @@ one fact to a session: the page it was started from. What reaches a session and 
 - **Design**: session-light-wide.png, session-dark-wide.png, session-light-narrow.png, no-sessions-light-wide.png, approved 2026-12-24
 - **Size**: M: one capability, the place of a session in the app, and the one fact it lacks.
 - **Risk**: high: it moves the controls of a program that acts as the person.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST138
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_live.rs` passes, then `scripts/dev check`

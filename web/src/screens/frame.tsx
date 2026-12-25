@@ -5,21 +5,13 @@ import type { Visit } from '../opening'
 import { onSide, sideSeen } from '../side'
 import { isTyped } from '../typed'
 import { Button, Dialog, IconButton, Link, SearchIcon, SidebarCollapseIcon, SidebarExpandIcon, Text } from '../ui'
+import { isWide, onSize } from '../window'
 import { FindScreen } from './find'
 import { Finding } from './finding'
 import styles from './frame.module.css'
+import { SessionsMenu } from './sessions'
 import { SideBar, showSide } from './side'
 import { follow } from './to'
-
-const WIDE = '(min-width: 1280px)'
-
-const isWide = () => matchMedia(WIDE).matches
-
-function onWidth(tell: () => void) {
-  const wide = matchMedia(WIDE)
-  wide.addEventListener('change', tell)
-  return () => wide.removeEventListener('change', tell)
-}
 
 const inTree = (work: SideWords['work'], at: string): boolean =>
   work.some(({ page, under }) => page?.path === at || inTree(under, at))
@@ -66,7 +58,7 @@ interface FrameProps {
 
 export function Frame({ visit, besideSession, children }: FrameProps) {
   const { words, kept } = useSyncExternalStore(onSide, sideSeen)
-  const wide = useSyncExternalStore(onWidth, isWide)
+  const wide = useSyncExternalStore(onSize, isWide)
   const [open, setOpen] = useState(false)
   const address = visit?.address ?? ''
   const [finding, setFinding] = useState(false)
@@ -133,6 +125,7 @@ export function Frame({ visit, besideSession, children }: FrameProps) {
               <Text weight="normal">Find a page</Text>
             </Button>
           )}
+          <SessionsMenu />
         </header>
       )}
       <div className={styles.Body}>

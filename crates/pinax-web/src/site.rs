@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use data_encoding::BASE64URL_NOPAD;
 use form_urlencoded::parse;
 use pinax_kernel::relpath::RelPath;
@@ -12,7 +14,7 @@ use crate::changes::{News, Reading};
 use crate::door::Door;
 use crate::ports::Secrets;
 use crate::screen::{Followed, Screen, Since, Sought, Token};
-use crate::session::{Agent, Size, StoreSessions};
+use crate::session::{Agent, Size, StoreSessions, Titles, TitlesAsked};
 use crate::sheet::Lines;
 
 const APP: &str = "index.html";
@@ -35,6 +37,7 @@ pub struct Site<'a> {
     pub side: &'a dyn Fn() -> SideWords,
     pub list: &'a dyn Fn(ListName) -> Screen,
     pub find: &'a dyn Fn(&str) -> FoundWords,
+    pub titles: &'a dyn Fn(&BTreeSet<String>) -> BTreeMap<String, String>,
     pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: News,
@@ -54,6 +57,7 @@ enum Asked<'r> {
     Side,
     List(Option<ListName>),
     Found,
+    Titles,
     Change,
     Task,
     Undo,
@@ -72,6 +76,7 @@ impl Asked<'_> {
             "/api/side" => Asked::Side,
             "/api/list" => Asked::List(given(request, "of").and_then(|of| ListName::named(&of))),
             "/api/find" => Asked::Found,
+            "/api/titles" => Asked::Titles,
             "/api/change" => Asked::Change,
             "/api/task" => Asked::Task,
             "/api/undo" => Asked::Undo,
@@ -87,7 +92,7 @@ impl Asked<'_> {
 
     fn is_asked_by(&self, method: &str) -> bool {
         match self {
-            Asked::Token | Asked::Found | Asked::Change | Asked::Task | Asked::Undo => method == "POST",
+            Asked::Token | Asked::Found | Asked::Titles | Asked::Change | Asked::Task | Asked::Undo => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
             Asked::Side
             | Asked::List(_)
@@ -132,7 +137,7 @@ impl App for Site<'_> {
         head.method == "POST"
             && matches!(
                 Asked::of(head),
-                Asked::Day | Asked::Page(_) | Asked::Found | Asked::Change | Asked::Task | Asked::Undo
+                Asked::Day | Asked::Page(_) | Asked::Found | Asked::Titles | Asked::Change | Asked::Task | Asked::Undo
             )
             && self.door.is_ours(head)
             && self.door.admits(head)
@@ -168,7 +173,7 @@ impl Site<'_> {
         }
         let page = given(request, "from").ok_or(Status::NotFound)?;
         let size = size(request).ok_or(Status::NotFound)?;
-        let start = self.sessions.start((self.agent)(&page).ok_or(Status::NotFound)?, size);
+        let start = self.sessions.start((self.agent)(&page).ok_or(Status::NotFound)?, &page, size);
         Ok(Reply::Later(Box::new(move || Reply::Answer(Answer::json(&start())))))
     }
 
@@ -213,6 +218,10 @@ impl Site<'_> {
             Asked::List(list) => shown(request, || list.map(|list| (self.list)(list))),
             Asked::Found => match serde_json::from_slice(&request.body) {
                 Ok(Sought { words }) => Answer::json(&(self.find)(&words)),
+                Err(_) => Answer::no(Status::Unreadable),
+            },
+            Asked::Titles => match serde_json::from_slice(&request.body) {
+                Ok(TitlesAsked { pages }) => Answer::json(&Titles { titles: (self.titles)(&pages) }),
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Change => self.changes(&request.body),
@@ -281,7 +290,7 @@ mod tests {
     use super::*;
     use crate::change::Undone;
     use crate::ports::{CountedSecrets, HeldSessions, Said, Start};
-    use crate::session::{Message, Session, State, Stream};
+    use crate::session::{Held, Message, State, Stream};
 
     const HERE: &str = "127.0.0.1:4000";
 
@@ -321,22 +330,25 @@ mod tests {
     }
 
     fn held() -> Arc<HeldSessions> {
-        let session = |address: &str| Session {
+        let session = |address: &str, own: &[(&str, &str)]| Held {
             address: address.to_owned(),
-            name: "claude".to_owned(),
+            program: "claude".to_owned(),
+            title: String::new(),
+            labels: labels(own),
+            started: 0,
             state: State::Waiting,
             attach: format!("hc attach {address}"),
         };
         let held = vec![
-            (session("t1"), labels(&[("pinax.store", STORE), ("a", "b")])),
-            (session("t2"), labels(&[("pinax.store", "/s/pinax2")])),
-            (session("t3"), labels(&[])),
+            session("t1", &[("pinax.store", STORE), ("pinax.page", "projects/a.md"), ("a", "b")]),
+            session("t2", &[("pinax.store", "/s/pinax2")]),
+            session("t3", &[]),
         ];
         Arc::new(HeldSessions { held: held.into(), ..HeldSessions::default() })
     }
 
     fn agent(page: &str) -> Option<Result<Agent, String>> {
-        let given = [("a", "b"), ("pinax.store", "/elsewhere")];
+        let given = [("a", "b"), ("pinax.store", "/elsewhere"), ("pinax.page", "x.md")];
         if page == "bad.md" {
             return Some(Err("local.toml: a problem".to_owned()));
         }
@@ -353,6 +365,10 @@ mod tests {
         let made =
             || Outcome::Made { said: "made".to_owned(), undo: Some(Box::new(|| Undone::Made("undone".to_owned()))) };
         (page == "projects/a.md").then(made)
+    }
+
+    fn titles(pages: &BTreeSet<String>) -> BTreeMap<String, String> {
+        pages.iter().map(|page| (page.clone(), format!("The page {page}"))).collect()
     }
 
     fn unlocking() -> Option<UnlockEnds> {
@@ -392,6 +408,7 @@ mod tests {
                 side: &side,
                 list: &list,
                 evidence: &|_| None,
+                titles: &titles,
                 find: &|words| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
                 read: &store,
                 news,
@@ -519,6 +536,7 @@ mod tests {
             list: &|_| Screen::absent("", "make", "bring"),
             find: &|_| FoundWords::shut(),
             evidence: &|_| None,
+            titles: &titles,
             read: &Reading::default,
             news: News::of_none_followed(),
             change: &change,
@@ -619,6 +637,24 @@ mod tests {
             assert_eq!(asking.answer(&typed(&token, "")).status, Status::Unreadable);
             assert_eq!(asking.answer(&typed(key, "{\"words\": \"café\"}")).status, Status::Refused);
             assert_eq!(asking.answer(&request("GET", "/api/find", Some(&token))).status, Status::WrongMethod);
+        });
+    }
+
+    #[test]
+    fn the_titles_of_the_pages_of_sessions_are_asked_for_in_the_body_of_the_token_s_own_request() {
+        with_site(|asking, key, _| {
+            let token = token(&asking.answer(&request("POST", "/api/token", Some(key))));
+            let asked = |secret: &str, body: &str| Request {
+                body: body.into(),
+                ..request("POST", "/api/titles", Some(secret))
+            };
+            assert!(asking.0.takes_a_body(&asked(&token, "")) && !asking.0.takes_a_body(&asked(key, "")));
+            let answer = asking.answer(&asked(&token, "{\"pages\": [\"a.md\"]}"));
+            let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
+            assert_eq!(said, serde_json::json!({"titles": {"a.md": "The page a.md"}}));
+            assert_eq!(asking.answer(&asked(&token, "")).status, Status::Unreadable);
+            assert_eq!(asking.answer(&asked(key, "{\"pages\": []}")).status, Status::Refused);
+            assert_eq!(asking.answer(&request("GET", "/api/titles", Some(&token))).status, Status::WrongMethod);
         });
     }
 
@@ -737,7 +773,7 @@ mod tests {
 
             let Reply::Stream(follow) = opened(site, "/api/sessions", "", &offered) else { panic!("a stream") };
             let shown = serde_json::json!({"sessions": [{
-                "address": "t1", "name": "claude", "state": "Waiting for you", "attach": "hc attach t1"
+                "address": "t1", "page": "projects/a.md", "name": "Claude Code", "program": "Claude Code", "state": "Waiting for you", "attach": "hc attach t1"
             }]});
             assert_eq!(told(follow()), shown);
             site.0.sessions.sessions =
@@ -775,7 +811,7 @@ mod tests {
                 program: "claude".to_owned(),
                 folder: STORE.to_owned(),
                 environment: labels(&[("PINAX_PAGE", "raw/a & b.md")]),
-                labels: labels(&[("a", "b"), ("pinax.store", STORE)]),
+                labels: labels(&[("a", "b"), ("pinax.store", STORE), ("pinax.page", "raw/a & b.md")]),
                 size: Size { cols: 90, rows: 30 },
             };
             assert_eq!(*sessions.started.lock().expect("one thread"), [started]);

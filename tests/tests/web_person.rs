@@ -1,6 +1,6 @@
 use pinax_spec::reading::{above, at, bar, blocks, headings, in_order, opened, under};
 use pinax_spec::workload::{clean_store, project};
-use pinax_spec::{Client, Sandbox, evidence_page, fm, meeting_with, review_page, series_page, task};
+use pinax_spec::{Client, Sandbox, evidence_page, fm, meeting_with, path_of_meeting, review_page, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -47,10 +47,6 @@ fn store() -> Sandbox {
 
 fn meets(s: &Sandbox, sid: &str, title: &str, with: &[&str]) {
     s.write(&format!("resources/{sid}.md"), &series_page(title, with, ""));
-}
-
-fn path_of_meeting(sid: &str, date: &str) -> String {
-    format!("resources/{sid}/{date}-{sid}.md")
 }
 
 fn meeting(s: &Sandbox, sid: &str, date: &str, status: &str, topics: &[&str], decisions: &[&str]) {
@@ -424,7 +420,7 @@ fn ac139d_a_regular_meeting_s_page_has_how_often_the_next_one_and_every_one_held
     s.write("resources/n-abc125.md", &series_page("Now and then", &["pat-doe"], "").replace("cadence: 1w\n", ""));
     at(&mut client, &web, "resources/n-abc125.md", "Now and then");
     let text = client.text();
-    assert!(!text.contains("Every") && !text.contains(HELD) && !text.contains("Next meeting"), "{text}");
+    assert!(!text.contains("Every ") && !text.contains(HELD) && !text.contains("Next meeting"), "{text}");
 
     meets(&s, ONE, "Pat and me", &["pat-doe"]);
     for (date, next, told) in [("2026-12-09", vec!["Next today"], "Today"), ("2026-12-08", vec![], "1 day late")] {
@@ -545,7 +541,7 @@ fn read_of(s: &Sandbox) -> Vec<(Vec<String>, String)> {
         heard.retain(|answer| answer.url.contains("/api/page"));
         assert!(!heard.is_empty(), "the page was asked for");
         let mut leaves = client.leaves();
-        leaves.retain(|leaf| !leaf.starts_with("hc not found"));
+        leaves.retain(|leaf| !leaf.ends_with("/no-hc"));
         (leaves, heard.iter().map(|answer| answer.body.as_str()).collect())
     });
     read.into()
@@ -795,7 +791,7 @@ fn ac139g_back_and_a_session_work_as_on_the_pages_of_work() {
     at(&mut client, &web, PAT, "It is drawn by Pat Doe.");
 
     assert_eq!(client.eval(BESIDE), "beside");
-    client.click("Start a session here");
+    client.choose("button", "Start a session");
     client.shows("ready");
     assert_eq!(client.eval(BESIDE), "below");
 }

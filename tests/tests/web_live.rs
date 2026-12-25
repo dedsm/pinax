@@ -1147,21 +1147,30 @@ fn ac142c_a_path_that_holds_a_backquote_is_told_apart_from_the_words() {
 
 #[test]
 fn ac142a_a_page_awaited_offers_no_session_until_it_is_known_to_be_one() {
-    let s = store();
-    s.write(ROUTE, &route("Opening words.\n"));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows("Your work");
-    hold_the_next_answer(&mut client, "GET");
-    client.follow("Route planner");
-    client.eval("asked");
-    client.until(&format!("{SHAPE}.length > 0"));
-    let offered = "[...document.querySelectorAll('section[aria-label=\"Agent sessions\"] button, section[aria-label=\"Agent sessions\"] p')].filter((at) => at.checkVisibility({ visibilityProperty: true })).length";
-    assert_eq!(client.eval(offered), 0);
-    client.eval("release()");
-    client.shows("Opening words.");
-    client.until(&format!("{offered} > 0"));
+    let with_hc = Sandbox::new().at(NOW).with_hc();
+    with_hc.clean_store();
+    for (s, offered) in [(store(), "Agent sessions are off"), (with_hc, "Start a session")] {
+        s.write(ROUTE, &route("Opening words.\n"));
+        s.write("projects/quay.md", &project("The quay", &[]));
+        let web = s.serve(&[]);
+        let mut client = s.client();
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows("Your work");
+        client.follow("The quay");
+        client.shows(offered);
+        client.back();
+        client.shows("Your work");
+        hold_the_next_answer(&mut client, "GET");
+        client.follow("Route planner");
+        client.eval("asked");
+        client.until(&format!("{SHAPE}.length > 0"));
+        for told in ["Start a session", "Agent sessions are off"] {
+            assert!(!client.text().contains(told), "{told:?} in {}", client.text());
+        }
+        client.eval("release()");
+        client.shows("Opening words.");
+        client.shows(offered);
+    }
 }
 
 #[track_caller]

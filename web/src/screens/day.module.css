@@ -184,3 +184,7 @@
 .Over {
   color: var(--fgColor-attention);
 }
+
+.Under {
+  margin-top: var(--base-size-32);
+}

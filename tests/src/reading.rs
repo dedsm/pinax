@@ -51,11 +51,15 @@ pub fn under(client: &mut Client, heading: &str) -> Vec<String> {
     texts(&client.eval(&format!("({UNDER})({heading:?})")))
 }
 
+pub const SESSIONS_OFF: &str = "Agent sessions are off";
+
 pub fn headings(client: &mut Client) -> Vec<String> {
-    texts(&client.eval(
+    let mut found = texts(&client.eval(
         "[...document.querySelectorAll('main h2')].filter((at) => at.checkVisibility() && at.clientWidth > 1)
             .map((at) => at.textContent)",
-    ))
+    ));
+    found.pop_if(|last| last == SESSIONS_OFF);
+    found
 }
 
 pub const BAR: &str = "[...document.querySelectorAll('main nav')]

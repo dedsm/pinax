@@ -660,7 +660,7 @@ fn ac140d_a_finished_review_has_its_outcome_first_and_its_evidence_as_the_page_k
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     at(&mut client, &web, LAST, "Leads well.");
-    client.shows("Start a session here");
+    client.shows("Start a session");
     s.write(LAST, &s.read(LAST).replace("status: planned", "status: done"));
     s.write(SAVED, &saved(&["- 2026-12-06 — said too late", "- 2026-12-02 — reworded since"]));
     s.tasks(&json!([]));
@@ -688,7 +688,7 @@ fn ac140d_a_finished_review_has_its_outcome_first_and_its_evidence_as_the_page_k
     }
     assert_eq!(said(&mut client, OTHERS), ["8 June To come"]);
     client.follow("8 June");
-    client.shows("Start a session here");
+    client.shows("Start a session");
 }
 
 #[test]

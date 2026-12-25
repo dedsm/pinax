@@ -39,7 +39,7 @@ The declaration gains each context, port and read in the story that first needs 
    and the app for the rest, each naming the files that hold them in its published output; the TypeScript types are
    generated from both. Neither Web's types nor the app's addresses are published language: both sides are one binary,
    and an address holds a port and a key that end with the run. The command, its flags, what it prints, its config keys,
-   `PINAX_HC`, `PINAX_PAGE` and the label `pinax.store` are.
+   `PINAX_HC`, `PINAX_PAGE` and the labels `pinax.store` and `pinax.page` (D-057) are.
 4. **Security.** Loopback only. A key that works once, carried after the address's `#` so it is in no request or log, is
    exchanged for a token that ends with the run, which the page keeps for its tab's life and sends itself; never a cookie,
    since a browser sends one to every server on the same machine whatever its port. `Host` and `Origin` are checked on every

@@ -3,7 +3,7 @@ import { timeOfDay } from './clock'
 import type { Answers } from './generated'
 import { exchange, theChanges, theChangesSince, theScreen, theScreenSince, theUnlock } from './network'
 import { type Kept, type Line, inView, linesOf } from './place'
-import { followSessions } from './sessions'
+import { followSessions, forgetTitles, leavePage, readTitles } from './sessions'
 import { emptySide, readSide } from './side'
 import { keepToken, keptToken } from './storage'
 
@@ -115,6 +115,16 @@ const revise = (id: number, next: Partial<Visit>) =>
 
 const current = () => seen.visits.get(seen.at)
 
+function readAround() {
+  void readSide()
+  readTitles()
+}
+
+function emptyAround() {
+  emptySide()
+  forgetTitles()
+}
+
 function show(at: number, next: () => Visit) {
   const back = seen.visits.get(at)
   if (back) {
@@ -129,13 +139,14 @@ function show(at: number, next: () => Visit) {
     const isWaiting = [...seen.visits.values()].some(({ id, now }) => id === shown.id && now === null)
     if (!isWaiting) return
     revise(shown.id, { now, asOf: timeOfDay(), was: now, stale: isUnlocking(now) })
-    if (isShutStore(now)) emptySide()
-    else if (seen.lost) void readSide()
+    if (isShutStore(now)) emptyAround()
+    else if (seen.lost) readAround()
     if (isUnlocking(now)) void followTheUnlock()
   })
 }
 
 function leave() {
+  leavePage()
   const left = current()
   if (!left) return
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -191,7 +202,7 @@ async function follow(told: Pages | 'own' | null): Promise<void> {
   if (said === 'refused') return lose('ended')
   const { now, marked, was: next } = typeof said === 'object' && 'now' in said ? said : { now: said, marked: null, was }
   if (isShutStore(now)) {
-    emptySide()
+    emptyAround()
     const nothing = {
       now,
       asOf: timeOfDay(),
@@ -230,7 +241,7 @@ export const isWriting = () => writing
 async function showOwn(made: { path: string | null; at: number } | null) {
   if (made && made.path !== null) own.set(made.path, made.at)
   see({ visits: each((visit) => ({ ...visit, stale: true })) })
-  void readSide()
+  readAround()
   showing = follow('own').catch(() => {})
   await showing
   showing = null
@@ -259,7 +270,7 @@ async function followTheUnlock() {
   const ended = await theUnlock(token).catch(() => 'refused' as const)
   isFollowingAnUnlock = false
   if (typeof ended === 'string') return lose('ended')
-  void readSide()
+  readAround()
   if (ended)
     return see({
       visits: each((visit) => (isUnlocking(visit.now) ? { ...visit, now: ended, asOf: timeOfDay() } : visit)),
@@ -279,7 +290,7 @@ async function followFrom(from: number) {
       if (typeof told === 'string') break
       if (told) {
         see({ visits: each((visit) => ({ ...visit, stale: true })) })
-        void readSide()
+        readAround()
         await follow(told.pages)
         heard = told.at
       }

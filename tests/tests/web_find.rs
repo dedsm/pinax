@@ -150,8 +150,8 @@ fn ac135e_a_session_gets_both_keys() {
     let mut client = let_in(&s, &web, "light");
     client.shows("Find a page");
     client.goto(&format!("{}/projects/x.md", web.origin()));
-    client.shows("Start a session here");
-    client.click("Start a session here");
+    client.shows("Start a session");
+    client.choose("button", "Start a session");
     client.shows("ready");
     client.keys("a/b");
     client.press("Control+k");

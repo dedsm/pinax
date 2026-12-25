@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 import type {
   AboutWords,
   CalendarWords,
@@ -11,6 +11,7 @@ import type {
   RowWords,
 } from '../generated'
 import { addressOf } from '../opening'
+import { onSessions, sessionsSeen } from '../sessions'
 import {
   Blankslate,
   Button,
@@ -221,6 +222,14 @@ const About = ({ name, said }: AboutWords) => (
 export function DayScreen({ words, marked }: { words: PageWords; marked: DayMark[] }) {
   const marks = new Map(marked.map((mark) => [mark.id, mark]))
   const { date, said, nothing, groups, lists, coming, carry, about } = words
+  const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
+  const beside = (coming || carry || about) && (
+    <div className={styles.Beside}>
+      {coming && <Coming {...coming} />}
+      {carry && <Carry {...carry} />}
+      {about && <About {...about} />}
+    </div>
+  )
   return (
     <PageLayout containerWidth="xlarge">
       <PageLayout.Header>
@@ -255,14 +264,11 @@ export function DayScreen({ words, marked }: { words: PageWords; marked: DayMark
             ))}
           </div>
         )}
+        {isNarrowed && beside && <div className={styles.Under}>{beside}</div>}
       </PageLayout.Content>
-      {(coming || carry || about) && (
+      {!isNarrowed && beside && (
         <PageLayout.Pane position="end" aria-label="Beside the day">
-          <div className={styles.Beside}>
-            {coming && <Coming {...coming} />}
-            {carry && <Carry {...carry} />}
-            {about && <About {...about} />}
-          </div>
+          {beside}
         </PageLayout.Pane>
       )}
     </PageLayout>

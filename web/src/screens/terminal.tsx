@@ -2,7 +2,7 @@ import '@xterm/xterm/css/xterm.css'
 import { type ITheme, Terminal } from '@xterm/xterm'
 import { useEffect, useRef } from 'react'
 import { styleWithinThePolicy } from '../policy'
-import { type Shown, join } from '../sessions'
+import { type Shown, join, sessionsSeen } from '../sessions'
 import styles from './terminal.module.css'
 
 styleWithinThePolicy()
@@ -45,7 +45,14 @@ function sizeIn(place: HTMLElement, font: string) {
 // D-042
 const asPasted = (text: string) => text.replace(/\r\n?|\n/g, '\r').replace(/(?![\t\r])\p{Cc}/gu, '')
 
-function drawnIn(place: HTMLElement, shown: Shown) {
+const isL = ({ key, code }: KeyboardEvent) => (/^[a-z]$/i.test(key) ? key.toLowerCase() === 'l' : code === 'KeyL')
+
+const isToLeave = (event: KeyboardEvent) => {
+  const { ctrlKey, shiftKey, altKey, metaKey } = event
+  return isL(event) && ctrlKey && shiftKey && !altKey && !metaKey
+}
+
+function drawnIn(place: HTMLElement, shown: Shown, leave: () => void) {
   const { fontFamily, fontSize } = getComputedStyle(place)
   const terminal = new Terminal({
     fontFamily,
@@ -73,6 +80,12 @@ function drawnIn(place: HTMLElement, shown: Shown) {
     else paste()
   }
   place.addEventListener('paste', pasted, { capture: true })
+  terminal.attachCustomKeyEventHandler((event) => {
+    if (!isToLeave(event)) return true
+    event.preventDefault()
+    if (event.type === 'keydown') leave()
+    return false
+  })
   terminal.open(place)
   fit()
   const line = join(
@@ -92,7 +105,7 @@ function drawnIn(place: HTMLElement, shown: Shown) {
     terminal.options.theme = themeAt(place)
   }
   dark.addEventListener('change', themed)
-  terminal.focus()
+  if (sessionsSeen().isInFront) terminal.focus()
   return () => {
     dark.removeEventListener('change', themed)
     place.removeEventListener('paste', pasted, { capture: true })
@@ -102,9 +115,12 @@ function drawnIn(place: HTMLElement, shown: Shown) {
   }
 }
 
-export function TerminalScreen({ shown }: { shown: Shown }) {
+export function TerminalScreen({ shown, leave }: { shown: Shown; leave: () => void }) {
   const place = useRef<HTMLDivElement>(null)
-  const first = useRef(shown)
-  useEffect(() => (place.current ? drawnIn(place.current, first.current) : undefined), [])
+  const first = useRef({ shown, leave })
+  useEffect(() => (place.current ? drawnIn(place.current, first.current.shown, first.current.leave) : undefined), [])
+  useEffect(() => {
+    if (shown.asked) place.current?.querySelector('textarea')?.focus()
+  }, [shown.asked])
   return <div ref={place} className={styles.Screen} />
 }

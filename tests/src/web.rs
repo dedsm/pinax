@@ -266,6 +266,27 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn menu_has(&mut self, items: &[&[&str]]) {
+        let held = self.ask("menuHas", json!({"items": items}));
+        assert!(
+            held == true,
+            "expected an open menu of {items:?}, not {:?}",
+            nested(&self.ask("menuItems", json!({})))
+        );
+    }
+
+    #[track_caller]
+    pub fn pick(&mut self, text: &str) {
+        let picked = self.ask("pick", json!({"text": text})) == true;
+        assert!(picked, "expected {text:?} in an open menu, not {:?}", nested(&self.ask("menuItems", json!({}))));
+    }
+
+    #[track_caller]
+    pub fn drag(&mut self, role: &str, by: i32) {
+        self.ask("drag", json!({"role": role, "by": by}));
+    }
+
+    #[track_caller]
     pub fn point_at(&mut self, row: &str) {
         let pointed = self.ask("point", json!({"row": row})) == true;
         assert!(pointed, "expected a row {row:?} with a menu on the page, which shows:\n{}", self.text());
@@ -384,7 +405,12 @@ impl Client {
 
     #[track_caller]
     pub fn audit(&mut self) -> Value {
-        self.ask("audit", json!({}))
+        self.ask("audit", json!({"but_a_session": false}))
+    }
+
+    #[track_caller]
+    pub fn violations_but_in_a_session(&mut self) -> Value {
+        broken(&self.ask("audit", json!({"but_a_session": true})))
     }
 
     #[track_caller]
@@ -404,16 +430,7 @@ impl Client {
 
     #[track_caller]
     pub fn violations(&mut self) -> Value {
-        let named_by_its_label = |at: &Value| {
-            let html = at.as_str().unwrap_or_default();
-            html.starts_with("<li") && html.contains("role=\"treeitem\"") && html.contains("aria-expanded=\"true\"")
-        };
-        let audit = self.audit();
-        let held = audit["violations"].as_array().expect("a list").iter().filter(|rule| {
-            rule["id"] != "label-content-name-mismatch"
-                || !rule["at"].as_array().expect("a list").iter().all(named_by_its_label)
-        });
-        held.cloned().collect()
+        broken(&self.audit())
     }
 
     #[track_caller]
@@ -482,6 +499,19 @@ impl Heard {
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers[name].as_str()
     }
+}
+
+#[track_caller]
+fn broken(audit: &Value) -> Value {
+    let named_by_its_label = |at: &Value| {
+        let html = at.as_str().unwrap_or_default();
+        html.starts_with("<li") && html.contains("role=\"treeitem\"") && html.contains("aria-expanded=\"true\"")
+    };
+    let held = audit["violations"].as_array().expect("a list").iter().filter(|rule| {
+        rule["id"] != "label-content-name-mismatch"
+            || !rule["at"].as_array().expect("a list").iter().all(named_by_its_label)
+    });
+    held.cloned().collect()
 }
 
 #[track_caller]

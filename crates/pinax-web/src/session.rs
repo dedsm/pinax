@@ -1,13 +1,18 @@
-use std::collections::BTreeMap;
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use pinax_views::contract::{NonAscii, dumps};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::ports::{Drawn, Label, Line, Said, Sessions, Start};
 
 pub const STORE_LABEL: &str = "pinax.store";
+
+pub const PAGE_LABEL: &str = "pinax.page";
+
+const CALLED: [(&str, &str); 1] = [("claude", "Claude Code")];
 
 const LARGEST: u16 = 1000;
 
@@ -34,17 +39,59 @@ pub enum State {
     Ended,
 }
 
-/// A session of this store's: its address in hc, what it is called, what it does, and the line that opens it in a
-/// terminal.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct Session {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Held {
     pub address: String,
-    pub name: String,
+    pub program: String,
+    pub title: String,
+    pub labels: BTreeMap<String, String>,
+    pub started: u64,
     pub state: State,
     pub attach: String,
 }
 
-/// What `/api/sessions` says, again at each change: the store's sessions, or what is missing for one.
+/// A session of this store's: its address in hc, the page it was started from, the title its program set, else the
+/// program's name, that name, what it does, and the line that opens it in a terminal.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Session {
+    pub address: String,
+    pub page: Option<String>,
+    pub name: String,
+    pub program: String,
+    pub state: State,
+    pub attach: String,
+}
+
+impl From<Held> for Session {
+    fn from(held: Held) -> Session {
+        let Held { address, program, title, mut labels, state, attach, .. } = held;
+        let known = CALLED.iter().find(|(name, _)| *name == program);
+        let program = known.map_or(program, |(_, called)| (*called).to_owned());
+        let name = if title.is_empty() { program.clone() } else { title };
+        Session { address, page: labels.remove(PAGE_LABEL), name, program, state, attach }
+    }
+}
+
+fn arranged(mut held: Vec<Held>) -> Vec<Session> {
+    held.sort_by_key(|held| (held.state != State::Waiting, Reverse(held.started)));
+    held.into_iter().map(Session::from).collect()
+}
+
+/// The pages sessions were started from, in the body of what asks for their titles.
+#[derive(Serialize, Deserialize, JsonSchema)]
+pub struct TitlesAsked {
+    pub pages: BTreeSet<String>,
+}
+
+/// The title of each of them there still is, by its path: a review's or an evidence page's is its file's name, which
+/// is a neutral id for one about a person. One that is gone or cannot be read has its neutral id alone, if its path holds one.
+#[derive(Serialize, JsonSchema)]
+pub struct Titles {
+    pub titles: BTreeMap<String, String>,
+}
+
+/// What `/api/sessions` says, again at each change: the store's sessions, those that wait first and then the one started
+/// last first, or what is missing for one.
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Listed {
@@ -122,28 +169,37 @@ fn listed(listed: &Listed) -> String {
     dumps(listed, NonAscii::Keep)
 }
 
+fn not_started(why: &str) -> Started {
+    Started::Failed(format!("No session was started: {why}"))
+}
+
 impl StoreSessions {
     fn label(&self) -> Label<'_> {
         (STORE_LABEL, &self.store)
     }
 
-    pub(crate) fn start(&self, agent: Result<Agent, String>, size: Size) -> Box<dyn FnOnce() -> Started + Send> {
+    pub(crate) fn start(
+        &self,
+        agent: Result<Agent, String>,
+        page: &str,
+        size: Size,
+    ) -> Box<dyn FnOnce() -> Started + Send> {
         let agent = match agent {
             Ok(agent) => agent,
-            Err(why) => return Box::new(move || Started::Failed(format!("No session was started: {why}"))),
+            Err(why) => return Box::new(move || not_started(&why)),
         };
-        let (own, value) = self.label();
-        let labels = agent.labels.into_iter().chain([(own.to_owned(), value.to_owned())]).collect();
+        let own = [self.label(), (PAGE_LABEL, page)].map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let labels = agent.labels.into_iter().chain(own).collect();
         let folder = self.store.clone();
         let start = Start { program: agent.program, folder, environment: agent.environment, labels, size };
         let sessions = self.sessions.clone();
-        Box::new(move || sessions.start(&start).map_or_else(Started::Failed, Started::Session))
+        Box::new(move || sessions.start(&start).map_or_else(|why| not_started(&why), Started::Session))
     }
 
     pub(crate) fn follow(&self) -> Opening {
         let (sessions, store) = (self.sessions.clone(), self.store.clone());
         Box::new(move || {
-            let given = |sessions| Message::Text(listed(&Listed::Sessions(sessions)));
+            let given = |held| Message::Text(listed(&Listed::Sessions(arranged(held))));
             stream(sessions.follow((STORE_LABEL, &store)), given, |why| listed(&Listed::Missing(why)))
         })
     }
@@ -161,6 +217,39 @@ impl StoreSessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn held(address: &str, program: &str, title: &str, state: State) -> Held {
+        let (program, title) = (program.to_owned(), title.to_owned());
+        Held {
+            address: address.to_owned(),
+            program,
+            title,
+            labels: BTreeMap::new(),
+            started: 0,
+            state,
+            attach: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_session_is_called_by_its_title_or_its_program_whose_own_name_is_said_when_known() {
+        let called = |program: &str, title: &str| {
+            let Session { name, program, .. } = held("t1", program, title, State::Running).into();
+            (name, program)
+        };
+        assert_eq!(called("claude", ""), ("Claude Code".to_owned(), "Claude Code".to_owned()));
+        assert_eq!(called("claude", "A plan"), ("A plan".to_owned(), "Claude Code".to_owned()));
+        assert_eq!(called("raw-agent", ""), ("raw-agent".to_owned(), "raw-agent".to_owned()));
+    }
+
+    #[test]
+    fn those_that_wait_come_first_then_the_one_started_last() {
+        let states = [State::Waiting, State::Ended, State::Waiting, State::Working, State::Running];
+        let started =
+            (1..).zip(states).map(|(n, state)| Held { started: n, ..held(&format!("t{n}"), "claude", "", state) });
+        let addresses: Vec<String> = arranged(started.collect()).into_iter().map(|session| session.address).collect();
+        assert_eq!(addresses, ["t3", "t1", "t5", "t4", "t2"]);
+    }
 
     #[test]
     fn what_the_browser_says_is_keys_a_size_or_what_it_took() {

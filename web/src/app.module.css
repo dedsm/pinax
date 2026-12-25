@@ -1,4 +1,9 @@
-.Page,
+.Page {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 .Visits {
   display: flex;
   flex: 1;
@@ -6,12 +11,14 @@
   min-width: 0;
 }
 
-.Beside {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 45ch), 1fr));
+.Under {
+  --room-over: calc(var(--base-size-48) + var(--base-size-64));
 }
 
-.Beside .Visits {
-  min-height: calc(100vh - var(--base-size-48));
+.Under [data-sticks] {
+  top: calc(var(--base-size-48) + var(--base-size-64));
+}
+
+.Unseen {
+  visibility: hidden;
 }

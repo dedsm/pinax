@@ -29,7 +29,7 @@ use pinax_views::change::no_work;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
-use pinax_views::page::{fields, heading, is_plain, unsaid};
+use pinax_views::page::{fields, heading, is_plain, named, unsaid};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::change::Undos;
 use pinax_web::changes::{News, Reading};
@@ -78,6 +78,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         side: &|| side(cx),
         list: &|name| list(cx, name),
         find: &|words| find(cx, words),
+        titles: &|pages| titles(cx, pages),
         evidence: &|of| evidence(cx, of),
         read: &|| reading(cx),
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
@@ -259,6 +260,33 @@ fn find(cx: &Context<'_>, words: &str) -> FoundWords {
             find::lately(&pages, &dates.into_iter().map(|(path, dated)| (path, dated.date)).collect())
         },
     )
+}
+
+fn unread(asked: &BTreeSet<String>) -> BTreeMap<String, String> {
+    let named = asked.iter().filter_map(|asked| match outward(&RelPath::new(asked).ok()?, &BTreeMap::new()) {
+        Outward::Neutral(id) => Some((asked.clone(), id.to_owned())),
+        Outward::Title | Outward::Nameless => None,
+    });
+    named.collect()
+}
+
+fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> BTreeMap<String, String> {
+    let read = |cx: &Context<'_>| {
+        if shut_store(cx).is_some() {
+            return BTreeMap::new();
+        }
+        let listed = cx.universe.files();
+        let there = discover::markdown(&listed).filter(|path| asked.contains(path.as_str()));
+        let titled = there.filter_map(|path| {
+            let held = parse(&cx.files.read_text(path).ok()?);
+            let title = held.as_ref().map_or_else(|| stem(path.as_str()), |page| named(path, page));
+            Some((path.as_str().to_owned(), title.to_owned()))
+        });
+        titled.collect()
+    };
+    let mut titles = unread(asked);
+    titles.extend(read_unless_unlocking(cx, |_| BTreeMap::new(), read));
+    titles
 }
 
 fn evidence(cx: &Context<'_>, of: &str) -> Option<Lines> {
