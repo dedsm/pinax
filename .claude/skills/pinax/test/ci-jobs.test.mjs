@@ -12,12 +12,13 @@ import { code, jobsOf, scriptOf, sharesOf, stepsOf as stepsIn, workflowText } fr
 
 const workflow = () => workflowText('ci.yml')
 // The environment a job and its step declare, each expression answered as GitHub would for the event.
-const envFor = (job, step, event, share = '1/2') => {
+const envFor = (job, step, event, share = '1/2', what = null) => {
   const values = {
     'github.event_name': event.name,
     'github.event.pull_request.base.sha || github.event.before': event.before,
     'github.event.pull_request.base.sha': event.name === 'pull_request' ? event.before : '',
     'matrix.share': share,
+    ...(what ? { 'steps.what.outputs.what': what } : {}),
   }
   const declared = [code(job).match(/^    env:\n((?:      [^\n]*\n)+)/m)?.[1], step.match(/^        env:\n((?:          [^\n]*\n)+)/m)?.[1]]
   const env = {}
@@ -40,10 +41,11 @@ const depthOf = (job, event) => {
 
 // A push to main that merges a branch's change of the loop: `moved` lands another commit on main first, so the merge's
 // tree is not the branch head's.
-const merged = (name, moved) => {
+const LOOP_CHANGE = { '.claude/agents/helper.md': 'A helper.\n' }
+const merged = (name, moved, files = LOOP_CHANGE) => {
   const t = changeTree(name)
   t.sh(['git', 'switch', '-q', '-c', 'story'])
-  t.commit({ '.claude/agents/helper.md': 'A helper.\n' }, 'feat(build): a helper')
+  t.commit(files, 'feat(build): a helper')
   t.sh(['git', 'switch', '-q', 'main'])
   if (moved) t.commit({ 'README.md': '# Pinax, again\n' }, 'docs: the readme')
   const before = t.sh(['git', 'rev-parse', 'HEAD'])
@@ -143,7 +145,6 @@ test('ac160a: a share of the Linux check leaves its tests out only for a reason 
   const [same, differs] = [merged('ci-share-same', false), merged('ci-share-differs', true)]
   const check = stepsOf(linux).filter((s) => /scripts\/dev check --without loop/.test(s))
   assert.equal(check.length, 1)
-  assert.match(scriptOf(check[0]), /--tests-share "\$SHARE"/)
   assert.match(check[0], /^        if: steps\.what\.outputs\.run == 'true' && \(steps\.what\.outputs\.what != 'merge' \|\| steps\.cache\.outputs\.cache-hit != 'true'\)$/m)
   for (const share of shares) {
     assert.ok(decides(differs, 'linux', 'what', 'push', share).output.includes('run=true'), `${share} runs its tests`)
@@ -152,8 +153,44 @@ test('ac160a: a share of the Linux check leaves its tests out only for a reason 
     assert.equal(left.output.includes('run=true'), share.startsWith('1/'), `${share}: the first alone keeps the compile cache`)
     assert.match(left.said, /no tests run/, `${share} says why`)
   }
+  // A pull request of documents alone, or of the loop's own files alone, as GitHub checks it out.
+  for (const [what, files, runs] of [
+    ['documents', { 'docs/design/epics/ep03-a.md': '# EP03: A, again\n' }, (share) => share.startsWith('1/')],
+    ['loop', LOOP_CHANGE, () => false],
+  ]) {
+    const pull = merged(`ci-share-${what}`, false, files)
+    for (const share of shares) {
+      const left = decides(pull, 'linux', 'what', 'pull_request', share)
+      assert.ok(left.output.includes(`what=${what}`), `${share}: ${left.said}`)
+      assert.equal(left.output.includes('run=true'), runs(share), `${what}, ${share}`)
+      assert.match(left.said, what === 'loop' ? /^The loop's own files alone\b.*left out/m : /^Documents alone: .*(?:left out|skipped)/m, `${share} says why`)
+      for (const [, named] of left.said.matchAll(/check \(linux, ([^)]*)\)/g)) assert.ok(shares.includes(named), `${share} names a share there is: ${named}`)
+    }
+  }
   // What the first share alone does is the first's whatever their number.
   const first = stepsOf(linux).flatMap((s) => s.match(/matrix\.share [=!]= '[^']*'|startsWith\(matrix\.share, '[^']*'\)/g) || [])
   assert.equal(first.length, 2, `prose of the loop's own files, and the compile cache's save: ${first}`)
   for (const said of first) assert.ok([`matrix.share == '1/${shares.length}'`, "startsWith(matrix.share, '1/')"].includes(said), said)
+})
+
+test("ac160a: each job of the Linux check runs its own share's tests, and none of them only on a merge", () => {
+  const linux = jobsOf(workflow()).linux
+  const step = stepsOf(linux).find((s) => /scripts\/dev check --without loop/.test(s))
+  const dir = path.join(changeTree('ci-share-runs').dir, 'bin')
+  fs.mkdirSync(dir)
+  fs.writeFileSync(path.join(dir, 'nix'), '#!/usr/bin/env bash\necho "$*"\n', { mode: 0o755 })
+  const asked = (share, what, event) => {
+    const env = { ...envFor(linux, step, event, share, what), PATH: `${dir}:${process.env.PATH}` }
+    const done = spawnSync('bash', ['-e', '-c', scriptOf(step)], { env: envOf(dir, env), encoding: 'utf8' })
+    assert.equal(done.status, 0, done.stderr)
+    return done.stdout.trim()
+  }
+  const CHECK = 'develop -c scripts/dev check --without loop --junit tmp/check/junit'
+  const [pull, push] = [{ name: 'pull_request', before: 'abc' }, { name: 'push', before: 'abc' }]
+  for (const share of sharesOf(linux)) {
+    assert.equal(asked(share, 'all', pull), `${CHECK} --tests-share ${share} --since abc`)
+    assert.equal(asked(share, 'documents', pull), `${CHECK} --tests-share ${share} --since abc`)
+    assert.equal(asked(share, 'all', push), `${CHECK} --tests-share ${share}`)
+    assert.equal(asked(share, 'merge', push), `${CHECK} --no-run`)
+  }
 })

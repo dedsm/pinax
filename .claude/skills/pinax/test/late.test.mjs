@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, world, builtToGate, reportOf, lineOf } from './harness.mjs'
+import { wholeGate } from './harness-next.mjs'
 import { changeTree, envOf, GIT_ENV, lines } from './harness-check.mjs'
 
 const TIMED = 'It asserts how long an answer takes, \\"to the ms\\".'
@@ -86,6 +87,13 @@ test('ac160b: the check runs no browser test a second time with late answers, wh
     assert.ok(done.phases.includes('tests') && !done.phases.some((p) => /late/.test(p)), `${why}: no phase of its own: ${done.phases}`)
     assert.doesNotMatch(done.all, /late answers/, `${why}: and no word of one`)
   }
+  // Where git cannot say what changed, none runs either.
+  const git = spawnSync('bash', ['-c', 'type -P git'], { encoding: 'utf8' }).stdout.trim()
+  for (const fails of ['diff --no-renames', 'ls-files --others']) {
+    t.write('bin/git', `#!/usr/bin/env bash\n[[ "$*" != *"${fails}"* ]] || exit 128\nexec ${git} "$@"\n`, 0o755)
+    once(checked(t), `git ${fails} fails`)
+  }
+  fs.rmSync(path.join(t.work, 'bin/git'))
   const edited = checked(t)
   once(edited, 'a file edited and one added, in the working tree')
   assert.deepEqual(edited.tests.sort(), every, 'each test once')
@@ -110,8 +118,8 @@ test("ac160b: the gate tells no run with late answers apart, and still sets the 
   const w = world('late-gate', { at: 'tested' })
   const base = reportOf('ST00', { dollars: 1, start: '2026-12-01T10:00:00Z', end: '2026-12-01T10:01:00Z', at: '2026-12-01T10:02:00Z' })
   base.head = w.sh(['git', 'rev-parse', 'origin/main'])
-  const were = [...PHASES.map(([name, , , cpu]) => ({ name, cpu: name === 'tests' ? 50 : cpu })), { name: LATE, cpu: 90 }]
-  base.suite = [{ checkout: w.work, warm: true, rust: true, crates: { clippy: 2, build: 2 }, wall_seconds: 142, late: { seconds: 42, cpu: 90 }, phases: were.map((p) => ({ ...p, seconds: 1 })) }]
+  const were = [...PHASES.map(([name, , , cpu]) => ({ name, cpu: name === 'tests' ? 50 : cpu })), { name: LATE, cpu: 5 }]
+  base.suite = [{ checkout: w.work, warm: true, rust: true, crates: { clippy: 2, build: 2 }, wall_seconds: 142, late: { seconds: 42, cpu: 5 }, phases: were.map((p) => ({ ...p, seconds: 1 })) }]
   w.report('ST00', base)
   const dir = path.join(w.fake, 'check-junit')
   fs.mkdirSync(dir, { recursive: true })
@@ -120,7 +128,11 @@ test("ac160b: the gate tells no run with late answers apart, and still sets the 
   const { suite } = readJson(path.join(w.records, `gate-${w.sh(['git', 'rev-parse', 'HEAD^{tree}'])}.json`))
   assert.ok(!('late' in suite), `no record of its own: ${JSON.stringify(suite.late)}`)
   assert.equal(suite.against, 'ST00', 'the base is read')
-  assert.deepEqual(suite.grew, [{ name: 'tests', cpu: 150, before: 50 }], 'and the phases both hold set against each other')
+  assert.deepEqual(suite.grew, [{ name: 'tests', cpu: 150, before: 50 }, { name: LATE, cpu: 90, before: 5 }], 'and each phase both hold set against the other, none excused')
+  const said = wholeGate(w)
+  assert.equal(said.status, 0, said.err)
+  lineOf(said.out + said.err, 'check:', 's wall')
+  assert.doesNotMatch(said.out + said.err, /with late answers, |without them/, 'the check is told as one')
 })
 
 test("ac160b: the ci step and the report tell no run with late answers apart in a job", () => {
