@@ -131,7 +131,7 @@ health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--s
 config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence
 [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version
 [--stamp] · task add TEXT [--owed|--waiting] [--with PERSON] [--page P] [--due DATE] [--tag T] · task list [--owed
---waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags, --untag T] ·
+--waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags, --untag T] · task sync ·
 today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
 [args] · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
 [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
@@ -564,15 +564,16 @@ normally live in <bucket>/ — moved anyway`. On stdout: `moved <old path> → <
 file(s): <paths, sorted, `, `-joined>)` or `moved <old path> → <new path> (no links to rewrite)`, then reindex's lines
 and notes (index.md rebuilt as `pinax reindex` rebuilds it); exit 0. The RelocationHook lets a context refuse a move
 first, before its destination is read, and, once the move is computed (its paths, the moved page and the files
-rewritten) and before anything is written, refuse it or give lines printed last on stdout or stderr (the retag hints,
-the neutral names and N2's commit order). The retag hints: a page with frontmatter tagged `person` or `series`, with
-no `dstask_tag`, whose stem the move changes, is known to dstask by its old stem, so after reindex's lines each open
-task tagged with the old stem gets `dstask <id> modify -<old> +<new>` on stdout, in dstask's order (the task read, above
-under Tools); when dstask is unavailable, `note: dstask could not be read (<why>) — tasks tagged +<old> need `dstask
-<id> modify -<old> +<new>`` on stderr instead; off, absent or no such task, nothing. dstask is read only for such a
-page. N2's commit order (while meetings are on): when the files the move rewrites, with the page itself, hold a
+rewritten) and before anything is written, refuse it or give lines printed on stdout or stderr after reindex's (N2's
+commit order). The tasks of a renamed page: a page with frontmatter tagged `person` or `series`, with no `dstask_tag`,
+whose stem the move changes in more than its capitals, is known to the tasks by its stem in lower case, so once the move is written each open
+task that carries the old one gets the new one in its place, checked as every change is (Task), and `<n> task(s) now tagged
++<new>` is the last line on stdout. They come after the rest of the move and never undo it, and change nothing of its exit: what could not be done is one line on
+stderr, `note: <n> task(s) still tagged +<old> (<why>)`, counted once the others are changed (two that fail one after the other end it there), or `note: tasks tagged +<old> could not be read
+(<why>)` when the task read (under Tools) is unavailable, then ` — `pinax task list --tag <old>` names them; for each, `pinax task set <id> --untag
+<old> --tag <new>``. Tasks off or absent, or none that carries it: nothing. They are read only for such a page. N2's commit order (while meetings are on): when the files the move rewrites, with the page itself, hold a
 sensitive page and a person page it names (a meeting page standing for its series' people), after reindex's lines and
-before the retag hints, `N2: these changes stage a sensitive page together with a person it names, so they cannot be one
+before what became of the tasks, `N2: these changes stage a sensitive page together with a person it names, so they cannot be one
 commit — commit them in this order (each one passes the gate):` then a line `  pinax commit <paths>` for each of: the
 new paths, the other files rewritten (index.md and the directories left out), the sensitive ones rewritten, the old
 paths; a page that cannot stand beside its renamed copy for a commit (an evidence page, a meeting page, a page with
@@ -599,7 +600,7 @@ its file name, else `created`), and the series' emptied folder is removed; a mee
 its path there. Every link to a renamed page, in the files `mv` rewrites, keeps its form (`[[<old path>` becomes `[[<new
 path>`, `[[<old stem>` `[[<new stem>`); the first page renamed gets `updated` today. On stdout: `renamed <old path> →
 <new path>` for each, `<n> link(s) rewritten in <m> file(s)` (then `: <paths, sorted>` when there are any), reindex's
-lines, N2's commit order, and the retag hints of the page's old stem; exit 0.
+lines, N2's commit order, and what became of the tasks of the page's old stem, as above; exit 0.
 
 ### Links
 `pinax links [--strict] [--json]` (a page reader) lints the store's internal links. A `[[wikilink]]` (`[[target]]`,
@@ -666,6 +667,20 @@ it was with, `--owed` and `--waiting` each other (neither needs `--with`), `--un
 `changed task:<id> <text>`. No flag is `set needs a flag saying what to change: --owed, --waiting, --with, --page, --due, --tag or --untag`
 (MissingArgument). The text cannot be
 changed (D-045).
+
+`sync` exchanges the tasks with the remote their repository has and prints `tasks synced`; no other command does. They
+leave this machine unencrypted. The remote is the one the branch is set to follow, else `origin`, else the only one; its branch the one
+followed, else the one named as here, else the only one it has. What another program left uncommitted there is committed and sent
+too, and a file that is gone with its task nowhere else is put back first. Each refusal is `tasks not synced: <why>`
+(BadValue) and sends nothing, but for a limit or an interruption that comes as the remote takes the tasks; what the remote gave before it stays here, merged. `their repository has no remote: set one with `git -C <repository> remote add origin <url>``;
+`changed both here and on the remote: <task:id, or a path>, …; they are as they were here, and nothing was sent. To settle it, run `git -C
+<repository> -c merge.directoryRenames=false merge …`, keep one file of each task, as it should be, run `git -C <repository> add -A`, then run `pinax
+task sync` again`; until that is done, `a merge of the tasks is not settled here: …` and the same end (a task in two states counts,
+and a file with git's conflict marks); `the tasks here and the remote's have no common start; …` and how to join them; several
+remotes or branches and none followed, and how to follow one; the first line of what git said; and `the remote took
+more than <n> s: run it again`, `<n>` being PINAX_TASK_SYNC_TIMEOUT, a whole number, 120 when unset or not one, and never `tasks.timeout_seconds`. All the sync started ends
+with it, then and when it is interrupted, and running it again goes on from where it stood. It asks nothing at the
+terminal: git sees GIT_TERMINAL_PROMPT=0 and SSH_ASKPASS_REQUIRE=force.
 
 ### Meet
 `pinax meet REF [--date YYYY-MM-DD|today] [--topic TEXT]` (a writer) creates or refreshes the meeting page of a series
@@ -1875,7 +1890,7 @@ caller's repository never moves the store; the index a commit hook on the store 
 commit -a` or `git commit <paths>`) is kept for the gate's staged reads when the directory pinax runs in is in the
 store's own repository. GIT_ATTR_SOURCE is read only to refuse it (G5).
 
-Pinax reads dstask, and writes to it only for `pinax task` (under Task) and for a task finished in the web app, or taken back there (Settling a promise). The task read runs `<dstask> show-open --` (the `--` bypasses an active
+Pinax reads dstask, and writes to it only for `pinax task` (under Task), for the tasks of a page `pinax mv` renames (Move) and for a task finished in the web app, or taken back there (Settling a promise). The task read runs `<dstask> show-open --` (the `--` bypasses an active
 dstask context) within `tasks.timeout_seconds` and keeps the open tasks (status pending, active or paused). `pinax perf`
 runs `<dstask> show-resolved --` as well, in the same way and with the same states, and keeps each task's `resolved`
 date (every status). Its state: off when this machine's local.toml sets `tasks.enabled = false` (dstask never runs);

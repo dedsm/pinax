@@ -209,7 +209,7 @@ pub fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(rel)
 }
 
-fn copy_tree(from: &Path, to: &Path) {
+pub fn copy_tree(from: &Path, to: &Path) {
     for entry in walkdir::WalkDir::new(from) {
         let entry = entry.set_up(&format!("walking {}", from.display()));
         let target = to.join(entry.path().strip_prefix(from).set_up("a path under the fixture"));

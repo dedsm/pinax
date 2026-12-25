@@ -5,11 +5,13 @@ use std::time::Duration;
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::{Source, Tool};
 use pinax_promises::ports::{
-    Answer, Change, ChangeError, Finish, Finishing, Modification, NewTask, ProjectEdit, Reopening, Tasks,
+    Answer, Change, ChangeError, Finish, Finishing, Modification, NewTask, ProjectEdit, Reopening, SyncError, Tasks,
 };
 use pinax_promises::task::{Status, Task, TaskId, reference};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
+
+use crate::sync::Exchange;
 
 type LocalVars<'a> = &'a dyn Fn() -> Vec<OsString>;
 
@@ -79,9 +81,19 @@ impl Tasks for Dstask<'_> {
         }
         self.undo(&commit, uuid, "Reopened", timeout_seconds).map(|()| Reopening::Reopened)
     }
+
+    fn sync(&self, limit_seconds: u64) -> Result<(), SyncError> {
+        match (self.absent(), &self.repo) {
+            (Some(why), _) => Err(SyncError::Absent(why)),
+            (None, None) => Err(SyncError::Absent(NO_HOME.to_owned())),
+            (None, Some(repo)) => Exchange::new(self.command(limit_seconds), repo, limit_seconds).run(),
+        }
+    }
 }
 
-const ATTEMPTS: u8 = 3;
+const NO_HOME: &str = "no dstask repository: no home directory";
+
+pub(crate) const ATTEMPTS: u8 = 3;
 
 struct Run {
     since: String,
@@ -206,7 +218,7 @@ impl Dstask<'_> {
             return None;
         }
         match &self.repo {
-            None => Some("no dstask repository: no home directory".into()),
+            None => Some(NO_HOME.to_owned()),
             Some(repo) if !repo.is_dir() => Some(format!("no dstask repository at {}", repo.display())),
             Some(_) => None,
         }
@@ -337,7 +349,7 @@ impl Dstask<'_> {
     }
 }
 
-fn plain(message: &str) -> String {
+pub(crate) fn plain(message: &str) -> String {
     anstream::adapter::strip_str(message).to_string()
 }
 

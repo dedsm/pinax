@@ -123,7 +123,7 @@ owns = [
   "reference graph over Pages' reference resolution: ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
   "generated regions and generated files index.md, people.md, orgs.md",
   "GeneratedFile provider point (Meetings adds meetings.md)",
-  "relocation (mv): store-unique stem, link rewrite outside verbatim spans, RelocationHook (retag hints, neutral rename)",
+  "relocation (mv): store-unique stem, link rewrite outside verbatim spans, RelocationHook (refusals and what is said of a move; neutral rename)",
 ]
 published = [
   { part = "files", paths = ["crates/pinax-links/src/region.rs", "crates/pinax-links/src/generated.rs",
@@ -357,8 +357,8 @@ surface = ["task", "read", "people", "context", "retag", "ports", "change", "edi
 owns = [
   "the task read: Ok/Unavailable/Off/Skipped/Absent; task dates and age",
   "owed and waiting classification; person tags (dstask_tag); owed alert thresholds",
-  "task mentions and context; retag hints on mv; a capture item's project page",
-  "the task's id as a person names it; adding, changing, finishing and reopening one, and what a change asked for has reached; the open tasks filtered and ordered",
+  "task mentions and context; the tasks a renamed page's tag moves to; a capture item's project page",
+  "the task's id as a person names it; adding, changing, finishing and reopening one, and what a change asked for has reached; the open tasks filtered and ordered; how long the exchange with their remote may take (D-059)",
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath"] },
@@ -371,6 +371,7 @@ published = [
                               "crates/pinax-promises/src/edit.rs"] },
   { part = "contracts", paths = ["crates/pinax-promises/src/task.rs", "crates/pinax-promises/src/people.rs",
                                  "crates/pinax-promises/src/context.rs", "crates/pinax-promises/src/list.rs"] },
+  { part = "environment", paths = ["crates/pinax-promises/src/change.rs"] },
 ]
 uses = []
 ports = ["Tasks"]
@@ -668,9 +669,10 @@ crate = "crates/pinax-dstask"
 paths = ["crates/pinax-dstask/**"]
 surface = ["parse"]
 implements = ["promises::Tasks"]
-published = [{ part = "output", paths = ["crates/pinax-dstask/src/parse.rs"] }]
+published = [{ part = "output", paths = ["crates/pinax-dstask/src/parse.rs", "crates/pinax-dstask/src/sync.rs"] },
+             { part = "environment", paths = ["crates/pinax-dstask/src/sync.rs"] }]
 reads = [{ context = "promises", surface = ["ports", "task"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["dstask", "processes", "DSTASK_GIT_REPO",
+uses = ["dstask (its own git command too, for the exchange with the tasks' remote, D-059)", "processes", "DSTASK_GIT_REPO",
         "file system (whether dstask's repository is a directory, before dstask runs without PINAX_DSTASK, D-016)",
         "cp (which dstask runs as its editor, to clear a task's due date from a file the adapter writes in the temporary directory, D-046)"]
 
@@ -697,7 +699,7 @@ paths = ["crates/pinax-exec/**"]
 surface = ["run", "tool"]
 published = [{ part = "environment", paths = ["crates/pinax-exec/src/tool.rs"] }]
 reads = []
-uses = ["processes", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017)"]
+uses = ["processes", "signals (an interruption of a run that is ended with all it started, D-059)", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017)"]
 
 [[context]]
 id = "webserver"

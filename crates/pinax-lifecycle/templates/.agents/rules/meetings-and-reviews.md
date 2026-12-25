@@ -36,8 +36,8 @@ neutral stem, `n-` and six characters derived from the page's shape and creation
 **A neutral ID never changes**: change what a page says with `pinax set <page> title …`. The one
 rename is `pinax mv <stem> --neutral`, for a sensitive page that still has a readable stem (a
 store moved from an older version): it gives the series and every meeting a fresh ID, rewrites
-the links, prints `renamed <old> → <new>` per file and the `dstask … modify` lines for open
-tasks tagged with the old stem. When it prints "N2: … commit them in this order", run those
+the links, prints `renamed <old> → <new>` per file, and puts the new stem's tag in place of the
+old one on each open task. When it prints "N2: … commit them in this order", run those
 `pinax commit` lines as printed. Your own review and evidence page keep readable stems.
 
 ## Meetings

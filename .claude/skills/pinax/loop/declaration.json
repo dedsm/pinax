@@ -542,6 +542,13 @@
             "crates/pinax-promises/src/context.rs",
             "crates/pinax-promises/src/list.rs"
           ]
+        },
+        {
+          "part": "environment",
+          "what": "environment variables",
+          "paths": [
+            "crates/pinax-promises/src/change.rs"
+          ]
         }
       ]
     },
@@ -906,7 +913,15 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-dstask/src/parse.rs"
+            "crates/pinax-dstask/src/parse.rs",
+            "crates/pinax-dstask/src/sync.rs"
+          ]
+        },
+        {
+          "part": "environment",
+          "what": "environment variables",
+          "paths": [
+            "crates/pinax-dstask/src/sync.rs"
           ]
         }
       ]

@@ -22,6 +22,7 @@ use pinax_gpg::cli::GpgCli;
 use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_promises::change::{SYNC_TIMEOUT_VAR, sync_timeout_seconds};
 use pinax_web::ports::Sessions;
 
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
@@ -86,6 +87,7 @@ struct Environment {
     autopush: Option<String>,
     hook_push: Option<String>,
     fetch_timeout: Option<String>,
+    task_sync_timeout: Option<String>,
     exe: Result<PathBuf, String>,
 }
 
@@ -260,6 +262,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         exe: env.exe.as_deref().map_err(String::as_str),
         default_store: store.is_default,
         fetch_timeout: fetch_timeout(env.fetch_timeout.as_deref()),
+        task_sync_seconds: sync_timeout_seconds(env.task_sync_timeout.as_deref()),
         autopush: env.autopush.as_deref(),
         hook_push: env.hook_push.as_deref(),
     };
@@ -338,6 +341,7 @@ impl Environment {
             autopush: std::env::var_os(AUTOPUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
             hook_push: std::env::var_os(HOOK_PUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
             fetch_timeout: std::env::var_os(FETCH_TIMEOUT_VAR).map(|v| v.to_string_lossy().into_owned()),
+            task_sync_timeout: nonempty(SYNC_TIMEOUT_VAR).and_then(|v| v.into_string().ok()),
             exe: std::env::current_exe().map_err(|e| e.to_string()),
         }
     }
@@ -429,6 +433,7 @@ mod tests {
             autopush: None,
             hook_push: None,
             fetch_timeout: None,
+            task_sync_timeout: None,
             exe: Err("unknown".into()),
         }
     }

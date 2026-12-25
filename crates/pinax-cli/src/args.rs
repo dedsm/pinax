@@ -130,7 +130,7 @@ pub enum Command {
     Evidence(EvidenceArgs),
     /// Performance reviews: gather a review's evidence, list the reviews, create the next one.
     Perf(PerfArgs),
-    /// Your tasks: add, list, change, finish or reopen.
+    /// Your tasks: add, list, change, finish, reopen or sync.
     Task(TaskArgs),
 }
 
@@ -337,6 +337,8 @@ pub enum TaskCommand {
     Reopen(TaskIdArgs),
     /// Change a task's marks, person, page, due date or tags.
     Set(SetTaskArgs),
+    /// Exchange the tasks with the remote their repository has. They leave this machine unencrypted.
+    Sync,
 }
 
 #[derive(Debug, clap::Args)]
