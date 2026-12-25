@@ -54,7 +54,10 @@ import { follow } from './to'
 const LONG = 60
 const ROWS = 8
 const NEAR = 6
-const HISTORY = 'History'
+export const HISTORY = 'History'
+export const PEOPLE = 'People'
+export const MENTIONED = 'Mentioned in'
+export const OTHERS = 'Other reviews'
 
 const FACTS: Record<FactOf, { icon?: ReactNode; tone?: string; label?: 'secondary' | 'done' }> = {
   active: { icon: <PulseIcon className={styles.Good} /> },
@@ -197,6 +200,11 @@ type PaneProps = Pick<Sheet, 'details' | 'people' | 'mentions' | 'performance' |
 const isBare = ({ details, people, mentions, performance, review }: PaneProps) =>
   details.length + people.length + mentions.length + (review?.others.length ?? 0) === 0 && performance === null
 
+export function paneOf(sheet: Sheet, missing: string | null) {
+  const off = sheet.review?.finished ? null : missing
+  return { off, isThere: !isBare(sheet) || off !== null }
+}
+
 const Pane = ({ details, people, mentions, performance, review, off }: PaneProps & { off: string | null }) => (
   <div className={styles.Pane}>
     <Details of={details} />
@@ -206,8 +214,8 @@ const Pane = ({ details, people, mentions, performance, review, off }: PaneProps
       </Beside>
     )}
     {review && review.others.length > 0 && <OtherReviews of={review.others} />}
-    <Near name="People" of={people} />
-    <Near name="Mentioned in" of={mentions} />
+    <Near name={PEOPLE} of={people} />
+    <Near name={MENTIONED} of={mentions} />
     {off !== null && <SessionsOff why={off} />}
   </div>
 )
@@ -261,7 +269,7 @@ function Controls({ change, facts }: { change: Changeable; facts: FactShown[] })
 function OtherReviews({ of }: { of: Neighbour[] }) {
   const id = useId()
   return (
-    <Beside id={id} name="Other reviews">
+    <Beside id={id} name={OTHERS}>
       <Others of={of} named={id} />
     </Beside>
   )
@@ -335,8 +343,8 @@ export function SheetPage(props: SheetPageProps) {
   }, [base, body, history, talking, work])
   const ids = stops.map(({ id }) => id)
   const missing = useWhyOff()
-  const off = review?.finished ? null : missing
-  const pane = (!isBare(props.sheet) || off !== null) && <Pane {...props.sheet} off={off} />
+  const { off, isThere } = paneOf(props.sheet, missing)
+  const pane = isThere && <Pane {...props.sheet} off={off} />
   const evidence = review && review.at !== null ? body[review.at] : undefined
   const gathered = (head: Piece) => review && head === evidence && <Gathered {...review} />
   return (

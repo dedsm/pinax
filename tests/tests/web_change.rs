@@ -328,6 +328,7 @@ fn ac143a_a_row_of_work_has_a_menu_shown_on_hover_or_focus_whose_place_is_always
 
     for path in ["", "lists/projects"] {
         at(&mut client, &web, path);
+        client.shows("Your work");
         if path.is_empty() {
             client.click(BLOCKED_IN_FOCUS);
         }
@@ -2040,7 +2041,7 @@ const NAMES: &str = "Two names";
 
 const WAITING: &str = "Waiting and blocked";
 
-const MARKS: [&str; 2] = ["New", "Changed just now"];
+const MARKS: [&str; 4] = ["New", "Changed just now", "Changed", "Just added"];
 
 fn promising_in(s: Sandbox, pages: &[(&str, String)]) -> Sandbox {
     s.hooked_store();
@@ -2613,7 +2614,7 @@ fn ac145e_a_held_key_settles_nothing_and_a_row_with_no_button_is_no_next_row() {
     client.shows("Third");
     finishes(&s, &second);
     s.write("projects/keel.md", &(work("The keel", &[]) + "\nWith [[pat-doe]].\n"));
-    client.shows("Removed just now");
+    client.shows("Removed");
     tab_to(&mut client, "document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes('First')");
     let held = "((key) => !document.activeElement.dispatchEvent(
         new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true })))";

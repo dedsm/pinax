@@ -1,0 +1,64 @@
+.Shown {
+  display: flex;
+}
+
+.Side {
+  flex: 0 0 var(--beside-side, 0);
+}
+
+.Page {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  max-width: var(--breakpoint-xlarge);
+  margin: 0 auto;
+  padding: 0 var(--base-size-24) var(--base-size-24);
+}
+
+.Ground {
+  background: var(--card-bgColor);
+  border-radius: var(--borderRadius-medium);
+  box-shadow: var(--shadow-floating-small);
+  pointer-events: auto;
+}
+
+.Alone {
+  max-width: calc(var(--base-size-128) * 6 + var(--base-size-32));
+}
+
+.Line {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8);
+  padding: var(--base-size-8) var(--base-size-48) var(--base-size-8) var(--base-size-12);
+  background: var(--bgColor-accent-muted);
+  border: var(--borderWidth-thin) solid var(--borderColor-accent-muted);
+  border-radius: var(--borderRadius-medium);
+}
+
+.Icon {
+  display: inline-flex;
+  color: var(--fgColor-accent);
+}
+
+.Said {
+  flex: 1 1 calc(var(--base-size-128) * 3 + var(--base-size-64));
+  min-width: 0;
+  max-width: calc(100% - var(--base-size-24));
+  min-height: var(--control-medium-size);
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+
+.Shows {
+  margin-left: var(--base-size-24);
+}
+
+.Cross {
+  position: absolute;
+  top: var(--base-size-8);
+  right: var(--base-size-8);
+  color: var(--fgColor-accent);
+}

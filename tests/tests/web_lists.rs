@@ -434,7 +434,7 @@ fn ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_ope
 }
 
 fn uncounted(marked: &str) -> Value {
-    let names = ["Today", "Goals", "Projects", "Areas", "People", "Meetings", "Reviews", "Other pages"];
+    let names = ["Today", "What changed", "Goals", "Projects", "Areas", "People", "Meetings", "Reviews", "Other pages"];
     names.iter().map(|name| json!([name, *name == marked])).collect()
 }
 

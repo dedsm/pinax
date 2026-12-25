@@ -13,8 +13,8 @@ import sheetStyles from './sheet.module.css'
 import styles from './talks.module.css'
 import { To } from './to'
 
-const BETWEEN = 'Between you'
-const ALSO = 'Also in'
+export const BETWEEN = 'Between you'
+export const ALSO = 'Also in'
 const NONE = 'No topics or decisions here'
 
 const isThere = ({ mark }: Pick<RegularShown, 'mark'>) => mark?.how !== 'gone'

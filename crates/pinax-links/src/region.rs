@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -27,6 +28,10 @@ pub fn rewrite(text: &str, body: &str) -> String {
         }
         None => format!("{}\n\n{region}\n", text.trim_end_matches('\n')),
     }
+}
+
+pub fn spans(text: &str) -> Vec<Range<usize>> {
+    REGION.find_iter(text).map(|region| region.range()).collect()
 }
 
 pub fn blank(text: &str) -> String {

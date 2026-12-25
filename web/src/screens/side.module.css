@@ -16,3 +16,8 @@
   color: var(--fgColor-muted);
   padding: var(--base-size-4) var(--base-size-8);
 }
+
+.News {
+  color: var(--fgColor-default);
+  font-weight: var(--text-title-weight-small);
+}

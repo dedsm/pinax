@@ -312,6 +312,10 @@
           "defined_in": "commits"
         },
         {
+          "name": "SeenVersions",
+          "defined_in": "commits"
+        },
+        {
           "name": "HooksDir",
           "defined_in": "commits"
         },
@@ -342,6 +346,13 @@
           "paths": [
             "crates/pinax-commits/src/apart.rs"
           ]
+        },
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-commits/src/seen.rs"
+          ]
         }
       ]
     },
@@ -359,6 +370,14 @@
         },
         {
           "name": "ActivityCache",
+          "defined_in": "activity"
+        },
+        {
+          "name": "Landings",
+          "defined_in": "activity"
+        },
+        {
+          "name": "OneByOne",
           "defined_in": "activity"
         }
       ],
@@ -699,6 +718,13 @@
           ]
         },
         {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-views/src/changed.rs"
+          ]
+        },
+        {
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
@@ -715,7 +741,8 @@
             "crates/pinax-views/src/work/others.rs",
             "crates/pinax-views/src/find.rs",
             "crates/pinax-views/src/words.rs",
-            "crates/pinax-views/src/change.rs"
+            "crates/pinax-views/src/change.rs",
+            "crates/pinax-views/src/changed.rs"
           ]
         }
       ]
@@ -804,7 +831,9 @@
             "web/src/screens/terminal.tsx",
             "web/src/screens/change.tsx",
             "web/src/changing.ts",
-            "web/src/screens/settle.tsx"
+            "web/src/screens/settle.tsx",
+            "web/src/screens/changed.tsx",
+            "web/src/screens/since.tsx"
           ]
         }
       ]
@@ -841,7 +870,8 @@
           "part": "files",
           "what": "store and machine files and their format",
           "paths": [
-            "crates/pinax-git/src/activity_cache.rs"
+            "crates/pinax-git/src/activity_cache.rs",
+            "crates/pinax-git/src/seen.rs"
           ]
         },
         {

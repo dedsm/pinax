@@ -2,12 +2,15 @@ use std::collections::BTreeSet;
 
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::{Files, Link, To};
+use pinax_views::changed::Heading;
 use pinax_views::page::Day;
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::marks::Mark;
+
+pub(crate) const SECTION: u8 = 2;
 
 const DEEPEST: usize = 16;
 
@@ -365,14 +368,42 @@ impl<'a> Builder<'a> {
     }
 }
 
+fn as_we_read() -> Options {
+    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS
+}
+
+pub fn headings(body: &str) -> Vec<Heading> {
+    let mut found = Vec::new();
+    let mut depth = 0;
+    for (event, at) in Parser::new_ext(body, as_we_read()).into_offset_iter() {
+        match event {
+            Event::Start(tag) => {
+                if depth == 0 && matches!(tag, Tag::Heading { level, .. } if level as u8 <= SECTION) {
+                    let written = body[at.clone()].trim();
+                    let name = match written.strip_prefix('#') {
+                        Some(rest) => rest.trim_start_matches('#').trim().trim_end_matches('#'),
+                        None => written.rsplit_once('\n').map_or(written, |(name, _)| name),
+                    };
+                    let line = body[..at.start].rfind('\n').map_or(0, |end| end + 1);
+                    found.push(Heading { at: line, name: spaced(name) });
+                }
+                depth += 1;
+            }
+            Event::End(_) => depth -= 1,
+            _ => {}
+        }
+    }
+    found.retain(|heading| !heading.name.is_empty());
+    found
+}
+
 pub fn laid_out(body: &str, files: &Files, templates: &Templates) -> Vec<Piece> {
     let links = files.in_body(body);
     let marked = Marked::new(body, &links);
     let source = marked.text();
     let open = vec![Open { tag: None, holds: Vec::new() }];
     let mut builder = Builder { marked: &marked, templates, open, markup: String::new() };
-    let read = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
-    for event in TextMergeStream::new(Parser::new_ext(&source, read)) {
+    for event in TextMergeStream::new(Parser::new_ext(&source, as_we_read())) {
         builder.read(event);
     }
     builder.open.pop().map(|open| open.holds).unwrap_or_default()
@@ -396,6 +427,20 @@ mod tests {
 
     fn paragraph(holds: Vec<Piece>) -> Piece {
         Piece::Paragraph { holds }
+    }
+
+    #[test]
+    fn the_headings_are_those_the_page_is_laid_out_by() {
+        let body = "In.\n\n  ## One ##\n\n```\n## Not\n```\n\nRisks\n-----\n\n> ## Quoted\n\n<!--\n## Hidden\n-->\n\n# Two `x`\n\n### Deep\n\n##\n";
+        let found = headings(body);
+        let named: Vec<&str> = found.iter().map(|heading| heading.name.as_str()).collect();
+        assert_eq!(named, ["One", "Risks", "Two `x`"]);
+        let starts: Vec<&str> =
+            found.iter().map(|heading| body[heading.at..].lines().next().unwrap_or_default()).collect();
+        assert_eq!(starts, ["  ## One ##", "Risks", "# Two `x`"]);
+        let laid = laid_out(body, &Files::of(&[]), &Templates::default());
+        let opens = |piece: &&Piece| matches!(piece, Piece::Heading { level, .. } if *level <= SECTION);
+        assert_eq!(laid.iter().filter(opens).count(), found.len());
     }
 
     #[test]

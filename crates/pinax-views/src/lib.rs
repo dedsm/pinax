@@ -1,4 +1,5 @@
 pub mod change;
+pub mod changed;
 pub mod contract;
 pub mod day;
 pub mod day_text;

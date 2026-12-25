@@ -1,5 +1,5 @@
 .News {
-  align-items: end;
+  align-items: start;
   background-color: var(--overlay-bgColor);
   border-top: var(--borderWidth-thin) solid var(--borderColor-default);
   display: flex;

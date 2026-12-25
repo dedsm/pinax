@@ -59,6 +59,10 @@
   border-right: var(--borderWidth-thin) solid var(--borderColor-default);
 }
 
+.Side + .Main {
+  --beside-side: calc(var(--base-size-128) * 2 + var(--base-size-16));
+}
+
 .Main,
 .Whole {
   display: flex;

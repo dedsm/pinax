@@ -36,3 +36,7 @@
 .Single > .Icon {
   padding-top: 0;
 }
+
+.Lead [data-fresh] {
+  background-color: var(--card-bgColor);
+}

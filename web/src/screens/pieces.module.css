@@ -26,6 +26,14 @@
   margin: 0;
 }
 
+.List [data-marked]::before {
+  left: calc(-1 * var(--base-size-40));
+}
+
+.List .List [data-marked]::before {
+  left: calc(-1 * var(--base-size-64));
+}
+
 .Task {
   list-style: none;
 }

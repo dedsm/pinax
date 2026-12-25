@@ -2,6 +2,8 @@ const LISTS = '/lists/'
 
 export const listAddress = (list: string) => `${LISTS}${list}`
 
+export const WHAT_CHANGED = listAddress('changed')
+
 export const listAt = (address: string) =>
   address.startsWith(LISTS) && !address.endsWith('.md') ? address.slice(LISTS.length) : null
 

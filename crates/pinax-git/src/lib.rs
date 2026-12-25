@@ -6,6 +6,7 @@ pub mod objects;
 pub mod probe;
 pub mod remote;
 pub mod repo;
+pub mod seen;
 pub mod setup;
 pub mod staged;
 pub mod universe;

@@ -1073,8 +1073,8 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
-page of it, to a browser of this machine. It writes only what the person changes there: a change of a page (Changing the plan, below) is
-a commit, pushed as any commit is (Hook protocol), and a task (Settling a promise, below) is finished in the task program, with no commit in the store. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+page of it, to a browser of this machine. In the store's files it writes only what the person changes there: a change of a page (Changing the plan, below) is
+a commit, pushed as any commit is (Hook protocol), and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes the versions of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
@@ -1259,7 +1259,7 @@ marks gone, read again only when the store changed meanwhile.
 
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
-`Pinax`, which goes to the day, `Find a page`, and the sessions, when there is one (Sessions). Its entries are `Today` (the day, `/`), then `Goals`, `Projects`, `Areas`, `People`,
+`Pinax`, which goes to the day, `Find a page`, and the sessions, when there is one (Sessions). Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, then `Goals`, `Projects`, `Areas`, `People`,
 `Meetings`, `Reviews` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
 `/lists/reviews`, `/lists/other`, the lists), each with how many rows its list holds, `Meetings` and `Reviews` with those coming alone, then `Your work`. A markdown file of the store
 under a folder `lists/` keeps its path; any other address that starts `/lists/` is `There is no page here`.
@@ -1271,6 +1271,37 @@ something in focus is unfolded at first, and so is the way to the open page. Whe
 unfolded, is kept by the browser between visits and runs, in the cookie `pinax.side`, each branch by a digest of its path
 (D-048). A locked store and no store
 keep the entries with no count, and no tree.
+
+**What changed since you last looked.** The app keeps, for each page, the version last seen on this computer (D-061). A page is seen
+when, after it was open, another screen is opened in the same window, Back included: the version last shown is then the
+one seen. A reload, another address typed, closing the window, and a store locked or lost leave it unseen, and so does a
+screen that no longer follows the store. On the first run every page counts as seen as it is. What is new is what differs between the version seen and
+the page as it is now, committed or not, whoever wrote it, and the app does not say who.
+
+- `What changed` says `Open a page to see what is new on it. Once you leave it, it counts as seen.`, then `Not seen yet` with its count, or, alone, `Nothing is new since you last looked.`. Twenty rows, then `Show <n> more`, here and in `Already seen`. A row has
+  the page's icon and title, its first three words of news, `and <n> more`, and when: `not committed yet`, when any of its
+  news is not, those first; else the author date of the latest commit that changed the page's file or added one of its new
+  lines of history, the latest first: `today, 07:55`, `yesterday, 18:20`, or a date.
+- The words, in this order: `A new page`, and nothing else, for one never seen; `Now blocked`, by the words of the status's menu; `The
+  date moved to 29 January`, `Due 29 January` when it had none, `The date was taken away`; `The next step changed`; `Put in focus`, `Taken out of focus`; `The introduction changed`, the text above
+  the first section; then, in the page's order, `<section> was added`, `<section> changed`, `<section> was removed`; `History has a new line: <the
+  line>`, or `History has <n> new lines`, of those `pinax log --for` gives; `<its name in Details> changed` for any other field.
+- Never news: `updated`, `created`, `started`, `finished`, `verified`, whitespace, a generated region, a line of the log
+  moved to its archive, and a link whose old target is no page any more while the new one is. A page moved keeps
+  what was seen of it, paired as the activity clock pairs moves (Activity): it is followed through each commit that moved it, and one removed in a commit that added no page like it, or in no commit any names with none like it there, was not moved: a page like it made later is new; one removed is not listed. A change made in the app, its entry in the log and its
+  `Undo` are never news: the version seen is given the same change.
+- A review's or an evidence page's row, and that of a page that was one in either version, says `A review`, `Evidence` or `Your review`, and `A new page` or `It changed`, nothing more; a page whose text cannot be read is `A page that
+  cannot be read`, and says as little. On a person's row a new line of the history is told without its words, `History has a new line`. `review_cycle`, `review_anchor`, `owed_alert_days`, and a line of the log that links to a review or an evidence page, to one that was either when it was last seen, or to a page never seen that cannot be read, are no news anywhere.
+- `Already seen`, folded, with its count and `The last two weeks, your own changes too`: the pages last worked on in the last fourteen days that have no
+  news, by the activity clock, the latest first, each with its date; reviews and evidence are not in it.
+- `Mark all as seen` makes the versions the list was drawn from the ones seen: what lands between the two stays new. It is not there when nothing is new.
+- A version that can no longer be read makes its page's row say `It cannot be compared with what you saw`, and so does the line at the foot of the page, with
+  no mark in it. When none can be read, or there is no record, it is the first run again.
+- They are kept in the store's repository under `refs/pinax/seen`, which is no branch and names a tree: a blob for each page, named by its
+  path with `%` written `%25` and `/` written `%2F`, and `.pinax-seen.json`, which holds for each page a digest of its text, whether it was a review or evidence or could not be read as a page, and its lines of the log, each as digests of its words and of the target of each of its links; each through the filter a commit goes through, and refused as a commit is when it did not
+  encrypt. `pinax web` alone writes it. Neither Pinax nor a plain `git push` sends it.
+- Where they cannot be kept (no repository, no space), `What changed` is not there, its address is `There is no page here`, and the rest works; and when git cannot keep them standard error
+  says once `pinax: what changed since you last looked is not told: what you saw cannot be kept (<why>)`. While the store is locked the entry has no count.
 
 **The lists.** Titles of a kind, grouped, a group with nothing left out, each with its count, twenty rows of a group
 and then `Show <n> more`. `Projects` holds open projects and initiatives under `In focus`, `Active`, `Blocked`, `Not
@@ -1442,24 +1473,26 @@ four. When the list alone can no longer be followed, `The sessions are no longer
 followed: reload the page.`, and when a live session's screen cannot, `This screen is no longer followed: open the
 session again.`, or `Pinax has stopped: run pinax web again and open the address it prints.` once the run ended. Opening the app asks hc for its list, which starts hc's server when none runs.
 
-An open screen follows the store: a change to a file's bytes, whoever makes it and committed or not, shows within a
-moment, with no reload; what changes no byte of the store (a commit alone, a task, the hour) shows with the next one or
+An open screen follows the store: a change to a file's bytes, whoever makes it and committed or not, and a commit, shows within a
+moment, with no reload; what changes no byte of the store and is no commit (a task, the hour) shows with the next one or
 on a load. What is sent first names the pages that changed or went and holds no text. On a page a block (a paragraph, a
 heading, a list item, a table row, a field, the title, a milestone, a decision, the next step, what stands under or
-above the title, the band, a promise, a meeting held, a row of evidence, a row of the work under the page, an entry beside the body) that is new or differs says `Changed
-just now` and opens to the whole block as it was; a new one has nothing to open. When a page was last worked on, how many
+above the title, the band, a promise, a meeting held, a row of evidence, a row of the work under the page, an entry beside the body) that differs says `Changed`, and `What it said
+before` opens to the whole block as it was; a new one says `Just added`, and a new line of `History` says `New`. It is marked so against the version last seen (above), and again when it changes while the page is open; what the
+screen takes from other pages and from tasks is marked only when it changes while the page is open. A page never seen has no mark, nor has one whose version cannot be read. The dates that are never news are not marked. When a page was last worked on, how many
 milestones are reached and which is next, how long something is owed, how many meetings were held, in how many days the next one or a review is, and all of `Performance` are never marked, nor
 is a meeting held that leaves the last three, or comes back into them, as another does, nor a promise under `Evidence` that
 could not be read before, or cannot now. In the body, the fields and what stands around the title the
 sentences that differ are highlighted (in a code block, the lines). A list cut short shows whole when what is marked in
-it would be out of sight. One removed leaves `Removed just now`, which opens
-to it. On the day a row of the sheet or of a list that was not on the screen says `New`, one that reads differently `Changed
+it would be out of sight. One removed leaves `Removed`, and `What it said before` opens to it. The marks stay until the page is left. In a markdown file that is no page, whose version is not kept, what is new or differs says `Changed just now` and opens to what it was, and what was removed `Removed just now`. On the day a row of the sheet or of a list that was not on the screen says `New`, one that reads differently `Changed
 just now`, in whichever group it now stands, and opens to nothing; one that only moved is not marked, one gone leaves no
-line, there or at the foot, and `Coming up` and what is beside it are not marked. A group or a list opens past its first rows when one of the hidden is marked. A mark is against the screen as it was opened or
+line, there or at the foot, and `Coming up` and what is beside it are not marked. A group or a list opens past its first rows when one of the hidden is marked. On the day and in a file that is no page a mark is against the screen as it was opened or
 last marked as read, and stays until `Mark as read`, which takes every mark and line of the screen, or until the screen
 is left. What is out of view moves nothing in view. For it, and for a changed page the screen does not show, a line at
 the foot of the window says `<path> changed.`, by the page's path (a task's title on the day), with `Show it`, which
-goes to the mark or opens the page; a page gone is `<path> was removed.`. A change of the open page that alters nothing
+goes to the mark or opens the page; a page gone is `<path> was removed.`. On a page such a line is of other pages alone, each with a cross, `Hide it: <path>`; of its own marks a blue line says `Changed since you last looked: <sections>`, in the
+order of the page, `its details` standing for what is around the title and beside the text of the page's own, `its introduction` for the text above the first section and `its evidence` for evidence with no heading, with `Show me`, which goes to the first mark, and a cross,
+`Hide this line`, which hides the line alone until it would say something else. A change of the open page that alters nothing
 shown says nothing, nor does one of a file that is no page. A store locked, or gone, replaces every screen, those Back
 returns to included, with the page that says so, and an unlock shows the open one again. When the run ends, a
 yellow line stays in view over the screen, which stays as it was: `Pinax has stopped`, `This is the page as it was at

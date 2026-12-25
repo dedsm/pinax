@@ -22,6 +22,7 @@ while read -r word; do
     case $word in
         work) printf '\033]7501;state=working\033\\' ;;
         flood) yes 'one more line of what an agent prints' | head -n 40000 ;;
+        write) sh "$HOME/agent-writes" ;;
         wait) printf '\033]7501;state=blocked:kind=question\033\\' ;;
         end) echo "bye now"; exit 0 ;;
     esac
@@ -216,6 +217,11 @@ impl Sandbox {
         drop(says);
         hc.wait().set_up("hc's end");
         String::from_utf8(opening).set_up("an opening in UTF-8")
+    }
+
+    #[track_caller]
+    pub fn has_agent_write(&self, script: &str) {
+        fs::write(self.home().join("agent-writes"), script).set_up("what the agent writes");
     }
 
     pub fn agent_saw(&self) -> Vec<String> {

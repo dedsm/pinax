@@ -443,7 +443,14 @@ fn seen() -> FilterOptions {
 }
 
 fn aria(role: &str) -> AriaRole {
-    let known = [AriaRole::Button, AriaRole::Link, AriaRole::Menuitem, AriaRole::Menuitemradio, AriaRole::Slider];
+    let known = [
+        AriaRole::Button,
+        AriaRole::Heading,
+        AriaRole::Link,
+        AriaRole::Menuitem,
+        AriaRole::Menuitemradio,
+        AriaRole::Slider,
+    ];
     known.into_iter().find(|known| known.as_str() == role).set_up(&format!("{role}, a role the harness knows"))
 }
 

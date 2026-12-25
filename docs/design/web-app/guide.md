@@ -87,7 +87,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - **Finished**: **Outcome** first, then the assessment, what was judged, the evidence. It says that it no longer changes. No band, no session.
 - It is read here and written with an agent: `Start a session`. Nothing on it is edited. The pane has the other reviews of the same person.
 - **Everything saved about someone** (`evidence`): every line, the newest first. A line is never changed.
-- **Nowhere else**: a meeting's page never mentions a review or evidence, held or not. `Mentioned in` leaves both out. `Find a page` shows a review's or evidence's title and whom it is about, once words are typed, and none of its text; what was worked on lately leaves both out. `What changed` says `The assessment was drafted`, never the words. A review or evidence page about another person has a neutral id, so the address, the tab and what the browser keeps show that id and never the name.
+- **Nowhere else**: a meeting's page never mentions a review or evidence, held or not. `Mentioned in` leaves both out. `Find a page` shows a review's or evidence's title and whom it is about, once words are typed, and none of its text; what was worked on lately leaves both out. `What changed` says `A review` or `Evidence` and `It changed`, never what. A review or evidence page about another person has a neutral id, so the address, the tab and what the browser keeps show that id and never the name.
 
 ## The Inbox (`inbox`, `capture`)
 
@@ -101,9 +101,9 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 ## Something changed (`changed`, `project-changed`)
 
-- **What changed**: `Not seen yet`, then `Already seen`, folded, two weeks. Opening a page counts as seeing it: it stays marked while open and is seen once left. Your own edits are never new.
+- **What changed**: `Not seen yet`, then `Already seen`, folded, two weeks. Opening a page counts as seeing it: it stays marked while open and is seen once left. What you change in the app is never new. No row says who made a change, since nothing records it: where a picture says `By an agent session`, it is left out. A section is `changed`, not rewritten or added to by a count. `Already seen` says when and not what.
 - On the page the block gets a blue bar at its left, `Changed` or `Just added`, the new sentences on a blue ground, and `What it said before`, which opens in place. A day's row gets the same bar, and `New` or `Changed just now` beside its title.
-- A `Banner` floats at the bottom and names the places, with `Show me` and a cross that marks it read. Nothing scrolls by itself.
+- A `Banner` floats at the bottom and names the places, with `Show me` and a cross that hides the line and marks nothing as read. Nothing scrolls by itself.
 
 ## States
 

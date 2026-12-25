@@ -1584,10 +1584,14 @@ dependencies = [
 name = "pinax-commits"
 version = "0.1.0"
 dependencies = [
+ "data-encoding",
  "pinax-capture",
  "pinax-gate",
  "pinax-kernel",
  "pinax-links",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "shlex",
 ]
 
@@ -1803,6 +1807,7 @@ dependencies = [
 name = "pinax-views"
 version = "0.1.0"
 dependencies = [
+ "data-encoding",
  "pinax-attention",
  "pinax-encryption",
  "pinax-kernel",
@@ -1814,6 +1819,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "strum 0.27.2",
  "unicode-normalization",
 ]

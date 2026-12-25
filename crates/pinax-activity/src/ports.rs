@@ -78,6 +78,22 @@ pub trait History {
     fn working(&self, path: &RelPath) -> Option<Vec<u8>>;
 }
 
+pub trait Landings {
+    fn landed(&self, paths: &[&str]) -> Result<Vec<Landed>, HistoryError>;
+
+    fn one_by_one(&self) -> Result<Box<dyn OneByOne + '_>, HistoryError>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Landed {
+    pub author: i64,
+    pub changes: Vec<Change>,
+}
+
+pub trait OneByOne {
+    fn read(&mut self, id: &BlobId, path: &RelPath) -> Option<Vec<u8>>;
+}
+
 pub trait ActivityCache {
     fn read(&self, name: &str) -> Option<Vec<u8>>;
 

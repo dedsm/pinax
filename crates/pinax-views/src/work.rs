@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::change::Changeable;
+use crate::changed::ChangedEntry;
 use crate::page::{FactOf, Reached, is_in_focus, kind_of, status_of, summary};
 use crate::words::{counted, dated, due};
 
@@ -186,6 +187,7 @@ impl PageKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SideWords {
     pub today: String,
+    pub changed: Option<ChangedEntry>,
     pub lists: Vec<Entry>,
     pub heading: String,
     pub work: Vec<Branch>,
@@ -614,6 +616,7 @@ impl SideWords {
     pub fn unread(counts: Vec<(ListName, Option<usize>)>) -> SideWords {
         SideWords {
             today: "Today".to_owned(),
+            changed: None,
             lists: counts
                 .into_iter()
                 .map(|(list, count)| Entry { list, name: list.title().to_owned(), count })

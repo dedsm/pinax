@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -56,6 +56,20 @@ pub trait Index {
     fn has_staged(&self) -> Result<bool, IndexError>;
 
     fn commit(&self, message: &str) -> Result<Recorded, IndexError>;
+}
+
+pub type HeldVersions = (String, BTreeMap<RelPath, String>);
+
+pub trait SeenVersions {
+    fn tree(&self) -> Result<Option<String>, IndexError>;
+
+    fn held(&self) -> Result<Option<HeldVersions>, IndexError>;
+
+    fn texts(&self, wanted: &[(String, RelPath)], is_encrypted: bool) -> Result<Vec<Option<Vec<u8>>>, IndexError>;
+
+    fn as_committed(&self, paths: &BTreeSet<RelPath>) -> Result<BTreeMap<RelPath, Blob>, IndexError>;
+
+    fn replace(&self, was: Option<&str>, now: &BTreeMap<RelPath, String>) -> Result<bool, IndexError>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,17 +159,19 @@ pub trait Remote {
 }
 
 #[cfg(any(test, feature = "testing"))]
-pub use memory::{MemoryHold, MemoryIndex};
+pub use memory::{MemoryHold, MemoryIndex, MemorySeen};
 
 #[cfg(any(test, feature = "testing"))]
 mod memory {
     use std::cell::RefCell;
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
 
     use pinax_kernel::relpath::RelPath;
     use pinax_kernel::store::{CRYPT_HEADER, StoreFiles};
 
-    use super::{Blob, HeldIndex, HoldError, HoldIndex, Index, IndexError, Recorded, Stands};
+    use super::{
+        Blob, HeldIndex, HeldVersions, HoldError, HoldIndex, Index, IndexError, Recorded, SeenVersions, Stands,
+    };
     use crate::post_commit::PUSH_LATER;
 
     #[derive(Debug, Default)]
@@ -280,6 +296,60 @@ mod memory {
             }
             self.commits.borrow_mut().push(message.to_owned());
             Ok(Recorded { ok: true, stdout: Vec::new(), stderr: String::new() })
+        }
+    }
+
+    #[derive(Debug)]
+    pub struct MemorySeen<'a, W> {
+        index: &'a MemoryIndex<W>,
+        held: RefCell<Option<HeldVersions>>,
+    }
+
+    impl<'a, W> MemorySeen<'a, W> {
+        pub fn over(index: &'a MemoryIndex<W>) -> MemorySeen<'a, W> {
+            MemorySeen { index, held: RefCell::default() }
+        }
+
+        pub fn lose(&self, path: &str) {
+            if let Some((_, held)) = self.held.borrow().as_ref() {
+                self.index
+                    .blobs
+                    .borrow_mut()
+                    .retain(|id, _| held.iter().all(|(at, of)| at.as_str() != path || of != id));
+            }
+        }
+    }
+
+    impl<W> SeenVersions for MemorySeen<'_, W> {
+        fn tree(&self) -> Result<Option<String>, IndexError> {
+            Ok(self.held.borrow().as_ref().map(|(tree, _)| tree.clone()))
+        }
+
+        fn held(&self) -> Result<Option<HeldVersions>, IndexError> {
+            let blobs = self.index.blobs.borrow();
+            let there = |(tree, held): &HeldVersions| {
+                let held = held.iter().filter(|(_, id)| blobs.contains_key(*id));
+                (tree.clone(), held.map(|(path, id)| (path.clone(), id.clone())).collect())
+            };
+            Ok(self.held.borrow().as_ref().map(there))
+        }
+
+        fn texts(&self, wanted: &[(String, RelPath)], _: bool) -> Result<Vec<Option<Vec<u8>>>, IndexError> {
+            let blobs = self.index.blobs.borrow();
+            Ok(wanted.iter().map(|(id, _)| blobs.get(id).map(|text| text.clone().into_bytes())).collect())
+        }
+
+        fn as_committed(&self, _: &BTreeSet<RelPath>) -> Result<BTreeMap<RelPath, Blob>, IndexError> {
+            Ok(BTreeMap::new())
+        }
+
+        fn replace(&self, was: Option<&str>, now: &BTreeMap<RelPath, String>) -> Result<bool, IndexError> {
+            let mut held = self.held.borrow_mut();
+            let is_as_read = held.as_ref().map(|(tree, _)| tree.as_str()) == was;
+            if is_as_read {
+                *held = Some((format!("{now:?}"), now.clone()));
+            }
+            Ok(is_as_read)
         }
     }
 

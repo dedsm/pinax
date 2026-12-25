@@ -26,7 +26,7 @@ export interface Part {
 
 type HeadingPiece = Extract<Piece, { is: 'heading' }>
 
-function headingOf(piece: Piece): HeadingPiece | undefined {
+export function headingOf(piece: Piece): HeadingPiece | undefined {
   const held = piece.is === 'marked' ? piece.holds[0] : piece
   return held?.is === 'heading' && held.level < 3 ? held : undefined
 }

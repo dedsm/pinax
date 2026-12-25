@@ -3,7 +3,9 @@ use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
 
 use pinax_activity::clock::Dating;
+use pinax_activity::ports::{History, Repository};
 use pinax_capture::log::entries_for;
+use pinax_commits::ports::SeenVersions;
 use pinax_config::registry::label;
 use pinax_config::resolved::Resolved;
 use pinax_config::validate::STORE_FILE;
@@ -17,7 +19,7 @@ use pinax_links::graph::ancestors;
 use pinax_links::lint::backlinks;
 use pinax_links::resolved::Files;
 use pinax_meetings::cycles::cycles;
-use pinax_meetings::meet::title;
+use pinax_meetings::meet::{self, title};
 use pinax_meetings::sensitive::{Outward, outward, set};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
@@ -36,7 +38,7 @@ use pinax_web::changes::{News, Reading};
 use pinax_web::door::Door;
 use pinax_web::page::{Above, Beside, FieldShown, Laid, Linked, Logged, PageScreen, Plain, Templates, Titled, body};
 use pinax_web::ports::StoreChanges;
-use pinax_web::screen::{Screen, port_taken};
+use pinax_web::screen::{Drawn, Screen, port_taken};
 use pinax_web::session::{Agent, StoreSessions};
 use pinax_web::sheet::Lines;
 use pinax_web::site::{Site, UnlockEnds, kept_id};
@@ -45,6 +47,7 @@ use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
 use super::change::{change, no_change_half_written};
+use super::changed::{Shown, changed, counted, first_seen, on_page, sees_these, uncounted};
 use super::day::{Read, read};
 use super::perf::config;
 use super::settle::finish;
@@ -61,6 +64,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         None => Stop::Failed(format!("no port can be served at ({why})")),
     })?;
     let door = Door::at(listening.port(), &SystemSecrets).map_err(Stop::Failed)?;
+    let eyes = Shown::default();
+    first_seen(cx, &eyes);
     writeln!(out, "{}", door.address())?;
     out.flush()?;
     let mut changes = DiskChanges::new(cx.store);
@@ -74,15 +79,22 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         file: &file,
         unlocking: &|| unlocking(cx),
         day: &|| day(cx),
-        page: &|path| page(cx, path),
-        side: &|| side(cx),
+        page: &|path| page(cx, &eyes, path),
+        side: &|| side(cx, &eyes),
         list: &|name| list(cx, name),
+        changed: &|| changed(cx, &eyes),
+        sees: &|asked| sees_these(cx, &eyes, asked),
         find: &|words| find(cx, words),
         titles: &|pages| titles(cx, pages),
         evidence: &|of| evidence(cx, of),
-        read: &|| reading(cx),
+        read: &|| {
+            if shut_store(cx).is_some() {
+                eyes.forgets();
+            }
+            reading(cx)
+        },
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
-        change: &|path, chosen| change(cx, path, chosen),
+        change: &|path, chosen| change(cx, &eyes, path, chosen),
         gone: &no_work,
         finish: &|uuid| finish(cx, uuid),
         undos: Undos::default(),
@@ -103,7 +115,12 @@ fn reading(cx: &Context<'_>) -> Reading {
     let listed = cx.git.remembering_nothing().files();
     let pages: BTreeSet<RelPath> = discover::pages(&listed).into_iter().collect();
     let shown: BTreeSet<RelPath> = discover::markdown(&listed).cloned().chain([STORE_FILE]).collect();
-    let mut read = Reading::default();
+    let git = cx.git.remembering_nothing();
+    let commit = match git.repository(None) {
+        Ok(Repository::Ready { head }) => Some(head),
+        _ => None,
+    };
+    let mut read = Reading::of(git.tree().ok().flatten(), commit);
     for path in listed {
         let bytes = if shown.contains(&path) { cx.files.read_raw(&path).ok() } else { None };
         match bytes {
@@ -207,17 +224,19 @@ pub(super) fn shut_store(cx: &Context<'_>) -> Option<Screen> {
     if has_store(cx.store) { locked(cx) } else { Some(Screen::absent(&store_text(cx), MAKES_A_STORE, BRINGS_A_STORE)) }
 }
 
-fn side(cx: &Context<'_>) -> SideWords {
+fn side(cx: &Context<'_>, eyes: &Shown) -> SideWords {
+    let shut = || SideWords { changed: uncounted(cx, eyes), ..SideWords::shut() };
     read_unless_unlocking(
         cx,
-        |_| SideWords::shut(),
+        |_| shut(),
         |cx| {
             if shut_store(cx).is_some() {
-                return SideWords::shut();
+                return shut();
             }
             let pages = store_pages(&cx.universe.files(), cx.files);
             let today = cx.clock.today();
-            work::side(&pages, &cycles(&pages, &RefIndex::of(&pages), &config(cx), today), today, &kept_id)
+            let cycles = cycles(&pages, &RefIndex::of(&pages), &config(cx), today);
+            SideWords { changed: counted(cx, eyes), ..work::side(&pages, &cycles, today, &kept_id) }
         },
     )
 }
@@ -297,26 +316,25 @@ fn evidence(cx: &Context<'_>, of: &str) -> Option<Lines> {
     )
 }
 
-fn page(cx: &Context<'_>, named: &str) -> Option<Screen> {
-    read_unless_unlocking(cx, Some, |cx| {
-        if let Some(shut) = shut_store(cx) {
-            return Some(shut);
+fn page(cx: &Context<'_>, eyes: &Shown, named: &str) -> Option<Drawn> {
+    let shut = |shut: Screen| Some(Drawn::from(shut));
+    read_unless_unlocking(cx, shut, |cx| {
+        if let Some(screen) = shut_store(cx) {
+            return shut(screen);
         }
         let listed = cx.universe.files();
         let path = discover::markdown(&listed).find(|path| path.as_str() == named)?;
         match cx.files.read_text(path) {
-            Ok(text) => {
-                shown(cx, path, &text, &listed).map_or_else(|| page(cx, named), |shown| Some(Screen::page(shown)))
-            }
+            Ok(text) => shown(cx, eyes, path, &text, &listed).map_or_else(|| page(cx, eyes, named), Some),
             Err(ReadError::Missing) => None,
-            Err(ReadError::Locked) => Some(Screen::page_locked(&[UNLOCK_COMMAND])),
-            Err(ReadError::NotText) => Some(Screen::not_text(path.as_str())),
-            Err(why) => Some(Screen::unreadable(path.as_str(), &why.to_string())),
+            Err(ReadError::Locked) => shut(Screen::page_locked(&[UNLOCK_COMMAND])),
+            Err(ReadError::NotText) => shut(Screen::not_text(path.as_str())),
+            Err(why) => shut(Screen::unreadable(path.as_str(), &why.to_string())),
         }
     })
 }
 
-fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Option<PageScreen> {
+fn shown(cx: &Context<'_>, eyes: &Shown, path: &RelPath, text: &str, listed: &[RelPath]) -> Option<Drawn> {
     let held = parse(text);
     let title = titled(path, held.as_ref()).title;
     let pages = store_pages(listed, cx.files);
@@ -330,16 +348,47 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Op
     let index = RefIndex::of(&pages);
     let node = pages.iter().find(|(at, _)| at == path);
     let list = node.and_then(|node| ListName::of(node, &index));
-    let laid = match &held {
-        Some(page) if is_page && is_plain(page, &index) => Laid::Plain(plain(cx, path, page, &title, listed, &pages)),
+    let on_page = if is_page { on_page(cx, eyes, path) } else { None };
+    let was = on_page.as_ref().and_then(|on_page| on_page.was.as_ref());
+    let (laid, laid_then) = match &held {
+        Some(page) if is_page && is_plain(page, &index) => {
+            let now = plain(cx, path, page, &title, listed, &pages);
+            let then = on_page.as_ref().zip(was).map(|(on_page, was)| {
+                let mut then = plain(cx, path, &was.page, meet::title(path, &was.page), listed, &pages);
+                then.beside = now.beside.clone();
+                then.beside.log =
+                    logged(&entries_for(path, listed, cx.files), |line| !on_page.fresh.contains(line), listed);
+                Laid::Plain(then)
+            });
+            (Laid::Plain(now), then)
+        }
         _ => {
             let body = held.as_ref().map_or(text, Page::body);
             let page = held.as_ref().filter(|_| is_page);
-            Laid::Sheet(Box::new(sheet(cx, &Named { path, page, is_page, title: &title, body }, listed)?))
+            let of = Named { path, page, is_page, title: &title, body };
+            let sheet::Drawn { now, seen } = sheet(cx, &of, listed, on_page.as_ref())?;
+            (Laid::Sheet(Box::new(now)), seen.map(|then| Laid::Sheet(Box::new(then))))
         }
     };
-    let title = node.map_or(title, |node| heading(node, &index));
-    Some(PageScreen { tab, list, title, retitled: None, laid })
+    let headed = |page: &Page| heading(&(path.clone(), page.clone()), &index);
+    let version = on_page.as_ref().map(|on_page| on_page.version.clone());
+    let now = PageScreen {
+        tab,
+        list,
+        title: node.map_or(title, |(_, page)| headed(page)),
+        retitled: None,
+        is_page,
+        version,
+        laid,
+    };
+    let seen = laid_then.zip(was).map(|(laid, was)| PageScreen { title: headed(&was.page), laid, ..now.clone() });
+    let is_compared = on_page.is_none_or(|on_page| on_page.is_compared);
+    Some(Drawn { now: Screen::page(now), seen, is_compared })
+}
+
+fn logged(entries: &[String], is_told: impl Fn(&String) -> bool, listed: &[RelPath]) -> Vec<Logged> {
+    let files = Files::of(listed);
+    entries.iter().filter(|line| is_told(line)).map(|line| Logged::new(line, &files)).collect()
 }
 
 fn plain(
@@ -367,7 +416,7 @@ fn plain(
                 })
                 .collect(),
             above: above(path, pages).into_iter().map(|page| Above { page, mark: None }).collect(),
-            log: entries_for(path, listed, cx.files).iter().map(|line| Logged::new(line, &files)).collect(),
+            log: logged(&entries_for(path, listed, cx.files), |_| true, listed),
         }
         .without(&unsaid, &files),
     }

@@ -1,5 +1,15 @@
 .Marked {
+  position: relative;
   margin-bottom: var(--base-size-8);
+}
+
+.Barred::before {
+  content: '';
+  display: var(--marks-bar, none);
+  position: absolute;
+  inset-block: 0;
+  left: calc(-1 * var(--base-size-16));
+  border-left: var(--borderWidth-thicker) solid var(--borderColor-accent-emphasis);
 }
 
 .Says {
@@ -7,13 +17,28 @@
   width: fit-content;
 }
 
+.Before {
+  margin-top: var(--base-size-4);
+}
+
+.Before .Label {
+  float: left;
+  margin-right: var(--base-size-12);
+}
+
+.Before .Says {
+  white-space: nowrap;
+  color: var(--fgColor-link);
+}
+
 .Was {
-  border-left: var(--borderWidth-thick) solid var(--borderColor-attention-emphasis);
-  margin-top: var(--base-size-8);
+  clear: left;
+  border-left: var(--borderWidth-thick) solid var(--borderColor-accent-emphasis);
+  padding-top: var(--base-size-8);
   padding-left: var(--base-size-12);
 }
 
 .Fresh {
-  background-color: var(--bgColor-attention-muted);
+  background-color: var(--bgColor-accent-muted);
   color: var(--fgColor-default);
 }

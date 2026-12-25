@@ -6,7 +6,7 @@ use pinax_kernel::clock::Clock;
 use pinax_kernel::date::Date;
 use pinax_kernel::message::is_mechanical_commit;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE};
+use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE, is_log};
 use pinax_pages::page::{Page, Value};
 use pinax_pages::schema::Bucket;
 use serde::{Deserialize, Serialize};
@@ -113,18 +113,13 @@ pub fn cache_name() -> String {
     format!("activity-v{ALGO}.json")
 }
 
-fn page_buckets() -> Vec<&'static str> {
+pub(crate) fn page_buckets() -> Vec<&'static str> {
     Bucket::ALL.iter().map(|b| b.dir()).collect()
 }
 
-fn is_page_path(p: &RelPath) -> bool {
+pub(crate) fn is_page_path(p: &RelPath) -> bool {
     let p = p.as_str();
     p.ends_with(".md") && p.split_once('/').is_some_and(|(top, _)| Bucket::of_dir(top).is_some())
-}
-
-fn is_log_path(p: &RelPath) -> bool {
-    let p = p.as_str();
-    p == LOG_FILE || (p.starts_with(&format!("{LOG_ARCHIVE_DIR}/")) && p.ends_with(".md"))
 }
 
 fn bump(dates: &mut BTreeMap<RelPath, Entry>, path: &RelPath, entry: Entry, strict: bool) {
@@ -171,7 +166,7 @@ fn apply(
         for commit in chunk {
             let adds_a_page = commit.changes.iter().any(|c| c.kind == ChangeKind::Added && is_page_path(&c.path));
             for change in &commit.changes {
-                let (page, log) = (is_page_path(&change.path), is_log_path(&change.path));
+                let (page, log) = (is_page_path(&change.path), is_log(&change.path));
                 if !(page || log) {
                     continue;
                 }
@@ -206,7 +201,7 @@ fn apply(
             let mut gone = Vec::new();
             for change in &commit.changes {
                 let path = &change.path;
-                if is_log_path(path) {
+                if is_log(path) {
                     let old = change.old.as_ref().filter(|_| change.kind != ChangeKind::Added);
                     let new = change.new.as_ref().filter(|_| change.kind != ChangeKind::Deleted);
                     logs.push((

@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use pinax_activity::clock::Evidence;
 use pinax_activity::effective::effective;
-use pinax_capture::log::lines_for;
+use pinax_capture::log::{entries_for, read_line};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::manual::templates;
 use pinax_links::blanking::texts;
@@ -29,6 +29,7 @@ use pinax_web::page::{Templates, Titled};
 use pinax_web::sheet::{Lines, Neighbour, Reading, Sheet, SheetOf};
 
 use super::Context;
+use super::changed::OnPage;
 use super::perf::collected;
 use super::state::{Ask, briefed};
 use super::web::titled;
@@ -43,9 +44,20 @@ pub struct Named<'a> {
     pub body: &'a str,
 }
 
-pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<Sheet> {
+pub struct Drawn {
+    pub now: Sheet,
+    pub seen: Option<Sheet>,
+}
+
+impl From<Sheet> for Drawn {
+    fn from(now: Sheet) -> Drawn {
+        Drawn { now, seen: None }
+    }
+}
+
+pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<&OnPage>) -> Option<Drawn> {
     if let Some(page) = of.page.filter(|page| of.is_page && is_review_or_evidence(page)) {
-        return Some(judged(cx, of, page, listed));
+        return Some(judged(cx, of, page, listed, seen));
     }
     let is_owed = of.page.is_some_and(is_owed);
     let store = briefed(cx, Ask { no_dstask: !is_owed, ..Ask::default() });
@@ -67,7 +79,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<She
         ..SheetOf::default()
     };
     if !of.is_page {
-        return Some(Sheet::new(sheet, read));
+        return Some(Sheet::new(sheet, read).into());
     }
     let kind_of = |path: &RelPath, page: Option<&Page>| Some(PageKind::of(&(path.clone(), page?.clone()), &index));
     let extra = cx.extra_fields();
@@ -80,7 +92,8 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<She
     let people = beside(kind.unwrap_or(PageKind::Page), &linked, &above_it, pages);
     let met = node.as_ref().map(|node| Met::of(node, pages, &index, today)).unwrap_or_default();
     let shown = met.shown();
-    let log = lines_for(path, listed, cx.files);
+    let entries = entries_for(path, listed, cx.files);
+    let log: Vec<_> = entries.iter().map(|line| read_line(line)).collect();
     let told = read.told(log.clone());
     let sheet = SheetOf {
         kind,
@@ -97,7 +110,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<She
         ..sheet
     };
     let (Some(page), Some(node), Some(kind)) = (of.page, node.as_ref(), kind) else {
-        return Some(Sheet::new(SheetOf { log: told, ..sheet }, read));
+        return Some(Sheet::new(SheetOf { log: told, ..sheet }, read).into());
     };
     let quiet: BTreeMap<RelPath, i64> = store.briefing.rollup.quiet.iter().cloned().collect();
     let worked = store.activity.as_ref().and_then(|dates| effective(node, dates, pages));
@@ -107,57 +120,86 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<She
         dates.changed(page, Dated { on: worked.date, is_logged }, log.len(), &on_told)
     });
     let tags = Tags::of(&store.resolved);
-    let sheet = SheetOf {
-        facts: dates.facts(page, kind, met.next.as_ref().map(|next| next.on), worked),
+    let next_on = met.next.as_ref().map(|next| next.on);
+    let written = |of: &Named<'_>, page: &Page, above: &[&Node], log, around: SheetOf<'_>| {
+        let sheet = SheetOf {
+            path: path.as_str(),
+            kind: Some(kind),
+            title: of.title,
+            body: of.body,
+            reached: Reached::of(&scan(&texts(of.body))),
+            facts: dates.facts(page, kind, next_on, worked),
+            next: next_step(page),
+            summary: summary(page),
+            checked: dates.verified(page),
+            details: dates.details(page, &extra, !above.is_empty()),
+            above: crumbs(above),
+            log,
+            ..around
+        };
+        Sheet::new(sheet, read)
+    };
+    let then = seen.and_then(|seen| Some((seen, seen.as_named(path)?)));
+    let then = then.map(|(seen, of)| {
+        let known = entries.iter().filter(|line| !seen.fresh.contains(*line)).map(|line| read_line(line));
+        let node = (path.clone(), of.page?.clone());
+        let above = ancestors(&node, &index);
+        Some(written(&of, &node.1, &above, read.told(known.collect()), SheetOf::default()))
+    });
+    let around = SheetOf {
+        people: sheet.people,
+        mentions: sheet.mentions,
         between: between(node, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some()),
         met,
-        log: told,
         change: Changeable::of(path, page, &index, today, quiet.contains_key(path)),
-        next: next_step(page),
-        summary: summary(page),
-        checked: dates.verified(page),
         work: Work::new(&store.listed, today, &quiet).under(path),
-        details: dates.details(page, &extra, !above.is_empty()),
-        above: crumbs(&above),
         performance: is_owed
             .then(|| Performance::of(path, pages, &index, &cycles(pages, &index, &store.resolved, today), dates))
             .flatten(),
-        ..sheet
+        ..SheetOf::default()
     };
-    Some(Sheet::new(sheet, read))
+    let now = written(of, page, &above, told, around);
+    let seen = then.flatten().map(|then| then.among_what_is_around(&now));
+    Some(Drawn { now, seen })
 }
 
 fn crumbs(above: &[&Node]) -> Vec<Titled> {
     above.iter().rev().map(|(at, page)| Titled::new(at, named(at, page))).collect()
 }
 
-fn judged(cx: &Context<'_>, of: &Named<'_>, page: &Page, listed: &[RelPath]) -> Sheet {
+fn judged(cx: &Context<'_>, of: &Named<'_>, page: &Page, listed: &[RelPath], seen: Option<&OnPage>) -> Drawn {
     let pages = store_pages(listed, cx.files);
     let index = RefIndex::of(&pages);
     let files = Files::of(listed).titled(titles(&pages));
     let dates = Dates::new(cx.clock.today());
     let read = Reading { files: &files, templates: &TEMPLATES, dates, unsaid: &BTreeSet::new() };
     let node = (of.path.clone(), page.clone());
-    let above: Vec<&Node> = match person_of(page, &index) {
-        Some(person) => std::iter::once(person).chain(ancestors(person, &index)).collect(),
-        None => ancestors(&node, &index),
-    };
-    let sheet = SheetOf {
-        path: of.path.as_str(),
-        title: of.title,
-        kind: Some(PageKind::of(&node, &index)),
-        above: crumbs(&above),
-        ..SheetOf::default()
-    };
-    if let Some(saved) = Saved::of(page, &index, dates) {
-        let sheet = SheetOf { body: &saved.body, facts: saved.facts, saved: Some(saved.entries), ..sheet };
-        return Sheet::new(sheet, read);
-    }
-    let gathered = due_of(page).filter(|_| !finished(page));
+    let gathered = due_of(page).filter(|_| Saved::of(page, &index, dates).is_none() && !finished(page));
     let gathered = gathered.map(|due| collected(cx, listed, &node, due, (&pages, &index)));
-    let mut review = Review::of(&node, &pages, &index, dates, gathered.as_ref());
-    let (body, facts) = (std::mem::take(&mut review.body), std::mem::take(&mut review.facts));
-    Sheet::new(SheetOf { body: &body, facts, review: Some(review), ..sheet }, read)
+    let written = |title: &str, node: &Node| {
+        let above: Vec<&Node> = match person_of(&node.1, &index) {
+            Some(person) => std::iter::once(person).chain(ancestors(person, &index)).collect(),
+            None => ancestors(node, &index),
+        };
+        let sheet = SheetOf {
+            path: of.path.as_str(),
+            title,
+            kind: Some(PageKind::of(node, &index)),
+            above: crumbs(&above),
+            ..SheetOf::default()
+        };
+        if let Some(saved) = Saved::of(&node.1, &index, dates) {
+            let sheet = SheetOf { body: &saved.body, facts: saved.facts, saved: Some(saved.entries), ..sheet };
+            return Sheet::new(sheet, read);
+        }
+        let mut review = Review::of(node, &pages, &index, dates, gathered.as_ref());
+        let (body, facts) = (std::mem::take(&mut review.body), std::mem::take(&mut review.facts));
+        Sheet::new(SheetOf { body: &body, facts, review: Some(review), ..sheet }, read)
+    };
+    let now = written(of.title, &node);
+    let then = seen.and_then(|seen| seen.as_named(of.path));
+    let then = then.and_then(|then| Some(written(then.title, &(of.path.clone(), then.page?.clone()))));
+    Drawn { seen: then.map(|then| then.among_what_is_around(&now)), now }
 }
 
 pub fn evidence(cx: &Context<'_>, of: &str, listed: &[RelPath]) -> Option<Lines> {

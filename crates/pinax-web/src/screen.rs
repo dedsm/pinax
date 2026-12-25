@@ -1,6 +1,7 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use std::collections::BTreeMap;
 
+use pinax_views::changed::{ChangedWords, NOT_COMPARED};
 use pinax_views::day_text::{GroupWords, PageWords, RowWords};
 use pinax_views::find::FoundWords;
 use pinax_views::work::{ListWords, SideWords};
@@ -31,8 +32,8 @@ pub enum Needs {
     Following,
 }
 
-/// What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or why it cannot be
-/// shown: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
+/// What `/api/day` and `/api/list` answer when first asked: the day, a list or what changed, or why it cannot be shown,
+/// and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
 /// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -40,6 +41,7 @@ pub enum Screen {
     Day(Box<PageWords>),
     Page(Box<PageScreen>),
     List(Box<ListWords>),
+    Changed(Box<ChangedWords>),
     Locked(Closed),
     Unlocking(Closed),
     Absent(Closed),
@@ -56,12 +58,41 @@ pub struct Since {
 }
 
 /// What they answer when given the screen as it was shown: the screen now, the same with what changed marked, if
-/// anything did, and, past a change of the browser's own, what is told from next.
+/// anything did, and, past a change of the browser's own, what is told from next. A page first asked for is told from
+/// the version last seen, `was`, and `uncompared` says that it cannot be read any more.
 #[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Followed {
     pub now: Screen,
     pub marked: Option<Marked>,
     pub was: Option<Screen>,
+    pub uncompared: Option<String>,
+}
+
+pub struct Drawn {
+    pub now: Screen,
+    pub seen: Option<PageScreen>,
+    pub is_compared: bool,
+}
+
+/// The pages whose version shown is the one seen from now on, and whether they are all a list had.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SeenAsked {
+    pub pages: Vec<VersionShown>,
+    pub all: bool,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VersionShown {
+    pub path: String,
+    pub version: String,
+}
+
+impl From<Screen> for Drawn {
+    fn from(now: Screen) -> Drawn {
+        Drawn { now, seen: None, is_compared: true }
+    }
 }
 
 /// What changed on a screen: on the day the rows, each by its id, and on a page each block.
@@ -100,6 +131,7 @@ pub struct Answers<'a> {
     pub sought: Sought,
     pub found: FoundWords,
     pub since: Since,
+    pub seen: SeenAsked,
     pub evidence: Lines,
     pub followed: Followed,
     pub change: ChangeAsked,
@@ -115,6 +147,18 @@ pub struct Answers<'a> {
 }
 
 impl Followed {
+    pub(crate) fn opened(Drawn { now, seen, is_compared }: Drawn) -> Followed {
+        let uncompared = (!is_compared).then(|| NOT_COMPARED.to_owned());
+        match seen {
+            Some(seen) => {
+                let was = Screen::page(seen);
+                let Followed { now, marked, .. } = Followed::since(Since { was: was.clone(), stood: None }, now);
+                Followed { now, marked, was: Some(was), uncompared }
+            }
+            None => Followed { now, marked: None, was: None, uncompared },
+        }
+    }
+
     pub(crate) fn since(Since { was, stood }: Since, now: Screen) -> Followed {
         let own = stood.map(|stood| told(&was, stood, &now));
         let marked = match (own.as_ref().unwrap_or(&was), &now) {
@@ -128,7 +172,7 @@ impl Followed {
             }
             _ => None,
         };
-        Followed { now, marked, was: own }
+        Followed { now, marked, was: own, uncompared: None }
     }
 }
 
@@ -181,12 +225,16 @@ impl Screen {
         Screen::List(Box::new(words))
     }
 
+    pub fn changed(words: ChangedWords) -> Screen {
+        Screen::Changed(Box::new(words))
+    }
+
     pub fn in_a_line(&self) -> String {
         match self {
             Screen::Locked(shut) | Screen::Unlocking(shut) | Screen::Absent(shut) | Screen::Unreadable(shut) => {
                 format!("{}. {}", shut.title, shut.says)
             }
-            Screen::Day(_) | Screen::Page(_) | Screen::List(_) => String::new(),
+            Screen::Day(_) | Screen::Page(_) | Screen::List(_) | Screen::Changed(_) => String::new(),
         }
     }
 

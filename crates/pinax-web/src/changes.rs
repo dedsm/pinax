@@ -11,9 +11,15 @@ type Bytes = [u8; 32];
 pub struct Reading {
     pages: BTreeMap<RelPath, Bytes>,
     rest: BTreeMap<RelPath, Option<Bytes>>,
+    seen: Option<String>,
+    commit: Option<String>,
 }
 
 impl Reading {
+    pub fn of(seen: Option<String>, commit: Option<String>) -> Reading {
+        Reading { seen, commit, ..Reading::default() }
+    }
+
     pub fn page(&mut self, path: RelPath, bytes: &[u8]) {
         self.pages.insert(path, Sha256::digest(bytes).into());
     }

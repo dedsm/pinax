@@ -1,10 +1,10 @@
-import { useContext } from 'react'
+import { type ReactNode, useContext } from 'react'
 import type { LogLine, Mark, Piece } from '../generated'
 import { keysOf } from '../keys'
 import { CheckIcon, DotFillIcon, GitCommitIcon, Heading, HistoryIcon, MilestoneIcon, Text, Timeline } from '../ui'
 import { More, Within, isMarkedItself, useCut } from './cut'
 import styles from './known.module.css'
-import { Marked } from './mark'
+import { Added, Marked, NEW } from './mark'
 import { Pieces, isMarked } from './pieces'
 
 type Of<Is extends Piece['is']> = Extract<Piece, { is: Is }>
@@ -48,7 +48,7 @@ export function Steps({ holds }: Of<'steps'>) {
   const keys = keysOf(shown)
   return (
     <>
-      <Timeline aria-labelledby={named} clipSidebar="both">
+      <Timeline aria-labelledby={named} className={styles.Timeline} clipSidebar="both">
         {shown.map((step, at) => step.is === 'step' && <Step {...step} key={keys[at]} />)}
       </Timeline>
       <More {...more} />
@@ -87,7 +87,7 @@ export function decisionOf(piece: Piece): Of<'decision'> | undefined {
 export const Decisions = ({ of }: { of: Piece[] }) => {
   const keys = keysOf(of)
   return (
-    <Timeline clipSidebar="start">
+    <Timeline className={styles.Timeline} clipSidebar="start">
       {of.map((piece, at) => {
         const decision = decisionOf(piece)
         return (
@@ -107,26 +107,43 @@ export const Decisions = ({ of }: { of: Piece[] }) => {
   )
 }
 
+function Entry({ mark, children }: { mark: Mark | null; children: (added: ReactNode) => ReactNode }) {
+  if (mark?.how !== 'new') return <Marked mark={mark}>{children(null)}</Marked>
+  return (
+    <div data-marked="">
+      {children(
+        <>
+          {' '}
+          <Added>{NEW}</Added>
+        </>,
+      )}
+    </div>
+  )
+}
+
 export function History({ of, named }: { of: LogLine[]; named: string }) {
   const { shown, ...more } = useCut(of, LINES, isMarkedItself)
   const keys = keysOf(shown)
   return (
     <>
-      <Timeline aria-labelledby={named} clipSidebar="both">
+      <Timeline aria-labelledby={named} className={styles.Timeline} clipSidebar="both">
         {shown.map(({ at, line, mark }, nth) => (
           <Timeline.Item condensed key={keys[nth]}>
             <Timeline.Badge>
               <GitCommitIcon />
             </Timeline.Badge>
             <Timeline.Body>
-              <Marked mark={mark}>
-                <div className={styles.Entry}>
-                  <Text size="medium">{at?.said}</Text>
-                  <Text size="medium" className={styles.Line}>
-                    <Pieces of={line} />
-                  </Text>
-                </div>
-              </Marked>
+              <Entry mark={mark}>
+                {(added) => (
+                  <div className={styles.Entry}>
+                    <Text size="medium">{at?.said}</Text>
+                    <Text size="medium" className={styles.Line}>
+                      <Pieces of={line} />
+                      {added}
+                    </Text>
+                  </div>
+                )}
+              </Entry>
             </Timeline.Body>
           </Timeline.Item>
         ))}

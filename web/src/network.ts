@@ -62,10 +62,13 @@ export const theSide = (token: string) => ask<Answers['side']>('GET', '/api/side
 
 export const exchange = (key: string) => ask<Answers['token']>('POST', '/api/token', key)
 
-export const theScreen = (token: string, address: string) => ask<Answers['screen']>('GET', asked(address), token)
+export const theScreen = (token: string, address: string) =>
+  ask<Answers['screen'] | Answers['followed']>('GET', asked(address), token)
 
 export const theScreenSince = (token: string, address: string, since: Answers['since']) =>
   ask<Answers['followed']>('POST', asked(address), token, since)
+
+export const theSeen = (token: string, seen: Answers['seen']) => ask<null>('POST', '/api/seen', token, seen)
 
 export const theChange = (token: string, change: Answers['change']) => write('/api/change', token, change)
 

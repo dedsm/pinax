@@ -90,13 +90,19 @@ const BLOCKS: &str = "(says) => {
         }
         return found;
     };
+    const offers = 'What it said before';
     return leaves(document.body).filter(([, text]) => text === says).map(([mark]) => {
         let block = mark.parentElement.closest('li, tr') ?? mark.parentElement;
-        const words = () => leaves(block).filter(([node]) => node !== mark).map(([, text]) => text).join(' ');
+        const words = () => leaves(block).filter(([node, text]) => node !== mark && text !== offers).map(([, text]) => text).join(' ');
         while (!words() && block !== document.body) block = block.parentElement;
         return words();
     });
 }";
+
+#[track_caller]
+pub fn shows_a_block(client: &mut Client, says: &str) {
+    client.until(&format!("({BLOCKS})({says:?}).length > 0"));
+}
 
 pub fn blocks(client: &mut Client, says: &str) -> Vec<String> {
     let found = client.eval(&format!("({BLOCKS})({says:?})"));

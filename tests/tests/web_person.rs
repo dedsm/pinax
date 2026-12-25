@@ -1,4 +1,4 @@
-use pinax_spec::reading::{above, at, bar, blocks, headings, in_order, opened, under};
+use pinax_spec::reading::{above, at, bar, blocks, headings, in_order, opened, shows_a_block, under};
 use pinax_spec::workload::{clean_store, project};
 use pinax_spec::{Client, Sandbox, evidence_page, fm, meeting_with, path_of_meeting, review_page, series_page, task};
 use serde_json::{Value, json};
@@ -27,9 +27,11 @@ const SHOW: &str = "Show evidence";
 
 const EVER: &str = "All that was ever saved";
 
-const CHANGED: &str = "Changed just now";
+const CHANGED: &str = "Changed";
 
-const REMOVED: &str = "Removed just now";
+const ADDED: &str = "Just added";
+
+const REMOVED: &str = "Removed";
 
 const TAGS: &str = "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 5\n";
 
@@ -537,6 +539,7 @@ fn read_of(s: &Sandbox) -> Vec<(Vec<String>, String)> {
     ];
     let read = pages.map(|(path, shows)| {
         at(&mut client, &web, &path, shows);
+        client.shows("Find a page");
         let mut heard = client.traffic();
         heard.retain(|answer| answer.url.contains("/api/page"));
         assert!(!heard.is_empty(), "the page was asked for");
@@ -647,8 +650,11 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
     at(&mut client, &web, PAT, TALKS);
     client.eval("globalThis.neverReloaded = true");
     let read = |client: &mut Client| {
-        client.click("Mark as read");
-        client.gone("just now");
+        client.follow("Pinax");
+        client.shows("Wednesday 9 December");
+        client.back();
+        client.shows(TALKS);
+        assert_eq!([CHANGED, ADDED, REMOVED].map(|says| blocks(client, says).len()), [0, 0, 0]);
     };
     held(&s, ONE, "2026-12-02", &["First"], &["Go by sea"]);
     client.shows("Go by sea");
@@ -662,28 +668,28 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
     held(&s, ONE, "2026-12-09", &["The rota"], &["Go by land"]);
     client.shows("Go by land");
     assert_eq!(said(&mut client, TALKS).len(), 3);
-    assert_eq!(blocks(&mut client, CHANGED), ["9 December Go by land The rota"]);
+    assert_eq!(blocks(&mut client, ADDED), ["9 December Go by land The rota"]);
     assert_eq!(blocks(&mut client, REMOVED), Vec::<String>::new(), "a meeting that was held was not removed");
     read(&mut client);
     meeting(&s, ONE, "2026-12-16", "planned", &["The bell"], &[]);
     client.shows("The bell");
-    assert_eq!(blocks(&mut client, CHANGED), ["Next meeting, in 7 days 16 December The bell"]);
+    assert_eq!(blocks(&mut client, ADDED), ["Next meeting, in 7 days 16 December The bell"]);
     read(&mut client);
     std::fs::remove_file(s.store().join(path_of_meeting(ONE, "2026-12-16"))).expect("a planned meeting removed");
-    client.shows(REMOVED);
+    shows_a_block(&mut client, REMOVED);
     assert_eq!(blocks(&mut client, REMOVED), ["16 December"], "one that was called off says which");
     read(&mut client);
     std::fs::remove_file(s.store().join(path_of_meeting(ONE, "2026-12-02"))).expect("a meeting removed");
     client.shows("Third");
-    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new(), "one that moves up is not new");
+    assert_eq!([CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [0, 0], "one that moves up is not new");
     assert_eq!(blocks(&mut client, REMOVED).len(), 1);
     read(&mut client);
     let reworded = owed(2, "Send both notes", &["they-wait", "pat-doe"], "2026-12-08");
     s.tasks(&json!([kept, reworded, owed(3, "Two names", &["i-wait", "pat-doe"], "2026-12-07")]));
     meets(&s, GROUP, "Harbour weekly", &["pat-doe", "sam-roe"]);
     client.shows("Harbour weekly");
-    let marked = ["Send both notes 1 day Sent", "Two names 2 days Got it", "Harbour weekly"];
-    assert_eq!(blocks(&mut client, CHANGED), marked, "a promise, and a group they are part of");
+    assert_eq!(blocks(&mut client, CHANGED), ["Send both notes 1 day Sent"], "a promise");
+    assert_eq!(blocks(&mut client, ADDED), ["Two names 2 days Got it", "Harbour weekly"], "and a group they are part of");
     read(&mut client);
     meeting(&s, GROUP, "2026-12-09", "planned", &["The ferry"], &[]);
     client.shows("The ferry");
@@ -694,9 +700,8 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
     assert_eq!(blocks(&mut client, REMOVED), Vec::<String>::new(), "a group's meeting that was held was not removed");
     s.tasks(&json!([kept]));
     s.write("projects/route.md", &project("The route", &[]));
-    client.shows(REMOVED);
-    assert_eq!(blocks(&mut client, REMOVED).len(), 2);
-    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new());
+    shows_a_block(&mut client, REMOVED);
+    assert_eq!([REMOVED, CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [2, 0, 0]);
     assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
 
     at(&mut client, &web, &format!("resources/{ONE}.md"), HELD);
@@ -1121,8 +1126,8 @@ fn ac145a_ac145b_a_promise_is_settled_on_the_person_s_page_and_back_on_today_it_
     client.choose("button", "Undo");
     client.shows("Undone");
     assert_eq!(said(&mut client, "Pat owes you"), ["Two names 5 days Got it", both]);
-    let text = client.text();
-    assert!(!text.contains(CHANGED) && !text.contains(REMOVED), "one's own is not marked: {text}");
+    let marks = [CHANGED, ADDED, REMOVED].map(|says| blocks(&mut client, says).len());
+    assert_eq!(marks, [0, 0, 0], "one's own is not marked: {}", client.text());
     assert_eq!(s.tree(), before, "nothing is written in the store");
     client.back();
     client.back();
