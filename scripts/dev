@@ -21,7 +21,7 @@
 #       it goes over an open answer or a socket too (tests/src/late.rs). A test that hangs on how fast the app answers
 #       fails so here, and not on a slower machine alone. A test about how long an answer takes is left out: it says so
 #       with its reason in its first line, left_out_with_late_answers("<why>"), and is printed by name with it. No
-#       test's time is recorded.
+#       test's time is recorded. Made by hand alone, to look into a test: neither the check nor CI makes one (D-058).
 #   scripts/dev sandbox
 #       Whether the sandbox starts on this machine: exit 1, with why, when it does not.
 #   scripts/dev cargo <args>…
@@ -40,10 +40,6 @@
 #       library's to run no test, so the check leaves them out and says why), and each executable under
 #       scripts/check.d/ (the conformance checks), run by scripts/conformance: a check whose header says `# check.d: beside the build` (the loop's tests) starts with
 #       the Rust phases and prints its output in its turn, and a failure anywhere ends every part still running.
-#       After the tests, those of each black-box test file the change adds or edits whose tests open a browser run a
-#       second time with each answer 1,500 ms late, as test --late runs them: a phase of its own (`tests with late
-#       answers`, its JUnit report late-answers.xml), each share running its own of them. A change of no such file runs
-#       none and says so.
 #       A change no Rust phase reads runs none, as .claude/skills/pinax/loop/touches.mjs --class answers (from where
 #       HEAD left origin/main with the working tree's changes, or the range since <rev> with --since, as CI asks):
 #       one of documents alone (the loop config's `documents`) runs only the conformance checks whose header says
@@ -65,7 +61,7 @@
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
 #       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests, balanced by their measured time
 #       (scripts/shares.mjs over scripts/test-times.json; a test with no measure placed by count; every test in exactly
-#       one share), each share in a CI job of its own: the build in each, formatting, clippy and the conformance checks
+#       one share), each share in a CI job of its own, four on Linux: the build in each, formatting, clippy and the conformance checks
 #       in the first share (counted in its load), the doctests (when a crate holds a doc example) in the last, so no
 #       share pays for them twice.
 #       --no-run builds what the tests need and runs none of them, nor the doctests: CI's run of a merge to main whose
@@ -186,8 +182,6 @@ export_binaries() {
 # The black-box test files whose tests open a browser.
 browser_files() { grep -lE '\bClient\b|\.client(_with_a_browser_of_its_own)?\(\)' tests/tests/*.rs 2>/dev/null || true; }
 
-# How many milliseconds late the check's second run of the browser tests has each answer.
-LATE_IN_CHECK=1500
 # How many tests run at once with late answers, for each core: they wait far more than they work.
 LATE_AT_ONCE=4
 
@@ -353,7 +347,7 @@ inside_check() {
             *) usage ;;
         esac
     done
-    local phases=("$here/scripts/dev" __inside phases --share "$share" ${since[@]+"${since[@]}"}) c
+    local phases=("$here/scripts/dev" __inside phases --share "$share") c
     ((no_run)) && phases+=(--no-run)
     # The loop's own suite too: scripts/check.d/loop checks the map alone.
     ((no_tests)) && phases+=(--no-tests) && export CHECK_NO_TESTS=1
@@ -478,32 +472,6 @@ share_s_tests() {
     fi
     node scripts/shares.mjs "$1" scripts/test-times.json <<<"$listed"
 }
-# late_phase <junit> <share> <since>: the tests of each black-box test file the change adds or edits whose tests open a
-# browser, run again with late answers, those of the share alone; a phase of its own when it runs any. Where it cannot tell what the change
-# touches, those of every file.
-late_phase() {
-    local junit=$1 share=$2 since=$3 files changed why named f late=()
-    mapfile -t files < <(browser_files)
-    why='the change adds or edits'
-    if changed=$(node .claude/skills/pinax/loop/touches.mjs --files ${since:+--since "$since"} 2>&1); then
-        for f in "${files[@]}"; do ! grep -qxF "$f" <<<"$changed" || late+=("$f"); done
-    else
-        late=("${files[@]}")
-        why="of every file, since what the change touches could not be read ($changed)"
-    fi
-    if ((!${#late[@]})); then
-        echo "scripts/dev check: no test run with late answers: the change adds or edits no black-box test file whose tests open a browser"
-        return
-    fi
-    named=$(share_s_tests "$share") && named=$(node scripts/late.mjs "${late[@]}" <<<"$named") || return
-    if [[ -z $named ]]; then
-        echo "scripts/dev check: no test run with late answers: none of ${late[*]} is in share $share"
-        return
-    fi
-    echo "scripts/dev check: $(wc -l <<<"$named") tests run again, each answer the app gives their browser" \
-        "$LATE_IN_CHECK ms late: ${late[*]} ($why)"
-    timed "tests with late answers" late_run "$LATE_IN_CHECK" "${junit:+$junit/late-answers.xml}" --workspace <<<"$named"
-}
 tests_phase() {
     local junit=$1 share=$2 filter=()
     if [[ $share != 1/1 ]]; then
@@ -529,12 +497,11 @@ tests_phase() {
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last
 # when a crate holds a doc example.
 inside_phases() {
-    local junit= share=1/1 since= no_rust=0 no_run=0 no_tests=0
+    local junit= share=1/1 no_rust=0 no_run=0 no_tests=0
     while (($#)); do
         case $1 in
             --junit) junit=$2; shift 2 ;;
             --share) share=$2; shift 2 ;;
-            --since) since=$2; shift 2 ;;
             --no-rust) no_rust=1; shift ;;
             --no-run) no_run=1; shift ;;
             --no-tests) no_tests=1; shift ;;
@@ -566,7 +533,6 @@ inside_phases() {
         return
     fi
     timed tests tests_phase "$junit" "$share"
-    late_phase "$junit" "$share" "$since"
     # The doctests, which nextest does not run, after it.
     if ((i == n)); then
         # Left out only on the scan's own word that no crate holds an example: a scan that cannot run says nothing.
