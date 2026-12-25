@@ -61,6 +61,14 @@ pub const EVIDENCE: &str = evidence!();
 
 pub const OUTCOME: &str = outcome!();
 
+macro_rules! next_line {
+    () => {
+        "**Next:**"
+    };
+}
+
+pub(crate) const NEXT_LINE: &str = next_line!();
+
 pub const DECISIONS: &str = decisions!();
 
 pub const STATE: &str = state!();
@@ -70,7 +78,9 @@ const PROJECT: &str = concat!(
 <!-- 2-4 lines: what this is, why it matters now, and what "done" looks like. REWRITE. -->
 <!-- TODO: fill -->
 
-**Next:** <!-- one concrete action; mirror it into the `next` field -->
+"#,
+    next_line!(),
+    r#" <!-- one concrete action; mirror it into the `next` field -->
 
 ## Why this exists
 
@@ -114,7 +124,9 @@ const GOAL: &str = concat!(
      the quarter goals under it serve. REWRITE. -->
 <!-- TODO: fill -->
 
-**Next:** <!-- one concrete action; mirror it into the `next` field -->
+"#,
+    next_line!(),
+    r#" <!-- one concrete action; mirror it into the `next` field -->
 
 ## Why this goal
 

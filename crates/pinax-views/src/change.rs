@@ -3,8 +3,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::title;
 use pinax_pages::change::Change;
-use pinax_pages::page::Page;
-use pinax_pages::query::is_finished;
+use pinax_pages::page::{Page, strip};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::{Kind, Status};
 use schemars::JsonSchema;
@@ -12,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::page::{is_in_focus, is_plain, kind_of, status_of, status_said};
 use crate::words::{ago, counted, dated};
+use crate::work::said_of;
 
 const WEEK: i64 = 7;
 
@@ -24,11 +24,20 @@ pub enum Standing {
     Waiting,
 }
 
-/// What a status can be changed to, and its name.
+/// How work that is no longer open was closed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ClosedAs {
+    Done,
+    Aside,
+}
+
+/// A status the menu offers: its name, whether the page has it, and the change that choosing it asks for.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
-pub struct StandingOffered {
+pub struct StatusOffered {
     pub name: String,
-    pub to: Standing,
+    pub held: bool,
+    pub wanted: Wanted,
 }
 
 /// A day a date can be moved to: how far it is, the day in words, and as a page writes it.
@@ -39,30 +48,43 @@ pub struct DayOffered {
     pub on: String,
 }
 
-/// What the app changes of an open project, initiative or goal: what each holds, its date in words too, and what its
-/// status and its date can become. A goal has no focus.
+/// What the app changes of a project, an initiative or a goal: its status, and while it is `open` the rest.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Changeable {
     pub path: String,
     pub title: String,
+    pub statuses: Vec<StatusOffered>,
+    pub open: Option<OpenWork>,
+}
+
+/// What the app changes of open work besides: what each fact holds, its date in words too, and what the date can
+/// become. A goal has no focus. `quiet` is active work nobody worked on for longer than it may rest.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+pub struct OpenWork {
     pub standing: Standing,
-    pub standings: Vec<StandingOffered>,
+    pub step: Option<String>,
     pub due: Option<String>,
     pub said: Option<String>,
     pub focus: Option<bool>,
     pub days: Vec<DayOffered>,
+    pub quiet: bool,
 }
 
-/// A change of one fact, from what the screen shows to what is chosen: a date is a day, or none.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// A change from what the screen shows to what is chosen: a date is a day, or none, and a step a line, or none. A step
+/// there was is a step done. Work is finished with the last `step` when that was done, and with none when it was not.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum Wanted {
     Standing(FromTo<Standing>),
     Due(FromTo<Option<String>>),
     Focus(FromTo<bool>),
+    Step(FromTo<Option<String>>),
+    Finish(Finishing),
+    Aside(Leaving),
+    Reopen(Reopening),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FromTo<T> {
     #[serde(deserialize_with = "T::deserialize", bound(deserialize = "T: Deserialize<'de>"))]
@@ -71,11 +93,37 @@ pub struct FromTo<T> {
     pub to: T,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Finishing {
+    pub was: Standing,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub step: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Leaving {
+    pub was: Standing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Reopening {
+    pub was: ClosedAs,
+    pub to: Standing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Chosen {
     Standing(FromTo<Standing>),
     Due(FromTo<Option<Date>>),
     Focus(FromTo<bool>),
+    FirstStep(String),
+    StepDone { step: String, next: Option<String> },
+    Finish(Finishing),
+    Aside(Standing),
+    Reopen(Reopening),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,6 +158,50 @@ impl Standing {
     }
 }
 
+impl ClosedAs {
+    const ALL: [ClosedAs; 2] = [ClosedAs::Done, ClosedAs::Aside];
+
+    fn of(page: &Page) -> Option<ClosedAs> {
+        ClosedAs::ALL.into_iter().find(|closed| page.text("status") == Some(closed.status().name()))
+    }
+
+    fn status(self) -> Status {
+        match self {
+            ClosedAs::Done => Status::Done,
+            ClosedAs::Aside => Status::Archived,
+        }
+    }
+
+    fn from(self, was: Standing) -> Wanted {
+        match self {
+            ClosedAs::Done => Wanted::Finish(Finishing { was, step: None }),
+            ClosedAs::Aside => Wanted::Aside(Leaving { was }),
+        }
+    }
+}
+
+fn statuses(page: &Page) -> Option<Vec<StatusOffered>> {
+    let open = |held: Option<Standing>, wanted: &dyn Fn(Standing) -> Wanted| {
+        Standing::ALL
+            .map(|to| StatusOffered { name: to.name().to_owned(), held: held == Some(to), wanted: wanted(to) })
+            .to_vec()
+    };
+    if let Some(was) = Standing::of(page) {
+        let closed = ClosedAs::ALL.map(|closed| StatusOffered {
+            name: status_said(closed.status()).1.to_owned(),
+            held: false,
+            wanted: closed.from(was),
+        });
+        return Some([open(Some(was), &|to| Wanted::Standing(FromTo { was, to })), closed.into()].concat());
+    }
+    let was = ClosedAs::of(page)?;
+    Some(open(None, &|to| Wanted::Reopen(Reopening { was, to })))
+}
+
+fn step_of(page: &Page) -> Option<String> {
+    said_of(page, "next")
+}
+
 fn due_of(page: &Page) -> Option<Date> {
     page.text("due")?.parse().ok()
 }
@@ -129,20 +221,25 @@ fn has_focus(page: &Page) -> bool {
 }
 
 impl Changeable {
-    pub fn of(path: &RelPath, page: &Page, index: &RefIndex<'_>, today: Date) -> Option<Changeable> {
-        if !can_change(page, index) || is_finished(page) {
+    pub fn of(path: &RelPath, page: &Page, index: &RefIndex<'_>, today: Date, quiet: bool) -> Option<Changeable> {
+        if !can_change(page, index) {
             return None;
         }
         let due = due_of(page);
-        Some(Changeable {
-            path: path.to_string(),
-            title: title(path, page).to_owned(),
-            standing: Standing::of(page)?,
-            standings: Standing::ALL.map(|to| StandingOffered { name: to.name().to_owned(), to }).into(),
+        let open = Standing::of(page).map(|standing| OpenWork {
+            standing,
+            step: step_of(page),
             due: due.map(|due| due.to_string()),
             said: due.map(|due| said(due, today)),
             focus: has_focus(page).then(|| is_in_focus(page)),
             days: days(due, today),
+            quiet: quiet && standing == Standing::Active,
+        });
+        Some(Changeable {
+            path: path.to_string(),
+            title: title(path, page).to_owned(),
+            statuses: statuses(page)?,
+            open,
         })
     }
 }
@@ -174,6 +271,12 @@ fn days(due: Option<Date>, today: Date) -> Vec<DayOffered> {
         .collect()
 }
 
+fn a_line(step: &str) -> Option<Option<String>> {
+    let is_a_break = |c: char| c.is_control() || ['\u{2028}', '\u{2029}'].contains(&c);
+    let step = strip(step);
+    (!step.contains(is_a_break)).then(|| Some(step.to_owned()).filter(|step| !step.is_empty()))
+}
+
 impl Wanted {
     pub fn chosen(&self) -> Option<Chosen> {
         let day =
@@ -182,16 +285,38 @@ impl Wanted {
             Wanted::Standing(wanted) => Chosen::Standing(*wanted),
             Wanted::Due(FromTo { was, to }) => Chosen::Due(FromTo { was: day(was)?, to: day(to)? }),
             Wanted::Focus(wanted) => Chosen::Focus(*wanted),
+            Wanted::Step(FromTo { was, to }) => {
+                let next = a_line(to.as_deref().unwrap_or_default())?;
+                match was {
+                    Some(step) => Chosen::StepDone { step: step.clone(), next },
+                    None => Chosen::FirstStep(next?),
+                }
+            }
+            Wanted::Finish(finishing) => Chosen::Finish(finishing.clone()),
+            Wanted::Aside(Leaving { was }) => Chosen::Aside(*was),
+            Wanted::Reopen(reopening) => Chosen::Reopen(*reopening),
         })
     }
 }
 
 fn due_said(due: Option<Date>, today: Date) -> String {
-    due.map_or_else(|| "without a date".to_owned(), |due| format!("due on {}", dated(due, Some(today.year()))))
+    due.map_or_else(|| "is without a date".to_owned(), |due| format!("is due on {}", dated(due, Some(today.year()))))
 }
 
 fn focus_said(is_in_focus: bool) -> &'static str {
-    if is_in_focus { "in focus" } else { "not in focus" }
+    if is_in_focus { "is in focus" } else { "is not in focus" }
+}
+
+fn step_said(step: Option<&str>) -> String {
+    step.map_or_else(|| "has no next step".to_owned(), |step| format!("has “{step}” as its next step"))
+}
+
+fn standing_said(page: &Page) -> String {
+    status_of(page).map_or_else(|| "is without a status".to_owned(), |(_, said)| format!("is {}", said.to_lowercase()))
+}
+
+fn met(is_held: bool) -> Option<Meets> {
+    is_held.then_some(Meets::Free)
 }
 
 impl<T: PartialEq> FromTo<T> {
@@ -201,53 +326,86 @@ impl<T: PartialEq> FromTo<T> {
 }
 
 impl Chosen {
-    pub fn change(self) -> Change {
+    pub fn change(&self) -> Change {
         match self {
             Chosen::Standing(FromTo { to, .. }) => Change::Status(to.status()),
-            Chosen::Due(FromTo { to, .. }) => Change::Due(to),
-            Chosen::Focus(FromTo { to, .. }) => Change::Focus(to),
+            Chosen::Due(FromTo { to, .. }) => Change::Due(*to),
+            Chosen::Focus(FromTo { to, .. }) => Change::Focus(*to),
+            Chosen::FirstStep(step) => Change::Next(Some(step.clone())),
+            Chosen::StepDone { next, .. } => Change::Next(next.clone()),
+            Chosen::Finish(Finishing { step, .. }) => Change::Finish { with_its_step: step.is_some() },
+            Chosen::Aside(_) => Change::Status(Status::Archived),
+            Chosen::Reopen(Reopening { to, .. }) => Change::Reopen(to.status()),
         }
     }
 
-    pub fn is_of(self, page: &Page) -> bool {
+    pub fn is_of(&self, page: &Page) -> bool {
         has_focus(page) || !matches!(self, Chosen::Focus(_))
     }
 
-    fn holds(self, page: &Page, today: Date) -> String {
+    pub fn logged(&self, named: &str) -> Option<String> {
+        let says = match self {
+            Chosen::StepDone { step, .. } => format!("done: {step}"),
+            Chosen::Finish(Finishing { step: Some(step), .. }) => format!("finished, the last step: {step}"),
+            Chosen::Finish(Finishing { step: None, .. }) => "finished".to_owned(),
+            Chosen::Aside(_) => "set aside".to_owned(),
+            Chosen::Standing(_) | Chosen::Due(_) | Chosen::Focus(_) | Chosen::FirstStep(_) | Chosen::Reopen(_) => {
+                return None;
+            }
+        };
+        Some(format!("[[{named}]]: {says}"))
+    }
+
+    fn holds(&self, page: &Page, today: Date) -> String {
         match self {
-            Chosen::Standing(_) => match status_of(page) {
-                Some((_, said)) if Standing::of(page).is_none() => said.to_owned(),
-                Some((_, said)) => said.to_lowercase(),
-                None => "without a status".to_owned(),
-            },
+            Chosen::Standing(_) | Chosen::Finish(_) | Chosen::Aside(_) | Chosen::Reopen(_) => standing_said(page),
             Chosen::Due(_) => due_said(due_of(page), today),
             Chosen::Focus(_) => focus_said(is_in_focus(page)).to_owned(),
+            Chosen::FirstStep(_) | Chosen::StepDone { .. } => step_said(step_of(page).as_deref()),
         }
     }
 
-    pub fn meets(self, title: &str, page: &Page, today: Date) -> Meets {
+    pub fn meets(&self, title: &str, page: &Page, today: Date) -> Meets {
+        let step = step_of(page);
+        let another = |holds: String| Meets::Another(format!("“{title}” {holds} now."));
         let meets = match self {
             Chosen::Standing(chosen) => Standing::of(page).and_then(|held| chosen.meets(&held)),
             Chosen::Due(chosen) => chosen.meets(&due_of(page)),
             Chosen::Focus(chosen) => chosen.meets(&is_in_focus(page)),
+            Chosen::FirstStep(_) => met(step.is_none()),
+            Chosen::StepDone { step: done, .. } => met(step.as_ref() == Some(done)),
+            Chosen::Finish(Finishing { was, step: done }) => {
+                if Standing::of(page) == Some(*was) && done.is_some() && step != *done {
+                    return another(step_said(step.as_deref()));
+                }
+                met(Standing::of(page) == Some(*was))
+            }
+            Chosen::Aside(was) => met(Standing::of(page) == Some(*was)),
+            Chosen::Reopen(Reopening { was, .. }) => met(ClosedAs::of(page) == Some(*was)),
         };
-        meets.unwrap_or_else(|| Meets::Another(format!("“{title}” is {} now.", self.holds(page, today))))
+        meets.unwrap_or_else(|| another(self.holds(page, today)))
     }
 
-    pub fn made(self, title: &str, today: Date) -> String {
+    pub fn made(&self, title: &str, today: Date) -> String {
         let day = |due| dated(due, Some(today.year()));
         match self {
-            Chosen::Due(FromTo { was: Some(_), to: Some(due) }) => format!("Moved to {}", day(due)),
-            Chosen::Due(FromTo { was: None, to: Some(due) }) => format!("Due on {}", day(due)),
+            Chosen::Due(FromTo { was: Some(_), to: Some(due) }) => format!("Moved to {}", day(*due)),
+            Chosen::Due(FromTo { was: None, to: Some(due) }) => format!("Due on {}", day(*due)),
             Chosen::Due(FromTo { to: None, .. }) => "It has no date any more".to_owned(),
             Chosen::Focus(FromTo { to: true, .. }) => format!("“{title}” is now in focus"),
             Chosen::Focus(FromTo { to: false, .. }) => format!("“{title}” is no longer in focus"),
             Chosen::Standing(FromTo { to, .. }) => format!("“{title}” is now {}", to.name().to_lowercase()),
+            Chosen::FirstStep(_) => "The next step is set".to_owned(),
+            Chosen::StepDone { next: Some(_), .. } => "Step done, the next one is set".to_owned(),
+            Chosen::StepDone { next: None, .. } => "Step done".to_owned(),
+            Chosen::Finish(_) => format!("“{title}” is done"),
+            Chosen::Aside(_) => format!("“{title}” is set aside"),
+            Chosen::Reopen(_) => format!("“{title}” is open again"),
         }
     }
 
-    pub fn undone(self, title: &str, page: &Page, today: Date) -> String {
-        format!("Undone: “{title}” is {} again", self.holds(page, today))
+    pub fn undone(&self, title: &str, page: &Page, today: Date) -> String {
+        format!("Undone: “{title}” {} again", self.holds(page, today))
     }
 }
 
@@ -267,7 +425,7 @@ mod tests {
 
     fn changeable(fields: &str) -> Option<Changeable> {
         let path = RelPath::new("projects/a.md").expect("a path");
-        Changeable::of(&path, &page(fields), &RefIndex::of(&[]), today())
+        Changeable::of(&path, &page(fields), &RefIndex::of(&[]), today(), true)
     }
 
     fn chosen(wanted: &str) -> Option<Chosen> {
@@ -275,8 +433,8 @@ mod tests {
     }
 
     #[test]
-    fn only_open_work_that_keeps_its_name_is_changed_and_a_goal_has_no_focus() {
-        let told = |fields: &str| changeable(fields).map(|held| (held.standing, held.due, held.focus));
+    fn only_open_work_that_keeps_its_name_is_changed_whole_and_a_goal_has_no_focus() {
+        let told = |fields: &str| changeable(fields)?.open.map(|held| (held.standing, held.due, held.focus));
         let due = Some("2026-12-20".to_owned());
         for (fields, held) in [
             ("kind: project\nstatus: idea\ndue: 2026-12-20", Some((Standing::Waiting, due, Some(false)))),
@@ -291,6 +449,37 @@ mod tests {
             ("kind: resource\nstatus: active\ntags: [person]", None),
         ] {
             assert_eq!(told(fields), held, "{fields}");
+        }
+    }
+
+    #[test]
+    fn open_work_is_closed_or_moved_from_its_status_and_closed_work_only_opened() {
+        let offered = |fields: &str| -> Vec<(String, bool)> {
+            let statuses = changeable(fields).expect("work").statuses.into_iter();
+            statuses.map(|offered| (offered.name, offered.held)).collect()
+        };
+        let open = |held: &str| ["Active", "Blocked", "Not started"].map(|name| (name.to_owned(), name == held));
+        let closed = ["Done", "Set aside"].map(|name| (name.to_owned(), false));
+        assert_eq!(offered("kind: project\nstatus: idea"), [open("Not started").to_vec(), closed.to_vec()].concat());
+        for status in ["done", "archived"] {
+            assert_eq!(offered(&format!("kind: goal\nstatus: {status}")), open(""), "{status}");
+        }
+        for (status, quiet) in [("active", true), ("blocked", false), ("planned", false)] {
+            let work = changeable(&format!("kind: project\nstatus: {status}")).expect("work");
+            assert_eq!(work.open.map(|open| open.quiet), Some(quiet), "{status}");
+        }
+    }
+
+    #[test]
+    fn a_step_is_one_line_and_none_before_and_after_is_no_change() {
+        let step = |was: &str, to: &str| chosen(&format!(r#"{{"step":{{"was":{was},"to":{to}}}}}"#));
+        let done = |next: Option<&str>| Chosen::StepDone { step: "a".to_owned(), next: next.map(str::to_owned) };
+        assert_eq!(step(r#""a""#, r#"" b ""#), Some(done(Some("b"))));
+        assert_eq!(step(r#""a""#, "null"), Some(done(None)));
+        assert_eq!(step(r#""a""#, r#""  ""#), Some(done(None)));
+        assert_eq!(step("null", r#""b""#), Some(Chosen::FirstStep("b".to_owned())));
+        for (was, to) in [("null", "null"), ("null", r#"" ""#), ("null", r#""a\nb""#), (r#""a""#, r#""b\u2028c""#)] {
+            assert_eq!(step(was, to), None, "{was} to {to}");
         }
     }
 
@@ -342,6 +531,11 @@ mod tests {
             r#"{"standing":{"was":"active","to":"done"}}"#,
             r#"{"focus":{"was":false,"to":"tracking"}}"#,
             r#"{"next":{"was":null,"to":"a"}}"#,
+            r#"{"step":{"to":"a"}}"#,
+            r#"{"finish":{"was":"active"}}"#,
+            r#"{"finish":{"was":"done","step":null}}"#,
+            r#"{"aside":{"was":"done"}}"#,
+            r#"{"reopen":{"was":"active","to":"active"}}"#,
             r#"{"due":{"was":null,"to":null},"focus":{"was":false,"to":true}}"#,
         ] {
             assert_eq!(chosen(none), None, "{none}");
@@ -358,11 +552,22 @@ mod tests {
         let start = r#"{"standing":{"was":"waiting","to":"active"}}"#;
         assert_eq!(meets(start, "status: idea"), Meets::Free);
         assert_eq!(meets(start, "status: active"), Meets::Another("“A” is active now.".to_owned()));
-        assert_eq!(meets(start, "status: done"), Meets::Another("“A” is Done now.".to_owned()));
+        assert_eq!(meets(start, "status: done"), Meets::Another("“A” is done now.".to_owned()));
         assert_eq!(meets(r#"{"standing":{"was":"waiting","to":"waiting"}}"#, "status: idea"), Meets::Already);
         let moved = r#"{"due":{"was":"2026-12-10","to":"2026-12-20"}}"#;
         assert_eq!(meets(moved, "due: 2026-12-11"), Meets::Another("“A” is due on 11 December now.".to_owned()));
         assert_eq!(meets(moved, "status: idea"), Meets::Another("“A” is without a date now.".to_owned()));
+        let finish = r#"{"finish":{"was":"active","step":"a"}}"#;
+        assert_eq!(meets(finish, "status: active\nnext: a"), Meets::Free);
+        let another = Meets::Another("“A” has “b” as its next step now.".to_owned());
+        assert_eq!(meets(finish, "status: active\nnext: b"), another);
+        assert_eq!(meets(finish, "status: done\nnext: b"), Meets::Another("“A” is done now.".to_owned()));
+        assert_eq!(meets(r#"{"finish":{"was":"active","step":null}}"#, "status: active\nnext: b"), Meets::Free);
+        assert_eq!(meets(r#"{"step":{"was":null,"to":"a"}}"#, "next: b"), another);
+        let none = Meets::Another("“A” has no next step now.".to_owned());
+        assert_eq!(meets(r#"{"step":{"was":"a","to":"a"}}"#, "status: active"), none);
+        assert_eq!(meets(r#"{"step":{"was":"a","to":"a"}}"#, "next: a"), Meets::Free, "a step may be done twice");
+        assert_eq!(meets(r#"{"reopen":{"was":"aside","to":"active"}}"#, "status: archived"), Meets::Free);
         let focus = r#"{"focus":{"was":false,"to":true}}"#;
         assert_eq!(meets(focus, "attention: focus"), Meets::Another("“A” is in focus now.".to_owned()));
         assert_eq!(meets(focus, "attention: tracking"), Meets::Free);
@@ -394,6 +599,13 @@ mod tests {
                 "attention: focus",
                 "“A” is no longer in focus",
                 "Undone: “A” is in focus again",
+            ),
+            (r#"{"step":{"was":"a","to":null}}"#, "next: a", "Step done", "Undone: “A” has “a” as its next step again"),
+            (
+                r#"{"reopen":{"was":"aside","to":"active"}}"#,
+                "status: archived",
+                "“A” is open again",
+                "Undone: “A” is set aside again",
             ),
         ] {
             let chosen = chosen(wanted).expect("a change");

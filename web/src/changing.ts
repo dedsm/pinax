@@ -1,5 +1,5 @@
 import { after } from './clock'
-import type { Answers, Changeable, Wanted } from './generated'
+import type { Answers, Changeable, OpenWork, Wanted } from './generated'
 import { theChange, theUndo } from './network'
 import { isWriting, visitsSeen, written } from './opening'
 
@@ -20,8 +20,13 @@ export interface Line {
   shuts: number
 }
 
+export type Open = Changeable & { open: OpenWork }
+
+export const isOpen = (change: Changeable | null): change is Open => change !== null && change.open !== null
+
 interface Asked {
-  change: Changeable
+  of: 'date' | 'step'
+  change: Open
   shuts: number
 }
 
@@ -41,14 +46,21 @@ function see(next: Partial<Seen>) {
   changed()
 }
 
-export const placeOf = (path: string, control: string) => `${control} ${path}`
+const PLACE_ENDS = ' '
+
+export const placeOf = (path: string, control: string) => `${control}${PLACE_ENDS}${path}`
+
+const pageOf = (place = '') => place.slice(place.indexOf(PLACE_ENDS))
 
 export function returnToPlace() {
   if (!isLeft) return
   isLeft = false
-  if (document.activeElement !== document.body) return
-  const places = [...document.querySelectorAll<HTMLElement>('[data-changes]')]
-  places.find((at) => at.dataset.changes === from && at.checkVisibility())?.focus({ preventScroll: true })
+  if (document.activeElement !== document.body || from === null) return
+  const page = pageOf(from)
+  const places = [...document.querySelectorAll<HTMLElement>('[data-changes]')].filter((at) => at.checkVisibility())
+  const near = places.find((at) => pageOf(at.dataset.changes) === page)
+  const back = places.find((at) => at.dataset.changes === from) ?? near
+  back?.focus({ preventScroll: true })
 }
 
 export function isStill(line: Line, { opened, shuts }: Pick<Line, 'opened' | 'shuts'>) {
@@ -92,18 +104,24 @@ export function dismiss() {
   see({ line: null })
 }
 
-export function askForADate(place: string, asked: Changeable) {
+export function askFor(of: Asked['of'], place: string, asked: Open) {
   from = place
-  see({ asked: { change: asked, shuts: visitsSeen().shuts } })
+  see({ asked: { of, change: asked, shuts: visitsSeen().shuts } })
 }
 
-export function moveTo(due: string | null) {
+function answer(wanted: (open: OpenWork) => Wanted) {
   const { asked } = seen
-  leaveTheDate()
-  if (asked && from !== null) change(from, asked.change.path, { due: { was: asked.change.due, to: due } })
+  leave()
+  if (asked && from !== null) change(from, asked.change.path, wanted(asked.change.open))
 }
 
-export function leaveTheDate() {
+export const moveTo = (due: string | null) => answer((open) => ({ due: { was: open.due, to: due } }))
+
+export const stepTo = (next: string | null) => answer(({ step }) => ({ step: { was: step, to: next } }))
+
+export const finish = () => answer(({ standing, step }) => ({ finish: { was: standing, step } }))
+
+export function leave() {
   isLeft = true
   see({ asked: null })
 }

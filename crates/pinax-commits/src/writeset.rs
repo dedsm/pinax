@@ -112,7 +112,7 @@ impl WriteSet {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedBlob {
-    path: RelPath,
+    pub(crate) path: RelPath,
     pub(crate) id: String,
 }
 

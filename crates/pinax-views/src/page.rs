@@ -251,7 +251,7 @@ impl Dates {
                 let of = if on < self.today { FactOf::Late } else { FactOf::Due };
                 fact(of, &due(on, self.today))
             }));
-            facts.extend(is_in_focus(page).then(|| fact(FactOf::Focus, "In focus")));
+            facts.extend((is_in_focus(page) && !is_finished(page)).then(|| fact(FactOf::Focus, "In focus")));
         }
         if is_talked_with(page) {
             let aside = status_of(page).filter(|(of, _)| *of != FactOf::Active);

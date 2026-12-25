@@ -112,7 +112,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<She
         between: between(node, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some()),
         met,
         log: told,
-        change: Changeable::of(path, page, &index, today),
+        change: Changeable::of(path, page, &index, today, quiet.contains_key(path)),
         next: next_step(page),
         summary: summary(page),
         checked: dates.verified(page),

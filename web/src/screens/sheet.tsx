@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { isOpen } from '../changing'
 import type {
   Changeable,
   FactOf,
@@ -35,7 +36,7 @@ import {
   TelescopeIcon,
   Text,
 } from '../ui'
-import { DateFact, FocusFact, StatusFact } from './change'
+import { DateFact, FocusFact, StatusFact, StepButton } from './change'
 import { More, Within, isMarkedItself, useCut } from './cut'
 import { History } from './known'
 import { Lead } from './lead'
@@ -209,22 +210,24 @@ const Pane = ({ details, people, mentions, performance, review }: PaneProps) => 
   </div>
 )
 
-const STATUS: FactOf[] = ['active', 'blocked', 'waiting']
+const STATUS: FactOf[] = ['active', 'blocked', 'waiting', 'done', 'aside']
 const DATE: FactOf[] = ['due', 'late']
 const FOCUS: FactOf[] = ['focus']
 
-const changedBy = (change: Changeable | null) =>
-  change ? [...STATUS, ...DATE, ...(change.focus === null ? [] : FOCUS)] : []
+function changedBy(change: Changeable | null) {
+  if (!isOpen(change)) return change ? STATUS : []
+  return [...STATUS, ...DATE, ...(change.open.focus === null ? [] : FOCUS)]
+}
 
-interface ControlProps {
-  change: Changeable
+interface ControlProps<Of extends Changeable> {
+  change: Of
   held: FactShown[]
-  as: typeof StatusFact
+  as: (props: { change: Of; icon: ReactNode; tone?: string; children: ReactNode }) => ReactNode
   none: string
   noneOf: FactOf
 }
 
-function Control({ change, held, as: Changes, none, noneOf }: ControlProps) {
+function Control<Of extends Changeable>({ change, held, as: Changes, none, noneOf }: ControlProps<Of>) {
   const fact = held.find(({ mark }) => mark?.how !== 'gone')
   const gone = held.find(({ mark }) => mark?.how === 'gone')
   const { icon, tone } = FACTS[fact?.of ?? noneOf]
@@ -245,8 +248,8 @@ function Controls({ change, facts }: { change: Changeable; facts: FactShown[] })
   return (
     <>
       <Control change={change} held={held(STATUS)} as={StatusFact} none="" noneOf="waiting" />
-      <Control change={change} held={held(DATE)} as={DateFact} none="Give it a date" noneOf="due" />
-      {change.focus !== null && (
+      {isOpen(change) && <Control change={change} held={held(DATE)} as={DateFact} none="Give it a date" noneOf="due" />}
+      {isOpen(change) && change.open.focus !== null && (
         <Control change={change} held={held(FOCUS)} as={FocusFact} none="Put in focus" noneOf="focus" />
       )}
     </>
@@ -310,7 +313,7 @@ export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
 }
 
 export function SheetPage(props: SheetPageProps) {
-  const { body, history, next, review, saved, summary, talking, to_come, work } = props.sheet
+  const { body, change, history, next, review, saved, summary, talking, to_come, work } = props.sheet
   const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
   const base = useId()
   const { opening, before, after, stops, stands } = useMemo(() => {
@@ -336,7 +339,11 @@ export function SheetPage(props: SheetPageProps) {
           <PageLayout.Content as="div" padding="none">
             <div className={`${styles.Sheet} ${pane ? '' : styles.Alone}`}>
               {next && (
-                <Lead label={next.is_set ? 'Next step' : null}>
+                <Lead
+                  label={next.is_set ? 'Next step' : null}
+                  isOneLine={!next.is_set && next.mark === null}
+                  action={isOpen(change) && <StepButton change={change} />}
+                >
                   <Marked mark={next.mark}>
                     <Text weight="semibold">
                       <Pieces of={next.said} />

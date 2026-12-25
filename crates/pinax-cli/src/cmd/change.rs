@@ -1,7 +1,8 @@
 use std::ffi::OsStr;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use pinax_commits::apart::{Kept, OnPage, Sides, commit_apart, right_then_again};
+use pinax_capture::log::{Message, entry};
+use pinax_commits::apart::{EntryGone, Kept, LogEdit, OnPage, Sides, commit_apart, right_then_again};
 use pinax_commits::commit::Store as Commits;
 use pinax_commits::post_commit::PushOwed;
 use pinax_exec::run::Command;
@@ -9,11 +10,11 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_meetings::meet::title;
-use pinax_pages::change::{Changed, PutBack, Replaced, change as change_page, put_back};
+use pinax_pages::change::{Changed, Over, PutBack, Replaced, change as change_page, put_back};
 use pinax_pages::discover;
 use pinax_pages::new::Store;
 use pinax_pages::page::Page;
-use pinax_pages::resolve::{RefIndex, store_pages};
+use pinax_pages::resolve::{RefIndex, link_ref, shared_stems, store_pages};
 use pinax_pages::set::{EditError, read};
 use pinax_views::change::{Chosen, Meets, can_change, no_work};
 use pinax_web::change::{Outcome, Undo, Undone};
@@ -43,16 +44,16 @@ impl From<Refusal> for Halt {
     }
 }
 
-struct Over<'a> {
-    files: &'a dyn StoreFiles,
-    path: &'a RelPath,
-    text: &'a str,
+impl From<EntryGone> for Halt {
+    fn from(_: EntryGone) -> Halt {
+        Halt::ChangedSince
+    }
 }
 
-impl StoreFiles for Over<'_> {
-    fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
-        if path == self.path { Ok(self.text.as_bytes().to_vec()) } else { self.files.read_raw(path) }
-    }
+struct Made {
+    chosen: Chosen,
+    replaced: Sides<Replaced>,
+    entry: Option<String>,
 }
 
 type Edited<T> = Result<T, EditError>;
@@ -88,6 +89,7 @@ impl Write<'_, '_> {
 
     fn write(
         &self,
+        logged: Option<LogEdit<'_>>,
         edit: impl FnOnce(Sides<&str>) -> Result<Sides<Option<String>>, Halt>,
     ) -> Result<Option<String>, Halt> {
         let cx = self.cx;
@@ -98,7 +100,7 @@ impl Write<'_, '_> {
         let store =
             Commits { index: cx.git, files: cx.files, writer: cx.writer, generated: &generated, encrypted: &encrypted };
         let page = OnPage { path: self.path, title: self.title };
-        let kept = commit_apart(page, edit, &store, cx.git).map_err(|halt| match halt {
+        let kept = commit_apart(page, logged, edit, &store, cx.git).map_err(|halt| match halt {
             Halt::Refused(refusal) if refusal.code() == RefusalCode::NotFound => gone(self.path),
             halt => halt,
         });
@@ -161,7 +163,7 @@ pub fn change<'c>(cx: &'c Context<'_>, named: &str, chosen: Chosen) -> Option<Ou
             return None;
         }
         Some(match changed(now, &path, &listed, page, chosen) {
-            Ok((said, sides)) => Outcome::Made { said, undo: undo(cx, path, chosen, sides) },
+            Ok((said, made)) => Outcome::Made { said, undo: undo(cx, path, made) },
             Err(Halt::Already) => Outcome::Already,
             Err(Halt::Says(said)) => Outcome::Stopped(said),
             Err(Halt::Refused(refusal)) => Outcome::Stopped(refusal.message().to_owned()),
@@ -176,7 +178,7 @@ fn changed(
     listed: &[RelPath],
     page: &Page,
     chosen: Chosen,
-) -> Result<(String, Sides<Vec<Replaced>>), Halt> {
+) -> Result<(String, Made), Halt> {
     let today = cx.clock.today();
     let meets = |page: &Page| match chosen.meets(title(path, page), page, today) {
         Meets::Free => Ok(()),
@@ -185,26 +187,28 @@ fn changed(
     };
     meets(page)?;
     let write = Write { cx, path, title: title(path, page), listed };
-    let mut replaced = Sides { committed: Vec::new(), file: Vec::new() };
-    let kept = write.write(|texts| {
+    let logged = chosen.logged(link_ref(path.as_str(), &shared_stems(listed)));
+    let entry = logged.map(|says| Message::new(&says).map(|says| entry(today, &says))).transpose()?;
+    let mut replaced = Sides { committed: Replaced::default(), file: Replaced::default() };
+    let kept = write.write(entry.as_deref().map(LogEdit::Adds), |texts| {
         meets(&page_of(path, &Over { files: cx.files, path, text: texts.file })?)?;
-        let made = write.sides(&texts, |store, _| change_page(chosen.change(), path, store, &Links(listed), today))?;
+        let made = write.sides(&texts, |store, _| change_page(&chosen.change(), path, store, &Links(listed), today))?;
         let apart = |made: Option<Changed>| made.map(|made| (Some(made.text), made.replaced)).unwrap_or_default();
         let ((committed, of_the_commit), (file, of_the_file)) = (apart(made.committed), apart(made.file));
         replaced = Sides { committed: of_the_commit, file: of_the_file };
         Ok(Sides { committed, file })
     })?;
-    Ok((and_what_is_left(chosen.made(title(path, page), today), kept), replaced))
+    Ok((and_what_is_left(chosen.made(title(path, page), today), kept), Made { chosen, replaced, entry }))
 }
 
-fn undo<'c>(cx: &'c Context<'_>, path: RelPath, chosen: Chosen, replaced: Sides<Vec<Replaced>>) -> Undo<'c> {
+fn undo<'c>(cx: &'c Context<'_>, path: RelPath, made: Made) -> Undo<'c> {
     Box::new(move || {
         let shut = |shut: Screen| Undone::Stopped(shut.in_a_line());
         read_unless_unlocking(cx, shut, |now| {
             if let Some(screen) = shut_store(now) {
                 return shut(screen);
             }
-            match undone(now, &path, chosen, &replaced) {
+            match undone(now, &path, &made) {
                 Ok(said) => Undone::Made(said),
                 Err(Halt::Refused(refusal)) => Undone::Stopped(refusal.message().to_owned()),
                 Err(Halt::Says(said)) => Undone::Stopped(said),
@@ -216,7 +220,8 @@ fn undo<'c>(cx: &'c Context<'_>, path: RelPath, chosen: Chosen, replaced: Sides<
     })
 }
 
-fn undone(cx: &Context<'_>, path: &RelPath, chosen: Chosen, replaced: &Sides<Vec<Replaced>>) -> Result<String, Halt> {
+fn undone(cx: &Context<'_>, path: &RelPath, made: &Made) -> Result<String, Halt> {
+    let Made { chosen, replaced, entry } = made;
     let listed = cx.universe.files();
     let pages = store_pages(&listed, cx.files);
     let page = page_of(path, cx.files)?;
@@ -225,10 +230,10 @@ fn undone(cx: &Context<'_>, path: &RelPath, chosen: Chosen, replaced: &Sides<Vec
     }
     let write = Write { cx, path, title: title(path, &page), listed: &listed };
     let mut said = String::new();
-    let kept = write.write(|texts| {
+    let kept = write.write(entry.as_deref().map(LogEdit::TakesBack), |texts| {
         let back = write.sides(&texts, |store, is_committed| {
             let replaced = if is_committed { &replaced.committed } else { &replaced.file };
-            if replaced.is_empty() { Ok(None) } else { put_back(replaced, path, store).map(Some) }
+            if replaced.is_nothing() { Ok(None) } else { put_back(replaced, path, store).map(Some) }
         })?;
         let text = |back: Option<PutBack>| match back {
             None => Ok(None),

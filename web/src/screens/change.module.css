@@ -41,3 +41,13 @@
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
+
+.Struck {
+  margin: 0 0 var(--base-size-16);
+  color: var(--fgColor-muted);
+  overflow-wrap: anywhere;
+}
+
+.Struck::first-letter {
+  text-transform: uppercase;
+}

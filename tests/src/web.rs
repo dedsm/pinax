@@ -172,7 +172,8 @@ impl Client {
     fn ask(&mut self, op: &str, mut given: Value) -> Value {
         given["op"] = op.into();
         let asks = self.asks.as_mut().expect("its stdin");
-        writeln!(asks, "{given}").set_up("asking the browser's driver");
+        let one_line = given.to_string().replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
+        writeln!(asks, "{one_line}").set_up("asking the browser's driver");
         let said = self.lines.recv_timeout(LINE_WAIT).set_up(&format!("the browser's driver answers {op}"));
         let said: Value = serde_json::from_str(&said).set_up("the driver's JSON");
         if let Some(error) = said.get("error") {

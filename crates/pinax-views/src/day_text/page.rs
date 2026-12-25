@@ -473,7 +473,7 @@ impl<'a> Teller<'a, '_> {
     fn change(&self, index: &RefIndex<'_>, held: &Held<'_>) -> Option<Changeable> {
         let path = held.item.path.as_deref().filter(|_| held.kind() == ItemType::Page)?;
         let (path, page) = self.node(path)?;
-        Changeable::of(path, page, index, self.today)
+        Changeable::of(path, page, index, self.today, held.has(Flag::OverThreshold))
     }
 
     fn at(&self, held: &Held<'_>, reason: Option<Reason>, soon: bool) -> Option<AtRight> {

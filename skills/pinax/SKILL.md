@@ -92,9 +92,11 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      covers it.
    - **What now** → `pinax day` (`.agents/rules/daily.md`): the pick list and why each item is
      on it. **`pinax web`** shows the same day, and any page, in the user's browser: they run it,
-     since it serves until interrupted and its address works once. They change dates, statuses
-     and focus there, each change a commit made while you work: it leaves your uncommitted edits
-     and what you staged alone, and refuses a page you have staged. A git command of yours that
+     since it serves until interrupted and its address works once. They change dates, statuses,
+     focus and next steps there, and finish work, each change a commit made while you work; a
+     step done, work finished or set aside has its line in log.md there. It leaves your uncommitted
+     edits and what you staged alone, and refuses to change a page you have staged, or to write
+     such a line, or take it back, while you have log.md staged. A git command of yours that
      finds `.git/index.lock` meanwhile is run again. A session
      started there is told its page: "this page" is that one. The limits and thresholds are the store's
      **configured limits** (`pinax config`, `.agents/rules/config.md`): never quote a number from
