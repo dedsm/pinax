@@ -112,7 +112,7 @@ tasks, those kept before are out of sight until they are brought over. A small t
   shapes and would pay a build of their own for three flags and a print. Most of the other contexts only read tasks from where they are now, which their tests of today hold.
 - **Risk**: high: it adds a checkout that holds plain text to what a lock must take away, commits and sends through the gate and the hooks, and brings in tasks that are kept nowhere else.
 - **Status**: open
-- **Depends on**: ST130, ST146
+- **Depends on**: ST130, ST146, ST159
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/review.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/capture.rs tests/tests/encrypt.rs tests/tests/unlock.rs tests/tests/clone.rs tests/tests/dstask.rs tests/tests/neutral.rs tests/tests/notify.rs tests/tests/hook_post_commit.rs tests/tests/push_rules.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/web_change.rs tests/tests/web_live.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Kernel; Gate; Encryption; Commits; Attention (day, health, review); Capture; Promises; Store lifecycle (manual and versions); Meetings and reviews; Views; Web; File system adapter; git adapter; git-crypt adapter; dstask adapter; process toolkit; Command line (composition root); Build and verification

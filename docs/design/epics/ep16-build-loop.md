@@ -2886,24 +2886,6 @@ Expectations: no run in CI red for a font, a setting of the machine or, in a tes
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs .claude/skills/pinax/test && scripts/dev test --late 1500 tests && scripts/dev check --nix`
 - **Contexts**: Build and verification
 
-### ST157: What the server decides is asked of the server
-
-A browser test pays for a window and for loading the page before it checks anything, and the browser tests are some 80 to 86% of the suite's time. Read one by one on 2026-12-25, 100 of 367 prove only what the server or the store decides: words, order, counts, what a change writes or refuses. Six of them written both ways took 10.3 CPU seconds asking the
-server where they took 23.7 in the browser. By file: `web_changed` 22, `web_day` 19, `web_change` 14, `web_reviews` 9, `web_page` 8, `web_person` 8, `web_inbox` 6, `web` 5, `web_find` 4, `web_session` 3, `web_lists` 2. The 118 that mix a small check of the page with the server's are not this story's.
-
-- **AC157a** `check`: every browser test that proves only what the server or the store decides asks the server instead, starting no browser. The pull request gives, by file, how many moved against the counts above, and names each one looked at and left with what of the page it proves.
-- **AC157b** `check`: the pull request lists each test moved, what it no longer proves, and the browser test that proves that, or why nothing need. What each button, menu and field sends is among it: none is left with no browser test that uses it.
-- **AC157c** `check`: in each file, one moved test is shown to fail when what it proves is broken in the program.
-- **AC157d** `check`: the pull request gives the CPU of the workspace's tests, the browsers' included, before and after, on one machine, in turns. Expected: about 12% less.
-
-- **Size**: M: one change made many times, in the web app's tests; a reviewer reads pairs, and a part of it would leave two ways to do one thing.
-- **Risk**: medium: no line of the program changes, but a fact no test proves any longer would be missed by every later check.
-- **Status**: open
-- **Depends on**: ST154
-- **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_day.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_reviews.rs tests/tests/web_lists.rs tests/tests/web_find.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_inbox.rs tests/tests/web_session.rs` passes, then `scripts/dev check`
-- **Contexts**: Build and verification
-
 ### ST158: A build has a worktree of its own, gone when it landed
 
 Two lanes were made once and never emptied: on 2026-12-25 they held 94 and 105 GB, nearly all of it what the compiler left. Builds are to run as many at once as are wanted, later beside a validator with a copy of its own, so each gets a worktree that goes when it landed, not lanes emptied one by one. `main` is kept compiled, and each new worktree starts as a copy of it: tried on 2026-12-25, the first compile took 27 s in the copy where it takes 3 minutes from nothing, and the copy a few seconds and no room on the disk.
@@ -2946,8 +2928,8 @@ Expectations: from the code ready to its landing, about 35 minutes where these t
 - **Size**: M: one order of steps in place of another; half of it would leave a build that waits twice. The measure of CI's time comes with it, since CI's run becomes the only whole run there is to measure.
 - **Risk**: high: it changes what proves a change before it merges, and merges with no one asking.
 - **Status**: open
-- **Depends on**: ST160
-- **Open decisions**: none
+- **Depends on**: ST160, ST161
+- **Open decisions**: what follows is settled on 2026-12-25 in its order and not yet written as criteria. First, once ST162 and ST161 landed, the suite is measured again: CPU by file, git's and the browser's shares, CI's longest job. Then two trials against those figures, on throwaway copies: the Inbox's browser tests as a few long walks (kept if they catch ten planted faults, take at most 60% of the CPU and pass ten times; dropped if one is missed or they take over 75%; then the 100 browser tests that prove only what the server decides, counted on 2026-12-25, are looked at again), and CI compiling once for all its shares, with a cache (dropped if it saves under a minute). Then this story is rewritten: coding starts while the tests are reviewed; the spec reviewer asks of each story whether a tool in use does it and whether the use needs it; the general reviewer asks what is there only for a case nobody has; the report lists our own code that does a tool's job, and why; new browser tests as walks only if the trial paid. From there three builds may run at once.
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
@@ -2969,4 +2951,24 @@ builds. And the run with late answers, up to 162 s a share of CI, found one test
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/browser.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST167: Any session drives as this one does
+
+A driver is a session, and what it learned went with it: on 2026-12-25 the look at the builds every 20 minutes, the one command that sends a change of the specs, the way a build is paused and taken up again, and the ways of working settled with the person were in one session's scratch files and memory. A new session with the drive skill now works the same, on either machine.
+
+- **AC167a** `test`: `drive/pulse` prints, for each build with a session: its story, the session's state, how long it has run, its last steps and how long ago the last one was, what it changed, how full its context is; then each build paused or whose worktree stayed, each open pull request with its checks, and `main`'s last CI run. With nothing building it says so in a line of its own.
+- **AC167b** `doc`: the skill has the driver look every 20 minutes while something builds, on a schedule of its session that it starts with the first build and ends when nothing builds: one run of `drive/pulse`, one or two sentences to the person, and a closer look only at a build with nothing new for 40 minutes, a red CI run or a session idle with no report.
+- **AC167c** `test`: `drive/spec-land` takes a committed change of the specs the whole way: it starts the review too when one is due, where today it is run by hand before. It stops at what needs the driver (a finding, a rebase with a conflict), says which and how to go on, and a commit made while it runs is gated and read before anything lands. ST159 changes the steps behind it, not what the driver runs.
+- **AC167d** `test`: `drive/pause <story>` asks the build's session to let a review that runs end, commit its finished tests, write what it knows and what it was about to do in the story's records, and stop; once it did, it closes the session and keeps the worktree. `drive/start` of a paused story starts a session in its worktree that reads those notes, brings the branch to `origin/main` and goes on from where the loop says.
+- **AC167e** `test`: when a build ended, `drive/watch` prints also its report's line, what is due (a retro, a trial's end) and `main`'s CI run.
+- **AC167f** `doc`: the skill says what is new in how the driver works with the person: a design is settled with them before it goes to review; what is given up, and whether a figure is measured or an estimate, is said before they choose; the larger waste goes first; an order they settled goes into the stories the same day, as dependencies and open decisions. What AGENTS.md and the README say already is not said again.
+- **AC167g** `doc`: the skill says that a way of working that changes is written into the skill, the drive scripts or the specs in the same session, and that nothing a next session needs is left in a scratch file or in what a session remembers: a fault of the loop goes into a story with the next change of the specs, as the skill has it. The loop's README follows.
+
+- **Size**: S: two short scripts, two that do a little more, and the skill's text.
+- **Risk**: medium: it closes sessions, and one closed too early loses what a build knew.
+- **Status**: open
+- **Depends on**: ST158
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
