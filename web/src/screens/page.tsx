@@ -6,6 +6,7 @@ import { Heading, PageLayout, Stack, Text } from '../ui'
 import { Marked } from './mark'
 import styles from './page.module.css'
 import { Pieces } from './pieces'
+import { NotStarted, PageSessions, SessionsOff, useWhyOff } from './sessions'
 import { SheetPage } from './sheet'
 import { To } from './to'
 
@@ -61,7 +62,7 @@ const LinkedFrom = ({ from, fields, lines, mark }: Linked) => (
   </Marked>
 )
 
-const BesidePage = ({ linked, above, log }: Beside) => (
+const BesidePage = ({ linked, above, log, off }: Beside & { off: string | null }) => (
   <Stack gap="normal">
     <Listed title="Above" of={above}>
       {(page) => <AbovePage {...page} />}
@@ -78,58 +79,76 @@ const BesidePage = ({ linked, above, log }: Beside) => (
         </Marked>
       )}
     </Listed>
+    {off !== null && <SessionsOff why={off} />}
   </Stack>
 )
 
 const isBare = ({ linked, above, log }: Beside) => linked.length + above.length + log.length === 0
 
-function PlainPage({ title, retitled, plain }: Pick<PageShown, 'title' | 'retitled'> & { plain: Plain }) {
+interface PlainPageProps extends Pick<PageShown, 'title' | 'retitled'> {
+  address: string
+  plain: Plain
+}
+
+function PlainPage({ address, title, retitled, plain }: PlainPageProps) {
   const { fields, body, beside } = plain
   const narrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
+  const off = useWhyOff()
+  const pane = (!isBare(beside) || off !== null) && <BesidePage {...beside} off={off} />
   return (
-    <PageLayout containerWidth="xlarge" className={styles.Page}>
-      <PageLayout.Header>
-        <nav aria-label="Pinax">
-          <To path="">Day</To>
-        </nav>
-        <Marked mark={retitled}>
-          <Heading as="h1">{title}</Heading>
-        </Marked>
-      </PageLayout.Header>
-      <PageLayout.Content>
-        {fields.length > 0 && (
-          <dl className={styles.Fields}>
-            {fields.flatMap(({ name, value, mark }) => [
-              <dt key={name} className={styles.Muted}>
-                {name}
-              </dt>,
-              <dd key={`${name}:`} className={styles.Value}>
-                <Marked mark={mark}>
-                  <Pieces of={value} />
-                </Marked>
-              </dd>,
-            ])}
-          </dl>
+    <main className={styles.Page}>
+      <PageLayout containerWidth="xlarge">
+        <PageLayout.Header>
+          <nav aria-label="Pinax">
+            <To path="">Day</To>
+          </nav>
+          <div className={styles.Named}>
+            <div className={styles.Title}>
+              <Marked mark={retitled}>
+                <Heading as="h1">{title}</Heading>
+              </Marked>
+            </div>
+            <div className={styles.Session}>
+              <PageSessions address={address} />
+            </div>
+          </div>
+          <NotStarted address={address} />
+        </PageLayout.Header>
+        <PageLayout.Content as="div">
+          {fields.length > 0 && (
+            <dl className={styles.Fields}>
+              {fields.flatMap(({ name, value, mark }) => [
+                <dt key={name} className={styles.Muted}>
+                  {name}
+                </dt>,
+                <dd key={`${name}:`} className={styles.Value}>
+                  <Marked mark={mark}>
+                    <Pieces of={value} />
+                  </Marked>
+                </dd>,
+              ])}
+            </dl>
+          )}
+          <Pieces of={body} />
+          {narrowed && pane && (
+            <section aria-label="Beside the page" className={styles.Under}>
+              {pane}
+            </section>
+          )}
+        </PageLayout.Content>
+        {!narrowed && pane && (
+          <PageLayout.Pane aria-label="Beside the page" divider="line">
+            {pane}
+          </PageLayout.Pane>
         )}
-        <Pieces of={body} />
-        {!isBare(beside) && narrowed && (
-          <section aria-label="Beside the page" className={styles.Under}>
-            <BesidePage {...beside} />
-          </section>
-        )}
-      </PageLayout.Content>
-      {!isBare(beside) && !narrowed && (
-        <PageLayout.Pane aria-label="Beside the page" divider="line">
-          <BesidePage {...beside} />
-        </PageLayout.Pane>
-      )}
-    </PageLayout>
+      </PageLayout>
+    </main>
   )
 }
 
-export const PageScreen = ({ title, retitled, laid }: PageShown) =>
+export const PageScreen = ({ address, title, retitled, laid }: PageShown & { address: string }) =>
   'sheet' in laid ? (
-    <SheetPage title={title} retitled={retitled} sheet={laid.sheet} />
+    <SheetPage address={address} title={title} retitled={retitled} sheet={laid.sheet} />
   ) : (
-    <PlainPage title={title} retitled={retitled} plain={laid.plain} />
+    <PlainPage address={address} title={title} retitled={retitled} plain={laid.plain} />
   )

@@ -30,6 +30,11 @@
   min-width: 0;
 }
 
+.Session {
+  flex: none;
+  margin: var(--base-size-8) 0 0 auto;
+}
+
 .Long {
   font-size: calc(var(--text-title-size-large) * 0.75);
   max-width: 80ch;
@@ -119,7 +124,10 @@
 
 .Jump {
   max-width: 80ch;
-  scroll-margin-top: var(--jump-room, calc(var(--base-size-112) + var(--base-size-8)));
+  scroll-margin-top: var(
+    --jump-room,
+    calc(var(--room-over, var(--base-size-48)) + var(--base-size-64) + var(--base-size-8))
+  );
 }
 
 .Counted {

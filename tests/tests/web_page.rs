@@ -46,6 +46,8 @@ fn body(client: &mut Client, selector: &str, tells: &str) -> Value {
     ))
 }
 
+const BODY_CODE: &str = ":not(section) > p code";
+
 fn said(client: &mut Client, selector: &str) -> Value {
     body(client, selector, "at.textContent.trim()")
 }
@@ -112,7 +114,7 @@ fn ac121a_a_page_s_body_is_rendered_at_its_store_path() {
             ("em", json!(["stress"])),
             ("strong", json!(["weight"])),
             ("del", json!(["a slip"])),
-            ("p code", json!(["a_name"])),
+            (BODY_CODE, json!(["a_name"])),
             ("ol > li", json!(["First", "SecondInside"])),
             ("ol li li", json!(["Inside"])),
             ("blockquote", json!(["Said before"])),
@@ -196,7 +198,7 @@ fn ac138h_a_wikilink_goes_to_its_page_or_its_file_by_its_words_or_its_title_and_
     assert!(text.contains(unresolved), "expected {unresolved:?} in:\n{text}");
     assert_eq!(said(&mut client, "td"), json!(["The hub", "x"]));
     assert_eq!(said(&mut client, "pre"), json!(["[[hub]]", "[[hub]] indented"]));
-    assert_eq!(said(&mut client, "p code"), json!(["é [[hub]]"]));
+    assert_eq!(said(&mut client, BODY_CODE), json!(["é [[hub]]"]));
 
     client.follow("raw/Böse Notiz 100%");
     client.shows("Its text");

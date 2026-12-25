@@ -635,7 +635,7 @@ fn ac143c_the_fact_changed_is_the_same_in_the_commit_and_in_the_file_whatever_ea
 }
 
 const PLACE: &str = "((words) => [...document.querySelectorAll('body *')]
-    .findLast((at) => at.textContent.includes(words) && at.checkVisibility()).getBoundingClientRect())";
+    .findLast((at) => at.textContent?.includes(words) && at.checkVisibility()).getBoundingClientRect())";
 
 const LAST: &str = "Math.max(...[...document.querySelectorAll('h2, p, dt, dd')]
     .filter((at) => !at.closest('[aria-live]') && at.checkVisibility()).map((at) => at.getBoundingClientRect().bottom))";
@@ -826,7 +826,7 @@ fn ac143e_ctrl_z_belongs_to_the_session_that_has_the_keys() {
     let store = s.store().display().to_string();
     s.write_local(&format!("[stores.\"{store}\".hooks]\nwarm = \"off\"\n[stores.\"{store}\".web]\nagent = \"marking-agent\"\n"));
     let (_web, mut client) = on_page(&s, ROUTE);
-    client.click("Start a session here");
+    client.choose("button", "Start a session");
     client.shows("marks asked");
     let before = commits(&s);
     client.choose("button", "Put in focus");
@@ -1255,6 +1255,12 @@ fn ac143h_a_change_needs_the_token_and_the_app_s_own_origin_and_names_a_change_a
 const FOCUSED: &str = "document.activeElement?.textContent?.trim()";
 
 #[track_caller]
+fn first_item_keeps_the_focus(client: &mut Client) {
+    client.until("document.activeElement.matches('[role=menu] [role^=menuitem]') && document.querySelector('[role=menu] [role^=menuitem][tabindex=\"-1\"]') !== null");
+    client.eval("new Promise((after_the_menu_s_own_timer) => setTimeout(after_the_menu_s_own_timer))");
+}
+
+#[track_caller]
 fn tab_to(client: &mut Client, js: &str) {
     for _ in 0..80 {
         if client.eval(js) == true {
@@ -1272,6 +1278,7 @@ fn ac143k_every_change_and_its_undo_are_made_by_keyboard_alone() {
     tab_to(&mut client, &format!("{FOCUSED} === 'Active'"));
     client.press("Enter");
     items(&mut client);
+    first_item_keeps_the_focus(&mut client);
     client.press("ArrowDown");
     client.until(&format!("{FOCUSED} === 'Blocked'"));
     client.press("Enter");
@@ -1298,6 +1305,7 @@ fn ac143k_every_change_and_its_undo_are_made_by_keyboard_alone() {
     client.press("Enter");
     items(&mut client);
     client.until(&format!("{FOCUSED} === '{SET_FIRST}'"));
+    first_item_keeps_the_focus(&mut client);
     client.press("ArrowDown");
     client.until(&format!("{FOCUSED} === '{MOVE}'"));
     client.press("Enter");

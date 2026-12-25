@@ -508,10 +508,10 @@ fn ac134g_beside_an_open_session_the_side_bar_is_tucked_away_at_any_width() {
     s.write("projects/x.md", &project("Route planner", &[]));
     let web = s.serve(&[]);
     let mut client = opened_at(&s, &web, (1900, 1000));
-    at(&mut client, &web, "projects/x.md", "Start a session here");
+    at(&mut client, &web, "projects/x.md", "Start a session");
     client.until(BESIDE_THE_PAGE);
-    client.click("Start a session here");
-    client.shows("In a terminal:");
+    client.choose("button", "Start a session");
+    client.shows("Same session in a terminal:");
     client.until(&format!("!({BESIDE_THE_PAGE})"));
     toggle(&mut client);
     client.until(OVER_THE_PAGE);
@@ -668,9 +668,9 @@ fn ac134g_an_open_session_stands_between_the_top_bar_and_the_windows_foot() {
     s.write("projects/x.md", &(project("Route planner", &[]) + &body));
     let web = s.serve(&[]);
     let mut client = opened_at(&s, &web, (1440, 700));
-    at(&mut client, &web, "projects/x.md", "Start a session here");
-    client.click("Start a session here");
-    client.shows("In a terminal:");
+    at(&mut client, &web, "projects/x.md", "Start a session");
+    client.choose("button", "Start a session");
+    client.shows("Same session in a terminal:");
     client.until(PANEL);
     client.eval("scrollTo(0, 400)");
     client.until(PANEL);

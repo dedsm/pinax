@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::change::{Answered, ChangeAsked, TaskAsked, UndoAsked};
 use crate::changes::Changes;
 use crate::page::PageScreen;
-use crate::session::{Listed, Started};
+use crate::session::{Listed, Started, Titles, TitlesAsked};
 use crate::sheet::Lines;
 
 /// A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
@@ -91,7 +91,8 @@ pub struct Sought {
     pub words: String,
 }
 
-/// Every answer the app reads, and what it sends to find a page, to follow a screen and to change a page.
+/// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page and to
+/// name the pages of sessions.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -109,6 +110,8 @@ pub struct Answers<'a> {
     pub token: Token<'a>,
     pub listed: Listed,
     pub started: Started,
+    pub pages: TitlesAsked,
+    pub titles: Titles,
 }
 
 impl Followed {

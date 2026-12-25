@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -6,7 +7,7 @@ use std::time::Duration;
 use pinax_exec::run::{Command, Heard};
 use pinax_exec::tool::Tool;
 use pinax_web::ports::{Drawn, Label, Line, Said, Sessions, Start};
-use pinax_web::session::{Session, Size, State};
+use pinax_web::session::{Held, Size, State};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -68,6 +69,10 @@ struct Terminal {
     title: String,
     state: String,
     status: Option<Status>,
+    #[serde(default)]
+    labels: BTreeMap<String, String>,
+    #[serde(default)]
+    created_ms: u64,
 }
 
 #[derive(Deserialize)]
@@ -144,6 +149,14 @@ fn answer(heard: &mut impl BufRead) -> Result<Reply, Fault> {
     }
 }
 
+fn in_code(name: &str) -> String {
+    format!("`{name}`")
+}
+
+fn sentence(text: &str) -> String {
+    text.get(..1).map(str::to_uppercase).unwrap_or_default() + text.get(1..).unwrap_or_default()
+}
+
 impl Hc {
     pub fn new(tool: Tool, path: Option<OsString>, cwd: PathBuf) -> Hc {
         Hc { tool, path, cwd }
@@ -154,20 +167,48 @@ impl Hc {
         located.map(|program| Command::new(program).args(["connect"])).ok_or(Fault::Missing)
     }
 
-    fn told(&self, fault: Fault) -> String {
-        match fault {
+    fn so(&self, fault: Fault) -> String {
+        let (so, remedy) = match fault {
             Fault::Missing => {
-                let (name, program) = (self.tool.name(), Path::new(self.tool.program()).display());
-                format!("{name} not found ({program}) — {}", self.tool.remedy())
+                let program = Path::new(self.tool.program());
+                let place = if program == Path::new(self.tool.name()) {
+                    "on this computer".to_owned()
+                } else {
+                    format!("at `{}`", program.display())
+                };
+                (format!("is not {place}"), Some(sentence(&self.tool.remedy_marking(in_code))))
             }
-            Fault::OtherGeneration => format!(
-                "hc speaks another protocol generation than {GENERATION} — set PINAX_HC to an hc of generation \
-                 {GENERATION}"
+            Fault::OtherGeneration => (
+                format!("speaks another protocol generation than {GENERATION}"),
+                Some(format!(
+                    "Set {} to an {} of generation {GENERATION}",
+                    in_code(self.tool.variable()),
+                    in_code(self.tool.name())
+                )),
             ),
-            Fault::Finished => "hc refused (the session has ended)".to_owned(),
-            Fault::NotStarted(message) | Fault::Refused(message) => format!("hc refused ({message})"),
-            Fault::Away(why) => format!("hc does not answer ({why}) — try `hc ls` in a terminal"),
+            Fault::Finished => ("refused (the session has ended)".to_owned(), None),
+            Fault::NotStarted(message) | Fault::Refused(message) => (format!("refused ({message})"), None),
+            Fault::Away(why) => (format!("does not answer ({why})"), Some("Try `hc ls` in a terminal".to_owned())),
+        };
+        let remedy = remedy.map(|remedy| format!(" {remedy}."));
+        format!("{so}.{}", remedy.unwrap_or_default())
+    }
+
+    fn off(&self, fault: Fault) -> String {
+        format!("They run in a program called `{}`, which {}", self.tool.name(), self.so(fault))
+    }
+
+    fn not_started(&self, program: &str, fault: Fault) -> String {
+        match fault {
+            Fault::NotStarted(_) => format!(
+                "`{program}` cannot be run. Put it on `PATH`, or name another program as `web.agent` in `local.toml`."
+            ),
+            fault => format!("`{}` {}", self.tool.name(), self.so(fault)),
         }
+    }
+
+    fn not_shown(&self, fault: Fault) -> String {
+        format!("This session cannot be shown: `{}` {}", self.tool.name(), self.so(fault))
     }
 
     fn ask<T: DeserializeOwned>(&self, method: &str, params: &Value) -> Result<T, Fault> {
@@ -180,20 +221,20 @@ impl Hc {
         answer(&mut heard)?.read()
     }
 
-    fn listed(&self, label: Label<'_>) -> Result<Vec<Session>, Fault> {
+    fn listed(&self, label: Label<'_>) -> Result<Vec<Held>, Fault> {
         let asked = json!({"all": true, "labels": labels(label)});
         let Terminals { terminals } = self.ask("terminal.list", &asked)?;
         Ok(self.sessions(terminals))
     }
 
     // D-042
-    fn sessions(&self, terminals: Vec<Terminal>) -> Vec<Session> {
+    fn sessions(&self, terminals: Vec<Terminal>) -> Vec<Held> {
         terminals.into_iter().filter(|held| !held.address.contains('/')).map(|held| self.session(held)).collect()
     }
 
-    fn session(&self, held: Terminal) -> Session {
+    fn session(&self, held: Terminal) -> Held {
         let program = held.argv.first().map(|program| program.rsplit('/').next().unwrap_or(program));
-        let name = if held.title.trim().is_empty() { program.unwrap_or_default() } else { held.title.trim() };
+        let (program, title) = (program.unwrap_or_default().to_owned(), held.title.trim().to_owned());
         let state = match held.status.as_ref().map(|status| status.state.as_str()) {
             _ if held.state == "finished" => State::Ended,
             None => State::Running,
@@ -203,7 +244,7 @@ impl Hc {
         let hc = self.tool.program().to_string_lossy();
         let hc = shlex::try_quote(&hc).map_or_else(|_| hc.to_string(), |quoted| quoted.into_owned());
         let attach = format!("{hc} attach {}", held.address);
-        Session { name: name.to_owned(), state, attach, address: held.address }
+        Held { program, title, state, attach, address: held.address, labels: held.labels, started: held.created_ms }
     }
 
     // D-042
@@ -315,9 +356,9 @@ impl Changes {
 
 // D-042
 impl Iterator for Changes {
-    type Item = Vec<Session>;
+    type Item = Vec<Held>;
 
-    fn next(&mut self) -> Option<Vec<Session>> {
+    fn next(&mut self) -> Option<Vec<Held>> {
         while std::mem::replace(&mut self.begun, true) {
             let mut changed = self.changed()?;
             while self.heard.buffer().contains(&b'\n') {
@@ -332,8 +373,8 @@ impl Iterator for Changes {
 }
 
 impl Sessions for Hc {
-    fn labelled(&self, label: Label<'_>) -> Result<Vec<Session>, String> {
-        self.listed(label).map_err(|fault| self.told(fault))
+    fn labelled(&self, label: Label<'_>) -> Result<Vec<Held>, String> {
+        self.listed(label).map_err(|fault| self.not_shown(fault))
     }
 
     fn start(&self, start: &Start) -> Result<String, String> {
@@ -346,16 +387,11 @@ impl Sessions for Hc {
             "argv": [program], "cwd": folder, "env": environment, "labels": labels, "no_parent": true,
             "size": {"cols": size.cols, "rows": size.rows},
         });
-        self.ask("terminal.run", &asked).map(|Ran { address }| address).map_err(|fault| match fault {
-            Fault::NotStarted(message) => format!(
-                "{program} cannot be started ({message}) — put it on PATH, or name another program as web.agent in \
-                 local.toml"
-            ),
-            fault => self.told(fault),
-        })
+        let ran = self.ask("terminal.run", &asked);
+        ran.map(|Ran { address }| address).map_err(|fault| self.not_started(program, fault))
     }
 
-    fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Session>, Said>, String> {
+    fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Held>, Said>, String> {
         let begin = || {
             let (mut says, heard) = self.found()?.converse().map_err(Fault::Away)?;
             let mut heard = BufReader::new(heard);
@@ -365,7 +401,7 @@ impl Sessions for Hc {
             answer(&mut heard)?.read::<Value>()?;
             Ok((says, heard))
         };
-        let (says, heard) = begin().map_err(|fault| self.told(fault))?;
+        let (says, heard) = begin().map_err(|fault| self.off(fault))?;
         let label = (label.0.to_owned(), label.1.to_owned());
         let changes = Changes { heard, hc: self.clone(), label, begun: false };
         let takes = move |_| {
@@ -375,7 +411,7 @@ impl Sessions for Hc {
     }
 
     fn open(&self, address: &str, size: Size) -> Result<Line<Drawn, Said>, String> {
-        self.attached(address, size).map_err(|fault| self.told(fault))
+        self.attached(address, size).map_err(|fault| self.not_shown(fault))
     }
 }
 
@@ -389,16 +425,16 @@ mod tests {
     }
 
     fn shown(record: Value) -> (String, State) {
-        let Session { name, state, .. } = hc("hc").session(serde_json::from_value(record).expect("a record"));
-        (name, state)
+        let Held { program, title, state, .. } = hc("hc").session(serde_json::from_value(record).expect("a record"));
+        (format!("{program}: {title}"), state)
     }
 
     #[test]
-    fn a_session_is_called_by_its_title_or_its_program_and_does_what_it_last_said() {
+    fn a_session_has_its_program_and_the_title_it_set_and_does_what_it_last_said() {
         let record = |title: &str, state: &str, status: Value| json!({"address": "t1", "argv": ["/bin/claude", "x"], "title": title, "state": state, "status": status});
         let said = |word: &str| json!({ "state": word });
-        assert_eq!(shown(record("", "live", Value::Null)), ("claude".to_owned(), State::Running));
-        assert_eq!(shown(record(" A plan ", "live", said("working"))), ("A plan".to_owned(), State::Working));
+        assert_eq!(shown(record("", "live", Value::Null)), ("claude: ".to_owned(), State::Running));
+        assert_eq!(shown(record(" A plan ", "live", said("working"))), ("claude: A plan".to_owned(), State::Working));
         for waits in ["idle", "done", "blocked", "error"] {
             assert_eq!(shown(record("", "live", said(waits))).1, State::Waiting, "{waits}");
         }
@@ -440,6 +476,38 @@ mod tests {
     }
 
     #[test]
+    fn a_session_says_when_it_was_started_and_its_labels() {
+        let held = json!([
+            {"address": "t2", "state": "live", "created_ms": 9, "labels": {"a": "b"}},
+            {"address": "t7", "state": "live", "created_ms": 3},
+        ]);
+        let sessions = hc("hc").sessions(serde_json::from_value(held).expect("records"));
+        let told: Vec<_> =
+            sessions.iter().map(|held| (held.address.as_str(), held.started, held.labels.len())).collect();
+        assert_eq!(told, [("t2", 9, 1), ("t7", 3, 0)]);
+    }
+
+    #[test]
+    fn a_fault_of_hc_is_worded_once_for_the_note_for_a_start_and_for_a_screen() {
+        let away = || Fault::Away("it ended".to_owned());
+        let so = "does not answer (it ended). Try `hc ls` in a terminal.";
+        assert_eq!(hc("hc").off(away()), format!("They run in a program called `hc`, which {so}"));
+        assert_eq!(hc("hc").not_started("claude", away()), format!("`hc` {so}"));
+        assert_eq!(hc("hc").not_shown(away()), format!("This session cannot be shown: `hc` {so}"));
+        assert_eq!(
+            hc("/my/hc").so(Fault::Missing),
+            "is not at `/my/hc`. Set `PINAX_HC` to a `hc` that runs, or unset it for the `hc` on `PATH`."
+        );
+        for fault in [Fault::Refused, Fault::NotStarted] {
+            assert_eq!(hc("hc").so(fault("no such label".to_owned())), "refused (no such label).");
+        }
+        assert_eq!(
+            hc("hc").not_started("claude", Fault::NotStarted("no such file".to_owned())),
+            "`claude` cannot be run. Put it on `PATH`, or name another program as `web.agent` in `local.toml`."
+        );
+    }
+
+    #[test]
     fn what_was_said_goes_in_the_frame_of_its_kind() {
         let framed = |said| {
             let mut wire = Vec::new();
@@ -467,11 +535,11 @@ mod tests {
         let reply = |text: &str| serde_json::from_str::<Reply>(text).expect("a reply").read::<Value>();
         let refused =
             reply(r#"{"id":1,"error":{"code":-32000,"message":"no terminal t9","data":{"kind":"not_found"}}}"#);
-        assert_eq!(hc("hc").told(refused.expect_err("a fault")), "hc refused (no terminal t9)");
+        assert_eq!(hc("hc").so(refused.expect_err("a fault")), "refused (no terminal t9).");
         let missing = reply(r#"{"id":1,"error":{"code":-32000,"message":"no x","data":{"kind":"missing"}}}"#);
-        assert_eq!(hc("hc").told(missing.expect_err("a fault")), "hc refused (no x)");
+        assert_eq!(hc("hc").so(missing.expect_err("a fault")), "refused (no x).");
         assert_eq!(reply(r#"{"id":1,"result":{"a":1}}"#).expect("a result"), json!({"a": 1}));
         let missing = hc("/nonexistent/hc").labelled(("a", "b")).expect_err("none");
-        assert!(missing.starts_with("hc not found (/nonexistent/hc) — set PINAX_HC to"), "{missing}");
+        assert!(missing.starts_with("This session cannot be shown: `hc` is not at `/nonexistent/hc`. "), "{missing}");
     }
 }

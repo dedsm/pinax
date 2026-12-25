@@ -676,17 +676,108 @@ pub fn unlocking(draw: Draw<'_>) {
     draw(&mut at(&s, web.address(), "Another command is unlocking it"));
 }
 
-pub fn session(draw: Draw<'_>) {
-    let s = store();
+fn with_sessions() -> Sandbox {
+    with_pages(store())
+}
+
+fn with_pages(s: Sandbox) -> Sandbox {
     s.write(ROUTE, &(project("Route planner", &[("due", "2026-12-20")]) + PLAN));
     s.write("resources/winter-hours.md", &fm("Winter hours", "resource", "active", &["reference"], ""));
     s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], ""));
     s.write("projects/crew.md", &project("Find a crew", &[]));
+    s
+}
+
+pub fn sessions_off(draw: Draw<'_>) {
+    let s = Sandbox::new().at(NOW).without_hc();
+    s.clean_store();
+    let s = with_pages(s);
     let web = s.serve(&[]);
     let mut client = on_page(&s, &web, ROUTE, "Sail it once");
-    client.shows("Start a session here");
-    client.click("Start a session here");
+    client.shows("Agent sessions are off");
+    draw(&mut client);
+}
+
+const CLAUDE: [&str; 1] = ["claude"];
+
+pub fn session(draw: Draw<'_>) {
+    let s = with_sessions();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.shows("Start a session");
+    draw(&mut client);
+}
+
+pub fn session_open(draw: Draw<'_>) {
+    let s = with_sessions();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.shows("Start a session");
+    client.choose("button", "Start a session");
     client.shows("ready");
+    draw(&mut client);
+}
+
+pub fn session_waiting(draw: Draw<'_>) {
+    let s = with_sessions();
+    s.tell(&s.session(Some("projects/crew.md"), &CLAUDE), "wait");
+    s.tell(&s.session(Some(ROUTE), &CLAUDE), "wait");
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.shows("2 sessions wait for you");
+    client.choose("button", "Show the session");
+    client.shows("did wait");
+    draw(&mut client);
+}
+
+pub fn session_menu(draw: Draw<'_>) {
+    let s = with_sessions();
+    s.tell(&s.session(Some("resources/winter-hours.md"), &CLAUDE), "end");
+    s.tell(&s.session(Some("projects/crew.md"), &CLAUDE), "work");
+    s.session(None, &CLAUDE);
+    s.tell(&s.session(Some(ROUTE), &CLAUDE), "wait");
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.shows("1 session waits for you");
+    client.choose("button", "1 session waits for you");
+    client.shows("Working");
+    draw(&mut client);
+}
+
+pub fn session_others(draw: Draw<'_>) {
+    let s = with_sessions();
+    s.tell(&s.session(Some(ROUTE), &CLAUDE), "work");
+    s.session(Some(ROUTE), &CLAUDE);
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.shows("Show the session");
+    client.choose("button", "More sessions of this page");
+    client.shows("Start another");
+    draw(&mut client);
+}
+
+pub fn session_not_started(draw: Draw<'_>) {
+    let s = with_sessions();
+    s.write_local(&format!("[stores.\"{}\".web]\nagent = \"not-there\"\n", s.store().display()));
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.shows("Start a session");
+    client.choose("button", "Start a session");
+    client.shows("cannot be run");
+    draw(&mut client);
+}
+
+pub fn session_page_shown(draw: Draw<'_>) {
+    let s = with_sessions();
+    s.tell(&s.session(Some(ROUTE), &CLAUDE), "wait");
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "projects/crew.md", "Find a crew");
+    client.shows("1 session waits for you");
+    client.choose("button", "1 session waits for you");
+    client.pick("Route planner");
+    client.shows("did wait");
+    client.follow("Pinax");
+    client.shows("Wednesday 9 December");
     draw(&mut client);
 }
 

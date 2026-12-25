@@ -35,6 +35,10 @@ pub fn meeting_with(sid: &str, date: &str, status: &str, topics: &[&str], decisi
     )
 }
 
+pub fn path_of_meeting(sid: &str, date: &str) -> String {
+    format!("resources/{sid}/{date}-{sid}.md")
+}
+
 pub fn evidence_page(subject: Option<&str>, lines: &[&str]) -> String {
     let extra = subject.map(|s| format!("subject: \"[[{s}]]\"\n")).unwrap_or_default();
     let body: String = lines.iter().map(|l| format!("{l}\n")).collect();

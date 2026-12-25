@@ -75,7 +75,10 @@ async function ended({ method, url, told }) {
   return Promise.race([told, never])
 }
 
-// A stream's opening: the browser's `response` event leaves out a WebSocket's, which its own protocol tells.
+// A stream's opening, and the text it has said since, which is its body: the browser's `response` event leaves out a
+// WebSocket's, which its own protocol tells.
+const TEXT = 1
+
 async function streams(context) {
   const session = await context.newCDPSession(page)
   const opening = new Map()
@@ -88,7 +91,12 @@ async function streams(context) {
     const { url, sent } = opening.get(requestId)
     const at = url.replace(/^ws/, 'http')
     const told = { method: 'GET', url: at, sent, posted: '', status: response.status, headers: lower(response.headers), body: '' }
+    opening.get(requestId).told = told
     traffic.push({ method: 'GET', url: at, told })
+  })
+  session.on('Network.webSocketFrameReceived', ({ requestId, response }) => {
+    const told = opening.get(requestId)?.told
+    if (told && response.opcode === TEXT) told.body += `${response.payloadData}\n`
   })
   await session.send('Network.enable')
 }
@@ -168,6 +176,31 @@ const ops = {
   choose: ({ role, name }) => isDone(page.getByRole(role, { name, exact: true }).filter({ visible: true }).click()),
   point: ({ row }) => isDone(row === null ? page.mouse.move(0, 0) : rowWithMenu(row).hover()),
   menu: ({ row }) => isDone(rowWithMenu(row).locator('[aria-haspopup="true"]').click()),
+  menuItems: () => page.getByRole('menuitem').filter({ visible: true }).evaluateAll(LEAVES),
+  async menuHas({ items }) {
+    const wanted = JSON.stringify(items)
+    for (const end = Date.now() + WAIT; Date.now() < end; await page.waitForTimeout(50)) {
+      if (JSON.stringify(await ops.menuItems()) === wanted) return true
+    }
+    return false
+  },
+  pick: ({ text }) =>
+    isDone(
+      page
+        .getByRole('menuitem')
+        .filter({ visible: true, has: page.getByText(text, { exact: true }) })
+        .first()
+        .click(),
+    ),
+  async drag({ role, by }) {
+    const { x, y, width, height } = await page.getByRole(role).filter({ visible: true }).boundingBox()
+    const [from, middle] = [x + width / 2, y + height / 2]
+    await page.mouse.move(from, middle)
+    await page.mouse.down()
+    for (let step = 1; step <= 5; step++) await page.mouse.move(from + (by * step) / 5, middle)
+    await page.mouse.up()
+    return null
+  },
   fill: ({ label, text }) => isDone(page.getByLabel(label, { exact: true }).fill(text)),
   keys: ({ text }) => page.keyboard.type(text).then(() => null),
   async paste({ text, key }) {
@@ -272,13 +305,15 @@ const ops = {
   cookies: () => page.context().cookies(),
   traffic: () => Promise.all(traffic.map(ended)),
   complaints: async () => complaints,
-  async audit() {
+  // A session's own screen is drawn by xterm.js from what its program prints, and can be left out.
+  async audit({ but_a_session }) {
     await page.evaluate(require('axe-core').source)
-    return page.evaluate(async (tags) => {
-      const { violations, incomplete, passes } = await globalThis.axe.run({ runOnly: { type: 'tag', values: tags } })
+    return page.evaluate(async ([tags, exclude]) => {
+      const only = { runOnly: { type: 'tag', values: tags } }
+      const { violations, incomplete, passes } = await globalThis.axe.run({ include: [['html']], exclude }, only)
       const named = (rules) => rules.map((rule) => ({ id: rule.id, at: rule.nodes.map((node) => node.html) }))
       return { violations: named(violations), incomplete: named(incomplete), passes: named(passes) }
-    }, WCAG)
+    }, [WCAG, but_a_session ? [['.xterm']] : []])
   },
   request: ({ url, method, headers, body }) =>
     new Promise((resolve) => {

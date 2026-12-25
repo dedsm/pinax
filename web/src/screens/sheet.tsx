@@ -45,6 +45,7 @@ import { Marked } from './mark'
 import { Pieces, designed } from './pieces'
 import { Due, Everything, Gathered, Others, Performance } from './reviews'
 import { Bar, ITEMS, Sections, type Stop, Titled, partsOf } from './sections'
+import { NotStarted, PageSessions, SessionsOff, useWhyOff } from './sessions'
 import styles from './sheet.module.css'
 import { KindIcon } from './side'
 import { Talked, ToCome, namesOf } from './talks'
@@ -196,7 +197,7 @@ type PaneProps = Pick<Sheet, 'details' | 'people' | 'mentions' | 'performance' |
 const isBare = ({ details, people, mentions, performance, review }: PaneProps) =>
   details.length + people.length + mentions.length + (review?.others.length ?? 0) === 0 && performance === null
 
-const Pane = ({ details, people, mentions, performance, review }: PaneProps) => (
+const Pane = ({ details, people, mentions, performance, review, off }: PaneProps & { off: string | null }) => (
   <div className={styles.Pane}>
     <Details of={details} />
     {performance && (
@@ -207,6 +208,7 @@ const Pane = ({ details, people, mentions, performance, review }: PaneProps) => 
     {review && review.others.length > 0 && <OtherReviews of={review.others} />}
     <Near name="People" of={people} />
     <Near name="Mentioned in" of={mentions} />
+    {off !== null && <SessionsOff why={off} />}
   </div>
 )
 
@@ -265,8 +267,8 @@ function OtherReviews({ of }: { of: Neighbour[] }) {
   )
 }
 
-function Header({ title, retitled, sheet }: SheetPageProps) {
-  const { above, change, facts, kind, named } = sheet
+function Header({ address, title, retitled, sheet }: SheetPageProps) {
+  const { above, change, facts, kind, named, review } = sheet
   const others = facts.filter(({ of }) => !changedBy(change).includes(of))
   const keys = keysOf(others)
   return (
@@ -293,7 +295,11 @@ function Header({ title, retitled, sheet }: SheetPageProps) {
             </Heading>
           </Marked>
         </div>
+        <div className={styles.Session}>
+          <PageSessions address={address} isFinished={review?.finished} />
+        </div>
       </div>
+      <NotStarted address={address} />
       {(facts.length > 0 || change !== null) && (
         <div className={styles.Facts}>
           {change && <Controls change={change} facts={facts} />}
@@ -309,6 +315,7 @@ function Header({ title, retitled, sheet }: SheetPageProps) {
 }
 
 export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
+  address: string
   sheet: Sheet
 }
 
@@ -327,7 +334,9 @@ export function SheetPage(props: SheetPageProps) {
     return { opening, before, after, stops, stands: before.length + between.length }
   }, [base, body, history, talking, work])
   const ids = stops.map(({ id }) => id)
-  const pane = !isBare(props.sheet) && <Pane {...props.sheet} />
+  const missing = useWhyOff()
+  const off = review?.finished ? null : missing
+  const pane = (!isBare(props.sheet) || off !== null) && <Pane {...props.sheet} off={off} />
   const evidence = review && review.at !== null ? body[review.at] : undefined
   const gathered = (head: Piece) => review && head === evidence && <Gathered {...review} />
   return (

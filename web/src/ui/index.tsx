@@ -11,6 +11,7 @@ export {
   Banner,
   Breadcrumbs,
   Button,
+  ButtonGroup,
   Checkbox,
   CounterLabel,
   Details,
@@ -23,7 +24,9 @@ export {
   NavList,
   PageLayout,
   ProgressBar,
+  SegmentedControl,
   SkeletonBox,
+  Spinner,
   Stack,
   Text,
   TextInput,
@@ -57,7 +60,9 @@ export {
   MilestoneIcon,
   OrganizationIcon,
   PersonIcon,
+  PlusIcon,
   ProjectIcon,
+  ReplyIcon,
   PulseIcon,
   RocketIcon,
   SearchIcon,
@@ -67,7 +72,10 @@ export {
   BlockedIcon,
   SunIcon,
   TelescopeIcon,
+  TerminalIcon,
+  TriangleDownIcon,
   UnlinkIcon,
+  XIcon,
 } from '@primer/octicons-react'
 
 export const Ground = ({ children }: { children: ReactNode }) => (

@@ -316,7 +316,8 @@ export type DayKind =
  */
 export type Needs = "run" | "following";
 /**
- * What `/api/sessions` says, again at each change: the store's sessions, or what is missing for one.
+ * What `/api/sessions` says, again at each change: the store's sessions, those that wait first and then the one started
+ * last first, or what is missing for one.
  */
 export type Listed =
   | {
@@ -351,7 +352,8 @@ export type TaskAsked = {
 };
 
 /**
- * Every answer the app reads, and what it sends to find a page, to follow a screen and to change a page.
+ * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page and to
+ * name the pages of sessions.
  */
 export interface Answers {
   answered: Answered;
@@ -361,12 +363,14 @@ export interface Answers {
   followed: Followed;
   found: FoundWords;
   listed: Listed;
+  pages: TitlesAsked;
   screen: Screen;
   side: SideWords;
   since: Since;
   sought: Sought;
   started: Started;
   task: TaskAsked;
+  titles: Titles;
   token: Token;
   undo: UndoAsked;
 }
@@ -935,14 +939,22 @@ export interface FoundRow {
   title: string;
 }
 /**
- * A session of this store's: its address in hc, what it is called, what it does, and the line that opens it in a
- * terminal.
+ * A session of this store's: its address in hc, the page it was started from, the title its program set, else the
+ * program's name, that name, what it does, and the line that opens it in a terminal.
  */
 export interface Session {
   address: string;
   attach: string;
   name: string;
+  page: string | null;
+  program: string;
   state: State;
+}
+/**
+ * The pages sessions were started from, in the body of what asks for their titles.
+ */
+export interface TitlesAsked {
+  pages: string[];
 }
 /**
  * The side bar: today, the lists with their counts, then the open work as a tree.
@@ -992,6 +1004,15 @@ export interface Since {
  */
 export interface Sought {
   words: string;
+}
+/**
+ * The title of each of them there still is, by its path: a review's or an evidence page's is its file's name, which
+ * is a neutral id for one about a person. One that is gone or cannot be read has its neutral id alone, if its path holds one.
+ */
+export interface Titles {
+  titles: {
+    [k: string]: string;
+  };
 }
 /**
  * What a key is exchanged for.

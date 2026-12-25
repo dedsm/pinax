@@ -156,7 +156,7 @@ export function Bar({ stops }: { stops: Stop[] }) {
     setRead(id)
   }
   return (
-    <div className={styles.Bar} ref={bar}>
+    <div className={styles.Bar} ref={bar} data-sticks>
       <UnderlineNav aria-label="Sections" variant="flush">
         {stops.map(({ id, name }) => (
           <UnderlineNav.Item

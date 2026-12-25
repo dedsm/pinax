@@ -794,6 +794,7 @@
             "web/src/app.tsx",
             "web/src/screens/sessions.tsx",
             "web/src/sessions.ts",
+            "web/src/screens/terminal.tsx",
             "web/src/screens/change.tsx",
             "web/src/changing.ts",
             "web/src/screens/settle.tsx"

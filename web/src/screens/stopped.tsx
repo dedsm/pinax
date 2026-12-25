@@ -19,7 +19,7 @@ const SAID: Record<Lost, { title: string; since: (at: string) => string }> = {
 }
 
 export const Stopped = ({ why, at, isNarrowed }: { why: Lost | null; at: string; isNarrowed: boolean }) => (
-  <div aria-live="polite" className={why ? styles.Over : undefined}>
+  <div aria-live="polite" data-sticks className={why ? styles.Over : undefined}>
     {why && (
       <PageLayout containerWidth="full" rowGap="none" className={`${styles.Room} ${isNarrowed ? '' : styles.Inset}`}>
         <PageLayout.Header>

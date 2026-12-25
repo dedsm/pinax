@@ -76,6 +76,9 @@ export const theUndo = (token: string, undo: Answers['undo']) => write('/api/und
 export const theFound = (token: string, sought: Answers['sought'], signal: AbortSignal) =>
   ask<Answers['found']>('POST', '/api/find', token, sought, signal)
 
+export const theTitles = (token: string, asked: Answers['pages']) =>
+  ask<Answers['titles']>('POST', '/api/titles', token, asked)
+
 export const theEvidence = (token: string, encoded: string) =>
   ask<Answers['evidence']>('GET', `/api/evidence?of=${inAQuery(encoded)}`, token)
 
@@ -91,8 +94,8 @@ export interface Size {
   rows: number
 }
 
-export const startSession = (token: string, encoded: string, { cols, rows }: Size) =>
-  ask<Answers['started']>('POST', `/api/session?from=${inAQuery(encoded)}&cols=${cols}&rows=${rows}`, token)
+export const startSession = (token: string, page: string, { cols, rows }: Size) =>
+  ask<Answers['started']>('POST', `/api/session?from=${encodeURIComponent(page)}&cols=${cols}&rows=${rows}`, token)
 
 export const theSessions = (token: string, heard: (said: Answers['listed']) => void, ended: () => void) =>
   line(token, '/api/sessions', (said) => heard(JSON.parse(String(said))), ended)

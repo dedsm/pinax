@@ -1,58 +1,172 @@
-.Open {
-  background-color: var(--bgColor-default);
-  border-left: var(--borderWidth-thin) solid var(--borderColor-muted);
-  display: flex;
-  flex-direction: column;
-  gap: var(--base-size-8);
-  height: calc(100vh - var(--base-size-48));
-  min-width: 0;
-  order: 1;
-  padding: var(--base-size-16);
-  position: sticky;
-  top: var(--base-size-48);
+.Menu {
+  grid-column: 3;
+  justify-self: end;
 }
 
-.Bar {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--base-size-8) var(--base-size-16);
-  max-height: 25vh;
-  overflow: auto;
+.Waiting,
+.Waiting:hover {
+  color: var(--fgColor-attention);
 }
 
-.Bar:empty {
-  display: none;
+.Waiting:hover,
+.Waiting[aria-expanded='true'] {
+  background: var(--bgColor-attention-muted);
 }
 
-.Closed {
-  border-bottom: var(--borderWidth-thin) solid var(--borderColor-muted);
-  padding: var(--base-size-8) var(--base-size-16);
-}
-
-.Unseen {
-  visibility: hidden;
-}
-
-.Held {
-  min-width: 0;
-}
-
-.List {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--base-size-8) var(--base-size-16);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.Item {
-  align-items: center;
-  display: flex;
-  gap: var(--base-size-8);
+.Waiting {
+  --button-invisible-iconColor-rest: var(--fgColor-attention);
+  --button-invisible-iconColor-hover: var(--fgColor-attention);
 }
 
 .Muted {
   color: var(--fgColor-muted);
+}
+
+.Waits {
+  color: var(--fgColor-attention);
+}
+
+.Good {
+  color: var(--fgColor-success);
+}
+
+.Done {
+  color: var(--fgColor-done);
+}
+
+.Icon {
+  display: inline-flex;
+}
+
+.Failed {
+  display: flex;
+  gap: var(--base-size-8);
+  width: fit-content;
+  max-width: min(100%, 60ch);
+  margin: var(--base-size-8) 0 0 auto;
+  color: var(--fgColor-danger);
+}
+
+.Off {
+  color: var(--fgColor-muted);
+  font-size: var(--text-body-size-medium);
+  margin-bottom: var(--base-size-8);
+}
+
+.Why {
+  color: var(--fgColor-muted);
+  margin: 0;
+}
+
+.Lost {
+  background: var(--card-bgColor);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
+  padding: var(--base-size-8) var(--base-size-16);
+}
+
+.Switch {
+  position: sticky;
+  top: var(--base-size-48);
+  z-index: 1;
+  box-sizing: border-box;
+  height: var(--base-size-64);
+  padding: var(--base-size-16);
+  background: var(--page-header-bgColor);
+}
+
+.Beside,
+.Front {
+  background: var(--bgColor-default);
+  overflow: hidden;
+}
+
+.Beside {
+  position: sticky;
+  top: var(--base-size-48);
+  flex: none;
+  height: calc(100vh - var(--base-size-48));
+}
+
+.Front {
+  position: fixed;
+  inset: calc(var(--base-size-48) + var(--base-size-64)) 0 0;
+  overscroll-behavior: contain;
+}
+
+.Behind {
+  display: none;
+}
+
+.Layout {
+  height: 100%;
+}
+
+.Front .Opened {
+  position: absolute;
+  inset: 0;
+}
+
+.Opened {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.Bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--base-size-8);
+  height: var(--base-size-48);
+  padding: 0 var(--base-size-16);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
+}
+
+.Program {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.State {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--base-size-4);
+  margin-left: var(--base-size-8);
+}
+
+.Of {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: var(--base-size-8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.Hide {
+  margin-left: auto;
+}
+
+.Inside {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--base-size-8);
+  min-height: 0;
+  padding: var(--base-size-16);
+}
+
+.Foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--base-size-4) var(--base-size-16);
+  margin: 0;
+  padding: var(--base-size-12) var(--base-size-16);
+  color: var(--fgColor-muted);
+  border-top: var(--borderWidth-thin) solid var(--borderColor-default);
 }

@@ -36,3 +36,19 @@
   margin-top: var(--base-size-24);
   padding-top: var(--base-size-16);
 }
+
+.Named {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--base-size-8);
+}
+
+.Title {
+  min-width: 0;
+}
+
+.Session {
+  flex: none;
+  margin-top: var(--base-size-8);
+}

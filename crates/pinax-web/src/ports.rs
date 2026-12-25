@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::session::{Session, Size};
+use crate::session::{Held, Size};
 
 pub trait Secrets {
     fn unguessable(&self) -> Result<[u8; 32], String>;
@@ -42,11 +42,11 @@ pub struct Start {
 pub type Label<'a> = (&'a str, &'a str);
 
 pub trait Sessions: Send + Sync {
-    fn labelled(&self, label: Label<'_>) -> Result<Vec<Session>, String>;
+    fn labelled(&self, label: Label<'_>) -> Result<Vec<Held>, String>;
 
     fn start(&self, start: &Start) -> Result<String, String>;
 
-    fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Session>, Said>, String>;
+    fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Held>, Said>, String>;
 
     fn open(&self, address: &str, size: Size) -> Result<Line<Drawn, Said>, String>;
 }
@@ -66,7 +66,7 @@ impl Secrets for CountedSecrets {
 #[cfg(any(test, feature = "testing"))]
 #[derive(Default)]
 pub struct HeldSessions {
-    pub held: std::sync::Mutex<Vec<(Session, BTreeMap<String, String>)>>,
+    pub held: std::sync::Mutex<Vec<Held>>,
     pub started: std::sync::Mutex<Vec<Start>>,
     pub said: std::sync::Arc<std::sync::Mutex<Vec<Said>>>,
     pub missing: Option<String>,
@@ -83,13 +83,12 @@ impl HeldSessions {
 
 #[cfg(any(test, feature = "testing"))]
 impl Sessions for HeldSessions {
-    fn labelled(&self, (name, value): Label<'_>) -> Result<Vec<Session>, String> {
+    fn labelled(&self, (name, value): Label<'_>) -> Result<Vec<Held>, String> {
         if let Some(why) = &self.missing {
             return Err(why.clone());
         }
         let held = self.held.lock().expect("one thread");
-        let its = held.iter().filter(|(_, labels)| labels.get(name).is_some_and(|held| held == value));
-        Ok(its.map(|(session, _)| session.clone()).collect())
+        Ok(held.iter().filter(|held| held.labels.get(name).is_some_and(|held| held == value)).cloned().collect())
     }
 
     fn start(&self, start: &Start) -> Result<String, String> {
@@ -98,7 +97,7 @@ impl Sessions for HeldSessions {
         Ok(format!("t{}", started.len()))
     }
 
-    fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Session>, Said>, String> {
+    fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Held>, Said>, String> {
         self.labelled(label).map(|sessions| self.line(sessions))
     }
 

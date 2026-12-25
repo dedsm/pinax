@@ -528,8 +528,8 @@ crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
 surface = ["answer", "change", "changes", "door", "page", "ports", "screen", "session", "sheet", "site"]
 owns = [
-  "Sessions port: the terminals that carry a label, started, followed and opened, their bytes both ways unread, and when an opening screen is whole",
-  "which sessions are the app's: the label `pinax.store` and the store it names",
+  "Sessions port: the terminals that carry a label, started, followed and opened, their bytes both ways unread, when an opening screen is whole, and why a start failed, the reason alone",
+  "which sessions are the app's, and of which page: the labels `pinax.store` and `pinax.page`, the store and the page they name, what a session is called and the order they are listed in (D-057)",
   "Secrets port: an unguessable value",
   "StoreChanges port: told when the store may have changed",
   "what changed since a browser last heard, by name alone, and what differs between two readings of a screen, block by block and sentence by sentence",
@@ -581,7 +581,7 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/reviews.tsx",
                                                     "web/src/address.ts", "web/src/clock.ts",
                                                     "web/src/app.tsx", "web/src/screens/sessions.tsx",
-                                                    "web/src/sessions.ts",
+                                                    "web/src/sessions.ts", "web/src/screens/terminal.tsx",
                                                     "web/src/screens/change.tsx", "web/src/changing.ts",
                                                     "web/src/screens/settle.tsx"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]

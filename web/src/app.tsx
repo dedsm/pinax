@@ -10,17 +10,19 @@ import { Frame } from './screens/frame'
 import { ListScreen } from './screens/list'
 import { PageScreen } from './screens/page'
 import { ShutScreen } from './screens/shut'
-import { SessionsPanel } from './screens/sessions'
+import { SessionBeside, SessionsLost, Switch, useReturnFromSession } from './screens/sessions'
 import { Stopped } from './screens/stopped'
 import { WaitingScreen } from './screens/waiting'
 import { onSessions, sessionsSeen } from './sessions'
+import { isNarrow, onSize } from './window'
 
 const APP = 'Pinax'
 
 function screenOf(opened: Opened, { address, marked }: Visit, lost: Lost | null) {
   if (opened === 'missing') return <MissingScreen address={address} />
   if ('day' in opened) return <DayScreen words={opened.day} marked={marked && 'day' in marked ? marked.day : []} />
-  if ('page' in opened) return <PageScreen {...(marked && 'page' in marked ? marked.page : opened.page)} />
+  if ('page' in opened)
+    return <PageScreen {...(marked && 'page' in marked ? marked.page : opened.page)} address={address} />
   if ('list' in opened) return <ListScreen {...opened.list} />
   if ('locked' in opened) return <ClosedScreen why="locked" closed={opened.locked} lost={lost} />
   if ('unlocking' in opened) return <ClosedScreen why="locked" closed={opened.unlocking} lost={lost} />
@@ -70,14 +72,18 @@ function Shown({ visit, opened, lost }: { visit: Visit; opened: Opened; lost: Lo
 
 export function App() {
   const { visits, at, lost, opened, shuts } = useSyncExternalStore(onVisits, visitsSeen)
-  const { shown } = useSyncExternalStore(onSessions, sessionsSeen)
+  const { shown, isInFront } = useSyncExternalStore(onSessions, sessionsSeen)
+  const isAlone = useSyncExternalStore(onSize, isNarrow) && shown !== null
   const open = visits.get(at)
+  const isStopped = lost === 'ended'
+  useReturnFromSession(shown)
   return (
     <>
       <Frame visit={open} besideSession={shown !== null}>
-        <div className={shown ? styles.Beside : styles.Page}>
-          {open && <SessionsPanel visit={open} stopped={lost === 'ended'} />}
-          <div className={styles.Visits}>
+        {isAlone && <Switch isInFront={isInFront} />}
+        <div className={`${styles.Page} ${isAlone ? styles.Under : ''}`}>
+          <div className={`${styles.Visits} ${isAlone && isInFront ? styles.Unseen : ''}`}>
+            <SessionsLost stopped={isStopped} />
             <div>
               {[...visits].map(([place, visit]) => (
                 <Activity key={visit.id} mode={place === at ? 'visible' : 'hidden'}>
@@ -91,6 +97,7 @@ export function App() {
             </div>
             {open && <Foot visit={open} opened={opened} shuts={shuts} />}
           </div>
+          {shown && <SessionBeside shown={shown} stopped={isStopped} isAlone={isAlone} address={open?.address ?? ''} />}
         </div>
       </Frame>
       <ChangeDialog shuts={shuts} />

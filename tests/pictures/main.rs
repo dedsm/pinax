@@ -82,7 +82,19 @@ const SCREENS: [(&str, &[State]); 8] = [
         ],
     ),
     ("shut", &[("used", stores::used_address), ("no-key", stores::no_key)]),
-    ("terminal", &[("session", stores::session)]),
+    (
+        "terminal",
+        &[
+            ("session", stores::session_open),
+            ("none", stores::session),
+            ("waiting", stores::session_waiting),
+            ("menu", stores::session_menu),
+            ("others", stores::session_others),
+            ("not-started", stores::session_not_started),
+            ("page-shown", stores::session_page_shown),
+            ("off", stores::sessions_off),
+        ],
+    ),
     ("waiting", &[("day", stores::waiting_day), ("list", stores::waiting_list), ("page", stores::waiting_page)]),
 ];
 
