@@ -3,7 +3,16 @@
 # it and, given CHECK_TESTS (scripts/dev check --junit), one line appended there: `cargo`, the test (its binary id and
 # name, from nextest's NEXTEST_ATTEMPT_ID), its wall and its own CPU in seconds (the user and system time of the test's
 # process and of those it started and waited for, the binary under test and git among them, from bash's `time`: no
-# other test's or program's work). The check's gate keeps them.
+# other test's or program's work). The check's gate keeps them. A test that failed with late answers (PINAX_SPEC_LATE,
+# scripts/dev test --late) is named so, in what it printed.
+id=${NEXTEST_ATTEMPT_ID#*:}
+[[ -n ${NEXTEST_ATTEMPT_ID:-} ]] || id="$1\$${3-}"
+if [[ -n ${PINAX_SPEC_LATE:-} ]]; then
+    status=0
+    "$@" || status=$?
+    ((status == 0)) || echo "${id/\$/ } failed with late answers: each $PINAX_SPEC_LATE ms late (scripts/dev test --late $PINAX_SPEC_LATE)" >&2
+    exit "$status"
+fi
 [[ -n ${CHECK_TESTS:-} ]] || exec "$@"
 TIMEFORMAT='%3U %3S'
 us() { local t=${EPOCHREALTIME/[.,]/}; echo "$((10#$t))"; }
@@ -16,7 +25,5 @@ status=0
 wall=$((($(us) - began) / 1000))
 read -r user system <"$times" || true
 rm -f "$times"
-id=${NEXTEST_ATTEMPT_ID#*:}
-[[ -n ${NEXTEST_ATTEMPT_ID:-} ]] || id="$1\$${3-}"
 printf 'cargo\t%s\t%s\t%s\n' "${id/\$/ }" "$(seconds "$wall")" "$(seconds "$(($(ms "${user:-0.000}") + $(ms "${system:-0.000}")))")" >>"$CHECK_TESTS"
 exit "$status"

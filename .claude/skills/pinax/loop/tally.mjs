@@ -511,7 +511,9 @@ const SEVERE_UP = ['critical', 'high', 'medium']
 const severeOf = (r) => SEVERE_UP.reduce((n, v) => n + (r.review?.severities?.[v] || 0), 0)
 // What CI and the full check spent on a build (AC73), from its report: its CI runs' wall (the longest of them, the
 // runs going side by side), its longest job, each job's wall, whether the compile cache was cold, and the full check's
-// wall per phase from its last gate that measured them. A report written before CI was recorded records none.
+// wall per phase from its last gate that measured them. A report written before CI was recorded records none. What a job
+// spent running tests again with late answers (`late`) follows the test files the change edits, never CI's speed: it is
+// told apart, out of the job's wall and out of the run's as far as its longest job held it.
 const phasesOfReport = (r) => [...(Array.isArray(r.suite) ? r.suite : [])].reverse().find((x) => Array.isArray(x?.phases))?.phases || null
 const ciBuildOf = (r) => {
   const runs = Array.isArray(r.ci?.runs) ? r.ci.runs : []
@@ -522,10 +524,12 @@ const ciBuildOf = (r) => {
   const walls = runs.map((x) => x.wall_seconds).filter(Number.isFinite)
   // Each job's cache as the ci step named it (AC99), when it did: a report from before named the run's alone.
   const jobs = runs.flatMap((x) =>
-    (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: j.wall_seconds, ...(typeof j.cold === 'boolean' ? { cold: j.cold } : {}) })),
+    (x.jobs || []).filter((j) => Number.isFinite(j.wall_seconds)).map((j) => ({ name: j.name, seconds: round(j.wall_seconds - (j.late?.seconds || 0), 1), ...(j.late ? { late: j.late } : {}), ...(typeof j.cold === 'boolean' ? { cold: j.cold } : {}) })),
   )
+  const most = (of) => Math.max(0, ...jobs.map(of))
+  const lateInRun = most((j) => j.seconds + (j.late?.seconds || 0)) - most((j) => j.seconds)
   const longest = jobs.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
-  return { story: r.story, at: r.at, recorded: true, run: walls.length ? Math.max(...walls) : null, longest, jobs, cold: r.ci.cold ?? null, phases, class: kind }
+  return { story: r.story, at: r.at, recorded: true, run: walls.length ? round(Math.max(...walls) - lateInRun, 1) : null, longest, jobs, cold: r.ci.cold ?? null, phases, class: kind }
 }
 
 // The test suites' speed, from each landed build's last check that measured its tests (its report's suite):
@@ -740,12 +744,14 @@ const ciHealthOf = (cfg, builds) => {
   const gap = latest?.longest ? latest.longest.seconds - h.ceiling : null
   const target = gap === null ? '' : `; target ${h.ceiling} s, the longest job ${gap >= 0 ? `${gap} s over` : `${-gap} s under`} it`
   const noMedian = unmeasured.length ? `; no median yet (${unmeasured.map((u) => `${u.name} ${u.runs} of ${h.last} warm runs`).join(', ')})` : ''
+  const late = (latest?.jobs || []).filter((j) => j.late)
+  const lateText = late.length ? `; apart, the tests run again with late answers: ${late.map((j) => `${j.name} ${j.late.seconds} s (${j.late.cpu ?? '?'} CPU s)`).join(', ')}` : ''
   const ofClass = kind === 'all' ? '' : ` (${CLASS_WORDS[kind]})`
   const line = !latest
     ? 'CI: no landed build records its CI yet'
     : latest.cold === true
-      ? `CI of ${latest.story}${ofClass}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
-      : `CI of ${latest.story}${ofClass}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}`
+      ? `CI of ${latest.story}${ofClass}: run ${latest.run} s, a cold cache${coldJobs(latest).length ? ` (${coldJobs(latest).join(', ')})` : ''}: named, and left out of the baseline; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}${lateText}`
+      : `CI of ${latest.story}${ofClass}: run ${latest.run} s${baseline ? ` (baseline ${baseline.seconds} s${pctOf(latest)})` : ''}${latest.longest ? `, longest job ${latest.longest.name} ${latest.longest.seconds} s` : ''}; flagged: ${flags.map(flagText).join('; ') || 'none'}${noMedian}${target}${lateText}`
   const where = baseline?.provisional !== false && baseline?.at ? `, recorded ${baseline.at}` : baseline?.at ? `, as of ${baseline.at}` : ''
   const baselineText = baseline
     ? `CI baseline: ${baseline.seconds} s${baseline.provisional ? ', provisional' : ''}${where}, from ${baseline.from || 'no builds'}${(baseline.builds || []).length ? ` (${baseline.builds.join(', ')})` : ''}`

@@ -15,6 +15,15 @@
 #       tests did not build. --junit writes the run's JUnit report to <file> (the loop's red step reads it): nextest's,
 #       node's for the loop's own tests, or both merged into one.
 #       Doctests run in check, not here.
+#   scripts/dev test --late <ms> [--junit <file>] <path>…
+#       The tests of each black-box test file at the paths whose tests open a browser, each answer the app gives that
+#       browser <ms> milliseconds later than it was sent, its order and its content as they were: what the app sends as
+#       it goes over an open answer or a socket too (tests/src/late.rs). A test that hangs on how fast the app answers
+#       fails so here, and not on a slower machine alone. A test about how long an answer takes is left out: it says so
+#       with its reason in its first line, left_out_with_late_answers("<why>"), and is printed by name with it. No
+#       test's time is recorded.
+#   scripts/dev sandbox
+#       Whether the sandbox starts on this machine: exit 1, with why, when it does not.
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
 #   scripts/dev conform <check> [<arg>…]
@@ -31,6 +40,10 @@
 #       library's to run no test, so the check leaves them out and says why), and each executable under
 #       scripts/check.d/ (the conformance checks), run by scripts/conformance: a check whose header says `# check.d: beside the build` (the loop's tests) starts with
 #       the Rust phases and prints its output in its turn, and a failure anywhere ends every part still running.
+#       After the tests, those of each black-box test file the change adds or edits whose tests open a browser run a
+#       second time with each answer 1,500 ms late, as test --late runs them: a phase of its own (`tests with late
+#       answers`, its JUnit report late-answers.xml), each share running its own of them. A change of no such file runs
+#       none and says so.
 #       A change no Rust phase reads runs none, as .claude/skills/pinax/loop/touches.mjs --class answers (from where
 #       HEAD left origin/main with the working tree's changes, or the range since <rev> with --since, as CI asks):
 #       one of documents alone (the loop config's `documents`) runs only the conformance checks whose header says
@@ -64,13 +77,20 @@
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks,
 #       and scripts/mac-paths (what gives the Mac package another store path).
 #
-# The tests, the pictures and cargo's commands each run beside one browser, which the tests that need one share, started
-# when the first asks and ended with the run (scripts/with-browser).
+# The tests, the pictures and cargo's commands each run beside the browsers the tests that need one share: one for every
+# `cores` cores of the machine (tests/driver/browser.json), at least one, each started when a test is first given to it
+# and all ended with the run (scripts/with-browser).
 #
-# test, check, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
-# /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
-# network, no /run/user (so no gpg or ssh agent, no display), and no askpass, token or store variable. On a system
-# without bubblewrap (macOS), or in CI, they run as they are: CI's runners are throwaway machines.
+# test, check, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network),
+# then run in a bubblewrap sandbox, the same on every Linux machine, a desk or CI's: the Nix store read-only, the checkout
+# and the cargo home's crates writable, a fresh empty home and /tmp, and no network. Of the machine's own settings it
+# shows the files of MACHINE_FILES alone, never its system profile, its git's or cargo's configuration, or /run (so no gpg
+# or ssh agent, no display), and of the caller's variables those of CHECK_VARIABLES alone. Its browsers draw with the fonts the
+# flake pins (PINAX_FONTS) and no other. Where it cannot start, these commands fail, say why and run nothing.
+# What differs between a desk and CI is the machine's speed, and what grants the sandbox its start: Ubuntu, on CI's machines,
+# forbids it to every program, so a step of each Linux check job grants it to bubblewrap alone (scripts/sandbox-grant). Two
+# things run in no sandbox: everything on macOS, which has none and whose browser draws with the machine's fonts; and in CI,
+# without Nix, the loop's own tests (scripts/check.d/loop) and, for a change of the loop's own files alone, prose.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -85,9 +105,9 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
             enter=1
         fi
     done
-    # The browsers the black-box tests open the web app in and the hc they run its sessions in: the flake's, never the
-    # caller's own.
-    if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} || -z ${PINAX_SPEC_HC:-} ]]; then
+    # The browsers the black-box tests open the web app in, the fonts these draw with (none on macOS, whose own they are)
+    # and the hc they run its sessions in: the flake's, never the caller's own.
+    if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} || -z ${PINAX_SPEC_HC:-} || -z ${PINAX_FONTS+set} ]]; then
         exec env PINAX_DEV_SHELL=1 nix develop --quiet --option warn-dirty false "$here" -c "$here/scripts/dev" "$@"
     fi
 fi
@@ -162,12 +182,57 @@ export_binaries() {
     "$here/target/debug/pinax-schemas" >"$PINAX_SCHEMAS"
 }
 
+# The black-box test files whose tests open a browser.
+browser_files() { grep -lE '\bClient\b|\.client(_with_a_browser_of_its_own)?\(\)' tests/tests/*.rs 2>/dev/null || true; }
+
+# How many milliseconds late the check's second run of the browser tests has each answer.
+LATE_IN_CHECK=1500
+# How many tests run at once with late answers, for each core: they wait far more than they work.
+LATE_AT_ONCE=4
+
+# named_filter: the filterset of the tests on stdin (`<binary id> <name>`, a test a line), into `filter`: each by its name, at
+# most 200 a `-E` (nextest unions them), since one argument may hold no more than 128 KiB on Linux.
+named_filter() {
+    local binary name expr= count=0
+    filter=()
+    while read -r binary name; do
+        [[ -n $binary ]] || continue
+        expr+="${expr:+ | }(binary_id(=$binary) & test(=$name))"
+        if ((++count % 200 == 0)); then
+            filter+=(-E "$expr")
+            expr=
+        fi
+    done
+    [[ -z $expr ]] || filter+=(-E "$expr")
+}
+
+# late_run <ms> <report> <packages>…: the tests on stdin, of the packages as cargo is told them, each answer the app gives
+# their browser that much later (tests/src/late.rs), each that fails naming that (scripts/nextest-timed); the JUnit report
+# to <report> when it is given. No test's time is recorded: it is no measure of the test.
+late_run() {
+    local ms=$1 report=$2 filter=() ran=0
+    named_filter
+    rm -f target/nextest/junit/junit.xml
+    env -u CHECK_TESTS PINAX_SPEC_LATE="$ms" scripts/with-browser cargo nextest run --config-file scripts/nextest.toml \
+        --offline "${@:3}" --no-fail-fast --profile junit --test-threads "$((LATE_AT_ONCE * $(getconf _NPROCESSORS_ONLN)))" "${filter[@]}" </dev/null || ran=$?
+    [[ -z $report || ! -f target/nextest/junit/junit.xml ]] || cp target/nextest/junit/junit.xml "$report"
+    return "$ran"
+}
+
 inside_test() {
-    local junit=
-    if [[ ${1-} == --junit ]]; then
+    local junit= late=
+    while [[ ${1-} == --* ]]; do
         (($# >= 3)) || usage
-        junit=$2
+        case $1 in
+            --junit) junit=$2 ;;
+            --late) late=$2 ;;
+            *) usage ;;
+        esac
         shift 2
+    done
+    if [[ -n $late && ! $late =~ ^[1-9][0-9]*$ ]]; then
+        echo "scripts/dev test: --late takes how many milliseconds late each answer comes, not '$late'" >&2
+        return 2
     fi
     # One nextest filterset for every Rust path (a black-box file a module of one binary, a crate's test file a binary,
     # each crate a package), so one run, and one JUnit report, covers them all; the loop's own tests run with node.
@@ -200,6 +265,10 @@ inside_test() {
         exprs+=("$expr")
         pkgs+=(-p "$pkg")
     done
+    if [[ -n $late ]] && ((${#loop_tests[@]})); then
+        echo "scripts/dev test: --late is for the tests that open a browser, and the loop's own open none" >&2
+        return 2
+    fi
     local status=0 node_report=
     if [[ -n $junit ]]; then
         mkdir -p "$(dirname "$junit")"
@@ -222,6 +291,19 @@ inside_test() {
     export_binaries || return 101
     local filter
     filter=$(IFS='|'; echo "${exprs[*]}")
+    if [[ -n $late ]]; then
+        local files listed named
+        mapfile -t files < <(browser_files)
+        listed=$(cargo nextest list --config-file scripts/nextest.toml --offline "${pkgs[@]}" -E "$filter" --message-format oneline --color never) || return 101
+        named=$(node scripts/late.mjs "${files[@]}" <<<"$listed") || return
+        if [[ -z $named ]]; then
+            echo "scripts/dev test: no test there opens a browser, so none is run with late answers" >&2
+            return
+        fi
+        echo "scripts/dev test: $(wc -l <<<"$named") tests, each answer the app gives their browser $late ms late"
+        late_run "$late" "$junit" "${pkgs[@]}" <<<"$named"
+        return
+    fi
     local args=(nextest run --config-file scripts/nextest.toml --offline --no-fail-fast --no-tests=warn "${pkgs[@]}" -E "$filter")
     [[ -n $junit ]] && args+=(--profile junit) && rm -f target/nextest/junit/junit.xml
     local ran=0
@@ -270,7 +352,7 @@ inside_check() {
             *) usage ;;
         esac
     done
-    local phases=("$here/scripts/dev" __inside phases --share "$share") c
+    local phases=("$here/scripts/dev" __inside phases --share "$share" ${since[@]+"${since[@]}"}) c
     ((no_run)) && phases+=(--no-run)
     # The loop's own suite too: scripts/check.d/loop checks the map alone.
     ((no_tests)) && phases+=(--no-tests) && export CHECK_NO_TESTS=1
@@ -384,28 +466,50 @@ build_phase() {
     counted build --offline -q -p pinax-cli -p archcheck -p xtask -p pinax-web || return
     export_binaries
 }
+# share_s_tests <i>/<n>: the workspace's tests of a share, `<binary id> <name>` a line, balanced by their measured time
+# (scripts/shares.mjs).
+share_s_tests() {
+    local listed
+    listed=$(cargo nextest list --config-file scripts/nextest.toml --offline --workspace --message-format oneline --color never) || return
+    if ! grep -qE '^[^[:space:]]+ [^[:space:]]+$' <<<"$listed"; then
+        echo "scripts/dev check: nextest listed no test of the workspace as '<binary> <test>', so share $1 would run none" >&2
+        return 1
+    fi
+    node scripts/shares.mjs "$1" scripts/test-times.json <<<"$listed"
+}
+# late_phase <junit> <share> <since>: the tests of each black-box test file the change adds or edits whose tests open a
+# browser, run again with late answers, those of the share alone; a phase of its own when it runs any. Where it cannot tell what the change
+# touches, those of every file.
+late_phase() {
+    local junit=$1 share=$2 since=$3 files changed why named f late=()
+    mapfile -t files < <(browser_files)
+    why='the change adds or edits'
+    if changed=$(node .claude/skills/pinax/loop/touches.mjs --files ${since:+--since "$since"} 2>&1); then
+        for f in "${files[@]}"; do ! grep -qxF "$f" <<<"$changed" || late+=("$f"); done
+    else
+        late=("${files[@]}")
+        why="of every file, since what the change touches could not be read ($changed)"
+    fi
+    if ((!${#late[@]})); then
+        echo "scripts/dev check: no test run with late answers: the change adds or edits no black-box test file whose tests open a browser"
+        return
+    fi
+    named=$(share_s_tests "$share") && named=$(node scripts/late.mjs "${late[@]}" <<<"$named") || return
+    if [[ -z $named ]]; then
+        echo "scripts/dev check: no test run with late answers: none of ${late[*]} is in share $share"
+        return
+    fi
+    echo "scripts/dev check: $(wc -l <<<"$named") tests run again, each answer the app gives their browser" \
+        "$LATE_IN_CHECK ms late: ${late[*]} ($why)"
+    timed "tests with late answers" late_run "$LATE_IN_CHECK" "${junit:+$junit/late-answers.xml}" --workspace <<<"$named"
+}
 tests_phase() {
     local junit=$1 share=$2 filter=()
     if [[ $share != 1/1 ]]; then
-        # The share's tests, balanced by their measured time (scripts/shares.mjs), named one by one, a filterset of
-        # at most 200 a `-E` (nextest unions them): one argument may hold no more than 128 KiB on Linux.
-        local listed mine expr= count=0
-        listed=$(cargo nextest list --config-file scripts/nextest.toml --offline --workspace --message-format oneline --color never) || return
-        if ! grep -qE '^[^[:space:]]+ [^[:space:]]+$' <<<"$listed"; then
-            echo "scripts/dev check: nextest listed no test of the workspace as '<binary> <test>', so share $share would run none" >&2
-            return 1
-        fi
-        mine=$(node scripts/shares.mjs "$share" scripts/test-times.json <<<"$listed") || return
-        local binary name
-        while read -r binary name; do
-            [[ -n $binary ]] || continue
-            expr+="${expr:+ | }(binary_id(=$binary) & test(=$name))"
-            if ((++count % 200 == 0)); then
-                filter+=(-E "$expr")
-                expr=
-            fi
-        done <<<"$mine"
-        [[ -z $expr ]] || filter+=(-E "$expr")
+        # The share's tests, named one by one.
+        local mine
+        mine=$(share_s_tests "$share") || return
+        named_filter <<<"$mine"
         ((${#filter[@]})) || filter=(-E 'none()')
         filter+=(--no-tests=pass)
     fi
@@ -424,11 +528,12 @@ tests_phase() {
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last
 # when a crate holds a doc example.
 inside_phases() {
-    local junit= share=1/1 no_rust=0 no_run=0 no_tests=0
+    local junit= share=1/1 since= no_rust=0 no_run=0 no_tests=0
     while (($#)); do
         case $1 in
             --junit) junit=$2; shift 2 ;;
             --share) share=$2; shift 2 ;;
+            --since) since=$2; shift 2 ;;
             --no-rust) no_rust=1; shift ;;
             --no-run) no_run=1; shift ;;
             --no-tests) no_tests=1; shift ;;
@@ -460,6 +565,7 @@ inside_phases() {
         return
     fi
     timed tests tests_phase "$junit" "$share"
+    late_phase "$junit" "$share" "$since"
     # The doctests, which nextest does not run, after it.
     if ((i == n)); then
         # Left out only on the scan's own word that no crate holds an example: a scan that cannot run says nothing.
@@ -477,28 +583,46 @@ inside_phases() {
     fi
 }
 
-sandboxed() {
-    # CI (GitHub sets CI=true) runs on throwaway machines, where Ubuntu also forbids the user namespaces bwrap needs.
-    if [[ -n ${CI:-} || $(uname -s) != Linux ]] || ! command -v bwrap >/dev/null; then
-        "$here/scripts/dev" __inside "$@"
-        return
+# What the sandbox shows of the machine's own settings, the same names on every machine: who the user is, which git and
+# gpg look up. Nothing else of /etc is there.
+MACHINE_FILES=(/etc/passwd)
+# The variables the check reads of its caller's, and the only ones it is given: the dev shell's tools, its C toolchain's, the
+# sums it pins, and what a person sets for one run of cargo or of a test.
+CHECK_VARIABLES='PATH|TERM|COLORTERM|NO_COLOR|SOURCE_DATE_EPOCH|CC|CXX|LD|AR|AS|NM|RANLIB|STRIP|OBJCOPY|OBJDUMP|READELF|SIZE|STRINGS|NIX_(CC|BINTOOLS|CFLAGS|LDFLAGS|HARDENING|ENFORCE)[A-Z0-9_a-z]*|PINAX_(DEV_SHELL|BROWSERS|FONTS|SPEC_HC)|PLAYWRIGHT_(SKIP_DRIVER_DOWNLOAD|BROWSERS_PATH|DRIVER_PATH)|(GNU_BASH|NODE|HC)_[A-Z0-9_]*SHA256[A-Z0-9_]*|RUST_(BACKTRACE|LOG)|PROPTEST_[A-Z_]+'
+
+# The dev shell's own program of a name, before a machine's own of that name earlier on PATH, which would need more of
+# the machine than the sandbox shows.
+of_the_shell() {
+    local at
+    while read -r at; do [[ $at != /nix/store/* ]] || { echo "$at"; return; }; done < <(type -ap "$1")
+    type -P "$1"
+}
+
+# inside_sandbox [<command> [<arg>…]]: the command in the sandbox, on every Linux machine, CI's included; without one,
+# whether the sandbox starts.
+inside_sandbox() {
+    if ! command -v bwrap >/dev/null; then
+        echo "scripts/dev: the sandbox cannot start: no bwrap on PATH, so nothing is run (the flake's dev shell has it)" >&2
+        return 1
     fi
-    local cargo_home=${CARGO_HOME:-$HOME/.cargo}
-    mkdir -p "$cargo_home"
+    local cargo_home=${CARGO_HOME:-$HOME/.cargo} sh env
+    mkdir -p "$cargo_home/registry" "$cargo_home/git"
+    sh=$(of_the_shell sh) && env=$(of_the_shell env) || return
     local args=(
-        --die-with-parent --unshare-all --new-session
-        --ro-bind /nix /nix --ro-bind /etc /etc
+        --die-with-parent --unshare-all --unshare-user --disable-userns --new-session --clearenv
+        --ro-bind /nix/store /nix/store --symlink "$sh" /bin/sh --symlink "$env" /usr/bin/env
         --proc /proc --dev /dev --tmpfs /tmp --dir /tmp/home
         --chdir "$here"
+    )
+    local v
+    while read -r v; do args+=(--setenv "$v" "${!v}"); done < <(awk 'BEGIN { for (name in ENVIRON) print name }' | grep -xE "$CHECK_VARIABLES")
+    args+=(
         --setenv HOME /tmp/home --setenv TMPDIR /tmp --setenv CARGO_HOME "$cargo_home" --setenv CARGO_NET_OFFLINE true
         # A golden judges: insta neither passes a mismatch nor rewrites the golden (the harness refuses both too).
-        --setenv INSTA_UPDATE no --setenv INSTA_FORCE_PASS 0 --unsetenv INSTA_WORKSPACE_ROOT
-        --unsetenv INSTA_FORCE_UPDATE --unsetenv INSTA_FORCE_UPDATE_SNAPSHOTS
+        --setenv INSTA_UPDATE no --setenv INSTA_FORCE_PASS 0
     )
     local p
-    for p in /run/current-system /bin/sh /usr/bin/env; do
-        [[ -e $p ]] && args+=(--ro-bind "$p" "$p")
-    done
+    for p in "${MACHINE_FILES[@]}"; do args+=(--ro-bind "$p" "$p"); done
     # The git directory of a worktree lives in the bare repository above it: cargo reads nothing there, but git in a
     # build script would, so it is visible read-only.
     local gitdir
@@ -507,14 +631,25 @@ sandboxed() {
         args+=(--ro-bind "$gitdir" "$gitdir")
     fi
     # After the git directory: a worktree inside the bare repository stays writable.
-    args+=(--bind "$here" "$here" --bind "$cargo_home" "$cargo_home")
-    local v
-    for v in SSH_AUTH_SOCK SSH_AGENT_PID SSH_ASKPASS SUDO_ASKPASS GIT_ASKPASS GPG_AGENT_INFO GNUPGHOME DISPLAY \
-        WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME \
-        XDG_CACHE_HOME PINAX_DIR GH_TOKEN GITHUB_TOKEN; do
-        args+=(--unsetenv "$v")
-    done
-    bwrap "${args[@]}" "$here/scripts/dev" __inside "$@"
+    args+=(--bind "$here" "$here")
+    # Of the cargo home the crates alone: its config.toml is the person's own, and its credentials.toml their tokens.
+    args+=(--tmpfs "$cargo_home" --bind "$cargo_home/registry" "$cargo_home/registry" --bind "$cargo_home/git" "$cargo_home/git")
+    args+=(--remount-ro /)
+    # Whether it starts is asked apart from what it runs, whose own failure is never the sandbox's.
+    if ! bwrap "${args[@]}" true; then
+        echo "scripts/dev: the sandbox cannot start, for the reason bwrap gives above, so nothing is run" >&2
+        return 1
+    fi
+    (($# == 0)) || bwrap "${args[@]}" "$@"
+}
+
+sandboxed() {
+    # macOS has no such sandbox.
+    if [[ $(uname -s) != Linux ]]; then
+        "$here/scripts/dev" __inside "$@"
+        return
+    fi
+    inside_sandbox "$here/scripts/dev" __inside "$@"
 }
 
 (($#)) || usage
@@ -595,6 +730,11 @@ case $1 in
         fi
         fetched >&2
         sandboxed draw "$@"
+        ;;
+    sandbox)
+        if [[ $(uname -s) != Linux ]]; then echo "scripts/dev: no sandbox on this system" >&2; exit 1; fi
+        inside_sandbox
+        echo "scripts/dev: the sandbox starts"
         ;;
     conform)
         shift

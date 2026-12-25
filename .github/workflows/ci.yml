@@ -59,8 +59,10 @@ env:
 # whose tree is its pull request head's: the loop job's first step asks, and otherwise ends it. While the macOS
 # jobs are on (off for now, below), a run holds three of them, two check shares and the package job, of the five a free
 # account may hold at once; the ci step's record
-# of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and builds
-# the package in a job of its own. macOS runs the check with the tools the flake pins installed without Nix
+# of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and, as at a
+# desk, in scripts/dev's sandbox, with the same tools and fonts, once a step before it let the sandbox start
+# (scripts/sandbox-grant); what differs from a desk is the machine's speed. The loop's own tests alone run without Nix and in
+# no sandbox. Linux builds the package in a job of its own. macOS, which has no such sandbox and draws with its own fonts, runs the check with the tools the flake pins installed without Nix
 # (.github/tools.env, generated from the dev shell and checked by scripts/check.d/tools, which runs in this job too),
 # since Nix's setup cost macOS about 170 of its 250 s; and builds the package with Nix in a job of its own.
 # Compiled dependencies are cached by Swatinem/rust-cache: keyed by the toolchain, Cargo.lock and the manifests, saved
@@ -182,6 +184,15 @@ jobs:
         env:
           JOB: check (linux, ${{ matrix.share }})
         run: echo "name=junit-$(printf '%s' "$JOB" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
+      # The check runs in the sandbox it runs in everywhere (scripts/dev: no network, an empty home, the system read-only,
+      # none of this job's variables but those the check reads), and Ubuntu lets no program without privileges start one:
+      # AppArmor refuses it the user namespace the sandbox is made of. scripts/sandbox-grant grants that to the dev
+      # shell's bwrap alone, by its path in the Nix store, in this job alone and for as long as its machine lives; the
+      # restriction stays on for every other program. It proves both, or fails the job: the sandbox starts, and a copy of
+      # bwrap at another path, which asks for the same, is refused.
+      - name: "the sandbox: granted to bwrap alone, and proved"
+        if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
+        run: nix develop -c scripts/sandbox-grant
       # The check of this share: of a pull request (its range since its base, which scripts/dev check reads to tell a
       # change of documents alone) or another push, every check of the share; of a merge whose compile cache's key is
       # new, formatting, clippy, the build, the tests' build and the conformance checks, no test run (--no-run).

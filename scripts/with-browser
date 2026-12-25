@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # scripts/with-browser <command> [<arg>…]
-#     A run of the tests, or of the pictures (scripts/dev): the command, beside the one browser its tests share, and the
-#     command's own exit status. PINAX_RUN_BROWSER names the socket a test asks for that browser on
-#     (scripts/run-browser.mjs), which starts it once the first asks: a run that needs none starts none.
-#     The browser ends with this script, whatever ended it, a kill included: its server reads the other end of a pipe
-#     that this script alone holds open (bash hands a coprocess's to no command it starts), and closes the browser when
+#     A run of the tests, or of the pictures (scripts/dev): the command, beside the browsers its tests share, and the
+#     command's own exit status. PINAX_RUN_BROWSER names the socket a test asks for one of them on
+#     (scripts/run-browser.mjs), which starts each once a test is given to it: a run that needs none starts none.
+#     They end with this script, whatever ended it, a kill included: their server reads the other end of a pipe
+#     that this script alone holds open (bash hands a coprocess's to no command it starts), and closes them when
 #     that ends.
-#     Given CHECK_TESTS (scripts/dev check --junit), a browser that was started has one line there, beside the tests'
-#     (scripts/nextest-timed): `browser`, `the browser of the run`, its server's wall and the CPU of the browser and its
+#     Given CHECK_TESTS (scripts/dev check --junit), the browsers that were started have one line there, beside the tests'
+#     (scripts/nextest-timed): `browser`, `the browser of the run`, their server's wall and the CPU of them all and of their
 #     server in seconds, from bash's `time`, as each test's is. This script waits for both, so the phase that runs it
 #     counts them too.
 set -uo pipefail
@@ -16,7 +16,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 at=$(mktemp -d "${TMPDIR:-/tmp}/pinax-browser.XXXXXX") || exit
 # The server holds Playwright's driver, so it runs on the node each test's driver does, which keeps the few variables that
-# reads and no home (D-058). Its status 0: a browser was started. It removes its folder, which holds the browser's files, when it ends:
+# reads and no home (D-058). Its status 0: a browser was started. It removes its folder, which holds the browsers' files, when it ends:
 # this script may have been killed by then.
 served() {
     local TIMEFORMAT='%3U %3S' began=${EPOCHREALTIME/,/.} times status=0 cpu
