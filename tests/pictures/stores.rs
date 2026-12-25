@@ -160,6 +160,58 @@ pub fn day_menu(draw: Draw<'_>) {
     draw(&mut client);
 }
 
+pub fn day_menu_of_quiet_work(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.open_menu_of("Learn to sail");
+    client.shows("Set aside");
+    draw(&mut client);
+}
+
+pub fn step_dialog(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.open_menu_of("Renew the lease");
+    client.choose("menuitem", "Step done, what next…");
+    client.shows("What comes next?");
+    draw(&mut client);
+}
+
+pub fn day_after_a_step(draw: Draw<'_>) {
+    let s = saved(busy());
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.open_menu_of("Renew the lease");
+    client.choose("menuitem", "Step done, what next…");
+    client.fill("What comes next?", "send the bank the signed form");
+    client.press("Enter");
+    client.shows("Step done, the next one is set");
+    draw(&mut client);
+}
+
+pub fn first_step_dialog(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "projects/train.md", "No next step is set");
+    client.choose("button", "Set the next step");
+    client.shows("What comes next?");
+    draw(&mut client);
+}
+
+pub fn finished_page(draw: Draw<'_>) {
+    let s = saved(sailing(PLAN));
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.choose("button", "Step done");
+    client.choose("button", "That was all of it: finish");
+    client.shows("“Route planner” is done");
+    client.choose("button", "Done");
+    client.shows("Not started");
+    draw(&mut client);
+}
+
 pub fn moved_day(draw: Draw<'_>) {
     let s = saved(busy());
     let web = s.serve(&[]);

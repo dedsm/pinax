@@ -566,7 +566,7 @@ it again; each is one choice in the same menus, writes one status or one step wi
 - **Design**: day-menu-light-wide.png, step-dialog-light-wide.png, day-step-done-light-wide.png, project-light-wide.png, goal-light-wide.png, approved 2026-12-24
 - **Size**: M: a declared bundle of three outcomes through ST143's one way of writing, bound by the one new thing they share, a log entry written and taken back with the change.
 - **Risk**: high: it writes the log every session writes to, and closes work.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST143
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_change.rs` passes, then `scripts/dev check`

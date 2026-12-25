@@ -1,5 +1,6 @@
 import { type ReactNode, useId, useState } from 'react'
 import type { ListGroup, ListRow, ListWords } from '../generated'
+import { isOpen } from '../changing'
 import { keysOf } from '../keys'
 import { addressOf } from '../opening'
 import { Button, CounterLabel, Heading, Link, PageLayout, SearchIcon, BlockedIcon, Text, TextInput } from '../ui'
@@ -71,7 +72,7 @@ function Group({ name, rows }: ListGroup) {
   const named = useId()
   const [all, setAll] = useState(false)
   const shown = all ? rows : rows.slice(0, FIRST)
-  const isChanged = rows.some(({ change }) => change !== null)
+  const isChanged = rows.some(({ change }) => isOpen(change))
   const keys = keysOf(shown, ({ path, title }) => path ?? title)
   return (
     <section className={styles.Group}>

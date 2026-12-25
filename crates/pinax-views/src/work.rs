@@ -391,6 +391,10 @@ impl<'a> Work<'a> {
         }
     }
 
+    fn change(&self, Listed { path, page, .. }: &Listed, index: &RefIndex<'_>) -> Option<Changeable> {
+        Changeable::of(path, page, index, self.today, self.quiet.contains_key(path))
+    }
+
     fn goals(&self) -> Vec<(&'static str, Vec<ListRow>)> {
         let open = self.open_of(ListName::Goals);
         let index = RefIndex::of(&self.nodes);
@@ -412,7 +416,7 @@ impl<'a> Work<'a> {
             }
         };
         let row = row(&listed.path, placed, PageKind::Goal, line, self.when(placed));
-        ListRow { change: Changeable::of(&listed.path, &listed.page, index, self.today), ..row }
+        ListRow { change: self.change(listed, index), ..row }
     }
 
     fn projects(&self) -> Vec<(&'static str, Vec<ListRow>)> {
@@ -444,7 +448,7 @@ impl<'a> Work<'a> {
             Some(AtRight::plain(format!("Quiet for {}", counted(*days))))
         };
         let row = row(&listed.path, placed, kind.into(), line, self.when(placed).or_else(quiet));
-        ListRow { change: Changeable::of(&listed.path, &listed.page, index, self.today), ..row }
+        ListRow { change: self.change(listed, index), ..row }
     }
 
     pub fn under(&self, path: &RelPath) -> Option<Under> {

@@ -75,7 +75,7 @@ surface = ["schema", "fields", "page", "frontmatter", "slug", "discover", "resol
            "statelint", "milestones", "horizon", "texts", "query", "plan", "new", "set", "done", "tag",
            "normalize", "event", "shapes", "change", "ports"]
 owns = [
-  "a change of one fact, by the rules of set and unset: which fields it replaced, and putting them back (D-055)",
+  "a change of a page from the app, by the rules of set, unset and done: which fields and which lines that repeat the next step it replaced, and putting them back (D-055)",
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
   "frontmatter codec (the store format's bytes)",
@@ -89,7 +89,8 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
                              "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
-                             "crates/pinax-pages/src/shapes.rs", "crates/pinax-pages/src/fields.rs"] },
+                             "crates/pinax-pages/src/shapes.rs", "crates/pinax-pages/src/fields.rs",
+                             "crates/pinax-pages/src/change.rs"] },
   { part = "output", paths = ["crates/pinax-pages/src/query.rs", "crates/pinax-pages/src/validate.rs",
                               "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
                               "crates/pinax-pages/src/shapes.rs",
@@ -206,7 +207,7 @@ paths = ["crates/pinax-commits/**"]
 surface = ["writeset", "apart", "commit", "reindex_staged", "hooks", "post_commit", "remote", "ports"]
 owns = [
   "the commit write-set: only own paths, foreign staged paths refused, no plaintext for encrypted paths, --log on staged and working log",
-  "a change committed apart from what others wrote or staged: each side of the page its own text, the index held meanwhile, all as it was when it is refused, its push owed until the index follows (D-055)",
+  "a change committed apart from what others wrote or staged, with its log entry written or taken back: each side of the page and of log.md its own text, the index held meanwhile, all as it was when it is refused, its push owed until the index follows (D-055)",
   "generated files list; staged reindex",
   "hook protocol: shim text, installed/missing problems, pre-commit/commit-msg/pre-push/post-commit behaviour",
   "remote sync: push, rebase on rejection, abort on conflict, fetch with timeout, ahead/behind, fetched_at",
@@ -329,7 +330,7 @@ surface = ["capture", "inbox", "log", "rotate", "findings"]
 owns = [
   "capture files raw/inbox/<date>-<HHMM>-<id>.md (keys captured/about/item; id e-<sha1[:8]>), --title raw files",
   "inbox findings for the gate; pending count and age",
-  "log.md: newest-first insert, append, --for slices incl. archives",
+  "log.md: newest-first insert, append, taking an entry back, --for slices incl. archives",
   "rotate-log: limits, per-year archives, the commit line it prints",
 ]
 published = [
@@ -491,7 +492,7 @@ owns = [
   "the lists of each kind of page, the side bar's tree and the work under a page: groups, order, dates and words (D-048, D-049, D-052)",
   "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
   "the day's page: its groups, lists and Coming up, their order, dates and words (D-051)",
-  "which facts the app changes, on which pages, the days it offers, what a change meets when the page holds another, and the words of each (D-055)",
+  "which facts the app changes, on which pages, the statuses and days it offers, what a change meets when the page holds another, and the words of each, its log entry included (D-055)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks)",
 ]
 published = [

@@ -121,6 +121,10 @@ impl Page {
         &self.body
     }
 
+    pub(crate) fn set_body(&mut self, body: String) {
+        self.body = body;
+    }
+
     pub fn has(&self, key: &str) -> bool {
         self.fields.contains_key(key)
     }

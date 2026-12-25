@@ -23,3 +23,16 @@
   display: block;
   color: var(--fgColor-muted);
 }
+
+.Action {
+  flex: none;
+  margin-left: auto;
+}
+
+.Single {
+  align-items: center;
+}
+
+.Single > .Icon {
+  padding-top: 0;
+}

@@ -28,6 +28,24 @@ const BLOCKED_IN_FOCUS: &str = "Show 1 more";
 
 const GIVE: &str = "Give it a date…";
 
+const LOG: &str = "log.md";
+
+const STEP: &str = "Ask the harbour";
+
+const STEP_DONE: &str = "Step done";
+
+const SET_STEP: &str = "Set the next step";
+
+const WHAT_NEXT: &str = "Step done, what next…";
+
+const SET_FIRST: &str = "Set the next step…";
+
+const ALL_DONE: &str = "All of it is done";
+
+const ASIDE: &str = "Set aside";
+
+const FINISH: &str = "That was all of it: finish";
+
 const SOON: &str = "a session is about to save this page";
 
 fn unsaved(kind: &str, title: &str, status: &str, fields: &[(&str, &str)]) -> String {
@@ -51,6 +69,7 @@ fn store_of(pages: &[(&str, String)]) -> Sandbox {
 
 fn kept(s: &Sandbox, pages: &[(&str, String)]) {
     s.git(&["rm", "-q", "--", "projects/p.md"]).ok();
+    s.write(LOG, "# Log\n\nAppend-only activity log. Newest first.\n\n- Store created by `pinax init`.\n");
     for (path, text) in pages {
         s.write(path, text);
     }
@@ -127,7 +146,7 @@ const SAID: &str = "[...document.querySelectorAll('[role=status], [role=alert], 
 #[track_caller]
 fn answers(client: &mut Client, words: &str) {
     client.shows(words);
-    assert!(said(client).contains(words), "a screen reader is told {words:?}, not {:?}", said(client));
+    client.until(&format!("{SAID}.includes({words:?})"));
 }
 
 fn said(client: &mut Client) -> String {
@@ -222,7 +241,6 @@ fn ac143a_the_status_the_date_and_the_focus_under_a_title_are_what_changes_them(
         (ROUTE, route("2026-01-15")),
         ("projects/fleet.md", unsaved("initiative", "The fleet", "idea", &[("attention", "focus")])),
         ("projects/late.md", unsaved("project", "The mast", "blocked", &[("due", "2026-01-01")])),
-        ("projects/done.md", unsaved("project", "The keel", "done", &[("finished", "2025-12-03")])),
         ("goals/sail.md", unsaved("goal", "Sail far", "planned", &[])),
         ("areas/sea.md", unsaved("area", "The sea", "active", &[])),
         ("resources/tides.md", unsaved("resource", "The tides", "active", &[("due", "2026-01-15")])),
@@ -234,7 +252,6 @@ fn ac143a_the_status_the_date_and_the_focus_under_a_title_are_what_changes_them(
         ("projects/fleet.md", &["Not started", "Give it a date", "In focus"]),
         ("projects/late.md", &["Blocked", "4 days late", "Put in focus"]),
         ("goals/sail.md", &["Not started", "Give it a date"]),
-        ("projects/done.md", &[]),
         ("areas/sea.md", &[]),
         ("resources/tides.md", &[]),
     ] {
@@ -242,7 +259,7 @@ fn ac143a_the_status_the_date_and_the_focus_under_a_title_are_what_changes_them(
         assert_eq!(buttons(&mut client), json!(want), "{path}");
         let Some(status) = want.first() else { continue };
         client.choose("button", status);
-        assert_eq!(items(&mut client), json!(["Active", "Blocked", "Not started"]), "{path}");
+        assert_eq!(items(&mut client), json!(["Active", "Blocked", "Not started", "Done", ASIDE]), "{path}");
         client.press("Escape");
         no_menu(&mut client);
     }
@@ -293,15 +310,15 @@ fn ac143a_a_row_of_work_has_a_menu_shown_on_hover_or_focus_whose_place_is_always
     let mut client = opened(&s, &web);
     client.shows("Buy the rope");
     client.click(BLOCKED_IN_FOCUS);
-    row_offers(&mut client, "Route planner", &[MOVE, "Put in focus", "It is blocked"]);
-    row_offers(&mut client, "The fleet", &[GIVE, "Take out of focus", "Not blocked any more"]);
-    row_offers(&mut client, "Sail far", &[MOVE, "It is blocked"]);
+    row_offers(&mut client, "Route planner", &[SET_FIRST, MOVE, "Put in focus", "It is blocked", ALL_DONE]);
+    row_offers(&mut client, "The fleet", &[SET_FIRST, GIVE, "Take out of focus", "Not blocked any more", ALL_DONE]);
+    row_offers(&mut client, "Sail far", &[SET_FIRST, MOVE, "It is blocked", ALL_DONE]);
     for row in ["The sea", "Buy the rope"] {
         assert_eq!(menu_of(&mut client, row), Value::Null, "{row} is none of these");
     }
     for (path, row, want) in [
-        ("lists/projects", "Route planner", &[MOVE, "Put in focus", "It is blocked"][..]),
-        ("lists/goals", "Sail far", &[MOVE, "It is blocked"]),
+        ("lists/projects", "Route planner", &[SET_FIRST, MOVE, "Put in focus", "It is blocked", ALL_DONE][..]),
+        ("lists/goals", "Sail far", &[SET_FIRST, MOVE, "It is blocked", ALL_DONE]),
     ] {
         at(&mut client, &web, path);
         row_offers(&mut client, row, want);
@@ -513,6 +530,9 @@ const LISTEN: &str = "globalThis.heard = [];
         }
     }).observe(document.body, { childList: true, subtree: true, characterData: true })";
 
+const ANSWERED: &str =
+    "performance.getEntriesByType('resource').filter(({ name }) => new URL(name).pathname === '/api/change').length";
+
 #[test]
 fn ac143b_a_change_to_what_the_page_says_already_writes_nothing_and_says_nothing() {
     let s = store_of(&[
@@ -532,11 +552,13 @@ fn ac143b_a_change_to_what_the_page_says_already_writes_nothing_and_says_nothing
         client.eval(LISTEN);
         status(&mut client, status_now, status_now);
         no_menu(&mut client);
+        client.until(&format!("{ANSWERED} === 1"));
         client.choose("button", date);
         dialog(&mut client);
         client.until("document.activeElement.matches('input[type=date]')");
         client.press("Enter");
         no_menu(&mut client);
+        client.until(&format!("{ANSWERED} === 2"));
         client.choose("button", "Put in focus");
         let says = format!("“{title}” is now in focus");
         answers(&mut client, &says);
@@ -667,8 +689,8 @@ fn ac143d_a_change_is_made_against_what_the_screen_shows() {
     s.write(ROUTE, &route("2026-01-22").replace("status: active", "status: done"));
     let before = state(&s);
     client.let_answers_come();
-    client.until(&format!("/Done/.test({SAID})"));
-    stopped(&mut client, &["Done"]);
+    client.until(&format!("/is done now/.test({SAID})"));
+    stopped(&mut client, &["“Route planner” is done now"]);
     assert_eq!(state(&s), before);
 
     s.write(ROUTE, &route("2026-01-22"));
@@ -1275,6 +1297,8 @@ fn ac143k_every_change_and_its_undo_are_made_by_keyboard_alone() {
     tab_to(&mut client, "document.activeElement.closest('li')?.textContent.includes('Route planner') && document.activeElement.matches('[aria-haspopup]')");
     client.press("Enter");
     items(&mut client);
+    client.until(&format!("{FOCUSED} === '{SET_FIRST}'"));
+    client.press("ArrowDown");
     client.until(&format!("{FOCUSED} === '{MOVE}'"));
     client.press("Enter");
     dialog(&mut client);
@@ -1286,8 +1310,11 @@ fn ac143k_every_change_and_its_undo_are_made_by_keyboard_alone() {
 }
 
 #[test]
-fn ac143k_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialog_and_the_lines_open() {
+fn ac143k_ac144f_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialogs_and_the_lines_open() {
     let s = rowed();
+    s.write(ROUTE, &stepping("Route planner", &[("due", "2026-01-08")]));
+    s.write("projects/keel.md", &unsaved("project", "The keel", "done", &[("finished", "2025-12-03")]));
+    s.commit_all_past_the_gate("store: a step and finished work");
     let web = s.serve(&[]);
     let mut keys = opened(&s, &web);
     for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
@@ -1312,7 +1339,18 @@ fn ac143k_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialog_and_the_l
         clean(&mut client, "the dialog");
         client.press("Escape");
         client.until("document.querySelector('[role=dialog]') === null");
+        client.open_menu_of("Route planner");
+        pick(&mut client, WHAT_NEXT);
+        client.until(STEP_FIELD);
+        clean(&mut client, "the step's dialog");
+        client.press("Escape");
+        no_menu(&mut client);
+        at(&mut client, &web, "projects/keel.md");
+        client.choose("button", "Done");
+        items(&mut client);
+        clean(&mut client, "the status of finished work");
         at(&mut client, &web, ROUTE);
+        clean(&mut client, "the band");
         client.choose("button", "Active");
         items(&mut client);
         clean(&mut client, "the status");
@@ -1332,4 +1370,646 @@ fn ac143k_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialog_and_the_l
             client.complaints().into_iter().filter(|said| !said.contains("Failed to load resource")).collect();
         assert_eq!(complaints, Vec::<String>::new());
     }
+}
+
+fn stepping(title: &str, fields: &[(&str, &str)]) -> String {
+    work(title, fields).replacen("\nowner:", &format!("\nnext: {STEP}\nowner:"), 1)
+}
+
+fn entry(says: &str) -> String {
+    format!("- 2026-01-05 — [[route]]: {says}")
+}
+
+fn entries(log: &str) -> Vec<&str> {
+    log.lines().filter(|line| line.starts_with("- 20")).collect()
+}
+
+fn is_unsaved(s: &Sandbox, at: &str) -> bool {
+    !s.git(&["status", "--porcelain", "--", at]).ok().stdout.is_empty()
+}
+
+const STEP_FIELD: &str = "document.activeElement?.matches('[role=dialog] input:not([type=date])')";
+
+#[track_caller]
+fn step_dialog(client: &mut Client, opens: &str) {
+    client.choose("button", opens);
+    client.until(STEP_FIELD);
+}
+
+#[track_caller]
+fn next_step(client: &mut Client, opens: &str, next: &str) {
+    step_dialog(client, opens);
+    client.fill("What comes next?", next);
+    client.press("Enter");
+    no_menu(client);
+}
+
+const BAND: &str = "[...document.querySelectorAll('main button')].filter((at) => at.checkVisibility())
+    .map((at) => at.textContent.trim()).filter((said) => ['Step done', 'Set the next step'].includes(said))";
+
+const STRUCK: &str = "[...document.querySelectorAll('[role=dialog] *')]
+    .filter((at) => getComputedStyle(at).textDecorationLine === 'line-through').map((at) => at.textContent)";
+
+#[test]
+fn ac144a_the_band_and_a_row_s_menu_open_one_dialog_for_the_step_done_and_the_one_that_comes_next() {
+    let s = store_of(&[
+        (ROUTE, stepping("Route planner", &[("due", "2026-01-08")])),
+        ("projects/fleet.md", unsaved("initiative", "The fleet", "active", &[("due", "2026-01-09")])),
+        ("goals/sail.md", unsaved("goal", "Sail far", "planned", &[("next", "Buy a boat")])),
+        ("projects/done.md", unsaved("project", "The keel", "done", &[("finished", "2025-12-03"), ("next", STEP)])),
+        ("projects/shelf.md", unsaved("project", "The oar", "archived", &[("next", STEP)])),
+        ("areas/sea.md", unsaved("area", "The sea", "active", &[("next", STEP)])),
+    ]);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    row_offers(&mut client, "Route planner", &[WHAT_NEXT, MOVE, "Put in focus", "It is blocked", ALL_DONE]);
+    row_offers(&mut client, "The fleet", &[SET_FIRST, MOVE, "Put in focus", "It is blocked", ALL_DONE]);
+    client.open_menu_of("Route planner");
+    pick(&mut client, WHAT_NEXT);
+    client.until(STEP_FIELD);
+    let said = client.eval("document.querySelector('[role=dialog]').innerText").as_str().expect("a text").to_owned();
+    assert!(said.contains(STEP_DONE) && said.contains("Route planner"), "{said}");
+    assert_eq!(client.eval(STRUCK), json!([STEP]));
+    assert_eq!(client.eval(SAVES), true, "left empty, the page has no next step");
+    client.fill("What comes next?", "Send the chart");
+    client.press("Enter");
+    answers(&mut client, "Step done, the next one is set");
+    client.shows("Next: Send the chart");
+    client.open_menu_of("The fleet");
+    pick(&mut client, SET_FIRST);
+    client.until(STEP_FIELD);
+    assert_eq!(client.eval(STRUCK), json!([]));
+    client.press("Escape");
+    no_menu(&mut client);
+
+    for (path, want) in [
+        (ROUTE, json!([STEP_DONE])),
+        ("projects/fleet.md", json!([SET_STEP])),
+        ("goals/sail.md", json!([STEP_DONE])),
+        ("projects/done.md", json!([])),
+        ("projects/shelf.md", json!([])),
+        ("areas/sea.md", json!([])),
+    ] {
+        at(&mut client, &web, path);
+        assert_eq!(client.eval(BAND), want, "{path}");
+    }
+    let before = state(&s);
+    at(&mut client, &web, "projects/fleet.md");
+    step_dialog(&mut client, SET_STEP);
+    for blank in ["", "   "] {
+        client.fill("What comes next?", blank);
+        assert_eq!(client.eval(SAVES), false, "{blank:?} with none before cannot be saved");
+        client.press("Enter");
+        assert_eq!(client.eval("document.querySelector('[role=dialog]') !== null"), true, "{blank:?}");
+    }
+    assert_eq!(state(&s), before);
+    client.shows(ALL_DONE);
+    client.gone(FINISH);
+    client.fill("What comes next?", "Count\tthe\u{2028}boats");
+    client.choose("button", "Save");
+    answers(&mut client, "The next step is set");
+    assert!(s.read("projects/fleet.md").contains("\nnext: Count the boats\n"), "what is pasted from a table is one line");
+    client.until(&format!("{BAND}.join() === '{STEP_DONE}'"));
+    assert_eq!(client.complaints(), Vec::<String>::new());
+}
+
+#[track_caller]
+fn cleared(client: &mut Client) {
+    client.choose("button", "Dismiss banner");
+    client.until("document.querySelector('[data-line]') === null");
+}
+
+fn beside_a_twin(text: &str) -> (Sandbox, Sandbox) {
+    let made = || {
+        let s = Sandbox::new().at(NOW);
+        s.hooked_store();
+        kept(&s, &[(ROUTE, text.to_owned())]);
+        s.write(LOG, &s.read(LOG).replacen("\n- ", "\n- 2026-01-04 — nobody committed this\n- ", 1));
+        s
+    };
+    (made(), made())
+}
+
+#[track_caller]
+fn same(s: &Sandbox, twin: &Sandbox, step: &str) {
+    for at in [ROUTE, LOG] {
+        assert_eq!(s.read(at), twin.read(at), "{step}: {at}");
+        let saved = format!("HEAD:{at}");
+        assert_eq!(committed(s, &saved), committed(twin, &saved), "{step}: {at}, committed");
+    }
+    assert_eq!((message(s), commits(s)), (message(twin), commits(twin)), "{step}");
+    let told = |s: &Sandbox| s.git(&["show", "--name-only", "--format=", "HEAD"]).ok().stdout;
+    assert_eq!(told(s), told(twin), "{step}");
+    let left = |s: &Sandbox| s.git(&["status", "--porcelain"]).ok().stdout;
+    assert_eq!(left(s), left(twin), "{step}");
+}
+
+fn saved_with(twin: &Sandbox, args: &[&str], says: &str) {
+    twin.pinax(args).ok();
+    twin.pinax(&["commit", ROUTE, "--log", &format!("[[route]]: {says}")]).ok();
+}
+
+#[test]
+fn ac144b_a_step_done_and_the_next_are_one_commit_as_pinax_set_and_commit_log_write_them() {
+    let (s, twin) = beside_a_twin(&stepping("Route planner", &[]));
+    let (_web, mut client) = on_page(&s, ROUTE);
+    let quoted = "Send \"the chart\": 2 copies #1";
+    next_step(&mut client, STEP_DONE, quoted);
+    answers(&mut client, "Step done, the next one is set");
+    saved_with(&twin, &["set", "route", "next", quoted], &format!("done: {STEP}"));
+    same(&s, &twin, "a step and the next");
+    assert_eq!(touched(&s), [LOG, ROUTE]);
+    let log = committed(&s, &format!("HEAD:{LOG}"));
+    assert_eq!(entries(&log), [entry(&format!("done: {STEP}"))], "what nobody committed stays out");
+    assert_eq!(entries(&s.read(LOG)).len(), 2);
+    client.shows("History");
+    client.shows(&format!("done: {STEP}"));
+
+    cleared(&mut client);
+    next_step(&mut client, STEP_DONE, quoted);
+    client.shows(&format!("done: {quoted}"));
+    answers(&mut client, "Step done, the next one is set");
+    saved_with(&twin, &["set", "route", "next", quoted], &format!("done: {quoted}"));
+    same(&s, &twin, "a step to be done again");
+
+    cleared(&mut client);
+    next_step(&mut client, STEP_DONE, "  ");
+    client.shows("No next step is set");
+    answers(&mut client, STEP_DONE);
+    assert!(!said(&mut client).contains("the next one"), "none was set: {}", said(&mut client));
+    assert!(!s.read(ROUTE).contains("\nnext:"), "{}", s.read(ROUTE));
+    saved_with(&twin, &["unset", "route", "next"], &format!("done: {quoted}"));
+    same(&s, &twin, "a step and none next");
+
+    let log = s.read(LOG);
+    next_step(&mut client, SET_STEP, " Call Ann ");
+    answers(&mut client, "The next step is set");
+    by_the_command_line(&twin, &["set", "route", "next", "Call Ann"]);
+    same(&s, &twin, "a first step");
+    assert_eq!(s.read(LOG), log, "a first step writes no entry");
+}
+
+#[test]
+fn ac144b_the_line_of_the_text_that_says_the_next_step_changes_with_it_and_one_that_says_another_stays() {
+    let told = |step: &str| stepping("Route planner", &[]).replace("\n## Current", &format!("\n**Next:**{step}\n\n## Current"));
+    let lines = |text: &str| -> Vec<String> {
+        text.lines().filter(|line| line.starts_with("**Next:**")).map(str::to_owned).collect()
+    };
+    let s = store_of(&[
+        (ROUTE, told(" Ask the harbour") + "\n**Next:** Ask the port\n"),
+        ("projects/mast.md", told(" Ask the harbour").replace("Route planner", "The mast")),
+    ]);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    at(&mut client, &web, ROUTE);
+    let first = s.read(ROUTE);
+    let same_in_both = |step: &str| {
+        let now = s.read(ROUTE);
+        assert_eq!(lines(&now), [step, "**Next:** Ask the port"]);
+        assert_eq!(committed(&s, &format!("HEAD:{ROUTE}")), now);
+    };
+    next_step(&mut client, STEP_DONE, "Send the chart");
+    answers(&mut client, "Step done, the next one is set");
+    same_in_both("**Next:** Send the chart");
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    assert_eq!(s.read(ROUTE), first);
+    cleared(&mut client);
+    next_step(&mut client, STEP_DONE, "");
+    client.shows("No next step is set");
+    answers(&mut client, STEP_DONE);
+    same_in_both("**Next:**");
+    next_step(&mut client, SET_STEP, "Call Ann");
+    answers(&mut client, "The next step is set");
+    same_in_both("**Next:** Call Ann");
+
+    let agent = s.read("projects/mast.md").replace("**Next:** Ask the harbour", "**Next:** Ask whoever is there");
+    s.write("projects/mast.md", &agent);
+    at(&mut client, &web, "projects/mast.md");
+    next_step(&mut client, STEP_DONE, "Paint it");
+    answers(&mut client, "Step done, the next one is set");
+    assert_eq!(lines(&s.read("projects/mast.md")), ["**Next:** Ask whoever is there"], "in the file, the agent's");
+    assert_eq!(lines(&committed(&s, "HEAD:projects/mast.md")), ["**Next:** Paint it"], "in the commit, the step's");
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    assert_eq!(s.read("projects/mast.md"), agent, "in the file what the file had");
+    assert_eq!(lines(&committed(&s, "HEAD:projects/mast.md")), ["**Next:** Ask the harbour"]);
+
+    s.pinax(&["new", "project", "fleet"]).ok();
+    s.pinax(&["commit", "projects/fleet.md"]).ok();
+    assert!(lines(&s.read("projects/fleet.md"))[0].contains("<!--"), "a new page says how to fill it");
+    at(&mut client, &web, "projects/fleet.md");
+    next_step(&mut client, SET_STEP, "Count the boats");
+    answers(&mut client, "The next step is set");
+    assert_eq!(lines(&s.read("projects/fleet.md")), ["**Next:** Count the boats"]);
+}
+
+#[test]
+fn ac144b_what_stops_an_entry_leaves_the_page_and_the_log_as_they_were() {
+    let s = store_of(&[(ROUTE, stepping("Route planner", &[("due", "2026-01-15")]))]);
+    let (_web, mut client) = on_page(&s, ROUTE);
+    s.stage(LOG, &(s.read(LOG) + "- 2026-01-04 — about to be saved\n"));
+    let before = state(&s);
+    next_step(&mut client, STEP_DONE, "Send the chart");
+    stopped(&mut client, &[LOG, "a session is about to save it"]);
+    assert_eq!(state(&s), before);
+    cleared(&mut client);
+    status(&mut client, "Active", "Done");
+    stopped(&mut client, &[LOG, "a session is about to save it"]);
+    assert_eq!(state(&s), before);
+    client.choose("button", "Put in focus");
+    answers(&mut client, "“Route planner” is now in focus");
+    assert!(is_unsaved(&s, LOG), "a change with no entry needs no log");
+    s.pinax(&["commit", LOG]).ok();
+
+    client.hold_answers(CHANGE);
+    next_step(&mut client, STEP_DONE, "Send the chart");
+    s.write(ROUTE, &s.read(ROUTE).replace(STEP, "Ask Ann instead"));
+    let before = state(&s);
+    client.let_answers_come();
+    client.until(&format!("{SAID}.includes('Ask Ann instead')"));
+    stopped(&mut client, &["Ask Ann instead"]);
+    assert_eq!(state(&s), before, "a step is done against what the screen shows");
+
+    client.until("document.querySelector('main').textContent.includes('Ask Ann instead')");
+    client.hold_answers(CHANGE);
+    step_dialog(&mut client, STEP_DONE);
+    client.choose("button", FINISH);
+    s.write(ROUTE, &s.read(ROUTE).replace("Ask Ann instead", "Ask Bo instead"));
+    let before = state(&s);
+    client.let_answers_come();
+    client.until(&format!("{SAID}.includes('Ask Bo instead')"));
+    stopped(&mut client, &["Ask Bo instead"]);
+    assert_eq!(state(&s), before, "nor is the last step another");
+
+    client.until("document.querySelector('main').textContent.includes('Ask Bo instead')");
+    for (path, other) in [("areas/c1.md", "c2"), ("areas/c2.md", "c1")] {
+        s.write(path, &unsaved("area", other, "active", &[("parent", &format!("[[{other}]]"))]));
+    }
+    s.git(&["add", "areas"]).ok();
+    s.commit_past_hooks("areas: 2 files");
+    let before = state(&s);
+    next_step(&mut client, STEP_DONE, "Send the chart");
+    client.until(&format!("{SAID}.includes('parent cycle')"));
+    stopped(&mut client, &["parent cycle"]);
+    assert_eq!(state(&s), before, "the gate refuses the page and the entry together");
+}
+
+#[test]
+fn ac144b_no_request_writes_more_than_one_line_as_a_step_nor_a_step_done_that_is_none() {
+    let s = store_of(&[
+        (ROUTE, stepping("Route planner", &[])),
+        ("areas/sea.md", unsaved("area", "The sea", "active", &[("next", STEP)])),
+    ]);
+    let (_web, mut client) = on_page(&s, ROUTE);
+    next_step(&mut client, STEP_DONE, "Send the chart");
+    answers(&mut client, "Step done, the next one is set");
+    let step = posted(&mut client);
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    let before = state(&s);
+    let next = "\"Send the chart\"";
+    for (from, to) in [
+        (next, "\"Send\\nstatus: done\""),
+        (next, "\"Send\\r- 2026-01-05 — forged\""),
+        (next, "\"Send\\u2028the chart\""),
+        (next, "[\"Send\"]"),
+        (next, "7"),
+        (ROUTE, "areas/sea.md"),
+    ] {
+        let body = step.posted.replacen(from, to, 1);
+        assert_ne!(body, step.posted, "the request holds {from}");
+        let status = again(&mut client, &step, &body);
+        assert!((400..500).contains(&status), "{body}: {status}");
+        assert_eq!(state(&s), before, "{body}");
+    }
+    step_dialog(&mut client, STEP_DONE);
+    client.choose("button", FINISH);
+    answers(&mut client, "“Route planner” is done");
+    let finish = posted(&mut client);
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    let before = state(&s);
+    for request in [&step, &finish] {
+        for forged in ["A step nobody set", "Ask the harbour\\n- 2026-01-05 — forged"] {
+            let body = request.posted.replacen(&format!("\"{STEP}\""), &format!("\"{forged}\""), 1);
+            assert_ne!(body, request.posted, "the request holds the step the screen showed");
+            again(&mut client, request, &body);
+            assert_eq!(state(&s), before, "a step the page does not have is never written as done: {body}");
+        }
+    }
+    let blank = step.posted.replacen(next, "\"  \"", 1);
+    again(&mut client, &step, &blank);
+    let (page, log) = (s.read(ROUTE), s.read(LOG));
+    assert!(page.contains(&format!("\nnext: {STEP}\n")) || !page.contains("\nnext"), "no blank step: {page}");
+    assert!(entries(&log).len() <= 1, "{log}");
+}
+
+const TREE: &str = "[...document.querySelectorAll('[role=treeitem]')].map((at) => at.textContent).join(' | ')";
+
+const ROWS: &str = "[...document.querySelectorAll('main li')].map((at) => at.textContent).join(' | ')";
+
+#[track_caller]
+fn left_the_day(client: &mut Client, title: &str) {
+    client.follow("Pinax");
+    client.shows(TODAY);
+    client.until(&format!("!{ROWS}.includes({title:?})"));
+    client.until(&format!("!{TREE}.includes({title:?})"));
+}
+
+#[test]
+fn ac144c_the_whole_of_it_is_finished_from_the_dialog_a_row_s_menu_or_the_status() {
+    let text = stepping("Route planner", &[("due", "2026-01-08")]).replace("\n## Current", "\n**Next:** Ask the harbour\n\n## Current");
+    let (s, twin) = beside_a_twin(&text);
+    s.write("projects/other.md", &work("The oar", &[("due", "2026-01-09")]));
+    let (web, mut client) = on_page(&s, ROUTE);
+    client.until(&format!("{TREE}.includes('Route planner')"));
+    status(&mut client, "Active", "Done");
+    answers(&mut client, "“Route planner” is done");
+    saved_with(&twin, &["done", "route"], "finished");
+    twin.write("projects/other.md", &s.read("projects/other.md"));
+    same(&s, &twin, "from the status");
+    let now = s.read(ROUTE);
+    assert!(now.contains("\nfinished: 2026-01-05\n") && now.contains(&format!("\nnext: {STEP}\n")), "{now}");
+    assert!(now.contains("\n**Next:** Ask the harbour\n"), "{now}");
+    left_the_day(&mut client, "Route planner");
+    client.shows("The oar");
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    client.shows("Route planner");
+
+    client.open_menu_of("Route planner");
+    pick(&mut client, ALL_DONE);
+    answers(&mut client, "“Route planner” is done");
+    assert_eq!(s.read(ROUTE), now, "from a row's menu the same");
+    assert_eq!(entries(&committed(&s, &format!("HEAD:{LOG}"))), [entry("finished")]);
+    client.until(&format!("!{ROWS}.includes('Route planner')"));
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+
+    at(&mut client, &web, ROUTE);
+    step_dialog(&mut client, STEP_DONE);
+    client.fill("What comes next?", "Never kept");
+    client.choose("button", FINISH);
+    answers(&mut client, "“Route planner” is done");
+    let last = format!("finished, the last step: {STEP}");
+    let log = committed(&s, &format!("HEAD:{LOG}"));
+    assert_eq!(entries(&log), [entry(&last)], "one entry");
+    assert_eq!(s.read(LOG).matches("[[route]]").count(), 1);
+    let want = now.replace(&format!("next: {STEP}\n"), "").replace("**Next:** Ask the harbour", "**Next:**");
+    assert_eq!(s.read(ROUTE), want, "as pinax done makes it, with no next step");
+    assert_eq!(committed(&s, &format!("HEAD:{ROUTE}")), want);
+    let ever = s.git(&["log", "--all", "--textconv", "-p"]).ok().stdout;
+    assert!(ever.contains("Route planner") && !ever.contains("Never kept"), "what the field holds is not kept");
+    assert_eq!(touched(&s), [LOG, ROUTE]);
+    client.shows(&last);
+    left_the_day(&mut client, "Route planner");
+}
+
+#[test]
+fn ac144c_a_goal_and_an_initiative_are_stepped_finished_and_set_aside_as_a_project_is() {
+    let s = store_of(&[
+        ("projects/fleet.md", unsaved("initiative", "The fleet", "active", &[("next", STEP), ("due", "2026-01-08")])),
+        ("goals/sail.md", unsaved("goal", "Sail far", "active", &[("next", STEP), ("due", "2026-01-09")])),
+    ]);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    let last = |stem: &str, says: &str| {
+        let log = committed(&s, &format!("HEAD:{LOG}"));
+        assert_eq!(entries(&log).first(), Some(&format!("- 2026-01-05 — [[{stem}]]: {says}").as_str()));
+        assert_eq!(s.read(LOG), log);
+    };
+    client.open_menu_of("Sail far");
+    pick(&mut client, ALL_DONE);
+    answers(&mut client, "“Sail far” is done");
+    last("sail", "finished");
+    left_the_day(&mut client, "Sail far");
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    for (path, stem, title) in [("projects/fleet.md", "fleet", "The fleet"), ("goals/sail.md", "sail", "Sail far")] {
+        at(&mut client, &web, path);
+        next_step(&mut client, STEP_DONE, "Call Ann");
+        answers(&mut client, "Step done, the next one is set");
+        last(stem, &format!("done: {STEP}"));
+        step_dialog(&mut client, STEP_DONE);
+        client.choose("button", FINISH);
+        answers(&mut client, &format!("“{title}” is done"));
+        last(stem, "finished, the last step: Call Ann");
+        assert!(s.read(path).contains("\nstatus: done\n"));
+        client.until(&format!("!{TREE}.includes({title:?})"));
+        client.choose("button", UNDO);
+        answers(&mut client, "Undone");
+        status(&mut client, "Active", ASIDE);
+        answers(&mut client, &format!("“{title}” is set aside"));
+        last(stem, "set aside");
+    }
+}
+
+#[test]
+fn ac144d_work_is_set_aside_from_its_status_or_when_quiet_from_its_row() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    s.git(&["rm", "-q", "--", "projects/p.md"]).ok();
+    s.write(ROUTE, &work("Route planner", &[]));
+    s.write("projects/mast.md", &work("The mast", &[]));
+    s.write("projects/oar.md", &unsaved("project", "The oar", "blocked", &[]));
+    s.write("projects/net.md", &work("The net", &[("quiet_days", "60")]));
+    s.commit_on("2025-12-01", "store: the pages");
+    s.write("projects/jib.md", &page("The jib", "project", "active", "2026-01-04", &[]));
+    s.commit_all_past_the_gate("projects: 1 file");
+    let s = s.with_dstask();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows("Quiet for 35 days");
+    row_offers(&mut client, "Route planner", &[SET_FIRST, GIVE, "Put in focus", "It is blocked", ALL_DONE, ASIDE]);
+    at(&mut client, &web, "lists/projects");
+    row_offers(&mut client, "Route planner", &[SET_FIRST, GIVE, "Put in focus", "It is blocked", ALL_DONE, ASIDE]);
+    for (row, blocks) in [("The jib", "It is blocked"), ("The net", "It is blocked"), ("The oar", "Not blocked any more")] {
+        row_offers(&mut client, row, &[SET_FIRST, GIVE, "Put in focus", blocks, ALL_DONE]);
+    }
+    client.open_menu_of("Route planner");
+    pick(&mut client, ASIDE);
+    answers(&mut client, "“Route planner” is set aside");
+    let now = s.read(ROUTE);
+    assert!(now.contains("\nstatus: archived\n") && !now.contains("finished"), "{now}");
+    assert_eq!(committed(&s, &format!("HEAD:{ROUTE}")), now);
+    assert_eq!(entries(&committed(&s, &format!("HEAD:{LOG}"))), [entry("set aside")]);
+    assert_eq!(touched(&s), [LOG, ROUTE], "the file stays where it is");
+    left_the_day(&mut client, "Route planner");
+
+    at(&mut client, &web, "projects/mast.md");
+    status(&mut client, "Active", ASIDE);
+    answers(&mut client, "“The mast” is set aside");
+    assert!(s.read("projects/mast.md").contains("\nstatus: archived\n"));
+    let both = ["- 2026-01-05 — [[mast]]: set aside".to_owned(), entry("set aside")];
+    assert_eq!(entries(&committed(&s, &format!("HEAD:{LOG}"))), both);
+    assert_eq!(entries(&s.read(LOG)), both);
+}
+
+#[test]
+fn ac144d_finished_work_and_work_set_aside_is_opened_again_from_its_status() {
+    let s = store_of(&[
+        (ROUTE, unsaved("project", "Route planner", "done", &[("finished", "2025-12-03"), ("due", "2025-12-20")]).replacen("\nowner:", "\nattention: focus\nowner:", 1)),
+        ("goals/sail.md", unsaved("goal", "Sail far", "archived", &[])),
+    ]);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    let log = s.read(LOG);
+    for (path, title, stands, to, line) in [
+        (ROUTE, "Route planner", "Done", "Active", "\nstatus: active\n"),
+        ("goals/sail.md", "Sail far", ASIDE, "Not started", "\nstatus: planned\n"),
+    ] {
+        at(&mut client, &web, path);
+        assert_eq!(buttons(&mut client), json!([stands]), "{path}");
+        let header = client.eval("document.querySelector('main header').innerText");
+        assert!(!header.as_str().expect("a text").contains("In focus"), "closed work is not in focus: {header}");
+        client.choose("button", stands);
+        assert_eq!(items(&mut client), json!(["Active", "Blocked", "Not started"]), "{path}");
+        client.press("Escape");
+        no_menu(&mut client);
+        let (was, before) = (s.read(path), commits(&s));
+        status(&mut client, stands, to);
+        answers(&mut client, &format!("“{title}” is open again"));
+        let now = s.read(path);
+        assert!(now.contains(line) && !now.contains("finished:"), "{now}");
+        assert_eq!(now.contains("\nstarted: 2026-01-05\n"), to == "Active", "as pinax set writes it: {now}");
+        assert_eq!(committed(&s, &format!("HEAD:{path}")), now);
+        assert_eq!((touched(&s), commits(&s)), (vec![path.to_owned()], before + 1));
+        client.until(&format!("{TREE}.includes({title:?})"));
+        client.choose("button", UNDO);
+        answers(&mut client, "Undone");
+        assert_eq!(s.read(path), was);
+    }
+    assert_eq!(s.read(LOG), log, "opening again writes no entry");
+}
+
+type Makes<'m> = &'m dyn Fn(&mut Client);
+
+#[test]
+fn ac144e_undo_takes_back_the_fields_and_the_entry_together_and_leaves_none_of_its_own() {
+    let s = store_of(&[(ROUTE, stepping("Route planner", &[]))]);
+    let (_web, mut client) = on_page(&s, ROUTE);
+    s.write(LOG, &s.read(LOG).replacen("\n- ", "\n- 2026-01-04 — nobody committed this\n- ", 1));
+    let first = [ROUTE, LOG].map(|at| (s.read(at), committed(&s, &format!("HEAD:{at}"))));
+    let set_aside = |client: &mut Client| status(client, "Active", ASIDE);
+    let finished = |client: &mut Client| {
+        step_dialog(client, STEP_DONE);
+        client.choose("button", FINISH);
+    };
+    let changes: [(Makes<'_>, &str); 3] = [
+        (&|client| next_step(client, STEP_DONE, ""), "Step done"),
+        (&finished, "“Route planner” is done"),
+        (&set_aside, "“Route planner” is set aside"),
+    ];
+    for (change, says) in changes {
+        let before = commits(&s);
+        change(&mut client);
+        answers(&mut client, says);
+        assert_ne!(s.read(LOG), first[1].0, "{says}");
+        client.choose("button", UNDO);
+        answers(&mut client, "Undone");
+        let now = [ROUTE, LOG].map(|at| (s.read(at), committed(&s, &format!("HEAD:{at}"))));
+        assert_eq!(now, first, "{says}");
+        assert_eq!((touched(&s), commits(&s)), (vec![LOG.to_owned(), ROUTE.to_owned()], before + 2), "{says}");
+    }
+
+    next_step(&mut client, STEP_DONE, "Send the chart");
+    answers(&mut client, "Step done, the next one is set");
+    s.pinax(&["log", "[[route]]: seen by Ann"]).ok();
+    s.pinax(&["commit", LOG]).ok();
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    let theirs = "- 2026-01-05 — [[route]]: seen by Ann";
+    assert_eq!(entries(&s.read(LOG)), [theirs, "- 2026-01-04 — nobody committed this"]);
+    assert_eq!(s.read(ROUTE), first[0].0);
+}
+
+#[test]
+fn ac144e_undo_is_refused_when_the_entry_is_no_longer_in_the_log_as_it_was_written() {
+    let s = store_of(&[(ROUTE, stepping("Route planner", &[]))]);
+    let (_web, mut client) = on_page(&s, ROUTE);
+    let done = entry(&format!("done: {STEP}"));
+    for (rewritten, step, next) in [(format!("{done}, at last"), STEP, "Send the chart"), (String::new(), "Send the chart", "Call Ann")] {
+        next_step(&mut client, STEP_DONE, next);
+        client.shows(&format!("done: {step}"));
+        let mine = entry(&format!("done: {step}"));
+        let log = s.read(LOG);
+        assert!(log.contains(&mine), "{log}");
+        s.write(LOG, &log.replace(&mine, &rewritten));
+        let before = state(&s);
+        client.choose("button", UNDO);
+        client.until(&format!("{SAID}.includes('changed since')"));
+        stopped(&mut client, &["changed since"]);
+        assert_eq!(state(&s), before, "{rewritten:?}");
+        s.pinax(&["commit", LOG]).ok();
+    }
+}
+
+#[test]
+fn ac144e_undo_is_refused_whole_when_a_field_changed_since_and_waits_for_a_session_that_staged_the_log() {
+    let s = store_of(&[(ROUTE, stepping("Route planner", &[]))]);
+    let (_web, mut client) = on_page(&s, ROUTE);
+    next_step(&mut client, STEP_DONE, "Send the chart");
+    answers(&mut client, "Step done, the next one is set");
+    let held = s.read(LOG);
+    s.stage(LOG, &(held.clone() + "- 2026-01-04 — about to be saved\n"));
+    let before = state(&s);
+    client.choose("button", UNDO);
+    client.until(&format!("{SAID}.includes('a session is about to save it')"));
+    assert_eq!(state(&s), before, "a log another session staged is not committed by an undo");
+    s.pinax(&["commit", LOG]).ok();
+    s.write(ROUTE, &s.read(ROUTE).replace("next: Send the chart", "next: Send the tide tables"));
+    let before = state(&s);
+    client.choose("button", UNDO);
+    client.until(&format!("{SAID}.includes('changed since')"));
+    stopped(&mut client, &["changed since"]);
+    assert_eq!(state(&s), before, "neither the step nor the entry");
+
+    status(&mut client, "Active", "Done");
+    answers(&mut client, "“Route planner” is done");
+    s.write(ROUTE, &s.read(ROUTE).replace("finished: 2026-01-05", "finished: 2026-01-02"));
+    let before = state(&s);
+    client.choose("button", UNDO);
+    client.until(&format!("{SAID}.includes('changed since')"));
+    stopped(&mut client, &["changed since"]);
+    assert_eq!(state(&s), before);
+}
+
+#[test]
+fn ac144f_a_step_is_done_and_undone_and_the_whole_finished_by_keyboard_alone() {
+    let s = store_of(&[(ROUTE, stepping("Route planner", &[("due", "2026-01-08")]))]);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    tab_to(&mut client, "document.activeElement.closest('li')?.textContent.includes('Route planner') && document.activeElement.matches('[aria-haspopup]')");
+    client.press("Enter");
+    client.until(&format!("{FOCUSED} === '{WHAT_NEXT}'"));
+    client.press("Enter");
+    client.until(STEP_FIELD);
+    client.press("Escape");
+    client.until("document.activeElement.matches('[aria-haspopup]')");
+    client.press("Enter");
+    client.until(&format!("{FOCUSED} === '{WHAT_NEXT}'"));
+    client.press("Enter");
+    client.until(STEP_FIELD);
+    client.keys("Send the chart");
+    client.press("Enter");
+    answers(&mut client, "Step done, the next one is set");
+    client.until("document.activeElement.matches('[aria-haspopup]')");
+    client.press("Control+z");
+    answers(&mut client, "Undone");
+    assert!(s.read(ROUTE).contains(&format!("\nnext: {STEP}\n")));
+
+    at(&mut client, &web, ROUTE);
+    tab_to(&mut client, &format!("{FOCUSED} === '{STEP_DONE}'"));
+    client.press("Enter");
+    client.until(STEP_FIELD);
+    tab_to(&mut client, &format!("{FOCUSED} === '{FINISH}'"));
+    client.press("Enter");
+    answers(&mut client, "“Route planner” is done");
+    client.until("document.activeElement !== document.body");
+    tab_to(&mut client, &format!("{FOCUSED} === 'Done'"));
+    client.press("Enter");
+    client.until(&format!("{FOCUSED} === 'Active'"));
+    client.press("Enter");
+    answers(&mut client, "“Route planner” is open again");
 }

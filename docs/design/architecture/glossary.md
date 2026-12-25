@@ -1136,7 +1136,7 @@ sent with another page's sheet.
 - Above the heading, the pages up the `parent` chain, the furthest first. Beside it an icon named for its kind:
   `Project`, `Initiative`, `Goal`, `Area`, `Reference`, `Map`, `Organisation`, `Event` or `File`.
 - Under it, of a project, an initiative and a goal: `Active`, `Blocked`, `Not started` (`planned`, `idea`), `Done` or
-  `Set aside` (`archived`); when it is open and has a `due`, `<n> days late`, else `Due <date>`; `In focus`; and `Worked
+  `Set aside` (`archived`); when it is open, with a `due` `<n> days late`, else `Due <date>`, and `In focus`; and `Worked
   on today|yesterday|<n> days ago` by the activity clock. Of any other page, `Reference` for a reference and `Changed
   today|yesterday|<n> days ago`; an area's counts the pages under it.
 - A bar of the page's sections, from two on, goes to each and marks the one being read, in view far down the page until the yellow line below stands; a
@@ -1294,50 +1294,63 @@ Pinax's server alone, in a request's body, and is kept by neither side (D-049). 
 (`Pinax has stopped.`, `This page is from an earlier run.`).
 
 **Changing the plan.** An open project, initiative or goal that reads as a sheet (above), but a review or evidence, is changed there and on its rows (D-055). Under its title the
-status is a menu of `Active`, `Blocked` and `Not started`, the date a button (`Give it a date` with none), and, but on a
+status is a menu of `Active`, `Blocked`, `Not started`, `Done` and `Set aside`, the date a button (`Give it a date` with none), and, but on a
 goal, `Put in focus` or `In focus` another. Its row on the day and in the lists has a menu, `Change <title>` to a screen reader, shown
-when the pointer or the focus is on the row: `Move the date…` or `Give it a date…`, `Put in focus` or `Take out of
-focus` (none on a goal), `It is blocked` or `Not blocked any more`. `Active` and `Not blocked any more` write `active`,
+when the pointer or the focus is on the row: `Step done, what next…`, or `Set the next step…` with none, `Move the date…` or `Give it a date…`, `Put in focus` or `Take out of
+focus` (none on a goal), `It is blocked` or `Not blocked any more`, `All of it is done` and, on active work that is quiet, `Set aside`. A finished
+page and one set aside have the status alone, a menu of `Active`, `Blocked` and `Not started`, and no menu on a row. `Active` and `Not blocked any more` write `active`,
 `Not started` `planned` (an `idea` is `Not started` already), focus `attention: focus` or none. The date's box, `Move
 the date` or `Give it a date`, offers `A week later`, `Two weeks later` and `End of <month>`, the month after, from the date it
 has, or `In a week`, `In two weeks` and `End of <month>` from today when that is today, has passed or there is none, each with its day
 (`Fri 29 January`); then `Another day`, under it `It is due <date>, in <n> days|<n> days ago|yesterday.` or `It is due today, <date>.`, then
 `Empty takes the date away.`, or `It has no date.`, with `Cancel` and `Save`, faded while the day is the one it has; a day not written whole is `Write the day, the month and the year.`
 
+The band of the next step has `Step done`, or `Set the next step` with none. It and the row's menu open one box, `Step done` or `Set the next
+step`: the step that was done, struck through, then `What comes next?`, one line, under it, after a step done, `The step you did goes to the history. Leave
+this empty if you do not know yet.`, with `That was all of it: finish`, or `All of it is done` with no step, and `Save`, faded while there was no step and none is written. Saved, `next` is that line, or none. A
+line of the page's text that starts `**Next:**` and says what the field said (nothing, or one comment alone, when there was none) says what it says now, and nothing with none; any other stays.
+
+`Done`, `All of it is done` and `That was all of it: finish` make of the page what `pinax done` does; the last takes the next
+step away too, and keeps nothing of what is written in the box. `Set aside` writes `archived`. A finished page or one set aside given an open status loses `finished`.
+
+These go into log.md as `pinax commit --log` puts them, in the commit of the page: `- <today> — [[<page>]]: done: <the step>`, `finished` from a menu or from the box with no step,
+`finished, the last step: <the step>` from the box, `set aside`. A first step and work opened again leave no entry.
+
 A change writes the fields `pinax set` or `pinax unset` writes for it and commits them at once, through the gate, under
-the message `pinax commit` generates, pushed as any commit is. The commit holds that change and the generated files alone: edits of the
+the message `pinax commit` generates, pushed as any commit is. The commit holds that change, its log entry and the generated files alone: edits of the
 page nobody committed stay in its file, in no commit, and what is staged stays staged. The fact changed is the same in both. A
-change to what the page says already writes nothing and says nothing.
+change to what the page says already writes nothing and says nothing, but for a step that was done: it has its entry, whatever comes next.
 
 A green line at the foot of the window says it: `Moved to <date>`, `Due on <date>` when it had none, `It has no date any
-more`, `“<title>” is now active|blocked|not started|in focus`, `“<title>” is no longer in focus`; after an `Undo`,
-`Undone: “<title>” is <what it holds> again`. It leaves by its cross, at the next change, when the second page after it
+more`, `“<title>” is now active|blocked|not started|in focus`, `“<title>” is no longer in focus`, `Step done, the next one is set`, `Step done`, `The next step is set`, `“<title>” is done|set
+aside|open again`; after an `Undo`, `Undone: “<title>” <what it holds> again`. It leaves by its cross, at the next change, when the second page after it
 is opened, or when the store is locked. When git's index could not follow the commit it adds `Git's index does not hold it yet
 (<why>): run git reset -q -- <the commit's paths>.` `Undo`, or Ctrl+Z but while a field or a session has the focus, is a second commit, by the same rules, that puts back the fields the change
-replaced, in the commit what was committed and in the file what the file had, `updated` too unless it was changed since. It takes back a change this run made, once.
+replaced, in the commit what was committed and in the file what the file had, `updated` too unless it was changed since, a `**Next:**` line while it says what the change wrote, and that takes the change's entry out of log.md, leaving none of its own. It takes back a change this run made, once.
 One not answered within 300 ms says `Saving…`, and no other is made meanwhile.
 
 A red line, `Nothing was changed`, says why nothing was written and what to do; HEAD, the index and the files are then as they were, but for
 what the last lines of it name:
 
-- `“<title>” is <what it holds> now.`, when the fact is not what the screen showed.
+- `“<title>” <what it holds> now.`, when the fact is not what the screen showed: `is active|blocked|not started|done|set aside`,
+  `is due on <date>`, `is without a date`, `is in focus`, `is not in focus`, `has “<step>” as its next step`, `has no next step`.
 - `“<title>” is staged: a session is about to save this page, and its commit would take the change back. Try again once it
-  has.`
+  has.` Of a change that has an entry, the same of `log.md`: `log.md is staged: a session is about to save it, and its commit would take the change back. Try again once it has.`
 - `“<title>” was never saved. Run pinax commit <path> first, then try again.`
 - `Another program is using git in this store: it holds .git/index.lock. Let it finish, then try again. If none is running,
   remove that file.`
 - `A merge|A cherry-pick|A revert|A rebase is not finished in this store. Finish it, or drop it with git <it> --abort, then try
   again.`
-- `Another program wrote “<title>” just now. Try again.`
+- `Another program wrote “<title>”|log.md just now. Try again.`
 - After any of what stopped the commit itself, `<path>: written by another program meanwhile, so it keeps the change` when one wrote the
-  page while the commit was tried, and `<path>: cannot be put back (<why>)`. When git ended badly and cannot say more:
+  page while the commit was tried (from a log.md so written the change's entry alone is taken out, or put back, and the line names it only when that fails), and `<path>: cannot be put back (<why>)`. When git ended badly and cannot say more:
   `Git does not say whether it saved the change (<why>), so the page keeps it: run git reset -q -- <the commit's paths>,
   then see git status.`
 - `<path> is gone, or is no work any more. If it was moved or renamed, open it from where it is now.`
 - The title and the words of the screen a store that cannot be read has (Screens with no page).
 - What `pinax set` or `pinax commit` says for the page not valid or with no frontmatter, the hooks missing, a newer pinax or the gate's
   refusal, then `Put that right, then try again.`; of the committed page, after `Of this page as it was last saved: `.
-- For an `Undo`: `What this would put back was changed since, so nothing is undone.`; `This change was undone already, or another run of pinax web made it.`
+- For an `Undo`: `What this would put back was changed since, so nothing is undone.`, its entry in log.md included; `This change was undone already, or another run of pinax web made it.`
   One stopped by anything else keeps its `Undo`.
 - `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.`
 

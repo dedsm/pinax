@@ -46,6 +46,18 @@ pub fn insert(text: Option<&str>, entry: &str) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
+pub fn without(text: &str, entry: &str) -> Option<String> {
+    let mut lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let at = lines.iter().position(|line| line.trim_end_matches(['\r', '\n']) == entry)?;
+    lines.remove(at);
+    if !lines.iter().any(|line| line.starts_with("- ")) {
+        while lines.last().is_some_and(|line| line.trim().is_empty()) {
+            lines.pop();
+        }
+    }
+    Some(lines.concat())
+}
+
 pub fn entry_dates(text: &str) -> Vec<Date> {
     text.lines()
         .filter(|l| l.starts_with("- "))
@@ -159,6 +171,17 @@ mod tests {
         assert_eq!(insert(Some("# L\n- 2026-01-01 — a\n"), &e), format!("# L\n{e}\n- 2026-01-01 — a\n"));
         assert_eq!(insert(Some("# L\n\n \n"), &e), format!("# L\n\n{e}\n"));
         assert_eq!(insert(Some(""), &e), format!("\n{e}\n"));
+    }
+
+    #[test]
+    fn an_entry_taken_back_leaves_the_log_as_it_was_before_it() {
+        let e = "- 2026-12-09 — x";
+        for log in ["# L\n- 2026-01-01 — a\n", "# L\n\n- a\n- 2026-12-09 — x, y\n\nEnd.\n", "# L\n", HEADER] {
+            assert_eq!(without(&insert(Some(log), e), e).as_deref(), Some(log));
+        }
+        assert_eq!(without(&insert(None, e), e).as_deref(), Some(HEADER));
+        assert_eq!(without("- 2026-12-09 — x, y\n  - 2026-12-09 — x\n", e), None, "not as it was written");
+        assert_eq!(without("- 2026-12-09 — b\n- 2026-12-09 — x", e).as_deref(), Some("- 2026-12-09 — b\n"));
     }
 
     #[test]

@@ -21,7 +21,8 @@ export type Answered =
       };
     };
 /**
- * A change of one fact, from what the screen shows to what is chosen: a date is a day, or none.
+ * A change from what the screen shows to what is chosen: a date is a day, or none, and a step a line, or none. A step
+ * there was is a step done. Work is finished with the last `step` when that was done, and with none when it was not.
  */
 export type Wanted =
   | {
@@ -32,11 +33,27 @@ export type Wanted =
     }
   | {
       focus: FromTo3;
+    }
+  | {
+      step: FromTo2;
+    }
+  | {
+      finish: Finishing;
+    }
+  | {
+      aside: Leaving;
+    }
+  | {
+      reopen: Reopening;
     };
 /**
  * Where open work stands, as the app says and changes it: an idea and what is planned are both not started.
  */
 export type Standing = "active" | "blocked" | "waiting";
+/**
+ * How work that is no longer open was closed.
+ */
+export type ClosedAs = "done" | "aside";
 /**
  * How what is said at a row's right presses, which its colour says.
  */
@@ -363,6 +380,17 @@ export interface FromTo3 {
   to: boolean;
   was: boolean;
 }
+export interface Finishing {
+  step: string | null;
+  was: Standing;
+}
+export interface Leaving {
+  was: Standing;
+}
+export interface Reopening {
+  to: Standing;
+  was: ClosedAs;
+}
 /**
  * What changed in the store since the browser last heard, by name alone: every page that did, `at` the time to ask
  * from next, and whether the store is followed: when it is not, nothing is ever told, and an answer says only that the
@@ -540,18 +568,26 @@ export interface Crumbs {
   pages: Titled[];
 }
 /**
- * What the app changes of an open project, initiative or goal: what each holds, its date in words too, and what its
- * status and its date can become. A goal has no focus.
+ * What the app changes of a project, an initiative or a goal: its status, and while it is `open` the rest.
  */
 export interface Changeable {
+  open: OpenWork | null;
+  path: string;
+  statuses: StatusOffered[];
+  title: string;
+}
+/**
+ * What the app changes of open work besides: what each fact holds, its date in words too, and what the date can
+ * become. A goal has no focus. `quiet` is active work nobody worked on for longer than it may rest.
+ */
+export interface OpenWork {
   days: DayOffered[];
   due: string | null;
   focus: boolean | null;
-  path: string;
+  quiet: boolean;
   said: string | null;
   standing: Standing;
-  standings: StandingOffered[];
-  title: string;
+  step: string | null;
 }
 /**
  * A day a date can be moved to: how far it is, the day in words, and as a page writes it.
@@ -562,11 +598,12 @@ export interface DayOffered {
   said: string;
 }
 /**
- * What a status can be changed to, and its name.
+ * A status the menu offers: its name, whether the page has it, and the change that choosing it asks for.
  */
-export interface StandingOffered {
+export interface StatusOffered {
+  held: boolean;
   name: string;
-  to: Standing;
+  wanted: Wanted;
 }
 /**
  * What stands under a page's title.

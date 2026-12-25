@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
@@ -10,16 +11,20 @@ import {
 } from 'react'
 import {
   type Line,
-  askForADate,
+  type Open,
+  askFor,
   change as make,
   changingSeen,
   dismiss,
+  finish,
+  isOpen,
   isStill,
-  leaveTheDate,
+  leave,
   moveTo,
   onChanging,
   placeOf,
   returnToPlace,
+  stepTo,
   undo,
 } from '../changing'
 import type { Changeable } from '../generated'
@@ -27,9 +32,13 @@ import { isTyped } from '../typed'
 import {
   ActionList,
   ActionMenu,
+  ArchiveIcon,
+  ArrowRightIcon,
   Banner,
   Button,
   CalendarIcon,
+  CheckCircleIcon,
+  CheckIcon,
   Dialog,
   FormControl,
   IconButton,
@@ -44,6 +53,8 @@ import { Words } from './said'
 
 const LAST_DAY = '9999-12-31'
 
+const BREAKS = /[\p{Cc}\p{Zl}\p{Zp}]/gu
+
 interface ItemProps {
   icon: ReactNode
   choose: () => void
@@ -57,8 +68,9 @@ const Item = ({ icon, choose, children }: ItemProps) => (
   </ActionList.Item>
 )
 
-function Menu({ change, titled }: { change: Changeable; titled: string }) {
-  const { path, standing, due, focus } = change
+function Menu({ change, titled }: { change: Open; titled: string }) {
+  const { path, open } = change
+  const { standing, step, due, focus, quiet } = open
   const says = useId()
   const place = placeOf(path, 'row')
   const isBlocked = standing === 'blocked'
@@ -79,7 +91,13 @@ function Menu({ change, titled }: { change: Changeable; titled: string }) {
         </ActionMenu.Anchor>
         <ActionMenu.Overlay align="end">
           <ActionList>
-            <Item icon={<CalendarIcon />} choose={() => askForADate(place, change)}>
+            <Item
+              icon={step === null ? <ArrowRightIcon /> : <CheckCircleIcon />}
+              choose={() => askFor('step', place, change)}
+            >
+              {step === null ? 'Set the next step…' : 'Step done, what next…'}
+            </Item>
+            <Item icon={<CalendarIcon />} choose={() => askFor('date', place, change)}>
               {due === null ? 'Give it a date…' : 'Move the date…'}
             </Item>
             {focus !== null && (
@@ -93,6 +111,15 @@ function Menu({ change, titled }: { change: Changeable; titled: string }) {
             >
               {isBlocked ? 'Not blocked any more' : 'It is blocked'}
             </Item>
+            <ActionList.Divider />
+            <Item icon={<CheckIcon />} choose={() => make(place, path, { finish: { was: standing, step: null } })}>
+              All of it is done
+            </Item>
+            {quiet && (
+              <Item icon={<ArchiveIcon />} choose={() => make(place, path, { aside: { was: standing } })}>
+                Set aside
+              </Item>
+            )}
           </ActionList>
         </ActionMenu.Overlay>
       </ActionMenu>
@@ -101,17 +128,17 @@ function Menu({ change, titled }: { change: Changeable; titled: string }) {
 }
 
 export const RowMenu = ({ change, titled }: { change: Changeable | null; titled: string }) => (
-  <div className={styles.Place}>{change && <Menu change={change} titled={titled} />}</div>
+  <div className={styles.Place}>{isOpen(change) && <Menu change={change} titled={titled} />}</div>
 )
 
-interface FactProps {
-  change: Changeable
+interface FactProps<Of = Open> {
+  change: Of
   icon: ReactNode
   tone?: string
   children: ReactNode
 }
 
-export const StatusFact = ({ change: { path, standing, standings }, icon, tone, children }: FactProps) => (
+export const StatusFact = ({ change: { path, statuses }, icon, tone, children }: FactProps<Changeable>) => (
   <ActionMenu>
     <ActionMenu.Button
       data-changes={placeOf(path, 'status')}
@@ -122,14 +149,13 @@ export const StatusFact = ({ change: { path, standing, standings }, icon, tone, 
     </ActionMenu.Button>
     <ActionMenu.Overlay>
       <ActionList selectionVariant="single">
-        {standings.map(({ to, name }) => (
-          <ActionList.Item
-            key={to}
-            selected={to === standing}
-            onSelect={() => make(placeOf(path, 'status'), path, { standing: { was: standing, to } })}
-          >
-            {name}
-          </ActionList.Item>
+        {statuses.map(({ name, held, wanted }) => (
+          <Fragment key={name}>
+            {'finish' in wanted && <ActionList.Divider />}
+            <ActionList.Item selected={held} onSelect={() => make(placeOf(path, 'status'), path, wanted)}>
+              {name}
+            </ActionList.Item>
+          </Fragment>
         ))}
       </ActionList>
     </ActionMenu.Overlay>
@@ -143,7 +169,7 @@ export const DateFact = ({ change, icon, tone, children }: FactProps) => (
     variant="invisible"
     className={styles.Fact}
     leadingVisual={<span className={tone}>{icon}</span>}
-    onClick={() => askForADate(placeOf(change.path, 'date'), change)}
+    onClick={() => askFor('date', placeOf(change.path, 'date'), change)}
   >
     <Text size="medium" weight="normal" className={tone}>
       {children}
@@ -151,7 +177,15 @@ export const DateFact = ({ change, icon, tone, children }: FactProps) => (
   </Button>
 )
 
-export const FocusFact = ({ change: { path, focus }, icon, tone, children }: FactProps) => (
+export const FocusFact = ({
+  change: {
+    path,
+    open: { focus },
+  },
+  icon,
+  tone,
+  children,
+}: FactProps) => (
   <Button
     data-changes={placeOf(path, 'focus')}
     size="small"
@@ -166,7 +200,75 @@ export const FocusFact = ({ change: { path, focus }, icon, tone, children }: Fac
   </Button>
 )
 
-function DateDialog({ change: { title, due, said, days } }: { change: Changeable }) {
+export function StepButton({ change }: { change: Open }) {
+  const isSet = change.open.step !== null
+  const place = placeOf(change.path, 'step')
+  return (
+    <Button
+      data-changes={place}
+      leadingVisual={isSet ? CheckIcon : undefined}
+      onClick={() => askFor('step', place, change)}
+    >
+      {isSet ? 'Step done' : 'Set the next step'}
+    </Button>
+  )
+}
+
+function StepDialog({ change: { title, open } }: { change: Open }) {
+  const [next, setNext] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  const isSet = open.step !== null
+  const step = next.trim() || null
+  const isNothing = !isSet && step === null
+  const pressed = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (!isNothing) stepTo(step)
+  }
+  return (
+    <Dialog
+      title={isSet ? 'Step done' : 'Set the next step'}
+      subtitle={title}
+      width="large"
+      initialFocusRef={field}
+      onClose={leave}
+      footerButtons={[
+        { content: isSet ? 'That was all of it: finish' : 'All of it is done', onClick: finish },
+        { content: 'Save', buttonType: 'primary', disabled: isNothing, onClick: () => stepTo(step) },
+      ]}
+    >
+      {isSet && (
+        <Text as="p" className={styles.Struck}>
+          <s>{open.step}</s>
+        </Text>
+      )}
+      <FormControl>
+        <FormControl.Label>What comes next?</FormControl.Label>
+        <TextInput
+          ref={field}
+          block
+          value={next}
+          onChange={(event) => setNext(event.target.value.replace(BREAKS, ' '))}
+          onKeyDown={pressed}
+        />
+        {isSet && (
+          <FormControl.Caption>
+            The step you did goes to the history. Leave this empty if you do not know yet.
+          </FormControl.Caption>
+        )}
+      </FormControl>
+    </Dialog>
+  )
+}
+
+function DateDialog({
+  change: {
+    title,
+    open: { due, said, days },
+  },
+}: {
+  change: Open
+}) {
   const [day, setDay] = useState(due ?? '')
   const [isHalfWritten, setHalfWritten] = useState(false)
   const [isUnfinished, setUnfinished] = useState(false)
@@ -186,9 +288,9 @@ function DateDialog({ change: { title, due, said, days } }: { change: Changeable
       subtitle={title}
       width="large"
       initialFocusRef={field}
-      onClose={leaveTheDate}
+      onClose={leave}
       footerButtons={[
-        { content: 'Cancel', onClick: leaveTheDate },
+        { content: 'Cancel', onClick: leave },
         { content: 'Save', buttonType: 'primary', disabled: day === (due ?? '') && !isHalfWritten, onClick: save },
       ]}
     >
@@ -229,7 +331,9 @@ function DateDialog({ change: { title, due, said, days } }: { change: Changeable
 export function ChangeDialog({ shuts }: { shuts: number }) {
   const { asked } = useSyncExternalStore(onChanging, changingSeen)
   useLayoutEffect(returnToPlace, [asked])
-  return asked && asked.shuts === shuts && <DateDialog change={asked.change} />
+  if (asked?.shuts !== shuts) return null
+  const Asks = asked.of === 'step' ? StepDialog : DateDialog
+  return <Asks change={asked.change} />
 }
 
 function Said({ line: { made, said, undo: id } }: { line: Line }) {
