@@ -706,27 +706,6 @@ Notes are written while talking, where an agent cannot type for the person, and 
 - **Contexts**: Meetings and reviews; Pages; Commits; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
-### ST161: A change is drawn once, and a click asks for its page first
-
-One change made in the app, recorded on 2026-12-25, started 284 programs in about a second, 153 of them after it was saved: the window drew the change, then heard of it as if another had made it, and asked for the page four times and for the side bar twice, on 7 of 7 changes. Each burst of writes while it saved also set off one more reading of the whole store. A click on another page waited for the page left to be
-recorded as seen and for the side bar. Each is now asked for once, and the page clicked first.
-
-- **AC161a** `test`: after one change made in the app, its window sends one request for the page and one for the side bar, and no more until the store changes again. The same holds for `Undo`, a finished step, a promise settled, a capture and a topic added.
-- **AC161b** `test`: what another program writes while the app saves, in the page changed or in another, is still shown and marked as news, in that window and in every other one open.
-- **AC161c** `test`: however many files are written while the store is being read, one more reading follows, not one for each. What is written during that last one is told as well.
-- **AC161d** `test`: a click on a link asks for that page before anything else it sends. The page left is still recorded as seen, and the side bar and the list of what changed say so without another click.
-- **AC161e** `check`: the pull request gives the programs one change starts and those one click starts, before and after, by the same recording.
-
-- **Design**: none: what each screen shows stays as it is
-- **Size**: M: a window's own change heard as another's, and the readings queued behind it, are one path from the write to the screen; mending one end leaves the other asking.
-- **Risk**: medium: a change wrongly taken for the window's own would leave another's edit unseen.
-- **Status**: open
-- **Depends on**: ST148
-- **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_change.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`
-- **Contexts**: Web; Web app (the browser's side); Web server adapter; Command line (composition root)
-- **Commands**: `pinax web`
-
 ### ST162: The store works as it does, and git only stores it
 
 An unlocked store holds its pages as plain text, and git holds every version that was committed. Pinax asks git for what the folder says, keeps an encrypted copy of every page as it was last seen, and has git start Pinax three times to check a commit it has just made. One change in the app started 284 programs on 2026-12-25, and a session's first look at the store's health is taken twice. Now Pinax reads the pages from their files, git compares and stores, and each check is made once.
@@ -748,8 +727,29 @@ What a person does and reads stays as it is, but faster, except for what is give
 - **Size**: M: one rule, that git only stores, in the places that ask it more. They are the same code: apart, each part would be built on what the next one takes away, and pay a build's fixed cost for it. Gate, Encryption and Commits lose checks made twice and gain none, the tests there are say what must hold, and most of the change is deletion. The session's hook is one line of the same waste, not worth a build of its own.
 - **Risk**: high: it is the gate of every commit, the one look left before a page is sent, and what is kept in memory of an encrypted store.
 - **Status**: open
-- **Depends on**: ST161
+- **Depends on**: ST148
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/web_change.rs tests/tests/web_live.rs tests/tests/web_page.rs tests/tests/web_lists.rs tests/tests/encrypt_status.rs tests/tests/commit.rs tests/tests/check_staged.rs tests/tests/encryption_rules.rs tests/tests/push_rules.rs tests/tests/hooks.rs tests/tests/hook_post_commit.rs tests/tests/session_hooks.rs tests/tests/sync.rs tests/tests/health.rs tests/tests/query.rs tests/tests/day.rs tests/tests/unlock.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/procedures.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Pages; Gate; Encryption; Commits; Activity; Attention (day, health, review); Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); git adapter; File system adapter; Build and verification; Command line (composition root)
 - **Commands**: `pinax web`, `pinax commit`, `pinax check`, `pinax hooks`, `pinax hook`, `pinax health`, `pinax q`, `pinax day`
+
+### ST161: A change is drawn once, and a click asks for its page first
+
+After one change made in the app, recorded on 2026-12-25 before ST162, the window drew the change, then heard of it as if another had made it, and asked for the page four times and for the side bar twice, on 7 of 7 changes. Each burst of writes while it saved also set off one more reading of the whole store. A click on another page waited for the page left to be
+recorded as seen and for the side bar. Each is now asked for once, and the page clicked first.
+
+- **AC161a** `test`: after one change made in the app, its window sends one request for the page and one for the side bar, and no more until the store changes again. The same holds for `Undo`, a finished step, a promise settled, a capture and a topic added.
+- **AC161b** `test`: what another program writes while the app saves, in the page changed or in another, is still shown and marked as news, in that window and in every other one open.
+- **AC161c** `test`: however many files are written while the store is being read, one more reading follows, not one for each. What is written during that last one is told as well.
+- **AC161d** `test`: a click on a link asks for that page before anything else it sends. The page left is still recorded as seen, and the side bar and the list of what changed say so without another click.
+- **AC161e** `doc`: the pull request gives, before and after, the requests a window sends and the readings of the store for one change and for one click, and how long the page clicked takes to show.
+
+- **Design**: none: what each screen shows stays as it is
+- **Size**: M: a window's own change heard as another's, and the readings queued behind it, are one path from the write to the screen; mending one end leaves the other asking.
+- **Risk**: medium: a change wrongly taken for the window's own would leave another's edit unseen.
+- **Status**: open
+- **Depends on**: ST162
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_change.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Web app (the browser's side); Web server adapter; Command line (composition root)
+- **Commands**: `pinax web`
