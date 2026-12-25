@@ -50,6 +50,10 @@ impl HooksDir for Repo {
         fs::set_permissions(&path, fs::Permissions::from_mode(mode)).map_err(|e| e.to_string())
     }
 
+    fn remove(&self, name: &str) -> Result<(), String> {
+        fs::remove_file(self.location().join(name)).map_err(|e| e.to_string())
+    }
+
     fn pin(&self) -> Result<(), String> {
         let location = self.location();
         let args = [OsStr::new("config"), OsStr::new("--local"), OsStr::new(HOOKS_PATH), location.as_os_str()];

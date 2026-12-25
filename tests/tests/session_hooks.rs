@@ -158,3 +158,59 @@ fn ac93a_a_store_pinax_init_made_gives_no_owner_s_instructions_line_in_health_no
     let run = s.pinax(&["health", "--no-fetch", "--json"]);
     assert!(!run.json()["hook"].as_str().expect("the hook's text").contains("owner's instructions"), "{}", run.stdout);
 }
+
+fn recording_pinax(s: &Sandbox, before: &str) -> (String, PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, runs) = (s.root().join("recorded"), s.root().join("runs"));
+    fs::create_dir_all(&dir).expect("a directory");
+    let script = format!("#!/bin/sh\necho \"$1\" >>'{}'\n{before}exec '{}' \"$@\"\n", utf8(&runs), utf8(&pinax_spec::bin()));
+    fs::write(dir.join("pinax"), script).expect("a program");
+    fs::set_permissions(dir.join("pinax"), fs::Permissions::from_mode(0o755)).expect("executable");
+    (format!("{}:{}", utf8(&dir), std::env::var("PATH").unwrap_or_default()), runs)
+}
+
+#[test]
+fn ac162i_opening_a_session_runs_the_health_once_and_says_what_it_said() {
+    let (s, dir) = store();
+    s.write("PERSONAL.md", "# Mine\n\nRead the index first.\n");
+    let (path, runs) = recording_pinax(&s, "");
+    for (agent, input) in [
+        ("claude-code", json!({ "cwd": utf8(&dir), "session_id": SESSION })),
+        ("antigravity", json!({ "workspaceRoot": utf8(&dir), "conversationId": SESSION })),
+    ] {
+        for (due, tokens) in [(&[("due", "2026-12-05")][..], "Workload: 1 overdue — run pinax day"), (&[], "")] {
+            s.write("projects/o1.md", &project("O1", due));
+            let health = health_hook(&s);
+            let run = hook(&s, agent, &input, &[("PATH", &path)]).ok();
+            assert_eq!(fs::read_to_string(&runs).expect("the runs"), "health\nwhere\n", "{agent}");
+            fs::remove_file(&runs).expect("counted");
+            let said = parsed(&run);
+            let to_the_agent = match agent {
+                "claude-code" => &said["hookSpecificOutput"]["additionalContext"],
+                _ => &said["injectSteps"][0]["systemMessage"]["systemMessage"],
+            };
+            assert!(to_the_agent.as_str().is_some_and(|text| text.contains(&health)), "{said}");
+            if agent == "claude-code" {
+                let to_the_person = said.get("systemMessage").and_then(Value::as_str).unwrap_or_default();
+                let want = if tokens.is_empty() { String::new() } else { format!("pinax health: {tokens}") };
+                assert_eq!(to_the_person, want);
+            }
+        }
+    }
+}
+
+#[test]
+fn ac162i_a_health_that_breaks_is_run_once_and_said_to_the_agent_and_the_person() {
+    let (s, dir) = store();
+    let failed = "pinax health failed — run: pinax health";
+    for broken in ["exit 2", "exit 1", "echo half; exit 2"] {
+        let (path, runs) = recording_pinax(&s, &format!("if [ \"$1\" = health ]; then {broken}; fi\n"));
+        let input = json!({ "cwd": utf8(&dir), "session_id": SESSION });
+        let said = parsed(&hook(&s, "claude-code", &input, &[("PATH", &path)]).ok());
+        assert_eq!(fs::read_to_string(&runs).expect("the runs"), "health\nwhere\n", "{broken}");
+        fs::remove_file(&runs).expect("counted");
+        assert_eq!(said["systemMessage"], format!("pinax health: {failed}"), "{broken}");
+        let context = said["hookSpecificOutput"]["additionalContext"].as_str().expect("additionalContext");
+        assert!(context.contains(failed) && !context.contains("half"), "{broken}: {context}");
+    }
+}

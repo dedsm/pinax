@@ -5,16 +5,16 @@ description: "Governance: the CLI, schema and hooks are shipped by the pinax CLI
 
 # ⚠️ Governance — the CLI, schema, and hook are shipped by the CLI (do not edit here)
 
-The `pinax` CLI, the schema it enforces, and the pre-commit hook are **canonical artifacts shipped
+The `pinax` CLI, the schema it enforces, and the git hooks are **canonical artifacts shipped
 from the pinax repository**. The copies on this machine are installed builds of it.
 
 **If a check, the schema, or a hook needs to change** — a new `status`/`kind` value, a new field,
 a relaxed rule, a different hook — **STOP and ask the owner to change it in the pinax repository**, then
 rebuild and run `/pinax --sync`. Never:
 
-- hand-edit the deployed `pinax` binary or the `pre-commit` hook,
+- hand-edit the deployed `pinax` binary or the git hooks,
 - work around a failing `pinax check` by loosening/deleting the rule locally, or
-- `git commit --no-verify` to bypass the gate to force a malformed page in.
+- commit with git and `--no-verify` to bypass the gate and force a malformed page in.
 
 A failing gate means either the page is wrong (fix the page) or the schema should change (a
 pinax change the owner makes) — never a local workaround.
@@ -34,9 +34,9 @@ version-controlled in the pinax repository:
 - **Template (canonical):** this manual (`AGENTS.md`, plus the `CLAUDE.md` stub that imports it
   for Claude Code) + the empty scaffold, built into the CLI; its tables of fields, values,
   settings and commands are generated from the CLI's own declarations.
-- **CLI + schema (mechanism):** the `pinax` binary on `PATH`. The four git hooks (pre-commit gate,
-  commit-msg, pre-push, post-commit auto-push) are shims that `pinax hooks --install` writes and
-  the CLI runs; `pinax init`, `pinax clone` and `pinax encrypt --unlock` install them, so there
+- **CLI + schema (mechanism):** the `pinax` binary on `PATH`. The two git hooks (pre-commit,
+  which refuses a commit made by hand, and pre-push, the look at what is sent) are written by
+  `pinax hooks --install`; `pinax init`, `pinax clone` and `pinax encrypt --unlock` install them, so there
   is no other copy to drift.
 - **Skill (mechanism):** the `/pinax` skill.
 

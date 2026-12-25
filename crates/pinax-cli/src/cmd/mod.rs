@@ -52,7 +52,6 @@ use pinax_config::ports::MachineConfig;
 use pinax_config::resolved::{self, Resolved};
 use pinax_config::switches::ContextSwitch;
 use pinax_config::validate::{BuiltinFields, Unavailable};
-use pinax_encryption::fixed::is_plaintext_path;
 use pinax_encryption::ports::{Checkout, GitCrypt, Keyring, RepoProbe};
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
@@ -107,7 +106,6 @@ pub struct Context<'a> {
     pub default_store: bool,
     pub fetch_timeout: std::time::Duration,
     pub task_sync_seconds: u64,
-    pub autopush: Option<&'a str>,
     pub hook_push: Option<&'a str>,
 }
 
@@ -191,11 +189,6 @@ static MEETINGS_MOC: MeetingsMoc = MeetingsMoc;
 fn generated_files(cx: &Context<'_>) -> Vec<&'static dyn GeneratedFile> {
     let meetings = cx.meetings().is_ok().then_some(&MEETINGS_MOC as &dyn GeneratedFile);
     DIRECTORIES.iter().map(|d| d as &dyn GeneratedFile).chain(meetings).collect()
-}
-
-fn encrypted(state: &CryptState) -> impl Fn(&RelPath) -> bool + use<> {
-    let repository = *state != CryptState::Off;
-    move |path: &RelPath| repository && !is_plaintext_path(path)
 }
 
 fn unreadable(path: &RelPath, error: ReadError) -> Refusal {

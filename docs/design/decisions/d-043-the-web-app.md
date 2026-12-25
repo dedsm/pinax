@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-061
+status: accepted, amended by D-067
 date: 2026-12-24
 ---
 
@@ -75,8 +75,7 @@ The declaration gains each context, port and read in the story that first needs 
 13. An open screen hears of a change by a request the server holds until there is one, answered with the changed pages'
     paths. The app then sends the screen as it showed it and is answered with the screen now and the same one marked, so
     Web alone compares, and the server keeps no screen. A change is one of bytes: Web compares digests of the store's
-    files, so an event that changed nothing is not told. D-061 adds the last commit and what was seen, which are told as well, and
-    keeps in memory the last versions of a page that were shown.
+    files, so an event that changed nothing is not told. D-067 has the last commit and what was seen, which are told as well.
 14. A session's stream and the list of sessions are each a WebSocket, whose opening carries the token as a subprotocol (a
     browser lets a page set no header there), so it is in no address, and passes the checks of any request. What the
     browser has drawn, it says, and hc is told, so a program that prints without end waits for the page. An empty
@@ -98,7 +97,7 @@ The declaration gains each context, port and read in the story that first needs 
 - **The app comparing two screens itself.** It would need a second matcher and its own rule of what a block and a
   sentence are, which the browser's side does not compute.
 - **The server keeping what each open screen showed.** It would hold decrypted text for tabs it cannot know are closed.
-  D-061 accepts that for a page's own text, the last eight versions shown of each, and says why.
+  Of a page's own text it notes a digest of the last eight versions shown (D-067), never the text.
 - **notify's debouncer** for the wait until a burst of writes ends. It passes on the reads its watcher hears, Pinax's own
   among them, so each reading would ask for the next.
 

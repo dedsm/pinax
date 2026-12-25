@@ -34,7 +34,7 @@ description: "Workflows for capturing or ingesting information, answering questi
 5. **`pinax check`**, then commit and record it in one step — only the files you wrote (see
    **Committing** in `AGENTS.md`): `pinax commit --log "<what changed> — [[page]]" <paths…>` (no `-m`: the message is generated,
    and the narrative is the `--log` entry). The entry is dated from the clock (don't hand-type
-   the date); the pre-commit hook reindexes and re-checks, so a clean `check` means it passes.
+   the date); `pinax commit` reindexes and re-checks, so a clean `check` means it passes.
 
 ### 2. QUERY — "what's the state of X", "what am I tracking"
 

@@ -6,8 +6,11 @@ use std::time::Duration;
 
 use pinax_exec::run::{Command, Failure, Heard, Output, RunOutcome, Says};
 use pinax_exec::tool::Tool;
+use pinax_kernel::relpath::RelPath;
 
-use crate::repo::{COMMIT_VERBS, FIXED_CLOCK_COMMITS};
+use crate::repo::{COMMIT_VERBS, CONFIG_READ, FIXED_CLOCK_COMMITS, KEY, config_records, records};
+use crate::staged::Object;
+use crate::stands::{Stands, Stood};
 
 const VALUED_OPTIONS: [&str; 6] = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"];
 
@@ -15,20 +18,26 @@ const INDEX_ONLY: [&str; 6] = ["-s", "--stage", "-z", "-c", "--cached", "--error
 
 const CONFIG_READS: [&str; 5] = ["--get", "--get-all", "--get-regexp", "-l", "--list"];
 
-const PASSING_VERBS: [&str; 13] = [
-    "status",
+const PASSING_VERBS: [&str; 4] = ["diff", "ls-files", "hash-object", "write-tree"];
+
+const HISTORY_VERBS: [&str; 6] = ["ls-tree", "cat-file", "rev-list", "log", "symbolic-ref", "for-each-ref"];
+
+const COMMITTING_VERBS: [&str; 3] = ["commit", "rebase", "pull"];
+
+const FILTERING_VERBS: [&str; 13] = [
+    "add",
+    "cat-file",
+    "checkout",
+    "checkout-index",
+    "commit",
+    "diff",
     "diff-files",
     "diff-index",
-    "diff",
-    "ls-files",
     "hash-object",
-    "write-tree",
-    "check-attr",
-    "check-ignore",
-    "rev-list",
-    "log",
-    "merge-base",
-    "for-each-ref",
+    "pull",
+    "rebase",
+    "status",
+    "update-index",
 ];
 
 pub(crate) const LAYOUT: [&str; 17] = [
@@ -54,15 +63,42 @@ pub(crate) const LAYOUT: [&str; 17] = [
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Refused(pub(crate) String);
 
+type ByBlob = HashMap<(String, String), Vec<u8>>;
+
+// D-067
+#[derive(Default)]
+pub(crate) struct Texts {
+    lately: ByBlob,
+    before: ByBlob,
+}
+
+impl Texts {
+    pub(crate) fn of(&mut self, id: &str, path: &str) -> Option<&Vec<u8>> {
+        let key = (id.to_owned(), path.to_owned());
+        if let Some(text) = self.before.remove(&key) {
+            self.lately.insert(key.clone(), text);
+        }
+        self.lately.get(&key)
+    }
+
+    pub(crate) fn hold(&mut self, id: &str, path: &str, text: Vec<u8>) {
+        self.lately.insert((id.to_owned(), path.to_owned()), text);
+    }
+
+    fn turn(&mut self) {
+        self.before = std::mem::take(&mut self.lately);
+    }
+}
+
 type Question = (Option<PathBuf>, Vec<OsString>);
 
 #[derive(Default)]
 pub(crate) struct Answers {
     setup: HashMap<Question, RunOutcome>,
     asked: HashMap<Question, RunOutcome>,
-    pub(crate) blobs: HashMap<String, Vec<u8>>,
-    pub(crate) decrypted: HashMap<(String, String), Vec<u8>>,
-    pub(crate) staged: HashMap<(String, String), Vec<u8>>,
+    pub(crate) objects: HashMap<String, Object>,
+    pub(crate) texts: Texts,
+    stands: Option<Stands>,
 }
 
 impl std::fmt::Debug for Answers {
@@ -70,9 +106,8 @@ impl std::fmt::Debug for Answers {
         f.debug_struct("Answers")
             .field("setup", &self.setup.len())
             .field("asked", &self.asked.len())
-            .field("blobs", &self.blobs.len())
-            .field("decrypted", &self.decrypted.len())
-            .field("staged", &self.staged.len())
+            .field("objects", &self.objects.len())
+            .field("texts", &self.texts.lately.len())
             .finish()
     }
 }
@@ -81,12 +116,47 @@ impl std::fmt::Debug for Answers {
 enum Bearing {
     Setup,
     Kept,
+    Works,
     Passes,
     Stages,
+    Commits,
+    Sends,
     Writes,
 }
 
-const STAGING_VERBS: [&str; 5] = ["add", "update-index", "rm", "mv", "checkout-index"];
+fn is_of_the_setup_alone((_, args): &Question) -> bool {
+    split_verb(args).is_some_and(|(verb, _)| verb == "config" || verb == "remote")
+}
+
+fn is_the_layout((_, args): &Question) -> bool {
+    args.iter().eq(LAYOUT.iter())
+}
+
+fn is_of_the_history((_, args): &Question) -> bool {
+    split_verb(args).is_some_and(|(verb, _)| HISTORY_VERBS.contains(&verb))
+}
+
+impl Answers {
+    fn knows_the_files(&self) -> bool {
+        self.stands.as_ref().is_some_and(Stands::knows_the_files)
+    }
+
+    fn forget_the_head(&mut self) {
+        self.setup.retain(|question, _| is_of_the_setup_alone(question) || is_the_layout(question));
+        self.asked.clear();
+    }
+
+    fn forget_the_remote(&mut self) {
+        let is_of_it = |verb: &str| matches!(verb, "rev-list" | "log" | "for-each-ref");
+        self.asked.retain(|(_, args), _| !split_verb(args).is_some_and(|(verb, _)| is_of_it(verb)));
+    }
+
+    fn forget_the_index(&mut self, index: Option<&Path>) {
+        self.asked.retain(|question, _| question.0.as_deref() != index || is_of_the_history(question));
+    }
+}
+
+const STAGING_VERBS: [&str; 6] = ["add", "update-index", "read-tree", "rm", "mv", "checkout-index"];
 
 fn of_setup(rest: &[OsString]) -> bool {
     !rest.iter().any(|word| word.to_str().is_none_or(|w| w.starts_with(':')))
@@ -100,11 +170,16 @@ fn bearing(args: &[OsString]) -> Bearing {
         "rev-parse" if of_setup(rest) => Bearing::Setup,
         "config" if has(&CONFIG_READS) => Bearing::Setup,
         "remote" if rest.is_empty() || has(&["get-url", "-v"]) => Bearing::Setup,
-        "rev-parse" | "ls-tree" | "cat-file" => Bearing::Kept,
+        "rev-parse" => Bearing::Kept,
+        "cat-file" if has(&["--batch"]) => Bearing::Passes,
+        _ if HISTORY_VERBS.contains(&verb) => Bearing::Kept,
         "ls-files" if options().all(|w| INDEX_ONLY.iter().any(|x| w == x)) => Bearing::Kept,
         "diff" if has(&["--cached", "--staged"]) && !has(&["--no-index"]) => Bearing::Kept,
+        "status" | "diff-files" | "diff-index" => Bearing::Works,
         _ if PASSING_VERBS.contains(&verb) => Bearing::Passes,
         _ if STAGING_VERBS.contains(&verb) => Bearing::Stages,
+        _ if COMMITTING_VERBS.contains(&verb) => Bearing::Commits,
+        "push" | "fetch" => Bearing::Sends,
         _ => Bearing::Writes,
     }
 }
@@ -151,7 +226,8 @@ impl Prepared<'_> {
 
     pub(crate) fn run(self) -> RunOutcome {
         let setup = self.bearing == Bearing::Setup;
-        let kept = (setup || self.bearing == Bearing::Kept) && !self.input;
+        let works = self.bearing == Bearing::Works && self.git.answers().knows_the_files();
+        let kept = (setup || works || self.bearing == Bearing::Kept) && !self.input;
         if kept {
             let answers = self.git.answers();
             let held = if setup { &answers.setup } else { &answers.asked };
@@ -159,9 +235,8 @@ impl Prepared<'_> {
                 return answer.clone();
             }
         }
-        self.git.changed(self.bearing);
         let out = self.command.run();
-        self.git.changed(self.bearing);
+        self.git.changed(self.bearing, self.question.0.as_deref());
         if kept && !matches!(out, RunOutcome::TimedOut { .. }) {
             let mut answers = self.git.answers();
             let held = if setup { &mut answers.setup } else { &mut answers.asked };
@@ -185,15 +260,17 @@ impl Git {
         self.answers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn changed(&self, bearing: Bearing) {
+    fn changed(&self, bearing: Bearing, index: Option<&Path>) {
         let mut answers = self.answers();
         match bearing {
             Bearing::Writes => {
                 answers.setup.clear();
                 answers.asked.clear();
             }
-            Bearing::Stages => answers.asked.clear(),
-            Bearing::Setup | Bearing::Kept | Bearing::Passes => {}
+            Bearing::Commits => answers.forget_the_head(),
+            Bearing::Sends => answers.forget_the_remote(),
+            Bearing::Stages => answers.forget_the_index(index),
+            Bearing::Setup | Bearing::Kept | Bearing::Works | Bearing::Passes => {}
         }
     }
 
@@ -201,13 +278,65 @@ impl Git {
         *self.answers() = Answers::default();
     }
 
+    // D-067
+    pub(crate) fn as_it_stands(&self, git_dir: &Path, listed: Option<&[RelPath]>) {
+        let now = Stands::of(git_dir, &self.store);
+        let mut answers = self.answers();
+        let now = match listed {
+            Some(listed) => now.with(&self.store, listed),
+            None => now.with_the_files_of(&self.store, answers.stands.as_ref()),
+        };
+        let Some(was) = answers.stands.replace(now.clone()) else { return };
+        if was.setup != now.setup {
+            *answers = Answers { stands: Some(now), ..Answers::default() };
+            return;
+        }
+        if was.head != now.head {
+            answers.forget_the_head();
+            answers.texts.turn();
+            answers.objects.clear();
+        }
+        if !was.has_the_remote_of(&now) {
+            answers.forget_the_remote();
+        }
+        if !was.has_the_index_of(&now) {
+            answers.forget_the_index(None);
+        }
+        if !was.has_the_files_of(&now) {
+            answers.asked.retain(|(_, args), _| bearing(args) != Bearing::Works);
+        }
+    }
+
+    pub(crate) fn stands_as_listed(&self, git_dir: &Path) {
+        if self.answers().stands.is_none() {
+            let now = Stands::of(git_dir, &self.store);
+            self.answers().stands.get_or_insert(now);
+        }
+    }
+
+    pub(crate) fn knows_the_files(&self) -> bool {
+        self.answers().knows_the_files()
+    }
+
+    pub(crate) fn files_stood(&self) -> Option<Stood> {
+        self.answers().stands.as_ref().and_then(Stands::files)
+    }
+
+    pub(crate) fn staged_elsewhere(&self) {
+        self.answers().forget_the_index(None);
+    }
+
     pub(crate) fn remembering_nothing(&self) -> Git {
         Git { answers: Arc::default(), ..self.clone() }
     }
 
     pub(crate) fn fixed_clock_commits(&self) -> bool {
-        let out = self.run(["config", "--local", "--type=bool", "--get", FIXED_CLOCK_COMMITS]);
-        out.ok().is_some_and(|value| value.trim_ascii() == b"true")
+        let RunOutcome::Ok(out) = self.run(CONFIG_READ) else { return false };
+        let named = FIXED_CLOCK_COMMITS.to_lowercase();
+        let own = records(&out.stdout).into_iter().rfind(|(scope, key, _)| scope == "local" && *key == named);
+        own.is_some_and(|(_, _, value)| {
+            value.is_none_or(|value| ["true", "yes", "on", "1"].contains(&value.to_lowercase().as_str()))
+        })
     }
 
     fn refusal(&self, args: &[OsString]) -> Option<Refused> {
@@ -259,7 +388,7 @@ impl Git {
 
     pub(crate) fn converse(&self, args: &[&str]) -> Result<(Says, Heard), String> {
         let args = args.iter().map(OsString::from).collect::<Vec<_>>();
-        self.on_store().args(args).env_remove(self.local_vars()).converse()
+        self.on_store().args(self.filters(&args)).args(args).env_remove(self.local_vars()).converse()
     }
 
     pub(crate) fn command<I, S>(&self, args: I) -> Result<Prepared<'_>, Refused>
@@ -271,8 +400,37 @@ impl Git {
         if let Some(refused) = self.refusal(&args) {
             return Err(refused);
         }
-        let command = self.on_store().args(&args).env_remove(self.local_vars());
+        let command = self.on_store().args(self.filters(&args)).args(&args).env_remove(self.local_vars());
         Ok(Prepared { git: self, command, bearing: bearing(&args), question: (None, args), input: false })
+    }
+
+    // D-067
+    fn filters(&self, args: &[OsString]) -> Vec<OsString> {
+        let is_filtering = verb(args).is_some_and(|verb| FILTERING_VERBS.contains(&verb));
+        if !is_filtering || args.iter().any(|word| word == "blob" || word == "-e") {
+            return Vec::new();
+        }
+        let RunOutcome::Ok(layout) = self.run(LAYOUT) else { return Vec::new() };
+        let layout = String::from_utf8_lossy(&layout.stdout).into_owned();
+        let key = Path::new(layout.lines().next().unwrap_or_default()).join(KEY);
+        let RunOutcome::Ok(config) = self.run(CONFIG_READ) else { return Vec::new() };
+        let config = config_records(&config.stdout);
+        let Some(key) =
+            key.is_file().then_some(key).and_then(|key| Some(shlex::try_quote(key.to_str()?).ok()?.into_owned()))
+        else {
+            return Vec::new();
+        };
+        let with_the_key = |verb: &str| {
+            let name = format!("filter.git-crypt.{verb}");
+            let command = config.get(&name).filter(|command| command.ends_with(&format!(" {verb}")))?;
+            Some(["-c".into(), OsString::from(format!("{name}={command} --key-file={key}"))])
+        };
+        let sides: &[&str] = match verb(args) {
+            Some("cat-file" | "checkout" | "checkout-index") => &["smudge"],
+            Some("pull" | "rebase") => &["clean", "smudge"],
+            _ => &["clean"],
+        };
+        sides.iter().copied().filter_map(with_the_key).flatten().collect()
     }
 
     // D-042
@@ -289,6 +447,18 @@ impl Git {
         self.local_vars.get_or_init(|| self.ask_local_vars())
     }
 
+    fn is_asked_of_the_store(&self, vars: &[OsString]) -> bool {
+        let mut set = vars.iter().filter_map(|var| Some((var.to_str()?, std::env::var_os(var)?)));
+        set.all(|(var, value)| match var {
+            "GIT_PREFIX" | "GIT_INDEX_FILE" | "GIT_NO_REPLACE_OBJECTS" => true,
+            "GIT_DIR" => {
+                let own = self.store.join(".git").canonicalize();
+                own.is_ok_and(|own| Path::new(&value).canonicalize().is_ok_and(|named| named == own))
+            }
+            _ => false,
+        })
+    }
+
     // D-042
     fn ask_local_vars(&self) -> Vec<OsString> {
         let words = [&LAYOUT[..2], &["--local-env-vars"], &LAYOUT[2..]].concat();
@@ -302,7 +472,7 @@ impl Git {
             let lines: Vec<&[u8]> = said.split_inclusive(|b| *b == b'\n').collect();
             let named = lines.iter().take_while(|l| is_variable(l.trim_ascii_end())).count();
             let vars = parse_lines(&lines[..named].concat());
-            if !vars.iter().any(|v| std::env::var_os(v).is_some()) {
+            if self.is_asked_of_the_store(&vars) {
                 let rest = lines[named..].concat();
                 let layout = match together {
                     RunOutcome::Ok(out) => RunOutcome::Ok(Output { stdout: rest, ..out }),
@@ -387,15 +557,16 @@ mod tests {
             &["rev-parse", "--verify", "-q", ":0:p.md"][..],
             &["ls-files", "-s", "-z", "--", "-o"],
             &["ls-tree", "-r", "-z", "HEAD"],
+            &["--no-optional-locks", "log", "--raw", "-z", "HEAD"],
             &["cat-file", "--filters", "--path=p.md", "abc"],
             &["diff", "--cached", "--name-status", "-z"],
         ];
         let passes = [
             &["ls-files", "--cached", "--others", "--exclude-standard", "-z"][..],
             &["ls-files", "-c", "-i", "-z", "--exclude-standard"],
-            &["--no-optional-locks", "diff-files", "--name-only", "-z"],
             &["diff", "--quiet", "--no-textconv"],
             &["hash-object", "-w", "--stdin"],
+            &["cat-file", "--batch", "--filters"],
             &["--version"],
         ];
         let stages = [
@@ -403,17 +574,17 @@ mod tests {
             &["update-index", "--add", "--cacheinfo", "x"],
             &["checkout-index", "-f", "-u", "-z", "--stdin"],
         ];
-        let writes = [
-            &["config", "--local", "core.hooksPath", "/h"][..],
-            &["commit", "-m", "x"],
-            &["remote", "add", "origin", "u"],
-            &["fetch", "--quiet", "origin", "main"],
-        ];
+        let commits = [&["-c", "core.hooksPath=/dev/null", "commit", "-m", "x"][..], &["pull", "--rebase", "origin"]];
+        let writes = [&["config", "--local", "core.hooksPath", "/h"][..], &["remote", "add", "origin", "u"]];
+        let sends = [&["fetch", "--quiet", "origin", "main"][..], &["push", "--quiet", "origin", "main"]];
         let all = [
             (&setup[..], Bearing::Setup),
             (&kept, Bearing::Kept),
+            (&[&["--no-optional-locks", "diff-files", "--name-only", "-z"][..], &["status"]], Bearing::Works),
             (&passes, Bearing::Passes),
             (&stages, Bearing::Stages),
+            (&commits, Bearing::Commits),
+            (&sends, Bearing::Sends),
             (&writes, Bearing::Writes),
         ];
         for (all, want) in all {
@@ -426,9 +597,9 @@ mod tests {
     #[test]
     fn the_answers_show_how_many_they_hold_never_what() {
         let mut answers = Answers::default();
-        answers.decrypted.insert(("abc".into(), "p.md".into()), b"a secret".to_vec());
+        answers.texts.hold("abc", "p.md", b"a secret".to_vec());
         let shown = format!("{answers:?}");
-        assert!(!shown.contains("secret") && shown.contains("decrypted: 1"), "{shown}");
+        assert!(!shown.contains("secret") && shown.contains("texts: 1"), "{shown}");
     }
 
     #[test]

@@ -297,7 +297,14 @@ fn what_each_file_says(s: &Sandbox) {
         ),
         (
             ".agents/rules/encryption.md",
-            &["## Two machines changed the same file", "REBASE_HEAD", "--paths-from-stdin"],
+            &[
+                "revert --no-commit",
+                "**Never cherry-pick**",
+                "rebase --abort",
+                "leave it to a person",
+                "--paths-from-stdin",
+                "looked at once, before a push",
+            ],
         ),
         (".agents/rules/config.md", &["local.toml", "pinax config", "--page", "quiet_days", "precedence"]),
         (
@@ -343,6 +350,12 @@ fn what_each_file_says(s: &Sandbox) {
         "pinax edit",
         "pinax pages",
         "app.md",
+        "Two machines",
+        "two machines changed",
+        "REBASE_HEAD",
+        "merge-file",
+        "post-commit",
+        "rebase --continue",
     ] {
         assert!(!manual.contains(never), "the manual must not say {never:?}");
     }

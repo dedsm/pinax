@@ -1,5 +1,4 @@
 use pinax_commits::apart::{Differs, OnFile, Sides, Whole, commit_whole, right_then_again};
-use pinax_commits::seen::Given;
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -33,7 +32,6 @@ struct Made {
     title: String,
     edit: Edit,
     sides: Sides<Option<WasNow>>,
-    given: Option<Given>,
     is_new: bool,
 }
 
@@ -157,7 +155,6 @@ impl Asking<'_> {
         };
         let write = Write { cx, path, title, listed: self.listed };
         let mut sides = Sides { committed: None, file: None };
-        let mut given = None;
         let change = |texts: Sides<&str>| {
             let file = edit.on(texts.file).map_err(|why| match why {
                 NotMade::Refused(refusal) => not_taken(refusal),
@@ -175,15 +172,13 @@ impl Asking<'_> {
             };
             Ok(Sides { committed, file: Some(file) })
         };
-        let left = write.write(None, change, |own| {
-            given = gives(cx, eyes, &own, None, &|seen| edit.on(seen).ok().flatten());
-        })?;
+        let left = write.write(None, change, |own| gives(cx, eyes, &own))?;
         let said = match asked {
             OfAMeeting::Topic { on, .. } => topic_added(*on, cx.clock.today()),
             OfAMeeting::Tick { topic, to } => ticked(topic, *to),
             OfAMeeting::Decision { .. } => DECISION_ADDED.to_owned(),
         };
-        let made = Made { path: path.clone(), title: title.to_owned(), edit, sides, given, is_new: false };
+        let made = Made { path: path.clone(), title: title.to_owned(), edit, sides, is_new: false };
         Ok(Done { said, left, made })
     }
 
@@ -192,7 +187,7 @@ impl Asking<'_> {
         let (path, text) = self.planned(series, topic, on, &cx.task_read())?.write.ok_or(Halt::Already)?;
         let edit = Edit::topic(topic, on, today).map_err(not_taken)?;
         let title = parse(&text).map(|page| title(&path, &page).to_owned()).unwrap_or_default();
-        let made = Made { path, title, edit, sides: both(text), given: None, is_new: true };
+        let made = Made { path, title, edit, sides: both(text), is_new: true };
         let left = written(cx, |store| {
             let kept = commit_whole::<Halt>(&[made.page(Whole::Added)], None, store, cx.git)?;
             gives_a_page(cx, eyes, &made.path, made.text(), None);
@@ -251,7 +246,5 @@ fn taken_out(cx: &Context<'_>, eyes: &Shown, made: &Made) -> Result<Option<Strin
             file: back(&made.sides.file, texts.file)?,
         })
     };
-    write.write(None, change, |own| {
-        gives(cx, eyes, &own, made.given.as_ref(), &|seen| back(&made.sides.file, seen).ok().flatten());
-    })
+    write.write(None, change, |own| gives(cx, eyes, &own))
 }

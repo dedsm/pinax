@@ -36,8 +36,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   [Gate]
 - **staged tree** — the index as the gate sees it (each blob decrypted through git's smudge filter, `cat-file
   --filters`, fail closed); **added lines** — the only lines some rules judge under --staged. [Gate]
-- **G1–G7 / P1** — gate rule ids (store state, plaintext/mode, decrypt, fixed bytes, attribute sources, generated
-  message, conflict markers / pre-push). [Gate]
+- **G1–G3, G5–G7 / P1** — gate rule ids (store state, file mode, decrypt, attribute sources, generated message,
+  conflict markers / pre-push: plaintext, fixed files, messages). [Gate]
 - **crypt state** — Off | Plain | Locked | Unlocked (+ remedy). Clash: not page status, not dstask source state.
   [Encryption]
 - **fixed files / released blob** — files whose bytes Pinax dictates; released blob ids (those an adopted history holds
@@ -49,7 +49,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   Commits]
 - **mechanical commit** — subject `pinax sync: …` / `pinax rotate-log: …` or trailer `Pinax-Mechanical: true`, or one of
   the forms an adopted history holds; ignored by the activity clock. [Kernel message language]
-- **hook / shim** — the four git hooks and the tiny script that execs `pinax hook <name>`. [Commits]
+- **hook / shim** — the two git hooks Pinax writes: `pre-commit` refuses a commit made by hand, `pre-push` execs
+  `pinax hook pre-push`. [Commits]
 - **activity / activity clock** — date of the last substantive change of a page. Clash: not the **fixed clock** (test
   seam). [Activity]
 - **quiet / quiet days / threshold** — days without activity versus the resolved threshold. [Attention]
@@ -146,7 +147,7 @@ unstamped, notify error · 2 usage error, internal error · 3 notify: no slot du
 ### Refusal codes (kernel::refusal::RefusalCode)
 NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailable, NotFound, Ambiguous, InvalidSlug,
 PageExists, StemClash, NoFrontmatter, InvalidPage, FieldNotSettable, BadValue, ContextOff, ConfigInvalid, VersionSkew,
-DirtyTree, ForeignStaged, PlaintextStaged, NothingToCommit, FixedClockCommit, RealStoreGuard, GateFailed,
+DirtyTree, ForeignStaged, NothingToCommit, FixedClockCommit, RealStoreGuard, GateFailed,
 MissingArgument, PortTaken.
 
 ### Store format v23
@@ -309,8 +310,8 @@ rules now cover is untracked and left on disk as it is; the pages among what the
 outside `.agents/` are normalized and their empty `.gitkeep`s filled (found as `pinax normalize` finds a whole store's:
 none under `tmp/` or a hidden folder); what changed is staged and the generated files rebuilt from the staged tree (as
 `pinax reindex --staged`). When anything changed, the entry `- <today> — pinax sync: mechanical refresh, v<a> → v23`
-goes into log.md and one commit is made, `pinax sync: mechanical refresh (v<a> → v23)` with the mechanical trailer, its
-hooks run: `committed mechanical refresh: <n> template action(s), <n> file(s), <n> untracked`, the files counted once
+goes into log.md and one commit is made, `pinax sync: mechanical refresh (v<a> → v23)` with the mechanical trailer, checked
+before it is made and sent after (Hook protocol): `committed mechanical refresh: <n> template action(s), <n> file(s), <n> untracked`, the files counted once
 each; else `mechanical phase: nothing to do`. Once the phase has begun, anything that stops it puts back what it
 changed: the index as it was before it, and each file it wrote or removed as it was (a file it created removed, with the
 folders made for it; one there before, tracked or not, its bytes back), an edit to anything else left; the line appended
@@ -424,8 +425,7 @@ git cannot place the repository or does not run (StoreLocked); exit 1.
 unread lines dropped) when the pass changes
 what it reads as: status and kind lowercased and their synonyms mapped (an absent one written empty), tags sorted once
 each, `owner: me` where none is, a bare `parent`/`with`/`subject` made `[[…]]` (`subject: me` stays),
-`created`/`updated` of `1970-01-01` made today. With no paths it reads the `.md` files under the buckets that git lists
-(`ls-files --cached --others --exclude-standard`; a walk of the store when the store has no `.git` or git fails), never
+`created`/`updated` of `1970-01-01` made today. With no paths it reads the `.md` files under the buckets of the store's files, never
 under a hidden directory or the top-level `tmp/`, bucket by bucket then by path compared part by part, and fills every
 empty `.gitkeep` outside those with `# keeps this directory in git (an empty file cannot be stored encrypted)`. A file
 whose link leads out of the store is no file of it. Paths are read from the working
@@ -445,7 +445,7 @@ match `[A-Za-z0-9][A-Za-z0-9._-]*` (`.` parts, repeated and trailing slashes rea
 '<slug>'` (InvalidSlug; an omitted slug too, but for a series or a person's evidence page). An event's last part gets
 today's date, `YYYY-MM-DD-`, unless it starts with one. Refused, exit 1, nothing written: `pinax: page already exists:
 <path>` (PageExists); `pinax: a page named '<stem>' already exists (<paths, sorted>) — bare [[<stem>]] links would be
-ambiguous; pick another slug, or `pinax mv` the old page first` (StemClash: any markdown file git sees, or a walk finds,
+ambiguous; pick another slug, or `pinax mv` the old page first` (StemClash: any markdown file of the store's,
 outside hidden directories and `tmp/`); `pinax: --horizon applies to `new goal` (only a goal reaches beyond the
 quarter)`, `pinax: --<shape> applies to `new resource` (a|an <shape> page is a resource)`, `pinax: a file in raw/inbox/
 is a queue entry, not a source — file it into a page instead`, `pinax: --digest-of '<value>': not a raw/ markdown file
@@ -604,13 +604,13 @@ lines, N2's commit order, and what became of the tasks of the page's old stem, a
 
 ### Links
 `pinax links [--strict] [--json]` (a page reader) lints the store's internal links. A `[[wikilink]]` (`[[target]]`,
-`[[target#heading]]`, `[[target|label]]`) names a markdown file of the store (what git sees, else a walk; never under a
+`[[target#heading]]`, `[[target|label]]`) names a markdown file of the store (one of its files, as Pinax lists them; never under a
 hidden directory or the top-level `tmp/`): a bare target by its stem, which one file must have, a path target by its
 path without `.md`. The links read are a page's `parent` (a bare `parent: hub` too), `source`, `links`, `with` and
 `subject`, and its body outside the verbatim spans: code fences (``` or ~~~ indented by at most three spaces, closed by
 the same character at least as long with nothing after, an unclosed one running to the end), HTML comments, inline code
 (a backtick to the next on its line); an indented code block is no span. The sources are the pages (bucket by bucket,
-then by path), then `index.md` and `PERSONAL.md` when git sees them (never through a link out of the store); AGENTS.md,
+then by path), then `index.md` and `PERSONAL.md` when no rule ignores them (never through a link out of the store); AGENTS.md,
 CLAUDE.md, README.md, log.md, raw/ and log-archive/ are never linted, and a source that cannot be read is skipped (an
 `index.md` or `PERSONAL.md` still ciphertext refuses the run: StoreLocked). Errors: `<path>: broken link [[<target>]] —
 no such page` and `<path>: ambiguous link [[<target>]] — matches <paths, sorted>; use the path form`, a source's targets
@@ -888,11 +888,10 @@ lists it. Exit 0. A page or index.md that cannot be read stops it before any wri
 run `pinax encrypt --unlock` (needs your GPG key)` or `pinax: <path>: cannot be read (<why>)`, exit 1. `pinax reindex
 --check` (a page reader) writes nothing: `index.md is up to date` on stdout, exit 0, or `pinax reindex --check: <stale
 files, index.md first, then the directories and mocs/meetings.md, `, `-joined> stale (run `pinax reindex`)` on stderr,
-exit 1. A missing index.md is stale. `pinax reindex --staged` (a writer; the pre-commit hook's) regenerates index.md and
+exit 1. A missing index.md is stale. `pinax reindex --staged` (a writer; every commit of Pinax's does it) regenerates index.md and
 the directories' "Where they appear" column as `pinax reindex` does, but from the staged tree: the pages and generated
 files the index holds, decrypted, so a page no one staged is in no commit's catalog. Each generated file whose text
-changes is staged through the clean filter (never as plaintext where the file must be encrypted: PlaintextStaged, below)
-and its working copy written only when it was the staged one (a copy with edits of its own stays). Nothing is printed;
+changes is staged through the clean filter and its working copy written only when it was the staged one (a copy with edits of its own stays). Nothing is printed;
 exit 0. An index git cannot read is `pinax: <git's reason>`, exit 1. `pinax commit [-m MSG] [--log E] [paths]
 [--paths-from-stdin]` (a writer) commits exactly the paths given (both sides of a move; a directory covers its files)
 and the session's log entry. Under the fixed clock it is refused first (FixedClockCommit, as the test seam says). Then,
@@ -911,19 +910,24 @@ the commit does not own (none of its paths, not under a directory path, and not 
 mocs/people.md, mocs/orgs.md), `pinax: other changes are already staged — most likely another session's, so they are not
 yours to commit:\n  <path>…\nLeave them alone; tell the user, and commit once that session has committed (or with their
 go-ahead).` (ForeignStaged, the paths left staged); the log entry `- <today> — E` put into the index's log.md and the
-working one as `pinax log` puts it (so another session's uncommitted entries stay out of the commit), its blob written
-through the clean filter first and refused when it is not ciphertext for a path that must be encrypted, `pinax: <path>:
-the clean filter did not encrypt it — refusing to stage plaintext (pinax encrypt --status)` (PlaintextStaged); `git add
--A` of the paths (`pinax: staging failed:\n<git's reason>`, BadValue); nothing staged, judged on the blobs (`diff
+working one as `pinax log` puts it (so another session's uncommitted entries stay out of the commit); git's own lock taken,
+`Another program is using git in this store: it holds `.git/index.lock`. Let it finish, then try again. If none is
+running, remove that file.`, nothing written; `git add -A` of the paths (`pinax: staging failed:\n<git's reason>`, BadValue); nothing staged, judged on the blobs (`diff
 --cached --quiet --no-textconv`), `pinax: nothing to commit — none of the given paths changed` (NothingToCommit). The
 message is `-m`'s, a mechanical subject without a trailer (`pinax rotate-log: <n> entries`, `pinax sync: stamp v<n>`,
 `pinax sync: mechanical refresh (v<a> → v<b>)`, or one an adopted history holds) gaining `\n\nPinax-Mechanical: true`;
 without `-m`, the generated message: one `<bucket>: <n> file` / `<n> files` part per bucket the staged paths are in
 (goals, projects, areas, resources, mocs, archive, raw, log-archive, in that order, then `store` for every other path,
 `modules/` among them; a `modules` part in history is still generated), `; `-joined, then `, log` when the commit adds a
-log entry or log.md (`log` alone when that is all), the generated files counted only when nothing else is staged. git's
-own output follows on stdout and stderr, exit 0; a commit git does not record (its pre-commit gate) adds `pinax: commit
-failed (pre-commit gate?) — fix and rerun `pinax commit`` (GateFailed), exit 1, the paths left staged for the retry.
+log entry or log.md (`log` alone when that is all), the generated files counted only when nothing else is staged. The
+commit is judged once, by Pinax, as `pinax check --staged` judges it (its findings on stderr, its warnings too), with
+the generated files as `pinax reindex --staged` gives them, and its message by G6; refused, it adds `pinax: commit
+failed (pre-commit gate?) — fix and rerun `pinax commit`` (GateFailed), exit 1, no file written, the index and HEAD as
+they were. No commit looks at whether what is stored is encrypted, nor at what sets the encryption up: the push does (P1,
+under Gate), and `pinax encrypt --status` and `--deep` tell of it. git's own output follows on stdout and stderr, exit 0,
+then what follows a commit (Hook protocol). A change in the app is committed so too, git's lock held from before it is judged until the index holds
+it, and what another session staged stays staged, in no commit of the app's; `pinax sync` stages its files, judges them
+once by the same rules, and puts them back when they are refused.
 
 ### Query
 `pinax q [--status S] [--kind K] [--tag T] [--attention A] [--overdue] [--due-before YYYY-MM-DD] [--due-within DAYS]
@@ -1074,7 +1078,7 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
 page of it, to a browser of this machine. In the store's files it writes only what the person changes there: a change of a page (Changing the plan, below) is
-a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), a topic added, one ticked and a decision (A meeting, below), the first making the meeting's page when it has none, and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes the versions of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), a topic added, one ticked and a decision (A meeting, below), the first making the meeting's page when it has none, and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes what is noted of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
@@ -1290,11 +1294,12 @@ unfolded, is kept by the browser between visits and runs, in the cookie `pinax.s
 (D-048). A locked store and no store
 keep the entries with no count, and no tree.
 
-**What changed since you last looked.** The app keeps, for each page, the version last seen on this computer (D-061). A page is seen
+**What changed since you last looked.** The app notes, for each page, what was last seen of it on this computer (D-067). A page is seen
 when, after it was open, another screen is opened in the same window, Back included: the version last shown is then the
 one seen. A reload, another address typed, closing the window, and a store locked or lost leave it unseen, and so does a
-screen that no longer follows the store. On the first run every page counts as seen as it is. What is new is what differs between the version seen and
-the page as it is now, committed or not, whoever wrote it, and the app does not say who.
+screen that no longer follows the store. On the first run every page counts as seen as it is. A page is no news until its text, or the lines of the log that name it, change again, whether
+what was read was committed or not, and whatever locks, unlocks or writes its file anew with the same text. When they do, what is new is what differs between the version git had of the
+page when it was seen and the page as it is now, committed or not, whoever wrote it, so what was read before it was committed too; and the app does not say who.
 
 - `What changed` says `Open a page to see what is new on it. Once you leave it, it counts as seen.`, then `Not seen yet` with its count, or, alone, `Nothing is new since you last looked.`. Twenty rows, then `Show <n> more`, here and in `Already seen`. A row has
   the page's icon and title, its first three words of news, `and <n> more`, and when: `not committed yet`, when any of its
@@ -1305,9 +1310,10 @@ the page as it is now, committed or not, whoever wrote it, and the app does not 
   the first section; then, in the page's order, `<section> was added`, `<section> changed`, `<section> was removed`; `History has a new line: <the
   line>`, or `History has <n> new lines`, of those `pinax log --for` gives; `<its name in Details> changed` for any other field.
 - Never news: `updated`, `created`, `started`, `finished`, `verified`, whitespace, a generated region, a line of the log
-  moved to its archive, and a link whose old target is no page any more while the new one is. A page moved keeps
-  what was seen of it, paired as the activity clock pairs moves (Activity): it is followed through each commit that moved it, and one removed in a commit that added no page like it, or in no commit any names with none like it there, was not moved: a page like it made later is new; one removed is not listed. A change made in the app, its entry in the log and its
-  `Undo` are never news: the version seen is given the same change.
+  moved to its archive, and a link whose old target is no page any more while the new one is. A page moved with no
+  other edit but its `updated` keeps what was seen of it, followed through each commit that moved it; one moved and edited in one commit is a new page, and one removed is not listed. A change made in the app, its entry in the log and its
+  `Undo` are no news on a page that had none; on a page that had news they show beside the rest, until the page is left.
+- Of the lines of the log that name a page, those past as many as it was seen with are news, the newest first.
 - A review's or an evidence page's row, and that of a page that was one in either version, says `A review`, `Evidence` or `Your review`, and `A new page` or `It changed`, nothing more; a page whose text cannot be read is `A page that
   cannot be read`, and says as little. On a person's row a new line of the history is told without its words, `History has a new line`. `review_cycle`, `review_anchor`, `owed_alert_days`, and a line of the log that links to a review or an evidence page, to one that was either when it was last seen, or to a page never seen that cannot be read, are no news anywhere.
 - `Already seen`, folded, with its count and `The last two weeks, your own changes too`: the pages last worked on in the last fourteen days that have no
@@ -1315,10 +1321,9 @@ the page as it is now, committed or not, whoever wrote it, and the app does not 
 - `Mark all as seen` makes the versions the list was drawn from the ones seen: what lands between the two stays new. It is not there when nothing is new.
 - A version that can no longer be read makes its page's row say `It cannot be compared with what you saw`, and so does the line at the foot of the page, with
   no mark in it. When none can be read, or there is no record, it is the first run again.
-- They are kept in the store's repository under `refs/pinax/seen`, which is no branch and names a tree: a blob for each page, named by its
-  path with `%` written `%25` and `/` written `%2F`, and `.pinax-seen.json`, which holds for each page a digest of its text, whether it was a review or evidence or could not be read as a page, and its lines of the log, each as digests of its words and of the target of each of its links; each through the filter a commit goes through, and refused as a commit is when it did not
-  encrypt. `pinax web` alone writes it. Neither Pinax nor a plain `git push` sends it.
-- Where they cannot be kept (no repository, no space), `What changed` is not there, its address is `There is no page here`, and the rest works; and when git cannot keep them standard error
+- They are noted in `.git/pinax/seen-v1.json`, one file of the repository's own folder that holds no word of a page: `{"pages": {<path>: {"digest", "lines", "version"}}}`, `digest` the SHA-256 (64 hex) of the page's text as Pinax writes one, without its `updated` (of the
+  file's bytes when it is no page), `lines` how many lines of the log named it, `version` the id of the blob HEAD had of it, or null. It is replaced whole. One that is missing or cannot be understood is the first run again. `pinax web` alone writes it, and nothing sends it.
+- Where they cannot be kept (no repository, no space, a folder that cannot be written), `What changed` is not there, its address is `There is no page here`, and the rest works; and when they cannot be kept in a repository standard error
   says once `pinax: what changed since you last looked is not told: what you saw cannot be kept (<why>)`. While the store is locked the entry has no count.
 
 **The lists.** Titles of a kind, grouped, a group with nothing left out, each with its count, twenty rows of a group
@@ -1408,7 +1413,7 @@ is opened, or when the store is locked. When git's index could not follow the co
 replaced, in the commit what was committed and in the file what the file had, `updated` too unless it was changed since, a `**Next:**` line while it says what the change wrote, and that takes the change's entry out of log.md, leaving none of its own. It takes back a change this run made, once.
 One not answered within 300 ms says `Saving…`, and no other is made meanwhile.
 
-A red line, `Nothing was changed`, says why nothing was written and what to do; HEAD, the index and the files are then as they were, but for
+A red line, `Nothing was changed`, says why nothing was written and what to do; HEAD, the index and the files are then as they were, a change the gate refuses having been written nowhere, but for
 what the last lines of it name:
 
 - `“<title>” <what it holds> now.`, when the fact is not what the screen showed: `is active|blocked|not started|done|set aside`,
@@ -1433,7 +1438,7 @@ what the last lines of it name:
   One stopped by anything else keeps its `Undo`.
 - `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.` Of a task its title is `This may not have been done: <text>`.
 
-The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it.
+The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it. On a page with something marked it is marked beside the rest, until the page is left.
 
 **A meeting.** A meeting's page, and the band of a person and of a series whose next one has no page, are written on (D-064), each change one commit by the rules above, with its `Undo`.
 
@@ -1731,8 +1736,8 @@ line, and a store with no log.md gets `# Log\n\nAppend-only activity log. Newest
 entry. With no message, or an empty one: `pinax: log needs a message (or --for <page> to read a page's entries)`
 (MissingArgument), exit 1. `pinax log --for P` (a page reader; an empty `--for` is none) prints, newest first (the lines
 sorted in reverse), each once, the lines starting with `- ` of log.md that hold `[[<P's stem>]]` or `[[<P's path without
-.md>]]` and those of the yearly archives (the `.md` files directly in log-archive/ that git sees, tracked or not
-ignored) that hold `[[<P's stem>]]`; `(no log entries for <stem>)` when there is none; P is resolved as a page reference
+.md>]]` and those of the yearly archives (the `.md` files directly in log-archive/ that no
+rule ignores) that hold `[[<P's stem>]]`; `(no log entries for <stem>)` when there is none; P is resolved as a page reference
 (`no page matching 'P'`, NotFound; `ambiguous ref …`, Ambiguous); a log file that cannot be read adds nothing. `pinax
 rotate-log [--threshold LINES] [--keep N] [--force]` (a writer; 400, 150) prints `no log.md` when there is none, and
 `log.md is <n> lines (<= <threshold>) — nothing to rotate` when it is within the threshold and not forced. Otherwise
@@ -1820,30 +1825,26 @@ an error, never counted by `--strict`, absent when a locked or plain store stops
 error(s)` when it fails; nothing when it passes. `--strict` counts the warnings as errors. Exit 0 or 1 (the Gate's
 verdict).
 
-`pinax check --staged [--strict]`, the commit gate, judges what the commit records: the index git commits (in a commit
-hook on the store, the one its GIT_INDEX_FILE names, `.git/index.lock` under `git commit -a`, a temporary index under
-`git commit <paths>`, wherever it is, kept when the directory pinax runs in is in the store's repository; another
-repository's is never the store's). G1 first, as above; then, under the fixed clock, `pinax: test clock set: refusing to
+`pinax check --staged [--strict]`, the commit gate, judges what the commit records: the index git commits (in a
+hook of another program on the store, the one its GIT_INDEX_FILE names, wherever it is, kept when the directory pinax
+runs in is in the store's repository; another repository's is never the store's). `pinax commit`, the app and `pinax
+sync` judge by the same rules what they are about to commit, once. G1 first, as above; then, under the fixed clock, `pinax: test clock set: refusing to
 commit (PINAX_NOW set; unset it — only a test store opts in, with `git config pinax.fixedClockCommits true`)`
-(FixedClockCommit, exit 1) unless the store opts in. Then, in an unlocked store, the encryption rules on the raw bytes
-the index holds, every finding an error, each entry in path order: G2, `<path>: not a regular file (symlinks and
-submodules are not stored)` and `<path>: staged in plaintext — every file but .gitattributes, .gitignore and .git-crypt/
-is encrypted`; G3, for each encrypted entry whose blob is not HEAD's, `<path>: does not decrypt (tampered, or written by
-a locked checkout)`, `<path>: encrypted twice — run `pinax encrypt --unlock`, then add it again`, `<path>: empty — an
-encrypted empty file looks changed to git forever (and breaks `git merge`): give it a line (`pinax normalize` fills an
-empty `.gitkeep`)`; G4, `<path>: must equal the bytes pinax writes — run `pinax sync`` for a root `.gitattributes` or
-`.gitignore` that is missing, not a regular file, or not today's bytes (a released older form included), and a
-`.git-crypt/.gitattributes` that is not git-crypt's, `<path>: .git-crypt/ holds only git-crypt's .gitattributes and
-keys/default/0/<fingerprint>.gpg — remove it (git rm --cached)`, `<path>: not an OpenPGP message (a key file git-crypt
-writes starts with an OpenPGP packet) — remove it (git rm --cached)`; G5, `<path>: an attribute file besides the root
+(FixedClockCommit, exit 1) unless the store opts in. Then, in an unlocked store, what cannot be stored, every
+finding an error, each entry in path order: G2, `<path>: not a regular file (symlinks and submodules are not stored)`;
+G3, for each encrypted entry whose blob is not HEAD's, `<path>: does not decrypt (tampered, or written by a locked
+checkout)`, `<path>: encrypted twice — run `pinax encrypt --unlock`, then add it again`, `<path>: empty — an encrypted
+empty file looks changed to git forever (and breaks `git merge`): give it a line (`pinax normalize` fills an empty
+`.gitkeep`)`; a read they need that fails is an error of its own (`cannot read the index: …`, `cannot read HEAD: …`).
+Whether an entry is encrypted is not looked at here (P1, before a push), nor are the fixed files, nor G5, which `pinax
+check`, `pinax encrypt --status` and `--deep` give, every finding an error: `<path>: an attribute file besides the root
 .gitattributes (in the index|in the working tree) — it can switch encryption off; remove it` (a `.gitattributes`
-compared case-folded, other than the root's and git-crypt's; the working tree's are the untracked files git lists,
-ignored ones included), `<info/attributes, absolute>: info/attributes holds an attribute line — it can switch encryption
+compared case-folded, other than the root's and git-crypt's; the working tree's are found by a walk of it,
+ignored ones included, another repository inside it left out), `<info/attributes, absolute>: info/attributes holds an attribute line — it can switch encryption
 off; empty it (comments only)`, `attr.tree is set (<value>) — it makes git read attributes from another tree; unset it
 (git config --unset attr.tree)`, `GIT_ATTR_SOURCE is set — it makes git read attributes from another tree; unset it`
-(the variable, set and not empty); a read they need that fails is an error of its own (`cannot read the index: …`,
-`cannot read the staged blobs: …`, `cannot read HEAD: …`, `cannot list the index|the working tree to look for attribute
-sources: …`, `cannot locate info/attributes: …`, `cannot tell whether attr.tree is set: …`). When any is found, those
+(the variable, set and not empty), and `cannot list the index|the working tree to look for attribute sources: …`,
+`cannot locate info/attributes: …`, `cannot tell whether attr.tree is set: …`. When G2 or G3 finds any, those
 errors and `pinax check: <n> error(s)` are all that is said (exit 1): the rules below would read ciphertext. Then, in
 order: the configuration's findings from the pinax.toml the index holds (none it does not hold, and no tracking
 warning); `store v<N> is newer than this CLI (v23): rebuild before committing` when the highest stamp of HEAD, the index
@@ -1984,9 +1985,13 @@ means unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_DSTA
 git-crypt and gpg; never hc, which must be the person's own, that their terminals reach) > PATH. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
 objects as the repository holds them, as a push sends them: a replace ref can hide a plaintext commit or blob from the
 gate), without the variables `git rev-parse --local-env-vars` lists (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE…), so a
-caller's repository never moves the store; the index a commit hook on the store is given (GIT_INDEX_FILE under `git
-commit -a` or `git commit <paths>`) is kept for the gate's staged reads when the directory pinax runs in is in the
+caller's repository never moves the store; the index a hook on the store is given (GIT_INDEX_FILE) is kept for the gate's staged reads when the directory pinax runs in is in the
 store's own repository. GIT_ATTR_SOURCE is read only to refuse it (G5).
+The store's files are listed by Pinax itself, with no program: every file under the store that is not ignored, by its
+`.gitignore` files, the repository's `info/exclude` and the person's global ones, `.git`, a repository inside it and a
+link that leads out of it left out. A page git tracks though a rule names it is not listed. A folder with no `.git` is
+walked whole. git is asked what changed, and to store: what it answered is kept while its own files, its settings and
+the store's files stand as they stood (D-067).
 
 Pinax reads dstask, and writes to it only for `pinax task` (under Task), for the tasks of a page `pinax mv` renames (Move) and for a task finished in the web app, or taken back there (Settling a promise). The task read runs `<dstask> show-open --` (the `--` bypasses an active
 dstask context) within `tasks.timeout_seconds` and keeps the open tasks (status pending, active or paused). `pinax perf`
@@ -2034,39 +2039,45 @@ which the black-box tests validate every document against. The goldens are under
 package installs them as files (`share/pinax/schemas/<id>.v<N>.json`) and not the `pinax-schemas` binary.
 
 ### Hook protocol
-Shim: `#!/bin/sh\n# pinax-hook {name} v1\nexec {pinax} hook {name} "$@"\n`, `{pinax}` this binary's path (current_exe)
-quoted for a POSIX shell, one per hook (pre-commit, commit-msg, pre-push, post-commit) in the store's hooks directory
-(`.git/hooks`, or in a linked worktree the common git directory's). `pinax hooks --install` writes each shim whose file
-differs (another program's included), mode 0755, and pins the store's own `core.hooksPath` to the
-directory (`pinax: could not pin core.hooksPath:\n<git's reason>`), prints `installed pre-commit, commit-msg, pre-push,
-post-commit in <directory>`, then checks. `pinax hooks [--check]` repairs nothing (`--install --check` installs, then
-checks): `hooks: installed`, exit 0; or `pinax hooks: commit gate not installed — `pinax hooks --install`:` then each
-problem indented two spaces, on stderr, exit 1: `<name>: missing`, `<name>: not executable`, `<name>: unreadable`,
-`<name>: no `# pinax-hook <name> v1` marker` (in its first three lines), `<name>: no `exec … hook <name>` line`,
-`<name>: <word> does not exist` (each word the exec line runs before `hook`), `git cannot say where it runs hooks from:
-<why>`, `git runs hooks from <dir>, not <hooks dir> — core.hooksPath is set elsewhere (`pinax hooks --install` pins it
-for this store)` (both with their links resolved). A directory that is no repository: `pinax: <store> is not a git
-repository`, exit 1. The hooks check is the crypt state's (a locked store's remedy) and `pinax commit`'s.
-`pinax hook NAME [args]` runs on the repository it runs in: its store is the top level `git rev-parse --show-toplevel`
-names from the working directory, whatever --store or PINAX_DIR say (the store they name when git finds none; no
-variable is set); an unknown name, `pinax: unknown hook '<name>' (hooks: pre-commit, commit-msg, pre-push,
-post-commit)`, exit 1. pre-commit: in an unlocked store (or one with no repository), the staged reindex in silence, a
-failure of its own passed over, then `check --staged` (nonzero blocks). commit-msg: G6 on the message file (`error: the
-commit-msg hook needs the message file`, exit 1, without one). pre-push: P1 over the pushed range for the remote named
-(`origin` when none). post-commit: never fails (exit 0) and never forces. With PINAX_AUTOPUSH set and not empty it does
-nothing. Unless PINAX_HOOK_PUSH=defer, it pushes the branch HEAD is on (none detached, nor without `origin`) with `git
-push --quiet origin <branch>`; its git runs see PINAX_AUTOPUSH=1 (the hooks of the commits a rebase replays push
-nothing) and GIT_SSH_COMMAND (`ssh -oBatchMode=yes` unless set). On stderr: a push the pre-push gate refuses, its
-`pinax-gate:` lines then `pinax: not pushed — the pre-push check refused it (above); fix what it names, then push`
-(never rebased); another rejection with uncommitted changes, `pinax: not pushed — the remote moved, and the store has
-other uncommitted changes (another session?). The next commit made with a clean tree pushes it; `pinax health` shows it
-as unpushed meanwhile.`; with a clean tree, `git pull --rebase --quiet origin <branch>`, then `pinax: remote had moved —
-rebased local commit(s) on top and pushed.`, or `pinax: rebased on the remote, but the push failed — push again later
-(never force).`; a rebase that stops, `git rebase --abort`, then `pinax: not pushed — <conflicted paths, `, `-joined>
-changed here and on the remote, and git cannot merge encrypted files.\nFollow "Two machines changed the same file" in
-the manual (.agents/rules/encryption.md), then push.`, or with none conflicted `pinax: not pushed — could not rebase on
-the remote (unreachable?); the commit is kept, and the next commit pushes it (never force).`; each of these but the
-conflict followed by what git said, each line indented two spaces. Then it warms the activity cache per `hooks.warm`:
+Two hooks in the store's hooks directory (`.git/hooks`, or in a linked worktree the common git directory's). pre-commit:
+`#!/bin/sh\n# pinax-hook pre-commit v2\nprintf '%s\\n' '<words>' >&2\nexit 1\n`, the words `pinax: a commit is made with
+`pinax commit <paths>`, never with `git commit``: it refuses a commit made by hand and starts no `pinax`. pre-push:
+`#!/bin/sh\n# pinax-hook pre-push v2\nexec {pinax} hook pre-push "$@"\n`, `{pinax}` this binary's path (current_exe)
+quoted for a POSIX shell. `pinax hooks --install` writes each whose file differs (another program's included), mode 0755,
+removes a `commit-msg` and a `post-commit` an older Pinax wrote (a `# pinax-hook ` line in the first three; another
+program's stays), pins the store's own `core.hooksPath` to the directory (`pinax: could not pin
+core.hooksPath:\n<git's reason>`), prints `installed pre-commit, pre-push in <directory>`, then checks. `pinax hooks
+[--check]` repairs nothing (`--install --check` installs, then checks): `hooks: installed`, exit 0; or `pinax hooks:
+commit gate not installed — `pinax hooks --install`:` then each problem indented two spaces, on stderr, exit 1: `<name>:
+missing`, `<name>: not executable`, `<name>: unreadable`, `<name>: no `# pinax-hook <name> v2` marker` (in its first
+three lines), `pre-commit: not the hook pinax writes`, `pre-push: no `exec … hook pre-push` line`, `pre-push: <word> does
+not exist` (each word the exec line runs before `hook`), `<name>: an older pinax wrote it, and no such hook is run any
+more`, `git cannot say where it runs hooks from: <why>`, `git runs hooks from <dir>, not <hooks dir> — core.hooksPath is
+set elsewhere (`pinax hooks --install` pins it for this store)` (both with their links resolved). A directory that is no
+repository: `pinax: <store> is not a git repository`, exit 1. The hooks check is the crypt state's (a locked store's
+remedy) and `pinax commit`'s. `pinax hook pre-push [args]` runs on the repository it runs in: its store is the working
+directory when that holds `.git`, else the top level `git rev-parse --show-toplevel` names from it, whatever --store or
+PINAX_DIR say (the store they name when git finds none; no variable is set); another name, `pinax: unknown hook '<name>'
+(hooks: pre-push)`, exit 1. It is P1 over the pushed range for the remote named (`origin` when none), the one look at
+whether what is stored is encrypted, whoever pushes. A page in the clear among it (P1's `not ciphertext`) adds
+`pinax-gate: nothing was sent: from <commit> on, this computer alone keeps it, readable` and `pinax-gate: put the
+encryption right (`pinax encrypt --status` says what is wrong), take the commits back with `git -C <store> reset
+<commit>~1`, then make them again with `pinax commit <paths>`` (`update-ref -d HEAD` for `reset …` when `<commit>`, the
+first that holds one, is the store's first); `pinax check --pre-push` gives P1's lines alone.
+What follows a commit of Pinax's (`pinax commit`, a change in the app, `pinax sync`), by Pinax itself and never in a hook,
+never fails the commit and never forces. Unless PINAX_HOOK_PUSH=defer, it pushes the branch HEAD is on (none detached, nor
+without `origin`) with `git push --quiet origin <branch>`; its git runs see GIT_SSH_COMMAND (`ssh -oBatchMode=yes` unless
+set). On stderr (`pinax web`'s own for a change in the app, never on a screen): a push the pre-push gate refuses, its `pinax-gate:` lines then `pinax: not
+pushed — the pre-push check refused it (above); fix what it names, then push` (never rebased); another rejection with
+uncommitted changes, `pinax: not pushed — the remote moved, and the store has other uncommitted changes (another
+session?). The next commit made with a clean tree pushes it; `pinax health` shows it as unpushed meanwhile.`; with a clean
+tree, `git pull --rebase --quiet origin <branch>`, then `pinax: remote had moved — rebased local commit(s) on top and
+pushed.`, or `pinax: rebased on the remote, but the push failed — push again later (never force).`; a rebase that stops,
+`git rebase --abort`, then `pinax: not pushed — <conflicted paths, `, `-joined> changed here and on the remote, and git
+cannot merge encrypted files.\nThe rebase was taken back (`git rebase --abort`), and your commit is kept here: say which
+pages, and leave it to a person.`, or with none conflicted `pinax: not pushed — could not rebase on the remote
+(unreachable?); the commit is kept, and the next commit pushes it (never force).`; each of these but the conflict followed
+by what git said, each line indented two spaces. Then it warms the activity cache per `hooks.warm`:
 `detach` (the default) starts `pinax --store <store> activity --warm` in a process group of its own and returns,
 `inline` warms it before returning, `off` does nothing.
 Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify
@@ -2082,8 +2093,8 @@ notify --status` for a claim exiting other than 0 or 3, or `pinax health failed 
 2 or 1 with no text; and for Claude Code (`~/.claude/skills/pinax/`: SKILL.md, templates) and Antigravity (the plugin
 `~/.gemini/config/plugins/pinax/`: plugin.json, skills/pinax/, hooks.json's `pinax-health` SessionStart, timeout 15)
 the skill and the SessionStart hook. The hook reads the directory and session from its input (Claude Code: `cwd`,
-`session_id`), acts on health's exit status alone (0: its text to the agent; 1 with text: to the agent, and plain
-`pinax health --no-fetch`'s text, the tokens, shown to the person as `pinax health: <text>`; 2, or 1 with no text:
+`session_id`), runs health once and acts on its exit status (0: its text to the agent; 1 with text: to the agent, and
+its tokens, that text without the store line and the owner's pointer, shown to the person as `pinax health: <text>`; 2, or 1 with no text:
 `pinax health failed — run: pinax health` to both), gives the agent where's text too (`pinax where failed — run: pinax
 where --hook` when where exits non-zero) and always exits 0;
 Claude Code gets `{systemMessage?, hookSpecificOutput: {hookEventName: "SessionStart", additionalContext}}` (nothing

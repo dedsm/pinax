@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-067 (the file system adapter lists the store's files)
 date: 2026-12-15
 ---
 

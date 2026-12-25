@@ -2,14 +2,26 @@ use pinax_spec::{STAMP, Sandbox, fm};
 
 fn store() -> Sandbox {
     let s = Sandbox::new();
-    s.passing_hooks_store();
+    s.hooked_store();
     s
+}
+
+fn text_of(rel: &str, n: usize) -> String {
+    let kind = match rel.split_once('/').map(|(bucket, _)| bucket).filter(|_| rel.ends_with(".md")) {
+        Some("goals") => "goal",
+        Some("projects" | "archive") => "project",
+        Some("areas") => "area",
+        Some("resources") => "resource",
+        Some("mocs") => "moc",
+        _ => return format!("# {rel} {n}\n"),
+    };
+    format!("{}\n{n}\n", fm(rel, kind, "active", &[], ""))
 }
 
 #[track_caller]
 fn committed(s: &Sandbox, files: &[&str], log: bool, n: usize) -> String {
     for rel in files {
-        s.write(rel, &format!("# {rel} {n}\n"));
+        s.write(rel, &text_of(rel, n));
     }
     let mut args = vec!["commit"];
     if log {
@@ -114,6 +126,6 @@ fn ac118g_a_modules_part_already_in_history_is_still_generated() {
     let message = s.root().join("message");
     for said in ["modules: 2 files", "projects: 1 file; modules: 1 file, log"] {
         std::fs::write(&message, format!("{said}\n")).expect("the message");
-        s.pinax(&["hook", "commit-msg", message.to_str().expect("UTF-8")]).ok();
+        s.pinax(&["check", "--commit-msg", message.to_str().expect("UTF-8")]).ok();
     }
 }

@@ -51,7 +51,8 @@ pub enum Screen {
 }
 
 /// The screen as it was shown, which what changed is told from. When the browser itself changed the store, `stood` is
-/// the screen as it stood before that: what differs since then is its own, and is told of as shown already.
+/// the screen as it stood before that. What differs since then is its own: on the day it is told of as shown already,
+/// and on a page so too, unless the page had something marked, beside which it then shows.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Since {
@@ -185,7 +186,7 @@ impl Followed {
 fn told(was: &Screen, stood: Screen, now: &Screen) -> Screen {
     match (was, stood, now) {
         (Screen::Day(was), Screen::Day(stood), Screen::Day(now)) => Screen::day(told_day(was, &stood, now)),
-        (Screen::Page(was), Screen::Page(stood), Screen::Page(now)) => Screen::page(now.told((**was).clone(), &stood)),
+        (Screen::Page(then), Screen::Page(stood), Screen::Page(_)) if stood.since(then) != *stood => was.clone(),
         _ => now.clone(),
     }
 }

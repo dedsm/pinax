@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -85,7 +85,10 @@ pub fn entries_by_page(files: &[RelPath], store: &dyn StoreFiles) -> ByPage {
 }
 
 #[derive(Default)]
-pub struct ByPage(BTreeMap<String, BTreeSet<String>>);
+pub struct ByPage {
+    named: BTreeMap<String, BTreeMap<String, usize>>,
+    read: usize,
+}
 
 impl ByPage {
     pub fn of_the_entry(entry: &str) -> ByPage {
@@ -95,19 +98,29 @@ impl ByPage {
     }
 
     fn adds(&mut self, line: &str, is_known_by: impl Fn(&str) -> bool) {
+        self.read += 1;
         for (at, open) in line.match_indices("[[") {
             let name = line[at + open.len()..].split_once("]]").map(|(name, _)| name);
             if let Some(name) = name.filter(|name| is_known_by(name)) {
-                self.0.entry(name.to_owned()).or_default().insert(line.to_owned());
+                self.named.entry(name.to_owned()).or_default().entry(line.to_owned()).or_insert(self.read);
             }
         }
     }
 
-    pub fn of(&self, page: &RelPath) -> Vec<String> {
+    fn lines(&self, page: &RelPath) -> BTreeMap<&String, usize> {
         let whole = page.as_str().strip_suffix(".md").unwrap_or(page.as_str());
-        let named = [stem(page.as_str()), whole].map(|name| self.0.get(name));
-        let lines: BTreeSet<&String> = named.into_iter().flatten().flatten().collect();
-        lines.into_iter().rev().cloned().collect()
+        let named = [stem(page.as_str()), whole].map(|name| self.named.get(name));
+        named.into_iter().flatten().flatten().map(|(line, at)| (line, *at)).collect()
+    }
+
+    pub fn of(&self, page: &RelPath) -> Vec<String> {
+        self.lines(page).into_keys().rev().cloned().collect()
+    }
+
+    pub fn first_read_first(&self, page: &RelPath) -> Vec<String> {
+        let mut lines: Vec<(usize, &String)> = self.lines(page).into_iter().map(|(line, at)| (at, line)).collect();
+        lines.sort();
+        lines.into_iter().map(|(_, line)| line.clone()).collect()
     }
 }
 

@@ -88,7 +88,7 @@ pub fn landed(
             last.entry(&change.path).or_insert(commit.author);
         }
     }
-    let mut log = Log::of(&commits, history.one_by_one()?);
+    let mut log = Log::of(&commits, history.one_by_one());
     let mut dated = BTreeMap::new();
     for Asked { path, lines } in asked {
         let wrote = lines.iter().filter_map(|line| log.wrote(line)).collect::<Vec<_>>();
@@ -127,8 +127,8 @@ mod tests {
             Ok(self.commits.clone())
         }
 
-        fn one_by_one(&self) -> Result<Box<dyn OneByOne + '_>, HistoryError> {
-            Ok(Box::new(Reading(self)))
+        fn one_by_one(&self) -> Box<dyn OneByOne + '_> {
+            Box::new(Reading(self))
         }
     }
 

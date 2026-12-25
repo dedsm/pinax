@@ -31,3 +31,16 @@ fn ac94a_description_names_my_brain_and_second_brain_with_examples() {
         assert!(text.contains(words), "the skill's description holds {words}: {text}");
     }
 }
+
+#[test]
+fn ac162h_the_skill_makes_every_commit_with_pinax_commit_and_leaves_a_page_changed_twice_to_a_person() {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
+    for words in ["revert --no-commit <sha>`, then `pinax commit", "rebase --abort", "leave it to a person", "never `git commit`"]
+    {
+        assert!(text.contains(words), "the skill says {words:?}");
+    }
+    for never in ["Two machines", "two machines changed", "post-commit", "rebase --continue"] {
+        assert!(!text.contains(never), "the skill must not say {never:?}");
+    }
+}

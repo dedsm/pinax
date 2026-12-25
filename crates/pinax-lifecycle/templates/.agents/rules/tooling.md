@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: "How the pinax CLI behaves: the writers, dates from the clock, review, capture, reindex, the four git hooks and what the gate rejects, auto-push, health and its tokens, notifications, activity, config and day, and every verb's guarantees. Read when a command's behaviour, a gate rejection or a health flag needs explaining."
+description: "How the pinax CLI behaves: the writers, dates from the clock, review, capture, reindex, the two git hooks and what the gate rejects, auto-push, health and its tokens, notifications, activity, config and day, and every verb's guarantees. Read when a command's behaviour, a gate rejection or a health flag needs explaining."
 ---
 
 # The `pinax` CLI — how it behaves
@@ -28,17 +28,18 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
   which matters because second brains die at capture, not at retrieval. Substantial material
   (`- --title <slug>`) lands as its own immutable `raw/` file instead of an inbox capture.
 - **`reindex`** makes `index.md` — and the directories' "Where they appear" columns — a
-  projection of the pages. You rarely call it by hand: the pre-commit hook regenerates and stages
-  them on every commit, from the *staged* tree (`reindex --staged`). Run it explicitly only to preview the catalog, or use
+  projection of the pages. You rarely call it by hand: `pinax commit` regenerates and stages
+  them on every commit, from the *staged* tree. Run it explicitly only to preview the catalog, or use
   `pinax reindex --check` (exits non-zero if stale) as a drift detector.
-- **The gate** is four git hooks, shims that `pinax hooks --install` writes (the rebuild runs it
-  on every switch; `pinax hooks --check` says whether git will run them; the logic is in the
-  CLI, as `pinax hook <name>`). **pre-commit** regenerates `index.md` and the generated columns
-  **from what is staged**, stages them, then runs `pinax check --staged` on the staged
-  versions, so a malformed page is **rejected** whoever wrote it, and another session's unsaved
-  pages stay out of your catalog. **commit-msg** accepts only a generated message. **pre-push**
-  refuses to push anything that is not ciphertext or has a free-text message. **post-commit**
-  pushes. `pinax commit` and `pinax sync` refuse when the hooks are not installed. Run
+- **The gate** is `pinax commit` itself, once per commit. It regenerates `index.md` and the
+  generated columns **from what is staged**, then checks the staged versions (`pinax check
+  --staged` runs the same check by hand) before anything is written, so a malformed page is
+  **rejected**, and another session's unsaved pages stay out of your catalog. Its message is
+  generated. Two git hooks stand beside it, which `pinax hooks
+  --install` writes (the rebuild runs it on every switch; `pinax hooks --check` says whether git
+  will run them): **pre-commit** refuses a `git commit` made by hand and names `pinax commit`;
+  **pre-push**, whoever pushes, refuses to send anything that is not ciphertext or has a free-text
+  message. `pinax commit` and `pinax sync` refuse when the hooks are not installed. Run
   `pinax check` first for fast feedback.
   `check` reports enum, required-field and date problems, **broken or ambiguous internal links**
   (a whole-store pass; under `--staged` links resolve against the *git index*, so an untracked
@@ -48,20 +49,20 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
   a **state reading** (a status word beside an issue key, a PR ledger, an issue tally) only on
   the lines a commit **adds**; the whole store is a `--strict` warning (`tracker-standings.md`).
   It also refuses a misspelt field, a `pinax.toml` error, a parent cycle, a malformed dated
-  milestone, a staged plaintext file, a conflict marker and the sensitive-page rules
+  milestone, a conflict marker and the sensitive-page rules
   (`meetings-and-reviews.md`, `encryption.md`). Deferrals while the store is behind the CLI cover
   only what a pending migration is about (a retired `kind`, `progress`, state readings).
-- **Auto-push**: the post-commit hook pushes when a remote exists. If the remote moved it
+- **Auto-push**: `pinax commit` pushes when a remote exists. If the remote moved it
   **reconciles**: `pull --rebase`, push again. It never force-pushes, and an unreachable remote
   is non-fatal (`health` reports unpushed commits). It never rebases over **uncommitted
   changes**, which are usually another session's work: the commit stays unpushed, and a later
   commit from a clean tree pushes it. A refusal by the pre-push check is printed and stops it.
-  When two machines changed the same file the rebase is aborted, the commit stands and it says
-  so: follow "Two machines changed the same file" in `encryption.md`.
+  When a page changed here and on the remote the rebase is aborted, the commit stands and it says
+  which: leave it to a person ("Changed here and on the remote" in `encryption.md`).
 - **`config`, `day`, `health`, `review`, `activity`, `notify`**: `pinax config` shows every
   threshold and where it came from (`config.md`); `pinax day` is the pick list and `pinax health`
   the tokens (`daily.md`); `pinax activity` lists each page's last activity (`--warm` builds
-  the cache, which the post-commit hook and `sync` do for you); `pinax notify` decides whether a
+  the cache, which `pinax commit` and `sync` do for you); `pinax notify` decides whether a
   notification is due, from `[notify]` in `pinax.toml` (a machine's `local.toml` overrides it);
   `pinax q --due-within N` lists what is dated in the next N days. The tags that make a task
   owed or waiting are the keys `tasks.owed_tag` and `tasks.waiting_tag`; name the keys, not

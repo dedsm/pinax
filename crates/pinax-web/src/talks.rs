@@ -8,10 +8,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, text};
 use crate::known::{decisions, inline};
-use crate::marks::{Block, Mark, compared, merged, one};
+use crate::marks::{Block, Mark, compared, one};
 use crate::meetings::{MeetingUnplanned, TopicBox};
-use crate::page::{Titled, told};
-use crate::sheet::{FactShown, Reading, each, paragraphs};
+use crate::page::Titled;
+use crate::sheet::{FactShown, Reading, paragraphs};
 
 const TOPICS: usize = 4;
 
@@ -87,31 +87,6 @@ pub struct RegularShown {
 impl TalksShown {
     fn nothing() -> TalksShown {
         TalksShown { name: String::new(), often: None, rows: Vec::new(), held: 0, regular: Vec::new() }
-    }
-}
-
-impl Talking {
-    pub(crate) fn told(&self, was: &Talking, stood: &Talking) -> Talking {
-        let side = |side: &Side| {
-            let promises = |of: &Talking| owed(&of.between, &side.name);
-            Side { name: side.name.clone(), promises: merged(&promises(was), &promises(stood), &promises(self)) }
-        };
-        let left = was.between.iter().filter(|side| self.between.iter().all(|kept| kept.name != side.name));
-        let between = self.between.iter().chain(left).map(side);
-        let of_the_talks = |now: &TalksShown, was: &TalksShown, stood: &TalksShown| TalksShown {
-            often: told(was.often.clone(), &stood.often, &now.often),
-            rows: merged(&was.rows, &stood.rows, &now.rows),
-            regular: merged(&was.regular, &stood.regular, &now.regular),
-            ..now.clone()
-        };
-        let nothing = TalksShown::nothing();
-        let talks = each(was.talks.clone(), stood.talks.as_ref(), self.talks.as_ref(), &nothing, of_the_talks);
-        Talking {
-            at: self.at,
-            between: between.filter(|side| self.between.contains(side) || !side.promises.is_empty()).collect(),
-            talks,
-            groups: merged(&was.groups, &stood.groups, &self.groups),
-        }
     }
 }
 

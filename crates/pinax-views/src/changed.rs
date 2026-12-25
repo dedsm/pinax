@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use data_encoding::BASE64URL_NOPAD;
 use pinax_kernel::date::{Date, LocalDateTime};
 use pinax_kernel::difflib::changes;
 use pinax_kernel::relpath::RelPath;
@@ -14,7 +13,6 @@ use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::page::{is_in_focus, status_of};
 use crate::words::{capital, dated, on_a_line};
@@ -155,13 +153,12 @@ pub struct Current<'a> {
     pub bytes: &'a [u8],
     pub page: Option<&'a Page>,
     pub lines: &'a [String],
-    pub keys: &'a [String],
 }
 
 pub struct Before<'a> {
     pub is_same: bool,
     pub text: Option<&'a [u8]>,
-    pub lines: &'a [String],
+    pub lines: usize,
     pub is_apart: bool,
 }
 
@@ -181,7 +178,7 @@ impl Apart {
         Apart(apart.map(|(path, _, _)| stem(path.as_str()).to_owned()).collect())
     }
 
-    fn is_named(&self, line: &str, files: &Files) -> bool {
+    pub fn is_named(&self, line: &str, files: &Files) -> bool {
         targets(line, files).iter().any(|(target, link)| match &link.to {
             To::File(to) => self.0.contains(stem(to.as_str())),
             To::None | To::Several => self.0.contains(stem(target.split('#').next().unwrap_or_default().trim())),
@@ -198,16 +195,10 @@ impl Compared {
         }
     }
 
-    pub fn of(
-        now: &Current<'_>,
-        before: Option<Before<'_>>,
-        apart: &Apart,
-        listed: &[RelPath],
-        reads: &Reads<'_>,
-    ) -> Compared {
+    pub fn of(now: &Current<'_>, before: Option<Before<'_>>, apart: &Apart, reads: &Reads<'_>) -> Compared {
         let Some(before) = before else { return Compared { told: Told::New, was: None } };
-        let unseen = unseen_lines(before.lines, now.keys, listed).into_iter().map(|at| now.lines[at].clone());
-        let lines: Vec<String> = unseen.filter(|line| !apart.is_named(line, reads.files)).collect();
+        let unseen = now.lines.iter().take(now.lines.len().saturating_sub(before.lines));
+        let lines: Vec<String> = unseen.filter(|line| !apart.is_named(line, reads.files)).cloned().collect();
         if before.is_same && lines.is_empty() {
             return Compared { told: Told::News { of: Vec::new(), lines }, was: None };
         }
@@ -263,10 +254,6 @@ pub fn is_uncommitted(
     }
 }
 
-fn short(text: &str) -> String {
-    BASE64URL_NOPAD.encode(&Sha256::digest(text)[..6])
-}
-
 fn targets<'t>(text: &'t str, files: &Files) -> Vec<(&'t str, Link)> {
     let inner = |link: &Link| {
         let inner = text[link.at.clone()].trim_start_matches('[').trim_end_matches(']');
@@ -286,35 +273,6 @@ fn with_targets(text: &str, links: &[(&str, Link)], named: impl Fn(usize, &str) 
     }
     said.push_str(&text[from..]);
     said
-}
-
-pub fn line_key(line: &str, files: &Files) -> String {
-    let links = targets(line, files);
-    let words = short(&on_a_line(&with_targets(line, &links, |_, _| TARGET.to_owned())));
-    std::iter::once(words).chain(links.iter().map(|(target, _)| short(target.trim()))).collect::<Vec<_>>().join(":")
-}
-
-fn followed(was: &str, now: &str, stands: &BTreeSet<String>) -> bool {
-    let (mut was, mut now) = (was.split(':'), now.split(':'));
-    if was.next() != now.next() || was.clone().count() != now.clone().count() {
-        return false;
-    }
-    was.zip(now).all(|(was, now)| was == now || !stands.contains(was) && stands.contains(now))
-}
-
-fn unseen_lines(seen: &[String], now: &[String], listed: &[RelPath]) -> Vec<usize> {
-    let mut left: Vec<&String> = seen.iter().collect();
-    let mut take = |is: &dyn Fn(&String) -> bool| left.iter().position(|key| is(key)).map(|at| left.swap_remove(at));
-    let unmatched: Vec<usize> = (0..now.len()).filter(|&at| take(&|key| *key == now[at]).is_none()).collect();
-    if unmatched.is_empty() || seen.is_empty() {
-        return unmatched;
-    }
-    let named = |path: &RelPath| {
-        let whole = path.as_str().strip_suffix(".md").unwrap_or(path.as_str()).to_owned();
-        [short(stem(path.as_str())), short(&whole), short(path.as_str())]
-    };
-    let stands: BTreeSet<String> = listed.iter().flat_map(named).collect();
-    unmatched.into_iter().filter(|&at| take(&|key| followed(key, &now[at], &stands)).is_none()).collect()
 }
 
 fn is_a_move(was: &Link, now: &Link) -> bool {
@@ -781,18 +739,6 @@ mod tests {
     }
 
     #[test]
-    fn a_line_seen_is_known_again_and_one_whose_page_moved_is_too() {
-        let listed = ["projects/port.md", "projects/yard.md"].map(path);
-        let keys = |lines: &[&str]| lines.iter().map(|line| line_key(line, &files())).collect::<Vec<_>>();
-        let seen = keys(&["- a [[harbour]]", "- a [[harbour]]", "- b [[yard]]", "- c"]);
-        let unseen = |lines: &[&str]| unseen_lines(&seen, &keys(lines), &listed);
-        assert_eq!(unseen(&["- c", "- a [[port]]", "- a [[projects/port]]", "- b [[yard]]"]), Vec::<usize>::new());
-        assert_eq!(unseen(&["- a [[port]]", "- a [[port]]", "- a [[port]]"]), [2], "seen twice");
-        assert_eq!(unseen(&["- b [[port]]", "- d"]), [0, 1], "the yard is still there");
-        assert_eq!(unseen_lines(&[], &keys(&["- c"]), &listed), [0]);
-    }
-
-    #[test]
     fn what_cannot_be_read_or_was_told_apart_is_never_named() {
         let node = |fields: &str| (path("resources/n.md"), parse(&page(fields, "")).expect("a page"));
         let plain = node("kind: resource\n");
@@ -826,10 +772,9 @@ mod tests {
         let told = |was: Option<bool>, now: Option<&Page>| {
             let apart = Apart::of([(&port, was, now), (&yard, Some(false), None), (&quay, Some(false), Some(&plain))]);
             let lines = ["- a [[port]]", "- b [[yard]]", "- c [[quay]]"].map(str::to_owned);
-            let keys = lines.each_ref().map(|line| line_key(line, &files()));
-            let now = Current { path: &port, bytes: b"x", page: Some(&plain), lines: &lines, keys: &keys };
-            let before = Before { is_same: true, text: Some(b"x"), lines: &[], is_apart: false };
-            match Compared::of(&now, Some(before), &apart, &[], &reads(&files())).told {
+            let now = Current { path: &port, bytes: b"x", page: Some(&plain), lines: &lines };
+            let before = Before { is_same: true, text: Some(b"x"), lines: 0, is_apart: false };
+            match Compared::of(&now, Some(before), &apart, &reads(&files())).told {
                 Told::News { lines, .. } => lines.len(),
                 told => panic!("{told:?}"),
             }
@@ -839,6 +784,22 @@ mod tests {
         assert_eq!(told(Some(true), Some(&plain)), 2, "it was one when it was seen");
         assert_eq!(told(Some(true), None), 2, "it was one, and cannot be read now");
         assert_eq!(told(None, None), 2, "nobody can say what it is");
+    }
+
+    #[test]
+    fn the_lines_past_those_it_was_seen_with_are_news_the_newest_first() {
+        let (port, plain) = (path("projects/port.md"), parse(&page("", "")).expect("a page"));
+        let lines = ["- c [[port]]", "- b [[port]]", "- a [[port]]"].map(str::to_owned);
+        let told = |seen: usize| {
+            let now = Current { path: &port, bytes: b"x", page: Some(&plain), lines: &lines };
+            let before = Before { is_same: true, text: Some(b"x"), lines: seen, is_apart: false };
+            match Compared::of(&now, Some(before), &Apart::of([]), &reads(&files())).told {
+                Told::News { lines, .. } => lines,
+                _ => Vec::new(),
+            }
+        };
+        assert_eq!(told(1), lines[..2]);
+        assert_eq!((told(3), told(4)), (Vec::new(), Vec::new()));
     }
 
     #[test]
@@ -869,13 +830,13 @@ mod tests {
         let at = path("projects/port.md");
         let (was, now) = (page("", "In.\n"), page("", "Out.\n"));
         let read = parse(&now).expect("a page");
-        let current = Current { path: &at, bytes: now.as_bytes(), page: Some(&read), lines: &[], keys: &[] };
+        let current = Current { path: &at, bytes: now.as_bytes(), page: Some(&read), lines: &[] };
         let compared = |text: Option<&[u8]>, is_apart: bool| {
-            let before = Before { is_same: false, text, lines: &[], is_apart };
-            Compared::of(&current, Some(before), &Apart::of([]), &[], &reads(&files())).is_compared()
+            let before = Before { is_same: false, text, lines: 0, is_apart };
+            Compared::of(&current, Some(before), &Apart::of([]), &reads(&files())).is_compared()
         };
         assert!(compared(Some(was.as_bytes()), false) && compared(Some(was.as_bytes()), true));
         assert!(!compared(None, false) && !compared(None, true) && !compared(Some(b"torn"), false));
-        assert!(Compared::of(&current, None, &Apart::of([]), &[], &reads(&files())).is_compared());
+        assert!(Compared::of(&current, None, &Apart::of([]), &reads(&files())).is_compared());
     }
 }

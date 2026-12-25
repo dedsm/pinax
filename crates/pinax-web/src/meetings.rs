@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, SECTION, text};
 use crate::known::{decided_there, inline, through, words};
-use crate::marks::{Block, Mark, compared, merged, one};
-use crate::page::{Titled, told};
+use crate::marks::{Block, Mark, compared, one};
+use crate::page::Titled;
 use crate::reviews::rearranged;
 use crate::sheet::{Reading, paragraphs};
 
@@ -223,17 +223,6 @@ impl MeetingShown {
                 ..now.clone()
             },
             None => self,
-        }
-    }
-
-    pub(crate) fn told(&self, was: Option<MeetingShown>, stood: Option<&MeetingShown>) -> MeetingShown {
-        let (Some(was), Some(stood)) = (was, stood) else { return self.clone() };
-        MeetingShown {
-            lead: told(was.lead, &stood.lead, &self.lead),
-            earlier: merged(&was.earlier, &stood.earlier, &self.earlier),
-            stage: told(was.stage, &stood.stage, &self.stage),
-            ticks: told(was.ticks, &stood.ticks, &self.ticks),
-            ..self.clone()
         }
     }
 }

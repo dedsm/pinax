@@ -1,57 +1,39 @@
 use std::ffi::OsStr;
 use std::io::{self, Write};
 
-use pinax_commits::hooks::Hook;
-use pinax_commits::post_commit::{self, push, pushes};
-use pinax_commits::reindex_staged::reindex_staged;
+use pinax_commits::hooks::runs;
+use pinax_commits::ports::Remote;
+use pinax_commits::post_commit::{push, pushes};
 use pinax_config::value::Value;
-use pinax_encryption::state::CryptState;
 use pinax_exec::run::Command;
 
-use super::{Context, Ran, activity, check, encrypted, generated_files};
-use crate::args::{ActivityArgs, CheckArgs, HookArgs};
+use super::{Context, Ran, activity, check};
+use crate::args::{ActivityArgs, HookArgs};
 
 const WARM: &str = "hooks.warm";
 
 pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
-    let hook = Hook::parse(&args.name)?;
-    let gate =
-        |commit_msg, pre_push| CheckArgs { paths: Vec::new(), staged: false, strict: false, commit_msg, pre_push };
-    match hook {
-        Hook::PreCommit => {
-            let state = cx.crypt_state_without_hooks();
-            if matches!(state, CryptState::Unlocked | CryptState::Off) {
-                let encrypted = encrypted(&state);
-                let _ = reindex_staged(&generated_files(cx), cx.git, cx.files, cx.writer, &encrypted);
-            }
-            check::run(&CheckArgs { staged: true, ..gate(None, None) }, cx, err)
-        }
-        Hook::CommitMsg => match args.rest.first() {
-            None => {
-                writeln!(err, "error: the commit-msg hook needs the message file")?;
-                Ok(1)
-            }
-            Some(file) => check::run(&gate(Some(file.into()), None), cx, err),
-        },
-        Hook::PrePush => {
-            let remote = args.rest.first().cloned().unwrap_or_else(|| "origin".to_owned());
-            let url = args.rest.get(1).cloned().unwrap_or_default();
-            check::run(&gate(None, Some(vec![remote, url])), cx, err)
-        }
-        Hook::PostCommit => {
-            if !post_commit::runs(cx.autopush) {
-                return Ok(0);
-            }
-            if pushes(cx.autopush, cx.hook_push) {
-                push(cx.git, &mut |said| drop(writeln!(err, "{said}")));
-            }
-            warm(cx);
-            Ok(0)
-        }
+    runs(&args.name)?;
+    let remote = args.rest.first().map_or("origin", String::as_str);
+    let refused = check::push(remote, cx, err)?;
+    for line in refused.way_back(&check::quoted(cx.store)) {
+        writeln!(err, "{line}")?;
+    }
+    Ok(u8::from(!refused.findings.is_empty()))
+}
+
+pub(super) fn after_a_commit(cx: &Context<'_>, err: &mut dyn Write) {
+    sends(cx.git, cx.hook_push, err);
+    warm(cx);
+}
+
+pub(super) fn sends(remote: &dyn Remote, hook_push: Option<&str>, err: &mut dyn Write) {
+    if pushes(hook_push) {
+        push(remote, &mut |said| drop(writeln!(err, "{said}")));
     }
 }
 
-fn warm(cx: &Context<'_>) {
+pub(super) fn warm(cx: &Context<'_>) {
     let mode = cx
         .config()
         .ok()

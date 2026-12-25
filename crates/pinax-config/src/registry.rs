@@ -391,7 +391,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             &["detach", "inline", "off"],
             Scope::Machine,
             LOCAL,
-            "how post-commit warms the activity cache: detach (in the background), inline (before it returns) or off",
+            "how a commit of Pinax's warms the activity cache: detach (in the background), inline (before it returns) or off",
         ),
         ConfigKey {
             key: "tasks.enabled",

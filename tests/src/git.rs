@@ -5,6 +5,8 @@ use crate::{Run, Sandbox, SetUp};
 
 const NO_MAINTENANCE: [&str; 2] = ["-c", "maintenance.auto=false"];
 
+const PAST_THE_HOOKS: [&str; 2] = ["-c", "core.hooksPath=/dev/null"];
+
 impl Sandbox {
     pub fn git_in(&self, cwd: &Path, args: &[&str]) -> Run {
         self.runner("git").cwd(cwd).run(args)
@@ -24,7 +26,7 @@ impl Sandbox {
     #[track_caller]
     pub fn commit_all_at(&self, dir: &Path, message: &str) {
         self.git_in(dir, &["add", "-A"]).set_up();
-        self.git_in(dir, &[&NO_MAINTENANCE[..], &["commit", "-q", "-m", message]].concat()).set_up();
+        self.git_in(dir, &[&NO_MAINTENANCE[..], &PAST_THE_HOOKS, &["commit", "-q", "-m", message]].concat()).set_up();
     }
 
     #[track_caller]
@@ -38,8 +40,7 @@ impl Sandbox {
 
     pub fn git_on(&self, date: &str, args: &[&str]) -> Run {
         let at = format!("{date}T12:00:00+00:00");
-        let argv: Vec<&str> =
-            NO_MAINTENANCE.into_iter().chain(["-c", "core.hooksPath=/dev/null"]).chain(args.iter().copied()).collect();
+        let argv: Vec<&str> = NO_MAINTENANCE.into_iter().chain(PAST_THE_HOOKS).chain(args.iter().copied()).collect();
         self.git_env(&[("GIT_AUTHOR_DATE", &at), ("GIT_COMMITTER_DATE", &at)], &argv)
     }
 
@@ -119,8 +120,8 @@ impl Sandbox {
 
     #[track_caller]
     pub fn commit_past_hooks(&self, message: &str) {
-        let past = ["-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "--allow-empty", "-m", message];
-        self.git(&[&NO_MAINTENANCE[..], &past].concat()).set_up();
+        let commit = ["commit", "-q", "--no-verify", "--allow-empty", "-m", message];
+        self.git(&[&NO_MAINTENANCE[..], &PAST_THE_HOOKS, &commit].concat()).set_up();
     }
 
     #[track_caller]

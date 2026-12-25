@@ -58,14 +58,14 @@ impl From<Overrun> for HistoryError {
 pub trait History {
     fn repository(&self, within: Option<Duration>) -> Result<Repository, Overrun>;
 
-    fn commits(
+    fn commits(&self, paths: &[&str], within: Option<Duration>) -> Result<Vec<Commit>, HistoryError>;
+
+    fn descended(
         &self,
-        since: Option<&str>,
+        from: &str,
         paths: &[&str],
         within: Option<Duration>,
-    ) -> Result<Vec<Commit>, HistoryError>;
-
-    fn is_ancestor(&self, ancestor: &str, head: &str, within: Option<Duration>) -> Result<bool, Overrun>;
+    ) -> Result<Option<Vec<Commit>>, HistoryError>;
 
     fn blobs(
         &self,
@@ -81,7 +81,7 @@ pub trait History {
 pub trait Landings {
     fn landed(&self, paths: &[&str]) -> Result<Vec<Landed>, HistoryError>;
 
-    fn one_by_one(&self) -> Result<Box<dyn OneByOne + '_>, HistoryError>;
+    fn one_by_one(&self) -> Box<dyn OneByOne + '_>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -80,7 +80,7 @@ owns = [
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
   "frontmatter codec (the store format's bytes)",
-  "page discovery (what git sees, else a walk; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
+  "page discovery (among the store's files, which no ignore rule names; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
   "reference resolution: a field's reference (parent included) to the one page it names, as a link resolves (RefIndex)",
   "page validation, field findings (near-miss names), with/subject must name person pages, PERSONAL.md rules",
   "state lint, milestones, horizon rules and goal rollup; the value of a page's texts those lints take (PageTexts, D-009)",
@@ -152,8 +152,8 @@ owns = [
   "check verdict: ordered findings, --strict promotion, exit status",
   "G1 store state rule; staged-tree reading rules (index texts, fail closed, added lines only)",
   "raw/ immutability",
-  "G2 plaintext/mode, G3 decrypt failure/double encryption/empty, G4 fixed bytes, G5 attribute sources, G6 generated messages, G7 conflict markers",
-  "P1 pre-push blob and message findings; deep findings over history; the gate mark `pinax-gate:`",
+  "G2 file mode, G3 decrypt failure/double encryption/empty, G5 attribute sources, G6 generated messages, G7 conflict markers",
+  "P1 pre-push findings, plaintext, fixed files and messages, the one look at what is encrypted before it is sent, and the way back (D-067); deep findings over history; the gate mark `pinax-gate:`",
 ]
 published = [
   { part = "exit-statuses", paths = ["crates/pinax-gate/src/verdict.rs"] },
@@ -202,17 +202,17 @@ ports = ["RepoProbe", "GitCrypt", "Keyring"]
 id = "commits"
 name = "Commits"
 kind = "core"
-pattern = "hexagon + aggregate (CommitWriteSet)"
+pattern = "hexagon"
 crate = "crates/pinax-commits"
 paths = ["crates/pinax-commits/**"]
 surface = ["writeset", "apart", "seen", "commit", "reindex_staged", "hooks", "post_commit", "remote", "ports"]
 owns = [
-  "the commit write-set: only own paths, foreign staged paths refused, no plaintext for encrypted paths, --log on staged and working log",
-  "a change committed apart from what others wrote or staged, with its log entry written or taken back: each side of the page and of log.md its own text, the index held meanwhile, all as it was when it is refused, its push owed until the index follows (D-055)",
+  "the commit write-set: only own paths, foreign staged paths refused, --log on staged and working log",
+  "a change committed apart from what others wrote or staged, with its log entry written or taken back: each side of the page and of log.md its own text, checked once before a file is written, the index held meanwhile, its push owed until the index follows (D-055, D-067)",
   "whole files added and removed in one commit of theirs, by the same rules, what nobody committed saved first by itself (D-063)",
-  "the version of each page last seen in the web app on this computer: its text, and which lines of the log it was seen with, kept under refs/pinax/seen encrypted as a commit is, replaced whole or not at all (D-061)",
+  "what is noted of each page last seen in the web app on this computer: the version git had of it, a digest of its text and how many lines of the log named it, in one file of the repository's own folder that holds no word of a page, replaced whole (D-067)",
   "generated files list; staged reindex",
-  "hook protocol: shim text, installed/missing problems, pre-commit/commit-msg/pre-push/post-commit behaviour",
+  "hook protocol: shim text, installed/missing problems, what each of the two says, what follows a commit",
   "remote sync: push, rebase on rejection, abort on conflict, fetch with timeout, ahead/behind, fetched_at",
 ]
 published = [
@@ -225,10 +225,11 @@ reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "clock"] },
   { context = "links", surface = ["index", "directory", "generated"] },
   { context = "capture", surface = ["log"] },
-  { context = "gate", surface = ["verdict", "staged", "message_rules", "push"] },
+  { context = "gate", surface = ["verdict", "staged", "message_rules", "push", "ports"] },
+  { context = "pages", surface = ["frontmatter"] },
 ]
 uses = []
-ports = ["Index", "HoldIndex", "HeldIndex", "SeenVersions", "HooksDir", "Remote"]
+ports = ["Index", "HoldIndex", "HeldIndex", "SeenNote", "HooksDir", "Remote"]
 
 [[context]]
 id = "activity"
@@ -240,8 +241,9 @@ paths = ["crates/pinax-activity/**"]
 surface = ["clock", "effective", "landed", "renames", "ports"]
 owns = [
   "activity clock: last substantive change per page from history (fold, substance, net diff, rename pairing >= 0.5)",
+  "where a page that is gone was moved, by the commits that moved it or by a page nobody has seen that says the same (D-067)",
   "mechanical commits ignored (every form the kernel recognises); uncommitted changes count today",
-  "when the latest commit that changed a page's file, or added one of the log's lines, was written (D-061)",
+  "when the latest commit that changed a page's file, or added one of the log's lines, was written (D-067)",
   "effective activity (areas include descendants); cache v2 content; time budget and degraded state",
 ]
 published = [
@@ -504,12 +506,11 @@ owns = [
   "the day's page: its groups, lists and Coming up, their order, dates and words (D-051)",
   "which facts the app changes, on which pages, the statuses and days it offers, what a change meets when the page holds another, and the words of each, its log entry included; what the button that finishes a task is called, and the words of its finishing and of taking it back (D-055)",
   "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
-  "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-061)",
+  "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks)",
 ]
 published = [
   { part = "contracts", paths = ["crates/pinax-views/**"] },
-  { part = "files", paths = ["crates/pinax-views/src/changed.rs"] },
   { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs",
                              "crates/pinax-views/src/day_text/page.rs",
                              "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs",
@@ -617,13 +618,13 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-fs"
 paths = ["crates/pinax-fs/**"]
-surface = ["store", "machine", "ledger", "watch"]
-implements = ["kernel::StoreFiles", "kernel::StoreWriter", "config::MachineConfig", "attention::NotifyLedger",
+surface = ["store", "universe", "machine", "ledger", "watch"]
+implements = ["kernel::StoreFiles", "kernel::StoreWriter", "pages::PageUniverse", "config::MachineConfig", "attention::NotifyLedger",
               "web::StoreChanges"]
 published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/ledger.rs"] }]
-reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "config", surface = ["ports"] },
-         { context = "attention", surface = ["ports"] }, { context = "web", surface = ["ports"] }]
-uses = ["file system", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
+reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pages", surface = ["ports"] },
+         { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["ports"] }]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -632,10 +633,10 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-git"
 paths = ["crates/pinax-git/**"]
-surface = ["repo", "universe", "snapshot", "staged", "diff", "index", "objects", "history", "seen", "activity_cache",
+surface = ["repo", "snapshot", "staged", "diff", "index", "objects", "history", "seen", "activity_cache",
            "hooks_dir", "remote", "probe", "setup"]
-implements = ["kernel::Revisions", "pages::PageUniverse", "encryption::RepoProbe", "gate::StagedTree",
-              "gate::PushRange", "gate::History", "commits::Index", "commits::HoldIndex", "commits::HeldIndex", "commits::SeenVersions", "commits::HooksDir", "commits::Remote",
+implements = ["kernel::Revisions", "encryption::RepoProbe", "gate::StagedTree",
+              "gate::PushRange", "gate::History", "commits::Index", "commits::HoldIndex", "commits::HeldIndex", "commits::SeenNote", "commits::HooksDir", "commits::Remote",
               "activity::History", "activity::ActivityCache", "activity::Landings", "activity::OneByOne", "workspaces::DirProbe", "lifecycle::RepoSetup",
               "lifecycle::SyncRepo"]
 published = [
@@ -644,12 +645,11 @@ published = [
                               "crates/pinax-git/src/objects.rs", "crates/pinax-git/src/index.rs"] },
   { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
-reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "pages", surface = ["ports"] },
-         { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
+reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
          { context = "exec", surface = ["run", "tool"] }]
-uses = ["git", "processes", "file system (.git/pinax; the store's files PageUniverse lists, and its walk, D-006; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055)"]
+uses = ["git", "processes", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
 
 [[context]]
 id = "gitcrypt"
@@ -830,7 +830,7 @@ adapters = ["clock (system; FixedClock, chosen by cli from PINAX_NOW)", "kernel 
 [[port]]
 name = "PageUniverse"
 defined_in = "pages"
-adapters = ["git (ls-files cached+others+exclude-standard, walk fallback)"]
+adapters = ["fs (a walk that lists nothing git ignores)"]
 [[port]]
 name = "MachineConfig"
 defined_in = "config"
@@ -868,9 +868,9 @@ name = "HeldIndex"
 defined_in = "commits"
 adapters = ["git", "commits (in-memory)"]
 [[port]]
-name = "SeenVersions"
+name = "SeenNote"
 defined_in = "commits"
-adapters = ["git (refs/pinax/seen)", "commits (in-memory)"]
+adapters = ["git (.git/pinax/seen-v1.json)"]
 [[port]]
 name = "HooksDir"
 defined_in = "commits"

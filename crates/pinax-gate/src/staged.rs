@@ -17,7 +17,7 @@ use pinax_pages::validate::{
 use pinax_pages::{horizon, milestones};
 
 use crate::crypt_rules::{self, has_markers, marker_finding};
-use crate::ports::{AttributeSources, Change, StagedTree, StagedTreeError};
+use crate::ports::{Change, StagedTree, StagedTreeError};
 use crate::sources::unread;
 use crate::verdict::Verdict;
 use crate::worktree::{judge_page, stopped};
@@ -46,16 +46,11 @@ pub fn unreadable(state: &CryptState, error: &StagedTreeError, version: &[String
     verdict
 }
 
-pub fn encryption(
-    state: &CryptState,
-    tree: &dyn StagedTree,
-    sources: impl FnOnce() -> AttributeSources,
-    attr_source_set: bool,
-) -> Option<Verdict> {
+pub fn unstorable(state: &CryptState, tree: &dyn StagedTree) -> Option<Verdict> {
     if *state != CryptState::Unlocked {
         return None;
     }
-    let found = crypt_rules::encryption(tree, &sources(), attr_source_set);
+    let found = crypt_rules::unstorable(tree);
     (!found.is_empty()).then(|| Verdict::stopped_with(found))
 }
 
@@ -215,12 +210,10 @@ pub fn check(staged: &Staged<'_>, store_pass: bool) -> Verdict {
 mod tests {
     use std::cell::Cell;
 
-    use pinax_encryption::fixed::{GITATTRIBUTES, GITIGNORE};
-
     use pinax_pages::validate::GITKEEP;
 
     use super::*;
-    use crate::ports::{Entry, InfoAttributes, ObjectId, Undecryptable};
+    use crate::ports::{AttributeSources, Entry, InfoAttributes, ObjectId, Undecryptable};
 
     #[derive(Default)]
     struct Memory {
@@ -232,17 +225,7 @@ mod tests {
         fail: Option<&'static str>,
         listings: Cell<usize>,
         entries: BTreeMap<RelPath, Entry>,
-        blobs: BTreeMap<ObjectId, Vec<u8>>,
         undecryptable: BTreeMap<ObjectId, Undecryptable>,
-    }
-
-    fn no_sources() -> AttributeSources {
-        AttributeSources {
-            index: Ok(Vec::new()),
-            untracked: Ok(Vec::new()),
-            info: Ok(InfoAttributes { path: "/s/.git/info/attributes".into(), text: Ok(None) }),
-            attr_tree: Ok(None),
-        }
     }
 
     impl StagedTree for Memory {
@@ -292,16 +275,17 @@ mod tests {
             Ok(None)
         }
 
-        fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError> {
-            Ok(ids.iter().filter_map(|id| self.blobs.get(id).map(|b| (id.clone(), b.clone()))).collect())
-        }
-
         fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
             blobs.iter().map(|(id, _)| self.undecryptable.get(id).copied()).collect()
         }
 
         fn attribute_sources(&self) -> AttributeSources {
-            no_sources()
+            AttributeSources {
+                index: Ok(Vec::new()),
+                untracked: Ok(Vec::new()),
+                info: Ok(InfoAttributes { path: "/s/.git/info/attributes".into(), text: Ok(None) }),
+                attr_tree: Ok(None),
+            }
         }
     }
 
@@ -408,33 +392,23 @@ mod tests {
     }
 
     #[test]
-    fn the_encryption_rules_judge_the_raw_index_and_stop_the_gate() {
+    fn what_git_cannot_store_or_read_back_stops_the_gate() {
         let mut tree = Memory::default();
-        let mut put = |path: &str, regular: bool, n: u8, bytes: &[u8]| {
-            tree.entries.insert(RelPath::new(path).expect("a path"), Entry { regular, id: id(n) });
-            tree.blobs.insert(id(n), bytes.to_vec());
-        };
-        put(".gitattributes", true, 1, GITATTRIBUTES.as_bytes());
-        put(".gitignore", true, 2, GITIGNORE.as_bytes());
-        put("projects/a.md", true, 3, b"\0GITCRYPT\0aaaa");
-        put("projects/b.md", true, 4, b"\0GITCRYPT\0bbbb");
-        let sources = no_sources;
-        assert_eq!(encryption(&CryptState::Unlocked, &tree, sources, false), None, "every rule holds");
-        assert_eq!(encryption(&CryptState::Plain, &tree, sources, true), None, "G1 judges a plain store");
-        tree.undecryptable.insert(id(4), Undecryptable::Twice);
-        tree.entries.insert(RelPath::new("vendor").expect("a path"), Entry { regular: false, id: id(9) });
-        tree.entries.insert(RelPath::new("projects/c.md").expect("a path"), Entry { regular: true, id: id(5) });
-        tree.blobs.insert(id(5), b"plain".to_vec());
-        tree.entries.remove(&RelPath::new(".gitignore").expect("a path"));
-        let v = encryption(&CryptState::Unlocked, &tree, sources, true).expect("a refusal");
+        let mut put = |at: &str, regular: bool, n: u8| tree.entries.insert(path(at), Entry { regular, id: id(n) });
+        put(".gitattributes", true, 1);
+        put("projects/a.md", true, 3);
+        put("projects/b.md", true, 4);
+        put("vendor", true, 9);
+        assert_eq!(unstorable(&CryptState::Unlocked, &tree), None);
+        tree.undecryptable = BTreeMap::from([(id(1), Undecryptable::Empty), (id(4), Undecryptable::Twice)]);
+        tree.entries.insert(path("vendor"), Entry { regular: false, id: id(9) });
+        assert_eq!(unstorable(&CryptState::Plain, &tree), None);
+        let v = unstorable(&CryptState::Unlocked, &tree).expect("a refusal");
         assert!(v.stopped());
-        let said: Vec<String> = v.errors().map(ToString::to_string).collect();
-        assert_eq!(said.len(), 5, "{said:?}");
-        assert!(said[0].starts_with("projects/c.md: staged in plaintext"), "{said:?}");
-        assert!(said[1].starts_with("vendor: not a regular file"), "{said:?}");
-        assert!(said[2].starts_with("projects/b.md: encrypted twice"), "{said:?}");
-        assert!(said[3].starts_with(".gitignore: must equal the bytes pinax writes"), "{said:?}");
-        assert!(said[4].starts_with("GIT_ATTR_SOURCE is set"), "{said:?}");
+        let said = said(v.errors());
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert!(said[0].starts_with("vendor: not a regular file"), "{said:?}");
+        assert!(said[1].starts_with("projects/b.md: encrypted twice"), "{said:?}");
     }
 
     #[test]

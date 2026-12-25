@@ -5,13 +5,12 @@ use pinax_links::generated::{Catalog, INDEX, Reindex, Unreadable, reindex};
 
 use pinax_commits::reindex_staged::reindex_staged;
 
-use super::{Context, Ran, Stop, encrypted, generated_files, unreadable};
+use super::{Context, Ran, Stop, generated_files, unreadable};
 use crate::args::ReindexArgs;
 
 pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.staged {
-        let encrypted = encrypted(&cx.crypt_state());
-        reindex_staged(&generated_files(cx), cx.git, cx.files, cx.writer, &encrypted)?;
+        reindex_staged(&generated_files(cx), cx.git, cx.files, cx.writer)?;
         return Ok(0);
     }
     let outcome = computed(cx)?;

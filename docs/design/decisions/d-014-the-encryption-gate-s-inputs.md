@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-067 (a commit's gate reads no attribute source)
 date: 2026-12-19
 ---
 

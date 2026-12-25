@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, text};
 use crate::known::{evidence_stands, filled, inline, is_named, sections};
-use crate::marks::{Block, Mark, compared, merged, one};
+use crate::marks::{Block, Mark, compared, one};
 use crate::page::Titled;
 use crate::sheet::{Neighbour, Reading, about};
 use crate::talks::as_now;
@@ -196,25 +196,6 @@ impl ReviewShown {
 
     pub(crate) fn nothing() -> ReviewShown {
         ReviewShown { finished: false, due: None, at: None, groups: Vec::new(), unread: None, others: Vec::new() }
-    }
-
-    pub(crate) fn told(&self, was: &ReviewShown, stood: &ReviewShown) -> ReviewShown {
-        let rows = |of: &ReviewShown, group: GroupOf| {
-            of.groups.iter().find(|held| held.of == group).map(|held| held.rows.clone()).unwrap_or_default()
-        };
-        let group = |held: &EvidenceGroup| EvidenceGroup {
-            rows: merged(&rows(was, held.of), &rows(stood, held.of), &rows(self, held.of)),
-            ..held.clone()
-        };
-        let left = was.groups.iter().filter(|held| self.groups.iter().all(|kept| kept.of != held.of));
-        let groups = self.groups.iter().chain(left).map(group).filter(|held| !held.rows.is_empty());
-        ReviewShown {
-            due: crate::page::told(was.due.clone(), &stood.due, &self.due),
-            groups: groups.collect(),
-            unread: crate::page::told(was.unread.clone(), &stood.unread, &self.unread),
-            others: merged(&was.others, &stood.others, &self.others),
-            ..self.clone()
-        }
     }
 
     pub(crate) fn since(&self, was: Option<&ReviewShown>, body: &[Piece]) -> ReviewShown {

@@ -1,5 +1,5 @@
 ---
-status: accepted, its section on dstask until nothing runs dstask (D-060)
+status: accepted, amended by D-067; its section on dstask until nothing runs dstask (D-060)
 date: 2026-12-24
 ---
 
@@ -35,7 +35,7 @@ A new quirk goes here in the change that meets it.
 - The caller's `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the like win over `-C`, so they are removed. The list
   is git's own (`rev-parse --local-env-vars`). It is asked with the store's layout in one run; when none of them is
   set, that layout is the one a run without them gets.
-- The index is the hook's own when a commit hook gave one (`GIT_INDEX_FILE`), since that is the one committed; only
+- The index is the hook's own when a hook was given one (`GIT_INDEX_FILE`), since that is the one committed; only
   when the directory the hook runs in belongs to the store, so another repository's never stands in for it.
 - Git sets `GIT_EXEC_PATH` for all it runs. A run under git never waits for an unlock and never asks for a PIN.
 - The names of the files an unlock decrypts and a sync untracks, which may be the whole store, go in on stdin, past any
@@ -57,8 +57,11 @@ A new quirk goes here in the change that meets it.
 
 ### git: what its answers are kept for
 
-An answer is kept for the run and forgotten by what can change it: one on the setup or the refs survives staging, one on
-the index does not, one on the working tree is never kept, and git-crypt or another command's unlock forgets them all.
+An answer is kept while what it hangs on stands as it stood, and forgotten by what Pinax does that can change it: one on the setup or
+the refs survives staging, one on the index does not, one on the working tree hangs on each file's size and times, and git-crypt or another
+command's unlock forgets them all (D-067). git itself reads again a file as young as its index, since a second write in one tick of the clock would
+look like the first, so Pinax dates the files it stages a second back.
+
 The answer of a run cut short is not kept. The staged read takes a page's text from its working file when HEAD holds the
 same blob and git sees no change in the file, which saves a decryption. A read of a blob, as HEAD's is, takes over that
 text only when the blob is encrypted: git converts line endings alike on checkout and in `cat-file --filters`, while a
@@ -69,14 +72,11 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 
 - `git merge` runs `stash create`, which fails while a zero-byte working file's blob is not the empty blob, as an
   encrypted one's is not. This is why the gate refuses an empty file and `.gitkeep` holds a line.
-- Git cannot merge ciphertext: a rebase over a file both machines changed stops, and is aborted. The push after a commit
-  passes `PINAX_AUTOPUSH=1` down, so the hooks of the commits a rebase replays push nothing, and runs ssh in batch mode,
-  so no prompt holds a hook. It rebases on a clean tree only and never stashes: uncommitted changes there are usually
+- Git cannot merge ciphertext: a rebase over a file both machines changed stops, and is aborted. The push after a commit runs ssh in batch mode, so no prompt holds it. It rebases on a clean tree only and never stashes: uncommitted changes there are usually
   another session's work.
 - A laptop is often offline, so the briefings' fetch is killed at its bound, and one that fails is no error: they say
   what the last fetch left.
-- A hook's shim holds no rule, only the binary's name: a fix to a hook ships with the binary, and no store holds an old
-  copy of it.
+- The `pre-push` shim holds no rule, only the binary's name, so a fix ships with the binary. `pre-commit` holds the words it refuses with, since it starts no program.
 - "Nothing to commit" is a question about blobs: a textconv compares decrypted text, and one that drops part of a file
   hides a change.
 - Renames are found whatever the person's `diff.renames` says, and only within the paths git is asked about, so what a
@@ -212,7 +212,7 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 
 ### Order that matters
 
-- A commit writes and checks the log's blob before it stages a path or writes `log.md`, so a refusal leaves HEAD, the
+- A commit is drafted and judged before it stages a path or writes `log.md`, so a refusal leaves HEAD, the
   index and the working tree as they were. `mv` likewise computes the move and every link it rewrites before it writes one.
 - The activity cache is written once the history is read and before the working tree is: a failure there leaves a cache
   that is still right.

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-067 (point 9)
 date: 2026-12-25
 ---
 
@@ -27,7 +27,7 @@ changes a page that exists: each side of the page apart. These changes add a fil
    transliteration of Japanese or Greek by table reads as nothing to who writes it. `project` stands for what leaves no letter. It then asks `new` itself for a free name, `-2` and on, so what is taken is told in one place. `deunicode` is taken with its default features.
    `unicode-normalization`, which Views has for finding, drops accents but keeps `ø`, `ł` and `ß`; the `slug` crate is the same table with no cut, and transliterates every script.
 8. **`Undo` of a started project is refused when anything names the page by now**: a page's link, another entry of the log, or a capture about it. It would leave a link to nothing. One refused so keeps its `Undo`, since the link can go.
-9. **What the app wrote is never news** (D-061): the entry is given to the versions seen of its page, and a page it made is seen as it was made, and forgotten with the `Undo`.
+9. **What the app wrote is no news** (D-067): its page is noted again with the entry, and a page it made is seen as it was made, and forgotten with the `Undo`.
 10. **Who owns what**: Capture reads a capture into what it says and words its entry (`inbox`), Pages names and makes the page, Commits commits, Views words the screen and says which pages take a note and which hold projects (`inbox`, `find`), Web who may ask (`change`).
 
 ## Rejected

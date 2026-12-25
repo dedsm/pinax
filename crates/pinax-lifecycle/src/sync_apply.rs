@@ -19,6 +19,8 @@ pub struct Owners<'a> {
     pub normalize: &'a dyn Fn(Vec<RelPath>) -> Result<Vec<(RelPath, String)>, Refusal>,
     pub reindex: &'a dyn Fn() -> Result<(), Refusal>,
     pub generated: &'a [RelPath],
+    pub judge: &'a dyn Fn() -> Result<(), String>,
+    pub sends: &'a dyn Fn(&mut dyn Write),
     pub warm: &'a dyn Fn(),
 }
 
@@ -79,8 +81,11 @@ pub fn sync(
     }
     (owners.hooks)()?;
     plan.check_clean(&repo.changes().map_err(git)?, &|path, bytes| repo.head_holds(path, bytes))?;
-    refresh(plan, store, repo, owners, out)?;
+    let has_committed = refresh(plan, store, repo, owners, out)?;
     let synced = stamped(plan, out, notes)?;
+    if has_committed {
+        (owners.sends)(notes);
+    }
     (owners.warm)();
     Ok(synced)
 }
@@ -195,11 +200,14 @@ impl From<io::Error> for Failed {
 fn guarded(
     store: &Store<'_>,
     repo: &dyn SyncRepo,
-    run: impl FnOnce(&mut Journal<'_>) -> Result<(), Failed>,
-) -> Result<(), Stopped> {
+    run: impl FnOnce(&mut Journal<'_>) -> Result<bool, Failed>,
+) -> Result<bool, Stopped> {
     let tree = repo.index_tree().map_err(git)?;
     let mut journal = Journal::new(store);
-    let Err(failed) = run(&mut journal) else { return Ok(()) };
+    let failed = match run(&mut journal) {
+        Ok(has_committed) => return Ok(has_committed),
+        Err(failed) => failed,
+    };
     let put_back = match journal.put_back().and_then(|()| repo.reset_index(&tree).map_err(git)) {
         Ok(()) => "the store is as it was".to_owned(),
         Err(why) => format!("putting the store back failed too ({})", why.message()),
@@ -227,7 +235,7 @@ fn refresh(
     repo: &dyn SyncRepo,
     owners: &Owners<'_>,
     out: &mut dyn Write,
-) -> Result<(), Stopped> {
+) -> Result<bool, Stopped> {
     guarded(store, repo, |journal| apply(plan, store, repo, owners, journal, out))
 }
 
@@ -239,7 +247,7 @@ fn apply(
     owners: &Owners<'_>,
     journal: &mut Journal<'_>,
     out: &mut dyn Write,
-) -> Result<(), Failed> {
+) -> Result<bool, Failed> {
     let mut changed: Vec<RelPath> = Vec::new();
     for step in &plan.steps {
         match step.action {
@@ -293,7 +301,7 @@ fn apply(
     (owners.reindex)()?;
     if plan.steps.is_empty() && changed.is_empty() && untracked == 0 && !repo.has_staged().map_err(git)? {
         writeln!(out, "mechanical phase: nothing to do")?;
-        return Ok(());
+        return Ok(false);
     }
     let what = format!("pinax sync: mechanical refresh, {}", plan.gap);
     let entry = log::entry(store.clock.today(), &log::Message::new(&what)?);
@@ -305,6 +313,7 @@ fn apply(
     };
     journal.put(&log_path, log::insert(text.as_deref(), &entry).as_bytes())?;
     repo.stage(std::slice::from_ref(&log_path)).map_err(git)?;
+    (owners.judge)().map_err(Failed::Commit)?;
     let subject = Mechanical::SyncRefresh { old: plan.gap.from, new: CLI_VERSION };
     if let Commit::Refused(said) = repo.commit(&mechanical(&subject.to_string())).map_err(git)? {
         return Err(Failed::Commit(said));
@@ -315,7 +324,7 @@ fn apply(
         "committed mechanical refresh: {} template action(s), {files} file(s), {untracked} untracked",
         plan.steps.len()
     )?;
-    Ok(())
+    Ok(true)
 }
 
 fn stamped(plan: &Plan, out: &mut dyn Write, notes: &mut dyn Write) -> io::Result<Synced> {
@@ -426,6 +435,8 @@ mod tests {
             },
             reindex: &|| Ok(()),
             generated: &[],
+            judge: &|| Ok(()),
+            sends: &|_| repo.did("send"),
             warm: &|| repo.did("warm"),
         };
         let clock = StoppedClock::on("2026-01-15", 9);
@@ -474,6 +485,7 @@ mod tests {
                 "exclude drafts/",
                 "normalize projects/p.md,AGENTS.md,goals/.gitkeep",
                 "commit pinax sync: mechanical refresh (v23 → v23)",
+                "send",
                 "warm"
             ]
         );

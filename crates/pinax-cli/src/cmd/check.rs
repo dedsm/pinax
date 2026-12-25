@@ -2,13 +2,14 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 
 use pinax_capture::findings as inbox;
+use pinax_commits::ports::Judged;
 use pinax_config::resolved::Resolved;
 use pinax_config::validate::Unavailable;
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::read_named;
 use pinax_gate::message_rules;
 use pinax_gate::ports::{PushRange, StagedTree};
-use pinax_gate::push::pre_push;
+use pinax_gate::push::{Refused, pre_push};
 use pinax_gate::staged::{self, Snapshot, Staged};
 use pinax_gate::verdict::{FAILED, PASSED, Verdict};
 use pinax_gate::worktree::{Target, Worktree, check, stopped};
@@ -30,7 +31,7 @@ use pinax_pages::validate::Store;
 use pinax_workspaces::claims::{claimed_twice, findings as claim_findings};
 use pinax_workspaces::file::switched_on;
 
-use super::{Context, Ran, meetings_in};
+use super::{Context, Ran, Stop, meetings_in};
 use crate::args::CheckArgs;
 use crate::root::fixed_clock_commit;
 
@@ -39,7 +40,7 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
         return commit_msg(file, cx, err);
     }
     if let Some(remote) = args.pre_push.as_ref().and_then(|words| words.first()) {
-        return push(remote, cx, err);
+        return Ok(if push(remote, cx, err)?.findings.is_empty() { PASSED } else { FAILED });
     }
     let state = cx.crypt_state();
     if let Some(stopped) = stopped(&state) {
@@ -49,7 +50,8 @@ pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
         if cx.fixed_clock && !cx.git.fixed_clock_commits() {
             return Err(fixed_clock_commit().into());
         }
-        return gate(args, cx, &state, err);
+        let (verdict, note) = of_the_staged(cx.git, args.paths.is_empty(), cx, &state);
+        return report(&verdict, note, args.strict, err);
     }
     let loaded = cx.config();
     let config: &dyn FindingSource = match &loaded {
@@ -125,24 +127,40 @@ fn commit_msg(file: &Path, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     }
 }
 
-fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
+pub(super) fn push(remote: &str, cx: &Context<'_>, err: &mut dyn Write) -> Result<Refused, Stop> {
     let mut lines = String::new();
     io::stdin().read_to_string(&mut lines)?;
     let history: &dyn PushRange = cx.git;
-    let refusals = pre_push(&cx.crypt_state(), remote, &push_lines(&lines), history);
-    for line in &refusals {
+    let refused = pre_push(&cx.crypt_state(), remote, &push_lines(&lines), history);
+    for line in &refused.findings {
         writeln!(err, "{line}")?;
     }
-    Ok(if refusals.is_empty() { PASSED } else { FAILED })
+    Ok(refused)
 }
 
-fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Write) -> Ran {
-    let tree: &dyn StagedTree = cx.git;
-    if let Some(stopped) = staged::encryption(state, tree, || tree.attribute_sources(), cx.attr_source_set) {
-        return report(&stopped, None, args.strict, err);
+pub(super) fn judged(tree: &dyn StagedTree, cx: &Context<'_>) -> Judged {
+    let state = cx.crypt_state_without_hooks();
+    let (verdict, note) = stopped(&state).map_or_else(|| of_the_staged(tree, true, cx, &state), |found| (found, None));
+    let mut said = Vec::new();
+    let is_right = matches!(report(&verdict, note, false, &mut said), Ok(PASSED));
+    Judged { is_right, said: String::from_utf8_lossy(&said).into_owned() }
+}
+
+pub(super) fn quoted(store: &Path) -> String {
+    let store = store.to_string_lossy();
+    shlex::try_quote(&store).map_or_else(|_| store.to_string(), std::borrow::Cow::into_owned)
+}
+
+fn of_the_staged(
+    tree: &dyn StagedTree,
+    is_whole: bool,
+    cx: &Context<'_>,
+    state: &CryptState,
+) -> (Verdict, Option<stamp::StampNote>) {
+    if let Some(stopped) = staged::unstorable(state, tree) {
+        return (stopped, None);
     }
-    let store = cx.store.to_string_lossy();
-    let store = shlex::try_quote(&store).map_or_else(|_| store.to_string(), |q| q.into_owned());
+    let store = quoted(cx.store);
     let stamps = stamps(tree, cx);
     let version: Vec<String> = skew::verdicts(&stamps, &store).iter().map(ToString::to_string).collect();
     let note = stamp::note(&stamps.staged.clone().map_or(StoreVersion::Unstamped, StoreVersion::Stamped));
@@ -165,12 +183,12 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
                 synced: VersionReport::read(cx.files).current(),
                 store: &store,
             };
-            let mut verdict = staged::check(&staged, args.paths.is_empty());
+            let mut verdict = staged::check(&staged, is_whole);
             let claims = workspaces_on(&loaded, cx.files);
             if claims {
                 verdict.extend(claims_of(&store_pages(snapshot.written(), &snapshot)));
             }
-            if args.paths.is_empty() {
+            if is_whole {
                 verdict.extend(inbox::staged(snapshot.new_files(), snapshot.listed(), &snapshot, &|path| {
                     tree.last_removed(path).map_err(|why| why.to_string())
                 }));
@@ -185,7 +203,7 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
         }
         Err(error) => staged::unreadable(state, &error, &version),
     };
-    report(&verdict, note, args.strict, err)
+    (verdict, note)
 }
 
 fn neutral_rules(snapshot: &Snapshot, tree: &dyn StagedTree) -> Vec<Finding> {

@@ -45,6 +45,7 @@ use super::Context;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Ask {
     pub no_dstask: bool,
+    pub no_remote: bool,
     pub fetch: Option<Duration>,
     pub stale: Option<i64>,
     pub unbounded: bool,
@@ -308,7 +309,7 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         let updated = entry.page.as_ref().and_then(|p| p.text("updated")).and_then(|d| d.parse().ok());
         NowPage { body: entry.body().to_owned(), updated }
     });
-    let remote = if repository { remote_state(cx.git, cx.clock, of.ask.fetch) } else { None };
+    let remote = if repository && !of.ask.no_remote { remote_state(cx.git, cx.clock, of.ask.fetch) } else { None };
     let resolved = store_key(cx.store);
     let resolved = resolved.to_string_lossy();
     Upkeep {

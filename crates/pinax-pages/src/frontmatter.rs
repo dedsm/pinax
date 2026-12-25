@@ -120,6 +120,12 @@ pub fn serialize(page: &Page) -> String {
     format!("{}\n{gap}{}", out.join("\n"), page.body())
 }
 
+pub fn undated(text: &str) -> String {
+    let Some(mut page) = parse(text) else { return text.to_owned() };
+    page.remove("updated");
+    serialize(&page)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

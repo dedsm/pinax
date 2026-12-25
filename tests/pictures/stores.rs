@@ -388,9 +388,10 @@ pub fn page_not_compared(draw: Draw<'_>) {
     let s = saved(sailing(PLAN));
     drop(s.serve(&[]));
     gone_on(&s);
-    let listed = s.git(&["ls-tree", "-r", "refs/pinax/seen"]).ok().stdout;
-    let kept = listed.lines().find(|line| line.ends_with("route.md")).expect("the page's version");
-    let id = kept.split_whitespace().nth(2).expect("its blob");
+    let committed = s.git(&["rev-parse", &format!("HEAD:{ROUTE}")]).ok().stdout;
+    let id = committed.trim();
+    s.git(&["add", ROUTE]).ok();
+    s.commit_past_hooks("projects: 1 file");
     fs::remove_file(s.store().join(".git/objects").join(&id[..2]).join(&id[2..])).expect("the version, gone");
     let web = s.serve(&[]);
     draw(&mut on_page(&s, &web, ROUTE, "It cannot be compared with what you saw"));

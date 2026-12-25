@@ -726,7 +726,7 @@ What a person does and reads stays as it is, but faster, except for what is give
 - **Design**: none: no screen looks different; which pages `What changed` lists changes by AC162d alone
 - **Size**: M: one rule, that git only stores, in the places that ask it more. They are the same code: apart, each part would be built on what the next one takes away, and pay a build's fixed cost for it. Gate, Encryption and Commits lose checks made twice and gain none, the tests there are say what must hold, and most of the change is deletion. The session's hook is one line of the same waste, not worth a build of its own.
 - **Risk**: high: it is the gate of every commit, the one look left before a page is sent, and what is kept in memory of an encrypted store.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST148
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/web_change.rs tests/tests/web_live.rs tests/tests/web_page.rs tests/tests/web_lists.rs tests/tests/encrypt_status.rs tests/tests/commit.rs tests/tests/check_staged.rs tests/tests/encryption_rules.rs tests/tests/push_rules.rs tests/tests/hooks.rs tests/tests/hook_post_commit.rs tests/tests/session_hooks.rs tests/tests/sync.rs tests/tests/health.rs tests/tests/query.rs tests/tests/day.rs tests/tests/unlock.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/procedures.rs` passes, then `scripts/dev check --nix`

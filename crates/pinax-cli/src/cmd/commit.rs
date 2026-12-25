@@ -6,12 +6,14 @@ use pinax_capture::log;
 use pinax_commits::commit::{Request, Store, commit, failed};
 use pinax_commits::hooks::require;
 use pinax_fs::store::store_key;
+use pinax_gate::ports::StagedTree;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::skew::{self, Skew};
 
-use super::check::stamps;
-use super::{Context, Ran, encrypted, generated_files};
+use super::check::{judged, stamps};
+use super::hook::after_a_commit;
+use super::{Context, Ran, generated_files};
 use crate::args::CommitArgs;
 
 pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
@@ -19,6 +21,8 @@ pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     out.write_all(&recorded.stdout)?;
     err.write_all(recorded.stderr.as_bytes())?;
     if recorded.ok {
+        out.flush()?;
+        after_a_commit(cx, err);
         return Ok(0);
     }
     Err(failed().into())
@@ -33,6 +37,7 @@ pub(super) fn may_commit(cx: &Context<'_>) -> Result<(), Refusal> {
 
 fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports::Recorded, Refusal> {
     cx.repository()?;
+    cx.git.as_it_stands(&cx.universe.files());
     if args.paths_from_stdin && !args.paths.is_empty() {
         return Err(Refusal::new(
             RefusalCode::BadValue,
@@ -47,11 +52,9 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
         None => None,
     };
     let request = Request { message: args.message.clone(), log: entry, paths };
-    let encrypted = encrypted(&cx.crypt_state());
     let generated = generated_files(cx);
-    let store =
-        Store { index: cx.git, files: cx.files, writer: cx.writer, generated: &generated, encrypted: &encrypted };
-    commit(&request, &store)
+    let judge = |tree: &dyn StagedTree| judged(tree, cx);
+    commit(&request, &Store { files: cx.files, writer: cx.writer, generated: &generated, judge: &judge }, cx.git)
 }
 
 fn stdin_paths() -> Result<Vec<PathBuf>, Refusal> {

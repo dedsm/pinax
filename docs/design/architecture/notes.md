@@ -65,8 +65,8 @@ document. A command unlocks the store by itself only when a pinentry can ask: a 
 or, but over SSH, a display or any macOS session.
 
 ### 1.10 Hooks
-- post-commit never fails the commit. A rejected push rebases once; a conflict aborts the rebase and says what to do.
-- The cache is warmed by a process of its own, which the hook does not wait for. One that cannot start is no failure: the
+- What follows a commit never fails it. A rejected push rebases once; a conflict aborts the rebase and says what to do.
+- The cache is warmed by a process of its own, which the commit does not wait for. One that cannot start is no failure: the
   next reader builds the cache.
 - The staged reindex leaves a working copy it cannot read as it is, since it cannot know that nobody edited it.
 
@@ -106,7 +106,7 @@ Used only where an invariant needs protecting (AGENTS.md rule 8), and plain func
 
 - Gate: a verdict over a staged tree.
 - Encryption: the store's state as a state machine.
-- Commits: the write set (own paths only, no plaintext for an encrypted path, the log on both sides).
+- Commits: the write set (own paths only, the log on both sides).
 - Pages: the write set as a value.
 
 ## 3. Determinism

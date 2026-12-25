@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, Templates, linked, names, text};
 use crate::known::{known, mention, opens_with, says_checked, work_stands};
-use crate::marks::{Block, Mark, compared, fresh, merged, one};
+use crate::marks::{Block, Mark, compared, fresh, one};
 use crate::meetings::{MeetingShown, MeetingUnplanned, between_stands, moved};
-use crate::page::{FieldShown, Titled, body, fields_since, told};
+use crate::page::{FieldShown, Titled, body, fields_since};
 use crate::reviews::rearranged;
 pub use crate::reviews::{DueShown, EvidenceGroup, EvidenceRow, Lines, ReviewShown};
 use crate::talks::{MeetingToCome, Talking, talking, to_come};
@@ -311,73 +311,6 @@ impl Sheet {
             ..now.clone()
         }
     }
-
-    pub(crate) fn told(&self, was: Sheet, stood: &Sheet) -> Sheet {
-        Sheet {
-            kind: self.kind,
-            named: self.named.clone(),
-            above: told(was.above, &stood.above, &self.above),
-            facts: merged(&was.facts, &stood.facts, &self.facts),
-            change: self.change.clone(),
-            next: told(was.next, &stood.next, &self.next),
-            summary: told(was.summary, &stood.summary, &self.summary),
-            body: merged(&was.body, &stood.body, &self.body),
-            work: each(was.work, stood.work.as_ref(), self.work.as_ref(), &WorkUnder::nothing(), WorkUnder::told),
-            history: merged(&was.history, &stood.history, &self.history),
-            details: merged(&was.details, &stood.details, &self.details),
-            people: merged(&was.people, &stood.people, &self.people),
-            mentions: merged(&was.mentions, &stood.mentions, &self.mentions),
-            to_come: told(was.to_come, &stood.to_come, &self.to_come),
-            unplanned: self.unplanned.clone(),
-            meeting: self.meeting.as_ref().map(|meeting| meeting.told(was.meeting, stood.meeting.as_ref())),
-            talking: each(
-                was.talking,
-                stood.talking.as_ref(),
-                self.talking.as_ref(),
-                &Talking::nothing(),
-                Talking::told,
-            ),
-            review: each(
-                was.review,
-                stood.review.as_ref(),
-                self.review.as_ref(),
-                &ReviewShown::nothing(),
-                ReviewShown::told,
-            ),
-            saved: each(was.saved, stood.saved.as_ref(), self.saved.as_ref(), &Vec::new(), |now, was, stood| {
-                merged(was, stood, now)
-            }),
-            performance: self.performance.clone(),
-            held: self.held.clone(),
-        }
-    }
-}
-
-pub(crate) fn each<T: Clone + PartialEq>(
-    was: Option<T>,
-    stood: Option<&T>,
-    now: Option<&T>,
-    nothing: &T,
-    of: impl Fn(&T, &T, &T) -> T,
-) -> Option<T> {
-    match now {
-        Some(now) => Some(of(now, was.as_ref().unwrap_or(nothing), stood.unwrap_or(nothing))),
-        None => told(was, &stood.cloned(), &None),
-    }
-}
-
-impl WorkUnder {
-    fn nothing() -> WorkUnder {
-        WorkUnder { at: 0, first: false, name: String::new(), rows: Vec::new(), finished: Vec::new() }
-    }
-
-    fn told(&self, was: &WorkUnder, stood: &WorkUnder) -> WorkUnder {
-        WorkUnder {
-            rows: merged(&was.rows, &stood.rows, &self.rows),
-            finished: merged(&was.finished, &stood.finished, &self.finished),
-            ..self.clone()
-        }
-    }
 }
 
 fn facts(was: &[FactShown], now: &[FactShown]) -> Vec<FactShown> {
@@ -615,58 +548,6 @@ mod tests {
             Some(Mark::Changed { .. }) => "changed",
             Some(Mark::Gone { .. }) => "gone",
         }
-    }
-
-    #[test]
-    fn a_fact_one_changes_after_an_agent_is_no_news_and_the_others_stay_marked() {
-        let sheet = |facts: &[(FactOf, &str)]| Sheet {
-            facts: facts.iter().map(|(of, said)| FactShown { of: *of, said: vec![text(*said)], mark: None }).collect(),
-            ..sheet("")
-        };
-        let marked = |was: &[(FactOf, &str)], stood: &[(FactOf, &str)], now: &[(FactOf, &str)]| {
-            let now = sheet(now);
-            let marked = now.since(&now.told(sheet(was), &sheet(stood))).facts;
-            marked.iter().map(|fact| (fact.of, how(fact.mark.as_ref()))).collect::<Vec<_>>()
-        };
-        let (active, blocked, done) =
-            ((FactOf::Active, "Active"), (FactOf::Blocked, "Blocked"), (FactOf::Done, "Done"));
-        let (late, due, later) = ((FactOf::Late, "9 days late"), (FactOf::Due, "Due 20"), (FactOf::Due, "Due 21"));
-        let same = |of: FactOf| (of, "same");
-        assert_eq!(marked(&[active], &[blocked], &[done]), [same(FactOf::Done)]);
-        assert_eq!(
-            marked(&[active, late], &[active, due], &[active, later]),
-            [same(FactOf::Active), same(FactOf::Due)]
-        );
-        assert_eq!(marked(&[active, due], &[active], &[active, later]), [same(FactOf::Active), same(FactOf::Due)]);
-        assert_eq!(
-            marked(&[active, late], &[blocked, due], &[blocked, later]),
-            [(FactOf::Blocked, "changed"), same(FactOf::Due)]
-        );
-        assert_eq!(marked(&[active, due], &[active], &[done]), [same(FactOf::Done), (FactOf::Due, "gone")]);
-    }
-
-    #[test]
-    fn a_row_an_agent_added_where_there_was_none_stays_marked_when_another_is_changed() {
-        let row = |title: &str, due: &str| WorkRow {
-            row: ListRow {
-                title: title.to_owned(),
-                path: Some(format!("projects/{title}.md")),
-                kind: PageKind::Project,
-                blocked: None,
-                line: None,
-                at: Some(AtRight { said: due.to_owned(), presses: Presses::Nothing }),
-                change: None,
-            },
-            mark: None,
-        };
-        let sheet = |rows: Vec<WorkRow>| Sheet {
-            work: (!rows.is_empty()).then(|| WorkUnder { rows, ..WorkUnder::nothing() }),
-            ..sheet("")
-        };
-        let stood = sheet(vec![row("A", "1"), row("B", "1")]);
-        let now = sheet(vec![row("A", "2"), row("B", "1")]);
-        let marked = now.since(&now.told(sheet(Vec::new()), &stood)).work.expect("work");
-        assert_eq!(marked.rows.iter().map(|row| how(row.mark.as_ref())).collect::<Vec<_>>(), ["same", "new"]);
     }
 
     #[test]

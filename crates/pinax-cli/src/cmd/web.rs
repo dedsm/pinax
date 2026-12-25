@@ -5,7 +5,8 @@ use std::io::{ErrorKind, Write};
 use pinax_activity::clock::Dating;
 use pinax_activity::ports::{History, Repository};
 use pinax_capture::log::entries_for;
-use pinax_commits::ports::SeenVersions;
+use pinax_commits::ports::SeenNote;
+use pinax_commits::seen::digest;
 use pinax_config::registry::label;
 use pinax_config::resolved::Resolved;
 use pinax_config::validate::STORE_FILE;
@@ -24,7 +25,6 @@ use pinax_meetings::sensitive::{Outward, outward, set};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
-use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
 use pinax_views::day_text::{Around, PageWords};
@@ -91,6 +91,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         titles: &|pages| titles(cx, pages),
         evidence: &|of| evidence(cx, of),
         read: &|| {
+            cx.git.as_it_stands(&cx.universe.files());
             if shut_store(cx).is_some() {
                 eyes.forgets();
             }
@@ -117,15 +118,15 @@ fn interrupted() -> ! {
 }
 
 fn reading(cx: &Context<'_>) -> Reading {
-    let listed = cx.git.remembering_nothing().files();
+    let listed = cx.universe.files();
+    cx.git.as_it_stands(&listed);
     let pages: BTreeSet<RelPath> = discover::pages(&listed).into_iter().collect();
     let shown: BTreeSet<RelPath> = discover::markdown(&listed).cloned().chain([STORE_FILE]).collect();
-    let git = cx.git.remembering_nothing();
-    let commit = match git.repository(None) {
+    let commit = match cx.git.repository(None) {
         Ok(Repository::Ready { head }) => Some(head),
         _ => None,
     };
-    let mut read = Reading::of(git.tree().ok().flatten(), commit);
+    let mut read = Reading::of(cx.git.read().ok().flatten().map(|note| digest(&note)), commit);
     for path in listed {
         let bytes = if shown.contains(&path) { cx.files.read_raw(&path).ok() } else { None };
         match bytes {
@@ -141,8 +142,7 @@ fn store_text(cx: &Context<'_>) -> String {
 }
 
 fn agent(cx: &Context<'_>, page: &str) -> Option<Result<Agent, String>> {
-    let repo = cx.git.remembering_nothing();
-    discover::markdown(&repo.files()).find(|path| path.as_str() == page)?;
+    discover::markdown(&cx.universe.files()).find(|path| path.as_str() == page)?;
     Some(cx.config().map_err(|why| why.to_string()).and_then(|config| configured(cx, page, &config)))
 }
 
@@ -178,8 +178,7 @@ fn words(read: &Read) -> PageWords {
 
 fn unlocking(cx: &Context<'_>) -> Option<UnlockEnds> {
     let repo = cx.git.remembering_nothing();
-    let another =
-        Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx }.unlock().in_progress()?;
+    let another = Context { repo: &repo, revisions: &repo, git: &repo, ..*cx }.unlock().in_progress()?;
     another.say(&mut std::io::stderr());
     Some(Box::new(move || another.wait().err().map(|_| Screen::still_unlocking())))
 }
@@ -189,12 +188,10 @@ pub(super) fn read_unless_unlocking<T>(
     shut: impl Fn(Screen) -> T,
     read: impl FnOnce(&Context<'_>) -> T,
 ) -> T {
-    let repo = cx.git.remembering_nothing();
-    let cx = &Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx };
     if cx.unlock().in_progress().is_some() {
         return shut(Screen::unlocking());
     }
-    repo.forget();
+    cx.git.as_it_stands(&cx.universe.files());
     read(cx)
 }
 
@@ -255,7 +252,7 @@ fn list(cx: &Context<'_>, name: ListName) -> Screen {
             if let Some(shut) = shut_store(cx) {
                 return shut;
             }
-            let read = briefed(cx, Ask { no_dstask: true, ..Ask::default() });
+            let read = briefed(cx, Ask { no_dstask: true, no_remote: true, ..Ask::default() });
             if read.locked {
                 return list(cx, name);
             }

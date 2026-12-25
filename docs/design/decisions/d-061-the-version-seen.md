@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by D-067
 date: 2026-12-25
 ---
 
