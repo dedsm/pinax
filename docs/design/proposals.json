@@ -3919,7 +3919,10 @@
         "why": "It narrows what a re-audit reads under the review guarantee, and whether an audit should drop a matter the builder rejected or send it to David is his call"
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST150",
+      "decided": "2026-12-25T09:05:00.522Z",
+      "accepted_as": "the end of the audit called again: one closing read takes the place of it, of the reviewer of the fixes and of the architecture reviewer called again (2026-12-25)"
     },
     {
       "id": "P71",
@@ -4348,7 +4351,9 @@
         "why": "It changes what a passing gate means between rounds, under the gate, review and ready guarantees; the design must keep a full check on the exact tree that ready reads, and say what happens when that last check fails."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST150",
+      "decided": "2026-12-25T09:05:00.840Z"
     },
     {
       "id": "P76",

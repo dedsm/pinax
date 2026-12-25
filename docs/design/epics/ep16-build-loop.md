@@ -2713,11 +2713,31 @@ fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and 
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs && scripts/dev check`
 - **Contexts**: Build and verification
 
-### ST150: Loop L: a change is called reviewed only when it was, and a failure says what failed
+### ST150: Loop L: one round of reviews, two full checks, and a retro that asks what to end
 
 Eight faults met on 2026-12-24 while the web app's stories were written and built. The first let two whole stories, ST145 and
 ST146, land with no reviewer having read them: they were committed onto a change whose review was over, and `next` called
 it gated and reviewed. A review of them afterwards found three high findings.
+
+The first four criteria make a build cheaper. Over the fourteen builds before 2026-12-25 noon, reviewers called again cost $71 of $344: those of the fixes, the audit and the architecture raised nothing critical or high in any of them.
+A build ran 3 to 20 full checks; in ST152 seven of them took 46 of its 125 minutes.
+
+- **AC150k** `test`: in a build (a change to the specs alone keeps its own way, AC150a), each reviewer the change calls reads it once, in one round. Their findings are all answered, then one closing reviewer reads the fixes and the builder's trail together, in place of the reviewer of the fixes, the audit and the architecture reviewer called again; where a fix touches
+  what the architecture reviewer guards, its brief asks that too. It is called again only on the fix of a critical or high finding of its own, or as AC150l says. The tests reviewer's read before the code stays as it is.
+- **AC150l** `test`: after the closing read, a commit that answers one of its medium or low findings, or changes documents alone, calls nobody, but for one that touches the declaration, its check or a decision record, which the architecture reviewer reads as now (AGENTS.md rule 1). A commit of code or of tests for any other reason (the last check failed, a red run in CI, a conflict of a
+  rebase settled by hand) calls the closing reviewer on that commit alone. Example: a build with thirty findings, none high, fixed in four commits, has one closing read.
+- **AC150m** `test`: the whole suites run at the first gate and at the one `ready` asks for, on the tree that is pushed. A gate between them runs formatting, clippy, the conformance checks, the tests the story adds or changes and those that failed last, says so in its record, and `ready` never takes it for a full one.
+- **AC150n** `test`: the tally judges the builds on this loop as it judges any loop change, by dollars, minutes, high findings, red CI runs and later defects, and the report says what the closing read cost and raised.
+
+The next three make the loop find such things by itself. On 2026-12-25 a person had to ask why a small story cost four times what it did, and to say that tasks need no other program: the retros had proposed trims and never an end, and nobody had asked whether dstask was worth
+the 900 lines that hid it, its decision amended twice in two days.
+
+- **AC150o** `test`: the tally gives what each reviewer's first read and its later ones cost and raised by severity, and the full checks' share of a build's minutes. `health` lists the open proposals by what they are expected to save, the largest first, which the driver puts to the person after each retro.
+- **AC150p** `test`: every retro answers three questions as it answers for the test suites, each with a proposal or with the figures that say why none: what costs most for what it buys, in dollars and in minutes, a rise past health's threshold accounted for; and what in the product costs more to keep than to replace or drop, from the
+  code that works around an outside program and the decisions amended again and again. Its brief says that any rule, reviewer, check, dependency or feature may be proposed for removal, and that ending a thing is weighed before trimming it. A block that leaves one unanswered is not recorded.
+- **AC150q** `test`: the spec reviewer's brief asks of each story and decision record whether something simpler would do what was asked, and what in it nobody asked for; either is a finding.
+- **AC150r** `doc`: AGENTS.md has that rule in a line: the simplest thing that does what was asked, and nothing more. What makes a story one or two is said once, in the loop's own README, which the epics' index points to: one purpose, split only when one
+  reviewer could not hold it or a part must wait. Nothing of the loop asks whether a part could be reverted, and a loop change that makes things worse is fixed forward.
 
 - **AC150a** `test`: in a change to the specs alone, the spec reviewer is due again when a commit made after its last brief answers no
   finding, adds or removes a story, or changes the text of a story that none of the findings it answers is about; `next`, `ready`
@@ -2744,15 +2764,13 @@ it gated and reviewed. A review of them afterwards found three high findings.
   name red and the second of the two.
 - **AC150j** `test`: the commit `next` says a story landed at is on `main`. Example: a story was pushed at 9ecd350 and GitHub rebased its
   pull request to 380b313, which was merged: `next` says `landed at 380b313`, where today it says 9ecd350.
-- **AC150h** `doc`: the loop's README and the drive skill say when a spec is read again, what a picture's change runs and how the
+- **AC150h** `doc`: the loop's README and the skills say who reads a change and when, and which check runs at each gate, and so do AGENTS.md and the epics' index where they name the reviewer of the fixes. A decision record, kept short, says what of the earlier ones on reviews, the audit and the gate this changes. The README and the drive skill say when a spec is read again, what a picture's change runs and how the
   driving scripts end; the feat skill says that a test corrected before the first commit of code is proved red again; AGENTS.md and the workflow's comments list the pictures and the guide among the documents.
 
-Expectations: no story lands unread; a spec with pictures takes minutes less on CI; two CI runs fewer for each build that lands
-beside a spec.
+Expectations: a build falls by about 15% in dollars, the closing read counted, and an S build by a quarter in minutes, with no more red CI runs or later defects; no story lands unread; a spec with pictures takes minutes less on CI.
 
-- **Size**: M: a declared bundle of eight small changes of the loop, bound by the fixed cost of a build, which each alone would pay;
-  each is reverted by its own commits.
-- **Risk**: high: AC150a changes when a review is due, AC150i when the tests' proof is, and AC150b which checks a change skips.
+- **Size**: M: one purpose, a loop that spends its reads, its checks and its stories where they buy something, and says so by itself; the small faults and what the retro asks share its files, and the retro is what keeps the loop so.
+- **Risk**: high: it takes reads and checks away from every later build, and changes when a review and the tests' proof are due.
 - **Status**: open
 - **Depends on**: ST127
 - **Open decisions**: none
@@ -2823,10 +2841,10 @@ Expectations, from the trial D-058 records: a simple test falls from 2.3 to abou
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_session.rs .claude/skills/pinax/test && scripts/dev check`
 - **Contexts**: Build and verification
 
-### ST154: The tests run in the same place here and in CI
+### ST154: What passes here passes in CI
 
 What passes at the desk passes in CI. On 2026-12-25 two large builds had a red run in CI after a full check that passed, for the width of a line in the fonts of CI's machines. The tools and the browser
-are the same in both places already; the fonts and the sandbox are not. The two outcomes are a declared bundle: each is one half of the same place.
+are the same in both places already; the fonts and the sandbox are not. Nor is the pace of an answer: a test that hangs on how fast the app answers passes here and fails on CI's slower machines, which was the red run of three builds that day.
 
 - **AC154a** `test`: the tests' browser and `scripts/dev draw`'s draw with fonts the flake pins and with no other, on every Linux machine: those the web app's own list of fonts names first there, for text and for code.
   Example: the same text has the same width to the pixel here and in CI, pinned in a test. Without the pinned fonts the test says so and fails; it never draws with the machine's.
@@ -2838,42 +2856,24 @@ are the same in both places already; the fonts and the sandbox are not. The two 
   when the sandbox does not start or when another program that asks for the same is let through; the pull request's CI run shows that step passed. The loop's tests hold that both jobs have the step, before the check.
 - **AC154e** `doc`: `scripts/dev`'s own help, AGENTS.md, the workflow's comments and the loop's README say what is the same here and in CI, and what is not: the machine's speed, macOS, which has no such sandbox and draws with its own fonts, and
   the loop's own tests, which CI runs without Nix. None says that CI runs outside the sandbox, as the help of `scripts/dev` does now.
-
-Expectations: no run in CI red for a font or a setting of the machine after a check that passed; such a run cost the last builds about ten minutes each.
-
-- **Size**: S: two outcomes in the same scripts and workflow, small apart, and bound by the fixed cost of a build.
-- **Risk**: high: it changes the sandbox every check runs in and what CI proves before a merge, and grants one program what CI's machines forbid.
-- **Status**: open
-- **Depends on**: ST152
-- **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs .claude/skills/pinax/test && scripts/dev check --nix`
-- **Contexts**: Build and verification
-
-### ST155: A browser test holds however late an answer comes
-
-A test that hangs on how fast the app answers passes at the desk and fails on CI's slower machines: on 2026-12-25 that was the red run of three builds, and one of them found three more such tests by making every answer late by hand.
-A declared bundle of two outcomes and the fix they make: tests can be run late, the check does it for the test files a change touches, and the tests already there that this turns red hold. The check's run cannot land without the fix: the next
-change to such a file, whatever it does, would fail on a test it never wrote.
-
-- **AC155a** `test`: `scripts/dev test --late <ms> <path>…` runs the tests with each answer the app gives a browser that much later. Order and content stay as they were, and what the app sends as it goes
+- **AC154f** `test`: `scripts/dev test --late <ms> <path>…` runs the tests with each answer the app gives a browser that much later. Order and content stay as they were, and what the app sends as it goes
   (what changed, a session's screen) comes later too. A test about how long an answer takes says so with its reason, and is left out by name in what the command prints.
-- **AC155b** `test`: `scripts/dev check` runs a second time, with answers 1,500 ms late and in the same sandbox, every browser test but those AC155a leaves out of each test file the change adds or edits, here and in
+- **AC154g** `test`: `scripts/dev check` runs a second time, with answers 1,500 ms late and in the same sandbox, every browser test but those AC154f leaves out of each test file the change adds or edits, here and in
   CI's shares, each share its own. A change that adds or edits no such file runs none and says so. Example: a change to a screen and to `tests/tests/web_day.rs` runs that file's
   tests late and no other; one to a screen alone runs none. A failure names the test and that it failed with late answers.
-- **AC155c** `check`: every browser test but those AC155a leaves out, each named with its reason, passes once with answers 1,500 ms late in this story. Those that did not are fixed, never loosened: each says in its commit what it raced with.
+- **AC154h** `check`: every browser test but those AC154f leaves out, each named with its reason, passes once with answers 1,500 ms late in this story. Those that did not are fixed, never loosened: each says in its commit what it raced with.
   A test already on `main` is fixed under `Fixes-story:` with the story that wrote it. Only tests are mended here: one that fails late because the app is wrong is left out by name with that reason, and the report says so, for a story of its own.
-- **AC155d** `test`: a late run is a phase of its own in what the check records. Its tests are in no record of each test's time, so the suite's CPU, the slowest test, the count of tests and the times CI's shares are balanced by
+- **AC154i** `test`: a late run is a phase of its own in what the check records. Its tests are in no record of each test's time, so the suite's CPU, the slowest test, the count of tests and the times CI's shares are balanced by
   stay those of the first run; its own wall and CPU are told apart, by the gate and by health.
-- **AC155e** `check`: the pull request says what AC155b adds to a full check and to each of CI's shares, for a change that edits the largest of those files.
-- **AC155f** `doc`: AGENTS.md and the loop's README say what a late run is, when the check makes one, and how a test about time is left out of it.
+- **AC154j** `check`: the pull request says what AC154g adds to a full check and to each of CI's shares, for a change that edits the largest of those files.
+- **AC154k** `doc`: AGENTS.md and the loop's README say what a late run is, when the check makes one, and how a test about time is left out of it.
 
-Expectations: no run in CI red for the order of answers in a test the change adds or edits, after a check that passed. A screen that asks for one more answer can still make a test nobody edited race: running every browser test late at each check would
-find it and is not worth its minutes. A check of a change that edits web tests takes up to a minute more a share, most of it waiting.
+Expectations: no run in CI red for a font, a setting of the machine or, in a test the change edits, the order of answers, after a check that passed; such a run cost the last builds about ten minutes each.
 
-- **Size**: M: a declared bundle, bound by the check's run, which nothing but the fix lets land; how many of the 278 browser tests fail when late is not known, and only a test's own wait is mended.
-- **Risk**: high: it adds a phase to the full check and to CI, and changes tests already on `main`.
+- **Size**: M: one purpose, a check here that CI agrees with, by the fonts, the sandbox and the pace of answers; how many of the 278 browser tests fail when late is not known, and only a test's own wait is mended. The fonts and the sandbox could go first, and wait for ST153 because both parts change the same scripts and tests as it does.
+- **Risk**: high: it changes the sandbox every check runs in and what CI proves before a merge, grants one program what CI's machines forbid, adds a phase to the check and changes tests already on `main`.
 - **Status**: open
-- **Depends on**: ST153, ST154
+- **Depends on**: ST153
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs .claude/skills/pinax/test && scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs .claude/skills/pinax/test && scripts/dev test --late 1500 tests && scripts/dev check --nix`
 - **Contexts**: Build and verification

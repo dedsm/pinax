@@ -33,8 +33,8 @@ to.
     has. Signs a story may hold too much, weighed rather than counted: two capabilities a person could use apart;
     the logic of more than one of the contexts whose invariants AGENTS.md rule 8 protects (Gate, Encryption,
     Commits) changing at once; more than one new outside program; so many contexts' rules changing that one reviewer
-    cannot hold them all. Signs against a split: the part split off could not be seen through `pinax` alone, would
-    be reverted with the rest, or would pay a build's fixed cost for little. An M story carries its reason on its
+    cannot hold them all. Signs against a split: the part split off could not be seen through `pinax` alone,
+    or would pay a build's fixed cost for little. An M story carries its reason on its
     line, after a colon, `M: <why, in a sentence>`, weighed against the signs above (an XS or S may, and must when it
     shows a sign and stays whole); the brief names an M with no reason as a gap, and the spec reviewer judges the call
     and its reason. The contexts its
@@ -110,25 +110,13 @@ Story ids are unique across all epics.
 
 ## Slicing
 
-One story is one outcome (Proofhouse's `sdlc.one-purpose`): one acceptance criterion, or criteria that only make sense
-together. The test: if a part could ship and be useful alone, or be reverted alone, it is another outcome and another
-story. Small outcomes cheaper to build and review together than apart (the same files, the modes of one command, one
-outside read they all need) may share a story as a declared bundle: its text names each outcome and says what bundles
-them, its criteria name each, the reviewers judge each, and a revert takes the bundle whole. A fix, a feature and a
-refactor never share a story, except a refactor the feature needs, which its text declares with what must not change,
-and a small fix of an earlier story's code in the same context, which the next story there may carry when the owner
-chooses it (a few lines, in commits of their own naming `Fixes-story:`, its criterion and its outcome named in the
-story's text), rather than pay a build's fixed cost alone.
-Every split pays a build's fixed cost again (a brief, the tests, the reviews, the full checks, CI): an outcome is
-split only when its size calls for it, into thinner outcomes, never by layer.
+One story is one purpose: outcomes that serve it, or that share the files or contexts they change, are built together. Every split pays a build's fixed cost again (a brief, the tests, the reviews, the full
+checks, CI), so work is split only when one reviewer could not hold it all, or when part of it must wait for something else, and then into thinner outcomes, never by layer. That a part could ship or be undone alone is no
+reason to split: what is wrong is fixed forward. The text names each outcome, its criteria name each, and the reviewers judge each. A fix, a feature and a refactor may share a story, each named; a fix of an earlier
+story's code is in commits of its own, with `Fixes-story:`.
 
-A refactor no feature needs, a tool, the standard library or a maintained crate in place of our own code (AGENTS.md
-rule 10), is a story of its own, declared by its Refactor field: its outcome is code gone with every behaviour kept,
-which the black-box tests already there show, so it is the one product story whose done check need add no test.
-Swaps of one risk in the same contexts, cheaper to review together than apart, may share one as a declared bundle, each
-named with what it deletes. The one fix that may ride with a refactor is the one the swap itself makes (the tool's
-answer right where ours was wrong), its test red as any. A change to the published language never rides with one,
-save the glossary's lines on what the swap makes impossible (a refusal that can no longer occur), which go with it.
+A story that is only a refactor (code gone or reshaped, a tool or a maintained crate in place of our own, every behaviour kept: AGENTS.md rule 10) declares it by its Refactor field, and is the one product story whose done check need add no test: the black-box tests already there show what it keeps. A refactor
+that rides with a feature is named in the text with what must not change.
 
 Every story is a vertical slice: it ends with something a person or an agent can run through `pinax` and see (a
 command, its output, its exit code, a store file, a contract, a hook), and its done check runs the black-box tests

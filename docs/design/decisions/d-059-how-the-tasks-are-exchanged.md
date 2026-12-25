@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by D-060, but for the tasks of a move (point 7)
 date: 2026-12-25
 ---
 

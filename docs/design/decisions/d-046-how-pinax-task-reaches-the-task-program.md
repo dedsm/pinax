@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-059
+status: accepted, superseded by D-060 where it says how dstask is driven
 date: 2026-12-24
 ---
 
