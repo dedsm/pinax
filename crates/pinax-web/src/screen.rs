@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::change::{Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, TaskAsked, UndoAsked};
-use crate::changes::Changes;
+use crate::changes::{Changes, OwnStep};
 use crate::page::PageScreen;
 use crate::session::{Listed, Started, Titles, TitlesAsked};
 use crate::sheet::Lines;
@@ -50,14 +50,28 @@ pub enum Screen {
     Unreadable(Closed),
 }
 
-/// The screen as it was shown, which what changed is told from. When the browser itself changed the store, `stood` is
-/// the screen as it stood before that. What differs since then is its own: on the day it is told of as shown already,
-/// and on a page so too, unless the page had something marked, beside which it then shows.
+/// The screen as it was shown, which what changed is told from, and the browser's own change of the store, if it made one.
 #[derive(Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Since {
     pub was: Screen,
-    pub stood: Option<Screen>,
+    pub own: Option<OwnChange>,
+}
+
+/// A change the browser made: the screen as it stood before it, and when the store changed by it, or was last heard to.
+/// What differs since then is its own: on the day it is told of as shown already, and on a page so too, unless the page
+/// had something marked, beside which it then shows. When the store changed again since, nothing is taken for its own.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OwnChange {
+    pub stood: Screen,
+    pub at: u64,
+}
+
+/// How the store changed by what was seen, or none when another program changed it in that moment too.
+#[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SeenKept {
+    pub step: Option<OwnStep>,
 }
 
 /// What they answer when given the screen as it was shown: the screen now, the same with what changed marked, if
@@ -136,6 +150,7 @@ pub struct Answers<'a> {
     pub found: FoundWords,
     pub since: Since,
     pub seen: SeenAsked,
+    pub kept: SeenKept,
     pub evidence: Lines,
     pub followed: Followed,
     pub change: ChangeAsked,
@@ -159,15 +174,15 @@ impl Followed {
         match seen {
             Some(seen) => {
                 let was = Screen::page(seen);
-                let Followed { now, marked, .. } = Followed::since(Since { was: was.clone(), stood: None }, now);
+                let Followed { now, marked, .. } = Followed::since(Since { was: was.clone(), own: None }, now);
                 Followed { now, marked, was: Some(was), uncompared }
             }
             None => Followed { now, marked: None, was: None, uncompared },
         }
     }
 
-    pub(crate) fn since(Since { was, stood }: Since, now: Screen) -> Followed {
-        let own = stood.map(|stood| told(&was, stood, &now));
+    pub(crate) fn since(Since { was, own }: Since, now: Screen) -> Followed {
+        let own = own.map(|own| told(&was, own.stood, &now));
         let marked = match (own.as_ref().unwrap_or(&was), &now) {
             (Screen::Day(was), Screen::Day(now)) => {
                 let marked = marked_rows(was, now);
@@ -386,7 +401,10 @@ mod tests {
         let now = day(&[("c", "x"), ("b", "y")], &[("d", "x")]);
         let mark = |id: &str, new: bool| DayMark { id: id.to_owned(), new };
         let marks = |was: &Screen, stood: Option<&Screen>, now: Screen| {
-            let followed = Followed::since(Since { was: was.clone(), stood: stood.cloned() }, now);
+            let followed = Followed::since(
+                Since { was: was.clone(), own: stood.cloned().map(|stood| OwnChange { stood, at: 0 }) },
+                now,
+            );
             let marked = match followed.marked {
                 Some(Marked::Day(marked)) => marked,
                 _ => Vec::new(),

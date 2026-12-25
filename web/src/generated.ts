@@ -3,15 +3,16 @@
 /**
  * What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
  * it, `unsure` when it may have been done all the same. `undo` is what takes it back, while it can be, `path` the page
- * changed, if one was, and `at` when the store changed by it, as its changes are told.
+ * changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
+ * moment too.
  */
 export type Answered =
   | "already"
   | {
       made: {
-        at: number;
         path: string | null;
         said: string;
+        step: OwnStep | null;
         undo: string | null;
       };
     }
@@ -424,6 +425,7 @@ export interface Answers {
   evidence: Lines;
   followed: Followed;
   found: FoundWords;
+  kept: SeenKept;
   listed: Listed;
   meeting: MeetingAsked;
   note: NoteAsked;
@@ -438,6 +440,14 @@ export interface Answers {
   titles: Titles;
   token: Token;
   undo: UndoAsked;
+}
+/**
+ * How far the count `Changes` is told by went with what the browser itself asked for: it stood at `from`, and at `to`
+ * once that was done, the same when nothing of the store changed.
+ */
+export interface OwnStep {
+  from: number;
+  to: number;
 }
 /**
  * Words the browser asks to capture, and the page they are about, if any.
@@ -1142,6 +1152,12 @@ export interface FoundRow {
   title: string;
 }
 /**
+ * How the store changed by what was seen, or none when another program changed it in that moment too.
+ */
+export interface SeenKept {
+  step: OwnStep | null;
+}
+/**
  * A session of this store's: its address in hc, the page it was started from, the title its program set, else the
  * program's name, that name, what it does, and the line that opens it in a terminal.
  */
@@ -1257,13 +1273,20 @@ export interface BranchPage {
   path: string;
 }
 /**
- * The screen as it was shown, which what changed is told from. When the browser itself changed the store, `stood` is
- * the screen as it stood before that. What differs since then is its own: on the day it is told of as shown already,
- * and on a page so too, unless the page had something marked, beside which it then shows.
+ * The screen as it was shown, which what changed is told from, and the browser's own change of the store, if it made one.
  */
 export interface Since {
-  stood: Screen | null;
+  own: OwnChange | null;
   was: Screen;
+}
+/**
+ * A change the browser made: the screen as it stood before it, and when the store changed by it, or was last heard to.
+ * What differs since then is its own: on the day it is told of as shown already, and on a page so too, unless the page
+ * had something marked, beside which it then shows. When the store changed again since, nothing is taken for its own.
+ */
+export interface OwnChange {
+  at: number;
+  stood: Screen;
 }
 /**
  * The words typed to find a page, in the body of what asks for them, and among which pages it is sought.

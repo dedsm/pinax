@@ -13,10 +13,10 @@ use crate::change::{
     Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, OfAMeeting, Outcome, TaskAsked, UndoAsked, Undos,
     Written,
 };
-use crate::changes::{News, Reading};
+use crate::changes::{News, OwnStep, Reading, Wrote};
 use crate::door::Door;
 use crate::ports::Secrets;
-use crate::screen::{Drawn, Followed, Screen, SeenAsked, Since, Sought, Token};
+use crate::screen::{Drawn, Followed, Screen, SeenAsked, SeenKept, Since, Sought, Token};
 use crate::session::{Agent, Size, StoreSessions, Titles, TitlesAsked};
 use crate::sheet::Lines;
 
@@ -51,6 +51,7 @@ pub struct Site<'a> {
     pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: News,
+    pub wrote: &'a dyn Fn() -> Wrote,
     pub change: &'a dyn Fn(&str, Chosen) -> Outcome<'a>,
     pub capture: &'a dyn Fn(&CaptureAsked) -> Outcome<'a>,
     pub file_note: &'a dyn Fn(&NoteAsked) -> Outcome<'a>,
@@ -154,15 +155,13 @@ fn heard(query: &str) -> Option<u64> {
     query.strip_prefix("since=")?.parse().ok()
 }
 
-fn shown(request: &Request, read: impl FnOnce() -> Option<Drawn>) -> Answer {
-    let was: Option<Since> = match request.method.as_str() {
-        "POST" => match serde_json::from_slice(&request.body) {
-            Ok(was) => Some(was),
-            Err(_) => return Answer::no(Status::Unreadable),
-        },
-        _ => None,
-    };
-    match (was, read()) {
+fn asked_since(request: &Request) -> Result<Option<Since>, Status> {
+    let is_given = request.method == "POST";
+    is_given.then(|| serde_json::from_slice(&request.body)).transpose().map_err(|_| Status::Unreadable)
+}
+
+fn shown(request: &Request, was: Option<Since>, drawn: Option<Drawn>) -> Answer {
+    match (was, drawn) {
         (_, None) => Answer::no(Status::NotFound),
         (None, Some(drawn)) if matches!(Asked::of(request), Asked::Page(_)) => Answer::json(&Followed::opened(drawn)),
         (None, Some(drawn)) => Answer::json(&drawn.now),
@@ -260,17 +259,16 @@ impl Site<'_> {
         }
         Ok(Reply::Answer(match asked {
             Asked::Token => Answer::json(&Token { token: self.door.exchange(request).ok_or(Status::Refused)? }),
-            Asked::Day => shown(request, || Some((self.day)().into())),
-            Asked::Page(path) => shown(request, || path.and_then(|path| (self.page)(&path))),
+            Asked::Day => self.shows(request, |site| Some((site.day)().into()))?,
+            Asked::Page(path) => self.shows(request, |site| path.and_then(|path| (site.page)(&path)))?,
             Asked::Side => Answer::json(&(self.side)()),
-            Asked::List(list) => shown(request, || list.map(|list| (self.list)(list).into())),
-            Asked::WhatChanged => shown(request, || (self.changed)().map(Drawn::from)),
-            Asked::Inbox => shown(request, || Some((self.inbox)().into())),
+            Asked::List(list) => self.shows(request, |site| list.map(|list| (site.list)(list).into()))?,
+            Asked::WhatChanged => self.shows(request, |site| (site.changed)().map(Drawn::from))?,
+            Asked::Inbox => self.shows(request, |site| Some((site.inbox)().into()))?,
             Asked::Seen => match serde_json::from_slice(&request.body) {
                 Ok(asked) => {
                     (self.sees)(&asked);
-                    self.changed();
-                    Answer::nothing_yet()
+                    Answer::json(&SeenKept { step: self.made() })
                 }
                 Err(_) => Answer::no(Status::Unreadable),
             },
@@ -323,17 +321,35 @@ impl Site<'_> {
 }
 
 impl<'a> Site<'a> {
+    fn shows(&mut self, request: &Request, draw: impl FnOnce(&Self) -> Option<Drawn>) -> Result<Answer, Status> {
+        let mut since = asked_since(request)?;
+        let drawn = draw(self);
+        if let Some(Since { own: own @ Some(_), .. }) = &mut since {
+            self.changed();
+            own.take_if(|own| own.at != self.news.now());
+        }
+        Ok(shown(request, since, drawn))
+    }
+
     fn makes<T>(&mut self, asked: Option<T>, make: impl FnOnce(T) -> Outcome<'a>) -> Answer {
         let Some(asked) = asked else { return Answer::no(Status::Unreadable) };
         self.writes(|site| site.undos.made(site.secrets, || make(asked)))
     }
 
+    fn made(&mut self) -> Option<OwnStep> {
+        let wrote = (self.wrote)();
+        if self.news.is_followed() {
+            self.news.makes((self.read)(), &wrote)
+        } else {
+            Some(OwnStep { from: self.news.now(), to: self.news.now() })
+        }
+    }
+
     fn writes(&mut self, write: impl FnOnce(&mut Self) -> Written) -> Answer {
-        self.changed();
         let written = write(self);
-        self.changed();
+        let step = self.made();
         let is_gone = matches!(written, Written::Gone(_));
-        let answer = Answer::json(&Answered::of(written, self.news.now()));
+        let answer = Answer::json(&Answered::of(written, step));
         if is_gone { Answer { status: Status::NotFound, ..answer } } else { answer }
     }
 }
@@ -480,6 +496,7 @@ mod tests {
                 find: &|words, _| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
                 read: &store,
                 news,
+                wrote: &Wrote::default,
                 change: &change,
                 capture: &|_| made(None),
                 file_note: &|_| made(None),
@@ -612,6 +629,7 @@ mod tests {
             titles: &titles,
             read: &Reading::default,
             news: News::of_none_followed(),
+            wrote: &Wrote::default,
             change: &change,
             capture: &|_| Outcome::Already,
             file_note: &|_| Outcome::Already,
@@ -679,7 +697,7 @@ mod tests {
             let token = token(&asking.answer(&request("POST", "/api/token", Some(key))));
             let given = |body: &str| Request { body: body.into(), ..request("POST", "/api/day", Some(&token)) };
             let answer = asking.answer(&given(
-                &serde_json::json!({"was": Screen::absent("none", "make", "bring"), "stood": null}).to_string(),
+                &serde_json::json!({"was": Screen::absent("none", "make", "bring"), "own": null}).to_string(),
             ));
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
             assert_eq!(
@@ -758,14 +776,13 @@ mod tests {
             let read = |answer: Answer| serde_json::from_slice::<serde_json::Value>(&answer.body).expect("JSON");
             let made = read(asking.answer(&from_here));
             let undo = made["made"]["undo"].as_str().expect("an undo").to_owned();
-            let at = made["made"]["at"].as_u64().expect("a time");
             assert_eq!(
                 made,
-                serde_json::json!({"made": {"said": "made", "path": "projects/a.md", "at": at, "undo": undo}})
+                serde_json::json!({"made": {"said": "made", "path": "projects/a.md", "step": null, "undo": undo}})
             );
             let undone = read(asking.answer(&ask("/api/undo", &token, &serde_json::json!({"undo": undo}))));
             assert_eq!(undone["made"]["said"], "undone");
-            assert!(undone["made"]["at"].as_u64() >= Some(at));
+            assert_eq!(undone["made"]["step"], serde_json::json!({"from": 1, "to": 1}));
             let none = asking.answer(&ask("/api/change", &token, &moves("projects/b.md")));
             assert_eq!(none.status, Status::NotFound);
             assert_eq!(read(none)["stopped"]["said"], "projects/b.md is gone");

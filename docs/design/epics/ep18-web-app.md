@@ -746,7 +746,7 @@ recorded as seen and for the side bar. Each is now asked for once, and the page 
 - **Design**: none: what each screen shows stays as it is
 - **Size**: M: a window's own change heard as another's, and the readings queued behind it, are one path from the write to the screen; mending one end leaves the other asking.
 - **Risk**: medium: a change wrongly taken for the window's own would leave another's edit unseen.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST162
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_change.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`

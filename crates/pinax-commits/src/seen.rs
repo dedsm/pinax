@@ -141,6 +141,7 @@ impl Seen {
 
 #[cfg(test)]
 mod tests {
+    use std::any::Any;
     use std::cell::RefCell;
 
     use super::*;
@@ -174,6 +175,10 @@ mod tests {
         fn replace(&self, bytes: &[u8]) -> Result<(), String> {
             *self.0.borrow_mut() = Some(bytes.to_vec());
             Ok(())
+        }
+
+        fn held(&self) -> Option<Box<dyn Any>> {
+            None
         }
     }
 

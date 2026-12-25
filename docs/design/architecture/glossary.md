@@ -1438,7 +1438,7 @@ what the last lines of it name:
   One stopped by anything else keeps its `Undo`.
 - `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.` Of a task its title is `This may not have been done: <text>`.
 
-The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it. On a page with something marked it is marked beside the rest, until the page is left.
+The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it. On a page with something marked it is marked beside the rest, until the page is left. When another program changed the store in the same moment, both are marked, on any screen.
 
 **A meeting.** A meeting's page, and the band of a person and of a series whose next one has no page, are written on (D-064), each change one commit by the rules above, with its `Undo`.
 

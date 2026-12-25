@@ -2,6 +2,7 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use pinax_spec::changing::LISTS_WHAT_IS_ASKED;
 use pinax_spec::reading::{blocks, in_order, shows_a_block};
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
@@ -1213,6 +1214,60 @@ fn ac146h_what_an_agent_writes_in_a_session_beside_the_page_is_news() {
     unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
 }
 
+#[test]
+fn ac161d_a_click_asks_for_its_page_first_and_the_page_left_is_still_seen_and_said_to_be() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    edit(&s, ROUTE, "Few of them.", "Few of them, and the ice.");
+    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+    counts(&mut client, 2);
+    client.follow("Route planner");
+    client.shows("and the ice.");
+    client.eval(LISTS_WHAT_IS_ASKED);
+    let mut clicks = |to: &str, shows: &str, first: &str, left: usize| {
+        client.eval("void (asked.length = 0)");
+        client.hold_answers("/api/seen");
+        client.until(&format!("(() => {{ const at = {to}; at?.click(); return !!at }})()"));
+        client.shows(shows);
+        let asked = client.eval("asked");
+        assert_eq!(asked[0], first, "the page clicked is asked for first: {asked}");
+        client.let_answers_come();
+        counts(&mut client, left);
+    };
+    let link = |to: &str| format!("[...document.querySelectorAll('a')].find((at) => at.pathname === {to:?})");
+    clicks(&link(&format!("/{HARBOUR}")), "Ten metres.", &format!("/api/page?path={HARBOUR}"), 1);
+    clicks(&link("/"), TODAY, "/api/day", 0);
+
+    edit(&s, HARBOUR, "Ten metres.", "Eleven metres.");
+    counts(&mut client, 1);
+    client.follow("The harbour");
+    client.shows("Eleven metres.");
+    client.eval("void (asked.length = 0)");
+    client.hold_answers("/api/seen");
+    client.until(TO_THE_LIST);
+    client.offers("heading", NEWS);
+    let asked = client.eval("asked");
+    assert_eq!(asked[0], "/api/list?of=changed", "the list clicked is asked for first: {asked}");
+    client.let_answers_come();
+    counts(&mut client, 0);
+    unseen(&mut client, &[]);
+
+    edit(&s, HARBOUR, "Eleven metres.", "Twelve metres.");
+    counts(&mut client, 1);
+    client.follow("The harbour");
+    client.shows("Twelve metres.");
+    client.hold_answers("/api/seen");
+    follow_the_list(&mut client);
+    client.until(&format!("(() => {{ const at = {}; at?.click(); return !!at }})()", link("/")));
+    client.shows(TODAY);
+    client.let_answers_come();
+    counts(&mut client, 0);
+    client.eval("history.back()");
+    client.offers("heading", NEWS);
+    unseen(&mut client, &[]);
+}
+
 #[track_caller]
 fn note_file(s: &Sandbox) -> PathBuf {
     let path = s.store().join(NOTED);
@@ -1366,6 +1421,36 @@ fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_run_that_end
     beside.interrupt().ok();
     let again = s.serve(&[]);
     counts(&mut opened(&s, &again), 0);
+}
+
+#[test]
+fn ac146i_two_runs_that_note_pages_as_seen_at_once_lose_none() {
+    let page = |n: usize, says: &str| {
+        (format!("projects/p{n}.md"), project(&format!("Page {n}"), &[]) + "\n## One\n\n" + says + "\n")
+    };
+    let s = store_of(&[]);
+    let write = |says: &str| {
+        for (path, text) in (0..30).map(|n| page(n, says)) {
+            s.write(&path, &text);
+        }
+    };
+    write("First.");
+    committed(&s, "2026-12-07T10:00:00+00:00");
+    let (web, beside) = (s.serve(&[]), s.serve(&[]));
+    write("Second.");
+    let sees = |web: &Serving<'_>, from: usize| {
+        let mut app = web.asked_by(&s);
+        let rows = app.get("/api/list?of=changed")["changed"]["unseen"]["rows"].as_array().expect("rows").clone();
+        let of = |row: &Value| json!({"path": row["path"], "version": row["version"]});
+        (app, rows.iter().skip(from).step_by(2).map(of).collect::<Vec<Value>>())
+    };
+    let (mut one, mut two) = (sees(&web, 0), sees(&beside, 1));
+    std::thread::scope(|on| {
+        for (app, pages) in [&mut one, &mut two] {
+            on.spawn(|| pages.iter().for_each(|page| drop(app.post("/api/seen", &json!({"pages": [page], "all": false})))));
+        }
+    });
+    assert_eq!(one.0.news(), Vec::<Vec<String>>::new());
 }
 
 #[test]

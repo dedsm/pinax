@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
@@ -63,6 +64,8 @@ pub trait SeenNote {
     fn read(&self) -> Result<Option<Vec<u8>>, String>;
 
     fn replace(&self, bytes: &[u8]) -> Result<(), String>;
+
+    fn held(&self) -> Option<Box<dyn Any>>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

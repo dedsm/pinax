@@ -1,4 +1,5 @@
-use std::fs;
+use std::any::Any;
+use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 
@@ -35,5 +36,11 @@ impl SeenNote for Repo {
             file.persist(dir.join(NAME)).map(drop).map_err(|why| why.error)
         });
         written.map_err(|why| format!("{}: {why}", dir.display()))
+    }
+
+    fn held(&self) -> Option<Box<dyn Any>> {
+        let dir = File::open(self.note_dir().ok()?).ok()?;
+        dir.lock().ok()?;
+        Some(Box::new(dir))
     }
 }

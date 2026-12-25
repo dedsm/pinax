@@ -1,5 +1,7 @@
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
@@ -45,6 +47,7 @@ pub struct Listening {
     port: u16,
     tells: Sender<Heard>,
     heard: Receiver<Heard>,
+    is_told: Arc<AtomicBool>,
 }
 
 pub fn listen(port: Option<u16>) -> io::Result<Listening> {
@@ -56,7 +59,7 @@ pub fn listen(port: Option<u16>) -> io::Result<Listening> {
     })?;
     let port = listener.local_addr()?.port();
     let (tells, heard) = channel();
-    Ok(Listening { runtime, listener, ends, port, tells, heard })
+    Ok(Listening { runtime, listener, ends, port, tells, heard, is_told: Arc::default() })
 }
 
 impl Listening {
@@ -65,12 +68,16 @@ impl Listening {
     }
 
     pub fn told_of_changes(&self) -> Tell {
-        let tells = self.tells.clone();
-        Box::new(move || drop(tells.send(Heard::Changed)))
+        let (tells, is_told) = (self.tells.clone(), Arc::clone(&self.is_told));
+        Box::new(move || {
+            if !is_told.swap(true, Ordering::AcqRel) {
+                let _ = tells.send(Heard::Changed);
+            }
+        })
     }
 
     pub fn serve(self, site: &mut dyn App, interrupted: fn() -> !) -> io::Error {
-        let Listening { runtime, listener, ends: [mut interrupt, mut terminate], tells, heard, .. } = self;
+        let Listening { runtime, listener, ends: [mut interrupt, mut terminate], tells, heard, is_told, .. } = self;
         let app = Router::new().fallback(ask).with_state(tells);
         let server = std::thread::spawn(move || {
             runtime.block_on(async {
@@ -98,6 +105,7 @@ impl Listening {
                 Heard::Asked(_) => {}
                 Heard::Knocked(head, reply) => drop(reply.send(site.takes_a_body(&head))),
                 Heard::Changed => {
+                    is_told.store(false, Ordering::Release);
                     site.changed();
                     for (request, later) in std::mem::take(&mut held) {
                         match site.answer(&request) {

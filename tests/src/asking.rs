@@ -20,13 +20,26 @@ impl Serving<'_> {
         let (client, origin) = (s.client(), self.origin().to_owned());
         let mut asking = Asking { client, origin, let_in: bearing(key), heard: 0 };
         let token = asking.post("/api/token", &Value::Null);
-        asking.let_in = bearing(token["token"].as_str().set_up("a token"));
-        asking.heard = asking.get("/api/changes")["at"].as_u64().set_up("a count of changes");
+        asking.is_let_in(token["token"].as_str().set_up("a token"));
+        asking
+    }
+
+    #[track_caller]
+    pub fn asked_beside(&self, s: &Sandbox, window: &mut Client) -> Asking {
+        let token = window.eval("sessionStorage.getItem('pinax.token')");
+        let mut asking = Asking { client: s.client(), origin: self.origin().to_owned(), let_in: Vec::new(), heard: 0 };
+        asking.is_let_in(token.as_str().set_up("the token of a window let in"));
         asking
     }
 }
 
 impl Asking {
+    #[track_caller]
+    fn is_let_in(&mut self, token: &str) {
+        self.let_in = bearing(token);
+        self.heard = self.get("/api/changes")["at"].as_u64().set_up("a count of changes");
+    }
+
     #[track_caller]
     pub fn answer(&mut self, method: &str, at: &str, body: &str) -> Heard {
         let url = format!("{}{at}", self.origin);

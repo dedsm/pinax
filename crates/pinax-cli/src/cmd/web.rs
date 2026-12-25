@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::io::{ErrorKind, Write};
@@ -15,7 +16,7 @@ use pinax_encryption::state::UNLOCK_COMMAND;
 use pinax_fs::store::{has_store, store_key};
 use pinax_fs::watch::DiskChanges;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::ReadError;
+use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WriteError};
 use pinax_links::graph::ancestors;
 use pinax_links::lint::backlinks;
 use pinax_links::resolved::Files;
@@ -34,7 +35,7 @@ use pinax_views::inbox::takes_notes;
 use pinax_views::page::{fields, heading, is_plain, named, unsaid};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::change::Undos;
-use pinax_web::changes::{News, Reading};
+use pinax_web::changes::{News, Reading, Wrote};
 use pinax_web::door::Door;
 use pinax_web::page::{Above, Beside, FieldShown, Laid, Linked, Logged, PageScreen, Plain, Templates, Titled, body};
 use pinax_web::ports::StoreChanges;
@@ -75,6 +76,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     if let Some(Err(why)) = &followed {
         eprintln!("pinax: the store cannot be watched ({why}): a change shows when the page is loaded again");
     }
+    let noting = Noting { files: cx.files, writer: cx.writer, wrote: RefCell::default() };
+    let cx = &Context { writer: &noting, ..*cx };
     let sessions = StoreSessions { store: store_text(cx), sessions: cx.sessions.clone() };
     let mut site = Site {
         door,
@@ -98,6 +101,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
             reading(cx)
         },
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
+        wrote: &|| noting.wrote.take(),
         change: &|path, chosen| change(cx, &eyes, path, chosen),
         capture: &|asked| capture(cx, &eyes, asked),
         file_note: &|asked| file(cx, &eyes, asked),
@@ -110,6 +114,44 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     };
     let why = listening.serve(&mut site, interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
+}
+
+struct Noting<'a> {
+    files: &'a dyn StoreFiles,
+    writer: &'a dyn StoreWriter,
+    wrote: RefCell<Wrote>,
+}
+
+impl Noting<'_> {
+    fn notes(
+        &self,
+        path: &RelPath,
+        now: Option<&[u8]>,
+        write: impl FnOnce() -> Result<(), WriteError>,
+    ) -> Result<(), WriteError> {
+        let was = self.files.read_raw(path).ok();
+        write()?;
+        self.wrote.borrow_mut().puts(path, was.as_deref(), now);
+        Ok(())
+    }
+}
+
+impl StoreWriter for Noting<'_> {
+    fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
+        self.notes(path, Some(bytes), || self.writer.write(path, bytes))
+    }
+
+    fn remove(&self, path: &RelPath) -> Result<(), WriteError> {
+        self.notes(path, None, || self.writer.remove(path))
+    }
+
+    fn remove_empty_dir(&self, path: &RelPath) -> Result<(), WriteError> {
+        self.writer.remove_empty_dir(path)
+    }
+
+    fn replace(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
+        self.notes(path, Some(bytes), || self.writer.replace(path, bytes))
+    }
 }
 
 fn interrupted() -> ! {

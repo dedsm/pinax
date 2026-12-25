@@ -53,6 +53,15 @@ pub fn said(client: &mut Client) -> String {
     client.eval(SAID).as_str().expect("a text").to_owned()
 }
 
+pub const LISTS_WHAT_IS_ASKED: &str = "void (() => {
+    globalThis.asked = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (at, given) => {
+        globalThis.asked.push(at);
+        return real(at, given);
+    };
+})()";
+
 const TINT: &str = "((words) => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const found = [];

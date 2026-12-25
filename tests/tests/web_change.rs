@@ -2,11 +2,11 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
 use pinax_spec::changing::{
-    FOCUSED, GENERATED, SAID, State, UNDO, answers, commits, committed, message, said, sent, state, stopped, tab_to, tint,
+    FOCUSED, GENERATED, LISTS_WHAT_IS_ASKED, SAID, State, UNDO, answers, commits, committed, message, said, sent, state, stopped, tab_to, tint,
     touched,
 };
 use pinax_spec::workload::page;
-use pinax_spec::{Client, Heard, Sandbox, Serving, series_page, task};
+use pinax_spec::{Asking, Client, Heard, Sandbox, Serving, dated, path_of_meeting, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-01-05T09:00:00Z";
@@ -2573,4 +2573,169 @@ fn ac145e_a_held_key_settles_nothing_and_a_row_with_no_button_is_no_next_row() {
     client.press("Enter");
     answers(&mut client, "Sent: First");
     focus_is_on(&mut client, "Third");
+}
+
+struct Watched<'w> {
+    client: &'w mut Client,
+    app: Asking,
+    news: usize,
+}
+
+impl Watched<'_> {
+    #[track_caller]
+    fn has_heard_all(&mut self) {
+        let at = &self.app.get("/api/changes")["at"];
+        self.client.until(&format!("asked.includes('/api/changes?since={at}')"));
+    }
+
+    #[track_caller]
+    fn is_told_news(&mut self, s: &Sandbox) {
+        self.news += 1;
+        let (news, beside) = (format!("resources/news-{}.md", self.news), s.root().join("news.md"));
+        fs::write(&beside, unsaved("resource", &format!("News {}", self.news), "active", &[])).expect("a file");
+        fs::rename(&beside, s.store().join(&news)).expect("a page, whole at once");
+        self.app.is_told_of(&news);
+        self.has_heard_all();
+    }
+
+    #[track_caller]
+    fn asked_since(&mut self, before: &Value) -> [usize; 2] {
+        let asked = self.client.eval(&format!("asked.slice({before})"));
+        let asked: Vec<&str> = asked.as_array().expect("a list").iter().filter_map(Value::as_str).collect();
+        let of = |paths: &[&str]| asked.iter().filter(|at| paths.iter().any(|path| at.starts_with(path))).count();
+        [of(&["/api/page", "/api/day", "/api/list"]), of(&["/api/side"])]
+    }
+
+    #[track_caller]
+    fn asks_once(&mut self, s: &Sandbox, words: &str, change: impl FnOnce(&mut Client)) {
+        let before = self.client.eval("asked.length");
+        change(self.client);
+        answers(self.client, words);
+        self.has_heard_all();
+        assert_eq!(self.asked_since(&before), [1, 1], "{words}: the screen and the side bar, once for the change");
+        self.is_told_news(s);
+        assert_eq!(self.asked_since(&before), [2, 2], "{words}: once more when the store changes again");
+    }
+}
+
+#[test]
+fn ac161a_after_a_change_its_window_asks_once_for_the_page_and_once_for_the_side_bar() {
+    let meeting = path_of_meeting("n-abc123", "2026-01-12");
+    let with = "parent: \"[[n-abc123]]\"\n";
+    let planned = dated("Pat and me — 2026-01-12", "planned", "2026-01-12", &["event"], with) + "\n## Topics\n\n## Decisions\n";
+    let s = promising(&[
+        (ROUTE, route("2026-01-15").replace("\nowner: me", "\nnext: Ask\nowner: me")),
+        ("resources/n-abc123.md", series_page("Pat and me", &["pat-doe"], "")),
+        (&meeting, planned),
+    ]);
+    s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    let undo = |client: &mut Client| client.choose("button", UNDO);
+    let watched = |client: &mut Client| client.eval(LISTS_WHAT_IS_ASKED);
+
+    watched(&mut client);
+    let app = web.asked_beside(&s, &mut client);
+    let mut on = Watched { client: &mut client, app, news: 0 };
+    on.is_told_news(&s);
+    on.asks_once(&s, &format!("Sent: {ROTA}"), |client| settle(client, "Sent", ROTA));
+    on.asks_once(&s, "Undone", undo);
+
+    on.client.follow("Route planner");
+    on.client.offers("button", "Step done");
+    on.is_told_news(&s);
+    on.asks_once(&s, "is now blocked", |client| status(client, "Active", "Blocked"));
+    on.asks_once(&s, "Undone", undo);
+    on.asks_once(&s, "Step done, the next one is set", |client| {
+        client.choose("button", "Step done");
+        client.fill("What comes next?", "Rest");
+        client.press("Enter");
+    });
+
+    at(on.client, &web, &meeting);
+    watched(on.client);
+    on.is_told_news(&s);
+    on.asks_once(&s, "Topic added for 12 January", |client| {
+        client.fill("Add a topic", "The rota");
+        client.press("Enter");
+    });
+    on.asks_once(&s, "Undone", undo);
+
+    at(on.client, &web, "lists/inbox");
+    watched(on.client);
+    on.is_told_news(&s);
+    on.asks_once(&s, "Captured", |client| {
+        client.choose("button", "Capture");
+        client.fill("What is it?", "Mend the sail");
+        client.press("Control+Enter");
+    });
+}
+
+const IS_MARKED: &str = "(words) => [...document.querySelectorAll('mark')].some((at) => at.checkVisibility() && at.textContent.includes(words))";
+
+#[track_caller]
+fn is_marked(client: &mut Client, words: &str) {
+    client.shows(words);
+    client.until(&format!("({IS_MARKED})({words:?})"));
+}
+
+#[test]
+fn ac161b_what_another_writes_while_the_app_saves_is_marked_in_every_window() {
+    let (harbour, mast) = ("projects/harbour.md", "projects/mast.md");
+    let of = |title: &str| unsaved("project", title, "active", &[]);
+    let s = promising(&[(ROUTE, route("2026-01-15")), (harbour, of("The harbour")), (mast, of("The mast"))]);
+    s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let s = s.with_git_that_lets_others_write();
+    let (web, mut client) = on_page(&s, ROUTE);
+    client.shows("Drawn by hand.");
+    let mut other = s.client();
+    other.open_let_in_as(&mut client, &format!("{}/{ROUTE}", web.origin()));
+    other.shows("Drawn by hand.");
+    s.others_write_during_the_next_commit(&format!(
+        "sed -i 's/Drawn by hand/Drawn by an agent/' {ROUTE}; sed -i 's/The harbour/The old harbour/' {harbour}"
+    ));
+    status(&mut client, "Active", "Blocked");
+    answers(&mut client, "“Route planner” is now blocked");
+    for client in [&mut client, &mut other] {
+        is_marked(client, "an agent");
+        client.shows(harbour);
+        client.shows("What it said before");
+        client.shows("Blocked");
+    }
+
+    client.hold_answers("/api/page*");
+    client.eval(LISTS_WHAT_IS_ASKED);
+    status(&mut client, "Blocked", "Active");
+    client.until("asked.some((at) => at.startsWith('/api/page'))");
+    s.write(ROUTE, &s.read(ROUTE).replace("Drawn by an agent", "Drawn by two agents"));
+    s.write(mast, &of("The old mast"));
+    client.let_answers_come();
+    for client in [&mut client, &mut other] {
+        is_marked(client, "two agents");
+        client.shows(mast);
+    }
+
+    let agents = |from: &str, to: &str| format!("sed -i 's/{from} agents/{to} agents/' {ROUTE}");
+    s.others_write_during_the_next_commit(&agents("two", "three"));
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    is_marked(&mut client, "three agents");
+    is_marked(&mut other, "three agents");
+
+    s.others_write_during_the_next_commit(&agents("three", "four"));
+    client.choose("button", "Capture");
+    client.fill("What is it?", "Mend the sail");
+    client.press("Control+Enter");
+    answers(&mut client, "Captured");
+    is_marked(&mut client, "four agents");
+    is_marked(&mut other, "four agents");
+
+    at(&mut client, &web, "");
+    client.shows(ROTA);
+    s.before_the_next("done", &format!("(cd '{}' && {})", s.store().display(), agents("four", "five")));
+    settle(&mut client, "Sent", ROTA);
+    answers(&mut client, &format!("Sent: {ROTA}"));
+    client.shows(ROUTE);
+    is_marked(&mut other, "five agents");
 }
