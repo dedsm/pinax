@@ -5,7 +5,7 @@ use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use pinax_spec::{Client, Sandbox, Serving, checkout};
 use serde_json::{Value, json};
@@ -547,18 +547,28 @@ fn ac154a_without_the_pinned_fonts_a_test_says_so_and_never_draws_with_the_machi
         s.client_with_a_browser_of_its_own().open("about:blank");
         return;
     }
-    let none = s.real().join("no-fonts.conf");
-    let run = BrowserRun::start(&s, &[(FONTS, none.to_str().expect("a path"))]);
-    let of_it = run.a_test_of_it();
-    let drawn = std::panic::catch_unwind(AssertUnwindSafe(|| of_it.client().open("about:blank")));
-    let told = drawn.err().and_then(|why| why.downcast_ref::<String>().cloned()).unwrap_or_default();
-    assert!(told.contains("no-fonts.conf") && told.contains(FONTS), "the browser of a run without them: {told:?}");
-
+    let gone = s.real().join("no-fonts.conf");
+    let gone = gone.to_str().expect("a path");
     let this = "browser::ac154a_without_the_pinned_fonts_a_test_says_so_and_never_draws_with_the_machine_s";
-    let own = again(this, "none").env(FONTS, &none).stderr(Stdio::piped()).output().expect("it runs");
-    let said = String::from_utf8_lossy(&own.stderr);
-    assert!(!own.status.success(), "a browser of a test's own drew without them");
-    assert!(said.contains("no-fonts.conf") && said.contains(FONTS), "{said}");
+    for fonts in [gone, ""] {
+        let run = BrowserRun::start(&s, &[(FONTS, fonts)]);
+        let of_it = run.a_test_of_it();
+        let drawn = std::panic::catch_unwind(AssertUnwindSafe(|| of_it.client().open("about:blank")));
+        let told = drawn.err().and_then(|why| why.downcast_ref::<String>().cloned()).unwrap_or_default();
+        assert!(told.contains(fonts) && told.contains(FONTS), "the browser of a run, its fonts {fonts:?}: {told:?}");
+    }
+
+    for fonts in [Some(gone), Some(""), None] {
+        let mut own = again(this, "none");
+        match fonts {
+            Some(at) => own.env(FONTS, at),
+            None => own.env_remove(FONTS),
+        };
+        let own = own.stderr(Stdio::piped()).output().expect("it runs");
+        let said = String::from_utf8_lossy(&own.stderr);
+        assert!(!own.status.success(), "a browser of a test's own drew, its fonts {fonts:?}");
+        assert!(said.contains(fonts.unwrap_or_default()) && said.contains(FONTS), "{said}");
+    }
 }
 
 fn a_tree_whose_runs_have(browsers: u32, s: &Sandbox) -> PathBuf {
@@ -596,7 +606,7 @@ fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
     let of_it = run.a_test_of_it();
     let mut beside = of_it.client();
     beside.open("about:blank");
-    let mut other = |what: &str| again(this, what).env(RUN_BROWSER, &run.asked_on).status().expect("it runs").success();
+    let other = |what: &str| again(this, what).env(RUN_BROWSER, &run.asked_on).status().expect("it runs").success();
     assert!(other("ends it"), "the test whose browser ended is told that it did");
     let goes_on = std::panic::catch_unwind(AssertUnwindSafe(|| beside.eval("1 + 1")));
     assert_eq!(goes_on.ok(), Some(json!(2)), "a test in the other browser goes on");
@@ -635,36 +645,71 @@ fn ac154n_a_test_in_the_browser_of_its_run_starts_no_program_to_reach_it() {
     assert!(!programs_this_test_started().is_empty(), "one with a browser of its own starts it");
 }
 
-const COMES_AS_IT_GOES: &str = "(async () => {
-    const timed = async (asked) => {
-        const began = performance.now()
-        const had = await asked()
-        return [had, Math.floor(performance.now() - began)]
+const HOW_LATE: &str = "(async () => {
+    const [read, how_late] = [{}, []]
+    const came = (kind, text) => {
+        for (const part of text.split('\\n').filter(Boolean)) {
+            const [name, sent] = part.split(' ')
+            ;(read[kind] ??= []).push(name)
+            how_late.push(Date.now() - sent)
+        }
     }
-    const answer = await timed(() => fetch('/stream'))
-    const reader = answer[0].body.getReader()
-    const next = async () => new TextDecoder().decode((await reader.read()).value)
-    const first = await next()
-    const then = await timed(() => (void fetch('/next').catch(() => null), next()))
-    const last = await reader.read()
-    return { waited: [answer[1], then[1]], read: [first, then[0], last.done] }
+    const answer = await fetch('/stream')
+    const socket = new WebSocket(`ws://${location.host}/socket`)
+    const closed = new Promise((done) => (socket.onclose = done))
+    socket.onmessage = ({ data }) => came('socket', data)
+    await new Promise((open) => (socket.onopen = open))
+    const answered = fetch('/next').then(async (next) => came('answer', await next.text()))
+    const [reader, text] = [answer.body.getReader(), new TextDecoder()]
+    for (let had = await reader.read(); !had.done; had = await reader.read()) came('stream', text.decode(had.value))
+    await Promise.all([closed, answered])
+    return { read, how_late }
 })()";
 
+const PARTS: usize = 10;
+
+fn a_part(n: usize) -> String {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).expect("after 1970").as_millis();
+    format!("part-{n} {now}\n")
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let four = |three: &[u8]| {
+        let bits = (0..3).fold(0, |bits, at| bits << 8 | usize::from(three.get(at).copied().unwrap_or(0)));
+        let letter = |at: usize| if at > three.len() { '=' } else { LETTERS[bits >> (18 - 6 * at) & 63].into() };
+        [0, 1, 2, 3].map(letter)
+    };
+    bytes.chunks(3).flat_map(four).collect()
+}
+
 fn serve_as_it_goes(listener: TcpListener) {
-    let mut streams = Vec::new();
-    for stream in listener.incoming().map_while(Result::ok) {
+    let mut goes_on = Vec::new();
+    for mut stream in listener.incoming().map_while(Result::ok) {
+        let mut asks = BufReader::new(&stream).lines().map_while(Result::ok).take_while(|line| !line.is_empty());
+        let path = asks.next().and_then(|line| Some(line.split(' ').nth(1)?.to_owned())).unwrap_or_default();
+        let key = asks.filter_map(|line| Some(line.split_once("Sec-WebSocket-Key: ")?.1.to_owned())).last();
         let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n";
-        match asked(&stream).as_str() {
-            "/stream" => {
-                let _ = write!(&stream, "{head}the first");
-                streams.push(stream);
-            }
-            "/next" => {
-                for mut stream in streams.drain(..) {
-                    let _ = write!(stream, "the second");
+        if let Some(key) = key {
+            let accept = sha1_smol::Sha1::from(format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11")).digest().bytes();
+            let upgrade = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade";
+            let _ = write!(stream, "{upgrade}\r\nSec-WebSocket-Accept: {}\r\n\r\n", base64(&accept));
+            goes_on.push((stream, true));
+        } else if path == "/stream" {
+            let _ = write!(stream, "{head}");
+            goes_on.push((stream, false));
+        } else if path == "/next" {
+            for (mut stream, is_a_socket) in goes_on.drain(..) {
+                for part in (0..PARTS).map(a_part) {
+                    let framed = [0x81, u8::try_from(part.len()).expect("a short part")];
+                    let _ = stream.write_all(if is_a_socket { &framed } else { &[] });
+                    let _ = stream.write_all(part.as_bytes());
                 }
+                let _ = stream.write_all(if is_a_socket { &[0x88, 0] } else { &[] });
             }
-            _ => drop(write!(&stream, "{head}<!doctype html><title>Goes</title>")),
+            let _ = write!(stream, "{head}{}", a_part(0));
+        } else {
+            let _ = write!(stream, "{head}<!doctype html><title>Goes</title>");
         }
     }
 }
@@ -674,14 +719,18 @@ fn ac154f_each_answer_and_all_that_is_sent_as_it_goes_comes_that_much_later_whol
     let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let origin = format!("http://{}", listener.local_addr().expect("its address"));
     std::thread::spawn(move || serve_as_it_goes(listener));
-    for (late, own) in [(300, false), (700, false), (300, true)] {
+    let parts: Vec<_> = (0..PARTS).map(|n| format!("part-{n}")).collect();
+    for (late, own) in [(300, false), (2000, false), (300, true)] {
         let s = Sandbox::new().with_env("PINAX_SPEC_LATE", &late.to_string());
         let mut client = if own { s.client_with_a_browser_of_its_own() } else { s.client() };
         client.open(&origin);
-        let had = client.eval(COMES_AS_IT_GOES);
-        assert_eq!(had["read"], json!(["the first", "the second", true]), "its content and its order");
-        for waited in had["waited"].as_array().expect("two waits") {
-            assert!(waited.as_u64().is_some_and(|waited| waited >= late), "{had} is {late} ms late each time");
+        let had = client.eval(HOW_LATE);
+        let read = json!({ "answer": ["part-0"], "stream": parts, "socket": parts });
+        assert_eq!(had["read"], read, "whole and in order: an answer, one that goes on, and a socket's messages");
+        for how_late in had["how_late"].as_array().expect("how late each came") {
+            let how_late = how_late.as_i64().expect("milliseconds");
+            let is_so = (late - 5..late + 1500).contains(&how_late);
+            assert!(is_so, "each part {late} ms after it was sent, and not the longer the more were sent: {had}");
         }
     }
 }

@@ -14,6 +14,8 @@ import { changeTree, envOf, GIT_ENV, lines } from './harness-check.mjs'
 const TIMED = 'It asserts how long an answer takes, \\"to the ms\\".'
 const REASON = 'It asserts how long an answer takes, "to the ms".'
 const opens = (...names) => names.map((n) => `#[test]\nfn ${n}() {\n    let s = store();\n    let mut client = s.client();\n}\n`).join('\n')
+// As the real files mostly do: through a helper, beside a test that opens none.
+const THROUGH = `fn opened(s: &Sandbox) -> Client {\n    s.client()\n}\n\n#[test]\nfn helped() {\n    let mut client = opened(&store());\n}\n\n#[test]\nfn beside() {}\n`
 const LEFT_OUT = `\n#[test]\nfn timed() {\n    left_out_with_late_answers("${TIMED}");\n    let mut client = store().client();\n}\n`
 // A tree with two files of browser tests, one of whose tests is left out with late answers, and one that opens none.
 const planted = (name) => {
@@ -23,37 +25,50 @@ const planted = (name) => {
       'tests/Cargo.toml': '[package]\nname = "pinax-spec"\n\n[[test]]\nname = "bin"\npath = "tests/spec.rs"\n',
       'tests/tests/web_a.rs': opens('one', 'two') + LEFT_OUT,
       'tests/tests/web_b.rs': opens('three'),
+      'tests/tests/helping.rs': THROUGH,
       'tests/tests/plain.rs': '#[test]\nfn none() {}\n',
     },
     'test: the files',
   )
   t.sh(['git', 'push', '-q', 'origin', 'main'])
-  fs.writeFileSync(path.join(t.dir, 'listed'), 'web_a::one\nweb_a::two\nweb_a::timed\nweb_b::three\nplain::none\n')
+  fs.writeFileSync(path.join(t.dir, 'listed'), 'web_a::one\nweb_a::two\nweb_a::timed\nweb_b::three\nhelping::helped\nhelping::beside\nplain::none\n')
+  t.write('scripts/nextest-timed', fs.readFileSync(path.join(CHECKOUT, 'scripts/nextest-timed'), 'utf8'), 0o755)
+  t.sh(['git', 'add', 'scripts/nextest-timed'])
+  t.sh(['git', 'commit', '-q', '-m', 'test: the wrapper'])
+  t.sh(['git', 'push', '-q', 'origin', 'main'])
   return t
 }
 const late = (t) => lines(t.dir, 'late-ran').sort()
+const by = (t) => [...new Set(lines(t.dir, 'late-by'))]
 const command = (t, ...args) => {
-  for (const f of ['ran', 'late-ran']) fs.rmSync(path.join(t.dir, f), { force: true })
+  for (const f of ['ran', 'late-ran', 'late-by']) fs.rmSync(path.join(t.dir, f), { force: true })
   const env = envOf(t.dir, { ...GIT_ENV, PATH: `${path.join(t.work, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
   const done = spawnSync('scripts/dev', ['test', ...args], { cwd: t.work, env, encoding: 'utf8', timeout: 60000 })
-  return { status: done.status, all: `${done.stdout}${done.stderr}`, late: late(t), ran: lines(t.dir, 'ran') }
+  return { status: done.status, all: `${done.stdout}${done.stderr}`, late: late(t), by: by(t), ran: lines(t.dir, 'ran') }
 }
 const checked = (t, ...args) => {
-  fs.rmSync(path.join(t.dir, 'late-ran'), { force: true })
+  for (const f of ['late-ran', 'late-by']) fs.rmSync(path.join(t.dir, f), { force: true })
   const done = t.check(...args)
-  return { ...done, late: late(t) }
+  return { ...done, late: late(t), by: by(t) }
 }
 
 test('ac154f: scripts/dev test --late runs the browser tests at the paths with late answers, naming each left out and why', () => {
   const t = planted('late-command')
   const all = command(t, '--late', '700', 'tests')
   assert.equal(all.status, 0, all.all)
-  assert.deepEqual([all.late, all.ran], [['web_a::one', 'web_a::two', 'web_b::three'], []], 'each once, and none without')
+  // Each test of a file whose tests open a browser: which of them do is the files' own, and none may be missed.
+  assert.deepEqual([all.late, all.ran], [['helping::beside', 'helping::helped', 'web_a::one', 'web_a::two', 'web_b::three'], []], 'each once, and none without')
+  assert.deepEqual(all.by, ['700'], 'as late as it is told')
   assert.match(all.all, /700 ms late/)
   const left = all.all.split('\n').filter((l) => l.includes('left out'))
   assert.equal(left.length, 1, all.all)
   assert.ok(left[0].includes('web_a::timed') && left[0].includes(REASON), left[0])
   assert.deepEqual(command(t, '--late', '700', 'tests/tests/web_b.rs').late, ['web_b::three'], 'a file alone')
+  fs.writeFileSync(path.join(t.dir, 'late-fails'), 'web_b::three\n')
+  const failed = command(t, '--late', '700', 'tests')
+  assert.equal(failed.status, 100, failed.all)
+  assert.match(failed.all, /web_b::three failed with late answers/)
+  assert.equal(failed.late.length, 5, 'the others run all the same')
   const none = command(t, '--late', '700', 'tests/tests/plain.rs')
   assert.deepEqual([none.late, none.ran], [[], []])
   assert.match(none.all, /no test there opens a browser/)
@@ -73,8 +88,9 @@ test('ac154g: the check runs the browser tests of each test file the change adds
   t.write('tests/tests/web_a.rs', opens('one', 'two') + LEFT_OUT + '\n')
   const edited = checked(t)
   assert.equal(edited.status, 0, edited.all)
-  assert.equal(edited.tests.length, 5, 'every test runs first without')
+  assert.equal(edited.tests.length, 7, 'every test runs first without')
   assert.deepEqual(edited.late, ['web_a::one', 'web_a::two'], 'then those of the file edited, but the one left out')
+  assert.deepEqual(edited.by, ['1500'])
   assert.match(edited.all, /1500 ms late: tests\/tests\/web_a\.rs/)
   assert.ok(edited.all.includes(REASON), 'whose reason is printed')
   // A file added, in the range CI asks of.
@@ -96,25 +112,23 @@ test('ac154g: the check runs the browser tests of each test file the change adds
   assert.deepEqual(checked(t, '--no-run').late, [])
 })
 
-test('ac154g: a test that fails with late answers is named, and that it failed so', () => {
-  const run = (extra) => spawnSync(path.join(CHECKOUT, 'scripts/nextest-timed'), ['false'], { env: envOf(CHECKOUT, { NEXTEST_ATTEMPT_ID: 'run-1:pinax-spec::spec$web_a::one', ...extra }), encoding: 'utf8' })
-  const failed = run({ PINAX_SPEC_LATE: '1500' })
-  assert.equal(failed.status, 1, 'its status kept')
-  assert.match(failed.stderr, /pinax-spec::spec web_a::one failed with late answers.*1500 ms/)
-  assert.doesNotMatch(run({}).stderr, /late answers/)
+test('ac154g: a test that fails with late answers fails the check, which names it and that it failed so', () => {
+  const t = planted('late-fails')
+  t.write('tests/tests/web_a.rs', opens('one', 'two') + '\n')
+  fs.writeFileSync(path.join(t.dir, 'late-fails'), 'web_a::two\n')
+  const failed = checked(t)
+  assert.notEqual(failed.status, 0, failed.all)
+  assert.match(failed.all, /web_a::two failed with late answers.*1500 ms/)
+  assert.doesNotMatch(failed.all, /web_a::one failed/)
+  assert.match(failed.all, /tests with late answers failed/, 'and the phase')
+  fs.rmSync(path.join(t.dir, 'late-fails'))
+  assert.equal(checked(t).status, 0)
 })
 
 const LATE = 'tests with late answers'
 
 test("ac154i: the check's run with late answers is a phase of its own, and none of its tests is in the record of each test's time", () => {
   const t = planted('late-phase')
-  // The stand-in cargo runs each test through nextest's wrapper, as nextest does.
-  const cargo = path.join(t.work, 'bin/cargo')
-  const text = fs.readFileSync(cargo, 'utf8')
-  const wrapped = text.replace(/(then) (echo "\$t" >> "[^"]*ran")/, '$1 $2; NEXTEST_ATTEMPT_ID="r:fake::bin\\$$$t" scripts/nextest-timed true')
-  assert.notEqual(wrapped, text, 'the stand-in is wrapped')
-  fs.writeFileSync(cargo, wrapped)
-  t.write('scripts/nextest-timed', fs.readFileSync(path.join(CHECKOUT, 'scripts/nextest-timed'), 'utf8'), 0o755)
   t.write('tests/tests/web_b.rs', opens('three') + '\n')
   const done = checked(t)
   assert.equal(done.status, 0, done.all)
@@ -124,7 +138,7 @@ test("ac154i: the check's run with late answers is a phase of its own, and none 
   const [, began, ended, cpu] = lines(t.work, 'junit/phases.tsv')[at].split('\t')
   assert.ok(Number(ended) >= Number(began) && /^\d+\.\d{3}$/.test(cpu), 'with its own wall and CPU')
   const recorded = lines(t.work, 'junit/tests.tsv').map((l) => l.split('\t')).filter(([suite]) => suite === 'cargo').map(([, name]) => name)
-  assert.deepEqual(recorded.sort(), ['plain::none', 'web_a::one', 'web_a::timed', 'web_a::two', 'web_b::three'].map((n) => `fake::bin ${n}`), "each test once, the first run's")
+  assert.deepEqual(recorded.sort(), ['helping::beside', 'helping::helped', 'plain::none', 'web_a::one', 'web_a::timed', 'web_a::two', 'web_b::three'].map((n) => `fake::bin ${n}`), "each test once, the first run's")
 })
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -154,6 +168,26 @@ test('ac154i: the gate tells the wall and the CPU of the run with late answers a
   assert.deepEqual(suite.grew, [], 'and it, eighteen times its CPU there, is no growth')
   const said = wholeGate(w)
   lineOf(said.out + said.err, 'late answers', '42 s', '90 CPU s')
+})
+
+test("ac154i: the ci step reads from a job's artifact what its run with late answers took, and the report carries it", () => {
+  const w = world('late-ci', { at: 'pushed' })
+  const t = (s) => new Date(Date.parse('2026-12-19T10:00:00Z') + s * 1000).toISOString()
+  const job = (name) => ({ name, status: 'completed', conclusion: 'success', startedAt: t(1), completedAt: t(100), steps: [] })
+  w.answers({
+    'runs.json': [{ databaseId: 31, name: 'ci', status: 'completed', conclusion: 'success', url: 'https://ci/31', startedAt: t(0), updatedAt: t(120) }],
+    'jobs-31.json': { jobs: [job('check (linux, 1/2)'), job('check (linux, 2/2)')] },
+  })
+  for (const [name, rows] of [['junit-check-linux-1-2', [...PHASES, [LATE, 1100, 1142, 60]]], ['junit-check-linux-2-2', PHASES]]) {
+    const at = path.join(w.fake, 'artifacts-31', name)
+    fs.mkdirSync(at, { recursive: true })
+    fs.writeFileSync(path.join(at, 'phases.tsv'), rows.map((p) => `${p.join('\t')}\n`).join(''))
+  }
+  const ci = w.loop('ci')
+  assert.equal(ci.status, 0, ci.out + ci.err)
+  assert.equal(w.loop('report', '--status', 'stopped').status, 0)
+  const jobs = readJson(path.join(w.records, 'report.json')).ci.runs[0].jobs
+  assert.deepEqual(jobs.map((j) => [j.name, j.late?.seconds, j.late?.cpu]), [['check (linux, 1/2)', 42, 60], ['check (linux, 2/2)', undefined, undefined]])
 })
 
 test("ac154i: health tells what CI spent on runs with late answers apart from a job's time and the run's", () => {

@@ -54,6 +54,11 @@ fn ac154c_all_a_test_sees_of_the_machine_s_settings_is_who_its_user_is() {
     assert_eq!(names_in("/bin"), ["sh"]);
     assert_eq!(names_in("/usr/bin"), ["env"]);
     assert!(!Path::new("/run").exists(), "no profile of the machine's, no socket of its programs");
+    let cargo_home = std::env::var("CARGO_HOME").expect("a cargo home");
+    let crates = ["git", "registry"];
+    let own = |name: &String| !name.starts_with('.') && !crates.contains(&name.as_str());
+    let set = names_in(&cargo_home).into_iter().filter(own).collect::<Vec<_>>();
+    assert_eq!(set, Vec::<String>::new(), "cargo's settings and the person's tokens, of which only the crates are shown");
     let s = Sandbox::new().with_env("GIT_CONFIG_NOSYSTEM", "0");
     let set = s.runner("git").run(&["config", "--list", "--show-scope"]);
     let of_the_machine = set.stdout.lines().filter(|line| line.starts_with("system")).collect::<Vec<_>>();

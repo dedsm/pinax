@@ -124,12 +124,13 @@ const planted = (name) => {
   return dir
 }
 // scripts/dev, `asking` tests of the run asking for a browser: its status, what each was told, and what the browser did.
-const dev = (dir, args, { asking = 0, fails = false } = {}) => {
+const dev = (dir, args, { asking = 0, fails = false, fonts = path.join(dir, 'fonts.conf') } = {}) => {
   for (const f of ['told', 'browser', 'ran', 'fails']) fs.rmSync(path.join(dir, f), { force: true })
   fs.writeFileSync(path.join(dir, 'asking'), 'a test\n'.repeat(asking))
   if (fails) fs.writeFileSync(path.join(dir, 'fails'), '')
-  const env = envOf(dir, { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', PINAX_BROWSERS: '/pinned', PINAX_FONTS: path.join(dir, 'fonts.conf'), CARGO_HOME: path.join(dir, 'cargo-home'), GH_TOKEN: "the person's" })
+  const env = envOf(dir, { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', PINAX_BROWSERS: '/pinned', PINAX_FONTS: fonts, CARGO_HOME: path.join(dir, 'cargo-home'), GH_TOKEN: "the person's" })
   delete env.CI
+  if (fonts === null) delete env.PINAX_FONTS
   const done = spawnSync('scripts/dev', args, { cwd: dir, env, encoding: 'utf8', timeout: 120000 })
   return { status: done.status, all: `${done.stdout}${done.stderr}`, told: lines(dir, 'told'), browser: lines(dir, 'browser'), ran: lines(dir, 'ran') }
 }
@@ -213,9 +214,9 @@ test('ac154l: a run has one browser for each so many cores, one on a machine wit
   assert.deepEqual(together(dir, 'a b c').told, ['a 1 of 1', 'b 1 of 1', 'c 1 of 1'], 'one, on a machine with fewer cores than one is for')
 })
 
-test('ac154l: what the checkout says a browser is for gives a machine of 24 cores two, one of 4 one', () => {
+test('ac154l: what the checkout says a browser is for gives a machine of 24 cores several, one of 4 one', () => {
   const { cores } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, 'tests/driver/browser.json'), 'utf8'))
-  assert.ok(cores > 4 && cores <= 24, `a browser for ${cores} cores`)
+  assert.ok(cores > 4 && cores <= 12, `a browser for ${cores} cores`)
 })
 
 test('ac154l: a browser that ends early fails its own tests alone, each told so, and is given to no other', () => {
@@ -231,10 +232,13 @@ test('ac154l: the CPU of all the browsers of a run is in the one line `browser`'
   const dir = planted('run-browser-several-cpu')
   having(dir, 2)
   fs.writeFileSync(path.join(dir, 'spends'), '')
-  together(dir, 'a b', ['check', '--junit', 'junit'])
-  const own = lines(dir, 'junit/tests.tsv').map((l) => l.split('\t')).filter(([suite]) => suite === 'browser')
-  assert.equal(own.length, 1, `${own}`)
-  assert.ok(Number(own[0][3]) >= 0.8, `both browsers' 0.4 s: ${own[0]}`)
+  const [one, both] = ['a', 'a b'].map((tests) => {
+    together(dir, tests, ['check', '--junit', 'junit'])
+    const own = lines(dir, 'junit/tests.tsv').map((l) => l.split('\t')).filter(([suite]) => suite === 'browser')
+    assert.equal(own.length, 1, `${own}`)
+    return Number(own[0][3])
+  })
+  assert.ok(both >= one + 0.3, `the second's 0.4 s with the first's: ${one}, then ${both}`)
 })
 
 test("ac154a: the browsers of a run draw with the fonts the flake pins, and none starts without them", { skip: process.platform !== 'linux' }, () => {
@@ -243,7 +247,20 @@ test("ac154a: the browsers of a run draw with the fonts the flake pins, and none
   assert.equal(drawn.status, 0, drawn.all)
   assert.deepEqual(lines(dir, 'fonts'), [path.join(dir, 'fonts.conf')])
   fs.rmSync(path.join(dir, 'fonts.conf'))
-  const none = dev(dir, ['draw', 'tmp/pictures'], { asking: 1 })
-  assert.match(none.told[0], /"gone":".*PINAX_FONTS/, 'told why')
-  assert.deepEqual(none.browser, [], 'and none started')
+  for (const fonts of [undefined, '', null]) {
+    const none = dev(dir, ['draw', 'tmp/pictures'], { asking: 1, ...(fonts === undefined ? {} : { fonts }) })
+    assert.match(none.told[0], /"gone":".*PINAX_FONTS/, 'told why')
+    assert.deepEqual(none.browser, [], `and none started, PINAX_FONTS ${fonts}`)
+  }
+})
+
+test("ac154i: the browser of a run with late answers has no line in the record of the tests' time, whose one is the first run's", () => {
+  const dir = planted('run-browser-late')
+  fs.writeFileSync(path.join(dir, 'tests/tests/a.rs'), '#[test]\nfn one() {\n    s.client();\n}\n')
+  // With no loop to say what the change touches, every file of browser tests runs again.
+  const done = dev(dir, ['check', '--junit', 'junit'], { asking: 1 })
+  assert.equal(done.status, 0, done.all)
+  assert.equal(done.browser.filter((l) => l.startsWith('started')).length, 2, `a browser each run: ${done.browser}`)
+  const own = lines(dir, 'junit/tests.tsv').filter((l) => l.startsWith('browser\t'))
+  assert.equal(own.length, 1, `${own}`)
 })
