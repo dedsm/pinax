@@ -1325,8 +1325,8 @@ fn ac143k_ac144f_ac145e_no_wcag_violation_in_light_or_dark_with_the_menus_the_di
     s.commit_all_past_the_gate("store: a step and finished work");
     let web = s.serve(&[]);
     let mut keys = opened(&s, &web);
+    let mut client = s.client();
     for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
-        let mut client = s.client();
         let kept = keys.eval("JSON.stringify(sessionStorage)");
         client.open_as(web.origin(), scheme, (width, 900));
         client.eval(&format!("void Object.assign(sessionStorage, JSON.parse({kept}))"));

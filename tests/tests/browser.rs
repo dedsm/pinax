@@ -1,5 +1,9 @@
-use std::io::{BufRead as _, BufReader, Write as _};
+use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
+use std::os::unix::process::CommandExt as _;
+use std::panic::AssertUnwindSafe;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
@@ -141,4 +145,360 @@ fn ac152d_the_browser_s_driver_is_given_only_the_variables_it_reads_and_no_home(
         "TMPDIR",
     ];
     assert_eq!(names, read, "all that reaches the driver");
+}
+
+const RUN_BROWSER: &str = "PINAX_RUN_BROWSER";
+
+struct BrowserRun<'s> {
+    sandbox: &'s Sandbox,
+    child: Child,
+    all_ended: Receiver<String>,
+    asked_on: String,
+    record: PathBuf,
+}
+
+impl BrowserRun<'_> {
+    fn start<'s>(sandbox: &'s Sandbox, env: &[(&str, &str)]) -> BrowserRun<'s> {
+        let record = sandbox.real().join("tests.tsv");
+        let command = format!("echo \"${RUN_BROWSER}\"; read -r _; exit 7");
+        let mut child = Command::new(checkout().join("scripts/with-browser"))
+            .args(["sh", "-c", &command])
+            .env("CHECK_TESTS", &record)
+            .env("TMPDIR", sandbox.real())
+            .envs(env.iter().copied())
+            .process_group(0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the script that runs a command beside the browser of its run");
+        let mut asked_on = String::new();
+        BufReader::new(child.stdout.as_mut().expect("its stdout")).read_line(&mut asked_on).expect("a line");
+        let mut held_by_each_of_its_processes = child.stderr.take().expect("its stderr");
+        let (ends, all_ended) = channel();
+        std::thread::spawn(move || {
+            let mut said = String::new();
+            let _ = held_by_each_of_its_processes.read_to_string(&mut said);
+            let _ = ends.send(said);
+        });
+        BrowserRun { sandbox, child, all_ended, asked_on: asked_on.trim().to_owned(), record }
+    }
+
+    fn a_test_of_it(&self) -> Sandbox {
+        Sandbox::new().with_env(RUN_BROWSER, &self.asked_on)
+    }
+
+    fn recorded(&self) -> Vec<Vec<String>> {
+        let text = std::fs::read_to_string(&self.record).unwrap_or_default();
+        text.lines().map(|line| line.split('\t').map(str::to_owned).collect()).collect()
+    }
+
+    fn end(&mut self) -> Option<i32> {
+        drop(self.child.stdin.take());
+        self.child.wait().expect("it ends").code()
+    }
+
+    #[track_caller]
+    fn left_no_browser(&mut self) {
+        self.end();
+        let said = self.all_ended.recv_timeout(Duration::from_secs(60)).expect("its processes end");
+        assert!(!is_running(self.sandbox), "its browser still runs: {said}");
+    }
+
+    fn signal(&self, signal: &str, to: &str) {
+        self.sandbox.shell(&format!("kill -{signal} -- {to}{}", self.child.id()), &[]).ok();
+    }
+}
+
+impl Drop for BrowserRun<'_> {
+    fn drop(&mut self) {
+        self.end();
+    }
+}
+
+fn commands_of_the_processes() -> String {
+    let Ok(processes) = std::fs::read_dir("/proc") else {
+        let listed = Command::new("ps").args(["-axo", "command"]).output().expect("ps runs");
+        return String::from_utf8_lossy(&listed.stdout).into_owned();
+    };
+    let commands = processes.filter_map(|process| std::fs::read(process.ok()?.path().join("cmdline")).ok());
+    commands.map(|command| String::from_utf8_lossy(&command).replace('\0', " ") + "\n").collect()
+}
+
+fn is_running(s: &Sandbox) -> bool {
+    let folder = s.real().join("pinax-browser").display().to_string();
+    let is_one_s = |command: &str| command.contains("--user-data-dir=") && command.contains(&folder);
+    commands_of_the_processes().lines().any(is_one_s)
+}
+
+const HOLDS: &str = "<!doctype html><title>Holds</title><script>fetch('/held')</script>";
+
+struct Holding {
+    origin: String,
+    held: Receiver<TcpStream>,
+}
+
+impl Holding {
+    fn serve() -> Holding {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+        let origin = format!("http://{}", listener.local_addr().expect("its address"));
+        let (hold, held) = channel();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().map_while(Result::ok) {
+                if asked(&stream) == "/held" {
+                    let _ = hold.send(stream);
+                } else {
+                    let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close";
+                    let _ = write!(&stream, "{head}\r\nContent-Length: {}\r\n\r\n{HOLDS}", HOLDS.len());
+                }
+            }
+        });
+        Holding { origin, held }
+    }
+
+    #[track_caller]
+    fn the_window_s(&self) -> TcpStream {
+        self.held.recv_timeout(Duration::from_secs(60)).expect("a window that asks for what is held")
+    }
+}
+
+#[track_caller]
+fn its_window_closes(mut held: TcpStream, how: &str) {
+    held.set_read_timeout(Some(Duration::from_secs(60))).expect("a limit");
+    let still_open = |why: &std::io::Error| matches!(why.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut);
+    let end = held.read(&mut [0]);
+    assert!(!end.as_ref().is_err_and(still_open), "the window is still open, {how}");
+}
+
+#[track_caller]
+fn fails(asked: impl FnOnce()) -> String {
+    let failed = std::panic::catch_unwind(AssertUnwindSafe(asked)).expect_err("a failure");
+    failed.downcast_ref::<String>().expect("what it says").clone()
+}
+
+#[track_caller]
+fn is_told_the_browser_is_gone(why: &str, asked: impl FnOnce()) {
+    let said = fails(asked);
+    assert!(said.contains("the browser of the run is gone: ") && said.contains(why), "{said}");
+    assert!(!said.contains("on the page"), "it blames the screen: {said}");
+}
+
+#[test]
+fn ac153a_the_browser_of_a_run_starts_when_a_test_first_asks_and_ends_with_the_run() {
+    let s = Sandbox::new();
+    let mut run = BrowserRun::start(&s, &[]);
+    let of_it = run.a_test_of_it();
+    let mut client = of_it.client();
+    client.open("about:blank");
+    assert_eq!(client.eval("1 + 1"), 2);
+    assert_eq!(run.end(), Some(7), "the run ends as its command did");
+    is_told_the_browser_is_gone("", || client.shows("anything"));
+    assert_eq!(run.recorded().len(), 1, "one line for the one browser: {:?}", run.recorded());
+    run.left_no_browser();
+    let left = std::fs::read_dir(s.real()).expect("a folder").filter_map(|entry| entry.ok()?.file_name().into_string().ok());
+    assert_eq!(left.filter(|name| name.contains("browser")).collect::<Vec<_>>(), Vec::<String>::new(), "its files go");
+}
+
+#[test]
+fn ac153a_a_run_none_of_whose_tests_needs_a_browser_starts_none() {
+    let s = Sandbox::new();
+    let mut run = BrowserRun::start(&s, &[]);
+    assert_eq!(run.end(), Some(7));
+    assert_eq!(run.recorded(), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn ac153a_the_browser_of_a_run_that_is_interrupted_or_killed_ends_with_it() {
+    let holding = Holding::serve();
+    for (signal, to, how) in [("INT", "-", "interrupted"), ("TERM", "-", "told to end"), ("KILL", "", "killed")] {
+        let s = Sandbox::new();
+        let mut run = BrowserRun::start(&s, &[]);
+        let of_it = run.a_test_of_it();
+        let mut client = of_it.client();
+        client.open(&holding.origin);
+        let held = holding.the_window_s();
+        assert!(is_running(&s), "a browser is found where one runs");
+        run.signal(signal, to);
+        its_window_closes(held, how);
+        run.left_no_browser();
+    }
+}
+
+const THIS_ONE_AGAIN: &str = "PINAX_SPEC_AGAIN_AT";
+
+fn again(this: &str, at: &str) -> Command {
+    let mut again = Command::new(std::env::current_exe().expect("this program"));
+    again.args(["--exact", this, "--nocapture"]).env(THIS_ONE_AGAIN, at).stdin(Stdio::piped()).stdout(Stdio::null());
+    again
+}
+
+#[test]
+fn ac153a_a_test_works_in_the_browser_of_its_run_and_never_starts_one_for_itself() {
+    let s = Sandbox::new();
+    if std::env::var_os(THIS_ONE_AGAIN).is_some() {
+        s.client().open("about:blank");
+        return;
+    }
+    let this = "browser::ac153a_a_test_works_in_the_browser_of_its_run_and_never_starts_one_for_itself";
+    let none = s.real().join("no-run");
+    let told = again(this, "none").env(RUN_BROWSER, &none).stderr(Stdio::piped()).output().expect("it runs");
+    let said = String::from_utf8_lossy(&told.stderr);
+    assert!(!told.status.success(), "it found a browser where its run has none");
+    assert!(said.contains("the browser of the run is gone: ") && said.contains("no-run"), "{said}");
+}
+
+const LOOPS_FOR_ABOUT_TWO_SECONDS: &str = "(() => {
+    let value = 1
+    for (let turn = 0; turn < 1e9; turn++) value = (Math.imul(value, 1103515245) + 12345) | 0
+    return value
+})()";
+
+#[test]
+fn ac153f_the_line_of_the_browser_of_a_run_holds_the_cpu_its_pages_spent() {
+    let [blank, busy] = ["1", LOOPS_FOR_ABOUT_TWO_SECONDS].map(|reads| {
+        let s = Sandbox::new();
+        let mut run = BrowserRun::start(&s, &[]);
+        let of_it = run.a_test_of_it();
+        let mut client = of_it.client();
+        client.open("about:blank");
+        client.eval(reads);
+        drop(client);
+        run.end();
+        let [row] = &run.recorded()[..] else { panic!("one line for the one browser, not {:?}", run.recorded()) };
+        assert_eq!(row[..2], ["browser", "the browser of the run"]);
+        let [wall, cpu] = [2, 3].map(|at| row[at].parse::<f64>().expect("seconds"));
+        assert!(row.len() == 4 && wall > 0.0, "its wall and its CPU: {row:?}");
+        cpu
+    });
+    assert!(busy > blank + 1.0, "{busy} CPU s with a page that spends about two, {blank} without");
+}
+
+#[test]
+fn ac153b_no_test_sees_another_s_cookies_storage_windows_clock_or_held_answers() {
+    std::env::var(RUN_BROWSER).expect("the browser of this run, which both share");
+    let s = store();
+    let web = s.serve(&[]);
+    let [mut one, mut other] = [s.client(), s.client()];
+    one.open_as(web.origin(), "dark", (1000, 700));
+    other.open(web.origin());
+    let mut each = [(&mut one, "one", NOON), (&mut other, "other", "2026-12-24T18:00:00")];
+    for (client, name, clock) in &mut each {
+        client.eval(&format!("void (document.cookie = 'who={name}', localStorage.who = sessionStorage.who = '{name}')"));
+        client.eval(&format!("void (document.cookie = 'of_{name}=1', localStorage.of_{name} = 1)"));
+        client.time_stands_still(clock);
+    }
+    one.time_passes(1000);
+    one.hold_answers("/held-of-one");
+    let dark = "matchMedia('(prefers-color-scheme: dark)').matches";
+    for (client, name, stands, wide, is_dark) in
+        [(&mut one, "one", "2026-12-09T12:00:01", 1000, true), (&mut other, "other", "2026-12-24T18:00:00", 1279, false)]
+    {
+        let cookies = client.eval("document.cookie.split('; ').sort()");
+        assert_eq!(cookies, json!([format!("of_{name}=1"), format!("who={name}")]));
+        assert_eq!(client.cookies().as_array().expect("a list").len(), 2, "{name}'s cookies");
+        let stored = client.eval("[Object.keys(localStorage).filter((key) => /^of_|who/.test(key)).sort(), sessionStorage.who]");
+        assert_eq!(stored, json!([[format!("of_{name}"), "who".to_owned()], name]));
+        assert_eq!(client.eval(&format!("Date.now() - new Date('{stands}').getTime()")), 0, "{name}'s clock");
+        assert_eq!(client.eval(&format!("[innerWidth, {dark}]")), json!([wide, is_dark]), "{name}'s window");
+        client.eval("void (globalThis.had = null, fetch('/held-of-one').then(() => (had = 'an answer')))");
+    }
+    other.until("had");
+    assert_eq!(one.eval("had"), Value::Null, "its answer is held for it alone");
+    one.let_answers_come();
+    one.until("had");
+}
+
+#[test]
+fn ac153b_what_a_test_opened_is_closed_when_it_ends_when_it_fails_and_when_it_is_killed() {
+    std::env::var(RUN_BROWSER).expect("the browser of this run");
+    let s = Sandbox::new();
+    if let Ok(origin) = std::env::var(THIS_ONE_AGAIN) {
+        let mut client = s.client();
+        client.open(&origin);
+        let _ = std::io::stdin().read(&mut [0]);
+        return;
+    }
+    let holding = Holding::serve();
+    let mut beside = s.client();
+    beside.open("about:blank");
+
+    let mut ends = s.client();
+    ends.open(&holding.origin);
+    let held = holding.the_window_s();
+    ends.open("about:blank");
+    its_window_closes(held, "though the test opened another in its place");
+    ends.open(&holding.origin);
+    let held = holding.the_window_s();
+    drop(ends);
+    its_window_closes(held, "though its test ended");
+
+    fails(|| {
+        let mut client = s.client();
+        client.open(&holding.origin);
+        assert_eq!(client.eval("1"), 2, "{}", "as a test fails");
+    });
+    its_window_closes(holding.the_window_s(), "though its test failed");
+
+    let this = "browser::ac153b_what_a_test_opened_is_closed_when_it_ends_when_it_fails_and_when_it_is_killed";
+    let mut killed = again(this, &holding.origin).env("TMPDIR", s.real()).spawn().expect("a test of its own process");
+    let held = holding.the_window_s();
+    killed.kill().expect("it is killed");
+    killed.wait().expect("it ends");
+    its_window_closes(held, "though its test was killed");
+    assert_eq!(beside.eval("1 + 1"), 2, "the browser goes on for the others");
+}
+
+#[test]
+fn ac153c_the_clipboard_and_a_browser_s_end_are_for_a_test_that_asks_for_its_own() {
+    std::env::var(RUN_BROWSER).expect("the browser of this run");
+    let s = Sandbox::new();
+    let mut shared = s.client();
+    shared.open("about:blank");
+    for said in [fails(|| shared.paste("a text")), fails(|| shared.end_the_browser())] {
+        assert!(said.contains("client_with_a_browser_of_its_own"), "{said}");
+    }
+    let mut own = s.client_with_a_browser_of_its_own();
+    own.open("about:blank");
+    own.end_the_browser();
+    let said = fails(|| own.shows("anything"));
+    assert!(said.contains("the test's own browser is gone") && !said.contains("on the page"), "{said}");
+    assert_eq!(shared.eval("1 + 1"), 2, "the browser of the run is another");
+}
+
+#[test]
+fn ac153d_a_test_the_shared_browser_fails_says_that_it_is_gone_and_never_that_the_screen_lacked_something() {
+    let s = Sandbox::new();
+    let run = BrowserRun::start(&s, &[]);
+    let of_it = run.a_test_of_it();
+    let holding = Holding::serve();
+    let [mut ends_it, mut waits, mut shows, mut reads] = [(); 4].map(|()| of_it.client());
+    for client in [&mut ends_it, &mut waits, &mut shows, &mut reads] {
+        client.open(&holding.origin);
+        holding.the_window_s();
+    }
+    let why = "it ended before the run did";
+    std::thread::scope(|scope| {
+        let asks_and_waits = "(globalThis.asked ??= fetch('/held'), null)";
+        let waiting = scope.spawn(|| is_told_the_browser_is_gone(why, || drop(waits.until(asks_and_waits))));
+        holding.the_window_s();
+        ends_it.end_the_browser();
+        waiting.join().expect("the test that waited when it ended");
+    });
+    is_told_the_browser_is_gone(why, || shows.shows("anything"));
+    is_told_the_browser_is_gone(why, || drop(reads.eval("1")));
+    is_told_the_browser_is_gone(why, || of_it.client().open("about:blank"));
+}
+
+#[test]
+fn ac153d_a_browser_that_cannot_start_gives_each_test_that_asks_its_reason() {
+    let s = Sandbox::new();
+    let none = s.real().join("no-browsers");
+    let mut run = BrowserRun::start(&s, &[("PLAYWRIGHT_BROWSERS_PATH", none.to_str().expect("a path"))]);
+    let of_it = run.a_test_of_it();
+    for _ in 0..2 {
+        is_told_the_browser_is_gone("it did not start: ", || of_it.client().open("about:blank"));
+        is_told_the_browser_is_gone("no-browsers", || of_it.client().open("about:blank"));
+    }
+    run.end();
+    assert_eq!(run.recorded(), Vec::<Vec<String>>::new(), "no line for a browser that never ran");
 }

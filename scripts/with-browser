@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# scripts/with-browser <command> [<arg>…]
+#     A run of the tests, or of the pictures (scripts/dev): the command, beside the one browser its tests share, and the
+#     command's own exit status. PINAX_RUN_BROWSER names the socket a test asks for that browser on
+#     (scripts/run-browser.mjs), which starts it once the first asks: a run that needs none starts none.
+#     The browser ends with this script, whatever ended it, a kill included: its server reads the other end of a pipe
+#     that this script alone holds open (bash hands a coprocess's to no command it starts), and closes the browser when
+#     that ends.
+#     Given CHECK_TESTS (scripts/dev check --junit), a browser that was started has one line there, beside the tests'
+#     (scripts/nextest-timed): `browser`, `the browser of the run`, its server's wall and the CPU of the browser and its
+#     server in seconds, from bash's `time`, as each test's is. This script waits for both, so the phase that runs it
+#     counts them too.
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+(($#)) || { sed -n '2,3p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+at=$(mktemp -d "${TMPDIR:-/tmp}/pinax-browser.XXXXXX") || exit
+# The server holds Playwright's driver, so it runs on the node each test's driver does, which keeps the few variables that
+# reads and no home (D-058). Its status 0: a browser was started. It removes its folder, which holds the browser's files, when it ends:
+# this script may have been killed by then.
+served() {
+    local TIMEFORMAT='%3U %3S' began=${EPOCHREALTIME/,/.} times status=0 cpu
+    times=$(mktemp)
+    { time "$here/tests/driver/node" "$here/scripts/run-browser.mjs" "$at" 2>&3 || status=$?; } 3>&2 2>"$times"
+    cpu=$(awk '{ gsub(/,/, "."); printf "%.3f", $1 + $2 }' "$times")
+    rm -f "$times"
+    [[ $status != 0 || -z ${CHECK_TESTS:-} ]] ||
+        awk -v began="$began" -v ended="${EPOCHREALTIME/,/.}" -v cpu="$cpu" \
+            'BEGIN { printf "browser\tthe browser of the run\t%.3f\t%s\n", ended - began, cpu }' >>"$CHECK_TESTS"
+}
+# Its first line says it listens; none, that it could not start, which each test that asks then says.
+coproc server { served; }
+pid=$server_PID out=${server[0]} in=${server[1]}
+read -r _ <&"$out" || true
+
+status=0
+PINAX_RUN_BROWSER=$at/ask "$@" || status=$?
+exec {in}>&-
+wait "$pid"
+rm -rf "$at"
+exit "$status"

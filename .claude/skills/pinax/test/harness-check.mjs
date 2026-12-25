@@ -16,7 +16,7 @@ export const envOf = (dir, extra = {}) => {
 export const passing = (name) =>
   `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} passes', () => { fs.appendFileSync(process.env.D + '/ran', '${name}\\n') })\n`
 
-// A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest list` prints the planted tests ($D/tests, a name
+// A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest list` prints the planted tests ($D/listed, a name
 // a line) as nextest's oneline format does, each under the binary `fake::bin`; `nextest run` runs them as nextest's
 // `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
 // only the ones its `-E` filter names when it has one (`test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
@@ -45,7 +45,7 @@ if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-re
 fi
 [[ $1 == nextest ]] || exit 0
 if [[ $2 == list ]]; then
-  while read -r t; do echo "fake::bin $t"; done < "$D/tests"
+  while read -r t; do echo "fake::bin $t"; done < "$D/listed"
   exit 0
 fi
 i=1 n=1 args=("$@") expr=
@@ -68,8 +68,15 @@ while read -r t; do
   fi
   if ((named && k % n == i - 1)); then echo "$t" >> "$D/ran"; fi
   k=$((k + 1))
-done < "$D/tests"
+done < "$D/listed"
 `
+// What scripts/dev runs the tests beside: the browser they share.
+export const RUN_BROWSER = ['scripts/with-browser', 'scripts/run-browser.mjs', 'tests/driver/node', 'tests/driver/browser.json']
+// The part of it outside scripts/, for a tree that copies every script.
+export const plantDriver = (dir) => {
+  fs.mkdirSync(path.join(dir, 'tests/driver'), { recursive: true })
+  for (const rel of RUN_BROWSER.filter((r) => r.startsWith('tests/'))) fs.copyFileSync(path.join(CHECKOUT, rel), path.join(dir, rel))
+}
 export const lines = (dir, file) => (fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), 'utf8').split('\n').filter(Boolean) : [])
 
 // A clone whose origin's main holds the checkout's scripts/dev, its runner, its conformance checks (tools a stand-in,
@@ -105,7 +112,7 @@ export const changeTree = (name, tweak = null) => {
     tweak(cfg)
     write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
   }
-  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
+  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', ...RUN_BROWSER, 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
     write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
   }
   plantScan(work)
@@ -127,7 +134,7 @@ export const changeTree = (name, tweak = null) => {
   // archcheck notes it ran, and fails while $D/archcheck-fails is there; prose's question of it, the comments of the
   // Rust code, finds none and is not that check.
   write('target/debug/archcheck', '#!/usr/bin/env bash\n[[ ${1-} != --comments ]] || exit 0\necho archcheck >> "$D/checks"\n[[ ! -e "$D/archcheck-fails" ]] || { echo "archcheck: A1 crossed"; exit 1; }\n', 0o755)
-  fs.writeFileSync(path.join(dir, 'tests'), 'a::one\n')
+  fs.writeFileSync(path.join(dir, 'listed'), 'a::one\n')
   const commit = (files, subject) => {
     for (const [rel, text] of Object.entries(files)) write(rel, text)
     if (Object.keys(files).length) sh(['git', 'add', ...Object.keys(files)])

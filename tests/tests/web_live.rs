@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use pinax_spec::reading::blocks;
 use pinax_spec::workload::{page, project};
-use pinax_spec::{Client, Heard, Sandbox, Serving};
+use pinax_spec::{Client, Heard, Sandbox, Serving, broken, undecided};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -1177,8 +1177,9 @@ fn ac142a_a_page_awaited_offers_no_session_until_it_is_known_to_be_one() {
 fn reads_well(client: &mut Client, scheme: &str, state: &str) {
     for width in [1440, 760] {
         client.resize(width, 900);
-        assert_eq!(client.undecided(), json!([]), "{state}, in {scheme} at {width}");
-        assert_eq!(client.violations(), json!([]), "{state}, in {scheme} at {width}");
+        let audit = client.audit();
+        assert_eq!(undecided(&audit), json!([]), "{state}, in {scheme} at {width}");
+        assert_eq!(broken(&audit), json!([]), "{state}, in {scheme} at {width}");
         let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
         assert_eq!(client.eval(overflow), 0, "{state}, in {scheme} at {width}");
     }
@@ -1188,9 +1189,9 @@ fn reads_well(client: &mut Client, scheme: &str, state: &str) {
 fn ac142e_the_shape_and_the_line_read_in_light_and_dark_wide_and_at_760_pixels() {
     let s = store();
     s.write(ROUTE, &route("Opening words.\n"));
+    let mut client = s.client();
     for scheme in ["light", "dark"] {
         let web = s.serve(&[]);
-        let mut client = s.client();
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows("Your work");
         for (link, shows) in [("Projects 1", "Active"), ("Route planner", "Opening words."), ("Today", "Nothing is late")] {

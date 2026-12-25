@@ -42,7 +42,7 @@ What the library makes the harness do, for a line that cites this record:
 
 - It looks for a driver at each start of a browser, and asks npm twice unless a folder that holds one is named, whatever the variables that name its two files say. It
   also starts the driver with all of the caller's variables, and takes none for it. So it is given `tests/driver`: a `node` that keeps the few variables
-  the driver reads, with no home, and the `cli.js` of the driver the lock pins. The browser itself has the variables of the test's sandbox.
+  the driver reads, with no home, and the `cli.js` of the driver the lock pins. A browser of a test's own has the variables of the test's sandbox, the shared one a home and a temporary folder that go with it, and UTC.
   The driver's temporary folder stays the test process's, not the sandbox's, because the launch we use takes no folder for the browser's profile. The library's
   `launch_persistent_context` takes one and gives a single context, where a test opens several on one browser, each with its scheme and its size. Setting the variable in
   our own process is `unsafe`, which the workspace forbids. The artifacts alone could go elsewhere (`artifacts_dir`), and stay beside the profile. The driver removes
@@ -56,12 +56,28 @@ What the library makes the harness do, for a line that cites this record:
 - Its clock has no `runFor`, and its `fast_forward` fires a timer once however often it was due. The harness calls the `runFor` that Playwright's own clock has in the page,
   the function Playwright calls for the same action, then tells the library's clock where it stands, for the pages loaded after. A release of
   Playwright that renames it fails the test of point 5.
+- It says nothing when a shared browser ends: Playwright's server tells only the program that launched it, and a call left without its answer when the connection closed waits for ever.
+  So a test keeps its connection to the program that started the browser (`scripts/run-browser.mjs`), which says why it ended, and each call is raced against that. A call that failed asks the
+  browser for a window before it blames the page, and when that fails too waits for that program's word: a browser that is ending refuses a window before anyone is told that it ended.
+- A window outlives the handle that is dropped, until the test's process ends, so the harness closes it.
+- Its clock runs between its start and its stop, and stopping it where it was started is stopping it in the past once a millisecond has gone by. It is started a minute earlier.
+
+What a browser's CPU is measured by: Chromium's zygote starts the processes that draw and waits for them, and nobody waits for the zygote, so bash's `time` missed them. On
+2026-12-25 one full check spent 3,720 CPU s by the kernel's own count of it, and its record held about 2,600. Every browser of the tests is started with `--no-zygote`, which
+`tests/driver/browser.json` says once for them all, so it waits for each of its processes itself and all are counted, for about 0.03 CPU s more a window. With one browser for the run, the same check spent 2,601 by the
+kernel's count. The browser waits for a
+page's process when its window closes, but not always when it is itself closed with the window open, so a test closes its window as it ends and only a killed one's last page may go uncounted. Neither figure holds the loop's own tests, which the check runs only on a change to the loop, about 1,000 to 1,200 CPU s more, and which use no browser.
+
+The shared browser is started and held by the tooling context (`scripts/run-browser.mjs`), not by the tests' part, so the declaration names node, headless Chromium and the loopback socket for it too.
+Its server is Playwright's driver as well, and runs on the same `node` of `tests/driver`, with the same few variables and no home.
 
 ## Rejected
 
 - **Our own link**: a wheel made again, which each new action had to be added to twice.
 - **Playwright's own test framework, in TypeScript**: the usual choice. The stores, git, encryption and tasks the tests need are built by the Rust harness, so it needs a second link to it, and about 10,900 lines of tests written again.
 - **`chromiumoxide`, `headless_chrome`, `thirtyfour`, `fantoccini`**: maintained, but none is Playwright: its waiting, its clock and its reading of roles would be written by us.
+- **Playwright's own `launch-server` command, for the shared browser**: it starts the browser at once, where a run that needs none is to start none; it tells nobody why a browser ended early; and it ends by a
+  signal, which a killed run never sends. `scripts/with-browser` and `scripts/run-browser.mjs` call the same function of Playwright's and add those three.
 - **`playwright`**: the older bindings, with no release since 2022.
 - **A page simulated in Node**: no layout, no contrast, and none of the browser's own rules.
 - **The library's unpublished parts, to save the driver of each test**: 0.4 CPU s a test, for something any release may break.

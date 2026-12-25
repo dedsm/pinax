@@ -605,9 +605,9 @@ fn ac134h_the_keyboard_reaches_every_row_and_the_tree_is_moved_in_with_the_arrow
 #[test]
 fn ac134h_no_wcag_violation_in_light_or_dark() {
     let s = listed();
+    let mut client = s.client();
     for scheme in ["light", "dark"] {
         let web = s.serve(&[]);
-        let mut client = s.client();
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows("Wednesday 9 December");
         for (width, path, shows) in [
@@ -723,9 +723,14 @@ fn ac134e_a_page_in_a_folder_named_lists_keeps_its_address_and_a_stray_percent_n
 #[track_caller]
 fn let_in(s: &Sandbox, web: &Serving<'_>, scheme: &str) -> Client {
     let mut client = s.client();
+    opens_the_day(&mut client, web, scheme);
+    client
+}
+
+#[track_caller]
+fn opens_the_day(client: &mut Client, web: &Serving<'_>, scheme: &str) {
     client.open_as(web.address(), scheme, (1440, 900));
     client.shows("Wednesday 9 December");
-    client
 }
 
 fn resource(title: &str, status: &str, tag: &str, fields: &[(&str, &str)]) -> String {
@@ -1033,9 +1038,10 @@ fn ac135d_no_wcag_violation_in_the_three_in_light_or_dark() {
     let s = met();
     s.write("resources/tides.md", &resource("Tides", "active", "", &[("summary", "Twice a day")]));
     s.write("resources/vik.md", &resource("Vik", "active", "org", &[]));
+    let mut client = s.client();
     for scheme in ["light", "dark"] {
         let web = s.serve(&[]);
-        let mut client = let_in(&s, &web, scheme);
+        opens_the_day(&mut client, &web, scheme);
         for (width, path, shows) in [
             (1440, "lists/people", "Next today"),
             (760, "lists/meetings", "1 day late"),

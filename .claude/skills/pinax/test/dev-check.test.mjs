@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck, plantScan } from './harness-check.mjs'
+import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck, plantScan, RUN_BROWSER } from './harness-check.mjs'
 
 const RUNNER = path.join(CHECKOUT, 'scripts/conformance')
 
@@ -46,11 +46,12 @@ const devTree = (name, tests) => {
     'scripts/dev': fs.readFileSync(path.join(CHECKOUT, 'scripts/dev'), 'utf8'),
     'scripts/conformance': fs.readFileSync(RUNNER, 'utf8'),
     'scripts/shares.mjs': fs.readFileSync(path.join(CHECKOUT, 'scripts/shares.mjs'), 'utf8'),
+    ...Object.fromEntries(RUN_BROWSER.map((rel) => [rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')])),
     'bin/cargo': FAKE_CARGO,
     'target/debug/pinax-schemas': '#!/usr/bin/env bash\necho {}\n',
   })
   plantScan(dir)
-  fs.writeFileSync(path.join(dir, 'tests'), tests.map((t) => `${t}\n`).join(''))
+  fs.writeFileSync(path.join(dir, 'listed'), tests.map((t) => `${t}\n`).join(''))
   fs.mkdirSync(path.join(dir, 'xtask/src'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'xtask/src/lib.rs'), '/// ```\n/// assert!(true);\n/// ```\npub fn a() {}\n')
   const init = spawnSync('git', ['init', '-q'], { cwd: dir, encoding: 'utf8' })
@@ -70,6 +71,7 @@ test("scripts/dev check --tests-share <i>/<n> runs the i-th of n shares of the w
   for (const share of ['1/2', '2/2']) {
     const done = dev(dir, ['--tests-share', share])
     assert.equal(done.status, 0, done.all)
+    assert.doesNotMatch(done.all, /No such file/, 'every script it runs is planted')
     const these = lines(dir, 'ran')
     assert.ok(these.length > 0 && these.length < tests.length, `share ${share} runs some of the tests, not all: ${these}`)
     ran.push(...these)

@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, FAKE_CARGO, lines } from './harness-check.mjs'
+import { envOf, FAKE_CARGO, lines, plantDriver } from './harness-check.mjs'
 
 // The checkout's scripts/dev, its conformance runner and every script of scripts/ it reads, in a planted repository with
 // a stand-in cargo, the black-box tests' crate (tests/Cargo.toml, a file a test file); beside it, the stand-in's records
@@ -26,6 +26,7 @@ const planted = (name, tests, files = {}) => {
     const from = path.join(CHECKOUT, 'scripts', entry.name)
     write(`scripts/${entry.name}`, fs.readFileSync(from, 'utf8'), fs.statSync(from).mode & 0o777)
   }
+  plantDriver(work)
   write('scripts/check.d/one', '#!/usr/bin/env bash\necho one >> "$D/checks"\n', 0o755)
   write('bin/cargo', FAKE_CARGO, 0o755)
   write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
@@ -33,7 +34,7 @@ const planted = (name, tests, files = {}) => {
   for (const file of new Set(tests.map((t) => t.split('::')[0]))) write(`tests/tests/${file}.rs`, '#[test]\nfn one() {}\n')
   write('.gitignore', 'tmp/\ntarget/\nbin/\n')
   for (const [rel, text] of Object.entries(files)) write(rel, text)
-  fs.writeFileSync(path.join(dir, 'tests'), tests.map((t) => `${t}\n`).join(''))
+  fs.writeFileSync(path.join(dir, 'listed'), tests.map((t) => `${t}\n`).join(''))
   const init = spawnSync('git', ['init', '-q'], { cwd: work, encoding: 'utf8' })
   if (init.status !== 0) throw new Error(`setting up the test: git init failed: ${init.stderr}`)
   return work

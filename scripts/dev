@@ -40,11 +40,11 @@
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
 #       each phase (the web app, formatting, clippy, build, tests, doctests) and each conformance check started and ended, with
-#       its own CPU (its processes' user and system time, from bash's `time`), and for clippy and the build the
+#       its own CPU (its processes' user and system time, from bash's `time`; the tests' holds the browser they share), and for clippy and the build the
 #       dependencies (none: a warm build) and the workspace's crates they compiled, and the load average at its
 #       start and end, the gate's record of what each phase spent and how it was measured; tests.tsv: each test of
 #       the workspace (scripts/nextest-timed) and each loop test file (scripts/check.d/loop), its wall and own CPU, the
-#       processes it started included; and machine.json, written first (scripts/machine.mjs): the machine and this
+#       processes it started included, and the browser the tests share, on a line of its own; and machine.json, written first (scripts/machine.mjs): the machine and this
 #       run's speed factor, by which the loop divides each CPU figure.
 #       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
@@ -59,6 +59,9 @@
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks,
 #       and scripts/mac-paths (what gives the Mac package another store path).
+#
+# The tests, the pictures and cargo's commands each run beside one browser, which the tests that need one share, started
+# when the first asks and ended with the run (scripts/with-browser).
 #
 # test, check, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network), then run in a bubblewrap sandbox: the Nix store,
 # /etc and the system profile read-only, the checkout and the cargo home writable, a fresh empty home and /tmp, no
@@ -218,7 +221,7 @@ inside_test() {
     local args=(nextest run --config-file scripts/nextest.toml --offline --no-fail-fast --no-tests=warn "${pkgs[@]}" -E "$filter")
     [[ -n $junit ]] && args+=(--profile junit) && rm -f target/nextest/junit/junit.xml
     local ran=0
-    cargo "${args[@]}" || ran=$?
+    scripts/with-browser cargo "${args[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit"
     fi
@@ -247,7 +250,7 @@ inside_draw() {
     cargo build --offline -q -p pinax-cli >&2 || return
     cargo build --offline -q -p pinax-spec --bin pinax-pictures >&2 || return
     binaries
-    "$here/target/debug/pinax-pictures" "$@"
+    scripts/with-browser "$here/target/debug/pinax-pictures" "$@"
 }
 
 inside_check() {
@@ -401,7 +404,7 @@ tests_phase() {
     # test failed, so the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
-    cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${filter[@]}" || ran=$?
+    scripts/with-browser cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${filter[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi
@@ -593,7 +596,7 @@ case $1 in
             check) shift; inside_check "$@" ;;
             draw) shift; inside_draw "$@" ;;
             phases) shift; inside_phases "$@" ;;
-            cargo) shift; web_app && cargo --offline "$@" ;;
+            cargo) shift; web_app && scripts/with-browser cargo --offline "$@" ;;
             *) usage ;;
         esac
         ;;

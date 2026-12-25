@@ -24,7 +24,7 @@ const suiteOf = (tests, { factor = 1, count = tests.length, files = null } = {})
 // A landed build whose report carries its gate's suite: the machine, whether it was noisy, and its loop and workspace
 // suites. Builds are an hour apart from ST10.
 // `loop: null` is a build whose check skipped the loop's tests (no loop path changed): no loop suite.
-const measured = (w, story, { on = A, noisy = false, loop = [['gate.test.mjs', 50], ['tally.test.mjs', 50]], cargo = [['pinax-spec::a one', 30]], factor = 1, counts = {}, ci = null } = {}) => {
+const measured = (w, story, { browser = null, apart = false, on = A, noisy = false, loop = [['gate.test.mjs', 50], ['tally.test.mjs', 50]], cargo = [['pinax-spec::a one', 30]], factor = 1, counts = {}, ci = null } = {}) => {
   const h = String(Number(story.slice(2))).padStart(2, '0')
   const r = reportOf(story, { size: 'M', dollars: 10, start: `2026-12-02T${h}:00:00Z`, end: `2026-12-02T${h}:30:00Z`, at: `2026-12-02T${h}:40:00Z` })
   r.suite = [
@@ -37,6 +37,13 @@ const measured = (w, story, { on = A, noisy = false, loop = [['gate.test.mjs', 5
       suites: { ...(loop ? { loop: suiteOf(loop, { factor, count: counts.loop ?? 40, files: loop.length }) } : {}), cargo: suiteOf(cargo, { factor, count: counts.cargo ?? 300 }) },
     },
   ]
+  // The browser of the run, its CPU in its suite's (ST153), or a suite of its own, as the gate before it wrote the
+  // record of the build that brought it.
+  if (apart) r.suite[0].suites.browser = suiteOf([['the browser of the run', browser]], { factor, count: 1 })
+  else if (browser) {
+    const x = r.suite[0].suites.cargo
+    Object.assign(x, { cpu: x.cpu + browser * factor, cpu_norm: x.cpu_norm + browser, browser: { seconds: 60, cpu: browser * factor, cpu_norm: browser, share: 0.5 } })
+  }
   if (ci) r.ci = { red: 0, runs: [{ name: 'ci', wall_seconds: 200, jobs: ci }] }
   w.report(story, r)
 }
@@ -214,6 +221,33 @@ test("ac104f: the tally ranks the costliest tests and files by local CPU and, ap
   const text = w.loop('tally').out
   lineOf(text, 'costliest', 'speed.test.mjs')
   lineOf(text, 'ST11 added', 'speed.test.mjs')
+})
+
+test("ac153f: health names the browser of the run apart in its suite's CPU, flags its growth, and the tally never takes it for a test", () => {
+  const w = speedWorld('speed-browser')
+  measured(w, 'ST10')
+  for (const s of ['ST11', 'ST12', 'ST13']) measured(w, s, { browser: 40 })
+  const h = healthOf(w)
+  lineOf(h.text, 'test speed', 'cargo 70 CPU s (median 70), the browser of the run 40 of them (median 40), critical path pinax-spec::a one')
+  assert.deepEqual(h.json.speed.browser, { cpu_norm: 40, median: 40 })
+  assert.deepEqual(h.json.speed.counts.cargo, { count: 300, before: 300, against: 'ST12' })
+  assert.deepEqual(flagsOf(h), [])
+  const speed = JSON.parse(w.loop('tally', '--json').out).speed
+  assert.deepEqual(speed.browser, { cpu_norm: 40, median: 40 }, "the tally reads it as the browser's")
+  assert.doesNotMatch(JSON.stringify([speed.costliest, speed.added]), /browser/, 'no test of either list')
+  for (const s of ['ST14', 'ST15']) measured(w, s, { browser: 52 })
+  assert.deepEqual(flagsOf(healthOf(w)), [['browser', 'cargo', null]], 'grown past its own median, its suite not')
+  lineOf(healthOf(w).text, 'test speed', 'cargo the browser of the run 52 CPU s past 125% of its median 40')
+})
+
+test("ac153f: a record that holds the browser as a suite of one test is read as the browser of its suite", () => {
+  const w = speedWorld('speed-browser-apart')
+  measured(w, 'ST10', { browser: 40, apart: true })
+  const speed = JSON.parse(w.loop('tally', '--json').out).speed
+  assert.equal(speed.browser?.cpu_norm, 40)
+  assert.deepEqual(Object.keys(speed.counts), Object.keys(speed.counts).filter((suite) => suite !== 'browser'), 'no suite of its own')
+  assert.doesNotMatch(JSON.stringify([speed.costliest, speed.added]), /browser/, 'no test of either list')
+  lineOf(healthOf(w).text, 'test speed', 'cargo 70 CPU s, no median of its machine yet, the browser of the run 40 of them')
 })
 
 test("ac104g: the retro's brief asks for the test suites' speed every retro, and retro record refuses a block that answers neither", () => {

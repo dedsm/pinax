@@ -28,9 +28,14 @@ fn store() -> Sandbox {
 #[track_caller]
 fn let_in(s: &Sandbox, web: &Serving<'_>, scheme: &str) -> Client {
     let mut client = s.client();
+    opens_the_day(&mut client, web, scheme);
+    client
+}
+
+#[track_caller]
+fn opens_the_day(client: &mut Client, web: &Serving<'_>, scheme: &str) {
     client.open_as(web.address(), scheme, (1440, 900));
     client.shows("Wednesday 9 December");
-    client
 }
 
 #[track_caller]
@@ -588,9 +593,10 @@ fn ac135i_a_store_locked_while_the_box_is_open_takes_what_was_found_away() {
 #[test]
 fn ac135e_no_wcag_violation_in_the_box_in_light_or_dark() {
     let s = reviewed();
+    let mut client = s.client();
     for scheme in ["light", "dark"] {
         let web = s.serve(&[]);
-        let mut client = let_in(&s, &web, scheme);
+        opens_the_day(&mut client, &web, scheme);
         open(&mut client);
         client.shows("Worked on lately");
         assert_eq!(client.violations(), json!([]), "with nothing typed, in {scheme}");

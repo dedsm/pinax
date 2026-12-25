@@ -510,7 +510,13 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   each workspace test (nextest runs each through `scripts/nextest-timed`, a wrapper script) and each loop test file
   (`scripts/check.d/loop` runs each file in a process of its own under bash's `time`) with its wall and own CPU, the
   processes it started included, and for a loop file the steps its tests ran (the harness notes each in
-  `LOOP_TEST_STEPS`). The gate keeps them in its record and the report carries the last check's: each suite's test
+  `LOOP_TEST_STEPS`). The browser a run's tests share (`scripts/with-browser`) is started when the first asks and ended
+  with the run, however it ends; a test that uses what a browser has only once, the clipboard, or that ends its browser,
+  asks for one of its own, whose CPU is that test's. The shared one has a line of its own there, `browser`, with the CPU of all its processes and of its server. The gate counts it in the workspace's suite,
+  which stays the suite's cost, and keeps it apart as that suite's `browser`, never a test: no count, critical path or
+  ranking holds it, and health names it with its own median and flags its growth as a suite's. A record from before
+  the tests shared one misses most of what their browsers spent (nobody waited for the processes that draw), so the
+  first builds after it are set against figures that were too low. The gate keeps the measure of every test in its record and the report carries the last check's: each suite's test
   count, CPU and critical path (its costliest test, or the loop's costliest file, whose tests run one after another),
   each test's CPU as measured and divided by the speed factor, and its share of its suite's CPU; a check with a load
   past the machine's cores when it began (`machine.json`'s `load`, before the check's own side-by-side work, which loads

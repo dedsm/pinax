@@ -1,5 +1,5 @@
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, Serving, fm, golden, meeting_with, task};
+use pinax_spec::{Client, Sandbox, Serving, broken, fm, golden, meeting_with, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -665,8 +665,8 @@ fn ac137i_the_groups_order_dates_and_words_come_from_the_server() {
 
 #[track_caller]
 fn accessible(client: &mut Client, scheme: &str) {
-    assert_eq!(client.violations(), json!([]), "in {scheme}");
     let audit = client.audit();
+    assert_eq!(broken(&audit), json!([]), "in {scheme}");
     assert_eq!(audit["incomplete"], json!([]), "in {scheme}");
     let passed: Vec<&Value> = list(&audit["passes"]).iter().map(|rule| &rule["id"]).collect();
     for rule in ["color-contrast", "document-title", "html-has-lang"] {
@@ -696,9 +696,9 @@ fn ac137i_the_day_reads_in_light_and_dark_and_what_is_beside_the_sheet_falls_bel
     s.write("projects/long.md", &project(&"Unbroken".repeat(20), &[]));
     s.write("projects/far.md", &project("Far off", &[("due", "2027-03-01")]));
     let mut backdrops = Vec::new();
+    let mut client = s.client();
     for scheme in ["light", "dark"] {
         let web = s.serve(&[]);
-        let mut client = s.client();
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows(TODAY);
         accessible(&mut client, scheme);

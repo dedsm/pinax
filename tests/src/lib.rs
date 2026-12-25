@@ -32,7 +32,7 @@ pub use series::{
     dated, evidence_page, is_neutral, meeting_page, meeting_with, path_of_meeting, review_page, series_page,
 };
 pub use store::ADOPTED_PAGES;
-pub use web::{Client, Heard, Serving};
+pub use web::{Client, Heard, Serving, broken, undecided};
 pub use workspace::{WORKSPACES, resolved};
 
 use std::fs;
