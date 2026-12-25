@@ -74,7 +74,6 @@ exit $status
 // Playwright's place, which notes the variables it is given and has none that names the tree. When $D/spends is there its
 // browser spends 0.4 s of CPU in a process of its own, which it waits for.
 const PLAYWRIGHT = `const fs = require('fs')
-let count = 0
 const tree = require('path').join(__dirname, '../../..')
 const note = (what) => fs.appendFileSync(tree + '/browser', what + '\\n')
 exports.chromium = {
@@ -83,7 +82,7 @@ exports.chromium = {
     fs.writeFileSync(tree + '/given', JSON.stringify(process.env))
     fs.writeFileSync(tree + '/fonts', options.env.FONTCONFIG_FILE || 'the machine\\'s')
     if (fs.existsSync(tree + '/spends')) require('child_process').spawnSync(process.execPath, ['-e', 'const end = process.cpuUsage().user + 400000; while (process.cpuUsage().user < end) {}'])
-    const nth = ++count
+    const nth = fs.readFileSync(tree + '/browser', 'utf8').split('\\n').filter((l) => l.startsWith('started')).length
     const on = (what, ended) => {
       const looks = setInterval(() => fs.existsSync(tree + '/end-' + nth) && (clearInterval(looks), ended(null, 'SIGKILL')), 10).unref()
     }
