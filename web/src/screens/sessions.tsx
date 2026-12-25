@@ -15,6 +15,13 @@ function isOfAPage({ now, address }: Visit) {
   return typeof now === 'object' && 'page' in now
 }
 
+const isFinishedReview = ({ now }: Visit) =>
+  now !== null &&
+  typeof now === 'object' &&
+  'page' in now &&
+  'sheet' in now.page.laid &&
+  now.page.laid.sheet.review?.finished === true
+
 function Start({ visit, held, missing }: Sessions & { visit: Visit }) {
   if (missing !== null) return <Said text={missing} />
   if (held === null) return null
@@ -22,7 +29,8 @@ function Start({ visit, held, missing }: Sessions & { visit: Visit }) {
 }
 
 function Here(props: Sessions & { visit: Visit }) {
-  if (!isOfAPage(props.visit) || (props.held === null && props.missing === null)) return null
+  if (!isOfAPage(props.visit) || isFinishedReview(props.visit) || (props.held === null && props.missing === null))
+    return null
   return props.visit.now === null ? (
     <div className={styles.Unseen}>
       <Start {...props} />

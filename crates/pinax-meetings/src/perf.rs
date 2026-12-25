@@ -7,7 +7,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::ancestors;
 use pinax_pages::fields::{coerce, field};
-use pinax_pages::new::{NewError, Request, Store};
+use pinax_pages::new::{self, NewError, Request, Store};
 use pinax_pages::page::{Page, Value, stem, strip};
 use pinax_pages::resolve::{RefIndex, ref_target};
 use pinax_pages::schema::{Kind, ShapeTag, Status, is_work};
@@ -17,7 +17,9 @@ use pinax_promises::task::{ReadState, Task, TaskId, TaskRead};
 use regex::{NoExpand, Regex};
 
 use crate::cycles::{Cycle, due_of};
-use crate::evidence::{Line, Subject, after_leading_comment, pages_of, parse, section, subject_key};
+use crate::evidence::{Line, Subject, after_leading_comment, pages_of, saved, subject_key};
+use crate::kept::{EVIDENCE, I_OWE, KEPT, LATE, LOG, MEETINGS, NONE, NOT_COLLECTED, PAGES, REGION, THEY_OWE};
+pub use crate::kept::{Kept, KeptPromise, KeptWork, Uncollected, kept, without_region};
 use crate::meet::{title, with_body};
 use crate::neutral::{derive, taken};
 use crate::state::{Node, SeriesState, is_series};
@@ -187,14 +189,14 @@ pub fn window(review: &Node, pages: &[Node], index: &RefIndex<'_>, key: &Subject
 }
 
 #[derive(Clone, Copy)]
-pub struct World<'a> {
+pub struct World<'a, 'w> {
     pub pages: &'a [Node],
-    pub index: &'a RefIndex<'a>,
-    pub config: &'a Resolved,
-    pub log: &'a [LogLine],
-    pub milestones: &'a BTreeMap<RelPath, (usize, usize)>,
-    pub open: &'a TaskRead,
-    pub resolved: &'a TaskRead,
+    pub index: &'w RefIndex<'a>,
+    pub config: &'w Resolved,
+    pub log: &'w [LogLine],
+    pub milestones: &'w BTreeMap<RelPath, (usize, usize)>,
+    pub open: &'w TaskRead,
+    pub resolved: &'w TaskRead,
     pub today: Date,
 }
 
@@ -243,10 +245,11 @@ pub struct TaskLine {
     pub summary: String,
     pub since: Option<Date>,
     pub resolved: Option<Date>,
+    pub people: Vec<String>,
 }
 
 impl TaskLine {
-    fn of(task: &Task) -> TaskLine {
+    fn of(task: &Task, people: &People<'_>) -> TaskLine {
         TaskLine {
             uuid: task.uuid.clone(),
             id: match &task.id {
@@ -257,6 +260,7 @@ impl TaskLine {
             summary: task.summary.clone(),
             since: task.created,
             resolved: task.resolved,
+            people: people.of_task(task),
         }
     }
 }
@@ -287,7 +291,7 @@ pub struct Collected<'a> {
 // D-031
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\[([^\]]+)\]\]").expect("a valid pattern"));
 
-pub fn collect<'a>(review: &'a Node, due: Date, world: &World<'a>) -> Collected<'a> {
+pub fn collect<'a>(review: &'a Node, due: Date, world: &World<'a, '_>) -> Collected<'a> {
     let (pages, index) = (world.pages, world.index);
     let key = subject_key(&review.1, index);
     let person = match &key {
@@ -297,9 +301,7 @@ pub fn collect<'a>(review: &'a Node, due: Date, world: &World<'a>) -> Collected<
     let win = window(review, pages, index, &key, due);
     let evidence = pages_of(pages, index, &key)
         .first()
-        .map(|(_, p)| {
-            section(p.body()).into_iter().filter_map(|(_, l)| parse(l)).filter(|l| win.holds(Some(l.date))).collect()
-        })
+        .map(|(_, p)| saved(p).into_iter().filter(|l| win.holds(Some(l.date))).collect())
         .unwrap_or_default();
     let mut found_pages = Vec::new();
     let mut log = Vec::new();
@@ -335,7 +337,7 @@ pub fn collect<'a>(review: &'a Node, due: Date, world: &World<'a>) -> Collected<
     }
 }
 
-fn work_of<'a>(review: &Node, win: &Window, world: &World<'a>) -> (Vec<WorkPage<'a>>, Vec<LogEntry>) {
+fn work_of<'a>(review: &Node, win: &Window, world: &World<'a, '_>) -> (Vec<WorkPage<'a>>, Vec<LogEntry>) {
     let (pages, index) = (world.pages, world.index);
     let Some(parent) = index.parent_of(&review.1) else { return (Vec::new(), Vec::new()) };
     let date = |page: &Page, key: &str| page.text(key).and_then(|d| d.parse::<Date>().ok());
@@ -388,7 +390,7 @@ fn work_of<'a>(review: &Node, win: &Window, world: &World<'a>) -> (Vec<WorkPage<
     (found, log)
 }
 
-fn promises(person: Option<&Node>, win: &Window, world: &World<'_>) -> Promises {
+fn promises(person: Option<&Node>, win: &Window, world: &World<'_, '_>) -> Promises {
     let mut out = Promises {
         state: ReadState::Ok,
         detail: None,
@@ -410,19 +412,20 @@ fn promises(person: Option<&Node>, win: &Window, world: &World<'_>) -> Promises 
     open.sort_by(|a, b| (a.created, &a.uuid).cmp(&(b.created, &b.uuid)));
     for task in open {
         if tags.owed(task) {
-            out.owed.push(TaskLine::of(task));
+            out.owed.push(TaskLine::of(task, &people));
             let alerts = people.owed_alert(&people.of_task(task), task.age(world.today)).is_some();
             if person.is_none() && alerts {
-                out.late.push(TaskLine::of(task));
+                out.late.push(TaskLine::of(task, &people));
             }
         }
         if tags.waiting(task) {
-            out.waiting.push(TaskLine::of(task));
+            out.waiting.push(TaskLine::of(task, &people));
         }
     }
     let mut resolved: Vec<&Task> = world.resolved.tasks().iter().filter(|t| mine(t)).collect();
     resolved.sort_by(|a, b| (a.resolved, &a.uuid).cmp(&(b.resolved, &b.uuid)));
-    out.kept = resolved.into_iter().filter(|t| tags.owed(t) && win.holds(t.resolved)).map(TaskLine::of).collect();
+    let kept = resolved.into_iter().filter(|t| tags.owed(t) && win.holds(t.resolved));
+    out.kept = kept.map(|task| TaskLine::of(task, &people)).collect();
     if person.is_none() {
         out.owed.clear();
         out.waiting.clear();
@@ -436,9 +439,9 @@ impl Collected<'_> {
         let from = if win.exclusive { format!("after {}", win.from) } else { format!("from {}", win.from) };
         let mut out =
             vec![format!("<!-- BEGIN generated: pinax perf — {from} to {}, collected {} -->", win.to, self.today)];
-        out.push("Evidence:".to_owned());
+        out.push(format!("{EVIDENCE}:"));
         if self.evidence.is_empty() {
-            out.push("- none in the window".to_owned());
+            out.push(NONE.to_owned());
         }
         out.extend(self.evidence.iter().map(|e| {
             let page = e.page.as_ref().map(|p| format!(" — [[{p}]]")).unwrap_or_default();
@@ -446,11 +449,11 @@ impl Collected<'_> {
             format!("- {} — {}{page}{from}", e.date, e.text)
         }));
         if !self.meetings.is_empty() {
-            out.push("Meetings held:".to_owned());
+            out.push(format!("{MEETINGS}:"));
             out.extend(self.meetings.iter().map(|m| format!("- {} — [[{}]]", m.date, m.path.trim_end_matches(".md"))));
         }
         if !self.pages.is_empty() {
-            out.push("Pages that started or finished:".to_owned());
+            out.push(format!("{PAGES}:"));
             for p in &self.pages {
                 let bits = [
                     p.started.as_ref().map(|s| format!("started {s}")),
@@ -462,20 +465,20 @@ impl Collected<'_> {
             }
         }
         if !self.log.is_empty() {
-            out.push("Log entries:".to_owned());
+            out.push(format!("{LOG}:"));
             out.extend(self.log.iter().map(|e| format!("- {} — [[{}]]", e.date, e.path.trim_end_matches(".md"))));
         }
         let tasks = &self.tasks;
         if tasks.state != ReadState::Ok {
             out.push(format!(
-                "dstask {} ({}) on {}: promises not collected",
+                "dstask {} ({}) on {}: {NOT_COLLECTED}",
                 tasks.state.name(),
                 tasks.detail.as_deref().unwrap_or_default(),
                 self.today
             ));
         } else {
             for (label, lines) in
-                [("Kept", &tasks.kept), ("Late", &tasks.late), ("They owe", &tasks.waiting), ("I owe", &tasks.owed)]
+                [(KEPT, &tasks.kept), (LATE, &tasks.late), (THEY_OWE, &tasks.waiting), (I_OWE, &tasks.owed)]
             {
                 if lines.is_empty() {
                     continue;
@@ -499,10 +502,6 @@ impl Collected<'_> {
     }
 }
 
-static REGION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)<!-- BEGIN generated: pinax perf[^\n]*?-->.*?<!-- END generated -->").expect("a valid pattern")
-});
-
 pub fn with_region(body: &str, region: &str) -> String {
     if REGION.is_match(body) {
         return REGION.replace(body, NoExpand(region)).into_owned();
@@ -511,7 +510,7 @@ pub fn with_region(body: &str, region: &str) -> String {
     let cleaned = clean(body);
     let clean: Vec<&str> = cleaned.split('\n').collect();
     let region: Vec<String> = region.split('\n').map(str::to_owned).collect();
-    if let Some((heading, end)) = heading_range(&clean, "Evidence") {
+    if let Some((heading, end)) = heading_range(&clean, new::EVIDENCE) {
         let at = after_leading_comment(&lines, heading + 1, end);
         let added: Vec<String> = if at == heading + 1 {
             std::iter::once(String::new()).chain(region).collect()
@@ -521,12 +520,12 @@ pub fn with_region(body: &str, region: &str) -> String {
         lines.splice(at..at, added);
         return lines.join("\n");
     }
-    let block: Vec<String> = ["## Evidence".to_owned(), String::new()]
+    let block: Vec<String> = [format!("## {}", new::EVIDENCE), String::new()]
         .into_iter()
         .chain(region)
         .chain(std::iter::once(String::new()))
         .collect();
-    if let Some((outcome, _)) = heading_range(&clean, "Outcome") {
+    if let Some((outcome, _)) = heading_range(&clean, new::OUTCOME) {
         lines.splice(outcome..outcome, block);
     } else {
         while lines.last().is_some_and(|l| strip(l).is_empty()) {

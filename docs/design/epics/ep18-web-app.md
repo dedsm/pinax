@@ -462,7 +462,7 @@ counts, and its words show only when asked for. This changes what ST139 left out
 - **Design**: reviews-light-wide.png, review-light-wide.png, review-begun-light-wide.png, review-yours-light-wide.png, review-finished-light-wide.png, review-dark-wide.png, review-light-narrow.png, review-session-light-wide.png, evidence-light-wide.png, person-light-wide.png, person-evidence-light-wide.png, person-review-missing-light-wide.png, approved 2026-12-24
 - **Size**: M: one subject, reviews, in the three places it shows, bound by the one rule of what is never shown unasked, which is proved over all of them at once.
 - **Risk**: high: it shows the most sensitive text a store holds, on a screen the person it is about may see.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST135, ST139
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_reviews.rs tests/tests/web_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`

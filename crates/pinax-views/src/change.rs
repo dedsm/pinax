@@ -1,5 +1,6 @@
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
+use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::title;
 use pinax_pages::change::Change;
 use pinax_pages::page::Page;
@@ -114,7 +115,9 @@ fn due_of(page: &Page) -> Option<Date> {
 }
 
 pub fn can_change(page: &Page, index: &RefIndex<'_>) -> bool {
-    matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project)) && !is_plain(page, index)
+    matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
+        && !is_review_or_evidence(page)
+        && !is_plain(page, index)
 }
 
 pub fn no_work(path: &str) -> String {
@@ -283,6 +286,8 @@ mod tests {
             ("kind: project\nstatus: archived", None),
             ("kind: project\nstatus: strange", None),
             ("kind: area\nstatus: active", None),
+            ("kind: project\nstatus: active\ntags: [perf-review]", None),
+            ("kind: goal\nstatus: active\ntags: [evidence]", None),
             ("kind: resource\nstatus: active\ntags: [person]", None),
         ] {
             assert_eq!(told(fields), held, "{fields}");

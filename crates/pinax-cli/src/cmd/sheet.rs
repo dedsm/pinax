@@ -10,21 +10,26 @@ use pinax_links::blanking::texts;
 use pinax_links::graph::ancestors;
 use pinax_links::lint::backlinks;
 use pinax_links::resolved::{Files, Link, To};
+use pinax_meetings::cycles::{cycles, due_of};
+use pinax_meetings::evidence::is_review_or_evidence;
+use pinax_meetings::perf::finished;
+use pinax_meetings::state::Node;
 use pinax_pages::milestones::scan;
 use pinax_pages::new::skeletons;
 use pinax_pages::page::Page;
-use pinax_pages::resolve::RefIndex;
+use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::Tags;
 use pinax_views::change::Changeable;
 use pinax_views::page::{
-    Dated, Dates, Held, Mention, Met, Reached, beside, between, fields, is_owed, mentions, named, next_step, summary,
-    titles, unsaid,
+    Dated, Dates, Held, Mention, Met, Performance, Reached, Review, Saved, asked_for, beside, between, fields, is_owed,
+    mentions, named, next_step, person_of, summary, titles, unsaid,
 };
 use pinax_views::work::{PageKind, Work};
 use pinax_web::page::{Templates, Titled};
-use pinax_web::sheet::{Neighbour, Reading, Sheet, SheetOf};
+use pinax_web::sheet::{Lines, Neighbour, Reading, Sheet, SheetOf};
 
 use super::Context;
+use super::perf::collected;
 use super::state::{Ask, briefed};
 use super::web::titled;
 
@@ -39,6 +44,9 @@ pub struct Named<'a> {
 }
 
 pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<Sheet> {
+    if let Some(page) = of.page.filter(|page| of.is_page && is_review_or_evidence(page)) {
+        return Some(judged(cx, of, page, listed));
+    }
     let is_owed = of.page.is_some_and(is_owed);
     let store = briefed(cx, Ask { no_dstask: !is_owed, ..Ask::default() });
     if store.locked {
@@ -110,10 +118,57 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<She
         checked: dates.verified(page),
         work: Work::new(&store.listed, today, &quiet).under(path),
         details: dates.details(page, &extra, !above.is_empty()),
-        above: above.iter().rev().map(|(at, page)| Titled::new(at, named(at, page))).collect(),
+        above: crumbs(&above),
+        performance: is_owed
+            .then(|| Performance::of(path, pages, &index, &cycles(pages, &index, &store.resolved, today), dates))
+            .flatten(),
         ..sheet
     };
     Some(Sheet::new(sheet, read))
+}
+
+fn crumbs(above: &[&Node]) -> Vec<Titled> {
+    above.iter().rev().map(|(at, page)| Titled::new(at, named(at, page))).collect()
+}
+
+fn judged(cx: &Context<'_>, of: &Named<'_>, page: &Page, listed: &[RelPath]) -> Sheet {
+    let pages = store_pages(listed, cx.files);
+    let index = RefIndex::of(&pages);
+    let files = Files::of(listed).titled(titles(&pages));
+    let dates = Dates::new(cx.clock.today());
+    let read = Reading { files: &files, templates: &TEMPLATES, dates, unsaid: &BTreeSet::new() };
+    let node = (of.path.clone(), page.clone());
+    let above: Vec<&Node> = match person_of(page, &index) {
+        Some(person) => std::iter::once(person).chain(ancestors(person, &index)).collect(),
+        None => ancestors(&node, &index),
+    };
+    let sheet = SheetOf {
+        path: of.path.as_str(),
+        title: of.title,
+        kind: Some(PageKind::of(&node, &index)),
+        above: crumbs(&above),
+        ..SheetOf::default()
+    };
+    if let Some(saved) = Saved::of(page, &index, dates) {
+        let sheet = SheetOf { body: &saved.body, facts: saved.facts, saved: Some(saved.entries), ..sheet };
+        return Sheet::new(sheet, read);
+    }
+    let gathered = due_of(page).filter(|_| !finished(page));
+    let gathered = gathered.map(|due| collected(cx, listed, &node, due, (&pages, &index)));
+    let mut review = Review::of(&node, &pages, &index, dates, gathered.as_ref());
+    let (body, facts) = (std::mem::take(&mut review.body), std::mem::take(&mut review.facts));
+    Sheet::new(SheetOf { body: &body, facts, review: Some(review), ..sheet }, read)
+}
+
+pub fn evidence(cx: &Context<'_>, of: &str, listed: &[RelPath]) -> Option<Lines> {
+    let pages = store_pages(listed, cx.files);
+    let index = RefIndex::of(&pages);
+    let (person, _) = pages.iter().find(|(path, _)| path.as_str() == of)?;
+    let files = Files::of(listed).titled(titles(&pages));
+    let dates = Dates::new(cx.clock.today());
+    let (entries, all) = asked_for(person, &pages, &index, dates)?;
+    let read = Reading { files: &files, templates: &TEMPLATES, dates, unsaid: &BTreeSet::new() };
+    Some(Lines::new(entries, all.to_string(), read))
 }
 
 fn linked(path: &RelPath, body: &str, held: &[Held], read: Reading<'_>) -> BTreeSet<RelPath> {

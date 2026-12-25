@@ -909,6 +909,28 @@ fn again(client: &mut Client, heard: &Heard, body: &str) -> u64 {
 }
 
 #[test]
+fn ac143a_a_review_or_evidence_that_is_a_project_too_is_changed_neither_on_its_page_nor_by_asking() {
+    let judged = ["perf-review", "evidence"].map(|tag| {
+        let fields = [("due", "2026-01-15"), ("tags", &*format!("[{tag}]"))];
+        (format!("projects/{tag}.md"), work("Judged", &fields))
+    });
+    let mut pages = vec![(ROUTE, route("2026-01-15"))];
+    pages.extend(judged.iter().map(|(path, text)| (path.as_str(), text.clone())));
+    let s = store_of(&pages);
+    let (web, mut client) = on_page(&s, ROUTE);
+    moved_two_weeks(&mut client);
+    answers(&mut client, "Moved to 29 January");
+    let heard = posted(&mut client);
+    let before = state(&s);
+    for (path, _) in &judged {
+        assert_eq!(again(&mut client, &heard, &heard.posted.replace(ROUTE, path)), 404, "{path}");
+        assert_eq!(state(&s), before, "{path}");
+        at(&mut client, &web, path);
+        assert_eq!(buttons(&mut client), json!([]), "{path}");
+    }
+}
+
+#[test]
 fn ac143f_undo_takes_back_a_change_once_and_only_one_this_run_made() {
     let s = store();
     let (web, mut client) = on_page(&s, ROUTE);

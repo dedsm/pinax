@@ -1,5 +1,7 @@
 use pinax_kernel::date::Date;
 
+const HALF_A_YEAR: i64 = 183;
+
 pub(crate) fn counted(days: i64) -> String {
     format!("{days} day{}", if days == 1 { "" } else { "s" })
 }
@@ -21,6 +23,21 @@ pub(crate) fn days_to(days: i64) -> String {
         0 => "today".to_owned(),
         d if d > 0 => format!("{} left", counted(d)),
         d => format!("{} late", counted(-d)),
+    }
+}
+
+pub(crate) fn away(days: i64) -> String {
+    if days > 0 { format!("in {}", counted(days)) } else { days_to(days) }
+}
+
+pub(crate) fn near(date: Date, today: Date) -> String {
+    dated(date, (date.days_since(today).abs() <= HALF_A_YEAR).then(|| date.year()))
+}
+
+pub(crate) fn listed_in_words(names: &[String]) -> String {
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.concat(),
     }
 }
 

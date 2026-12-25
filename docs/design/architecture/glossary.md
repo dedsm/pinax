@@ -1091,7 +1091,7 @@ another's `Review of <name>`); `Blocked`, `Stalled`, `No live work
 serves it` when they hold; one line: a task's `To <people>` (owed) or `From <people>` (owed to the person), then `, for
 <page>` when the task names one, else `, from <page>` (the dated page that mentioned it last; a 1:1's, `your 1:1 on
 <date>`), either alone with a capital; a meeting's `<n> topic(s)[, <m> carried over from last time]` or `Nothing to talk
-about yet`; a milestone's `A milestone of <page>`; a review's `Covers <date> to <date>`; else a page's `Next: <next>`;
+about yet`; a milestone's `A milestone of <page>`; a review's `Covers <date> to <date>`, the first day being the one after the review before it was due, when there is one; else a page's `Next: <next>`;
 and one time at the right: `<n> day(s) late`, `Owed for <n> day(s)`, `For <n> day(s)` (owed to the person), `Today`,
 `Due tomorrow`, `Due in <n> days` up to seven, `Due <date>` past that, `Quiet for <n> day(s)`; none when the item has
 none, or 0 days owed or quiet. What is late is red and what is soon amber, each beside its words.
@@ -1120,7 +1120,7 @@ and a log line, a wikilink opens its file, never at a heading; one that names no
 `(more than one page)`, and opens nothing. A markdown link opens an `http`, `https` or `mailto` address; any other is its
 text, then `(<target>)`. An image is a link of its text, never loaded.
 
-*A page of a meeting of a series, a review or evidence* shows its heading, then the fields the registry
+*A page of a meeting of a series* shows its heading, then the fields the registry
 gives its kind and shapes, but the title, that hold a value, in the registry's order, then those `schema.extra_fields`
 adds, a list's values joined by `, `; then its body, a wikilink by its label, else what it names. Beside it, each list
 left out when empty: `Above`, the pages up the `parent` chain, the nearest first; `Linked from`, the pages `pinax links
@@ -1131,7 +1131,7 @@ what is sent for it, holds a review or evidence page, or a line that links to on
 *Any other markdown file* is a sheet (D-052). A file that is no page (`log.md`, one in raw/) has its heading and its body
 alone. In all of it a wikilink reads by its label, else as the title of the page it opens; one that opens a review or an
 evidence page reads by what it names, such a page above by its stem, and the title of neither is
-sent with the sheet.
+sent with another page's sheet.
 
 - Above the heading, the pages up the `parent` chain, the furthest first. Beside it an icon named for its kind:
   `Project`, `Initiative`, `Goal`, `Area`, `Reference`, `Map`, `Organisation`, `Event` or `File`.
@@ -1189,12 +1189,52 @@ sent with the sheet.
 - Of a series, `Held` with a count: every meeting held in the same rows, twelve, then `Show <n> more`.
 - `People` is on a series' page alone, without those above its heading. `Mentioned in` leaves out a page that stands on this
   one already, a series or a meeting, when only its fields link here.
-- Nothing of a review or evidence is on them, nor sent: no field, no line of `History`, no page under `Mentioned in`, and no
+- Beside a person's sheet, before `Mentioned in`, `Performance` (D-056), of dates and counts alone. `Next review`: the open
+  review due first, or the person's review cycle when no review covers it and it comes before that one; its date, which opens
+  the review, then `in <n> days`, `Today` or `<n> days late`, and `, no page yet` for a cycle, however far off. `Earlier reviews`: the
+  dates of the finished ones, the latest first, each opening it. `Evidence`: `<n> since <date>` or `None since <date>`, the lines dated
+  after the last finished review's due date, or `<n> saved`, every line, when there is none; `last on <date>`, the latest of
+  all; and `Show evidence`, then `Hide evidence`. Each is left out when there is none, and the block when there is nothing.
+- `Show evidence` asks for the lines counted, and no more, and shows them in place, the newest first: the date, the words, the page named,
+  `From <person>`; then `All that was ever saved`, which opens the evidence page; or `The evidence cannot be read now.` They
+  follow the store while open. They are closed again by `Hide evidence`, and whenever the page is left, reloaded, come back to
+  or locked, and the browser keeps no word of them.
+- Nothing else of a review or evidence is on them, nor sent: no field, no line of `History`, no page under `Mentioned in`, and no
   sentence, summary of a person, task, topic or decision that links to one, which no count tells either; `Changed …` does
   not take its date from such a line. The page's own text is whole, such a link in it read by what it names. A meeting's page
   has no such page under `Linked from`, nor such a line there or in its log. The line at the foot of the window about a
   changed page is no part of them: it names a review or evidence as it does any page, by its neutral path.
 - Both show the same with `contexts.meetings = off`: the switch is for what the day and the briefing say unasked.
+
+*A page of a review or of evidence* is a sheet too (D-056), its icon `Review`, with these differences. Above its heading are the
+pages above the person it is about, then the person; above one about you, its own `parent` chain. It has no `Details`, no
+`History`, no `Mentioned in`, and shows the same with `contexts.meetings = off`.
+
+- A review's heading is `Review of <person>`, by title, or `Your review`; by the name its `subject` has when that is no page of the store, never by its page's own title. Under it `Open` or
+  `Finished` (`done`, `archived`), a finished one's due date with `It no longer changes`, and `Covers <date> to <date>`.
+- The band of an open one says `Due <date>, in <n> days`, `, today` or `, <n> days late`, then `Your assessment is still to be
+  written.`; or, once it has text, `Your assessment has begun. The outcome comes after the talk.`, `Only the outcome is missing.`
+  from the due date on, and `The assessment and the outcome are written.` With no due date it says that sentence alone. A finished one has no band.
+- Its parts are, open, `What is judged`, `Evidence`, `Your assessment` (the section `Assessment`) and `Outcome`, `Your
+  assessment` standing before `Evidence` once it has text; finished, `Outcome`, `Your assessment`, `What is judged`, `Evidence`. The
+  sections any other heading makes follow, in the page's order; text before the first section stays first. A part with
+  nothing says, of an open one, `Not written yet.`, `Nothing gathered yet.` (`Nothing is gathered without a due date.`) or
+  `It comes after the talk.`, and is not there on a finished one. A part that moved is not marked as changed.
+- `Evidence` of an open one is what `pinax perf <review> --json` gathers then, in groups, each with its count and left out when
+  empty, the newest first: `What you saved`; of a person, `1:1s held` (`meetings`, by date, each opening its page), `Promises you kept`,
+  `<first name> owes you`, `You owe <first name>`; of yours, `Work started or finished` (`Finished <date>`, else `Started <date>`, in the time it covers), `From the
+  history of that work`, `Promises you kept`, `Promises that are late`. Five rows, eight of `What you saved` and fifteen dates, then `Show
+  <n> more`. A row has its words, the page it names, `From <person>`, or `To <people>` on a promise of your own review, and its
+  date, or how long a promise is owed. When the tasks cannot be read, `Promises could not be read: <why>`, why being perf's `detail`, or `tasks are turned off in local.toml`. What the page holds
+  under `Evidence` outside the region `pinax perf --write` keeps follows.
+- `Evidence` of a finished one is that region, read back into the same groups and gathered never again: a promise still
+  owed says `Since <date>`, and a line that cannot be read stays as written, after the groups.
+- Beside a review, `Other reviews`: those of the same subject, the latest first, by due date, each `Finished` or `To come`; one with no due date says `No date yet` for it, here and
+  under `Performance`, and is last.
+- An evidence page has its own title, `About <person>. The newest first`, or `About you. The newest first`, then every line of its
+  section `Evidence`, the newest first, in the same rows, then what else it holds, as written.
+- A review's date (its due date, and what it covers) has its year when it is more than 183 days from the day, before or after, here, on a
+  person's page and in the list of reviews. The dates of evidence, and of what is gathered, have it when it is not the day's, as any other date.
 
 `Pinax` goes back to the day, as `Today` of the side bar does. An address that names no markdown file of the store is
 `There is no page here`, the page's request for it answered 404. One that neither ends in `.md` nor starts `/lists/` is
@@ -1205,10 +1245,10 @@ marks gone, read again only when the store changed meanwhile.
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
 `Pinax`, which goes to the day, and `Find a page`. Its entries are `Today` (the day, `/`), then `Goals`, `Projects`, `Areas`, `People`,
-`Meetings` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
-`/lists/other`, the lists), each with how many rows its list holds, `Meetings` with those coming alone, then `Your work`. A markdown file of the store
+`Meetings`, `Reviews` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
+`/lists/reviews`, `/lists/other`, the lists), each with how many rows its list holds, `Meetings` and `Reviews` with those coming alone, then `Your work`. A markdown file of the store
 under a folder `lists/` keeps its path; any other address that starts `/lists/` is `There is no page here`.
-The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list, a meeting's page `Meetings`, held or not, and a review's or an evidence page none. `Your work`
+The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list, a meeting's page `Meetings`, held or not, and a review's or an evidence page `Reviews`. `Your work`
 holds the open (not `done` or `archived`) goals, initiatives and projects, but a review's, each under the nearest open one of them its
 `parent` chain names, a chain that loops cut at its first path; goals with none stand at the top, by horizon, and the
 rest with none under `Under no goal`; under one parent, late first, then by due date, then by title. A branch that holds
@@ -1230,10 +1270,13 @@ name: the summary, and at the right `Next <date>`, or `Next today`, of the first
 today or later. `Meetings` holds under `Coming` every meeting page still `planned`, its series ended or not, by date: its
 series' title, then `<n> topics`, with `, <n> carried over from last time`, of the open ones, or `Nothing to talk about yet`,
 and at the right `<n> days late`, `Today` or its date; then under `Regular meetings` every open series by title, with
-its cadence in words (`Every week`, `Every two weeks`, `Every 14 days`: a number up to ten is a word). `Other pages`
+its cadence in words (`Every week`, `Every two weeks`, `Every 14 days`: a number up to ten is a word). `Reviews` holds under `Coming`, by date, every
+review neither `done` nor `archived` and every cycle `pinax perf --list` calls missing: `Your review`, else `Review of <person>`, then the time it
+covers, or `No page yet`, and at the right `<n> days late`, `Today`, `Due tomorrow`, `Due in <n> days` up to seven, `Due <date>`; one with no due date comes last, with
+neither; one with no page opens the person's page, and yours nothing; then under `Past` the finished ones, the latest first, each with its date. `Other pages`
 holds the open pages no other list does, by title, under `Organisations` (tagged `org`), then `Reference`, each with its
-summary. A review's and an evidence page is in no list and no count, whatever `contexts.meetings` says, and is not
-named as the page above another; a file with no frontmatter is in none either. A
+summary. An evidence page is in no list and no count, a review in that of `Reviews` alone, by whose it is and never by its title,
+whatever `contexts.meetings` says, and neither is named as the page above another; a file with no frontmatter is in none either. A
 box, `Narrow down`, keeps the rows whose title holds every word typed, letter case and accents aside, in their order, and
 says `No title here holds those words.` when none does. A change of the store shows in the side bar and the open list
 within a moment; on a list nothing is marked and no line is said.
@@ -1250,7 +1293,7 @@ Pinax's server alone, in a request's body, and is kept by neither side (D-049). 
 `Nothing is found: the store cannot be read now.`, and once the run ended the title of the screen that says so
 (`Pinax has stopped.`, `This page is from an earlier run.`).
 
-**Changing the plan.** An open project, initiative or goal that reads as a sheet (above) is changed there and on its rows (D-055). Under its title the
+**Changing the plan.** An open project, initiative or goal that reads as a sheet (above), but a review or evidence, is changed there and on its rows (D-055). Under its title the
 status is a menu of `Active`, `Blocked` and `Not started`, the date a button (`Give it a date` with none), and, but on a
 goal, `Put in focus` or `In focus` another. Its row on the day and in the lists has a menu, `Change <title>` to a screen reader, shown
 when the pointer or the focus is on the row: `Move the date…` or `Give it a date…`, `Put in focus` or `Take out of
@@ -1300,7 +1343,7 @@ what the last lines of it name:
 
 The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it.
 
-**Sessions.** A page has `Start a session here`, in a bar above it. It runs `web.agent` (local.toml only; one program's
+**Sessions.** A page has `Start a session here`, in a bar above it, but a finished review. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,
 protocol generation 1), in the store's folder, with no argument and two variables: `PINAX_PAGE`, the page's store path,
 and `PINAX_DIR`, the store. What else is in its environment is hc's. A name that is one of hc's templates starts the
@@ -1338,10 +1381,11 @@ An open screen follows the store: a change to a file's bytes, whoever makes it a
 moment, with no reload; what changes no byte of the store (a commit alone, a task, the hour) shows with the next one or
 on a load. What is sent first names the pages that changed or went and holds no text. On a page a block (a paragraph, a
 heading, a list item, a table row, a field, the title, a milestone, a decision, the next step, what stands under or
-above the title, the band, a promise, a meeting held, a row of the work under the page, an entry beside the body) that is new or differs says `Changed
+above the title, the band, a promise, a meeting held, a row of evidence, a row of the work under the page, an entry beside the body) that is new or differs says `Changed
 just now` and opens to the whole block as it was; a new one has nothing to open. When a page was last worked on, how many
-milestones are reached and which is next, how long something is owed, how many meetings were held and in how many days the next one is are never marked, nor
-is a meeting held that leaves the last three, or comes back into them, as another does. In the body, the fields and what stands around the title the
+milestones are reached and which is next, how long something is owed, how many meetings were held, in how many days the next one or a review is, and all of `Performance` are never marked, nor
+is a meeting held that leaves the last three, or comes back into them, as another does, nor a promise under `Evidence` that
+could not be read before, or cannot now. In the body, the fields and what stands around the title the
 sentences that differ are highlighted (in a code block, the lines). A list cut short shows whole when what is marked in
 it would be out of sight. One removed leaves `Removed just now`, which opens
 to it. On the day a row of the sheet or of a list that was not on the screen says `New`, one that reads differently `Changed

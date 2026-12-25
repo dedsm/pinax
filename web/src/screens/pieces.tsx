@@ -183,6 +183,12 @@ function Shown(piece: Piece) {
           {piece.text}
         </To>
       )
+    case 'yet':
+      return (
+        <Text as="p" size="medium" className={`${styles.Paragraph} ${styles.Muted}`}>
+          {piece.text}
+        </Text>
+      )
     case 'nowhere':
       return (
         <>

@@ -145,7 +145,7 @@ impl Piece {
 
     fn atom(&self) -> &str {
         match self {
-            Piece::Text { text } => text,
+            Piece::Text { text } | Piece::Yet { text } => text,
             Piece::Code { text } | Piece::Page { text, .. } | Piece::Nowhere { text, .. } if !text.is_empty() => text,
             Piece::Break => "\n",
             Piece::Tick { done: false } => "☐",

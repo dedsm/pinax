@@ -648,6 +648,7 @@
             "crates/pinax-meetings/src/topics.rs",
             "crates/pinax-meetings/src/evidence.rs",
             "crates/pinax-meetings/src/perf.rs",
+            "crates/pinax-meetings/src/kept.rs",
             "crates/pinax-meetings/src/neutral.rs",
             "crates/pinax-meetings/src/sensitive.rs"
           ]
@@ -664,6 +665,7 @@
             "crates/pinax-meetings/src/items.rs",
             "crates/pinax-meetings/src/prepare.rs",
             "crates/pinax-meetings/src/perf.rs",
+            "crates/pinax-meetings/src/kept.rs",
             "crates/pinax-meetings/src/evidence.rs",
             "crates/pinax-meetings/src/successors.rs",
             "crates/pinax-meetings/src/state.rs",
@@ -698,6 +700,8 @@
             "crates/pinax-views/src/meet.rs",
             "crates/pinax-views/src/page.rs",
             "crates/pinax-views/src/page/talks.rs",
+            "crates/pinax-views/src/page/reviews.rs",
+            "crates/pinax-views/src/work/reviews.rs",
             "crates/pinax-views/src/tasks.rs",
             "crates/pinax-views/src/work.rs",
             "crates/pinax-views/src/work/others.rs",
@@ -744,7 +748,8 @@
             "crates/pinax-web/src/sheet.rs",
             "crates/pinax-web/src/known.rs",
             "crates/pinax-web/src/talks.rs",
-            "crates/pinax-web/src/change.rs"
+            "crates/pinax-web/src/change.rs",
+            "crates/pinax-web/src/reviews.rs"
           ]
         }
       ]
@@ -782,6 +787,7 @@
             "web/src/screens/known.tsx",
             "web/src/screens/cut.tsx",
             "web/src/screens/talks.tsx",
+            "web/src/screens/reviews.tsx",
             "web/src/address.ts",
             "web/src/clock.ts",
             "web/src/app.tsx",

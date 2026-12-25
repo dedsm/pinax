@@ -1,6 +1,6 @@
 use pinax_spec::reading::{above, at, bar, blocks, headings, in_order, opened, under};
 use pinax_spec::workload::{clean_store, project};
-use pinax_spec::{Client, Sandbox, evidence_page, fm, meeting_with, series_page, task};
+use pinax_spec::{Client, Sandbox, evidence_page, fm, meeting_with, review_page, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -20,6 +20,12 @@ const TALKS: &str = "1:1s";
 const ALSO: &str = "Also in";
 
 const HELD: &str = "Held";
+
+const PERFORMANCE: &str = "Performance";
+
+const SHOW: &str = "Show evidence";
+
+const EVER: &str = "All that was ever saved";
 
 const CHANGED: &str = "Changed just now";
 
@@ -538,22 +544,35 @@ fn read_of(s: &Sandbox) -> Vec<(Vec<String>, String)> {
         let mut heard = client.traffic();
         heard.retain(|answer| answer.url.contains("/api/page"));
         assert!(!heard.is_empty(), "the page was asked for");
-        let lines = client.eval("document.querySelector('main').innerText");
-        let lines = lines.as_str().expect("a text").lines().map(str::to_owned).collect();
-        (lines, heard.iter().map(|answer| answer.body.as_str()).collect())
+        let mut leaves = client.leaves();
+        leaves.retain(|leaf| !leaf.starts_with("hc not found"));
+        (leaves, heard.iter().map(|answer| answer.body.as_str()).collect())
     });
     read.into()
 }
 
 #[test]
-fn ac139f_a_person_with_a_review_and_evidence_reads_as_one_without_and_so_do_their_meetings() {
+fn ac139f_a_person_with_a_review_and_evidence_reads_as_one_without_but_for_its_dates_and_so_do_their_meetings() {
     let without = read_of(&known(false));
     assert!(without[..3].iter().all(|(_, sent)| sent.contains("met ")), "the log is sent: {without:?}");
     assert!(without[0].0.iter().any(|line| line == "Changed 4 days ago"), "{without:?}");
     let s = known(true);
-    assert_eq!(read_of(&s), without, "what is shown, and what is sent");
+    let check = |how: &str| {
+        let mut with = read_of(&s);
+        let shown = &mut with[0].0;
+        let from = shown.iter().position(|line| line == PERFORMANCE).unwrap_or_else(|| panic!("{how}: {shown:?}"));
+        let told: Vec<String> = shown.drain(from..from + 4).collect();
+        assert_eq!(told, [PERFORMANCE, "Next review", "20 December", "in 11 days"], "{how}");
+        assert_eq!(with[0].0, without[0].0, "what else is shown, {how}");
+        let sent = with[0].1.replace("Send the notes", "a promise");
+        for word in ["in private", "ecret words", "the notes", "Finish"] {
+            assert!(!sent.contains(word), "{word:?} is sent, {how}: {sent}");
+        }
+        assert_eq!(with[1..], without[1..], "their meetings, shown and sent, {how}");
+    };
+    check("as it is");
     s.write("pinax.toml", &format!("{TAGS}[contexts]\nmeetings = \"off\"\n"));
-    assert_eq!(read_of(&s), without, "whatever the switch says");
+    check("whatever the switch says");
 }
 
 #[test]
@@ -610,7 +629,10 @@ fn ac139f_a_sentence_that_names_a_review_beside_the_person_is_not_told_on_their_
     let mut client = opened(&s, &web);
     at(&mut client, &web, PAT, "Mentioned in");
     assert_eq!(client.items("Mentioned in"), [vec!["Crew", "With Pat Doe."], vec!["Pay"]]);
-    assert!(!client.traffic().iter().any(|answer| answer.body.contains("n-abc127")));
+    let mut sent = client.traffic();
+    sent.retain(|answer| !answer.url.contains("/assets/"));
+    assert!(sent.iter().any(|answer| answer.body.contains("With ")), "the page's own answer is read");
+    assert!(!sent.iter().any(|answer| answer.body.contains("See ") || answer.body.contains(" see ")), "{sent:?}");
 }
 
 #[test]
@@ -808,4 +830,254 @@ fn ac139g_a_locked_store_replaces_both_pages_and_tells_nothing_of_them() {
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows("Go by sea");
     }
+}
+
+const REVIEW: &str = "resources/n-abc130.md";
+
+const SAVED: &str = "resources/n-abc131.md";
+
+fn review(due: &str, status: &str) -> String {
+    let body = "\n## Assessment\n\nLeads in secret.\n\n## Outcome\n\nA secret raise.\n";
+    review_page(due, status, Some("pat-doe"), "2026-01-02", body).replace("Review", "Pat in private")
+}
+
+fn evidence(lines: &[&str]) -> String {
+    evidence_page(Some("pat-doe"), lines).replace("created: 2026-12-01", "created: 2025-07-01")
+}
+
+fn judged(s: &Sandbox) {
+    s.write("resources/n-abc132.md", &review("2026-01-20", "done"));
+    s.write("resources/n-abc133.md", &review("2026-07-20", "archived"));
+    s.write(REVIEW, &review("2026-12-22", "planned"));
+    let lines = [
+        "- 2026-11-01 — a secret kept (from [[sam-roe]])",
+        "- 2026-12-02 — ran the **secret** drill — [[route]]",
+        "- 2026-07-20 — on the day itself",
+        "- 2026-03-01 — long before",
+    ];
+    s.write(SAVED, &evidence(&lines));
+    s.write("projects/route.md", &project("The route", &[]));
+}
+
+const WORDS: [&str; 7] =
+    ["secret", "on the day itself", "long before", "in private", "Leads in", "Performance review", "raise"];
+
+#[track_caller]
+fn no_word_is_told(client: &mut Client, when: &str) {
+    for heard in client.traffic().into_iter().filter(|heard| !heard.url.contains("/assets/")) {
+        for word in WORDS {
+            assert!(!heard.body.contains(word), "{word:?} is told by {}, {when}: {}", heard.url, heard.body);
+        }
+    }
+}
+
+#[test]
+fn ac140f_performance_has_the_dates_of_the_reviews_and_how_much_was_saved_and_no_word_of_them() {
+    let s = store();
+    judged(&s);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    at(&mut client, &web, PAT, PERFORMANCE);
+    let told = [
+        "Next review",
+        "22 December",
+        "in 13 days",
+        "Earlier reviews",
+        "20 July",
+        "20 January 2026",
+        "Evidence",
+        "2 since 20 July",
+        "last on 2 December",
+        SHOW,
+    ];
+    assert_eq!(under(&mut client, PERFORMANCE), told);
+    no_word_is_told(&mut client, "with the page");
+    client.follow("20 July");
+    client.shows("A secret raise.");
+    assert_eq!(path_of(&mut client), "/resources/n-abc133.md");
+    client.back();
+    client.shows(PERFORMANCE);
+    client.follow("22 December");
+    client.shows("Leads in secret.");
+    assert_eq!(path_of(&mut client), format!("/{REVIEW}"));
+    at(&mut client, &web, "resources/sam-roe.md", SUMMARY);
+    assert!(!client.text().contains(PERFORMANCE), "nothing is known of Sam: {}", client.text());
+}
+
+#[test]
+fn ac140f_the_next_review_says_how_far_off_it_is_and_whether_it_has_a_page() {
+    let s = store().at("2026-12-24T09:00:00Z");
+    let people = [
+        (None, Some("2026-12-24"), ["24 December", "Today"]),
+        (None, Some("2026-12-25"), ["25 December", "in 1 day"]),
+        (None, Some("2026-12-23"), ["23 December", "1 day late"]),
+        (None, Some("2026-12-20"), ["20 December", "4 days late"]),
+        (Some("2027-01-05"), None, ["5 January", "in 12 days, no page yet"]),
+        (Some("2027-04-03"), None, ["3 April", "in 100 days, no page yet"]),
+        (Some("2026-12-24"), None, ["24 December", "Today, no page yet"]),
+        (Some("2027-01-05"), Some("2027-01-08"), ["8 January", "in 15 days"]),
+        (Some("2027-01-05"), Some("2027-05-20"), ["5 January", "in 12 days, no page yet"]),
+    ];
+    for (nth, (anchor, due, _)) in people.iter().enumerate() {
+        let cycle = anchor.map(|anchor| format!("review_cycle: 6m\nreview_anchor: {anchor}\n")).unwrap_or_default();
+        s.write(&format!("resources/mate-{nth}.md"), &person(&format!("Mate {nth}"), &cycle));
+        if let Some(due) = due {
+            let page = review(due, "planned").replace("pat-doe", &format!("mate-{nth}"));
+            s.write(&format!("resources/of-{nth}.md"), &page);
+        }
+    }
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Thursday 24 December");
+    for (nth, (anchor, due, told)) in people.iter().enumerate() {
+        at(&mut client, &web, &format!("resources/mate-{nth}.md"), PERFORMANCE);
+        assert_eq!(under(&mut client, PERFORMANCE), [&["Next review"][..], told].concat(), "{anchor:?}, due {due:?}");
+        let link = format!("[...document.querySelectorAll('main a')].some((at) => at.textContent === {:?})", told[0]);
+        assert_eq!(client.eval(&link), !told[1].contains("no page"), "{anchor:?}, due {due:?}");
+    }
+    at(&mut client, &web, "lists/reviews", "Review of Mate 4");
+    assert!(!client.text().contains("Review of Mate 5"), "too far off for the list: {}", client.text());
+}
+
+#[test]
+fn ac140f_a_cycle_a_finished_review_covers_is_no_review_to_come() {
+    let s = store();
+    s.write(PAT, &person("Pat Doe", "review_cycle: 6m\nreview_anchor: 2027-01-05\n"));
+    s.write(REVIEW, &review("2026-12-01", "done"));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    at(&mut client, &web, PAT, PERFORMANCE);
+    assert_eq!(under(&mut client, PERFORMANCE), ["Earlier reviews", "1 December"]);
+}
+
+#[test]
+fn ac140f_evidence_is_counted_from_the_last_finished_review_and_is_not_there_when_there_is_none() {
+    let s = store();
+    s.write(SAVED, &evidence(&["- 2026-12-02 — a secret", "- 2026-11-01 — another secret"]));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    at(&mut client, &web, PAT, PERFORMANCE);
+    assert_eq!(under(&mut client, PERFORMANCE), ["Evidence", "2 saved", "last on 2 December", SHOW], "every line");
+    s.write(REVIEW, &review("2026-12-05", "done"));
+    client.shows("None since 5 December");
+    let told = ["Earlier reviews", "5 December", "Evidence", "None since 5 December", "last on 2 December", SHOW];
+    assert_eq!(under(&mut client, PERFORMANCE), told);
+    client.click(SHOW);
+    client.shows(EVER);
+    assert!(!client.text().contains("secret"), "none of them was counted: {}", client.text());
+    s.write(SAVED, &evidence(&[]));
+    client.gone("None since");
+    assert_eq!(under(&mut client, PERFORMANCE), ["Earlier reviews", "5 December"]);
+    std::fs::remove_file(s.store().join(REVIEW)).expect("the review removed");
+    client.gone("Earlier reviews");
+    at(&mut client, &web, PAT, SUMMARY);
+    assert!(!client.text().contains(PERFORMANCE), "{}", client.text());
+}
+
+const KEPT_BY_THE_BROWSER: &str = "indexedDB.databases().then(async (databases) => JSON.stringify([
+    {...localStorage}, {...sessionStorage}, document.cookie, history.state, document.title, databases,
+    await caches.keys(),
+]))";
+
+#[track_caller]
+fn is_closed(client: &mut Client, when: &str) {
+    client.shows(SHOW);
+    let held = client.eval("document.documentElement.outerHTML").as_str().expect("a text").to_owned();
+    let kept = client.eval(KEPT_BY_THE_BROWSER).as_str().expect("a text").to_owned();
+    let past = json!(client.history()).to_string();
+    for word in WORDS {
+        assert!(!held.contains(word), "{word:?} is still held, {when}");
+        assert!(!kept.contains(word) && !past.contains(word), "{word:?} is kept, {when}: {kept} {past}");
+    }
+}
+
+#[test]
+fn ac140g_show_evidence_shows_the_lines_counted_in_place_and_they_are_closed_on_the_next_visit() {
+    let s = Sandbox::new().at(NOW).with_dstask();
+    let route = project("The route", &[]);
+    let lines = [
+        "- 2026-11-01 — a secret kept (from [[sam-roe]])",
+        "- 2026-12-02 — ran the **secret** drill — [[route]]",
+        "- 2026-07-20 — long before",
+    ];
+    let key = s.clone_unlocked(&[
+        (PAT, &(person("Pat Doe", "") + "\n## Context\n\nKnows [[route]].\n")),
+        ("resources/sam-roe.md", &person("Sam Roe", "")),
+        ("projects/route.md", &route),
+        (REVIEW, &review("2026-07-20", "done")),
+        (SAVED, &evidence(&lines)),
+    ]);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    at(&mut client, &web, PAT, SHOW);
+    let show = |client: &mut Client| {
+        client.click(SHOW);
+        client.lists(
+            "Lines of evidence",
+            &[&["2 December", "ran the", "secret", "drill", "The route"], &["1 November", "a secret kept", "From Sam Roe"]],
+        );
+    };
+    is_closed(&mut client, "at first");
+    show(&mut client);
+    in_order(&mut client, &["Hide evidence", "2 December", "1 November", EVER]);
+    let asked: Vec<_> = client.traffic().into_iter().filter(|heard| heard.body.contains("secret")).collect();
+    assert_eq!(asked.len(), 1, "one answer holds them: {asked:?}");
+    assert!(!asked[0].body.contains("long before"), "only the lines counted are sent: {}", asked[0].body);
+    assert_eq!(asked[0].headers["cache-control"], "no-store");
+    let host = [("host".to_owned(), format!("127.0.0.1:{}", web.port()))];
+    let said = client.request(&asked[0].method, &asked[0].url, &host).expect("an answer");
+    assert_eq!((said.status, said.body.contains("secret")), (403, false), "none without the token");
+    client.click("Hide evidence");
+    is_closed(&mut client, "hidden again");
+
+    show(&mut client);
+    client.follow("The route");
+    client.until("location.pathname === '/projects/route.md'");
+    client.until("!document.documentElement.outerHTML.includes('a secret kept')");
+    client.back();
+    is_closed(&mut client, "after Back");
+    show(&mut client);
+    client.reload();
+    is_closed(&mut client, "after a reload");
+    show(&mut client);
+    s.pinax(&["encrypt", "--lock"]).ok();
+    client.shows("Your store is locked");
+    assert!(!client.eval("document.documentElement.outerHTML").as_str().expect("a text").contains("a secret kept"));
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    is_closed(&mut client, "after a lock");
+    show(&mut client);
+    client.follow(EVER);
+    client.shows("long before");
+    assert_eq!(path_of(&mut client), format!("/{SAVED}"));
+}
+
+#[test]
+fn ac140g_evidence_shown_follows_a_change_and_reads_in_light_and_dark_wide_and_narrow() {
+    let s = store();
+    judged(&s);
+    let zeros = "0".repeat(400);
+    s.write(SAVED, &evidence(&["- 2026-12-02 — a secret", &format!("- 2026-12-01 — 1{zeros} — [[route]]")]));
+    let mut client = s.client();
+    let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+    for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
+        let web = s.serve(&[]);
+        client.open_as(web.address(), scheme, (width, 900));
+        client.shows("Wednesday 9 December");
+        at(&mut client, &web, PAT, SHOW);
+        client.click(SHOW);
+        client.shows("a secret");
+        assert_eq!(client.violations(), json!([]), "in {scheme} at {width}");
+        assert_eq!(client.eval(overflow), 0, "in {scheme} at {width}");
+        assert_eq!(client.complaints(), Vec::<String>::new());
+    }
+    let web = s.serve(&[]);
+    client.open(web.address());
+    client.shows("Wednesday 9 December");
+    at(&mut client, &web, PAT, SHOW);
+    client.click(SHOW);
+    client.shows("a secret");
+    s.write(SAVED, &evidence(&["- 2026-12-08 — one more", "- 2026-12-02 — a secret"]));
+    client.lists("Lines of evidence", &[&["8 December", "one more"], &["2 December", "a secret"]]);
+    client.shows("last on 8 December");
 }

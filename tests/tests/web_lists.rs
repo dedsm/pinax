@@ -146,13 +146,12 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
             ["Areas 1", areas],
             ["People 0", false],
             ["Meetings 0", false],
+            ["Reviews 0", false],
             ["Other pages 1", false]
         ])
     };
     entries_are(&mut client, side(true, false, false, false));
     client.shows("Your work");
-    let text = client.text();
-    assert!(!text.contains("Reviews") && !text.contains("Evidence"), "{text}");
     for (path, shows, marks) in [
         ("lists/goals", "This quarter", side(false, true, false, false)),
         ("lists/projects", "In focus", side(false, false, true, false)),
@@ -169,7 +168,7 @@ fn ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_
     let current: Value = client.eval(&format!("({TREE}).filter((row) => row[3]).map((row) => row[1])"));
     assert_eq!(current, json!(["Route planner"]));
     at(&mut client, &web, "projects/none.md", "here is no page here");
-    assert_eq!(entries(&mut client).as_array().map(Vec::len), Some(7));
+    assert_eq!(entries(&mut client).as_array().map(Vec::len), Some(8));
 }
 
 #[test]
@@ -409,6 +408,7 @@ fn ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_ope
             ["Areas 0", false],
             ["People 0", false],
             ["Meetings 0", false],
+            ["Reviews 0", false],
             ["Other pages 0", false]
         ])
     };
@@ -434,7 +434,7 @@ fn ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_ope
 }
 
 fn uncounted(marked: &str) -> Value {
-    let names = ["Today", "Goals", "Projects", "Areas", "People", "Meetings", "Other pages"];
+    let names = ["Today", "Goals", "Projects", "Areas", "People", "Meetings", "Reviews", "Other pages"];
     names.iter().map(|name| json!([name, *name == marked])).collect()
 }
 
@@ -778,13 +778,14 @@ fn met() -> Sandbox {
     s
 }
 
-const PEOPLE: [(&str, bool); 7] = [
+const PEOPLE: [(&str, bool); 8] = [
     ("Today", false),
     ("Goals 0", false),
     ("Projects 0", false),
     ("Areas 0", false),
     ("People 8", true),
     ("Meetings 6", false),
+    ("Reviews 0", false),
     ("Other pages 0", false),
 ];
 
@@ -926,7 +927,7 @@ fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_o
         &[&["books to lend"], &["How the tides work", "Twice a day"], &["Map of harbours"], &["The boat fair"]],
     );
     let counts = |marked: &str| {
-        let names = ["Today", "Goals 0", "Projects 0", "Areas 0", "People 1", "Meetings 0", "Other pages 6"];
+        let names = ["Today", "Goals 0", "Projects 0", "Areas 0", "People 1", "Meetings 0", "Reviews 2", "Other pages 6"];
         Value::from_iter(names.map(|name| json!([name, name == marked])))
     };
     entries_are(&mut client, counts("Other pages 6"));
@@ -942,10 +943,10 @@ fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_o
     for (path, shows, marked) in [
         ("resources/talk.md", "A talk heard", "Other pages 6"),
         ("resources/vik.md", "port of Vik", "Other pages 6"),
-        ("resources/mine.md", "My own praise", ""),
-        ("resources/n-abc123.md", "Praise kept", ""),
-        ("resources/n-abc124.md", "Judgement", ""),
-        ("projects/judged.md", "Judged as work", ""),
+        ("resources/mine.md", "My own praise", "Reviews 2"),
+        ("resources/n-abc123.md", "Praise kept", "Reviews 2"),
+        ("resources/n-abc124.md", "Review of pat", "Reviews 2"),
+        ("projects/judged.md", "Review of pat", "Reviews 2"),
     ] {
         at(&mut client, &web, path, shows);
         entries_are(&mut client, counts(marked));

@@ -184,7 +184,7 @@ fn sides(was: &[Side], now: &[Side]) -> Vec<Side> {
     now.iter().chain(left).map(marked).filter(|side| now.contains(side) || !side.promises.is_empty()).collect()
 }
 
-fn as_now<B: Block>(was: &mut [B], now: &[B], keep: impl Fn(&mut B, &B)) {
+pub(crate) fn as_now<B: Block>(was: &mut [B], now: &[B], keep: impl Fn(&mut B, &B)) {
     for old in was {
         if let Some(new) = now.iter().find(|new| new.kin(old)) {
             keep(old, new);

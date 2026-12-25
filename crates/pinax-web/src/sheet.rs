@@ -4,7 +4,7 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
 use pinax_views::change::Changeable;
-use pinax_views::page::{Dates, Day, Detail, Fact, FactOf, Met, NextStep, Owing, Reached};
+use pinax_views::page::{Dates, Day, Detail, Entry, Fact, FactOf, Met, NextStep, Owing, Performance, Reached, Review};
 use pinax_views::work::{ListRow, PageKind, Under};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -13,10 +13,13 @@ use crate::body::{Piece, Templates, linked, names, text};
 use crate::known::{known, mention, opens_with, says_checked, work_stands};
 use crate::marks::{Block, Mark, compared, fresh, one};
 use crate::page::{FieldShown, Titled, body, told};
+use crate::reviews::rearranged;
+pub use crate::reviews::{DueShown, EvidenceGroup, EvidenceRow, Lines, ReviewShown};
 use crate::talks::{MeetingToCome, Talking, talking, to_come};
 
 /// A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
-/// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them. Its facts are what `change` changes, when it has any.
+/// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them.
+/// A page of evidence has the lines `saved`, before its body. Its facts are what `change` changes, when it has any.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Sheet {
     pub kind: PageKind,
@@ -30,6 +33,9 @@ pub struct Sheet {
     pub body: Vec<Piece>,
     pub work: Option<WorkUnder>,
     pub talking: Option<Talking>,
+    pub review: Option<ReviewShown>,
+    pub saved: Option<Vec<EvidenceRow>>,
+    pub performance: Option<Performance>,
     pub history: Vec<LogLine>,
     pub details: Vec<FieldShown>,
     pub people: Vec<Neighbour>,
@@ -123,6 +129,9 @@ pub struct SheetOf<'a> {
     pub work: Option<Under>,
     pub met: Met,
     pub between: Vec<Owing>,
+    pub review: Option<Review>,
+    pub saved: Option<Vec<Entry>>,
+    pub performance: Option<Performance>,
     pub log: Vec<(Option<Date>, String)>,
     pub details: Vec<Detail>,
     pub people: Vec<Neighbour>,
@@ -164,7 +173,7 @@ impl Reading<'_> {
     }
 }
 
-fn about(line: Vec<Piece>, path: &str) -> Vec<Piece> {
+pub(crate) fn about(line: Vec<Piece>, path: &str) -> Vec<Piece> {
     let [Piece::Page { path: to, .. }, Piece::Text { text: rest }, ..] = line.as_slice() else { return line };
     let rest = rest.trim_start();
     match rest.strip_prefix([':', '—']).map(str::trim_start) {
@@ -181,6 +190,13 @@ impl Sheet {
         let summary = of.summary.map(|summary| Summary { said: read.linked(&summary), mark: None });
         let summary = summary.filter(|summary| !opens_with(&laid, &crate::known::words(&summary.said)));
         let body = known(laid, read.dates, of.checked, of.reached.as_ref());
+        let (body, review) = match of.review {
+            Some(review) => {
+                let (body, review) = read.reviewed(review, body);
+                (body, Some(review))
+            }
+            None => (body, None),
+        };
         let is_checked = says_checked(&body);
         let mut met = of.met;
         let held = met.held.iter().map(ToString::to_string).collect();
@@ -209,6 +225,9 @@ impl Sheet {
                 finished: rows(under.finished),
             }),
             body,
+            review,
+            saved: of.saved.map(|entries| read.saved(entries)),
+            performance: of.performance,
             history: of.log.iter().map(|(on, words)| read.entry(*on, words, of.path)).collect(),
             details: details
                 .map(|detail| FieldShown::named(&detail.key, detail.name, &detail.values, read.files))
@@ -220,7 +239,10 @@ impl Sheet {
     }
 
     pub(crate) fn since(&self, was: &Sheet) -> Sheet {
-        let body = compared(&was.body, &self.body);
+        let body = match &self.review {
+            Some(_) => rearranged(&was.body, &self.body),
+            None => compared(&was.body, &self.body),
+        };
         Sheet {
             kind: self.kind,
             named: self.named.clone(),
@@ -232,6 +254,9 @@ impl Sheet {
             talking: talking(was.talking.as_ref(), self.talking.as_ref(), &body),
             summary: one(was.summary.as_ref(), self.summary.as_ref()),
             work: work(was.work.as_ref(), self.work.as_ref(), &body),
+            review: self.review.as_ref().map(|review| review.since(was.review.as_ref(), &body)),
+            saved: self.saved.as_ref().map(|saved| compared(was.saved.as_deref().unwrap_or_default(), saved)),
+            performance: self.performance.clone(),
             body,
             history: compared(&was.history, &self.history),
             details: compared(&was.details, &self.details),
@@ -260,6 +285,9 @@ impl Sheet {
             mentions: told(was.mentions, &stood.mentions, &self.mentions),
             to_come: told(was.to_come, &stood.to_come, &self.to_come),
             talking: told(was.talking, &stood.talking, &self.talking),
+            review: told(was.review, &stood.review, &self.review),
+            saved: told(was.saved, &stood.saved, &self.saved),
+            performance: self.performance.clone(),
             held: self.held.clone(),
         }
     }
@@ -307,7 +335,11 @@ impl Block for FactShown {
         let is_due = |of| matches!(of, FactOf::Due | FactOf::Late);
         let is_status =
             |of| matches!(of, FactOf::Active | FactOf::Blocked | FactOf::Waiting | FactOf::Done | FactOf::Aside);
-        self.of == other.of || is_due(self.of) && is_due(other.of) || is_status(self.of) && is_status(other.of)
+        let is_state = |of| matches!(of, FactOf::Open | FactOf::Finished);
+        self.of == other.of
+            || is_due(self.of) && is_due(other.of)
+            || is_status(self.of) && is_status(other.of)
+            || is_state(self.of) && is_state(other.of)
     }
 
     fn words(&self) -> String {
@@ -382,7 +414,10 @@ pub(crate) fn paragraphs<'t>(link: Piece, said: impl IntoIterator<Item = &'t Str
 impl WorkRow {
     fn whole(&self) -> Vec<Piece> {
         let ListRow { title, path, blocked, line, at, .. } = &self.row;
-        let link = Piece::Page { path: path.clone(), text: title.clone() };
+        let link = match path {
+            Some(path) => Piece::Page { path: path.clone(), text: title.clone() },
+            None => text(title.as_str()),
+        };
         paragraphs(link, blocked.iter().chain(line).chain(at.as_ref().map(|at| &at.said)))
     }
 }
@@ -393,7 +428,7 @@ impl Block for WorkRow {
     }
 
     fn words(&self) -> String {
-        self.row.path.clone()
+        self.row.path.clone().unwrap_or_default()
     }
 
     fn changed(self, was: &WorkRow) -> WorkRow {
@@ -534,7 +569,7 @@ mod tests {
         let row = |path: &str, said: &str| WorkRow {
             row: ListRow {
                 title: path.to_owned(),
-                path: path.to_owned(),
+                path: Some(path.to_owned()),
                 kind: PageKind::Project,
                 blocked: None,
                 line: Some(said.to_owned()),
@@ -552,7 +587,8 @@ mod tests {
         let was = with("a\n\n## Milestones\n\n- [ ] m\n\n## B\n\nb\n", false, &[row("p", "x"), row("q", "y")]);
         let now = with("a\n\nnew\n\n## Milestones\n\n- [ ] m\n\n## B\n\nb\n", false, &[row("q", "z"), row("r", "y")]);
         let marked = now.since(&was).work.expect("work");
-        let read: Vec<_> = marked.rows.iter().map(|at| (at.row.path.as_str(), how(at.mark.as_ref()))).collect();
+        let read: Vec<_> =
+            marked.rows.iter().map(|at| (at.row.path.as_deref().unwrap_or_default(), how(at.mark.as_ref()))).collect();
         assert_eq!((marked.at, read), (4, vec![("p", "gone"), ("q", "changed"), ("r", "new")]));
         assert_eq!(with("a\n\n## Milestones\n\n- [ ] m\n", true, &[]).work.expect("work").at, 1);
         assert_eq!(with("a\n\nb\n", false, &[]).work.expect("work").at, 2);

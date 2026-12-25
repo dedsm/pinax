@@ -11,6 +11,7 @@ use crate::change::{Answered, ChangeAsked, UndoAsked};
 use crate::changes::Changes;
 use crate::page::PageScreen;
 use crate::session::{Listed, Started};
+use crate::sheet::Lines;
 
 /// A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
 /// holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
@@ -98,6 +99,7 @@ pub struct Answers<'a> {
     pub sought: Sought,
     pub found: FoundWords,
     pub since: Since,
+    pub evidence: Lines,
     pub followed: Followed,
     pub change: ChangeAsked,
     pub undo: UndoAsked,

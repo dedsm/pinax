@@ -30,7 +30,7 @@ D-043 named as the time to weigh a router again. The lists and the tree also nee
    a digest holds no title and no path. A page renamed or moved is folded as Pinax says again.
 5. The browser narrows a list to the titles that hold the words typed, letter case and accents aside, since nothing else
    of the row is searched and each key would otherwise be a request.
-6. **The bundle's warning is at 1200 kB**, up from 1000: Primer's tree, navigation list and dialog take the one bundle to
+6. **The bundle's warning is at 1200 kB** (1400 since D-056), up from 1000: Primer's tree, navigation list and dialog take the one bundle to
    about 1090 kB. It is read from the binary over the loopback, so splitting it would save nothing.
 
 ## Rejected

@@ -1,5 +1,6 @@
-import { useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import type { ListGroup, ListRow, ListWords } from '../generated'
+import { keysOf } from '../keys'
 import { addressOf } from '../opening'
 import { Button, CounterLabel, Heading, Link, PageLayout, SearchIcon, BlockedIcon, Text, TextInput } from '../ui'
 import styles from './list.module.css'
@@ -21,8 +22,17 @@ interface RowProps extends Omit<ListRow, 'change'> {
   titled?: string
 }
 
+const Opens = ({ path, children }: Pick<ListRow, 'path'> & { children: ReactNode }) =>
+  path === null ? (
+    <div className={styles.Link}>{children}</div>
+  ) : (
+    <Link href={addressOf(path)} onClick={follow} className={styles.Link}>
+      {children}
+    </Link>
+  )
+
 export const Row = ({ title, path, kind, blocked, line, at, titled }: RowProps) => (
-  <Link href={addressOf(path)} onClick={follow} className={styles.Link}>
+  <Opens path={path}>
     <span className={styles.Tile}>
       <KindIcon kind={kind} />
     </span>
@@ -44,7 +54,7 @@ export const Row = ({ title, path, kind, blocked, line, at, titled }: RowProps) 
       </span>
     </span>{' '}
     {at !== null && <At {...at} />}
-  </Link>
+  </Opens>
 )
 
 function Listed({ row: { change, ...row }, isChanged }: { row: ListRow; isChanged: boolean }) {
@@ -62,6 +72,7 @@ function Group({ name, rows }: ListGroup) {
   const [all, setAll] = useState(false)
   const shown = all ? rows : rows.slice(0, FIRST)
   const isChanged = rows.some(({ change }) => change !== null)
+  const keys = keysOf(shown, ({ path, title }) => path ?? title)
   return (
     <section className={styles.Group}>
       <div className={styles.Head}>
@@ -71,8 +82,8 @@ function Group({ name, rows }: ListGroup) {
         <CounterLabel>{rows.length}</CounterLabel>
       </div>
       <ul aria-labelledby={named} className={styles.Sheet}>
-        {shown.map((row) => (
-          <Listed key={row.path} row={row} isChanged={isChanged} />
+        {shown.map((row, nth) => (
+          <Listed key={keys[nth]} row={row} isChanged={isChanged} />
         ))}
       </ul>
       {shown.length < rows.length && (

@@ -29,7 +29,7 @@ use pinax_views::change::no_work;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
-use pinax_views::page::{fields, is_plain, unsaid};
+use pinax_views::page::{fields, heading, is_plain, unsaid};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::change::Undos;
 use pinax_web::changes::{News, Reading};
@@ -38,6 +38,7 @@ use pinax_web::page::{Above, Beside, FieldShown, Laid, Linked, Logged, PageScree
 use pinax_web::ports::StoreChanges;
 use pinax_web::screen::{Screen, port_taken};
 use pinax_web::session::{Agent, StoreSessions};
+use pinax_web::sheet::Lines;
 use pinax_web::site::{Site, UnlockEnds, kept_id};
 use pinax_web_server::files::file;
 use pinax_web_server::secrets::SystemSecrets;
@@ -45,7 +46,8 @@ use pinax_web_server::server::listen;
 
 use super::change::{change, no_change_half_written};
 use super::day::{Read, read};
-use super::sheet::{Named, sheet};
+use super::perf::config;
+use super::sheet::{self, Named, sheet};
 use super::state::{Ask, activity, briefed, budget};
 use super::{Context, Ran, Stop};
 use crate::args::WebArgs;
@@ -75,6 +77,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         side: &|| side(cx),
         list: &|name| list(cx, name),
         find: &|words| find(cx, words),
+        evidence: &|of| evidence(cx, of),
         read: &|| reading(cx),
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
         change: &|path, chosen| change(cx, path, chosen),
@@ -210,7 +213,8 @@ fn side(cx: &Context<'_>) -> SideWords {
                 return SideWords::shut();
             }
             let pages = store_pages(&cx.universe.files(), cx.files);
-            work::side(&pages, cx.clock.today(), &kept_id)
+            let today = cx.clock.today();
+            work::side(&pages, &cycles(&pages, &RefIndex::of(&pages), &config(cx), today), today, &kept_id)
         },
     )
 }
@@ -228,7 +232,9 @@ fn list(cx: &Context<'_>, name: ListName) -> Screen {
                 return list(cx, name);
             }
             let quiet = read.briefing.rollup.quiet.iter().cloned().collect();
-            Screen::list(Work::new(&read.listed, cx.clock.today(), &quiet).list(name))
+            let (today, pages) = (cx.clock.today(), &read.pages);
+            let cycles = cycles(pages, &RefIndex::of(pages), &read.resolved, today);
+            Screen::list(Work::new(&read.listed, today, &quiet).list(name, &cycles))
         },
     )
 }
@@ -250,6 +256,14 @@ fn find(cx: &Context<'_>, words: &str) -> FoundWords {
             let dates = activity(cx, budget(&config), &dating).dates;
             find::lately(&pages, &dates.into_iter().map(|(path, dated)| (path, dated.date)).collect())
         },
+    )
+}
+
+fn evidence(cx: &Context<'_>, of: &str) -> Option<Lines> {
+    read_unless_unlocking(
+        cx,
+        |_| None,
+        |cx| shut_store(cx).is_none().then(|| sheet::evidence(cx, of, &cx.universe.files())).flatten(),
     )
 }
 
@@ -284,7 +298,8 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Op
     };
     let is_page = discover::pages(listed).contains(path);
     let index = RefIndex::of(&pages);
-    let list = pages.iter().find(|(at, _)| at == path).and_then(|node| ListName::of(node, &index));
+    let node = pages.iter().find(|(at, _)| at == path);
+    let list = node.and_then(|node| ListName::of(node, &index));
     let laid = match &held {
         Some(page) if is_page && is_plain(page, &index) => Laid::Plain(plain(cx, path, page, &title, listed, &pages)),
         _ => {
@@ -293,6 +308,7 @@ fn shown(cx: &Context<'_>, path: &RelPath, text: &str, listed: &[RelPath]) -> Op
             Laid::Sheet(Box::new(sheet(cx, &Named { path, page, is_page, title: &title, body }, listed)?))
         }
     };
+    let title = node.map_or(title, |node| heading(node, &index));
     Some(PageScreen { tab, list, title, retitled: None, laid })
 }
 
