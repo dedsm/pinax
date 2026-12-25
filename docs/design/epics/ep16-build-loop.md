@@ -2885,3 +2885,46 @@ Expectations: no run in CI red for a font, a setting of the machine or, in a tes
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs .claude/skills/pinax/test && scripts/dev test --late 1500 tests && scripts/dev check --nix`
 - **Contexts**: Build and verification
+
+### ST157: What the server decides is asked of the server
+
+A browser test pays for a window and for loading the page before it checks anything, and the browser tests are some 80 to 86% of the suite's time. Read one by one on 2026-12-25, 100 of 367 prove only what the server or the store decides: words, order, counts, what a change writes or refuses. Six of them written both ways took 10.3 CPU seconds asking the
+server where they took 23.7 in the browser. By file: `web_changed` 22, `web_day` 19, `web_change` 14, `web_reviews` 9, `web_page` 8, `web_person` 8, `web_inbox` 6, `web` 5, `web_find` 4, `web_session` 3, `web_lists` 2. The 118 that mix a small check of the page with the server's are not this story's.
+
+- **AC157a** `check`: every browser test that proves only what the server or the store decides asks the server instead, starting no browser. The pull request gives, by file, how many moved against the counts above, and names each one looked at and left with what of the page it proves.
+- **AC157b** `check`: the pull request lists each test moved, what it no longer proves, and the browser test that proves that, or why nothing need. What each button, menu and field sends is among it: none is left with no browser test that uses it.
+- **AC157c** `check`: in each file, one moved test is shown to fail when what it proves is broken in the program.
+- **AC157d** `check`: the pull request gives the CPU of the workspace's tests, the browsers' included, before and after, on one machine, in turns. Expected: about 12% less.
+
+- **Size**: M: one change made many times, in the web app's tests; a reviewer reads pairs, and a part of it would leave two ways to do one thing.
+- **Risk**: medium: no line of the program changes, but a fact no test proves any longer would be missed by every later check.
+- **Status**: open
+- **Depends on**: ST154
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_day.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_reviews.rs tests/tests/web_lists.rs tests/tests/web_find.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_inbox.rs tests/tests/web_session.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST159: Loop LI: once the code is ready, all that judges it runs at once
+
+In two builds of 2026-12-25 the code was ready for its first check after 59 and 50 minutes, and landed after 140 and 109: the check, the reviewers, the fixes, the check again and CI each waited for the one before. The whole suite also ran both here and in CI, over the same tree, and with ST154 the two give the same
+answer. A pull request is now opened as soon as the code is ready, CI runs the whole suite, and the reviewers read meanwhile.
+
+- **AC159a** `test`: once the story's own tests, formatting, clippy and the conformance checks pass here, one command sends the change to its pull request, as a draft, and starts every reviewer the change calls. The whole suite runs in CI alone; no step of a build asks for it here: a done check's `scripts/dev check` is proven by CI's whole run on the exact head, and of `--nix` only what CI does not run runs here, beside the reviewers.
+- **AC159b** `test`: that command says each result as it comes, a job that failed with the tests that failed in it, a reviewer with its findings, and ends when all have answered, what of `--nix` runs here among them, or after 50 minutes, naming what still has not and taken up again by the same command: this replaces the bound of 240 s in AC7 and in this epic's outcome, which kept a cache that lived five minutes and now lives an hour. The round is over only then, and what came back is one list to answer.
+- **AC159c** `test`: the fixes pass the same quick checks and those tests of CI's that failed, then the same command sends them, and CI and the closing reviewer run at once on that commit.
+- **AC159d** `test`: a change lands when CI, and what of `--nix` runs here, passed whole on its exact head and no read is owed and no finding is open, whichever ends last; the command that waited merges it, with no request of the builder's between. A failure or a finding goes back to AC159c. Nothing merges a draft, or a head CI has not passed.
+- **AC159e** `test`: a change of documents alone, of the loop's own files alone, or to the specs alone goes the same way, with the checks each has today.
+- **AC159f** `check`: the pull request gives the wall of CI's longest check job with the suite in two, three and four shares, and takes the fewest whose longest is within 10% of the best. The jobs `main` requires keep their names.
+- **AC159g** `check`: the pull request says, for the build of this story, the minutes from the code ready to its landing, and what CI and the reviewers each took.
+- **AC159i** `test`: added time is still answered before a landing (AC75), from CI's first run of the change: the closing reviewer's brief gives the wall of the tests the change adds, in all and the slowest ones, and each job's against its median, and asks whether the change adds time. The general reviewer's brief asks it only of what can be read: a dependency, a job, a step. Health stays as it is.
+- **AC159h** `doc`: a decision record amends D-062 where it asks for two whole runs here and D-026 where a change is pushed only once it is reviewed and lands by steps of its own, and says what is given up: reviewers may read code CI then refuses, the suite's CPU is no longer measured at each build here, and a red CI run is a build's ordinary news. This epic's outcome, AC7 and AC75, the epics index where it says what proves a done check, AGENTS.md, the loop's README and the skills say the new order.
+
+Expectations: from the code ready to its landing, about 35 minutes where these two builds took 81 and 59.
+
+- **Size**: M: one order of steps in place of another; half of it would leave a build that waits twice. CI's shares and the measure of its time come with it, since CI's run becomes what every build waits for and the only whole run there is to measure.
+- **Risk**: high: it changes what proves a change before it merges, and merges with no one asking.
+- **Status**: open
+- **Depends on**: ST154
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification

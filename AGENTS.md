@@ -85,7 +85,10 @@ The simplest thing that does what was asked, and nothing more.
    slice whose done check is black-box tests: they specify behaviour, never structure, which comes from the
    declaration (`docs/design/epics/index.md`, "Slicing"). Unit tests inside a crate cover its domain with
    in-memory adapters, and what the binary cannot show. No test sleeps, reads the real clock, or touches anything outside
-   its sandbox. A helper several tests need goes into the harness once.
+   its sandbox. A helper several tests need goes into the harness once. A test opens a browser only for what the
+   page's own code or the browser decides (what a click sends, focus, the keyboard, layout, live updates); what the
+   server decides is asked of the server, with no browser. Steps of the page that one store can serve are one test that
+   walks through them, each step named in its failure.
 10. **Established libraries and tools before our own code.** Before writing a parser, a format, a matcher, a scanner,
    a check or a test helper, look for a maintained crate or a feature of the tools already in use (clippy lints and
    `disallowed-methods`, cargo, rustfmt, the Nix checks) and use it; follow the ecosystem's usual practice. Tests use
