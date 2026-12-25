@@ -89,12 +89,20 @@ pub fn topics_of(body: &str, date: &str) -> Vec<Topic> {
     out
 }
 
-pub fn decisions_of(body: &str) -> Vec<String> {
+fn decided_lines(body: &str) -> impl Iterator<Item = (&str, bool)> {
     let cleaned = clean(body);
-    let raw: Vec<&str> = body.split('\n').collect();
     let clean: Vec<&str> = cleaned.split('\n').collect();
-    let Some((start, end)) = heading_range(&clean, "Decisions") else { return Vec::new() };
-    (start + 1..end).filter(|&i| !clean[i].trim().is_empty()).map(|i| raw[i].trim().to_owned()).collect()
+    let (start, end) = heading_range(&clean, "Decisions").map_or((0, 0), |(start, end)| (start + 1, end));
+    let says: Vec<bool> = clean.iter().map(|line| !line.trim().is_empty()).collect();
+    body.split('\n').zip(says).take(end).skip(start)
+}
+
+pub fn decided(body: &str) -> String {
+    decided_lines(body).map(|(line, _)| line).collect::<Vec<_>>().join("\n")
+}
+
+pub fn decisions_of(body: &str) -> Vec<String> {
+    decided_lines(body).filter(|(_, says)| *says).map(|(line, _)| line.trim().to_owned()).collect()
 }
 
 pub fn topic_problem(topic: &str) -> Option<&'static str> {
@@ -148,5 +156,8 @@ mod tests {
     fn decisions_are_the_lines_that_say_something() {
         let text = "# T\n\n## Decisions\n<!-- APPEND -->\n- use the new API\n\n## Notes\n- no\n";
         assert_eq!(decisions_of(text), ["- use the new API"]);
+        let held = "<!-- a\n## b -->\n- c,\n  d\n\ne";
+        assert_eq!(decided(&format!("## Decisions\n{held}\n# T\n- f\n")), held, "as written, up to the next section");
+        assert_eq!(decided("- c\n"), "");
     }
 }

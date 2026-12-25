@@ -2,11 +2,15 @@ import type { ReactNode } from 'react'
 import { ArrowRightIcon, Text } from '../ui'
 import styles from './lead.module.css'
 
-export const Lead = ({ label, children }: { label: string | null; children: ReactNode }) => (
+interface LeadProps {
+  label?: string | null
+  icon?: ReactNode
+  children: ReactNode
+}
+
+export const Lead = ({ label = null, icon = <ArrowRightIcon />, children }: LeadProps) => (
   <div className={styles.Lead}>
-    <span className={styles.Icon}>
-      <ArrowRightIcon />
-    </span>
+    <span className={styles.Icon}>{icon}</span>
     <div className={styles.Said}>
       {label !== null && (
         <Text size="small" className={styles.Label}>

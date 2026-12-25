@@ -28,7 +28,7 @@ use pinax_promises::people::persons;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
-use pinax_views::page::{fields, is_plain};
+use pinax_views::page::{fields, is_plain, unsaid};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::changes::{News, Reading};
 use pinax_web::door::Door;
@@ -294,6 +294,7 @@ fn plain(
 ) -> Plain {
     let files = Files::of(listed);
     let held = fields(page, &cx.extra_fields()).into_iter();
+    let unsaid = unsaid(page, pages, &RefIndex::of(pages));
     Plain {
         fields: held.map(|field| FieldShown::new(field.name, &field.values, &files)).collect(),
         body: body(page.body(), title, &files, &Templates::default()),
@@ -309,7 +310,8 @@ fn plain(
                 .collect(),
             above: above(path, pages).into_iter().map(|page| Above { page, mark: None }).collect(),
             log: entries_for(path, listed, cx.files).iter().map(|line| Logged::new(line, &files)).collect(),
-        },
+        }
+        .without(&unsaid, &files),
     }
 }
 

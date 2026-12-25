@@ -430,7 +430,7 @@ What is known of their performance comes with the stories of reviews.
 - **Design**: person-light-wide.png, person-dark-wide.png, person-light-narrow.png, series-light-wide.png, approved 2026-12-24
 - **Size**: M: a declared bundle of a person's page and a regular meeting's, bound by the one new read of what past meetings decided, which both show in the same rows.
 - **Risk**: high: it gathers on one screen what is known about a person who may be beside it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST138
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`

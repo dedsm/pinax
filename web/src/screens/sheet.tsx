@@ -15,6 +15,7 @@ import {
   Heading,
   HistoryIcon,
   IssueDraftIcon,
+  IterationsIcon,
   Link,
   PageLayout,
   PulseIcon,
@@ -31,6 +32,7 @@ import { Pieces, designed } from './pieces'
 import { Bar, ITEMS, Sections, type Stop, Titled, partsOf } from './sections'
 import styles from './sheet.module.css'
 import { KindIcon } from './side'
+import { Talked, ToCome, namesOf } from './talks'
 import { follow } from './to'
 
 const LONG = 60
@@ -48,6 +50,8 @@ const FACTS: Record<FactOf, { icon: ReactNode; tone?: string }> = {
   late: { icon: <AlertIcon />, tone: styles.Bad },
   focus: { icon: <TelescopeIcon /> },
   reference: { icon: <FileIcon />, tone: styles.Muted },
+  often: { icon: <IterationsIcon />, tone: styles.Muted },
+  next: { icon: <CalendarIcon />, tone: styles.Muted },
   worked: { icon: <HistoryIcon />, tone: styles.Muted },
 }
 
@@ -208,18 +212,19 @@ export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
 }
 
 export function SheetPage(props: SheetPageProps) {
-  const { body, details, history, mentions, next, people, summary, work } = props.sheet
+  const { body, details, history, mentions, next, people, summary, talking, to_come, work } = props.sheet
   const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
   const base = useId()
-  const { opening, before, after, stops } = useMemo(() => {
-    const at = work?.at ?? body.length
+  const { opening, before, after, stops, stands } = useMemo(() => {
+    const at = work?.at ?? talking?.at ?? body.length
     const { opening, parts: before } = partsOf(body.slice(0, at))
     const { parts: after } = partsOf(body.slice(at))
-    const names = [before.map(({ name }) => name), work ? [work.name] : [], after.map(({ name }) => name)].flat()
+    const between = [...(work ? [work.name] : []), ...(talking ? namesOf(talking) : [])]
+    const names = [...before.map(({ name }) => name), ...between, ...after.map(({ name }) => name)]
     const all = history.length > 0 ? [...names, HISTORY] : names
     const stops: Stop[] = all.map((name, nth) => ({ id: `${base}${nth}`, name }))
-    return { opening, before, after, stops }
-  }, [base, body, history, work])
+    return { opening, before, after, stops, stands: before.length + between.length }
+  }, [base, body, history, talking, work])
   const ids = stops.map(({ id }) => id)
   const isBare = details.length + people.length + mentions.length === 0
   const pane = !isBare && <Pane details={details} people={people} mentions={mentions} />
@@ -240,6 +245,7 @@ export function SheetPage(props: SheetPageProps) {
                   </Marked>
                 </Lead>
               )}
+              {to_come && <ToCome {...to_come} />}
               <div className={`${styles.Text} ${designed}`}>
                 {summary && (
                   <Marked mark={summary.mark}>
@@ -257,7 +263,8 @@ export function SheetPage(props: SheetPageProps) {
                 )}
                 <Sections of={before} ids={ids} />
                 {work && <Work {...work} id={ids[before.length] ?? ''} />}
-                <Sections of={after} ids={ids.slice(before.length + (work ? 1 : 0))} />
+                {talking && <Talked {...talking} ids={ids.slice(before.length, stands)} />}
+                <Sections of={after} ids={ids.slice(stands)} />
                 {history.length > 0 && (
                   <section className={styles.Section}>
                     <Titled id={ids.at(-1) ?? ''} name={HISTORY} />

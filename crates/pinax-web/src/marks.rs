@@ -40,6 +40,11 @@ pub(crate) fn compared<B: Block>(was: &[B], now: &[B]) -> Vec<B> {
     marked
 }
 
+pub(crate) fn one<B: Block>(was: Option<&B>, now: Option<&B>) -> Option<B> {
+    let slice = |one: Option<&B>| one.cloned().into_iter().collect::<Vec<_>>();
+    compared(&slice(was), &slice(now)).pop()
+}
+
 fn replaced<B: Block>(was: &[B], now: &[B], marked: &mut Vec<B>) {
     let (mut old, mut new) = (0, 0);
     let between = |was: &[B], now: &[B]| {

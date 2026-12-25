@@ -1,5 +1,5 @@
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, task};
+use pinax_spec::{Client, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, series_page, task};
 use serde_json::{Value, json};
 
 use crate::Draw;
@@ -212,10 +212,90 @@ pub fn plain_page(draw: Draw<'_>) {
     draw(&mut on_page(&s, &web, "projects/bare.md", "No fields at all"));
 }
 
+const PAT: &str = "resources/pat-doe.md";
+
+fn talked() -> Sandbox {
+    let s = store();
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 5\n");
+    s.write("resources/works.md", &fm("The harbour works", "resource", "active", &["org"], ""));
+    let about = "\n## Context\n\nWants to lead without managing. Knows [[winter-hours]] by heart.\n";
+    let pat = "parent: \"[[works]]\"\nsummary: Runs the crane, and is the person others ask.\nreview_cycle: 6m\n";
+    s.write(PAT, &(fm("Pat Doe", "resource", "active", &["person"], pat) + about));
+    s.write("resources/winter-hours.md", &fm("Winter hours", "resource", "active", &["reference"], ""));
+    s.write(
+        "projects/crew.md",
+        &(project("Find a crew", &[]) + "\nNobody signs on before [[pat-doe]] has met them.\n"),
+    );
+    s.write("log.md", "# Log\n\n- 2026-12-02 — the crane is Pat's to teach, with [[pat-doe]]\n");
+    s.tasks(&json!([
+        owed("11111111-1111-4111-8111-111111111111", "Send Pat the notes", "they-wait", "2026-12-02"),
+        owed("33333333-3333-4333-8333-333333333333", "Ask for a room for the talk", "they-wait", "2026-12-07"),
+        owed("22222222-2222-4222-8222-222222222222", "Two names of who could learn the crane", "i-wait", "2026-12-04"),
+    ]));
+    let one = series_page("1:1 with Pat Doe", &["pat-doe"], "parent: \"[[pat-doe]]\"\n");
+    s.write("resources/n-abc123.md", &one.replace("cadence: 1w", "cadence: 2w"));
+    let meeting = |date: &str, status: &str, topics: &[&str], decisions: &[&str]| {
+        let text = meeting_with("n-abc123", date, status, topics, decisions);
+        s.write(&format!("resources/n-abc123/{date}-n-abc123.md"), &text);
+    };
+    meeting("2026-12-16", "planned", &["Who learns the crane next", "The talk in February: what goes in it"], &[]);
+    let (topics, decisions) = (
+        ["Tides for the north side", "Time off in the new year", "Who learns the crane next"],
+        ["The north side is sailed with its own tide table", "Pat is away from 28 December to 4 January"],
+    );
+    meeting("2026-12-02", "done", &topics, &decisions);
+    meeting(
+        "2026-11-18",
+        "done",
+        &["The table filled by hand", "Two ships in one berth"],
+        &["The crew reads the table"],
+    );
+    for n in 1..=14 {
+        meeting(&format!("2026-{:02}-{:02}", 10 - n / 3, 28 - (n % 3) * 9), "done", &["How the week went"], &[]);
+    }
+    s
+}
+
 pub fn person_page(draw: Draw<'_>) {
-    let s = sailing(PLAN);
+    let s = talked();
     let web = s.serve(&[]);
-    draw(&mut on_page(&s, &web, "resources/sam-roe.md", "Linked from"));
+    draw(&mut on_page(&s, &web, PAT, "Between you"));
+}
+
+pub fn person_met_twice(draw: Draw<'_>) {
+    let s = talked();
+    s.series("n-abc124", "Walks along the quay", &["pat-doe"]);
+    s.meeting("n-abc124", "2026-12-08");
+    s.series("n-abc125", "Harbour weekly", &["pat-doe", "sam-roe"]);
+    s.series("n-abc126", "Port managers", &["pat-doe", "sam-roe"]);
+    let topics = ["The rota", "The fuel dock", "Winter hours", "The buoys", "The ferry", "The bell"];
+    let late = meeting_with("n-abc125", "2026-12-07", "planned", &topics, &[]);
+    s.write("resources/n-abc125/2026-12-07-n-abc125.md", &late);
+    s.tasks(&json!([owed("22222222-2222-4222-8222-222222222222", "Two names", "i-wait", "2026-12-04")]));
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, PAT, "Between you"));
+}
+
+pub fn changed_person(draw: Draw<'_>) {
+    let s = talked();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, PAT, "Between you");
+    let path = "resources/n-abc123/2026-12-16-n-abc123.md";
+    s.write(path, &meeting_with("n-abc123", "2026-12-16", "done", &["Who learns the crane next"], &["Sam learns it"]));
+    client.shows("Sam learns it");
+    draw(&mut client);
+}
+
+pub fn regular_meeting(draw: Draw<'_>) {
+    let s = talked();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "resources/n-abc123.md", "Held"));
+}
+
+pub fn meeting_held(draw: Draw<'_>) {
+    let s = talked();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "resources/n-abc123/2026-12-02-n-abc123.md", "Tides for the north side"));
 }
 
 pub fn goal_page(draw: Draw<'_>) {

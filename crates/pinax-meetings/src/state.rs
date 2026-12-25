@@ -9,7 +9,7 @@ use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
 use crate::sensitive::meeting_date;
-use crate::topics::{Topic, topics_of};
+use crate::topics::{Topic, decided, topics_of};
 
 pub type Node = (RelPath, Page);
 
@@ -27,6 +27,15 @@ impl Meeting<'_> {
 
     pub fn planned(&self) -> bool {
         !matches!(self.page.text("status"), Some("done" | "archived"))
+    }
+
+    pub fn talked_about(&self) -> Vec<String> {
+        let topics = topics_of(self.page.body(), &self.date.to_string());
+        topics.into_iter().filter(|topic| !topic.struck).map(|topic| topic.text).collect()
+    }
+
+    pub fn decided(&self) -> String {
+        decided(self.page.body())
     }
 }
 
@@ -84,6 +93,14 @@ impl<'a> SeriesState<'a> {
             base.add_cadence(cadence)
         });
         SeriesState { path, page, meetings, people, last, next }
+    }
+
+    pub fn is_with(&self, person: &RelPath) -> bool {
+        self.people.iter().any(|(path, _)| path == person)
+    }
+
+    pub fn is_with_only(&self, person: &RelPath) -> bool {
+        !self.people.is_empty() && self.people.iter().all(|(path, _)| path == person)
     }
 
     pub fn held(&self) -> impl Iterator<Item = &Meeting<'a>> {

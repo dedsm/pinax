@@ -1,3 +1,5 @@
+mod talks;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::date::Date;
@@ -16,7 +18,9 @@ use pinax_pages::schema::{Attention, Kind, ShapeTag, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub use self::talks::{Coming, Met, Owing, Past, Promise, Regular, Talks, between};
 use crate::words::{ago, capital, dated, due};
+use crate::work::others::{how_often, next_on};
 use crate::work::{PageKind, said_of};
 
 pub const MILESTONES: &str = milestones::SECTION;
@@ -34,6 +38,8 @@ pub enum FactOf {
     Late,
     Focus,
     Reference,
+    Often,
+    Next,
     Worked,
 }
 
@@ -84,7 +90,22 @@ fn is_work(page: &Page) -> bool {
 }
 
 pub fn is_plain(page: &Page, index: &RefIndex<'_>) -> bool {
-    is_review_or_evidence(page) || ShapeTag::Person.on(page) || is_series(page) || is_under_a_series(page, index)
+    is_review_or_evidence(page) || is_under_a_series(page, index)
+}
+
+pub fn is_owed(page: &Page) -> bool {
+    ShapeTag::Person.on(page)
+}
+
+fn is_talked_with(page: &Page) -> bool {
+    ShapeTag::Person.on(page) || is_series(page)
+}
+
+pub fn unsaid(page: &Page, pages: &[(RelPath, Page)], index: &RefIndex<'_>) -> BTreeSet<RelPath> {
+    if is_review_or_evidence(page) || !(is_talked_with(page) || is_under_a_series(page, index)) {
+        return BTreeSet::new();
+    }
+    pages.iter().filter(|(_, page)| is_review_or_evidence(page)).map(|(path, _)| path.clone()).collect()
 }
 
 pub fn named<'a>(path: &'a RelPath, page: &'a Page) -> &'a str {
@@ -96,11 +117,24 @@ pub fn titles(pages: &[(RelPath, Page)]) -> BTreeMap<RelPath, String> {
     told.map(|(path, page)| (path.clone(), title(path, page).to_owned())).collect()
 }
 
-pub fn persons<'a>(linked: &BTreeSet<RelPath>, pages: &'a [(RelPath, Page)]) -> Vec<&'a (RelPath, Page)> {
+fn persons<'a>(linked: &BTreeSet<RelPath>, pages: &'a [(RelPath, Page)]) -> Vec<&'a (RelPath, Page)> {
     let mut persons: Vec<_> =
         pages.iter().filter(|(path, page)| linked.contains(path) && ShapeTag::Person.on(page)).collect();
     persons.sort_by_key(|(path, page)| title(path, page).to_lowercase());
     persons
+}
+
+pub fn beside<'a>(
+    kind: PageKind,
+    linked: &BTreeSet<RelPath>,
+    above: &[&RelPath],
+    pages: &'a [(RelPath, Page)],
+) -> Vec<&'a (RelPath, Page)> {
+    match kind {
+        PageKind::Person => Vec::new(),
+        PageKind::Meeting => persons(linked, pages).into_iter().filter(|(path, _)| !above.contains(&path)).collect(),
+        _ => persons(linked, pages),
+    }
 }
 
 pub struct Mention {
@@ -108,8 +142,16 @@ pub struct Mention {
     pub said: Option<String>,
 }
 
-pub fn mentions(linking: Vec<Backlink>, sentence: impl Fn(&Page) -> Option<String>) -> Vec<Mention> {
-    let told = linking.into_iter().filter(|from| !from.page.as_ref().is_some_and(is_review_or_evidence));
+pub fn mentions(
+    linking: Vec<Backlink>,
+    shown: &BTreeSet<RelPath>,
+    sentence: impl Fn(&Page) -> Option<String>,
+) -> Vec<Mention> {
+    let is_told = |from: &Backlink| {
+        let is_shown = from.lines.is_empty() && shown.contains(&from.path);
+        !(is_shown || from.page.as_ref().is_some_and(is_review_or_evidence))
+    };
+    let told = linking.into_iter().filter(is_told);
     told.map(|from| {
         let is_under = from.fields.iter().any(|field| field == "parent");
         let said = is_under.then(|| "Sits under this page".to_owned());
@@ -145,6 +187,12 @@ pub(crate) fn is_in_focus(page: &Page) -> bool {
     page.text("attention") == Some(Attention::Focus.name())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Dated {
+    pub on: Date,
+    pub is_logged: bool,
+}
+
 impl Dates {
     pub fn new(today: Date) -> Dates {
         Dates { today }
@@ -170,7 +218,16 @@ impl Dates {
         Some(format!("Checked {}", self.day(date).said))
     }
 
-    pub fn facts(self, page: &Page, kind: PageKind, worked: Option<Date>) -> Vec<Fact> {
+    pub fn changed(self, page: &Page, last: Dated, log: usize, told: &[Option<Date>]) -> Option<Date> {
+        if !last.is_logged || told.len() == log {
+            return Some(last.on);
+        }
+        let updated = page.text("updated").and_then(|updated| updated.parse().ok());
+        let told = told.iter().copied().flatten().chain(updated);
+        told.filter(|date| *date <= last.on).max()
+    }
+
+    pub fn facts(self, page: &Page, kind: PageKind, next: Option<Date>, worked: Option<Date>) -> Vec<Fact> {
         let fact = |of, said: &str| Fact { of, said: said.to_owned() };
         let mut facts = Vec::new();
         if is_work(page) {
@@ -182,6 +239,15 @@ impl Dates {
             }));
             facts.extend(is_in_focus(page).then(|| fact(FactOf::Focus, "In focus")));
         }
+        if is_talked_with(page) {
+            let aside = status_of(page).filter(|(of, _)| *of != FactOf::Active);
+            facts.extend(aside.map(|(of, said)| fact(of, said)));
+        }
+        if is_series(page) {
+            facts.extend(how_often(page).map(|said| fact(FactOf::Often, &said)));
+            let ahead = next.filter(|on| *on >= self.today);
+            facts.extend(ahead.map(|on| fact(FactOf::Next, &next_on(on, self.today))));
+        }
         facts.extend((kind == PageKind::Page).then(|| fact(FactOf::Reference, kind.name())));
         let how = if is_work(page) { "Worked on" } else { "Changed" };
         facts.extend(worked.map(|date| fact(FactOf::Worked, &format!("{how} {}", ago(self.today.days_since(date))))));
@@ -189,6 +255,9 @@ impl Dates {
     }
 
     pub fn details(self, page: &Page, added: &BTreeSet<String>, is_parent_above: bool) -> Vec<Detail> {
+        if is_talked_with(page) {
+            return Vec::new();
+        }
         let is_shown = |name: &str| match name {
             "next" | "summary" => false,
             "kind" => kind_of(page).is_none(),
@@ -279,7 +348,7 @@ mod tests {
             let worked = worked.map(|date| date.parse().expect("a date"));
             let node = (RelPath::new("projects/a.md").expect("a path"), page(fields));
             let kind = PageKind::of(&node, &RefIndex::of(&[]));
-            dates().facts(&page(fields), kind, worked).into_iter().map(|fact| fact.said).collect()
+            dates().facts(&page(fields), kind, None, worked).into_iter().map(|fact| fact.said).collect()
         };
         for (fields, worked, facts) in [
             (
@@ -301,9 +370,44 @@ mod tests {
             ),
             ("kind: resource\nstatus: active\ntags: [org]", None, &[]),
             ("kind: resource\nstatus: active", None, &["Reference"]),
+            ("kind: resource\nstatus: active\ntags: [person]\ncadence: 2w", None, &[]),
+            ("kind: resource\nstatus: archived\ntags: [series]\ncadence: 2w", None, &["Set aside", "Every two weeks"]),
         ] {
             assert_eq!(said(fields, worked), facts, "{fields}");
         }
+    }
+
+    #[test]
+    fn the_day_a_page_changed_is_the_last_one_told_when_a_line_of_its_log_is_not() {
+        let on = |date: &str| date.parse::<Date>().expect("a date");
+        let told = |log: &[&str]| log.iter().map(|date| Some(on(date))).chain([None]).collect::<Vec<Option<Date>>>();
+        let last = |is_logged| Dated { on: on("2026-12-07"), is_logged };
+        let changed = |fields: &str, log: &[&str]| dates().changed(&page(fields), last(true), 9, &told(log));
+        let updated = "kind: resource\nstatus: active\nupdated: 2026-12-02";
+        assert_eq!(changed(updated, &["2026-12-05", "2026-11-01"]), Some(on("2026-12-05")));
+        assert_eq!(changed(updated, &["2026-11-01"]), Some(on("2026-12-02")));
+        assert_eq!(changed(updated, &["2026-12-08"]), Some(on("2026-12-02")), "none after the clock's own");
+        assert_eq!(changed("kind: resource\nstatus: active", &[]), None);
+        let whole = |is_logged, log| dates().changed(&page(updated), last(is_logged), log, &told(&[]));
+        assert_eq!(whole(true, 1), Some(on("2026-12-07")), "every line is told");
+        assert_eq!(whole(false, 9), Some(on("2026-12-07")), "the page itself changed");
+    }
+
+    #[test]
+    fn the_persons_beside_a_page_are_those_it_links_to_and_its_kind_shows() {
+        let person = |name: &str| {
+            let path = RelPath::new(&format!("resources/{name}.md")).expect("a path");
+            (path, page("kind: resource\nstatus: active\ntags: [person]"))
+        };
+        let pages = [person("pat"), person("sam"), person("ann")];
+        let linked = pages[..2].iter().map(|(path, _)| path.clone()).collect();
+        let shown = |kind| {
+            let persons = beside(kind, &linked, &[&pages[0].0], &pages);
+            persons.into_iter().map(|(path, _)| path.as_str()).collect::<Vec<_>>()
+        };
+        assert_eq!(shown(PageKind::Person), Vec::<&str>::new());
+        assert_eq!(shown(PageKind::Meeting), ["resources/sam.md"]);
+        assert_eq!(shown(PageKind::Page), ["resources/pat.md", "resources/sam.md"]);
     }
 
     #[test]
@@ -366,7 +470,7 @@ mod tests {
         };
         let linking =
             vec![from(&review, &[]), from(&plain, &["parent"]), from(&evidence, &["parent"]), from(&plain, &["org"])];
-        let told = mentions(linking, |_| Some("Said.".to_owned()));
+        let told = mentions(linking, &BTreeSet::new(), |_| Some("Said.".to_owned()));
         let said: Vec<_> = told.iter().map(|mention| mention.said.as_deref()).collect();
         assert_eq!(said, [Some("Sits under this page"), Some("Said.")]);
     }

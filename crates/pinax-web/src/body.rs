@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_views::page::Day;
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
@@ -66,7 +67,10 @@ pub enum Piece {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Templates(BTreeSet<String>);
+pub struct Templates {
+    known: BTreeSet<String>,
+    is_every: bool,
+}
 
 pub(crate) fn spaced(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -88,7 +92,11 @@ impl Templates {
                 text = &text[at.end..];
             }
         }
-        Templates(found)
+        Templates { known: found, is_every: false }
+    }
+
+    pub(crate) fn every() -> Templates {
+        Templates { known: BTreeSet::new(), is_every: true }
     }
 
     fn cut(&self, marked: &str, as_written: impl Fn(&str) -> String) -> String {
@@ -96,13 +104,25 @@ impl Templates {
         let mut rest = marked;
         while let Some(at) = comment(rest) {
             kept.push_str(&rest[..at.start]);
-            if !self.0.contains(&spaced(&as_written(&rest[at.clone()]))) {
+            if !self.is_every && !self.known.contains(&spaced(&as_written(&rest[at.clone()]))) {
                 kept.push_str(&rest[at.clone()]);
             }
             rest = &rest[at.end..];
         }
         kept + rest
     }
+}
+
+pub(crate) fn names(pieces: &[Piece], pages: &BTreeSet<RelPath>, files: &Files) -> bool {
+    let is_written = |words: &str| {
+        files.in_text(words).iter().any(|link| matches!(&link.to, To::File(path) if pages.contains(path)))
+    };
+    !pages.is_empty()
+        && pieces.iter().any(|piece| match piece {
+            Piece::Page { path, .. } => pages.iter().any(|page| page.as_str() == path),
+            Piece::Text { text } | Piece::Code { text } => is_written(text),
+            _ => names(piece.inner(), pages, files),
+        })
 }
 
 pub(crate) fn text(text: impl Into<String>) -> Piece {

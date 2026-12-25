@@ -1,18 +1,21 @@
+use std::collections::BTreeSet;
+
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
-use pinax_views::page::{Dates, Day, Detail, Fact, FactOf, NextStep, Reached};
+use pinax_views::page::{Dates, Day, Detail, Fact, FactOf, Met, NextStep, Owing, Reached};
 use pinax_views::work::{ListRow, PageKind, Under};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::body::{Piece, Templates, linked, text};
+use crate::body::{Piece, Templates, linked, names, text};
 use crate::known::{known, mention, opens_with, says_checked, work_stands};
-use crate::marks::{Block, Mark, compared, fresh};
+use crate::marks::{Block, Mark, compared, fresh, one};
 use crate::page::{FieldShown, Titled, body};
+use crate::talks::{MeetingToCome, Talking, talking, to_come};
 
 /// A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
-/// sections, a heading and what follows it, and the work under it stands `at` a place among them.
+/// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Sheet {
     pub kind: PageKind,
@@ -20,13 +23,17 @@ pub struct Sheet {
     pub above: Crumbs,
     pub facts: Vec<FactShown>,
     pub next: Option<Band>,
+    pub to_come: Option<MeetingToCome>,
     pub summary: Option<Summary>,
     pub body: Vec<Piece>,
     pub work: Option<WorkUnder>,
+    pub talking: Option<Talking>,
     pub history: Vec<LogLine>,
     pub details: Vec<FieldShown>,
     pub people: Vec<Neighbour>,
     pub mentions: Vec<Neighbour>,
+    #[serde(skip)]
+    held: BTreeSet<String>,
 }
 
 /// The pages above a page, the furthest first.
@@ -95,6 +102,7 @@ pub struct Reading<'a> {
     pub files: &'a Files,
     pub templates: &'a Templates,
     pub dates: Dates,
+    pub unsaid: &'a BTreeSet<RelPath>,
 }
 
 #[derive(Default)]
@@ -110,6 +118,8 @@ pub struct SheetOf<'a> {
     pub checked: Option<String>,
     pub reached: Option<Reached>,
     pub work: Option<Under>,
+    pub met: Met,
+    pub between: Vec<Owing>,
     pub log: Vec<(Option<Date>, String)>,
     pub details: Vec<Detail>,
     pub people: Vec<Neighbour>,
@@ -117,16 +127,33 @@ pub struct SheetOf<'a> {
 }
 
 impl Reading<'_> {
-    fn linked(&self, words: &str) -> Vec<Piece> {
+    pub(crate) fn linked(&self, words: &str) -> Vec<Piece> {
         linked(words, &self.files.in_text(words))
     }
 
-    pub fn plain(&self, words: &str) -> String {
-        crate::known::words(&self.linked(words))
+    pub fn summed_up(&self, words: &str) -> Option<String> {
+        let said = self.linked(words);
+        (!self.names_unsaid(&said)).then(|| crate::known::words(&said))
+    }
+
+    pub fn told(&self, log: Vec<(Option<Date>, String)>) -> Vec<(Option<Date>, String)> {
+        log.into_iter().filter(|(_, words)| !self.names_unsaid(&self.linked(words))).collect()
     }
 
     pub fn mention(&self, text: &str, path: &RelPath) -> Option<String> {
-        mention(&crate::body::laid_out(text, self.files, self.templates), path)
+        mention(&self.laid_out(text), path, |said| !self.names_unsaid(said))
+    }
+
+    pub(crate) fn laid_out(&self, text: &str) -> Vec<Piece> {
+        crate::body::laid_out(text, self.files, self.templates)
+    }
+
+    pub(crate) fn uncommented(&self, text: &str) -> Vec<Piece> {
+        crate::body::laid_out(text, self.files, &Templates::every())
+    }
+
+    pub(crate) fn names_unsaid(&self, said: &[Piece]) -> bool {
+        names(said, self.unsaid, self.files)
     }
 
     fn entry(&self, on: Option<Date>, words: &str, path: &str) -> LogLine {
@@ -152,6 +179,9 @@ impl Sheet {
         let summary = summary.filter(|summary| !opens_with(&laid, &crate::known::words(&summary.said)));
         let body = known(laid, read.dates, of.checked, of.reached.as_ref());
         let is_checked = says_checked(&body);
+        let mut met = of.met;
+        let held = met.held.iter().map(ToString::to_string).collect();
+        let to_come = met.next.take().map(|next| read.coming(next));
         let details = of.details.into_iter().filter(|detail| !(is_checked && detail.key == "verified"));
         let rows = |rows: Vec<ListRow>| rows.into_iter().map(|row| WorkRow { row, mark: None }).collect();
         Sheet {
@@ -164,7 +194,9 @@ impl Sheet {
                 .map(|fact| FactShown { of: fact.of, said: vec![text(fact.said)], mark: None })
                 .collect(),
             next: of.next.map(|next| Band { said: read.linked(&next.said), is_set: next.is_set, mark: None }),
+            to_come,
             summary,
+            talking: read.talking(met, of.between, &body),
             work: of.work.map(|under| WorkUnder {
                 at: work_stands(&body, under.first),
                 first: under.first,
@@ -179,6 +211,7 @@ impl Sheet {
                 .collect(),
             people: of.people,
             mentions: of.mentions,
+            held,
         }
     }
 
@@ -190,6 +223,8 @@ impl Sheet {
             above: self.above.since(&was.above),
             facts: facts(&was.facts, &self.facts),
             next: one(was.next.as_ref(), self.next.as_ref()),
+            to_come: to_come(was.to_come.as_ref(), self.to_come.as_ref(), &self.held),
+            talking: talking(was.talking.as_ref(), self.talking.as_ref(), &body),
             summary: one(was.summary.as_ref(), self.summary.as_ref()),
             work: work(was.work.as_ref(), self.work.as_ref(), &body),
             body,
@@ -197,21 +232,17 @@ impl Sheet {
             details: compared(&was.details, &self.details),
             people: compared(&was.people, &self.people),
             mentions: compared(&was.mentions, &self.mentions),
+            held: self.held.clone(),
         }
     }
 }
 
-fn one<B: Block>(was: Option<&B>, now: Option<&B>) -> Option<B> {
-    let slice = |one: Option<&B>| one.cloned().into_iter().collect::<Vec<_>>();
-    compared(&slice(was), &slice(now)).pop()
-}
-
 fn facts(was: &[FactShown], now: &[FactShown]) -> Vec<FactShown> {
     let clocked = |facts: &[FactShown]| -> (Vec<FactShown>, Vec<FactShown>) {
-        facts.iter().cloned().partition(|fact| fact.of != FactOf::Worked)
+        facts.iter().cloned().partition(|fact| !matches!(fact.of, FactOf::Next | FactOf::Worked))
     };
-    let ((was, _), (now, worked)) = (clocked(was), clocked(now));
-    [compared(&was, &now), worked].concat()
+    let ((was, _), (now, by_the_day)) = (clocked(was), clocked(now));
+    [compared(&was, &now), by_the_day].concat()
 }
 
 fn work(was: Option<&WorkUnder>, now: Option<&WorkUnder>, body: &[Piece]) -> Option<WorkUnder> {
@@ -315,7 +346,7 @@ impl Block for Summary {
     }
 }
 
-fn paragraphs<'t>(link: Piece, said: impl IntoIterator<Item = &'t String>) -> Vec<Piece> {
+pub(crate) fn paragraphs<'t>(link: Piece, said: impl IntoIterator<Item = &'t String>) -> Vec<Piece> {
     let said = said.into_iter().map(|said| vec![text(said.as_str())]);
     std::iter::once(vec![link]).chain(said).map(|holds| Piece::Paragraph { holds }).collect()
 }
@@ -411,7 +442,7 @@ mod tests {
         let (files, templates) = (Files::of(&[]), Templates::default());
         let reached = Some(Reached { done: 0, of: 2, next: None });
         let of = SheetOf { kind: Some(PageKind::Goal), title: "A", body, reached, ..SheetOf::default() };
-        Sheet::new(of, Reading { files: &files, templates: &templates, dates: dates() })
+        Sheet::new(of, Reading { files: &files, templates: &templates, dates: dates(), unsaid: &BTreeSet::new() })
     }
 
     fn dates() -> Dates {
@@ -436,6 +467,7 @@ mod tests {
         let later = facts(&[
             fact(FactOf::Active, "Active"),
             fact(FactOf::Focus, "In focus"),
+            fact(FactOf::Next, "Next today"),
             fact(FactOf::Worked, "yesterday"),
         ]);
         assert_eq!(later.since(&was), later);
@@ -453,7 +485,8 @@ mod tests {
     fn a_line_of_history_does_not_open_with_the_page_it_stands_on() {
         let path = RelPath::new("projects/p.md").expect("a path");
         let files = Files::of(&[path.clone(), RelPath::new("projects/q.md").expect("a path")]);
-        let read = Reading { files: &files, templates: &Templates::default(), dates: dates() };
+        let read =
+            Reading { files: &files, templates: &Templates::default(), dates: dates(), unsaid: &BTreeSet::new() };
         for (line, left) in [
             ("[[p]]: moved [[q]]", "moved q"),
             ("[[p]] — moved", "moved"),
@@ -519,7 +552,8 @@ mod tests {
     #[test]
     fn a_line_of_the_log_is_told_with_its_day_and_marked_only_when_new() {
         let files = Files::of(&[]);
-        let read = Reading { files: &files, templates: &Templates::default(), dates: dates() };
+        let read =
+            Reading { files: &files, templates: &Templates::default(), dates: dates(), unsaid: &BTreeSet::new() };
         let entry = |on: Option<&str>, words: &str| read.entry(on.map(|on| on.parse().expect("a date")), words, "");
         let old = entry(Some("2025-03-01"), "a");
         assert_eq!(old.at.map(|day| day.said).as_deref(), Some("1 March 2025"));

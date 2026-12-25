@@ -1,7 +1,8 @@
 use std::os::unix::fs::symlink;
 
+use pinax_spec::reading::{BAR, above, at, bar, headings, in_order, opened, under};
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, Serving, fm, meeting_with, task};
+use pinax_spec::{Client, Sandbox, fm, meeting_with, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -28,20 +29,6 @@ fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.clean_store();
     s
-}
-
-#[track_caller]
-fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Wednesday 9 December");
-    client
-}
-
-#[track_caller]
-fn at(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str) {
-    client.goto(&format!("{}/{path}", web.origin()));
-    client.shows(shows);
 }
 
 fn path_of(client: &mut Client) -> String {
@@ -73,56 +60,6 @@ fn links(client: &mut Client) -> Value {
 
 fn around(client: &mut Client) -> Vec<Vec<Vec<String>>> {
     [PEOPLE, MENTIONED, HISTORY].iter().map(|list| client.items(list)).collect()
-}
-
-fn above(client: &mut Client) -> Value {
-    client.eval(
-        "(() => {
-            const title = [...document.querySelectorAll('h1')].find((at) => at.checkVisibility());
-            const before = (at) => at.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING;
-            return [...document.querySelectorAll('main a')]
-                .filter((at) => at.checkVisibility() && before(at))
-                .map((at) => [at.textContent, decodeURIComponent(at.pathname)]);
-        })()",
-    )
-}
-
-const UNDER: &str = "(name) => {
-    const main = [...document.querySelectorAll('main')].find((at) => at.checkVisibility());
-    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-    const found = [];
-    let inside = false;
-    while (walker.nextNode()) {
-        const at = walker.currentNode.parentElement;
-        const text = walker.currentNode.textContent.trim();
-        const heading = at.closest('h1, h2');
-        if (heading) inside = heading.textContent === name;
-        else if (inside && text && at.checkVisibility()) found.push(text);
-    }
-    return found;
-}";
-
-fn texts(found: &Value) -> Vec<String> {
-    found.as_array().expect("a list").iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
-}
-
-fn under(client: &mut Client, heading: &str) -> Vec<String> {
-    texts(&client.eval(&format!("({UNDER})({heading:?})")))
-}
-
-fn headings(client: &mut Client) -> Vec<String> {
-    texts(&client.eval(
-        "[...document.querySelectorAll('main h2')].filter((at) => at.checkVisibility() && at.clientWidth > 1)
-            .map((at) => at.textContent)",
-    ))
-}
-
-const BAR: &str = "[...document.querySelectorAll('main nav')]
-    .filter((at) => at.checkVisibility() && at.querySelector('a[aria-current]'))
-    .flatMap((at) => [...at.querySelectorAll('a')])";
-
-fn bar(client: &mut Client) -> Vec<String> {
-    texts(&client.eval(&format!("{BAR}.map((at) => at.textContent)")))
 }
 
 fn being_read(client: &mut Client, section: &str) {
@@ -201,28 +138,29 @@ fn ac121a_a_page_s_body_is_rendered_at_its_store_path() {
 }
 
 #[test]
-fn ac121a_a_page_of_a_person_a_series_or_evidence_shows_its_kind_s_fields() {
+fn ac121a_a_page_of_a_meeting_a_review_or_evidence_shows_its_kind_s_fields() {
     let s = store();
     s.series("n-abc123", "Pat and me", &["pat-doe", "sam-roe"]);
-    let told = fm("Told of Pat", "resource", "active", &["evidence"], "subject: \"[[pat-doe]]\"\n");
-    s.write("resources/told.md", &told);
-    let reviewed = "review_cycle: 6m\nreview_anchor: 2026-06-01\n";
-    s.write("resources/sam.md", &fm("Sam", "resource", "active", &["person"], reviewed));
+    let meeting = s.meeting("n-abc123", "2026-12-01");
+    let about = |tag: &str, extra: &str| {
+        fm("Told of Pat", "resource", "active", &[tag], &format!("subject: \"[[pat-doe]]\"\n{extra}"))
+    };
+    s.write("resources/told.md", &about("evidence", ""));
+    s.write("resources/review.md", &about("perf-review", "due: 2026-12-20\n"));
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
-    for (path, own) in [
-        ("resources/n-abc123.md", vec![["with", "pat-doe, sam-roe"], ["cadence", "1w"], ["tags", "series"]]),
-        ("resources/told.md", vec![["subject", "pat-doe"], ["tags", "evidence"]]),
-        ("resources/sam.md", vec![["review_cycle", "6m"], ["review_anchor", "2026-06-01"], ["tags", "person"]]),
+    for (path, status, own) in [
+        (&*meeting, "done", vec![["parent", "n-abc123"], ["tags", "event"]]),
+        ("resources/told.md", "active", vec![["started", "2026-12-01"], ["subject", "pat-doe"], ["tags", "evidence"]]),
+        ("resources/review.md", "active", vec![["started", "2026-12-01"], ["due", "2026-12-20"], ["subject", "pat-doe"], ["tags", "perf-review"]]),
     ] {
-        at(&mut client, &web, path, "started");
+        at(&mut client, &web, path, "owner");
         let every = [
             ["kind", "resource"],
-            ["status", "active"],
+            ["status", status],
             ["owner", "me"],
             ["created", "2026-12-01"],
             ["updated", "2026-12-01"],
-            ["started", "2026-12-01"],
         ];
         assert_eq!(fields(&mut client), json!([&every[..], &own].concat()), "{path}");
     }
@@ -336,12 +274,12 @@ fn ac121a_what_a_body_holds_is_shown_as_text_and_never_run() {
 }
 
 #[test]
-fn ac121b_beside_a_person_s_page_are_the_pages_that_link_to_it_those_above_it_and_its_log() {
+fn ac121b_beside_a_page_of_evidence_are_the_pages_that_link_to_it_those_above_it_and_its_log() {
     let s = store();
     let above = |parent| [("parent", parent)];
     s.write("areas/sea.md", &page("The sea", "area", "active", "2026-12-01", &[]));
     s.write("goals/sail.md", &page("Sail far", "goal", "active", "2026-12-01", &above("[[sea]]")));
-    let boat = fm("The boat", "resource", "active", &["person"], "parent: \"[[sail]]\"\n");
+    let boat = fm("The boat", "resource", "active", &["evidence"], "parent: \"[[sail]]\"\n");
     s.write("resources/p.md", &(boat + "\nItself: [[p]]\n"));
     s.write(
         "projects/z.md",
@@ -363,9 +301,6 @@ fn ac121b_beside_a_person_s_page_are_the_pages_that_link_to_it_those_above_it_an
         "- 2025-03-01 — began [[p]]\n- 2025-02-01 — [[resources/p]]\n- 2026-12-08 — moved [[p]] past [[q]]\n",
     );
     s.write("log-archive/2024.md", "- 2025-04-01 — [[p]] again\n");
-    s.series("n-abc123", "Talks", &["pat-doe"]);
-    s.write("resources/n-abc124.md", &fm("Review", "resource", "active", &["evidence"], "subject: \"[[pat-doe]]\"\n"));
-    s.write("projects/told.md", &project("Told", &[("source", "[[pat-doe]]")]));
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     at(&mut client, &web, "resources/p.md", "Itself");
@@ -403,8 +338,6 @@ fn ac121b_beside_a_person_s_page_are_the_pages_that_link_to_it_those_above_it_an
     client.follow("The sea");
     client.shows("Open work");
     assert_eq!(path_of(&mut client), "/areas/sea.md");
-    at(&mut client, &web, "resources/pat-doe.md", "Talks");
-    assert_eq!(client.items(LINKED), [["Told", "source"], ["Talks", "with"], ["Review", "subject"]]);
 }
 
 #[test]
@@ -428,14 +361,14 @@ fn ac121c_a_sensitive_page_is_read_like_any_other_and_the_browser_keeps_its_neut
     client.shows("Pat gets a raise");
     assert_eq!(heading(&mut client), json!([format!("1:1 with Pat — {day}")]));
     client.follow("Pat and me");
-    client.shows("cadence");
+    client.shows("Every week");
     assert_eq!(heading(&mut client), json!(["Pat and me"]));
     client.reload();
-    client.shows("cadence");
+    client.shows("Every week");
     client.follow("Raises");
     client.shows("Talk in");
     client.follow("the talks");
-    client.shows("cadence");
+    client.shows("Every week");
     for (link, title) in [("n-abc124", "Review of Pat"), ("n-abc125", "What Pat did"), ("kept", "More on Pat")] {
         at(&mut client, &web, "projects/hr.md", "Talk in");
         client.follow(link);
@@ -754,16 +687,6 @@ fn ac138b_a_bar_goes_to_each_section_and_marks_the_one_being_read() {
     let named = "[...document.querySelectorAll('main nav')].some((at) => at.textContent.includes('Why it is'))";
     assert_eq!(client.eval(named), false, "one section needs no bar");
     assert_eq!(client.complaints(), Vec::<String>::new());
-}
-
-#[track_caller]
-fn in_order(client: &mut Client, texts: &[&str]) {
-    let leaves = client.leaves();
-    let mut from = 0;
-    for text in texts {
-        let found = leaves[from..].iter().position(|leaf| leaf == text);
-        from += found.unwrap_or_else(|| panic!("no {text:?} after {:?} in {leaves:?}", &leaves[..from])) + 1;
-    }
 }
 
 #[test]
@@ -1283,7 +1206,7 @@ fn ac138g_beside_the_sheet_are_the_other_fields_the_people_and_the_pages_that_me
     assert_eq!(client.items(MENTIONED), mentions);
     assert!(!client.text().contains("private"), "{}", client.text());
     client.follow("Sam Roe");
-    client.shows("started");
+    client.shows("With Sam Roe, Pat");
     assert_eq!(path_of(&mut client), "/resources/sam-roe.md");
 
     for n in 1..=8 {

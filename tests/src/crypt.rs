@@ -45,6 +45,24 @@ pub fn on_path(name: &str) -> PathBuf {
 
 impl Sandbox {
     #[track_caller]
+    pub fn clone_unlocked(&self, pages: &[(&str, &str)]) -> String {
+        let origin = self.root().join("origin");
+        self.crypt_store_at(&origin);
+        for (path, text) in pages {
+            let at = origin.join(path);
+            std::fs::create_dir_all(at.parent().set_up("a parent")).set_up("the page's directory");
+            std::fs::write(at, text).set_up("a page written");
+        }
+        self.commit_all_at(&origin, "store: every page");
+        let (from, to) = (origin.to_str().set_up("UTF-8").to_owned(), self.store());
+        self.git_in(self.root(), &["clone", "-q", &from, to.to_str().set_up("UTF-8")]).set_up();
+        self.install_hooks();
+        let key = self.origin_key().to_str().set_up("UTF-8").to_owned();
+        self.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+        key
+    }
+
+    #[track_caller]
     pub fn crypt_store_at(&self, dir: &Path) {
         self.git_init_at(dir);
         self.crypt(dir, &["init"]);

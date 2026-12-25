@@ -1,0 +1,117 @@
+.Muted {
+  color: var(--fgColor-muted);
+}
+
+.When {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--base-size-8);
+  min-width: 0;
+}
+
+.Label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--base-size-8);
+}
+
+.Topics {
+  max-width: 80ch;
+  margin: var(--base-size-4) 0 0;
+  padding-left: var(--base-size-16);
+  font: var(--text-body-shorthand-medium);
+}
+
+.Topic + .Topic {
+  margin-top: var(--base-size-4);
+}
+
+.More {
+  margin: var(--base-size-4) 0 0;
+}
+
+.Sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--base-size-128) * 2), 1fr));
+  gap: var(--base-size-16) var(--base-size-24);
+}
+
+.Side {
+  padding-bottom: var(--base-size-8);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-muted);
+  font-size: var(--text-body-size-medium);
+}
+
+.None {
+  margin: var(--base-size-8) 0 0;
+}
+
+.Rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.Promise {
+  max-width: 76ch;
+  font: var(--text-body-shorthand-medium);
+  padding-top: var(--base-size-8);
+}
+
+.Held {
+  padding: var(--base-size-12) 0;
+}
+
+.Held + .Held {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Row {
+  display: grid;
+  gap: 0 var(--base-size-16);
+  grid-template-columns: var(--base-size-112) 1fr;
+  align-items: baseline;
+}
+
+.Said {
+  display: grid;
+  gap: var(--base-size-4);
+  min-width: 0;
+  max-width: 80ch;
+}
+
+.Talked {
+  max-width: 76ch;
+}
+
+.Regular {
+  max-width: 76ch;
+  font: var(--text-body-shorthand-medium);
+  list-style: none;
+  margin: var(--base-size-8) 0 0;
+  padding: 0;
+}
+
+.Also {
+  display: flex;
+  align-items: baseline;
+  gap: var(--base-size-16);
+}
+
+.Also > :first-child {
+  flex-shrink: 0;
+}
+
+.Groups {
+  max-width: 76ch;
+  font: var(--text-body-shorthand-medium);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--base-size-16);
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
