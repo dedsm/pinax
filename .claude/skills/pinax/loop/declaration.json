@@ -795,7 +795,8 @@
             "web/src/screens/sessions.tsx",
             "web/src/sessions.ts",
             "web/src/screens/change.tsx",
-            "web/src/changing.ts"
+            "web/src/changing.ts",
+            "web/src/screens/settle.tsx"
           ]
         }
       ]

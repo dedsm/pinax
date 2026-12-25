@@ -96,7 +96,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      focus and next steps there, and finish work, each change a commit made while you work; a
      step done, work finished or set aside has its line in log.md there. It leaves your uncommitted
      edits and what you staged alone, and refuses to change a page you have staged, or to write
-     such a line, or take it back, while you have log.md staged. A git command of yours that
+     such a line, or take it back, while you have log.md staged. They finish tasks there too, which
+     commits nothing in the store. A git command of yours that
      finds `.git/index.lock` meanwhile is run again. A session
      started there is told its page: "this page" is that one. The limits and thresholds are the store's
      **configured limits** (`pinax config`, `.agents/rules/config.md`): never quote a number from

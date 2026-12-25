@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::ports::{Change, ChangeError, NewTask, Reopening, Tasks};
+use crate::ports::{Change, ChangeError, Finish, Finishing, NewTask, Reopening, Tasks};
 use crate::read::{Settings, read, read_resolved};
 use crate::task::{Progress, ReadState, Task, TaskRead, reference, unreferenced};
 
@@ -45,6 +45,22 @@ impl fmt::Display for TaskError {
     }
 }
 
+impl TaskError {
+    fn of(error: ChangeError, target: &Task) -> TaskError {
+        match error {
+            ChangeError::Failed(why) => failed(why),
+            ChangeError::Finished => TaskError::Finished(target.reference()),
+            ChangeError::Strayed { other, why } => {
+                TaskError::Strayed { other: reference(&other), id: target.reference(), why }
+            }
+        }
+    }
+
+    pub fn leaves_unsure(&self) -> bool {
+        matches!(self, TaskError::Unreached { state: ReadState::Unavailable, .. } | TaskError::Strayed { .. })
+    }
+}
+
 fn failed(why: impl Into<String>) -> TaskError {
     TaskError::Unreached { state: ReadState::Unavailable, why: why.into() }
 }
@@ -53,6 +69,12 @@ fn failed(why: impl Into<String>) -> TaskError {
 pub enum Outcome {
     Done(Task),
     Already(Task, &'static str),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finished {
+    pub task: Task,
+    pub finishing: Option<Finishing>,
 }
 
 fn tasks_of(read: TaskRead) -> Result<Vec<Task>, TaskError> {
@@ -97,10 +119,18 @@ impl Keeper<'_> {
         tasks_of(read(self.settings, false, self.tasks))
     }
 
-    pub fn find(&self, given: &str) -> Result<Task, TaskError> {
+    fn all(&self) -> Result<Vec<Task>, TaskError> {
         let mut all = self.open()?;
         all.extend(tasks_of(read_resolved(self.settings, false, self.tasks))?);
-        find(&all, given).cloned()
+        Ok(all)
+    }
+
+    pub fn find(&self, given: &str) -> Result<Task, TaskError> {
+        find(&self.all()?, given).cloned()
+    }
+
+    pub fn named(&self, uuid: &str) -> Result<Task, TaskError> {
+        self.all()?.into_iter().find(|task| task.uuid == uuid).ok_or_else(|| TaskError::NoTask(reference(uuid)))
     }
 
     pub fn add(&self, new: &NewTask) -> Result<Task, TaskError> {
@@ -117,23 +147,38 @@ impl Keeper<'_> {
         if let Some(already) = refused_or_already(change, &target)? {
             return Ok(Outcome::Already(target, already));
         }
-        match self.tasks.change(&target.uuid, change, self.settings.timeout_seconds) {
-            Ok(()) => Ok(Outcome::Done(target)),
-            Err(ChangeError::Failed(why)) => Err(failed(why)),
-            Err(ChangeError::Finished) => Err(TaskError::Finished(target.reference())),
-            Err(ChangeError::Strayed { other, why }) => {
-                Err(TaskError::Strayed { other: reference(&other), id: target.reference(), why })
-            }
+        let changed = self.tasks.change(&target.uuid, change, self.settings.timeout_seconds);
+        changed.map_err(|error| TaskError::of(error, &target))?;
+        Ok(Outcome::Done(target))
+    }
+
+    pub fn finish(&self, uuid: &str) -> Result<Option<Finished>, TaskError> {
+        let target = self.named(uuid)?;
+        if target.is_done() {
+            return Ok(None);
+        }
+        let finish = self.tasks.finish(&target.uuid, self.settings.timeout_seconds);
+        match finish.map_err(|error| TaskError::of(error, &target))? {
+            Finish::Already => Ok(None),
+            Finish::Now(finishing) => Ok(Some(Finished { task: target, finishing })),
+            Finish::Unsure(why) => Err(failed(why)),
         }
     }
 
     pub fn reopen(&self, given: &str) -> Result<Outcome, TaskError> {
-        let target = self.find(given)?;
+        self.reopened(self.find(given)?, None)
+    }
+
+    pub fn take_back(&self, uuid: &str, finishing: &Finishing) -> Result<Outcome, TaskError> {
+        self.reopened(self.named(uuid)?, Some(finishing))
+    }
+
+    fn reopened(&self, target: Task, only: Option<&Finishing>) -> Result<Outcome, TaskError> {
         if !target.is_done() {
             return Ok(Outcome::Already(target, "is open already"));
         }
         let id = target.reference();
-        match self.tasks.reopen(&target.uuid, self.settings.timeout_seconds).map_err(failed)? {
+        match self.tasks.reopen(&target.uuid, only, self.settings.timeout_seconds).map_err(failed)? {
             Reopening::Reopened => Ok(Outcome::Done(target)),
             Reopening::ChangedSince => Err(TaskError::ChangedSince(id)),
             Reopening::NeverOpen => Err(TaskError::NeverOpen(id)),

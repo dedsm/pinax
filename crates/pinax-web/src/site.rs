@@ -7,7 +7,7 @@ use pinax_views::work::{ListName, SideWords};
 use sha2::{Digest, Sha256};
 
 use crate::answer::{Answer, App, File, Reply, Request, Status};
-use crate::change::{Answered, ChangeAsked, Outcome, UndoAsked, Undos, Written};
+use crate::change::{Answered, ChangeAsked, Outcome, TaskAsked, UndoAsked, Undos, Written};
 use crate::changes::{News, Reading};
 use crate::door::Door;
 use crate::ports::Secrets;
@@ -40,6 +40,7 @@ pub struct Site<'a> {
     pub news: News,
     pub change: &'a dyn Fn(&str, Chosen) -> Option<Outcome<'a>>,
     pub gone: &'a dyn Fn(&str) -> String,
+    pub finish: &'a dyn Fn(&str) -> Outcome<'a>,
     pub undos: Undos<'a>,
     pub secrets: &'a dyn Secrets,
     pub sessions: StoreSessions,
@@ -54,6 +55,7 @@ enum Asked<'r> {
     List(Option<ListName>),
     Found,
     Change,
+    Task,
     Undo,
     Evidence(Option<String>),
     Changes(Option<u64>),
@@ -71,6 +73,7 @@ impl Asked<'_> {
             "/api/list" => Asked::List(given(request, "of").and_then(|of| ListName::named(&of))),
             "/api/find" => Asked::Found,
             "/api/change" => Asked::Change,
+            "/api/task" => Asked::Task,
             "/api/undo" => Asked::Undo,
             "/api/evidence" => Asked::Evidence(given(request, "of")),
             "/api/changes" => Asked::Changes(request.query.as_deref().and_then(heard)),
@@ -84,7 +87,7 @@ impl Asked<'_> {
 
     fn is_asked_by(&self, method: &str) -> bool {
         match self {
-            Asked::Token | Asked::Found | Asked::Change | Asked::Undo => method == "POST",
+            Asked::Token | Asked::Found | Asked::Change | Asked::Task | Asked::Undo => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
             Asked::Side
             | Asked::List(_)
@@ -127,7 +130,10 @@ fn shown(request: &Request, read: impl FnOnce() -> Option<Screen>) -> Answer {
 impl App for Site<'_> {
     fn takes_a_body(&self, head: &Request) -> bool {
         head.method == "POST"
-            && matches!(Asked::of(head), Asked::Day | Asked::Page(_) | Asked::Found | Asked::Change | Asked::Undo)
+            && matches!(
+                Asked::of(head),
+                Asked::Day | Asked::Page(_) | Asked::Found | Asked::Change | Asked::Task | Asked::Undo
+            )
             && self.door.is_ours(head)
             && self.door.admits(head)
     }
@@ -210,6 +216,13 @@ impl Site<'_> {
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Change => self.changes(&request.body),
+            Asked::Task => match serde_json::from_slice(&request.body) {
+                Ok(TaskAsked::Done(uuid)) => Answer::json(&self.writes(|site| {
+                    let finish = site.finish;
+                    site.undos.made(None, site.secrets, || Some(finish(&uuid)))
+                })),
+                Err(_) => Answer::no(Status::Unreadable),
+            },
             Asked::Undo => match serde_json::from_slice(&request.body) {
                 Ok(UndoAsked { undo }) => Answer::json(&self.writes(|site| Some(site.undos.undone(&undo)))),
                 Err(_) => Answer::no(Status::Unreadable),
@@ -236,12 +249,12 @@ impl Site<'_> {
         };
         let made = self.writes(|site| {
             let change = site.change;
-            site.undos.made(&path, site.secrets, || change(&path, chosen))
+            site.undos.made(Some(&path), site.secrets, || change(&path, chosen))
         });
         match made {
             Some(answered) => Answer::json(&answered),
             None => {
-                let gone = Answered::Stopped { said: (self.gone)(&path), undo: None };
+                let gone = Answered::Stopped { said: (self.gone)(&path), undo: None, unsure: false };
                 Answer { status: Status::NotFound, ..Answer::json(&gone) }
             }
         }
@@ -337,7 +350,8 @@ mod tests {
     }
 
     fn change<'a>(page: &str, _: Chosen) -> Option<Outcome<'a>> {
-        let made = || Outcome::Made { said: "made".to_owned(), undo: Box::new(|| Undone::Made("undone".to_owned())) };
+        let made =
+            || Outcome::Made { said: "made".to_owned(), undo: Some(Box::new(|| Undone::Made("undone".to_owned()))) };
         (page == "projects/a.md").then(made)
     }
 
@@ -383,6 +397,7 @@ mod tests {
                 news,
                 change: &change,
                 gone: &|path| format!("{path} is gone"),
+                finish: &|_| Outcome::Already,
                 undos: Undos::default(),
                 secrets: &CountedSecrets::default(),
                 sessions,
@@ -508,6 +523,7 @@ mod tests {
             news: News::of_none_followed(),
             change: &change,
             gone: &|_| String::new(),
+            finish: &|_| Outcome::Already,
             undos: Undos::default(),
             secrets: &CountedSecrets::default(),
             sessions: StoreSessions { store: STORE.to_owned(), sessions: held() },

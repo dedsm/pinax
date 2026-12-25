@@ -1058,8 +1058,8 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
-page of it, to a browser of this machine. It writes only what the person changes there (Changing the plan, below), each
-change a commit, pushed as any commit is (Hook protocol), and otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+page of it, to a browser of this machine. It writes only what the person changes there: a change of a page (Changing the plan, below) is
+a commit, pushed as any commit is (Hook protocol), and a task (Settling a promise, below) is finished in the task program, with no commit in the store. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
@@ -1092,7 +1092,7 @@ serves it` when they hold; one line: a task's `To <people>` (owed) or `From <peo
 <page>` when the task names one, else `, from <page>` (the dated page that mentioned it last; a 1:1's, `your 1:1 on
 <date>`), either alone with a capital; a meeting's `<n> topic(s)[, <m> carried over from last time]` or `Nothing to talk
 about yet`; a milestone's `A milestone of <page>`; a review's `Covers <date> to <date>`, the first day being the one after the review before it was due, when there is one; else a page's `Next: <next>`;
-and one time at the right: `<n> day(s) late`, `Owed for <n> day(s)`, `For <n> day(s)` (owed to the person), `Today`,
+a task's button (Settling a promise); and one time at the right: `<n> day(s) late`, `Owed for <n> day(s)`, `For <n> day(s)` (owed to the person), `Today`,
 `Due tomorrow`, `Due in <n> days` up to seven, `Due <date>` past that, `Quiet for <n> day(s)`; none when the item has
 none, or 0 days owed or quiet. What is late is red and what is soon amber, each beside its words.
 
@@ -1178,7 +1178,7 @@ sent with another page's sheet.
   `Next meeting, in <n> days`, or `Next meeting` with `Today` or `<n> days late`; its date, which opens it; on a person's
   page, the title of its series when others are in it; its first four open topics, then `<n> more`. With none planned there is no band.
 - After the summary and the text before the first section, `Between you`, of a person: `You owe <first name>` and `<first
-  name> owes you`, the day's `owed` and `waiting` tasks that name them, but one that links to a review or evidence, the oldest first, each with `<n> days` or `Today`, and `<n> days, too long`
+  name> owes you`, the day's `owed` and `waiting` tasks that name them, but one that links to a review or evidence, the oldest first, each with its button (Settling a promise) and `<n> days` or `Today`, and `<n> days, too long`
   when the day flags it `owed_alert`. A side whose tag is not set is not there; one with no task says `Nothing`; with no
   task on either, or when the task program gives none, there is no block.
 - Then `1:1s`, of a person: the last three meetings held (`done`) of the series that are `with` them alone, ended ones
@@ -1293,6 +1293,21 @@ Pinax's server alone, in a request's body, and is kept by neither side (D-049). 
 `Nothing is found: the store cannot be read now.`, and once the run ended the title of the screen that says so
 (`Pinax has stopped.`, `This page is from an earlier run.`).
 
+**Settling a promise.** A task on the day, and one under a person's `Between you`, has a button at its row's end, always shown (D-055): `Sent`
+for what the person owes, one tagged as both among them, `Got it` for what they are owed, `Done` for any other. On the day it is a tick. To a screen reader it
+is `<Sent|Got it|Done>: <text>`. It finishes the task as `pinax task done` does, writes nothing in the store and commits nothing there. The screen
+is then read again, whatever came of it. A row that moves up, or that comes back, has no mark. The second press of a double click, and a key held
+down, press nothing. The focus goes to the next row, to the one before it from the last, to the list's heading when none is left, and to the page's when
+that heading left too.
+
+The green line is `Sent|Got it|Done: <text>`, with `Undo`, which makes the task what `pinax task reopen` does and says `Undone: “<text>” is open again`.
+It takes back the finishing this run made and no later one. One that somebody else finished meanwhile leaves with no line. There is no `Undo` when the task program does not say which finishing was this run's. The line leaves as
+that of a change of a page does (below), Ctrl+Z is its `Undo` too, and `Saving…` is said as there.
+The red line says what `pinax task` says (Task), a store that cannot be read as below. Its title is `Nothing was changed: <text>`, or `This may not have been done: <text>` when the task program failed
+or ran out of time (`tasks unavailable: …`), or another task was changed and could not be put back: the task may be finished all the same. Over the screen of a store that cannot be read neither
+title has the text. It has `Undo` again when the undoing was stopped by the task program or by the
+store, none when the task is open already, is gone or changed since.
+
 **Changing the plan.** An open project, initiative or goal that reads as a sheet (above), but a review or evidence, is changed there and on its rows (D-055). Under its title the
 status is a menu of `Active`, `Blocked`, `Not started`, `Done` and `Set aside`, the date a button (`Give it a date` with none), and, but on a
 goal, `Put in focus` or `In focus` another. Its row on the day and in the lists has a menu, `Change <title>` to a screen reader, shown
@@ -1352,7 +1367,7 @@ what the last lines of it name:
   refusal, then `Put that right, then try again.`; of the committed page, after `Of this page as it was last saved: `.
 - For an `Undo`: `What this would put back was changed since, so nothing is undone.`, its entry in log.md included; `This change was undone already, or another run of pinax web made it.`
   One stopped by anything else keeps its `Undo`.
-- `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.`
+- `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.` Of a task its title is `This may not have been done: <text>`.
 
 The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it.
 
@@ -1838,7 +1853,7 @@ caller's repository never moves the store; the index a commit hook on the store 
 commit -a` or `git commit <paths>`) is kept for the gate's staged reads when the directory pinax runs in is in the
 store's own repository. GIT_ATTR_SOURCE is read only to refuse it (G5).
 
-Pinax reads dstask, and writes to it only for `pinax task` (under Task). The task read runs `<dstask> show-open --` (the `--` bypasses an active
+Pinax reads dstask, and writes to it only for `pinax task` (under Task) and for a task finished in the web app, or taken back there (Settling a promise). The task read runs `<dstask> show-open --` (the `--` bypasses an active
 dstask context) within `tasks.timeout_seconds` and keeps the open tasks (status pending, active or paused). `pinax perf`
 runs `<dstask> show-resolved --` as well, in the same way and with the same states, and keeps each task's `resolved`
 date (every status). Its state: off when this machine's local.toml sets `tasks.enabled = false` (dstask never runs);

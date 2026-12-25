@@ -409,6 +409,29 @@ impl Chosen {
     }
 }
 
+/// The task a row's button finishes, by its permanent id, and what the button is called.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+pub struct Settles {
+    pub task: String,
+    pub name: String,
+}
+
+pub fn settled_as(owed: bool, waiting: bool) -> &'static str {
+    match (owed, waiting) {
+        (true, _) => "Sent",
+        (false, true) => "Got it",
+        (false, false) => "Done",
+    }
+}
+
+pub fn settled(name: &str, text: &str) -> String {
+    format!("{name}: {text}")
+}
+
+pub fn unsettled(text: &str) -> String {
+    format!("Undone: “{text}” is open again")
+}
+
 #[cfg(test)]
 mod tests {
     use pinax_pages::frontmatter::parse;

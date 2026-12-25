@@ -54,7 +54,15 @@
   padding: 0;
 }
 
+.Promised {
+  flex: 1;
+  min-width: 0;
+}
+
 .Promise {
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-12);
   max-width: 76ch;
   font: var(--text-body-shorthand-medium);
   padding-top: var(--base-size-8);

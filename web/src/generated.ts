@@ -2,14 +2,15 @@
 
 /**
  * What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
- * it. `undo` is what takes it back, while it can be, and `at` when the store changed by it, as its changes are told.
+ * it, `unsure` when it may have been done all the same. `undo` is what takes it back, while it can be, `path` the page
+ * changed, if one was, and `at` when the store changed by it, as its changes are told.
  */
 export type Answered =
   | "already"
   | {
       made: {
         at: number;
-        path: string;
+        path: string | null;
         said: string;
         undo: string | null;
       };
@@ -18,6 +19,7 @@ export type Answered =
       stopped: {
         said: string;
         undo: string | null;
+        unsure: boolean;
       };
     };
 /**
@@ -341,6 +343,12 @@ export type Started =
   | {
       failed: string;
     };
+/**
+ * A task the browser asks to finish, by its permanent id.
+ */
+export type TaskAsked = {
+  done: string;
+};
 
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen and to change a page.
@@ -358,6 +366,7 @@ export interface Answers {
   since: Since;
   sought: Sought;
   started: Started;
+  task: TaskAsked;
   token: Token;
   undo: UndoAsked;
 }
@@ -719,7 +728,15 @@ export interface PromiseShown {
   id: string;
   mark: Mark | null;
   said: string;
+  settles: Settles | null;
   since: AtRight | null;
+}
+/**
+ * The task a row's button finishes, by its permanent id, and what the button is called.
+ */
+export interface Settles {
+  name: string;
+  task: string;
 }
 /**
  * A regular meeting, and what is said of how many were held.
@@ -848,7 +865,7 @@ export interface GroupWords {
 }
 /**
  * An item as the day's page says it: its title, what holds of it, one line, and one time. `id` tells it from another,
- * and `change` is what its menu changes.
+ * `change` is what its menu changes and `settles` the task its button finishes.
  */
 export interface RowWords {
   at: AtRight | null;
@@ -858,6 +875,7 @@ export interface RowWords {
   kind: DayKind;
   line: string | null;
   path: string | null;
+  settles: Settles | null;
   title: string;
 }
 /**

@@ -1,0 +1,10 @@
+.Tick {
+  position: relative;
+  flex: none;
+  width: var(--control-small-size);
+  margin-right: calc(-1 * var(--base-size-8));
+}
+
+.Settle {
+  flex: none;
+}

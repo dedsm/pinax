@@ -167,14 +167,14 @@ fn ac139b_between_you_has_what_each_owes_the_other_and_for_how_long() {
     let mut client = opened(&s, &web);
     at(&mut client, &web, PAT, BETWEEN);
     let mine = [
-        "Ask for a room 6 days, too long",
-        "Send the notes 5 days",
-        "The plan for both 2 days, too long",
-        "Print the rota 1 day",
-        "Write it today Today",
+        "Ask for a room 6 days, too long Sent",
+        "Send the notes 5 days Sent",
+        "The plan for both 2 days, too long Sent",
+        "Print the rota 1 day Sent",
+        "Write it today Today Sent",
     ];
     assert_eq!(said(&mut client, "You owe Pat"), mine);
-    assert_eq!(said(&mut client, "Pat owes you"), ["Two names 38 days"], "what they owe has no limit");
+    assert_eq!(said(&mut client, "Pat owes you"), ["Two names 38 days Got it"], "what they owe has no limit");
     let day = s.day(&[]);
     let late = day["sections"]["owed"].as_array().expect("a list").iter().filter(|item| {
         let flags = item["flags"].as_array().expect("a list");
@@ -202,7 +202,7 @@ fn ac139b_a_person_s_own_limit_stands_before_the_store_s_and_none_is_no_limit() 
     for (limit, told) in [("", "6 days, too long"), ("owed_alert_days: 10\n", "6 days"), ("owed_alert_days: 0\n", "6 days")] {
         s.write(PAT, &person("Pat Doe", limit));
         at(&mut client, &web, PAT, BETWEEN);
-        assert_eq!(client.items("You owe Pat"), [["Send the notes", told]], "{limit}");
+        assert_eq!(client.items("You owe Pat"), [["Send the notes", told, "Sent"]], "{limit}");
     }
 }
 
@@ -215,11 +215,11 @@ fn ac139b_a_side_with_nothing_says_so_and_one_whose_tag_is_not_set_is_not_there(
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     at(&mut client, &web, PAT, BETWEEN);
-    assert_eq!(under(&mut client, BETWEEN), ["You owe Pat", "Nothing", "Pat owes you", "Send the notes", "1 day"]);
+    assert_eq!(under(&mut client, BETWEEN), ["You owe Pat", "Nothing", "Pat owes you", "Send the notes", "1 day", "Got it"]);
     s.write("pinax.toml", "[tasks]\nowed_tag = \"they-wait\"\n");
     s.tasks(&notes("they-wait"));
     at(&mut client, &web, PAT, BETWEEN);
-    assert_eq!(under(&mut client, BETWEEN), ["You owe Pat", "Send the notes", "1 day"]);
+    assert_eq!(under(&mut client, BETWEEN), ["You owe Pat", "Send the notes", "1 day", "Sent"]);
     s.tasks(&json!([]));
     at(&mut client, &web, PAT, SUMMARY);
     assert!(!client.text().contains(BETWEEN), "with nothing between you there is no block: {}", client.text());
@@ -686,7 +686,7 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
     s.tasks(&json!([kept, reworded, owed(3, "Two names", &["i-wait", "pat-doe"], "2026-12-07")]));
     meets(&s, GROUP, "Harbour weekly", &["pat-doe", "sam-roe"]);
     client.shows("Harbour weekly");
-    let marked = ["Send both notes 1 day", "Two names 2 days", "Harbour weekly"];
+    let marked = ["Send both notes 1 day Sent", "Two names 2 days Got it", "Harbour weekly"];
     assert_eq!(blocks(&mut client, CHANGED), marked, "a promise, and a group they are part of");
     read(&mut client);
     meeting(&s, GROUP, "2026-12-09", "planned", &["The ferry"], &[]);
@@ -739,7 +739,7 @@ const BESIDE: &str = "(() => {
 })()";
 
 #[test]
-fn ac139g_both_pages_read_in_light_and_dark_wide_and_narrow() {
+fn ac139g_ac145e_both_pages_read_in_light_and_dark_wide_and_narrow() {
     let s = store();
     crowded(&s);
     let mut client = s.client();
@@ -751,6 +751,8 @@ fn ac139g_both_pages_read_in_light_and_dark_wide_and_narrow() {
         client.shows("Wednesday 9 December");
         for (path, shows) in &pages {
             at(&mut client, &web, path, shows);
+            let settled = client.eval("[...document.querySelectorAll('main li button')].filter((at) => ['Sent', 'Got it'].includes(at.textContent.trim())).length");
+            assert_eq!(settled, if *path == PAT { 3 } else { 0 }, "{path} in {scheme} at {width}");
             assert_eq!(client.violations(), json!([]), "{path} in {scheme} at {width}");
             assert_eq!(client.eval(overflow), 0, "{path} in {scheme} at {width}");
             assert_eq!(client.complaints(), Vec::<String>::new());
@@ -1080,4 +1082,65 @@ fn ac140g_evidence_shown_follows_a_change_and_reads_in_light_and_dark_wide_and_n
     s.write(SAVED, &evidence(&["- 2026-12-08 — one more", "- 2026-12-02 — a secret"]));
     client.lists("Lines of evidence", &[&["8 December", "one more"], &["2 December", "a secret"]]);
     client.shows("last on 8 December");
+}
+
+fn promised() -> Sandbox {
+    let s = Sandbox::new().at(NOW);
+    s.clean_store();
+    s.write(PAT, &person("Pat Doe", ""));
+    s.write("pinax.toml", TAGS);
+    s.keep_tasks();
+    s
+}
+
+#[test]
+fn ac145a_ac145b_a_promise_is_settled_on_the_person_s_page_and_back_on_today_it_is_not_there() {
+    let s = promised();
+    s.keeps_task("Send the notes", &["they-wait", "pat-doe"], "2026-12-01");
+    s.keeps_task("The plan for both", &["they-wait", "i-wait", "pat-doe"], "2026-12-07");
+    s.keeps_task("Two names", &["i-wait", "pat-doe"], "2026-12-04");
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows("Send the notes");
+    client.follow("People 1");
+    client.click("Pat Doe");
+    client.shows(BETWEEN);
+    let both = "The plan for both 2 days Sent";
+    assert_eq!(said(&mut client, "You owe Pat"), ["Send the notes 8 days, too long Sent", both]);
+    assert_eq!(said(&mut client, "Pat owes you"), ["Two names 5 days Got it", both], "one tagged as both is owed");
+    client.point_away();
+    let seen = "[...document.querySelectorAll('main li button')].every((button) => {
+        for (let at = button; at; at = at.parentElement) if (getComputedStyle(at).opacity !== '1') return false;
+        return getComputedStyle(button).visibility === 'visible';
+    })";
+    assert_eq!(client.eval(seen), true, "always shown");
+    let before = s.tree();
+    client.choose("button", "Sent: Send the notes");
+    client.shows("Sent: Send the notes");
+    assert_eq!(said(&mut client, "You owe Pat"), [both]);
+    client.choose("button", "Got it: Two names");
+    client.shows("Got it: Two names");
+    assert_eq!(said(&mut client, "Pat owes you"), [both]);
+    client.choose("button", "Undo");
+    client.shows("Undone");
+    assert_eq!(said(&mut client, "Pat owes you"), ["Two names 5 days Got it", both]);
+    let text = client.text();
+    assert!(!text.contains(CHANGED) && !text.contains(REMOVED), "one's own is not marked: {text}");
+    assert_eq!(s.tree(), before, "nothing is written in the store");
+    client.back();
+    client.back();
+    client.shows("Wednesday 9 December");
+    client.until("[...document.querySelectorAll('main')].some((at) => at.checkVisibility() && at.textContent.includes('Two names') && !at.textContent.includes('Send the notes'))");
+
+    client.follow("People 1");
+    client.click("Pat Doe");
+    client.shows(BETWEEN);
+    client.follow("Pinax");
+    client.shows("Wednesday 9 December");
+    client.choose("button", "Got it: Two names");
+    client.shows("Got it: Two names");
+    client.back();
+    client.shows(BETWEEN);
+    client.lists("Pat owes you", &[&["The plan for both", "2 days", "Sent"]]);
 }

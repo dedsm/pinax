@@ -136,3 +136,49 @@ impl Sandbox {
         self.runner("dstask").run(args).set_up().stdout
     }
 }
+
+impl Sandbox {
+    fn tasks_repository(&self) -> PathBuf {
+        self.real().join("dstask")
+    }
+
+    #[track_caller]
+    pub fn keep_tasks(&self) {
+        let repo = self.tasks_repository();
+        self.runner("git").run(&["init", "-q", repo.to_str().set_up("the repository's path is UTF-8")]).set_up();
+    }
+
+    #[track_caller]
+    pub fn keeps_task(&self, text: &str, tags: &[&str], created: &str) -> String {
+        let tags: Vec<String> = tags.iter().map(|tag| format!("+{tag}")).collect();
+        let args: Vec<&str> = ["add"].into_iter().chain(tags.iter().map(String::as_str)).chain(["--", text]).collect();
+        self.dstask(&args);
+        let open: Vec<serde_json::Value> =
+            serde_json::from_str(&self.dstask(&["show-open", "--"])).set_up("the open tasks");
+        let task = open.iter().find(|task| task["summary"] == text).set_up("the task just added");
+        let uuid = task["uuid"].as_str().set_up("its permanent id").to_owned();
+        self.rewrite_task(&uuid, "pending", |line| {
+            line.starts_with("created: ").then(|| format!("created: {created}T10:00:00Z"))
+        });
+        uuid
+    }
+
+    #[track_caller]
+    pub fn rewrite_task(&self, uuid: &str, status: &str, line: impl Fn(&str) -> Option<String>) {
+        let file = self.tasks_repository().join(status).join(format!("{uuid}.yml"));
+        let text = fs::read_to_string(&file).set_up("the task's file");
+        let lines: Vec<String> = text.lines().map(|was| line(was).unwrap_or_else(|| was.to_owned())).collect();
+        fs::write(&file, lines.join("\n") + "\n").set_up("the task's file");
+        self.dstask(&["git", "commit", "-qam", "another program"]);
+    }
+
+    #[track_caller]
+    pub fn kept_task(&self, uuid: &str) -> serde_json::Value {
+        let held = ["show-open", "show-resolved"].map(|verb| {
+            let tasks: Vec<serde_json::Value> = serde_json::from_str(&self.dstask(&[verb, "--"])).set_up("the tasks");
+            tasks
+        });
+        let task = held.into_iter().flatten().find(|task| task["uuid"] == uuid);
+        task.set_up("the task among those the program holds")
+    }
+}

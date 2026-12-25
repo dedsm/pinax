@@ -73,6 +73,16 @@ pub enum ChangeError {
     Strayed { other: String, why: String },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finishing(pub String);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Finish {
+    Already,
+    Now(Option<Finishing>),
+    Unsure(String),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reopening {
     Reopened,
@@ -89,5 +99,7 @@ pub trait Tasks {
 
     fn change(&self, uuid: &str, change: &Change, timeout_seconds: u64) -> Result<(), ChangeError>;
 
-    fn reopen(&self, uuid: &str, timeout_seconds: u64) -> Result<Reopening, String>;
+    fn finish(&self, uuid: &str, timeout_seconds: u64) -> Result<Finish, ChangeError>;
+
+    fn reopen(&self, uuid: &str, only: Option<&Finishing>, timeout_seconds: u64) -> Result<Reopening, String>;
 }

@@ -163,6 +163,7 @@ const ops = {
   },
   press: ({ key }) => page.keyboard.press(key).then(() => null),
   click: ({ text }) => page.getByText(text, { exact: true }).filter({ visible: true }).click().then(() => null),
+  offers: ({ role, name }) => isDone(page.getByRole(role, { name, exact: true }).filter({ visible: true }).waitFor()),
   // What has this role and this name, clicked as a person's pointer does it.
   choose: ({ role, name }) => isDone(page.getByRole(role, { name, exact: true }).filter({ visible: true }).click()),
   point: ({ row }) => isDone(row === null ? page.mouse.move(0, 0) : rowWithMenu(row).hover()),

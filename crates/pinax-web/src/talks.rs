@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use pinax_views::change::Settles;
 use pinax_views::page::{Coming, Day, FactOf, Met, Owing, Past, Regular};
 use pinax_views::work::AtRight;
 use schemars::JsonSchema;
@@ -48,6 +49,7 @@ pub struct PromiseShown {
     pub id: String,
     pub said: String,
     pub since: Option<AtRight>,
+    pub settles: Option<Settles>,
     pub mark: Option<Mark>,
 }
 
@@ -135,6 +137,7 @@ impl Reading<'_> {
                         id: promise.id,
                         said: promise.said,
                         since: promise.since,
+                        settles: promise.settles,
                         mark: None,
                     })
                     .collect(),
@@ -178,7 +181,10 @@ fn sides(was: &[Side], now: &[Side]) -> Vec<Side> {
     let left = was.iter().filter(|side| now.iter().all(|kept| kept.name != side.name));
     let marked = |side: &Side| {
         let (mut old, new) = (owed(was, &side.name), owed(now, &side.name));
-        as_now(&mut old, &new, |old, new| old.since.clone_from(&new.since));
+        as_now(&mut old, &new, |old, new| {
+            old.since.clone_from(&new.since);
+            old.settles.clone_from(&new.settles);
+        });
         Side { name: side.name.clone(), promises: compared(&old, &new) }
     };
     now.iter().chain(left).map(marked).filter(|side| now.contains(side) || !side.promises.is_empty()).collect()
@@ -420,6 +426,7 @@ mod tests {
                 id: (*id).to_owned(),
                 said: (*id).to_owned(),
                 since: since.clone(),
+                settles: None,
                 mark: None,
             };
             Side { name: "You owe Pat".to_owned(), promises: ids.iter().map(promise).collect() }

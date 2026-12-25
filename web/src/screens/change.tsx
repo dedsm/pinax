@@ -336,20 +336,21 @@ export function ChangeDialog({ shuts }: { shuts: number }) {
   return <Asks change={asked.change} />
 }
 
-function Said({ line: { made, said, undo: id } }: { line: Line }) {
+function Said({ line }: { line: Line }) {
+  const { made, task, title, said, undo: id } = line
   return (
     <Banner
       variant={made ? 'success' : 'critical'}
       layout="compact"
       actionsLayout="inline"
-      title={made ? undefined : 'Nothing was changed'}
+      title={title ?? undefined}
       description={made ? undefined : <Words text={said} />}
       primaryAction={id !== null && <Banner.PrimaryAction onClick={undo}>Undo</Banner.PrimaryAction>}
       onDismiss={dismiss}
     >
       {made && (
         <Banner.Title>
-          <Words text={said} />
+          <span className={styles.Says}>{task === null ? <Words text={said} /> : said}</span>
         </Banner.Title>
       )}
     </Banner>
@@ -364,12 +365,12 @@ function onKeyToUndo(event: globalThis.KeyboardEvent) {
 }
 
 export function ChangeLine({ opened, shuts }: { opened: number; shuts: number }) {
-  const { line, saving } = useSyncExternalStore(onChanging, changingSeen)
+  const { line, saving, settled } = useSyncExternalStore(onChanging, changingSeen)
   useEffect(() => {
     document.addEventListener('keydown', onKeyToUndo)
     return () => document.removeEventListener('keydown', onKeyToUndo)
   }, [])
-  useLayoutEffect(returnToPlace, [line])
+  useLayoutEffect(returnToPlace, [line, settled])
   const isShown = line !== null && isStill(line, { opened, shuts })
   return (
     <div aria-live="polite" className={saving || isShown ? styles.Foot : undefined}>

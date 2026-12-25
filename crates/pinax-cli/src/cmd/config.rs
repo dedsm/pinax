@@ -168,7 +168,16 @@ mod tests {
             Ok(())
         }
 
-        fn reopen(&self, _: &str, _: u64) -> Result<pinax_promises::ports::Reopening, String> {
+        fn finish(&self, _: &str, _: u64) -> Result<pinax_promises::ports::Finish, pinax_promises::ports::ChangeError> {
+            Ok(pinax_promises::ports::Finish::Already)
+        }
+
+        fn reopen(
+            &self,
+            _: &str,
+            _: Option<&pinax_promises::ports::Finishing>,
+            _: u64,
+        ) -> Result<pinax_promises::ports::Reopening, String> {
             Ok(pinax_promises::ports::Reopening::Reopened)
         }
     }

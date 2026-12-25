@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::{Source, Tool};
-use pinax_promises::ports::{Answer, Change, ChangeError, Modification, NewTask, ProjectEdit, Reopening, Tasks};
+use pinax_promises::ports::{
+    Answer, Change, ChangeError, Finish, Finishing, Modification, NewTask, ProjectEdit, Reopening, Tasks,
+};
 use pinax_promises::task::{Status, Task, TaskId, reference};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -43,50 +45,22 @@ impl Tasks for Dstask<'_> {
     }
 
     fn change(&self, uuid: &str, change: &Change, timeout_seconds: u64) -> Result<(), ChangeError> {
-        for _ in 0..ATTEMPTS {
-            let before = self.snapshot(timeout_seconds)?;
-            let target = before.iter().find(|t| t.uuid == uuid).ok_or_else(|| gone(uuid))?;
-            if change.reached(target) {
-                return Ok(());
-            }
-            if target.is_done() {
-                return Err(ChangeError::Finished);
-            }
-            let number = target.id.number().ok_or_else(|| gone(uuid))?;
-            let head =
-                self.commit(&[], &[], timeout_seconds).map_err(ChangeError::Failed)?.ok_or_else(|| gone(uuid))?;
-            let ran = self.run(number, change, timeout_seconds);
-            let after = self.snapshot(timeout_seconds)?;
-            let mut strayed = false;
-            for other in after.iter().filter(|t| t.uuid != uuid && change.reached(t)) {
-                if !differs(before.iter().find(|b| b.uuid == other.uuid), other) {
-                    continue;
-                }
-                let lost = |why| ChangeError::Strayed { other: other.uuid.clone(), why };
-                let ours = self.ours(&head, change, number, other, timeout_seconds).map_err(lost)?;
-                for commit in ours {
-                    strayed = true;
-                    self.undo(&commit, &other.uuid, "Put back", timeout_seconds).map_err(lost)?;
-                }
-            }
-            let now = after.iter().find(|t| t.uuid == uuid);
-            if strayed {
-                continue;
-            }
-            if now.is_some_and(|now| change.reached(now)) {
-                return Ok(());
-            }
-            if let Err(why) = ran
-                && now.is_some_and(|now| now.id == target.id)
-            {
-                return Err(ChangeError::Failed(why));
-            }
-        }
-        Err(ChangeError::Failed("the tasks kept changing: run it again".to_owned()))
+        self.reach(uuid, change, timeout_seconds).map(drop)
+    }
+
+    fn finish(&self, uuid: &str, timeout_seconds: u64) -> Result<Finish, ChangeError> {
+        let Some(Run { since, ended }) = self.reach(uuid, &Change::Done, timeout_seconds)? else {
+            return Ok(Finish::Already);
+        };
+        Ok(match ended {
+            Ok(()) => Finish::Now(self.finishing(&since, uuid, timeout_seconds)),
+            Err(said) if was_not_open(&said) => Finish::Already,
+            Err(said) => Finish::Unsure(said),
+        })
     }
 
     // D-042
-    fn reopen(&self, uuid: &str, timeout_seconds: u64) -> Result<Reopening, String> {
+    fn reopen(&self, uuid: &str, only: Option<&Finishing>, timeout_seconds: u64) -> Result<Reopening, String> {
         let file = |status: Status| format!("{status}/{uuid}.yml");
         let finished = file(Status::Resolved);
         let open: Vec<String> = [Status::Pending, Status::Active, Status::Paused].map(file).into();
@@ -95,6 +69,9 @@ impl Tasks for Dstask<'_> {
         let Some(commit) = added.clone() else { return Ok(Reopening::NeverOpen) };
         if added != self.commit(&["--diff-filter=D"], &open, timeout_seconds)? {
             return Ok(Reopening::NeverOpen);
+        }
+        if only.is_some_and(|Finishing(only)| *only != commit) {
+            return Ok(Reopening::ChangedSince);
         }
         let files = format!(":(glob)*/{uuid}.yml");
         if added != self.commit(&[], &[&files], timeout_seconds)? || self.edited(&files, timeout_seconds)? {
@@ -105,6 +82,16 @@ impl Tasks for Dstask<'_> {
 }
 
 const ATTEMPTS: u8 = 3;
+
+struct Run {
+    since: String,
+    ended: Result<(), String>,
+}
+
+// D-042
+fn was_not_open(said: &str) -> bool {
+    said.starts_with("no open task with ID")
+}
 
 fn gone(uuid: &str) -> ChangeError {
     ChangeError::Failed(format!("{} is no longer among the tasks as it was", reference(uuid)))
@@ -171,6 +158,49 @@ fn editor_word(path: &std::path::Path) -> Result<&str, String> {
 }
 
 impl Dstask<'_> {
+    fn reach(&self, uuid: &str, change: &Change, timeout_seconds: u64) -> Result<Option<Run>, ChangeError> {
+        for _ in 0..ATTEMPTS {
+            let before = self.snapshot(timeout_seconds)?;
+            let target = before.iter().find(|t| t.uuid == uuid).ok_or_else(|| gone(uuid))?;
+            if change.reached(target) {
+                return Ok(None);
+            }
+            if target.is_done() {
+                return Err(ChangeError::Finished);
+            }
+            let number = target.id.number().ok_or_else(|| gone(uuid))?;
+            let head =
+                self.commit(&[], &[], timeout_seconds).map_err(ChangeError::Failed)?.ok_or_else(|| gone(uuid))?;
+            let ran = self.run(number, change, timeout_seconds);
+            let after = self.snapshot(timeout_seconds)?;
+            let mut strayed = false;
+            for other in after.iter().filter(|t| t.uuid != uuid && change.reached(t)) {
+                if !differs(before.iter().find(|b| b.uuid == other.uuid), other) {
+                    continue;
+                }
+                let lost = |why| ChangeError::Strayed { other: other.uuid.clone(), why };
+                let ours = self.ours(&head, change, number, other, timeout_seconds).map_err(lost)?;
+                for commit in ours {
+                    strayed = true;
+                    self.undo(&commit, &other.uuid, "Put back", timeout_seconds).map_err(lost)?;
+                }
+            }
+            let now = after.iter().find(|t| t.uuid == uuid);
+            if strayed {
+                continue;
+            }
+            if now.is_some_and(|now| change.reached(now)) {
+                return Ok(Some(Run { since: head, ended: ran }));
+            }
+            if let Err(why) = ran
+                && now.is_some_and(|now| now.id == target.id)
+            {
+                return Err(ChangeError::Failed(why));
+            }
+        }
+        Err(ChangeError::Failed("the tasks kept changing: run it again".to_owned()))
+    }
+
     fn absent(&self) -> Option<String> {
         if self.tool.source() == Source::Variable {
             return None;
@@ -257,6 +287,12 @@ impl Dstask<'_> {
         let grep = format!("--grep={}", line.trim_end());
         let files = format!(":(glob)*/{}.yml", other.uuid);
         self.commits(&["-F", &grep, &format!("{head}..HEAD")], &[&files], timeout_seconds)
+    }
+
+    fn finishing(&self, head: &str, uuid: &str, timeout_seconds: u64) -> Option<Finishing> {
+        let filters = ["--diff-filter=A", &format!("{head}..HEAD")];
+        let added = self.commits(&filters, &[&format!("{}/{uuid}.yml", Status::Resolved)], timeout_seconds).ok()?;
+        <[String; 1]>::try_from(added).ok().map(|[commit]| Finishing(commit))
     }
 
     fn edited(&self, files: &str, timeout_seconds: u64) -> Result<bool, String> {

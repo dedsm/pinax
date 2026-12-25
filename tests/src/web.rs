@@ -254,6 +254,12 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn offers(&mut self, role: &str, name: &str) {
+        let is_there = self.ask("offers", json!({"role": role, "name": name})) == true;
+        assert!(is_there, "expected a {role} {name:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
     pub fn choose(&mut self, role: &str, name: &str) {
         let chosen = self.ask("choose", json!({"role": role, "name": name})) == true;
         assert!(chosen, "expected a {role} {name:?} on the page, which shows:\n{}", self.text());

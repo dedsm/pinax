@@ -52,6 +52,11 @@ read them. The approved flow asks for an `Undo` that works.
    does not wait: the hook starts it as in any commit.
 10. **Every request that writes needs the token, the Host and the Origin of D-043**, and is refused when the browser says
    it comes from another site (`Sec-Fetch-Site`).
+11. **A promise is finished in the task program, beside all this**: no page changes and nothing is committed in the store, so 1 to 9 do not hold of it. The request
+   names one task by its whole permanent id and says `done`, and there is no other: the browser cannot add, change or start a task. Promises finishes it and takes it back
+   (`change`), Views names the button and the line (`change`), Web keeps the `Undo` as it keeps any other. `Undo` holds the finishing this run made, as the
+   adapter names it (D-046), and refuses any later one. After a failure the tasks are read again and the line does not say that nothing was changed: a program stopped for its time may have
+   finished the task. One that somebody else finished meanwhile is no failure: the row leaves and nothing is said.
 
 ## Rejected
 
@@ -59,6 +64,7 @@ read them. The approved flow asks for an `Undo` that works.
 - **Applying the committed difference to the file as a patch**: conflicts where the frontmatter differs, which is where an
   agent writes; the rules of a field do not.
 - **`git stash` around the change**: moves other programs' files while they are open, and loses edits when it fails.
+- **An `Undo` that reopens whatever finished the task last**: it would take back what another person or session finished on purpose.
 - **`git commit --only`**: commits the file as it is, edits included.
 - **`git revert` for `Undo`**: reverts the generated files too, conflicts with any later line beside the fact, needs a
   tree with no change in the page, and cannot put back what the file held and nobody had committed.

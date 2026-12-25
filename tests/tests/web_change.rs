@@ -1310,7 +1310,7 @@ fn ac143k_every_change_and_its_undo_are_made_by_keyboard_alone() {
 }
 
 #[test]
-fn ac143k_ac144f_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialogs_and_the_lines_open() {
+fn ac143k_ac144f_ac145e_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialogs_and_the_lines_open() {
     let s = rowed();
     s.write(ROUTE, &stepping("Route planner", &[("due", "2026-01-08")]));
     s.write("projects/keel.md", &unsaved("project", "The keel", "done", &[("finished", "2025-12-03")]));
@@ -1330,6 +1330,7 @@ fn ac143k_ac144f_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialogs_a
             let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
             assert_eq!(client.eval(overflow), 0, "{what} in {scheme} at {width}");
         };
+        client.offers("button", "Done: Buy the rope");
         clean(&mut client, "the day");
         client.open_menu_of("Route planner");
         items(&mut client);
@@ -2012,4 +2013,605 @@ fn ac144f_a_step_is_done_and_undone_and_the_whole_finished_by_keyboard_alone() {
     client.until(&format!("{FOCUSED} === 'Active'"));
     client.press("Enter");
     answers(&mut client, "“Route planner” is open again");
+}
+
+const PAT: &str = "resources/pat-doe.md";
+
+const PROMISES: &str = "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 5\ntimeout_seconds = 2\n\
+                        [day]\npick_max = 2\nfocus_reserve = 0\n";
+
+const MINE: [&str; 2] = ["they-wait", "pat-doe"];
+
+const THEIRS: [&str; 2] = ["i-wait", "pat-doe"];
+
+const ROTA: &str = "Send the rota";
+
+const NOTES: &str = "Write the notes";
+
+const NAMES: &str = "Two names";
+
+const WAITING: &str = "Waiting and blocked";
+
+const MARKS: [&str; 2] = ["New", "Changed just now"];
+
+fn promising_in(s: Sandbox, pages: &[(&str, String)]) -> Sandbox {
+    s.hooked_store();
+    let pat = unsaved("resource", "Pat Doe", "active", &[("tags", "[person]")]);
+    kept(&s, &[&[("pinax.toml", PROMISES.to_owned()), (PAT, pat)], pages].concat());
+    s.keep_tasks();
+    s
+}
+
+fn promising(pages: &[(&str, String)]) -> Sandbox {
+    promising_in(Sandbox::new().at(NOW).with_dstask_between(), pages)
+}
+
+fn short(uuid: &str) -> String {
+    format!("task:{}", &uuid[..8])
+}
+
+fn is_open(s: &Sandbox, uuid: &str) -> bool {
+    s.kept_task(uuid)["status"] != "resolved"
+}
+
+fn finishes(s: &Sandbox, uuid: &str) {
+    s.pinax(&["task", "done", uuid]).ok();
+}
+
+fn task_history(s: &Sandbox) -> String {
+    s.runner("git").cwd(&s.real().join("dstask")).run(&["log", "--all", "--format=%H %s"]).ok().stdout
+}
+
+#[track_caller]
+fn settle(client: &mut Client, how: &str, text: &str) {
+    client.choose("button", &format!("{how}: {text}"));
+}
+
+fn after(client: &mut Client, leaf: &str) -> String {
+    let leaves = client.leaves();
+    let at = leaves.iter().rposition(|held| held == leaf).unwrap_or_else(|| panic!("no {leaf:?}: {leaves:?}"));
+    leaves[at + 1].clone()
+}
+
+#[track_caller]
+fn has_no_mark(client: &mut Client, when: &str) {
+    let leaves = client.leaves();
+    assert!(!leaves.iter().any(|leaf| MARKS.contains(&leaf.as_str())), "{when}: {leaves:?}");
+}
+
+const AT_THE_END: &str = "((row) => {
+    const li = [...document.querySelectorAll('main li')]
+        .find((at) => at.checkVisibility() && [...at.querySelectorAll('*')].some((one) => one.textContent.trim() === row));
+    const button = li.querySelector('button:not([aria-haspopup])');
+    if (!button) return null;
+    let seen = getComputedStyle(button).visibility === 'visible' ? 1 : 0;
+    for (let at = button; at !== li; at = at.parentElement) seen *= Number(getComputedStyle(at).opacity);
+    const time = [...li.querySelectorAll('*')].find((at) => /^(Owed for|For|Due)/.test(at.textContent));
+    return {
+        seen: seen === 1,
+        tick: button.querySelector('svg') !== null && button.innerText.trim() === '',
+        last: button.getBoundingClientRect().left >= time.getBoundingClientRect().right,
+    };
+})";
+
+fn at_the_end(client: &mut Client, row: &str) -> Value {
+    client.eval(&format!("{AT_THE_END}({row:?})"))
+}
+
+#[test]
+fn ac145a_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_the_sentence_follow() {
+    let s = promising(&[(ROUTE, route("2026-01-01")), ("projects/mast.md", unsaved("project", "The mast", "blocked", &[]))]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let notes = s.keeps_task(NOTES, &MINE, "2025-12-22");
+    let both = s.keeps_task("The ledger", &["they-wait", "i-wait", "pat-doe"], "2025-12-24");
+    let names = s.keeps_task(NAMES, &THEIRS, "2025-12-30");
+    let rope = s.keeps_task("Buy the rope", &[], "2025-12-30");
+    s.rewrite_task(&rope, "pending", |line| line.starts_with("due: ").then(|| "due: 2026-01-07T00:00:00Z".to_owned()));
+    s.keeps_task("Lend the drill", &MINE, "2026-01-03");
+    let paint = s.keeps_task("Sort the paint", &[], "2025-12-30");
+    s.rewrite_task(&paint, "pending", |line| line.starts_with("due: ").then(|| "due: 2026-01-18T00:00:00Z".to_owned()));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    client.point_away();
+    assert_eq!(under_today(&mut client), "One thing is late, three have been owed too long and one is due within a week.");
+    assert_eq!(after(&mut client, "Late"), "4");
+    client.eval("document.querySelectorAll('main section').forEach((at) => {
+        if (!at.textContent.startsWith('Late')) [...at.querySelectorAll('button')].filter((one) => one.textContent.startsWith('Show')).forEach((one) => one.click());
+    })");
+    client.shows("Buy the rope");
+    let there = json!({"seen": true, "tick": true, "last": true});
+    for row in [ROTA, NAMES, "Buy the rope", "Lend the drill", "Sort the paint"] {
+        assert_eq!(at_the_end(&mut client, row), there, "{row}");
+    }
+    client.offers("button", "Sent: Lend the drill");
+    client.offers("button", "Done: Sort the paint");
+    for row in ["Route planner", "The mast"] {
+        assert_eq!(at_the_end(&mut client, row), Value::Null, "{row} is no task");
+    }
+    assert!(!client.text().contains(NOTES), "it is behind Show more: {}", client.text());
+
+    let before = state(&s);
+    settle(&mut client, "Sent", ROTA);
+    answers(&mut client, &format!("Sent: {ROTA}"));
+    assert!(!late(&mut client).contains(&ROTA.to_owned()), "{}", client.text());
+    client.shows(NOTES);
+    assert_eq!(after(&mut client, "Late"), "3");
+    assert_eq!(under_today(&mut client), "One thing is late, two have been owed too long and one is due within a week.");
+    has_no_mark(&mut client, "a row that moved up");
+    settle(&mut client, "Got it", NAMES);
+    answers(&mut client, &format!("Got it: {NAMES}"));
+    assert!(!client.items(WAITING).concat().contains(&NAMES.to_owned()), "{}", client.text());
+    assert_eq!(after(&mut client, WAITING), "1");
+    settle(&mut client, "Done", "Buy the rope");
+    answers(&mut client, "Done: Buy the rope");
+    client.gone("Soon");
+    assert!(!client.items("Soon").concat().contains(&"Buy the rope".to_owned()), "{}", client.text());
+    assert_eq!(under_today(&mut client), "One thing is late and two have been owed too long.");
+    settle(&mut client, "Sent", NOTES);
+    answers(&mut client, &format!("Sent: {NOTES}"));
+    client.shows("The ledger");
+    settle(&mut client, "Sent", "The ledger");
+    answers(&mut client, "Sent: The ledger");
+    assert_eq!(under_today(&mut client), "One thing is late.");
+    client.choose("button", UNDO);
+    client.gone("Sent: The ledger");
+    client.until("document.querySelector('main').textContent.includes('The ledger')");
+    has_no_mark(&mut client, "a row an undo put back");
+    assert_eq!(after(&mut client, "Late"), "2");
+    assert_eq!(under_today(&mut client), "One thing is late and one has been owed too long.");
+    assert_eq!(state(&s), before, "nothing is written in the store");
+    assert_eq!([&rota, &notes, &both, &names, &rope].map(|uuid| is_open(&s, uuid)), [false, false, true, false, false]);
+
+    s.write(ROUTE, &route("2026-01-02"));
+    client.shows(MARKS[1]);
+    let marked = client.leaves().iter().filter(|leaf| MARKS.contains(&leaf.as_str())).count();
+    assert_eq!(marked, 1, "what another changed is marked, and that alone: {}", client.text());
+}
+
+fn under_today(client: &mut Client) -> String {
+    after(client, TODAY)
+}
+
+#[test]
+fn ac145b_undo_makes_the_task_what_it_was_and_keeps_every_other_change() {
+    let s = promising(&[]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let notes = s.keeps_task(NOTES, &MINE, "2025-12-22");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    let mut other = s.client();
+    other.open_let_in_as(&mut client, web.origin());
+    other.shows(ROTA);
+    s.pinax(&["task", "set", &rota, "--due", "2026-01-20", "--tag", "harbour"]).ok();
+    s.pinax(&["task", "start", &rota]).ok();
+    let was = s.kept_task(&rota);
+    settle(&mut client, "Sent", ROTA);
+    let green = format!("Sent: {ROTA}");
+    answers(&mut client, &green);
+    client.until(&format!("{FOOT}({green:?})"));
+    assert_eq!(tint(&mut client, &green), "green");
+    assert!(!is_open(&s, &rota));
+    other.reload();
+    other.shows(NOTES);
+    assert!(!other.text().contains(ROTA), "another window follows with its next load: {}", other.text());
+
+    let late = s.keeps_task("Added since", &MINE, "2026-01-02");
+    s.pinax(&["task", "set", &notes, "--tag", "later"]).ok();
+    let already = client.traffic().len();
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    client.offers("button", &format!("Sent: {ROTA}"));
+    assert!(!client.leaves().contains(&UNDO.to_owned()), "an undo is not undone");
+    s.write("projects/keel.md", &work("The keel", &[("due", "2026-01-08")]));
+    other.shows("The keel");
+    other.shows(ROTA);
+    let now = s.kept_task(&rota);
+    for key in ["status", "tags", "project", "due", "summary", "notes", "created", "resolved", "priority"] {
+        assert_eq!(now[key], was[key], "{key}");
+    }
+    assert!(is_open(&s, &late));
+    assert!(s.kept_task(&notes)["tags"].as_array().expect("tags").contains(&json!("later")));
+
+    let is_an_undo = |heard: &Heard| heard.method == "POST";
+    let undo = client.traffic().split_off(already).into_iter().find(is_an_undo).expect("the request that asked for the undo");
+    finishes(&s, &rota);
+    let history = task_history(&s);
+    again(&mut client, &undo, &undo.posted);
+    assert_eq!(task_history(&s), history, "a finishing is undone once");
+}
+
+fn settling(client: &mut Client, uuid: &str) -> Heard {
+    let asks = |heard: &Heard| heard.method == "POST" && heard.posted.contains(uuid) && !heard.posted.contains("\"was\"");
+    client.traffic().into_iter().rfind(asks).expect("the request that asked for it")
+}
+
+#[test]
+fn ac145b_undo_takes_back_only_the_finishing_this_run_made() {
+    let s = promising(&[]);
+    let reopened: Meanwhile<'_> = &|s, uuid| {
+        s.pinax(&["task", "reopen", uuid]).ok();
+    };
+    let finished_again: Meanwhile<'_> = &|s, uuid| {
+        s.pinax(&["task", "reopen", uuid]).ok();
+        finishes(s, uuid);
+    };
+    let noted: Meanwhile<'_> = &|s, uuid| {
+        s.rewrite_task(uuid, "resolved", |line| line.starts_with("notes: ").then(|| "notes: by hand".to_owned()));
+    };
+    let since = "changed since it was finished";
+    let cases = [
+        (ROTA, reopened, "is open already", true),
+        (NOTES, finished_again, since, false),
+        ("The ledger", noted, since, false),
+    ];
+    let days = ["2025-12-20", "2025-12-21", "2025-12-22"];
+    let tasks: Vec<String> = cases.iter().zip(days).map(|((text, ..), day)| s.keeps_task(text, &MINE, day)).collect();
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    client.click(BLOCKED_IN_FOCUS);
+    for ((text, meanwhile, why, is_there), uuid) in cases.into_iter().zip(&tasks) {
+        settle(&mut client, "Sent", text);
+        answers(&mut client, &format!("Sent: {text}"));
+        meanwhile(&s, uuid);
+        let history = task_history(&s);
+        client.choose("button", UNDO);
+        stopped(&mut client, &[&format!("{} {why}", short(uuid)), "Nothing was changed"]);
+        assert_eq!((task_history(&s), is_open(&s, uuid)), (history, is_there), "{text}");
+        assert_eq!(late(&mut client).contains(&text.to_owned()), is_there, "the rows say what the tasks do: {text}");
+    }
+}
+
+fn late(client: &mut Client) -> Vec<String> {
+    client.items("Late").concat()
+}
+
+type Meanwhile<'m> = &'m dyn Fn(&Sandbox, &str);
+
+#[test]
+fn ac145c_what_stops_a_finishing_is_said_as_pinax_task_says_it_and_the_rows_say_what_the_tasks_do() {
+    let s = promising(&[]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    s.keeps_task(NOTES, &MINE, "2025-12-22");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    let dir = s.real().join("dstask-between");
+    let then_fails = format!(
+        "dstask 1 done -- && echo show-open > {0}/verb && echo 'echo cannot say >&2; exit 1' > {0}/script",
+        dir.display()
+    );
+    let id = short(&rota);
+    let slow: Meanwhile<'_> = &|s, _| s.before_the_next("done", "kill -STOP $PPID");
+    let late_to_say: Meanwhile<'_> = &|s, _| s.before_the_next("done", "dstask 1 done -- && kill -STOP $PPID");
+    let lost: Meanwhile<'_> =
+        &|s, _| s.before_the_next("done", "dstask 1 done -- >/dev/null 2>&1 && echo lost >&2 && exit 1");
+    let refuses: Meanwhile<'_> = &|s, _| s.before_the_next("done", "echo 'cannot do it' >&2; exit 1");
+    let half: Meanwhile<'_> = &|s, _| s.before_the_next("done", &then_fails);
+        let timed_out = ["tasks unavailable: ", "timed out after 2s — check dstask and DSTASK_GIT_REPO"];
+    for (meanwhile, words, is_there) in [
+        (slow, &timed_out[..], true),
+        (late_to_say, &timed_out, false),
+        (lost, &["tasks unavailable: lost — check dstask and DSTASK_GIT_REPO"], false),
+        (refuses, &["tasks unavailable: cannot do it — check dstask and DSTASK_GIT_REPO"], true),
+        (half, &["tasks unavailable: cannot say — check dstask and DSTASK_GIT_REPO"], false),
+    ] {
+        client.reload();
+        client.shows(ROTA);
+        meanwhile(&s, &rota);
+        settle(&mut client, "Sent", ROTA);
+        stopped(&mut client, words);
+        assert_eq!(late(&mut client).contains(&ROTA.to_owned()), is_there, "{words:?}: {}", client.text());
+        assert_eq!(is_open(&s, &rota), is_there, "{words:?}");
+        assert!(late(&mut client).contains(&NOTES.to_owned()), "{words:?}: {}", client.text());
+        assert!(!client.text().contains("Nothing was changed"), "Pinax cannot say so: {}", client.text());
+        if !is_there {
+            s.pinax(&["task", "reopen", &rota]).ok();
+        }
+    }
+    client.reload();
+    client.shows(ROTA);
+    s.dstask(&["git", "rm", "-q", &format!("pending/{rota}.yml")]);
+    s.dstask(&["git", "commit", "-qm", "another program"]);
+    settle(&mut client, "Sent", ROTA);
+    stopped(&mut client, &["Nothing was changed", &format!("no task {id}")]);
+    assert!(s.pinax(&["task", "done", &id]).code(1).stderr.contains(&format!("no task {id}")));
+    assert!(!late(&mut client).contains(&ROTA.to_owned()), "{}", client.text());
+}
+
+#[test]
+fn ac145c_with_the_task_program_off_or_absent_the_red_line_says_so_and_no_task_is_shown() {
+    let s = promising_in(Sandbox::new().at(NOW), &[]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    let (repo, away) = (s.real().join("dstask"), s.real().join("away"));
+    fs::rename(&repo, &away).expect("the tasks moved away");
+    settle(&mut client, "Sent", ROTA);
+    let said = s.pinax(&["task", "done", &rota]).code(1).stderr;
+    let said = said.lines().last().expect("a line").strip_prefix("pinax: ").expect("a refusal").to_owned();
+    assert!(said.starts_with("tasks absent: "), "{said}");
+    stopped(&mut client, &[&said, "Nothing was changed"]);
+    assert!(!late(&mut client).contains(&ROTA.to_owned()), "{}", client.text());
+    fs::rename(&away, &repo).expect("the tasks back");
+    client.reload();
+    client.shows(ROTA);
+    s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
+    settle(&mut client, "Sent", ROTA);
+    stopped(&mut client, &["tasks off: local.toml — set tasks.enabled = true in local.toml", "Nothing was changed"]);
+    client.until(&format!("!document.querySelector('main').textContent.includes({ROTA:?})"));
+    assert!(is_open(&s, &rota));
+}
+
+#[test]
+fn ac145c_a_task_finished_elsewhere_leaves_with_no_red_line_and_a_second_click_changes_nothing_more() {
+    let s = promising(&[]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let notes = s.keeps_task(NOTES, &MINE, "2025-12-22");
+    let [first, names, second, _] =
+        [("First", "2025-12-21"), (NAMES, "2025-12-22"), ("Second", "2025-12-23"), ("Third", "2025-12-24")]
+        .map(|(text, created)| s.keeps_task(text, &THEIRS, created));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    finishes(&s, &rota);
+    let history = task_history(&s);
+    settle(&mut client, "Sent", ROTA);
+    client.until(&format!("!document.querySelector('main').textContent.includes({ROTA:?})"));
+    assert_eq!(said(&mut client).trim(), "");
+    assert_eq!(task_history(&s), history);
+    s.before_the_next("done", "dstask 2 done --");
+    settle(&mut client, "Sent", NOTES);
+    client.until(&format!("!document.querySelector('main').textContent.includes({NOTES:?})"));
+    assert!(!is_open(&s, &notes));
+    assert!(!client.leaves().contains(&UNDO.to_owned()), "another finished it: {}", client.text());
+
+    settle(&mut client, "Got it", "First");
+    answers(&mut client, "Got it: First");
+    let asked = settling(&mut client, &first);
+    let path = asked.url.strip_prefix(web.origin()).expect("a path of the app");
+    let is_asked = |heard: &Heard| heard.method == "POST" && heard.url == asked.url;
+    let count = client.traffic().iter().filter(|heard| is_asked(heard)).count();
+    client.hold_answers(path);
+    let press = |times: &str| {
+        format!(
+            "(() => {{
+                const row = [...document.querySelectorAll('main li')].find((at) => at.checkVisibility() && at.querySelector('button'));
+                const button = row.querySelector('button');
+                for (const detail of {times}) button.dispatchEvent(new MouseEvent('click', {{ bubbles: true, cancelable: true, detail }}));
+                return row.textContent;
+            }})()"
+        )
+    };
+    let pressed = client.eval(&press("[1, 1]"));
+    assert!(pressed.as_str().is_some_and(|row| row.contains(NAMES)), "{pressed}");
+    answers(&mut client, SAVING);
+    client.let_answers_come();
+    answers(&mut client, &format!("Got it: {NAMES}"));
+    assert!(!is_open(&s, &names));
+    let pressed = client.eval(&press("[2]"));
+    assert!(pressed.as_str().is_some_and(|row| row.contains("Second")), "the row that moved up: {pressed}");
+    settle(&mut client, "Got it", "Third");
+    answers(&mut client, "Got it: Third");
+    assert!(is_open(&s, &second), "the second press of a double click settles nothing");
+    let now = client.traffic().iter().filter(|heard| is_asked(heard)).count();
+    assert_eq!(now, count + 2, "one request for the two clicks, none for the second press, one for the last");
+}
+
+#[test]
+fn ac145c_a_store_locked_meanwhile_finishes_no_task_and_says_how_to_unlock_it() {
+    let s = promising(&[]);
+    let [rota, notes] = [ROTA, NOTES].map(|text| s.keeps_task(text, &MINE, "2025-12-20"));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    settle(&mut client, "Sent", NOTES);
+    answers(&mut client, &format!("Sent: {NOTES}"));
+    let url = settling(&mut client, &notes).url;
+    client.hold_answers(url.strip_prefix(web.origin()).expect("a path of the app"));
+    settle(&mut client, "Sent", ROTA);
+    s.pinax(&["encrypt", "--lock"]).ok();
+    client.shows("Your store is locked");
+    client.let_answers_come();
+    client.until(&format!("{SAID}.includes('pinax encrypt --unlock')"));
+    stopped(&mut client, &["store is locked", "Nothing was changed"]);
+    let text = client.text();
+    assert!(!text.contains(ROTA) && !text.contains(NOTES), "a locked store's screen names no task: {text}");
+    assert!(is_open(&s, &rota));
+}
+
+#[test]
+fn ac145c_an_undo_the_task_program_did_not_carry_out_says_why_and_can_be_asked_again() {
+    let s = promising(&[]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    settle(&mut client, "Sent", ROTA);
+    answers(&mut client, &format!("Sent: {ROTA}"));
+    s.before_the_next("show-resolved", "echo 'cannot say' >&2; exit 1");
+    client.choose("button", UNDO);
+    answers(&mut client, "tasks unavailable: cannot say — check dstask and DSTASK_GIT_REPO");
+    assert_eq!(tint(&mut client, "cannot say"), "red");
+    assert!(!is_open(&s, &rota));
+    client.eval("document.activeElement.blur()");
+    client.press("Control+z");
+    answers(&mut client, "Undone");
+    client.shows(ROTA);
+    assert!(is_open(&s, &rota));
+}
+
+#[track_caller]
+fn kept_out(client: &mut Client, asked: &Heard) {
+    let headers = sent(asked);
+    let but = |name: &str, value: Option<&str>| -> Vec<(String, String)> {
+        let kept = headers.iter().filter(|(k, _)| k != name).cloned();
+        kept.chain(value.map(|value| (name.to_owned(), value.to_owned()))).collect()
+    };
+    for headers in [
+        but("authorization", None),
+        but("authorization", Some("Bearer 0000")),
+        but("origin", Some("http://evil.example")),
+        but("host", Some("evil.example")),
+        but("sec-fetch-site", Some("cross-site")),
+    ] {
+        let said = client.request_with(&asked.method, &asked.url, &headers, &asked.posted).expect("an answer");
+        assert_eq!(said.status, 403, "{headers:?}");
+    }
+}
+
+#[test]
+fn ac145d_a_request_names_one_task_by_its_whole_id_and_finishes_it_and_nothing_else() {
+    let s = promising(&[]);
+    let far = s.real().join("far.git");
+    s.runner("git").run(&["init", "-q", "--bare", far.to_str().expect("UTF-8")]).ok();
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let notes = s.keeps_task(NOTES, &MINE, "2025-12-22");
+    s.dstask(&["git", "remote", "add", "origin", far.to_str().expect("UTF-8")]);
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows(ROTA);
+    settle(&mut client, "Sent", ROTA);
+    answers(&mut client, &format!("Sent: {ROTA}"));
+    let asked = settling(&mut client, &rota);
+    let already = client.traffic().len();
+    client.choose("button", UNDO);
+    answers(&mut client, "Undone");
+    let undo = client.traffic().split_off(already).into_iter().find(|heard| heard.method == "POST").expect("the undo's request");
+    kept_out(&mut client, &asked);
+    assert!(is_open(&s, &rota));
+    settle(&mut client, "Sent", ROTA);
+    answers(&mut client, &format!("Sent: {ROTA}"));
+    let undoes = |heard: &Heard| {
+        let answer: Value = serde_json::from_str(&heard.body).expect("JSON");
+        answer["made"]["undo"].as_str().expect("what undoes it").to_owned()
+    };
+    let this_time = undoes(&settling(&mut client, &rota));
+    let undo = Heard { posted: undo.posted.replace(&undoes(&asked), &this_time), ..undo };
+    kept_out(&mut client, &undo);
+    assert!(!is_open(&s, &rota));
+    assert_eq!(again(&mut client, &undo, &undo.posted), 200, "the same request, its headers unchanged, undoes it");
+    assert!(is_open(&s, &rota));
+    let before = (task_history(&s), state(&s));
+    let headers = sent(&asked);
+    let got = client.request_with("GET", &asked.url, &headers, "").expect("an answer");
+    assert_eq!(got.status, 405);
+    let (verb, _) = asked.posted.split_once(&rota).expect("the id is whole");
+    for body in [
+        String::new(),
+        "{}".to_owned(),
+        json!([rota]).to_string(),
+        asked.posted.replace(&format!("\"{rota}\""), &json!([rota, notes]).to_string()),
+        asked.posted.replacen('{', "{\"tags\":[\"x\"],", 1),
+        format!("{{\"start\":\"{rota}\"}}"),
+        format!("{{\"stop\":\"{rota}\"}}"),
+        "{\"add\":\"A task\"}".to_owned(),
+    ] {
+        let status = again(&mut client, &asked, &body);
+        assert!((400..500).contains(&status), "{body}: {status}");
+    }
+    for id in ["", "1", &rota[..8], &rota[..35], &short(&rota), &format!("{rota} --"), "ffffffff-ffff-4fff-8fff-ffffffffffff"] {
+        again(&mut client, &asked, &asked.posted.replace(&rota, id));
+        assert_eq!(task_history(&s), before.0, "{id:?} after {verb}");
+    }
+    assert_eq!((task_history(&s), state(&s)), before);
+    let refs = s.runner("git").cwd(&far).run(&["for-each-ref"]).ok().stdout;
+    assert_eq!(refs, "", "no task is sent anywhere");
+    assert_eq!(again(&mut client, &asked, &asked.posted), 200, "the same request, unchanged, finishes it");
+    assert_eq!((is_open(&s, &rota), is_open(&s, &notes)), (false, true));
+}
+
+#[track_caller]
+fn focus_is_on(client: &mut Client, row: &str) {
+    client.until(&format!(
+        "document.activeElement !== document.body && !document.activeElement.matches('h1, h2, h3')
+            && document.activeElement.closest('main li')?.textContent.includes({row:?})"
+    ));
+}
+
+#[track_caller]
+fn heading_has_the_focus(client: &mut Client, heading: &str) {
+    client.until(&format!("document.activeElement.matches('h1, h2, h3') && {FOCUSED} === {heading:?}"));
+}
+
+#[track_caller]
+fn settle_by_key(client: &mut Client, row: &str) {
+    tab_to(client, &format!("document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes({row:?})"));
+    client.press("Enter");
+}
+
+#[test]
+fn ac145e_by_keyboard_alone_the_focus_goes_to_the_next_row_the_one_before_or_the_heading() {
+    let s = promising(&[("projects/mast.md", unsaved("project", "The mast", "blocked", &[]))]);
+    s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let [first, second, third] = [("First", "2025-12-20"), ("Second", "2025-12-21"), ("Third", "2025-12-22")]
+        .map(|(text, created)| s.keeps_task(text, &THEIRS, created));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web);
+    client.shows("Third");
+    assert_eq!(after(&mut client, WAITING), "4");
+    settle_by_key(&mut client, "First");
+    answers(&mut client, "Got it: First");
+    focus_is_on(&mut client, "Second");
+    tab_to(&mut client, &format!("{FOCUSED} === '{UNDO}'"));
+    client.press("Enter");
+    answers(&mut client, "Undone");
+    focus_is_on(&mut client, "First");
+    client.press("Enter");
+    answers(&mut client, "Got it: First");
+    focus_is_on(&mut client, "Second");
+    client.press("Tab");
+    focus_is_on(&mut client, "Third");
+    client.press("Enter");
+    answers(&mut client, "Got it: Third");
+    focus_is_on(&mut client, "Second");
+    client.press("Enter");
+    answers(&mut client, "Got it: Second");
+    focus_is_on(&mut client, "The mast");
+    assert_eq!([&first, &second, &third].map(|uuid| is_open(&s, uuid)), [false; 3]);
+
+    client.reload();
+    client.shows(ROTA);
+    settle_by_key(&mut client, ROTA);
+    answers(&mut client, &format!("Sent: {ROTA}"));
+    heading_has_the_focus(&mut client, TODAY);
+
+    for (text, created) in [("One", "2025-12-20"), (NOTES, "2025-12-21"), ("Three", "2025-12-22")] {
+        s.keeps_task(text, &MINE, created);
+    }
+    s.keeps_task(NAMES, &THEIRS, "2025-12-22");
+    at(&mut client, &web, PAT);
+    settle_by_key(&mut client, "One");
+    answers(&mut client, "Sent: One");
+    focus_is_on(&mut client, NOTES);
+    client.press("Tab");
+    focus_is_on(&mut client, "Three");
+    client.press("Enter");
+    answers(&mut client, "Sent: Three");
+    focus_is_on(&mut client, NOTES);
+    client.press("Enter");
+    answers(&mut client, &format!("Sent: {NOTES}"));
+    heading_has_the_focus(&mut client, "You owe Pat");
+}
+
+#[test]
+fn ac145e_a_held_key_settles_nothing_and_a_row_with_no_button_is_no_next_row() {
+    let s = promising(&[]);
+    let [_, second, _] = [("First", "2025-12-20"), ("Second", "2025-12-21"), ("Third", "2025-12-22")]
+        .map(|(text, created)| s.keeps_task(text, &MINE, created));
+    let (_web, mut client) = on_page(&s, PAT);
+    client.shows("Third");
+    finishes(&s, &second);
+    s.write("projects/keel.md", &(work("The keel", &[]) + "\nWith [[pat-doe]].\n"));
+    client.shows("Removed just now");
+    tab_to(&mut client, "document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes('First')");
+    let held = "((key) => !document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true })))";
+    let stops = ["Enter", " ", "Tab", "ArrowDown"].map(|key| client.eval(&format!("{held}({key:?})")));
+    assert_eq!(stops, [true, true, false, false].map(Value::from));
+    client.press("Enter");
+    answers(&mut client, "Sent: First");
+    focus_is_on(&mut client, "Third");
 }
