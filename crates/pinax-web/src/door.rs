@@ -41,7 +41,10 @@ impl Door {
 
     pub(crate) fn is_ours(&self, request: &Request) -> bool {
         let here = format!("http://{}", self.host);
-        request.host.as_ref() == Some(&self.host) && request.origin.as_ref().is_none_or(|origin| *origin == here)
+        let is_from_here =
+            request.method == "GET" || request.fetched_from.as_ref().is_none_or(|site| site == "same-origin");
+        let is_our_origin = request.origin.as_ref().is_none_or(|origin| *origin == here);
+        request.host.as_ref() == Some(&self.host) && is_our_origin && is_from_here
     }
 
     pub(crate) fn admits_stream(&self, protocols: &str) -> bool {

@@ -1,3 +1,4 @@
+pub mod apart;
 pub mod commit;
 pub mod hooks;
 pub mod ports;

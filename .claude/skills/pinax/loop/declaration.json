@@ -303,6 +303,14 @@
           "defined_in": "commits"
         },
         {
+          "name": "HoldIndex",
+          "defined_in": "commits"
+        },
+        {
+          "name": "HeldIndex",
+          "defined_in": "commits"
+        },
+        {
           "name": "HooksDir",
           "defined_in": "commits"
         },
@@ -325,6 +333,13 @@
           "paths": [
             "crates/pinax-commits/src/post_commit.rs",
             "crates/pinax-commits/src/remote.rs"
+          ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-commits/src/apart.rs"
           ]
         }
       ]
@@ -687,7 +702,8 @@
             "crates/pinax-views/src/work.rs",
             "crates/pinax-views/src/work/others.rs",
             "crates/pinax-views/src/find.rs",
-            "crates/pinax-views/src/words.rs"
+            "crates/pinax-views/src/words.rs",
+            "crates/pinax-views/src/change.rs"
           ]
         }
       ]
@@ -727,7 +743,8 @@
             "crates/pinax-web/src/session.rs",
             "crates/pinax-web/src/sheet.rs",
             "crates/pinax-web/src/known.rs",
-            "crates/pinax-web/src/talks.rs"
+            "crates/pinax-web/src/talks.rs",
+            "crates/pinax-web/src/change.rs"
           ]
         }
       ]
@@ -769,7 +786,9 @@
             "web/src/clock.ts",
             "web/src/app.tsx",
             "web/src/screens/sessions.tsx",
-            "web/src/sessions.ts"
+            "web/src/sessions.ts",
+            "web/src/screens/change.tsx",
+            "web/src/changing.ts"
           ]
         }
       ]
@@ -1010,7 +1029,8 @@
             "crates/pinax-cli/src/cmd/json.rs",
             "crates/pinax-cli/src/cmd/check.rs",
             "crates/pinax-cli/src/cmd/capture.rs",
-            "crates/pinax-cli/src/cmd/config_page.rs"
+            "crates/pinax-cli/src/cmd/config_page.rs",
+            "crates/pinax-cli/src/cmd/change.rs"
           ]
         }
       ]

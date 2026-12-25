@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
 
+const TODAY: &str = "Wednesday 9 December";
+
 const CHANGED: &str = "Changed just now";
 
 const REMOVED: &str = "Removed just now";
@@ -1098,10 +1100,12 @@ fn ac142c_a_store_not_followed_that_is_being_unlocked_still_says_it_opens_by_its
     let aside = s.root().join("aside");
     std::fs::rename(s.store(), &aside).expect("the store set aside");
     let web = s.serve(&[]);
-    std::fs::rename(&aside, s.store()).expect("the store put back");
-    let lock = s.hold_unlock_lock(&s.store());
     let mut client = s.client();
     client.open(web.address());
+    client.shows("There is no store here");
+    std::fs::rename(&aside, s.store()).expect("the store put back");
+    let lock = s.hold_unlock_lock(&s.store());
+    client.reload();
     client.shows(UNLOCKING);
     assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
     drop(lock);
@@ -1182,4 +1186,105 @@ fn ac142e_the_shape_and_the_line_read_in_light_and_dark_wide_and_at_760_pixels()
             reads_well(&mut client, scheme, back);
         }
     }
+}
+
+fn unmarked(client: &mut Client, title: &str) {
+    let marked: Vec<String> = client.leaves().windows(2).filter(|pair| pair[1] == CHANGED || pair[1] == NEW).map(|pair| pair[0].clone()).collect();
+    assert!(!marked.contains(&title.to_owned()), "{title:?} is marked: {marked:?}");
+}
+
+#[track_caller]
+fn moves(client: &mut Client, title: &str, day: &str) {
+    client.open_menu_of(title);
+    client.choose("menuitem", "Move the date…");
+    client.click(day);
+}
+
+const GOALS: &str = "[...document.querySelectorAll('[role=\"tree\"][aria-label=\"Your work\"] [role=\"treeitem\"][aria-level=\"1\"]')]
+    .map((at) => document.getElementById(at.getAttribute('aria-labelledby').split(' ')[0]).textContent.trim()).slice(0, 2).join(', ')";
+
+#[test]
+fn ac143i_a_change_shows_at_once_in_its_groups_and_the_side_bar_unmarked_and_marked_in_another_window() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    let goal = |title: &str, due: &str| page(title, "goal", "active", "2026-12-01", &[("due", due)]);
+    s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
+    s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
+    s.write(ROUTE, &project("Route planner", &[("due", "2026-12-04"), ("next", "Ask")]));
+    s.commit_all_past_the_gate("store: 3 files");
+    let s = s.with_dstask();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows("Rest better");
+    client.until(&format!("{GOALS} === 'Sail far, Rest better'"));
+    client.eval("globalThis.neverReloaded = true");
+    let mut other = s.client();
+    other.open_let_in_as(&mut client, web.origin());
+    other.shows("Sail far");
+
+    moves(&mut client, "Sail far", "In two weeks");
+    client.shows("Moved to 23 December");
+    let late = rows(&mut client, "Late");
+    assert_eq!(late, ["Route planner | Next: Ask | 5 days late", "Rest better | No live work serves it | 3 days late"]);
+    client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
+    other.gone("4 days late");
+    other.shows("Due 23 December");
+    assert_eq!(blocks(&mut other, CHANGED), ["Sail far No live work serves it Due 23 December"], "and in another window it is marked");
+
+    s.write("goals/rest.md", &goal("Rest better", "2026-12-07"));
+    client.shows("2 days late");
+    assert_eq!(blocks(&mut client, CHANGED), ["Rest better No live work serves it 2 days late"], "what another program wrote is marked");
+    assert!(!client.text().contains("goals/sail.md"), "{}", client.text());
+    unmarked(&mut client, "Sail far");
+
+    moves(&mut client, "Route planner", "In a week");
+    client.shows("Moved to 16 December");
+    unmarked(&mut client, "Route planner");
+    assert_eq!(blocks(&mut client, CHANGED), ["Rest better No live work serves it 2 days late"], "a mark stays past one's own change");
+    client.follow("Route planner");
+    client.shows("Due 16 December");
+    other.goto(&format!("{}/{ROUTE}", web.origin()));
+    other.shows("Due 16 December");
+    client.choose("button", "Active");
+    client.choose("menuitemradio", "Blocked");
+    client.shows("“Route planner” is now blocked");
+    other.shows(CHANGED);
+    assert_eq!(blocks(&mut other, CHANGED), ["Blocked"]);
+    s.write(ROUTE, &s.read(ROUTE).replace("next: Ask", "next: Ask again"));
+    client.shows("Ask again");
+    assert_eq!(highlighted(&mut client), json!(["Ask again"]));
+    client.back();
+    client.shows(TODAY);
+    unmarked(&mut client, "Route planner");
+    client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
+    never_reloaded(&mut client);
+}
+
+#[test]
+fn ac143i_a_change_shows_in_its_own_window_before_any_news_of_the_store_comes() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    let goal = |title: &str, due: &str| page(title, "goal", "active", "2026-12-01", &[("due", due)]);
+    s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
+    s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
+    s.write(ROUTE, &project("Route planner", &[]));
+    s.commit_all_past_the_gate("store: 3 files");
+    let s = s.with_dstask();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows("Rest better");
+    client.hold_answers("/api/changes?since=*");
+    client.goto(web.origin());
+    client.until(&format!("{GOALS} === 'Sail far, Rest better'"));
+    moves(&mut client, "Sail far", "In two weeks");
+    client.shows("Moved to 23 December");
+    client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
+    assert_eq!(rows(&mut client, "Late"), ["Rest better | No live work serves it | 3 days late"]);
+    client.goto(&format!("{}/{ROUTE}", web.origin()));
+    client.choose("button", "Active");
+    client.choose("menuitemradio", "Blocked");
+    client.shows("“Route planner” is now blocked");
+    client.until("[...document.querySelectorAll('main header button')].some((at) => at.textContent.trim() === 'Blocked')");
 }

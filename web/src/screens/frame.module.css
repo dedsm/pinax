@@ -59,15 +59,19 @@
   border-right: var(--borderWidth-thin) solid var(--borderColor-default);
 }
 
-.Main {
+.Main,
+.Whole {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+
+.Main {
   min-height: calc(100vh - var(--base-size-48));
 }
 
 .Whole {
-  flex: 1;
-  min-width: 0;
   min-height: 100vh;
 }
 

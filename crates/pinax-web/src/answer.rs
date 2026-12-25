@@ -12,6 +12,7 @@ pub struct Request {
     pub query: Option<String>,
     pub host: Option<String>,
     pub origin: Option<String>,
+    pub fetched_from: Option<String>,
     pub authorization: Option<String>,
     pub opens: Option<String>,
     pub body: Vec<u8>,

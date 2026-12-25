@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type {
   AboutWords,
   CalendarWords,
@@ -19,33 +19,35 @@ import {
   InfoIcon,
   Label,
   Link,
-  StopIcon,
+  BlockedIcon,
   PageLayout,
   ProgressBar,
   SunIcon,
   Text,
 } from '../ui'
 import { At } from './at'
+import { RowMenu } from './change'
 import styles from './day.module.css'
 import { Said } from './said'
 import { KindIcon } from './side'
 import { follow } from './to'
 
-const Title = ({ path, title, size }: { path: string | null; title: string; size?: 'medium' }) =>
+const Title = ({ path, title, size, id }: { path: string | null; title: string; size?: 'medium'; id?: string }) =>
   path === null ? (
-    <Text weight="semibold" size={size}>
+    <Text id={id} weight="semibold" size={size}>
       {title}
     </Text>
   ) : (
     <Link href={addressOf(path)} onClick={follow} className={styles.Link}>
-      <Text weight="semibold" size={size}>
+      <Text id={id} weight="semibold" size={size}>
         {title}
       </Text>
     </Link>
   )
 
 function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
-  const { kind, title, path, flags, line, at } = row
+  const { kind, title, path, flags, line, at, change } = row
+  const titled = useId()
   return (
     <li
       className={path === null ? styles.Row : `${styles.Row} ${styles.Opens}`}
@@ -56,7 +58,7 @@ function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
       </span>
       <div className={styles.Said}>
         <div className={styles.Line}>
-          <Title path={path} title={title} />
+          <Title path={path} title={title} id={titled} />
           {mark && <Label variant="accent">{mark.new ? 'New' : 'Changed just now'}</Label>}
         </div>
         {(flags.length > 0 || line !== null) && (
@@ -68,7 +70,7 @@ function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
                 weight={blocked ? 'semibold' : 'normal'}
                 className={blocked ? styles.Blocked : styles.Muted}
               >
-                {blocked && <StopIcon />} <span>{said}</span>
+                {blocked && <BlockedIcon />} <span>{said}</span>
               </Text>
             ))}
             {line !== null && (
@@ -80,6 +82,7 @@ function Row({ row, mark }: { row: RowWords; mark?: DayMark }) {
         )}
       </div>
       {at !== null && <At {...at} />}
+      <RowMenu change={change} titled={titled} />
     </li>
   )
 }

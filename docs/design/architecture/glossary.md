@@ -1058,12 +1058,12 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
-page of it, to a browser of this machine, and itself never writes and never fetches; a session it starts (Sessions,
-below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+page of it, to a browser of this machine. It writes only what the person changes there (Changing the plan, below), each
+change a commit, pushed as any commit is (Hook protocol), and otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
-under way or not. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax web`
+under way or not, but waits for a change under way to be made or refused. The address works once: opened again, in any tab or browser, the page says so and to stop `pinax web`
 and run it again (Screens with no page, below). Reloading an open page keeps it open until the run ends.
 
 The page says the day of `pinax day --json` in words of its own, which the server writes; its groups, order, dates and
@@ -1249,6 +1249,56 @@ title, then the title of the page above it, else its summary; a review's and an 
 Pinax's server alone, in a request's body, and is kept by neither side (D-049). Of a store that cannot be read it says
 `Nothing is found: the store cannot be read now.`, and once the run ended the title of the screen that says so
 (`Pinax has stopped.`, `This page is from an earlier run.`).
+
+**Changing the plan.** An open project, initiative or goal that reads as a sheet (above) is changed there and on its rows (D-055). Under its title the
+status is a menu of `Active`, `Blocked` and `Not started`, the date a button (`Give it a date` with none), and, but on a
+goal, `Put in focus` or `In focus` another. Its row on the day and in the lists has a menu, `Change <title>` to a screen reader, shown
+when the pointer or the focus is on the row: `Move the date…` or `Give it a date…`, `Put in focus` or `Take out of
+focus` (none on a goal), `It is blocked` or `Not blocked any more`. `Active` and `Not blocked any more` write `active`,
+`Not started` `planned` (an `idea` is `Not started` already), focus `attention: focus` or none. The date's box, `Move
+the date` or `Give it a date`, offers `A week later`, `Two weeks later` and `End of <month>`, the month after, from the date it
+has, or `In a week`, `In two weeks` and `End of <month>` from today when that is today, has passed or there is none, each with its day
+(`Fri 29 January`); then `Another day`, under it `It is due <date>, in <n> days|<n> days ago|yesterday.` or `It is due today, <date>.`, then
+`Empty takes the date away.`, or `It has no date.`, with `Cancel` and `Save`, faded while the day is the one it has; a day not written whole is `Write the day, the month and the year.`
+
+A change writes the fields `pinax set` or `pinax unset` writes for it and commits them at once, through the gate, under
+the message `pinax commit` generates, pushed as any commit is. The commit holds that change and the generated files alone: edits of the
+page nobody committed stay in its file, in no commit, and what is staged stays staged. The fact changed is the same in both. A
+change to what the page says already writes nothing and says nothing.
+
+A green line at the foot of the window says it: `Moved to <date>`, `Due on <date>` when it had none, `It has no date any
+more`, `“<title>” is now active|blocked|not started|in focus`, `“<title>” is no longer in focus`; after an `Undo`,
+`Undone: “<title>” is <what it holds> again`. It leaves by its cross, at the next change, when the second page after it
+is opened, or when the store is locked. When git's index could not follow the commit it adds `Git's index does not hold it yet
+(<why>): run git reset -q -- <the commit's paths>.` `Undo`, or Ctrl+Z but while a field or a session has the focus, is a second commit, by the same rules, that puts back the fields the change
+replaced, in the commit what was committed and in the file what the file had, `updated` too unless it was changed since. It takes back a change this run made, once.
+One not answered within 300 ms says `Saving…`, and no other is made meanwhile.
+
+A red line, `Nothing was changed`, says why nothing was written and what to do; HEAD, the index and the files are then as they were, but for
+what the last lines of it name:
+
+- `“<title>” is <what it holds> now.`, when the fact is not what the screen showed.
+- `“<title>” is staged: a session is about to save this page, and its commit would take the change back. Try again once it
+  has.`
+- `“<title>” was never saved. Run pinax commit <path> first, then try again.`
+- `Another program is using git in this store: it holds .git/index.lock. Let it finish, then try again. If none is running,
+  remove that file.`
+- `A merge|A cherry-pick|A revert|A rebase is not finished in this store. Finish it, or drop it with git <it> --abort, then try
+  again.`
+- `Another program wrote “<title>” just now. Try again.`
+- After any of what stopped the commit itself, `<path>: written by another program meanwhile, so it keeps the change` when one wrote the
+  page while the commit was tried, and `<path>: cannot be put back (<why>)`. When git ended badly and cannot say more:
+  `Git does not say whether it saved the change (<why>), so the page keeps it: run git reset -q -- <the commit's paths>,
+  then see git status.`
+- `<path> is gone, or is no work any more. If it was moved or renamed, open it from where it is now.`
+- The title and the words of the screen a store that cannot be read has (Screens with no page).
+- What `pinax set` or `pinax commit` says for the page not valid or with no frontmatter, the hooks missing, a newer pinax or the gate's
+  refusal, then `Put that right, then try again.`; of the committed page, after `Of this page as it was last saved: `.
+- For an `Undo`: `What this would put back was changed since, so nothing is undone.`; `This change was undone already, or another run of pinax web made it.`
+  One stopped by anything else keeps its `Undo`.
+- `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.`
+
+The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it.
 
 **Sessions.** A page has `Start a session here`, in a bar above it. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,

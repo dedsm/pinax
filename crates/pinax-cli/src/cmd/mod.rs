@@ -1,5 +1,6 @@
 mod activity;
 mod capture;
+mod change;
 mod check;
 mod clone;
 mod commit;

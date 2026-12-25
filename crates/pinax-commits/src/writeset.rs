@@ -113,7 +113,7 @@ impl WriteSet {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedBlob {
     path: RelPath,
-    id: String,
+    pub(crate) id: String,
 }
 
 pub fn checked_blob(path: &RelPath, text: &str, encrypted: bool, index: &dyn Index) -> Result<CheckedBlob, Refusal> {
@@ -131,7 +131,7 @@ pub fn checked_blob(path: &RelPath, text: &str, encrypted: bool, index: &dyn Ind
     Ok(CheckedBlob { path: path.clone(), id: blob.id })
 }
 
-fn place(blob: &CheckedBlob, index: &dyn Index) -> Result<(), Refusal> {
+pub(crate) fn place(blob: &CheckedBlob, index: &dyn Index) -> Result<(), Refusal> {
     let path = &blob.path;
     index
         .place(path, &blob.id)

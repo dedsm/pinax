@@ -167,6 +167,8 @@ pinax config [--page P | --check]  # every setting and where it came from
 pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, over a limit
 pinax task add|list|set|done       # your tasks (also start, stop, reopen)
 pinax web [--port N]               # the day and every page in the user's browser, an agent session beside one; serves until interrupted
+                                   # the user changes dates, status and focus there, each a commit: your uncommitted
+                                   # and staged work stays yours; retry a git command that meets .git/index.lock
 pinax review [--since DAYS] [--stale DAYS] [--log N] [--json]   # READ-ONLY briefing
 pinax q [--status S | --kind K | --tag T | --attention A | --overdue | --due-before D
          | --due-within DAYS | --stale DAYS [--all] | --unverified [DAYS] | --under PAGE] [--json]

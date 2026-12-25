@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 
 export {
   ActionList,
+  ActionMenu,
   Banner,
   Breadcrumbs,
   Button,
@@ -14,6 +15,7 @@ export {
   CounterLabel,
   Details,
   Dialog,
+  FormControl,
   Heading,
   IconButton,
   Label,
@@ -49,6 +51,7 @@ export {
   InfoIcon,
   IssueDraftIcon,
   IterationsIcon,
+  KebabHorizontalIcon,
   LockIcon,
   LogIcon,
   MilestoneIcon,
@@ -61,7 +64,7 @@ export {
   SidebarCollapseIcon,
   SidebarExpandIcon,
   StackIcon,
-  StopIcon,
+  BlockedIcon,
   SunIcon,
   TelescopeIcon,
   UnlinkIcon,

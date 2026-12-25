@@ -24,6 +24,13 @@ pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     Err(failed().into())
 }
 
+pub(super) fn may_commit(cx: &Context<'_>) -> Result<(), Refusal> {
+    cx.repository()?;
+    require(cx.git)?;
+    let newer = skew::verdicts(&stamps(cx.git, cx), "").into_iter().find(|s| matches!(s, Skew::Newer(_)));
+    newer.map_or(Ok(()), |newer| Err(Refusal::new(RefusalCode::VersionSkew, newer.to_string())))
+}
+
 fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports::Recorded, Refusal> {
     cx.repository()?;
     if args.paths_from_stdin && !args.paths.is_empty() {
@@ -32,11 +39,7 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
             "pass the paths as arguments OR on stdin (--paths-from-stdin), not both",
         ));
     }
-    require(cx.git)?;
-    let newer = skew::verdicts(&stamps(cx.git, cx), "").into_iter().find(|s| matches!(s, Skew::Newer(_)));
-    if let Some(newer) = newer {
-        return Err(Refusal::new(RefusalCode::VersionSkew, newer.to_string()));
-    }
+    may_commit(cx)?;
     let raw: Vec<PathBuf> = if args.paths_from_stdin { stdin_paths()? } else { args.paths.clone() };
     let paths = raw.iter().map(|p| store_path(p, cx)).collect::<Result<Vec<RelPath>, Refusal>>()?;
     let entry = match args.log.as_deref().filter(|l| !l.is_empty()) {

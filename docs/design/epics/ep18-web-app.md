@@ -541,7 +541,7 @@ that change alone. It adds no rule of its own: what may be written, and what the
 - **Design**: day-menu-light-wide.png, date-dialog-light-wide.png, day-step-done-light-wide.png, project-light-wide.png, project-dark-wide.png, project-light-narrow.png, approved 2026-12-24
 - **Size**: M: one mechanism, a change with its undo, proved with the three facts that need nothing but `pinax set`.
 - **Risk**: high: it writes and commits in a store other programs are writing in, on a request from a browser.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST137, ST138
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/web_live.rs` passes, then `scripts/dev check`

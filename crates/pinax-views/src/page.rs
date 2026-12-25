@@ -174,13 +174,17 @@ impl Reached {
 }
 
 pub(crate) fn status_of(page: &Page) -> Option<(FactOf, &'static str)> {
-    Some(match page.text("status")?.parse().ok()? {
+    page.text("status")?.parse().ok().map(status_said)
+}
+
+pub(crate) fn status_said(status: Status) -> (FactOf, &'static str) {
+    match status {
         Status::Active => (FactOf::Active, "Active"),
         Status::Blocked => (FactOf::Blocked, "Blocked"),
         Status::Idea | Status::Planned => (FactOf::Waiting, "Not started"),
         Status::Done => (FactOf::Done, "Done"),
         Status::Archived => (FactOf::Aside, "Set aside"),
-    })
+    }
 }
 
 pub(crate) fn is_in_focus(page: &Page) -> bool {

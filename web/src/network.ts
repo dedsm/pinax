@@ -29,20 +29,24 @@ function line(token: string, path: string, heard: (said: string | ArrayBuffer) =
   }
 }
 
-async function ask<T>(
-  method: string,
-  path: string,
-  secret: string,
-  given?: unknown,
-  signal?: AbortSignal,
-): Promise<Asked<T>> {
+async function send(method: string, path: string, secret: string, given?: unknown, signal?: AbortSignal) {
   const body = given === undefined ? undefined : JSON.stringify(given)
   const answer = await fetch(path, { method, body, signal, headers: { authorization: `Bearer ${secret}` } })
   const said = await answer.text()
-  if (answer.status === 403) return 'refused'
-  if (answer.status === 404) return 'missing'
-  if (!answer.ok) throw new Error(`${path}: ${answer.status}`)
-  return (answer.status === NOTHING_YET ? null : JSON.parse(said)) as T
+  if (!answer.ok && answer.status !== 403 && answer.status !== 404) throw new Error(`${path}: ${answer.status}`)
+  return { status: answer.status, said }
+}
+
+async function ask<T>(...asked: Parameters<typeof send>): Promise<Asked<T>> {
+  const { status, said } = await send(...asked)
+  if (status === 403) return 'refused'
+  if (status === 404) return 'missing'
+  return (status === NOTHING_YET ? null : JSON.parse(said)) as T
+}
+
+async function write(path: string, token: string, given: unknown): Promise<Answers['answered'] | 'refused'> {
+  const { status, said } = await send('POST', path, token, given)
+  return status === 403 ? 'refused' : (JSON.parse(said) as Answers['answered'])
 }
 
 const inAQuery = (encoded: string) => encoded.replace(/[&+]/g, encodeURIComponent)
@@ -60,8 +64,12 @@ export const exchange = (key: string) => ask<Answers['token']>('POST', '/api/tok
 
 export const theScreen = (token: string, address: string) => ask<Answers['screen']>('GET', asked(address), token)
 
-export const theScreenSince = (token: string, address: string, was: Answers['screen']) =>
-  ask<Answers['followed']>('POST', asked(address), token, was)
+export const theScreenSince = (token: string, address: string, since: Answers['since']) =>
+  ask<Answers['followed']>('POST', asked(address), token, since)
+
+export const theChange = (token: string, change: Answers['change']) => write('/api/change', token, change)
+
+export const theUndo = (token: string, undo: Answers['undo']) => write('/api/undo', token, undo)
 
 export const theFound = (token: string, sought: Answers['sought'], signal: AbortSignal) =>
   ask<Answers['found']>('POST', '/api/find', token, sought, signal)

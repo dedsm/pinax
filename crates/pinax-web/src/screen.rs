@@ -1,12 +1,13 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use std::collections::BTreeMap;
 
-use pinax_views::day_text::{PageWords, RowWords};
+use pinax_views::day_text::{GroupWords, PageWords, RowWords};
 use pinax_views::find::FoundWords;
 use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::change::{Answered, ChangeAsked, UndoAsked};
 use crate::changes::Changes;
 use crate::page::PageScreen;
 use crate::session::{Listed, Started};
@@ -44,12 +45,22 @@ pub enum Screen {
     Unreadable(Closed),
 }
 
-/// What they answer when given the screen as it was shown: the screen now, and the same with what changed marked,
-/// if anything did.
+/// The screen as it was shown, which what changed is told from. When the browser itself changed the store, `stood` is
+/// the screen as it stood before that: what differs since then is its own, and is told of as shown already.
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Since {
+    pub was: Screen,
+    pub stood: Option<Screen>,
+}
+
+/// What they answer when given the screen as it was shown: the screen now, the same with what changed marked, if
+/// anything did, and, past a change of the browser's own, what is told from next.
 #[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Followed {
     pub now: Screen,
     pub marked: Option<Marked>,
+    pub was: Option<Screen>,
 }
 
 /// What changed on a screen: on the day the rows, each by its id, and on a page each block.
@@ -79,14 +90,18 @@ pub struct Sought {
     pub words: String,
 }
 
-/// Every answer the app reads, and what it sends to find a page.
+/// Every answer the app reads, and what it sends to find a page, to follow a screen and to change a page.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
     pub side: SideWords,
     pub sought: Sought,
     pub found: FoundWords,
+    pub since: Since,
     pub followed: Followed,
+    pub change: ChangeAsked,
+    pub undo: UndoAsked,
+    pub answered: Answered,
     pub changes: Changes,
     pub token: Token<'a>,
     pub listed: Listed,
@@ -94,8 +109,9 @@ pub struct Answers<'a> {
 }
 
 impl Followed {
-    pub(crate) fn of(was: &Screen, now: Screen) -> Followed {
-        let marked = match (was, &now) {
+    pub(crate) fn since(Since { was, stood }: Since, now: Screen) -> Followed {
+        let own = stood.map(|stood| told(&was, stood, &now));
+        let marked = match (own.as_ref().unwrap_or(&was), &now) {
             (Screen::Day(was), Screen::Day(now)) => {
                 let marked = marked_rows(was, now);
                 (!marked.is_empty()).then_some(Marked::Day(marked))
@@ -106,8 +122,32 @@ impl Followed {
             }
             _ => None,
         };
-        Followed { now, marked }
+        Followed { now, marked, was: own }
     }
+}
+
+fn told(was: &Screen, stood: Screen, now: &Screen) -> Screen {
+    match (was, stood, now) {
+        (Screen::Day(was), Screen::Day(stood), Screen::Day(now)) => Screen::day(told_day(was, &stood, now)),
+        (Screen::Page(was), Screen::Page(stood), Screen::Page(now)) => Screen::page(now.told((**was).clone(), &stood)),
+        _ => now.clone(),
+    }
+}
+
+fn told_day(was: &PageWords, stood: &PageWords, now: &PageWords) -> PageWords {
+    let by_id = |words| rows(words).map(|row| (row.id.as_str(), row)).collect::<BTreeMap<&str, &RowWords>>();
+    let (was, stood) = (by_id(was), by_id(stood));
+    let told = |row: &RowWords| match stood.get(row.id.as_str()) {
+        Some(stood) if stood.reads_as(row) => was.get(row.id.as_str()).map(|row| (*row).clone()),
+        _ => Some(row.clone()),
+    };
+    let groups = |groups: &[GroupWords]| -> Vec<GroupWords> {
+        let told = groups
+            .iter()
+            .map(|group| GroupWords { rows: group.rows.iter().filter_map(told).collect(), ..group.clone() });
+        told.collect()
+    };
+    PageWords { groups: groups(&now.groups), lists: groups(&now.lists), ..now.clone() }
 }
 
 fn rows(words: &PageWords) -> impl Iterator<Item = &RowWords> {
@@ -117,7 +157,7 @@ fn rows(words: &PageWords) -> impl Iterator<Item = &RowWords> {
 fn marked_rows(was: &PageWords, now: &PageWords) -> Vec<DayMark> {
     let shown: BTreeMap<&str, &RowWords> = rows(was).map(|row| (row.id.as_str(), row)).collect();
     rows(now)
-        .filter(|row| shown.get(row.id.as_str()) != Some(row))
+        .filter(|row| shown.get(row.id.as_str()).is_none_or(|was| !was.reads_as(row)))
         .map(|row| DayMark { id: row.id.clone(), new: !shown.contains_key(row.id.as_str()) })
         .collect()
 }
@@ -133,6 +173,15 @@ impl Screen {
 
     pub fn list(words: ListWords) -> Screen {
         Screen::List(Box::new(words))
+    }
+
+    pub fn in_a_line(&self) -> String {
+        match self {
+            Screen::Locked(shut) | Screen::Unlocking(shut) | Screen::Absent(shut) | Screen::Unreadable(shut) => {
+                format!("{}. {}", shut.title, shut.says)
+            }
+            Screen::Day(_) | Screen::Page(_) | Screen::List(_) => String::new(),
+        }
     }
 
     pub fn unlocking() -> Screen {
@@ -219,7 +268,7 @@ pub fn port_taken(port: u16) -> Refusal {
 
 #[cfg(test)]
 mod tests {
-    use pinax_views::day_text::{DayKind, GroupWords};
+    use pinax_views::day_text::DayKind;
 
     use super::*;
 
@@ -249,6 +298,7 @@ mod tests {
             flags: Vec::new(),
             line: Some(line.to_owned()),
             at: None,
+            change: None,
         };
         let day = |groups: &[(&str, &str)], lists: &[(&str, &str)]| {
             let under = |rows: &[(&str, &str)]| {
@@ -269,8 +319,20 @@ mod tests {
         let was = day(&[("a", "x"), ("b", "x")], &[("c", "x")]);
         let now = day(&[("c", "x"), ("b", "y")], &[("d", "x")]);
         let mark = |id: &str, new: bool| DayMark { id: id.to_owned(), new };
-        assert_eq!(Followed::of(&was, now).marked, Some(Marked::Day(vec![mark("b", false), mark("d", true)])));
+        let marks = |was: &Screen, stood: Option<&Screen>, now: Screen| {
+            let followed = Followed::since(Since { was: was.clone(), stood: stood.cloned() }, now);
+            let marked = match followed.marked {
+                Some(Marked::Day(marked)) => marked,
+                _ => Vec::new(),
+            };
+            (marked, followed.was)
+        };
+        assert_eq!(marks(&was, None, now.clone()).0, [mark("b", false), mark("d", true)]);
         let same = day(&[("b", "x"), ("a", "x")], &[]);
-        assert_eq!(Followed::of(&was, same).marked, None);
+        assert_eq!(marks(&was, None, same).0, []);
+        let after = day(&[("d", "x"), ("b", "y")], &[("c", "z")]);
+        let (marked, told) = marks(&was, Some(&now), after.clone());
+        assert_eq!(marked, [mark("d", true), mark("b", false)], "what others changed stays marked, one's own is not");
+        assert_eq!(marks(&told.expect("what is told from next"), None, after).0, marked, "and is told from there next");
     }
 }

@@ -20,6 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::VariantArray;
 
+use crate::change::Changeable;
 use crate::day::{DayDoc, ItemJson, LimitJson};
 use crate::links::PageRef;
 use crate::words::capital;
@@ -88,7 +89,8 @@ pub struct RowFlag {
     pub blocked: bool,
 }
 
-/// An item as the day's page says it: its title, what holds of it, one line, and one time. `id` tells it from another.
+/// An item as the day's page says it: its title, what holds of it, one line, and one time. `id` tells it from another,
+/// and `change` is what its menu changes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RowWords {
     pub id: String,
@@ -98,6 +100,14 @@ pub struct RowWords {
     pub flags: Vec<RowFlag>,
     pub line: Option<String>,
     pub at: Option<AtRight>,
+    pub change: Option<Changeable>,
+}
+
+impl RowWords {
+    pub fn reads_as(&self, other: &RowWords) -> bool {
+        let read = |row: &RowWords| RowWords { change: None, ..row.clone() };
+        read(self) == read(other)
+    }
 }
 
 /// Rows under one name, the first `shown` of them at once.
@@ -474,7 +484,14 @@ impl<'a> Teller<'a, '_> {
             flags,
             line: self.line(index, held),
             at: self.at(held, reason, soon),
+            change: self.change(index, held),
         }
+    }
+
+    fn change(&self, index: &RefIndex<'_>, held: &Held<'_>) -> Option<Changeable> {
+        let path = held.item.path.as_deref().filter(|_| held.kind() == ItemType::Page)?;
+        let (path, page) = self.node(path)?;
+        Changeable::of(path, page, index, self.today)
     }
 
     fn at(&self, held: &Held<'_>, reason: Option<Reason>, soon: bool) -> Option<AtRight> {

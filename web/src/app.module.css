@@ -1,14 +1,17 @@
-.Beside {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 45ch), 1fr));
-}
-
+.Page,
 .Visits {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
 }
 
+.Beside {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 45ch), 1fr));
+}
+
 .Beside .Visits {
-  display: flex;
-  flex-direction: column;
   min-height: calc(100vh - var(--base-size-48));
 }

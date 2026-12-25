@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
+use pinax_views::change::Changeable;
 use pinax_views::page::{Dates, Day, Detail, Fact, FactOf, Met, NextStep, Owing, Reached};
 use pinax_views::work::{ListRow, PageKind, Under};
 use schemars::JsonSchema;
@@ -11,17 +12,18 @@ use serde::{Deserialize, Serialize};
 use crate::body::{Piece, Templates, linked, names, text};
 use crate::known::{known, mention, opens_with, says_checked, work_stands};
 use crate::marks::{Block, Mark, compared, fresh, one};
-use crate::page::{FieldShown, Titled, body};
+use crate::page::{FieldShown, Titled, body, told};
 use crate::talks::{MeetingToCome, Talking, talking, to_come};
 
 /// A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
-/// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them.
+/// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them. Its facts are what `change` changes, when it has any.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Sheet {
     pub kind: PageKind,
     pub named: String,
     pub above: Crumbs,
     pub facts: Vec<FactShown>,
+    pub change: Option<Changeable>,
     pub next: Option<Band>,
     pub to_come: Option<MeetingToCome>,
     pub summary: Option<Summary>,
@@ -112,6 +114,7 @@ pub struct SheetOf<'a> {
     pub title: &'a str,
     pub above: Vec<Titled>,
     pub facts: Vec<Fact>,
+    pub change: Option<Changeable>,
     pub next: Option<NextStep>,
     pub summary: Option<String>,
     pub body: &'a str,
@@ -193,6 +196,7 @@ impl Sheet {
                 .into_iter()
                 .map(|fact| FactShown { of: fact.of, said: vec![text(fact.said)], mark: None })
                 .collect(),
+            change: of.change,
             next: of.next.map(|next| Band { said: read.linked(&next.said), is_set: next.is_set, mark: None }),
             to_come,
             summary,
@@ -222,6 +226,7 @@ impl Sheet {
             named: self.named.clone(),
             above: self.above.since(&was.above),
             facts: facts(&was.facts, &self.facts),
+            change: self.change.clone(),
             next: one(was.next.as_ref(), self.next.as_ref()),
             to_come: to_come(was.to_come.as_ref(), self.to_come.as_ref(), &self.held),
             talking: talking(was.talking.as_ref(), self.talking.as_ref(), &body),
@@ -232,6 +237,29 @@ impl Sheet {
             details: compared(&was.details, &self.details),
             people: compared(&was.people, &self.people),
             mentions: compared(&was.mentions, &self.mentions),
+            held: self.held.clone(),
+        }
+    }
+}
+
+impl Sheet {
+    pub(crate) fn told(&self, was: Sheet, stood: &Sheet) -> Sheet {
+        Sheet {
+            kind: self.kind,
+            named: self.named.clone(),
+            above: told(was.above, &stood.above, &self.above),
+            facts: told(was.facts, &stood.facts, &self.facts),
+            change: self.change.clone(),
+            next: told(was.next, &stood.next, &self.next),
+            summary: told(was.summary, &stood.summary, &self.summary),
+            body: told(was.body, &stood.body, &self.body),
+            work: told(was.work, &stood.work, &self.work),
+            history: told(was.history, &stood.history, &self.history),
+            details: told(was.details, &stood.details, &self.details),
+            people: told(was.people, &stood.people, &self.people),
+            mentions: told(was.mentions, &stood.mentions, &self.mentions),
+            to_come: told(was.to_come, &stood.to_come, &self.to_come),
+            talking: told(was.talking, &stood.talking, &self.talking),
             held: self.held.clone(),
         }
     }
@@ -511,6 +539,7 @@ mod tests {
                 blocked: None,
                 line: Some(said.to_owned()),
                 at: Some(AtRight { said: "Due".to_owned(), presses: Presses::Nothing }),
+                change: None,
             },
             mark: None,
         };

@@ -33,11 +33,12 @@ pub struct Changes {
     pub pages: Vec<PageChanged>,
 }
 
-/// A page that changed, or is gone.
+/// A page that changed, or is gone, and when it last did, in the count `Changes` is told by.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct PageChanged {
     pub path: String,
     pub gone: bool,
+    pub at: u64,
 }
 
 pub struct News {
@@ -60,6 +61,10 @@ impl News {
         self.followed
     }
 
+    pub(crate) fn now(&self) -> u64 {
+        self.at
+    }
+
     pub(crate) fn hears(&mut self, read: Reading) {
         if read == self.read {
             return;
@@ -77,11 +82,11 @@ impl News {
         if heard == Some(self.at) {
             return None;
         }
-        let pages = self
-            .last
-            .iter()
-            .filter(|(_, at)| **at > from)
-            .map(|(path, _)| PageChanged { path: path.to_string(), gone: !self.read.pages.contains_key(path) });
+        let pages = self.last.iter().filter(|(_, at)| **at > from).map(|(path, at)| PageChanged {
+            path: path.to_string(),
+            gone: !self.read.pages.contains_key(path),
+            at: *at,
+        });
         Some(Changes { at: self.at, followed: self.followed, pages: pages.collect() })
     }
 }

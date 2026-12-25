@@ -35,7 +35,19 @@ impl Repo {
         self.staged_command(self.own_index(), args).map_err(IndexError::FixedClock)
     }
 
-    fn index_output<I, S>(&self, args: I) -> Result<Vec<u8>, IndexError>
+    pub(crate) fn recorded(&self, message: &str, told: &[(&str, &str)]) -> Result<Recorded, IndexError> {
+        let command = self.on_index(["commit", "-m", message])?;
+        let command = told.iter().fold(command, |command, (name, value)| command.env(*name, *value));
+        match command.run() {
+            RunOutcome::Ok(out) => Ok(Recorded { ok: true, stdout: out.stdout, stderr: out.stderr }),
+            RunOutcome::Unavailable(f) if !f.did_not_run() => {
+                Ok(Recorded { ok: false, stdout: f.stdout, stderr: f.stderr })
+            }
+            out => Err(IndexError::Git(why(&out))),
+        }
+    }
+
+    pub(crate) fn index_output<I, S>(&self, args: I) -> Result<Vec<u8>, IndexError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
@@ -246,7 +258,9 @@ impl Index for Repo {
     }
 
     fn place(&self, path: &RelPath, id: &str) -> Result<(), IndexError> {
-        let info = format!("100644,{id},{path}");
+        let listed = self.index_output(["ls-files", "-s", "-z", "--", path.as_str()])?;
+        let mode = entries(&listed).find(|(_, at)| *at == path.as_str()).map_or("100644", |([mode, ..], _)| mode);
+        let info = format!("{mode},{id},{path}");
         self.index_output(["update-index", "--add", "--cacheinfo", &info]).map(drop)
     }
 
@@ -255,13 +269,7 @@ impl Index for Repo {
     }
 
     fn commit(&self, message: &str) -> Result<Recorded, IndexError> {
-        match self.on_index(["commit", "-m", message])?.run() {
-            RunOutcome::Ok(out) => Ok(Recorded { ok: true, stdout: out.stdout, stderr: out.stderr }),
-            RunOutcome::Unavailable(f) if !f.did_not_run() => {
-                Ok(Recorded { ok: false, stdout: f.stdout, stderr: f.stderr })
-            }
-            out => Err(IndexError::Git(why(&out))),
-        }
+        self.recorded(message, &[])
     }
 }
 

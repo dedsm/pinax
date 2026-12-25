@@ -247,6 +247,26 @@ impl PageScreen {
     }
 }
 
+pub(crate) fn told<T: Clone + PartialEq>(was: T, stood: &T, now: &T) -> T {
+    if stood == now { was } else { now.clone() }
+}
+
+impl PageScreen {
+    pub(crate) fn told(&self, was: PageScreen, stood: &PageScreen) -> PageScreen {
+        PageScreen {
+            title: told(was.title, &stood.title, &self.title),
+            laid: match (was.laid, &stood.laid, &self.laid) {
+                (Laid::Plain(was), Laid::Plain(stood), Laid::Plain(now)) => Laid::Plain(told(was, stood, now)),
+                (Laid::Sheet(was), Laid::Sheet(stood), Laid::Sheet(now)) => {
+                    Laid::Sheet(Box::new(now.told(*was, stood)))
+                }
+                _ => self.laid.clone(),
+            },
+            ..self.clone()
+        }
+    }
+}
+
 impl Plain {
     fn since(&self, was: &Plain) -> Plain {
         Plain {

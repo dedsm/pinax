@@ -1,0 +1,39 @@
+.Room {
+  height: var(--base-size-96);
+  margin-top: auto;
+}
+
+.Foot {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.Room:has([data-line]) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100vw;
+  height: auto;
+  min-height: var(--base-size-96);
+  margin-left: calc(100% - 100vw);
+  pointer-events: none;
+}
+
+.Within {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+}
+
+.Room:has([data-line]) .Foot,
+.Within .Foot {
+  position: static;
+}

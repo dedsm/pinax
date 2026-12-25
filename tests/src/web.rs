@@ -253,6 +253,35 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn choose(&mut self, role: &str, name: &str) {
+        let chosen = self.ask("choose", json!({"role": role, "name": name})) == true;
+        assert!(chosen, "expected a {role} {name:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn point_at(&mut self, row: &str) {
+        let pointed = self.ask("point", json!({"row": row})) == true;
+        assert!(pointed, "expected a row {row:?} with a menu on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn point_away(&mut self) {
+        self.ask("point", json!({"row": null}));
+    }
+
+    #[track_caller]
+    pub fn open_menu_of(&mut self, row: &str) {
+        let opened = self.ask("menu", json!({"row": row})) == true;
+        assert!(opened, "expected a row {row:?} with a menu on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn fill(&mut self, label: &str, text: &str) {
+        let filled = self.ask("fill", json!({"label": label, "text": text})) == true;
+        assert!(filled, "expected a field {label:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
     pub fn keys(&mut self, text: &str) {
         self.ask("keys", json!({"text": text}));
     }
@@ -393,15 +422,26 @@ impl Client {
 
     #[track_caller]
     pub fn request(&mut self, method: &str, url: &str, headers: &[(String, String)]) -> Result<Heard, String> {
+        self.request_with(method, url, headers, "")
+    }
+
+    #[track_caller]
+    pub fn request_with(
+        &mut self,
+        method: &str,
+        url: &str,
+        headers: &[(String, String)],
+        body: &str,
+    ) -> Result<Heard, String> {
         let sent: Value = headers.iter().map(|(k, v)| (k.clone(), Value::from(v.as_str()))).collect();
-        let mut said = self.ask("request", json!({"method": method, "url": url, "headers": sent}));
+        let mut said = self.ask("request", json!({"method": method, "url": url, "headers": sent, "body": body}));
         if let Some(why) = said["refused"].as_str() {
             return Err(why.to_owned());
         }
         said["method"] = method.into();
         said["url"] = url.into();
         said["sent"] = sent;
-        said["posted"] = "".into();
+        said["posted"] = body.into();
         Ok(Heard::of(&said))
     }
 }

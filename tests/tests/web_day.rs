@@ -111,9 +111,9 @@ fn ac137a_the_picks_stand_in_one_sheet_under_their_groups_and_the_rest_of_each_i
     let at = |word: &str| leaves.iter().position(|leaf| leaf == word).unwrap_or_else(|| panic!("no {word}: {leaves:?}"));
     assert!(GROUPS.windows(2).all(|pair| at(pair[0]) < at(pair[1])), "{leaves:?}");
 
-    let buttons = "[...document.querySelectorAll('main button')].map((at) => at.textContent)";
+    let buttons = "[...document.querySelectorAll('main button:not([aria-haspopup])')].map((at) => at.textContent)";
     assert_eq!(client.eval(buttons), json!(["Show 2 more", "Show 2 more", "Show 2 more", "Show 1 more"]));
-    client.eval("document.querySelectorAll('main button').forEach((at) => at.click())");
+    client.eval("document.querySelectorAll('main button:not([aria-haspopup])').forEach((at) => at.click())");
     assert_eq!(
         rows(&mut client, "Late"),
         [
@@ -315,7 +315,7 @@ fn ac137c_a_row_has_its_title_one_second_line_and_one_time() {
         (WAITING, "Two names", "Two names | From Ines Carvalho | For 5 days"),
         (ALSO, "Speak Dutch", "Speak Dutch | Stalled | No live work serves it"),
     ] {
-        client.eval("document.querySelectorAll('main button').forEach((at) => at.click())");
+        client.eval("document.querySelectorAll('main button:not([aria-haspopup])').forEach((at) => at.click())");
         assert_eq!(row_of(&mut client, named, title), row, "under {named}");
     }
     for scheme in ["light", "dark"] {
@@ -376,7 +376,7 @@ fn ac137d_what_the_sheet_does_not_hold_stands_once_in_one_of_two_lists_four_rows
     assert_eq!(waiting, ["Paint the hall", "Sweep the yard", "Mend the gate", "Oil the door"]);
     let also: Vec<String> = client.items(ALSO).iter().map(|leaves| leaves[0].clone()).collect();
     assert_eq!(also, ["Learn to row", "Learn to sail", "Sort the photos", "Cross the Alps"]);
-    let under = format!("document.querySelector('ul[aria-label=\"{WAITING}\"]').parentElement.querySelector('button')");
+    let under = format!("document.querySelector('ul[aria-label=\"{WAITING}\"]').parentElement.querySelector('button:not([aria-haspopup])')");
     assert_eq!(client.eval(&format!("{under}.textContent")), "Show 1 more");
     client.eval(&format!("{under}.click()"));
     client.click("Show 2 more");
@@ -655,7 +655,7 @@ fn ac137i_the_groups_order_dates_and_words_come_from_the_server() {
     client.reload();
     client.shows("Zed");
     let heard = client.traffic();
-    let said = heard.iter().rfind(|heard| heard.body.contains("Renew the lease")).expect("the day heard");
+    let said = heard.iter().rfind(|heard| heard.url.ends_with("/api/day") && heard.body.contains("Renew the lease")).expect("the day heard");
     for word in ["Late", "4 days late", "One thing is late.", "Due 30 December", "Wed", "Thu", "Dec"] {
         assert!(said.body.contains(word), "expected {word:?} from the server in {}", said.body);
     }

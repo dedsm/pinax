@@ -3,6 +3,7 @@ import { listAt, pathAt } from '../address'
 import type { ListName, SideWords } from '../generated'
 import type { Visit } from '../opening'
 import { onSide, sideSeen } from '../side'
+import { isTyped } from '../typed'
 import { Button, Dialog, IconButton, Link, SearchIcon, SidebarCollapseIcon, SidebarExpandIcon, Text } from '../ui'
 import { FindScreen } from './find'
 import { Finding } from './finding'
@@ -40,10 +41,6 @@ function holdsSheets(visit: Visit | undefined) {
 }
 
 const isShut = (visit: Visit | undefined) => typeof visit?.now === 'object' && visit.now !== null && 'shut' in visit.now
-
-const TYPED_IN = 'input, textarea, select, [contenteditable]'
-
-const isTyped = ({ target }: KeyboardEvent) => target instanceof Element && target.closest(TYPED_IN) !== null
 
 function isToFind(event: KeyboardEvent) {
   const { key, ctrlKey, altKey, metaKey, shiftKey } = event
