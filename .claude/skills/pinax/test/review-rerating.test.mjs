@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { RERATING, world, TABLE, briefOf, reviewBy, nextOf, HELD, declaring, builtToGate, briefText } from './harness.mjs'
+import { gateNext } from './harness-next.mjs'
 
 test('the general reviewer is given the declared calls and the facts, and review record refuses its review without a re-rating', () => {
   const w = world('rerate-brief', { at: 'tested', declaration: TABLE })
@@ -30,11 +31,11 @@ test('the general reviewer is given the declared calls and the facts, and review
   assert.equal(recorded.status, 0, recorded.out + recorded.err)
   assert.match(recorded.out, /re-rated: size S/)
   assert.match(recorded.out, /risk now: medium/, 'the re-rating held at its floor, the diff')
-  assert.match(nextOf(w).why, /audit/, 'no security reviewer at medium: the audit is next')
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'no security reviewer at medium: the closing read is next')
 })
 
-test('after the code the risk is the highest re-rating, at its floors: the security reviewer and the reviewer of the fixes follow it', () => {
-  // Re-rated higher: the security reviewer, then the reviewer of the fixes.
+test('after the code the risk is the highest re-rating, at its floors: the security reviewer follows it, in the same round', () => {
+  // Re-rated higher: the security reviewer, then, the finding fixed, the closing read alone.
   const up = world('rerate-up', { at: 'gated' })
   assert.equal(up.loop('review', 'brief', 'general').status, 0)
   up.reviewer('g1', briefOf(up.records, 'general'), [{ severity: 'low', title: 'a nit', where: 'x:1', why: 'y' }], { ...RERATING, risk: 'high', risk_reason: 'it reaches the commit path after all' })
@@ -45,9 +46,8 @@ test('after the code the risk is the highest re-rating, at its floors: the secur
   reviewBy(up, up.records, 'security', 's1')
   const fix = up.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the nit')
   assert.equal(up.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
-  assert.equal(up.loop('gate').status, 0)
-  next = nextOf(up)
-  assert.equal(next.step, 'review-fix', next.why)
+  next = gateNext(up)
+  assert.deepEqual(next.kinds, ['closing'], next.why)
 
   // Several general reviews: the highest re-rating counts, a later lower one taking nothing away.
   const many = world('rerate-many', { at: 'gated' })

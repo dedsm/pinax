@@ -14,8 +14,10 @@ git -C "$dir" fetch -q origin
 git -C "$dir" checkout -q --detach origin/main
 node "$here/sweep.mjs" "$dir/target"
 
-line=$(cd "$dir" && node .claude/skills/pinax/loop/loop.mjs start "$epic" "$story" 2>&1 | tail -1)
-[[ $line == *"claude --model"* ]] || { echo "$line" >&2; exit 1; }
+# What the loop says is read whole before its last line is taken: a start it refuses prints why.
+said=$(cd "$dir" && node .claude/skills/pinax/loop/loop.mjs start "$epic" "$story" 2>&1) || { echo "$said" >&2; exit 1; }
+line=$(tail -1 <<<"$said")
+[[ $line == *"claude --model"* ]] || { echo "$said" >&2; exit 1; }
 model=$(sed -E 's/.*--model ([^ ]+).*/\1/' <<<"$line")
 effort=$(sed -E 's/.*--effort ([^ ]+).*/\1/' <<<"$line")
 

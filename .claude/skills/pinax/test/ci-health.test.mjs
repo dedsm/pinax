@@ -260,7 +260,7 @@ test("ac108d: the report records the class of the change CI ran on, from its net
     w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
     assert.equal(w.loop('gate').status, 0)
     reviewBy(w, w.records, 'general', 'a1')
-    reviewBy(w, w.records, 'audit', 'au1')
+    reviewBy(w, w.records, 'closing', 'c1')
     assert.equal(w.loop('ready').status, 0)
     assert.equal(w.loop('push').status, 0)
   }

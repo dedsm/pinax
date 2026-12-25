@@ -44,7 +44,8 @@ all findings, CI runs red on the pushed head, and defects found later in its bui
 its `Fixes-story:` trailer), a rise past its own threshold a regression whatever cost and time did: a single critical
 or high finding, red run or later defect in a window of builds is one, while findings rise past 1 a build. Each accepted
 proposal's expectations are set against what was measured, and changes that share a window of builds are named as a
-set. The tally reverts nothing: the owner decides any revert.
+set. A loop change that makes things worse is fixed
+forward, as the owner decides.
 `node .claude/skills/pinax/loop/loop.mjs health`, which runs after each landed story, says when a retro is due: every
 few landed stories, or at once when a measure crosses its threshold.
 
@@ -69,11 +70,13 @@ $ARGUMENTS
    the proposals schema, D-035): the brief the loop wrote is the proposer's one source, never a prompt of your own.
    Run it in the background (the Bash tool's `run_in_background`) and end the turn until it finishes. Each proposal
    names its files, its expectations in the tally's units (a size, dollars or minutes, a change per build) and its
-   advice, obvious or design with a one-line reason; its answer also answers for the test suites' speed, every retro
-   (`test_speed`): the title of one of its proposals, made from that measure with its arithmetic, or the measure's
-   reason none is needed. The loop records them in `docs/design/proposals.json`, each with its id, the state open, the
+   advice, obvious or design with a one-line reason; its answer also answers four questions, every retro, each by
+   the title of one of its proposals or by the figures that say why none: the test suites' speed (`test_speed`), what
+   costs most for what it buys in `dollars` and in `minutes`, and what in the product costs more to keep than to replace
+   or drop (`product`). Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing
+   is weighed before trimming it. The loop records them in `docs/design/proposals.json`, each with its id, the state open, the
    script's facts for its files (never the proposer's word), its expectations and its advice, and marks the retro done;
-   it records none of an answer in which a proposal lacks them, or that answers neither way for the speed, and a run
+   it records none of an answer in which a proposal lacks them, or that leaves a question unanswered, and a run
    that fails is started again once. Every proposal waits for the owner whatever its advice.
 4. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
    through the spec path `next` names: the gate, a spec reviewer, ready, push.

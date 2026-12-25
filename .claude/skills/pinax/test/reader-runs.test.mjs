@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
-import { RERATING, assessed, buildLines, nextOf, proposalsOf, world } from './harness.mjs'
+import { ANSWERS, RERATING, assessed, buildLines, nextOf, proposalsOf, world } from './harness.mjs'
 
 const opt = (argv, name) => {
   const i = argv.indexOf(name)
@@ -23,7 +23,7 @@ test('ac105f: a reviewer whose answer the record refuses is started again once, 
   assert.equal(claudeCalls(w.fake).length, 2, 'the refused answer is a failed run, started again once')
   assert.match(done.out, /started again/)
   assert.match(done.out, /no title/, 'why the first run failed')
-  assert.deepEqual(nextOf(w).kinds, ['audit'], 'the second answer recorded')
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'the second answer recorded')
   const title = JSON.parse(opt(claudeCalls(w.fake)[0].argv, '--json-schema')).properties.findings.items.properties.title
   assert.ok(title.pattern && new RegExp(title.pattern).test('a title') && !new RegExp(title.pattern).test('   '), `a title holds more than blanks: ${JSON.stringify(title)}`)
 })
@@ -32,8 +32,8 @@ test("ac105f: the proposals schema asks for the test suites' speed answered, and
   const w = world('ac105f-retro-refused')
   const proposal = assessed('a cheaper gate', ['.claude/skills/pinax/loop/gate.mjs'])
   answering(w.fake, 'retro', [
-    { output: { proposals: [proposal], test_speed: {} } },
-    { output: { proposals: [proposal], test_speed: { none: 'the suites ran within their measure' } } },
+    { output: { proposals: [proposal], test_speed: {}, ...ANSWERS } },
+    { output: { proposals: [proposal], test_speed: { none: 'the suites ran within their measure' }, ...ANSWERS } },
   ])
   const done = w.loop('retro', 'run')
   assert.equal(done.status, 0, done.out + done.err)
@@ -71,7 +71,7 @@ test('ac124a: each session the loop starts writes its cache for five minutes, wh
   // A reviewer started again after a failed run, and the retro's proposer.
   answering(w.fake, 'general', [{ fail: 'the API is down' }, { output: { findings: [], ...RERATING } }])
   assert.equal(w.loop('review', 'run').status, 0)
-  answering(w.fake, 'retro', [{ output: { proposals: [assessed('a cheaper gate', ['.claude/skills/pinax/loop/gate.mjs'])], test_speed: { none: 'the suites ran within their measure' } } }])
+  answering(w.fake, 'retro', [{ output: { proposals: [assessed('a cheaper gate', ['.claude/skills/pinax/loop/gate.mjs'])], test_speed: { none: 'the suites ran within their measure' }, ...ANSWERS } }])
   const retro = w.loop('retro', 'run')
   assert.equal(retro.status, 0, retro.out + retro.err)
   const calls = claudeCalls(w.fake)

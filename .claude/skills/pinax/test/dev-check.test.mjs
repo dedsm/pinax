@@ -323,3 +323,16 @@ test('ac99b: a crate that holds a doc example has it run by scripts/dev check, a
     assert.match(failed.all, /test result: FAILED/)
   }
 })
+
+test('AC150b: a change to the specs alone that adds a picture or changes the guide runs the documents checks and no test, and one with code beside it runs every check', () => {
+  const t = changeTree('documents-pictures')
+  t.commit({ 'docs/design/web-app/day-light.png': 'pixels', 'docs/design/web-app/guide.md': '# The guide\n', 'docs/design/epics/ep03-a.md': '# EP03: A\n\nA story.\n' }, 'docs(web): a picture')
+  assert.match(t.touches(), /^documents: /)
+  // CI's form: the range a pull request made.
+  assert.match(t.touches('--since', 'HEAD~1'), /^documents: /)
+  const done = t.check()
+  assert.equal(done.status, 0, done.all)
+  assert.deepEqual([done.tests, done.loop, done.checks], [[], [], ['archcheck']], done.all)
+  t.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n' }, 'feat(kernel): a change')
+  assert.match(t.touches(), /^all: /)
+})

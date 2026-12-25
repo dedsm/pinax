@@ -20,6 +20,8 @@ import { picturesOf } from './design.mjs'
 import { cleanRecord, keepReport, shareRecords, shareText, whoOf } from './records.mjs'
 import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {
+  SEVERITIES,
+  byTime,
   READER_RUNS,
   allRecords,
   base,
@@ -273,6 +275,17 @@ const committedBefore = (root, change) => {
   return new Map(times.filter(([, at]) => at).map(([p, at]) => [p, Number(at) * 1000]))
 }
 
+const severitiesOf = (findings) => findings.reduce((o, f) => ({ ...o, [f.severity]: (o[f.severity] || 0) + 1 }), {})
+// What the closing read cost and raised, on the report's line; nothing in a run that had none.
+const closingText = (reads) => {
+  const own = reads.filter((r) => r.kind === 'closing')
+  if (!own.length) return ''
+  const by = SEVERITIES.map((k) => [k, own.reduce((n, r) => n + (r.severities[k] || 0), 0)]).filter(([, n]) => n)
+  const found = by.reduce((n, [, x]) => n + x, 0)
+  const dollars = own.every((r) => r.dollars !== null) ? `$${own.reduce((n, r) => n + r.dollars, 0).toFixed(2)}` : 'at no price'
+  return `; closing read ${dollars} (${own.length} read${own.length === 1 ? '' : 's'}), ${found || 'no'} finding${found === 1 ? '' : 's'}${by.length ? ` (${by.map(([k, n]) => `${n} ${k}`).join(', ')})` : ''}`
+}
+
 export const report = async (args) => {
   const { opts } = options(args)
   const root = top()
@@ -417,10 +430,21 @@ export const report = async (args) => {
   // The builder against what the brief set it: the requests off its model, off its effort (AC32, AC33).
   const briefed = said.models?.builder || null
   const off = briefed && roles.builder ? offText(briefed, roles.builder.ran) : null
+  // Each read of each reviewer, in order: what it cost and what it raised, a kind's first apart from its later ones.
+  const nth = {}
+  const reads = reviews
+    .flatMap((r) => r.reviews || [])
+    .sort(byTime)
+    .map((v) => ({
+      kind: v.kind,
+      read: (nth[v.kind] = (nth[v.kind] || 0) + 1),
+      dollars: entries.find((e) => e.id === v.agent)?.dollars ?? v.cost?.dollars ?? null,
+      severities: severitiesOf(v.findings || []),
+    }))
   const line =
     `${kind} ${story} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
     `${agents} agents, ${usage.full_checks} full checks, ${merged?.by === 'outside the loop' ? 'merged outside the loop, ' : ''}${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
-    `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}${off ? `; ${off}` : ''}`
+    `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}${off ? `; ${off}` : ''}${closingText(reads)}`
   const out = {
     story,
     kind,
@@ -471,9 +495,10 @@ export const report = async (args) => {
       findings: findings.length,
       fixed: findings.filter((f) => f.answer && f.answer.fixed).length,
       rejected: findings.filter((f) => f.answer && f.answer.rejected).length,
-      severities: findings.reduce((o, f) => ({ ...o, [f.severity]: (o[f.severity] || 0) + 1 }), {}),
+      severities: severitiesOf(findings),
       // By reviewer kind, each with its severities: the judge counts the general reviewer's (P33).
       by_kind: findingsByKind(reviews),
+      reads,
     },
     // The screens drawn for its reviewers, by name: the pictures themselves stay in the build's records (D-047).
     pictures: picturesOf(dir),

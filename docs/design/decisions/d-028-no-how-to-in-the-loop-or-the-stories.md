@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-040
+status: accepted, amended by D-040 and D-062 (the reviewer of the fixes)
 date: 2026-12-20
 ---
 

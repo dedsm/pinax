@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, atBase, proposer, assessed, reportOf, request, toolResult, usage, world } from './harness.mjs'
+import { wholeGate } from './harness-next.mjs'
 import { HOST, cloneOf, editKept, HARDWARE_FIELDS, HARDWARE_WORDS, eventsOf, holdsName, keptIn, machineOf, onBranch, onMachine, person, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
 
 const HOME_PATH = /(?:^|[^\w.])(?:\/(?:[^\s/"]+\/)*(?:home|Users)\/|~[\w.-]*\/)/
@@ -145,7 +146,7 @@ test('ac115a: a full check is set against a kept one of this machine and checkou
     assert.ok(typeof checkout === 'string' && !checkout.includes('/'), `its checkout is no path: ${checkout}`)
   }
   const against = () => {
-    const done = w.loop('gate')
+    const done = wholeGate(w)
     assert.equal(done.status, 0, done.out + done.err)
     const tree = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
     return JSON.parse(fs.readFileSync(path.join(w.records, `gate-${tree}.json`), 'utf8')).suite.against

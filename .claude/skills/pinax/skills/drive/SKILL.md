@@ -54,7 +54,8 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
    `idleCompaction`, `modelSettings` and `statusLine` that the owner's file holds (never a key it lacks, as null), and
    their plugins turned off, never their hooks. Nothing in the session changes its effort afterwards.
 3. `drive/watch <name> <story>` in the background (its name is the story's id in lower case). It ends when the report
-   is written and the session idle, closes the session, and prints its last screen: the builder's final message.
+   is written and the session idle, closes the session, and prints its last screen: the builder's final message. It
+   ends 1 when the session is not there or ended with no report. `drive/start` prints why when the loop refuses the start.
 4. When it ends, read that message and the story's `tmp/loop/<story>/report.json` in its lane: landed or stopped, the
    pull request, cost and minutes, every finding with its answer, the builder's choices beyond the story, and what the
    loop got wrong. Then `git merge --ff-only origin/main` here, write its follow-ups into the specs (above), and tell
@@ -76,10 +77,17 @@ The specs are the epics (`docs/design/epics/`, their format in `index.md`), the 
 2. `drive/spec gate`: the full check of a documents-only change, and the spec reviewer's brief. It refuses a problem the
    change gives any epic that the base has not (`scripts/dev epic problems` lists them), and names those already there.
 3. `drive/spec review run`: the loop starts the reviewer and records its findings. Fix each in a commit, or answer it
-   in writing: `drive/spec review answer <id> --fixed <sha>` or `--reject "<reason>"`. Then `drive/spec gate` again. The architecture reviewer, when the change calls it, reads again
+   in writing: `drive/spec review answer <id> --fixed <sha>` or `--reject "<reason>"`. Then `drive/spec gate` again. The spec reviewer reads again, those commits and the stories they
+   touch alone, when a commit made since its brief answers no finding, adds or removes a story, or changes a story no
+   finding it answers is about; and the whole change after the fix of a critical or high finding. The architecture reviewer, when the change calls it, reads again
    after a fix of a medium or higher finding, a commit that answers no finding or any change to the declaration, never
    after fixes of low findings alone.
-4. `drive/spec-land` in the background: rebase, gate, ready, push, CI, land, report.
+4. `drive/spec-land [<minutes>]` in the background: it waits while a story's pull request is open, saying which (40
+   minutes, or those given), then rebases, gates, readies, pushes, follows CI, lands and reports. It ends 0 only when the
+   change is merged; its last line says `landed`, or what stopped it.
+
+A change that adds a picture or changes the guide (`docs/design/web-app/`) is one of documents alone: the gate and CI run
+the checks that read documents and no test.
 
 A story states what, never how; its criteria are checked at a seam (`test`, `check`, `doc`, `person`), its size and
 risk carry their reasons, and its done check is a command. A decision is cited by its date, its proposal or its
@@ -110,7 +118,8 @@ checkout (`drive/spec reset` first):
    for the owner, whatever its advice. Record each answer with `drive/spec retro decide <id> --accept <story>` or
    `--drop "<reason>"`, and send the list out again; an accepted proposal becomes a story.
 
-Every retro asks for the test suites' speed. Timings are compared only on the same machine under the same load;
+Every retro asks for the test suites' speed, what costs most for what it buys in dollars and in minutes, and what in the
+product costs more to keep than to replace or drop; `health` lists the open proposals by the saving each expects. Timings are compared only on the same machine under the same load;
 counts and shares compare across machines.
 
 ## What is the owner's

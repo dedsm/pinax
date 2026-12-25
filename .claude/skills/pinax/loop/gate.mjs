@@ -17,6 +17,7 @@ import {
   base,
   changeOf,
   commitPatch,
+  classOf,
   commits,
   config,
   declarationTable,
@@ -26,6 +27,7 @@ import {
   recordFile,
   treeOf,
   currentStory,
+  gatesOf,
   dirty,
   fault,
   fetchBase,
@@ -58,9 +60,22 @@ import {
   storyCommits,
   oldShape,
   storyOf,
+  unprovenOf,
+  unprovenWhy,
   top,
   writeJson,
 } from './lib.mjs'
+
+// The reports a whole check writes of the suites the change calls: the workspace's, unless it is of documents or of the
+// loop's own files alone, which no Rust phase reads; and the loop's, when it touches the loop's paths.
+const suitesOf = (cfg, mine) => {
+  const files = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))]
+  return [...(classOf(cfg, files) === 'all' ? ['cargo.xml'] : []), ...(files.some((p) => matches(cfg.loopPaths || [], p) && !matches(cfg.generated || [], p)) ? ['loop.xml'] : [])]
+}
+const wroteReport = (reports, name, since) => {
+  const file = path.join(reports, name)
+  return fs.existsSync(file) && fs.statSync(file).mtimeMs >= since - 1000
+}
 
 export const gate = async () => {
   const root = top()
@@ -77,6 +92,11 @@ export const gate = async () => {
   const from = base(root, cfg)
   const mine = changeOf(root, cfg, from, story)
   const why = []
+  // The whole suites run at the story's first gate and at the one ready asks for, on the tree that is pushed; a gate
+  // between them runs what the story adds or changes and what failed last (D-062). A change to the specs alone has no
+  // suite of its own to leave out.
+  const before = gatesOf(dir)
+  const whole = spec || !before.some((g) => g.full !== false) || state(root, cfg, story, { gate: { ok: true, full: false } }).step === 'gate'
 
   const fmt = launch(root, cfg, cfg.commands.fmt)
   const touched = dirty(root)
@@ -92,23 +112,45 @@ export const gate = async () => {
   // A done command that is the full check with the flake's checks is that check run with them: the one run is the
   // gate's, and no second run of the whole check follows it. The flake's checks end that run, which fails when they do.
   const withFlake = `${full} ${cfg.commands.nix.join(' ')}`
-  const flake = (said.done_commands || []).includes(withFlake)
-  const checkArgs = [...cfg.commands.check, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir)), ...(flake ? cfg.commands.nix : [])]
+  const flake = whole && (said.done_commands || []).includes(withFlake)
+  const checkArgs = [...cfg.commands.check, ...(whole ? [] : cfg.commands.noTests), ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir)), ...(flake ? cfg.commands.nix : [])]
   const check = launch(root, cfg, checkArgs)
   // What the full check took, measured as it runs, so no one times the suite by hand: its wall, and each phase's wall
   // and own CPU as the check wrote them. The machine's CPU and load are no measure of the change (ST80).
   const suite = { wall_seconds: Math.round(Date.now() - since) / 1000, ...phasesAgainst(root, cfg, story, from, reports, since) }
-  Object.assign(suite, speedOf(reports, since, suite.phases))
+  if (whole) Object.assign(suite, speedOf(reports, since, suite.phases))
+  const checks = checksOf(root)
   if (check.status !== 0) {
-    const failed = junitFailures(reports, since)
-    why.push(...(failed.length ? saidOf(failed) : [`the full check failed (exit ${check.status})`]))
+    const failed = junitFailures(reports, since, { checks })
+    const part = partFailed(check, failed)
+    why.push(...saidOf(failed), ...(part ? [part] : failed.length ? [] : [`the full check failed (exit ${check.status})`]))
   }
+  // A failure ends every part of the check still running, and a suite writes its report whole or not at all: a failed
+  // check that left a suite the change calls without its report ran no whole suites, and the next gate runs them again.
+  const ranWhole = whole && (check.status === 0 || suitesOf(cfg, mine).every((name) => wroteReport(reports, name, since)))
+  // Tests run by path, their report beside the check's, each that failed named from it.
+  const runTests = (paths, said) => {
+    const at = path.join(root, path.dirname(cfg.checkReports.dir), 'tests')
+    fs.rmSync(at, { recursive: true, force: true })
+    const file = path.relative(root, path.join(at, 'tests.xml'))
+    const ran = launch(root, cfg, [...cfg.commands.test, ...cfg.red.junit.map((a) => a.replaceAll('{file}', file)), ...paths])
+    if (ran.status !== 0) {
+      const failed = junitFailures(at, 0, { checks })
+      why.push(...saidOf(failed), ...(failed.length ? [] : [`${said} exited ${ran.status}`]))
+    }
+    return { status: ran.status, failed: failedTests(root, at, 0) }
+  }
+  const paths = whole ? null : partOf(root, cfg, mine, before.at(-1)?.failed || [])
+  const part = paths?.length ? runTests(paths, 'the tests of the story') : null
+  // One that ended early names what it saw fail beside what failed before it, which it may not have run.
+  const failed = whole ? [...new Set([...failedTests(root, reports, since), ...(ranWhole ? [] : before.at(-1)?.failed || [])])] : part ? (part.status !== 0 && !part.failed.length ? before.at(-1)?.failed || [] : part.failed) : []
 
   // What the check's own reports of this run name, read once: a done command whose every test file they name was run
   // and passed by the check at this commit, and is counted from it (P35).
   const checked = check.status === 0 ? junitNames(reports, since) : null
   const done = []
-  for (const command of said.done_commands || []) {
+  // The done check is the whole suites' or a test of the story: a gate between runs it no more than those.
+  for (const command of whole ? said.done_commands || [] : []) {
     if (command === full) {
       done.push({ command, exit: check.status, reused: true })
       continue
@@ -129,10 +171,14 @@ export const gate = async () => {
       why.push(`the done check's \`${command}\` names ${none.join(', ')}, of which the full check ran no test`)
       continue
     }
-    const args = command.split(' ').slice(1)
-    const ran = launch(root, cfg, args)
+    const said = `the done check's \`${command}\``
+    if (command.startsWith(tests)) {
+      done.push({ command, exit: runTests(command.slice(tests.length).split(' '), said).status })
+      continue
+    }
+    const ran = launch(root, cfg, command.split(' ').slice(1))
     done.push({ command, exit: ran.status })
-    if (ran.status !== 0) why.push(`the done check's \`${command}\` exited ${ran.status}`)
+    if (ran.status !== 0) why.push(`${said} exited ${ran.status}`)
   }
 
   // A story that reshapes the tests alone has no red: the full suite passing here is its proof.
@@ -148,6 +194,8 @@ export const gate = async () => {
   const refactor = !spec && said.story.refactor ? said.story.refactor : null
   const noRed = refactor && (!testsCommit?.tests || red?.refactor)
   if (!spec && !only && !noRed && (!red || !red.ok)) why.push('the tests commit is not proven red')
+  const unproven = spec || only || noRed ? null : unprovenOf(mine, testsCommit)
+  if (unproven) why.push(unprovenWhy(unproven, testsCommit))
   const kept = refactor ? keptChanged(root, cfg, from) : { refused: [], grown: [] }
   why.push(...kept.refused)
   // Every test path changed since red, a fixture and the harness among them and named as such (P13): each can weaken
@@ -183,12 +231,10 @@ export const gate = async () => {
 
   // A change to the loop's paths runs the loop's tests in the check (scripts/check.d/loop): a passing check that wrote no
   // loop.xml skipped them, which stands only when no loop path changed.
-  if (check.status === 0) {
+  if (whole && check.status === 0) {
     // A file generated from elsewhere (the declaration's table) is no change of the loop (P54).
     const touched = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(cfg.loopPaths || [], p) && !matches(cfg.generated || [], p)).sort()
-    const loopXml = path.join(reports, 'loop.xml')
-    const wrote = fs.existsSync(loopXml) && fs.statSync(loopXml).mtimeMs >= since - 1000
-    if (touched.length && !wrote) {
+    if (touched.length && !wroteReport(reports, 'loop.xml', since)) {
       why.push(`the full check ran none of the loop's tests (it wrote no ${cfg.checkReports.dir}/loop.xml), and the change touches the loop's paths: ${touched.join(', ')}: run them in it`)
     }
   }
@@ -200,9 +246,13 @@ export const gate = async () => {
     story,
     ok,
     why,
+    // Whether the whole suites ran; when not, the tests that did; and the tests that failed, which the next gate runs.
+    full: ranWhole,
+    ...(whole ? {} : { tests: paths }),
+    failed,
     fmt: { exit: fmt.status, changed: touched },
     check: { exit: check.status, flake, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
-    suite,
+    suite: whole ? suite : null,
     done,
     size,
     tests_changed,
@@ -215,6 +265,10 @@ export const gate = async () => {
     loop: loopInfo(),
     at: now(),
   }
+  // Gated again on a tree whose gate ran the whole suites: that one's record is kept in this one's, the whole run made
+  // and measured.
+  const over = ranWhole ? null : before.filter((g) => g.full !== false && g.tree === record.tree).pop()
+  if (over) record.whole = over
   writeJson(recordFile(dir, 'gate', root, tip), record)
   // A passing gate writes the briefs of the reviewers then due, which `next` names, and says how to start each: the build
   // starts them in one message, with no call of `review brief` between.
@@ -230,14 +284,76 @@ export const gate = async () => {
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     `  dependencies added: ${dependencies_added.join(', ') || 'none'}${dependencies_added.length ? ': a fact for the general reviewer, who judges whether one the workspace already has does the job (AGENTS.md rule 10)' : ''}`,
     ...(epics?.standing.length ? [`  problems the epics already had with the base, which refuse nothing here: ${epics.standing.join('; ')}`] : []),
-    `  the full check${flake ? " with the flake's checks" : ''}: ${suite.wall_seconds} s wall`,
+    ...(whole ? [] : [`  not the whole suites: formatting, clippy, the conformance checks and ${paths.join(', ') || 'no test, the story changing none'}`]),
+    `  the ${whole ? 'full ' : ''}check${flake ? " with the flake's checks" : ''}: ${suite.wall_seconds} s wall`,
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
-    ...(suite.phases ? measuredText(suite) : []),
-    ...speedText(suite),
+    ...(whole && suite.phases ? measuredText(suite) : []),
+    ...(whole ? speedText(suite) : []),
     ...(suite.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s own CPU: ${suite.grew.map((g) => `${g.name} ${g.cpu} CPU s (was ${g.before} CPU s)`).join(', ')}`] : []),
     ...(briefed.length ? ['', `reviewers due, their briefs written (start ${briefed.length > 1 ? 'them in one message' : 'it'}, then review record):`, ...briefed] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, full_check: true, suite } }
+  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, full_check: ranWhole, ...(whole ? { suite } : {}) } }
+}
+
+// The conformance checks' names, as scripts/check.d holds them.
+const checksOf = (root) => {
+  try {
+    return fs.readdirSync(path.join(root, path.dirname(LOOP_CHECK)))
+  } catch {
+    return []
+  }
+}
+// The part of a failed check that no JUnit report names, from what the check printed: the phase scripts/dev names as it
+// fails, or the conformance check whose turn (its `== <check>` header, scripts/conformance) was the last, with the line
+// it gave. Null when the reports name the tests of the part that failed, or nothing is known.
+const partFailed = (check, failed) => {
+  const all = `${check.stdout}\n${check.stderr}`
+  const phase = /^scripts\/dev check: (.+) failed \(exit \d+\)$/m.exec(all)
+  if (phase) return failed.length ? null : [`the check's ${phase[1]} failed`, /^(?:error|Diff in).*$/m.exec(all)?.[0]].filter(Boolean).join(': ')
+  const turns = [...String(check.stdout).matchAll(/^== (scripts\/check\.d\/[\w-]+)$/gm)]
+  const last = turns.at(-1)
+  if (!last) return null
+  const name = path.basename(last[1])
+  if (failed.some((f) => f.check === name)) return null
+  const lines = `${check.stdout.slice(last.index + last[0].length)}\n${check.stderr}`.split('\n').map((l) => l.trim()).filter(Boolean)
+  const own = lines.filter((l) => new RegExp(`^(?:check\\.d/)?${name}: `).test(l))
+  return `${last[1]} failed: ${(own.length ? own : lines.slice(-3)).slice(0, 12).join(' | ') || `exit ${check.status}`}`
+}
+
+// The folder of the workspace's package of a name, the folder being named for it.
+const crateOf = (root, name) => [`crates/${name}`, `tools/${name}`, name].find((p) => name && fs.existsSync(path.join(root, p, 'Cargo.toml'))) || null
+// The tests a run's reports say failed, each as scripts/dev test takes it: a loop test's file, a black-box test in its
+// file, a crate's test file, or the crate.
+const failedTests = (root, dir, since) => {
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml') && fs.statSync(path.join(dir, n)).mtimeMs + 1000 >= since)
+  } catch {
+    return []
+  }
+  const there = (p) => fs.existsSync(path.join(root, p))
+  const pathOf = (c) => {
+    if (c.file) return path.relative(root, path.resolve(root, c.file))
+    const [pkg, target] = c.classname.split('::')
+    const crate = crateOf(root, pkg)
+    if (crate && crate !== 'tests') return target && there(`${crate}/tests/${target}.rs`) ? `${crate}/tests/${target}.rs` : crate
+    const [file, ...rest] = c.name.replace(/^r#/, '').split('::')
+    return rest.length ? `tests/tests/${file}.rs::${rest.join('::')}` : null
+  }
+  const failed = names.flatMap((n) => junitCases(path.join(dir, n))).filter((c) => c.failed)
+  return [...new Set(failed.map(pathOf).filter((p) => p && there(p.split('::')[0])))].sort()
+}
+// What a gate between runs of the tests: each test file the story adds or changes that HEAD still holds, each crate a
+// changed source of which holds unit tests, and the tests that failed last, each by name.
+const partOf = (root, cfg, mine, failed) => {
+  const tests = new RegExp(cfg.red.tests)
+  const there = (p) => fs.existsSync(path.join(root, p))
+  const changed = [...new Set(mine.flatMap((c) => (c.hand || c.files).map((f) => f.path)))].filter(there)
+  const units = changed
+    .filter((p) => !tests.test(p) && /^(?:crates\/[^/]+|tools\/[^/]+|xtask)\/.+\.rs$/.test(p) && /#\[(?:\w+::)?(?:test|rstest)\b|\bproptest!/.test(fs.readFileSync(path.join(root, p), 'utf8')))
+    .map((p) => /^(?:crates\/[^/]+|tools\/[^/]+|xtask)/.exec(p)[0])
+  const whole = [...new Set([...changed.filter((p) => tests.test(p)), ...units])]
+  return [...whole, ...failed.filter((p) => there(p.split('::')[0]) && !whole.includes(p))].sort()
 }
 
 // The packages from outside the workspace a lock file holds, each `name version`: Cargo.lock's `[[package]]` tables that

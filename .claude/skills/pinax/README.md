@@ -21,7 +21,7 @@ script wrote; the loop starts each itself through Claude Code's non-interactive 
 held to a schema (D-035).
 
 ```
-brief → tests commit → red → code commit → gate → review → fixes (→ gate) → ready → push → ci → land → report
+brief → tests commit → red → code commit → gate → review → fixes → gate → closing review → gate → ready → push → ci → land → report
 ```
 
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `main` takes no
@@ -68,13 +68,13 @@ commit's patch-id: after a rebase `next` and the briefs name the fix by the comm
 branch holds neither way is stale, asked again before `ready`.
 
 A red CI run on a story's pushed head does not end the story there: `next` asks for its fix, a commit carrying the
-story's `Story:` and `Fixes-story:` trailers, and takes it through the gate, the fix reviewer on the commits since the
-red head, `ready`, `push` and `ci`; while HEAD builds on a red head the story's push record names, the change is told
+story's `Story:` and `Fixes-story:` trailers, and takes it through the gate, the closing reviewer on it,
+the whole gate, `ready`, `push` and `ci`; while HEAD builds on a red head the story's push record names, the change is told
 from the base that push left, so its red proof, gate and reviews stand. A pull request's red head stays off `main`, so
 the fix's range begins at the red head itself, found after a rebase by its own patch-id (D-026). The story lands once
 its newest head's CI passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed
 build. The fix's range and its size are its own commits from the base HEAD left, so a rebase onto a base another lane
-moved adds none of that lane's, and a fix review stands through it by the fix's own patch-id. A fix pushed by hand with
+moved adds none of that lane's, and its review stands through it by the fix's own patch-id. A fix pushed by hand with
 no gate is named by `next`, with the way through: build it again on the red head, gate and review it, and the landing
 finds it in the base by its patches. A red run whose failing jobs failed the same way at the head it was stacked on,
 another story's commit, is that run's: `ci` records it (`inherited`) with no verdict against this one, and passes once
@@ -99,7 +99,7 @@ or S story and high for an M one); in a declared model trial (D-030), the trial'
 risk, a model trial that names its risks taking no story of another, and one of two models giving the story one of them
 ("A trial of two models", below). Nothing inside a session changes its effort, so
 the brief's effort holds only when the session starts at it: a session started at another effort builds at that one,
-and the tally counts it so. Every reviewer the loop starts (general, tests, security, design, architecture, docs, fix, audit,
+and the tally counts it so. Every reviewer the loop starts (general, tests, security, design, architecture, docs, closing,
 spec) runs at high effort whatever the session's, on its configured model: the agent it runs as
 (`.claude/agents/pinax-reader.md`, the retro's proposer's too, which runs at high as well) sets it, `review brief` names it, and `review record` keeps the reviewer's requests
 by model and effort (`ran`) and says when it ran off it. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
@@ -129,6 +129,13 @@ D-024 for those stories). No computed reading list and no scout agent
 exists; the report counts a `scout` role in an older build by its description. Claude Code's own limits bound what a
 read returns (Read caps it, and a long shell output is saved to a file with a preview); the loop adds no hook or
 setting of its own (D-024).
+
+## What makes a story one or two
+
+One purpose is one story. The outcomes that serve it, or that share the files or contexts they change, are built
+together: every split pays a build's fixed cost again (a brief, the tests, the reviews, the full checks, CI). A story is
+split only when one reviewer could not hold it all, or when a part of it must wait for something else, and then into
+thinner outcomes, never by layer. What is wrong is fixed forward.
 
 ## Each step
 
@@ -167,9 +174,17 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   tests-only commit, answered `--fixed`, which red proves again; a rejected critical or high finding stops for the
   owner. Code committed before the review skips nothing: the review of the tests commits stays due.
 - **Build**: a test fixed after red keeps the proof, and the gate lists it for the reviewer.
-- **Gate**: once per tree, on a clean tree: the formatter must change nothing, the full check (`scripts/dev check`)
-  runs once (with the flake's checks when the done check names `scripts/dev check --nix`: `doneCommand` below), each
-  command of the done check runs, the size is measured (one number, the lines of code and of tests
+- **Gate**: on a clean tree. The whole suites run at a story's first gate and at the one `ready` asks for, on the tree
+  that is pushed (D-062). A gate between them runs formatting, clippy and the conformance checks (`scripts/dev check
+  --no-tests`), the test files the story adds or changes, each crate whose changed source holds unit tests, and the
+  tests that failed last; its record and what it prints say which (`full`, `tests`), and `next` names the gate again
+  once everything is read, since `ready` never takes it for a whole one. A whole check that failed before a suite the
+  change calls had written its report counts as none, and the next gate runs them whole. A failing gate names each check, each phase and
+  each test that failed, a conformance check's own line beside the test whose output holds it. At a whole one, the
+  full check (`scripts/dev check`) runs once (with the flake's checks when the done check names `scripts/dev check --nix`:
+  `doneCommand` below), each command of the done check runs, and a change that touches the loop's paths must have its loop
+  tests run by the full check (a file generated from elsewhere, the config's `generated`, is no change of the loop's).
+  At every one, the formatter must change nothing, the size is measured (one number, the lines of code and of tests
   together, the loop's own included; no line count refuses or flags a story), the story must be marked done in its
   epic, no decision record it adds may take a number `origin/main` already holds in another file, every test path
   changed since the red commit is listed (a fixture and the harness named as such), and each dependency the change adds
@@ -181,15 +196,15 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   the base is named and refuses nothing, by the reader's `key` for each, which stays while a problem's words list what
   changes elsewhere, and a reader that gives no list refuses. A refactor may not edit or delete a black-box test or
   a golden it did not add, judged on the net change from the base; a test file it only adds lines to is named for the
-  reviewer. A change that touches the loop's paths must have its loop tests run by the full check (a file generated from
-  elsewhere, the config's `generated`, is no change of the loop's). A rebase that leaves the change as it was (the
+  reviewer. A tests commit made after red's last proof and before the first code commit is refused until red proves it, whatever
+  was committed over it. A rebase that leaves the change as it was (the
   same patch-id) keeps its red proof and its reviews, and asks only for the gate again; a commit's patch is taken from
   where it left `main`'s line, and the commits a push squashed stay on the base they were built on, so after a rebase
   of the squash onto a `main` that moved, red's proof is still of the tests commit against the code as it stood before
   the build, and `main`'s newer commits never come into it. A tests commit may hold, beside
   its tests, the manifests that add only what the tests use: the lock file keeping every package it held, the root
   manifest adding `[workspace.dependencies]` entries only test manifests name.
-- **Review**: general always, which re-rates the size and the risk from the code, each with a reason (a review without
+- **Review**: one round, each reviewer once, on the whole change (D-062): general always, which re-rates the size and the risk from the code, each with a reason (a review without
   it is not recorded); docs when the change touches the docs; security when the risk is high: beside the general one
   when it is high before any re-rating (declared so, by the diff's paths or by the spec's own word), after it when its
   re-rating alone makes it high, its brief giving which as the reason it reads; architecture, on Opus, when the change touches the declaration,
@@ -226,34 +241,44 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   reason, exit 1, no reviewer started and the review still due. The brief lists the pictures, those that differ from the
   base's first, and points at the guide, its checklist and the pictures the story was approved by, or says there are none
   and the base's are what it judges against. Each finding names the picture it is seen in, or is not recorded; it is
-  answered as any other. After a fix that changes what is drawn, the screens are drawn again for the reviewer of the
-  fixes, beside those the design reviewer saw, and its brief tells it to look. `review brief` of a reviewer that looks at
+  answered as any other. After a fix that changes what is drawn, the screens are drawn again for the closing
+  reviewer, beside those the design reviewer saw, and its brief tells it to look. `review brief` of a reviewer that looks at
   pictures draws them too, as `review run` does. The gate, which draws nothing, writes no brief for a reviewer that needs
   pictures and says so. The pictures stay in the story's records (`pictures/<commit>/`), never published: the report
   keeps their names and how many (`pictures`), and the reviewer's cost is its role's.
-- **Audit**: last before ready, once the other reviews are settled, a read-only reviewer on Sonnet reads the builder's
-  own trail against the records (D-030): what it said, the commands it ran and how each ended, and the files it wrote,
-  from the transcripts of every session that briefed the story, since its first brief (the script writes it into the
-  brief, bounded to half of what a diff is given, its latest entries kept), with the gate's record and the tests
-  changed since red. It looks for verification claimed but never run, a test changed after red that weakens what red
-  proved, an answer whose fix does not do what the answer says, and a check skipped or weakened. Its findings are
-  recorded and answered as any review's, and its cost is its role's in the report. An audit stands for the trail up to
-  its head: a commit after it, other than a fix of its own findings (which the reviewer of the fixes reads), calls
-  another.
+- **Closing review** (D-062): once every finding of the round is answered, one read-only reviewer on Sonnet reads the
+  commits no reviewer of the round read, against the findings and their answers, together with the builder's own trail
+  against the records: what it said, the commands it ran and how each ended, and the files it wrote, from the
+  transcripts of every session that briefed the story, since its first brief (the script writes it into the brief,
+  bounded to half of what a diff is given, its latest entries kept), with the gate's record and the tests changed since
+  red. In the trail it looks for verification claimed but never run, a test changed after red that weakens what red
+  proved, an answer whose fix does not do what the answer says, and a check skipped or weakened. Where the commits touch
+  what the architecture reviewer guards, its brief asks that too, as it asks what the docs or the security reviewer
+  would when the round had none.
+  After it, who reads a commit:
+
+  | A commit made after the closing read | Read by |
+  |---|---|
+  | the fix of a critical or high finding of its own | the closing reviewer, on it alone |
+  | code or tests that answer none of its findings (a check that failed, a red CI run, a conflict of a rebase settled by hand) | the closing reviewer, on it alone |
+  | the fix of a medium or low finding of its own, or a change of documents alone | nobody |
+  | either of those, touching the declaration, its check or a decision record | the architecture reviewer, on it alone |
+
+  Each review keeps the commits its brief was made of, so a rebase that leaves them as they were calls nobody.
 - **Fix**: an answer keeps its fix's commit and patch-id: after a rebase, `next` and the briefs name each fix by the
   commit that holds it now, and an answer whose commit the branch holds neither way is stale (`ready` refuses until it
-  is answered again). Any fixed finding, a low or medium one too, calls a reviewer of the fixes before ready, and no
-  other review stands in for it; the read is owed once, settled by a review of the fixes made after the last commit
-  that fixed a finding (at high risk, after every commit since its review). A change to the specs alone that fixed a
-  critical or high finding owes one spec re-read the same way: settled by a spec review made after the last commit that
-  fixed one. A fix after the architecture review that changes the declaration, its check or a decision record calls the
-  architecture reviewer again, the reviewer of the fixes beside it in the same `review run` when they owe both. In a
-  change to the specs alone, a commit that answers low findings and no other calls it not again; the fix of a medium or
-  higher finding, whoever made it, a commit that answers no finding and any change to the declaration do. `next` and
-  `ready` name the paths such fixes changed that the reviewer did not read again.
-- **Ready**: the gate's record for HEAD's tree passed, the review is settled and no answer is stale; it writes the
+  is answered again). The fixes of the round are read once, by the closing reviewer. A change to the specs alone has no
+  closing reviewer. Its spec reviewer reads it again whole after the fix of a critical or high finding, settled by a
+  spec review made after the last commit that fixed one; and, on those commits alone, with the stories they touch, when
+  a commit made since its last brief answers no finding, adds or removes a story, or changes a story none of the
+  findings it answers is about: `next`, `ready` and `push` each refuse until it ran, and one run serves both when both are
+  due. Its architecture reviewer is called again by a fix of a medium or higher finding, whoever made it, a commit that
+  answers no finding and any change to the declaration, never by a commit that answers low findings and no other, whose
+  paths `next` and `ready` name.
+- **Ready**: the gate's record for HEAD's tree passed with the whole suites run, the review is settled and no answer is stale; it writes the
   record `push` looks for.
-- **Push**: only with its ready record and only when `origin/main`'s tip is under HEAD. It keeps the story's commits
+- **Push**: only with its ready record and only when `origin/main`'s tip is under HEAD; when it is not, `next` names the
+  rebase, then the gate. It keeps the story's commits
   under `refs/pinax/landed/<id>`, then squashes them into one commit on that tip (`git reset --soft`, then `git commit`:
   signed when `commit.gpgsign` is true, the hooks run; a commit that fails ends the push with its message and HEAD back
   where it was, never an unsigned commit in its place), pushes it to `story/<id>` and opens the pull request into
@@ -270,7 +295,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
 - **CI**: follows the pull request's checks, every run GitHub made for its head, and returns within 240 s; `next` names
   `ci` again while a run goes on. A job that never ran for want of a runner is rerun once. A red run on the story's
   pushed head is fixed before the next story, in a commit carrying `Story: <id>` and `Fixes-story: <id>`, then the gate,
-  the fix reviewer on the commits since the red head, ready, push and `ci` again; a red run whose failing jobs failed the
+  the closing reviewer on it, the whole gate, ready, push and `ci` again; a red run whose failing jobs failed the
   same way at the head it was stacked on, another story's, is that run's.
 - **Land**: merges the pull request with a merge commit, its subject the story's title with `(#n)`, its body a short
   description (the outcome and what changed by area) and the story's trailers, so `git log --first-parent main` says
@@ -293,7 +318,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   given, so one merged by hand never stays "stopped". A landed report runs the measures of the loop it runs as, the
   landed one (a report fetches `main` before it takes its copy), once over its own build's report (`measures`: the
   loop's commit and each measure's lines), so a story that adds a measure shows it on its own build. It reads the session's records and its
-  reviewers', and prints one line: dollars, tokens, minutes, agents, full checks and the loop's own faults, then what
+  reviewers', and prints one line: dollars, tokens, minutes, agents, full checks, the loop's own faults and what the closing read cost and raised (each read of each
+  reviewer with its dollars and severities in `review.reads`), then what
   became of its push ("Where the records are"); `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
@@ -323,6 +349,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   check, test and draw argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own) and, in `nix`, the flag that adds the flake's checks to the check (and, after them,
   `scripts/mac-paths`, which asks Nix what gives the Mac package another store path).
+- `commands.noTests`: the flag that leaves the suites out of the check, for a gate between the first and the last.
 - `doneCommand`: the form of a done check's command the gate runs (a code span joined by `&&` gives each command).
   The gate runs the full check once and counts a done command equal to it from that run; a done check that names
   `scripts/dev check --nix` makes that one run the check with the flake's checks, counts the command from it, recorded as
@@ -367,8 +394,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   past it with its line count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with
   its size and line count, so each stays one read; the whole is what is printed, the headings, the line numbers and
   a reviewer's brief before its diff counted. Each reviewer's brief inlines the diff of the range it reviews (the whole
-  change, the tests commit, the fixes from where they begin or since the last review of their own kind, or, for a
-  reviewer the paths call again, the fixes since its last review; a change to the specs' alike), the code and the tests
+  change, the tests commit, or the commits a later read was called for, alone; a change to the specs' alike), the code and the tests
   before the paths `measure` skips, each file cut or left out named with the `git diff` that shows the rest.
 - `blackBox`: what a story's done check may run, its full check (`check`) and the black-box tests (`tests`: the
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
@@ -378,13 +404,13 @@ Everything that is Pinax's own is in `loop/config.json`:
   D-010); a row's `paths` a list of globs, or the name of another key whose list it takes (the loop's row reads
   `loopPaths`); a row's `reviewer` the reviewer its paths call whatever the risk, a story's or a specs-only change's
   (`architecture`, on the declaration, its check and the decision records, which as docs raise no risk), and call
-  again on a fix after its review that touches them, on the fixes since; a row's `always` the paths of it that call it
+  again after the closing read on a commit that touches them, on it alone; a row's `always` the paths of it that call it
   again in a change to the specs alone even in a fix of low findings (the declaration); `loopPaths`: the loop's own paths, one list
   (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
   docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop job read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
   paths; `documents`: the files whose change no build, test, flake or loop test reads (the specs' epics, the decision
-  records, the architecture notes, the README), save any of the loop's paths, which a document never is
+  records, the architecture notes, the web app's pictures and guide, the README), save any of the loop's paths, which a document never is
   (`lib.mjs` `isDocument`): a change of documents alone runs, in the check and in CI, only the checks that read them,
   and the class holds no file the loop or its tests read and no path of a context but the documentation's (a test
   holds each); `loopOwn`: the loop's own files (`.claude/`, AGENTS.md, the epics' index, the loop's epic, the
@@ -399,7 +425,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   makes), which it names for the reviewer. The loop keeps no map of the tree of its own: the declaration's contexts and
   their paths are the one map (D-010), and `loopPaths` the loop's files.
 - `models`: the builder's model and its effort by risk, an entry by size where the size matters (at high risk), and
-  each reviewer's model (the audit's among them); `trials`: the declared model trials (D-030), each a name, a role (the
+  each reviewer's model (the closing one's among them); `trials`: the declared model trials (D-030), each a name, a role (the
   builder, or `reviewer:<kind>`), a model, the builder's effort when it sets one (one for every risk, or one per risk),
   the risks it takes when it names them (a model trial that names its risks takes no story of another, even one it
   names), and the stories it names or how many builds (of which sizes) it counts: a story the brief puts in one starts
@@ -469,7 +495,7 @@ that works on both platforms, not in a branch for macOS alone, the loop's tests 
 ## CI and check time
 
 CI and check time are measures every change answers to, as its dollars and minutes are: the loop waits for CI before
-a build counts as landed, so CI's wall is in every build's minutes, and the full check runs at every gate.
+a build counts as landed, so CI's wall is in every build's minutes, and the full check runs at a story's first gate and its last.
 
 - The full check writes when each of its phases (formatting, clippy, the build, the tests, the doctests, each
   conformance check) started and ended to `phases.tsv` beside its JUnit reports (`CHECK_TIMES`, `scripts/dev` and
@@ -676,10 +702,7 @@ diff's paths trigger, a spec's own `Risk: high.`); the general reviewer re-rates
 a context with published parts that no part names), giving the re-rating flat beside its findings, and `review record`
 refuses its review without them, and tells a findings block that does not parse, with the parser's message, from a
 missing one; the highest re-rating, at the same floors and never below the risk the story declared (a raise declared
-so a reviewer reads the change holds), sets the security reviewer and the reviewer of the fixes. The reviewer
-of the fixes is due at high risk, once a critical or high finding of any record was fixed, the tests reviewer's
-included, or once any finding of a review after the tests was fixed, and only a review of its own kind closes it: one
-first due after the fixes never stands in for it.
+so a reviewer reads the change holds), sets whether the security reviewer reads it.
 
 Each report also sets what was predicted beside what happened (`forecast`): the risk the brief took, with the level
 and reason the story declared, beside the general reviewer's re-rating with its reason and the level the story's diff
@@ -699,8 +722,8 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | Measure (`key`) | The decision it serves | Retires |
 |---|---|---|
 | A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never |
-| The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | keeping or reverting a landed loop change | never |
-| Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and keeping or reverting a landed loop change | never |
+| The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | what of a landed loop change is fixed forward | never |
+| Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and what of a landed loop change is fixed forward | never |
 | Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts, or the two models of a trial side by side (`model_trials`) | the model a role runs on | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
@@ -713,6 +736,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never |
 | The unit costs, `costs.units` (`costs`) | the general reviewer's added-time finding | never |
 | Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never |
+| What each reviewer's first read of a story and its later ones cost and raised by severity, and the whole suites' share of a build's minutes (`reads`) | which reviewers read a story and how often, and how often its whole suites run | never |
 | The builder's shell commands by kind and what they carried into later turns, the seconds its `sleep` commands slept, the commands its shell moved to the background and those it asked to run there, by size (`shell`) | which shell reads a script takes over, how the builder waits, and how much of a command's output it carries | never |
 | Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never |
 | The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never |
@@ -737,9 +761,15 @@ each proposal it records carries its files with those facts, its expectations in
 `retro record` refuses a block in which one lacks them. `retro run` is the retro's one command (D-035): it writes the
 brief, starts the proposer itself through `claude -p` as the pinax-reader agent on Opus at its agent's effort, its
 answer held to the JSON Schema the tally generates from what `retro record` checks (`proposalsSchema`: the sizes, the
-measures and the routes, and the answer on the test suites' speed), and records it as `retro record` would; a run that
-fails or ends without valid output is started again once, then reported, nothing of it recorded. Every proposal, and any revert of a loop change, waits for
-the owner: the loop reverts nothing and builds no proposal by itself.
+measures and the routes, and the answer to each question), and records it as `retro record` would; a run that
+fails or ends without valid output is started again once, then reported, nothing of it recorded. Every retro answers four questions, each by a proposal of its block or by the figures that say why none, and a block
+that leaves one unanswered is not recorded: the test suites' speed (`test_speed`); what costs most for what it buys, in
+dollars (`dollars`) and in minutes (`minutes`), a rise past health's threshold accounted for; and what in the product
+costs more to keep than to replace or drop (`product`), from the code that works around an outside program and the
+decisions amended again and again (the config's `retro.product`), which the brief lists. Any rule, reviewer, check,
+dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it. Every proposal waits
+for the owner, `health` listing the open ones by the saving each expects, the largest first. A loop change that makes
+things worse is fixed forward: the loop undoes nothing and builds no proposal by itself.
 
 ## Tests
 

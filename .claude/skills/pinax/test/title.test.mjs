@@ -18,7 +18,7 @@ test("a story whose code commits are all fixes is titled fix, by the scope they 
   w.commit({ 'crates/pinax-new/src/b.rs': 'pub fn b() {}\n' }, 'fix(new): the other thing')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'a1')
-  reviewBy(w, w.records, 'audit', 'au1')
+  reviewBy(w, w.records, 'closing', 'c1')
   assert.equal(w.loop('ready').status, 0)
   assert.equal(w.loop('push').status, 0)
   assert.match(gh(w), /^pr create --base main --head story\/ST01 --title fix\(new\): A thing --body-file -$/m)

@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, RED, reviewBy, nextOf, specDir, declaring } from './harness.mjs'
+import { gateNext } from './harness-next.mjs'
 
 test('a story goes from its brief to main: tests, red, code, gate, review, ready, push as one commit in a pull request, CI, land', () => {
   const w = world('whole')
@@ -32,7 +33,7 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.equal(gate.status, 0, gate.out + gate.err)
   const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
   assert.match(calls, /^check(?: --junit \S+)?$/m, 'the full check ran')
-  assert.match(calls, /^test tests\/tests\/a\.rs$/m, "the done check's own command ran")
+  assert.match(calls, /^test (--junit \S+ )?tests\/tests\/a\.rs$/m, "the done check's own command ran")
   assert.equal(calls.match(/^check(?: --junit \S+)?$/gm).length, 1, 'the full check ran once, the done check reusing it')
 
   const next = w.loop('next', '--json')
@@ -48,10 +49,9 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.match(recorded.out, /R1 \(low\) a nit/)
   assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'fix', 'a low finding waits for its answer too')
   assert.equal(w.loop('review', 'answer', 'R1', '--reject', 'it reads well as it is').status, 0)
-  // Before ready, the audit reads the builder's trail against the records (D-030).
-  assert.equal(nextOf(w).step, 'review', 'the audit is due before ready')
-  assert.match(nextOf(w).why, /no audit yet/)
-  reviewBy(w, w.records, 'audit', 'au1')
+  // Before ready, one closing reviewer reads the fixes and the builder's trail.
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'the closing read is due before ready')
+  reviewBy(w, w.records, 'closing', 'c1')
 
   assert.equal(w.loop('push').status, 1, 'no push before the ready record')
   const base = w.sh(['git', 'rev-parse', 'origin/main'])
@@ -149,7 +149,7 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'security', 's1')
-  reviewBy(w, w.records, 'audit', 'au1')
+  reviewBy(w, w.records, 'closing', 'c1')
   assert.equal(nextOf(w).step, 'push', 'gated and reviewed')
 
   // Another change lands; the build is rebased onto it, its own diff byte for byte the same.
@@ -158,8 +158,7 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   w.sh(['git', 'rebase', '-q', 'origin/main'])
   let next = nextOf(w)
   assert.equal(next.step, 'gate', `the new head is gated again, nothing else: ${next.why}`)
-  assert.equal(w.loop('gate').status, 0)
-  next = nextOf(w)
+  next = gateNext(w)
   assert.equal(next.step, 'push', `neither red nor a review again: ${next.why}`)
   const ready = w.loop('ready')
   assert.equal(ready.status, 0, ready.out + ready.err)
@@ -171,7 +170,7 @@ test('the gate, the reviews and ready stand by the tree they read: a reworded co
   w.commit({ 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'docs(new): the story is done')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
-  reviewBy(w, w.records, 'audit', 'au1')
+  reviewBy(w, w.records, 'closing', 'c1')
   const ready = w.loop('ready')
   assert.equal(ready.status, 0, ready.out + ready.err)
   const files = () => fs.readdirSync(w.records).filter((n) => /^(gate|review|ready)-/.test(n)).sort()
@@ -206,7 +205,6 @@ test('a change to the specs alone keeps its records through a rebase that leaves
   let next = nextOf(w)
   assert.equal(next.story, before.story, 'the same change, under the same records')
   assert.equal(next.step, 'gate', next.why)
-  assert.equal(w.loop('gate').status, 0)
-  next = nextOf(w)
+  next = gateNext(w)
   assert.equal(next.step, 'push', `its review stands: ${next.why}`)
 })

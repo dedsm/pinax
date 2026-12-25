@@ -2771,7 +2771,7 @@ Expectations: a build falls by about 15% in dollars, the closing read counted, a
 
 - **Size**: M: one purpose, a loop that spends its reads, its checks and its stories where they buy something, and says so by itself; the small faults and what the retro asks share its files, and the retro is what keeps the loop so.
 - **Risk**: high: it takes reads and checks away from every later build, and changes when a review and the tests' proof are due.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST127
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check`

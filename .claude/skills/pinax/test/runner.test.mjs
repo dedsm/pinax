@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
-import { CHECKOUT, RERATING, assessed, buildLines, nextOf, proposalsOf, world } from './harness.mjs'
+import { ANSWERS, CHECKOUT, RERATING, assessed, buildLines, nextOf, proposalsOf, world } from './harness.mjs'
 
 const opt = (argv, name) => {
   const i = argv.indexOf(name)
@@ -98,7 +98,7 @@ test('ac105f: a reviewer that fails or ends without valid output is started agai
   const twice = w.loop('review', 'run')
   assert.equal(twice.status, 0, twice.out + twice.err)
   assert.deepEqual(claudeCalls(w.fake).map((c) => c.kind), ['general', 'general'], 'started again once')
-  assert.deepEqual(nextOf(w).kinds, ['audit'], 'the second run recorded: the audit is next')
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'the second run recorded: the closing read is next')
 
   const v = world('ac105f-fails', { at: 'gated' })
   answering(v.fake, 'general', [{ none: true }, { fail: 'the API is down' }, { output: { findings: [], ...RERATING } }])
@@ -122,7 +122,7 @@ test('ac105f: a reviewer that fails or ends without valid output is started agai
 test('ac105f: the retro run starts the proposer itself on its brief, its answer held to the proposals schema, and records it', () => {
   const w = world('ac105f-retro')
   const proposal = assessed('a cheaper gate', ['.claude/skills/pinax/loop/gate.mjs'])
-  answering(w.fake, 'retro', [{ output: { proposals: [proposal], test_speed: { proposal: 'a cheaper gate' } } }])
+  answering(w.fake, 'retro', [{ output: { proposals: [proposal], test_speed: { proposal: 'a cheaper gate' }, ...ANSWERS } }])
   const done = w.loop('retro', 'run')
   assert.equal(done.status, 0, done.out + done.err)
   const [call] = claudeCalls(w.fake)
@@ -137,7 +137,7 @@ test('ac105f: the retro run starts the proposer itself on its brief, its answer 
   for (const k of ['files', 'expectations', 'advice']) assert.ok(p.required.includes(k), `a proposal requires ${k}`)
   assert.deepEqual(p.properties.expectations.items.properties.measure.enum, ['dollars', 'minutes'])
   assert.deepEqual(p.properties.advice.properties.route.enum, ['obvious', 'design'])
-  assert.ok(schema.required.includes('test_speed'))
+  for (const answer of ['test_speed', ...Object.keys(ANSWERS)]) assert.ok(schema.required.includes(answer), `the block requires ${answer}`)
   assert.deepEqual(proposalsOf(w).map((x) => x.title), ['a cheaper gate'])
 })
 
@@ -148,7 +148,7 @@ test('ac105f: the reviewer runs are counted under their roles in the report, fro
   const done = w.loop('report', '--status', 'landed')
   assert.equal(done.status, 0, done.err)
   const said = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
-  for (const role of ['reviewer:tests', 'reviewer:general', 'reviewer:audit']) {
+  for (const role of ['reviewer:tests', 'reviewer:general', 'reviewer:closing']) {
     assert.ok(said.usage.roles[role], `${role} counted: ${Object.keys(said.usage.roles)}`)
     assert.equal(said.usage.roles[role].requests, 1, `${role}'s requests, from its transcript`)
     assert.deepEqual([said.usage.roles[role].tokens.input, said.usage.roles[role].tokens.output, said.usage.roles[role].tokens.cache_read], [100, 20, 1000], `${role}'s tokens`)
@@ -168,7 +168,7 @@ test('ac105g: one command runs the reviewers a step needs side by side, and the 
   assert.equal(done.status, 0, done.out + done.err)
   assert.deepEqual(claudeCalls(w.fake).map((c) => c.kind).sort(), ['docs', 'general'])
   assert.deepEqual(fs.readdirSync(w.fake).filter((n) => n.startsWith('alone-')), [], 'each started while the other ran')
-  assert.deepEqual(nextOf(w).kinds, ['audit'], 'both recorded by the one command: the audit is next')
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'both recorded by the one command: the closing read is next')
   // Each at its role's model, as the brief names it: the general reviewer on opus, the docs reviewer on sonnet.
   const cfg = JSON.parse(fs.readFileSync(path.join(CHECKOUT, '.claude/skills/pinax/loop/config.json'), 'utf8'))
   for (const c of claudeCalls(w.fake)) assert.equal(opt(c.argv, '--model'), cfg.models.reviewers[c.kind], `the ${c.kind} reviewer's model`)

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { EPIC, world, RED, briefOf, reviewBy, reviewsBy, nextOf, specDir, builtToGate, briefText } from './harness.mjs'
+import { gateNext, nextIn } from './harness-next.mjs'
 
 test("a story's change to the declaration or its check needs the architecture reviewer before it is ready", () => {
   const w = world('architecture')
@@ -32,11 +33,9 @@ test("a story's change to the declaration or its check needs the architecture re
   assert.match(said, /generated/)
   w.reviewer('a1', briefOf(w.records, 'architecture'), [])
   assert.equal(w.loop('review', 'record', 'architecture', 'a1').status, 0)
-  // Last before ready, the audit (D-030).
-  next = nextOf(w)
-  assert.equal(next.step, 'review', next.why)
-  assert.match(next.why, /audit/)
-  reviewBy(w, w.records, 'audit', 'au1')
+  // Last before ready, the closing read.
+  assert.deepEqual(nextOf(w).kinds, ['closing'])
+  reviewBy(w, w.records, 'closing', 'c1')
   next = nextOf(w)
   assert.equal(next.step, 'push', next.why)
 })
@@ -59,50 +58,27 @@ test('a change to the specs alone that touches the declaration needs the archite
 
 const TOML = 'docs/design/architecture/architecture.toml'
 
-test('once the architecture reviewer has read a change, a fix that changes the declaration, its check or a decision record calls it again on the fixes since', () => {
+test('AC150l: once the closing read is made, a commit that changes the declaration, its check or a decision record is read by the architecture reviewer or, when it is code, by the closing reviewer asked the same', () => {
   const w = world('architecture-again', { at: 'tested' })
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [TOML]: '[contexts]\n' })
-  reviewsBy(w, { general: [{ severity: 'low', title: 'a nit', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }], docs: [], architecture: [] })
-  // A fix of the code alone calls no one again.
-  const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the nit')
-  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
-  assert.equal(w.loop('gate').status, 0)
-  // A fix of the code alone calls the reviewer of the fixes, a low finding's too (D-030), and the architecture reviewer
-  // not again.
-  let next = nextOf(w)
-  assert.equal(next.step, 'review-fix', next.why)
-  assert.match(next.why, /a finding was fixed/)
-  reviewBy(w, w.records, 'fix', 'f1')
-  reviewBy(w, w.records, 'audit', 'au1')
-  next = nextOf(w)
-  assert.equal(next.step, 'push', next.why)
-
+  reviewsBy(w, { general: [], docs: [], architecture: [] })
+  reviewBy(w, w.records, 'closing', 'c1')
   let n = 1
-  for (const [file, text] of [
-    [TOML, '[contexts]\n[contexts.new]\n'],
-    ['tools/archcheck/src/main.rs', 'fn main() {}\n'],
-    ['docs/design/decisions/d-009-a-choice.md', '# D-009: A choice\n'],
+  for (const [file, text, kind] of [
+    [TOML, '[contexts]\n[contexts.new]\n', 'architecture'],
+    ['tools/archcheck/src/main.rs', 'fn main() {}\n', 'closing'],
+    ['docs/design/decisions/d-009-a-choice.md', '# D-009: A choice\n', 'architecture'],
   ]) {
     w.commit({ [file]: text }, `fix(new): ${file}`)
-    assert.equal(w.loop('gate').status, 0)
-    next = nextOf(w)
-    assert.equal(next.step, 'review', `${file}: ${next.why}`)
-    assert.match(next.why, /architecture/, file)
-    assert.equal(w.loop('ready').status, 1, `${file}: not ready before the architecture reviewer reads the fix`)
-    assert.equal(w.loop('review', 'brief', 'architecture').status, 0)
-    const said = briefText(w.records, 'architecture')
-    assert.ok(said.includes(`diff --git a/${file} b/${file}`), `${file}: the fix's diff`)
-    assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, `${file}: nothing before its last review`)
-    w.reviewer(`a${++n}`, briefOf(w.records, 'architecture'), [])
-    assert.equal(w.loop('review', 'record', 'architecture', `a${n}`).status, 0)
-    // The reviewer of the fixes read R1's fix once: a later commit that fixes no finding calls it not again; the audit
-    // reads the trail since its last read (D-030).
-    next = nextOf(w)
-    assert.equal(next.step, 'review', `${file}: ${next.why}`)
-    assert.match(next.why, /the audit read the trail up to/, file)
-    reviewBy(w, w.records, 'audit', `au${n}`)
-    next = nextOf(w)
-    assert.equal(next.step, 'push', `${file}: ${next.why}`)
+    const next = gateNext(w)
+    assert.deepEqual(next.kinds, [kind], `${file}: ${next.why}`)
+    assert.equal(w.loop('ready').status, 1, `${file}: not ready before it is read`)
+    const after = nextIn(reviewBy(w, w.records, kind, `a${++n}`))
+    const said = briefText(w.records, kind)
+    assert.match(said, /rules 1 to 5/, file)
+    assert.ok(said.includes(`diff --git a/${file} b/${file}`), `${file}: its diff`)
+    assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, `${file}: nothing before it`)
+    assert.ok(after.step !== 'review', `${file}: read once`)
   }
 })
 

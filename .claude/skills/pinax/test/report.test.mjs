@@ -409,7 +409,7 @@ test('a report records its findings by reviewer kind and severity', () => {
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const r = reportJson(w.records)
   assert.deepEqual(r.review?.by_kind, {
-    audit: { findings: 0, severities: {} },
+    closing: { findings: 0, severities: {} },
     docs: { findings: 2, severities: { high: 1, low: 1 } },
     general: { findings: 1, severities: { medium: 1 } },
     tests: { findings: 0, severities: {} },

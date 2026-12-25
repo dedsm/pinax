@@ -387,13 +387,7 @@ export const landing = (root, cfg, story) => {
   }
   const outside = mergedOutside(root, cfg, pushed)
   if (outside) return outside
-  let names = []
-  try {
-    names = fs.readdirSync(dir).filter((n) => /^gate-[0-9a-f]{40}\.json$/.test(n))
-  } catch {
-    return null
-  }
-  const gated = names.map((n) => readJson(path.join(dir, n))).filter((g) => g?.commit && g.ok).sort(byTime).reverse()
+  const gated = gatesOf(dir).filter((g) => g.ok).reverse()
   if (!gated.length && !pushed?.head) return null
   fetchBase(root, cfg)
   for (const g of gated) {
@@ -660,10 +654,12 @@ export const launch = (root, cfg, args) => {
 
 // The failures in the JUnit reports a run of the checks left in a folder (the config's checkReports.dir), written
 // since `since` (milliseconds): each failed check, named by its report's file, with the first lines of what it found,
-// read with a real XML parser. A failure the tool reported says where (its testcase's file or class) and what (its
+// each its own line, read with a real XML parser. A failure the tool reported says where (its testcase's file or class) and what (its
 // name, a test's) before its text; one the runner wrote for the whole check (its classname the check's id) is its text
 // alone.
-export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
+// `checks` are the conformance checks' names: a test's output that holds one's own line (`<check>: …`) has that line
+// beside the test's name, since it says what to fix and the assertion does not.
+export const junitFailures = (dir, since = 0, { lines = 12, checks = [] } = {}) => {
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml'))
@@ -671,6 +667,7 @@ export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
     return []
   }
   const out = []
+  const own = checks.length ? new RegExp(`^\\s*(?:check\\.d/)?(?:${checks.join('|')}): `) : null
   for (const name of names.sort()) {
     const file = path.join(dir, name)
     if (fs.statSync(file).mtimeMs + 1000 < since) continue
@@ -702,18 +699,17 @@ export const junitFailures = (dir, since = 0, { lines = 12 } = {}) => {
       continue
     }
     if (!found.length) continue
-    const findings = found
-      .flatMap((f) => {
-        const body = (f.text.trim() || f.message).split('\n').map((l) => l.trimEnd()).filter((l) => l.trim())
-        return f.head ? [`${f.head}: ${body[0] || f.message}`, ...body.slice(1, 3)] : body
-      })
-      .filter((l) => l.trim())
-    out.push({ check, findings: findings.slice(0, lines), more: Math.max(0, findings.length - lines) })
+    const bodies = found.map((f) => ({ head: f.head, body: (f.text.trim() || f.message).split('\n').map((l) => l.trimEnd()).filter((l) => l.trim()) }))
+    const loose = bodies.filter((f) => !f.head).flatMap((f) => f.body)
+    // Every test that failed is named, however many.
+    const tests = bodies
+      .filter((f) => f.head)
+      .map(({ head, body }) => `${head}: ${[...new Set([...body.slice(0, 3), ...(own ? body.filter((l) => own.test(l)).slice(0, 3) : [])].map((l) => l.trim()))].join(' | ')}`)
+    out.push({ check, findings: [...tests, ...loose.slice(0, lines)], more: Math.max(0, loose.length - lines) })
   }
   return out
 }
-export const saidOf = (failures) =>
-  failures.map((f) => `${f.check} failed: ${f.findings.join(' | ')}${f.more ? ` (and ${f.more} more lines)` : ''}`)
+export const saidOf = (failures) => failures.flatMap((f) => [...f.findings.map((x) => `${f.check} failed: ${x}`), ...(f.more ? [`${f.check} failed: and ${f.more} more lines`] : [])])
 
 // The size of base..HEAD (or ..`to`): hand-written lines of code and of tests, added and changed, and the lines
 // deleted, each path the config skips left out (the loop's own scripts and tests are measured). Its one number is
@@ -797,6 +793,10 @@ export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
     first: mine[0],
   }
 }
+
+// The last tests commit a story opens with that red has not proved, made after the one it last proved; null with none.
+export const unprovenOf = (mine, testsCommit) => (testsCommit?.red && testsCommit.index < testsCommit.count - 1 ? mine[testsCommit.count - 1] : null)
+export const unprovenWhy = (commit, testsCommit) => `${commit.sha.slice(0, 12)} changed the tests since red proved ${testsCommit.sha.slice(0, 12)}, before the first code commit: red proves the last tests commit`
 
 // Whether a test is named for a criterion (D-028): its own name, past its class, holds the criterion's label as a word of
 // its own, any case (`ac2a_meet_refuses` and `AC2a: meet refuses` are AC2a's, never AC2's nor AC21's).
@@ -955,12 +955,14 @@ export const junitNames = (dir, since = 0) => {
   return out
 }
 
-// Each test case of a JUnit report, its name, class, file (node's reporter gives it) and time in seconds: what the gate
+// Each test case of a JUnit report, its name, class, file (node's reporter gives it), time in seconds and whether it
+// failed: what the gate
 // counts of the loop's tests and the ci step reads of each CI job's tests. None for a report that cannot be read.
 export const junitCases = (file) => {
   const cases = []
   const parser = sax.parser(true)
   parser.onopentag = ({ name: tag, attributes: a }) => {
+    if ((tag === 'failure' || tag === 'error') && cases.length) cases.at(-1).failed = true
     if (tag === 'testcase') cases.push({ name: a.name || '', classname: a.classname || '', file: a.file || null, seconds: Number.isFinite(Number(a.time)) ? Number(a.time) : null })
   }
   try {
@@ -1257,6 +1259,14 @@ export const recordAt = (dir, kind, root, sha) => {
 }
 // Where a step writes its record of a commit: by its tree.
 export const recordFile = (dir, kind, root, sha) => path.join(dir, `${kind}-${treeOf(root, sha) || sha}.json`)
+// A story's gate records, oldest first.
+export const gatesOf = (dir) => {
+  try {
+    return fs.readdirSync(dir).filter((n) => /^gate-[0-9a-f]{40}\.json$/.test(n)).map((n) => readJson(path.join(dir, n))).filter((g) => g?.commit).flatMap((g) => (g.whole ? [g.whole, g] : [g])).sort(byTime)
+  } catch {
+    return []
+  }
+}
 // Whether a record made at a commit (its `head` or `commit`, its `tree`) is of `c`, a commit of the list: the same
 // commit, or the same tree.
 export const atCommit = (record, c) => Boolean(record && c && ((record.head || record.commit) === c.sha || (record.tree && record.tree === c.tree)))
@@ -1272,13 +1282,14 @@ export const unsquash = (root, cfg, list) => {
   for (const d of listDirs(allRecords(root, cfg))) {
     const pushed = readJson(path.join(allRecords(root, cfg), d, 'push.json'))
     if (!pushed?.squash || !Array.isArray(pushed.originals) || !pushed.originals.length) continue
+    const intact = first.sha === pushed.squash || Boolean(pushed.squash_patch && commitPatch(root, first.sha) === pushed.squash_patch)
     const same =
-      first.sha === pushed.squash ||
-      (pushed.squash_patch && commitPatch(root, first.sha) === pushed.squash_patch) ||
+      intact ||
       (pushed.squash_message && first.story === d && git(['log', '-1', '--format=%B', first.sha], { cwd: root }).trimEnd() === pushed.squash_message)
     // The last of them stands for the squash HEAD holds (`stands_for`): a record of the squash (a red head, a review)
-    // is placed there.
-    if (same) return [...pushed.originals.map((c, i, all) => ({ ...c, files: c.files || [], fixes: c.fixes || [], ...(i === all.length - 1 ? { stands_for: first.sha } : {}) })), ...list.slice(1)]
+    // is placed there. One a conflict settled by hand changed carries what the squash holds now (`hand`), which no review
+    // of the commits read.
+    if (same) return [...pushed.originals.map((c, i, all) => ({ ...c, files: c.files || [], fixes: c.fixes || [], ...(i === all.length - 1 ? { stands_for: first.sha, ...(intact ? {} : { hand: first.files }) } : {}) })), ...list.slice(1)]
   }
   return list
 }

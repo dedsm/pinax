@@ -12,7 +12,7 @@
 // five builds of a size ran on it, against that size's builds before it, on cost, time and quality (findings by
 // severity, CI runs red on the pushed head, defects found later in landed code), and its proposals' expectations; it
 // names the changes that share a window of builds as a set, and the declared sizes and risks the re-ratings keep
-// setting lower or higher. Nothing here reverts or changes anything: David decides (EP16's AC20 to AC22, Proofhouse's M0.01u,
+// setting lower or higher. Nothing here changes anything: a loop change that makes things worse is fixed forward, David deciding (EP16's AC20 to AC22, Proofhouse's M0.01u,
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
@@ -858,7 +858,7 @@ export const defectsOf = (root, cfg) => {
 // stories has its expectations checked on the measure each names, those of one size and measure added. Changes whose
 // windows of builds share one are a set. A file of the loop generated from elsewhere (the declaration's table, which
 // archcheck regenerates for a product story that changes the declaration) makes no change of the loop. Nothing here
-// reverts anything: David decides.
+// changes anything: David decides what is fixed forward.
 const loopChanges = (root, cfg, all, proposals, defects) => {
   const globs = cfg.loopPaths || []
   const generated = cfg.generated || []
@@ -1021,7 +1021,7 @@ const changesText = (changes, shown, least) => {
           : `build minutes ${x.before[m]} min before, ${x.after[m]} min after`
     lines.push(
       x.regressions.length
-        ? `${head}: regression in ${x.regressions.map(both).join('; ')}${linked.length > 1 && linked.some((d) => d.stories.length) ? `: it points at the set ${linked.flatMap((d) => d.stories).join(', ')}` : ''}; David decides any revert, the loop reverts nothing`
+        ? `${head}: regression in ${x.regressions.map(both).join('; ')}${linked.length > 1 && linked.some((d) => d.stories.length) ? `: it points at the set ${linked.flatMap((d) => d.stories).join(', ')}` : ''}: fixed forward, as David decides`
         : `${head}: held (${[...Object.keys(MEASURES), ...Object.keys(QUALITY)].map(both).join('; ')})${othersText(x)}`,
     )
     for (const c of set) {
@@ -1070,6 +1070,48 @@ const missesText = (m) => {
   }
   return lines.length ? lines : ['misses: none that repeat']
 }
+
+// What each reviewer's first read of a story and its later ones cost and raised, over the builds whose reports keep each
+// read, the others named; and the whole suites' share of the builds' own minutes, over those that recorded both.
+const readsOf = (root, cfg, all) => {
+  const kinds = new Map()
+  const not_measured = []
+  const none = () => ({ reads: 0, dollars: 0, severities: {} })
+  for (const r of all) {
+    if (!Array.isArray(r.review?.reads)) {
+      not_measured.push(r.story)
+      continue
+    }
+    for (const v of r.review.reads) {
+      const x = kinds.get(v.kind) || { kind: v.kind, first: none(), later: none() }
+      const into = v.read === 1 ? x.first : x.later
+      into.reads += 1
+      into.dollars = round(into.dollars + (v.dollars || 0), 4)
+      for (const [k, n] of Object.entries(v.severities || {})) into.severities[k] = (into.severities[k] || 0) + n
+      kinds.set(v.kind, x)
+    }
+  }
+  const timed = all
+    .map((r) => ({ of: buildMinutesOf(root, cfg, r), seconds: (Array.isArray(r.suite) ? r.suite : []).map((x) => x.wall_seconds).filter(Number.isFinite) }))
+    .filter((x) => x.of > 0 && x.seconds.length)
+  const [minutes, of] = [timed.reduce((n, x) => n + x.seconds.reduce((a, b) => a + b, 0) / 60, 0), timed.reduce((n, x) => n + x.of, 0)]
+  return {
+    reviewers: [...kinds.values()].sort((a, b) => b.first.dollars + b.later.dollars - a.first.dollars - a.later.dollars),
+    not_measured,
+    full_checks: { builds: timed.length, minutes: round(minutes, 1), of: round(of, 1), share: of ? round(minutes / of, 3) : null },
+  }
+}
+// The proposals that wait for a decision, by the saving a build each expects, the largest first: in dollars, then in
+// minutes, each the most any size it names saves.
+const openByWorth = (list) => {
+  const saves = (p, measure) => Math.max(0, ...(p.expectations || []).filter((e) => e.measure === measure).map((e) => -e.change))
+  return list
+    .filter((p) => p.state === 'open')
+    .map((p) => ({ id: p.id, title: p.title, dollars: saves(p, 'dollars'), minutes: saves(p, 'minutes') }))
+    .sort((a, b) => b.dollars - a.dollars || b.minutes - a.minutes)
+}
+const openText = (p) =>
+  `open proposal ${p.id}: ${p.title}: ${[...(p.dollars ? [`${money(p.dollars)}`] : []), ...(p.minutes ? [`${p.minutes} min`] : [])].join(' and ') || 'no saving'} expected a build`
 
 // Given `found`, the reports it reads in place of every worktree's: the report runs the measures over its own build.
 export const tallyOf = (root, cfg, found = null) => {
@@ -1277,6 +1319,7 @@ export const tallyOf = (root, cfg, found = null) => {
   const defects = defectsOf(root, cfg)
   const { changes } = loopChanges(root, cfg, all, list, defects)
   const misses = missesOf(cfg, every)
+  const reads = readsOf(root, cfg, lastLanded)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
@@ -1386,6 +1429,7 @@ export const tallyOf = (root, cfg, found = null) => {
     compacted,
     carry: { ...carry, dollars: round(carry.dollars, 2) },
     steps,
+    reads,
     roles: ranked,
     shell: shellKinds,
     waits: { ...waits, sleep_seconds: round(waits.sleep_seconds, 1), by_size: Object.fromEntries(SIZES.filter((k) => waits.by_size[k]).concat(Object.keys(waits.by_size).filter((k) => !SIZES.includes(k))).map((k) => [k, { ...waits.by_size[k], sleep_seconds: round(waits.by_size[k].sleep_seconds, 1) }])) },
@@ -1497,6 +1541,15 @@ const LINES = {
       ...missing,
     ]
   },
+  reads: (t) => {
+    const told = (x) => (x.reads ? `${x.reads} reads, ${money(x.dollars)}, ${SEVERITIES.filter((k) => x.severities[k]).map((k) => `${x.severities[k]} ${k}`).join(', ') || 'no finding'}` : 'none')
+    const f = t.reads.full_checks
+    return [
+      ...t.reads.reviewers.map((r) => `reads ${r.kind}: first ${told(r.first)}; later ${told(r.later)}`),
+      ...(t.reads.not_measured.length ? [`reads: not measured in ${t.reads.not_measured.join(', ')} (a report from before they were kept)`] : []),
+      f.builds ? `full checks: ${f.minutes} of ${f.of} build min over ${f.builds} build${f.builds === 1 ? '' : 's'}, ${Math.round(f.share * 100)}%` : 'full checks: no build recorded their minutes yet',
+    ]
+  },
   proposals: (t, cfg) => [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],
 }
 // The keys the tally can print, which the loop's tests hold to the config, so a measure printed with no decision is
@@ -1559,6 +1612,7 @@ export const health = async () => {
   const root = top()
   const shared = readRecords(root, config())
   const t = tallyOf(root, config())
+  const open = openByWorth(t.proposals)
   const text = [
     t.line,
     ...unpricedText(t),
@@ -1567,20 +1621,29 @@ export const health = async () => {
     t.ci.baseline_text,
     t.speed.line,
     ...t.model_trials.filter((m) => m.beside && !m.decided).flatMap(pairText),
+    ...open.map(openText),
     ...(t.retro.due ? [`retro due (${t.retro.why}): run /pinax:retro; its proposals go into ${t.retro.proposals}`] : []),
     ...(shared.text ? [shared.text] : []),
   ].join('\n')
   const { builds: _, ...ci } = t.ci
   const { costliest: _c, added: _a, ...speed } = t.speed
-  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, speed, apart: t.apart, model_trials: t.model_trials, retro: t.retro, records: shared.data }, text }
+  return { data: { line: t.line, baselines: t.baselines, crossed: t.crossed, ci, speed, apart: t.apart, model_trials: t.model_trials, open_proposals: open, retro: t.retro, records: shared.data }, text }
 }
 
 // What is wrong with a proposal's assessment: the files it would touch, its expectations in the tally's own units (a
 // size, a measure, a change per build) and its advice, obvious or design with a one-line reason.
 // A proposal's routes: built as stated, or designed first.
 const ROUTES = ['obvious', 'design']
+// The questions every retro answers beside its proposals, each by one of them or by the figures that say why none: a
+// block that leaves one unanswered is not recorded.
+const QUESTIONS = {
+  test_speed: "the test suites' speed",
+  dollars: 'what costs most for what it buys, in dollars',
+  minutes: 'what costs most for what it buys, in minutes',
+  product: 'what in the product costs more to keep than to replace or drop',
+}
 // What the retro's proposer answers, as the JSON Schema Claude Code holds its run's output to (D-035): generated from
-// what retro record checks (assessmentOf, and the answer on the test suites' speed).
+// what retro record checks (assessmentOf, and the answer to each question).
 export const proposalsSchema = (cfg) => {
   const text = TEXT
   const expectation = {
@@ -1601,9 +1664,9 @@ export const proposalsSchema = (cfg) => {
     },
     required: ['title', 'files', 'expectations', 'advice'],
   }
-  // One of the two answers, as the record asks: a proposal's title, or the measure's reason none is needed.
-  const speed = { type: 'object', properties: { proposal: text, none: text }, anyOf: [{ required: ['proposal'] }, { required: ['none'] }] }
-  return { type: 'object', properties: { proposals: { type: 'array', items: proposal }, test_speed: speed }, required: ['proposals', 'test_speed'] }
+  // One of the two answers, as the record asks: a proposal's title, or the figures that say why none.
+  const answer = { type: 'object', properties: { proposal: text, none: text }, anyOf: [{ required: ['proposal'] }, { required: ['none'] }] }
+  return { type: 'object', properties: { proposals: { type: 'array', items: proposal }, ...Object.fromEntries(Object.keys(QUESTIONS).map((k) => [k, answer])) }, required: ['proposals', ...Object.keys(QUESTIONS)] }
 }
 
 const assessmentOf = (cfg, p) => {
@@ -1623,6 +1686,22 @@ const assessmentOf = (cfg, p) => {
   return why
 }
 
+// Where the product's question starts: each file whose code cites the record of what the outside programs make it do (the
+// config's retro.product.outside), and each decision record amended on the base that many times or more since it was
+// written (retro.product.amended).
+const productLines = (root, cfg) => {
+  const { outside, amended = 2 } = cfg.retro.product || {}
+  const cites = outside ? (git(['grep', '-c', '-E', `^[[:space:]]*// ${outside}\\b`, '--', '*.rs'], { cwd: root, allow: true }) || '').split('\n').filter(Boolean).map((l) => l.split(/:(?=\d+$)/)) : []
+  const log = git(['log', '--first-parent', '-m', '--name-only', '--format=', cfg.base, '--', 'docs/design/decisions'], { cwd: root, allow: true }) || ''
+  const times = new Map()
+  for (const f of log.split('\n').filter((p) => /\/d-\d+[^/]*\.md$/.test(p))) times.set(f, (times.get(f) || 0) + 1)
+  const again = [...times].map(([f, n]) => [f, n - 1]).filter(([, n]) => n >= amended).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return [
+    `- Code that cites ${outside}, what an outside program makes it do, with how many times: ${cites.map(([f, n]) => `\`${f}\` ${n}`).join(', ') || 'none'}.`,
+    `- Decision records amended ${amended} times or more since they were written: ${again.map(([f, n]) => `\`${path.basename(f)}\` ${n}`).join(', ') || 'none'}.`,
+  ]
+}
+
 // The proposer's brief: the tally it reads, written beside it, the loop's files with the guarantees each enforces, and
 // what each proposal must carry. The facts come first, from this script, so the proposer judges only what it cannot.
 const proposerBrief = (root, cfg) => {
@@ -1630,7 +1709,8 @@ const proposerBrief = (root, cfg) => {
   fs.mkdirSync(dir, { recursive: true })
   const tallyFile = path.join(dir, 'tally.json')
   const shared = readRecords(root, cfg)
-  writeJson(tallyFile, { ...tallyOf(root, cfg), records: shared.data })
+  const t = tallyOf(root, cfg)
+  writeJson(tallyFile, { ...t, records: shared.data })
   const facts = factsOf(cfg, (git(['ls-files'], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)).filter((f) => f.loop)
   const guarded = Object.keys(cfg.retro.guarantees || {}).map((g) => `- ${g}: ${facts.filter((f) => f.guarantees.includes(g)).map((f) => `\`${f.path}\``).join(', ') || 'no file of this checkout'}`)
   const sizes = Object.keys(cfg.health.baseline)
@@ -1656,6 +1736,21 @@ const proposerBrief = (root, cfg) => {
     "Every retro answers for the test suites' speed, a measure every change answers to (David's decision of 2026-12-21). The tally's `speed` gives it: each suite's CPU divided by its run's speed factor, its critical path, the browser its tests share and its tests' CPU, set only against the same machine's median; a noisy run (a load past its machine's cores) set against nothing; counts and shares across machines; `costliest`, the costliest tests and loop test files by local CPU and by CI's wall on each runner kind; and `added`, the tests each build added with their cost.",
     'Answer it in the block, as `"test_speed"`: either `{"proposal": "<the title of a proposal in this block>"}`, a proposal that makes the suites cheaper with its arithmetic from this measure (the CPU seconds or the wall it saves, on which machine or runner kind), or `{"none": "<reason>"}`, the measure\'s reason none is needed (its figures: no suite, critical path or test grown, and the costliest left as they are and why). A block that answers neither is not recorded.',
     '',
+    '## What costs most for what it buys',
+    '',
+    "Every retro asks what costs most for what it buys, once in dollars and once in minutes: of the loop's steps, reviewers and checks, of the test suites, of CI. The tally's `roles`, `steps`, `carry`, `reads` (each reviewer's first read and its later ones, with what they raised, and the whole suites' share of the minutes), `speed` and `ci` give both sides. Answer in the block as `\"dollars\"` and `\"minutes\"`, each `{\"proposal\": \"<a title>\"}` or `{\"none\": \"<the figures that say why none>\"}`.",
+    ...(t.crossed.length
+      ? ["A rise past health's threshold is accounted for in the answer of its measure, by what made it:", '', ...t.crossed.map((c) => `- ${c.size} ${c.measure}: ${round(c.value)} against ${c.baseline}, past ${Math.round(c.threshold * 100)}%`)]
+      : ["No window is past health's threshold."]),
+    '',
+    '## What in the product costs more to keep than to replace or drop',
+    '',
+    `Every retro asks what in the product costs more to keep than to replace or drop, starting from the code that works around an outside program and from the decisions amended again and again. Answer in the block as \`"product"\`, in the same two forms.`,
+    '',
+    ...productLines(root, cfg),
+    '',
+    'Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it.',
+    '',
     '## What each proposal carries',
     '',
     '- `files`: the paths it would change.',
@@ -1665,7 +1760,7 @@ const proposerBrief = (root, cfg) => {
     'End with one fenced JSON block:',
     '',
     '```json',
-    `{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "${ROUTES[ROUTES.length - 1]}", "why": "..."}}], "test_speed": {"none": "..."}}`,
+    `{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "${ROUTES[ROUTES.length - 1]}", "why": "..."}}], ${Object.keys(QUESTIONS).map((k) => `"${k}": {"none": "..."}`).join(', ')}}`,
     '```',
   ]
   const file = path.join(dir, 'brief.md')
@@ -1695,15 +1790,15 @@ const proposalsRefused = (cfg, data) => {
   // Each proposal carries the files it would touch, its expectations and its advice, or none of the block is recorded.
   const wrong = data.proposals.flatMap((p, i) => assessmentOf(cfg, p).map((why) => `proposal ${i + 1} (${String(p?.title || 'untitled')}): ${why}`))
   if (wrong.length) return `it left proposals unassessed, so none is recorded:\n  ${wrong.join('\n  ')}`
-  // The test suites' speed, answered every retro: a proposal of this block, or the measure's reason none is needed.
-  const speed = data.test_speed
   const titles = data.proposals.map((p) => String(p?.title || ''))
-  const byProposal = speed && typeof speed.proposal === 'string' && titles.includes(speed.proposal)
-  const byReason = speed && typeof speed.none === 'string' && speed.none.trim()
-  if (!byProposal && !byReason) {
-    return `it did not answer for the test suites' speed, so nothing is recorded: its block needs "test_speed", {"proposal": "<a title of its proposals>"} or {"none": "<the measure's reason none is needed>"}${speed?.proposal ? `; no proposal of the block is titled ${JSON.stringify(speed.proposal)}` : ''}`
-  }
-  return null
+  const unanswered = Object.entries(QUESTIONS).flatMap(([key, asks]) => {
+    const said = data[key]
+    if (typeof said?.proposal === 'string' && titles.includes(said.proposal)) return []
+    // The test suites' speed takes the measure's reason, whose figures the tally prints; the others name theirs.
+    if (typeof said?.none === 'string' && (key === 'test_speed' ? said.none.trim() : /\d/.test(said.none))) return []
+    return [`"${key}" (${asks}), {"proposal": "<a title of its proposals>"} or {"none": "<the figures that say why none>"}${said?.proposal ? `; no proposal of the block is titled ${JSON.stringify(said.proposal)}` : said?.none ? '; its reason names no figures' : ''}`]
+  })
+  return unanswered.length ? `it left a question unanswered, so nothing is recorded: its block needs ${unanswered.join('; and ')}` : null
 }
 
 const recordProposals = (root, cfg, agent, data) => {
@@ -1730,11 +1825,9 @@ const recordProposals = (root, cfg, agent, data) => {
     prices: cfg.prices.read,
     state: 'open',
   }))
-  const speed = data.test_speed
   const titles = data.proposals.map((p) => String(p?.title || ''))
-  const byProposal = typeof speed.proposal === 'string' && titles.includes(speed.proposal)
-  const testSpeed = byProposal ? { proposal: added[titles.indexOf(speed.proposal)].id } : { none: speed.none.trim() }
-  const { record: entry } = cleanRecord(whoOf(root, cfg), { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), test_speed: testSpeed, agent: agent.id })
+  const answers = Object.fromEntries(Object.keys(QUESTIONS).map((key) => [key, titles.includes(data[key].proposal) ? { proposal: added[titles.indexOf(data[key].proposal)].id } : { none: data[key].none.trim() }]))
+  const { record: entry } = cleanRecord(whoOf(root, cfg), { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), ...answers, agent: agent.id })
   // Written once nothing before it can fail: a step run again would add the proposals a second time.
   list.proposals.push(...added)
   writeJson(proposalsFile(root, cfg), list)

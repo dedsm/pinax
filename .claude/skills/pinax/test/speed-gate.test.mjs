@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, world, builtToGate, pushStory } from './harness.mjs'
+import { wholeGate } from './harness-next.mjs'
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 // The machine a check ran on, as it records it: 8 cores, its workload twice the reference (a factor of 2).
@@ -88,7 +89,7 @@ test('ac104a: a check begun under a load past the machine\'s cores is kept, mark
   const suite = gated(w).suite || {}
   assert.equal(suite.noisy, true)
   assert.equal(suite.suites?.cargo?.tests?.length, 3, 'its measurements kept')
-  const again = w.loop('gate')
+  const again = wholeGate(w)
   assert.match(again.out + again.err, /noisy: a load of 9\.5 when the check began, past the machine's 8 cores/)
   // The check's own work loads the machine past its cores (its tests run side by side): no noise of another's.
   const own = world('speed-gate-own-load', { at: 'tested' })
@@ -268,7 +269,7 @@ test("ac153f: the gate counts the browser of the run in its suite's CPU, tells i
   assert.deepEqual([cargo.cpu, cargo.cpu_norm], [50, 25], "the suite's cost, the browser's in it")
   assert.deepEqual([cargo.count, cargo.critical.name], [3, 'pinax-spec::a one'], 'neither counted nor the longest test')
   assert.deepEqual(cargo.tests.map((t) => [t.name, t.share]), [['pinax-spec::a one', 0.2], ['pinax-spec::a two', 0.12], ['pinax-spec::b three', 0.08]])
-  assert.match(w.loop('gate').out, /cargo suite: 3 tests, 50 CPU s \(25 at the factor\), the browser of the run 30 of them, critical path pinax-spec::a one/)
+  assert.match(wholeGate(w).out, /cargo suite: 3 tests, 50 CPU s \(25 at the factor\), the browser of the run 30 of them, critical path pinax-spec::a one/)
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   assert.deepEqual((readJson(path.join(w.records, 'report.json')).suite || []).at(-1)?.suites, suites, 'the report carries it')
 })

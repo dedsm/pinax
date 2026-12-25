@@ -3,7 +3,7 @@
 // test builds is harness.mjs's, the stand-ins for herdr and the session's Claude Code harness-drive.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { world } from './harness.mjs'
+import { epicJson, world } from './harness.mjs'
 import { DEV_SHELL_TOOLS, driven } from './harness-drive.mjs'
 
 test('AC114a: the session runs the loop on a machine whose login shell holds none of the dev shell tools', () => {
@@ -70,4 +70,12 @@ test('a session that is not ready in time fails the start, says so, and is sent 
   const session = driven(world('drive-not-ready'), { theme: 'dark' }, { waitFails: true })
   assert.match(session.failed ?? '', /not ready/)
   assert.equal(session.sent, false, 'a prompt was typed into a session that was not ready')
+})
+
+test('AC150f: drive/start prints why the loop refused the start', () => {
+  const w = world('drive-refused')
+  w.answers({ 'epic.exit': '1', 'epic.json': { ...epicJson('done'), not_ready: ['ST01: status is done, not open', 'ST01: it depends on ST00, which is open'] } })
+  const session = driven(w, { theme: 'dark' }, { waitFails: true })
+  for (const why of [/status is done, not open/, /it depends on ST00, which is open/]) assert.match(session.failed || '', why, 'each reason the loop gave')
+  assert.ok(!session.sent, 'no session started')
 })

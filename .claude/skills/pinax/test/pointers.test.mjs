@@ -83,7 +83,7 @@ test("ac119d: a story's briefs, the builder's and every reviewer's, name no brai
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 { 1 }\n' }, 'fix(new): no crash')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   w.transcript([])
-  for (const kind of ['fix', 'audit']) {
+  for (const kind of ['closing']) {
     const made = w.loop('review', 'brief', kind)
     assert.equal(made.status, 0, `${kind}: ${made.err}`)
     texts.push([kind, briefText(w.records, kind)])
@@ -115,7 +115,7 @@ test("ac119d: a story that still holds the old line is read as any other: its se
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': epicWith({ more: line }).replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
-  reviewBy(w, w.records, 'audit', 'au1')
+  reviewBy(w, w.records, 'closing', 'c1')
   const ready = w.loop('ready')
   assert.equal(ready.status, 0, ready.out + ready.err)
   const pushed = w.loop('push')

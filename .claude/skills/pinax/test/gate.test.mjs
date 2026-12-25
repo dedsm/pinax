@@ -118,7 +118,7 @@ test("the gate counts the full check's pass for a done command whose every test 
   let w = world('done-reused')
   let { record, calls } = gatedWith(w, { 'cargo.xml': junit([['works', null]]) })
   assert.ok(calls.some((c) => /^check --junit \S+$/.test(c)), `the check writes its JUnit reports where the gate reads them: ${calls}`)
-  assert.ok(!calls.includes('test tests/tests/a.rs'), `its tests ran once, in the check: ${calls}`)
+  assert.ok(!calls.some((c) => /^test (--junit \S+ )?tests\/tests\/a\.rs$/.test(c)), `its tests ran once, in the check: ${calls}`)
   assert.deepEqual(record.done, [
     { command: 'scripts/dev test tests/tests/a.rs', exit: 0, reused: true, files: ['tests/tests/a.rs'] },
     { command: 'scripts/dev check', exit: 0, reused: true },
@@ -127,7 +127,7 @@ test("the gate counts the full check's pass for a done command whose every test 
   // The check's reports name no test of that file: the done command runs as before.
   w = world('done-not-reused')
   ;({ record, calls } = gatedWith(w, { 'cargo.xml': junit([['other', null]]).replaceAll('pinax-spec::a', 'pinax-spec::b') }))
-  assert.ok(calls.includes('test tests/tests/a.rs'), `the done command ran: ${calls}`)
+  assert.ok(calls.some((c) => /^test (--junit \S+ )?tests\/tests\/a\.rs$/.test(c)), `the done command ran: ${calls}`)
   assert.deepEqual(record.done[0], { command: 'scripts/dev test tests/tests/a.rs', exit: 0 })
 })
 
@@ -148,7 +148,7 @@ test("the gate counts the check's run of the loop's own test files, by the files
   const gate = w.loop('gate', '--json')
   assert.equal(gate.status, 0, gate.out + gate.err)
   assert.deepEqual(JSON.parse(gate.out).done[0], { command: 'scripts/dev test .claude/skills/pinax/test', exit: 0, reused: true, files })
-  assert.ok(!fs.readFileSync(path.join(w.fake, 'calls'), 'utf8').includes('test .claude/skills/pinax/test'))
+  assert.doesNotMatch(fs.readFileSync(path.join(w.fake, 'calls'), 'utf8'), /^test (--junit \S+ )?\.claude\/skills\/pinax\/test$/m)
 })
 
 test("the gate names a change to the loop tests' harness module since red as the harness", () => {
@@ -206,8 +206,8 @@ test("the gate runs the done check the epic reader gave and takes the story's st
   const gate = w.loop('gate', '--json')
   assert.equal(gate.status, 0, gate.out + gate.err)
   const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
-  assert.match(calls, /^test tests\/tests\/b\.rs$/m, `the reader's done command ran: ${calls}`)
-  assert.doesNotMatch(calls, /^test tests\/tests\/a\.rs$/m)
+  assert.match(calls, /^test (--junit \S+ )?tests\/tests\/b\.rs$/m, `the reader's done command ran: ${calls}`)
+  assert.doesNotMatch(calls, /^test (--junit \S+ )?tests\/tests\/a\.rs$/m)
   assert.match(calls, /^epic EP1 --story ST01$/m, `the status asked of the reader at HEAD: ${calls}`)
   assert.equal(JSON.parse(gate.out).done[0].command, 'scripts/dev test tests/tests/b.rs')
 
@@ -242,7 +242,7 @@ const oneBinaryJunit = (names, others = {}) => {
 test("ac106e: with the black-box tests in one binary, the gate finds a done command's test file among the tests the full check ran", () => {
   const w = world('done-one-binary', { config: ONE_BINARY })
   const { record, calls } = gatedWith(w, { 'cargo.xml': oneBinaryJunit(['a::works', 'b::other']) }, 0, ONE_MANIFEST)
-  assert.ok(!calls.includes('test tests/tests/a.rs'), `its tests ran once, in the check: ${calls}`)
+  assert.ok(!calls.some((c) => /^test (--junit \S+ )?tests\/tests\/a\.rs$/.test(c)), `its tests ran once, in the check: ${calls}`)
   assert.equal(record.ok, true, record.why?.join('\n'))
   assert.deepEqual(record.done, [
     { command: 'scripts/dev test tests/tests/a.rs', exit: 0, reused: true, files: ['tests/tests/a.rs'] },

@@ -66,7 +66,7 @@ const settle = (record) => {
 
 const brief = (root, cfg, story, rest) => {
   const [kind] = rest
-  if (!kind) refuse('usage: review brief <general|docs|design|security|tests|fix|spec|architecture|audit>')
+  if (!kind) refuse('usage: review brief <general|docs|design|security|tests|spec|architecture|closing>')
   const made = reviewBrief(root, cfg, story, kind)
   const line = briefLine(root, made, kind)
   return { data: { story, kind, ...made, effort: line.effort, file: line.file }, text: line.text, story }
@@ -154,9 +154,10 @@ const recordData = (root, cfg, story, kind, { id, data, model, briefed, ran, run
     ? { ...existing, ...(moved ? { head: tip, base: from, patch: patchOf(root, from, tip), at: now() } : {}) }
     : { head: tip, tree, base: from, patch: patchOf(root, from, tip), at: now(), reviews: [], settled: false }
   delete out.file
+  // The commits its brief was made of, and those a later brief gave it alone: what no reviewer read is asked of these.
   out.reviews = [
     ...(out.reviews || []).filter((v) => v.agent !== agent.id),
-    { kind, agent: agent.id, model, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}), ...(run || {}) },
+    { kind, agent: agent.id, model, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}), ...(briefed.commits ? { commits: briefed.commits } : {}), ...(briefed.read ? { read: briefed.read } : {}), ...(run || {}) },
   ]
   writeJson(file, settle(out))
   const lines = findings.length
@@ -258,7 +259,7 @@ const recordAll = (root, cfg, story, opts) => {
 // that fails or ends without its answer is started again once; twice, it is reported and nothing of it is recorded.
 const runReviewers = async (root, cfg, story, rest) => {
   const s = rest.length ? null : state(root, cfg, story)
-  const kinds = rest.length ? rest : ['review-tests', 'review', 'review-fix'].includes(s.step) ? s.kinds || [] : []
+  const kinds = rest.length ? rest : ['review-tests', 'review'].includes(s.step) ? s.kinds || [] : []
   if (!kinds.length) refuse(`no reviewer is due: the next step is ${s.step}: ${s.why}`)
   const briefs = kinds.map((kind) => ({ kind, made: reviewBrief(root, cfg, story, kind) }))
   const effort = readerEffort(root) || 'high'

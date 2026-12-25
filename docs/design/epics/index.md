@@ -30,11 +30,10 @@ to.
     of them, mostly in one context. M: one capability a person or an agent uses (a command or a family of commands, a
     contract, a hook). Riders weigh little: the kernel types a story adds, the adapters implementing its ports, the
     composition root's wiring, the harness, and a contributor another context registers through a port it already
-    has. Signs a story may hold too much, weighed rather than counted: two capabilities a person could use apart;
+    has. Signs one reviewer may not hold a story, weighed rather than counted: two capabilities a person could use apart;
     the logic of more than one of the contexts whose invariants AGENTS.md rule 8 protects (Gate, Encryption,
-    Commits) changing at once; more than one new outside program; so many contexts' rules changing that one reviewer
-    cannot hold them all. Signs against a split: the part split off could not be seen through `pinax` alone,
-    or would pay a build's fixed cost for little. An M story carries its reason on its
+    Commits) changing at once; more than one new outside program; so many contexts' rules changing at once. A part that could not be
+    seen through `pinax` alone is no story of its own. An M story carries its reason on its
     line, after a colon, `M: <why, in a sentence>`, weighed against the signs above (an XS or S may, and must when it
     shows a sign and stays whole); the brief names an M with no reason as a gap, and the spec reviewer judges the call
     and its reason. The contexts its
@@ -62,7 +61,7 @@ to.
     diff's paths do, once there is one (D-010).
     Once the code is in, the general reviewer re-rates the size and the risk, each with a reason, lower or higher;
     the highest re-rating, never below those floors, sets the security reviewer (which starts beside the general one
-    when the risk is high before any re-rating) and the reviewer of the fixes, and
+    when the risk is high before any re-rating), and
     each build's report sets the declared calls beside the re-rated ones; a risk the story declares above them is a
     floor too: a raise declared so a reviewer reads the change holds against a lower re-rating, and the re-rating
     never calls fewer reviewers than it.
@@ -110,9 +109,8 @@ Story ids are unique across all epics.
 
 ## Slicing
 
-One story is one purpose: outcomes that serve it, or that share the files or contexts they change, are built together. Every split pays a build's fixed cost again (a brief, the tests, the reviews, the full
-checks, CI), so work is split only when one reviewer could not hold it all, or when part of it must wait for something else, and then into thinner outcomes, never by layer. That a part could ship or be undone alone is no
-reason to split: what is wrong is fixed forward. The text names each outcome, its criteria name each, and the reviewers judge each. A fix, a feature and a refactor may share a story, each named; a fix of an earlier
+What makes a story one or two is said in the loop's README (`.claude/skills/pinax/README.md`, "What makes a story one
+or two"). The text names each outcome, its criteria name each, and the reviewers judge each. A fix, a feature and a refactor may share a story, each named; a fix of an earlier
 story's code is in commits of its own, with `Fixes-story:`.
 
 A story that is only a refactor (code gone or reshaped, a tool or a maintained crate in place of our own, every behaviour kept: AGENTS.md rule 10) declares it by its Refactor field, and is the one product story whose done check need add no test: the black-box tests already there show what it keeps. A refactor
@@ -133,8 +131,7 @@ A crate's own tests (unit tests in its `src/`, a `tests/` of its own) cover what
 timeout, a codec's grammar with proptest, a refusal an earlier one always pre-empts. They are written with the code,
 the reviewers read them, and they are never a story's done check. The build loop's own stories (EP16) are the one
 exception: their black box is the loop's scripts, driven by `.claude/skills/pinax/test/`. The loop is one capability,
-so a story of it carries the proposals the owner accepts from a retro together, each a behaviour of the loop, and is split
-only by what it risks: a change to the declaration goes apart, with its decision record.
+so a story of it carries the proposals the owner accepts from a retro together, each a behaviour of the loop.
 
 ## Epics
 

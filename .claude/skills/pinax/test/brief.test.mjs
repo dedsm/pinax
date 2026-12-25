@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, EPIC, epicJson, world, RED, GLOSSARY, TABLE, nextOf, declaring } from './harness.mjs'
+import { CHECKOUT, LOOP, EPIC, epicJson, world, RED, GLOSSARY, TABLE, declaring } from './harness.mjs'
+import { nextIn } from './harness-next.mjs'
 
 test('a story already done is not briefed', () => {
   const w = world('done')
@@ -260,8 +261,9 @@ test('what runs before the code follows the declared risk alone: the brief compu
   assert.doesNotMatch(made.err, /trigger in the Files/)
   low.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
   low.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(low.loop('red').status, 0)
-  assert.equal(nextOf(low).step, 'review-tests', 'a reviewer of the tests at the declared low too (D-028)')
+  const redLow = low.loop('red')
+  assert.equal(redLow.status, 0)
+  assert.equal(nextIn(redLow.out).step, 'review-tests', 'a reviewer of the tests at the declared low too (D-028)')
 
   // Declared high on Files no trigger names: the builder at high effort, and a reviewer of the tests before the code.
   const high = world('declared-high', { story: declaring('high: it rewrites how commits are made', 'M: one command') })
@@ -270,8 +272,9 @@ test('what runs before the code follows the declared risk alone: the brief compu
   assert.equal(brief.models.builder.effort, 'high')
   high.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   high.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(high.loop('red').status, 0)
-  assert.equal(nextOf(high).step, 'review-tests')
+  const redHigh = high.loop('red')
+  assert.equal(redHigh.status, 0)
+  assert.equal(nextIn(redHigh.out).step, 'review-tests')
 
   // Declared low, its tests commit on a path a high trigger names: the diff's floor, already there, asks for the
   // reviewer of the tests.
@@ -279,8 +282,9 @@ test('what runs before the code follows the declared risk alone: the brief compu
   assert.equal(floor.loop('brief', 'EP1', 'ST01').status, 0)
   floor.commit({ 'crates/pinax-gate/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
   floor.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(floor.loop('red').status, 0)
-  assert.equal(nextOf(floor).step, 'review-tests')
+  const redFloor = floor.loop('red')
+  assert.equal(redFloor.status, 0)
+  assert.equal(nextIn(redFloor.out).step, 'review-tests')
 })
 
 test("the epics index says how a story declares its risk and its size's reason, and D-007 says why", () => {
@@ -294,7 +298,7 @@ test("the epics index says how a story declares its risk and its size's reason, 
   assert.doesNotMatch(format, /Until ST59 lands/, 'no word of the loop before it')
   assert.match(read('docs/design/epics/_template.md'), /^- \*\*Size\*\*: XS \| S \| M(?:: | \[)/m)
   const why = read('docs/design/decisions/d-007-size-and-risk-judged-with-a-reason.md')
-  assert.match(why, /^status: accepted$/m)
+  assert.match(why, /^status: accepted\b/m)
   assert.match(why, /## Decision/)
   assert.match(why, /## Rejected/)
 })
