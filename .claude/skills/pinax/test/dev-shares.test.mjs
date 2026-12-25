@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
+import { jobsOf, sharesOf, workflowText } from './harness-workflow.mjs'
 import { envOf, FAKE_CARGO, lines, plantDriver, plantSandbox } from './harness-check.mjs'
 
 // The checkout's scripts/dev, its conformance runner and every script of scripts/ it reads, in a planted repository with
@@ -107,4 +108,20 @@ test('ac106d: with no measure at all, the shares are placed by count, every test
   }
   assert.deepEqual([...shares['1/2'], ...shares['2/2']].sort(), [...TIMED].sort())
   assert.deepEqual([shares['1/2'].length, shares['2/2'].length], [4, 4])
+})
+
+test("ac160a: CI's Linux check runs the workspace's tests in more shares than two, each test in exactly one", () => {
+  const shares = sharesOf(jobsOf(workflowText('ci.yml')).linux)
+  assert.ok(shares.length > 2, `more than two: ${shares}`)
+  assert.deepEqual(shares, shares.map((_, i) => `${i + 1}/${shares.length}`), 'each share of them once')
+  for (const [name, files] of [['dev-shares-ci', { 'scripts/test-times.json': times() }], ['dev-shares-ci-untimed', {}]]) {
+    const dir = planted(name, TIMED, files)
+    const ran = shares.map((share) => {
+      const done = dev(dir, ['check', '--tests-share', share])
+      assert.equal(done.status, 0, done.all)
+      return done.ran
+    })
+    assert.deepEqual(ran.flat().sort(), [...TIMED].sort(), `${name}: every test, once`)
+    assert.ok(ran.every((tests) => tests.length), `${name}: and none is left with nothing: ${JSON.stringify(ran)}`)
+  }
 })

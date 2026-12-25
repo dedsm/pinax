@@ -1,4 +1,5 @@
-// The build loop's offline tests of which CI jobs run the loop's tests, and when: the workflow's own steps, read from
+// The build loop's offline tests of which CI jobs run the loop's tests, and when, and of the job `main` requires, which holds
+// every share of the Linux check: the workflow's own steps, read from
 // ci.yml and run by bash in a clone of a planted origin, fetched as the step before them says.
 // `scripts/dev test .claude/skills/pinax/test/ci-jobs.test.mjs`, and every file of the folder in scripts/check.d/loop.
 import { spawnSync } from 'node:child_process'
@@ -7,16 +8,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { changeTree, envOf, GIT_ENV } from './harness-check.mjs'
-import { code, jobsOf, scriptOf, stepsOf as stepsIn, workflowText } from './harness-workflow.mjs'
+import { code, jobsOf, scriptOf, sharesOf, stepsOf as stepsIn, workflowText } from './harness-workflow.mjs'
 
 const workflow = () => workflowText('ci.yml')
 // The environment a job and its step declare, each expression answered as GitHub would for the event.
-const envFor = (job, step, event) => {
+const envFor = (job, step, event, share = '1/2') => {
   const values = {
     'github.event_name': event.name,
     'github.event.pull_request.base.sha || github.event.before': event.before,
     'github.event.pull_request.base.sha': event.name === 'pull_request' ? event.before : '',
-    'matrix.share': '1/2',
+    'matrix.share': share,
   }
   const declared = [code(job).match(/^    env:\n((?:      [^\n]*\n)+)/m)?.[1], step.match(/^        env:\n((?:          [^\n]*\n)+)/m)?.[1]]
   const env = {}
@@ -52,14 +53,15 @@ const merged = (name, moved) => {
 }
 // A job's first decision (its step of that id) on the planted merge, pushed to main or (`event`) checked out as GitHub
 // checks a pull request out, a merge of its head into its base, in a clone as deep as the job's checkout.
-const decides = (t, jobName, id, event = 'push') => {
+const decides = (t, jobName, id, event = 'push', share = '1/2') => {
   const job = jobsOf(workflow())[jobName]
   const step = stepsOf(job).find((s) => new RegExp(`^(?:      - |        )id: ${id}$`, 'm').test(s))
   assert.ok(step, `${jobName} has the step ${id}`)
-  const clone = path.join(t.dir, `ci-${jobName}-${event}`)
+  const at = `${jobName}-${event}-${share.replace('/', '-')}`
+  const clone = path.join(t.dir, `ci-${at}`)
   t.sh(['git', 'clone', '-q', '--depth', String(depthOf(job, event)), `file://${path.join(t.dir, 'remote.git')}`, clone], t.dir)
-  const output = path.join(t.dir, `output-${jobName}-${event}`)
-  const env = { ...GIT_ENV, ...envFor(job, step, { name: event, before: t.before }), GITHUB_OUTPUT: output }
+  const output = path.join(t.dir, `output-${at}`)
+  const env = { ...GIT_ENV, ...envFor(job, step, { name: event, before: t.before }, share), GITHUB_OUTPUT: output }
   const done = spawnSync('bash', ['-e', '-c', scriptOf(step)], { cwd: clone, env: envOf(t.dir, env), encoding: 'utf8', timeout: 60000 })
   assert.equal(done.status, 0, `${done.stdout}${done.stderr}`)
   return { said: done.stdout, output: fs.readFileSync(output, 'utf8').split('\n').filter(Boolean) }
@@ -114,4 +116,44 @@ test("ac111b: a push to main whose tree is its pull request head's runs none of 
   // The check jobs tell the same two merges apart as the loop job does.
   assert.ok(decides(same, 'linux', 'what').output.includes('what=merge'))
   assert.ok(decides(differs, 'linux', 'what').output.includes('what=all'))
+})
+
+test('ac160a: the job main requires passes only when every share of the Linux check did', () => {
+  const jobs = jobsOf(workflow())
+  const [[name, gate], ...others] = Object.entries(jobs).filter(([, job]) => /^    name: check \(linux, nix\)$/m.test(code(job)))
+  assert.deepEqual(others, [], 'one job of that name')
+  // Every job of the matrix is under the one job it needs, so none can be left out of its result.
+  assert.match(code(gate), /^    needs: linux$/m, name)
+  assert.match(code(gate), /^    if: always\(\)$/m, 'it runs, and so fails, whatever became of the shares')
+  const steps = stepsOf(gate)
+  assert.equal(steps.length, 1)
+  assert.doesNotMatch(steps[0], /^(?:      - |        )if: /m, 'its one step always runs')
+  const [, variable] = steps[0].match(/^          (\w+): \$\{\{ needs\.linux\.result \}\}$/m) || []
+  assert.ok(variable, `it reads their result: ${steps[0]}`)
+  const passes = (result) => spawnSync('bash', ['-e', '-c', scriptOf(steps[0])], { env: { ...process.env, [variable]: result } }).status === 0
+  assert.ok(passes('success'))
+  for (const result of ['failure', 'cancelled', 'skipped', '']) assert.ok(!passes(result), `with one share: '${result}'`)
+  for (const [what, job] of [['the shares', jobs.linux], ['the job', gate]]) assert.doesNotMatch(code(job), /continue-on-error/, `${what} hide no failure`)
+  assert.doesNotMatch(code(jobs.linux), /^    if:/m, 'no condition leaves the shares out')
+})
+
+test('ac160a: a share of the Linux check leaves its tests out only for a reason it states', () => {
+  const linux = jobsOf(workflow()).linux
+  const shares = sharesOf(linux)
+  const [same, differs] = [merged('ci-share-same', false), merged('ci-share-differs', true)]
+  const check = stepsOf(linux).filter((s) => /scripts\/dev check --without loop/.test(s))
+  assert.equal(check.length, 1)
+  assert.match(scriptOf(check[0]), /--tests-share "\$SHARE"/)
+  assert.match(check[0], /^        if: steps\.what\.outputs\.run == 'true' && \(steps\.what\.outputs\.what != 'merge' \|\| steps\.cache\.outputs\.cache-hit != 'true'\)$/m)
+  for (const share of shares) {
+    assert.ok(decides(differs, 'linux', 'what', 'push', share).output.includes('run=true'), `${share} runs its tests`)
+    const left = decides(same, 'linux', 'what', 'push', share)
+    assert.ok(left.output.includes('what=merge'), share)
+    assert.equal(left.output.includes('run=true'), share.startsWith('1/'), `${share}: the first alone keeps the compile cache`)
+    assert.match(left.said, /no tests run/, `${share} says why`)
+  }
+  // What the first share alone does is the first's whatever their number.
+  const first = stepsOf(linux).flatMap((s) => s.match(/matrix\.share [=!]= '[^']*'|startsWith\(matrix\.share, '[^']*'\)/g) || [])
+  assert.equal(first.length, 2, `prose of the loop's own files, and the compile cache's save: ${first}`)
+  for (const said of first) assert.ok([`matrix.share == '1/${shares.length}'`, "startsWith(matrix.share, '1/')"].includes(said), said)
 })
