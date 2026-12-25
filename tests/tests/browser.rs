@@ -352,15 +352,15 @@ fn ac153a_a_test_works_in_the_browser_of_its_run_and_never_starts_one_for_itself
     assert!(said.contains("the browser of the run is gone: ") && said.contains("no-run"), "{said}");
 }
 
-const LOOPS_FOR_ABOUT_TWO_SECONDS: &str = "(() => {
+const LOOPS_FOR_SECONDS: &str = "(() => {
     let value = 1
-    for (let turn = 0; turn < 1e9; turn++) value = (Math.imul(value, 1103515245) + 12345) | 0
+    for (let turn = 0; turn < 2e9; turn++) value = (Math.imul(value, 1103515245) + 12345) | 0
     return value
 })()";
 
 #[test]
 fn ac153f_the_line_of_the_browser_of_a_run_holds_the_cpu_its_pages_spent() {
-    let [blank, busy] = ["1", LOOPS_FOR_ABOUT_TWO_SECONDS].map(|reads| {
+    let [blank, busy] = ["1", LOOPS_FOR_SECONDS].map(|reads| {
         let s = Sandbox::new();
         let mut run = BrowserRun::start(&s, &[]);
         let of_it = run.a_test_of_it();
@@ -375,7 +375,7 @@ fn ac153f_the_line_of_the_browser_of_a_run_holds_the_cpu_its_pages_spent() {
         assert!(row.len() == 4 && wall > 0.0, "its wall and its CPU: {row:?}");
         cpu
     });
-    assert!(busy > blank + 1.0, "{busy} CPU s with a page that spends about two, {blank} without");
+    assert!(busy > blank + 1.0, "{busy} CPU s with a page that spends well over one, {blank} without");
 }
 
 #[test]
