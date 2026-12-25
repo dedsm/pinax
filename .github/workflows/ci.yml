@@ -90,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        share: [1/4, 2/4, 3/4, 4/4]
+        share: [1/2, 2/2]
     steps:
       - &checkout
         uses: actions/checkout@v4
