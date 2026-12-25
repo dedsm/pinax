@@ -8,7 +8,8 @@
 // with no structured output), the kind read from the brief its prompt names (`review-brief-<kind>-…`, else `retro`);
 // with none left, an empty review (a general reviewer's with the harness's re-rating). Given $FAKE_DIR/barrier (the
 // kinds, one a line), each run waits up to 5 s for every kind it names to have started, and notes `alone-<kind>` when
-// one never did: runs started one after another are told from runs side by side.
+// one never did: runs started one after another are told from runs side by side. `noted` in the log is what the loop noted
+// of the review that runs (reviewing.json), as each run found it.
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -48,7 +49,7 @@ const lines = [
   { type: 'assistant', timestamp: at, sessionId: session, message: { id: 'm-' + session, role: 'assistant', model, content: [{ type: 'text', text: 'Read.' }], usage } },
 ]
 fs.writeFileSync(path.join(project, session + '.jsonl'), lines.map((l) => JSON.stringify(l)).join('\\n') + '\\n')
-fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null }, cache: Object.fromEntries(Object.entries(process.env).filter(([k]) => /PROMPT_CACH/.test(k))) }) + '\\n')
+fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, noted: fs.globSync(path.join(process.cwd(), 'tmp/loop/*/reviewing.json')).map((f) => JSON.parse(fs.readFileSync(f, 'utf8')))[0] || null, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null }, cache: Object.fromEntries(Object.entries(process.env).filter(([k]) => /PROMPT_CACH/.test(k))) }) + '\\n')
 const result = { type: 'result', subtype: 'success', is_error: false, session_id: session, num_turns: 2, duration_ms: 10, total_cost_usd: 0.25, usage, modelUsage: { [model]: { inputTokens: 100, outputTokens: 20, costUSD: 0.25 } } }
 if (answer.fail) {
   process.stdout.write(JSON.stringify({ ...result, subtype: 'error_during_execution', is_error: true, result: answer.fail }) + '\\n')

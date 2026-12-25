@@ -124,6 +124,27 @@ the same, after printing what goes with it. With it or without, a worktree stays
 session runs. It never removes a worktree `drive/start` did not make, which it knows by
 the file that one leaves in git's folder for the worktree (`pinax-build`).
 
+`drive/pulse` is the driver's look at everything that builds, every 20 minutes while something does: for each worktree
+`drive/start` made whose session is live, the session's state and how long it has run (herdr's), how full its context is
+(its last request's tokens in its transcript, which `drive/start` names by the session id it gives, against the config's
+`models.window`), its last four steps (`events.jsonl`) and what it changed since it left `origin/main`; then the builds
+paused or whose worktree stayed, the open pull requests with their checks, and the last run of the `ci` workflow on `main`.
+`drive/watch` ends with the same line of `main`'s, after the report's line and what is due, which it takes from `health`.
+
+`drive/pause <story>` closes a build's session without losing what it knows: it asks the session to let a running review
+end, commit its finished tests, write `tmp/loop/<story>/paused.md` and stop, and closes it only once those notes are
+written, no review runs (`review run` notes itself in `reviewing.json` while it does), and the session is idle. It then
+reports what that session spent as a build that stopped is (`report --status stopped`), since the report of the session that
+goes on counts its own alone, sets it aside in the worktree as `report-paused.json` (the loop takes a `report.json` newer
+than the brief for the build's end), names what is left uncommitted, and gives up after an hour, or the minutes given, leaving the session as it is. `paused.md` is what
+marks a story paused. `drive/start` of such a story makes no worktree: it starts a session in the one there, at the model and
+effort of its brief, renames the notes `resumed.md`, and tells the session to read them, rebase onto `origin/main` and go on
+from `next`.
+
+`drive/spec-land` takes a committed change to the specs to `main` by asking `next` what is due and running it, until it
+is merged, so a reviewer that is due is started by it and a commit made meanwhile is gated and read. What only the driver
+can do (a finding, a conflict) ends it, saying which and how to go on.
+
 `drive/start` opens that session in a herdr terminal as the drive skill says: inside the flake's dev shell
 (`nix develop … -c claude …`), because the terminal's login shell holds none of the dev shell's tools and every command
 the skills write (`node .claude/skills/pinax/loop/loop.mjs …`, `scripts/dev …`) needs them; with remote control on from

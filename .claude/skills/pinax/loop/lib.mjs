@@ -537,6 +537,19 @@ export const dirty = (root) =>
 // The records of a story, in the worktree's records folder (git ignores it).
 export const recordsOf = (root, cfg, story) => path.join(root, cfg.records, story)
 export const allRecords = (root, cfg) => path.join(root, cfg.records)
+// The review that runs, noted in a story's records by `review run` while it does: its event is written only once it ended,
+// and a gate writes the briefs of reviewers nobody started. One whose process is gone was cut short, and runs no more.
+export const REVIEWING = 'reviewing.json'
+export const reviewRuns = (dir) => {
+  const { pid } = readJson(path.join(dir, REVIEWING), {})
+  if (!pid) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return e.code === 'EPERM'
+  }
+}
 // A run's brief record; `fallback` when it has none.
 export const readBrief = (dir, fallback = null) => readJson(path.join(dir, 'brief.json'), fallback)
 // The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: each retro

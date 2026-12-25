@@ -11,9 +11,33 @@ import { after } from 'node:test'
 import { BASE, CHECKOUT, LOOP } from './harness.mjs'
 
 const DRIVE = '.claude/skills/pinax/drive'
-// Each step of a landing answered as in one that goes well; `start` the command line a session is started by, or what
-// $D/refused holds.
+// Each step of a landing answered as in one that goes well, `next` naming the step after the last one asked (none past
+// `ready` before it); `start` the command line a session is started by, or what $D/refused holds; `health` what
+// $D/health does with --json, a line of text without, or a failure with $D/health-fails there
+// (`report` too, with $D/report-fails; one of a story is written in its records, landed where
+// $D/merged says it is). What it was asked is in $D/loop.
 const FAKE_LOOP = `import fs from 'node:fs'
+fs.appendFileSync(process.env.D + '/loop', process.argv.slice(2).join(' ') + '\\n')
+if (process.argv[2] === 'report' && fs.existsSync(process.env.D + '/report-fails')) process.exit(2)
+if (process.argv[2] === 'report' && process.argv.includes('--story')) fs.writeFileSync('tmp/loop/' + process.argv[process.argv.indexOf('--story') + 1] + '/report.json', JSON.stringify({ status: fs.existsSync(process.env.D + '/merged') ? 'landed' : 'stopped' }))
+const ran = process.env.D + '/ran'
+const last = fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : ''
+const after = { ready: ['push', 'ready: push HEAD', 'push'], push: ['ci', 'pushed: follow its checks', 'ci'], ci: ['land', 'the checks passed: merge it', 'land'] }[last]
+if (process.argv[2] === 'next' && after) {
+  if (process.argv.includes('--json')) console.log(JSON.stringify({ story: 'spec-1', step: after[0], why: after[1], run: 'node loop.mjs ' + after[2] }))
+  else console.log('spec-1: ' + after[0] + ': ' + after[1])
+  process.exit(0)
+}
+if (process.argv[2] === 'next' && process.argv.includes('--json')) {
+  console.log(JSON.stringify({ story: 'spec-1', step: 'push', why: 'gated and reviewed: run ready, then push', run: 'node loop.mjs ready' }))
+  process.exit(0)
+}
+if (process.argv[2] === 'health' && fs.existsSync(process.env.D + '/health-fails')) process.exit(3)
+if (process.argv[2] === 'health' && fs.existsSync(process.env.D + '/health')) {
+  console.log(process.argv.includes('--json') ? fs.readFileSync(process.env.D + '/health', 'utf8') : 'loop health')
+  process.exit(0)
+}
+if (process.argv[2] !== 'next') fs.writeFileSync(ran, process.argv[2])
 const said = {
   start: "SKIP_PINAX_HOOK=1 claude --model claude-opus-5-6 --effort medium '/pinax:feat EP1 ST01'",
   next: 'spec-1: push: gated and reviewed: run ready, then push',
@@ -42,15 +66,18 @@ echo app > web/dist/index.html
 if [[ -f Cargo.toml ]]; then cargo build --offline --workspace -q; fi
 echo "end $at" >> "$D/compiles"
 `
-// A session it does not know is exit 3, as hc's; with $D/hc-fails there it answers nothing, as with its server gone.
+// A session it does not know is exit 3, as hc's; with $D/hc-fails there it answers nothing, as with its server gone; what it was asked is noted all the same. A
+// session of its own name is $D/session-<name>, any other $D/session; what a session does once it is sent a text is
+// $D/on-send, run in the folder it was started in.
 const HC = `#!/usr/bin/env bash
-if [[ -e $D/hc-fails ]]; then echo 'no answer' >&2; exit 1; fi
 echo "$*" >> "$D/hc"
+if [[ -e $D/hc-fails ]]; then echo 'no answer' >&2; exit 1; fi
 case $1 in
   run) echo '{"state":"live","status":{"state":"working"},"address":"t1"}' > "$D/session" ;;
-  get) cat "$D/session" 2>/dev/null || exit 3 ;;
+  get) cat "$D/session-$2" 2>/dev/null || cat "$D/session" 2>/dev/null || exit 3 ;;
+  send) if [[ -e $D/on-send ]]; then bash "$D/on-send"; fi ;;
   read) echo "its last screen" ;;
-  kill | rm) rm -f "$D/session" ;;
+  kill | rm) rm -f "$D/session" "$D/session-$2" ;;
 esac
 `
 // The real cp, but for sharing the blocks of a copy, which the file system of a test may not do: as one that can, or with
@@ -71,6 +98,20 @@ if [[ -f $D/size ]]; then
   unit=1; [[ " $* " != *" -"*b* ]] || unit=1024
   echo "$(($(cat "$D/size") * 1024 * 1024 * unit))	target"
 else PATH=\${PATH#*:} exec du "$@"; fi
+`
+// GitHub's answers: the open pull requests of $D/prs and the runs of $D/runs, newest first, those of the workflow asked for
+// alone and as many as asked, none when they are not there; a caller that
+// has gh filter them (--jq) is given none.
+const GH = `#!/usr/bin/env bash
+if [[ " $* " == *" --jq "* ]]; then exit 0; fi
+case "$1 $2" in
+  "pr list") cat "$D/prs" 2>/dev/null || echo '[]' ;;
+  "run list")
+    echo "$*" >> "$D/gh"
+    workflow= limit=20
+    while (($#)); do case $1 in --workflow | -w) workflow=\${2%.yml}; shift 2 ;; --limit | -L) limit=$2; shift 2 ;; *) shift ;; esac; done
+    { cat "$D/runs" 2>/dev/null || echo '[]'; } | jq --arg w "$workflow" --argjson n "$limit" '[.[] | select($w == "" or .workflowName == $w)][:$n]' ;;
+esac
 `
 // What a test that failed left waiting ends with its file.
 const held = []
@@ -112,7 +153,7 @@ export const machine = (name, files = {}) => {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text, { mode })
   }
-  for (const [tool, text] of Object.entries({ hc: HC, cp: CP, du: DU, gh: '#!/bin/sh\n', 'herdr-app': "#!/bin/sh\necho '{\"spaces\":[]}'\n" })) put(path.join(d, 'bin', tool), text, 0o755)
+  for (const [tool, text] of Object.entries({ hc: HC, cp: CP, du: DU, gh: GH, 'herdr-app': "#!/bin/sh\necho '{\"spaces\":[]}'\n" })) put(path.join(d, 'bin', tool), text, 0o755)
 
   const [origin, seed, repo] = ['origin.git', 'seed', 'repo.git'].map((n) => path.join(dir, n))
   sh(['git', 'init', '-q', '--bare', '-b', 'main', origin])
@@ -133,6 +174,7 @@ export const machine = (name, files = {}) => {
   fs.cpSync(path.join(CHECKOUT, DRIVE), path.join(seed, DRIVE), { recursive: true })
   put(path.join(seed, 'scripts/dev'), FAKE_DEV, 0o755)
   put(path.join(seed, '.claude/skills/pinax/loop/loop.mjs'), FAKE_LOOP)
+  for (const rel of ['lib.mjs', 'vendor/sax.cjs']) put(path.join(seed, '.claude/skills/pinax/loop', rel), fs.readFileSync(path.join(LOOP, rel), 'utf8'))
   put(path.join(seed, '.claude/skills/pinax/loop/config.json'), fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
   put(path.join(seed, '.gitignore'), '/target\n/tmp/\n.claude/settings.local.json\n/web/dist/\n/web/node_modules/\n')
   put(path.join(seed, 'src/a.txt'), 'a\n')
@@ -151,16 +193,17 @@ export const machine = (name, files = {}) => {
   // Sources older than what is compiled of them, as a checkout of some days holds them.
   for (const rel of sh(['git', 'ls-files'], at('main')).split('\n')) fs.utimesSync(at('main', rel), 1.7e9, 1.7e9)
 
-  const argvOf = (script, args) => ['bash', [at('main', DRIVE, script), ...args], { cwd: at('main'), env }]
+  // Each script by its own first line, as the driver runs it.
+  const argvOf = (script, args) => [at('main', DRIVE, script), args, { cwd: at('main'), env }]
   const run = (script, ...args) => {
-    const [bash, argv, opts] = argvOf(script, args)
-    const done = spawnSync(bash, argv, { ...opts, encoding: 'utf8', timeout: 60000 })
+    const [file, argv, opts] = argvOf(script, args)
+    const done = spawnSync(file, argv, { ...opts, encoding: 'utf8', timeout: 60000 })
     return { status: done.status, out: `${done.stdout}${done.stderr}`, last: (done.stdout || '').trim().split('\n').pop() }
   }
   // The script beside this test: what it said and its status, once it ended.
   const beside = (script, ...args) => {
-    const [bash, argv, opts] = argvOf(script, args)
-    const child = spawn(bash, argv, opts)
+    const [file, argv, opts] = argvOf(script, args)
+    const child = spawn(file, argv, opts)
     let out = ''
     for (const s of [child.stdout, child.stderr]) s.on('data', (b) => (out += b))
     return new Promise((done) => child.on('close', (status) => done({ status, out })))

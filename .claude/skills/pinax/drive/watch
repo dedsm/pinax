@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # drive/watch <name> <story>: waits until the build session has written its story's report and gone idle (or ended),
 # then closes it and prints its last screen; once the story landed, removes its worktree (drive/remove, which leaves one it
-# would lose work with and says why) and compiles main where it landed (drive/compile-main). Run it in the background; it
-# gives up after 6 hours.
+# would lose work with and says why) and compiles main where it landed (drive/compile-main). Then it prints the report's
+# line, what is due (a retro, a trial's end) and main's last CI run. Run it in the background; it gives up after 6 hours.
+# A build drive/pause paused meanwhile is said to be, and nothing more is done: 1.
 # It ends 0 when the report is written, 1 for a session that is not there, that ended with no report, or that it gave up on.
 set -uo pipefail
 name=$1 story=$2
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-written() { ls "$reports/$story--"*.json >/dev/null 2>&1; }
+tree=$(cd "$here/../../../../.." && pwd)/$name
+# A report older than the session drive/start opened is an earlier session's, paused or stopped.
+opened=$(git -C "$tree" rev-parse --path-format=absolute --git-dir 2>/dev/null)/pinax-session
+written() {
+  local since=()
+  [[ ! -f $opened ]] || since=(-newer "$opened")
+  [[ -n $(find "$reports" -name "$story--*.json" ${since[@]+"${since[@]}"} 2>/dev/null) ]]
+}
 reports="$(git rev-parse --path-format=absolute --git-common-dir)/pinax-loop/reports"
 start=$(date +%s)
 while :; do
@@ -15,7 +23,9 @@ while :; do
   st=$(hc get "$name" --json 2>/dev/null | jq -r '.state + "/" + ((.status.state? // .status) // "" | tostring)')
   if [[ $st != live/* ]]; then
     echo "session $name is ${st:-not there}"
-    if written; then ended=0; else echo "$story has no report"; fi
+    if [[ -s $tree/tmp/loop/$story/paused.md ]]; then echo "$story is paused: drive/start takes it up again"
+    elif written; then ended=0
+    else echo "$story has no report"; ended=1; fi
     break
   fi
   if written && [[ $st == live/idle || $st == live/done ]]; then
@@ -27,9 +37,21 @@ done
 hc read "$name" | tail -60
 if [[ ${done:-} == 1 ]]; then hc kill "$name" >/dev/null 2>&1; hc rm "$name" >/dev/null 2>&1; echo "closed session $name"; fi
 if [[ ${ended:-1} == 0 ]]; then
-  "$here/remove" "$story" 2>&1
   # Its latest report: a story stopped once and built again has one of each.
   latest=$(ls -t "$reports/$story--"*.json | head -1)
+  "$here/remove" "$story" 2>&1
   if [[ $(jq -r .status "$latest") == landed ]]; then "$here/compile-main" 2>&1; fi
+  jq -r '.line // empty' "$latest"
+fi
+if [[ -n ${ended:-} ]]; then
+  # Asked where the clone's main is, which the build's own landing has just brought up to date.
+  if health=$(cd "$here" && node ../loop/loop.mjs health --json 2>/dev/null); then
+    due=$(jq -r '(.retro | select(.due) | "due: a retro (\(.why))"),
+      (.model_trials[]? | select((.decided | not) and (.verdict | IN("ended", "due a decision", "regressed", "held"))) | "due: a decision on the trial \(.name), \(.verdict)\(if .ended.why then ": \(.ended.why)" else "" end)")' <<<"$health")
+    echo "${due:-nothing is due}"
+  else
+    echo "what is due is not known: loop.mjs health failed"
+  fi
+  "$here/pulse" --main
 fi
 exit "${ended:-1}"
