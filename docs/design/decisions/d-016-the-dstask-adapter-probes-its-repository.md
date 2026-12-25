@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, until nothing runs dstask (D-060)
 date: 2026-12-19
 ---
 

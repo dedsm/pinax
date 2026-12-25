@@ -2,13 +2,13 @@
 
 ## When it is done
 
-A person or an agent adds, finds, changes and finishes tasks through `pinax` alone, and nothing they read or write says which
-program keeps them (D-045).
+A person or an agent adds, finds, changes and finishes tasks through `pinax` alone, and Pinax keeps them itself, in the store
+(D-045, D-060). Only what says how to bring in the tasks of dstask names it.
 
 ## Acceptance criteria
 
 - **AC1** `test`: every task an agent needs to add, find, change, finish or reopen is reached through `pinax task`.
-- **AC2** `test`: the manual, the skill, the help, the page fields, the settings and the contracts name no task program.
+- **AC2** `test`: the manual, the skill, the help, the page fields, the settings and the contracts name no task program, but where they say how to bring in the tasks one kept (`pinax task import`).
 
 ## Stories
 
@@ -79,9 +79,49 @@ things left for which one still runs the task program by hand.
 - **Contexts**: Promises; Store lifecycle (manual and versions); dstask adapter; Command line (composition root)
 - **Commands**: `pinax task`, `pinax mv`
 
-### ST131: Nothing outside the task domain names its program
+### ST156: Tasks are kept in the store
 
-What a person or an agent reads and writes about tasks says task, and agents are told of `pinax task` alone.
+Tasks are kept in the store's repository, encrypted, on a branch of their own, and those dstask kept are brought in. A declared bundle: once Pinax reads its own
+tasks, those kept before are out of sight until they are brought over. A small third rides with them, in the same command: a task's text can be changed and a task has notes, since those it brings in have some. D-060 says why Pinax keeps them itself, and why there.
+
+- **AC156a** `test`: `pinax task`, the day, health, the review, `pinax meet`, `pinax perf`, a capture's `item`, `pinax mv` and the web app read and change the tasks of the store they work on, and no command runs dstask. What
+  they print, refuse and give as JSON is as before, but where a criterion here says otherwise. Nothing printed sends anyone to dstask: the remedy of tasks nobody's page has the tag of is `pinax task set <id> --untag <old> --tag <new>`; a store that never had a task has none, which is no state to report; and
+  tasks that cannot be read are `tasks unavailable: <why>`, naming the file, with how to put it back. A task's id stays its permanent id.
+- **AC156b** `test`: the tasks are on the branch `pinax-tasks`, which shares no commit with the store's own: `open/<permanent id>.toml` for each open task and `done/<permanent id>.toml` for each finished one, whose format the glossary holds. Finishing moves
+  the file and reopening moves it back. The branch is checked out in a folder inside the repository's own directory, which Pinax makes when it needs it and where nothing that lists the store's files meets it. Each task is encrypted on the branch, and a commit
+  that would hold one that is not is refused. Beside them the branch holds the `.gitattributes` and `.gitignore` every store has, which Pinax puts there and keeps at today's form; what a commit there is asked is what those two, encryption and the message are asked in a store, and nothing about pages. No file's name and no commit's message says a word of a task, a person or a page, since those are not encrypted.
+- **AC156c** `test`: a change of a task is one commit on that branch under a message Pinax generates. The checked-out files, what is staged and the store's own branch are as they were, whatever state they are in. Two changes made at once both stand. A change
+  that cannot be committed changes nothing and says why, exit 1.
+- **AC156d** `test`: `pinax task set <id> --text TEXT` changes what a task says, by the rules `add` has for a text. `--note TEXT`, of `add` and of `set`, writes its notes, several lines if need be, in place of those it had; an empty one takes them away. `pinax task show <id>` prints the line
+  `list` prints for it, then `open`, `started`, `stopped` or `done <date>`, `created <date>`, each field an import brought, `<name>: <value>`, and after an empty line its notes. `--json` is the contract `pinax.task/1`: the head and `task`, what `pinax.tasks/1` gives of one, with `state`, `created`, `done`, `fields` and `notes`. Notes are
+  shown there and nowhere else, and no other output or contract says a task has any.
+- **AC156e** `test`: `reopen` moves a finished task back among the open ones, as started or stopped as it was when it was finished, and an imported one as open; no finished task is refused. A finished one cannot be changed otherwise, as now, so `changed since it was finished` is said only by the app's `Undo`, of a task reopened and finished again.
+- **AC156f** `test`: a change is pushed once made, by what pushes any commit of the store: when the remote moved, it goes on top, and when the same task changed on both sides it stays here unpushed and says so, and `pinax health` counts it with what the store has not pushed, `<n> unpushed task change(s)` in the detail of its `ahead`, with how to settle it, until it is sent. A new clone, once unlocked, has the tasks with nothing to
+  set up. What another machine sent is taken in with the next change made here, and by nothing else: each store is used on one machine (2026-12-25), so nothing fetches tasks to read them. Example: two machines each finish another task, one after the other; both changes
+  are then on the remote, and the second machine shows both.
+- **AC156g** `test`: `pinax encrypt --lock` takes the folder and its key away, and refuses, locking nothing, when something there is not committed. While the store is locked, the day and health say of the tasks what they say of the store and count none, and `pinax task` is refused, or unlocks first, as a page reader or a writer is. Unlocked again, the tasks are as they were. `pinax task` in a store that is not encrypted lists none, and a change is refused as any writer is there.
+- **AC156h** `test`: a page open in the web app shows a change of a task, made there or by any command, without being loaded again.
+- **AC156i** `test`: `pinax task import <folder>` brings in every task of a dstask repository, open and finished, by reading its files: dstask need not be installed, and nothing there is changed. A task dstask holds in any state but resolved is open, with that state among its fields when Pinax has no such one. Ids, texts, tags, projects, states and dates are kept, and
+  so are notes, priority, subtasks and any other field dstask holds, under names of their own. It is one commit, and prints `imported <n> task(s), <m> already here`. A task already in the store is left as it is, so running it again adds only what is new. A file
+  it cannot read is named and nothing is imported, exit 1.
+- **AC156j** `test`: `pinax task sync` is gone, refused as any unknown command.
+- **AC156l** `check`: the code and the crates the sync alone needed are gone, the binary holds no path of dstask, and no check asks for one.
+- **AC156k** `doc`: the manual and the skill say where tasks are, that they are encrypted and travel with the store, that `pinax task` alone changes them, with no line left that runs dstask or names where it keeps them, that the store is locked with `pinax encrypt --lock`, never by git-crypt itself, how one changed on two machines is settled, and how dstask's are brought in. A task's text still says what and never a judgment, nor a sensitive page's name, now because the day, a notice and the app show it where anyone may look; what more there is to say goes in its notes, which are encrypted and shown by `pinax task show` alone.
+
+- **Size**: M: one purpose, tasks that Pinax keeps. The gate, the lock, the key and the hooks each learn of one thing, a second checkout that holds no page, and left out of any of them tasks would be refused, readable in a locked store, or unsent. Text, notes and `show` could follow, but work on the file this story
+  shapes and would pay a build of their own for three flags and a print. Most of the other contexts only read tasks from where they are now, which their tests of today hold.
+- **Risk**: high: it adds a checkout that holds plain text to what a lock must take away, commits and sends through the gate and the hooks, and brings in tasks that are kept nowhere else.
+- **Status**: open
+- **Depends on**: ST130, ST146
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/review.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/capture.rs tests/tests/encrypt.rs tests/tests/unlock.rs tests/tests/clone.rs tests/tests/dstask.rs tests/tests/neutral.rs tests/tests/notify.rs tests/tests/hook_post_commit.rs tests/tests/push_rules.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/web_change.rs tests/tests/web_live.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Kernel; Gate; Encryption; Commits; Attention (day, health, review); Capture; Promises; Store lifecycle (manual and versions); Meetings and reviews; Views; Web; File system adapter; git adapter; git-crypt adapter; dstask adapter; process toolkit; Command line (composition root); Build and verification
+- **Design**: none: no screen looks different; the tasks on it come from elsewhere.
+- **Commands**: `pinax task`, `pinax mv`, `pinax day`, `pinax health`, `pinax review`, `pinax meet`, `pinax perf`, `pinax capture`, `pinax encrypt`, `pinax web`
+
+### ST131: Tasks are called tasks everywhere, and dstask is gone
+
+What a person or an agent reads and writes about tasks says task, agents are told of `pinax task` alone, and nothing of Pinax installs, runs, configures or stands in for dstask. What is left of it is `pinax task import`, which reads its files. The context that keeps tasks takes their name.
 
 - **AC131a** `test`: the field `dstask_tag` is `task_tag`, `--dstask-tag` is `--task-tag` and `--no-dstask` is `--no-tasks`; the old flags are
   refused as any unknown one is.
@@ -97,33 +137,23 @@ What a person or an agent reads and writes about tasks says task, and agents are
   program's name, in text, tokens and JSON keys (`dstask` is `tasks`, `dstask_unmatched` is `tasks_unmatched`, `dstask_open` is `tasks_open`); each contract whose
   keys or tokens change takes its next version. A task's `id` is its whole permanent id in every contract, in place of `uuid` and of the number that was `id`,
   and the review's text shows `task:<id>` where it showed the number.
-- **AC131f** `test`: the manual and the skill a store and a machine get tell agents to use `pinax task` for all of it and hold the
-  program's name nowhere, nor do any setting's help, the row `pinax config --page` prints for a person's or a series' tag, the
-  other files `pinax init` writes, or the text `pinax new` starts a page with. That tasks are not encrypted, and so hold what and never a judgment, stays.
-- **AC131g** `doc`: the glossary names the program in its Tools entry, and where it says what the old reference and the old field are.
-
-- **Size**: M: one outcome, a name gone from the published language; half of it would leave two words for one thing. Many contexts are named, but one
-  rule changes in each, the word, and only the sync and the check gain behaviour.
-- **Risk**: high: it renames a field in every store and a key in the contracts agents read, gives the sync a second commit, and works in the gate.
-- **Status**: open
-- **Depends on**: ST130
-- **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/sync.rs tests/tests/check.rs tests/tests/day_tasks.rs tests/tests/new.rs tests/tests/set.rs tests/tests/health.rs tests/tests/review.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/capture.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/config_page.rs tests/tests/series_shape.rs tests/tests/day_state.rs tests/tests/init.rs` passes, then `scripts/dev check`
-- **Contexts**: Kernel; Pages; Links; Gate; Attention (day, health, review); Configuration; Capture; Promises; Store lifecycle (manual and versions); Meetings and reviews; Views; dstask adapter; Command line (composition root); Build and verification
-- **Commands**: `pinax sync`, `pinax check`, `pinax day`, `pinax health`, `pinax review`, `pinax meet`, `pinax perf`, `pinax new`, `pinax set`, `pinax capture`, `pinax config`, `pinax init`
-
-### ST132: The context of tasks is named Tasks
-
-The declaration, its crate and what reads it say Tasks where they said Promises, so the map says what D-045 decided.
-
-- **AC132a** `check`: the declaration holds a context Tasks that owns what Promises owned, with the same surface, readers and port, and no context Promises; the glossary names Tasks as
+- **AC131f** `test`: the manual and the skill a store and a machine get tell agents to use `pinax task` for all of it and hold dstask's
+  name nowhere but where they say how its tasks are brought in, nor do any setting's help, the row `pinax config --page` prints for a person's or a series' tag, the
+  other files `pinax init` writes, or the text `pinax new` starts a page with.
+- **AC131g** `check`: the declaration holds nothing of dstask but what reads its files for the import.
+- **AC131h** `check`: the package, the module and the dev shell install no dstask, CI downloads none and its pin is gone, and the tests have neither it nor a stand-in for it.
+- **AC131i** `test`: `tasks.timeout_seconds` is a name that is no setting, ignored with the warning such names have and refusing no commit. `DSTASK_GIT_REPO`, `PINAX_DSTASK` and `PINAX_TASK_SYNC_TIMEOUT` change nothing.
+- **AC131j** `doc`: the glossary, the README and AGENTS.md name dstask only where they say what an old reference, an old field and the import are.
+- **AC131k** `check`: the declaration holds a context Tasks that owns what Promises owned, with the same surface, readers and port, and no context Promises; the glossary names Tasks as
   the owner of each term it gives to Promises.
 
-- **Size**: XS: one name.
-- **Risk**: medium: it changes the declaration, by a name alone.
+- **Size**: M: one purpose, no trace left of the program that kept the tasks: its name in what people and agents read, what installs and runs it, and the old name of the context. Many contexts are named, but
+  each changes by a word or a deletion, and only the sync and the check gain behaviour.
+- **Risk**: high: it renames a field in every store and a key in the contracts agents read, gives the sync a second commit, and works in the gate.
 - **Status**: open
-- **Depends on**: ST131
+- **Depends on**: ST156
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/archcheck.rs` passes, then `scripts/dev check`
-- **Contexts**: Attention (day, health, review); Promises; Meetings and reviews; Views; dstask adapter; Command line (composition root)
-- **Refactor**: every command's output and every contract is kept; the name Promises goes from the declaration and the code, but for a meeting's Promises list, which is a word of its own.
+- **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/sync.rs tests/tests/check.rs tests/tests/day_tasks.rs tests/tests/new.rs tests/tests/set.rs tests/tests/health.rs tests/tests/review.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/capture.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/config_page.rs tests/tests/series_shape.rs tests/tests/day_state.rs tests/tests/init.rs tests/tests/config_check.rs tests/tests/fields.rs tests/tests/channel.rs tests/tests/archcheck.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Kernel; Pages; Links; Gate; Attention (day, health, review); Configuration; Capture; Promises; Store lifecycle (manual and versions); Meetings and reviews; Views; git adapter; dstask adapter; Command line (composition root); Build and verification
+- **Commands**: `pinax sync`, `pinax check`, `pinax day`, `pinax health`, `pinax review`, `pinax meet`, `pinax perf`, `pinax new`, `pinax set`, `pinax capture`, `pinax config`, `pinax init`
+
