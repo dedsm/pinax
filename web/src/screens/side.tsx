@@ -31,6 +31,7 @@ const ICONS: Record<ListName, ReactNode> = {
   areas: <IterationsIcon />,
   people: <PersonIcon />,
   meetings: <CommentDiscussionIcon />,
+  reviews: <LogIcon />,
   other: <FileIcon />,
 }
 

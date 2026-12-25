@@ -12,6 +12,10 @@
   pointer-events: none;
 }
 
+.Room:has([data-news]) {
+  height: calc(var(--base-size-128) + var(--base-size-64));
+}
+
 .Room:has([data-line]) {
   position: sticky;
   bottom: 0;

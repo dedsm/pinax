@@ -5,7 +5,7 @@ use pinax_kernel::py::is_space;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::fields::{coerce, field};
-use pinax_pages::new::{NewError, Store};
+use pinax_pages::new::{EVIDENCE, NewError, Store};
 use pinax_pages::page::{Page, Value, stem, strip};
 use pinax_pages::resolve::{RefIndex, link_ref, ref_target, shared_stems};
 use pinax_pages::schema::{Kind, ShapeTag, Status};
@@ -17,8 +17,6 @@ use crate::neutral::{derive, taken};
 use crate::topics::{clean, heading_range};
 
 pub const FORM: &str = "- YYYY-MM-DD — <what happened, impact>[ — [[page]]][ (from [[person]])]";
-
-const SECTION: &str = "Evidence";
 
 static HEAD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^- (\d{4}-\d{2}-\d{2}) — (.*)$").expect("a valid pattern"));
@@ -59,12 +57,26 @@ pub fn section(text: &str) -> Vec<(usize, &str)> {
     let cleaned = clean(text);
     let clean: Vec<&str> = cleaned.split('\n').collect();
     let raw: Vec<&str> = text.split('\n').collect();
-    let Some((start, end)) = heading_range(&clean, SECTION) else { return Vec::new() };
+    let Some((start, end)) = heading_range(&clean, EVIDENCE) else { return Vec::new() };
     (start + 1..end).filter(|&i| !strip(clean[i]).is_empty()).map(|i| (i + 1, raw[i])).collect()
 }
 
 pub fn lines_of(text: &str) -> Vec<String> {
     section(text).into_iter().map(|(_, l)| l.to_owned()).collect()
+}
+
+pub fn saved(page: &Page) -> Vec<Line> {
+    section(page.body()).into_iter().filter_map(|(_, line)| parse(line)).collect()
+}
+
+pub fn unsaved(text: &str) -> String {
+    let cleaned = clean(text);
+    let clean: Vec<&str> = cleaned.split('\n').collect();
+    let heading = heading_range(&clean, EVIDENCE).map(|(start, _)| start);
+    let saved: Vec<usize> =
+        section(text).into_iter().filter(|(_, line)| parse(line).is_some()).map(|(n, _)| n).collect();
+    let kept = text.split('\n').enumerate().filter(|(at, _)| Some(*at) != heading && !saved.contains(&(at + 1)));
+    kept.map(|(_, line)| line).collect::<Vec<_>>().join("\n")
 }
 
 pub fn is_evidence(page: &Page) -> bool {
@@ -304,10 +316,10 @@ fn insert(body: &str, line: &str) -> String {
     let mut raw: Vec<String> = body.split('\n').map(str::to_owned).collect();
     let cleaned = clean(body);
     let clean: Vec<&str> = cleaned.split('\n').collect();
-    match heading_range(&clean, SECTION) {
+    match heading_range(&clean, EVIDENCE) {
         None => {
             let at = clean.iter().position(|l| is_title(l)).map_or(0, |h| h + 1);
-            let section = ["", "## Evidence", "", line].map(str::to_owned);
+            let section = [String::new(), format!("## {EVIDENCE}"), String::new(), line.to_owned()];
             raw.splice(at..at, section);
             if raw.get(at + 4).is_some_and(|l| !strip(l).is_empty()) {
                 raw.insert(at + 4, String::new());
@@ -372,6 +384,13 @@ pub fn listing<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_page_of_evidence_holds_beside_its_lines_stays_in_its_place() {
+        let body = "# E\n\nFirst.\n\n## Evidence\n\n- 2026-12-01 — a\n- not one\n- 2026-12-02 — b\n\n## C\n\n- 2026-12-03 — d\n";
+        assert_eq!(unsaved(body), "# E\n\nFirst.\n\n\n- not one\n\n## C\n\n- 2026-12-03 — d\n");
+        assert_eq!(unsaved("- 2026-12-01 — a"), "- 2026-12-01 — a");
+    }
 
     #[test]
     fn the_line_form_takes_its_optional_parts_off_the_end() {

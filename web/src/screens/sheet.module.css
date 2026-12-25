@@ -6,6 +6,11 @@
   overflow-wrap: anywhere;
 }
 
+.Crumb {
+  max-width: 80ch;
+  padding-block: var(--base-size-2);
+}
+
 .Named {
   display: flex;
   align-items: flex-start;
@@ -39,6 +44,7 @@
 }
 
 .Fact {
+  max-width: 80ch;
   display: inline-flex;
   min-height: var(--control-small-size);
   align-items: center;
@@ -142,6 +148,7 @@
 }
 
 .Pane {
+  margin-top: var(--base-size-12);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--base-size-128) * 2), 1fr));
   align-items: start;

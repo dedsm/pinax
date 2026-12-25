@@ -362,6 +362,138 @@ pub fn meeting_held(draw: Draw<'_>) {
     draw(&mut on_page(&s, &web, "resources/n-abc123/2026-12-02-n-abc123.md", "Tides for the north side"));
 }
 
+const REVIEW: &str = "resources/n-abc130.md";
+
+const LAST: &str = "resources/n-abc131.md";
+
+const SAVED: &str = "resources/n-abc132.md";
+
+const YOURS: &str = "resources/my-winter.md";
+
+const JUDGED: &str = "\n## What is judged\n\nThe captain's level of the [[route|ladder]]:\n\n\
+                      - Solves what nobody here has solved before.\n- Says early when a plan will not hold.\n";
+
+const ASSESSED: &str = "\n## Assessment\n\nPat does the hardest work we have, and does it well. What is missing is \
+                        the second point: too much of the crane is in one head.\n";
+
+fn review(due: &str, status: &str, body: &str) -> String {
+    review_page(due, status, Some("pat-doe"), "2026-01-21", body)
+}
+
+fn judged() -> Sandbox {
+    let s = talked();
+    for date in ["2026-11-25", "2026-11-18", "2026-11-11", "2026-11-04", "2026-10-28", "2026-10-21", "2026-10-14"] {
+        s.write(&format!("resources/n-abc123/{date}-n-abc123.md"), &meeting_with("n-abc123", date, "done", &[], &[]));
+    }
+    s.write(ROUTE, &project("Route planner rewrite", &[("started", "2026-10-05"), ("parent", "[[crane-crew]]")]));
+    s.write(
+        "projects/hall.md",
+        &page(
+            "The new boat hall",
+            "project",
+            "done",
+            "2026-11-20",
+            &[("started", "2026-08-03"), ("finished", "2026-11-20"), ("parent", "[[crane-crew]]")],
+        ),
+    );
+    s.write("areas/crane-crew.md", &page("Crane crew", "area", "active", "2026-12-01", &[]));
+    let lines = [
+        "- 2026-12-05 — Planned a whole day with two shared berths, and nobody did it by hand — [[route]]",
+        "- 2026-11-20 — Sat with Sam until the crane could be read alone. It held a week later (from [[sam-roe]])",
+        "- 2026-10-14 — The port managers asked Pat, not me, how waiting should be counted",
+        "- 2026-05-19 — The crane stood still while Pat was away. Nobody else could change it",
+    ];
+    let saved = evidence_page(Some("pat-doe"), &lines).replace("created: 2026-12-01", "created: 2026-01-01");
+    s.write(SAVED, &saved);
+    s.write("resources/n-abc133.md", &review("2026-01-20", "done", "\n## Outcome\n\nStays a mate.\n"));
+    let outcome = "\n## Outcome\n\nMeets the level, but for the second point. We agreed on time to write it down.\n";
+    let finished = format!("{JUDGED}{ASSESSED}\n## Evidence\n{outcome}");
+    s.write(LAST, &review("2026-07-20", "planned", &finished));
+    s.tasks(&json!([]));
+    s.pinax(&["perf", LAST, "--write"]).ok();
+    s.write(LAST, &s.read(LAST).replace("status: planned", "status: done"));
+    s.write(REVIEW, &review("2026-12-22", "planned", &format!("{JUDGED}\n## Assessment\n\n## Outcome\n")));
+    let mine = review_page("2026-12-15", "planned", None, "2026-07-01", "").replace("example-area", "crane-crew");
+    s.write(YOURS, &mine);
+    let own = evidence_page(None, &["- 2026-12-01 — Planned the winter berths alone"]);
+    s.write("resources/mine.md", &own.replace("created: 2026-12-01", "created: 2026-07-01"));
+    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], ""));
+    s.write(
+        "log.md",
+        "# Log\n\n- 2026-12-06 — [[route]]: the first day planned end to end\n- 2026-11-20 — [[hall]]: opened\n",
+    );
+    s.write("resources/ada-lind.md", &fm("Ada Lind", "resource", "active", &["person"], &cycle("2026-12-12")));
+    s.tasks(&json!([
+        owed("11111111-1111-4111-8111-111111111111", "Ask for a room for the crane talk", "they-wait", "2026-12-07"),
+        owed("22222222-2222-4222-8222-222222222222", "Two names of who could learn it", "i-wait", "2026-12-04"),
+        owed("33333333-3333-4333-8333-333333333333", "Read the crane's design", "they-wait", "2026-11-20"),
+    ]));
+    s
+}
+
+fn cycle(anchor: &str) -> String {
+    format!("summary: Harbour office, Vik\nreview_cycle: 6m\nreview_anchor: {anchor}\n")
+}
+
+fn judged_page(draw: Draw<'_>, path: &str, shows: &str) {
+    let s = judged();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, path, shows));
+}
+
+pub fn review_list(draw: Draw<'_>) {
+    judged_page(draw, "lists/reviews", "Past");
+}
+
+pub fn person_evidence(draw: Draw<'_>) {
+    let s = judged();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, PAT, "Performance");
+    client.click("Show evidence");
+    client.shows("All that was ever saved");
+    draw(&mut client);
+}
+
+pub fn person_review_missing(draw: Draw<'_>) {
+    judged_page(draw, "resources/ada-lind.md", "no page yet");
+}
+
+pub fn review_open(draw: Draw<'_>) {
+    judged_page(draw, REVIEW, "What you saved");
+}
+
+fn begun() -> String {
+    review("2026-12-22", "planned", &format!("{JUDGED}{ASSESSED}\n## Outcome\n"))
+}
+
+pub fn review_begun(draw: Draw<'_>) {
+    let s = judged();
+    s.write(REVIEW, &begun());
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, REVIEW, "in one head"));
+}
+
+pub fn review_changed(draw: Draw<'_>) {
+    let s = judged();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, REVIEW, "What you saved");
+    s.write(REVIEW, &begun());
+    client.shows("in one head");
+    draw(&mut client);
+}
+
+pub fn review_finished(draw: Draw<'_>) {
+    judged_page(draw, LAST, "Meets the level");
+}
+
+pub fn review_yours(draw: Draw<'_>) {
+    judged_page(draw, YOURS, "Work started or finished");
+}
+
+pub fn evidence_saved(draw: Draw<'_>) {
+    judged_page(draw, SAVED, "About Pat Doe");
+}
+
 pub fn goal_page(draw: Draw<'_>) {
     let s = worked();
     let web = s.serve(&[]);

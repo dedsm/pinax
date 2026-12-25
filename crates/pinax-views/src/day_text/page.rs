@@ -24,13 +24,12 @@ use crate::change::Changeable;
 use crate::day::{DayDoc, ItemJson, LimitJson};
 use crate::links::PageRef;
 use crate::words::capital;
-use crate::words::{counted, dated, days_to};
+use crate::words::{counted, dated, days_to, listed_in_words};
 use crate::work::others::topics;
+use crate::work::reviews::{SOON_DAYS, covers, cycle_title, review_title, within_a_week};
 use crate::work::{AtRight, PageKind, Presses};
 
 type Node = (RelPath, Page);
-
-const SOON_DAYS: i64 = 7;
 
 const LIST_ROWS: usize = 4;
 
@@ -320,13 +319,6 @@ fn carry(limits: &[LimitJson]) -> Option<CarryWords> {
     (!limits.is_empty()).then(|| CarryWords { name: "How much you carry".to_owned(), limits })
 }
 
-fn listed_in_words(names: &[String]) -> String {
-    match names.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => names.concat(),
-    }
-}
-
 fn late(days: i64) -> AtRight {
     AtRight { said: days_to(days), presses: Presses::Late }
 }
@@ -436,20 +428,10 @@ impl<'a> Teller<'a, '_> {
     fn title(&self, held: &Held<'_>) -> String {
         match held.kind() {
             ItemType::Review => match held.item.path.as_deref().and_then(|path| self.node(path)) {
-                Some(node) => self.review_title(&RefIndex::of(&self.nodes), node),
+                Some(node) => review_title(node, &RefIndex::of(&self.nodes)),
                 None => held.item.title.clone(),
             },
             _ => held.item.title.clone(),
-        }
-    }
-
-    fn review_title(&self, index: &RefIndex<'_>, (path, page): &Node) -> String {
-        match subject_key(page, index) {
-            Subject::Me => "Your review".to_owned(),
-            Subject::Person(subject) => self.node(&subject).map_or_else(
-                || title(path, page).to_owned(),
-                |(at, person)| format!("Review of {}", title(at, person)),
-            ),
         }
     }
 
@@ -521,15 +503,8 @@ impl<'a> Teller<'a, '_> {
 
     fn when(&self, due: Date, soon: bool) -> AtRight {
         let days = due.days_since(self.today);
-        let said = match days {
-            d if d < 0 => return late(d),
-            0 => "Today".to_owned(),
-            1 => "Due tomorrow".to_owned(),
-            d if d <= SOON_DAYS => format!("Due in {}", counted(d)),
-            _ => format!("Due {}", self.date(due)),
-        };
-        let presses = if soon || days <= SOON_DAYS { Presses::Soon } else { Presses::Nothing };
-        AtRight { said, presses }
+        let presses = if soon { Presses::Soon } else { Presses::Nothing };
+        within_a_week(days).unwrap_or_else(|| AtRight { said: format!("Due {}", self.date(due)), presses })
     }
 
     fn line(&self, index: &RefIndex<'_>, held: &Held<'_>) -> Option<String> {
@@ -544,8 +519,8 @@ impl<'a> Teller<'a, '_> {
             ItemType::Milestone => Some(format!("A milestone of {}", self.page_title(item.path.as_deref()?))),
             ItemType::Review => node.and_then(|node| {
                 let due = due_of(&node.1)?;
-                let covers = window(node, &self.nodes, index, &subject_key(&node.1, index), due);
-                Some(format!("Covers {} to {}", self.date(covers.from), self.date(covers.to)))
+                let window = window(node, &self.nodes, index, &subject_key(&node.1, index), due);
+                Some(covers(&window, |date| self.date(date)))
             }),
             ItemType::Page => item.next.as_ref().map(|next| format!("Next: {next}")),
         }
@@ -754,18 +729,17 @@ impl<'a> Teller<'a, '_> {
             let (path, page) = node;
             let Some(due) = due_of(page).filter(|_| is_review(page) && !finished(page)) else { continue };
             let at = path.to_string();
-            let called = self.review_title(index, node);
+            let called = review_title(node, index);
             found.push((due, review(at.clone(), called, Some(at), "Performance review")));
         }
         for cycle in self.around.cycles.iter().filter(|cycle| !cycle.covered) {
-            let (subject, called, path) = match (&cycle.subject, cycle.person) {
-                (Subject::Person(subject), Some((path, page))) => {
-                    (subject.as_str(), format!("Review of {}", title(path, page)), Some(path.to_string()))
-                }
-                _ => ("me", "Your review".to_owned(), None),
+            let subject = match &cycle.subject {
+                Subject::Person(subject) => subject.as_str(),
+                Subject::Me => "me",
             };
+            let path = cycle.person.map(|(path, _)| path.to_string());
             let id = review_id(subject, cycle.date);
-            found.push((cycle.date, review(id, called, path, "Performance review, no page yet")));
+            found.push((cycle.date, review(id, cycle_title(cycle), path, "Performance review, no page yet")));
         }
         found
     }

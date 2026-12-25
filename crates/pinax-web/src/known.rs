@@ -1,5 +1,5 @@
 use pinax_kernel::relpath::RelPath;
-use pinax_views::page::{DECISIONS, Dates, MILESTONES, Reached, STATE};
+use pinax_views::page::{self, DECISIONS, Dates, MILESTONES, Reached, STATE};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::body::{Caption, Part, Piece, spaced};
@@ -20,11 +20,11 @@ fn opens(piece: &Piece) -> bool {
     matches!(piece, Piece::Heading { level, .. } if *level <= SECTION)
 }
 
-fn is_named(piece: &Piece, name: &str) -> bool {
+pub(crate) fn is_named(piece: &Piece, name: &str) -> bool {
     matches!(piece, Piece::Heading { level: SECTION, holds, .. } if words(holds).trim() == name)
 }
 
-fn sections(pieces: Vec<Piece>) -> Vec<Vec<Piece>> {
+pub(crate) fn sections(pieces: Vec<Piece>) -> Vec<Vec<Piece>> {
     let mut found = vec![Vec::new()];
     for piece in pieces {
         if opens(&piece) {
@@ -44,7 +44,7 @@ fn level(section: &[Piece]) -> u8 {
     }
 }
 
-fn filled(sections: Vec<Vec<Piece>>) -> Vec<Vec<Piece>> {
+pub(crate) fn filled(sections: Vec<Vec<Piece>>) -> Vec<Vec<Piece>> {
     let mut kept: Vec<Vec<Piece>> = Vec::new();
     for section in sections.into_iter().rev() {
         let holds = section.len() > usize::from(level(&section) > 0);
@@ -268,11 +268,19 @@ pub(crate) fn opens_with(pieces: &[Piece], summary: &str) -> bool {
     text.strip_prefix(&summary).is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
 }
 
-pub(crate) fn work_stands(pieces: &[Piece], first: bool) -> usize {
-    let through = |piece: &Piece| match piece {
+fn through(piece: &Piece) -> Option<Piece> {
+    match piece {
         Piece::Marked { holds, .. } => holds.first().cloned(),
         _ => Some(piece.clone()),
-    };
+    }
+}
+
+pub(crate) fn evidence_stands(pieces: &[Piece]) -> Option<usize> {
+    let is_it = |piece: &Piece| through(piece).is_some_and(|head| is_named(&head, page::Part::Evidence.name()));
+    pieces.iter().position(is_it)
+}
+
+pub(crate) fn work_stands(pieces: &[Piece], first: bool) -> usize {
     let heads: Vec<(usize, Piece)> =
         pieces.iter().enumerate().filter_map(|(at, piece)| Some((at, through(piece).filter(opens)?))).collect();
     let steps = heads.iter().position(|(_, heading)| is_named(heading, MILESTONES)).filter(|_| !first);

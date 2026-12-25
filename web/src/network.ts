@@ -74,6 +74,9 @@ export const theUndo = (token: string, undo: Answers['undo']) => write('/api/und
 export const theFound = (token: string, sought: Answers['sought'], signal: AbortSignal) =>
   ask<Answers['found']>('POST', '/api/find', token, sought, signal)
 
+export const theEvidence = (token: string, encoded: string) =>
+  ask<Answers['evidence']>('GET', `/api/evidence?of=${inAQuery(encoded)}`, token)
+
 export const theChanges = (token: string) => ask<Answers['changes']>('GET', '/api/changes', token)
 
 export const theChangesSince = (token: string, heard: number) =>

@@ -19,5 +19,9 @@ export function useCut<T>(of: T[], first: number, isMarked: (one: T) => boolean)
 
 export const isMarkedItself = ({ mark }: { mark: Mark | null }) => mark !== null
 
-export const More = ({ hidden, showAll }: Pick<Cut<unknown>, 'hidden' | 'showAll'>) =>
-  hidden > 0 && <Button variant="invisible" onClick={showAll}>{`Show ${hidden} more`}</Button>
+interface MoreProps extends Pick<Cut<unknown>, 'hidden' | 'showAll'> {
+  size?: 'small' | 'medium'
+}
+
+export const More = ({ hidden, showAll, size = 'medium' }: MoreProps) =>
+  hidden > 0 && <Button variant="invisible" size={size} onClick={showAll}>{`Show ${hidden} more`}</Button>

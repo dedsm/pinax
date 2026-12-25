@@ -6,6 +6,7 @@ import type {
   FieldShown,
   Neighbour,
   PageScreen as PageShown,
+  Piece,
   Sheet,
   WorkUnder,
 } from '../generated'
@@ -25,8 +26,10 @@ import {
   HistoryIcon,
   IssueDraftIcon,
   IterationsIcon,
+  Label,
   Link,
   PageLayout,
+  PersonIcon,
   PulseIcon,
   BlockedIcon,
   TelescopeIcon,
@@ -39,6 +42,7 @@ import { Lead } from './lead'
 import { Row } from './list'
 import { Marked } from './mark'
 import { Pieces, designed } from './pieces'
+import { Due, Everything, Gathered, Others, Performance } from './reviews'
 import { Bar, ITEMS, Sections, type Stop, Titled, partsOf } from './sections'
 import styles from './sheet.module.css'
 import { KindIcon } from './side'
@@ -50,7 +54,7 @@ const ROWS = 8
 const NEAR = 6
 const HISTORY = 'History'
 
-const FACTS: Record<FactOf, { icon: ReactNode; tone?: string }> = {
+const FACTS: Record<FactOf, { icon?: ReactNode; tone?: string; label?: 'secondary' | 'done' }> = {
   active: { icon: <PulseIcon className={styles.Good} /> },
   blocked: { icon: <BlockedIcon />, tone: styles.Bad },
   waiting: { icon: <IssueDraftIcon />, tone: styles.Muted },
@@ -63,6 +67,31 @@ const FACTS: Record<FactOf, { icon: ReactNode; tone?: string }> = {
   often: { icon: <IterationsIcon />, tone: styles.Muted },
   next: { icon: <CalendarIcon />, tone: styles.Muted },
   worked: { icon: <HistoryIcon />, tone: styles.Muted },
+  open: { label: 'secondary' },
+  finished: { label: 'done' },
+  frozen: { icon: <CalendarIcon />, tone: styles.Muted },
+  covers: { icon: <HistoryIcon />, tone: styles.Muted },
+  about: { icon: <PersonIcon />, tone: styles.Muted },
+}
+
+function Fact({ of, said }: FactShown) {
+  const { icon, tone = '', label } = FACTS[of]
+  if (label)
+    return (
+      <span className={styles.Fact}>
+        <Label variant={label}>
+          <Pieces of={said} />
+        </Label>
+      </span>
+    )
+  return (
+    <Text size="medium" className={`${styles.Fact} ${tone}`}>
+      {icon}
+      <span>
+        <Pieces of={said} />
+      </span>
+    </Text>
+  )
 }
 
 function Work({ rows, finished, name, id }: WorkUnder & { id: string }) {
@@ -77,7 +106,7 @@ function Work({ rows, finished, name, id }: WorkUnder & { id: string }) {
       <ul aria-labelledby={id} className={styles.Rows}>
         {[...shown, ...(isOpened ? finished : [])].map(({ row, mark }) => (
           <li key={row.path} className={styles.Row}>
-            <Marked mark={mark} page={row.path}>
+            <Marked mark={mark} page={row.path ?? undefined}>
               <Row {...row} />
             </Marked>
           </li>
@@ -91,7 +120,7 @@ function Work({ rows, finished, name, id }: WorkUnder & { id: string }) {
   )
 }
 
-const Beside = ({ id, name, children }: { id: string; name: string; children: ReactNode }) => (
+const Beside = ({ id, name, children }: { id?: string; name: string; children: ReactNode }) => (
   <section>
     <Heading as="h2" variant="small" id={id} className={styles.Beside}>
       {name}
@@ -161,21 +190,23 @@ function Near({ name, of }: { name: string; of: Neighbour[] }) {
   )
 }
 
-const Pane = ({ details, people, mentions }: Pick<Sheet, 'details' | 'people' | 'mentions'>) => (
+type PaneProps = Pick<Sheet, 'details' | 'people' | 'mentions' | 'performance' | 'review'>
+
+const isBare = ({ details, people, mentions, performance, review }: PaneProps) =>
+  details.length + people.length + mentions.length + (review?.others.length ?? 0) === 0 && performance === null
+
+const Pane = ({ details, people, mentions, performance, review }: PaneProps) => (
   <div className={styles.Pane}>
     <Details of={details} />
+    {performance && (
+      <Beside name="Performance">
+        <Performance {...performance} />
+      </Beside>
+    )}
+    {review && review.others.length > 0 && <OtherReviews of={review.others} />}
     <Near name="People" of={people} />
     <Near name="Mentioned in" of={mentions} />
   </div>
-)
-
-const Fact = ({ of, said }: FactShown) => (
-  <Text size="medium" className={`${styles.Fact} ${FACTS[of].tone ?? ''}`}>
-    {FACTS[of].icon}
-    <span>
-      <Pieces of={said} />
-    </span>
-  </Text>
 )
 
 const STATUS: FactOf[] = ['active', 'blocked', 'waiting']
@@ -222,6 +253,15 @@ function Controls({ change, facts }: { change: Changeable; facts: FactShown[] })
   )
 }
 
+function OtherReviews({ of }: { of: Neighbour[] }) {
+  const id = useId()
+  return (
+    <Beside id={id} name="Other reviews">
+      <Others of={of} named={id} />
+    </Beside>
+  )
+}
+
 function Header({ title, retitled, sheet }: SheetPageProps) {
   const { above, change, facts, kind, named } = sheet
   const others = facts.filter(({ of }) => !changedBy(change).includes(of))
@@ -232,7 +272,7 @@ function Header({ title, retitled, sheet }: SheetPageProps) {
         {above.pages.length > 0 && (
           <Breadcrumbs>
             {above.pages.map(({ path, title }) => (
-              <Breadcrumbs.Item key={path} href={addressOf(path)} onClick={follow}>
+              <Breadcrumbs.Item key={path} href={addressOf(path)} onClick={follow} className={styles.Crumb}>
                 {title}
               </Breadcrumbs.Item>
             ))}
@@ -270,7 +310,7 @@ export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
 }
 
 export function SheetPage(props: SheetPageProps) {
-  const { body, details, history, mentions, next, people, summary, talking, to_come, work } = props.sheet
+  const { body, history, next, review, saved, summary, talking, to_come, work } = props.sheet
   const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
   const base = useId()
   const { opening, before, after, stops, stands } = useMemo(() => {
@@ -284,8 +324,9 @@ export function SheetPage(props: SheetPageProps) {
     return { opening, before, after, stops, stands: before.length + between.length }
   }, [base, body, history, talking, work])
   const ids = stops.map(({ id }) => id)
-  const isBare = details.length + people.length + mentions.length === 0
-  const pane = !isBare && <Pane details={details} people={people} mentions={mentions} />
+  const pane = !isBare(props.sheet) && <Pane {...props.sheet} />
+  const evidence = review && review.at !== null ? body[review.at] : undefined
+  const gathered = (head: Piece) => review && head === evidence && <Gathered {...review} />
   return (
     <main className={styles.Page}>
       <Header {...props} />
@@ -304,6 +345,7 @@ export function SheetPage(props: SheetPageProps) {
                 </Lead>
               )}
               {to_come && <ToCome {...to_come} />}
+              {review?.due && <Due {...review.due} />}
               <div className={`${styles.Text} ${designed}`}>
                 {summary && (
                   <Marked mark={summary.mark}>
@@ -312,6 +354,7 @@ export function SheetPage(props: SheetPageProps) {
                     </Text>
                   </Marked>
                 )}
+                {saved && <Everything rows={saved} />}
                 {opening.length > 0 && (
                   <div className={styles.Section}>
                     <Within value={{ first: ITEMS }}>
@@ -319,7 +362,7 @@ export function SheetPage(props: SheetPageProps) {
                     </Within>
                   </div>
                 )}
-                <Sections of={before} ids={ids} />
+                <Sections of={before} ids={ids} before={gathered} />
                 {work && <Work {...work} id={ids[before.length] ?? ''} />}
                 {talking && <Talked {...talking} ids={ids.slice(before.length, stands)} />}
                 <Sections of={after} ids={ids.slice(stands)} />

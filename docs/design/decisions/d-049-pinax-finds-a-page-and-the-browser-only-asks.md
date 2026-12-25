@@ -23,8 +23,8 @@ itself be a person's name.
 3. **Views' lists are of each kind of page**, no longer of work alone (D-048): people, meetings and the other pages have their
    groups, order and words where work has them, from what Meetings and reviews says of a series, a meeting and its topics, so
    the browser words nothing and a page's list is decided once.
-4. **A review or evidence page is told only when asked for**: it is in no list, no count and not among the pages worked
-   on last. Whether a page is one is decided once, by `about` in Meetings and reviews.
+4. **A review or evidence page is told only when asked for**: an evidence page is in no list and no count, a review in
+   those of `Reviews` alone, by whose it is (D-056), and neither is among the pages worked on last. Whether a page is one is decided once, by `about` in Meetings and reviews.
 5. **Accents are set aside with `unicode-normalization`**: canonical decomposition, its combining marks dropped, the
    Unicode marks (`\p{M}`) the browser drops to narrow a list, so both boxes hold the same words equal.
 

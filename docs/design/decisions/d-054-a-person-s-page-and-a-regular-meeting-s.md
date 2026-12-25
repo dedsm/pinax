@@ -24,7 +24,8 @@ likely to be open while the person they are about sits beside the reader, so wha
    (`talks.rs`); a meeting to come that was held, with them alone or with a group, is not said to be removed, and the day going
    by marks nothing; a meeting that leaves the last three because a newer one was held, or comes back into them, did not
    change, and is not marked.
-4. **Nothing of a review or of evidence is told there, not that there is any.** Views says which pages those are, and on
+4. **Nothing of a review or of evidence is told there, not that there is any**, but the dates and counts of `Performance`
+   on a person's page (D-056). Views says which pages those are, and on
    which pages they are left out (`unsaid`); Web has the one rule of whether words name one (`names`, in `body.rs`), code
    included. On these two pages, and beside a meeting's own, a line of the log, a page that links here, a topic, a
    decision, a task, a person's summary or a sentence that names one is left out before anything is sent, and so is every
@@ -38,7 +39,7 @@ likely to be open while the person they are about sits beside the reader, so wha
    too when only a field of it links here.
 6. The pages read the same with `contexts.meetings = off`, as the lists do: the switch is for what is said unasked, and
    whoever opens a person's page asked.
-7. A meeting of a series, a review and evidence keep the plain page until their own stories.
+7. A meeting of a series keeps the plain page until its own story.
 
 ## Rejected
 
@@ -54,4 +55,4 @@ A person's page reads the task program, as the day does, so it takes as long as 
 
 ## Reversal
 
-When a person's performance has its place on the page, 4 is narrowed to what that place does not show unasked.
+D-056 gave a person's performance its place on the page, and narrowed 4 to what that place does not show unasked.

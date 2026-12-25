@@ -1,3 +1,4 @@
+mod reviews;
 mod talks;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,6 +19,10 @@ use pinax_pages::schema::{Attention, Kind, ShapeTag, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub use self::reviews::{
+    Counted, Due, Entry, Goes, Group, GroupOf, OtherReview, Part, Performance, Review, ReviewToCome, Saved, Stands,
+    asked_for, heading, person_of,
+};
 pub use self::talks::{Coming, Met, Owing, Past, Promise, Regular, Talks, between};
 use crate::words::{ago, capital, dated, due};
 use crate::work::others::{how_often, next_on};
@@ -41,6 +46,11 @@ pub enum FactOf {
     Often,
     Next,
     Worked,
+    Open,
+    Finished,
+    Frozen,
+    Covers,
+    About,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
@@ -90,7 +100,7 @@ fn is_work(page: &Page) -> bool {
 }
 
 pub fn is_plain(page: &Page, index: &RefIndex<'_>) -> bool {
-    is_review_or_evidence(page) || is_under_a_series(page, index)
+    !is_review_or_evidence(page) && is_under_a_series(page, index)
 }
 
 pub fn is_owed(page: &Page) -> bool {
@@ -102,7 +112,7 @@ fn is_talked_with(page: &Page) -> bool {
 }
 
 pub fn unsaid(page: &Page, pages: &[(RelPath, Page)], index: &RefIndex<'_>) -> BTreeSet<RelPath> {
-    if is_review_or_evidence(page) || !(is_talked_with(page) || is_under_a_series(page, index)) {
+    if !(is_talked_with(page) || is_under_a_series(page, index)) {
         return BTreeSet::new();
     }
     pages.iter().filter(|(_, page)| is_review_or_evidence(page)).map(|(path, _)| path.clone()).collect()

@@ -2,14 +2,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use pinax_config::resolved::Resolved;
+use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_links::blanking::texts;
 use pinax_meetings::cycles::cycles;
 use pinax_meetings::perf::{
-    LogLine, World, collect, cycle_for, finished, is_review, person_named, requested, subjects, written,
+    Collected, LogLine, World, collect, cycle_for, finished, is_review, person_named, requested, subjects, written,
 };
 use pinax_meetings::sensitive::set;
+use pinax_meetings::state::Node;
 use pinax_pages::milestones::scan;
 use pinax_pages::new::{NewError, Store, new};
 use pinax_pages::resolve::{RefIndex, store_pages};
@@ -46,7 +48,7 @@ pub fn run(args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     gather(named, args, cx, out)
 }
 
-fn config(cx: &Context<'_>) -> Resolved {
+pub(super) fn config(cx: &Context<'_>) -> Resolved {
     cx.config().unwrap_or_else(|_| Resolved::defaults())
 }
 
@@ -68,8 +70,28 @@ fn gather(named: &str, args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -
         let slug = pinax_pages::page::stem(review.0.as_str());
         return Err(usage(&format!("{} has no due date — pinax set {slug} due YYYY-MM-DD", review.0)).into());
     };
+    let view = PerfView { collected: collected(cx, &listed, review, due, (&pages, &index)) };
+    if args.json {
+        writeln!(out, "{}", json::dumps(&view.document()))?;
+    } else if args.write {
+        let text = written(&review.1, &view.collected.region(), cx.clock.today());
+        apply(cx, [(&review.0, text.as_str())])?;
+        writeln!(out, "{}", review.0)?;
+    } else {
+        writeln!(out, "{}", view.text())?;
+    }
+    Ok(0)
+}
+
+pub(super) fn collected<'a>(
+    cx: &Context<'_>,
+    listed: &[RelPath],
+    review: &'a Node,
+    due: Date,
+    (pages, index): (&'a [Node], &RefIndex<'a>),
+) -> Collected<'a> {
     let config = config(cx);
-    let log: Vec<LogLine> = pinax_capture::log::all_entries(&listed, cx.files)
+    let log: Vec<LogLine> = pinax_capture::log::all_entries(listed, cx.files)
         .into_iter()
         .map(|e| LogLine { date: e.date, text: e.text })
         .collect();
@@ -84,8 +106,8 @@ fn gather(named: &str, args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -
     let open = cx.task_read();
     let resolved = read_resolved(settings, false, cx.tasks);
     let world = World {
-        pages: &pages,
-        index: &index,
+        pages,
+        index,
         config: &config,
         log: &log,
         milestones: &milestones,
@@ -93,17 +115,7 @@ fn gather(named: &str, args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -
         resolved: &resolved,
         today: cx.clock.today(),
     };
-    let view = PerfView { collected: collect(review, due, &world) };
-    if args.json {
-        writeln!(out, "{}", json::dumps(&view.document()))?;
-    } else if args.write {
-        let text = written(&review.1, &view.collected.region(), cx.clock.today());
-        apply(cx, [(&review.0, text.as_str())])?;
-        writeln!(out, "{}", review.0)?;
-    } else {
-        writeln!(out, "{}", view.text())?;
-    }
-    Ok(0)
+    collect(review, due, &world)
 }
 
 fn list(args: &PerfArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {

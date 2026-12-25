@@ -38,25 +38,9 @@ export type Wanted =
  */
 export type Standing = "active" | "blocked" | "waiting";
 /**
- * What changed on a screen: on the day the rows, each by its id, and on a page each block.
+ * How what is said at a row's right presses, which its colour says.
  */
-export type Marked =
-  | {
-      day: DayMark[];
-    }
-  | {
-      page: PageScreen;
-    };
-/**
- * How a page is laid out: as its fields, its body and what is beside it, or as a sheet.
- */
-export type Laid =
-  | {
-      plain: Plain;
-    }
-  | {
-      sheet: Sheet;
-    };
+export type Presses = "late" | "soon" | "nothing";
 /**
  * How a block reads against what the screen showed before: `was` is the whole block as it was.
  */
@@ -76,7 +60,7 @@ export type Mark =
  * A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
  * `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
  * which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
- * reason.
+ * reason. A `yet` stands where nothing is written, and says so.
  */
 export type Piece =
   | {
@@ -186,6 +170,10 @@ export type Piece =
       why: string;
     }
   | {
+      is: "yet";
+      text: string;
+    }
+  | {
       holds: Piece[];
       is: "marked";
       mark: Mark;
@@ -193,6 +181,26 @@ export type Piece =
   | {
       holds: Piece[];
       is: "fresh";
+    };
+/**
+ * What changed on a screen: on the day the rows, each by its id, and on a page each block.
+ */
+export type Marked =
+  | {
+      day: DayMark[];
+    }
+  | {
+      page: PageScreen;
+    };
+/**
+ * How a page is laid out: as its fields, its body and what is beside it, or as a sheet.
+ */
+export type Laid =
+  | {
+      plain: Plain;
+    }
+  | {
+      sheet: Sheet;
     };
 /**
  * What a page says of itself under its title, which its icon says too.
@@ -209,7 +217,12 @@ export type FactOf =
   | "reference"
   | "often"
   | "next"
-  | "worked";
+  | "worked"
+  | "open"
+  | "finished"
+  | "frozen"
+  | "covers"
+  | "about";
 /**
  * What a page is, which its icon says: a review is evidence too, and a page is any other.
  */
@@ -226,13 +239,17 @@ export type PageKind =
   | "review"
   | "page";
 /**
- * How what is said at a row's right presses, which its colour says.
+ * What of an open review is written.
  */
-export type Presses = "late" | "soon" | "nothing";
+export type Stands = "unwritten" | "assessed" | "written";
+/**
+ * What a group of evidence holds, which says how its rows stand and how many show at first.
+ */
+export type GroupOf = "saved" | "talks" | "work" | "history" | "kept" | "late" | "theirs" | "yours";
 /**
  * A list of the side bar, by the word of its address.
  */
-export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "other";
+export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "reviews" | "other";
 /**
  * What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or why it cannot be
  * shown: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
@@ -315,6 +332,7 @@ export interface Answers {
   answered: Answered;
   change: ChangeAsked;
   changes: Changes;
+  evidence: Lines;
   followed: Followed;
   found: FoundWords;
   listed: Listed;
@@ -364,6 +382,54 @@ export interface PageChanged {
   path: string;
 }
 /**
+ * The lines of evidence a person's page counts, and the page that holds all that was ever saved.
+ */
+export interface Lines {
+  all: string;
+  rows: EvidenceRow[];
+}
+/**
+ * A row of evidence: what it says, the page it names, whom it is from or to, and when it was, or how long ago.
+ */
+export interface EvidenceRow {
+  at: AtRight | null;
+  id: string | null;
+  mark: Mark | null;
+  page: Goes | null;
+  said: Piece[];
+  whom: string | null;
+}
+export interface AtRight {
+  presses: Presses;
+  said: string;
+}
+/**
+ * What a section says beside its heading: how many of its milestones are reached, and of how many, or when its page
+ * was last checked.
+ */
+export interface Caption {
+  part: Part | null;
+  said: string;
+}
+export interface Part {
+  done: number;
+  of: number;
+}
+/**
+ * A day, as a page writes it and in words.
+ */
+export interface Day {
+  on: string;
+  said: string;
+}
+/**
+ * A page a row names, and its words alone when there is no such page.
+ */
+export interface Goes {
+  path: string | null;
+  said: string;
+}
+/**
  * What they answer when given the screen as it was shown: the screen now, the same with what changed marked, if
  * anything did, and, past a change of the browser's own, what is told from next.
  */
@@ -411,25 +477,6 @@ export interface Above {
   page: Titled;
 }
 /**
- * What a section says beside its heading: how many of its milestones are reached, and of how many, or when its page
- * was last checked.
- */
-export interface Caption {
-  part: Part | null;
-  said: string;
-}
-export interface Part {
-  done: number;
-  of: number;
-}
-/**
- * A day, as a page writes it and in words.
- */
-export interface Day {
-  on: string;
-  said: string;
-}
-/**
  * A page by its title.
  */
 export interface Titled {
@@ -462,7 +509,8 @@ export interface FieldShown {
 }
 /**
  * A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
- * sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them. Its facts are what `change` changes, when it has any.
+ * sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them.
+ * A page of evidence has the lines `saved`, before its body. Its facts are what `change` changes, when it has any.
  */
 export interface Sheet {
   above: Crumbs;
@@ -476,6 +524,9 @@ export interface Sheet {
   named: string;
   next: Band | null;
   people: Neighbour[];
+  performance: Performance | null;
+  review: ReviewShown | null;
+  saved: EvidenceRow[] | null;
   summary: Summary | null;
   talking: Talking | null;
   to_come: MeetingToCome | null;
@@ -550,6 +601,60 @@ export interface Band {
   mark: Mark | null;
   said: Piece[];
 }
+/**
+ * What is known of a person's performance, as dates and counts: no word of it.
+ */
+export interface Performance {
+  earlier: Goes[];
+  evidence: Counted | null;
+  next: ReviewToCome | null;
+}
+/**
+ * How many lines of evidence were saved, since when, and the date of the latest. `of` is the person's page, which the
+ * lines are asked for by.
+ */
+export interface Counted {
+  last: string;
+  of: string;
+  said: string;
+}
+/**
+ * The review to come: its page, when it has one, its date, and how far off it is.
+ */
+export interface ReviewToCome {
+  on: Goes;
+  said: string | null;
+}
+/**
+ * What a review's page shows beside its text: its evidence stands under the heading `at` that place of the body, and
+ * `unread` says why the promises are not in it.
+ */
+export interface ReviewShown {
+  at: number | null;
+  due: DueShown | null;
+  finished: boolean;
+  groups: EvidenceGroup[];
+  others: Neighbour[];
+  unread: string | null;
+}
+/**
+ * When an open review is due, if it has a date, and what of it is still to be written.
+ */
+export interface DueShown {
+  mark: Mark | null;
+  on: Day | null;
+  says: string;
+  stands: Stands;
+  when: string | null;
+}
+/**
+ * Rows of evidence of one sort.
+ */
+export interface EvidenceGroup {
+  name: string;
+  of: GroupOf;
+  rows: EvidenceRow[];
+}
 export interface Summary {
   mark: Mark | null;
   said: Piece[];
@@ -578,10 +683,6 @@ export interface PromiseShown {
   mark: Mark | null;
   said: string;
   since: AtRight | null;
-}
-export interface AtRight {
-  presses: Presses;
-  said: string;
 }
 /**
  * A regular meeting, and what is said of how many were held.
@@ -636,7 +737,8 @@ export interface WorkRow {
   row: ListRow;
 }
 /**
- * A row of a list: what is said under its title, and at its right. `change` is what its menu changes.
+ * A row of a list: what is said under its title, and at its right. One with no page opens nothing. `change` is what its
+ * menu changes.
  */
 export interface ListRow {
   at: AtRight | null;
@@ -644,7 +746,7 @@ export interface ListRow {
   change: Changeable | null;
   kind: PageKind;
   line: string | null;
-  path: string;
+  path: string | null;
   title: string;
 }
 /**

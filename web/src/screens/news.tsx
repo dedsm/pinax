@@ -6,7 +6,7 @@ export function News({ visit }: { visit: Visit }) {
   const { lines, marked } = visit
   const isShown = lines.length > 0 || marked !== null
   return (
-    <div className={isShown ? styles.News : undefined}>
+    <div className={isShown ? styles.News : undefined} data-news={isShown || undefined}>
       <div aria-live="polite" className={styles.Lines}>
         {lines.map((line) => (
           <div key={line.page} className={styles.Line}>

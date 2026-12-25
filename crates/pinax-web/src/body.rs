@@ -34,7 +34,7 @@ pub struct Part {
 /// A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
 /// `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
 /// which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
-/// reason.
+/// reason. A `yet` stands where nothing is written, and says so.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "is", rename_all = "lowercase")]
 pub enum Piece {
@@ -62,6 +62,7 @@ pub enum Piece {
     Outside { to: String, holds: Vec<Piece> },
     Page { path: String, text: String },
     Nowhere { text: String, why: String },
+    Yet { text: String },
     Marked { mark: Mark, holds: Vec<Piece> },
     Fresh { holds: Vec<Piece> },
 }

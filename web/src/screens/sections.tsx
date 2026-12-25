@@ -80,7 +80,7 @@ export const Titled = ({ id, name, children }: { id: string; name: ReactNode; ch
   </div>
 )
 
-export function Section({ id, head, holds }: Part & { id: string }) {
+export function Section({ id, head, holds, before }: Part & { id: string; before?: ReactNode }) {
   const heading = headingOf(head)
   const part = heading?.caption?.part
   return (
@@ -102,6 +102,7 @@ export function Section({ id, head, holds }: Part & { id: string }) {
           className={styles.Progress}
         />
       )}
+      {before}
       <Within value={{ first: ITEMS, named: id }}>
         {holds.some(decisionOf) ? <Decided of={holds} /> : <Pieces of={holds} />}
       </Within>
@@ -109,9 +110,15 @@ export function Section({ id, head, holds }: Part & { id: string }) {
   )
 }
 
-export const Sections = ({ of, ids }: { of: Part[]; ids: string[] }) => {
+interface SectionsProps {
+  of: Part[]
+  ids: string[]
+  before?: (head: Piece) => ReactNode
+}
+
+export const Sections = ({ of, ids, before }: SectionsProps) => {
   const keys = keysOf(of, ({ name }) => name)
-  return of.map((part, at) => <Section {...part} id={ids[at] ?? ''} key={keys[at]} />)
+  return of.map((part, at) => <Section {...part} before={before?.(part.head)} id={ids[at] ?? ''} key={keys[at]} />)
 }
 
 export interface Stop {

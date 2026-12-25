@@ -452,11 +452,13 @@ owns = [
 published = [
   { part = "files", paths = ["crates/pinax-meetings/src/generated.rs", "crates/pinax-meetings/src/topics.rs",
                              "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs",
+                             "crates/pinax-meetings/src/kept.rs",
                              "crates/pinax-meetings/src/neutral.rs", "crates/pinax-meetings/src/sensitive.rs"] },
   { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
                               "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs",
                               "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/items.rs",
                               "crates/pinax-meetings/src/prepare.rs", "crates/pinax-meetings/src/perf.rs",
+                              "crates/pinax-meetings/src/kept.rs",
                               "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/successors.rs",
                               "crates/pinax-meetings/src/state.rs", "crates/pinax-meetings/src/cycles.rs"] },
 ]
@@ -485,6 +487,7 @@ owns = [
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
   "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it; and which pages of reviews and evidence are left out, on which pages, and the day such a page changed without them (D-054)",
+  "what a review's page, an evidence page and a person's performance show: the parts and their order, the groups of evidence, whose review it is, the time it covers, dates and counts, and which lines are told only when asked for (D-056)",
   "the lists of each kind of page, the side bar's tree and the work under a page: groups, order, dates and words (D-048, D-049, D-052)",
   "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
   "the day's page: its groups, lists and Coming up, their order, dates and words (D-051)",
@@ -496,7 +499,8 @@ published = [
   { part = "output", paths = ["crates/pinax-views/src/review.rs", "crates/pinax-views/src/day_text.rs",
                              "crates/pinax-views/src/day_text/page.rs",
                              "crates/pinax-views/src/meet.rs", "crates/pinax-views/src/page.rs",
-                             "crates/pinax-views/src/page/talks.rs",
+                             "crates/pinax-views/src/page/talks.rs", "crates/pinax-views/src/page/reviews.rs",
+                             "crates/pinax-views/src/work/reviews.rs",
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
                              "crates/pinax-views/src/words.rs", "crates/pinax-views/src/change.rs"] },
@@ -542,7 +546,8 @@ published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates
                                                     "crates/pinax-web/src/marks.rs", "crates/pinax-web/src/changes.rs",
                                                     "crates/pinax-web/src/session.rs", "crates/pinax-web/src/sheet.rs",
                                                     "crates/pinax-web/src/known.rs", "crates/pinax-web/src/talks.rs",
-                                                    "crates/pinax-web/src/change.rs"] }]
+                                                    "crates/pinax-web/src/change.rs",
+                                                    "crates/pinax-web/src/reviews.rs"] }]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
   { context = "links", surface = ["resolved"] },
@@ -572,6 +577,7 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/sheet.tsx", "web/src/screens/lead.tsx",
                                                     "web/src/screens/sections.tsx", "web/src/screens/known.tsx",
                                                     "web/src/screens/cut.tsx", "web/src/screens/talks.tsx",
+                                                    "web/src/screens/reviews.tsx",
                                                     "web/src/address.ts", "web/src/clock.ts",
                                                     "web/src/app.tsx", "web/src/screens/sessions.tsx",
                                                     "web/src/sessions.ts",

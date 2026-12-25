@@ -34,7 +34,7 @@
   padding-right: var(--base-size-16);
 }
 
-.Row:hover,
+.Row:has([href]):hover,
 .Row:has([aria-expanded='true']) {
   background: var(--bgColor-muted);
 }

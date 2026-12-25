@@ -1,0 +1,100 @@
+.Muted {
+  color: var(--fgColor-muted);
+}
+
+.Group + .Group,
+.Unread {
+  margin-top: var(--base-size-24);
+}
+
+.Head {
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-8);
+}
+
+.Name {
+  max-width: 80ch;
+  font-size: var(--text-body-size-medium);
+}
+
+.Rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.Row {
+  padding: var(--base-size-12) 0;
+}
+
+.Row + .Row {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--base-size-4) var(--base-size-16);
+}
+
+.Line > :last-child:not(:first-child) {
+  flex-shrink: 0;
+}
+
+.Told {
+  min-width: 0;
+  font: var(--text-body-shorthand-medium);
+}
+
+.Words {
+  max-width: 76ch;
+}
+
+.Dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--base-size-4) var(--base-size-16);
+  list-style: none;
+  margin: var(--base-size-8) 0 0;
+  padding: 0;
+}
+
+.Unread {
+  max-width: 76ch;
+  margin-bottom: 0;
+}
+
+.Others {
+  display: grid;
+  gap: var(--base-size-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.Facts {
+  display: grid;
+  gap: var(--base-size-16);
+  margin: 0;
+}
+
+.Value {
+  margin: var(--base-size-4) 0 0;
+  min-width: 0;
+}
+
+.Said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--base-size-8);
+}
+
+.Ask {
+  margin-top: var(--base-size-4);
+}
+
+.Ever {
+  margin: var(--base-size-8) 0 0;
+}

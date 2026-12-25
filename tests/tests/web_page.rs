@@ -2,7 +2,7 @@ use std::os::unix::fs::symlink;
 
 use pinax_spec::reading::{BAR, above, at, bar, headings, in_order, opened, under};
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, fm, meeting_with, task};
+use pinax_spec::{Client, Sandbox, fm, meeting_with, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -138,32 +138,23 @@ fn ac121a_a_page_s_body_is_rendered_at_its_store_path() {
 }
 
 #[test]
-fn ac121a_a_page_of_a_meeting_a_review_or_evidence_shows_its_kind_s_fields() {
+fn ac121a_a_page_of_a_meeting_shows_its_kind_s_fields() {
     let s = store();
     s.series("n-abc123", "Pat and me", &["pat-doe", "sam-roe"]);
     let meeting = s.meeting("n-abc123", "2026-12-01");
-    let about = |tag: &str, extra: &str| {
-        fm("Told of Pat", "resource", "active", &[tag], &format!("subject: \"[[pat-doe]]\"\n{extra}"))
-    };
-    s.write("resources/told.md", &about("evidence", ""));
-    s.write("resources/review.md", &about("perf-review", "due: 2026-12-20\n"));
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
-    for (path, status, own) in [
-        (&*meeting, "done", vec![["parent", "n-abc123"], ["tags", "event"]]),
-        ("resources/told.md", "active", vec![["started", "2026-12-01"], ["subject", "pat-doe"], ["tags", "evidence"]]),
-        ("resources/review.md", "active", vec![["started", "2026-12-01"], ["due", "2026-12-20"], ["subject", "pat-doe"], ["tags", "perf-review"]]),
-    ] {
-        at(&mut client, &web, path, "owner");
-        let every = [
-            ["kind", "resource"],
-            ["status", status],
-            ["owner", "me"],
-            ["created", "2026-12-01"],
-            ["updated", "2026-12-01"],
-        ];
-        assert_eq!(fields(&mut client), json!([&every[..], &own].concat()), "{path}");
-    }
+    at(&mut client, &web, &meeting, "owner");
+    let every = [
+        ["kind", "resource"],
+        ["status", "done"],
+        ["owner", "me"],
+        ["created", "2026-12-01"],
+        ["updated", "2026-12-01"],
+        ["parent", "n-abc123"],
+        ["tags", "event"],
+    ];
+    assert_eq!(fields(&mut client), json!(every));
 }
 
 #[test]
@@ -274,12 +265,13 @@ fn ac121a_what_a_body_holds_is_shown_as_text_and_never_run() {
 }
 
 #[test]
-fn ac121b_beside_a_page_of_evidence_are_the_pages_that_link_to_it_those_above_it_and_its_log() {
+fn ac121b_beside_a_page_of_a_meeting_are_the_pages_that_link_to_it_those_above_it_and_its_log() {
     let s = store();
     let above = |parent| [("parent", parent)];
     s.write("areas/sea.md", &page("The sea", "area", "active", "2026-12-01", &[]));
     s.write("goals/sail.md", &page("Sail far", "goal", "active", "2026-12-01", &above("[[sea]]")));
-    let boat = fm("The boat", "resource", "active", &["evidence"], "parent: \"[[sail]]\"\n");
+    s.write("resources/walks.md", &series_page("Walks", &[], "parent: \"[[sail]]\"\n"));
+    let boat = fm("The boat", "resource", "active", &["event"], "parent: \"[[walks]]\"\n");
     s.write("resources/p.md", &(boat + "\nItself: [[p]]\n"));
     s.write(
         "projects/z.md",
@@ -317,7 +309,7 @@ fn ac121b_beside_a_page_of_evidence_are_the_pages_that_link_to_it_those_above_it
         ]
     );
 
-    assert_eq!(client.items(ABOVE), [["Sail far"], ["The sea"]]);
+    assert_eq!(client.items(ABOVE), [["Walks"], ["Sail far"], ["The sea"]]);
 
     let log = s.pinax(&["log", "--for", "p"]).ok().stdout;
     let unlinked = |line: &str| line.trim_start_matches("- ").replace("[[", "").replace("]]", "");
@@ -348,7 +340,7 @@ fn ac121c_a_sensitive_page_is_read_like_any_other_and_the_browser_keeps_its_neut
     let met = meeting_with("n-abc123", day, "planned", &[], &["Pat gets a raise"]);
     s.write(&format!("resources/n-abc123/{day}-n-abc123.md"), &met);
     let about = |title: &str, tag: &str| fm(title, "resource", "active", &[tag], "subject: \"[[pat-doe]]\"\n");
-    s.write("resources/n-abc124.md", &about("Review of Pat", "perf-review"));
+    s.write("resources/n-abc124.md", &about("Pat judged", "perf-review"));
     s.write("resources/n-abc125.md", &about("What Pat did", "evidence"));
     s.write("resources/kept.md", &about("More on Pat", "evidence"));
     let body = "\nTalk in [[n-abc123#Raise for Pat|the talks]], [[n-abc124]], [[n-abc125]] and [[kept]].\n";
@@ -369,7 +361,7 @@ fn ac121c_a_sensitive_page_is_read_like_any_other_and_the_browser_keeps_its_neut
     client.shows("Talk in");
     client.follow("the talks");
     client.shows("Every week");
-    for (link, title) in [("n-abc124", "Review of Pat"), ("n-abc125", "What Pat did"), ("kept", "More on Pat")] {
+    for (link, title) in [("n-abc124", "Review of pat-doe"), ("n-abc125", "What Pat did"), ("kept", "More on Pat")] {
         at(&mut client, &web, "projects/hr.md", "Talk in");
         client.follow(link);
         client.shows(title);

@@ -486,6 +486,25 @@ fn ac122d_a_pick_that_changes_out_of_view_moves_nothing_and_a_line_offers_to_sho
 }
 
 #[test]
+fn ac122d_the_lines_of_many_pages_cover_nothing_of_the_end_of_the_page() {
+    let s = store();
+    s.write(ROUTE, &route(&long().join("\n\n")));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web, ROUTE, "Paragraph 80 is here.");
+    for nth in 0..8 {
+        s.write(&format!("projects/other-{nth}.md"), &project(&format!("Other {nth}"), &[]));
+    }
+    client.shows("projects/other-7.md changed.");
+    client.eval("window.scrollTo(0, document.documentElement.scrollHeight)");
+    let is_clear = format!(
+        "(() => {{ const last = [...document.querySelectorAll('p')].find((at) => at.textContent === 'Paragraph 80 is here.')
+            const lines = [...document.querySelectorAll('button')].find((at) => at.textContent === {READ:?}).parentElement
+            return last.getBoundingClientRect().bottom <= lines.getBoundingClientRect().top }})()"
+    );
+    assert_eq!(client.eval(&is_clear), true, "the last paragraph is read above the lines");
+}
+
+#[test]
 fn ac122d_a_change_to_a_page_the_screen_does_not_show_is_a_line_that_opens_it() {
     let s = store();
     s.write("projects/o1.md", &project("Renew the lease", &[("due", "2026-12-05")]));

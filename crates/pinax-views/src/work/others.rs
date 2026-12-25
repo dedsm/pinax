@@ -8,10 +8,8 @@ use pinax_pages::page::Page;
 use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
 
-use super::{AtRight, ListName, ListRow, Node, PageKind, Presses, Work, placed, row, said_of};
+use super::{AtRight, Groups, ListName, ListRow, Node, PageKind, Presses, Work, placed, row, said_of};
 use crate::words::{capital, dated, days_to};
-
-type Groups = Vec<(&'static str, Vec<ListRow>)>;
 
 fn by_name(rows: &mut [ListRow]) {
     rows.sort_by_cached_key(|row| (row.title.to_lowercase(), row.path.clone()));
@@ -109,7 +107,7 @@ impl Work<'_> {
         });
         let coming = coming.iter().map(|(meeting, (path, series))| ListRow {
             title: title(path, series).to_owned(),
-            path: meeting.path.to_string(),
+            path: Some(meeting.path.to_string()),
             kind: PageKind::Meeting,
             blocked: None,
             line: Some(topics(meeting)),

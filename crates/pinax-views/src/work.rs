@@ -1,4 +1,5 @@
 pub(crate) mod others;
+pub(crate) mod reviews;
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -6,6 +7,7 @@ use std::collections::BTreeMap;
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::{ancestors, descendants};
+use pinax_meetings::cycles::Cycle;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::title;
 use pinax_meetings::state::{is_series, meeting_of};
@@ -23,6 +25,8 @@ use crate::words::{counted, dated, due};
 
 type Node = (RelPath, Page);
 
+type Groups = Vec<(&'static str, Vec<ListRow>)>;
+
 const NO_GOAL: &str = "none";
 
 /// A list of the side bar, by the word of its address.
@@ -35,6 +39,7 @@ pub enum ListName {
     Areas,
     People,
     Meetings,
+    Reviews,
     Other,
 }
 
@@ -58,7 +63,7 @@ impl ListName {
             | PageKind::Event
             | PageKind::Map
             | PageKind::Page => Some(ListName::Other),
-            PageKind::Review => None,
+            PageKind::Review => Some(ListName::Reviews),
         }
     }
 
@@ -69,6 +74,7 @@ impl ListName {
             ListName::Areas => "Areas",
             ListName::People => "People",
             ListName::Meetings => "Meetings",
+            ListName::Reviews => "Reviews",
             ListName::Other => "Other pages",
         }
     }
@@ -185,11 +191,12 @@ pub struct SideWords {
     pub work: Vec<Branch>,
 }
 
-/// A row of a list: what is said under its title, and at its right. `change` is what its menu changes.
+/// A row of a list: what is said under its title, and at its right. One with no page opens nothing. `change` is what its
+/// menu changes.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct ListRow {
     pub title: String,
-    pub path: String,
+    pub path: Option<String>,
     pub kind: PageKind,
     pub blocked: Option<String>,
     pub line: Option<String>,
@@ -321,11 +328,18 @@ fn is_counted(list: ListName, node: &Node, index: &RefIndex<'_>) -> bool {
     !is_finished(&node.1)
         && ListName::of(node, index) == Some(list)
         && (list != ListName::Meetings || meeting_of(node, index).is_some())
+        && (list != ListName::Reviews || reviews::is_open(node))
 }
 
-pub fn side(nodes: &[(RelPath, Page)], today: Date, id: &dyn Fn(&RelPath) -> String) -> SideWords {
+pub fn side(
+    nodes: &[(RelPath, Page)],
+    cycles: &[Cycle<'_>],
+    today: Date,
+    id: &dyn Fn(&RelPath) -> String,
+) -> SideWords {
     let index = RefIndex::of(nodes);
-    let count = |list| Some(nodes.iter().filter(|node| is_counted(list, node, &index)).count());
+    let missing = |list| cycles.iter().filter(|cycle| list == ListName::Reviews && cycle.missing).count();
+    let count = |list| Some(nodes.iter().filter(|node| is_counted(list, node, &index)).count() + missing(list));
     let counts = ListName::VARIANTS.iter().map(|&list| (list, count(list))).collect();
     SideWords { work: Tree { nodes, today }.branches(id), ..SideWords::unread(counts) }
 }
@@ -354,13 +368,14 @@ impl<'a> Work<'a> {
         found
     }
 
-    pub fn list(&self, list: ListName) -> ListWords {
+    pub fn list(&self, list: ListName, cycles: &[Cycle<'_>]) -> ListWords {
         let groups = match list {
             ListName::Goals => self.goals(),
             ListName::Projects => self.projects(),
             ListName::Areas => self.areas(),
             ListName::People => self.people(),
             ListName::Meetings => self.meetings(),
+            ListName::Reviews => self.reviews(cycles),
             ListName::Other => self.other(),
         };
         ListWords {
@@ -499,7 +514,8 @@ impl<'a> Work<'a> {
 }
 
 fn row(path: &RelPath, placed: &Placed, kind: PageKind, line: Option<String>, at: Option<AtRight>) -> ListRow {
-    ListRow { title: placed.title.clone(), path: path.to_string(), kind, blocked: None, line, at, change: None }
+    let path = Some(path.to_string());
+    ListRow { title: placed.title.clone(), path, kind, blocked: None, line, at, change: None }
 }
 
 fn finished_on(page: &Page) -> Option<Date> {
@@ -676,8 +692,8 @@ mod tests {
         let line = |rows: &[ListRow]| rows[0].line.clone();
         let goal = work_of.under(&RelPath::new("goals/g.md").expect("a path")).expect("work");
         assert_eq!((goal.rows.len(), line(&goal.rows)), (1, None), "a review is not named above a page");
-        assert_eq!(line(&work_of.list(ListName::Projects).groups[0].rows), None);
-        let titles = |rows: &[ListRow]| rows.iter().map(|row| row.path.clone()).collect::<Vec<_>>();
+        assert_eq!(line(&work_of.list(ListName::Projects, &[]).groups[0].rows), None);
+        let titles = |rows: &[ListRow]| rows.iter().filter_map(|row| row.path.clone()).collect::<Vec<_>>();
         let goal = under("goals/g.md").expect("work");
         assert_eq!(
             (titles(&goal.rows), titles(&goal.finished)),

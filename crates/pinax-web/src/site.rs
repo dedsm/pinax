@@ -13,6 +13,7 @@ use crate::door::Door;
 use crate::ports::Secrets;
 use crate::screen::{Followed, Screen, Since, Sought, Token};
 use crate::session::{Agent, Size, StoreSessions};
+use crate::sheet::Lines;
 
 const APP: &str = "index.html";
 
@@ -34,6 +35,7 @@ pub struct Site<'a> {
     pub side: &'a dyn Fn() -> SideWords,
     pub list: &'a dyn Fn(ListName) -> Screen,
     pub find: &'a dyn Fn(&str) -> FoundWords,
+    pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: News,
     pub change: &'a dyn Fn(&str, Chosen) -> Option<Outcome<'a>>,
@@ -53,6 +55,7 @@ enum Asked<'r> {
     Found,
     Change,
     Undo,
+    Evidence(Option<String>),
     Changes(Option<u64>),
     Unlocked,
     File(&'r str),
@@ -69,6 +72,7 @@ impl Asked<'_> {
             "/api/find" => Asked::Found,
             "/api/change" => Asked::Change,
             "/api/undo" => Asked::Undo,
+            "/api/evidence" => Asked::Evidence(given(request, "of")),
             "/api/changes" => Asked::Changes(request.query.as_deref().and_then(heard)),
             "/api/unlocked" => Asked::Unlocked,
             "/" => Asked::File(APP),
@@ -82,7 +86,12 @@ impl Asked<'_> {
         match self {
             Asked::Token | Asked::Found | Asked::Change | Asked::Undo => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
-            Asked::Side | Asked::List(_) | Asked::Changes(_) | Asked::Unlocked | Asked::File(_) => method == "GET",
+            Asked::Side
+            | Asked::List(_)
+            | Asked::Evidence(_)
+            | Asked::Changes(_)
+            | Asked::Unlocked
+            | Asked::File(_) => method == "GET",
         }
     }
 }
@@ -205,6 +214,7 @@ impl Site<'_> {
                 Ok(UndoAsked { undo }) => Answer::json(&self.writes(|site| Some(site.undos.undone(&undo)))),
                 Err(_) => Answer::no(Status::Unreadable),
             },
+            Asked::Evidence(of) => Answer::json(&of.and_then(|of| (self.evidence)(&of)).ok_or(Status::NotFound)?),
             Asked::Changes(heard) => match self.news.since(heard) {
                 Some(changes) => Answer::json(&changes),
                 None => return Ok(Reply::Held),
@@ -367,6 +377,7 @@ mod tests {
                 page,
                 side: &side,
                 list: &list,
+                evidence: &|_| None,
                 find: &|words| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
                 read: &store,
                 news,
@@ -492,6 +503,7 @@ mod tests {
             side: &SideWords::shut,
             list: &|_| Screen::absent("", "make", "bring"),
             find: &|_| FoundWords::shut(),
+            evidence: &|_| None,
             read: &Reading::default,
             news: News::of_none_followed(),
             change: &change,
