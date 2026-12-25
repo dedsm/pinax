@@ -67,6 +67,7 @@ What a browser's CPU is measured by: Chromium's zygote starts the processes that
 `tests/driver/browser.json` says once for them all, so it waits for each of its processes itself and all are counted, for about 0.03 CPU s more a window. With one browser for the run, the same check spent 2,601 by the
 kernel's count. The browser waits for a
 page's process when its window closes, but not always when it is itself closed with the window open, so a test closes its window as it ends and only a killed one's last page may go uncounted. Neither figure holds the loop's own tests, which the check runs only on a change to the loop, about 1,000 to 1,200 CPU s more, and which use no browser.
+The same file turns Chromium's smooth scrolling off: a key pressed on a machine busy past its cores began a scroll whose animation was lost, about once in a few hundred, and the page stood still. Without it a key scrolls at once.
 
 The shared browser is started and held by the tooling context (`scripts/run-browser.mjs`), not by the tests' part, so the declaration names node, headless Chromium and the loopback socket for it too.
 Its server is Playwright's driver as well, and runs on the same `node` of `tests/driver`, with the same few variables and no home.
@@ -87,6 +88,33 @@ Its server is Playwright's driver as well, and runs on the same `node` of `tests
 
 The driver of each test in a shared browser goes: it is started and never used, since the library joins the browser by a connection of its own. That takes a part the library does not publish, which point 1 refused, since any release may break it. The version is pinned, so a break
 comes only with a change of it, and shows in the tests of the harness.
+So a test in a shared browser starts no program to reach it (`tests/src/browser.rs`, `reached`): it opens the connection the library's own `connect` does, over
+the parts it marks as hidden, and asks it for the browser that Playwright's server launched.
+
+**A run shares several browsers.** All of a run's tests shared one, whose main process fills one core while others are idle. A run has one for every `cores` cores
+of the machine, and at least one (`tests/driver/browser.json`, the one place that says it). Each test is given the one with the fewest tests in it. The number comes from the web tests' own time, the
+fewest browsers within 5% of the fastest at a desk of 24 cores, provided CI's machine of 4 gets no number slower for it by more than 5%, each number in turns with the others:
+
+| | One | Two | Three |
+|---|---|---|---|
+| Desk, 24 cores, 357 tests, six or seven runs each: wall s, CPU s | 109.2, 1,767 | 107.4, 2,020 | 114.7, 2,083 |
+| CI, 4 cores, 379 tests, eight runs each: wall s, CPU s | 479, 1,763 | 490, 1,813 | |
+
+So one browser is for 24 cores, and a machine of 48 has two. That is not what the trial before had shown (91 s with two where one took 145), when each test still started a driver. The desk was never quiet: other builds
+ran beside every run, so the numbers were taken in turns, and set against each other where the others had used as much. Each browser's server has a thread of its own: with one thread for them all
+that thread was the limit, whatever the number of browsers.
+
+**They draw with the fonts the flake pins**, and no others: Noto Sans for text and Liberation Mono for code, the first a Linux machine can have of the list the web app's design system names, through a
+fontconfig file that names their folder alone. Two builds had failed in CI for the width of a line. macOS's Chromium reads no such file and draws with the machine's.
+
+**Late answers are a proxy of our own** (`tests/src/late.rs`): a run may have each answer the app gives a browser come later (`scripts/dev test --late`), to show the test that hangs on how fast the
+app answers. Each window goes to the app through a SOCKS proxy in the test's own process, which hands on what the app sent each time it is due, so an answer that goes on and a socket's messages come late as well,
+in their order. Nothing in use does that. Playwright's routes hold a whole answer, read its end before giving any of it, and reach no message a socket's server sends without taking the socket's place. Chromium's own emulated latency holds back the head of an answer and
+neither what follows it nor a socket. toxiproxy, the usual tool, delays bytes as we need, but by standing at another address, and the app refuses a request whose `Host` and `Origin` are not its own.
+What the browser asks of a SOCKS proxy is read and answered by a maintained library, `fast-socks5`: the delay alone is ours. An answer is late by the real clock. The generated bans keep every test from reading it and from sleeping by it, by the
+asynchronous runtime's names for both as well, and excuse that one function by name (`comes_late`): it sleeps in the proxy, in no test, and no assertion reads its clock. They leave the runtime's
+`timeout` and `interval`, which take the same clock: the harness waits with them, the one as a wait's limit and the other between two looks at the page. Of the product's crates the web server adapter alone may run them.
+
 
 ## Costs
 

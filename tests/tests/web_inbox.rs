@@ -504,7 +504,7 @@ fn ac147c_a_note_goes_to_no_review_or_evidence_and_not_when_it_or_the_log_is_not
     s.write(&note, &text.replace("rope", "chain"));
     let before = state(&s);
     client.let_answers_come();
-    stopped(&mut client, &["changed"]);
+    stopped(&mut client, &["was changed since it was shown"]);
     assert_eq!(state(&s), before, "a note is filed as it was shown, or not at all");
     client.shows("Buy the chain");
     press_on(&mut client, "chain", ADD);

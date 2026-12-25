@@ -63,6 +63,14 @@ test("AC150o: the tally gives what each reviewer's first read and its later ones
   assert.deepEqual(out.reads.not_measured, ['ST12'], 'a report from before says none')
   // 30 minutes of full checks in 150.
   assert.deepEqual(out.reads.full_checks, { builds: 3, minutes: 30, of: 150, share: 0.2 })
+  // What a check's run with late answers took is told apart from them.
+  const file = path.join(w.work, 'tmp/loop/ST10/report.json')
+  const r = JSON.parse(fs.readFileSync(file, 'utf8'))
+  r.suite[0] = { ...r.suite[0], wall_seconds: 420, late: { seconds: 120, cpu: 170 } }
+  w.report('ST10', r)
+  const again = tallied(w)
+  assert.deepEqual(again.out.reads.full_checks, { builds: 3, minutes: 30, of: 150, share: 0.2, late: 2 })
+  lineOf(again.text, 'full checks', '30 of 150 build min', 'late answers', '2 min')
   lineOf(text, 'closing', 'first', '$1.20', '1 medium', 'later', '$1.00', '1 high')
   lineOf(text, 'full checks', '20%')
 })

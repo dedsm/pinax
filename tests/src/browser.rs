@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 use std::future::pending;
-use std::io::{BufRead as _, BufReader, ErrorKind};
+use std::io::{BufRead as _, BufReader, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use playwright_rs::protocol::{
     Animations, AriaRole, BrowserContext, BrowserContextOptions, Caret, ClockInstallOptions, ColorScheme,
-    EmulateMediaOptions, FilterOptions, GetByRoleOptions, Locator, Page, Playwright, ReducedMotion, Route,
-    ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
+    EmulateMediaOptions, FilterOptions, GetByRoleOptions, Locator, Page, Playwright, ProxySettings, ReducedMotion,
+    Route, ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
 };
+use playwright_rs::server::connection::{Connection, ConnectionExt as _};
+use playwright_rs::server::transport::WebSocketTransport;
 use playwright_rs::{Error, LaunchOptions, Result};
 use serde_json::{Value, json};
 use tokio::net::UnixStream;
@@ -28,6 +30,8 @@ const TURN: Duration = Duration::from_millis(50);
 
 // D-058
 const OF_EACH_BROWSER: &str = include_str!("../driver/browser.json");
+
+const FONTS: &str = "PINAX_FONTS";
 
 const ITS_SERVER: &str = "its server ended";
 
@@ -88,7 +92,7 @@ const AUDIT: &str = "async ([tags, exclude]) => {
 }";
 
 pub(crate) struct Browser {
-    playwright: Playwright,
+    driver: Option<Playwright>,
     browser: playwright_rs::Browser,
     of_the_run: Option<UnixStream>,
 }
@@ -101,13 +105,13 @@ pub(crate) struct Window {
 }
 
 impl Browser {
-    pub(crate) async fn launch(env: HashMap<String, String>) -> Result<Browser> {
-        runs_what_is_pinned();
+    pub(crate) async fn launch(mut env: HashMap<String, String>) -> Result<Browser> {
+        env.extend(runs_what_is_pinned());
         let playwright = Playwright::launch().await?;
         let of_each: Value = serde_json::from_str(OF_EACH_BROWSER)?;
         let options = LaunchOptions::new().env(env).args(serde_json::from_value(of_each["args"].clone())?);
         let browser = playwright.chromium().launch_with_options(options).await?;
-        Ok(Browser { playwright, browser, of_the_run: None })
+        Ok(Browser { driver: Some(playwright), browser, of_the_run: None })
     }
 
     pub(crate) async fn join(asked_on: &Path) -> std::result::Result<Browser, String> {
@@ -115,19 +119,14 @@ impl Browser {
         let (at, server) =
             its_address(asked_on).map_err(|why| format!("nothing answers at {}: {why}", asked_on.display()))?;
         let at = at?;
-        let joined = async {
-            let playwright = Playwright::launch().await?;
-            let browser = playwright.chromium().connect(&at, None).await?;
-            Ok(Browser { playwright, browser, of_the_run: Some(server) })
-        };
-        joined.await.map_err(|why: Error| why.to_string())
+        let browser = reached(&at).await.map_err(|why| why.to_string())?;
+        Ok(Browser { driver: None, browser, of_the_run: Some(server) })
     }
 
     pub(crate) async fn end(self) -> Result<()> {
-        if self.of_the_run.is_none() {
-            self.browser.close().await?;
-        }
-        self.playwright.shutdown().await
+        let Some(driver) = self.driver else { return Ok(()) };
+        self.browser.close().await?;
+        driver.shutdown().await
     }
 
     // D-058
@@ -163,10 +162,17 @@ impl Browser {
         Err(if self.of_the_run.is_some() { is_told_why.await.unwrap_or(why.to_string()) } else { why.to_string() })
     }
 
-    pub(crate) async fn window(&self, scheme: &str, viewport: Viewport, zone: &str) -> Result<Window> {
+    pub(crate) async fn window(
+        &self,
+        scheme: &str,
+        viewport: Viewport,
+        zone: &str,
+        way: Option<ProxySettings>,
+    ) -> Result<Window> {
         let options = BrowserContextOptions::builder().color_scheme(scheme.to_owned()).viewport(viewport);
-        let options = options.timezone_id(zone.to_owned()).build();
-        let context = self.browser.new_context_with_options(options).await?;
+        let options = options.timezone_id(zone.to_owned());
+        let options = if let Some(way) = way { options.proxy(way) } else { options };
+        let context = self.browser.new_context_with_options(options.build()).await?;
         let wait = WAIT.as_secs_f64() * 1000.0;
         context.set_default_timeout(wait).await;
         context.set_default_navigation_timeout(wait).await;
@@ -401,11 +407,24 @@ impl Window {
     }
 }
 
+// D-058
+async fn reached(at: &str) -> Result<playwright_rs::Browser> {
+    let (transport, heard) = WebSocketTransport::connect(at, None).await?;
+    let (sender, receiver) = transport.into_parts();
+    let connection = Arc::new(Connection::new(sender, receiver, heard));
+    let listens = connection.clone();
+    tokio::spawn(async move { listens.run().await });
+    let root = connection.initialize_playwright().await?;
+    let browser = root.initializer()["preLaunchedBrowser"]["guid"].as_str();
+    connection.get_typed(browser.ok_or_else(|| Error::ProtocolError("its server lets into no browser".into()))?).await
+}
+
 type Address = std::result::Result<String, String>;
 
 fn its_address(asked_on: &Path) -> std::io::Result<(Address, UnixStream)> {
     let server = std::os::unix::net::UnixStream::connect(asked_on)?;
     server.set_read_timeout(Some(LINE_WAIT))?;
+    writeln!(&server, "{}", std::process::id())?;
     let mut line = String::new();
     BufReader::new(&server).read_line(&mut line)?;
     let said: Value = serde_json::from_str(&line)?;
@@ -418,7 +437,7 @@ fn why_it_is_gone(said: &Value) -> Option<String> {
     said["gone"].as_str().map(str::to_owned)
 }
 
-fn runs_what_is_pinned() {
+fn runs_what_is_pinned() -> Option<(String, String)> {
     let set =
         |name: &str| std::env::var_os(name).map(PathBuf::from).set_up(&format!("{name} (run through scripts/dev)"));
     let pinned = [
@@ -432,6 +451,11 @@ fn runs_what_is_pinned() {
     for name in ["PLAYWRIGHT_NODE_EXE", "PLAYWRIGHT_CLI_JS"] {
         assert_eq!(std::env::var_os(name), None, "{SETUP}{name} names another driver (run through scripts/dev)");
     }
+    cfg!(target_os = "linux").then(|| {
+        let fonts = set(FONTS);
+        assert!(fonts.is_file(), "{SETUP}{FONTS} names the pinned fonts, not {fonts:?} (run through scripts/dev)");
+        ("FONTCONFIG_FILE".to_owned(), fonts.display().to_string())
+    })
 }
 
 pub(crate) fn hidden() -> WaitForOptions {

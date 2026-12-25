@@ -225,7 +225,7 @@ test("ac116b: a published record left for a person is not replaced by this clone
 
 test('ac116b: a published record another machine changes while the command runs is not said to be replaced, and the command exits 1', () => {
   const w = world('carry-raced')
-  const git = w.sh(['which', 'git'])
+  const git = w.sh(['bash', '-c', 'command -v git'])
   const [r, other, third] = [theirs('ST01', '10'), theirs('ST02', '11'), theirs('ST03', '12')]
   const tip = publish(w, { [at(r)]: publishedOf(r), [at(other)]: publishedOf(other), [at(third)]: publishedOf(third) })
   // One they left with hardware still, and one they cleaned themselves.

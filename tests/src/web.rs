@@ -14,8 +14,9 @@ use tokio::time::error::Elapsed;
 use tokio::time::timeout;
 
 use crate::browser::{Browser, Window, hidden};
+use crate::late::LATE;
 use crate::request::request;
-use crate::{LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin};
+use crate::{LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin, late};
 
 pub struct Serving<'s> {
     sandbox: &'s Sandbox,
@@ -238,13 +239,16 @@ impl Client {
         self.window.as_ref().set_up("a page the test opened")
     }
 
+    fn set_for_the_run(&self, name: &str) -> Option<String> {
+        self.env.get(name).cloned().or_else(|| std::env::var(name).ok())
+    }
+
     #[track_caller]
     fn its_browser(&self) -> Browser {
         if self.whose == Whose::ItsOwn {
             return self.ask("launch", Browser::launch(self.env.clone()));
         }
-        let asked_on = self.env.get(RUN_BROWSER).cloned().or_else(|| std::env::var(RUN_BROWSER).ok());
-        let asked_on = asked_on.set_up(&format!("{RUN_BROWSER} (run through scripts/dev)"));
+        let asked_on = self.set_for_the_run(RUN_BROWSER).set_up(&format!("{RUN_BROWSER} (run through scripts/dev)"));
         let joined = self
             .answered(Browser::join(Path::new(&asked_on)))
             .and_then(|joined| joined.map_err(|_| "it does not answer")?);
@@ -272,7 +276,9 @@ impl Client {
             self.browser = Some(self.its_browser());
         }
         let browser = self.browser.as_ref().set_up("a browser");
-        let window = self.ask("window", browser.window(scheme, Viewport { width, height }, &self.env["TZ"]));
+        let late = self.set_for_the_run(LATE).map(|said| late::a_way_that_brings_answers_late(late::by(&said)));
+        let way = late.transpose().set_up("a way that brings answers late");
+        let window = self.ask("window", browser.window(scheme, Viewport { width, height }, &self.env["TZ"], way));
         self.ask("open", window.goto(url));
         self.window = Some(window);
     }

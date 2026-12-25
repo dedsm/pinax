@@ -2880,7 +2880,7 @@ Expectations: no run in CI red for a font, a setting of the machine or, in a tes
 
 - **Size**: M: two outcomes in the same scripts and harness, a check here that CI agrees with and browser tests that wait less; the second is a few dozen lines, and alone would pay a whole build and be tested by the same files. How many of the 357 browser tests fail when late is not known, and only a test's own wait is mended. The fonts and the sandbox could go first, and wait for ST153 because both parts change the same scripts and tests as it does.
 - **Risk**: high: it changes the sandbox every check runs in and what CI proves before a merge, grants one program what CI's machines forbid, adds a phase to the check, changes tests already on `main`, spreads every browser test over several browsers, and reaches a part of a library that its releases may break (D-058).
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST153
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs .claude/skills/pinax/test && scripts/dev test --late 1500 tests && scripts/dev check --nix`

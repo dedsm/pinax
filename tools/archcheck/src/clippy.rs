@@ -272,6 +272,13 @@ const THIRD_PARTY: &[ThirdParty] = &[
         types: &[],
     },
     ThirdParty {
+        reach: Reach::Clock,
+        krate: "tokio",
+        reason: CLOCK_REASON,
+        methods: &["tokio::time::Instant::now", "tokio::time::sleep", "tokio::time::sleep_until"],
+        types: &[],
+    },
+    ThirdParty {
         reach: Reach::Network,
         krate: "tokio",
         reason: NETWORK_REASON,
@@ -505,6 +512,19 @@ mod tests {
             let text = bans(uses);
             assert_eq!(text.contains(&socket), is_socket_banned, "{uses:?}: the socket:\n{text}");
             assert_eq!(text.contains(&runtime), is_runtime_banned, "{uses:?}: the runtime:\n{text}");
+        }
+    }
+
+    #[test]
+    fn the_runtime_s_own_clock_is_the_real_one_and_the_runtime_s_grant_does_not_give_it() {
+        let declared = "id = 'probe'\nname = 'Probe'\nkind = 'core'\npattern = 'p'\npaths = []\nreads = []\n";
+        let third_party: Vec<&ThirdParty> = THIRD_PARTY.iter().filter(|t| t.krate == "tokio").collect();
+        for (uses, is_banned) in [("asynchronous runtime", true), ("system clock", false)] {
+            let context = toml::from_str(&format!("{declared}uses = ['{uses}']")).expect("a context");
+            let text = render("probe", &context, &third_party);
+            for name in ["Instant::now", "sleep", "sleep_until"] {
+                assert_eq!(text.contains(&format!("\"tokio::time::{name}\"")), is_banned, "{uses}: {name}:\n{text}");
+            }
         }
     }
 
