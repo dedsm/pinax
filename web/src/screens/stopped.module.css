@@ -1,0 +1,24 @@
+.Over {
+  position: sticky;
+  top: var(--base-size-48);
+  z-index: 2;
+}
+
+.Over ~ * {
+  --sections-position: static;
+  --jump-room: calc(var(--base-size-128) + var(--base-size-64));
+}
+
+.Over > .Room {
+  padding-top: var(--base-size-16);
+  padding-bottom: 0;
+}
+
+.Over > .Inset {
+  padding-inline: var(--base-size-24);
+}
+
+.Line {
+  background: var(--bgColor-default);
+  border-radius: var(--borderRadius-medium);
+}

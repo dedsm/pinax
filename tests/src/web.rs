@@ -274,6 +274,31 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn clock_says(&mut self, at: &str) {
+        self.ask("clock", json!({"at": at}));
+    }
+
+    #[track_caller]
+    pub fn time_stands_still(&mut self, at: &str) {
+        self.ask("stand", json!({"at": at}));
+    }
+
+    #[track_caller]
+    pub fn time_passes(&mut self, ms: u32) {
+        self.ask("pass", json!({"ms": ms}));
+    }
+
+    #[track_caller]
+    pub fn hold_answers(&mut self, path: &str) {
+        self.ask("hold", json!({"path": path}));
+    }
+
+    #[track_caller]
+    pub fn let_answers_come(&mut self) {
+        self.ask("letCome", json!({}));
+    }
+
+    #[track_caller]
     pub fn resize(&mut self, width: u32, height: u32) {
         self.ask("resize", json!({"width": width, "height": height}));
     }
@@ -324,6 +349,21 @@ impl Client {
     #[track_caller]
     pub fn audit(&mut self) -> Value {
         self.ask("audit", json!({}))
+    }
+
+    #[track_caller]
+    pub fn undecided(&mut self) -> Value {
+        let is_of_one_character = |at: &Value| {
+            let html = at.as_str().unwrap_or_default();
+            let held = html.split_once('>').and_then(|(_, rest)| rest.split_once("</span>"));
+            html.contains("ActionList.TrailingVisual") && held.is_some_and(|(text, _)| text.trim().chars().count() == 1)
+        };
+        let is_too_short_to_judge = |rule: &Value| {
+            rule["id"] == "color-contrast" && rule["at"].as_array().expect("its places").iter().all(is_of_one_character)
+        };
+        let audit = self.audit();
+        let held = audit["incomplete"].as_array().expect("a list").iter();
+        held.filter(|rule| !is_too_short_to_judge(rule)).cloned().collect()
     }
 
     #[track_caller]

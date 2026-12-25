@@ -14,6 +14,7 @@ let traffic = []
 let complaints = []
 let shown
 let coming
+let release
 
 const LEAVES = (nodes) =>
   nodes.map((node) => {
@@ -178,6 +179,30 @@ const ops = {
       opens.click()
       return there
     }, text),
+  // What the page's own clock says, its timers running on.
+  clock: ({ at }) => page.clock.setFixedTime(at).then(() => null),
+  // The page's clock and its timers stand still, from its next load on, until time is let pass.
+  async stand({ at }) {
+    await page.clock.install({ time: at })
+    await page.clock.pauseAt(at)
+    return null
+  },
+  pass: ({ ms }) => page.clock.runFor(ms).then(() => null),
+  // Every answer to a path waits, over a load of the page too, until it is let come.
+  async hold({ path }) {
+    const { promise: held, resolve } = Promise.withResolvers()
+    release = resolve
+    await page.route(`**${path}`, async (route) => {
+      await held
+      await route.continue()
+    })
+    return null
+  },
+  async letCome() {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+    return null
+  },
   resize: ({ width, height }) => page.setViewportSize({ width, height }).then(() => null),
   // The whole page, as a person comes to it: from its top, nothing under the pointer, nothing blinking. The window is made
   // as tall as the page, so what is fixed to its foot is drawn at the foot, never across the middle; a page that grows

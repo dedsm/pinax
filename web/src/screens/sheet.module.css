@@ -61,7 +61,7 @@
 }
 
 .Bar {
-  position: sticky;
+  position: var(--sections-position, sticky);
   top: var(--base-size-48);
   z-index: 1;
   margin-top: var(--base-size-8);
@@ -112,7 +112,7 @@
 
 .Jump {
   max-width: 80ch;
-  scroll-margin-top: calc(var(--base-size-112) + var(--base-size-8));
+  scroll-margin-top: var(--jump-room, calc(var(--base-size-112) + var(--base-size-8)));
 }
 
 .Counted {

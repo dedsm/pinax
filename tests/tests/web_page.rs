@@ -499,7 +499,7 @@ fn ac121d_a_path_that_names_no_markdown_file_answers_404_and_nothing_tells_witho
     };
     let told = without_token("projects/open.md", HELD);
     assert!(told.iter().any(|(status, _)| *status == 403), "{told:?}");
-    assert!(told == without_token("projects/none.md", "othing here"), "a page that is not there is told apart");
+    assert!(told == without_token("projects/none.md", "here is no page here"), "a page that is not there is told apart");
     let absolute = s.real().join("outside.md").to_str().expect("UTF-8").replace('/', "%2F");
     for path in [
         absolute.as_str(),
@@ -515,7 +515,7 @@ fn ac121d_a_path_that_names_no_markdown_file_answers_404_and_nothing_tells_witho
         ".git/config",
     ] {
         client.goto(&format!("{}/{path}", web.origin()));
-        client.shows("othing here");
+        client.shows(if path.ends_with(".md") { "There is no page here" } else { "nothing here" });
         let heard = client.traffic();
         assert!(heard.iter().any(|answer| answer.status == 404), "{path}: {heard:?}");
         assert!(!heard.iter().any(|answer| answer.body.contains(SECRET)), "{path}: {heard:?}");
@@ -614,8 +614,8 @@ fn ac121d_a_page_of_a_locked_store_is_the_locked_page_and_the_unlock_shows_it() 
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open(web.address());
-    client.shows("Locked store");
-    at(&mut client, &web, "projects/open.md", "Locked store");
+    client.shows("Your store is locked");
+    at(&mut client, &web, "projects/open.md", "Your store is locked");
     assert!(client.text().contains("pinax encrypt --unlock"), "{}", client.text());
     assert!(!client.traffic().iter().any(|heard| heard.body.contains(SECRET) || heard.body.contains("GITCRYPT")));
     let key = s.origin_key();

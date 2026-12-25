@@ -9,7 +9,7 @@ import { KindIcon } from './side'
 
 const rowsOf = (found: Found | null) => (found && 'rows' in found ? found.rows : [])
 
-const noteOf = (found: Found) => ('shut' in found ? WHY[found.shut] : found.note)
+const noteOf = (found: Found) => ('shut' in found ? `${WHY[found.shut].title}.` : found.note)
 
 export function FindScreen({ store, close }: { store: SideWords; close: () => void }) {
   const [words, setWords] = useState('')

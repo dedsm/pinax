@@ -24,10 +24,12 @@ impl Reading {
 }
 
 /// What changed in the store since the browser last heard, by name alone: every page that did, `at` the time to ask
-/// from next.
+/// from next, and whether the store is followed: when it is not, nothing is ever told, and an answer says only that the
+/// run goes on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Changes {
     pub at: u64,
+    pub followed: bool,
     pub pages: Vec<PageChanged>,
 }
 
@@ -40,13 +42,22 @@ pub struct PageChanged {
 
 pub struct News {
     at: u64,
+    followed: bool,
     read: Reading,
     last: BTreeMap<RelPath, u64>,
 }
 
 impl News {
     pub fn from(read: Reading) -> News {
-        News { at: 0, read, last: BTreeMap::new() }
+        News { at: 0, followed: true, read, last: BTreeMap::new() }
+    }
+
+    pub fn of_none_followed() -> News {
+        News { followed: false, ..News::from(Reading::default()) }
+    }
+
+    pub(crate) fn is_followed(&self) -> bool {
+        self.followed
     }
 
     pub(crate) fn hears(&mut self, read: Reading) {
@@ -71,7 +82,7 @@ impl News {
             .iter()
             .filter(|(_, at)| **at > from)
             .map(|(path, _)| PageChanged { path: path.to_string(), gone: !self.read.pages.contains_key(path) });
-        Some(Changes { at: self.at, pages: pages.collect() })
+        Some(Changes { at: self.at, followed: self.followed, pages: pages.collect() })
     }
 }
 

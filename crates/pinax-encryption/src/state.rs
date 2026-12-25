@@ -204,6 +204,12 @@ impl Remedy {
         Some(format!("{first}`{command}`{note}"))
     }
 
+    pub fn typed(&self) -> Vec<&'static str> {
+        let command = self.command();
+        let hooks = command.filter(|(_, _, hooks_first)| *hooks_first).map(|_| HOOKS_INSTALL);
+        hooks.into_iter().chain(command.map(|(command, ..)| command)).collect()
+    }
+
     pub(crate) fn command(&self) -> Option<(&'static str, &'static str, bool)> {
         match self {
             Remedy::Unlock { hooks_first } => Some((UNLOCK_COMMAND, " (needs your GPG key)", *hooks_first)),

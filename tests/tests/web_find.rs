@@ -110,6 +110,8 @@ fn ac135e_a_button_and_either_key_open_the_box_over_the_screen_and_escape_gives_
             client.until("document.activeElement === document.querySelector('nav[aria-label=\"Home\"] a')");
         }
     }
+    client.goto(web.origin());
+    client.shows("Your work");
     client.click("Find a page");
     is_open(&mut client);
     client.press("Escape");
@@ -528,6 +530,20 @@ fn ac135i_what_is_typed_goes_in_the_body_with_the_token_and_is_kept_by_neither_s
 }
 
 #[test]
+fn ac142b_once_the_run_ended_the_box_says_so() {
+    let s = clean_store(NOW);
+    s.write("projects/route.md", &project("Route planner", &[]));
+    let web = s.serve(&[]);
+    let mut client = let_in(&s, &web, "light");
+    web.interrupt().ok();
+    client.shows("This is the page as it was at");
+    open(&mut client);
+    client.keys("route");
+    client.until("document.querySelector('[role=\"dialog\"]').innerText.includes('Pinax has stopped.')");
+    assert_eq!(client.eval(ROWS), json!([]));
+}
+
+#[test]
 fn ac135i_of_a_locked_store_nothing_is_found() {
     let s = clean_store(NOW);
     s.write("projects/secret.md", &project("Secret project", &[]));
@@ -539,9 +555,9 @@ fn ac135i_of_a_locked_store_nothing_is_found() {
     client.press("Escape");
     is_shut(&mut client);
     s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     client.reload();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     note_answers(&mut client);
     open(&mut client);
     client.keys("secret");

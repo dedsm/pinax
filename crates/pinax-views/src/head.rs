@@ -37,8 +37,12 @@ pub enum Store<'a> {
     Present { state: &'a CryptState, version: &'a StoreVersion },
 }
 
-pub fn no_store(path: &Path) -> String {
-    format!("no pinax store at {}: `pinax init` or `pinax clone <url>`", path.display())
+pub const MAKES_A_STORE: &str = "pinax init";
+
+pub const BRINGS_A_STORE: &str = "pinax clone <url>";
+
+fn no_store(path: &Path) -> String {
+    format!("no pinax store at {}: `{MAKES_A_STORE}` or `{BRINGS_A_STORE}`", path.display())
 }
 
 impl StoreHead {

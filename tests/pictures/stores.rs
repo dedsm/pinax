@@ -118,6 +118,16 @@ pub fn busy_day(draw: Draw<'_>) {
     draw(&mut at(&s, web.address(), TODAY));
 }
 
+pub fn stopped_day(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.clock_says("2026-12-09T14:32:00");
+    web.interrupt().ok();
+    client.shows("Pinax has stopped");
+    draw(&mut client);
+}
+
 pub fn quiet_day(draw: Draw<'_>) {
     let s = store();
     s.write("projects/hall.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[("next", "ask again")]));
@@ -223,7 +233,7 @@ pub fn area_page(draw: Draw<'_>) {
 pub fn absent(draw: Draw<'_>) {
     let s = Sandbox::new().at(NOW);
     let web = s.serve(&[]);
-    let mut client = at(&s, web.address(), "no pinax store");
+    let mut client = at(&s, web.address(), "There is no store here");
     client.eval(
         "(() => {
             const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -240,14 +250,14 @@ pub fn absent(draw: Draw<'_>) {
 pub fn missing(draw: Draw<'_>) {
     let s = store();
     let web = s.serve(&[]);
-    draw(&mut on_page(&s, &web, "projects/none.md", "Nothing here"));
+    draw(&mut on_page(&s, &web, "projects/none.md", "There is no page here"));
 }
 
 pub fn locked(draw: Draw<'_>) {
     let s = Sandbox::new().at(NOW).with_dstask();
     s.locked_store();
     let web = s.serve(&[]);
-    draw(&mut at(&s, web.address(), "Locked store"));
+    draw(&mut at(&s, web.address(), "Your store is locked"));
 }
 
 pub fn unreadable(draw: Draw<'_>) {
@@ -255,7 +265,7 @@ pub fn unreadable(draw: Draw<'_>) {
     s.write(ROUTE, "");
     std::fs::write(s.store().join(ROUTE), b"# Route \xff\n").expect("a page that is not text");
     let web = s.serve(&[]);
-    draw(&mut on_page(&s, &web, ROUTE, "Cannot be read"));
+    draw(&mut on_page(&s, &web, ROUTE, "This page cannot be read"));
 }
 
 pub fn used_address(draw: Draw<'_>) {
@@ -268,7 +278,37 @@ pub fn used_address(draw: Draw<'_>) {
 pub fn no_key(draw: Draw<'_>) {
     let s = store();
     let web = s.serve(&[]);
-    draw(&mut at(&s, web.origin(), "holds no key"));
+    draw(&mut at(&s, web.origin(), "does not open Pinax"));
+}
+
+fn waiting(draw: Draw<'_>, path: &str, asks: &str) {
+    let s = sailing(PLAN);
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.hold_answers(asks);
+    client.goto(&format!("{}{path}", web.origin()));
+    client.until("document.querySelector('[aria-busy=\"true\"]') !== null");
+    draw(&mut client);
+}
+
+pub fn waiting_day(draw: Draw<'_>) {
+    waiting(draw, "/", "/api/day");
+}
+
+pub fn waiting_list(draw: Draw<'_>) {
+    waiting(draw, "/lists/projects", "/api/list?*");
+}
+
+pub fn waiting_page(draw: Draw<'_>) {
+    waiting(draw, "/projects/route.md", "/api/page?**");
+}
+
+pub fn unlocking(draw: Draw<'_>) {
+    let s = Sandbox::new().at(NOW).with_dstask();
+    s.crypt_store();
+    let web = s.serve(&[]);
+    let _lock = s.hold_unlock_lock(&s.store());
+    draw(&mut at(&s, web.address(), "Another command is unlocking it"));
 }
 
 pub fn session(draw: Draw<'_>) {

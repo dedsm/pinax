@@ -745,6 +745,9 @@
           "paths": [
             "web/src/screens/day.tsx",
             "web/src/screens/page.tsx",
+            "web/src/screens/closed.tsx",
+            "web/src/screens/stopped.tsx",
+            "web/src/screens/waiting.tsx",
             "web/src/screens/pieces.tsx",
             "web/src/screens/shut.tsx",
             "web/src/screens/mark.tsx",
@@ -760,6 +763,7 @@
             "web/src/screens/known.tsx",
             "web/src/screens/cut.tsx",
             "web/src/address.ts",
+            "web/src/clock.ts",
             "web/src/app.tsx",
             "web/src/screens/sessions.tsx",
             "web/src/sessions.ts"

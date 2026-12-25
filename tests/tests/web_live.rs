@@ -1,3 +1,6 @@
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt as _;
+
 use pinax_spec::workload::{page, project};
 use pinax_spec::{Client, Heard, Sandbox, Serving};
 use serde_json::{Value, json};
@@ -118,7 +121,7 @@ fn ac122a_a_change_by_an_editor_another_pinax_or_git_reaches_the_open_page() {
     s.write("goals/deep/far.md", &(page("Sail far", "goal", "active", "2026-12-01", &[]) + "\nBy way of [[route]].\n"));
     client.shows("By way of Route planner.");
     std::fs::remove_file(s.store().join(ROUTE)).expect("a page removed");
-    client.shows("Nothing here");
+    client.shows("There is no page here");
     s.write(ROUTE, &route("Written again.\n"));
     client.shows("Written again.");
     never_reloaded(&mut client);
@@ -530,7 +533,7 @@ const HOLD_THE_NEXT_ANSWER: &str = "((method) => {
     globalThis.asked = new Promise((asked) => {
         globalThis.fetch = (at, given) => {
             const answer = real(at, given);
-            if (given?.method !== method || !/^.api.(day|page)/.test(at)) return answer;
+            if (given?.method !== method || !/^.api.(day|page|list)/.test(at)) return answer;
             globalThis.fetch = real;
             return new Promise((done) => {
                 globalThis.release = () => done(answer);
@@ -645,16 +648,16 @@ fn ac122e_a_store_locked_while_the_browser_is_open_replaces_every_screen_with_th
     client.shows("With the landlord.");
     client.eval("globalThis.neverReloaded = true");
     s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     holds_nothing_of_the_store(&mut client);
     assert!(client.text().contains("pinax encrypt --unlock"), "{}", client.text());
     client.back();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     holds_nothing_of_the_store(&mut client);
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
     client.shows("Renew the lease");
     s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     holds_nothing_of_the_store(&mut client);
     never_reloaded(&mut client);
 }
@@ -671,10 +674,10 @@ fn ac122e_an_answer_on_its_way_when_the_store_locks_brings_nothing_back() {
     s.pinax(&["encrypt", "--lock"]).ok();
     client.eval("asked");
     client.follow("Renew the lease");
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     client.eval(RELEASE);
     client.back();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     client.gone("Renew the lease");
     holds_nothing_of_the_store(&mut client);
     never_reloaded(&mut client);
@@ -693,12 +696,12 @@ fn ac122e_a_page_still_loading_when_the_store_locks_never_shows_what_it_read() {
     client.back();
     client.shows("Renew the lease");
     s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     client.eval(RELEASE);
     holds_nothing_of_the_store(&mut client);
 }
 
-const UNLOCKING: &str = "Another command is unlocking the store. This page opens when it is done.";
+const UNLOCKING: &str = "Another command is unlocking it. This page opens by itself once it is unlocked.";
 
 #[test]
 fn ac133b_every_screen_waits_for_the_unlock_and_shows_with_no_reload_when_it_ends() {
@@ -713,7 +716,7 @@ fn ac133b_every_screen_waits_for_the_unlock_and_shows_with_no_reload_when_it_end
     let lock = s.hold_unlock_lock(&s.store());
     s.write(ROUTE, &route("Opening words.\n"));
     client.shows(UNLOCKING);
-    client.shows("Locked store");
+    client.shows("Your store is locked");
     holds_nothing_of_the_store(&mut client);
     client.back();
     client.shows(UNLOCKING);
@@ -729,9 +732,6 @@ fn ac133b_every_screen_waits_for_the_unlock_and_shows_with_no_reload_when_it_end
     assert_eq!(client.complaints(), Vec::<String>::new());
 }
 
-const STILL: &str =
-    "another command is still unlocking this store (waited 120 s): let it finish, then run this again";
-
 const PASS_THE_BOUND: &str = "((locked) => {
     const real = globalThis.fetch;
     const waiting = new Set();
@@ -739,7 +739,7 @@ const PASS_THE_BOUND: &str = "((locked) => {
         const answer = real(at, given);
         if (at.startsWith('/api/changes')) return answer;
         return new Promise((done, failed) => {
-            const pass = () => done(new Response(JSON.stringify({ locked })));
+            const pass = () => done(new Response(locked));
             waiting.add(pass);
             answer.finally(() => waiting.delete(pass)).then(done, failed);
         });
@@ -748,21 +748,27 @@ const PASS_THE_BOUND: &str = "((locked) => {
     globalThis.passTheBound = () => waiting.forEach((pass) => pass());
 })";
 
+const UNLOCK: &str = "Run pinax encrypt --unlock in a terminal.";
+
 #[test]
-fn ac133b_the_browser_told_the_wait_passed_its_bound_shows_the_locked_page_with_that_message() {
-    let (s, _) = unlocked_store();
+fn ac133b_the_browser_told_the_wait_passed_its_bound_shows_the_locked_page_it_is_told() {
+    let (s, key) = unlocked_store();
+    s.pinax(&["encrypt", "--lock"]).ok();
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open(web.address());
+    client.shows(UNLOCK);
+    let heard = client.traffic();
+    let locked = heard.iter().find(|h| h.body.contains("--unlock")).expect("the answer of a locked store").body.clone();
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
     client.shows("Renew the lease");
-    client.eval(&format!("({PASS_THE_BOUND})({STILL:?})"));
+    client.eval(&format!("({PASS_THE_BOUND})({locked:?})"));
     let lock = s.hold_unlock_lock(&s.store());
     s.write(ROUTE, &route("Opening words.\n"));
     client.shows(UNLOCKING);
     client.until("isWaiting()");
     client.eval("passTheBound()");
-    client.shows(STILL);
-    client.shows("Locked store");
+    client.shows(UNLOCK);
     client.gone(UNLOCKING);
     holds_nothing_of_the_store(&mut client);
     s.write(ROUTE, &route("Closing words.\n"));
@@ -806,4 +812,404 @@ fn fits(client: &mut Client, scheme: &str) {
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
     assert_eq!(client.eval(overflow), 0, "in {scheme}");
     assert_eq!(client.complaints(), Vec::<String>::new());
+}
+
+const SHAPE: &str = "(() => [...document.querySelectorAll('[aria-busy=\"true\"] *')]
+    .filter((at) => at.checkVisibility() && at.childElementCount === 0 && !at.textContent)
+    .map((at) => at.getBoundingClientRect())
+    .map(({ left, top, width, height }) => [left, top, width, height].map(Math.round)))()";
+
+const STANDS_IN: &str = "[...document.querySelectorAll('body *')]
+    .filter((at) => !at.closest('header, nav, [role=\"tree\"], [role=\"dialog\"], script, style') && at.textContent !== 'Your work')
+    .filter((at) => at.checkVisibility({ visibilityProperty: true }) && at.childElementCount === 0)
+    .filter((at) => at.closest('svg, [aria-busy], [role=\"progressbar\"], [role=\"status\"]') || at.textContent.trim() ||
+        getComputedStyle(at).backgroundImage !== 'none' ||
+        (at.clientHeight > 0 && at.clientHeight < 200 && !/, 0\\)$|transparent/.test(getComputedStyle(at).backgroundColor)))
+    .map((at) => at.outerHTML.slice(0, 200))";
+
+const COLUMNS: &str = "(() => {
+    const seen = [...document.querySelectorAll('[class*=\"PageLayout-Content\"], [class*=\"PageLayout-Pane\"]')]
+        .filter((at) => at.checkVisibility() && at.getBoundingClientRect().width > 0 && at.innerHTML);
+    return seen.map((at) => at.getBoundingClientRect()).map(({ left, right }) => [left, right].map(Math.round));
+})()";
+
+const TITLE: &str = "(() => {
+    const { left, top, bottom } = [...document.querySelectorAll('h1')].find((at) => at.checkVisibility()).getBoundingClientRect();
+    return [left, top, bottom].map(Math.round);
+})()";
+
+const STOPPED: &str = "Pinax has stopped";
+
+const NOT_FOLLOWED: &str = "Pinax cannot follow your store";
+
+const CUT_THE_CHANGES: &str = "(() => {
+    const real = globalThis.fetch;
+    globalThis.fetch = (at, given) =>
+        at.startsWith('/api/changes') ? Promise.reject(new TypeError('cut')) : real(at, given);
+})()";
+
+const OVER_THE_SCREEN: &str = "(says) => {
+    const seen = (of, words) => [...document.querySelectorAll(of)].find((at) => at.checkVisibility() && at.textContent.includes(words));
+    const line = seen('h2', says)?.getBoundingClientRect();
+    const title = seen('h1', '')?.getBoundingClientRect();
+    return !!line && !!title && line.top >= 0 && line.bottom <= title.top;
+}";
+
+const GROUND_OF: &str = "(says) => {
+    let at = [...document.querySelectorAll('h2')].find((at) => at.checkVisibility() && at.textContent === says);
+    const ground = () => getComputedStyle(at).backgroundColor.match(/[\\d.]+/g).map(Number);
+    while (ground()[3] === 0) at = at.parentElement;
+    return ground();
+}";
+
+#[track_caller]
+fn is_a_yellow_line_over_the_screen(client: &mut Client, says: &str) {
+    assert_eq!(client.eval(&format!("({OVER_THE_SCREEN})({says:?})")), true, "the line is over the screen");
+    let ground = client.eval(&format!("({GROUND_OF})({says:?})"));
+    let [red, green, blue] = [0, 1, 2].map(|at| ground[at].as_f64().expect("a colour"));
+    assert!(red > green && green > blue + 20.0, "expected yellow, not {ground}");
+}
+
+#[track_caller]
+fn stopped_since(client: &mut Client, at: &str, shows: &str) {
+    client.shows(STOPPED);
+    let text = client.text();
+    for words in
+        [&format!("as it was at {at}."), "Run pinax web again and open the address it prints.", shows]
+    {
+        assert!(text.contains(words), "expected {words:?} in:\n{text}");
+    }
+    is_a_yellow_line_over_the_screen(client, STOPPED);
+}
+
+#[track_caller]
+fn waits_in_its_shape(client: &mut Client, screen: &str) -> Vec<Value> {
+    client.time_passes(299);
+    assert_eq!(client.eval(STANDS_IN), json!([]), "{screen}: nothing stands in for it before 300 ms");
+    client.time_passes(1);
+    client.until(&format!("{SHAPE}.length > 0"));
+    client.time_passes(60_000);
+    let shape = client.eval(SHAPE).as_array().expect("its parts").clone();
+    assert!(shape.len() > 4, "{screen}: a title and what is under it: {shape:?}");
+    shape
+}
+
+#[track_caller]
+fn came_where_its_shape_was(client: &mut Client, screen: &str, shape: &[Value]) {
+    client.until(&format!("{SHAPE}.length === 0"));
+    let title = client.eval(TITLE);
+    let [left, top, bottom] = [0, 1, 2].map(|at| title[at].as_i64().expect("a place"));
+    let lies_there = |held: &Value| {
+        let [x, y, height] = [0, 1, 3].map(|at| held[at].as_i64().expect("a place"));
+        x == left && (top..=bottom).contains(&(y + height / 2))
+    };
+    assert!(shape.iter().any(lies_there), "{screen}: nothing of {shape:?} stood for {title}");
+}
+
+#[test]
+fn ac142a_a_screen_not_there_within_300_ms_shows_its_shape_until_it_is_and_no_sooner() {
+    let s = store();
+    s.write(ROUTE, &route("Opening words.\n"));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows("Wednesday 9 December");
+    client.time_stands_still("2026-12-09T14:32:00");
+    client.hold_answers("/api/day");
+    client.reload();
+    client.shows("Your work");
+    let first = waits_in_its_shape(&mut client, "the first load");
+    client.let_answers_come();
+    client.shows("Wednesday 9 December");
+    came_where_its_shape_was(&mut client, "the first load", &first);
+    let mut shapes = Vec::new();
+    for (link, before, shows) in [
+        ("Projects 1", "Nothing is late", "Active"),
+        ("Route planner", "Active", "Opening words."),
+        ("Today", "Opening words.", "Nothing is late"),
+    ] {
+        hold_the_next_answer(&mut client, "GET");
+        client.follow(link);
+        client.eval("asked");
+        client.gone(before);
+        let shape = waits_in_its_shape(&mut client, link);
+        let columns = client.eval(COLUMNS);
+        client.eval("release()");
+        client.shows(shows);
+        client.until(&format!("{SHAPE}.length === 0"));
+        assert_eq!(client.eval(COLUMNS), columns, "{link}: what is beside what");
+        came_where_its_shape_was(&mut client, link, &shape);
+        assert!(!shapes.contains(&shape), "{link} has the shape of another kind of screen");
+        shapes.push(shape);
+    }
+    assert_eq!(shapes[2], first, "the day has one shape");
+    client.follow("Projects 1");
+    client.shows("Active");
+    client.time_passes(1000);
+    assert_eq!(client.eval(&format!("{SHAPE}.length")), 0, "a quick screen never shows its shape");
+}
+
+#[test]
+fn ac142b_when_the_run_ends_a_line_over_the_screen_says_since_when_and_what_to_type_and_the_screen_stays() {
+    let s = store();
+    let lease = |next: &str| project("Renew the lease", &[("due", "2026-12-05"), ("next", next)]);
+    s.write("projects/o1.md", &lease("Ask"));
+    s.write(ROUTE, &route("Opening words.\n"));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Next: Ask");
+    client.clock_says("2026-12-09T14:32:00");
+    client.reload();
+    client.shows("Next: Ask");
+    client.follow("Renew the lease");
+    client.shows("owner");
+    client.clock_says("2026-12-09T14:36:00");
+    s.write(ROUTE, &route("Opening words. More of them.\n"));
+    client.shows(ROUTE);
+    assert!(!client.text().contains(STOPPED), "{}", client.text());
+    client.clock_says("2026-12-09T14:40:00");
+    web.interrupt().ok();
+    stopped_since(&mut client, "14:40", "Ask");
+    client.clock_says("2026-12-09T14:50:00");
+    client.back();
+    client.shows("Next: Ask");
+    stopped_since(&mut client, "14:32", "Next: Ask");
+    let again = s.serve(&[]);
+    client.goto(again.address());
+    client.shows("Next: Ask");
+    s.write("projects/o1.md", &lease("Sign"));
+    client.shows("Next: Sign");
+    assert!(!client.text().contains(STOPPED), "{}", client.text());
+}
+
+#[test]
+fn ac142b_the_line_stays_in_view_of_a_reader_far_down_the_page_and_moves_nothing_read() {
+    let s = store();
+    s.write(ROUTE, &route(&long().join("\n\n")));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web, ROUTE, "Paragraph 80 is here.");
+    let middle = "Paragraph 40 is here.";
+    client.eval(&format!("window.scrollBy(0, ({TOP})({middle:?}) - 300)"));
+    let before = client.eval(&format!("({TOP})({middle:?})"));
+    web.interrupt().ok();
+    client.shows(STOPPED);
+    let in_view = "[...document.querySelectorAll('h2')].some((at) => at.textContent === 'Pinax has stopped' && at.getBoundingClientRect().top >= 0 && at.getBoundingClientRect().bottom <= innerHeight)";
+    client.until(in_view);
+    assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "the line moved what is read");
+}
+
+#[test]
+fn ac142b_far_down_a_sheet_the_line_covers_no_part_of_its_sections_and_starts_where_the_sheet_does() {
+    let s = store();
+    s.write(ROUTE, &route(&format!("## Why\n\n{0}\n\n## How\n\n{0}\n", long().join("\n\n"))));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web, ROUTE, "Paragraph 80 is here.");
+    web.interrupt().ok();
+    client.shows(STOPPED);
+    let place = |of: &str| format!("document.querySelector('{of}').getBoundingClientRect()");
+    let (line, bar) = (place("[aria-live] section"), place("nav[aria-label=\"Sections\"]"));
+    for width in [1440, 760] {
+        client.resize(width, 900);
+        client.eval("scrollTo(0, 2000)");
+        client.until(&format!("scrollY > 1000 && ({bar}.bottom <= 0 || {bar}.top >= {line}.bottom)"));
+        client.eval("document.querySelectorAll('nav[aria-label=\"Sections\"] a')[1].click()");
+        client.until(&format!(
+            "[...document.querySelectorAll('h2')].some((at) => at.textContent === 'How' && at.getBoundingClientRect().top >= {line}.bottom && at.getBoundingClientRect().top < innerHeight / 2)"
+        ));
+        client.eval("scrollTo(0, 0)");
+        client.until(&format!("{line}.left === {bar}.left"));
+    }
+}
+
+#[test]
+fn ac142b_a_screen_followed_again_after_a_reload_has_no_line() {
+    let s = store();
+    s.write(ROUTE, &route("Opening words.\n"));
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web, ROUTE, "Opening words.");
+    client.eval(CUT_THE_CHANGES);
+    s.write(ROUTE, &route("Opening words. More of them.\n"));
+    client.shows(STOPPED);
+    client.shows("Opening words. More of them.");
+    client.clock_says("2026-12-09T14:50:00");
+    client.follow("Pinax");
+    client.shows("Wednesday 9 December");
+    client.shows("as it was at 14:50.");
+    client.back();
+    client.shows("Opening words. More of them.");
+    client.reload();
+    client.shows("Opening words. More of them.");
+    s.write(ROUTE, &route("Other words.\n"));
+    client.shows("Other words.");
+    assert!(!client.text().contains(STOPPED), "{}", client.text());
+}
+
+#[test]
+fn ac142b_a_store_that_cannot_be_followed_is_read_under_a_line_that_says_since_when_and_what_to_type() {
+    let s = Sandbox::new().at(NOW).with_dstask();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("There is no store here");
+    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
+    s.clean_store();
+    s.write(ROUTE, &route("Opening words.\n"));
+    client.clock_says("2026-12-09T14:32:00");
+    client.goto(&format!("{}/{ROUTE}", web.origin()));
+    client.shows(NOT_FOLLOWED);
+    client.shows("Opening words.");
+    let text = client.text();
+    for words in ["as it was at 14:32.", "Stop pinax web, run it again, and open the new address it prints."] {
+        assert!(text.contains(words), "expected {words:?} in:\n{text}");
+    }
+    assert!(!text.contains(STOPPED), "{text}");
+    is_a_yellow_line_over_the_screen(&mut client, NOT_FOLLOWED);
+    client.clock_says("2026-12-09T14:50:00");
+    web.interrupt().ok();
+    stopped_since(&mut client, "14:32", "Opening words.");
+    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
+    let again = s.serve(&[]);
+    client.goto(again.address());
+    client.shows("Wednesday 9 December");
+    s.write("projects/new.md", &project("Sign the form", &[("due", "2026-12-07")]));
+    client.shows("Sign the form");
+    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
+}
+
+#[test]
+fn ac142b_a_store_the_system_cannot_watch_says_so_on_the_screen_and_in_the_terminal() {
+    let s = store();
+    s.write(ROUTE, &route("Opening words.\n"));
+    let shut = s.store().join("raw/shut");
+    std::fs::create_dir_all(&shut).expect("a folder");
+    std::fs::set_permissions(&shut, Permissions::from_mode(0o000)).expect("a folder nobody may read");
+    let web = s.serve(&[]);
+    let mut client = opened(&s, &web, ROUTE, "Opening words.");
+    client.shows(NOT_FOLLOWED);
+    let said = web.interrupt().stderr;
+    client.shows(STOPPED);
+    std::fs::set_permissions(&shut, Permissions::from_mode(0o700)).expect("a folder to remove");
+    assert!(said.contains("pinax: the store cannot be watched ("), "{said}");
+    assert!(said.contains("): a change shows when the page is loaded again"), "{said}");
+}
+
+#[test]
+fn ac142b_a_locked_store_no_longer_followed_does_not_say_it_opens_by_itself() {
+    let (s, _) = unlocked_store();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Renew the lease");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    client.shows("This page opens by itself once it is unlocked.");
+    web.interrupt().ok();
+    client.shows(STOPPED);
+    let text = client.text();
+    assert!(text.contains("Your store is locked") && !text.contains("opens by itself"), "{text}");
+}
+
+#[test]
+fn ac142b_a_run_that_ends_over_a_screen_of_no_store_says_so_and_asks_for_no_reload() {
+    let s = Sandbox::new().at(NOW).with_dstask();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows("Then reload this page.");
+    web.interrupt().ok();
+    client.shows(STOPPED);
+    let text = client.text();
+    assert!(text.contains("There is no store here") && !text.contains("reload this page"), "{text}");
+}
+
+#[test]
+fn ac142c_a_store_not_followed_that_is_being_unlocked_still_says_it_opens_by_itself() {
+    let (s, _) = unlocked_store();
+    let aside = s.root().join("aside");
+    std::fs::rename(s.store(), &aside).expect("the store set aside");
+    let web = s.serve(&[]);
+    std::fs::rename(&aside, s.store()).expect("the store put back");
+    let lock = s.hold_unlock_lock(&s.store());
+    let mut client = s.client();
+    client.open(web.address());
+    client.shows(UNLOCKING);
+    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
+    drop(lock);
+    client.shows("Renew the lease");
+    client.shows(NOT_FOLLOWED);
+}
+
+#[test]
+fn ac142c_a_path_that_holds_a_backquote_is_told_apart_from_the_words() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows("Wednesday 9 December");
+    client.goto(&format!("{}/projects/a%60b.md", web.origin()));
+    client.shows("There is no page here");
+    let codes = "[...document.querySelectorAll('main code')].map((at) => at.textContent)";
+    assert_eq!(client.eval(codes), json!(["projects/a`b.md"]));
+}
+
+#[test]
+fn ac142a_a_page_awaited_offers_no_session_until_it_is_known_to_be_one() {
+    let s = store();
+    s.write(ROUTE, &route("Opening words.\n"));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows("Your work");
+    hold_the_next_answer(&mut client, "GET");
+    client.follow("Route planner");
+    client.eval("asked");
+    client.until(&format!("{SHAPE}.length > 0"));
+    let offered = "[...document.querySelectorAll('section[aria-label=\"Agent sessions\"] button, section[aria-label=\"Agent sessions\"] p')].filter((at) => at.checkVisibility({ visibilityProperty: true })).length";
+    assert_eq!(client.eval(offered), 0);
+    client.eval("release()");
+    client.shows("Opening words.");
+    client.until(&format!("{offered} > 0"));
+}
+
+#[track_caller]
+fn reads_well(client: &mut Client, scheme: &str, state: &str) {
+    for width in [1440, 760] {
+        client.resize(width, 900);
+        assert_eq!(client.undecided(), json!([]), "{state}, in {scheme} at {width}");
+        assert_eq!(client.violations(), json!([]), "{state}, in {scheme} at {width}");
+        let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+        assert_eq!(client.eval(overflow), 0, "{state}, in {scheme} at {width}");
+    }
+}
+
+#[test]
+fn ac142e_the_shape_and_the_line_read_in_light_and_dark_wide_and_at_760_pixels() {
+    let s = store();
+    s.write(ROUTE, &route("Opening words.\n"));
+    for scheme in ["light", "dark"] {
+        let web = s.serve(&[]);
+        let mut client = s.client();
+        client.open_as(web.address(), scheme, (1440, 900));
+        client.shows("Your work");
+        for (link, shows) in [("Projects 1", "Active"), ("Route planner", "Opening words."), ("Today", "Nothing is late")] {
+            client.resize(1440, 900);
+            hold_the_next_answer(&mut client, "GET");
+            client.follow(link);
+            client.eval("asked");
+            client.until(&format!("{SHAPE}.length > 0"));
+            reads_well(&mut client, scheme, link);
+            client.eval("release()");
+            client.shows(shows);
+        }
+        web.interrupt().ok();
+        client.shows(STOPPED);
+        is_a_yellow_line_over_the_screen(&mut client, STOPPED);
+        reads_well(&mut client, scheme, "the day, stopped");
+        for (back, shows) in [("a page", "Opening words."), ("a list", "Active")] {
+            client.back();
+            client.shows(shows);
+            is_a_yellow_line_over_the_screen(&mut client, STOPPED);
+            reads_well(&mut client, scheme, back);
+        }
+    }
 }

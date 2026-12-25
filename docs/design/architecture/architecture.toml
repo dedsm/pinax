@@ -552,6 +552,8 @@ owns = [
   "web/src/ui/: the one place the design system is imported",
 ]
 published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/screens/page.tsx",
+                                                    "web/src/screens/closed.tsx", "web/src/screens/stopped.tsx",
+                                                    "web/src/screens/waiting.tsx",
                                                     "web/src/screens/pieces.tsx", "web/src/screens/shut.tsx",
                                                     "web/src/screens/mark.tsx", "web/src/screens/news.tsx",
                                                     "web/src/screens/frame.tsx", "web/src/screens/side.tsx",
@@ -560,12 +562,12 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/sheet.tsx", "web/src/screens/lead.tsx",
                                                     "web/src/screens/sections.tsx", "web/src/screens/known.tsx",
                                                     "web/src/screens/cut.tsx",
-                                                    "web/src/address.ts",
+                                                    "web/src/address.ts", "web/src/clock.ts",
                                                     "web/src/app.tsx", "web/src/screens/sessions.tsx",
                                                     "web/src/sessions.ts"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
-        "the page's address (web/src/opening.ts)"]
+        "the page's address (web/src/opening.ts)", "the browser's clock (web/src/clock.ts)"]
 
 # ---------------------------------------------------------------- adapters (one per outside program)
 [[context]]

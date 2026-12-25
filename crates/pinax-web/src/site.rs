@@ -32,7 +32,7 @@ pub struct Site<'a> {
     pub list: &'a dyn Fn(ListName) -> Screen,
     pub find: &'a dyn Fn(&str) -> FoundWords,
     pub read: &'a dyn Fn() -> Reading,
-    pub news: Option<News>,
+    pub news: News,
     pub sessions: StoreSessions,
     pub agent: &'a dyn Fn(&str) -> Option<Result<Agent, String>>,
 }
@@ -123,8 +123,8 @@ impl App for Site<'_> {
     }
 
     fn changed(&mut self) {
-        if let Some(news) = &mut self.news {
-            news.hears((self.read)());
+        if self.news.is_followed() {
+            self.news.hears((self.read)());
         }
     }
 }
@@ -189,7 +189,7 @@ impl Site<'_> {
                 Ok(Sought { words }) => Answer::json(&(self.find)(&words)),
                 Err(_) => Answer::no(Status::Unreadable),
             },
-            Asked::Changes(heard) => match self.news.as_ref().ok_or(Status::NotFound)?.since(heard) {
+            Asked::Changes(heard) => match self.news.since(heard) {
                 Some(changes) => Answer::json(&changes),
                 None => return Ok(Reply::Held),
             },
@@ -211,8 +211,6 @@ mod tests {
     use std::cell::Cell;
     use std::collections::BTreeMap;
     use std::sync::Arc;
-
-    use pinax_kernel::refusal::{Refusal, RefusalCode};
 
     use super::*;
     use crate::ports::{CountedSecrets, HeldSessions, Said, Start};
@@ -284,32 +282,31 @@ mod tests {
     }
 
     fn unlocking() -> Option<UnlockEnds> {
-        let refused = Refusal::new(RefusalCode::UnlockInProgress, "still unlocking");
-        Some(Box::new(move || Some(Screen::locked(&refused))))
+        Some(Box::new(|| Some(Screen::still_unlocking())))
     }
 
     fn with_site(check: impl FnOnce(&mut Asking<'_>, &str, &Cell<usize>)) {
         let read = Cell::new(0);
         let day = || {
             read.set(read.get() + 1);
-            Screen::locked(&Refusal::new(RefusalCode::StoreLocked, "store is locked"))
+            Screen::locked(&["unlock"])
         };
         let door = Door::at(4000, &CountedSecrets::default()).expect("a door");
         let address = door.address();
         let key = address.strip_prefix("http://127.0.0.1:4000/#").expect("the served address");
         let page = |path: &str| {
             read.set(read.get() + 1);
-            (path == "raw/a & b.md").then(|| Screen::Absent(path.to_owned()))
+            (path == "raw/a & b.md").then(|| Screen::absent(path, "make", "bring"))
         };
         let store = || {
             let mut store = Reading::default();
             store.page(RelPath::new("projects/a.md").expect("a path"), &[read.get() as u8]);
             store
         };
-        let news = Some(News::from(Reading::default()));
+        let news = News::from(Reading::default());
         let sessions = StoreSessions { store: STORE.to_owned(), sessions: held() };
         let side = SideWords::shut;
-        let list = |_| Screen::Absent("list".to_owned());
+        let list = |_| Screen::absent("list", "make", "bring");
         let (day, page) = (&day, &page);
         check(
             &mut Asking(Site {
@@ -381,7 +378,7 @@ mod tests {
             assert!(matches!(waits, Reply::Later(_)));
             assert_eq!(site.answer(&request("GET", "/", None)).status, Status::Ok);
             let past: serde_json::Value = serde_json::from_slice(&answered(waits).body).expect("JSON");
-            assert_eq!(past, serde_json::json!({"locked": "still unlocking"}));
+            assert_eq!(past, serde_json::json!(Screen::still_unlocking()));
             site.0.unlocking = &|| Some(Box::new(|| None));
             assert_eq!(answered(site.0.answer(&ask)).status, Status::Nothing);
             site.0.unlocking = &|| None;
@@ -436,13 +433,13 @@ mod tests {
             door,
             file: &index,
             unlocking: &unlocking,
-            day: &|| Screen::Absent(String::new()),
+            day: &|| Screen::absent("", "make", "bring"),
             page: &|_| None,
             side: &SideWords::shut,
-            list: &|_| Screen::Absent(String::new()),
+            list: &|_| Screen::absent("", "make", "bring"),
             find: &|_| FoundWords::shut(),
             read: &Reading::default,
-            news: None,
+            news: News::of_none_followed(),
             sessions: StoreSessions { store: STORE.to_owned(), sessions: held() },
             agent: &agent,
         });
@@ -467,7 +464,10 @@ mod tests {
             };
             let token = token(&asking.answer(&request("POST", "/api/token", Some(key))));
             let first = asking.answer(&since(None, Some(&token)));
-            assert_eq!(first.body.as_ref(), Answer::json(&serde_json::json!({"at": 0, "pages": []})).body.as_ref());
+            assert_eq!(
+                first.body.as_ref(),
+                Answer::json(&serde_json::json!({"at": 0, "followed": true, "pages": []})).body.as_ref()
+            );
             assert!(matches!(asking.0.answer(&since(Some("since=0"), Some(&token))), Reply::Held));
             for wrong in [None, Some(key)] {
                 assert_eq!(asking.answer(&since(Some("since=0"), wrong)).status, Status::Refused);
@@ -479,11 +479,17 @@ mod tests {
             asking.0.changed();
             let told = asking.answer(&since(Some("since=0"), Some(&token)));
             let said: serde_json::Value = serde_json::from_slice(&told.body).expect("JSON");
-            assert_eq!(said, serde_json::json!({"at": 1, "pages": [{"path": "projects/a.md", "gone": false}]}));
+            assert_eq!(
+                said,
+                serde_json::json!({"at": 1, "followed": true, "pages": [{"path": "projects/a.md", "gone": false}]})
+            );
             assert!(matches!(asking.0.answer(&since(Some("since=1"), Some(&token))), Reply::Held));
-            asking.0.news = None;
+            asking.0.news = News::of_none_followed();
             asking.0.changed();
-            assert_eq!(asking.answer(&since(None, Some(&token))).status, Status::NotFound, "a store not watched");
+            let not_followed = asking.answer(&since(None, Some(&token)));
+            let said: serde_json::Value = serde_json::from_slice(&not_followed.body).expect("JSON");
+            assert_eq!(said, serde_json::json!({"at": 0, "followed": false, "pages": []}));
+            assert!(matches!(asking.0.answer(&since(Some("since=0"), Some(&token))), Reply::Held));
         });
     }
 
@@ -492,9 +498,9 @@ mod tests {
         with_site(|asking, key, read| {
             let token = token(&asking.answer(&request("POST", "/api/token", Some(key))));
             let given = |body: &str| Request { body: body.into(), ..request("POST", "/api/day", Some(&token)) };
-            let answer = asking.answer(&given("{\"absent\": \"none\"}"));
+            let answer = asking.answer(&given(&serde_json::json!(Screen::absent("none", "make", "bring")).to_string()));
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
-            assert_eq!(said, serde_json::json!({"now": {"locked": "store is locked"}, "marked": null}));
+            assert_eq!(said, serde_json::json!({"now": Screen::locked(&["unlock"]), "marked": null}));
             assert_eq!(asking.answer(&given("{}")).status, Status::Unreadable);
             assert!(asking.0.takes_a_body(&given("")));
             for refused in [
@@ -543,7 +549,10 @@ mod tests {
             let token = token(&site.answer(&request("POST", "/api/token", Some(key))));
             let answer = site.answer(&asking(there, Some(&token)));
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
-            assert_eq!((answer.status, &said["absent"]), (Status::Ok, &serde_json::json!("raw/a & b.md")));
+            assert_eq!(
+                (answer.status, said),
+                (Status::Ok, serde_json::json!(Screen::absent("raw/a & b.md", "make", "bring")))
+            );
             for none in [None, Some(""), Some("path="), Some("raw/a & b.md"), Some("path=%ff.md"), Some("path=x.md")] {
                 assert_eq!(site.answer(&asking(none, Some(&token))), Answer::no(Status::NotFound), "{none:?}");
             }

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 
 export {
   ActionList,
+  Banner,
   Breadcrumbs,
   Button,
   Checkbox,
@@ -20,7 +21,7 @@ export {
   NavList,
   PageLayout,
   ProgressBar,
-  Spinner,
+  SkeletonBox,
   Stack,
   Text,
   TextInput,
@@ -39,6 +40,7 @@ export {
   CheckIcon,
   ChecklistIcon,
   CommentDiscussionIcon,
+  DatabaseIcon,
   DotFillIcon,
   FileIcon,
   GitCommitIcon,
@@ -47,6 +49,7 @@ export {
   InfoIcon,
   IssueDraftIcon,
   IterationsIcon,
+  LockIcon,
   LogIcon,
   MilestoneIcon,
   OrganizationIcon,
@@ -61,6 +64,7 @@ export {
   StopIcon,
   SunIcon,
   TelescopeIcon,
+  UnlinkIcon,
 } from '@primer/octicons-react'
 
 export const Ground = ({ children }: { children: ReactNode }) => (

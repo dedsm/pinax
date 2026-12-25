@@ -5,6 +5,7 @@ import type { Visit } from '../opening'
 import { onSide, sideSeen } from '../side'
 import { Button, Dialog, IconButton, Link, SearchIcon, SidebarCollapseIcon, SidebarExpandIcon, Text } from '../ui'
 import { FindScreen } from './find'
+import { Finding } from './finding'
 import styles from './frame.module.css'
 import { SideBar, showSide } from './side'
 import { follow } from './to'
@@ -32,13 +33,13 @@ function marked(visit: Visit, at: string, words: SideWords): ListName | 'today' 
 }
 
 function holdsSheets(visit: Visit | undefined) {
-  const opened = visit?.now
-  return (
-    typeof opened === 'object' &&
-    opened !== null &&
-    ('day' in opened || 'list' in opened || ('page' in opened && 'sheet' in opened.page.laid))
-  )
+  if (!visit) return false
+  const { now } = visit
+  if (now === null) return true
+  return typeof now !== 'object' || !('page' in now) || 'sheet' in now.page.laid
 }
+
+const isShut = (visit: Visit | undefined) => typeof visit?.now === 'object' && visit.now !== null && 'shut' in visit.now
 
 const TYPED_IN = 'input, textarea, select, [contenteditable]'
 
@@ -101,42 +102,47 @@ export function Frame({ visit, besideSession, children }: FrameProps) {
     if (tucked) setOpen(!over)
     else showSide(!kept.shown)
   }
+  const barred = served || !isShut(visit)
   return (
     <div className={styles.Frame}>
-      <header className={styles.Top}>
-        <div className={styles.First}>
+      {barred && (
+        <header className={styles.Top}>
+          <div className={styles.First}>
+            {words && (
+              <IconButton
+                aria-label="Side bar"
+                aria-expanded={shown}
+                icon={shown ? SidebarExpandIcon : SidebarCollapseIcon}
+                variant="invisible"
+                onClick={toggle}
+              />
+            )}
+            <nav aria-label="Home" className={words ? undefined : styles.Alone}>
+              <Link href="/" onClick={follow} className={styles.Home}>
+                <Text weight="semibold">Pinax</Text>
+              </Link>
+            </nav>
+          </div>
           {words && (
-            <IconButton
-              aria-label="Side bar"
-              aria-expanded={shown}
-              icon={shown ? SidebarExpandIcon : SidebarCollapseIcon}
-              variant="invisible"
-              onClick={toggle}
-            />
+            <Button
+              leadingVisual={SearchIcon}
+              aria-keyshortcuts="/ Control+K"
+              trailingVisual={<kbd className={styles.Key}>/</kbd>}
+              alignContent="start"
+              labelWrap={false}
+              className={styles.Find}
+              onClick={find}
+            >
+              <Text weight="normal">Find a page</Text>
+            </Button>
           )}
-          <nav aria-label="Home" className={words ? undefined : styles.Alone}>
-            <Link href="/" onClick={follow} className={styles.Home}>
-              <Text weight="semibold">Pinax</Text>
-            </Link>
-          </nav>
-        </div>
-        {words && (
-          <Button
-            leadingVisual={SearchIcon}
-            aria-keyshortcuts="/ Control+K"
-            trailingVisual={<kbd className={styles.Key}>/</kbd>}
-            alignContent="start"
-            labelWrap={false}
-            className={styles.Find}
-            onClick={find}
-          >
-            <Text weight="normal">Find a page</Text>
-          </Button>
-        )}
-      </header>
+        </header>
+      )}
       <div className={styles.Body}>
         {beside && side && <div className={styles.Side}>{side}</div>}
-        <div className={`${styles.Main} ${holdsSheets(visit) ? styles.Ground : ''}`}>{children}</div>
+        <div className={`${barred ? styles.Main : styles.Whole} ${holdsSheets(visit) ? styles.Ground : ''}`}>
+          <Finding value={served ? find : null}>{children}</Finding>
+        </div>
       </div>
       {over && side && (
         <Dialog title="Side bar" position={{ narrow: 'left', regular: 'left' }} onClose={() => setOpen(false)}>

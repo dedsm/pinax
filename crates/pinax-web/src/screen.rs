@@ -11,8 +11,26 @@ use crate::changes::Changes;
 use crate::page::PageScreen;
 use crate::session::{Listed, Started};
 
-/// What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or what cannot be read, the store or the page, as the
-/// command line says it, the remedy included; or that another command is unlocking the store.
+/// A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
+/// holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Closed {
+    pub title: String,
+    pub says: String,
+    pub then: String,
+    pub needs: Needs,
+}
+
+/// What a sentence takes for granted: that the run goes on, or that it follows the store too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Needs {
+    Run,
+    Following,
+}
+
+/// What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or why it cannot be
+/// shown: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
 /// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -20,10 +38,10 @@ pub enum Screen {
     Day(Box<PageWords>),
     Page(Box<PageScreen>),
     List(Box<ListWords>),
-    Locked(String),
-    Unlocking(String),
-    Absent(String),
-    Unreadable(String),
+    Locked(Closed),
+    Unlocking(Closed),
+    Absent(Closed),
+    Unreadable(Closed),
 }
 
 /// What they answer when given the screen as it was shown: the screen now, and the same with what changed marked,
@@ -118,12 +136,78 @@ impl Screen {
     }
 
     pub fn unlocking() -> Screen {
-        Screen::Unlocking("Another command is unlocking the store. This page opens when it is done.".to_owned())
+        Screen::Unlocking(Closed { needs: Needs::Run, ..unlockable(LOCKED, "Another command is unlocking it.") })
     }
 
-    pub fn locked(refusal: &Refusal) -> Screen {
-        Screen::Locked(refusal.message().to_owned())
+    pub fn still_unlocking() -> Screen {
+        Screen::Locked(reloaded(LOCKED, "Another command has not finished unlocking it. Let it finish."))
     }
+
+    pub fn locked(typed: &[&str]) -> Screen {
+        Screen::Locked(unlockable(LOCKED, &to_type(typed)))
+    }
+
+    pub fn page_locked(typed: &[&str]) -> Screen {
+        Screen::Locked(unlockable("This page is still locked", &to_type(typed)))
+    }
+
+    pub fn untold(why: &str, remedy: &str) -> Screen {
+        let says = format!("{}. To put it right: {remedy}.", capitalised(why));
+        Screen::Locked(reloaded("Pinax cannot tell whether your store is locked", &says))
+    }
+
+    pub fn absent(store: &str, makes: &str, brings: &str) -> Screen {
+        let says = format!(
+            "Pinax looked for it at {}. Run {} to make one, or {} to bring one here.",
+            code(store),
+            code(makes),
+            code(brings)
+        );
+        Screen::Absent(reloaded("There is no store here", &says))
+    }
+
+    pub fn not_text(path: &str) -> Screen {
+        let says = format!(
+            "{} is not saved as UTF\u{2011}8 text. Open it in an editor and save it with the encoding UTF\u{2011}8.",
+            code(path)
+        );
+        Screen::Unreadable(reloaded(UNREADABLE, &says))
+    }
+
+    pub fn unreadable(path: &str, why: &str) -> Screen {
+        let says = format!("This computer does not let Pinax open {} ({why}). Check the file.", code(path));
+        Screen::Unreadable(reloaded(UNREADABLE, &says))
+    }
+}
+
+const LOCKED: &str = "Your store is locked";
+
+const UNREADABLE: &str = "This page cannot be read";
+
+fn unlockable(title: &str, says: &str) -> Closed {
+    let then = "This page opens by itself once it is unlocked.".to_owned();
+    Closed { title: title.to_owned(), says: says.to_owned(), then, needs: Needs::Following }
+}
+
+fn reloaded(title: &str, says: &str) -> Closed {
+    let then = "Then reload this page.".to_owned();
+    Closed { title: title.to_owned(), says: says.to_owned(), then, needs: Needs::Run }
+}
+
+fn code(text: &str) -> String {
+    let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
+    let (fence, pad) = ("`".repeat(longest + 1), if longest > 0 { " " } else { "" });
+    format!("{fence}{pad}{text}{pad}{fence}")
+}
+
+fn to_type(commands: &[&str]) -> String {
+    let commands: Vec<String> = commands.iter().map(|command| format!("`{command}`")).collect();
+    format!("Run {} in a terminal.", commands.join(", then "))
+}
+
+fn capitalised(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 pub fn port_taken(port: u16) -> Refusal {
@@ -138,6 +222,22 @@ mod tests {
     use pinax_views::day_text::{DayKind, GroupWords};
 
     use super::*;
+
+    #[test]
+    fn past_the_bound_of_an_unlock_the_store_is_locked_and_nothing_opens_by_itself() {
+        let Screen::Locked(Closed { title, says, then, needs }) = Screen::still_unlocking() else {
+            panic!("a locked store")
+        };
+        assert_eq!(title, "Your store is locked");
+        assert_eq!(says, "Another command has not finished unlocking it. Let it finish.");
+        assert_eq!((then.as_str(), needs), ("Then reload this page.", Needs::Run));
+    }
+
+    #[test]
+    fn a_path_is_told_apart_from_the_words_whatever_backquotes_it_holds() {
+        assert_eq!(code("projects/a.md"), "`projects/a.md`");
+        assert_eq!(code("a`b``.md"), "``` a`b``.md ```");
+    }
 
     #[test]
     fn a_row_is_marked_new_or_changed_by_its_id_wherever_it_stands() {
