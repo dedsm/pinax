@@ -2791,3 +2791,89 @@ one the cache already held. What `main` needs and what the cache holds are both 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test && scripts/dev check --nix`
 - **Contexts**: Build and verification
+
+### ST153: The web app's tests share one browser
+
+A run of the tests starts one browser, and each test works in it in a private window of its own. A declared bundle of two outcomes in the same files: the browser is shared, and what tests start
+or check twice is done once, which is the first two parts of P84. Its third, a screen of fewer states drawn by the full check, is not taken: no test loses a state, a scheme, a width or an assertion.
+On 2026-12-25 each test of a screen starts a browser, some of them five or ten, and those tests are three fifths of the suite's CPU.
+
+- **AC153a** `test`: in one run, of `scripts/dev test`, of `scripts/dev draw` or of a share of `scripts/dev check`, the tests that need a browser use one started for the run, in the sandbox,
+  once the first asks for it; a run that needs none starts none. It is stopped when the run ends, whatever the end: passed, failed or interrupted.
+- **AC153b** `test`: no test sees another's cookies, storage, windows, clock or held answers. Example: two tests open the app at once and each sets a cookie and stops
+  its page's clock; each reads its own cookies alone, and the other's clock stays where it was put. What a test opened is closed when the test ends, one that fails or is killed included.
+- **AC153c** `test`: a test that uses what one browser has only once, the clipboard among it, has a browser of its own, and says in the test that it asks for one; so does one that ends its browser.
+- **AC153d** `test`: when the shared browser ends early or cannot start, each test it fails says that the browser of the run is gone, or why it did not start, never that the
+  screen lacked something, and the run fails. No test is run again by itself.
+- **AC153e** `test`: a test run alone passes as it does beside the others, by the same command as now.
+- **AC153f** `test`: the CPU of the shared browser is counted in the tests phase and has a line of its own in the record of each test's time, so the sum of that record stays the
+  suite's cost; the loop's tally reads that line as the browser's and never as a test, and health names it.
+- **AC153g** `check`: no test starts a browser for each scheme or width it looks at: one window is opened after the other in the same browser. Where a look asks both what breaks
+  the accessibility rules and what the rules could not decide, the rules run once.
+- **AC153h** `check`: the pull request says the suite's CPU before and after, of one full check each on the same machine, the browser's included.
+- **AC153i** `doc`: AGENTS.md and the loop's README say how the run's browser starts and ends, when a test asks for its own, and that the browser's CPU is told apart.
+
+Expectations, from the trial D-058 records: a simple test falls from 2.3 to about 1.5 CPU s, and the suite by 10 to 15%.
+
+- **Size**: M: a declared bundle of two outcomes in the same files, bound by the fixed cost of a build; spare starts are what sharing makes needless.
+- **Risk**: high: tests that ran apart now share a program, and what the loop records of their cost changes.
+- **Status**: open
+- **Depends on**: ST152
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_session.rs .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST154: The tests run in the same place here and in CI
+
+What passes at the desk passes in CI. On 2026-12-25 two large builds had a red run in CI after a full check that passed, for the width of a line in the fonts of CI's machines. The tools and the browser
+are the same in both places already; the fonts and the sandbox are not. The two outcomes are a declared bundle: each is one half of the same place.
+
+- **AC154a** `test`: the tests' browser and `scripts/dev draw`'s draw with fonts the flake pins and with no other, on every Linux machine: those the web app's own list of fonts names first there, for text and for code.
+  Example: the same text has the same width to the pixel here and in CI, pinned in a test. Without the pinned fonts the test says so and fails; it never draws with the machine's.
+- **AC154b** `test`: CI's Linux check runs in the same sandbox as the desk's: no network, an empty home, the system read-only, none of the job's variables but those the check reads. Example: a test that
+  reads a file planted in the machine's home, or reaches an address outside, fails in both. Where the sandbox cannot start, with CI's variable set or without it, the check fails and says why, and runs nothing outside it.
+- **AC154c** `test`: what the sandbox shows of the machine's own settings is a short list, the same everywhere, which the tests need, and nothing else of them. Example: a system-wide git setting of the machine changes no test.
+- **AC154d** `check`: what lets the sandbox start on CI's machines, whose system forbids it to every program, is granted to the sandbox's program alone, in the Linux check jobs alone, for the job's life; the restriction stays on for every other program there. The
+  workflow's comments say what is granted and why. Each Linux check job proves it, in a step before its check that fails
+  when the sandbox does not start or when another program that asks for the same is let through; the pull request's CI run shows that step passed. The loop's tests hold that both jobs have the step, before the check.
+- **AC154e** `doc`: `scripts/dev`'s own help, AGENTS.md, the workflow's comments and the loop's README say what is the same here and in CI, and what is not: the machine's speed, macOS, which has no such sandbox and draws with its own fonts, and
+  the loop's own tests, which CI runs without Nix. None says that CI runs outside the sandbox, as the help of `scripts/dev` does now.
+
+Expectations: no run in CI red for a font or a setting of the machine after a check that passed; such a run cost the last builds about ten minutes each.
+
+- **Size**: S: two outcomes in the same scripts and workflow, small apart, and bound by the fixed cost of a build.
+- **Risk**: high: it changes the sandbox every check runs in and what CI proves before a merge, and grants one program what CI's machines forbid.
+- **Status**: open
+- **Depends on**: ST152
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs .claude/skills/pinax/test && scripts/dev check --nix`
+- **Contexts**: Build and verification
+
+### ST155: A browser test holds however late an answer comes
+
+A test that hangs on how fast the app answers passes at the desk and fails on CI's slower machines: on 2026-12-25 that was the red run of three builds, and one of them found three more such tests by making every answer late by hand.
+A declared bundle of two outcomes and the fix they make: tests can be run late, the check does it for the test files a change touches, and the tests already there that this turns red hold. The check's run cannot land without the fix: the next
+change to such a file, whatever it does, would fail on a test it never wrote.
+
+- **AC155a** `test`: `scripts/dev test --late <ms> <path>…` runs the tests with each answer the app gives a browser that much later. Order and content stay as they were, and what the app sends as it goes
+  (what changed, a session's screen) comes later too. A test about how long an answer takes says so with its reason, and is left out by name in what the command prints.
+- **AC155b** `test`: `scripts/dev check` runs a second time, with answers 1,500 ms late and in the same sandbox, every browser test but those AC155a leaves out of each test file the change adds or edits, here and in
+  CI's shares, each share its own. A change that adds or edits no such file runs none and says so. Example: a change to a screen and to `tests/tests/web_day.rs` runs that file's
+  tests late and no other; one to a screen alone runs none. A failure names the test and that it failed with late answers.
+- **AC155c** `check`: every browser test but those AC155a leaves out, each named with its reason, passes once with answers 1,500 ms late in this story. Those that did not are fixed, never loosened: each says in its commit what it raced with.
+  A test already on `main` is fixed under `Fixes-story:` with the story that wrote it. Only tests are mended here: one that fails late because the app is wrong is left out by name with that reason, and the report says so, for a story of its own.
+- **AC155d** `test`: a late run is a phase of its own in what the check records. Its tests are in no record of each test's time, so the suite's CPU, the slowest test, the count of tests and the times CI's shares are balanced by
+  stay those of the first run; its own wall and CPU are told apart, by the gate and by health.
+- **AC155e** `check`: the pull request says what AC155b adds to a full check and to each of CI's shares, for a change that edits the largest of those files.
+- **AC155f** `doc`: AGENTS.md and the loop's README say what a late run is, when the check makes one, and how a test about time is left out of it.
+
+Expectations: no run in CI red for the order of answers in a test the change adds or edits, after a check that passed. A screen that asks for one more answer can still make a test nobody edited race: running every browser test late at each check would
+find it and is not worth its minutes. A check of a change that edits web tests takes up to a minute more a share, most of it waiting.
+
+- **Size**: M: a declared bundle, bound by the check's run, which nothing but the fix lets land; how many of the 278 browser tests fail when late is not known, and only a test's own wait is mended.
+- **Risk**: high: it adds a phase to the full check and to CI, and changes tests already on `main`.
+- **Status**: open
+- **Depends on**: ST153, ST154
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs .claude/skills/pinax/test && scripts/dev check`
+- **Contexts**: Build and verification
