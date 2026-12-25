@@ -16,17 +16,15 @@ On 2026-12-25 it was decided that nobody uses dstask but through Pinax, so its o
 ## Decision
 
 1. **The tasks are in the store's repository, on a branch of their own**, `pinax-tasks`, which shares no commit with the store's. The tasks' context owns the format; Pinax alone writes it.
-2. **The branch is checked out in a folder inside the repository's own directory**, a linked worktree that Pinax makes when it needs one. So git and its git-crypt filter do the reading, the encrypting and the joining, the hooks the store has push it, and nothing
+2. **The branch is checked out in a folder inside the repository's own directory**, a linked worktree that Pinax makes when it needs one. So git and its git-crypt filter do the reading, the encrypting and the joining, Pinax sends it as it sends the store's commits, and nothing
    that lists the store's files meets it. It needs the store's key in its own part of the repository, as every linked worktree does. Tried on 2026-12-25 with a key made for the trial, on two clones: tasks changed on each were joined by `git pull --rebase` with
    no conflict, the store's uncommitted edits untouched.
-3. **One file a task, named by its permanent id, the open ones in one folder and the finished in another.** What reads the open tasks opens no finished one. Two machines meet in a file only when they changed one task, which is settled as a page is. The name and
+3. **One file a task, named by its permanent id, the open ones in one folder and the finished in another.** What reads the open tasks opens no finished one. The name and
    the commit's message, which git-crypt does not encrypt, say nothing of the task.
 4. **A lock takes the folder and its key away.** In the trial `git-crypt lock`, run in the store, left the tasks readable there: it knows its own checkout alone. So Pinax's lock removes the folder.
 5. **dstask goes**: running it and `pinax task sync` first, then the variables, the package and its name. Pinax reads a dstask repository's files once, to bring its tasks in, without running it.
 6. **Who does what.** Promises owns the format, the branch's name, what a change does to a task and what an imported one may hold; the git adapter keeps the branch, its folder and its commits, as the only one that runs git, and implements the port
-   of tasks; Commits' hooks push it, and run neither the reindex nor the check of pages there. The gate's rules for encryption, for the fixed files and for a message hold there; those for pages do not. Encryption's two fixed files are on
-   the branch in plain text, as in a store, handed by the command line to the git adapter, which
-   makes the one commit of a change and writes them in it when they are not today's. Encryption's lock takes away every checkout it is told of beside the store's, and the command line tells it of this one. Encryption puts the store's
+   of tasks; Commits sends it, after the look before a push (D-067), and nothing reindexes or checks pages there. Encryption's `.gitattributes` is on the branch in plain text, as in a store, handed by the command line to the git adapter, which writes it when it makes the branch. Encryption's lock takes away every checkout it is told of beside the store's, and the command line tells it of this one. Encryption puts the store's
    key in the folder, by the git-crypt adapter, whenever the folder is made. The dstask adapter stays as what reads dstask's files for the import: it parses them into Promises' own type of an imported task, and no longer runs anything. The build that does this amends this record with the reads, uses and ports the declaration gains.
 
 What this changes in earlier records:
@@ -49,7 +47,7 @@ What this changes in earlier records:
 
 ## Costs
 
-Pinax keeps a format of its own. A `git-crypt lock` run by hand leaves the tasks readable, which the manual says. The gate and the hooks run in a checkout that is no store and must know it.
+Pinax keeps a format of its own. What sends the store's commits meets a checkout that is no store and must know it. A task changed on two machines before either was sent is left to git and a person.
 
 ## Reversal
 
