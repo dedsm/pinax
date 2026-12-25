@@ -2932,22 +2932,41 @@ Two lanes were made once and never emptied: on 2026-12-25 they held 94 and 105 G
 In two builds of 2026-12-25 the code was ready for its first check after 59 and 50 minutes, and landed after 140 and 109: the check, the reviewers, the fixes, the check again and CI each waited for the one before. The whole suite also ran both here and in CI, over the same tree, and with ST154 the two give the same
 answer. A pull request is now opened as soon as the code is ready, CI runs the whole suite, and the reviewers read meanwhile.
 
-- **AC159a** `test`: once the story's own tests, formatting, clippy and the conformance checks pass here, one command sends the change to its pull request, as a draft, and starts every reviewer the change calls. The whole suite runs in CI alone; no step of a build asks for it here: a done check's `scripts/dev check` is proven by CI's whole run on the exact head, and of `--nix` only what CI does not run runs here, beside the reviewers.
+- **AC159a** `test`: once the story's own tests, every test of the workspace that opens no browser (some 2,000, about 30 s here by an estimate the pull request replaces; five of the six faults that only whole checks had found were in them), formatting, clippy and the conformance checks pass here, one command sends the change to its pull request, as a draft, and starts every reviewer the change calls; the design reviewer alone waits for the screens to be drawn, and a screen that cannot be drawn stops no other. A test among those that open no browser fails when it asks for one. The whole suite runs in CI alone; no step of a build asks for it here: a done check's `scripts/dev check` is proven by CI's whole run on the exact head, and of `--nix` only what CI does not run runs here, beside the reviewers.
 - **AC159b** `test`: that command says each result as it comes, a job that failed with the tests that failed in it, a reviewer with its findings, and ends when all have answered, what of `--nix` runs here among them, or after 50 minutes, naming what still has not and taken up again by the same command: this replaces the bound of 240 s in AC7 and in this epic's outcome, which kept a cache that lived five minutes and now lives an hour. The round is over only then, and what came back is one list to answer.
 - **AC159c** `test`: the fixes pass the same quick checks and those tests of CI's that failed, then the same command sends them, and CI and the closing reviewer run at once on that commit.
 - **AC159d** `test`: a change lands when CI, and what of `--nix` runs here, passed whole on its exact head and no read is owed and no finding is open, whichever ends last; the command that waited merges it, with no request of the builder's between. A failure or a finding goes back to AC159c. Nothing merges a draft, or a head CI has not passed.
 - **AC159e** `test`: a change of documents alone, of the loop's own files alone, or to the specs alone goes the same way, with the checks each has today.
-- **AC159f** `check`: the pull request gives the wall of CI's longest check job with the suite in two, three and four shares, and takes the fewest whose longest is within 10% of the best. The jobs `main` requires keep their names.
 - **AC159g** `check`: the pull request says, for the build of this story, the minutes from the code ready to its landing, and what CI and the reviewers each took.
 - **AC159i** `test`: added time is still answered before a landing (AC75), from CI's first run of the change: the closing reviewer's brief gives the wall of the tests the change adds, in all and the slowest ones, and each job's against its median, and asks whether the change adds time. The general reviewer's brief asks it only of what can be read: a dependency, a job, a step. Health stays as it is.
 - **AC159h** `doc`: a decision record amends D-062 where it asks for two whole runs here and D-026 where a change is pushed only once it is reviewed and lands by steps of its own, and says what is given up: reviewers may read code CI then refuses, the suite's CPU is no longer measured at each build here, and a red CI run is a build's ordinary news. This epic's outcome, AC7 and AC75, the epics index where it says what proves a done check, AGENTS.md, the loop's README and the skills say the new order.
 
 Expectations: from the code ready to its landing, about 35 minutes where these two builds took 81 and 59.
 
-- **Size**: M: one order of steps in place of another; half of it would leave a build that waits twice. CI's shares and the measure of its time come with it, since CI's run becomes what every build waits for and the only whole run there is to measure.
+- **Size**: M: one order of steps in place of another; half of it would leave a build that waits twice. The measure of CI's time comes with it, since CI's run becomes the only whole run there is to measure.
 - **Risk**: high: it changes what proves a change before it merges, and merges with no one asking.
 - **Status**: open
-- **Depends on**: ST154
+- **Depends on**: ST160
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST160: Loop LII: CI in four parts, and no run that tells nothing new
+
+The records of 254 whole checks and 219 builds, read on 2026-12-25, show where a build waits for little. CI's longest job takes about ten minutes in two shares. A builder runs other stories' browser tests by hand, 6.7 minutes in one build, though the check and CI run them. A test corrected while the code is being written is proved to fail a second time, 6 to 8 minutes in each of two
+builds. And the run with late answers, up to 162 s a share of CI, found one test of 379 that hung on how fast the app answers. After it CI answers sooner, and no build waits for a run that tells it nothing new.
+
+- **AC160a** `test`: CI's Linux check runs the workspace's tests in more shares than two, each test in exactly one, and the job `main` requires passes only when every share did. Example: with one share failed, cancelled or skipped for no stated reason, that job fails.
+- **AC160f** `check`: the pull request gives the wall of CI's longest check job and of the whole run in two, three and four shares, and takes the fewest whose longest is within 10% of the best. Expected: four, and about 6 minutes where two take 10.
+- **AC160b** `test`: `scripts/dev check` runs no browser test a second time with late answers, here or in CI, whatever the change edits (this replaces AC154g and AC154i), and the gate, the ci step, the report and health no longer tell such a run apart. A report that holds one is still read. `scripts/dev test --late` stays, to look into a test by hand.
+- **AC160c** `doc`: the build skill says that a builder runs the tests of its own story while it writes and after its fixes, and leaves the others to the check and to CI.
+- **AC160d** `doc`: the build skill says that a test found wrong once the code has begun is corrected in a commit made after the first commit of code, which keeps the proof there is and is listed for the reviewer. A new test, for a criterion not yet proved, is still seen failing first.
+- **AC160e** `doc`: AGENTS.md, the loop's README, the workflow's comments, D-038 and the help of `scripts/dev` say how many shares CI has. They and D-058 say that a late run is made by hand alone, and D-058 why. D-058 and the README say what is given up: a test that hangs on the pace of an answer is met when it fails, and a test corrected late is judged by the reviewer, not proved again.
+
+- **Size**: S: four small changes that share no code, none of which leaves anything half done; they come together so that one build pays for them, not four.
+- **Risk**: medium: a share left out of what `main` requires would let a failing test merge, and two proofs go: the late run, and the second red of a test corrected late.
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/browser.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
