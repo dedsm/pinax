@@ -4531,7 +4531,9 @@
         "why": "It touches no guarantee's file, but one browser becomes shared state among tests that run side by side: measure the launch's share first, then settle which tests keep their own browser, and how a crashed or leftover browser is told from a failing test."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "Superseded by P79, which re-prices it",
+      "decided": "2026-12-25T06:04:52.003Z"
     },
     {
       "id": "P79",
@@ -4602,7 +4604,9 @@
         "why": "No guarantee's file changes, but one browser becomes state shared by tests running side by side: settle which tests keep their own, and how a crashed or leftover browser is told from a failing test. And measure the launch apart from its node driver before building, as P78 asked: the saving counted here assumes 2.5 CPU s of the 3.3. It would replace P78, not add to it."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST153",
+      "decided": "2026-12-25T05:09:58.374Z"
     },
     {
       "id": "P80",
@@ -4911,7 +4915,9 @@
         "why": "One variable in the dev shell beside the pinned browser, handed on by the harness and the driver, weakening no check. A test should show that the browser draws with the pinned fonts, since a variable lost on the way fails nothing, and expect every picture to differ from its base once. Real users still have other fonts, so a limit in characters should keep some margin."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST154",
+      "decided": "2026-12-25T05:09:58.586Z"
     },
     {
       "id": "P84",
@@ -4989,7 +4995,9 @@
         "why": "The first two changes keep every state, scheme, width and assertion. The third gives coverage up: the full check would no longer run the seven states of `day`, which click through menus, moves and refusals, so a broken state function would show only when the design reviewer's pictures are next drawn. That is the price of about 35 of the 82 CPU s, and the third change can be left out alone. None of these files is on the brief's list of guarantee files. The one thing to check is that `shut`'s pictures meet the drawing test's own assertions (all different, light and dark apart)."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST153",
+      "decided": "2026-12-25T05:09:58.480Z"
     },
     {
       "id": "P85",

@@ -382,3 +382,24 @@ page's links (`check`, `health`, `review`, `day`) alike; a commit's gate faster 
 - **Contexts**: Links; Pages; Promises
 - **Refactor**: every command's output, refusals and exits stay, the black-box tests unchanged; it deletes nothing, the
   library's own engines in place of its slowest.
+
+### ST152: Tools first VIII: the browser tests drive Playwright through its Rust bindings
+
+The web app's tests reach their browser by a maintained library in place of a program and messages of our own, as D-058 says, and the declaration lets the tests' part do so.
+
+- **AC152a** `check`: the program and the messages of our own are gone, and every black-box test passes with its text unchanged, each with a browser of its own as before.
+- **AC152b** `check`: tests of the harness hold what the trial met: a text to evaluate that is the name of a function is read and never called; the last answer the page had is among what was heard; a clock let run
+  past a timer that repeats fires it each time it is due. They pass before the swap and after it.
+- **AC152c** `check`: the declaration grants the tests' part the loopback socket and the asynchronous runtime, for the browser's library and for the requests a test makes with no browser, and grants them to no crate of the product it did not have them for.
+  The generated bans and the reason they print say so.
+- **AC152d** `check`: nothing is downloaded when the library is built or run: the browser and Playwright's driver are the ones the flake and the web app's lock pin.
+- **AC152e** `doc`: AGENTS.md says how the tests reach the browser, and D-043 that what it keeps in the web server adapter alone is so for the product's crates.
+
+- **Size**: S: one swap in the tests' harness and what the declaration must grant for it.
+- **Risk**: high: every test of the web app runs through it, and the declaration changes; nothing of the product does.
+- **Status**: open
+- **Depends on**: ST141
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_session.rs tests/tests/web_pictures.rs && scripts/dev check`
+- **Contexts**: Build and verification
+- **Refactor**: every test keeps its text and what it proves; it deletes our own link to Playwright, the program and the messages it is sent.
