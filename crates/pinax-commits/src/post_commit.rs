@@ -10,6 +10,18 @@ pub const DEFER: &str = "defer";
 
 pub const BATCH_SSH: &str = "ssh -oBatchMode=yes";
 
+pub const PUSH_LATER: (&str, &str) = (HOOK_PUSH_VAR, DEFER);
+
+#[must_use]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PushOwed(pub(crate) ());
+
+impl PushOwed {
+    pub fn is_due(self, autopush: Option<&str>, hook_push: Option<&str>, remote: &dyn Remote) -> bool {
+        pushes(autopush, hook_push) && remote.has_origin()
+    }
+}
+
 pub fn pushes(autopush: Option<&str>, hook_push: Option<&str>) -> bool {
     autopush.is_none_or(str::is_empty) && hook_push != Some(DEFER)
 }

@@ -17,6 +17,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::{IntoStaticStr, VariantArray};
 
+use crate::change::Changeable;
 use crate::page::{FactOf, Reached, is_in_focus, kind_of, status_of, summary};
 use crate::words::{counted, dated, due};
 
@@ -184,7 +185,7 @@ pub struct SideWords {
     pub work: Vec<Branch>,
 }
 
-/// A row of a list: what is said under its title, and at its right.
+/// A row of a list: what is said under its title, and at its right. `change` is what its menu changes.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct ListRow {
     pub title: String,
@@ -193,6 +194,7 @@ pub struct ListRow {
     pub blocked: Option<String>,
     pub line: Option<String>,
     pub at: Option<AtRight>,
+    pub change: Option<Changeable>,
 }
 
 /// The work under a goal or an area: the open rows, then the finished. An area's stand before its sections, a goal's
@@ -376,16 +378,17 @@ impl<'a> Work<'a> {
 
     fn goals(&self) -> Vec<(&'static str, Vec<ListRow>)> {
         let open = self.open_of(ListName::Goals);
+        let index = RefIndex::of(&self.nodes);
         [(Horizon::Quarter, "This quarter"), (Horizon::Half, "This half"), (Horizon::Year, "This year")]
             .into_iter()
             .map(|(horizon, name)| {
                 let rows = open.iter().filter(|(listed, _)| Horizon::of(&listed.page) == horizon);
-                (name, rows.map(|(listed, placed)| self.goal(listed, placed)).collect())
+                (name, rows.map(|(listed, placed)| self.goal(listed, placed, &index)).collect())
             })
             .collect()
     }
 
-    fn goal(&self, listed: &Listed, placed: &Placed) -> ListRow {
+    fn goal(&self, listed: &Listed, placed: &Placed, index: &RefIndex<'_>) -> ListRow {
         let line = match Reached::of(&listed.milestones) {
             None => summary(&listed.page),
             Some(Reached { done, of, next }) => {
@@ -393,7 +396,8 @@ impl<'a> Work<'a> {
                 Some(format!("{done} of {of} milestones reached{next}"))
             }
         };
-        row(&listed.path, placed, PageKind::Goal, line, self.when(placed))
+        let row = row(&listed.path, placed, PageKind::Goal, line, self.when(placed));
+        ListRow { change: Changeable::of(&listed.path, &listed.page, index, self.today), ..row }
     }
 
     fn projects(&self) -> Vec<(&'static str, Vec<ListRow>)> {
@@ -424,7 +428,8 @@ impl<'a> Work<'a> {
             let days = self.quiet.get(&listed.path)?;
             Some(AtRight::plain(format!("Quiet for {}", counted(*days))))
         };
-        row(&listed.path, placed, kind.into(), line, self.when(placed).or_else(quiet))
+        let row = row(&listed.path, placed, kind.into(), line, self.when(placed).or_else(quiet));
+        ListRow { change: Changeable::of(&listed.path, &listed.page, index, self.today), ..row }
     }
 
     pub fn under(&self, path: &RelPath) -> Option<Under> {
@@ -458,11 +463,11 @@ impl<'a> Work<'a> {
         });
         let rows = open.iter().filter_map(|(listed, placed)| {
             let row = match work_kind(&listed.page)? {
-                WorkKind::Goal => self.goal(listed, placed),
+                WorkKind::Goal => self.goal(listed, placed, &index),
                 kind => self.project(listed, placed, kind, &index, Some(&node.0)),
             };
             let blocked = status_of(&listed.page).filter(|(of, _)| *of == FactOf::Blocked);
-            Some(ListRow { blocked: blocked.map(|(_, said)| said.to_owned()), ..row })
+            Some(ListRow { blocked: blocked.map(|(_, said)| said.to_owned()), change: None, ..row })
         });
         let finished = finished.iter().filter_map(|(listed, placed)| {
             let (of, status) = status_of(&listed.page)?;
@@ -494,7 +499,7 @@ impl<'a> Work<'a> {
 }
 
 fn row(path: &RelPath, placed: &Placed, kind: PageKind, line: Option<String>, at: Option<AtRight>) -> ListRow {
-    ListRow { title: placed.title.clone(), path: path.to_string(), kind, blocked: None, line, at }
+    ListRow { title: placed.title.clone(), path: path.to_string(), kind, blocked: None, line, at, change: None }
 }
 
 fn finished_on(page: &Page) -> Option<Date> {

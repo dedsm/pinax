@@ -58,6 +58,44 @@ pub trait Index {
     fn commit(&self, message: &str) -> Result<Recorded, IndexError>;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unfinished {
+    Merge,
+    CherryPick,
+    Revert,
+    Rebase,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HoldError {
+    Taken,
+    Unfinished(Unfinished),
+    Git(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stands {
+    Committed,
+    Staged,
+    Unknown,
+}
+
+pub trait HoldIndex {
+    fn hold(&self) -> Result<Box<dyn HeldIndex + '_>, HoldError>;
+}
+
+pub trait HeldIndex {
+    fn of_the_commit(&self) -> &dyn Index;
+
+    fn stands(&self, path: &RelPath) -> Result<Stands, IndexError>;
+
+    fn commit(&self, message: &str, told: (&str, &str)) -> Result<Recorded, IndexError>;
+
+    fn is_committed(&self, path: &RelPath, id: &str) -> Result<bool, IndexError>;
+
+    fn follow(self: Box<Self>, paths: &[RelPath]) -> Result<(), IndexError>;
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HookFile {
     Missing,
@@ -107,7 +145,7 @@ pub trait Remote {
 }
 
 #[cfg(any(test, feature = "testing"))]
-pub use memory::MemoryIndex;
+pub use memory::{MemoryHold, MemoryIndex};
 
 #[cfg(any(test, feature = "testing"))]
 mod memory {
@@ -117,7 +155,8 @@ mod memory {
     use pinax_kernel::relpath::RelPath;
     use pinax_kernel::store::{CRYPT_HEADER, StoreFiles};
 
-    use super::{Blob, Index, IndexError, Recorded};
+    use super::{Blob, HeldIndex, HoldError, HoldIndex, Index, IndexError, Recorded, Stands};
+    use crate::post_commit::PUSH_LATER;
 
     #[derive(Debug, Default)]
     pub struct MemoryIndex<W> {
@@ -126,6 +165,7 @@ mod memory {
         blobs: RefCell<BTreeMap<String, String>>,
         working: W,
         plain_filter: bool,
+        gate: Option<String>,
         pub commits: RefCell<Vec<String>>,
     }
 
@@ -138,6 +178,7 @@ mod memory {
                 blobs: RefCell::default(),
                 working,
                 plain_filter: false,
+                gate: None,
                 commits: RefCell::default(),
             }
         }
@@ -149,6 +190,11 @@ mod memory {
 
         pub fn with_plain_filter(mut self) -> MemoryIndex<W> {
             self.plain_filter = true;
+            self
+        }
+
+        pub fn refused_by_the_gate(mut self, says: &str) -> MemoryIndex<W> {
+            self.gate = Some(says.to_owned());
             self
         }
 
@@ -229,8 +275,56 @@ mod memory {
         }
 
         fn commit(&self, message: &str) -> Result<Recorded, IndexError> {
+            if let Some(says) = &self.gate {
+                return Ok(Recorded { ok: false, stdout: Vec::new(), stderr: says.clone() });
+            }
             self.commits.borrow_mut().push(message.to_owned());
             Ok(Recorded { ok: true, stdout: Vec::new(), stderr: String::new() })
+        }
+    }
+
+    #[derive(Debug)]
+    pub struct MemoryHold<W> {
+        pub index: MemoryIndex<W>,
+        pub stands: Stands,
+        pub refuses: Option<HoldError>,
+        pub dies: Option<Result<bool, IndexError>>,
+        pub followed: RefCell<Vec<RelPath>>,
+    }
+
+    impl<W: StoreFiles> MemoryHold<W> {
+        pub fn of(index: MemoryIndex<W>) -> MemoryHold<W> {
+            MemoryHold { index, stands: Stands::Committed, refuses: None, dies: None, followed: RefCell::default() }
+        }
+    }
+
+    impl<W: StoreFiles> HoldIndex for MemoryHold<W> {
+        fn hold(&self) -> Result<Box<dyn HeldIndex + '_>, HoldError> {
+            self.refuses.clone().map_or_else(|| Ok(Box::new(self) as Box<dyn HeldIndex + '_>), Err)
+        }
+    }
+
+    impl<W: StoreFiles> HeldIndex for &MemoryHold<W> {
+        fn of_the_commit(&self) -> &dyn Index {
+            &self.index
+        }
+
+        fn stands(&self, _: &RelPath) -> Result<Stands, IndexError> {
+            Ok(self.stands)
+        }
+
+        fn commit(&self, message: &str, told: (&str, &str)) -> Result<Recorded, IndexError> {
+            assert_eq!(told, PUSH_LATER);
+            self.index.commit(message)
+        }
+
+        fn is_committed(&self, _: &RelPath, _: &str) -> Result<bool, IndexError> {
+            self.dies.clone().unwrap_or_else(|| Ok(!self.index.commits.borrow().is_empty()))
+        }
+
+        fn follow(self: Box<Self>, paths: &[RelPath]) -> Result<(), IndexError> {
+            self.followed.borrow_mut().extend_from_slice(paths);
+            Ok(())
         }
     }
 }

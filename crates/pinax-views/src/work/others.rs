@@ -114,6 +114,7 @@ impl Work<'_> {
             blocked: None,
             line: Some(topics(meeting)),
             at: Some(self.on(meeting.date)),
+            change: None,
         });
         let mut regular: Vec<ListRow> =
             self.regular(&index).map(|node| self.row_of(node, PageKind::Meeting, how_often(&node.1), None)).collect();

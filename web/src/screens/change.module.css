@@ -1,0 +1,43 @@
+.Place {
+  position: relative;
+  flex: none;
+  width: var(--control-small-size);
+  margin-right: calc(-1 * var(--base-size-8));
+  opacity: 0;
+}
+
+:hover > .Place,
+.Place:has(:focus-visible),
+.Place:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .Place {
+    opacity: 1;
+  }
+}
+
+.Days {
+  margin-bottom: var(--base-size-16);
+}
+
+.Fact {
+  margin-inline: calc(-1 * var(--control-small-paddingInline-condensed));
+}
+
+.Foot {
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--base-size-16) var(--base-size-24);
+}
+
+.Line {
+  min-width: min(100%, calc(var(--base-size-128) * 3));
+  max-width: min(100%, calc(var(--base-size-128) * 5));
+  border-radius: var(--borderRadius-medium);
+  background: var(--overlay-bgColor);
+  box-shadow: var(--shadow-floating-small);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}

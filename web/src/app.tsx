@@ -2,11 +2,12 @@ import { Activity, useLayoutEffect, useSyncExternalStore } from 'react'
 import styles from './app.module.css'
 import { type Lost, type Opened, type Visit, heardOut, onVisits, visitsSeen } from './opening'
 import { stayInPlace } from './place'
+import { ChangeDialog } from './screens/change'
 import { ClosedScreen, MissingScreen } from './screens/closed'
 import { DayScreen } from './screens/day'
+import { Foot } from './screens/foot'
 import { Frame } from './screens/frame'
 import { ListScreen } from './screens/list'
-import { News } from './screens/news'
 import { PageScreen } from './screens/page'
 import { ShutScreen } from './screens/shut'
 import { SessionsPanel } from './screens/sessions'
@@ -63,31 +64,36 @@ function Shown({ visit, opened, lost }: { visit: Visit; opened: Opened; lost: Lo
     <>
       <Stopped why={lineOver(opened, lost)} at={visit.asOf} isNarrowed={narrows(opened)} />
       {screenOf(opened, visit, lost)}
-      <News visit={visit} />
     </>
   )
 }
 
 export function App() {
-  const { visits, at, lost } = useSyncExternalStore(onVisits, visitsSeen)
+  const { visits, at, lost, opened, shuts } = useSyncExternalStore(onVisits, visitsSeen)
   const { shown } = useSyncExternalStore(onSessions, sessionsSeen)
   const open = visits.get(at)
   return (
-    <Frame visit={open} besideSession={shown !== null}>
-      <div className={shown ? styles.Beside : undefined}>
-        {open && <SessionsPanel visit={open} stopped={lost === 'ended'} />}
-        <div className={styles.Visits}>
-          {[...visits].map(([place, visit]) => (
-            <Activity key={visit.id} mode={place === at ? 'visible' : 'hidden'}>
-              {visit.now === null ? (
-                <WaitingScreen address={visit.address} />
-              ) : (
-                <Shown visit={visit} opened={visit.now} lost={lost} />
-              )}
-            </Activity>
-          ))}
+    <>
+      <Frame visit={open} besideSession={shown !== null}>
+        <div className={shown ? styles.Beside : styles.Page}>
+          {open && <SessionsPanel visit={open} stopped={lost === 'ended'} />}
+          <div className={styles.Visits}>
+            <div>
+              {[...visits].map(([place, visit]) => (
+                <Activity key={visit.id} mode={place === at ? 'visible' : 'hidden'}>
+                  {visit.now === null ? (
+                    <WaitingScreen address={visit.address} />
+                  ) : (
+                    <Shown visit={visit} opened={visit.now} lost={lost} />
+                  )}
+                </Activity>
+              ))}
+            </div>
+            {open && <Foot visit={open} opened={opened} shuts={shuts} />}
+          </div>
         </div>
-      </div>
-    </Frame>
+      </Frame>
+      <ChangeDialog shuts={shuts} />
+    </>
   )
 }

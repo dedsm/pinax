@@ -72,9 +72,11 @@ interface Seen {
   visits: ReadonlyMap<number, Visit>
   at: number
   lost: Lost | null
+  opened: number
+  shuts: number
 }
 
-let seen: Seen = { visits: new Map(), at: 0, lost: null }
+let seen: Seen = { visits: new Map(), at: 0, lost: null, opened: 0, shuts: 0 }
 let made = 0
 let changed = () => {}
 
@@ -138,6 +140,7 @@ function leave() {
   if (!left) return
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
   revise(left.id, { top: scrollY, focused, marked: null, was: null, told: null, kept: null })
+  see({ opened: seen.opened + 1 })
 }
 
 const keepPlace = () => history.replaceState({ at: seen.at, top: scrollY } satisfies Place, '')
@@ -166,16 +169,27 @@ const pathsShown = (screen: Opened | null) =>
 
 let asks = 0
 
-async function follow(told: Pages | null): Promise<void> {
+let writing = false
+
+let showing: Promise<unknown> | null = null
+
+const own = new Map<string, number>()
+
+const ofOthers = (told: Pages) => told.filter(({ path, at }) => own.get(path) !== at)
+
+async function follow(told: Pages | 'own' | null): Promise<void> {
   const open = current()
   const token = keptToken()
   if (!open || !token) return
   await open.opened
   const mine = ++asks
-  const was = told && seen.visits.get(seen.at)?.id === open.id ? (current()?.was ?? null) : null
-  const said = await (isRead(was) ? theScreenSince(token, open.address, was) : theScreen(token, open.address))
+  const shown = current()
+  const was = told && shown?.id === open.id ? shown.was : null
+  const stood = told === 'own' ? (shown?.now ?? null) : null
+  const since = isRead(was) ? { was, stood: isRead(stood) ? stood : null } : null
+  const said = await (since ? theScreenSince(token, open.address, since) : theScreen(token, open.address))
   if (said === 'refused') return lose('ended')
-  const { now, marked } = typeof said === 'object' && 'now' in said ? said : { now: said, marked: null }
+  const { now, marked, was: next } = typeof said === 'object' && 'now' in said ? said : { now: said, marked: null, was }
   if (isShutStore(now)) {
     emptySide()
     const nothing = {
@@ -188,22 +202,51 @@ async function follow(told: Pages | null): Promise<void> {
       lines: [],
       stale: true,
     }
-    see({ visits: each((visit) => ({ ...visit, ...nothing })) })
+    see({ visits: each((visit) => ({ ...visit, ...nothing })), shuts: seen.shuts + 1 })
     if (isUnlocking(now)) void followTheUnlock()
     return mine !== asks && told ? follow(told) : undefined
   }
-  const isMoved = told !== null && current()?.was !== was
+  if (told !== 'own' && told && showing) {
+    await showing
+    return follow(told)
+  }
+  const isMoved = told && current()?.was !== was
   if (mine !== asks || current()?.id !== open.id || isMoved) return told ? follow(told) : undefined
   const left = pathsShown(current()?.now ?? null).filter((path) => !pathsShown(now).includes(path))
+  const others = told === 'own' ? null : told && ofOthers(told)
   revise(open.id, {
     now,
     asOf: timeOfDay(),
     marked,
-    was: isRead(was) ? was : now,
+    was: next ?? was ?? now,
     stale: false,
-    told: listAt(open.address) === null ? told && told.filter(({ path }) => !left.includes(path)) : null,
+    told: listAt(open.address) === null ? others && others.filter(({ path }) => !left.includes(path)) : null,
     kept: inView(),
   })
+}
+
+export const isWriting = () => writing
+
+async function showOwn({ path, at }: { path: string; at: number }) {
+  own.set(path, at)
+  see({ visits: each((visit) => ({ ...visit, stale: true })) })
+  void readSide()
+  showing = follow('own').catch(() => {})
+  await showing
+  showing = null
+}
+
+export async function written(write: (token: string) => Promise<Answers['answered'] | 'refused'>) {
+  const token = keptToken()
+  if (!token) return 'refused'
+  writing = true
+  try {
+    const answered = await write(token)
+    if (typeof answered === 'object' && 'made' in answered) await showOwn(answered.made)
+    return answered
+  } finally {
+    writing = false
+  }
 }
 
 let isFollowingAnUnlock = false

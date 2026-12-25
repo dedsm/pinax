@@ -128,6 +128,7 @@ async fn ask(
         query: uri.query().map(str::to_owned),
         host: given(&headers, header::HOST),
         origin: given(&headers, header::ORIGIN),
+        fetched_from: given(&headers, HeaderName::from_static("sec-fetch-site")),
         authorization: given(&headers, header::AUTHORIZATION),
         opens: upgrade.is_ok().then(|| given(&headers, header::SEC_WEBSOCKET_PROTOCOL).unwrap_or_default()),
         body: Vec::new(),

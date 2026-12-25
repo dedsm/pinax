@@ -93,6 +93,18 @@ async function streams(context) {
   await session.send('Network.enable')
 }
 
+const isDone = (doing) =>
+  doing.then(
+    () => true,
+    () => false,
+  )
+
+const rowWithMenu = (title) =>
+  page
+    .getByRole('listitem')
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .filter({ has: page.locator('[aria-haspopup="true"]') })
+
 const ops = {
   async open({ url, scheme, width, height }) {
     const context = await (await launched()).newContext({ colorScheme: scheme, viewport: { width, height } })
@@ -151,6 +163,11 @@ const ops = {
   },
   press: ({ key }) => page.keyboard.press(key).then(() => null),
   click: ({ text }) => page.getByText(text, { exact: true }).filter({ visible: true }).click().then(() => null),
+  // What has this role and this name, clicked as a person's pointer does it.
+  choose: ({ role, name }) => isDone(page.getByRole(role, { name, exact: true }).filter({ visible: true }).click()),
+  point: ({ row }) => isDone(row === null ? page.mouse.move(0, 0) : rowWithMenu(row).hover()),
+  menu: ({ row }) => isDone(rowWithMenu(row).locator('[aria-haspopup="true"]').click()),
+  fill: ({ label, text }) => isDone(page.getByLabel(label, { exact: true }).fill(text)),
   keys: ({ text }) => page.keyboard.type(text).then(() => null),
   async paste({ text, key }) {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -262,7 +279,7 @@ const ops = {
       return { violations: named(violations), incomplete: named(incomplete), passes: named(passes) }
     }, WCAG)
   },
-  request: ({ url, method, headers }) =>
+  request: ({ url, method, headers, body }) =>
     new Promise((resolve) => {
       const request = http.request(url, { method, headers, agent: false }, async (response) => {
         const chunks = []
@@ -275,7 +292,7 @@ const ops = {
       })
       request.setTimeout(WAIT, () => request.destroy(new Error('no answer')))
       request.on('error', (error) => resolve({ refused: error.code ?? String(error) }))
-      request.end()
+      request.end(body)
     }),
 }
 

@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
 import type { ListGroup, ListRow, ListWords } from '../generated'
 import { addressOf } from '../opening'
-import { Button, CounterLabel, Heading, Link, PageLayout, SearchIcon, StopIcon, Text, TextInput } from '../ui'
+import { Button, CounterLabel, Heading, Link, PageLayout, SearchIcon, BlockedIcon, Text, TextInput } from '../ui'
 import styles from './list.module.css'
 import { At } from './at'
+import { RowMenu } from './change'
 import { KindIcon } from './side'
 import { follow } from './to'
 
@@ -16,19 +17,23 @@ function narrowed(rows: ListRow[], words: string) {
   return rows.filter(({ title }) => each.every((word) => folded(title).includes(word)))
 }
 
-export const Row = ({ title, path, kind, blocked, line, at }: ListRow) => (
+interface RowProps extends Omit<ListRow, 'change'> {
+  titled?: string
+}
+
+export const Row = ({ title, path, kind, blocked, line, at, titled }: RowProps) => (
   <Link href={addressOf(path)} onClick={follow} className={styles.Link}>
     <span className={styles.Tile}>
       <KindIcon kind={kind} />
     </span>
     <span className={styles.Said}>
-      <Text weight="semibold" className={styles.Line}>
+      <Text id={titled} weight="semibold" className={styles.Line}>
         {title}
       </Text>{' '}
       <span className={styles.Under}>
         {blocked !== null && (
           <Text size="medium" weight="semibold" className={styles.Blocked}>
-            <StopIcon /> {blocked}
+            <BlockedIcon /> {blocked}
           </Text>
         )}{' '}
         {line !== null && (
@@ -42,10 +47,21 @@ export const Row = ({ title, path, kind, blocked, line, at }: ListRow) => (
   </Link>
 )
 
+function Listed({ row: { change, ...row }, isChanged }: { row: ListRow; isChanged: boolean }) {
+  const titled = useId()
+  return (
+    <li className={isChanged ? `${styles.Row} ${styles.Changed}` : styles.Row}>
+      <Row {...row} titled={titled} />
+      {isChanged && <RowMenu change={change} titled={titled} />}
+    </li>
+  )
+}
+
 function Group({ name, rows }: ListGroup) {
   const named = useId()
   const [all, setAll] = useState(false)
   const shown = all ? rows : rows.slice(0, FIRST)
+  const isChanged = rows.some(({ change }) => change !== null)
   return (
     <section className={styles.Group}>
       <div className={styles.Head}>
@@ -56,9 +72,7 @@ function Group({ name, rows }: ListGroup) {
       </div>
       <ul aria-labelledby={named} className={styles.Sheet}>
         {shown.map((row) => (
-          <li key={row.path} className={styles.Row}>
-            <Row {...row} />
-          </li>
+          <Listed key={row.path} row={row} isChanged={isChanged} />
         ))}
       </ul>
       {shown.length < rows.length && (

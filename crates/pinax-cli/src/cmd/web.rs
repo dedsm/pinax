@@ -25,11 +25,13 @@ use pinax_pages::page::{Page, stem};
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
+use pinax_views::change::no_work;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
 use pinax_views::page::{fields, is_plain, unsaid};
 use pinax_views::work::{self, ListName, SideWords, Work};
+use pinax_web::change::Undos;
 use pinax_web::changes::{News, Reading};
 use pinax_web::door::Door;
 use pinax_web::page::{Above, Beside, FieldShown, Laid, Linked, Logged, PageScreen, Plain, Templates, Titled, body};
@@ -41,6 +43,7 @@ use pinax_web_server::files::file;
 use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
+use super::change::{change, no_change_half_written};
 use super::day::{Read, read};
 use super::sheet::{Named, sheet};
 use super::state::{Ask, activity, briefed, budget};
@@ -74,6 +77,10 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         find: &|words| find(cx, words),
         read: &|| reading(cx),
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
+        change: &|path, chosen| change(cx, path, chosen),
+        gone: &no_work,
+        undos: Undos::default(),
+        secrets: &SystemSecrets,
         sessions,
         agent: &|page| agent(cx, page),
     };
@@ -82,6 +89,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
 }
 
 fn interrupted() -> ! {
+    let _whole = no_change_half_written();
     std::process::exit(0)
 }
 
@@ -148,7 +156,11 @@ fn unlocking(cx: &Context<'_>) -> Option<UnlockEnds> {
     Some(Box::new(move || another.wait().err().map(|_| Screen::still_unlocking())))
 }
 
-fn read_unless_unlocking<T>(cx: &Context<'_>, shut: impl Fn(Screen) -> T, read: impl FnOnce(&Context<'_>) -> T) -> T {
+pub(super) fn read_unless_unlocking<T>(
+    cx: &Context<'_>,
+    shut: impl Fn(Screen) -> T,
+    read: impl FnOnce(&Context<'_>) -> T,
+) -> T {
     let repo = cx.git.remembering_nothing();
     let cx = &Context { universe: &repo, repo: &repo, revisions: &repo, git: &repo, ..*cx };
     if cx.unlock().in_progress().is_some() {
@@ -185,7 +197,7 @@ fn locked(cx: &Context<'_>) -> Option<Screen> {
     Some(if told { Screen::locked(&typed) } else { Screen::untold(&state.detail(), &remedy.to_string()) })
 }
 
-fn shut_store(cx: &Context<'_>) -> Option<Screen> {
+pub(super) fn shut_store(cx: &Context<'_>) -> Option<Screen> {
     if has_store(cx.store) { locked(cx) } else { Some(Screen::absent(&store_text(cx), MAKES_A_STORE, BRINGS_A_STORE)) }
 }
 

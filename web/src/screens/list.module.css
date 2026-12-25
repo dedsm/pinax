@@ -25,12 +25,28 @@
   overflow: hidden;
 }
 
+.Row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.Changed {
+  padding-right: var(--base-size-16);
+}
+
+.Row:hover,
+.Row:has([aria-expanded='true']) {
+  background: var(--bgColor-muted);
+}
+
 .Row + .Row {
   border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 }
 
 .Link {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: flex-start;
   gap: var(--base-size-12);
   padding: var(--base-size-12) var(--base-size-16);
@@ -39,7 +55,6 @@
 }
 
 .Link:hover {
-  background: var(--control-transparent-bgColor-hover);
   text-decoration: none;
 }
 

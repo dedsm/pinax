@@ -92,8 +92,8 @@ pub enum Command {
     /// The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches).
     Day(DayArgs),
     /// Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves
-    /// until interrupted. Reads only and never fetches, but a page can start an agent (web.agent) in hc, which works in
-    /// the store as you do.
+    /// until interrupted. It writes only what you change there, each change a commit, pushed as any commit is; a page can
+    /// also start an agent (web.agent) in hc, which works in the store as you do.
     Web(WebArgs),
     /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
     Health(HealthArgs),

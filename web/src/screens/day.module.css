@@ -63,8 +63,9 @@
   border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 }
 
-.Opens:hover {
-  background: var(--control-transparent-bgColor-hover);
+.Opens:hover,
+.Opens:has([aria-expanded='true']) {
+  background: var(--bgColor-muted);
 }
 
 .Link {

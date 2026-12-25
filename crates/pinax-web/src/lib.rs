@@ -1,5 +1,6 @@
 pub mod answer;
 mod body;
+pub mod change;
 pub mod changes;
 pub mod door;
 mod known;

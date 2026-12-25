@@ -592,9 +592,11 @@ fn ac134h_the_keyboard_reaches_every_row_and_the_tree_is_moved_in_with_the_arrow
         "[...document.querySelectorAll('main ul[aria-labelledby] a')].filter((at) => at.checkVisibility()).map((at) => at.getAttribute('href'))",
     );
     let mut reached = Vec::new();
-    for _ in 0..rows.as_array().expect("a list").len() {
+    while reached.len() < rows.as_array().expect("a list").len() {
         client.press("Tab");
-        reached.push(client.eval("document.activeElement.getAttribute('href')"));
+        let at = client.eval("[document.activeElement.closest('main') !== null, document.activeElement.getAttribute('href')]");
+        assert_eq!(at[0], true, "Tab left the list past {reached:?}");
+        reached.extend(at[1].is_string().then(|| at[1].clone()));
     }
     assert_eq!(json!(reached), rows);
     assert_eq!(reached.len(), 9);

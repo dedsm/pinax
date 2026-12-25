@@ -15,6 +15,7 @@ use pinax_pages::new::skeletons;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::RefIndex;
 use pinax_promises::people::Tags;
+use pinax_views::change::Changeable;
 use pinax_views::page::{
     Dated, Dates, Held, Mention, Met, Reached, beside, between, fields, is_owed, mentions, named, next_step, summary,
     titles, unsaid,
@@ -103,6 +104,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath]) -> Option<She
         between: between(node, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some()),
         met,
         log: told,
+        change: Changeable::of(path, page, &index, today),
         next: next_step(page),
         summary: summary(page),
         checked: dates.verified(page),

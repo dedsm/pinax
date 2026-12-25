@@ -145,6 +145,70 @@ pub fn changed_day(draw: Draw<'_>) {
     draw(&mut client);
 }
 
+fn saved(s: Sandbox) -> Sandbox {
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    s.commit_on("2026-12-08", "store: the pages");
+    s
+}
+
+pub fn day_menu(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.open_menu_of("Write the talk");
+    client.shows("Give it a date…");
+    draw(&mut client);
+}
+
+pub fn moved_day(draw: Draw<'_>) {
+    let s = saved(busy());
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.open_menu_of("Renew the lease");
+    client.choose("menuitem", "Move the date…");
+    client.click("In a week");
+    client.shows("Moved to 16 December");
+    draw(&mut client);
+}
+
+pub fn refused_day(draw: Draw<'_>) {
+    let s = busy();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.open_menu_of("Renew the lease");
+    client.choose("menuitem", "It is blocked");
+    client.shows("pinax commit projects/lease.md");
+    draw(&mut client);
+}
+
+pub fn date_dialog(draw: Draw<'_>) {
+    let s = sailing(PLAN);
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.choose("button", "Due 20 December");
+    client.shows("Another day");
+    draw(&mut client);
+}
+
+pub fn status_menu(draw: Draw<'_>) {
+    let s = sailing(PLAN);
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.choose("button", "Active");
+    client.shows("Not started");
+    draw(&mut client);
+}
+
+pub fn blocked_page(draw: Draw<'_>) {
+    let s = saved(sailing(PLAN));
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.choose("button", "Active");
+    client.choose("menuitemradio", "Blocked");
+    client.shows("“Route planner” is now blocked");
+    draw(&mut client);
+}
+
 fn sailing(body: &str) -> Sandbox {
     let s = store();
     let fields = [

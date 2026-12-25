@@ -11,5 +11,6 @@ pub mod staged;
 pub mod universe;
 
 mod cmd;
+mod held;
 mod listing;
 mod pool;

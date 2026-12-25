@@ -1,5 +1,14 @@
 import { type ReactNode, useId, useMemo, useState, useSyncExternalStore } from 'react'
-import type { FactOf, FieldShown, Neighbour, PageScreen as PageShown, Sheet, WorkUnder } from '../generated'
+import type {
+  Changeable,
+  FactOf,
+  FactShown,
+  FieldShown,
+  Neighbour,
+  PageScreen as PageShown,
+  Sheet,
+  WorkUnder,
+} from '../generated'
 import { keysOf } from '../keys'
 import { addressOf } from '../opening'
 import { onSessions, sessionsSeen } from '../sessions'
@@ -19,10 +28,11 @@ import {
   Link,
   PageLayout,
   PulseIcon,
-  StopIcon,
+  BlockedIcon,
   TelescopeIcon,
   Text,
 } from '../ui'
+import { DateFact, FocusFact, StatusFact } from './change'
 import { More, Within, isMarkedItself, useCut } from './cut'
 import { History } from './known'
 import { Lead } from './lead'
@@ -42,7 +52,7 @@ const HISTORY = 'History'
 
 const FACTS: Record<FactOf, { icon: ReactNode; tone?: string }> = {
   active: { icon: <PulseIcon className={styles.Good} /> },
-  blocked: { icon: <StopIcon />, tone: styles.Bad },
+  blocked: { icon: <BlockedIcon />, tone: styles.Bad },
   waiting: { icon: <IssueDraftIcon />, tone: styles.Muted },
   done: { icon: <CheckCircleIcon className={styles.Done} /> },
   aside: { icon: <ArchiveIcon />, tone: styles.Muted },
@@ -159,9 +169,63 @@ const Pane = ({ details, people, mentions }: Pick<Sheet, 'details' | 'people' | 
   </div>
 )
 
+const Fact = ({ of, said }: FactShown) => (
+  <Text size="medium" className={`${styles.Fact} ${FACTS[of].tone ?? ''}`}>
+    {FACTS[of].icon}
+    <span>
+      <Pieces of={said} />
+    </span>
+  </Text>
+)
+
+const STATUS: FactOf[] = ['active', 'blocked', 'waiting']
+const DATE: FactOf[] = ['due', 'late']
+const FOCUS: FactOf[] = ['focus']
+
+const changedBy = (change: Changeable | null) =>
+  change ? [...STATUS, ...DATE, ...(change.focus === null ? [] : FOCUS)] : []
+
+interface ControlProps {
+  change: Changeable
+  held: FactShown[]
+  as: typeof StatusFact
+  none: string
+  noneOf: FactOf
+}
+
+function Control({ change, held, as: Changes, none, noneOf }: ControlProps) {
+  const fact = held.find(({ mark }) => mark?.how !== 'gone')
+  const gone = held.find(({ mark }) => mark?.how === 'gone')
+  const { icon, tone } = FACTS[fact?.of ?? noneOf]
+  return (
+    <>
+      <Marked mark={fact?.mark ?? null}>
+        <Changes change={change} icon={icon} tone={tone}>
+          {fact ? <Pieces of={fact.said} /> : none}
+        </Changes>
+      </Marked>
+      {gone && <Marked mark={gone.mark} />}
+    </>
+  )
+}
+
+function Controls({ change, facts }: { change: Changeable; facts: FactShown[] }) {
+  const held = (kinds: FactOf[]) => facts.filter(({ of }) => kinds.includes(of))
+  return (
+    <>
+      <Control change={change} held={held(STATUS)} as={StatusFact} none="" noneOf="waiting" />
+      <Control change={change} held={held(DATE)} as={DateFact} none="Give it a date" noneOf="due" />
+      {change.focus !== null && (
+        <Control change={change} held={held(FOCUS)} as={FocusFact} none="Put in focus" noneOf="focus" />
+      )}
+    </>
+  )
+}
+
 function Header({ title, retitled, sheet }: SheetPageProps) {
-  const { above, facts, kind, named } = sheet
-  const keys = keysOf(facts)
+  const { above, change, facts, kind, named } = sheet
+  const others = facts.filter(({ of }) => !changedBy(change).includes(of))
+  const keys = keysOf(others)
   return (
     <header>
       <Marked mark={above.mark}>
@@ -187,18 +251,12 @@ function Header({ title, retitled, sheet }: SheetPageProps) {
           </Marked>
         </div>
       </div>
-      {facts.length > 0 && (
+      {(facts.length > 0 || change !== null) && (
         <div className={styles.Facts}>
-          {facts.map(({ of, said, mark }, at) => (
-            <Marked mark={mark} key={keys[at]}>
-              {mark?.how !== 'gone' && (
-                <Text size="medium" className={`${styles.Fact} ${FACTS[of].tone ?? ''}`}>
-                  {FACTS[of].icon}
-                  <span>
-                    <Pieces of={said} />
-                  </span>
-                </Text>
-              )}
+          {change && <Controls change={change} facts={facts} />}
+          {others.map((fact, at) => (
+            <Marked mark={fact.mark} key={keys[at]}>
+              {fact.mark?.how !== 'gone' && <Fact {...fact} />}
             </Marked>
           ))}
         </div>
