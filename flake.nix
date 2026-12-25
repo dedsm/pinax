@@ -25,8 +25,8 @@
       ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       gitCryptFor = pkgs: pkgs.callPackage ./nix/git-crypt.nix { };
-      # The one browser the black-box tests open the web app in (tests/browser/driver.mjs), headless; web/package.json
-      # pins playwright-core, which drives it, at this version.
+      # The one browser the black-box tests open the web app in (tests/src/browser.rs), headless; web/package.json
+      # pins playwright-core, whose driver runs it, at this version.
       browsersFor =
         pkgs:
         pkgs.playwright-driver.browsers.override {
@@ -63,6 +63,9 @@
           import ./nix/ci-downloads.nix { inherit (pkgs) bash nodejs herdr-core; }
           // {
             PINAX_BROWSERS = browsersFor pkgs;
+            # An editor's cargo builds the tests' browser library too, outside scripts/dev, which sets the same: no
+            # driver is downloaded (D-058).
+            PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD = "1";
             # The hc the black-box tests run the web app's sessions in (tests/src/hc.rs), never the person's own.
             PINAX_SPEC_HC = "${pkgs.herdr-core}/bin/hc";
             packages =

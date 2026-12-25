@@ -14,6 +14,7 @@ enum Reach {
     FileSystem,
     Processes,
     Network,
+    Runtime,
     Random,
     Environment,
     Clock,
@@ -41,6 +42,7 @@ const GRANTS: &[(&str, &[Reach])] = &[
     ("local time zone", &[Reach::Environment, Reach::FileSystem]),
     ("system clock", &[Reach::Clock]),
     ("loopback socket", &[Reach::Network]),
+    ("asynchronous runtime", &[Reach::Runtime]),
     ("random source", &[Reach::Random]),
 ];
 
@@ -159,7 +161,10 @@ struct ThirdParty {
     types: &'static [&'static str],
 }
 
-const NETWORK_REASON: &str = "the only socket is the loopback one `pinax web` serves at, the web server adapter's";
+const NETWORK_REASON: &str =
+    "the product's only socket is the loopback one `pinax web` serves at, the web server adapter's";
+
+const RUNTIME_REASON: &str = "of the product's crates, the web server adapter alone runs the asynchronous runtime";
 
 const CLOCK_REASON: &str = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW";
 
@@ -260,10 +265,17 @@ const THIRD_PARTY: &[ThirdParty] = &[
         ],
     },
     ThirdParty {
+        reach: Reach::Runtime,
+        krate: "tokio",
+        reason: RUNTIME_REASON,
+        methods: &["tokio::runtime::Builder::build", "tokio::runtime::Runtime::new"],
+        types: &[],
+    },
+    ThirdParty {
         reach: Reach::Network,
         krate: "tokio",
         reason: NETWORK_REASON,
-        methods: &["tokio::runtime::Builder::build", "tokio::runtime::Runtime::new"],
+        methods: &[],
         types: &[
             "tokio::net::TcpListener",
             "tokio::net::TcpSocket",
@@ -472,6 +484,28 @@ mod tests {
         let mut report = Report::default();
         judge(&generated(), &workspace(), &|f| files.get(f).cloned(), &mut report);
         report
+    }
+
+    #[test]
+    fn the_socket_and_the_runtime_are_each_banned_with_their_reason_unless_granted() {
+        let context = |uses: &[&str]| -> Context {
+            let declared = "id = 'probe'\nname = 'Probe'\nkind = 'core'\npattern = 'p'\npaths = []\nreads = []\n";
+            toml::from_str(&format!("{declared}uses = {uses:?}")).expect("a context")
+        };
+        let third_party: Vec<&ThirdParty> = THIRD_PARTY.iter().filter(|t| t.krate == "tokio").collect();
+        let bans = |uses: &[&str]| render("probe", &context(uses), &third_party);
+        let socket = format!("std::net::TcpStream\", reason = \"{NETWORK_REASON}\"");
+        let runtime = format!("tokio::runtime::Runtime::new\", reason = \"{RUNTIME_REASON}\"");
+        for (uses, is_socket_banned, is_runtime_banned) in [
+            (&[][..], true, true),
+            (&["loopback socket"], false, true),
+            (&["asynchronous runtime"], true, false),
+            (&["loopback socket", "asynchronous runtime"], false, false),
+        ] {
+            let text = bans(uses);
+            assert_eq!(text.contains(&socket), is_socket_banned, "{uses:?}: the socket:\n{text}");
+            assert_eq!(text.contains(&runtime), is_runtime_banned, "{uses:?}: the runtime:\n{text}");
+        }
     }
 
     #[test]

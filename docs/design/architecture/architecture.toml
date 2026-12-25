@@ -712,7 +712,7 @@ surface = ["files", "secrets", "server"]
 implements = ["web::Secrets"]
 published = [{ part = "output", paths = ["crates/pinax-web-server/src/secrets.rs"] }]
 reads = [{ context = "web", surface = ["answer", "door", "ports", "session"] }, { context = "webapp", surface = ["dist"] }]
-uses = ["loopback socket", "random source", "signals (the interrupt that ends the run)"]
+uses = ["loopback socket", "asynchronous runtime", "random source", "signals (the interrupt that ends the run)"]
 
 [[context]]
 id = "hc"
@@ -779,7 +779,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "dstask (the real program, in the sandbox's own repository)", "hc", "temp dirs", "node", "headless Chromium"]
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "dstask (the real program, in the sandbox's own repository)", "hc", "temp dirs", "node", "headless Chromium", "loopback socket", "asynchronous runtime"]
 
 [[context]]
 id = "docs"

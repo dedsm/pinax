@@ -1,0 +1,382 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use playwright_rs::protocol::{
+    Animations, AriaRole, BrowserContext, BrowserContextOptions, Caret, ClockInstallOptions, ColorScheme,
+    EmulateMediaOptions, FilterOptions, GetByRoleOptions, Locator, Page, Playwright, ReducedMotion, Route,
+    ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
+};
+use playwright_rs::{Error, LaunchOptions, Result};
+use serde_json::{Value, json};
+use tokio::sync::watch;
+use tokio::time::{interval, timeout};
+
+use crate::hearing::Hearing;
+use crate::{Heard, SETUP, SetUp, checkout};
+
+pub(crate) const WAIT: Duration = Duration::from_secs(20);
+
+const TURN: Duration = Duration::from_millis(50);
+
+const RULES: [&str; 5] = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+const WITH_MENU: &str = "[aria-haspopup=\"true\"]";
+
+const LEAVES: &str = "(nodes) => nodes.map((node) => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+    const leaves = []
+    while (walker.nextNode()) {
+        const text = walker.currentNode.textContent.trim()
+        if (text && walker.currentNode.parentElement.checkVisibility()) leaves.push(text)
+    }
+    return leaves
+})";
+
+const READ_AND_NEVER_CALLED: &str = "(text) => globalThis.eval(text)";
+
+const LET_RUN: &str = "async (ms) => {
+    await globalThis.__pwClock.controller.runFor(ms)
+    return Date.now()
+}";
+
+const CLIPBOARD: &str = "async (put) => {
+    await navigator.clipboard.writeText(put)
+    return navigator.clipboard.readText()
+}";
+
+const PASTE_AS_THE_SCREEN_COMES: &str = "async (opens, put) => {
+    const screen = () => document.querySelector('[aria-label=\"Agent sessions\"] textarea')
+    const there = new Promise((resolve) => {
+        const watch = new MutationObserver(() => {
+            if (!screen()) return
+            watch.disconnect()
+            const clipboardData = new DataTransfer()
+            clipboardData.setData('text/plain', put)
+            screen().dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+            resolve(true)
+        })
+        watch.observe(document.body, { childList: true, subtree: true })
+    })
+    opens.click()
+    return there
+}";
+
+const SETTLED_HEIGHT: &str = "async () => {
+    await document.fonts.ready
+    for (let frame = 0; frame < 2; frame++) await new Promise((resolve) => requestAnimationFrame(resolve))
+    return document.documentElement.scrollHeight
+}";
+
+const AUDIT: &str = "async ([tags, exclude]) => {
+    const only = { runOnly: { type: 'tag', values: tags } }
+    const { violations, incomplete, passes } = await globalThis.axe.run({ include: [['html']], exclude }, only)
+    const named = (rules) => rules.map((rule) => ({ id: rule.id, at: rule.nodes.map((node) => node.html) }))
+    return { violations: named(violations), incomplete: named(incomplete), passes: named(passes) }
+}";
+
+pub(crate) struct Browser {
+    playwright: Playwright,
+    browser: playwright_rs::Browser,
+}
+
+pub(crate) struct Window {
+    page: Page,
+    context: BrowserContext,
+    hearing: Arc<Mutex<Hearing>>,
+    held: Vec<watch::Sender<()>>,
+}
+
+impl Browser {
+    pub(crate) async fn launch(env: HashMap<String, String>) -> Result<Browser> {
+        runs_what_is_pinned();
+        let playwright = Playwright::launch().await?;
+        let browser = playwright.chromium().launch_with_options(LaunchOptions::new().env(env)).await?;
+        Ok(Browser { playwright, browser })
+    }
+
+    pub(crate) async fn end(self) -> Result<()> {
+        self.browser.close().await?;
+        self.playwright.shutdown().await
+    }
+
+    pub(crate) async fn window(&self, scheme: &str, viewport: Viewport) -> Result<Window> {
+        let options = BrowserContextOptions::builder().color_scheme(scheme.to_owned()).viewport(viewport).build();
+        let context = self.browser.new_context_with_options(options).await?;
+        let wait = WAIT.as_secs_f64() * 1000.0;
+        context.set_default_timeout(wait).await;
+        context.set_default_navigation_timeout(wait).await;
+        let page = context.new_page().await?;
+        let hearing = Hearing::of(&page, &context).await?;
+        Ok(Window { page, context, hearing, held: Vec::new() })
+    }
+}
+
+impl Window {
+    pub(crate) fn page(&self) -> &Page {
+        &self.page
+    }
+
+    fn hearing(&self) -> std::sync::MutexGuard<'_, Hearing> {
+        self.hearing.lock().expect("what was heard")
+    }
+
+    // D-058
+    async fn all_that_came_is_heard(&self) -> Result<()> {
+        self.page.evaluate::<Value>("null", ()).await?;
+        tokio::spawn(async {}).await.map_err(|e| Error::ProtocolError(e.to_string()))
+    }
+
+    async fn forget(&self) -> Result<()> {
+        self.all_that_came_is_heard().await?;
+        self.hearing().forget();
+        Ok(())
+    }
+
+    pub(crate) async fn goto(&self, url: &str) -> Result<()> {
+        self.forget().await?;
+        self.page.goto(url, None).await.map(drop)
+    }
+
+    pub(crate) async fn reload(&self) -> Result<()> {
+        self.forget().await?;
+        self.page.reload(None).await.map(drop)
+    }
+
+    pub(crate) async fn traffic(&self) -> Result<Vec<Heard>> {
+        self.all_that_came_is_heard().await?;
+        let answers = self.hearing().answers();
+        let mut heard = Vec::new();
+        for answer in answers {
+            heard.push(answer.told().await?);
+        }
+        Ok(heard)
+    }
+
+    pub(crate) async fn complaints(&self) -> Result<Vec<String>> {
+        self.all_that_came_is_heard().await?;
+        Ok(self.hearing().complaints())
+    }
+
+    // D-058
+    pub(crate) async fn read(&self, js: &str) -> Result<Value> {
+        self.page.evaluate(READ_AND_NEVER_CALLED, js).await
+    }
+
+    pub(crate) async fn until(&self, js: &str) -> Result<Value> {
+        let held = async || self.read(js).await.map(|value| is_true(&value).then_some(value));
+        asked_again(held).await.map(Option::unwrap_or_default)
+    }
+
+    pub(crate) fn text(&self, text: &str, is_exact: bool) -> Locator {
+        self.page.get_by_text(text, is_exact).filter(seen())
+    }
+
+    pub(crate) fn role(&self, role: &str, name: &str) -> Locator {
+        self.named(role, name).filter(seen())
+    }
+
+    fn named(&self, role: &str, name: &str) -> Locator {
+        self.page.get_by_role(aria(role), Some(GetByRoleOptions::default().name(name).exact(true)))
+    }
+
+    pub(crate) fn with_menu(&self, row: &str) -> Locator {
+        self.page
+            .get_by_role(AriaRole::Listitem, None)
+            .filter(FilterOptions::default().has(self.page.get_by_text(row, true)))
+            .filter(FilterOptions::default().has(self.page.locator(WITH_MENU)))
+    }
+
+    pub(crate) fn menu_of(&self, row: &str) -> Locator {
+        self.with_menu(row).locator(WITH_MENU)
+    }
+
+    fn menu_items(&self) -> Locator {
+        self.page.get_by_role(AriaRole::Menuitem, None).filter(seen())
+    }
+
+    pub(crate) fn menu_item(&self, text: &str) -> Locator {
+        self.menu_items().filter(FilterOptions::default().has(self.page.get_by_text(text, true))).first()
+    }
+
+    pub(crate) async fn leaves(&self) -> Result<Vec<Vec<String>>> {
+        self.page.locator("body").evaluate_all(LEAVES, ()).await
+    }
+
+    pub(crate) async fn items(&self, list: &str) -> Result<Vec<Vec<String>>> {
+        let list = self.page.get_by_role(AriaRole::List, Some(GetByRoleOptions::default().name(list)));
+        list.get_by_role(AriaRole::Listitem, None).evaluate_all(LEAVES, ()).await
+    }
+
+    pub(crate) async fn menu(&self) -> Result<Vec<Vec<String>>> {
+        self.menu_items().evaluate_all(LEAVES, ()).await
+    }
+
+    pub(crate) async fn lists(&self, list: &str, items: &[&[&str]]) -> Result<bool> {
+        let held = async || self.items(list).await.map(|there| (there == items).then_some(()));
+        Ok(asked_again(held).await?.is_some())
+    }
+
+    pub(crate) async fn menu_has(&self, items: &[&[&str]]) -> Result<bool> {
+        let held = async || self.menu().await.map(|there| (there == items).then_some(()));
+        Ok(asked_again(held).await?.is_some())
+    }
+
+    pub(crate) async fn drag(&self, role: &str, by: i32) -> Result<()> {
+        let box_ = self.page.get_by_role(aria(role), None).filter(seen()).bounding_box().await?;
+        let box_ = box_.ok_or_else(|| Error::ElementNotFound(role.to_owned()))?;
+        let (from, middle) = (box_.x + box_.width / 2.0, box_.y + box_.height / 2.0);
+        let mouse = self.page.mouse();
+        mouse.move_to(from, middle, None).await?;
+        mouse.down(None).await?;
+        for step in 1..=5 {
+            mouse.move_to(from + f64::from(by * step) / 5.0, middle, None).await?;
+        }
+        mouse.up(None).await
+    }
+
+    pub(crate) async fn paste(&self, key: &str, text: &str) -> Result<bool> {
+        self.context.grant_permissions(&["clipboard-read", "clipboard-write"], None).await?;
+        let held: String = self.page.evaluate(CLIPBOARD, text).await?;
+        self.page.keyboard().press(key, None).await?;
+        Ok(held == text)
+    }
+
+    pub(crate) async fn click_and_paste_at_once(&self, click: &str, text: &str) -> Result<bool> {
+        self.page.get_by_text(click, true).evaluate(PASTE_AS_THE_SCREEN_COMES, text).await
+    }
+
+    async fn moment(&self, at: &str) -> Result<u64> {
+        self.page.evaluate("(at) => new Date(at).getTime()", at).await
+    }
+
+    pub(crate) async fn clock_says(&self, at: &str) -> Result<()> {
+        self.context.clock().set_fixed_time(self.moment(at).await?).await
+    }
+
+    pub(crate) async fn time_stands_still(&self, at: &str) -> Result<()> {
+        let (clock, at) = (self.context.clock(), self.moment(at).await?);
+        clock.install(ClockInstallOptions::default().time(at)).await?;
+        clock.pause_at(at).await
+    }
+
+    // D-058
+    pub(crate) async fn time_passes(&self, ms: u32) -> Result<()> {
+        let reached = self.page.evaluate(LET_RUN, ms).await?;
+        self.context.clock().pause_at(reached).await
+    }
+
+    pub(crate) async fn hold_answers(&mut self, path: &str) -> Result<()> {
+        let (hold, held) = watch::channel(());
+        self.held.push(hold);
+        let let_come = move |route: Route| {
+            let mut held = held.clone();
+            async move {
+                let _ = held.changed().await;
+                route.continue_(None).await
+            }
+        };
+        self.page.route(&format!("**{path}"), let_come).await
+    }
+
+    pub(crate) async fn let_answers_come(&mut self) -> Result<()> {
+        self.all_that_came_is_heard().await?;
+        self.held.clear();
+        self.page.unroute_all(Some(UnrouteBehavior::Wait)).await
+    }
+
+    pub(crate) async fn picture(&self, path: &Path, scheme: &str, (width, height): (u32, u32)) -> Result<()> {
+        let scheme = if scheme == "dark" { ColorScheme::Dark } else { ColorScheme::Light };
+        let still = EmulateMediaOptions::builder().color_scheme(scheme).reduced_motion(ReducedMotion::Reduce).build();
+        self.page.emulate_media(still).await?;
+        self.page.set_viewport_size(Viewport { width, height }).await?;
+        self.page.mouse().move_to(0.0, 0.0, None).await?;
+        self.page.evaluate::<Value>("() => scrollTo(0, 0)", ()).await?;
+        let whole = height.max(self.settled_height().await?);
+        self.page.set_viewport_size(Viewport { width, height: whole }).await?;
+        if self.settled_height().await? > whole {
+            self.page.set_viewport_size(Viewport { width, height }).await?;
+        }
+        self.settled_height().await?;
+        let whole_page =
+            ScreenshotOptions::builder().full_page(true).animations(Animations::Disabled).caret(Caret::Hide).build();
+        self.page.screenshot_to_file(path, whole_page).await.map(drop)
+    }
+
+    async fn settled_height(&self) -> Result<u32> {
+        self.page.evaluate(SETTLED_HEIGHT, ()).await
+    }
+
+    pub(crate) async fn history(&self) -> Result<Vec<Vec<String>>> {
+        let session = self.context.new_cdp_session(&self.page).await?;
+        let held = session.send("Page.getNavigationHistory", None).await?;
+        session.detach().await?;
+        let entries = held["result"]["entries"].as_array().map(Vec::as_slice).unwrap_or_default();
+        let text = |entry: &Value, key: &str| entry[key].as_str().unwrap_or_default().to_owned();
+        Ok(entries.iter().map(|entry| vec![text(entry, "url"), text(entry, "title")]).collect())
+    }
+
+    pub(crate) async fn cookies(&self) -> Result<Value> {
+        Ok(serde_json::to_value(self.context.cookies(None).await?)?)
+    }
+
+    pub(crate) async fn audit(&self, but_a_session: bool) -> Result<Value> {
+        let axe = std::fs::read_to_string(checkout().join("web/node_modules/axe-core/axe.min.js"))?;
+        self.read(&format!("{axe}\n;null")).await?;
+        let left_out = if but_a_session { json!([[".xterm"]]) } else { json!([]) };
+        self.page.evaluate(AUDIT, json!([RULES, left_out])).await
+    }
+}
+
+fn runs_what_is_pinned() {
+    let set =
+        |name: &str| std::env::var_os(name).map(PathBuf::from).set_up(&format!("{name} (run through scripts/dev)"));
+    let pinned = [
+        ("PLAYWRIGHT_BROWSERS_PATH", set("PINAX_BROWSERS")),
+        ("PLAYWRIGHT_DRIVER_PATH", checkout().join("tests/driver")),
+    ];
+    for (name, pinned) in pinned {
+        let real = |path: &Path| path.canonicalize().set_up(&format!("{name}: {}", path.display()));
+        assert_eq!(real(&set(name)), real(&pinned), "{SETUP}{name} is the one pinned (run through scripts/dev)");
+    }
+    for name in ["PLAYWRIGHT_NODE_EXE", "PLAYWRIGHT_CLI_JS"] {
+        assert_eq!(std::env::var_os(name), None, "{SETUP}{name} names another driver (run through scripts/dev)");
+    }
+}
+
+pub(crate) fn hidden() -> WaitForOptions {
+    WaitForOptions::builder().state(WaitForState::Hidden).build()
+}
+
+fn seen() -> FilterOptions {
+    FilterOptions::default().visible(true)
+}
+
+fn aria(role: &str) -> AriaRole {
+    let known = [AriaRole::Button, AriaRole::Link, AriaRole::Menuitem, AriaRole::Menuitemradio, AriaRole::Slider];
+    known.into_iter().find(|known| known.as_str() == role).set_up(&format!("{role}, a role the harness knows"))
+}
+
+fn is_true(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(held) => *held,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
+async fn asked_again<T>(asked: impl AsyncFn() -> Result<Option<T>>) -> Result<Option<T>> {
+    let mut turns = interval(TURN);
+    let until_it_is = async {
+        loop {
+            turns.tick().await;
+            if let Some(held) = asked().await? {
+                return Ok(Some(held));
+            }
+        }
+    };
+    timeout(WAIT, until_it_is).await.unwrap_or(Ok(None))
+}
