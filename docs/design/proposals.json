@@ -4847,6 +4847,308 @@
       },
       "prices": "2026-12-21",
       "state": "open"
+    },
+    {
+      "id": "P83",
+      "retro": "2026-12-25T03:50:42.570Z",
+      "kind": "check",
+      "title": "The black-box tests' browser draws with fonts the flake pins, on every machine and in CI, as the browser itself is already pinned",
+      "why": "The last three M high builds (ST139, ST143, ST140) each had a red CI run on the pushed head, against 0.2 a build before. By their own fix commits, two of the three were fonts. ST139's 810f9daa: \"in the font of CI's machines a long name ran to 81\". ST140's ee54159d: more than eighty letters fit where the font has them narrower, \"as CI's does\". flake.nix pins the headless browser (PINAX_BROWSERS) and no font. The local sandbox binds the machine's own /etc, so a line's width depends on where the test runs, and the full local check cannot see what CI will. The dev shell would set FONTCONFIG_FILE to a small fixed set of fonts, and scripts/dev would require it as it requires PINAX_BROWSERS. The harness clears the environment of what it starts (tests/src/lib.rs), so the variable alone never reaches the browser: `Client::start` (tests/src/web.rs) would read it and hand it to the driver, as it does PINAX_BROWSERS, and the driver would set it for the browser it launches. `scripts/dev draw` uses the same client, so its pictures follow. A width that is wrong would then fail at the gate, and the design reviewer's pictures would be the same on any machine. ST143's red run was a timing race in a test, which this does not fix.",
+      "arithmetic": "ci_red in the judge's latest M high window: 0.2 a build before, 1.0 after (3 builds). Two of those 3 are fonts. From the kept commits, the time from the first squash to the last was 18 min in ST139 (02:02:36 to 02:20:46) and 16 min in ST140 (04:20:35 to 04:36:12). About 6 to 7 min of each is the first CI run (380 and 424 s walls), which build minutes leave out, so about 9 to 11 min are the build's own. Dollars of one such round, from the tally's means: two gate requests at $0.07, about four review requests at $0.09, one fix read at $0.39 ($33.72 / 86), one more audit at $0.96 ($29.84 / 31) and about eight push, CI and land requests at $0.06. That is about $2.4, the number of requests being my assumption. It fell on 2 of the 15 M builds in the window: a mean of about -$0.3 and -1.3 min a build. It fell on 2 of the last 4 M builds, so the gain is larger while the web app's screens are being built. The median may not move. It adds no agent and no cache write.",
+      "files": [
+        "flake.nix",
+        "scripts/dev",
+        "AGENTS.md",
+        "tests/src/web.rs",
+        "tests/browser/driver.mjs"
+      ],
+      "facts": [
+        {
+          "path": "flake.nix",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/web.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/browser/driver.mjs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.3
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -1
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "One variable in the dev shell beside the pinned browser, handed on by the harness and the driver, weakening no check. A test should show that the browser draws with the pinned fonts, since a variable lost on the way fails nothing, and expect every picture to differ from its base once. Real users still have other fonts, so a limit in characters should keep some margin."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P84",
+      "retro": "2026-12-25T03:50:42.570Z",
+      "kind": "check",
+      "title": "The costliest web tests stop paying twice: one browser for each test's light, dark, wide and narrow passes, one accessibility audit a look, and the drawing test draws a screen of two states",
+      "why": "The workspace suite is flagged at 2,118 CPU s against a median of 1,071, and its critical path at 48.9 against 19.2, both in ST143 and ST140. Three wastes can go without any test sharing state with another. First, several tests start a new browser on each pass of a loop, though the driver's `open` already makes a fresh context each time; web_page's and web_reviews' tests already reuse one client over four passes. Second, `undecided()` and `violations()` each run a whole axe audit, and three places call both, or `violations()` and `audit()`, on the same look; one audit can answer both. Third, web_pictures' test draws the screen `day`, which grew from 3 states to 7 (12 pictures to 28) as stories added states, so it grows with every story. `shut` has two states and proves the command as well. This edits the tests themselves: open P80 gives reviewers the cost of future ones, and open P79 shares one browser between tests, which is still the larger lever.",
+      "arithmetic": "Local CPU, divided by the speed factor. Browsers: web's ac142e starts 10 and needs 1, web_change's ac143k starts 5 and needs 2, and five light-and-dark tests (web_day, web_find, two in web_lists, web_live) start 2 and need 1. That is 17 starts, at the 2.5 CPU s P79 counts for each (its upper bound is 3.3), so about 42 CPU s. Audits: 20 spare in ac142e, 24 in web_live's `reads_well`, 4 in web_day, 48 in all. At my assumed 0.1 CPU s each that is about 5; a whole look with its page load costs at most about 0.4 to 0.6 in ac138i. Pictures: 18.9 CPU s with 3 states and 48.9 with 7, so 6 to 7 a state; two states cost about 14, saving about 35. In all about 82 CPU s a full check, 4% of 2,118. The longest test falls from 48.9 to about 35 CPU s (ac143k, 42.5 less three browsers). On CI (linux x64, 4 cores) ac143k takes 41.9 s of wall and ac142e 26.3. The same 82 s over two shares of four cores is about 10 s off each share, whose longest was 409 s. The suite stays over its flag's line (1,339), so P79 is still needed; 17 of the starts it counts would already be gone. Build minutes move by seconds, so 0. It adds no agent and no cache write.",
+      "files": [
+        "tests/tests/web.rs",
+        "tests/tests/web_change.rs",
+        "tests/tests/web_day.rs",
+        "tests/tests/web_find.rs",
+        "tests/tests/web_lists.rs",
+        "tests/tests/web_live.rs",
+        "tests/tests/web_pictures.rs",
+        "tests/src/web.rs"
+      ],
+      "facts": [
+        {
+          "path": "tests/tests/web.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_change.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_day.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_find.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_lists.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_live.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_pictures.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/web.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "The first two changes keep every state, scheme, width and assertion. The third gives coverage up: the full check would no longer run the seven states of `day`, which click through menus, moves and refusals, so a broken state function would show only when the design reviewer's pictures are next drawn. That is the price of about 35 of the 82 CPU s, and the third change can be left out alone. None of these files is on the brief's list of guarantee files. The one thing to check is that `shut`'s pictures meet the drawing test's own assertions (all different, light and dark apart)."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P85",
+      "retro": "2026-12-25T03:50:42.570Z",
+      "kind": "check",
+      "title": "CI's Linux check runs in three shares of the workspace's tests instead of two",
+      "why": "CI's run grew at almost every build of the web app: 270 s in ST134, 293 in ST137, 328 in ST138, 380 in ST139, 400 in ST143 and 424 in ST140, now flagged against a baseline of 296 s. Both check shares are flagged too. The longest job is 229 s over the 180 s target, and the ci step's 240 s bound no longer covers a run. Each story waits for this at least once, and again after a red run or a rebase onto a moved main. Lanes that land one after another each wait in turn. The planner already takes any `<i>/<n>`, and the job the ruleset requires, `check (linux, nix)`, already passes only when every share did, so the ruleset does not change.",
+      "arithmetic": "ST140's shares took 409 and 371 s, 780 s together. The fixed part of a share is about 170 s: the config's record of the first split gives about 40 s of setup and 127 s of the tests' build in share 2. So the tests themselves are about 440 s of wall, about 220 a share. In three shares that is about 147 each, and the longest job about 320 to 330 s: about 80 to 90 s less a run, 20%. It is an estimate from the first split's steps, since the tally keeps no step walls for ST140. It costs a third runner about 170 s of fixed work a run. It does not reach the 180 s target: only cheaper tests (this retro's web tests proposal and open P79) and a cheaper build do. Health counts the CI wait apart from build minutes, so the expectation in the tally's units is 0; the gain shows in the CI measure's run wall. It adds no agent and no cache write.",
+      "files": [
+        ".github/workflows/ci.yml",
+        ".claude/skills/pinax/test/ci-jobs.test.mjs",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/ci-jobs.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It repeats P59's split one share further, and every test still runs once. The doctests must follow the last share, and the case lines for documents, the loop's own files and merges must hold for a third share. If P79 is accepted first, measure again before adding the runner."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P86",
+      "retro": "2026-12-25T03:50:42.570Z",
+      "kind": "model",
+      "title": "A later fix that changes tests alone is counted apart from a defect, and the Sonnet and Opus builder trial, ended by one such fix, goes on to the builds it still asks",
+      "why": "The trial of Sonnet 5.6 beside Opus 5.6 ended on \"a later defect in ST137\". That defect is commit 35c837eb: one line of a test in web_day.rs, which under load read the side bar's answer instead of the day's. D-030 ends a trial on \"a later defect in a build on the model tried, which reached `main` past every reviewer\". A racing test did pass them, so the rule was applied as written; this proposes to change it, since a test that races under load leaves the product right and CI or a later gate finds it. By my reading of the commits, 5 of the last 7 recorded defects are of this kind. They also feed the judge, which named `defects` a regression of several loop changes. For a fix made inside a story, the report would keep whether its commits changed anything outside the test paths, since the story lands as one squash. For a fix that names no story of its own (three of the five below), no report exists, and the tally would read the paths from the commit itself. The tally would show repairs of tests on a line of their own, and neither the judge's defect signal nor a trial's end would read them. The trial would then take its next stories. Leaving it ended and deciding from the figures below is the other choice.",
+      "arithmetic": "The last seven defects. Tests alone: 35c837eb (ST137), cbf5857b (ST142), 528cb840 (ST122), ae1dc6b0 (ST123), 72f4f3b1 (ST120). Product code: ST128's fixes of ST123, and ST140's of ST122. The trial's later defects go from Sonnet 1 and Opus 3 to Sonnet 0 and Opus 1. In the judge's M high window of ST120, ST124, ST121, ST123 and ST138, defects go from 0.6 a build to 0.2, level with the 0.2 before, so that regression would not have been named. The trial so far: Sonnet 6 builds, Opus 5; median M $14.02 against $18.10 (-$4.08, 23% less); M build minutes 60.3 against 68.4 on one machine; red CI runs 0 and 0; builds with a critical or high general finding 1 and 0, under the lead of 3 that ends it. Against Sonnet: its last three M builds drew 51, 61 and 60 findings from all reviewers, against 32, 26 and 36 on Opus's three. It still asks 2 builds of Sonnet and 3 of Opus. If Sonnet won, an M medium build would cost about $4 less. During the trial its builds stay out of health's medians, so the measured expectation is 0. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        "docs/design/decisions/d-030-records-by-tree-an-ordinary-squash-and-an-audit.md",
+        ".claude/skills/pinax/test/judge.test.mjs",
+        ".claude/skills/pinax/test/trial.test.mjs",
+        ".claude/skills/pinax/test/report.test.mjs",
+        "AGENTS.md",
+        ".claude/skills/pinax/skills/retro/SKILL.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-030-records-by-tree-an-ordinary-squash-and-an-audit.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/judge.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/trial.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/retro/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what the judge counts and reopens a trial that its declared rule ended, so both need a decision. A story lands as one squash, so the kind of a fix made inside one must come from its own commits at report time, and that of a fix with no story from the commit on main, and a test repair that hid a product fault must still count as a defect."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
