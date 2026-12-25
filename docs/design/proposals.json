@@ -5162,6 +5162,281 @@
       },
       "prices": "2026-12-21",
       "state": "open"
+    },
+    {
+      "id": "P87",
+      "retro": "2026-12-25T11:06:39.969Z",
+      "kind": "script",
+      "title": "The full check asks for the machine's fastest power setting while it runs, and gives it back when it ends",
+      "why": "The full check's wall is now a third of a build, and the machine decides much of it. scripts/machine.mjs already reads the machine's power setting before each check, but nothing acts on it. All 11 passing gates of ST152 and ST153 read the same setting; each gate record under tmp/loop has it in suite.machine.power, and it is not named here because D-037 keeps it out of what is published. Where the system offers a way to hold a setting for one command's life, scripts/dev check would run inside it. Where it does not, or on macOS, the check would say so and run as now. Nothing would stay changed after a check, however it ends. ST150 cuts how many full checks a build runs. This cuts how long each of the rest takes.",
+      "arithmetic": "ST152's 7 passing gates took 2,794 s of wall and ST153's 4 took 1,726 s: 4,520 s, or 75 of the two builds' 240 build minutes (31%). The CPU does not explain the wall. Two consecutive ST153 gates spent 3,899 and 4,004 CPU s in the tests and loop phases, and took 228 s and 494 s. The slower one used about 9 of 24 cores. The machine's other load is part of that, and the records cannot separate it from the power setting. ST150 leaves two full checks a build: at the mean of 411 s, 13.7 minutes. The gain is not measured. If a quarter of the wall goes, that is 3.4 minutes a build, so I set -3 on an M and -2 on an S. Before building it, run one full check each way on an otherwise idle machine, and drop this if the wall falls by less than 15%. It adds no agent and no cache write.",
+      "files": [
+        "scripts/dev",
+        "scripts/machine.mjs",
+        ".claude/skills/pinax/test/speed-check.test.mjs",
+        "AGENTS.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "scripts/machine.mjs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/speed-check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -3
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -2
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches no guarantee's file, but it changes a setting of David's own machine (heat, noise, battery), so it needs his yes and a measured check each way. The CPU medians recorded so far may also shift, since the speed factor is taken on one thread."
+      },
+      "prices": "2026-12-21",
+      "state": "dropped",
+      "reason": "The power profile is changed by hand when it is wanted (2026-12-25)",
+      "decided": "2026-12-25T12:28:48.953Z"
+    },
+    {
+      "id": "P88",
+      "retro": "2026-12-25T11:06:39.969Z",
+      "kind": "check",
+      "title": "The tests' build optimises the crates it depends on, as it already does for four of them",
+      "why": "The black-box tests run an unoptimised `pinax` and an unoptimised harness. D-058 found that optimising four crates (base64, memchr, playwright-rs, serde_json) halved the time spent reading answers in each browser test. The other dependencies (regex, the web server, the markdown and TOML readers) still run unoptimised in every test. One line in Cargo.toml, `[profile.dev.package.\"*\"]` with an opt-level, extends this to all dependencies. The workspace's own crates stay as they are, so a build after an edit takes as long as now. No test changes, and debug assertions and overflow checks stay on. The other large costs need no proposal: the costliest test and its family go when ST156 removes `pinax task sync`, and ST153 has just made the tests share one browser.",
+      "arithmetic": "ST153's last full check, CPU divided by the speed factor: 3,294 CPU s, of which the shared browser is 1,464 and the tests' own processes 1,830. Of the 1,830, the 307 web tests take 1,089 (3.5 each), the 28 `task sync` tests 190 (ST156 removes that command), and the 1,242 other black-box tests 488 (0.39 each). That leaves about 1,640 CPU s in which unoptimised dependencies have a share. The share is not measured, because the same figure holds git, the browser's driver and our own crates. If a fifth of it goes, that is about 330 CPU s a full check on this machine, 10% of the suite. It should also help CI's two Linux shares, 429 and 349 s in ST153, but I cannot price that wall. The cost falls on a build with no cache: D-058's four crates made the tests' clean build end 10 s later (88 s, was 78), and all dependencies will cost more, paid only when the lock file, a manifest or the toolchain changes. Measure one full check and one clean build each way, and keep it only if the suite's CPU falls by at least 5%. Health's flag on this suite (3,294 against a median of 2,089) is partly a change of counting: records before ST153 missed most of the browser's CPU, and by the kernel's own count ST153 cut the check from 3,720 to 2,601 CPU s, the loop's tests left out. It adds no agent and no cache write.",
+      "files": [
+        "Cargo.toml",
+        "docs/design/decisions/d-058-the-browser-tests-drive-playwright-through-its-rust-bindings.md"
+      ],
+      "facts": [
+        {
+          "path": "Cargo.toml",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-058-the-browser-tests-drive-playwright-through-its-rust-bindings.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "One profile entry that touches no guarantee, no test and no released build; the only risk is a longer build when the cache is cold, which the measurement each way settles."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P89",
+      "retro": "2026-12-25T11:06:39.969Z",
+      "kind": "script",
+      "title": "Each reviewer's brief shows first the files that reviewer is called for, and never spends its bytes on the lock file or generated files",
+      "why": "diffOf in brief.mjs orders every reviewer's diff the same way: code and tests first, then the paths `measure.skip` names, until 98,304 bytes are used. The declaration, the decision records and the docs are all in that second group, so on a large change they are the first to be left out, even for the reviewer called because of them. It happened in both of the last two builds. In ST152 the architecture reviewer's first brief left out architecture.toml (1,296 bytes), D-043 and D-058, while it printed 727 lines of Cargo.lock. In ST153 its first brief left out D-058. ST153's docs reviewer was given none of the loop README's, AGENTS.md's or D-058's changes. Each left-out file is named with its command, so a careful reviewer can fetch it, but the brief spends its bytes on what matters less. The change: for architecture, the paths its risk row names come first; for docs, the docs paths; for the others, the order stays. The lock file and the config's `generated` files are named with their size and command, never printed, since the gate already lists each added dependency and archcheck proves the generated files fresh. ST150 gives each reviewer one read, which makes that read's brief matter more.",
+      "arithmetic": "In ST152, 727 of the lock diff's 1,371 lines were printed in the architecture brief. At the file's average of 24.6 bytes a line, that is about 18 KB, four times the 4.4 KB of the declaration and D-058 it pushed out. In ST153 the docs left out of the docs brief come to about 12 KB (AGENTS.md 6,623 bytes, the README 1,970, D-058 3,344). The dollars are small. 18 KB is about 7,000 tokens by my estimate, or $0.035 of cache writes for a reviewer on Opus, plus a request or two saved fetching what was left out (an architecture request re-reads about 60,000 tokens, $0.012). Over the four or five first reads of a build that is about $0.10 to $0.15 when the lock file changes and near zero when it does not, so I set 0. The gain is in what the reviewers see: architecture is the costliest reviewer ($44.93 over 20 builds, $32.95 of it cache writes). It adds no agent, and cache writes fall slightly.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/test/review-diff.test.mjs",
+        ".claude/skills/pinax/test/review-architecture.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-diff.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-architecture.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "brief.mjs enforces the review guarantee, but no review, file or byte bound goes away: only the order and what is printed change, and each file not printed stays named with its command. ST150 edits the same file, so build it with or after that story."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P90",
+      "retro": "2026-12-25T11:06:39.969Z",
+      "kind": "script",
+      "title": "Health and the judge place a build by the size its code was re-rated to, not the size it was declared",
+      "why": "A window is a declared size and a declared risk (windowOf in tally.mjs). Of the last six S builds on the configured model at medium or high risk, four (ST142, ST145, ST130, ST152) were re-rated larger by the general reviewer from the code. They still count as S, so health compares M builds with S baselines set by much smaller stories and raises alarms that say nothing about the loop. M has the same fault: ST138 and ST143 were re-rated past M and count as M high. The declared size would keep choosing the builder's effort, and `misses` would keep naming wrong declarations. Only the window a finished build is compared in would change. The risk stays the declared one, since it decides which reviewers and effort the build had.",
+      "arithmetic": "S medium is flagged at $19.68 against $5.18 (+280%) and 74.2 minutes against 19.6 (+279%). Its three builds are ST142 ($19.68), ST145 ($22.72) and ST130 ($19.43), all re-rated larger, so the window would be empty and both flags would go. If all three are M, M medium would hold six builds instead of three, with a median of $19.56 (ST122 $16.74, ST135 $18.10, ST130, ST142, ST145, ST127 $23.38) against $10.39: still flagged, on twice the builds. S high would keep ST133 ($8.53) and ST128 ($9.82), a median of $9.18 against $3.76, and lose ST152 ($17.75 and 124.5 minutes). M high would lose ST138 ($50.01) and ST143 ($39.13), which would go to a window of their own. It would not hide the rise: three of the four windows stay flagged on dollars or minutes. The judge now reads S medium as `too early` on these three misplaced builds, and two more would let it judge loop changes on them. It saves nothing by itself, so I expect 0. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/test/judge.test.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/judge.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what the judge compares, so past verdicts will read differently. Decide first how the baselines' own builds and the model trials are placed, what a build with no re-rating uses, and where a build past M goes."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P91",
+      "retro": "2026-12-25T11:06:39.969Z",
+      "kind": "rule",
+      "title": "An open proposal priced at an earlier table is shown as such and not ranked by its old dollars, and P42, P50 and P62 are closed",
+      "why": "ST150 will have health list the open proposals by what they are expected to save, largest first, for the driver to put to David. P50 and P62 would head that list at -$2.00 an M build and P42 would follow at -$1.20. All three name no price table and were worked out with cache reads at $0.50 per million tokens. Reads now cost $0.20 on Opus, and those three savings are almost all cache reads. Opus writes to the 1-hour cache cost $8 per million, so shrinking the builder's context now buys much less than it did. The list should mark a proposal whose `prices` is missing or older than today's table, and rank it after the others until it is priced again.",
+      "arithmetic": "P42 (compact at 250k tokens): each later request carries 150k fewer tokens, which was $0.075 and is now $0.03; over its median of 36.5 requests that is $1.10. A compaction costs about $0.05 to read the context, $0.20 for a 10k summary, and $0.80 to write the new context of about 100k, which P42 did not count (the 31 compactions in the tally restarted at 87k to 130k). Net: about zero, before anything is read again. P62, which re-priced P50, has a fresh fixer: about 75 requests after the gate on a median M build, at 210k against 100k tokens. That was $7.90 against $3.75 plus $0.80, a saving of about $3.30. Today it is $3.15 against $1.50 plus about $0.64, about $1.00, and $0.60 at the discount P62 gave itself. ST150 also removes most of the fix rounds it would act on. The rule saves nothing by itself: 0. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/test/tally.test.mjs",
+        ".claude/skills/pinax/README.md",
+        "docs/design/proposals.json"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/proposals.json",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "Closing the three is David's decision and needs no code. The mark is one condition in the list ST150 adds, best built with it; it touches the judge's file but none of its verdicts."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }

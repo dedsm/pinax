@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, point 1 amended for a shared browser (2026-12-25, below)
 date: 2026-12-25
 ---
 
@@ -27,7 +27,7 @@ slower than those after it (inferred: neither was measured apart).
 
 ## Decision
 
-1. **The harness reaches Playwright through `playwright-rs`, by what the library publishes alone.** The Node program and its messages go. What a test asks for keeps its name, so no test changes.
+1. **The harness reaches Playwright through `playwright-rs`, by what the library publishes alone** (but for a shared browser, as amended below). The Node program and its messages go. What a test asks for keeps its name, so no test changes.
 2. **The browser and Playwright's driver are the ones the flake and the web app's lock already pin.** The library downloads nothing. Its own Playwright is 1.65.2 beside our 1.64.1, which broke nothing in the trial; the two move together from now on where a release allows it.
 3. **Its default features are taken but `native-tls`**, which needs OpenSSL and a tool to find it. No test speaks TLS.
 4. **The tests' part of the declaration may use an async runtime and a loopback socket**, which the generated bans refuse now, for the library and for the requests a test makes with no browser. D-043 keeps both in the web server adapter
@@ -80,7 +80,13 @@ Its server is Playwright's driver as well, and runs on the same `node` of `tests
   signal, which a killed run never sends. `scripts/with-browser` and `scripts/run-browser.mjs` call the same function of Playwright's and add those three.
 - **`playwright`**: the older bindings, with no release since 2022.
 - **A page simulated in Node**: no layout, no contrast, and none of the browser's own rules.
-- **The library's unpublished parts, to save the driver of each test**: 0.4 CPU s a test, for something any release may break.
+- **Vitest with a simulated page, against the real server, for the tests that need no drawing**: tried on 2026-12-25 with ten tests. In the usual set-up it did as much work as Chromium (1.03, in instructions, Chromium's own included). With a jsdom window for each load and the test framework's isolation off it did 0.43 of it, 0.55 beside a harness
+  that starts no driver for a test, and all ran at once. 169 of 307 tests could move, for about 670 CPU s a full check, and about 6,600 lines would be written again. A simulated page also passes what a browser fails: hidden text reads as shown, and every box has no size. The web tests stay in Rust. Code of a store's own in the app would be another matter.
+
+## Amended on 2026-12-25
+
+The driver of each test in a shared browser goes: it is started and never used, since the library joins the browser by a connection of its own. That takes a part the library does not publish, which point 1 refused, since any release may break it. The version is pinned, so a break
+comes only with a change of it, and shows in the tests of the harness.
 
 ## Costs
 
