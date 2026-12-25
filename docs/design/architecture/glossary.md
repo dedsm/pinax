@@ -1074,7 +1074,7 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
 page of it, to a browser of this machine. In the store's files it writes only what the person changes there: a change of a page (Changing the plan, below) is
-a commit, pushed as any commit is (Hook protocol), and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes the versions of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes the versions of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
@@ -1259,7 +1259,7 @@ marks gone, read again only when the store changed meanwhile.
 
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
-`Pinax`, which goes to the day, `Find a page`, and the sessions, when there is one (Sessions). Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, then `Goals`, `Projects`, `Areas`, `People`,
+`Pinax`, which goes to the day, `Find a page`, the sessions, when there is one (Sessions), and `Capture`. Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, `Inbox` (`/lists/inbox`, Capturing, and the Inbox, below) with how many captures wait and nothing beside it at none, then `Goals`, `Projects`, `Areas`, `People`,
 `Meetings`, `Reviews` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
 `/lists/reviews`, `/lists/other`, the lists), each with how many rows its list holds, `Meetings` and `Reviews` with those coming alone, then `Your work`. A markdown file of the store
 under a folder `lists/` keeps its path; any other address that starts `/lists/` is `There is no page here`.
@@ -1331,7 +1331,7 @@ within a moment; on a list nothing is marked and no line is said.
 or a session has the focus the key is its own. It finds the pages whose title or file name (its stem, without `.md`)
 hold every word typed between them, letter case and accents aside; a review and an evidence page by the name of the person
 it is about too. Open pages come first, then those whose title starts with what is typed, then by title; twenty at most,
-then `And <n> more`; none is `No page has these words in its title or name.` With nothing typed, `Worked on lately`: the
+then `And <n> more`; none is `No page has these words in its title or name.`, with `Capture these words`. With nothing typed, `Worked on lately`: the
 six pages whose own activity date is the latest, finished ones too, but no review and no evidence page. A row has the
 title, then the title of the page above it, else its summary; a review's and an evidence page's `About <person>`, or
 `About you`, whatever `contexts.meetings` says. The arrow keys choose, Enter opens, Escape closes. What is typed goes to
@@ -1416,6 +1416,36 @@ what the last lines of it name:
 - `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.` Of a task its title is `This may not have been done: <text>`.
 
 The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it.
+
+**Capturing, and the Inbox.** `Capture` in the top bar, or `n` but while something is typed, in a menu or a box, or while a session has the keys, opens a box over any screen (D-063):
+`What is it?`, under it `Ctrl and Enter captures it. You can say where it belongs later, in the Inbox.`, then `About`, any page but a review or an evidence page, the open page
+filled in, else `Nothing in particular`, with `Cancel` and `Capture`, faded while nothing is written. It writes what `pinax capture --about` writes (Capture) and commits that file; the
+green line says `Captured`, with `Show the Inbox` but on it. `Capture these words` opens it with the words sought. It stays open, its words kept, when the store is locked meanwhile; then it is about nothing.
+
+`Inbox` says `What you captured, waiting for a place.`, then each markdown file directly in raw/inbox/, the latest first, those that do not say when last, or `Nothing is waiting` alone. A row has the
+capture's text, its line breaks kept, `Captured today, <HH:MM>`, `Captured yesterday, <HH:MM>` or `Captured <n> days ago`, and the title of the page it is about. One about a review or an evidence page, or about no
+single page, shows `Where does it belong?` in its place. A file whose keys or values are no capture's (Capture) shows its whole text, about nothing, and when its name says, else `It does not say when`. One that cannot be read shows its path and `It cannot be read (<why>)`, and nothing can be
+done with it. The page is a button that opens a box of the pages found as `Find a page` finds them, but reviews and evidence: `Which page?`, or `What is it about?` of a new capture; with nothing typed, those worked on last, or `No page can be picked.` when there is none. The button is read out as `It belongs to <title>`.
+
+- `Add to its history`, faded with no page, puts `- <today> — [[<page>]]: <the text, each run of whitespace one space>`, then ` (<item>)` when it has one, into log.md and removes the capture:
+  `Added to the history of “<title>”`.
+- `Something else`, `Start a project from it`, opens `A new project`: `What is it called?`, the first line that holds a letter or a digit filled in, `Under`, a goal, an initiative, an area or `Nothing`, found the same way (`What is it under?`) and all of them, twenty at
+  most, with nothing typed, and `First step`, with `Cancel` and `Start it`, faded with no name. It makes the page `pinax new project <name> --title … --status active [--parent …] [--next …]` makes, puts
+  `- <today> — [[<page>]]: started from: <the text, the same way>` into log.md, removes the capture and opens the page: `“<title>” is started`. The name is the title in lower case, its Latin letters without accents (`ø` is `o`, `ß` is `ss`), every run of other characters one `-`, none at the ends,
+  cut at the last whole word within 60 characters; `project` when nothing is left; then `-2`, `-3`… while `pinax new` would refuse it as taken.
+- `Something else`, `Take it off`, removes it: `Taken off the Inbox`.
+
+Each is one commit, by the rules above, of these files, the entry and the generated files alone. A capture nobody committed is committed first, by itself, and stays so even if the gate then refuses the change; whatever else stops
+it is found before, and leaves the capture in no commit. `Undo` is one commit too: it puts the capture back byte for byte, committed, takes the entry out and removes the page it made, going back to the Inbox from it (`Undone: it waits in the Inbox again`), or removes the new
+capture (`Undone: it is no longer captured`). What was changed since, the capture, the entry or the page, refuses it as above. What stops the box's change is said in the box, which keeps its words. Beside what stops any change, `Nothing was changed`, or `It was not captured` in the capture box, says:
+
+- `raw/inbox/<name> was changed since it was shown. Read it again, then try again.`, or `raw/inbox/<name> is no longer in the Inbox.`
+- `raw/inbox/<name> was changed after it was saved, so its words now are in no commit. Capture them anew, take the change back with git restore <path>, then try again.`
+- `This note is staged: a session is about to save it, and its commit would take the change back. Try again once it has.`
+- `<path> is gone, or takes no note. Pick another page.`, or, of `Under`, `<path> is gone, or is no goal, initiative or area. Pick another page.`
+- `<path> is in the way: it was made just now, or the last commit holds it and the file is gone. Put that right, then try again.`
+- For an `Undo` of a started project: `“<title>” is linked to by now. Take the links to it out first, then undo again.`, when a page, another entry of the log or a capture names it.
+- What `pinax capture` or `pinax new` says, and what the gate says of a capture nobody committed that is malformed, which it never lets in.
 
 **Sessions.** At the right of its title a page has `Start a session`, but a finished review. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,
@@ -1797,7 +1827,9 @@ could read are errors on a line the commit adds (warnings elsewhere), its state 
 holds empty that the commit fills with the `.gitkeep` text (it keeps a folder and holds nothing captured, and sync fills
 it); then, when no path is named, the store's pass over the index (links resolving against the files it holds, parent
 cycles, horizon nesting, `with`/`subject`, PERSONAL.md), ending with the inbox findings on each capture the commit adds,
-read from the index: a malformed capture is an error there (`<path>: <why>`, as the working tree words its warning), an
+read from the index: a malformed capture is an error there (`<path>: <why>`, as the working tree words its warning), but one
+whose path the last commit that touched it removed, with that same content: it comes back as the history held it (D-063), and `<path>: what the history held of it last cannot be read (<why>)` is an error beside
+the others when git does not say; an
 `about` naming no single page a warning. The added lines are those the index's text of a page inserts or replaces
 against HEAD's, both decrypted, line by line (every line of a page HEAD lacks): no diff runs, so a textconv that fails
 changes no verdict, while a `diff.git-crypt.textconv` that is not an absolute, executable program given the verb `diff`

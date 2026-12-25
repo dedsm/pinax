@@ -48,7 +48,7 @@ pub(crate) fn raw_records(bytes: &[u8]) -> Vec<Raw<'_>> {
     found
 }
 
-fn raw_changes(bytes: &[u8]) -> Vec<Change> {
+pub(crate) fn raw_changes(bytes: &[u8]) -> Vec<Change> {
     raw_records(bytes)
         .into_iter()
         .filter(|raw| raw.modes.iter().all(|mode| FILE_MODES.contains(mode)))

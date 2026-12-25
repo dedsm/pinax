@@ -5,7 +5,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, log_path};
 
 use crate::commit::Store;
-use crate::ports::{HeldIndex, HoldError, HoldIndex, Recorded, Stands, Unfinished};
+use crate::ports::{HeldIndex, HoldError, HoldIndex, IndexError, Recorded, Stands, Unfinished};
 use crate::post_commit::{PUSH_LATER, PushOwed};
 use crate::writeset::{CheckedBlob, checked_blob, generated_files, git_refusal, place};
 
@@ -52,6 +52,26 @@ impl<'a> LogEdit<'a> {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum Whole<'a> {
+    Added(&'a str),
+    Removed(&'a str),
+    SavedThenRemoved(&'a str),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct OnFile<'a> {
+    pub path: &'a RelPath,
+    pub named: &'a str,
+    pub whole: Whole<'a>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Differs {
+    InTheFile(RelPath),
+    InTheCommit(RelPath),
+}
+
 const THEN_AGAIN: &str = "Put that right, then try again.";
 
 pub fn right_then_again(refusal: &Refusal) -> Refusal {
@@ -87,16 +107,18 @@ fn not_held(error: HoldError) -> Refusal {
     }
 }
 
+fn is_staged(named: &str, it: &str) -> Refusal {
+    let why = format!(
+        "{named} is staged: a session is about to save {it}, and its commit would take the change back. Try again once \
+         it has."
+    );
+    Refusal::new(RefusalCode::ForeignStaged, why)
+}
+
 fn is_whole(OnPage { path, title }: OnPage<'_>, held: &dyn HeldIndex) -> Result<(), Refusal> {
     match held.stands(path).map_err(git_refusal)? {
         Stands::Committed => Ok(()),
-        Stands::Staged => Err(Refusal::new(
-            RefusalCode::ForeignStaged,
-            format!(
-                "“{title}” is staged: a session is about to save this page, and its commit would take the change back. \
-                 Try again once it has."
-            ),
-        )),
+        Stands::Staged => Err(is_staged(&format!("“{title}”"), "this page")),
         Stands::Unknown => Err(Refusal::new(
             RefusalCode::BadValue,
             format!("“{title}” was never saved. Run `pinax commit {path}` first, then try again."),
@@ -107,13 +129,7 @@ fn is_whole(OnPage { path, title }: OnPage<'_>, held: &dyn HeldIndex) -> Result<
 fn log_is_free(log: &RelPath, held: &dyn HeldIndex) -> Result<(), Refusal> {
     match held.stands(log).map_err(git_refusal)? {
         Stands::Committed | Stands::Unknown => Ok(()),
-        Stands::Staged => Err(Refusal::new(
-            RefusalCode::ForeignStaged,
-            format!(
-                "`{log}` is staged: a session is about to save it, and its commit would take the change back. Try \
-                 again once it has."
-            ),
-        )),
+        Stands::Staged => Err(is_staged(&format!("`{log}`"), "it")),
     }
 }
 
@@ -121,7 +137,7 @@ struct Written<'a> {
     path: RelPath,
     named: String,
     was: Option<String>,
-    now: String,
+    now: Option<String>,
     logged: Option<LogEdit<'a>>,
 }
 
@@ -140,14 +156,25 @@ impl Written<'_> {
     }
 
     fn write(&self, store: &Store<'_>) -> Result<(), Refusal> {
-        let written = match self.was {
-            Some(_) => store.writer.replace(&self.path, self.now.as_bytes()),
-            None => store.writer.write(&self.path, self.now.as_bytes()),
+        let (written, how) = match (&self.was, &self.now) {
+            (_, None) => (store.writer.remove(&self.path), "removed"),
+            (Some(_), Some(now)) => (store.writer.replace(&self.path, now.as_bytes()), "written"),
+            (None, Some(now)) => (store.writer.write(&self.path, now.as_bytes()), "written"),
         };
         written.map_err(|why| {
-            let why = Refusal::new(RefusalCode::BadValue, format!("{}: cannot be written ({why})", self.path));
+            self.leaves_no_part(store);
+            let why = Refusal::new(RefusalCode::BadValue, format!("{}: cannot be {how} ({why})", self.path));
             right_then_again(&why)
         })
+    }
+}
+
+impl Written<'_> {
+    fn leaves_no_part(&self, store: &Store<'_>) {
+        let (None, Some(now)) = (&self.was, &self.now) else { return };
+        if store.files.read_raw(&self.path).is_ok_and(|part| now.as_bytes().starts_with(&part)) {
+            let _ = store.writer.remove(&self.path);
+        }
     }
 }
 
@@ -178,7 +205,8 @@ impl Before<'_> {
             if now == *was {
                 continue;
             }
-            let is_theirs = |wrote: &&Written| wrote.path == *path && now.as_deref() != Some(wrote.now.as_bytes());
+            let is_theirs =
+                |wrote: &&Written| wrote.path == *path && now.as_deref() != wrote.now.as_deref().map(str::as_bytes);
             if let Some(wrote) = self.wrote.iter().find(is_theirs) {
                 let without = wrote.without_the_change(now.as_deref());
                 if without.is_none_or(|text| self.store.writer.replace(path, text.as_bytes()).is_err()) {
@@ -199,9 +227,9 @@ impl Before<'_> {
         Refusal::new(refusal.code(), format!("{}\n{}", refusal.message(), stay.join("\n")))
     }
 
-    fn index_put_right(&self, committed: &[CheckedBlob]) -> String {
+    fn index_put_right(&self, change: &Change<'_>) -> String {
         let is_changed = |(path, was): &&(RelPath, Option<Vec<u8>>)| {
-            committed.iter().any(|blob| blob.path == *path) || self.store.files.read_raw(path).ok() != *was
+            change.committed().any(|own| own == path) || self.store.files.read_raw(path).ok() != *was
         };
         let changed: Vec<&str> = self.files.iter().filter(is_changed).map(|(path, _)| path.as_str()).collect();
         format!("run `git reset -q -- {}`", changed.join(" "))
@@ -214,6 +242,115 @@ fn refused_by_the_gate(recorded: &Recorded) -> Refusal {
     right_then_again(&Refusal::new(RefusalCode::GateFailed, said.unwrap_or("The commit failed.")))
 }
 
+#[derive(Default)]
+struct Change<'a> {
+    blobs: Vec<CheckedBlob>,
+    gone: Vec<RelPath>,
+    files: Vec<Written<'a>>,
+}
+
+impl<'a> Change<'a> {
+    fn committed(&self) -> impl Iterator<Item = &RelPath> {
+        self.blobs.iter().map(|blob| &blob.path).chain(&self.gone)
+    }
+
+    fn paths(&self, store: &Store<'_>) -> Vec<RelPath> {
+        let written = self.files.iter().map(|file| &file.path);
+        let mut paths: Vec<RelPath> = self.committed().chain(written).cloned().collect();
+        paths.extend(generated_files(store.generated));
+        paths.sort();
+        paths.dedup();
+        paths
+    }
+
+    fn logs(
+        &mut self,
+        logged: LogEdit<'a>,
+        store: &Store<'_>,
+        held: &dyn HeldIndex,
+    ) -> Result<Result<(), EntryGone>, Refusal> {
+        let (log, commit) = (&log_path(), held.of_the_commit());
+        log_is_free(log, held)?;
+        let was = match store.files.read_text(log) {
+            Ok(text) => Some(text),
+            Err(ReadError::Missing) => None,
+            Err(error) => return Err(unread(log, error)),
+        };
+        let committed = logged.on(commit.staged_text(log).map_err(git_refusal)?.as_deref());
+        let (Ok(committed), Ok(now)) = (committed, logged.on(was.as_deref())) else { return Ok(Err(EntryGone)) };
+        self.blobs.push(checked_blob(log, &committed, (store.encrypted)(log), commit)?);
+        let (path, named, now) = (log.clone(), format!("`{log}`"), Some(now));
+        self.files.push(Written { path, named, was, now, logged: Some(logged) });
+        Ok(Ok(()))
+    }
+
+    fn is_as_read(&self, store: &Store<'_>) -> Result<(), Refusal> {
+        let theirs = self.files.iter().find(|file| !file.is_as_read(store));
+        theirs.map_or(Ok(()), |theirs| {
+            let why = format!("Another program wrote {} just now. Try again.", theirs.named);
+            Err(Refusal::new(RefusalCode::BadValue, why))
+        })
+    }
+
+    fn is_committed(&self, held: &dyn HeldIndex) -> Result<bool, IndexError> {
+        match (self.blobs.first(), self.gone.first()) {
+            (Some(blob), _) => held.is_committed(&blob.path, Some(&blob.id)),
+            (None, Some(path)) => held.is_committed(path, None),
+            (None, None) => Ok(false),
+        }
+    }
+
+    fn placed(&self, held: &dyn HeldIndex) -> Result<Recorded, Refusal> {
+        let commit = held.of_the_commit();
+        self.blobs.iter().try_for_each(|blob| place(blob, commit))?;
+        self.gone.iter().try_for_each(|path| commit.remove(path)).map_err(git_refusal)?;
+        let log = log_path();
+        let is_logged = self.committed().any(|path| *path == log);
+        let pages = self.committed().filter(|path| **path != log).map(RelPath::as_str);
+        let message = message::generated(pages, is_logged).unwrap_or_default();
+        held.commit(&message, PUSH_LATER).map_err(git_refusal)
+    }
+
+    fn carried_out(&self, store: &Store<'_>, held: &dyn HeldIndex) -> Result<String, Refusal> {
+        let before = Before::of(self.paths(store), &self.files, store)?;
+        self.is_as_read(store)?;
+        for file in &self.files {
+            file.write(store).map_err(|refusal| before.comes_back(refusal))?;
+        }
+        if self.committed().next().is_none() {
+            return Ok(String::new());
+        }
+        let refusal = match self.placed(held) {
+            Ok(recorded) if recorded.ok => return Ok(before.index_put_right(self)),
+            Ok(recorded) => refused_by_the_gate(&recorded),
+            Err(refusal) => refusal,
+        };
+        match self.is_committed(held) {
+            Ok(true) => Ok(before.index_put_right(self)),
+            Ok(false) => Err(before.comes_back(refusal)),
+            Err(why) => {
+                let unsure = format!(
+                    "Git does not say whether it saved the change ({why}), so the page keeps it: {}, then see `git \
+                     status`.",
+                    before.index_put_right(self)
+                );
+                Err(Refusal::new(refusal.code(), format!("{}\n{unsure}", refusal.message())))
+            }
+        }
+    }
+}
+
+fn unread(path: &RelPath, error: ReadError) -> Refusal {
+    let code = if error == ReadError::Missing { RefusalCode::NotFound } else { RefusalCode::BadValue };
+    right_then_again(&Refusal::new(code, format!("{path}: cannot be read ({error})")))
+}
+
+fn followed(held: Box<dyn HeldIndex + '_>, paths: &[RelPath], put_right: &str) -> Kept {
+    let past_the_index =
+        held.follow(paths).err().map(|why| format!("Git's index does not hold it yet ({why}): {put_right}."));
+    Kept::Committed { past_the_index, push: PushOwed(()) }
+}
+
 // D-055
 pub fn commit_apart<E: From<Refusal> + From<EntryGone>>(
     page: OnPage<'_>,
@@ -223,15 +360,11 @@ pub fn commit_apart<E: From<Refusal> + From<EntryGone>>(
     index: &dyn HoldIndex,
 ) -> Result<Option<Kept>, E> {
     let held = index.hold().map_err(not_held)?;
-    let (path, log) = (page.path, &log_path());
-    let unread = |path: &RelPath, error: ReadError| {
-        let code = if error == ReadError::Missing { RefusalCode::NotFound } else { RefusalCode::BadValue };
-        right_then_again(&Refusal::new(code, format!("{path}: cannot be read ({error})")))
-    };
+    let path = page.path;
     let file = store.files.read_text(path).map_err(|error| unread(path, error))?;
     is_whole(page, held.as_ref())?;
     if logged.is_some() {
-        log_is_free(log, held.as_ref())?;
+        log_is_free(&log_path(), held.as_ref())?;
     }
     let commit = held.of_the_commit();
     let committed = commit
@@ -239,74 +372,94 @@ pub fn commit_apart<E: From<Refusal> + From<EntryGone>>(
         .map_err(git_refusal)?
         .ok_or_else(|| Refusal::new(RefusalCode::BadValue, format!("{path}: git holds no text of it")))?;
     let now = edit(Sides { committed: &committed, file: &file })?;
-    let mut blobs = Vec::new();
-    let mut files = Vec::new();
+    let mut change = Change::default();
     if let Some(text) = now.committed.as_ref().filter(|text| **text != committed) {
-        blobs.push(checked_blob(path, text, (store.encrypted)(path), commit)?);
+        change.blobs.push(checked_blob(path, text, (store.encrypted)(path), commit)?);
     }
     if let Some(now) = now.file.filter(|text| *text != file) {
-        files.push(Written {
-            path: path.clone(),
-            named: format!("“{}”", page.title),
-            was: Some(file),
-            now,
-            logged: None,
-        });
+        let named = format!("“{}”", page.title);
+        change.files.push(Written { path: path.clone(), named, was: Some(file), now: Some(now), logged: None });
     }
     if let Some(logged) = logged {
-        let committed = logged.on(commit.staged_text(log).map_err(git_refusal)?.as_deref())?;
-        blobs.push(checked_blob(log, &committed, (store.encrypted)(log), commit)?);
-        let was = match store.files.read_text(log) {
+        change.logs(logged, store, held.as_ref())??;
+    }
+    let put_right = change.carried_out(store, held.as_ref())?;
+    Ok(match (change.blobs.is_empty(), change.files.is_empty()) {
+        (true, true) => None,
+        (true, false) => Some(Kept::InTheFile),
+        (false, _) => Some(followed(held, &change.paths(store), &put_right)),
+    })
+}
+
+fn saved_first(blob: CheckedBlob, store: &Store<'_>, held: &dyn HeldIndex) -> Result<(), Refusal> {
+    let saves = Change { blobs: vec![blob], ..Change::default() };
+    let before = Before::of(generated_files(store.generated), &[], store)?;
+    let refusal = match saves.placed(held) {
+        Ok(recorded) if recorded.ok => return Ok(()),
+        Ok(recorded) => refused_by_the_gate(&recorded),
+        Err(refusal) => refusal,
+    };
+    if saves.is_committed(held) == Ok(true) { Ok(()) } else { Err(before.comes_back(refusal)) }
+}
+
+// D-063
+pub fn commit_whole<E: From<Refusal> + From<EntryGone> + From<Differs>>(
+    files: &[OnFile<'_>],
+    logged: Option<LogEdit<'_>>,
+    store: &Store<'_>,
+    index: &dyn HoldIndex,
+) -> Result<Kept, E> {
+    let held = index.hold().map_err(not_held)?;
+    let commit = held.of_the_commit();
+    let mut change = Change::default();
+    let mut unsaved = Vec::new();
+    for OnFile { path, named, whole } in files {
+        let stands = held.stands(path).map_err(git_refusal)?;
+        if stands == Stands::Staged {
+            return Err(is_staged(named, "it").into());
+        }
+        let file = match store.files.read_text(path) {
             Ok(text) => Some(text),
             Err(ReadError::Missing) => None,
-            Err(error) => return Err(unread(log, error).into()),
+            Err(error) => return Err(unread(path, error).into()),
         };
-        let now = logged.on(was.as_deref())?;
-        files.push(Written { path: log.clone(), named: format!("`{log}`"), was, now, logged: Some(logged) });
+        let blob = |text: &str| checked_blob(path, text, (store.encrypted)(path), commit);
+        let (was, now) = match whole {
+            Whole::Added(text) => (None, Some((*text).to_owned())),
+            Whole::Removed(text) | Whole::SavedThenRemoved(text) => (Some((*text).to_owned()), None),
+        };
+        if file != was {
+            return Err(Differs::InTheFile((*path).clone()).into());
+        }
+        match (whole, stands) {
+            (Whole::Added(text), Stands::Unknown) => change.blobs.push(blob(text)?),
+            (Whole::SavedThenRemoved(text), Stands::Unknown) => unsaved.push(blob(text)?),
+            (Whole::Removed(text) | Whole::SavedThenRemoved(text), Stands::Committed)
+                if commit.staged_text(path).map_err(git_refusal)?.as_deref() == Some(*text) => {}
+            _ => return Err(Differs::InTheCommit((*path).clone()).into()),
+        }
+        if now.is_none() {
+            change.gone.push((*path).clone());
+        }
+        change.files.push(Written { path: (*path).clone(), named: (*named).to_owned(), was, now, logged: None });
     }
-    let generated = generated_files(store.generated);
-    let mine = blobs.iter().map(|blob| &blob.path).chain(files.iter().map(|file| &file.path));
-    let mut paths: Vec<RelPath> = mine.chain(&generated).cloned().collect();
-    paths.sort();
-    paths.dedup();
-    let before = Before::of(paths.clone(), &files, store)?;
-    if let Some(theirs) = files.iter().find(|file| !file.is_as_read(store)) {
-        let why = format!("Another program wrote {} just now. Try again.", theirs.named);
-        return Err(Refusal::new(RefusalCode::BadValue, why).into());
+    if let Some(logged) = logged {
+        change.logs(logged, store, held.as_ref())??;
     }
-    for file in &files {
-        file.write(store).map_err(|refusal| before.comes_back(refusal))?;
-    }
-    let Some(first) = blobs.first() else { return Ok((!files.is_empty()).then_some(Kept::InTheFile)) };
-    let recorded = blobs.iter().try_for_each(|blob| place(blob, commit)).and_then(|()| {
-        let pages = blobs.iter().map(|blob| blob.path.as_str()).filter(|at| *at != log.as_str());
-        let message = message::generated(pages, logged.is_some()).unwrap_or_default();
-        held.commit(&message, PUSH_LATER).map_err(git_refusal)
-    });
-    let refused = match recorded {
-        Ok(recorded) if recorded.ok => None,
-        Ok(recorded) => Some(refused_by_the_gate(&recorded)),
-        Err(refusal) => Some(refusal),
-    };
-    if let Some(refusal) = refused {
-        match held.is_committed(&first.path, &first.id) {
-            Ok(true) => {}
-            Ok(false) => return Err(before.comes_back(refusal).into()),
-            Err(why) => {
-                let unsure = format!(
-                    "Git does not say whether it saved the change ({why}), so the page keeps it: {}, then see `git \
-                     status`.",
-                    before.index_put_right(&blobs)
-                );
-                return Err(Refusal::new(refusal.code(), format!("{}\n{unsure}", refusal.message())).into());
+    change.files.sort_by_key(|file| file.now.is_none());
+    change.is_as_read(store)?;
+    let is_first_saved = !unsaved.is_empty();
+    unsaved.into_iter().try_for_each(|blob| saved_first(blob, store, held.as_ref()))?;
+    let paths = change.paths(store);
+    match change.carried_out(store, held.as_ref()) {
+        Ok(put_right) => Ok(followed(held, &paths, &put_right)),
+        Err(refusal) => {
+            if is_first_saved {
+                let _ = held.follow(&paths);
             }
+            Err(refusal.into())
         }
     }
-    let past_the_index = held
-        .follow(&paths)
-        .err()
-        .map(|why| format!("Git's index does not hold it yet ({why}): {}.", before.index_put_right(&blobs)));
-    Ok(Some(Kept::Committed { past_the_index, push: PushOwed(()) }))
 }
 
 #[cfg(test)]
@@ -314,7 +467,7 @@ mod tests {
     use pinax_kernel::store::{MemoryStore, StoreFiles, StoreWriter, WriteError};
 
     use super::*;
-    use crate::ports::{IndexError, MemoryHold, MemoryIndex};
+    use crate::ports::{MemoryHold, MemoryIndex};
 
     const COMMITTED: Kept = Kept::Committed { past_the_index: None, push: PushOwed(()) };
 
@@ -592,5 +745,115 @@ mod tests {
             "{refusal}"
         );
         assert_eq!(files.read_text(&path()).as_deref(), Ok("FILE"), "what may be saved is not taken back");
+    }
+
+    const NOTE: &str = "raw/inbox/a.md";
+
+    const MADE: &str = "projects/made.md";
+
+    impl From<Differs> for Refusal {
+        fn from(differs: Differs) -> Refusal {
+            Refusal::new(RefusalCode::BadValue, format!("{differs:?}"))
+        }
+    }
+
+    fn at(path: &str) -> RelPath {
+        RelPath::new(path).expect("a path")
+    }
+
+    fn with_a_note(committed: Option<&str>) -> (MemoryStore, MemoryIndex<MemoryStore>) {
+        let files = MemoryStore::new().with(at(NOTE), "note").with(log_path(), "# L\n\n- old\n");
+        let head: Vec<(&str, &str)> =
+            [("log.md", "# L\n\n- old\n")].into_iter().chain(committed.map(|text| (NOTE, text))).collect();
+        let index = MemoryIndex::new(&head, files.clone());
+        (files, index)
+    }
+
+    fn whole(
+        files: &MemoryStore,
+        writer: &dyn StoreWriter,
+        held: &MemoryHold<MemoryStore>,
+        edits: &[(&str, Whole<'_>)],
+        logged: LogEdit<'_>,
+    ) -> Result<Kept, Refusal> {
+        let store = Store { index: &held.index, files, writer, generated: &[], encrypted: &|_| true };
+        let edits: Vec<(RelPath, Whole<'_>)> = edits.iter().map(|(path, whole)| (at(path), *whole)).collect();
+        let edits: Vec<OnFile<'_>> =
+            edits.iter().map(|(path, whole)| OnFile { path, named: "This note", whole: *whole }).collect();
+        commit_whole(&edits, Some(logged), &store, held)
+    }
+
+    #[test]
+    fn files_are_added_and_removed_with_an_entry_in_one_commit_and_put_back_in_one() {
+        let (files, index) = with_a_note(Some("note"));
+        let held = MemoryHold::of(index);
+        let edits = [(MADE, Whole::Added("made")), (NOTE, Whole::SavedThenRemoved("note"))];
+        assert_eq!(whole(&files, &files, &held, &edits, LogEdit::Adds(ENTRY)), Ok(COMMITTED));
+        assert_eq!(held.index.indexed(NOTE), None);
+        assert_eq!(held.index.indexed(MADE).as_deref(), Some("made"));
+        assert_eq!(files.read_text(&at(NOTE)), Err(ReadError::Missing));
+        assert_eq!(files.read_text(&at(MADE)).as_deref(), Ok("made"));
+        assert_eq!(*held.index.commits.borrow(), ["projects: 1 file; raw: 1 file, log"]);
+        let back = [(MADE, Whole::Removed("made")), (NOTE, Whole::Added("note"))];
+        assert_eq!(whole(&files, &files, &held, &back, LogEdit::TakesBack(ENTRY)), Ok(COMMITTED));
+        assert_eq!(files.read_text(&at(NOTE)).as_deref(), Ok("note"));
+        assert_eq!(files.read_text(&at(MADE)), Err(ReadError::Missing));
+        assert_eq!(files.read_text(&log_path()).as_deref(), Ok("# L\n\n- old\n"));
+        assert_eq!(held.index.commits.borrow().len(), 2);
+    }
+
+    #[test]
+    fn a_file_nobody_saved_is_committed_alone_before_it_goes_and_never_when_the_rest_is_stopped() {
+        let (files, index) = with_a_note(None);
+        let held = MemoryHold::of(index);
+        let edits = [(NOTE, Whole::SavedThenRemoved("note"))];
+        assert_eq!(whole(&files, &files, &held, &edits, LogEdit::Adds(ENTRY)), Ok(COMMITTED));
+        assert_eq!(*held.index.commits.borrow(), ["raw: 1 file", "raw: 1 file, log"]);
+        for stops in [LogEdit::TakesBack("- none"), LogEdit::Adds(ENTRY)] {
+            let (files, index) = with_a_note(None);
+            let held = MemoryHold::of(index);
+            let edits: &[_] = match stops {
+                LogEdit::TakesBack(_) => &edits,
+                LogEdit::Adds(_) => &[edits[0], ("log-archive/none.md", Whole::Removed("none"))],
+            };
+            whole(&files, &files, &held, edits, stops).expect_err("refused");
+            assert!(held.index.commits.borrow().is_empty());
+            assert_eq!(files.read_text(&at(NOTE)).as_deref(), Ok("note"));
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_not_as_it_was_given_is_left_whichever_side_differs() {
+        for (committed, given, differs) in [
+            (Some("note"), Whole::Removed("shown"), "InTheFile"),
+            (Some("saved"), Whole::SavedThenRemoved("note"), "InTheCommit"),
+            (None, Whole::Removed("note"), "InTheCommit"),
+            (Some("note"), Whole::Added("note"), "InTheFile"),
+        ] {
+            let (files, index) = with_a_note(committed);
+            let held = MemoryHold::of(index);
+            let refused = whole(&files, &files, &held, &[(NOTE, given)], LogEdit::Adds(ENTRY)).expect_err("refused");
+            assert!(refused.message().starts_with(differs), "{refused}");
+            assert_eq!(files.read_text(&at(NOTE)).as_deref(), Ok("note"));
+            assert!(held.index.commits.borrow().is_empty() && held.followed.borrow().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_refusal_puts_the_file_back_and_takes_away_what_was_added() {
+        let edits = [(MADE, Whole::Added("made")), (NOTE, Whole::SavedThenRemoved("note"))];
+        let left = |files: &MemoryStore| {
+            assert_eq!(files.read_text(&at(NOTE)).as_deref(), Ok("note"));
+            assert_eq!(files.read_text(&at(MADE)), Err(ReadError::Missing));
+            assert_eq!(files.read_text(&log_path()).as_deref(), Ok("# L\n\n- old\n"));
+        };
+        let (files, index) = with_a_note(Some("note"));
+        let held = MemoryHold::of(index.refused_by_the_gate("no"));
+        whole(&files, &files, &held, &edits, LogEdit::Adds(ENTRY)).expect_err("refused");
+        left(&files);
+        let (files, index) = with_a_note(Some("note"));
+        let held = MemoryHold::of(index);
+        whole(&files, &Torn(&files), &held, &edits, LogEdit::Adds(ENTRY)).expect_err("refused");
+        left(&files);
     }
 }

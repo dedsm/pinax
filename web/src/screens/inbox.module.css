@@ -1,0 +1,30 @@
+.Says {
+  margin: var(--base-size-8) 0 0;
+}
+
+.Row {
+  flex-direction: column;
+  padding: var(--base-size-16);
+  overflow-wrap: anywhere;
+}
+
+.Words {
+  max-width: var(--prose-width, none);
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.When {
+  margin: var(--base-size-8) 0;
+}
+
+.Filing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--base-size-12);
+  width: 100%;
+}
+
+.Page {
+  width: min(100%, calc(var(--base-size-128) * 2 + var(--base-size-32)));
+}

@@ -14,6 +14,7 @@ mod evidence;
 mod health;
 mod hook;
 mod hooks;
+mod inbox;
 mod init;
 mod json;
 mod links;

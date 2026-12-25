@@ -986,3 +986,96 @@ pub fn find_found(draw: Draw<'_>) {
 pub fn find_none(draw: Draw<'_>) {
     finding(draw, "zebra", "No page has these words");
 }
+
+fn with_notes() -> Sandbox {
+    let s = saved(worked());
+    s.pinax(&["hooks", "--install"]).ok();
+    for (at, args) in [
+        ("2026-12-06T10:00:00Z", &["--about", "shelf-1", "Oak would do for the top one"][..]),
+        ("2026-12-08T19:12:00Z", &["Ask the chimney sweep:\n\n- does the flue take a wood stove?\n- who else is due?"]),
+        (
+            "2026-12-09T08:40:00Z",
+            &["--about", "route", "Ines's team could test Ostrand in January, two people for a week"],
+        ),
+    ] {
+        s.pinax_with_env(&[&["capture"], args].concat(), "PINAX_NOW", at).ok();
+    }
+    s.write("raw/inbox/by-hand.md", "---\ncolour: blue\n---\nWritten by hand, with nothing that says when\n");
+    s
+}
+
+const SWEEP: &str = "Ask the chimney sweep";
+
+fn in_the_inbox(draw: Draw<'_>, shown: fn(&mut Client)) {
+    let s = with_notes();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "lists/inbox", SWEEP);
+    shown(&mut client);
+    draw(&mut client);
+}
+
+fn press_on(client: &mut Client, note: &str, button: &str) {
+    client.until(&format!(
+        "[...([...document.querySelectorAll('main li')].find((at) => at.checkVisibility() && at.textContent.includes({note:?}))
+            ?.querySelectorAll('button') ?? [])].filter((at) => at.textContent.trim() === {button:?}).map((at) => at.click()).length === 1"
+    ));
+}
+
+pub fn inbox_notes(draw: Draw<'_>) {
+    in_the_inbox(draw, |_| ());
+}
+
+pub fn inbox_empty(draw: Draw<'_>) {
+    listing(draw, "lists/inbox", "Nothing is waiting");
+}
+
+pub fn inbox_picking(draw: Draw<'_>) {
+    in_the_inbox(draw, |client| {
+        press_on(client, SWEEP, "Where does it belong?");
+        client.shows("Route planner rewrite");
+        client.keys("port");
+        client.shows("One way to plan every port");
+    });
+}
+
+pub fn inbox_menu(draw: Draw<'_>) {
+    in_the_inbox(draw, |client| {
+        press_on(client, SWEEP, "Something else");
+        client.shows("Take it off");
+    });
+}
+
+pub fn inbox_filed(draw: Draw<'_>) {
+    in_the_inbox(draw, |client| {
+        press_on(client, "two people for a week", "Add to its history");
+        client.shows("Added to the history of");
+    });
+}
+
+pub fn capture_dialog(draw: Draw<'_>) {
+    in_the_inbox(draw, |client| {
+        client.press("n");
+        client.shows("What is it?");
+    });
+}
+
+pub fn capture_refused(draw: Draw<'_>) {
+    let s = with_notes();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "projects/route.md", "decide the fallback");
+    fs::write(s.store().join(".git/index.lock"), "").expect("a lock");
+    client.press("n");
+    client.shows("What is it?");
+    client.keys("Ask Ines who else could test it");
+    client.press("Control+Enter");
+    client.shows("index.lock");
+    draw(&mut client);
+}
+
+pub fn project_dialog(draw: Draw<'_>) {
+    in_the_inbox(draw, |client| {
+        press_on(client, SWEEP, "Something else");
+        client.choose("menuitem", "Start a project from it");
+        client.shows("What is it called?");
+    });
+}

@@ -28,6 +28,37 @@ pub(crate) fn title_case(text: &str) -> String {
         .collect()
 }
 
+const LONGEST: usize = 60;
+
+const UNNAMED: &str = "project";
+
+fn is_latin(letter: char) -> bool {
+    letter.is_ascii() || matches!(letter, '\u{c0}'..='\u{24f}' | '\u{1e00}'..='\u{1eff}')
+}
+
+// D-063
+fn plain(title: &str) -> String {
+    let letters = title.chars().filter(|letter| !matches!(letter, '\u{300}'..='\u{36f}'));
+    let plain = |letter: char| {
+        let written = Some(letter).filter(|letter| is_latin(*letter)).and_then(deunicode::deunicode_char);
+        written.filter(|written| written.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or(" ")
+    };
+    letters.map(plain).collect::<String>().to_ascii_lowercase()
+}
+
+pub fn named_after(title: &str) -> String {
+    let title = plain(title);
+    let mut name = String::new();
+    for word in title.split_whitespace() {
+        let longer = if name.is_empty() { word.to_owned() } else { format!("{name}-{word}") };
+        if longer.len() > LONGEST {
+            break;
+        }
+        name = longer;
+    }
+    if name.is_empty() { UNNAMED.to_owned() } else { name }
+}
+
 impl Slug {
     pub fn parse(text: &str) -> Result<Slug, Refusal> {
         let invalid = || Refusal::new(RefusalCode::InvalidSlug, format!("invalid slug '{text}'"));
@@ -79,6 +110,29 @@ mod tests {
 
     fn slug(text: &str) -> Result<String, String> {
         Slug::parse(text).map(|s| s.to_string()).map_err(|r| r.to_string())
+    }
+
+    #[test]
+    fn a_title_names_its_page_in_plain_letters_cut_at_a_whole_word() {
+        for (title, name) in [
+            ("Kaj für Østrand, zwei Wochen?", "kaj-fur-ostrand-zwei-wochen"),
+            ("--Cafe\u{301}/Straße & Æsir--", "cafe-strasse-aesir"),
+            ("version 2.0 – don't", "version-2-0-don-t"),
+            ("桟橋 pier", "pier"),
+            ("  Łódź & Straße: naïve/été  ", "lodz-strasse-naive-ete"),
+            (
+                "Write down everything that the carpenter told us about the timberwork of the hull",
+                "write-down-everything-that-the-carpenter-told-us-about-the",
+            ),
+            ("…", "project"),
+            ("桟橋?!", "project"),
+            ("", "project"),
+        ] {
+            assert_eq!(named_after(title), name, "{title}");
+        }
+        assert_eq!(named_after(&format!("{} b", "a".repeat(60))), "a".repeat(60));
+        assert_eq!(named_after(&format!("{} bc", "a".repeat(58))), "a".repeat(58));
+        assert_eq!(named_after(&"a".repeat(61)), "project");
     }
 
     #[test]

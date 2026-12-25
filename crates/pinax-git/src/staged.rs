@@ -4,12 +4,14 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use pinax_activity::ports::ChangeKind;
 use pinax_exec::run::RunOutcome;
 use pinax_gate::ports::{AttributeSources, Change, Entry, ObjectId, StagedTree, StagedTreeError, Undecryptable};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
 
 use crate::cmd::Prepared;
+use crate::history::raw_changes;
 use crate::listing::{entries, fields, names};
 use crate::pool::parallel_map;
 use crate::repo::{HEAD_TREE, Repo};
@@ -471,6 +473,20 @@ impl StagedTree for Repo {
             .into_iter()
             .filter_map(|(path, data)| Some((store_path(path)?, String::from_utf8_lossy(&data).into_owned())))
             .collect())
+    }
+
+    fn last_removed(&self, path: &RelPath) -> Result<Option<String>, StagedTreeError> {
+        if !self.snapshot()?.has_head {
+            return Ok(None);
+        }
+        let options = ["--no-optional-locks", "log", "-1", "--raw", "-z", "--no-renames", "--abbrev=40", "--format="];
+        let args = options.into_iter().chain(["HEAD", "--", path.as_str()]);
+        let last = raw_changes(&self.staged_output(None, "log", args)?).pop();
+        let Some(id) = last.filter(|last| last.kind == ChangeKind::Deleted).and_then(|last| last.old) else {
+            return Ok(None);
+        };
+        let text = self.plaintexts(&[(path.as_str(), id.0.as_str())])?.pop();
+        Ok(text.and_then(|(_, text)| String::from_utf8(text).ok()))
     }
 
     fn entries(&self) -> Result<BTreeMap<RelPath, Entry>, StagedTreeError> {

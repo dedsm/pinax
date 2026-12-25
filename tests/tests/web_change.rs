@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use pinax_spec::changing::{GENERATED, State, SAID, UNDO, answers, commits, committed, message, said, state, stopped, tint, touched};
 use pinax_spec::workload::page;
 use pinax_spec::{Client, Heard, Sandbox, Serving, series_page, task};
 use serde_json::{Value, json};
@@ -14,11 +14,7 @@ const ROUTE: &str = "projects/route.md";
 
 const BODY: &str = "\n## Current state\n\nDrawn by hand.\n";
 
-const GENERATED: [&str; 3] = ["index.md", "mocs/people.md", "mocs/orgs.md"];
-
 const CHANGE: &str = "/api/change";
-
-const UNDO: &str = "Undo";
 
 const SAVING: &str = "Saving…";
 
@@ -103,80 +99,10 @@ fn on_page<'s>(s: &'s Sandbox, path: &str) -> (Serving<'s>, Client) {
     (web, client)
 }
 
-fn commits(s: &Sandbox) -> usize {
-    s.git(&["rev-list", "--count", "HEAD"]).ok().stdout.trim().parse().expect("a count")
-}
-
-fn message(s: &Sandbox) -> String {
-    s.git(&["log", "-1", "--format=%B"]).ok().stdout.trim_end().to_owned()
-}
-
-fn committed(s: &Sandbox, at: &str) -> String {
-    s.git(&["show", "--textconv", at]).ok().stdout
-}
-
-fn touched(s: &Sandbox) -> Vec<String> {
-    let names = s.git(&["show", "--name-only", "--format=", "HEAD"]).ok().stdout;
-    names.lines().filter(|name| !GENERATED.contains(name)).map(str::to_owned).collect()
-}
-
 fn differences(s: &Sandbox, args: &[&str]) -> Vec<String> {
     let text = s.git(&[&["diff", "--textconv", "-U0"], args].concat()).ok().stdout;
     let is_line = |line: &&str| line.starts_with(['+', '-']) && !line.starts_with("+++") && !line.starts_with("---");
     text.lines().filter(is_line).map(str::to_owned).collect()
-}
-
-#[derive(Debug, PartialEq)]
-struct State {
-    head: String,
-    index: String,
-    files: BTreeMap<String, Vec<u8>>,
-}
-
-fn state(s: &Sandbox) -> State {
-    State {
-        head: s.git(&["rev-parse", "HEAD"]).ok().stdout,
-        index: s.git(&["ls-files", "-s"]).ok().stdout,
-        files: s.tree(),
-    }
-}
-
-const SAID: &str = "[...document.querySelectorAll('[role=status], [role=alert], [aria-live]')].map((at) => at.textContent).join(' ')";
-
-#[track_caller]
-fn answers(client: &mut Client, words: &str) {
-    client.shows(words);
-    client.until(&format!("{SAID}.includes({words:?})"));
-}
-
-fn said(client: &mut Client) -> String {
-    client.eval(SAID).as_str().expect("a text").to_owned()
-}
-
-const TINT: &str = "((words) => {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const found = [];
-    while (walker.nextNode()) if (walker.currentNode.textContent.includes(words)) found.push(walker.currentNode.parentElement);
-    let at = found.at(-1);
-    while (getComputedStyle(at).backgroundColor === 'rgba(0, 0, 0, 0)') at = at.parentElement;
-    const pen = new OffscreenCanvas(1, 1).getContext('2d');
-    pen.fillStyle = getComputedStyle(at).backgroundColor;
-    pen.fillRect(0, 0, 1, 1);
-    const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data;
-    return red > green && red > blue ? 'red' : green > red && green > blue ? 'green' : [red, green, blue].join(' ');
-})";
-
-fn tint(client: &mut Client, words: &str) -> Value {
-    client.eval(&format!("{TINT}({words:?})"))
-}
-
-#[track_caller]
-fn stopped(client: &mut Client, words: &[&str]) {
-    for word in words {
-        answers(client, word);
-    }
-    assert_eq!(tint(client, words[0]), "red", "{words:?}");
-    assert!(!client.leaves().contains(&UNDO.to_owned()), "nothing was changed: {}", client.text());
 }
 
 const BUTTONS: &str = "[...document.querySelectorAll('main header button, main header [role=button]')]
@@ -1109,6 +1035,24 @@ fn ac143g_a_store_locked_meanwhile_takes_no_change_and_says_how_to_unlock_it() {
     stopped(&mut client, &["store is locked"]);
     assert_eq!(state(&s), before);
     assert!(!client.text().contains("Route"), "{}", client.text());
+}
+
+#[test]
+fn ac143g_after_a_lock_that_took_a_dialog_away_a_change_on_its_way_says_so_again() {
+    let s = store();
+    let key = s.export_key_at(&s.store(), "store").display().to_string();
+    let (_web, mut client) = on_page(&s, ROUTE);
+    client.choose("button", "Due 15 January");
+    dialog(&mut client);
+    s.pinax(&["encrypt", "--lock"]).ok();
+    client.shows("Your store is locked");
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    client.shows("Put in focus");
+    client.hold_answers(CHANGE);
+    client.choose("button", "Put in focus");
+    answers(&mut client, SAVING);
+    client.let_answers_come();
+    answers(&mut client, "is now in focus");
 }
 
 #[test]

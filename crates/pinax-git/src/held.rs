@@ -108,9 +108,10 @@ impl HeldIndex for Held {
         self.commit.recorded(message, &[told])
     }
 
-    fn is_committed(&self, path: &RelPath, id: &str) -> Result<bool, IndexError> {
+    fn is_committed(&self, path: &RelPath, id: Option<&str>) -> Result<bool, IndexError> {
         let now = self.commit.at_head()?;
-        Ok(entry(&now, path).is_some_and(|entry| entry.ends_with(&format!(",{id}"))))
+        let held = entry(&now, path).and_then(|entry| entry.split_once(',')).map(|(_, id)| id);
+        Ok(held == id)
     }
 
     fn follow(self: Box<Self>, paths: &[RelPath]) -> Result<(), IndexError> {
@@ -187,10 +188,10 @@ mod tests {
         placed(held.as_ref(), &path("a.md"), "A\n");
         placed(held.as_ref(), &path("index.md"), "I\n");
         let placed = held.of_the_commit().hash(&path("a.md"), "A\n").expect("hashed").id;
-        assert_eq!(held.is_committed(&path("a.md"), &placed), Ok(false));
+        assert_eq!(held.is_committed(&path("a.md"), Some(&placed)), Ok(false));
         assert!(held.commit("store: 1 file", ("PINAX_HOOK_PUSH", "defer")).expect("ran").ok);
-        assert_eq!(held.is_committed(&path("a.md"), &placed), Ok(true));
-        assert_eq!(held.is_committed(&path("b.md"), &placed), Ok(false));
+        assert_eq!(held.is_committed(&path("a.md"), Some(&placed)), Ok(true));
+        assert_eq!(held.is_committed(&path("b.md"), Some(&placed)), Ok(false));
         held.follow(&[path("a.md"), path("index.md"), path("b.md")]).expect("followed");
         let repo = repo.remembering_nothing();
         assert_eq!(Index::staged(&repo, false), Ok(vec!["b.md".to_owned(), "new.md".to_owned()]));
@@ -209,6 +210,22 @@ mod tests {
         fs::write(dir.path().join(".git/REVERT_HEAD"), "x").expect("written");
         assert!(matches!(repo.hold(), Err(HoldError::Unfinished(Unfinished::Revert))));
         assert_eq!(fs::read(dir.path().join(".git/index")).expect("an index"), before);
+        assert_eq!(left_behind(dir.path()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_file_added_and_one_removed_are_in_the_commit_and_the_index_follows() {
+        let (dir, repo) = committing(&[("a.md", "a\n")]);
+        let held = repo.hold().unwrap_or_else(|why| panic!("{why:?}"));
+        placed(held.as_ref(), &path("b.md"), "b\n");
+        assert_eq!(held.is_committed(&path("a.md"), None), Ok(false));
+        held.of_the_commit().remove(&path("a.md")).expect("removed");
+        assert!(held.commit("store: 2 files", ("PINAX_HOOK_PUSH", "defer")).expect("ran").ok);
+        assert_eq!(held.is_committed(&path("a.md"), None), Ok(true));
+        held.follow(&[path("a.md"), path("b.md")]).expect("followed");
+        let repo = repo.remembering_nothing();
+        assert_eq!(Index::listed(&repo), Ok(vec![path("b.md")]));
+        assert_eq!(Index::staged(&repo, false), Ok(Vec::new()));
         assert_eq!(left_behind(dir.path()), Vec::<String>::new());
     }
 

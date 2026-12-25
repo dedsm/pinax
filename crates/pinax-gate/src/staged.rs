@@ -276,6 +276,10 @@ mod tests {
             Ok(paths.iter().filter_map(|p| self.head.get(p).map(|t| (p.clone(), t.clone()))).collect())
         }
 
+        fn last_removed(&self, _path: &RelPath) -> Result<Option<String>, StagedTreeError> {
+            Ok(None)
+        }
+
         fn entries(&self) -> Result<BTreeMap<RelPath, Entry>, StagedTreeError> {
             Ok(self.entries.clone())
         }

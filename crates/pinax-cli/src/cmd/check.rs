@@ -171,7 +171,9 @@ fn gate(args: &CheckArgs, cx: &Context<'_>, state: &CryptState, err: &mut dyn Wr
                 verdict.extend(claims_of(&store_pages(snapshot.written(), &snapshot)));
             }
             if args.paths.is_empty() {
-                verdict.extend(inbox::staged(snapshot.new_files(), snapshot.listed(), &snapshot));
+                verdict.extend(inbox::staged(snapshot.new_files(), snapshot.listed(), &snapshot, &|path| {
+                    tree.last_removed(path).map_err(|why| why.to_string())
+                }));
                 if claims {
                     verdict.extend(claimed_twice(&store_pages(snapshot.listed(), &snapshot)));
                 }

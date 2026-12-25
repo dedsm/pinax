@@ -271,7 +271,7 @@ fn days(due: Option<Date>, today: Date) -> Vec<DayOffered> {
         .collect()
 }
 
-fn a_line(step: &str) -> Option<Option<String>> {
+pub fn a_line(step: &str) -> Option<Option<String>> {
     let is_a_break = |c: char| c.is_control() || ['\u{2028}', '\u{2029}'].contains(&c);
     let step = strip(step);
     (!step.contains(is_a_break)).then(|| Some(step.to_owned()).filter(|step| !step.is_empty()))

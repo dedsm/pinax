@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use pinax_capture::log::{Message, entry};
-use pinax_commits::apart::{EntryGone, Kept, LogEdit, OnPage, Sides, commit_apart, right_then_again};
+use pinax_commits::apart::{Differs, EntryGone, Kept, LogEdit, OnPage, Sides, commit_apart, right_then_again};
 use pinax_commits::commit::Store as Commits;
 use pinax_commits::post_commit::PushOwed;
 use pinax_commits::seen::Given;
@@ -33,11 +33,12 @@ pub fn no_change_half_written() -> MutexGuard<'static, ()> {
     WRITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-enum Halt {
+pub(super) enum Halt {
     Refused(Refusal),
     Says(String),
     Already,
     ChangedSince,
+    Differs(Differs),
 }
 
 impl From<Refusal> for Halt {
@@ -52,6 +53,12 @@ impl From<EntryGone> for Halt {
     }
 }
 
+impl From<Differs> for Halt {
+    fn from(differs: Differs) -> Halt {
+        Halt::Differs(differs)
+    }
+}
+
 struct Made {
     chosen: Chosen,
     replaced: Sides<Replaced>,
@@ -61,7 +68,7 @@ struct Made {
 
 type Edited<T> = Result<T, EditError>;
 
-fn refusal(error: EditError) -> Refusal {
+pub(super) fn refusal(error: EditError) -> Refusal {
     match error {
         EditError::Refused(refusal) => right_then_again(&refusal),
         EditError::Unreadable(at) => unreadable(&at.path, at.error),
@@ -97,32 +104,41 @@ impl Write<'_, '_> {
         gives: impl FnOnce(Own<'_>),
     ) -> Result<Option<String>, Halt> {
         let cx = self.cx;
-        let _whole = no_change_half_written();
-        may_commit(cx).map_err(|refusal| right_then_again(&refusal))?;
-        let generated = generated_files(cx);
-        let encrypted = encrypted(&cx.crypt_state());
-        let store =
-            Commits { index: cx.git, files: cx.files, writer: cx.writer, generated: &generated, encrypted: &encrypted };
         let page = OnPage { path: self.path, title: self.title };
-        let mut texts = (String::new(), String::new());
-        let edit = |sides: Sides<&str>| {
-            let was = sides.file.to_owned();
-            let made = edit(sides)?;
-            texts = (was.clone(), made.file.clone().unwrap_or(was));
-            Ok(made)
-        };
-        let kept = commit_apart(page, logged, edit, &store, cx.git).map_err(|halt| match halt {
-            Halt::Refused(refusal) if refusal.code() == RefusalCode::NotFound => gone(self.path),
-            halt => halt,
-        });
-        let kept = kept?.ok_or(Halt::Already)?;
-        gives(Own { path: self.path, was: &texts.0, now: &texts.1, entry: logged });
-        match kept {
-            Kept::InTheFile => Ok(None),
-            Kept::Committed { past_the_index, push: owed } => {
-                push(owed, cx);
-                Ok(past_the_index)
-            }
+        written(cx, |store| {
+            let mut texts = (String::new(), String::new());
+            let edit = |sides: Sides<&str>| {
+                let was = sides.file.to_owned();
+                let made = edit(sides)?;
+                texts = (was.clone(), made.file.clone().unwrap_or(was));
+                Ok(made)
+            };
+            let kept = commit_apart(page, logged, edit, store, cx.git).map_err(|halt| match halt {
+                Halt::Refused(refusal) if refusal.code() == RefusalCode::NotFound => gone(self.path),
+                halt => halt,
+            });
+            let kept = kept?.ok_or(Halt::Already)?;
+            gives(Own { path: self.path, was: &texts.0, now: &texts.1, entry: logged });
+            Ok(kept)
+        })
+    }
+}
+
+pub(super) fn written(
+    cx: &Context<'_>,
+    write: impl FnOnce(&Commits<'_>) -> Result<Kept, Halt>,
+) -> Result<Option<String>, Halt> {
+    let _whole = no_change_half_written();
+    may_commit(cx).map_err(|refusal| right_then_again(&refusal))?;
+    let generated = generated_files(cx);
+    let encrypted = encrypted(&cx.crypt_state());
+    let store =
+        Commits { index: cx.git, files: cx.files, writer: cx.writer, generated: &generated, encrypted: &encrypted };
+    match write(&store)? {
+        Kept::InTheFile => Ok(None),
+        Kept::Committed { past_the_index, push: owed } => {
+            push(owed, cx);
+            Ok(past_the_index)
         }
     }
 }
@@ -137,7 +153,7 @@ fn push(owed: PushOwed, cx: &Context<'_>) {
     }
 }
 
-fn and_what_is_left(said: String, left: Option<String>) -> String {
+pub(super) fn and_what_is_left(said: String, left: Option<String>) -> String {
     match left {
         Some(left) => format!("{said}. {left}"),
         None => said,
@@ -148,6 +164,17 @@ fn gone(path: &RelPath) -> Halt {
     Halt::Refused(Refusal::new(RefusalCode::NotFound, no_work(path.as_str())))
 }
 
+pub(super) fn undone_or_not(undone: Result<String, Halt>) -> Undone {
+    match undone {
+        Ok(said) => Undone::Made(said),
+        Err(Halt::Refused(refusal)) => Undone::Stopped(refusal.message().to_owned()),
+        Err(Halt::Says(said)) => Undone::Stopped(said),
+        Err(Halt::ChangedSince | Halt::Differs(_) | Halt::Already) => {
+            Undone::ChangedSince("What this would put back was changed since, so nothing is undone.".to_owned())
+        }
+    }
+}
+
 fn page_of(path: &RelPath, files: &dyn StoreFiles) -> Result<Page, Halt> {
     read(files, path).map_err(|error| match error {
         EditError::Unreadable(at) if at.error == ReadError::Missing => gone(path),
@@ -155,33 +182,38 @@ fn page_of(path: &RelPath, files: &dyn StoreFiles) -> Result<Page, Halt> {
     })
 }
 
-pub fn change<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, chosen: Chosen) -> Option<Outcome<'c>> {
-    let shut = |shut: Screen| Some(Outcome::Stopped(shut.in_a_line()));
+pub fn change<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, chosen: Chosen) -> Outcome<'c> {
+    let shut = |shut: Screen| Outcome::Stopped(shut.in_a_line());
+    let no_work = || Outcome::Gone(no_work(named));
     read_unless_unlocking(cx, shut, |now| {
         if let Some(screen) = shut_store(now) {
             return shut(screen);
         }
         let listed = now.universe.files();
-        let path = discover::pages(&listed).into_iter().find(|path| path.as_str() == named)?;
+        let Some(path) = discover::pages(&listed).into_iter().find(|path| path.as_str() == named) else {
+            return no_work();
+        };
         let pages = store_pages(&listed, now.files);
         let Some((_, page)) = pages.iter().find(|(at, _)| *at == path) else {
             return match page_of(&path, now.files) {
                 Err(Halt::Refused(refusal)) if refusal.code() != RefusalCode::NotFound => {
-                    Some(Outcome::Stopped(refusal.message().to_owned()))
+                    Outcome::Stopped(refusal.message().to_owned())
                 }
-                _ => None,
+                _ => no_work(),
             };
         };
         if !can_change(page, &RefIndex::of(&pages)) || !chosen.is_of(page) {
-            return None;
+            return no_work();
         }
-        Some(match changed(now, eyes, &path, &listed, page, chosen) {
-            Ok((said, made)) => Outcome::Made { said, undo: Some(undo(cx, eyes, path, made)) },
+        match changed(now, eyes, &path, &listed, page, chosen) {
+            Ok((said, made)) => {
+                Outcome::Made { said, path: Some(named.to_owned()), undo: Some(undo(cx, eyes, path, made)) }
+            }
             Err(Halt::Already) => Outcome::Already,
             Err(Halt::Says(said)) => Outcome::Stopped(said),
             Err(Halt::Refused(refusal)) => Outcome::Stopped(refusal.message().to_owned()),
-            Err(Halt::ChangedSince) => return None,
-        })
+            Err(Halt::ChangedSince | Halt::Differs(_)) => no_work(),
+        }
     })
 }
 
@@ -229,14 +261,7 @@ fn undo<'c>(cx: &'c Context<'_>, eyes: &'c Shown, path: RelPath, made: Made) -> 
             if let Some(screen) = shut_store(now) {
                 return shut(screen);
             }
-            match undone(now, eyes, &path, &made) {
-                Ok(said) => Undone::Made(said),
-                Err(Halt::Refused(refusal)) => Undone::Stopped(refusal.message().to_owned()),
-                Err(Halt::Says(said)) => Undone::Stopped(said),
-                Err(Halt::ChangedSince | Halt::Already) => {
-                    Undone::ChangedSince("What this would put back was changed since, so nothing is undone.".to_owned())
-                }
-            }
+            undone_or_not(undone(now, eyes, &path, &made))
         })
     })
 }

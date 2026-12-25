@@ -59,6 +59,8 @@ pub trait StagedTree {
 
     fn head_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, StagedTreeError>;
 
+    fn last_removed(&self, path: &RelPath) -> Result<Option<String>, StagedTreeError>;
+
     fn entries(&self) -> Result<BTreeMap<RelPath, Entry>, StagedTreeError>;
 
     fn head_ids(&self) -> Result<BTreeMap<RelPath, ObjectId>, StagedTreeError>;

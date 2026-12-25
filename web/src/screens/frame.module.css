@@ -9,9 +9,9 @@
   display: grid;
   grid-template-columns: 1fr minmax(0, calc(var(--base-size-128) * 3)) 1fr;
   align-items: center;
-  gap: var(--base-size-8);
+  gap: var(--base-size-16);
   height: var(--base-size-48);
-  padding: 0 var(--base-size-8);
+  padding: 0 var(--base-size-16) 0 var(--base-size-8);
   background: var(--card-bgColor);
   border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
 }
@@ -19,6 +19,13 @@
 .First {
   display: flex;
   align-items: center;
+  gap: var(--base-size-8);
+}
+
+.Last {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--base-size-8);
 }
 

@@ -1,0 +1,16 @@
+.Field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-4);
+}
+
+.Form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-16);
+}
+
+.Refused {
+  margin-top: var(--base-size-16);
+  overflow-wrap: anywhere;
+}

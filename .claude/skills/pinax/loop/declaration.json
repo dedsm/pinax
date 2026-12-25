@@ -742,7 +742,8 @@
             "crates/pinax-views/src/find.rs",
             "crates/pinax-views/src/words.rs",
             "crates/pinax-views/src/change.rs",
-            "crates/pinax-views/src/changed.rs"
+            "crates/pinax-views/src/changed.rs",
+            "crates/pinax-views/src/inbox.rs"
           ]
         }
       ]
@@ -833,7 +834,12 @@
             "web/src/changing.ts",
             "web/src/screens/settle.tsx",
             "web/src/screens/changed.tsx",
-            "web/src/screens/since.tsx"
+            "web/src/screens/since.tsx",
+            "web/src/screens/inbox.tsx",
+            "web/src/screens/capture.tsx",
+            "web/src/screens/project.tsx",
+            "web/src/screens/asked.tsx",
+            "web/src/screens/pick.tsx"
           ]
         }
       ]

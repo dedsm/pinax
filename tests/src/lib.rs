@@ -1,4 +1,5 @@
 mod browser;
+pub mod changing;
 mod contract;
 mod crypt;
 mod dstask;

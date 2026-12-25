@@ -264,6 +264,10 @@ impl Index for Repo {
         self.index_output(["update-index", "--add", "--cacheinfo", &info]).map(drop)
     }
 
+    fn remove(&self, path: &RelPath) -> Result<(), IndexError> {
+        self.index_output(["update-index", "--force-remove", "--", path.as_str()]).map(drop)
+    }
+
     fn has_staged(&self) -> Result<bool, IndexError> {
         self.index_test(["diff", "--cached", "--quiet", "--no-textconv"]).map(|same| !same)
     }

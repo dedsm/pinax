@@ -74,6 +74,10 @@ export const theChange = (token: string, change: Answers['change']) => write('/a
 
 export const theTask = (token: string, task: Answers['task']) => write('/api/task', token, task)
 
+export const theCapture = (token: string, capture: Answers['capture']) => write('/api/capture', token, capture)
+
+export const theNote = (token: string, note: Answers['note']) => write('/api/inbox', token, note)
+
 export const theUndo = (token: string, undo: Answers['undo']) => write('/api/undo', token, undo)
 
 export const theFound = (token: string, sought: Answers['sought'], signal: AbortSignal) =>

@@ -659,8 +659,8 @@ fn ac146d_the_list_says_when_the_latest_first_and_what_is_not_committed_before_a
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     let entries =
-        "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 3).map((at) => at.pathname).join(' ')";
-    assert_eq!(client.eval(entries), "/ /lists/changed /lists/goals");
+        "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
+    assert_eq!(client.eval(entries), "/ /lists/changed /lists/inbox /lists/goals");
     counts(&mut client, 0);
     edit(&s, "projects/c.md", "First.", "Third.");
     committed_as(&s, "store: rebased", "2026-11-30T10:00:00+00:00", "2026-12-09T08:30:00+00:00");

@@ -13,7 +13,9 @@ description: "Workflows for capturing or ingesting information, answering questi
    existing page, create one, file a dstask, reference an external issue, save it as reference
    knowledge in `resources/`, or drop it), then **`git rm` the file and commit both together**
    through `pinax commit` — the file count is the backlog, so nothing else needs tracking. A
-   capture file is never edited.
+   capture file is never edited. The user captures and empties the inbox in `pinax web` too
+   (into log.md, a new project's page, or off it): a file may come or go while you work, and one
+   nobody committed, yours included, is committed before it goes.
 1. If the input is substantial source material, save it verbatim to `raw/YYYY-MM-DD-slug.md`
    (**`pinax capture - --title <slug>`** does this from stdin) — skip for trivial one-liners.
 2. Create or update the page: **`pinax new <kind> <slug> --summary "…" [--status …]`** for a new

@@ -323,6 +323,24 @@ fn a_malformed_capture_the_commit_adds_is_an_error() {
 }
 
 #[test]
+fn ac147e_a_malformed_capture_the_history_held_last_may_come_back_as_it_was_and_no_other_way() {
+    let s = store();
+    let path = "raw/inbox/by-hand.md";
+    s.stage(path, "Written by hand\n");
+    s.commit_past_hooks("raw: 1 file");
+    s.git(&["rm", "-q", path]).ok();
+    s.commit_past_hooks("raw: 1 file");
+    s.stage(path, "Written by hand\n");
+    let run = gate(&s).ok();
+    assert_eq!(run.said(), Vec::<&str>::new(), "it entered the history before");
+    s.stage(path, "Written by another hand\n");
+    gate(&s).code(1);
+    s.git(&["rm", "-q", "-f", path]).ok();
+    s.stage("raw/inbox/another.md", "Written by hand\n");
+    gate(&s).code(1);
+}
+
+#[test]
 fn a_raw_file_is_added_or_removed_never_modified() {
     let s = store();
     s.stage("raw/2026-12-09-a.md", "doc\n");

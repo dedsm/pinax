@@ -653,7 +653,7 @@ Where the pictures and the guide differ, this holds: no row says who made a chan
 - **Design**: capture-light-wide.png, project-dialog-light-wide.png, inbox-light-wide.png, inbox-dark-wide.png, inbox-light-narrow.png, approved 2026-12-24
 - **Size**: M: a declared bundle of the box and the Inbox, bound by the message, the page picker and the undo of a capture, which both use.
 - **Risk**: high: it removes files the person wrote, writes the log and makes pages.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST135, ST144
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_inbox.rs tests/tests/web_find.rs` passes, then `scripts/dev check`

@@ -76,6 +76,7 @@ surface = ["schema", "fields", "page", "frontmatter", "slug", "discover", "resol
            "normalize", "event", "shapes", "change", "ports"]
 owns = [
   "a change of a page from the app, by the rules of set, unset and done: which fields and which lines that repeat the next step it replaced, and putting them back (D-055)",
+  "the name of a page's file made from its title, and the next one that is free (D-063)",
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
   "frontmatter codec (the store format's bytes)",
@@ -208,6 +209,7 @@ surface = ["writeset", "apart", "seen", "commit", "reindex_staged", "hooks", "po
 owns = [
   "the commit write-set: only own paths, foreign staged paths refused, no plaintext for encrypted paths, --log on staged and working log",
   "a change committed apart from what others wrote or staged, with its log entry written or taken back: each side of the page and of log.md its own text, the index held meanwhile, all as it was when it is refused, its push owed until the index follows (D-055)",
+  "whole files added and removed in one commit of theirs, by the same rules, what nobody committed saved first by itself (D-063)",
   "the version of each page last seen in the web app on this computer: its text, and which lines of the log it was seen with, kept under refs/pinax/seen encrypted as a commit is, replaced whole or not at all (D-061)",
   "generated files list; staged reindex",
   "hook protocol: shim text, installed/missing problems, pre-commit/commit-msg/pre-push/post-commit behaviour",
@@ -332,7 +334,8 @@ paths = ["crates/pinax-capture/**"]
 surface = ["capture", "inbox", "log", "rotate", "findings"]
 owns = [
   "capture files raw/inbox/<date>-<HHMM>-<id>.md (keys captured/about/item; id e-<sha1[:8]>), --title raw files",
-  "inbox findings for the gate; pending count and age",
+  "inbox findings for the gate, but of a malformed capture put back as the history held it last; pending count and age",
+  "what a capture says: its text, when it was captured, the page and the task it is about; the log entry it becomes (D-063)",
   "log.md: newest-first insert, append, taking an entry back, --for slices incl. archives",
   "rotate-log: limits, per-year archives, the commit line it prints",
 ]
@@ -486,7 +489,7 @@ pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
-           "work", "find", "change", "changed"]
+           "work", "find", "change", "changed", "inbox"]
 owns = [
   "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2 tasks/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
@@ -497,6 +500,7 @@ owns = [
   "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
   "the day's page: its groups, lists and Coming up, their order, dates and words (D-051)",
   "which facts the app changes, on which pages, the statuses and days it offers, what a change meets when the page holds another, and the words of each, its log entry included; what the button that finishes a task is called, and the words of its finishing and of taking it back (D-055)",
+  "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
   "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-061)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks)",
 ]
@@ -511,7 +515,7 @@ published = [
                              "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
                              "crates/pinax-views/src/words.rs", "crates/pinax-views/src/change.rs",
-                             "crates/pinax-views/src/changed.rs"] },
+                             "crates/pinax-views/src/changed.rs", "crates/pinax-views/src/inbox.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "difflib"] },
@@ -559,7 +563,7 @@ published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
   { context = "links", surface = ["resolved"] },
-  { context = "views", surface = ["contract", "day", "day_text", "page", "work", "find", "change", "changed"] },
+  { context = "views", surface = ["contract", "day", "day_text", "page", "work", "find", "change", "changed", "inbox"] },
 ]
 uses = []
 
@@ -591,7 +595,10 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/sessions.ts", "web/src/screens/terminal.tsx",
                                                     "web/src/screens/change.tsx", "web/src/changing.ts",
                                                     "web/src/screens/settle.tsx",
-                                                    "web/src/screens/changed.tsx", "web/src/screens/since.tsx"] }]
+                                                    "web/src/screens/changed.tsx", "web/src/screens/since.tsx",
+                                                    "web/src/screens/inbox.tsx", "web/src/screens/capture.tsx",
+                                                    "web/src/screens/project.tsx", "web/src/screens/asked.tsx",
+                                                    "web/src/screens/pick.tsx"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address (web/src/opening.ts)", "the browser's clock (web/src/clock.ts)"]

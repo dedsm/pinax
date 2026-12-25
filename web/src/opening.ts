@@ -302,23 +302,30 @@ async function follow(told: Pages | 'own' | null): Promise<void> {
 
 export const isWriting = () => writing
 
-async function showOwn(made: { path: string | null; at: number } | null) {
+type Made = Pick<Extract<Answers['answered'], { made: unknown }>['made'], 'path' | 'at'>
+
+async function showOwn(made: Made | null, to: string | null) {
   if (made && made.path !== null) own.set(made.path, made.at)
   see({ visits: each((visit) => ({ ...visit, stale: true })) })
   readAround()
-  showing = follow('own').catch(() => {})
+  if (to !== null) go(to)
+  showing = to === null ? follow('own').catch(() => {}) : (current()?.opened ?? null)
   await showing
   showing = null
 }
 
-export async function written(write: (token: string) => Promise<Answers['answered'] | 'refused'>, isOfATask: boolean) {
+export async function written(
+  write: (token: string) => Promise<Answers['answered'] | 'refused'>,
+  isOfATask: boolean,
+  goesTo: (path: string | null) => string | null,
+) {
   const token = keptToken()
   if (!token) return 'refused'
   writing = true
   try {
     const answered = await write(token)
-    if (typeof answered === 'object' && 'made' in answered) await showOwn(answered.made)
-    else if (isOfATask && answered !== 'refused') await showOwn(null)
+    if (typeof answered === 'object' && 'made' in answered) await showOwn(answered.made, goesTo(answered.made.path))
+    else if (isOfATask && answered !== 'refused') await showOwn(null, null)
     return answered
   } finally {
     writing = false

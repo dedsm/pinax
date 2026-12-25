@@ -441,3 +441,32 @@ pub fn gives(
     shown.gives(&own);
     keeping(cx).gives(&own, back).ok().flatten()
 }
+
+pub fn gives_an_entry(cx: &Context<'_>, shown: &Shown, page: &RelPath, entry: LogEdit<'_>) {
+    let text = cx.files.read_text(page).unwrap_or_default();
+    let own = Own { path: page, was: &text, now: &text, entry: Some(entry) };
+    gives(cx, shown, &own, None, &|seen| Some(seen.to_owned()));
+}
+
+fn keeps(cx: &Context<'_>, shown: &Shown, edit: &Edit) {
+    if is_a_repository(cx)
+        && let Err(why) = keeping(cx).keep(&|_| Ok(vec![edit.clone()]))
+    {
+        shown.cannot(why.message());
+    }
+}
+
+pub fn gives_a_page(cx: &Context<'_>, shown: &Shown, page: &RelPath, text: &str, entry: &str) {
+    gives_an_entry(cx, shown, page, LogEdit::Adds(entry));
+    let files = Files::of(&cx.universe.files());
+    let is_apart = is_told_apart(parse(text).as_ref());
+    let version = Version::new(text.as_bytes().to_vec(), vec![line_key(entry, &files)], is_apart);
+    keeps(cx, shown, &Edit::Sees { path: page.clone(), version });
+}
+
+pub fn takes_a_page_back(cx: &Context<'_>, shown: &Shown, page: &RelPath, entry: &str) {
+    gives_an_entry(cx, shown, page, LogEdit::TakesBack(entry));
+    shown.versions.borrow_mut().remove(page);
+    shown.waiting.borrow_mut().remove(page);
+    keeps(cx, shown, &Edit::Forgets(page.clone()));
+}

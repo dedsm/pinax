@@ -309,6 +309,9 @@ fn its_about_names_one_page_and_it_has_text() {
     );
     let name = "2026-12-10-0800-e-d9ed1c84.md";
     assert_eq!(inbox_warnings(name, "---\ncaptured: 2026-12-10 08:00\n---\n\n  \n"), on(name, &["no text"]));
+    let name = "2026-12-10-0900-e-d9ed1c84.md";
+    let other = "its name's date and time are not its `captured` stamp";
+    assert_eq!(inbox_warnings(name, "---\ncaptured: 2026-12-10 08:00\n---\n\n  \n"), on(name, &[other, "no text"]));
 }
 
 #[test]
