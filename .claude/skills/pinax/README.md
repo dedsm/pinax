@@ -536,13 +536,23 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   each workspace test (nextest runs each through `scripts/nextest-timed`, a wrapper script) and each loop test file
   (`scripts/check.d/loop` runs each file in a process of its own under bash's `time`) with its wall and own CPU, the
   processes it started included, and for a loop file the steps its tests ran (the harness notes each in
-  `LOOP_TEST_STEPS`). The browser a run's tests share (`scripts/with-browser`) is started when the first asks and ended
-  with the run, however it ends; a test that uses what a browser has only once, the clipboard, or that ends its browser,
-  asks for one of its own, whose CPU is that test's. The shared one has a line of its own there, `browser`, with the CPU of all its processes and of its server. The gate counts it in the workspace's suite,
+  `LOOP_TEST_STEPS`). The browsers a run's tests share (`scripts/with-browser`), one for every `cores` cores of
+  the machine and at least one (`tests/driver/browser.json`, chosen by the measures D-058 holds), are each started when a test is first given to it and ended
+  with the run, however it ends; a test in one starts no program to reach it, and a test that uses what a browser has only once, the clipboard, or that ends its browser,
+  asks for one of its own, whose CPU is that test's. The shared ones have one line of their own there, `browser`, with the CPU of all their processes and of their server.
+  The gate counts that line in the workspace's suite,
   which stays the suite's cost, and keeps it apart as that suite's `browser`, never a test: no count, critical path or
   ranking holds it, and health names it with its own median and flags its growth as a suite's. A record from before
   the tests shared one misses most of what their browsers spent (nobody waited for the processes that draw), so the
-  first builds after it are set against figures that were too low. The gate keeps the measure of every test in its record and the report carries the last check's: each suite's test
+  first builds after it are set against figures that were too low.
+  A run with late answers (`scripts/dev test --late <ms> <path>…`, and the check's second run, at 1,500 ms, of the browser tests of each test file
+  the change adds or edits, in CI each share its own: AGENTS.md, "Late answers") is a phase of its own in `phases.tsv`, `tests with late answers`, and writes no line in
+  `tests.tsv`: the suite's CPU, its slowest test, its count and the times CI's shares are balanced by stay the first run's. The gate prints its wall and CPU apart (`late` in its record) and never names it as grown;
+  the `ci` step reads each job's from its artifact, and health takes it out of the job's time and the run's before it flags them, and prints it. A test about
+  how long an answer takes says so in its first line, `left_out_with_late_answers("<why>")`, and is left out, named with that reason.
+  The check runs in the same sandbox in CI as here, with the same tools and the flake's fonts (`scripts/dev`'s help): what differs is the machine's
+  speed, macOS, which has no such sandbox and draws with its own fonts, and what CI runs without Nix, in no sandbox: the loop's own tests and, for a change of the loop's own files alone, prose.
+  The gate keeps the measure of every test in its record and the report carries the last check's: each suite's test
   count, CPU and critical path (its costliest test, or the loop's costliest file, whose tests run one after another),
   each test's CPU as measured and divided by the speed factor, and its share of its suite's CPU; a check with a load
   past the machine's cores when it began (`machine.json`'s `load`, before the check's own side-by-side work, which loads

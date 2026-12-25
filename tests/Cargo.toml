@@ -18,8 +18,10 @@ name = "pinax-pictures"
 path = "pictures/main.rs"
 
 [dependencies]
+axum.workspace = true
 bstr.workspace = true
-http-body-util.workspace = true
+fast-socks5.workspace = true
+http-body-util = { workspace = true, features = ["channel"] }
 hyper.workspace = true
 hyper-util.workspace = true
 insta.workspace = true
@@ -28,7 +30,7 @@ playwright-rs.workspace = true
 serde_json.workspace = true
 sha1_smol.workspace = true
 tempfile.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
 walkdir.workspace = true
 
 [lints]

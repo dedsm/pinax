@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { plantDriver } from './harness-check.mjs'
+import { plantDriver, plantSandbox } from './harness-check.mjs'
 
 // The environment a planted run sees: none of this run's own test runner's or check's variables.
 const envOf = (dir, extra = {}) => {
@@ -70,6 +70,7 @@ const speedTree = (name, tests, loopFiles) => {
   fs.copyFileSync(path.join(CHECKOUT, 'scripts/check.d/loop'), path.join(dir, 'scripts/check.d/loop'))
   fs.mkdirSync(path.join(dir, 'bin'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'bin/cargo'), FAKE_CARGO, { mode: 0o755 })
+  plantSandbox(path.join(dir, 'bin'))
   fs.writeFileSync(path.join(dir, 'bin/fake-test'), FAKE_TEST, { mode: 0o755 })
   fs.mkdirSync(path.join(dir, 'target/debug'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'target/debug/pinax-schemas'), '#!/usr/bin/env bash\necho {}\n', { mode: 0o755 })

@@ -2,5 +2,5 @@
 # The node that playwright-rs starts Playwright's driver with (PLAYWRIGHT_DRIVER_PATH, D-058). The library hands it all
 # of the test's own variables, on a machine without the sandbox the person's: the driver is given what it reads and no more.
 exec env -i PATH="$PATH" HOME=/nonexistent TMPDIR="${TMPDIR:-/tmp}" \
-    PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-}" PW_LANG_NAME="${PW_LANG_NAME:-}" \
+    PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-}" PINAX_FONTS="${PINAX_FONTS:-}" PW_LANG_NAME="${PW_LANG_NAME:-}" \
     PW_LANG_NAME_VERSION="${PW_LANG_NAME_VERSION:-}" PW_CLI_DISPLAY_VERSION="${PW_CLI_DISPLAY_VERSION:-}" node "$@"

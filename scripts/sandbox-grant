@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# scripts/sandbox-grant: on a CI machine, lets the sandbox scripts/dev runs the check in start, and nothing else, and proves
+# both. Ubuntu refuses a program without privileges the user namespace bubblewrap starts from (AppArmor's
+# apparmor_restrict_unprivileged_userns), unless a profile of its path grants it. This loads one for the dev shell's
+# bwrap alone, by its path in the Nix store: into the running kernel and no file, so it ends with the job's machine. The
+# restriction stays on for every other program, and a program the sandbox runs can start no namespace of its own either
+# (--disable-userns, scripts/dev). Run in the dev shell. Exit 1 when the sandbox does not start, or when another program
+# that asks for the same is let through: a copy of bwrap at another path, which asks in the words bwrap itself was just
+# given it for, so a failure of the copy is the refusal and nothing else (D-065).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+bwrap=$(realpath "$(type -P bwrap)")
+sudo apparmor_parser --replace <<PROFILE
+abi <abi/4.0>,
+profile pinax-sandbox "$bwrap" flags=(unconfined) {
+  userns,
+}
+PROFILE
+echo "scripts/sandbox-grant: a user namespace granted to $bwrap"
+
+scripts/dev sandbox
+
+asks=(--unshare-user --ro-bind / / "$(type -P true)")
+if ! "$bwrap" "${asks[@]}"; then
+    echo "scripts/sandbox-grant: bwrap itself fails at what another program is to be refused, so nothing can be shown of the other" >&2
+    exit 1
+fi
+mkdir -p tmp
+other=$(mktemp -d "$PWD/tmp/another-program.XXXXXX")
+trap 'rm -rf "$other"' EXIT
+cp "$bwrap" "$other/bwrap"
+"$other/bwrap" --version >/dev/null
+if said=$("$other/bwrap" "${asks[@]}" 2>&1); then
+    echo "scripts/sandbox-grant: another program, a copy of bwrap at $other, was let through: the grant is not the sandbox's alone" >&2
+    exit 1
+fi
+echo "scripts/sandbox-grant: another program that asks for the same is refused: $said"

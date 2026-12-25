@@ -25,7 +25,7 @@
       ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       gitCryptFor = pkgs: pkgs.callPackage ./nix/git-crypt.nix { };
-      # The one browser the black-box tests open the web app in (tests/src/browser.rs), headless; web/package.json
+      # The browser the black-box tests open the web app in (tests/src/browser.rs), headless; web/package.json
       # pins playwright-core, whose driver runs it, at this version.
       browsersFor =
         pkgs:
@@ -36,6 +36,25 @@
           withFirefox = false;
           withWebkit = false;
         };
+      # The only fonts that browser draws with on Linux (scripts/run-browser.mjs, tests/src/browser.rs): the first a Linux
+      # machine can have of the list the web app's design system names (--fontStack-sansSerif and --fontStack-monospace of
+      # @primer/primitives), for text and for code. What names them alone is a fontconfig file of ours, since nixpkgs'
+      # makeFontsConf adds the machine's folders and rules.
+      fontsFor =
+        pkgs:
+        pkgs.runCommand "pinax-fonts" { } ''
+          mkdir -p $out/fonts
+          ln -s ${pkgs.noto-fonts}/share/fonts/noto/NotoSans.ttf ${pkgs.noto-fonts}/share/fonts/noto/NotoSans-Italic.ttf $out/fonts/
+          ln -s ${pkgs.liberation_ttf}/share/fonts/truetype/LiberationMono-*.ttf $out/fonts/
+          cat > $out/fonts.conf <<EOF
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <dir>$out/fonts</dir>
+            <cachedir prefix="xdg">fontconfig</cachedir>
+          </fontconfig>
+          EOF
+        '';
       pinaxFor =
         pkgs:
         pkgs.callPackage ./nix/package.nix {
@@ -68,6 +87,8 @@
             PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD = "1";
             # The hc the black-box tests run the web app's sessions in (tests/src/hc.rs), never the person's own.
             PINAX_SPEC_HC = "${pkgs.herdr-core}/bin/hc";
+            # The fontconfig file of the fonts that browser draws with; macOS's browser reads none and draws with its own.
+            PINAX_FONTS = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "${fontsFor pkgs}/fonts.conf";
             packages =
               with pkgs;
               [

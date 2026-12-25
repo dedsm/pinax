@@ -17,11 +17,12 @@ export const passing = (name) =>
   `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} passes', () => { fs.appendFileSync(process.env.D + '/ran', '${name}\\n') })\n`
 
 // A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest list` prints the planted tests ($D/listed, a name
-// a line) as nextest's oneline format does, each under the binary `fake::bin`; `nextest run` runs them as nextest's
+// a line) as nextest's oneline format does, each under the binary `fake::bin`, and `nextest run` runs them as nextest's
 // `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
-// only the ones its `-E` filter names when it has one (`test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
+// only the ones its `-E` filter names when it has one (`package(…)`, every test; `test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
 // `test(/^(r#)?<file>::[^:]+$/)` for each test of a file),
-// each test it runs appended to $D/ran; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
+// each test it runs appended to $D/ran (to $D/late-ran when its answers are to be late, and how late to $D/late-by, PINAX_SPEC_LATE), through nextest's wrapper
+// where the tree holds it, those $D/late-fails names failing with late answers; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
 // dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
 // compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
 // example fails it; every other command does nothing.
@@ -45,10 +46,6 @@ if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-re
   echo '{"reason":"build-finished","success":true}'
 fi
 [[ $1 == nextest ]] || exit 0
-if [[ $2 == list ]]; then
-  while read -r t; do echo "fake::bin $t"; done < "$D/listed"
-  exit 0
-fi
 i=1 n=1 args=("$@") expr=
 for ((a = 0; a < \${#args[@]}; a++)); do
   part=
@@ -65,12 +62,38 @@ while read -r t; do
   named=1
   if [[ -n $expr ]]; then
     named=0
-    [[ $expr == *"test(=$t)"* || $expr == *"test(/^(r#)?\${t%%::*}::[^:]+\\$/)"* || $expr == *"test(/^(r#)?$t\\$/)"* ]] && named=1
+    [[ $expr == *"test(=$t)"* || $expr == *"test(/^(r#)?\${t%%::*}::[^:]+\\$/)"* || $expr == *"test(/^(r#)?$t\\$/)"* || $expr == *"package("* ]] && named=1
   fi
-  if ((named && k % n == i - 1)); then echo "$t" >> "$D/ran"; fi
+  if ((named && k % n == i - 1)) && [[ $2 == list ]]; then echo "fake::bin $t"
+  elif ((named && k % n == i - 1)); then
+    echo "$t" >> "$D/\${PINAX_SPEC_LATE:+late-}ran"
+    [[ -z \${PINAX_SPEC_LATE:-} ]] || echo "$PINAX_SPEC_LATE" >> "$D/late-by"
+    if [[ -e scripts/nextest-timed ]]; then
+      passes=true
+      if [[ -n \${PINAX_SPEC_LATE:-} ]] && grep -qxF "$t" "$D/late-fails" 2>/dev/null; then passes=false; fi
+      NEXTEST_ATTEMPT_ID="run-1:fake::bin\\$$t" scripts/nextest-timed "$passes" || failed=100
+    fi
+  fi
   k=$((k + 1))
 done < "$D/listed"
+exit "\${failed:-0}"
 `
+// A stand-in for bwrap, for a machine or a sandbox that starts none: it runs what follows its own options, as bwrap does,
+// each call's options a line in $D/bwrap-calls and what it runs told it is inside (INSIDE). With $D/bwrap-fails there it
+// starts nothing and says why, as bwrap does where the system forbids it.
+export const FAKE_BWRAP = `#!/usr/bin/env bash
+echo "$*" >> "$D/bwrap-calls"
+if [[ -e $D/bwrap-fails ]]; then echo "bwrap: setting up uid map: Permission denied" >&2; exit 1; fi
+while (($#)) && [[ $1 != */scripts/dev ]]; do shift; done
+(($#)) || exit 0
+INSIDE=1 exec "$@"
+`
+// It and a Linux to run on, in a planted tree's bin.
+export const plantSandbox = (bin) => {
+  fs.mkdirSync(bin, { recursive: true })
+  fs.writeFileSync(path.join(bin, 'bwrap'), FAKE_BWRAP, { mode: 0o755 })
+  fs.writeFileSync(path.join(bin, 'uname'), '#!/bin/sh\necho Linux\n', { mode: 0o755 })
+}
 // What scripts/dev runs the tests beside: the browser they share.
 export const RUN_BROWSER = ['scripts/with-browser', 'scripts/run-browser.mjs', 'tests/driver/node', 'tests/driver/browser.json']
 // The part of it outside scripts/, for a tree that copies every script.
@@ -113,7 +136,7 @@ export const changeTree = (name, tweak = null) => {
     tweak(cfg)
     write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
   }
-  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', ...RUN_BROWSER, 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop']) {
+  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', 'scripts/late.mjs', ...RUN_BROWSER, 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop'].filter((r) => fs.existsSync(path.join(CHECKOUT, r)))) {
     write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
   }
   plantScan(work)
@@ -131,6 +154,7 @@ export const changeTree = (name, tweak = null) => {
   sh(['git', 'commit', '-q', '-m', 'chore: the start'])
   sh(['git', 'push', '-q', 'origin', 'main'])
   write('bin/cargo', FAKE_CARGO, 0o755)
+  plantSandbox(path.join(work, 'bin'))
   write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
   // archcheck notes it ran, and fails while $D/archcheck-fails is there; prose's question of it, the comments of the
   // Rust code, finds none and is not that check.

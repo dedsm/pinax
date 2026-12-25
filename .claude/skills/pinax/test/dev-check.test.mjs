@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck, plantScan, RUN_BROWSER } from './harness-check.mjs'
+import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck, plantSandbox, plantScan, RUN_BROWSER } from './harness-check.mjs'
 
 const RUNNER = path.join(CHECKOUT, 'scripts/conformance')
 
@@ -39,8 +39,8 @@ const run = (dir, argv, extra = {}) => {
 
 
 // The checkout's scripts/dev and its conformance runner in a planted tree, a repository of its own holding a crate with
-// a doc example (so the doctests run), with a planted conformance check and a stand-in cargo, run as CI runs it (no
-// sandbox; the dev shell's tools taken as there).
+// a doc example (so the doctests run), with a planted conformance check and a stand-in cargo, run as CI runs it (the
+// sandbox a stand-in, the dev shell's tools taken as there).
 const devTree = (name, tests) => {
   const dir = tree(name, { one: { body: 'echo one >> "$D/checks"' } }, {
     'scripts/dev': fs.readFileSync(path.join(CHECKOUT, 'scripts/dev'), 'utf8'),
@@ -51,6 +51,7 @@ const devTree = (name, tests) => {
     'target/debug/pinax-schemas': '#!/usr/bin/env bash\necho {}\n',
   })
   plantScan(dir)
+  plantSandbox(path.join(dir, 'bin'))
   fs.writeFileSync(path.join(dir, 'listed'), tests.map((t) => `${t}\n`).join(''))
   fs.mkdirSync(path.join(dir, 'xtask/src'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'xtask/src/lib.rs'), '/// ```\n/// assert!(true);\n/// ```\npub fn a() {}\n')
