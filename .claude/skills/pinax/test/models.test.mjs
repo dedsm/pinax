@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, RED, world, epicJson, build, builtToGate, tallied, lineOf, landChange, atBase, briefOf, usage } from './harness.mjs'
+import { CHECKOUT, LOOP, RED, world, epicJson, build, builtToGate, tallied, lineOf, landChange, atBase, briefOf, usage, reviewBy } from './harness.mjs'
 
 const CONFIG = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
 const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')
@@ -184,7 +184,7 @@ test('ac98d: the effort trial is gone: no story is briefed into it, the tally pr
   const health = w.loop('health', '--json')
   assert.equal(health.status, 0, health.err)
   assert.equal(JSON.parse(health.out).trial, undefined)
-  assert.doesNotMatch(w.loop('health').out, /effort trial/)
+  assert.doesNotMatch(health.err, /effort trial/)
 })
 
 // The frontmatter of an agent.
@@ -244,8 +244,10 @@ test('ac98e: after the gate, every reviewer kind is briefed at high on its own m
   const w = world('models-reviewer-kinds', { config: (c) => (c.models.reviewers.general = 'sonnet') })
   // The harness plants the checkout's agent in every world, as origin/main holds it.
   builtToGate(w)
-  const models = { general: 'sonnet', docs: CONFIG.models.reviewers.docs, audit: CONFIG.models.reviewers.audit }
+  const models = { general: 'sonnet', docs: CONFIG.models.reviewers.docs, closing: CONFIG.models.reviewers.closing }
   for (const [kind, model] of Object.entries(models)) {
+    // The closing reviewer is briefed once the round has read.
+    if (kind === 'closing') reviewBy(w, w.records, 'general', 'g1')
     const made = w.loop('review', 'brief', kind)
     assert.equal(made.status, 0, made.out + made.err)
     assert.match(made.out, new RegExp(`pinax-reader on ${model} at effort high`), `${kind}: ${made.out}`)

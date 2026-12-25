@@ -46,7 +46,7 @@ env:
 # main requires, passes when both Linux shares did. What a check job runs follows what the push touches, as its first
 # step decides and says, before anything is installed: a pull request of documents alone (the loop config's
 # `documents`: the specs' epics but the loop's, the decision records the loop does not read, the architecture notes,
-# the README) runs only the checks that read them (prose and archcheck, archcheck built alone) in share 1, and skips
+# the web app's pictures and guide, the README) runs only the checks that read them (prose and archcheck, archcheck built alone) in share 1, and skips
 # every other step, share 2 all of them, each job still a success for the ruleset; a pull request of the loop's own
 # files alone (the loop config's `loopOwn`: .claude/, AGENTS.md, the epics' index, the loop's epic and the decision
 # records the loop reads, none of which a Rust phase reads) skips every step of both shares but prose on Linux's share

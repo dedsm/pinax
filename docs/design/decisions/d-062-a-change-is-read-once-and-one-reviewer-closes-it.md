@@ -1,0 +1,63 @@
+---
+status: accepted
+date: 2026-12-25
+---
+
+# D-062: A change is read once, one reviewer closes it, and its whole suites run twice
+
+Amends D-030 (decision 4, every fix read once by a reviewer of the fixes, and decision 6, the audit), and the records
+that name that reviewer, the closing one in its place: D-007, D-026 (decision 2, a red run's fix) and D-028 (its costs).
+Amends D-047: a fix after the round that changes what the browser draws calls no design reviewer again, the closing one
+looks at its screens. Amends the gate's rule that every gate runs the full check. A change to the specs alone keeps
+its own reviewers.
+
+## Context
+
+After its round of reviews, a build called a reviewer of the fixes, then an audit of the builder's trail, then the
+architecture reviewer again when a fix touched its paths, each on a gated tree. Each fix of what one of them found was
+a commit the others had not read, so it called them again, and each call waited for a gate that ran every suite. The
+late reads mostly raised low findings, and what they cost grew with how many small fixes a build made, not with what
+the change risked. The minutes went the same way: the whole suites ran at every gate, over trees no one pushed.
+
+## Decision
+
+1. **One round, then one closing reviewer.** The reviewers a story's paths and risk call read it once, side by side.
+   Once every finding is answered, one `closing` reviewer (on Sonnet, as the two it replaces) reads the commits no
+   reviewer of the round read together with the builder's trail. Where those commits touch what a reviewer the round
+   did not have would guard, or what the architecture reviewer guards, its brief asks that too, and starts no other. The
+   round is over once every reviewer its commits call has read, and the closing reviewer is refused before that and
+   while a finding is open: code written after a reviewer run early calls its own, and the trail is read whole.
+2. **What calls a reader after it.** The fix of a critical or high finding of its own, and any commit of code or tests
+   that answers none of its findings (a check that failed, a red CI run, a conflict settled by hand): the closing
+   reviewer, on those commits alone. A commit it is not given that touches the declaration, its check or a decision
+   record: the architecture reviewer, on that commit alone. The fix of its medium or low findings, and a change of
+   documents alone: nobody.
+3. **A commit is read by its patch.** Each review keeps the commits its brief was made of, so a rebase that changes
+   none of them owes no read, and one that changed a commit owes that commit's. A commit the branch still holds stands
+   for itself alone: code read, reverted and brought back is read again.
+4. **The whole suites run twice**: at the first gate, and at the one `ready` asks for, on the tree that is pushed. A
+   gate between them runs formatting, clippy, the conformance checks, the tests the story adds or changes and those
+   that failed last, says so in its record, and `ready` never takes it for a whole one. A whole check that failed before a
+   suite wrote its report counts as none.
+5. **A change to the specs alone** is read again, on the commits that go past its findings: one that answers none, that
+   adds or removes a story, or that changes a story no finding it answers is about.
+
+## Rejected
+
+- **Keep the three and let each spare low fixes**: each still waits for its own gate, and a rule of what each spares is
+  three rules to keep.
+- **No read after the round**: the fixes are commits no one else reads, and the trail is the one place where a claim
+  never run shows.
+- **Run the affected tests alone in every gate, the last too**: which tests a change affects is a guess; the tree that
+  is pushed is proven whole.
+
+## Costs
+
+A fix of a closing finding that is medium or low lands unread, and a break a middle gate does not run is found at the
+last one, which then costs one more whole run. The report says what the closing read cost and raised, and the tally
+what each reviewer's first read and its later ones did.
+
+## Reversal
+
+Later defects or red CI heads that rise in the builds on this loop, traced to a commit no one read or to a gate that ran
+a part: the judge names either.

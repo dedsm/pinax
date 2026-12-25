@@ -5,6 +5,8 @@
 #       The epic and the story to build, as JSON; exit 1 with the reasons when nothing is ready.
 #   scripts/dev epic problems [--at <rev>]
 #       Every epic's problems, as JSON: what keeps the reader from reading a story of it.
+#   scripts/dev epic stories [--at <rev>]
+#       Every epic's stories, each with the lines of its section, and its criteria, as JSON.
 #   scripts/dev test [--junit <file>] <path>…
 #       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file
 #       (tests/tests/<name>.rs, a module of the one black-box binary), one test in it (tests/tests/<name>.rs::<test
@@ -23,7 +25,7 @@
 #       wide, named <screen>-<state>-<light|dark>-<wide|narrow>.png and listed on stdout. --list lists them and draws
 #       none; a screen named draws it alone; --screens reads the app's screens from another folder than web/src/screens.
 #       Exit 1 names a screen that declares no state, and one that could not be drawn.
-#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--nix]
+#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-tests] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every
 #       library's to run no test, so the check leaves them out and says why), and each executable under
@@ -56,6 +58,8 @@
 #       --no-run builds what the tests need and runs none of them, nor the doctests: CI's run of a merge to main whose
 #       tree its pull request already passed, when its compile cache's key is new, so the cache it saves holds what
 #       pull requests then restore.
+#       --no-tests runs the formatting, clippy, the build and the conformance checks, and no suite (the workspace's, the
+#       doctests, the loop's own): what the gate between a story's first and its last runs beside the story's own tests.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks,
 #       and scripts/mac-paths (what gives the Mac package another store path).
@@ -254,7 +258,7 @@ inside_draw() {
 }
 
 inside_check() {
-    local junit='' without=() share=1/1 since=() no_run=0
+    local junit='' without=() share=1/1 since=() no_run=0 no_tests=0
     while (($#)); do
         case $1 in
             --junit) (($# >= 2)) || usage; junit=$2; shift 2 ;;
@@ -262,11 +266,14 @@ inside_check() {
             --tests-share) (($# >= 2)) || usage; share_ok "$2"; share=$2; shift 2 ;;
             --since) [[ -n ${2-} ]] || usage; since=(--since "$2"); shift 2 ;;
             --no-run) no_run=1; shift ;;
+            --no-tests) no_tests=1; shift ;;
             *) usage ;;
         esac
     done
     local phases=("$here/scripts/dev" __inside phases --share "$share") c
     ((no_run)) && phases+=(--no-run)
+    # The loop's own suite too: scripts/check.d/loop checks the map alone.
+    ((no_tests)) && phases+=(--no-tests) && export CHECK_NO_TESTS=1
     # The change's class, or why every check runs: node's answer, its first line documents:, loop: or all:, a failure
     # all.
     local touches= class=all
@@ -343,6 +350,8 @@ timed() {
     rm -f "$times"
     [[ -z ${CHECK_TIMES:-} ]] ||
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$began" "${EPOCHREALTIME/,/.}" "$cpu" "$compiled" "$crates" "$load" "$(load_now)" >>"$CHECK_TIMES"
+    # The gate names the phase that failed by this line.
+    ((status == 0)) || echo "scripts/dev check: $name failed (exit $status)" >&2
     return "$status"
 }
 # The dependencies (packages from a registry or git, never the workspace's) a cargo run compiled rather than found
@@ -415,13 +424,14 @@ tests_phase() {
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last
 # when a crate holds a doc example.
 inside_phases() {
-    local junit= share=1/1 no_rust=0 no_run=0
+    local junit= share=1/1 no_rust=0 no_run=0 no_tests=0
     while (($#)); do
         case $1 in
             --junit) junit=$2; shift 2 ;;
             --share) share=$2; shift 2 ;;
             --no-rust) no_rust=1; shift ;;
             --no-run) no_run=1; shift ;;
+            --no-tests) no_tests=1; shift ;;
             *) usage ;;
         esac
     done
@@ -443,6 +453,10 @@ inside_phases() {
     if ((no_run)); then
         echo "scripts/dev check: --no-run: the tests built, none run, nor the doctests"
         timed "tests (built)" cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-run
+        return
+    fi
+    if ((no_tests)); then
+        echo "scripts/dev check: --no-tests: no test of the workspace run, nor the doctests, nor the loop's tests"
         return
     fi
     timed tests tests_phase "$junit" "$share"
@@ -526,7 +540,7 @@ case $1 in
                 --junit | --without) (($# >= 2)) || usage; opts+=("$1" "$2"); shift 2 ;;
                 --tests-share) (($# >= 2)) || usage; share_ok "$2"; opts+=("$1" "$2"); shift 2 ;;
                 --since) [[ -n ${2-} ]] || usage; opts+=("$1" "$2"); shift 2 ;;
-                --no-run) opts+=("$1"); shift ;;
+                --no-run | --no-tests) opts+=("$1"); shift ;;
                 *) usage ;;
             esac
         done

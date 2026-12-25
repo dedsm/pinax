@@ -95,6 +95,20 @@ struct Problem<'a> {
     problem: &'a str,
 }
 
+#[derive(Serialize)]
+struct Held<'a> {
+    path: &'a str,
+    epic: &'a str,
+    stories: Vec<Placed<'a>>,
+    criteria: &'a [Criterion],
+}
+
+#[derive(Serialize)]
+struct Placed<'a> {
+    id: &'a str,
+    section: Option<Section>,
+}
+
 enum Source {
     Tree,
     At(String),
@@ -157,7 +171,8 @@ fn main() -> ExitCode {
 
 fn run() -> Result<ExitCode> {
     const USAGE: &str = "usage: xtask epic <epic id | path | next> [--story <id>] [--at <rev>]\n       \
-                         xtask epic problems [--at <rev>]";
+                         xtask epic problems [--at <rev>]\n       \
+                         xtask epic stories [--at <rev>]";
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("epic") => {}
@@ -177,8 +192,8 @@ fn run() -> Result<ExitCode> {
         git(&["rev-parse", "--verify", "--quiet", &format!("{rev}^{{commit}}")])
             .with_context(|| format!("--at {rev}: no commit git can read by that name"))?;
     }
-    if target == "problems" && story_id.is_some() {
-        bail!("problems are every epic's, never one story's: {USAGE}");
+    if matches!(target.as_str(), "problems" | "stories") && story_id.is_some() {
+        bail!("{target} are every epic's, never one story's: {USAGE}");
     }
     let epics = load_all(&source)?;
     if target == "problems" {
@@ -189,6 +204,19 @@ fn run() -> Result<ExitCode> {
             })
             .collect();
         println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "problems": problems }))?);
+        return Ok(ExitCode::SUCCESS);
+    }
+    if target == "stories" {
+        let held: Vec<Held> = epics
+            .iter()
+            .map(|e| Held {
+                path: &e.path,
+                epic: &e.id,
+                stories: e.stories.iter().map(|s| Placed { id: &s.id, section: s.section }).collect(),
+                criteria: &e.criteria,
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "epics": held }))?);
         return Ok(ExitCode::SUCCESS);
     }
     let done: HashMap<&str, bool> =

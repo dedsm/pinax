@@ -18,6 +18,21 @@ case $1 in
       cat "$answer" 2>/dev/null || echo '{"problems":[]}'
       exit "$(code epic-problems)"
     fi
+    # Every epic's stories by their sections, and the criteria above them, as the commit --at names holds them.
+    if [[ \${2-} == stories ]]; then
+      node -e '
+        const git = (...a) => require("child_process").execFileSync("git", a, { encoding: "utf8" })
+        const at = process.argv[1]
+        const paths = git("ls-tree", "--name-only", at, "docs/design/epics/").split("\\n").filter((p) => /ep[0-9][^/]*[.]md$/.test(p))
+        console.log(JSON.stringify({ epics: paths.map((path) => {
+          const lines = git("show", at + ":" + path).trimEnd().split("\\n")
+          const starts = lines.flatMap((l, i) => (/^### ST/.test(l) ? [i] : []))
+          const stories = starts.map((s, n) => ({ id: lines[s].slice(4).split(":")[0], section: { start: s + 1, end: lines.slice(0, starts[n + 1] ?? lines.length).findLastIndex((l) => l.trim()) + 1 } }))
+          const criteria = lines.flatMap((l) => (/^- [*][*](AC[^*]+)[*][*] .([a-z]+).: (.*)$/.test(l) ? [{ label: RegExp.$1, tag: RegExp.$2, text: RegExp.$3 }] : []))
+          return { path, epic: path, stories, criteria }
+        }) }))' "$4"
+      exit 0
+    fi
     # The reader: epic-at.json at a revision (--at) when planted, else epic.json; the story done, not ready, once the
     # tree's epic marks it so, the one line of Markdown it reads.
     answer=$FAKE_DIR/epic.json at=
@@ -39,9 +54,13 @@ case $1 in
     # Given --junit <dir> (in any position, as scripts/dev takes it), the check's JUnit reports and its phases' times:
     # the files in $FAKE_DIR/check-junit/, as its run wrote them.
     args=("$@")
+    # An earlier run's reports go first, as scripts/dev removes them.
     for ((i = 0; i < \${#args[@]}; i++)); do
-      if [[ \${args[i]} == --junit ]]; then mkdir -p "\${args[i + 1]}"; cp "$FAKE_DIR"/check-junit/* "\${args[i + 1]}"/ 2>/dev/null; fi
+      if [[ \${args[i]} == --junit ]]; then rm -f "\${args[i + 1]}"/*.xml "\${args[i + 1]}"/{phases,tests}.tsv; fi
+      if [[ \${args[i]} == --junit && " $* " != *" --no-tests "* ]]; then mkdir -p "\${args[i + 1]}"; cp "$FAKE_DIR"/check-junit/* "\${args[i + 1]}"/ 2>/dev/null; fi
     done
+    # What it printed: $FAKE_DIR/check.out, when planted.
+    cat "$FAKE_DIR/check.out" 2>/dev/null
     # The real command stops at the first failing phase, so the flake's checks run only after a passing run of the rest:
     # given --nix, they end it with $FAKE_DIR/nix.exit when planted, the status a failing nix flake check gives it.
     status=$(code check)

@@ -347,11 +347,11 @@ export const TABLE = {
     { id: 'tooling', name: 'Build and verification', crate: null, paths: ['scripts/**'], ports: [], published: [] },
   ],
 }
-// A story through its build: brief, tests, red, code, gate, empty reviews and audit, ready, push (unless told not to).
+// A story through its build: brief, tests, red, code, gate, empty reviews and closing read, ready, push (unless told not to).
 export const pushStory = (w, { push = true, extra = {} } = {}) => {
   if (w.stage !== 'gated') builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', ...extra })
   reviewBy(w, w.records, 'general', 'a1')
-  reviewBy(w, w.records, 'audit', 'au1')
+  reviewBy(w, w.records, 'closing', 'c1')
   assert.equal(w.loop('ready').status, 0)
   if (!push) return
   const pushed = w.loop('push')
@@ -384,13 +384,20 @@ export const reviewBy = (w, dir, kind, id, findings = []) => {
   answering(w.fake, kind, [{ output: { findings, ...(kind === 'general' ? RERATING : {}) } }])
   const ran = w.loop('review', 'run', kind)
   assert.equal(ran.status, 0, ran.out + ran.err)
+  return ran.out
 }
 export const nextOf = (w, ...args) => JSON.parse(w.loop('next', ...args, '--json').out)
 export const specDir = (w) => path.join(w.work, 'tmp', 'loop', fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-')))
 export const LOOP_FILE = (name) => `.claude/skills/pinax/loop/${name}`
 // The retro's proposer, an agent of this session whose last message ends with its proposals and its answer on the test
-// suites' speed (`speed`: a proposal's title, or the measure's reason none is needed; null gives none): its id.
-export const proposer = (w, id, proposals, speed = { none: 'the measure shows no suite, critical path or test grown on any machine' }) => {
+// suites' speed (`speed`: a proposal's title, or the measure's reason none is needed; null gives none), its answers to
+// the retro's three questions beside it (ANSWERS): its id.
+export const ANSWERS = {
+  dollars: { none: 'the security reviewer is the dearest, $1.10 a build, and raised 6 high findings in 12 builds' },
+  minutes: { none: 'the full checks take 20 of 60 minutes a build and failed in 7 of 12' },
+  product: { none: 'no outside program costs more than 120 lines, no decision was amended more than once' },
+}
+export const proposer = (w, id, proposals, speed = { none: 'the measure shows no suite, critical path or test grown on any machine' }, answers = ANSWERS) => {
   const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
   fs.mkdirSync(folder, { recursive: true })
   const at = new Date().toISOString()
@@ -399,7 +406,7 @@ export const proposer = (w, id, proposals, speed = { none: 'the measure shows no
     {
       type: 'assistant',
       timestamp: at,
-      message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Proposed.\n\`\`\`json\n${JSON.stringify({ proposals, ...(speed ? { test_speed: speed } : {}) })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
+      message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Proposed.\n\`\`\`json\n${JSON.stringify({ proposals, ...(speed ? { test_speed: speed } : {}), ...answers })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
     },
   ]
   fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
@@ -471,12 +478,11 @@ export const series = (w, day, n, ranOn, opts = {}, first = 0) => {
   }
   return stories
 }
+// One run gives both: under --json a step's text goes to stderr.
 export const tallied = (w) => {
-  const json = w.loop('tally', '--json')
-  assert.equal(json.status, 0, json.err)
-  const text = w.loop('tally')
-  assert.equal(text.status, 0, text.err)
-  return { out: JSON.parse(json.out), text: text.out }
+  const tally = w.loop('tally', '--json')
+  assert.equal(tally.status, 0, tally.err)
+  return { out: JSON.parse(tally.out), text: tally.err }
 }
 export const changeOf = (out, story) => {
   const found = (out.changes || []).filter((c) => c.stories.includes(story))

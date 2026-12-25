@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { test } from 'node:test'
 import { world, pushStory, reviewBy, nextOf } from './harness.mjs'
+import { gateNext } from './harness-next.mjs'
 import { fast, remoteRev } from './harness-ci.mjs'
 
 test('push refuses a HEAD the base has moved past, sending the build to rebase and gate; then it squashes onto the new tip', () => {
@@ -75,7 +76,9 @@ test("a squash rebased here through a conflict is still read as the story's comm
   w.sh(['git', '-c', 'core.editor=true', 'rebase', '--continue'])
   let next = nextOf(w)
   assert.equal(next.step, 'gate', `the squash, its patch changed, is the story's commits still: ${next.why}`)
-  assert.equal(w.loop('gate').status, 0)
-  next = nextOf(w)
+  next = gateNext(w)
+  assert.deepEqual(next.kinds, ['closing'], `what a conflict settled by hand changed is read: ${next.why}`)
+  reviewBy(w, w.records, 'closing', 'c9')
+  next = gateNext(w)
   assert.equal(next.step, 'push', next.why)
 })

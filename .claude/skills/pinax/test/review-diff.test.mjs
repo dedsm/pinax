@@ -34,13 +34,13 @@ test("each reviewer's brief inlines the diff of the range it reviews: the whole 
   assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
   if (nextOf(w).step === 'review') reviewBy(w, w.records, 'security', 's1')
 
-  // The reviewer of the fixes reads the fixes since the last review alone.
+  // The closing reviewer reads the fixes since the round of reviews alone.
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the fault')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(nextOf(w).step, 'review-fix')
-  assert.equal(w.loop('review', 'brief', 'fix').status, 0)
-  said = briefText(w.records, 'fix')
+  assert.deepEqual(nextOf(w).kinds, ['closing'])
+  assert.equal(w.loop('review', 'brief', 'closing').status, 0)
+  said = briefText(w.records, 'closing')
   assert.match(said, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
   assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, 'nothing before the last review')
 })

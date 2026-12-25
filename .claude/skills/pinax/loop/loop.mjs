@@ -15,7 +15,7 @@
 //   review run [<kind>...]       the reviewers next names (or the kinds given), briefed, started by the loop side by side
 //                                through claude -p and recorded from their answers (D-035)
 //   review brief <kind>          a reviewer's brief, written by the script (general, docs, design, security,
-//                                tests, fix, architecture; spec for a change to the specs alone)
+//                                tests, architecture, closing; spec for a change to the specs alone)
 //   review record <kind> <agent> the findings of a reviewer started by hand, read from its own transcript
 //   review answer <id> --fixed <commit> | --reject <why>
 //   ready                        the gate's record for HEAD and a settled review, or why not: push asks it

@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, LOOP, world, pushStory, reportOf, builtToGate, briefOf } from './harness.mjs'
+import { wholeGate } from './harness-next.mjs'
 
 const T0 = Date.parse('2026-12-19T10:00:00Z')
 const t = (s) => new Date(T0 + s * 1000).toISOString()
@@ -186,7 +187,7 @@ test("the gate records the full check's wall and own CPU per phase, and names ea
   // phase before it to grow from.
   assert.equal(gate.suite?.against, 'ST00')
   assert.deepEqual(gate.suite?.grew, [{ name: 'tests', cpu: 150, before: 100 }])
-  const again = w.loop('gate')
+  const again = wholeGate(w)
   assert.match(again.out + again.err, /phases grown past 125% of ST00's own CPU: tests 150 CPU s \(was 100 CPU s\)/)
   assert.doesNotMatch(again.out + again.err, /\bload\b/)
 })
@@ -206,7 +207,7 @@ test("the gate leaves unflagged a phase whose wall grew on a loaded machine whil
 
   // The build compiled 12 dependencies: the check was cold, and nothing is set against the base.
   plantPhases(w, phasesWith('build', (p) => [p[0], p[1], p[2], p[3], 12, 2]))
-  const said = w.loop('gate')
+  const said = wholeGate(w)
   const cold = gateOf()
   assert.equal(cold.suite?.warm, false)
   assert.deepEqual(cold.suite?.grew, [])
@@ -217,7 +218,7 @@ test("the gate leaves unflagged a phase whose wall grew on a loaded machine whil
   for (const [name, suite] of [['elsewhere', { checkout: '/another/checkout' }], ['cold base', { warm: false }]]) {
     landedBefore(w, suite)
     plantPhases(w)
-    const apart = w.loop('gate')
+    const apart = wholeGate(w)
     assert.equal(gateOf().suite?.against, null, name)
     assert.deepEqual(gateOf().suite?.grew, [], name)
     assert.match(apart.out + apart.err, /set against: none: no landed build in the base measured its phases warm in this checkout/, name)
@@ -235,7 +236,7 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
   // The gate's record is kept by the tree it gated (D-030).
   const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
   const gateOf = () => readJson(path.join(w.records, `gate-${tip}.json`))
-  let said = w.loop('gate')
+  let said = wholeGate(w)
   assert.equal(gateOf().suite?.rust, true)
   assert.equal(gateOf().suite?.against, null, 'no base that compiled the crates')
   assert.deepEqual(gateOf().suite?.grew, [])
@@ -244,20 +245,20 @@ test('the gate sets a check that compiled the workspace\'s crates only against a
   // An earlier landed build that compiled them too: the check is set against it, past the later one that did not.
   landedBefore(w, {}, { story: 'ST00', minute: '20' })
   landedBefore(w, { rust: false, phases: FRESH.map(([name, a, b, cpu]) => ({ name, seconds: b - a, cpu })) }, { story: 'ST03', minute: '40' })
-  said = w.loop('gate')
+  said = wholeGate(w)
   assert.equal(gateOf().suite?.against, 'ST00')
   assert.deepEqual(gateOf().suite?.grew.map((g) => g.name), ['tests'])
 
   // A check that compiled none of them is set against the build that compiled none.
   plantPhases(w, FRESH)
-  w.loop('gate')
+  wholeGate(w)
   assert.equal(gateOf().suite?.rust, false)
   assert.equal(gateOf().suite?.against, 'ST03')
 
   // A broad change compiles 15 of the workspace's crates where the base compiled 2: clippy's and the build's CPU scale
   // with them, so those two phases are named and not set against the base; the others are.
   plantPhases(w, phasesWith('clippy', (p) => [p[0], p[1], p[2], 200, 0, 15], phasesWith('build', (p) => [p[0], p[1], p[2], 90, 0, 15])))
-  said = w.loop('gate')
+  said = wholeGate(w)
   assert.equal(gateOf().suite?.against, 'ST00')
   assert.deepEqual(gateOf().suite?.grew.map((g) => g.name), ['tests'], 'clippy and the build are not flagged')
   assert.deepEqual(gateOf().suite?.apart, [{ name: 'clippy', crates: 15, before_crates: 2 }, { name: 'build', crates: 15, before_crates: 2 }])
@@ -287,11 +288,11 @@ test("ac97a: the gate takes a check of documents alone as the change's full chec
   landedBefore(w, { rust: false, crates: { clippy: 0, build: 0 }, phases: ofRows(FRESH) }, { story: 'ST03', minute: '20' })
   landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(DOCUMENTS) }, { story: 'ST04', minute: '40' })
   plantPhases(w, FRESH)
-  w.loop('gate')
+  wholeGate(w)
   assert.equal(gateOf().suite?.against, 'ST03', "a check of documents alone is no base for one that ran clippy and the tests")
   // A check of documents alone is set against one of documents alone.
   plantPhases(w, DOCUMENTS)
-  w.loop('gate')
+  wholeGate(w)
   assert.equal(gateOf().suite?.against, 'ST04')
 })
 
@@ -321,18 +322,18 @@ test("ac108d: the gate sets a check of the loop's own files alone only against o
   landedBefore(w, { rust: false, crates: { clippy: 0, build: 0 }, phases: ofRows(FRESH) }, { story: 'ST03', minute: '20' })
   landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(LOOP_OWN) }, { story: 'ST05', minute: '30' })
   landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(DOCUMENTS) }, { story: 'ST04', minute: '40' })
-  w.loop('gate')
+  wholeGate(w)
   assert.equal(gateOf().suite?.against, 'ST05', "the loop's own files alone, set against the last of their class, past a later check of documents alone")
   landedBefore(w, { rust: false, crates: { 'build (archcheck)': 0 }, phases: ofRows(LOOP_OWN) }, { story: 'ST06', minute: '50' })
   plantPhases(w, DOCUMENTS)
-  w.loop('gate')
+  wholeGate(w)
   assert.equal(gateOf().suite?.against, 'ST04', "documents alone, past a later check of the loop's own files")
   plantPhases(w, FRESH)
-  w.loop('gate')
+  wholeGate(w)
   assert.equal(gateOf().suite?.against, 'ST03', 'every phase, against neither')
   // Its loop phase grown past the threshold against the last of its class is flagged.
   plantPhases(w, LOOP_OWN.map((p) => (p[0] === 'scripts/check.d/loop' ? [p[0], p[1], p[2], 90] : p)))
-  w.loop('gate')
+  wholeGate(w)
   assert.deepEqual(gateOf().suite?.grew?.map((g) => g.name), ['scripts/check.d/loop'], JSON.stringify(gateOf().suite))
 })
 
@@ -348,13 +349,13 @@ test("the gate sets nothing against phases whose check counted no dependencies c
   assert.equal(gate.suite?.warm, null)
   assert.equal(gate.suite?.against, null)
   assert.deepEqual(gate.suite?.grew, [])
-  const said = w.loop('gate')
+  const said = wholeGate(w)
   assert.match(said.out + said.err, /measured with no count of the dependencies compiled: set against none, never flagged as grown/)
 })
 
 test('the gate says when the check wrote no phases', () => {
   const w = world('gate-no-phases', { at: 'gated' })
-  const again = w.loop('gate')
+  const again = wholeGate(w)
   assert.match(again.out + again.err, /its phases: not recorded: the check wrote no tmp\/check\/junit\/phases\.tsv/)
 })
 

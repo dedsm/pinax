@@ -45,6 +45,8 @@ Never read or write a real store.
 
 ## Rules
 
+The simplest thing that does what was asked, and nothing more.
+
 1. **Contexts own facts.** Each crate under `crates/` belongs to one context of the declaration. Only the owning
    context writes a fact; another reads it through the owner's public API (`pub` items of its crate root), never its
    internals. A dependency between context crates must be declared in `reads`. Never weaken the declaration, a
@@ -113,7 +115,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it), in one cargo-nextest run (doctests run in
   `check`); `--junit` writes its JUnit report (nextest's, node's for the loop's own tests, or both in one), which the loop's
   red step reads.
-- `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--nix]`: formatting, clippy with
+- `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-tests] [--nix]`: formatting, clippy with
   warnings denied, every test (the workspace through cargo-nextest, then its doctests when a crate holds a doc example: with none it
   leaves them out and says why, since rustdoc would build every library to run no test), and `scripts/check.d/*` (the loop's tests beside the
   Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, against `origin/main`
@@ -125,7 +127,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   placed by count), the build in each,
   formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the last (CI's check, in two on each
   platform). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
-  records the loop does not read, the architecture notes, the README; against `origin/main` with the working tree's
+  records the loop does not read, the architecture notes, the web app's pictures and guide, the README; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
   (prose and archcheck, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
   and why; the gate takes that as the change's full check. A change of the loop's own files alone (the loop config's
@@ -135,11 +137,14 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   saying what it left out and why, and the gate takes that as its full check too. Any other change, or one of both
   classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
   compile cache's key is new).
+  `--no-tests` runs formatting, clippy, the build and the conformance checks and none of the suites, which a story's gate
+  runs whole only at its first and its last (D-062).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files) and
   `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package the same store path, one
   that differs by a crate's source, `flake.lock` or git-crypt's patch another).
 - `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that
-  commit holds them); `scripts/dev epic problems [--at <rev>]`: every epic's problems, which the gate asks of a change
+  commit holds them); `scripts/dev epic stories [--at <rev>]`: every epic's stories, by the lines of
+  their sections, and its criteria; `scripts/dev epic problems [--at <rev>]`: every epic's problems, which the gate asks of a change
   to the specs alone; it fetches the crates first, as `test` does, so it runs on a cargo home that never fetched them.
 - `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
   session, `claude` at the model and the effort the story's brief sets the builder (outside a declared model trial,

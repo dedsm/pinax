@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-062 (a fix after the round of reviews)
 date: 2026-12-24
 ---
 

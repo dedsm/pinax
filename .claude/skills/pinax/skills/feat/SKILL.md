@@ -47,25 +47,28 @@ step needs: a loop step its summary, a test or a check its result and its failur
    and look at what you built with `scripts/dev draw` before the gate.
 2. **Tests**: black-box tests in `tests/tests/` that prove each criterion, each named for it (`ac<n>_...`). Commit
    test paths alone: `git commit -m "test(<crate>): <what>" -m "<why>" -m "Story: <id>"`.
-3. **Red**: `loop.mjs red`. Not red: fix in a new tests-only commit and run it again.
+3. **Red**: `loop.mjs red`. Not red: fix in a new tests-only commit and run it again. A test corrected before the first
+   code commit is proved red again, whatever was committed over it: `next` names it and the gate refuses until it is.
 4. **Tests review**: `loop.mjs review run`, which briefs the tests reviewer, starts it and records its findings. Answer
    each finding: a tests-only commit and `review answer <id> --fixed <commit>`, then red again; or
    `--reject "<why>"`.
 5. **Build**: the code that makes the tests pass. Never weaken a test; a wrong test is changed in a commit of its own.
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
-6. **Gate**: `loop.mjs gate`, in the foreground. Failed: fix, commit, gate again.
+6. **Gate**: `loop.mjs gate`, in the foreground. Failed: fix, commit, gate again. The first runs the whole suites, and
+   so does the last, which `next` names once everything is read; one between runs the tests your story adds or changes
+   and those that failed last.
 7. **Review**: `loop.mjs review run` is one command: it briefs the reviewers `next` names, starts them side by side
    (the loop starts each itself, as the pinax-reader agent through Claude Code's non-interactive mode, D-035), and
    records each one's findings. Run `review run` in the background and end the turn until it finishes (a reviewer may
    run past ten minutes; the Bash tool's `run_in_background` notifies you): never `sleep`, poll or read its output file
    in rounds, and never relay a reviewer's messages. A reviewer that fails or ends without its answer is started
-   again once by the loop; twice, `review run` says so and records nothing of it, and `next` names it again. Last
-   before ready, `next` names the audit: a reviewer on Sonnet that reads your own trail (what you said, ran and wrote)
-   against the records; its findings are answered as any review's.
+   again once by the loop; twice, `review run` says so and records nothing of it, and `next` names it again.
 8. **Fix**: answer every finding, `--fixed <commit>` or `--reject "<why>"`. A rejected critical or high finding stops
    the build for the owner: say so with the finding and your reason, and go no further. After the fixes, gate again;
-   `next` calls the reviewer of the fixes on any fixed finding, and the architecture reviewer again on a fix that
-   touches the declaration, its check or a decision record, both in one `review run` when both are due.
+   then `next` names one closing reviewer, on Sonnet, which reads the fixes and your own trail (what you said, ran and
+   wrote) against the records. The fix of a critical or high finding of its own, and any later commit of code or tests
+   that answers none of its findings, call it again, on that commit alone; the fix of its medium or low ones calls
+   nobody, but one that touches the declaration, its check or a decision record calls the architecture reviewer again.
 9. **Ready, push, CI, land**: `loop.mjs ready`, `push`, `ci` (the Bash tool's timeout at 600000; again while it says
    running), `land`. `push` squashes the story into one commit with `git commit` (signed, its hooks run): HEAD is then
    that commit, and the story's own commits stay under `refs/pinax/landed/<id>`. A CI fix is a new commit on it. When

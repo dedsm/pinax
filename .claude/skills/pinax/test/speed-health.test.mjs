@@ -52,7 +52,7 @@ const speedWorld = (name) => world(name, { config: (c) => Object.assign(c.health
 const healthOf = (w) => {
   const done = w.loop('health', '--json')
   assert.equal(done.status, 0, done.err)
-  return { json: JSON.parse(done.out), text: w.loop('health').out }
+  return { json: JSON.parse(done.out), text: done.err }
 }
 const flagsOf = (h) => (h.json.speed?.flags || []).map((f) => [f.kind, f.suite, f.name || null]).sort()
 

@@ -43,9 +43,9 @@ test('ac103a_every_step_of_a_build_ends_with_the_step_next_names_after_it', () =
   w.reviewer('a1', briefOf(w.records, 'general'), [finding])
   assert.equal(step('review record general', 'review', 'record', 'general', 'a1').status, 0)
   assert.equal(step('review answer', 'review', 'answer', 'R1', '--reject', 'a nit the story does not touch').status, 0)
-  step('review brief audit', 'review', 'brief', 'audit')
-  w.reviewer('au1', briefOf(w.records, 'audit'), [])
-  assert.equal(step('review record audit', 'review', 'record', 'audit', 'au1').status, 0)
+  step('review brief closing', 'review', 'brief', 'closing')
+  w.reviewer('c1', briefOf(w.records, 'closing'), [])
+  assert.equal(step('review record closing', 'review', 'record', 'closing', 'c1').status, 0)
   assert.equal(step('ready', 'ready').status, 0)
   assert.equal(step('push', 'push').status, 0)
   assert.equal(step('ci', 'ci').status, 0)
@@ -91,7 +91,7 @@ test('ac103b_a_passing_gate_writes_the_briefs_of_the_reviewers_then_due_and_prin
   const w = world('gate-briefs', { ...fast, at: 'tested' })
   const gate = toGate(w, CODE)
   assert.equal(gate.status, 0, gate.out + gate.err)
-  // The general and the docs reviewer are due, nothing else yet (the audit waits for their reviews).
+  // The general and the docs reviewer are due, nothing else yet (the closing read waits for their reviews).
   const written = briefsIn(w.records).filter((n) => !/-tests-/.test(n)).map((n) => n.replace(/^review-brief-(\w+)-.*$/, '$1'))
   assert.deepEqual([...new Set(written)].sort(), ['docs', 'general'], `the briefs the gate wrote: ${briefsIn(w.records)}`)
   assert.match(next(w), /^ST01: review: no review yet by general, docs/)
@@ -148,7 +148,7 @@ test('ac103b_the_gate_briefs_only_the_reviewers_then_due', () => {
   assert.equal(gate.out.split('\n').filter((l) => / reviewer's brief: /.test(l)).length, 1)
 })
 
-test('ac103b_a_second_gate_after_a_fixed_finding_briefs_the_reviewer_of_the_fixes', () => {
+test('ac103b_a_second_gate_after_a_fixed_finding_briefs_the_closing_reviewer', () => {
   const w = world('gate-briefs-fix', { ...fast, at: 'tested' })
   assert.equal(toGate(w, LONE).status, 0)
   w.reviewer('a1', briefOf(w.records, 'general'), [finding])
@@ -157,9 +157,9 @@ test('ac103b_a_second_gate_after_a_fixed_finding_briefs_the_reviewer_of_the_fixe
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   const gate = w.loop('gate')
   assert.equal(gate.status, 0, gate.out + gate.err)
-  assert.ok(briefsIn(w.records).some((n) => /^review-brief-fix-[0-9a-f]{12}\.md$/.test(n)), `the fix reviewer's brief: ${briefsIn(w.records)}`)
-  const line = w.loop('review', 'brief', 'fix').out.trim().split('\n')[0]
-  assert.ok(gate.out.split('\n').includes(line), `the gate prints the line that starts the fix reviewer:\n${line}\n--- gate:\n${gate.out}`)
+  assert.ok(briefsIn(w.records).some((n) => /^review-brief-closing-[0-9a-f]{12}\.md$/.test(n)), `the closing reviewer's brief: ${briefsIn(w.records)}`)
+  const line = w.loop('review', 'brief', 'closing').out.trim().split('\n')[0]
+  assert.ok(gate.out.split('\n').includes(line), `the gate prints the line that starts the closing reviewer:\n${line}\n--- gate:\n${gate.out}`)
   endsWithNext(w, 'gate', gate)
 })
 

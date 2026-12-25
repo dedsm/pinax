@@ -1,6 +1,6 @@
 ---
 description: Review a story's change with fresh read-only reviewers the loop's script briefs, and record their findings
-argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|design|security|tests|fix|architecture|audit]'
+argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs|design|security|tests|architecture|closing]'
 ---
 
 Reviews the change a story's commits make ahead of `origin/main` (each with its `Story: <id>` trailer), as
@@ -20,19 +20,21 @@ browser draws or the words it is given: it looks at the screens `review run` dra
 guide's checklist and the story's approved pictures, each finding naming its picture (D-047); the
 architecture one (Opus) when the change, a story's or the specs', touches the declaration, its check or a decision
 record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`): AGENTS.md rules 1 to
-5, the declaration against the code, the generated files and a decision record in the same change; a fix after its
-review that touches those paths calls the architecture reviewer again, on the fixes since, beside the reviewer of the
-fixes when they owe both (in a change to the specs alone, fixes of low findings alone that leave the declaration as it
-was call it not again). A `tests` reviewer (Opus) reads the
+5, the declaration against the code, the generated files and a decision record in the same change; a commit
+made after the closing read that touches those paths and that the closing reviewer is not given calls the architecture reviewer again,
+on that commit alone (in a change to the specs alone, a fix after its review calls it, but for fixes of low findings alone that
+leave the declaration as it was). A `tests` reviewer (Opus) reads the
 tests commits of every story with a red before the build, whatever its risk (D-028): each criterion proven by a test
 named for it that failed at red, a wrong implementation that would pass named, the published language asserted alone,
 the glossary's cases the criteria reach that no test covers, and the text against the glossary; `next` names `build`
-only once its findings are answered. A `fix` reviewer reads the fixes, at high risk, once a critical or high finding
-of any record was fixed (the tests reviewer's included), or once any finding after the tests was fixed, from where they
-begin or since its own last review, once after the last commit that fixed one; a review first due after the fixes never
-stands in for it. The `audit` reviewer (Sonnet), last before ready, reads the builder's own trail, which its brief
-gives from the builder's transcript, against the records: verification claimed but never run, a test changed after
-red, an answer whose fix does not do what it says, a check skipped or weakened (D-030). The general reviewer's brief lists the changed files of a context with
+only once its findings are answered. Each of these reads the
+change once. The `closing` reviewer (Sonnet) comes once every finding is answered: it reads the commits no reviewer has
+read, and the builder's own trail, which its brief gives from the builder's transcript, against the records:
+verification claimed but never run, a test changed after red, an answer whose fix does not do what it says, a check
+skipped or weakened. It is called again on the fix of a critical or high finding of its own and on a later commit of code
+or tests that answers none of its findings, that commit alone (D-062; the loop's README, "Closing review"). The spec
+reviewer of a change to the specs alone reads again a commit that goes past the findings it answers, that commit and the
+stories it touches alone. The general reviewer's brief lists the changed files of a context with
 published parts that no part names, and the glossary gap found on the diff: each file the change touches in a published
 part while it leaves the glossary unchanged, a fact to judge, never a refusal (AGENTS.md rule 7, D-010); it gives its
 re-rating flat beside its findings. A review stands by the tree it read, through a reword or a squash, and through a

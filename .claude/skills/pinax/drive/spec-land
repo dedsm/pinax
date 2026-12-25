@@ -1,23 +1,60 @@
 #!/usr/bin/env bash
-# drive/spec-land: takes the specs checkout's committed, reviewed change to main: rebase onto origin/main, gate, ready,
-# push, CI (rerunning a job GitHub gave no runner, as the loop asks), land and report. Stops at the first step that
-# refuses, printing its words. CI can take 15 minutes or more: run it in the background.
+# drive/spec-land [<minutes>]: takes the specs checkout's committed, reviewed change to main: waits while a story's pull
+# request is open (40 minutes, or those given), then rebases onto origin/main, gate, ready, push, CI (rerunning a job
+# GitHub gave no runner, as the loop asks), land and report. Ends 0 only when it is merged, its last line `landed …`; any
+# step that refuses, or a wait that runs out, ends it there, 1, its last line what stopped it. CI can take 15 minutes or
+# more: run it in the background.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 spec=$here/spec
-cd "$(cd "$here/../../../../.." && pwd)/specs"
-git fetch -q origin && git rebase -q origin/main || { echo "rebase failed"; exit 1; }
-step() { out=$("$spec" "$@" 2>&1); echo "$out" | grep -v '^    ' | tail -2; }
-step gate
-"$spec" next 2>&1 | grep -q 'run ready\|ready, then push' || { "$spec" next 2>&1 | head -3; exit 1; }
-step ready
-step push; echo "$out" | grep -q 'pull request' || exit 1
-for _ in 1 2 3 4 5 6 7 8; do
-  step ci
-  run=$(grep -o 'gh run rerun [0-9]* --failed' <<<"$out" | head -1 | awk '{print $3}')
-  if [[ -n $run ]]; then gh run rerun "$run" --failed; sleep 60; continue; fi
-  grep -q 'run ci again' <<<"$out" || break
+minutes=${1:-40}
+[[ $minutes =~ ^[0-9]+$ ]] || { echo "usage: drive/spec-land [<minutes to wait for a story's pull request>]" >&2; exit 2; }
+stop() { echo "stopped at $1: $2"; exit 1; }
+cd "$(cd "$here/../../../../.." && pwd)/specs" || stop start "no specs checkout beside this one"
+
+# A landing now would put the story's pull request behind main, and its CI to run again.
+began=$(date +%s)
+while :; do
+  open=$(gh pr list --state open --limit 100 --json number,headRefName \
+    --jq '.[] | select(.headRefName | test("^story/ST")) | "#\(.number) (\(.headRefName))"' 2>&1) || stop wait "gh pr list failed: $open"
+  open=$(paste -sd' ' <<<"$open")
+  [[ -n $open ]] || break
+  (($(date +%s) - began < minutes * 60)) || stop wait "$open still open after $minutes minutes: nothing landed"
+  echo "waiting: a story's pull request is open: $open"
+  sleep 60
 done
-grep -q -i 'passed\|land' <<<"$out" || exit 1
-step land; grep -q 'merged' <<<"$out" || exit 1
-step report
+
+# step <step>: runs it, what it said kept in $out and its last lines printed; one that refuses ends the landing.
+step() {
+  local status=0
+  out=$("$spec" "$@" 2>&1) || status=$?
+  grep -v '^    ' <<<"$out" | tail -2
+  ((status == 0)) || stop "$1" "$(head -1 <<<"$out")$(grep -m1 '^  - ' <<<"$out" | sed 's/^  - /: /')"
+}
+git fetch -q origin && git rebase -q origin/main || stop rebase "git rebase origin/main failed"
+step gate
+next=$("$spec" next 2>&1)
+grep -q 'run ready, then push' <<<"$next" || stop gate "$(head -1 <<<"$next")"
+step ready
+step push
+# follow: CI on the pull request's head until it passed.
+follow() {
+  local run
+  for _ in 1 2 3 4 5 6 7 8; do
+    step ci
+    run=$(grep -o 'gh run rerun [0-9]* --failed' <<<"$out" | head -1 | awk '{print $3}')
+    if [[ -n $run ]]; then gh run rerun "$run" --failed; sleep 60; continue; fi
+    grep -q 'run ci again' <<<"$out" || return 0
+  done
+  stop ci "$(head -1 <<<"$out")"
+}
+follow
+# GitHub may rebase the pull request instead of merging it: its new head's CI is followed, and it is landed again.
+for try in 1 2 3 4; do
+  step land
+  merged=$(grep -m1 '^merged' <<<"$out") && break
+  ((try == 4)) || follow
+done
+[[ -n ${merged:-} ]] || stop land "$(head -1 <<<"$out")"
+"$spec" report 2>&1 | grep -v '^    ' | tail -2
+echo "landed: $merged"

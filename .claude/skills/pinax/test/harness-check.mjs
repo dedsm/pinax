@@ -27,6 +27,7 @@ export const passing = (name) =>
 // example fails it; every other command does nothing.
 export const FAKE_CARGO = `#!/usr/bin/env bash
 echo "$*" >> "$D/cargo-calls"
+if [[ $1 == clippy && -e $D/clippy-fails ]]; then echo "error: a lint" >&2; exit 101; fi
 if [[ $1 == test && " $* " == *" --doc "* && -e $D/doctests-fail ]]; then
   echo "---- crates/pinax-kernel/src/example.rs - one (line 3) stdout ----"
   echo "test result: FAILED. 0 passed; 1 failed"

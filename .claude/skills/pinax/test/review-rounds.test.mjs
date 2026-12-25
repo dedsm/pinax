@@ -1,6 +1,6 @@
 // The build loop's offline tests of who reviews side by side and who is called again (ST124): the security reviewer
-// beside the general one when the risk is high before any re-rating, the reviewer of the fixes beside a reviewer the same
-// fixes call again, and, in a change to the specs alone, no second read for fixes of low findings alone.
+// beside the general one when the risk is high before any re-rating, and, in a change to the specs alone, no second read
+// for fixes of low findings alone.
 // `scripts/dev test .claude/skills/pinax/test/review-rounds.test.mjs`, and every file of the folder in
 // scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
-import { RERATING, world, reviewsBy, nextOf, declaring, HELD, builtToGate, briefText } from './harness.mjs'
+import { RERATING, world, nextOf, declaring, HELD, builtToGate, briefText } from './harness.mjs'
 
 // One `review run` of the reviewers next names: each started while the others run, none waited for alone.
 const sideBySide = (w, kinds) => {
@@ -27,14 +27,14 @@ const reasonOf = (brief) => {
   return line
 }
 
-test('ac124b: a declared high risk starts the security reviewer beside the general one, its brief giving that as the reason, and the audit stays last', () => {
+test('ac124b: a declared high risk starts the security reviewer beside the general one, its brief giving that as the reason, and the closing read stays last', () => {
   const w = world('ac124b-declared', { at: 'gated', story: declaring(HELD) })
   sideBySide(w, ['general', 'security'])
   const why = reasonOf(briefText(w.records, 'security'))
   assert.match(why, /declared high/)
   assert.match(why, /a wrong step here would skip a review/)
   assert.doesNotMatch(why, /re-rat(ed|ing) (it )?high/, 'no re-rating was made')
-  assert.deepEqual(nextOf(w).kinds, ['audit'], 'the audit after both')
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'the closing read after both')
 })
 
 test("ac124b: a high floor the diff's paths or the spec set starts the security reviewer beside the general one, the floor its reason", () => {
@@ -59,37 +59,10 @@ test("ac124b: where only the general reviewer's re-rating makes the story high, 
   const why = reasonOf(briefText(w.records, 'security'))
   assert.match(why, /re-rat/)
   assert.match(why, /it reaches the commit path after all/)
-  assert.deepEqual(nextOf(w).kinds, ['audit'])
+  assert.deepEqual(nextOf(w).kinds, ['closing'])
 })
 
 const RECORD = 'docs/design/decisions/d-009-a-choice.md'
-const CODE = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }
-
-test('ac124b: the reviewer of the fixes starts beside a reviewer the same fixes call again, a low finding of a build calling both', () => {
-  const w = world('ac124b-again', { at: 'tested' })
-  builtToGate(w, { ...CODE, [RECORD]: '# D-009: A choice\n' })
-  reviewsBy(w, { general: [], docs: [], architecture: [{ severity: 'low', title: 'a word', where: `${RECORD}:1`, why: 'y' }] })
-  const fix = w.commit({ [RECORD]: '# D-009: A choice, reworded\n' }, 'docs(new): the word')
-  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
-  assert.equal(w.loop('gate').status, 0)
-  const next = nextOf(w)
-  assert.equal(next.step, 'review', next.why)
-  assert.deepEqual([...next.kinds].sort(), ['architecture', 'fix'], next.why)
-  assert.match(next.why, /architecture/)
-  assert.match(next.why, /a finding was fixed/, 'why each is due')
-  assert.equal(w.loop('ready').status, 1, 'not ready before both')
-  // The architecture reviewer finds more: its fix calls both again, neither read standing for what came after it.
-  answering(w.fake, 'architecture', [{ output: { findings: [{ severity: 'medium', title: 'another word', where: `${RECORD}:1`, why: 'y' }] } }])
-  sideBySide(w, ['architecture', 'fix'])
-  for (const kind of ['architecture', 'fix']) {
-    assert.match(briefText(w.records, kind), /^\+# D-009: A choice, reworded$/m, `the ${kind} reviewer is given the fix`)
-  }
-  const more = w.commit({ [RECORD]: '# D-009: A choice, said better\n' }, 'docs(new): the other word')
-  assert.equal(w.loop('review', 'answer', 'R2', '--fixed', more).status, 0)
-  assert.equal(w.loop('gate').status, 0)
-  sideBySide(w, ['architecture', 'fix'])
-  assert.deepEqual(nextOf(w).kinds, ['audit'], 'the audit last')
-})
 
 // ---- A change to the specs alone (AC124g) ----
 
@@ -146,12 +119,14 @@ test('ac124g: in a change to the specs alone, fixes of low findings alone call n
   const done = w.loop('ready')
   assert.equal(done.status, 0, done.out + done.err)
   for (const said of [next.why, done.out]) assert.ok(/the architecture reviewer .*not called again/.test(said) && said.includes(RECORD), said)
-  // A commit of none of the paths a reviewer is called by calls it not again, whatever it is.
+  // A commit that answers no finding, after them, is the spec reviewer's to read, and the architecture reviewer's when it
+  // touches a path of its.
   specs(w, { [NOTES]: 'Another note.\n' }, 'docs(architecture): another note')
-  ready(gated(w), 'a commit that touches no path of its')
-  // A commit that answers no finding, after them: read, whatever it says.
+  assert.equal(gated(w).step, 'review')
+  sideBySide(w, ['spec'])
   specs(w, { [RECORD]: '# D-009: Another choice\n' }, 'docs(architecture): another thought')
-  calledAgain(w, gated(w), 'a commit that answers no finding')
+  assert.equal(gated(w).step, 'review')
+  sideBySide(w, ['architecture', 'spec'])
 })
 
 test('ac124g: a fix of a medium or higher finding, whoever made it, or any change to the declaration calls the reviewer again', () => {

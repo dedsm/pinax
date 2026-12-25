@@ -103,7 +103,7 @@ test('ac127c: review run draws the screens at the change and at its base, and br
   assert.match(text, /checklist/i)
   const call = runs(w).find((c) => c.kind === 'design')
   assert.ok(call.argv.includes('opus'))
-  assert.deepEqual(nextOf(w).kinds, ['audit'], 'both are recorded')
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'both are recorded')
 })
 
 test("ac127c: with no approved picture the reviewer is told so, and judges against the base's", () => {
@@ -129,7 +129,7 @@ test('ac127c: a drawing that fails, of the change or of its base, fails the revi
   }
 })
 
-test("ac127d: a design finding names its picture, is open until it is answered, and its fix is drawn again for the reviewer of the fixes; ac127e: the pictures stay on the machine", () => {
+test("ac127d: a design finding names its picture, is open until it is answered, and its fix is drawn again for the closing reviewer; ac127e: the pictures stay on the machine", () => {
   const w = drawnWorld('ac127d-finding')
   // A finding of no picture, or of one never drawn, is not recorded: the reviewer is started again.
   const { picture: _, ...bare } = FINDING
@@ -151,10 +151,10 @@ test("ac127d: a design finding names its picture, is open until it is answered, 
   const fix = w.commit({ [DAY]: 'the day mended\n' }, 'fix(web): the counts')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   assert.equal(w.loop('gate').status, 0)
-  assert.deepEqual(nextOf(w).kinds, ['fix'], 'the reviewer of the fixes alone')
-  reviewsBy(w, { fix: [] })
+  assert.deepEqual(nextOf(w).kinds, ['closing'], 'the closing reviewer alone')
+  reviewsBy(w, { closing: [] })
   assert.ok(commitsDrawn(w).includes(fix) && draws(w).length > before, 'the fix is drawn')
-  const text = briefText(w.records, 'fix')
+  const text = briefText(w.records, 'closing')
   assert.ok(shown(w, text).includes('day-busy-light-wide.png: the day mended'), text)
   assert.match(text, /R1 .*day-busy-light-wide\.png/, 'the finding and its picture')
   assert.ok(text.includes(GUIDE), 'the guide it is judged by')
@@ -162,8 +162,7 @@ test("ac127d: a design finding names its picture, is open until it is answered, 
   assert.match(text, /what you can show in the code or a picture/)
   assert.match(text, /Approved pictures: none\. .*as it was last looked at/, 'what it is judged against is what it lists')
 
-  reviewsBy(w, { audit: [] })
-  for (const step of ['ready', 'push']) assert.equal(w.loop(step).status, 0, step)
+  for (const step of ['gate', 'ready', 'push']) assert.equal(w.loop(step).status, 0, step)
   landStory(w)
   const t0 = Date.now() + 60000
   w.transcript(buildLines((s) => new Date(t0 + s * 1000).toISOString()))
@@ -196,10 +195,10 @@ test('ac127d: a fix that changes nothing drawn draws nothing again', () => {
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() { }\n' }, 'fix(new): the nit')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   assert.equal(w.loop('gate').status, 0)
-  reviewsBy(w, { fix: [] })
+  reviewsBy(w, { closing: [] })
   assert.equal(draws(w).length, before)
-  assert.deepEqual(shown(w, briefText(w.records, 'fix')), [])
-  assert.ok(!briefText(w.records, 'fix').includes(GUIDE))
+  assert.deepEqual(shown(w, briefText(w.records, 'closing')), [])
+  assert.ok(!briefText(w.records, 'closing').includes(GUIDE))
 })
 
 test('ac127d: a reason answers a medium design finding, and a rejected high one stops the build as any reviewer\'s', () => {

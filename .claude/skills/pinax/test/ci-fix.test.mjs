@@ -5,10 +5,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { world, pushStory, briefOf, nextOf, tallied, reviewBy } from './harness.mjs'
+import { world, pushStory, briefText, nextOf, tallied, reviewBy } from './harness.mjs'
+import { gateNext } from './harness-next.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
-test("after a red CI run on its pushed head, the story's fix goes through gate, the fix reviewer, ready, push and ci, and the story lands at its newest head", () => {
+test("after a red CI run on its pushed head, the story's fix goes through gate, the closing reviewer, ready, push and ci, and the story lands at its newest head", () => {
   const w = world('red-then-fix', { ...fast, at: 'pushed' })
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
@@ -16,7 +17,7 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   let next = nextOf(w)
   assert.equal(next.step, 'fix', next.why)
   assert.match(next.why, new RegExp(`CI failed at ${red.slice(0, 12)}`))
-  for (const word of [/Story: ST01/, /Fixes-story: ST01/, /gate/, /fix reviewer/, /ready/, /push/]) assert.match(next.why, word)
+  for (const word of [/Story: ST01/, /Fixes-story: ST01/, /gate/, /closing reviewer/, /ready/, /push/]) assert.match(next.why, word)
 
   // A fix with no Fixes-story: trailer is named before it is gated.
   commitWith(w, FIXED, 'fix(new): CI is green again', 'Story: ST01')
@@ -30,20 +31,20 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   const gate = w.loop('gate')
   assert.equal(gate.status, 0, gate.out + gate.err)
 
-  // The fix reviewer reads the commits since the red head.
+  // The closing reviewer reads that commit alone, and is told what failed.
   next = nextOf(w)
-  assert.equal(next.step, 'review-fix', next.why)
-  assert.match(next.why, new RegExp(red.slice(0, 12)))
-  assert.equal(w.loop('ready').status, 1, 'not ready before the fix reviewer')
-  const made = w.loop('review', 'brief', 'fix')
-  assert.equal(made.status, 0, made.out + made.err)
-  const brief = briefOf(w.records, 'fix')
-  assert.ok(fs.readFileSync(brief, 'utf8').includes(`${red}..${fix}`), 'the fix reviewer reads the commits since the red head')
-  w.reviewer('f1', brief, [])
-  assert.equal(w.loop('review', 'record', 'fix', 'f1').status, 0)
-  // The fix came after the audit: the trail is read again (D-030).
-  assert.match(nextOf(w).why, /the audit read the trail up to/)
-  reviewBy(w, w.records, 'audit', 'au2')
+  assert.deepEqual(next.kinds, ['closing'], next.why)
+  assert.match(next.why, new RegExp(fix.slice(0, 12)))
+  assert.equal(w.loop('ready').status, 1, 'not ready before the closing reviewer')
+  reviewBy(w, w.records, 'closing', 'c2')
+  const brief = briefText(w.records, 'closing')
+  assert.match(brief, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
+  assert.doesNotMatch(brief, /^diff --git a\/tests\/tests\/a\.rs/m, 'and nothing before the red head')
+  assert.match(brief, new RegExp(`CI failed at ${red.slice(0, 12)}`))
+  // Then the whole suites, on the tree that is pushed.
+  next = nextOf(w)
+  assert.equal(next.step, 'gate', next.why)
+  assert.equal(w.loop('gate').status, 0)
 
   next = nextOf(w)
   assert.equal(next.step, 'push', next.why)
@@ -103,11 +104,8 @@ test('a fix pushed by hand after a red run with no gate is named, with the way t
   w.sh(['git', 'commit', '--amend', '-q', '--no-edit', '--date=2026-12-20T00:00:00Z'])
   assert.equal(nextOf(w).step, 'gate')
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'fix').status, 0)
-  w.reviewer('f1', briefOf(w.records, 'fix'), [])
-  assert.equal(w.loop('review', 'record', 'fix', 'f1').status, 0)
-  reviewBy(w, w.records, 'audit', 'au2')
-  next = nextOf(w)
+  reviewBy(w, w.records, 'closing', 'c2')
+  next = gateNext(w)
   assert.equal(next.step, 'ci', next.why)
   w.answers({ 'runs.json': runOf(9, 'success') })
   assert.equal(w.loop('ci').status, 0)

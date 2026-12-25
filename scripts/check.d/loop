@@ -51,6 +51,10 @@ done
 if [[ -n ${CHECK_JUNIT-} ]]; then rm -f "$CHECK_JUNIT/loop.xml"; fi
 # The loop's map, generated from its code, fresh before any test runs: a stale one fails here, whatever runs after.
 if [[ -f .claude/skills/pinax/loop/map.mjs ]]; then node .claude/skills/pinax/loop/map.mjs --check; fi
+if [[ -n ${CHECK_NO_TESTS-} ]]; then
+  echo "check.d/loop: --no-tests: the loop's map checked, none of its tests run"
+  exit 0
+fi
 # The whole suite (no files given, no share) runs its steps under the config's ceiling (testSteps.ceiling).
 whole=$((!$# && !${#shard[@]}))
 if ((!$#)); then

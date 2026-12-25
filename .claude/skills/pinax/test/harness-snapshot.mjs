@@ -96,11 +96,19 @@ export const sharedSnapshot = (base, by, staged, build) => {
   }
   if (mine) fs.rmSync(at, { recursive: true, force: true })
   if (!mine) {
-    for (let waited = 0; waited < 60000 && !ready(); waited += 50) sleep(50)
+    for (let waited = 0; waited < 60000 && !ready() && fs.existsSync(`${at}.lock`); waited += 50) sleep(50)
     if (ready()) return noted(ready())
   }
   const own = mine ? at : `${at}-${process.pid}`
-  const { steps, from } = stepsIn(`${own}.steps`, () => build(path.relative(base, own)))
+  let built
+  try {
+    built = stepsIn(`${own}.steps`, () => build(path.relative(base, own)))
+  } catch (e) {
+    // Its lock let go: the tests that wait for it build their own at once, each failing with its own reason.
+    if (mine) fs.rmSync(`${at}.lock`, { recursive: true, force: true })
+    throw e
+  }
+  const { steps, from } = built
   const naming = namingOf(own)
   if (mine) fs.writeFileSync(done, JSON.stringify({ naming, steps, from }))
   return noted({ at: own, naming, steps, from })
