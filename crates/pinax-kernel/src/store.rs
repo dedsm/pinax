@@ -8,6 +8,12 @@ pub const LOG_FILE: &str = "log.md";
 
 pub const LOG_ARCHIVE_DIR: &str = "log-archive";
 
+pub fn is_log(path: &RelPath) -> bool {
+    let path = path.as_str();
+    let archived = path.strip_prefix(LOG_ARCHIVE_DIR).and_then(|rest| rest.strip_prefix('/'));
+    path == LOG_FILE || archived.is_some_and(|name| name.ends_with(".md"))
+}
+
 pub fn log_path() -> RelPath {
     RelPath::new(LOG_FILE).expect("log.md is a store path")
 }

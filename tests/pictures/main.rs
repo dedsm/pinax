@@ -10,7 +10,8 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 8] = [
+const SCREENS: [(&str, &[State]); 9] = [
+    ("changed", &[("unseen", stores::what_changed), ("none", stores::nothing_changed)]),
     (
         "closed",
         &[
@@ -56,6 +57,8 @@ const SCREENS: [(&str, &[State]); 8] = [
         &[
             ("project", stores::project_page),
             ("changed", stores::changed_page),
+            ("since-seen", stores::page_changed_since),
+            ("not-compared", stores::page_not_compared),
             ("moving", stores::date_dialog),
             ("status", stores::status_menu),
             ("first-step", stores::first_step_dialog),

@@ -7,10 +7,14 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+data-encoding.workspace = true
 pinax-capture = { path = "../pinax-capture" }
 pinax-gate = { path = "../pinax-gate" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 shlex.workspace = true
 
 [dev-dependencies]

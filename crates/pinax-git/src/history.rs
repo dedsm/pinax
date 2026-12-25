@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::time::{Duration, Instant};
 
-use pinax_activity::ports::{BlobId, Change, ChangeKind, Commit, History, HistoryError, Overrun, Repository};
+use pinax_activity::ports::{
+    BlobId, Change, ChangeKind, Commit, History, HistoryError, Landed, Landings, OneByOne, Overrun, Repository,
+};
 use pinax_exec::run::RunOutcome;
 use pinax_kernel::date::Date;
 use pinax_kernel::message::mechanical_trailer_keys;
@@ -80,6 +82,14 @@ fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
         });
     }
     Ok(found)
+}
+
+fn landings(bytes: &[u8]) -> Result<Vec<Landed>, HistoryError> {
+    let records = bytes.split(|b| *b == 1).skip(1).map(|record| {
+        let (author, rest) = record.iter().position(|b| *b == 0).map(|at| record.split_at(at))?;
+        Some(Landed { author: std::str::from_utf8(author).ok()?.parse().ok()?, changes: raw_changes(rest) })
+    });
+    records.collect::<Option<_>>().ok_or_else(|| HistoryError::Failed("git log: unreadable record".to_owned()))
 }
 
 fn stopped(e: BlobsStopped) -> HistoryError {
@@ -195,6 +205,31 @@ impl History for Repo {
     }
 }
 
+impl Landings for Repo {
+    fn landed(&self, paths: &[&str]) -> Result<Vec<Landed>, HistoryError> {
+        let mut args = vec![
+            "--no-optional-locks",
+            "log",
+            "--no-merges",
+            "--full-history",
+            "--raw",
+            "-z",
+            "--no-renames",
+            "--abbrev=40",
+            "--topo-order",
+            "--format=%x01%at%x00",
+            "HEAD",
+            "--",
+        ];
+        args.extend(paths);
+        landings(&self.read("log", args, None)?)
+    }
+
+    fn one_by_one(&self) -> Result<Box<dyn OneByOne + '_>, HistoryError> {
+        self.spoken_to().map(|reading| Box::new(reading) as Box<dyn OneByOne + '_>).map_err(HistoryError::Failed)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -226,6 +261,38 @@ mod tests {
                 (ChangeKind::Deleted, Some(A), None, "projects/gone.md"),
             ]
         );
+    }
+
+    #[test]
+    fn a_landing_is_its_author_s_time_and_its_changes() {
+        let out = format!("\x01171\x00\x00\n:100644 100644 {A} {B} M\0log.md\0\x01-5\x00\x00");
+        let found = landings(out.as_bytes()).expect("read");
+        assert_eq!(
+            found.iter().map(|found| (found.author, found.changes.len())).collect::<Vec<_>>(),
+            [(171, 1), (-5, 0)]
+        );
+        assert!(landings(b"\x01soon\x00").is_err());
+    }
+
+    #[test]
+    fn texts_are_read_one_by_one_from_one_run_past_one_that_is_missing() {
+        let (_dir, repo) = crate::repo::tests::repo(&[("log.md", "one\n\ntwo"), ("p.md", "")]);
+        let ids: Vec<BlobId> = ["log.md", "p.md"]
+            .map(|path| {
+                BlobId(
+                    repo.git
+                        .run(["rev-parse", &format!("HEAD:{path}")])
+                        .ok()
+                        .map_or_else(String::new, |id| String::from_utf8_lossy(&id).trim().to_owned()),
+                )
+            })
+            .to_vec();
+        let path = RelPath::new("log.md").expect("a path");
+        let mut texts = repo.one_by_one().expect("a run");
+        assert_eq!(texts.read(&ids[0], &path).as_deref(), Some(&b"one\n\ntwo"[..]));
+        assert_eq!(texts.read(&BlobId(A.to_owned()), &path), None);
+        assert_eq!(texts.read(&ids[1], &path).as_deref(), Some(&b""[..]));
+        assert_eq!(repo.landed(&["p.md"]).expect("the log").len(), 1);
     }
 
     #[test]

@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, text};
 use crate::known::{decisions, inline, work_stands};
-use crate::marks::{Block, Mark, compared, one};
-use crate::page::Titled;
-use crate::sheet::{FactShown, Reading, paragraphs};
+use crate::marks::{Block, Mark, compared, merged, one};
+use crate::page::{Titled, told};
+use crate::sheet::{FactShown, Reading, each, paragraphs};
 
 const TOPICS: usize = 4;
 
@@ -79,6 +79,37 @@ pub struct RegularShown {
     pub page: Titled,
     pub held: Option<String>,
     pub mark: Option<Mark>,
+}
+
+impl TalksShown {
+    fn nothing() -> TalksShown {
+        TalksShown { name: String::new(), often: None, rows: Vec::new(), held: 0, regular: Vec::new() }
+    }
+}
+
+impl Talking {
+    pub(crate) fn told(&self, was: &Talking, stood: &Talking) -> Talking {
+        let side = |side: &Side| {
+            let promises = |of: &Talking| owed(&of.between, &side.name);
+            Side { name: side.name.clone(), promises: merged(&promises(was), &promises(stood), &promises(self)) }
+        };
+        let left = was.between.iter().filter(|side| self.between.iter().all(|kept| kept.name != side.name));
+        let between = self.between.iter().chain(left).map(side);
+        let of_the_talks = |now: &TalksShown, was: &TalksShown, stood: &TalksShown| TalksShown {
+            often: told(was.often.clone(), &stood.often, &now.often),
+            rows: merged(&was.rows, &stood.rows, &now.rows),
+            regular: merged(&was.regular, &stood.regular, &now.regular),
+            ..now.clone()
+        };
+        let nothing = TalksShown::nothing();
+        let talks = each(was.talks.clone(), stood.talks.as_ref(), self.talks.as_ref(), &nothing, of_the_talks);
+        Talking {
+            at: self.at,
+            between: between.filter(|side| self.between.contains(side) || !side.promises.is_empty()).collect(),
+            talks,
+            groups: merged(&was.groups, &stood.groups, &self.groups),
+        }
+    }
 }
 
 impl Reading<'_> {
@@ -155,7 +186,7 @@ impl Talking {
         self.between.is_empty() && self.talks.is_none() && self.groups.is_empty()
     }
 
-    fn nothing() -> Talking {
+    pub(crate) fn nothing() -> Talking {
         Talking { at: 0, between: Vec::new(), talks: None, groups: Vec::new() }
     }
 }
@@ -174,10 +205,11 @@ pub(crate) fn talking(was: Option<&Talking>, now: Option<&Talking>, body: &[Piec
     })
 }
 
+fn owed(sides: &[Side], name: &str) -> Vec<PromiseShown> {
+    sides.iter().find(|side| side.name == name).map(|side| side.promises.clone()).unwrap_or_default()
+}
+
 fn sides(was: &[Side], now: &[Side]) -> Vec<Side> {
-    let owed = |sides: &[Side], name: &str| {
-        sides.iter().find(|side| side.name == name).map(|side| side.promises.clone()).unwrap_or_default()
-    };
     let left = was.iter().filter(|side| now.iter().all(|kept| kept.name != side.name));
     let marked = |side: &Side| {
         let (mut old, new) = (owed(was, &side.name), owed(now, &side.name));
@@ -214,7 +246,7 @@ pub(crate) fn to_come(
 
 fn talks(was: Option<&TalksShown>, now: Option<&TalksShown>) -> Option<TalksShown> {
     let shown = now.or(was)?;
-    let nothing = TalksShown { name: String::new(), often: None, rows: Vec::new(), held: 0, regular: Vec::new() };
+    let nothing = TalksShown::nothing();
     let (was, now) = (was.unwrap_or(&nothing), now.unwrap_or(&nothing));
     let mut regular = was.regular.clone();
     as_now(&mut regular, &now.regular, |old, new| old.held.clone_from(&new.held));

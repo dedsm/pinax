@@ -1,9 +1,10 @@
 import { type MouseEvent, type ReactNode, useState } from 'react'
-import { listAddress } from '../address'
+import { WHAT_CHANGED, listAddress } from '../address'
 import type { Branch, DayKind, ListName, PageKind, SideWords } from '../generated'
 import { addressOf, go } from '../opening'
 import { keep, keepUnfolded } from '../side'
 import {
+  BellIcon,
   ChecklistIcon,
   CommentDiscussionIcon,
   FileIcon,
@@ -102,10 +103,12 @@ function Work({ work, at, unfolded, leave }: TreeProps) {
   return <TreeView aria-label="Your work">{work.map(branch)}</TreeView>
 }
 
+export type Listed = ListName | 'today' | 'changed'
+
 export interface SideProps {
   words: SideWords
   at: string
-  list: ListName | 'today' | null
+  list: Listed | null
   unfolded: Record<string, boolean>
   leave: () => void
 }
@@ -124,6 +127,17 @@ export function SideBar({ words, at, list, unfolded, leave }: SideProps) {
           </NavList.LeadingVisual>
           {words.today}
         </NavList.Item>
+        {words.changed && (
+          <NavList.Item href={WHAT_CHANGED} onClick={open} aria-current={list === 'changed' ? 'page' : undefined}>
+            <NavList.LeadingVisual>
+              <BellIcon />
+            </NavList.LeadingVisual>
+            {words.changed.name}
+            {Boolean(words.changed.count) && (
+              <NavList.TrailingVisual className={styles.News}>{` ${words.changed.count}`}</NavList.TrailingVisual>
+            )}
+          </NavList.Item>
+        )}
         <NavList.Divider className={styles.Divider} />
         {words.lists.map((entry) => (
           <NavList.Item

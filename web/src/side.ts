@@ -29,7 +29,15 @@ export async function readSide() {
 export function emptySide() {
   asks++
   const { words } = current()
-  if (words) see({ words: { ...words, work: [], lists: words.lists.map((list) => ({ ...list, count: null })) } })
+  if (words)
+    see({
+      words: {
+        ...words,
+        work: [],
+        lists: words.lists.map((list) => ({ ...list, count: null })),
+        changed: words.changed && { ...words.changed, count: null },
+      },
+    })
   else void readSide()
 }
 

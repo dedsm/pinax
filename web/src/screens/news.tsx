@@ -1,10 +1,11 @@
-import { type Visit, markAsRead, showLine } from '../opening'
-import { Button, Text } from '../ui'
+import { type Visit, hideLine, isOfAPage, markAsRead, showLine } from '../opening'
+import { Button, IconButton, Text, XIcon } from '../ui'
 import styles from './news.module.css'
 
 export function News({ visit }: { visit: Visit }) {
   const { lines, marked } = visit
-  const isShown = lines.length > 0 || marked !== null
+  const isOfPages = isOfAPage(visit)
+  const isShown = lines.length > 0 || (marked !== null && !isOfPages)
   return (
     <div className={isShown ? styles.News : undefined} data-news={isShown || undefined}>
       <div aria-live="polite" className={styles.Lines}>
@@ -18,10 +19,19 @@ export function News({ visit }: { visit: Visit }) {
                 Show it
               </Button>
             )}
+            {isOfPages && (
+              <IconButton
+                aria-label={`Hide it: ${line.page}`}
+                icon={XIcon}
+                size="small"
+                variant="invisible"
+                onClick={() => hideLine(visit, line)}
+              />
+            )}
           </div>
         ))}
       </div>
-      {isShown && (
+      {isShown && !isOfPages && (
         <Button size="small" onClick={() => markAsRead(visit)}>
           Mark as read
         </Button>

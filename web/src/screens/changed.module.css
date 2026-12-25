@@ -1,0 +1,59 @@
+.Head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--base-size-16);
+}
+
+.Says {
+  margin-top: var(--base-size-8);
+}
+
+.Row {
+  position: relative;
+  gap: var(--base-size-12);
+  padding: var(--base-size-12) var(--base-size-16);
+  overflow-wrap: anywhere;
+}
+
+.Said {
+  gap: var(--base-size-4);
+}
+
+.Opens {
+  width: fit-content;
+  color: var(--fgColor-default);
+}
+
+.Opens::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.Fold {
+  margin-top: var(--base-size-24);
+}
+
+.Summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8);
+  width: fit-content;
+  margin-bottom: var(--base-size-12);
+  cursor: pointer;
+}
+
+.Chevron {
+  flex: none;
+}
+
+[open] > .Summary .Chevron {
+  transform: rotate(90deg);
+}
+
+.When {
+  flex: none;
+  align-self: center;
+}

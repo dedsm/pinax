@@ -3,12 +3,16 @@ import type { Above, Beside, Linked, Mark, PageScreen as PageShown, Plain, Title
 import { keysOf } from '../keys'
 import { onSessions, sessionsSeen } from '../sessions'
 import { Heading, PageLayout, Stack, Text } from '../ui'
-import { Marked } from './mark'
+import { Marked, NEW, OfAPage } from './mark'
 import styles from './page.module.css'
 import { Pieces } from './pieces'
 import { NotStarted, PageSessions, SessionsOff, useWhyOff } from './sessions'
 import { SheetPage } from './sheet'
 import { To } from './to'
+
+export const ABOVE = 'Above'
+export const LINKED = 'Linked from'
+export const LOG = 'Log'
 
 interface ListedProps<T> {
   title: string
@@ -64,15 +68,15 @@ const LinkedFrom = ({ from, fields, lines, mark }: Linked) => (
 
 const BesidePage = ({ linked, above, log, off }: Beside & { off: string | null }) => (
   <Stack gap="normal">
-    <Listed title="Above" of={above}>
+    <Listed title={ABOVE} of={above}>
       {(page) => <AbovePage {...page} />}
     </Listed>
-    <Listed title="Linked from" of={linked}>
+    <Listed title={LINKED} of={linked}>
       {(page) => <LinkedFrom {...page} />}
     </Listed>
-    <Listed title="Log" of={log}>
+    <Listed title={LOG} of={log}>
       {({ line, mark }) => (
-        <Marked mark={mark}>
+        <Marked mark={mark} added={NEW}>
           <Text size="small">
             <Pieces of={line} />
           </Text>
@@ -85,6 +89,8 @@ const BesidePage = ({ linked, above, log, off }: Beside & { off: string | null }
 
 const isBare = ({ linked, above, log }: Beside) => linked.length + above.length + log.length === 0
 
+export const hasPane = (beside: Beside, off: string | null) => !isBare(beside) || off !== null
+
 interface PlainPageProps extends Pick<PageShown, 'title' | 'retitled'> {
   address: string
   plain: Plain
@@ -94,7 +100,7 @@ function PlainPage({ address, title, retitled, plain }: PlainPageProps) {
   const { fields, body, beside } = plain
   const narrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
   const off = useWhyOff()
-  const pane = (!isBare(beside) || off !== null) && <BesidePage {...beside} off={off} />
+  const pane = hasPane(beside, off) && <BesidePage {...beside} off={off} />
   return (
     <main className={styles.Page}>
       <PageLayout containerWidth="xlarge">
@@ -146,9 +152,12 @@ function PlainPage({ address, title, retitled, plain }: PlainPageProps) {
   )
 }
 
-export const PageScreen = ({ address, title, retitled, laid }: PageShown & { address: string }) =>
-  'sheet' in laid ? (
-    <SheetPage address={address} title={title} retitled={retitled} sheet={laid.sheet} />
-  ) : (
-    <PlainPage address={address} title={title} retitled={retitled} plain={laid.plain} />
-  )
+export const PageScreen = ({ address, title, retitled, laid, is_page }: PageShown & { address: string }) => (
+  <OfAPage value={is_page}>
+    {'sheet' in laid ? (
+      <SheetPage address={address} title={title} retitled={retitled} sheet={laid.sheet} />
+    ) : (
+      <PlainPage address={address} title={title} retitled={retitled} plain={laid.plain} />
+    )}
+  </OfAPage>
+)

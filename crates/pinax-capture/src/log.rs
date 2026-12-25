@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -68,26 +68,54 @@ pub fn entry_dates(text: &str) -> Vec<Date> {
 }
 
 pub fn entries_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) -> Vec<String> {
-    let slug = format!("[[{}]]", stem(page.as_str()));
-    let by_path = format!("[[{}]]", page.as_str().strip_suffix(".md").unwrap_or(page.as_str()));
-    let mut hits = BTreeSet::new();
-    for line in entries(store, &log_path()).into_iter().take(RECENT) {
-        if line.contains(&slug) || line.contains(&by_path) {
-            hits.insert(line);
-        }
-    }
-    for archive in archives(files) {
-        hits.extend(entries(store, archive).into_iter().filter(|line| line.contains(&slug)));
-    }
-    hits.into_iter().rev().collect()
+    entries_by_page(files, store).of(page)
 }
 
-pub fn lines_for(page: &RelPath, files: &[RelPath], store: &dyn StoreFiles) -> Vec<(Option<Date>, String)> {
-    let read = |line: &String| match Logged::of(line) {
+pub fn entries_by_page(files: &[RelPath], store: &dyn StoreFiles) -> ByPage {
+    let mut naming = ByPage::default();
+    for line in entries(store, &log_path()).into_iter().take(RECENT) {
+        naming.adds(&line, |_| true);
+    }
+    for archive in archives(files) {
+        for line in entries(store, archive) {
+            naming.adds(&line, |name| !name.contains('/'));
+        }
+    }
+    naming
+}
+
+#[derive(Default)]
+pub struct ByPage(BTreeMap<String, BTreeSet<String>>);
+
+impl ByPage {
+    pub fn of_the_entry(entry: &str) -> ByPage {
+        let mut naming = ByPage::default();
+        naming.adds(entry, |_| true);
+        naming
+    }
+
+    fn adds(&mut self, line: &str, is_known_by: impl Fn(&str) -> bool) {
+        for (at, open) in line.match_indices("[[") {
+            let name = line[at + open.len()..].split_once("]]").map(|(name, _)| name);
+            if let Some(name) = name.filter(|name| is_known_by(name)) {
+                self.0.entry(name.to_owned()).or_default().insert(line.to_owned());
+            }
+        }
+    }
+
+    pub fn of(&self, page: &RelPath) -> Vec<String> {
+        let whole = page.as_str().strip_suffix(".md").unwrap_or(page.as_str());
+        let named = [stem(page.as_str()), whole].map(|name| self.0.get(name));
+        let lines: BTreeSet<&String> = named.into_iter().flatten().flatten().collect();
+        lines.into_iter().rev().cloned().collect()
+    }
+}
+
+pub fn read_line(line: &str) -> (Option<Date>, String) {
+    match Logged::of(line) {
         Some(Logged { date, text }) => (Some(date), text),
         None => (None, line.strip_prefix("- ").unwrap_or(line).to_owned()),
-    };
-    entries_for(page, files, store).iter().map(read).collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,8 +174,9 @@ mod tests {
     fn a_line_with_no_date_keeps_its_words() {
         let store = MemoryStore::new().with(log_path(), "- 2026-12-08 — a [[p]]\n- 2026-13-08 — b [[p]]\n");
         let date = "2026-12-08".parse().expect("a date");
+        let lines = entries_for(&path("projects/p.md"), &[], &store);
         assert_eq!(
-            lines_for(&path("projects/p.md"), &[], &store),
+            lines.iter().map(|line| read_line(line)).collect::<Vec<_>>(),
             [(None, "2026-13-08 — b [[p]]".to_owned()), (Some(date), "a [[p]]".to_owned())]
         );
     }
@@ -212,6 +241,8 @@ mod tests {
             ["- 2026-02-01 — [[a/p]]", "- 2026-01-01 — [[p]]", "- 2025-05-01 — [[p]]", "- 2025-01-01 — [[p]]"]
         );
         assert!(entries_for(&path("a/r.md"), &files, &store).is_empty());
+        let entry = ByPage::of_the_entry("- 2026-12-09 — [[a/p]] and [[q|the q]] by [[r]]");
+        assert_eq!(["a/p.md", "b/p.md", "q.md", "a/r.md"].map(|page| entry.of(&path(page)).len()), [1, 0, 0, 1]);
         assert_eq!(no_entries(&path("a/r.md")), "(no log entries for r)");
     }
 

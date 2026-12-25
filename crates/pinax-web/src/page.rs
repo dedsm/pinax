@@ -2,24 +2,28 @@ use std::collections::BTreeSet;
 
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::Files;
+use pinax_views::changed::{Parts, is_never_news};
 use pinax_views::work::ListName;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, laid_out, linked, names, text};
-use crate::marks::{Block, Mark, compared, fresh};
+use crate::marks::{Block, Mark, compared, fresh, merged};
 use crate::sheet::Sheet;
 
 pub use crate::body::Templates;
+use crate::body::headings;
 
 /// A markdown file of the store as its screen shows it: `tab` is all the browser keeps of it beside its address, the
-/// app's name when there is none.
+/// app's name when there is none. `version` is what the browser names to say that it was seen, when that is kept.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PageScreen {
     pub title: String,
     pub retitled: Option<Mark>,
     pub tab: Option<String>,
     pub list: Option<ListName>,
+    pub is_page: bool,
+    pub version: Option<String>,
     pub laid: Laid,
 }
 
@@ -41,6 +45,7 @@ pub struct Plain {
 /// A field of the page's frontmatter.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct FieldShown {
+    pub key: String,
     pub name: String,
     pub value: Vec<Piece>,
     pub mark: Option<Mark>,
@@ -104,7 +109,7 @@ impl FieldShown {
                 (_, piece) => value.push(piece),
             }
         }
-        FieldShown { name, value, mark: None }
+        FieldShown { key: key.to_owned(), name, value, mark: None }
     }
 }
 
@@ -151,7 +156,7 @@ impl Block for FieldShown {
     }
 
     fn gone(self) -> FieldShown {
-        FieldShown { name: self.name, value: Vec::new(), mark: Some(Mark::Gone { was: self.value }) }
+        FieldShown { value: Vec::new(), mark: Some(Mark::Gone { was: self.value }), ..self }
     }
 }
 
@@ -238,6 +243,8 @@ impl PageScreen {
             retitled: (self.title != was.title).then_some(retitled),
             tab: self.tab.clone(),
             list: self.list,
+            is_page: self.is_page,
+            version: self.version.clone(),
             laid: match (&was.laid, &self.laid) {
                 (Laid::Plain(was), Laid::Plain(now)) => Laid::Plain(now.since(was)),
                 (Laid::Sheet(was), Laid::Sheet(now)) => Laid::Sheet(Box::new(now.since(was))),
@@ -256,7 +263,7 @@ impl PageScreen {
         PageScreen {
             title: told(was.title, &stood.title, &self.title),
             laid: match (was.laid, &stood.laid, &self.laid) {
-                (Laid::Plain(was), Laid::Plain(stood), Laid::Plain(now)) => Laid::Plain(told(was, stood, now)),
+                (Laid::Plain(was), Laid::Plain(stood), Laid::Plain(now)) => Laid::Plain(now.told(&was, stood)),
                 (Laid::Sheet(was), Laid::Sheet(stood), Laid::Sheet(now)) => {
                     Laid::Sheet(Box::new(now.told(*was, stood)))
                 }
@@ -267,10 +274,31 @@ impl PageScreen {
     }
 }
 
+pub(crate) fn fields_since(was: &[FieldShown], now: &[FieldShown]) -> Vec<FieldShown> {
+    let as_it_is = |field: FieldShown| match is_never_news(&field.key) {
+        true => now.iter().find(|now| now.name == field.name).cloned(),
+        false => Some(field),
+    };
+    compared(was, now).into_iter().filter_map(as_it_is).collect()
+}
+
 impl Plain {
+    fn told(&self, was: &Plain, stood: &Plain) -> Plain {
+        let (before, stand, beside) = (&was.beside, &stood.beside, &self.beside);
+        Plain {
+            fields: merged(&was.fields, &stood.fields, &self.fields),
+            body: merged(&was.body, &stood.body, &self.body),
+            beside: Beside {
+                linked: merged(&before.linked, &stand.linked, &beside.linked),
+                above: merged(&before.above, &stand.above, &beside.above),
+                log: merged(&before.log, &stand.log, &beside.log),
+            },
+        }
+    }
+
     fn since(&self, was: &Plain) -> Plain {
         Plain {
-            fields: compared(&was.fields, &self.fields),
+            fields: fields_since(&was.fields, &self.fields),
             body: compared(&was.body, &self.body),
             beside: Beside {
                 linked: compared(&was.beside.linked, &self.beside.linked),
@@ -285,6 +313,12 @@ pub fn body(text: &str, title: &str, files: &Files, templates: &Templates) -> Ve
     laid_out(past_title(text, title), files, templates)
 }
 
+pub fn parts(text: &str, title: &str) -> Parts {
+    let from = text.len() - past_title(text, title).len();
+    let headings = headings(text).into_iter().filter(|heading| heading.at >= from).collect();
+    Parts { from, headings }
+}
+
 fn past_title<'t>(text: &'t str, title: &str) -> &'t str {
     let opening = text.trim_start_matches(['\r', '\n']);
     let (first, rest) = opening.split_once('\n').unwrap_or((opening, ""));
@@ -294,6 +328,16 @@ fn past_title<'t>(text: &'t str, title: &str) -> &'t str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_s_parts_begin_after_its_title_whatever_names_it() {
+        let named = |text: &str, title: &str| {
+            let parts = parts(text, title);
+            (parts.from, parts.headings.into_iter().map(|heading| heading.name).collect::<Vec<_>>())
+        };
+        assert_eq!(named("# port\nIn.\n\n## One\n", "port"), (7, vec!["One".to_owned()]));
+        assert_eq!(named("# port\nIn.\n\n## One\n", "The port"), (0, vec!["port".to_owned(), "One".to_owned()]));
+    }
 
     #[test]
     fn a_heading_that_only_repeats_the_title_is_left_out() {
@@ -317,9 +361,26 @@ mod tests {
     }
 
     #[test]
+    fn a_field_never_news_is_known_in_a_screen_that_came_back_from_the_browser() {
+        let files = Files::of(&[]);
+        let field = |key: &str, name: &str| FieldShown::named(key, name.to_owned(), &["1".to_owned()], &files);
+        let drawn = vec![field("review_cycle", "Reviewed every"), field("tags", "Tags")];
+        let sent = serde_json::to_string(&drawn).expect("JSON");
+        let back: Vec<FieldShown> = serde_json::from_str(&sent).expect("the same");
+        assert_eq!(back, drawn);
+        let marked = fields_since(&back, &[]);
+        assert_eq!(marked.iter().map(|field| field.name.as_str()).collect::<Vec<_>>(), ["Tags"]);
+    }
+
+    #[test]
     fn what_stands_around_a_body_is_marked_by_its_name() {
         let text = |text: &str| vec![Piece::Text { text: text.to_owned() }];
-        let field = |name: &str, value: &str| FieldShown { name: name.to_owned(), value: text(value), mark: None };
+        let field = |name: &str, value: &str| FieldShown {
+            key: name.to_owned(),
+            name: name.to_owned(),
+            value: text(value),
+            mark: None,
+        };
         let titled = |path: &str, title: &str| Titled { path: path.to_owned(), title: title.to_owned() };
         let above = |path: &str, title: &str| Above { page: titled(path, title), mark: None };
         let linked = |path: &str, line: &str| Linked {
@@ -334,6 +395,8 @@ mod tests {
             retitled: None,
             tab: None,
             list: None,
+            is_page: true,
+            version: None,
             laid: Laid::Plain(plain.clone()),
         };
         let was = Plain {

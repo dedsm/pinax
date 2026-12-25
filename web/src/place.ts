@@ -27,6 +27,23 @@ const known = new WeakSet<Element>()
 
 const isShown = (at: Element) => at.checkVisibility()
 
+export function showTheFirst() {
+  const first = [...document.querySelectorAll<HTMLElement>('main [data-marked]')].find(isShown)
+  if (first) goTo(first)
+}
+
+export function goTo(mark: HTMLElement) {
+  mark.scrollIntoView({ block: 'center' })
+  mark.querySelector('summary')?.focus({ preventScroll: true })
+}
+
+export function toTheTitle() {
+  const title = [...document.querySelectorAll<HTMLElement>('h1')].find(isShown)
+  if (!title) return
+  title.tabIndex = -1
+  title.focus({ preventScroll: true })
+}
+
 export function linesOf(told: PageChanged[], open: string | null, before: Line[]): Line[] {
   const marks = [...document.querySelectorAll<HTMLElement>('[data-marked]')].filter(
     (at) => isShown(at) && !known.has(at),

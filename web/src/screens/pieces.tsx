@@ -121,7 +121,7 @@ function Shown(piece: Piece) {
       )
     case 'fresh':
       return (
-        <mark className={markStyles.Fresh}>
+        <mark className={markStyles.Fresh} data-fresh>
           <Pieces of={piece.holds} />
         </mark>
       )

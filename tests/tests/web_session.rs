@@ -32,8 +32,8 @@ const SIZE: &str = r"(() => {
 
 const APART: &str = r#"(() => {
     const session = document.querySelector('[aria-label="Agent sessions"]').getBoundingClientRect()
-    const read = [...document.querySelectorAll('button')].find((at) => at.textContent === 'Mark as read')
-    const line = read.parentElement.getBoundingClientRect()
+    const read = [...document.querySelectorAll('button')].find((at) => at.textContent === 'Show me')
+    const line = read.closest('[aria-live]').getBoundingClientRect()
     return line.right <= session.left && line.bottom <= innerHeight
 })()"#;
 
@@ -345,8 +345,8 @@ fn ac123a_what_is_said_of_a_change_covers_no_row_of_the_session_s_screen() {
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     started(&mut client, &web);
-    s.write("projects/x.md", &project("Route finder", &[]));
-    client.shows("Mark as read");
+    s.write("projects/x.md", &(project("Route planner", &[]) + "\n## Why\n\nSo that boats arrive.\n"));
+    client.shows("Show me");
     client.until(APART);
     typed(&mut client, "after");
 }

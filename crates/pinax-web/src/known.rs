@@ -2,11 +2,9 @@ use pinax_kernel::relpath::RelPath;
 use pinax_views::page::{self, DECISIONS, Dates, MILESTONES, Reached, STATE};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::body::{Caption, Part, Piece, spaced};
+use crate::body::{Caption, Part, Piece, SECTION, spaced};
 use crate::marks::{said, within};
 use crate::sheet::Reading;
-
-const SECTION: u8 = 2;
 
 const DECISION: u8 = 3;
 

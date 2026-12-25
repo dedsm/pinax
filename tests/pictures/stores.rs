@@ -1,3 +1,5 @@
+use std::fs;
+
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Client, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, series_page, task};
 use serde_json::{Value, json};
@@ -345,6 +347,53 @@ pub fn changed_page(draw: Draw<'_>) {
     s.pinax(&["set", "route", "next", "Send the harbour the chart"]).ok();
     client.shows("Send the harbour the chart");
     draw(&mut client);
+}
+
+fn gone_on(s: &Sandbox) {
+    s.write(
+        ROUTE,
+        &s.read(ROUTE).replace("due: 2026-12-20", "due: 2026-12-29").replace("Sail it once", "Sail it twice"),
+    );
+    let sailed = "- 2026-12-09 — [[route]]: sailed by day, with two aboard\n";
+    s.write("log.md", &s.read("log.md").replacen("- 2026-12-04", &format!("{sailed}- 2026-12-04"), 1));
+    s.write("projects/chart.md", &(project("Buy the chart", &[]) + "\nOf the north side.\n"));
+    s.write("resources/sam-roe.md", &(s.read("resources/sam-roe.md") + "\n## Context\n\nAway in January.\n"));
+}
+
+pub fn what_changed(draw: Draw<'_>) {
+    let s = saved(sailing(PLAN));
+    drop(s.serve(&[]));
+    gone_on(&s);
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, "lists/changed", "Not seen yet");
+    client.click("Already seen");
+    draw(&mut client);
+}
+
+pub fn nothing_changed(draw: Draw<'_>) {
+    let s = saved(sailing(PLAN));
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "lists/changed", "Nothing is new since you last looked."));
+}
+
+pub fn page_changed_since(draw: Draw<'_>) {
+    let s = saved(sailing(PLAN));
+    drop(s.serve(&[]));
+    gone_on(&s);
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, ROUTE, "Sail it twice"));
+}
+
+pub fn page_not_compared(draw: Draw<'_>) {
+    let s = saved(sailing(PLAN));
+    drop(s.serve(&[]));
+    gone_on(&s);
+    let listed = s.git(&["ls-tree", "-r", "refs/pinax/seen"]).ok().stdout;
+    let kept = listed.lines().find(|line| line.ends_with("route.md")).expect("the page's version");
+    let id = kept.split_whitespace().nth(2).expect("its blob");
+    fs::remove_file(s.store().join(".git/objects").join(&id[..2]).join(&id[2..])).expect("the version, gone");
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, ROUTE, "It cannot be compared with what you saw"));
 }
 
 pub fn long_page(draw: Draw<'_>) {

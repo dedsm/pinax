@@ -37,7 +37,9 @@ const BLANK: &str = "\n## What is judged\n\n## Assessment\n\n## Evidence\n\n## O
 
 const TAGS: &str = "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 5\n";
 
-const CHANGED: &str = "Changed just now";
+const CHANGED: &str = "Changed";
+
+const ADDED: &str = "Just added";
 
 fn person(name: &str, extra: &str) -> String {
     fm(name, "resource", "active", &["person"], extra)
@@ -149,7 +151,7 @@ fn ac140a_the_side_bar_has_reviews_and_its_list_those_coming_by_date_then_those_
         ("/lists/reviews", "Reviews 4", true),
         ("/lists/other", "Other pages 0", false),
     ];
-    assert_eq!(entries[5..], last.map(|(path, name, is_open)| (json!(path), json!(name), is_open)));
+    assert_eq!(entries[entries.len() - 3..], last.map(|(path, name, is_open)| (json!(path), json!(name), is_open)));
     assert_eq!(headings(&mut client), ["Coming", "Past"]);
     client.lists(
         "Coming",
@@ -177,6 +179,7 @@ fn ac140a_the_side_bar_has_reviews_and_its_list_those_coming_by_date_then_those_
     assert_eq!(path_of(&mut client), "/resources/n-abc204.md");
     assert_eq!(marked(&mut client), ["Reviews 4"], "a review marks its list");
     at(&mut client, &web, SAVED, "shipped the memo");
+    client.until(&format!("({ENTRIES}).length > 0"));
     assert_eq!(marked(&mut client), ["Reviews 4"], "and so does evidence");
 }
 
@@ -209,7 +212,10 @@ fn ac140a_the_list_narrows_keeps_its_place_and_shows_a_change_with_no_reload() {
     s.write("resources/n-abc205.md", &review_page("2026-12-23", "planned", Some("ada-lind"), "2026-12-01", ""));
     client.shows("Covers 1 December to 23 December");
     count(&mut client, 3);
-    assert!(!client.text().contains("just now"), "on a list nothing is marked");
+    for says in ["Changed", "Just added", "Removed", "New", "What it said before", "Changed just now"] {
+        assert!(!client.leaves().iter().any(|leaf| leaf == says), "on a list nothing is marked: {says}");
+    }
+    assert_eq!(client.eval("document.querySelectorAll('main mark').length"), 0, "nor highlighted");
     assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
 }
 
@@ -354,9 +360,13 @@ fn ac140b_the_assessment_once_begun_stands_above_the_evidence_and_the_bar_follow
     s.write(NEXT, &of_pat("2026-12-22", "planned", &body("Leads *well*.", "")));
     client.shows("Your assessment has begun. The outcome comes after the talk.");
     assert_eq!(bar(&mut client), begun);
-    assert_eq!(blocks(&mut client, CHANGED).len(), 2, "the assessment and what the band says of it");
-    client.click("Mark as read");
-    client.gone("just now");
+    assert_eq!(blocks(&mut client, ADDED), ["Leads well ."], "the assessment");
+    assert_eq!(blocks(&mut client, CHANGED).len(), 1, "what the band says of it");
+    client.follow("Pinax");
+    client.shows("Wednesday 9 December");
+    client.back();
+    client.shows("Before it all.");
+    assert_eq!([CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [0, 0]);
     assert_eq!(under(&mut client, ASSESSMENT), ["Leads", "well", "."]);
     assert_eq!(headings(&mut client), [&begun[..], &[OTHERS]].concat());
     assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
@@ -588,7 +598,7 @@ fn ac140c_what_the_page_holds_outside_the_kept_region_follows_and_a_group_with_n
     s.write(SAVED, &saved(&["- 2026-12-09 — taught the crew", "- 2026-12-08 — ran the drill"]));
     client.shows("taught the crew");
     assert_eq!(said(&mut client, YOU_SAVED).len(), 3, "the line removed is told as such");
-    assert_eq!(blocks(&mut client, CHANGED), ["taught the crew 9 December"]);
+    assert_eq!(blocks(&mut client, ADDED), ["taught the crew 9 December"]);
     assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
 }
 
@@ -617,11 +627,11 @@ fn ac140c_promises_that_cannot_be_read_any_more_are_not_told_as_removed_nor_as_n
     s.write("projects/hall.md", &project("The hall", &[]));
     client.shows("Promises could not be read: ");
     let text = client.text();
-    assert!(!text.contains("Removed just now") && !text.contains("Pat owes you"), "{text}");
+    assert!(!text.contains("Removed") && !text.contains("Pat owes you"), "{text}");
     s.dstask_mode("");
     s.write("projects/hall.md", &project("The old hall", &[]));
     client.shows("You owe Pat");
-    assert!(!client.text().contains("just now"), "{}", client.text());
+    assert_eq!([CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [0, 0], "{}", client.text());
 }
 
 #[test]

@@ -3,6 +3,7 @@ import styles from './app.module.css'
 import { type Lost, type Opened, type Visit, heardOut, onVisits, visitsSeen } from './opening'
 import { stayInPlace } from './place'
 import { ChangeDialog } from './screens/change'
+import { ChangedScreen } from './screens/changed'
 import { ClosedScreen, MissingScreen } from './screens/closed'
 import { DayScreen } from './screens/day'
 import { Foot } from './screens/foot'
@@ -24,6 +25,7 @@ function screenOf(opened: Opened, { address, marked }: Visit, lost: Lost | null)
   if ('page' in opened)
     return <PageScreen {...(marked && 'page' in marked ? marked.page : opened.page)} address={address} />
   if ('list' in opened) return <ListScreen {...opened.list} />
+  if ('changed' in opened) return <ChangedScreen {...opened.changed} />
   if ('locked' in opened) return <ClosedScreen why="locked" closed={opened.locked} lost={lost} />
   if ('unlocking' in opened) return <ClosedScreen why="locked" closed={opened.unlocking} lost={lost} />
   if ('absent' in opened) return <ClosedScreen why="absent" closed={opened.absent} lost={lost} />
@@ -39,11 +41,12 @@ function lineOver(opened: Opened, lost: Lost | null) {
 
 const narrows = (opened: Opened) =>
   typeof opened === 'object' &&
-  ('day' in opened || 'list' in opened || ('page' in opened && 'plain' in opened.page.laid))
+  ('day' in opened || 'list' in opened || 'changed' in opened || ('page' in opened && 'plain' in opened.page.laid))
 
 function tabOf(opened: Opened) {
   if (typeof opened !== 'object') return APP
   if ('list' in opened) return opened.list.title
+  if ('changed' in opened) return opened.changed.title
   return ('page' in opened && opened.page.tab) || APP
 }
 

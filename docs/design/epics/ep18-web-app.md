@@ -628,7 +628,7 @@ Where the pictures and the guide differ, this holds: no row says who made a chan
 - **Design**: changed-light-wide.png, project-changed-light-wide.png, project-changed-dark-wide.png, project-changed-light-narrow.png, approved 2026-12-24
 - **Size**: M: one fact, the version seen, with the list and the marks that read it; neither says anything without it.
 - **Risk**: high: it gathers what is new from every page, the sensitive ones too, and keeps text of its own in the store's repository.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST138, ST140, ST144
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/web_live.rs tests/tests/web_page.rs` passes, then `scripts/dev check`

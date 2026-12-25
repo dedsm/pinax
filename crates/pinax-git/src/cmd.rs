@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use pinax_exec::run::{Command, Failure, Output, RunOutcome};
+use pinax_exec::run::{Command, Failure, Heard, Output, RunOutcome, Says};
 use pinax_exec::tool::Tool;
 
 use crate::repo::{COMMIT_VERBS, FIXED_CLOCK_COMMITS};
@@ -255,6 +255,11 @@ impl Git {
                 RunOutcome::Unavailable(Failure { detail, exit: None, stdout: Vec::new(), stderr: String::new() })
             }
         }
+    }
+
+    pub(crate) fn converse(&self, args: &[&str]) -> Result<(Says, Heard), String> {
+        let args = args.iter().map(OsString::from).collect::<Vec<_>>();
+        self.on_store().args(args).env_remove(self.local_vars()).converse()
     }
 
     pub(crate) fn command<I, S>(&self, args: I) -> Result<Prepared<'_>, Refused>

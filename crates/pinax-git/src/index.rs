@@ -15,7 +15,7 @@ use crate::cmd::Prepared;
 use crate::listing::{entries, fields, names, staged_paths};
 use crate::repo::Repo;
 
-fn why(out: &RunOutcome) -> String {
+pub(crate) fn why(out: &RunOutcome) -> String {
     let said = match out {
         RunOutcome::Unavailable(f) => {
             let stdout = String::from_utf8_lossy(&f.stdout);

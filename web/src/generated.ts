@@ -270,8 +270,8 @@ export type GroupOf = "saved" | "talks" | "work" | "history" | "kept" | "late" |
  */
 export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "reviews" | "other";
 /**
- * What `/api/day`, `/api/page` and `/api/list` answer when first asked: the day, a page or a list, or why it cannot be
- * shown: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
+ * What `/api/day` and `/api/list` answer when first asked: the day, a list or what changed, or why it cannot be shown,
+ * and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
  * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
 export type Screen =
@@ -283,6 +283,9 @@ export type Screen =
     }
   | {
       list: ListWords;
+    }
+  | {
+      changed: ChangedWords;
     }
   | {
       locked: Closed;
@@ -365,6 +368,7 @@ export interface Answers {
   listed: Listed;
   pages: TitlesAsked;
   screen: Screen;
+  seen: SeenAsked;
   side: SideWords;
   since: Since;
   sought: Sought;
@@ -472,11 +476,13 @@ export interface Goes {
 }
 /**
  * What they answer when given the screen as it was shown: the screen now, the same with what changed marked, if
- * anything did, and, past a change of the browser's own, what is told from next.
+ * anything did, and, past a change of the browser's own, what is told from next. A page first asked for is told from
+ * the version last seen, `was`, and `uncompared` says that it cannot be read any more.
  */
 export interface Followed {
   marked: Marked | null;
   now: Screen;
+  uncompared: string | null;
   was: Screen | null;
 }
 /**
@@ -488,14 +494,16 @@ export interface DayMark {
 }
 /**
  * A markdown file of the store as its screen shows it: `tab` is all the browser keeps of it beside its address, the
- * app's name when there is none.
+ * app's name when there is none. `version` is what the browser names to say that it was seen, when that is kept.
  */
 export interface PageScreen {
+  is_page: boolean;
   laid: Laid;
   list: ListName | null;
   retitled: Mark | null;
   tab: string | null;
   title: string;
+  version: string | null;
 }
 export interface Plain {
   beside: Beside;
@@ -544,6 +552,7 @@ export interface Logged {
  * A field of the page's frontmatter.
  */
 export interface FieldShown {
+  key: string;
   mark: Mark | null;
   name: string;
   value: Piece[];
@@ -911,6 +920,47 @@ export interface ListGroup {
   rows: ListRow[];
 }
 /**
+ * What changed since it was seen: the pages with news, and, folded, those worked on lately that have none.
+ */
+export interface ChangedWords {
+  says: string | null;
+  seen: AlreadySeen;
+  title: string;
+  unseen: Unseen;
+}
+export interface AlreadySeen {
+  name: string;
+  rows: SeenRow[];
+  says: string;
+}
+export interface SeenRow {
+  kind: PageKind;
+  path: string;
+  title: string;
+  when: string;
+}
+/**
+ * The pages with news: `all` marks them all as seen, and `none` is said when there is none.
+ */
+export interface Unseen {
+  all: string;
+  name: string;
+  none: string;
+  rows: UnseenRow[];
+}
+/**
+ * A page with news: its words, how many `more` there are, when it changed, and the version that the row tells of.
+ */
+export interface UnseenRow {
+  kind: PageKind;
+  more: string | null;
+  path: string;
+  title: string;
+  version: string;
+  when: string;
+  words: string[];
+}
+/**
  * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
  * holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
  */
@@ -957,13 +1007,32 @@ export interface TitlesAsked {
   pages: string[];
 }
 /**
+ * The pages whose version shown is the one seen from now on, and whether they are all a list had.
+ */
+export interface SeenAsked {
+  all: boolean;
+  pages: VersionShown[];
+}
+export interface VersionShown {
+  path: string;
+  version: string;
+}
+/**
  * The side bar: today, the lists with their counts, then the open work as a tree.
  */
 export interface SideWords {
+  changed: ChangedEntry | null;
   heading: string;
   lists: Entry[];
   today: string;
   work: Branch[];
+}
+/**
+ * What the side bar says of what changed: how many pages have news, unless the store cannot be read.
+ */
+export interface ChangedEntry {
+  count: number | null;
+  name: string;
 }
 /**
  * What the side bar says of a list: how many rows it holds, unless the store cannot be read.

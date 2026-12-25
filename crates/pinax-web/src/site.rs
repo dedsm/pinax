@@ -13,13 +13,15 @@ use crate::change::{Answered, ChangeAsked, Outcome, TaskAsked, UndoAsked, Undos,
 use crate::changes::{News, Reading};
 use crate::door::Door;
 use crate::ports::Secrets;
-use crate::screen::{Followed, Screen, Since, Sought, Token};
+use crate::screen::{Drawn, Followed, Screen, SeenAsked, Since, Sought, Token};
 use crate::session::{Agent, Size, StoreSessions, Titles, TitlesAsked};
 use crate::sheet::Lines;
 
 const APP: &str = "index.html";
 
 const START: &str = "/api/session";
+
+const WHAT_CHANGED: &str = "changed";
 
 // D-048
 pub fn kept_id(path: &RelPath) -> String {
@@ -33,9 +35,11 @@ pub struct Site<'a> {
     pub file: &'a dyn Fn(&str) -> Option<File>,
     pub unlocking: &'a dyn Fn() -> Option<UnlockEnds>,
     pub day: &'a dyn Fn() -> Screen,
-    pub page: &'a dyn Fn(&str) -> Option<Screen>,
+    pub page: &'a dyn Fn(&str) -> Option<Drawn>,
     pub side: &'a dyn Fn() -> SideWords,
     pub list: &'a dyn Fn(ListName) -> Screen,
+    pub changed: &'a dyn Fn() -> Option<Screen>,
+    pub sees: &'a dyn Fn(&SeenAsked),
     pub find: &'a dyn Fn(&str) -> FoundWords,
     pub titles: &'a dyn Fn(&BTreeSet<String>) -> BTreeMap<String, String>,
     pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
@@ -56,6 +60,8 @@ enum Asked<'r> {
     Page(Option<String>),
     Side,
     List(Option<ListName>),
+    WhatChanged,
+    Seen,
     Found,
     Titles,
     Change,
@@ -74,7 +80,11 @@ impl Asked<'_> {
             "/api/day" => Asked::Day,
             "/api/page" => Asked::Page(given(request, "path")),
             "/api/side" => Asked::Side,
-            "/api/list" => Asked::List(given(request, "of").and_then(|of| ListName::named(&of))),
+            "/api/list" => match given(request, "of") {
+                Some(of) if of == WHAT_CHANGED => Asked::WhatChanged,
+                of => Asked::List(of.and_then(|of| ListName::named(&of))),
+            },
+            "/api/seen" => Asked::Seen,
             "/api/find" => Asked::Found,
             "/api/titles" => Asked::Titles,
             "/api/change" => Asked::Change,
@@ -92,10 +102,13 @@ impl Asked<'_> {
 
     fn is_asked_by(&self, method: &str) -> bool {
         match self {
-            Asked::Token | Asked::Found | Asked::Titles | Asked::Change | Asked::Task | Asked::Undo => method == "POST",
+            Asked::Token | Asked::Found | Asked::Titles | Asked::Change | Asked::Task | Asked::Undo | Asked::Seen => {
+                method == "POST"
+            }
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
             Asked::Side
             | Asked::List(_)
+            | Asked::WhatChanged
             | Asked::Evidence(_)
             | Asked::Changes(_)
             | Asked::Unlocked
@@ -117,7 +130,7 @@ fn heard(query: &str) -> Option<u64> {
     query.strip_prefix("since=")?.parse().ok()
 }
 
-fn shown(request: &Request, read: impl FnOnce() -> Option<Screen>) -> Answer {
+fn shown(request: &Request, read: impl FnOnce() -> Option<Drawn>) -> Answer {
     let was: Option<Since> = match request.method.as_str() {
         "POST" => match serde_json::from_slice(&request.body) {
             Ok(was) => Some(was),
@@ -127,8 +140,9 @@ fn shown(request: &Request, read: impl FnOnce() -> Option<Screen>) -> Answer {
     };
     match (was, read()) {
         (_, None) => Answer::no(Status::NotFound),
-        (None, Some(now)) => Answer::json(&now),
-        (Some(was), Some(now)) => Answer::json(&Followed::since(was, now)),
+        (None, Some(drawn)) if matches!(Asked::of(request), Asked::Page(_)) => Answer::json(&Followed::opened(drawn)),
+        (None, Some(drawn)) => Answer::json(&drawn.now),
+        (Some(was), Some(drawn)) => Answer::json(&Followed::since(was, drawn.now)),
     }
 }
 
@@ -137,7 +151,14 @@ impl App for Site<'_> {
         head.method == "POST"
             && matches!(
                 Asked::of(head),
-                Asked::Day | Asked::Page(_) | Asked::Found | Asked::Titles | Asked::Change | Asked::Task | Asked::Undo
+                Asked::Day
+                    | Asked::Page(_)
+                    | Asked::Found
+                    | Asked::Titles
+                    | Asked::Change
+                    | Asked::Task
+                    | Asked::Undo
+                    | Asked::Seen
             )
             && self.door.is_ours(head)
             && self.door.admits(head)
@@ -212,10 +233,19 @@ impl Site<'_> {
         }
         Ok(Reply::Answer(match asked {
             Asked::Token => Answer::json(&Token { token: self.door.exchange(request).ok_or(Status::Refused)? }),
-            Asked::Day => shown(request, || Some((self.day)())),
+            Asked::Day => shown(request, || Some((self.day)().into())),
             Asked::Page(path) => shown(request, || path.and_then(|path| (self.page)(&path))),
             Asked::Side => Answer::json(&(self.side)()),
-            Asked::List(list) => shown(request, || list.map(|list| (self.list)(list))),
+            Asked::List(list) => shown(request, || list.map(|list| (self.list)(list).into())),
+            Asked::WhatChanged => shown(request, || (self.changed)().map(Drawn::from)),
+            Asked::Seen => match serde_json::from_slice(&request.body) {
+                Ok(asked) => {
+                    (self.sees)(&asked);
+                    self.changed();
+                    Answer::nothing_yet()
+                }
+                Err(_) => Answer::no(Status::Unreadable),
+            },
             Asked::Found => match serde_json::from_slice(&request.body) {
                 Ok(Sought { words }) => Answer::json(&(self.find)(&words)),
                 Err(_) => Answer::no(Status::Unreadable),
@@ -386,7 +416,7 @@ mod tests {
         let key = address.strip_prefix("http://127.0.0.1:4000/#").expect("the served address");
         let page = |path: &str| {
             read.set(read.get() + 1);
-            (path == "raw/a & b.md").then(|| Screen::absent(path, "make", "bring"))
+            (path == "raw/a & b.md").then(|| Screen::absent(path, "make", "bring").into())
         };
         let store = || {
             let mut store = Reading::default();
@@ -407,6 +437,8 @@ mod tests {
                 page,
                 side: &side,
                 list: &list,
+                changed: &|| None,
+                sees: &|_| (),
                 evidence: &|_| None,
                 titles: &titles,
                 find: &|words| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
@@ -527,6 +559,8 @@ mod tests {
         let door = Door::at(80, &CountedSecrets::default()).expect("a door");
         assert!(door.address().starts_with("http://127.0.0.1:80/#"));
         let mut site = Asking(Site {
+            changed: &|| None,
+            sees: &|_| (),
             door,
             file: &index,
             unlocking: &unlocking,
@@ -606,7 +640,10 @@ mod tests {
                 &serde_json::json!({"was": Screen::absent("none", "make", "bring"), "stood": null}).to_string(),
             ));
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
-            assert_eq!(said, serde_json::json!({"now": Screen::locked(&["unlock"]), "marked": null, "was": null}));
+            assert_eq!(
+                said,
+                serde_json::json!({"now": Screen::locked(&["unlock"]), "marked": null, "was": null, "uncompared": null})
+            );
             assert_eq!(asking.answer(&given("{}")).status, Status::Unreadable);
             assert!(asking.0.takes_a_body(&given("")));
             for refused in [
@@ -721,7 +758,10 @@ mod tests {
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
             assert_eq!(
                 (answer.status, said),
-                (Status::Ok, serde_json::json!(Screen::absent("raw/a & b.md", "make", "bring")))
+                (
+                    Status::Ok,
+                    serde_json::json!(Followed::opened(Screen::absent("raw/a & b.md", "make", "bring").into()))
+                )
             );
             for none in [None, Some(""), Some("path="), Some("raw/a & b.md"), Some("path=%ff.md"), Some("path=x.md")] {
                 assert_eq!(site.answer(&asking(none, Some(&token))), Answer::no(Status::NotFound), "{none:?}");

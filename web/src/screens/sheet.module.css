@@ -96,6 +96,7 @@
 }
 
 .Text {
+  --marks-bar: block;
   --prose-width: 80ch;
 
   padding: var(--base-size-24);

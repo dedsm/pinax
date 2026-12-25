@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { listAt, pathAt } from '../address'
-import type { ListName, SideWords } from '../generated'
+import { WHAT_CHANGED, listAt, pathAt } from '../address'
+import type { SideWords } from '../generated'
 import type { Visit } from '../opening'
 import { onSide, sideSeen } from '../side'
 import { isTyped } from '../typed'
@@ -10,14 +10,15 @@ import { FindScreen } from './find'
 import { Finding } from './finding'
 import styles from './frame.module.css'
 import { SessionsMenu } from './sessions'
-import { SideBar, showSide } from './side'
+import { type Listed, SideBar, showSide } from './side'
 import { follow } from './to'
 
 const inTree = (work: SideWords['work'], at: string): boolean =>
   work.some(({ page, under }) => page?.path === at || inTree(under, at))
 
-function marked(visit: Visit, at: string, words: SideWords): ListName | 'today' | null {
+function marked(visit: Visit, at: string, words: SideWords): Listed | null {
   if (visit.address === '/') return 'today'
+  if (visit.address === WHAT_CHANGED) return 'changed'
   const list = words.lists.find((entry) => entry.list === listAt(visit.address))
   if (list) return list.list
   const opened = visit.now
