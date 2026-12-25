@@ -21,7 +21,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
 | `scripts/with-browser`, `scripts/run-browser.mjs` | What `scripts/dev` runs the tests beside: the browsers they share (see "The browsers of a run") |
-| `scripts/late.mjs`, `tests/src/late.rs` | The runs with late answers (`scripts/dev test --late`, and the check's second run): which tests, and the delay |
+| `scripts/late.mjs`, `tests/src/late.rs` | The runs with late answers (`scripts/dev test --late`, made by hand alone): which tests, and the delay |
 | `scripts/sandbox-grant` | What lets the sandbox start on CI's Linux machines, granted to its program alone, and the proof of both |
 | `scripts/doc-examples` | Whether a crate may hold a doc example, which `scripts/dev check` asks before the doctests |
 | `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
@@ -124,8 +124,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   "Late answers").
 - `scripts/dev sandbox`: whether the sandbox starts on this machine, or why not.
 - `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-tests] [--nix]`: formatting, clippy with
-  warnings denied, every test (the workspace through cargo-nextest, the browser tests of a test file the change adds or edits once more
-  with late answers, see "Late answers", then its doctests when a crate holds a doc example: with none it
+  warnings denied, every test (the workspace through cargo-nextest, then its doctests when a crate holds a doc example: with none it
   leaves them out and says why, since rustdoc would build every library to run no test), and `scripts/check.d/*` (the loop's tests beside the
   Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, against `origin/main`
   with the working tree's changes: otherwise it says it skipped them and why); `--junit` writes the JUnit reports of the tests it runs into `<dir>` (nextest's as `cargo.xml`, the
@@ -134,8 +133,8 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests, balanced by their measured time
   (`scripts/shares.mjs` over `scripts/test-times.json`, which `scripts/test-times` refreshes; a test with no measure
   placed by count), the build in each,
-  formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the last (CI's check, in two on each
-  platform). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
+  formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the last (CI's check, in four on Linux and two on
+  macOS). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
   records the loop does not read, the architecture notes, the web app's pictures and guide, the README; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
   (prose and archcheck, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
@@ -231,10 +230,9 @@ one line of its own in `tests.tsv` (`browser`), never in a test's: a test whose 
 
 A run with late answers is one whose browser tests have each answer the app gives later than it was sent, in the order and with the
 content it had, and what the app sends as it goes (what changed, a session's screen) as late: it shows, here, the test that
-hangs on how fast the app answers and would fail on a slower machine. `scripts/dev test --late <ms> <path>…` makes one, and
-`scripts/dev check` makes one at 1,500 ms after its tests, of each test file the change adds or edits whose tests open a browser, all of
-that file's tests: here, and in CI each share its own. A change of no such file runs none and says so. Its time is a phase
-of its own, `tests with late answers`, which the gate and health tell apart, and in no test's record. A test that fails there
+hangs on how fast the app answers and would fail on a slower machine. `scripts/dev test --late <ms> <path>…` makes one, by hand
+alone, to look into a test that may hang so: neither `scripts/dev check` nor CI makes one, so a test
+that hangs on the pace of an answer is met when it fails (D-058 says why). No test's time is recorded in one. A test that fails there
 is mended by waiting for what it asserts, never by waiting longer. A test about how long an answer takes says so
 in its first line, `left_out_with_late_answers("<why>")` (`pinax_spec`), and is left out, named with that reason in what the
 command prints.
@@ -277,13 +275,13 @@ Commit, its body what the story did and its commits last, its `Story:` and `Fixe
 to `story/<id>` and opens the pull request with the same title and body; `loop.mjs land` merges it once its checks
 passed. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. The ruleset names the jobs it requires (`check (linux, nix)`, the job that
-passes when both Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
+passes when all four Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
 1/1)`): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
 story's title, a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
 `main` (a merge) runs CI on
-Linux and macOS (`.github/workflows/ci.yml`: on each platform `scripts/dev check --without loop` in two jobs, each a
+Linux and macOS (`.github/workflows/ci.yml`: `scripts/dev check --without loop` in four jobs on Linux and two on macOS, each a
 share of the workspace's tests (`--tests-share`), a pull request of documents alone running only their checks in the
-first and skipping the rest of each job, a pull request of the loop's own files alone skipping every step of both but
+first and skipping the rest of each job, a pull request of the loop's own files alone skipping every step of every share but
 prose on Linux, ending in seconds while the loop job runs its tests, and a merge whose tree is its pull request head's running no tests, compiling
 in the first share only when its compile cache's key is new, so the cache it saves holds what pull requests restore;
 and the loop's tests in a job of their own on Linux alone (D-038), which runs them only when the pull request or the push touches the loop's paths (`loopPaths`) and is no merge whose tree is its pull request head's, and otherwise ends in seconds, saying so, and the flake's checks in a package job per

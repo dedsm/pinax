@@ -252,14 +252,3 @@ test("ac154a: the browsers of a run draw with the fonts the flake pins, and none
     assert.deepEqual(none.browser, [], `and none started, PINAX_FONTS ${fonts}`)
   }
 })
-
-test("ac154i: the browser of a run with late answers has no line in the record of the tests' time, whose one is the first run's", () => {
-  const dir = planted('run-browser-late')
-  fs.writeFileSync(path.join(dir, 'tests/tests/a.rs'), '#[test]\nfn one() {\n    s.client();\n}\n')
-  // With no loop to say what the change touches, every file of browser tests runs again.
-  const done = dev(dir, ['check', '--junit', 'junit'], { asking: 1 })
-  assert.equal(done.status, 0, done.all)
-  assert.equal(done.browser.filter((l) => l.startsWith('started')).length, 2, `a browser each run: ${done.browser}`)
-  const own = lines(dir, 'junit/tests.tsv').filter((l) => l.startsWith('browser\t'))
-  assert.equal(own.length, 1, `${own}`)
-})

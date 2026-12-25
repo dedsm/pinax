@@ -52,7 +52,11 @@ step needs: a loop step its summary, a test or a check its result and its failur
 4. **Tests review**: `loop.mjs review run`, which briefs the tests reviewer, starts it and records its findings. Answer
    each finding: a tests-only commit and `review answer <id> --fixed <commit>`, then red again; or
    `--reject "<why>"`.
-5. **Build**: the code that makes the tests pass. Never weaken a test; a wrong test is changed in a commit of its own.
+5. **Build**: the code that makes the tests pass. Run the tests of your own story, while you write and after your fixes,
+   and no other story's: the check and CI run those. Never weaken a test. One found wrong once the code has begun is
+   corrected in a commit of its own, made after the first commit of code: it keeps the proof there is and is listed for the
+   reviewer, where one made before that commit is proved red again. A new test, for a criterion not yet proved, is still seen
+   failing before its code.
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
 6. **Gate**: `loop.mjs gate`, in the foreground. Failed: fix, commit, gate again. The first runs the whole suites, and
    so does the last, which `next` names once everything is read; one between runs the tests your story adds or changes

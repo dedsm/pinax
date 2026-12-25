@@ -32,3 +32,10 @@ export const scriptOf = (step) => {
   assert.ok(at >= 0, `the step has a script: ${step}`)
   return step.slice(at + '        run: |\n'.length).split('\n').map((l) => l.slice(10)).join('\n')
 }
+
+// The shares a job's matrix declares, `<i>/<n>` each.
+export const sharesOf = (job) => {
+  const [, said] = code(job).match(/^        share: \[([^\]\n]*)\]$/m) || []
+  assert.ok(said, 'the job declares its shares')
+  return said.split(',').map((s) => s.trim())
+}

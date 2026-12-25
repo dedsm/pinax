@@ -79,7 +79,7 @@ const ciTimeOf = (record) => {
       name: r.name,
       conclusion: r.conclusion || null,
       wall_seconds: r.wall_seconds ?? null,
-      jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null, cache: j.cache ?? null, cold: j.cold ?? null, ...(j.late ? { late: j.late } : {}), tests: j.tests ?? null, runner: j.runner ?? null, machine: j.machine ?? null })),
+      jobs: (r.jobs || []).map((j) => ({ name: j.name, started: j.started ?? null, ended: j.ended ?? null, wall_seconds: j.wall_seconds ?? null, cache: j.cache ?? null, cold: j.cold ?? null, tests: j.tests ?? null, runner: j.runner ?? null, machine: j.machine ?? null })),
     })),
   }
 }
