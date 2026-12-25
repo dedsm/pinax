@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, FAKE_CARGO, lines, plantDriver } from './harness-check.mjs'
+import { envOf, FAKE_CARGO, lines, plantDriver, plantSandbox } from './harness-check.mjs'
 
 // The checkout's scripts/dev, its conformance runner and every script of scripts/ it reads, in a planted repository with
 // a stand-in cargo, the black-box tests' crate (tests/Cargo.toml, a file a test file); beside it, the stand-in's records
@@ -29,6 +29,7 @@ const planted = (name, tests, files = {}) => {
   plantDriver(work)
   write('scripts/check.d/one', '#!/usr/bin/env bash\necho one >> "$D/checks"\n', 0o755)
   write('bin/cargo', FAKE_CARGO, 0o755)
+  plantSandbox(path.join(work, 'bin'))
   write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
   write('tests/Cargo.toml', '[package]\nname = "pinax-spec"\nautotests = false\n\n[[test]]\nname = "spec"\npath = "spec.rs"\n')
   for (const file of new Set(tests.map((t) => t.split('::')[0]))) write(`tests/tests/${file}.rs`, '#[test]\nfn one() {}\n')

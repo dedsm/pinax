@@ -14,7 +14,8 @@ import { envOf, lines, plantDriver } from './harness-check.mjs'
 const FAKES = {
   bwrap: `#!/usr/bin/env bash
 echo bwrap >> "$D/calls"
-while [[ $1 != */scripts/dev ]]; do shift; done
+while (($#)) && [[ $1 != */scripts/dev ]]; do shift; done
+(($#)) || exit 0
 exec env INSIDE=1 "$@"
 `,
   cargo: `#!/usr/bin/env bash

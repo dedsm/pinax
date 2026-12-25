@@ -2,7 +2,7 @@ use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::process::CommandExt as _;
 use std::panic::AssertUnwindSafe;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
@@ -138,6 +138,7 @@ fn ac152d_the_browser_s_driver_is_given_only_the_variables_it_reads_and_no_home(
     let read = [
         "HOME",
         "PATH",
+        "PINAX_FONTS",
         "PLAYWRIGHT_BROWSERS_PATH",
         "PW_CLI_DISPLAY_VERSION",
         "PW_LANG_NAME",
@@ -159,9 +160,13 @@ struct BrowserRun<'s> {
 
 impl BrowserRun<'_> {
     fn start<'s>(sandbox: &'s Sandbox, env: &[(&str, &str)]) -> BrowserRun<'s> {
+        BrowserRun::start_from(&checkout(), sandbox, env)
+    }
+
+    fn start_from<'s>(tree: &Path, sandbox: &'s Sandbox, env: &[(&str, &str)]) -> BrowserRun<'s> {
         let record = sandbox.real().join("tests.tsv");
         let command = format!("echo \"${RUN_BROWSER}\"; read -r _; exit 7");
-        let mut child = Command::new(checkout().join("scripts/with-browser"))
+        let mut child = Command::new(tree.join("scripts/with-browser"))
             .args(["sh", "-c", &command])
             .env("CHECK_TESTS", &record)
             .env("TMPDIR", sandbox.real())
@@ -501,4 +506,182 @@ fn ac153d_a_browser_that_cannot_start_gives_each_test_that_asks_its_reason() {
     }
     run.end();
     assert_eq!(run.recorded(), Vec::<Vec<String>>::new(), "no line for a browser that never ran");
+}
+
+const FONTS: &str = "PINAX_FONTS";
+
+const WIDTHS: &str = "(() => {
+    const text = 'Thursday 24 December: 1,284 words, the lease and WAVE (0Il1) “quoted” — done'
+    return ['sansSerif', 'monospace'].map((stack) => {
+        const span = document.body.appendChild(document.createElement('span'))
+        span.style = `font: 400 16px var(--fontStack-${stack}); white-space: pre; position: absolute`
+        span.textContent = text
+        const { width } = span.getBoundingClientRect()
+        span.remove()
+        return Math.round(width)
+    })
+})()";
+
+const FONTS_THERE: &str = "Promise.all(['Noto Sans', 'Liberation Mono', 'DejaVu Sans', 'Liberation Sans', 'Ubuntu', 'Noto Color Emoji']
+    .map((name) => new FontFace('asked', `local(\"${name}\"), local(\"${name} Regular\")`).load().then(() => name, () => null)))
+    .then((names) => names.filter(Boolean))";
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ac154a_the_app_s_text_and_code_are_drawn_with_the_pinned_fonts_as_wide_on_every_machine() {
+    let s = store();
+    let web = s.serve(&[]);
+    for mut client in [s.client(), s.client_with_a_browser_of_its_own()] {
+        client.open(web.address());
+        client.until("document.querySelector('main') !== null");
+        assert_eq!(client.eval(FONTS_THERE), json!(["Noto Sans", "Liberation Mono"]), "the pinned fonts and no other");
+        assert_eq!(client.eval(WIDTHS), json!([605, 760]), "the same text is as wide, to the pixel");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ac154a_without_the_pinned_fonts_a_test_says_so_and_never_draws_with_the_machine_s() {
+    let s = Sandbox::new();
+    if std::env::var_os(THIS_ONE_AGAIN).is_some() {
+        s.client_with_a_browser_of_its_own().open("about:blank");
+        return;
+    }
+    let none = s.real().join("no-fonts.conf");
+    let run = BrowserRun::start(&s, &[(FONTS, none.to_str().expect("a path"))]);
+    let of_it = run.a_test_of_it();
+    let drawn = std::panic::catch_unwind(AssertUnwindSafe(|| of_it.client().open("about:blank")));
+    let told = drawn.err().and_then(|why| why.downcast_ref::<String>().cloned()).unwrap_or_default();
+    assert!(told.contains("no-fonts.conf") && told.contains(FONTS), "the browser of a run without them: {told:?}");
+
+    let this = "browser::ac154a_without_the_pinned_fonts_a_test_says_so_and_never_draws_with_the_machine_s";
+    let own = again(this, "none").env(FONTS, &none).stderr(Stdio::piped()).output().expect("it runs");
+    let said = String::from_utf8_lossy(&own.stderr);
+    assert!(!own.status.success(), "a browser of a test's own drew without them");
+    assert!(said.contains("no-fonts.conf") && said.contains(FONTS), "{said}");
+}
+
+fn a_tree_whose_runs_have(browsers: u32, s: &Sandbox) -> PathBuf {
+    let tree = s.real().join("tree");
+    for folder in ["scripts", "tests/driver"] {
+        std::fs::create_dir_all(tree.join(folder)).expect("a folder");
+    }
+    for file in ["scripts/with-browser", "scripts/run-browser.mjs", "tests/driver/node"] {
+        std::fs::copy(checkout().join(file), tree.join(file)).expect("a script of the run's");
+    }
+    std::os::unix::fs::symlink(checkout().join("web"), tree.join("web")).expect("the driver the lock pins");
+    let read = std::fs::read_to_string(checkout().join("tests/driver/browser.json")).expect("what each browser is given");
+    let mut given: Value = serde_json::from_str(&read).expect("its JSON");
+    let cores = std::thread::available_parallelism().expect("how many cores there are").get();
+    given["cores"] = json!(f64::from(u32::try_from(cores).expect("a few")) / f64::from(browsers));
+    std::fs::write(tree.join("tests/driver/browser.json"), given.to_string()).expect("written");
+    tree
+}
+
+#[test]
+fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
+    let this = "browser::ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so";
+    if let Ok(what) = std::env::var(THIS_ONE_AGAIN) {
+        let s = Sandbox::new().with_env(RUN_BROWSER, &std::env::var(RUN_BROWSER).expect("the run's"));
+        let mut client = s.client();
+        client.open("about:blank");
+        if what == "ends it" {
+            client.end_the_browser();
+            is_told_the_browser_is_gone("it ended before the run did", || client.shows("anything"));
+        }
+        return;
+    }
+    let s = Sandbox::new();
+    let mut run = BrowserRun::start_from(&a_tree_whose_runs_have(2, &s), &s, &[]);
+    let of_it = run.a_test_of_it();
+    let mut beside = of_it.client();
+    beside.open("about:blank");
+    let mut other = |what: &str| again(this, what).env(RUN_BROWSER, &run.asked_on).status().expect("it runs").success();
+    assert!(other("ends it"), "the test whose browser ended is told that it did");
+    let goes_on = std::panic::catch_unwind(AssertUnwindSafe(|| beside.eval("1 + 1")));
+    assert_eq!(goes_on.ok(), Some(json!(2)), "a test in the other browser goes on");
+    assert!(other("opens") && other("opens"), "and a test that asks later is given the one still there");
+    drop(beside);
+    run.end();
+    assert_eq!(run.recorded().len(), 1, "one line for the browsers of a run: {:?}", run.recorded());
+    run.left_no_browser();
+}
+
+fn programs_this_test_started() -> Vec<String> {
+    let listed = Command::new("ps").args(["-axo", "ppid=,command="]).output();
+    let mine = std::process::id().to_string();
+    if let Ok(processes) = std::fs::read_dir("/proc") {
+        let is_mine = |stat: &str| {
+            stat.rsplit_once(") ").and_then(|(_, rest)| rest.split(' ').nth(1)) == Some(mine.as_str())
+        };
+        let folders = processes.filter_map(|process| Some(process.ok()?.path()));
+        let started = folders.filter(|at| std::fs::read_to_string(at.join("stat")).is_ok_and(|stat| is_mine(&stat)));
+        return started.map(|at| std::fs::read_to_string(at.join("cmdline")).unwrap_or_default().replace('\0', " ")).collect();
+    }
+    let listed = String::from_utf8(listed.expect("ps runs").stdout).expect("text");
+    let of_it = |line: &&str| line.split_whitespace().next() == Some(mine.as_str()) && !line.contains("ps -axo");
+    listed.lines().filter(of_it).map(str::to_owned).collect()
+}
+
+#[test]
+fn ac154n_a_test_in_the_browser_of_its_run_starts_no_program_to_reach_it() {
+    let s = Sandbox::new();
+    let mut client = s.client();
+    client.open("about:blank");
+    assert_eq!(client.eval("1 + 1"), 2);
+    assert_eq!(programs_this_test_started(), Vec::<String>::new());
+    let mut own = s.client_with_a_browser_of_its_own();
+    own.open("about:blank");
+    assert!(!programs_this_test_started().is_empty(), "one with a browser of its own starts it");
+}
+
+const COMES_AS_IT_GOES: &str = "(async () => {
+    const timed = async (asked) => {
+        const began = performance.now()
+        const had = await asked()
+        return [had, Math.floor(performance.now() - began)]
+    }
+    const answer = await timed(() => fetch('/stream'))
+    const reader = answer[0].body.getReader()
+    const next = async () => new TextDecoder().decode((await reader.read()).value)
+    const first = await next()
+    const then = await timed(() => (void fetch('/next').catch(() => null), next()))
+    const last = await reader.read()
+    return { waited: [answer[1], then[1]], read: [first, then[0], last.done] }
+})()";
+
+fn serve_as_it_goes(listener: TcpListener) {
+    let mut streams = Vec::new();
+    for stream in listener.incoming().map_while(Result::ok) {
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n";
+        match asked(&stream).as_str() {
+            "/stream" => {
+                let _ = write!(&stream, "{head}the first");
+                streams.push(stream);
+            }
+            "/next" => {
+                for mut stream in streams.drain(..) {
+                    let _ = write!(stream, "the second");
+                }
+            }
+            _ => drop(write!(&stream, "{head}<!doctype html><title>Goes</title>")),
+        }
+    }
+}
+
+#[test]
+fn ac154f_each_answer_and_all_that_is_sent_as_it_goes_comes_that_much_later_whole_and_in_order() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let origin = format!("http://{}", listener.local_addr().expect("its address"));
+    std::thread::spawn(move || serve_as_it_goes(listener));
+    for (late, own) in [(300, false), (700, false), (300, true)] {
+        let s = Sandbox::new().with_env("PINAX_SPEC_LATE", &late.to_string());
+        let mut client = if own { s.client_with_a_browser_of_its_own() } else { s.client() };
+        client.open(&origin);
+        let had = client.eval(COMES_AS_IT_GOES);
+        assert_eq!(had["read"], json!(["the first", "the second", true]), "its content and its order");
+        for waited in had["waited"].as_array().expect("two waits") {
+            assert!(waited.as_u64().is_some_and(|waited| waited >= late), "{had} is {late} ms late each time");
+        }
+    }
 }
