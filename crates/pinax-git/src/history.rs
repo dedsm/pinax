@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::time::{Duration, Instant};
 
@@ -6,16 +6,17 @@ use pinax_activity::ports::{
     BlobId, Change, ChangeKind, Commit, History, HistoryError, Landed, Landings, OneByOne, Overrun, Repository,
 };
 use pinax_exec::run::RunOutcome;
+use pinax_gate::ports::StagedTreeError;
 use pinax_kernel::date::Date;
 use pinax_kernel::message::mechanical_trailer_keys;
 use pinax_kernel::relpath::RelPath;
 
-use crate::repo::Repo;
+use crate::repo::{MOVES, Repo};
 use crate::staged::{BlobsStopped, failure};
 
 fn format() -> String {
     let keys: Vec<String> = mechanical_trailer_keys().iter().map(|k| format!("key={k}")).collect();
-    format!("--format=%x01%H%x00%as%x00%(trailers:{},valueonly,separator=%x2C)%x00%s%x00", keys.join(","))
+    format!("--format=%x01%m%H%x00%as%x00%(trailers:{},valueonly,separator=%x2C)%x00%s%x00", keys.join(","))
 }
 
 const FILE_MODES: [&str; 3] = ["000000", "100644", "100755"];
@@ -64,22 +65,24 @@ pub(crate) fn raw_changes(bytes: &[u8]) -> Vec<Change> {
         .collect()
 }
 
-fn commits(bytes: &[u8]) -> Result<Vec<Commit>, HistoryError> {
+fn commits(bytes: &[u8]) -> Result<Vec<(bool, Commit)>, HistoryError> {
     let unreadable = || HistoryError::Failed("git log: unreadable record".to_owned());
     let mut found = Vec::new();
     for record in bytes.split(|b| *b == 1).skip(1) {
         let mut parts = record.splitn(5, |b| *b == 0);
         let mut next = || parts.next().ok_or_else(unreadable);
         let (id, date, trailers, subject, rest) = (next()?, next()?, next()?, next()?, next()?);
+        let (side, id) = id.split_first().ok_or_else(unreadable)?;
         let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
         let date: Date = text(date).parse().map_err(|_| unreadable())?;
-        found.push(Commit {
+        let commit = Commit {
             id: text(id),
             date,
             subject: text(subject),
             trailers: text(trailers).split(',').filter(|t| !t.is_empty()).map(str::to_owned).collect(),
             changes: raw_changes(rest),
-        });
+        };
+        found.push((*side == b'<', commit));
     }
     Ok(found)
 }
@@ -123,6 +126,15 @@ impl Repo {
     }
 }
 
+fn logged(range: &str, paths: &[&str]) -> Vec<String> {
+    // D-042
+    let args = ["--no-optional-locks", "log", "--no-merges", "--full-history", "--raw", "-z", "--no-renames"];
+    let args = args.into_iter().chain(["--abbrev=40", "--reverse", "--topo-order"]).map(str::to_owned);
+    args.chain([format(), range.to_owned(), "--".to_owned()])
+        .chain(paths.iter().map(|path| (*path).to_owned()))
+        .collect()
+}
+
 impl History for Repo {
     fn repository(&self, within: Option<Duration>) -> Result<Repository, Overrun> {
         if !self.git.store().join(".git").exists() {
@@ -133,7 +145,7 @@ impl History for Repo {
             Err(RunOutcome::TimedOut { .. }) => return Err(Overrun),
             Err(out) => return Ok(Repository::Failed(out.detail().unwrap_or("rev-parse").to_owned())),
         };
-        self.git_dir.get_or_init(|| Ok(layout.git_dir));
+        self.git_dir.get_or_init(|| layout.git_dir);
         if layout.shallow {
             return Ok(Repository::Shallow);
         }
@@ -143,37 +155,24 @@ impl History for Repo {
         })
     }
 
-    fn commits(
-        &self,
-        since: Option<&str>,
-        paths: &[&str],
-        within: Option<Duration>,
-    ) -> Result<Vec<Commit>, HistoryError> {
-        let format = format();
-        let range = since.map_or_else(|| "HEAD".to_owned(), |since| format!("{since}..HEAD"));
-        let mut args = vec![
-            // D-042
-            "--no-optional-locks",
-            "log",
-            "--no-merges",
-            "--full-history",
-            "--raw",
-            "-z",
-            "--no-renames",
-            "--abbrev=40",
-            "--reverse",
-            "--topo-order",
-            &format,
-            &range,
-            "--",
-        ];
-        args.extend(paths);
-        commits(&self.read("log", args, within)?)
+    fn commits(&self, paths: &[&str], within: Option<Duration>) -> Result<Vec<Commit>, HistoryError> {
+        let read = commits(&self.read("log", logged("HEAD", paths), within)?)?;
+        Ok(read.into_iter().map(|(_, commit)| commit).collect())
     }
 
-    fn is_ancestor(&self, ancestor: &str, head: &str, within: Option<Duration>) -> Result<bool, Overrun> {
-        let out = self.run_within(["merge-base", "--is-ancestor", ancestor, head], within)?;
-        Ok(matches!(out, RunOutcome::Ok(_)))
+    // D-067
+    fn descended(
+        &self,
+        from: &str,
+        paths: &[&str],
+        within: Option<Duration>,
+    ) -> Result<Option<Vec<Commit>>, HistoryError> {
+        let RunOutcome::Ok(out) = self.run_within(logged(&format!("{from}...HEAD"), paths), within)? else {
+            return Ok(None);
+        };
+        let read = commits(&out.stdout)?;
+        let is_left = read.iter().any(|(is_left, _)| *is_left);
+        Ok((!is_left).then(|| read.into_iter().map(|(_, commit)| commit).collect()))
     }
 
     fn blobs(
@@ -186,18 +185,39 @@ impl History for Repo {
         for (id, path) in wanted {
             first.entry(id.0.as_str()).or_insert(path.as_str());
         }
-        let ids: BTreeSet<&str> = first.keys().copied().collect();
-        let raw = self.raw_blobs_by(&ids, deadline).map_err(stopped)?;
         let pairs: Vec<(&str, &str)> = first.iter().map(|(id, path)| (*path, *id)).collect();
-        let plain = self.decrypt_all_by(&pairs, &raw, deadline).map_err(stopped)?;
-        Ok(pairs.iter().zip(plain).map(|((_, id), (_, bytes))| (BlobId((*id).to_owned()), bytes)).collect())
+        let is_followed = self.git.knows_the_files();
+        if is_followed {
+            let failed = |why: StagedTreeError| HistoryError::Failed(why.0);
+            let snap = self.snapshot().map_err(failed)?;
+            self.reads_what_is_clean(&snap, &[]).map_err(failed)?;
+        }
+        let unread = self.unread(&pairs);
+        let read = self.texts_read(&unread, deadline).map_err(stopped)?;
+        let mut texts: BTreeMap<BlobId, Vec<u8>> = {
+            let mut answers = self.git.answers();
+            let known =
+                |(path, id): &(&str, &str)| Some((BlobId((*id).to_owned()), answers.texts.of(id, path)?.clone()));
+            pairs.iter().filter_map(known).collect()
+        };
+        if is_followed {
+            let snap = self.snapshot().map_err(|why| HistoryError::Failed(why.0))?;
+            let is_last = |path: &str, id: &str| snap.head_entry(path).is_some_and(|(_, last)| last == id);
+            let last = unread.iter().zip(&read).filter(|((path, id), _)| is_last(path, id));
+            self.remember(last.map(|((path, id), text)| (*path, *id, text.clone())));
+        }
+        texts.extend(unread.iter().zip(read).map(|((_, id), text)| (BlobId((*id).to_owned()), text)));
+        Ok(texts)
     }
 
     fn uncommitted(&self, paths: &[&str], within: Option<Duration>) -> Result<Vec<Change>, HistoryError> {
-        let mut args =
-            vec!["--no-optional-locks", "diff-index", "HEAD", "--raw", "-z", "--no-renames", "--abbrev=40", "--"];
-        args.extend(paths);
-        Ok(raw_changes(&self.read("diff-index", args, within)?))
+        let is_asked = |change: &Change| {
+            let path = change.path.as_str();
+            paths
+                .iter()
+                .any(|asked| path.strip_prefix(asked).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
+        };
+        Ok(raw_changes(&self.read("diff-index", MOVES, within)?).into_iter().filter(is_asked).collect())
     }
 
     fn working(&self, path: &RelPath) -> Option<Vec<u8>> {
@@ -225,8 +245,8 @@ impl Landings for Repo {
         landings(&self.read("log", args, None)?)
     }
 
-    fn one_by_one(&self) -> Result<Box<dyn OneByOne + '_>, HistoryError> {
-        self.spoken_to().map(|reading| Box::new(reading) as Box<dyn OneByOne + '_>).map_err(HistoryError::Failed)
+    fn one_by_one(&self) -> Box<dyn OneByOne + '_> {
+        Box::new(self.spoken_to())
     }
 }
 
@@ -288,7 +308,7 @@ mod tests {
             })
             .to_vec();
         let path = RelPath::new("log.md").expect("a path");
-        let mut texts = repo.one_by_one().expect("a run");
+        let mut texts = repo.one_by_one();
         assert_eq!(texts.read(&ids[0], &path).as_deref(), Some(&b"one\n\ntwo"[..]));
         assert_eq!(texts.read(&BlobId(A.to_owned()), &path), None);
         assert_eq!(texts.read(&ids[1], &path).as_deref(), Some(&b""[..]));
@@ -296,18 +316,41 @@ mod tests {
     }
 
     #[test]
+    fn what_came_after_a_commit_is_read_only_where_the_head_descends_from_it() {
+        let (dir, repo) = crate::repo::tests::repo(&[("p.md", "one\n")]);
+        let git = |args: &[&str]| crate::repo::tests::git(dir.path(), args);
+        let head = || {
+            repo.forget();
+            match repo.repository(None) {
+                Ok(Repository::Ready { head }) => head,
+                other => panic!("{other:?}"),
+            }
+        };
+        let first = head();
+        std::fs::write(dir.path().join("p.md"), "two\n").expect("written");
+        git(&["commit", "-q", "-am", "projects: 1 file"]);
+        let second = head();
+        let since = |from: &str| repo.descended(from, &["p.md"], None).expect("read").map(|found| found.len());
+        assert_eq!((since(&first), since(&second)), (Some(1), Some(0)));
+        git(&["reset", "-q", "--hard", &first]);
+        repo.forget();
+        assert_eq!((since(&second), since(&"1".repeat(40))), (None, None), "taken back, then never here");
+    }
+
+    #[test]
     fn a_commit_s_header_and_its_changes() {
         let out = format!(
-            "\x01{A}\x002026-11-20\x00true,TRUE\x00log\x00\x00\n:100644 100644 {A} {B} M\0log.md\0\
-             \x01{B}\x002026-11-21\x00\x00store: 1 file\x00\x00"
+            "\x01>{A}\x002026-11-20\x00true,TRUE\x00log\x00\x00\n:100644 100644 {A} {B} M\0log.md\0\
+             \x01<{B}\x002026-11-21\x00\x00store: 1 file\x00\x00"
         );
         let found = commits(out.as_bytes()).expect("read");
-        assert_eq!(found.len(), 2);
+        let (sides, found): (Vec<bool>, Vec<Commit>) = found.into_iter().unzip();
+        assert_eq!(sides, [false, true]);
         assert_eq!(found[0].date, "2026-11-20".parse().expect("a date"));
         assert_eq!(found[0].trailers, ["true", "TRUE"]);
         assert_eq!(found[0].subject, "log");
         assert_eq!(found[0].changes.len(), 1);
         assert!(found[1].trailers.is_empty() && found[1].changes.is_empty());
-        assert!(commits(format!("\x01{A}\x00not a date\x00\x00s\x00").as_bytes()).is_err());
+        assert!(commits(format!("\x01>{A}\x00not a date\x00\x00s\x00").as_bytes()).is_err());
     }
 }

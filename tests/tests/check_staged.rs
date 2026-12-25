@@ -433,21 +433,16 @@ fn a_textconv_that_fails_leaves_the_verdict_as_it_was() {
 }
 
 #[test]
-fn an_attribute_line_that_switches_the_diff_off_is_refused() {
+fn ac162f_an_attribute_line_that_switches_the_diff_off_hides_nothing_from_the_gate() {
     let s = store();
     s.write(PAGE, &project("P", "\nfirst\n"));
     s.commit_all("projects: 1 file");
-    s.stage(PAGE, &project("P", "\nmore\n"));
     let info = s.store().join(".git/info/attributes");
     fs::write(&info, "*.md -diff\n").expect("info/attributes");
-    let run = gate(&s).code(1);
-    assert_eq!(
-        run.errors(),
-        [format!(
-            "{}: info/attributes holds an attribute line — it can switch encryption off; empty it (comments only)",
-            info.display()
-        )]
-    );
+    s.stage(PAGE, &project("P", "\nmore\n"));
+    gate(&s).ok();
+    s.stage(PAGE, &project("P", "\nsee [[nope]]\n"));
+    assert_eq!(gate(&s).code(1).errors(), [format!("{PAGE}: broken link [[nope]] — no such page")]);
 }
 
 fn hook(s: &Sandbox) {

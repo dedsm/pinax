@@ -1470,3 +1470,176 @@ fn ac138i_back_returns_to_a_page_where_it_was_left_with_what_was_opened_of_it() 
     client.shows("Item 30");
     assert_eq!(client.eval("[scrollY, document.activeElement.textContent]"), left);
 }
+
+const FIRST: &str = "projects/p1.md";
+
+const OTHER: &str = "projects/p2.md";
+
+fn counted_store(pages: usize) -> Sandbox {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    for n in 1..=pages {
+        let fields = [("next", "Call the bank"), ("due", "2026-12-20")];
+        s.write(&format!("projects/p{n}.md"), &(project(&format!("Page {n}"), &fields) + "\n## One\n\nFirst.\n"));
+    }
+    s.write("log.md", "# Log\n\nAppend-only activity log. Newest first.\n\n- 2026-10-02 — [[p1]]: begun\n");
+    s.pinax(&["reindex"]).ok();
+    let s = s.with_dstask().counting_programs();
+    s.commit_uncounted("store: the pages");
+    s.bare_remote();
+    s
+}
+
+fn rewritten(s: &Sandbox, path: &str, says: &str) {
+    let text = s.read(path);
+    let (head, _) = text.split_once("\n## One\n").expect("its section");
+    s.write(path, &format!("{head}\n## One\n\n{says}\n"));
+}
+
+const PAGE_AT: &str = "/api/page?path=projects/p1.md";
+
+const OTHER_AT: &str = "/api/page?path=projects/p2.md";
+
+const LISTS: [&str; 2] = ["/api/list?of=projects", "/api/list?of=changed"];
+
+const OPENED: [(&str, usize); 4] = [(PAGE_AT, 6), (OTHER_AT, 6), (LISTS[0], 4), (LISTS[1], 4)];
+
+#[track_caller]
+fn starts(s: &Sandbox, at_most: usize, what: &str, does: impl FnOnce()) -> (String, usize) {
+    s.programs_started();
+    does();
+    let programs = s.programs_started();
+    assert!(programs.len() <= at_most, "{what}: {} programs, at most {at_most}:\n{}", programs.len(), programs.join("\n"));
+    (what.to_owned(), programs.len())
+}
+
+fn programs_of_the_app(pages: usize) -> Vec<(String, usize)> {
+    let s = counted_store(pages);
+    let git = s.watched_git();
+    let s = s.with_env("PINAX_GIT", &git.program);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let screens = [PAGE_AT, "/api/side", LISTS[0], LISTS[1]];
+    for at in screens {
+        app.get(at);
+    }
+    let mut counts = vec![starts(&s, 0, "everything opened again with nothing changed", || {
+        for at in screens {
+            app.get(at);
+        }
+    })];
+    for (nth, (at, at_most)) in OPENED.into_iter().enumerate() {
+        counts.push(starts(&s, at_most, &format!("{at} after another program wrote a page"), || {
+            rewritten(&s, OTHER, &format!("Written for the {nth}th time."));
+            app.is_told_of(OTHER);
+            app.get(at);
+        }));
+        rewritten(&s, OTHER, &format!("Committed{}.", " again".repeat(nth)));
+        s.age_file(OTHER);
+        s.pinax(&["commit", "--log", &format!("[[p2]]: written {nth}"), OTHER]).ok();
+        git.has_pushed();
+        s.programs_started();
+        app.is_told_of(OTHER);
+        app.get(at);
+        counts.push(starts(&s, 0, &format!("{at} opened again"), || drop(app.get(at))));
+    }
+    let mut undo = Value::Null;
+    let page = |change: Value| json!({"path": FIRST, "change": change});
+    for (what, at, asked) in [
+        ("a step done", "/api/change", page(json!({"step": {"was": "Call the bank", "to": "Rest"}}))),
+        ("its undoing", "/api/undo", Value::Null),
+        ("a status", "/api/change", page(json!({"standing": {"was": "active", "to": "blocked"}}))),
+        ("a date", "/api/change", page(json!({"due": {"was": "2026-12-20", "to": "2026-12-21"}}))),
+        ("a capture", "/api/capture", json!({"text": "Ask the harbour", "about": FIRST})),
+    ] {
+        counts.push(starts(&s, 40, &format!("{what} in the app, and what it draws after it"), || {
+            let asked = if asked.is_null() { json!({"undo": undo}) } else { asked };
+            let answer = app.post(at, &asked);
+            let made = &answer["made"];
+            assert!(made["said"].is_string(), "{what}: {answer}");
+            undo = made["undo"].clone();
+            app.get(PAGE_AT);
+            app.get("/api/side");
+            git.has_pushed();
+        }));
+    }
+    drop(web);
+    rewritten(&s, OTHER, "At last.");
+    s.age_file(OTHER);
+    counts.push(starts(&s, 30, "pinax commit of one page", || {
+        s.pinax(&["commit", "--log", "[[p2]]: at last", OTHER]).ok();
+        git.has_pushed();
+    }));
+    counts
+}
+
+#[test]
+fn ac162a_a_change_a_page_a_list_and_a_commit_start_few_programs_and_no_more_in_a_store_of_200_pages() {
+    assert_eq!(programs_of_the_app(10), programs_of_the_app(200), "ten pages, then two hundred");
+}
+
+#[test]
+fn ac162a_what_a_commit_made_beside_the_app_costs_its_next_answer_is_as_little() {
+    let s = counted_store(10);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for (nth, (at, at_most)) in OPENED.into_iter().enumerate() {
+        app.get(at);
+        rewritten(&s, OTHER, &format!("Committed{}.", " again".repeat(nth)));
+        app.is_told_of(OTHER);
+        app.get(at);
+        starts(&s, at_most, &format!("{at} after another program committed a page"), || {
+            s.commit_uncounted("projects: 1 file");
+            app.is_told();
+            app.get(at);
+        });
+    }
+}
+
+#[test]
+fn ac162b_what_another_program_does_shows_in_the_next_answer_and_a_locked_store_shows_nothing() {
+    let s = Sandbox::new().at(NOW).with_dstask();
+    let page = |says: &str| project("Page 1", &[("due", "2026-12-08")]) + "\n## One\n\n" + says + "\n";
+    s.clone_unlocked(&[(FIRST, &page("First.")), (OTHER, &project("Page 2", &[]))]);
+    let s = s.counting_programs();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let projects = |app: &mut pinax_spec::Asking| app.get(LISTS[0]).to_string();
+    app.page(FIRST);
+    projects(&mut app);
+    s.programs_started();
+    assert!(app.page(FIRST).to_string().contains("First."));
+    projects(&mut app);
+    assert_eq!(s.programs_started(), Vec::<String>::new(), "nothing changed, and it is known");
+
+    s.write(FIRST, &page("Second."));
+    let shown = app.page(FIRST).to_string();
+    assert!(shown.contains("Second.") && !shown.contains("First."), "written: {shown}");
+    let was = s.store().join(FIRST);
+    let modified = std::fs::metadata(&was).and_then(|held| held.modified()).expect("when it was written");
+    s.write(FIRST, &page("Thirds."));
+    std::fs::File::options().write(true).open(&was).and_then(|at| at.set_modified(modified)).expect("its time kept");
+    assert!(app.page(FIRST).to_string().contains("Thirds."), "written in the same moment, as long as it was");
+    std::fs::rename(&was, s.store().join("projects/renamed.md")).expect("renamed");
+    assert_eq!(app.answer("GET", PAGE_AT, "").status, 404, "renamed");
+    assert!(app.page("projects/renamed.md").to_string().contains("Thirds."));
+    for at in [LISTS[0], LISTS[1], "/api/day"] {
+        let answer = app.get(at).to_string();
+        assert!(answer.contains("projects/renamed.md") && !answer.contains(FIRST), "{at}, renamed: {answer}");
+    }
+    std::fs::remove_file(s.store().join("projects/renamed.md")).expect("removed");
+    for at in [LISTS[0], LISTS[1], "/api/day", "/api/side"] {
+        assert!(!app.get(at).to_string().contains("renamed.md"), "{at}, removed");
+    }
+    s.git(&["checkout", "-q", "--", FIRST]).ok();
+    assert!(app.page(FIRST).to_string().contains("First."), "written back by git");
+
+    s.pinax(&["encrypt", "--lock"]).ok();
+    for at in [PAGE_AT, "/api/side", LISTS[0], LISTS[1], "/api/day"] {
+        let heard = app.answer("GET", at, "");
+        let says_so = at == "/api/side" || heard.body.contains("Your store is locked");
+        assert!(heard.status == 200 && says_so, "{at}, locked: {} {}", heard.status, heard.body);
+        let answer = heard.body;
+        assert!(!["First.", "Page 1", "Page 2"].iter().any(|word| answer.contains(word)), "{at}, locked: {answer}");
+    }
+}

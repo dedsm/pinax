@@ -89,6 +89,10 @@ impl Sandbox {
             .map(|log| log.lines().map(str::to_owned).collect())
             .unwrap_or_default()
     }
+
+    pub(crate) fn forget_dstask_calls(&self) {
+        let _ = fs::remove_file(self.dstask_dir().join("argv"));
+    }
 }
 
 const BETWEEN: &str = r#"#!/bin/sh

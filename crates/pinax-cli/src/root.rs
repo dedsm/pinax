@@ -7,7 +7,7 @@ use std::sync::Arc;
 use path_clean::PathClean;
 use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
-use pinax_commits::post_commit::{AUTOPUSH_VAR, BATCH_SSH, HOOK_PUSH_VAR};
+use pinax_commits::post_commit::{BATCH_SSH, HOOK_PUSH_VAR};
 use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
 use pinax_dstask::parse::Dstask;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
@@ -15,7 +15,7 @@ use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
 use pinax_fs::ledger::DiskLedger;
 use pinax_fs::machine::DiskMachine;
-use pinax_fs::store::{DiskStore, store_key};
+use pinax_fs::store::{DiskStore, is_dir, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
 use pinax_gitcrypt::cli::GitCryptCli;
 use pinax_gpg::cli::GpgCli;
@@ -84,7 +84,6 @@ struct Environment {
     index_var: Option<OsString>,
     attr_source_set: bool,
     ssh_command: Option<OsString>,
-    autopush: Option<String>,
     hook_push: Option<String>,
     fetch_timeout: Option<String>,
     task_sync_timeout: Option<String>,
@@ -150,6 +149,7 @@ struct Store {
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
     let hook_store = match &cli.command {
+        Command::Hook(_) if is_dir(&env.cwd.join(".git")) => Some(env.cwd.clone()),
         Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
         Command::Init(InitArgs { dir, .. }) | Command::Clone(CloneArgs { dir, .. }) => {
             dir.as_deref().map(|dir| absolute(&expand_user(dir, env.home.as_deref()), &env.cwd))
@@ -244,7 +244,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         cwd: &env.cwd,
         files: &files,
         writer: &files,
-        universe: &repo,
+        universe: &files,
         machine: &machine,
         ledger: &ledger,
         repo: &repo,
@@ -263,7 +263,6 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         default_store: store.is_default,
         fetch_timeout: fetch_timeout(env.fetch_timeout.as_deref()),
         task_sync_seconds: sync_timeout_seconds(env.task_sync_timeout.as_deref()),
-        autopush: env.autopush.as_deref(),
         hook_push: env.hook_push.as_deref(),
     };
     if !env.under_git
@@ -286,7 +285,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     {
         return refused(&refusal);
     }
-    match cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr().lock()) {
+    match cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr()) {
         Ok(status) => ExitCode::from(status),
         Err(e) => {
             eprintln!("pinax: writing the output: {e}");
@@ -338,7 +337,6 @@ impl Environment {
             index_var: nonempty(INDEX_VAR),
             attr_source_set: nonempty(ATTR_SOURCE_VAR).is_some(),
             ssh_command: nonempty(SSH_VAR),
-            autopush: std::env::var_os(AUTOPUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
             hook_push: std::env::var_os(HOOK_PUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
             fetch_timeout: std::env::var_os(FETCH_TIMEOUT_VAR).map(|v| v.to_string_lossy().into_owned()),
             task_sync_timeout: nonempty(SYNC_TIMEOUT_VAR).and_then(|v| v.into_string().ok()),
@@ -354,7 +352,7 @@ impl Environment {
 // D-042
 fn remote_env(env: &Environment) -> Vec<(OsString, OsString)> {
     let ssh = env.ssh_command.clone().unwrap_or_else(|| BATCH_SSH.into());
-    vec![(AUTOPUSH_VAR.into(), "1".into()), (SSH_VAR.into(), ssh)]
+    vec![(SSH_VAR.into(), ssh)]
 }
 
 fn gitcrypt_tool(env: &Environment) -> Tool {
@@ -430,7 +428,6 @@ mod tests {
             index_var: None,
             attr_source_set: false,
             ssh_command: None,
-            autopush: None,
             hook_push: None,
             fetch_timeout: None,
             task_sync_timeout: None,

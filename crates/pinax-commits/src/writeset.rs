@@ -1,6 +1,6 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles, is_ciphertext};
+use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_links::generated::{GeneratedFile, INDEX};
 
 use crate::ports::{Index, IndexError};
@@ -69,7 +69,7 @@ fn foreign_refusal(foreign: &[String]) -> Refusal {
     )
 }
 
-fn add(paths: &[RelPath], index: &dyn Index) -> Result<(), Refusal> {
+pub(crate) fn add(paths: &[RelPath], index: &dyn Index) -> Result<(), Refusal> {
     if paths.is_empty() {
         return Ok(());
     }
@@ -78,68 +78,15 @@ fn add(paths: &[RelPath], index: &dyn Index) -> Result<(), Refusal> {
         .map_err(|e| Refusal::new(RefusalCode::BadValue, format!("staging failed:\n{}", e.to_string().trim())))
 }
 
-#[derive(Debug)]
-pub struct WriteSet {
-    todo: Vec<RelPath>,
-    log: Option<CheckedBlob>,
-}
-
-impl WriteSet {
-    pub fn claim(
-        paths: &[RelPath],
-        generated: &[RelPath],
-        files: &dyn StoreFiles,
-        index: &dyn Index,
-    ) -> Result<WriteSet, Refusal> {
-        let todo = stageable(paths, files, index)?;
-        let staged = index.staged(true).map_err(git_refusal)?;
-        let foreign = foreign(&staged, paths, generated);
-        if !foreign.is_empty() {
-            return Err(foreign_refusal(&foreign));
-        }
-        Ok(WriteSet { todo, log: None })
-    }
-
-    pub fn with_log(self, log: CheckedBlob) -> WriteSet {
-        WriteSet { log: Some(log), ..self }
-    }
-
-    pub fn stage(&self, index: &dyn Index) -> Result<(), Refusal> {
-        add(&self.todo, index)?;
-        self.log.as_ref().map_or(Ok(()), |blob| place(blob, index))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CheckedBlob {
-    pub(crate) path: RelPath,
-    pub(crate) id: String,
-}
-
-pub fn checked_blob(path: &RelPath, text: &str, encrypted: bool, index: &dyn Index) -> Result<CheckedBlob, Refusal> {
-    let blob = index
-        .hash(path, text)
-        .map_err(|e| Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be staged ({e})")))?;
-    if encrypted && !is_ciphertext(&blob.head) {
-        return Err(Refusal::new(
-            RefusalCode::PlaintextStaged,
-            format!(
-                "{path}: the clean filter did not encrypt it — refusing to stage plaintext (pinax encrypt --status)"
-            ),
-        ));
-    }
-    Ok(CheckedBlob { path: path.clone(), id: blob.id })
-}
-
-pub(crate) fn place(blob: &CheckedBlob, index: &dyn Index) -> Result<(), Refusal> {
-    let path = &blob.path;
-    index
-        .place(path, &blob.id)
-        .map_err(|e| Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be staged ({e})")))
-}
-
-pub fn stage_text(path: &RelPath, text: &str, encrypted: bool, index: &dyn Index) -> Result<(), Refusal> {
-    place(&checked_blob(path, text, encrypted, index)?, index)
+pub fn claimed(
+    paths: &[RelPath],
+    generated: &[RelPath],
+    files: &dyn StoreFiles,
+    index: &dyn Index,
+) -> Result<Vec<RelPath>, Refusal> {
+    let todo = stageable(paths, files, index)?;
+    let foreign = foreign(&index.staged(true).map_err(git_refusal)?, paths, generated);
+    if foreign.is_empty() { Ok(todo) } else { Err(foreign_refusal(&foreign)) }
 }
 
 pub(crate) fn git_refusal(error: IndexError) -> Refusal {
@@ -199,16 +146,5 @@ mod tests {
             ["projects/ab.md", "projects2/x.md", "theirs.md"]
         );
         assert_eq!(foreign(&staged, &[path("projects")], &generated), ["projects2/x.md", "theirs.md"]);
-    }
-
-    #[test]
-    fn plaintext_is_never_staged_where_it_must_be_encrypted() {
-        let index = MemoryIndex::new(&[], MemoryStore::new());
-        assert_eq!(stage_text(&path("log.md"), "x\n", true, &index), Ok(()));
-        assert_eq!(index.indexed("log.md").as_deref(), Some("x\n"));
-        let refused = stage_text(&path("plain/log.md"), "x\n", true, &index).map_err(|r| r.code());
-        assert_eq!(refused, Err(RefusalCode::PlaintextStaged));
-        assert_eq!(index.indexed("plain/log.md"), None);
-        assert_eq!(stage_text(&path("plain/log.md"), "x\n", false, &index), Ok(()), "a plaintext path");
     }
 }

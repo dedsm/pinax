@@ -117,5 +117,5 @@
 # budget_seconds = 2
 
 # [hooks]
-# how post-commit warms the activity cache: detach (in the background), inline (before it returns) or off (one of detach, inline, off)
+# how a commit of Pinax's warms the activity cache: detach (in the background), inline (before it returns) or off (one of detach, inline, off)
 # warm = "detach"

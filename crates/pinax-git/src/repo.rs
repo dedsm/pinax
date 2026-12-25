@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use pinax_encryption::ports::{Checkout, Entry, FileMode, ObjectId, RepoProbe};
 use pinax_exec::run::RunOutcome;
@@ -11,23 +11,40 @@ use pinax_kernel::store::{Revision, RevisionError, Revisions};
 use pinax_gate::ports::StagedTreeError;
 
 use crate::cmd::{Git, LAYOUT};
+use crate::draft::Draft;
 use crate::listing::{entries, staged_paths, store_paths};
 use crate::staged::Snapshot;
+use crate::stands::tip;
 
 #[derive(Debug)]
 pub struct Repo {
     pub(crate) git: Git,
     pub(crate) hook_index: Option<(PathBuf, PathBuf)>,
-    pub(crate) snapshot: OnceLock<Result<Snapshot, StagedTreeError>>,
-    pub(crate) git_dir: OnceLock<Result<PathBuf, RunOutcome>>,
+    pub(crate) snapshot: Mutex<Option<Result<Arc<Snapshot>, StagedTreeError>>>,
+    pub(crate) git_dir: OnceLock<PathBuf>,
     pub(crate) own_index: OnceLock<Option<PathBuf>>,
     pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+    pub(crate) draft: Option<Draft>,
 }
 
 pub(crate) const HEAD_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "HEAD"];
 
-const CONFIG_READ: [&str; 4] = ["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\.|^attr.tree$"];
-const CRYPT_READ: [&str; 4] = ["config", "-z", "--get-regexp", r"^(filter|diff)\.git-crypt\."];
+pub(crate) const LISTING: [&str; 3] = ["ls-files", "-s", "-z"];
+
+pub(crate) const KEY: &str = "git-crypt/keys/default";
+
+pub(crate) const CONFIG_READ: [&str; 5] = [
+    "config",
+    "-z",
+    "--show-scope",
+    "--get-regexp",
+    r"^(filter|diff)\.git-crypt\.|^attr\.tree$|^remote\.origin\.url$|^pinax\.fixedclockcommits$",
+];
+const CRYPT_READ: [&str; 5] = ["config", "-z", "--show-scope", "--get-regexp", r"^(filter|diff)\.git-crypt\."];
+
+// D-067
+pub(crate) const MOVES: [&str; 7] =
+    ["--no-optional-locks", "diff-index", "HEAD", "--raw", "-z", "--no-renames", "--abbrev=40"];
 
 pub(crate) struct Layout {
     pub(crate) git_dir: PathBuf,
@@ -49,10 +66,11 @@ impl Repo {
         Repo {
             git: Git::new(tool, store),
             hook_index: None,
-            snapshot: OnceLock::new(),
+            snapshot: Mutex::default(),
             git_dir: OnceLock::new(),
             own_index: OnceLock::new(),
             remote_env: Vec::new(),
+            draft: None,
         }
     }
 
@@ -62,17 +80,32 @@ impl Repo {
 
     pub fn forget(&self) {
         self.git.forget();
+        self.reads_the_index_again();
     }
 
     pub fn remembering_nothing(&self) -> Repo {
         Repo {
             git: self.git.remembering_nothing(),
             hook_index: self.hook_index.clone(),
-            snapshot: OnceLock::new(),
+            snapshot: Mutex::default(),
             git_dir: OnceLock::new(),
             own_index: OnceLock::new(),
             remote_env: self.remote_env.clone(),
+            draft: None,
         }
+    }
+
+    pub fn as_it_stands(&self, listed: &[RelPath]) {
+        let is_there = self.git.store().join(".git").exists();
+        match is_there.then(|| self.git_directory()) {
+            Some(Ok(dir)) => self.git.as_it_stands(dir, Some(listed)),
+            _ => self.git.forget(),
+        }
+        self.reads_the_index_again();
+    }
+
+    pub fn beside(&self) -> Repo {
+        Repo { git: self.git.clone(), ..self.remembering_nothing() }
     }
 
     pub fn fixed_clock_commits(&self) -> bool {
@@ -98,8 +131,14 @@ impl Repo {
         self.output(["cat-file", "blob", id])
     }
 
-    pub(crate) fn git_directory(&self) -> Result<&Path, &RunOutcome> {
-        self.git_dir.get_or_init(|| self.layout(None).map(|l| l.git_dir)).as_ref().map(PathBuf::as_path)
+    pub(crate) fn git_directory(&self) -> Result<&Path, RunOutcome> {
+        match self.git_dir.get() {
+            Some(dir) => Ok(dir),
+            None => {
+                let dir = self.layout(None)?.git_dir;
+                Ok(self.git_dir.get_or_init(|| dir))
+            }
+        }
     }
 
     pub(crate) fn layout(&self, within: Option<std::time::Duration>) -> Result<Layout, RunOutcome> {
@@ -121,6 +160,7 @@ impl Repo {
         if git_dir.is_empty() || common_dir.is_empty() {
             return Err(out);
         }
+        let head = tip(Path::new(git_dir)).map(|tip| tip.id).or(head);
         Ok(Layout {
             git_dir: PathBuf::from(git_dir),
             shallow: shallow == "true",
@@ -178,7 +218,7 @@ impl RepoProbe for Repo {
             return Checkout::NotARepository;
         }
         match self.git_directory() {
-            Ok(dir) => Checkout::Repository { has_key: dir.join("git-crypt/keys/default").is_file() },
+            Ok(dir) => Checkout::Repository { has_key: dir.join(KEY).is_file() },
             Err(out) if out.did_not_run() => {
                 let detail = out.detail().unwrap_or_default().to_owned();
                 Checkout::GitDoesNotRun { detail, remedy: self.git.tool().remedy() }
@@ -255,7 +295,7 @@ impl RepoProbe for Repo {
     }
 
     fn stat_dirty(&self) -> Vec<RelPath> {
-        let Some(listing) = self.git.run(["--no-optional-locks", "diff-files", "--name-only", "-z"]).ok() else {
+        let Some(listing) = self.git.run(crate::staged::DIFFERING).ok() else {
             return Vec::new();
         };
         store_paths(&listing).collect()
@@ -314,14 +354,19 @@ impl Repo {
     }
 }
 
+pub(crate) fn records(said: &[u8]) -> Vec<(String, String, Option<String>)> {
+    let said = String::from_utf8_lossy(said);
+    let fields: Vec<&str> = said.split('\0').collect();
+    let record = |pair: &[&str]| {
+        let [scope, record] = pair else { return None };
+        let (key, value) = record.split_once('\n').map_or((*record, None), |(key, value)| (key, Some(value)));
+        Some(((*scope).to_owned(), key.to_lowercase(), value.map(str::to_owned)))
+    };
+    fields.chunks(2).filter_map(record).collect()
+}
+
 pub(crate) fn config_records(said: &[u8]) -> BTreeMap<String, String> {
-    String::from_utf8_lossy(said)
-        .split('\0')
-        .filter_map(|record| {
-            let (key, value) = record.split_once('\n').unwrap_or((record, ""));
-            (!key.is_empty()).then(|| (key.to_lowercase(), value.to_owned()))
-        })
-        .collect()
+    records(said).into_iter().map(|(_, key, value)| (key, value.unwrap_or_default())).collect()
 }
 
 fn entry(path: &str, mode: &str, id: &str) -> Option<Entry> {

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use pinax_spec::reading::{blocks, in_order, shows_a_block};
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
-    CRYPT_HEADER, Client, Heard, Sandbox, Serving, broken, evidence_page, fm, meeting_page, on_path, review_page,
+    Client, Heard, Sandbox, Serving, broken, evidence_page, fm, meeting_page, on_path, review_page,
     series_page, undecided,
 };
 use serde_json::{Value, json};
@@ -40,7 +40,7 @@ const SHOW_ME: &str = "Show me";
 
 const CROSS: &str = "Hide this line";
 
-const REF: &str = "refs/pinax/seen";
+const NOTED: &str = ".git/pinax/seen-v1.json";
 
 const LOG: &str = "log.md";
 
@@ -276,7 +276,7 @@ fn ac146a_the_version_last_shown_is_the_one_seen_not_one_whose_answer_was_on_its
     edit(&s, ROUTE, "Drawn by hand.", "Drawn by machine.");
     client.eval("asked");
     follow_the_list(&mut client);
-    unseen(&mut client, &[&["Route planner", "Current state changed", UNCOMMITTED]]);
+    unseen(&mut client, &[&["Route planner", "Current state changed", "Risks changed", UNCOMMITTED]]);
 }
 
 #[test]
@@ -284,33 +284,18 @@ fn ac146a_a_version_shown_is_forgotten_when_the_store_is_locked_though_no_window
     let s = Sandbox::new().at(NOW).with_dstask();
     let key = s.clone_unlocked(&[(ROUTE, &route())]);
     let web = s.serve(&[]);
-    let mut client = s.client();
-    let let_in = let_in(&mut client, &web);
-    let mut asks = |method: &str, at: &str, body: &str| {
-        let answer = client.request_with(method, &format!("{}{at}", web.origin()), &let_in, body).expect("an answer");
-        assert!(answer.status < 300, "{at}: {} {}", answer.status, answer.body);
-        serde_json::from_str::<Value>(&answer.body).unwrap_or_default()
-    };
+    let mut app = web.asked_by(&s);
     edit(&s, ROUTE, "Few of them.", "Fog.");
     committed(&s, "2026-12-08T18:20:00+00:00");
-    let drawn = asks("GET", &format!("/api/page?path={ROUTE}"), "");
-    let page = drawn.get("now").unwrap_or(&drawn)["page"].clone();
-    let version = page["version"].as_str().expect("a version").to_owned();
-    let mut heard = asks("GET", "/api/changes", "")["at"].as_u64().expect("a count");
+    let version = app.page(ROUTE)["page"]["version"].clone();
+    assert!(version.is_string(), "a version");
     s.pinax(&["encrypt", "--lock"]).ok();
     s.write("projects/last.md", "Written once it was locked.");
-    loop {
-        let told = asks("GET", &format!("/api/changes?since={heard}"), "");
-        heard = told["at"].as_u64().unwrap_or(heard);
-        if told["pages"].to_string().contains("projects/last.md") {
-            break;
-        }
-    }
+    app.is_told_of("projects/last.md");
     fs::remove_file(s.store().join("projects/last.md")).expect("removed");
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
-    asks("POST", "/api/seen", &json!({"pages": [{"path": ROUTE, "version": version}], "all": false}).to_string());
-    let list = asks("GET", "/api/list?of=changed", "");
-    assert_eq!(list["changed"]["unseen"]["rows"][0]["words"], json!(["Risks changed"]), "{list}");
+    app.post("/api/seen", &json!({"pages": [{"path": ROUTE, "version": version}], "all": false}));
+    assert_eq!(app.news(), [["Route planner", "Risks changed"]]);
 }
 
 #[test]
@@ -362,7 +347,7 @@ fn ac146a_on_the_first_run_every_page_counts_as_seen_as_it_is() {
     unseen(&mut client, &[]);
     counts(&mut client, 0);
     edit(&s, "projects/new.md", "status: active", "status: blocked");
-    unseen(&mut client, &[&["Never saved", "Now blocked", UNCOMMITTED]]);
+    unseen(&mut client, &[&["Never saved", "A new page", UNCOMMITTED]]);
 }
 
 #[test]
@@ -531,22 +516,14 @@ fn ac146c_a_page_made_after_one_like_it_was_removed_is_a_new_page_and_not_that_o
 }
 
 #[test]
-fn ac146c_a_page_moved_and_rewritten_in_one_commit_while_the_app_was_closed_keeps_what_was_seen_of_it() {
-    let child = project("The quay", &[("parent", "[[harbour]]")]);
-    let s = store_of(&[(ROUTE, route()), (HARBOUR, harbour()), ("projects/quay.md", child)]);
+fn ac162d_a_page_moved_and_rewritten_in_one_commit_reads_as_a_new_page() {
+    let s = store();
     drop(s.serve(&[]));
     s.pinax(&["mv", "harbour", "projects/port"]).ok();
-    assert!(s.read("projects/quay.md").contains("[[port]]"), "{}", s.read("projects/quay.md"));
     edit(&s, "projects/port.md", "Nine metres.", "Ten metres.");
     committed(&s, "2026-12-08T18:20:00+00:00");
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    unseen(&mut client, &[&["The harbour", "Depth changed", "yesterday, 18:20"]]);
-    client.follow("The harbour");
-    client.shows("Ten metres.");
-    client.click(BEFORE);
-    client.shows("Nine metres.");
+    assert_eq!(web.asked_by(&s).news(), [["The harbour", "A new page"]]);
 }
 
 #[test]
@@ -592,22 +569,23 @@ fn ac146c_a_page_moved_more_than_once_or_first_committed_where_it_was_moved_to_k
     s.pinax(&["mv", "quay", "projects/pier"]).ok();
     committed(&s, "2026-12-07T10:00:00+00:00");
     s.pinax(&["mv", "port", "projects/haven"]).ok();
+    committed(&s, "2026-12-08T10:00:00+00:00");
     edit(&s, "projects/haven.md", "Nine metres.", "Ten metres.");
+    let noted = fs::read(note_file(&s)).expect("what was noted");
     let listed = |when: &str| {
         let web = s.serve(&[]);
         let mut client = opened(&s, &web);
         in_the_list(&mut client, &web);
         unseen(&mut client, &[&["The harbour", "Depth changed", when]]);
     };
-    let seen = s.git(&["rev-parse", REF]).ok().stdout;
     listed(UNCOMMITTED);
-    s.git(&["update-ref", REF, seen.trim()]).ok();
+    fs::write(s.store().join(NOTED), noted).expect("what was noted, before the move was followed");
     committed(&s, "2026-12-08T18:20:00+00:00");
     listed("yesterday, 18:20");
 }
 
 #[test]
-fn ac146c_what_was_read_before_it_was_committed_is_what_the_next_rewriting_is_told_against() {
+fn ac162d_what_was_read_before_it_was_committed_is_news_again_once_the_page_is_rewritten() {
     let s = store();
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
@@ -628,8 +606,8 @@ fn ac146c_what_was_read_before_it_was_committed_is_what_the_next_rewriting_is_to
     client.follow("Route planner");
     client.shows("Drawn again.");
     client.click(BEFORE);
-    client.shows("Drawn by an agent.");
-    assert!(!client.text().contains("Drawn by hand."), "{}", client.text());
+    client.shows("Drawn by hand.");
+    assert!(!client.text().contains("Drawn by an agent."), "{}", client.text());
 }
 
 #[test]
@@ -696,24 +674,6 @@ fn ac146d_the_list_says_when_the_latest_first_and_what_is_not_committed_before_a
     counts(&mut client, 4);
     in_order(&mut client, &["Page e", "Page b", "Page c"]);
     assert_eq!(client.items(UNSEEN).len(), 4);
-}
-
-#[test]
-fn ac146d_what_was_read_and_never_committed_does_not_make_the_rest_uncommitted() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("Fog.");
-    follow_the_list(&mut client);
-    unseen(&mut client, &[]);
-    let read = s.read(ROUTE);
-    s.write(ROUTE, &read.replace("Fog.", "Few of them.").replace("Opening words.", "Closing words."));
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    s.write(ROUTE, &read.replace("Opening words.", "Closing words."));
-    unseen(&mut client, &[&["Route planner", "The introduction changed", "yesterday, 18:20"]]);
 }
 
 fn person(extra: &str) -> String {
@@ -902,7 +862,7 @@ fn ac146f_marked_all_as_seen_what_landed_since_the_list_was_drawn_stays_new() {
     );
     edit(&s, ROUTE, "Opening words.", "Closing words.");
     client.choose("button", ALL_SEEN);
-    unseen(&mut client, &[&["Route planner", "The introduction changed", UNCOMMITTED]]);
+    unseen(&mut client, &[&["Route planner", "The introduction changed", "Risks changed", UNCOMMITTED]]);
     counts(&mut client, 1);
     client.let_answers_come();
     client.choose("button", ALL_SEEN);
@@ -929,6 +889,7 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
     let mut client = opened(&s, &web);
     let far = (1..=60).map(|n| format!("Paragraph {n}.\n\n")).collect::<String>();
     edit(&s, ROUTE, "Opening words.\n", &format!("Opening words.\n\n{far}"));
+    committed(&s, "2026-12-09T07:55:00+00:00");
     client.follow("Route planner");
     client.shows("Paragraph 60.");
     client.follow("Today");
@@ -1009,18 +970,19 @@ fn ac146g_a_fact_that_is_never_news_is_not_marked_on_an_open_page_and_what_an_ag
     edit(&s, ROUTE, "tags: [sea]", "tags: [ice]");
     client.until("!document.body.innerText.includes('Started')");
     client.shows("ice");
-    let marked = |client: &mut Client| {
-        assert_eq!(blocks(client, CHANGED), ["ice"]);
+    let marked = |client: &mut Client, changed: &[&str], places: &str| {
+        assert_eq!(blocks(client, CHANGED), changed);
         assert_eq!(blocks(client, REMOVED), Vec::<String>::new());
-        assert_eq!(foot(client), format!("{SINCE} its details"));
+        assert_eq!(foot(client), format!("{SINCE} {places}"));
     };
-    marked(&mut client);
+    marked(&mut client, &["ice"], "its details");
     client.choose("button", "Step done");
     client.fill("What comes next?", "Rest");
     client.press("Enter");
     client.shows("Step done, the next one is set");
     client.shows("Rest");
-    marked(&mut client);
+    marked(&mut client, &["Rest", "ice"], "its details and History");
+    assert_eq!(blocks(&mut client, "New"), ["9 December done: Call the bank"]);
 }
 
 #[test]
@@ -1034,22 +996,23 @@ fn ac146h_a_step_done_and_a_status_chosen_after_an_agent_s_leave_every_other_mar
     counts(&mut client, 1);
     client.follow("Route planner");
     client.shows("It leaks.");
-    let in_the_text = |client: &mut Client| {
+    let marked = |client: &mut Client, changed: &[&str], places: &str| {
+        assert_eq!(blocks(client, CHANGED), changed);
         assert_eq!(blocks(client, ADDED), ["And the ice."]);
         assert_eq!(blocks(client, REMOVED), Vec::<String>::new());
-        assert_eq!(foot(client), format!("{SINCE} Current state and Risks"));
+        assert_eq!(foot(client), format!("{SINCE} {places}"));
     };
     client.choose("button", "Blocked");
     client.choose("menuitemradio", "Active");
     client.gone("Blocked");
-    in_the_text(&mut client);
+    marked(&mut client, &["Drawn by hand. It leaks."], "Current state and Risks");
     client.choose("button", "Step done");
     client.fill("What comes next?", "Rest");
     client.press("Enter");
     client.shows("Step done, the next one is set");
     client.shows("Next: Rest");
-    in_the_text(&mut client);
-    assert_eq!(blocks(&mut client, CHANGED), ["Drawn by hand. It leaks."]);
+    let changed = ["Rest", "Next: Rest", "Drawn by hand. It leaks."];
+    marked(&mut client, &changed, "its details, its introduction, Current state, Risks and History");
 }
 
 #[test]
@@ -1120,25 +1083,18 @@ fn ac146h_a_change_made_in_the_app_its_entry_and_its_undo_are_no_news() {
     let s = store_of(&[(ROUTE, dated), (HARBOUR, harbour())]);
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    counts(&mut client, 1);
     client.open_menu_of("Route planner");
     client.choose("menuitem", "Move the date…");
     client.click("In a week");
     client.shows("Moved to 16 December");
-    let only = ["Route planner", "Risks changed", UNCOMMITTED];
-    client.follow(&format!("{NEWS} 1"));
-    unseen(&mut client, &[&only]);
-
+    counts(&mut client, 0);
     client.follow("Route planner");
-    client.shows("Fog.");
+    client.shows("Few of them.");
     client.choose("button", "Step done");
     client.fill("What comes next?", "Rest");
     client.press("Enter");
     client.shows("Step done, the next one is set");
-    assert_eq!(blocks(&mut client, CHANGED), ["Fog."]);
-    assert_eq!(blocks(&mut client, "New"), Vec::<String>::new());
-    assert_eq!(foot(&mut client), format!("{SINCE} Risks"));
+    has_no_mark(&mut client);
     follow_the_list(&mut client);
     unseen(&mut client, &[]);
     client.choose("button", "Undo");
@@ -1157,28 +1113,38 @@ fn ac146h_a_change_made_in_the_app_its_entry_and_its_undo_are_no_news() {
 }
 
 #[test]
-fn ac146h_an_undo_gives_back_the_change_and_leaves_what_an_agent_wrote_unread() {
+fn ac162d_a_change_made_in_the_app_to_a_page_with_news_shows_beside_the_rest_until_the_page_is_left() {
     let step = route().replace("Call the bank", "Call [[harbour]]").replace("due: 2026-12-20", "due: 2026-12-08");
     let s = store_of(&[(ROUTE, step), (HARBOUR, harbour())]);
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     edit(&s, ROUTE, "Few of them.", "Fog.");
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    let agents: [&[&str]; 2] =
-        [&["Route planner", "Risks changed", UNCOMMITTED], &["The harbour", "Depth changed", UNCOMMITTED]];
-    counts(&mut client, 2);
+    let agents = ["Route planner", "Risks changed", UNCOMMITTED];
+    counts(&mut client, 1);
     client.open_menu_of("Route planner");
     client.choose("menuitem", "Step done, what next…");
     client.fill("What comes next?", "Rest");
     client.press("Enter");
     client.shows("Step done, the next one is set");
     follow_the_list(&mut client);
-    unseen(&mut client, &agents);
+    let entry = "History has a new line: done: Call The harbour";
+    unseen(&mut client, &[&["Route planner", "The next step changed", "Risks changed", entry, UNCOMMITTED]]);
     client.choose("button", "Undo");
     client.shows("Undone");
     assert!(s.read(ROUTE).contains("[[harbour]]") && !s.read(LOG).contains("harbour"), "{}", s.read(LOG));
-    edit(&s, ROUTE, "tags: [sea]", "tags: [land]");
-    unseen(&mut client, &[&["Route planner", "Risks changed", "Tags changed", UNCOMMITTED], agents[1]]);
+    unseen(&mut client, &[&agents]);
+
+    client.follow("Route planner");
+    client.shows("Fog.");
+    client.choose("button", "Step done");
+    client.fill("What comes next?", "Rest");
+    client.press("Enter");
+    client.shows("Step done, the next one is set");
+    assert_eq!(blocks(&mut client, CHANGED), ["Rest", "Fog."]);
+    assert_eq!(blocks(&mut client, "New"), ["9 December done: Call The harbour"]);
+    assert_eq!(foot(&mut client), format!("{SINCE} its details, Risks and History"));
+    follow_the_list(&mut client);
+    unseen(&mut client, &[]);
 }
 
 const HOLD_THE_CHANGE_S_ANSWER: &str = "(() => {
@@ -1247,25 +1213,23 @@ fn ac146h_what_an_agent_writes_in_a_session_beside_the_page_is_news() {
     unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
 }
 
-fn blobs(s: &Sandbox) -> Vec<(String, Vec<u8>)> {
-    let listed = s.git(&["rev-list", "--objects", REF]).ok().stdout;
-    let ids = listed.lines().filter_map(|line| line.split_whitespace().next()).map(str::to_owned);
-    let is_blob = |id: &String| s.git(&["cat-file", "-t", id]).ok().stdout.trim() == "blob";
-    ids.filter(is_blob).map(|id| (id.clone(), s.blob(&id))).collect()
+#[track_caller]
+fn note_file(s: &Sandbox) -> PathBuf {
+    let path = s.store().join(NOTED);
+    assert!(path.is_file(), "what is noted of the pages seen is in no {NOTED}");
+    path
 }
 
 #[track_caller]
-fn lose_what_was_seen(s: &Sandbox, says: &str) {
-    let read = |id: &str| s.git(&["cat-file", "--filters", &format!("--path={ROUTE}"), id]).ok().stdout;
-    let holding: Vec<String> = blobs(s).into_iter().map(|(id, _)| id).filter(|id| read(id).contains(says)).collect();
-    assert!(!holding.is_empty(), "nothing that says {says:?} is kept");
-    for id in holding {
-        fs::remove_file(s.store().join(".git/objects").join(&id[..2]).join(&id[2..])).expect("the version, gone");
-    }
+fn noted(s: &Sandbox) -> Value {
+    let text = fs::read_to_string(note_file(s)).expect("a file that reads");
+    serde_json::from_str(&text).unwrap_or_else(|why| panic!("{why}:\n{text}"))
 }
 
-fn ref_now(s: &Sandbox) -> String {
-    s.git(&["rev-parse", REF]).ok().stdout.trim().to_owned()
+#[track_caller]
+fn lose_what_was_seen(s: &Sandbox) {
+    let id = noted(s)["pages"][ROUTE]["version"].as_str().expect("the version git had").to_owned();
+    fs::remove_file(s.store().join(".git/objects").join(&id[..2]).join(&id[2..])).expect("the version, gone");
 }
 
 fn every_file(s: &Sandbox) -> Vec<(PathBuf, Vec<u8>)> {
@@ -1279,48 +1243,93 @@ fn holds(bytes: &[u8], word: &str) -> bool {
 }
 
 #[test]
-fn ac146i_the_versions_seen_are_kept_encrypted_under_a_ref_that_is_no_branch_and_never_pushed() {
+fn ac162d_what_is_noted_of_a_page_seen_is_one_small_file_with_no_word_of_it_that_is_never_pushed() {
     let s = Sandbox::new().at(NOW).with_dstask();
-    let key = s.clone_unlocked(&[(ROUTE, &route())]);
+    let key = s.clone_unlocked(&[(ROUTE, &route()), (HARBOUR, &harbour())]);
+    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: mumbled", "- 2026-12-08 — [[route]]: hummed"]));
     edit(&s, ROUTE, "Few of them.", "Whispered words.");
+    s.write("projects/new.md", &project("Never saved", &[]));
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Whispered words.", "Murmured words.");
-    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: mumbled"]));
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("Murmured words.");
-    client.follow("Today");
-    counts(&mut client, 0);
-    let kept = blobs(&s);
-    assert!(!kept.is_empty(), "the versions are under {REF}");
-    for (id, bytes) in &kept {
-        assert!(bytes.starts_with(CRYPT_HEADER), "{id} is kept as it is read");
+    let version = |of: &str| s.git(&["rev-parse", of]).ok().stdout.trim().to_owned();
+    let first = noted(&s);
+    let pages = first["pages"].as_object().expect("each page seen");
+    assert!([ROUTE, HARBOUR, "projects/new.md"].iter().all(|path| pages.contains_key(*path)), "{first}");
+    assert_eq!(pages[ROUTE]["version"], json!(version(&format!("HEAD:{ROUTE}"))));
+    assert_eq!((&pages[ROUTE]["lines"], &pages[HARBOUR]["lines"]), (&json!(2), &json!(0)));
+    assert_eq!(pages["projects/new.md"]["version"], Value::Null, "git had none of it");
+    for (path, note) in pages {
+        let digest = note["digest"].as_str().expect("a digest");
+        assert!(digest.len() == 64 && digest.chars().all(|at| at.is_ascii_hexdigit()), "{path}: {note}");
+        let mut names: Vec<&String> = note.as_object().expect("what is noted").keys().collect();
+        names.sort();
+        assert_eq!(names, ["digest", "lines", "version"], "{path}");
     }
-    let branches = s.git(&["for-each-ref", "--format=%(refname)", "refs/heads"]).ok().stdout;
-    assert!(!branches.contains("seen"), "{branches}");
+    let mut app = web.asked_by(&s);
+    edit(&s, ROUTE, "Whispered words.", "Murmured words.");
+    app.sees(ROUTE);
+    assert_eq!(app.news(), Vec::<Vec<String>>::new());
+    let second = noted(&s);
+    assert_ne!(second["pages"][ROUTE]["digest"], first["pages"][ROUTE]["digest"]);
+    assert_eq!(second["pages"][ROUTE]["version"], first["pages"][ROUTE]["version"]);
+
     edit(&s, ROUTE, "Murmured words.", "Said aloud.");
     s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: spoken"]));
+    fs::remove_file(s.store().join("projects/new.md")).expect("removed");
     committed(&s, "2026-12-09T07:55:00+00:00");
     s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Your store is locked");
-    let words = ["Whispered", "Murmured", "mumbled"];
+    let words = ["Whispered", "Murmured", "mumbled", "hummed", "Never saved"];
     for (path, bytes) in every_file(&s) {
         assert!(!words.iter().any(|word| holds(&bytes, word)), "{}", path.display());
     }
     let all = s.git(&["cat-file", "--batch-all-objects", "--batch"]).ok().stdout;
     assert!(!words.iter().any(|word| all.contains(word)), "an object holds the words");
+    let refs = s.git(&["for-each-ref", "--format=%(refname)"]).ok().stdout;
+    assert!(!refs.contains("pinax"), "{refs}");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "git does not see the file");
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
-    client.shows(TODAY);
-    counts(&mut client, 1);
-    let origin = s.root().join("origin");
-    s.git_in(&origin, &["config", "receive.denyCurrentBranch", "ignore"]).ok();
-    s.git(&["push", "-q", "--no-verify"]).ok();
-    let there = s.git_in(&origin, &["for-each-ref", "--format=%(objectname) %(refname)"]).ok().stdout;
-    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
-    assert!(there.contains(head.trim()) && !there.contains("pinax"), "{there}");
-    let deep = s.pinax(&["encrypt", "--deep"]);
-    assert!(!deep.stdout.contains(REF) && !deep.stderr.contains(REF), "{} {}", deep.stdout, deep.stderr);
+    assert_eq!(app.news().len(), 1);
+}
+
+#[test]
+fn ac162d_what_was_read_is_no_news_until_its_text_changes_and_then_all_that_differs_is() {
+    let s = Sandbox::new().at(NOW).with_dstask();
+    let key = s.clone_unlocked(&[(ROUTE, &route()), (HARBOUR, &harbour())]);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let none = Vec::<Vec<String>>::new();
+    edit(&s, ROUTE, "Few of them.", "Fog.");
+    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed"]));
+    let whole = ["Route planner", "Risks changed", "History has a new line: sailed"];
+    assert_eq!(app.news(), [whole]);
+    app.sees(ROUTE);
+    assert_eq!(app.news(), none, "read, and not committed");
+    committed(&s, "2026-12-08T18:20:00+00:00");
+    assert_eq!(app.news(), none, "committed as it was read");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    assert_eq!(app.news(), none, "locked and unlocked");
+    let text = s.read(ROUTE);
+    fs::remove_file(s.store().join(ROUTE)).expect("removed");
+    assert_eq!(app.news(), none);
+    s.write(ROUTE, &text);
+    assert_eq!(app.news(), none, "written anew with the same text, and its line of the log is the one seen");
+    drop(web);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    assert_eq!(app.news(), none, "in another run");
+
+    edit(&s, ROUTE, "Opening words.", "Closing words.");
+    assert_eq!(app.news(), [["Route planner", "The introduction changed", "Risks changed"]]);
+    s.write(ROUTE, &text);
+    assert_eq!(app.news(), none, "as it was read again");
+    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: landed", "- 2026-12-09 — [[route]]: sailed"]));
+    assert_eq!(app.news(), [["Route planner", "History has a new line: landed"]]);
+    let list = app.get("/api/list?of=changed");
+    let version = &list["changed"]["unseen"]["rows"][0]["version"];
+    app.post("/api/seen", &json!({"pages": [{"path": ROUTE, "version": version}], "all": true}));
+    assert_eq!(app.news(), none, "marked as seen");
+    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+    assert_eq!(app.news(), [["The harbour", "Depth changed"]]);
 }
 
 #[test]
@@ -1359,71 +1368,18 @@ fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_run_that_end
     counts(&mut opened(&s, &again), 0);
 }
 
-const READS: &str = "cat-file|rev-parse|ls-tree|ls-files|log|status|diff-index|diff-files|diff-tree|rev-list|config|symbolic-ref|for-each-ref|show-ref|check-attr";
-
-fn halting_git(s: &Sandbox) -> (PathBuf, PathBuf) {
-    let (path, halts) = (s.root().join("git-halting"), s.root().join("halts"));
-    let script = format!(
-        "#!/bin/sh\nif [ -e {0} ]; then\n  for a in \"$@\"; do case \"$a\" in {READS}) exec {1} \"$@\";; esac; done\n  \
-         echo run >> {0}.runs\n  if [ \"$(wc -l < {0}.runs)\" -ge \"$(cat {0})\" ]; then\n    echo > {0}.met\n    \
-         while [ -e {0} ]; do sleep 0.05; done\n    exit 1\n  fi\nfi\nexec {1} \"$@\"\n",
-        halts.display(),
-        on_path("git").display()
-    );
-    fs::write(&path, script).expect("a program");
-    fs::set_permissions(&path, Permissions::from_mode(0o755)).expect("its mode");
-    (path, halts)
-}
-
-#[test]
-fn ac146i_an_interruption_wherever_it_comes_leaves_the_version_seen_before_or_the_new_one() {
-    let s = store();
-    let (git, halts) = halting_git(&s);
-    let s = s.with_env("PINAX_GIT", git.to_str().expect("UTF-8"));
-    let beside = |end: &str| PathBuf::from(format!("{}.{end}", halts.display()));
-    drop(s.serve(&[]));
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    let mut kept_the_old = 0;
-    let mut client = s.client();
-    for nth in 1..=20 {
-        let web = s.serve(&[]);
-        client.open_as(web.address(), "light", (1440, 900));
-        client.shows(TODAY);
-        in_the_list(&mut client, &web);
-        client.until("/Risks changed|Nothing is new/.test(document.body.innerText)");
-        if client.text().contains("Nothing is new") {
-            break;
-        }
-        unseen(&mut client, &[&["Route planner", "Risks changed", UNCOMMITTED]]);
-        kept_the_old = nth;
-        client.follow("Route planner");
-        client.shows("Fog.");
-        fs::write(&halts, nth.to_string()).expect("the nth that writes halts");
-        client.eval("[...document.querySelectorAll('[aria-label=\"Lists\"] a')][0].click()");
-        let is_over = (0..400).any(|_| {
-            client.eval("new Promise((done) => setTimeout(done, 50))");
-            beside("met").exists() || client.eval(&format!("{ENTRY} === {NEWS:?}")) == true
-        });
-        assert!(is_over, "it writes, or has written");
-        drop(web);
-        fs::remove_file(&halts).expect("it halts no more");
-        for end in ["met", "runs"] {
-            let _ = fs::remove_file(beside(end));
-        }
-    }
-    assert!((1..20).contains(&kept_the_old), "it was interrupted, then it was not: {kept_the_old}");
-}
-
 #[test]
 fn ac146i_a_version_that_cannot_be_read_any_more_says_so_and_marks_nothing() {
     let s = store();
+    drop(s.serve(&[]));
     edit(&s, ROUTE, "Few of them.", "Fog.");
+    committed(&s, "2026-12-08T18:20:00+00:00");
+    lose_what_was_seen(&s);
     let web = s.serve(&[]);
-    lose_what_was_seen(&s, "Fog.");
     let mut client = opened(&s, &web);
     counts(&mut client, 1);
     in_the_list(&mut client, &web);
-    unseen(&mut client, &[&["Route planner", NO_COMPARING, UNCOMMITTED]]);
+    unseen(&mut client, &[&["Route planner", NO_COMPARING, "yesterday, 18:20"]]);
     edit(&s, ROUTE, "Opening words.", "Closing words.");
     client.follow("Route planner");
     client.shows("Closing words.");
@@ -1438,24 +1394,18 @@ fn ac146i_with_no_record_or_none_that_can_be_read_it_is_the_first_run_again() {
     let s = store();
     drop(s.serve(&[]));
     edit(&s, ROUTE, "Few of them.", "Fog.");
-    let web = s.serve(&[]);
-    counts(&mut opened(&s, &web), 1);
-    drop(web);
-    s.git(&["update-ref", "-d", REF]).ok();
-    let web = s.serve(&[]);
-    counts(&mut opened(&s, &web), 0);
-    drop(web);
-
+    let news = |s: &Sandbox| s.serve(&[]).asked_by(s).news().len();
+    assert_eq!(news(&s), 1);
+    fs::remove_file(note_file(&s)).expect("what was noted, lost");
+    assert_eq!(news(&s), 0);
     edit(&s, ROUTE, "Fog.", "Ice.");
-    let key = s.installed_key(&s.store());
-    fs::copy(s.other_key(), key).expect("another key");
-    s.git(&["add", "--renormalize", "."]).ok();
-    committed(&s, "2026-12-09T07:55:00+00:00");
+    assert_eq!(news(&s), 1);
+    fs::write(note_file(&s), "{\"pages\": {\"proj").expect("a file cut short");
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    counts(&mut client, 0);
+    let mut app = web.asked_by(&s);
+    assert_eq!(app.news().len(), 0);
     edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    counts(&mut client, 1);
+    assert_eq!(app.news(), [["The harbour", "Depth changed"]]);
 }
 
 #[track_caller]
@@ -1482,44 +1432,39 @@ fn ac146i_where_it_cannot_be_kept_it_is_not_there_and_the_rest_works() {
     works_without_it(&s);
 
     let s = store();
-    let objects = s.store().join(".git/objects");
-    let dirs = || walkdir::WalkDir::new(&objects).into_iter().flatten().filter(|at| at.file_type().is_dir());
-    let all: Vec<PathBuf> = dirs().map(|at| at.path().to_owned()).collect();
-    let made =
-        |mode| all.iter().for_each(|dir| fs::set_permissions(dir, Permissions::from_mode(mode)).expect("a mode"));
-    made(0o500);
+    let kept = s.store().join(".git/pinax");
+    fs::create_dir_all(&kept).expect("Pinax's folder");
+    fs::set_permissions(&kept, Permissions::from_mode(0o500)).expect("a mode");
     works_without_it(&s);
-    made(0o700);
+    fs::set_permissions(&kept, Permissions::from_mode(0o700)).expect("a mode");
 }
 
 #[test]
-fn ac146i_a_version_that_did_not_encrypt_is_refused() {
+fn ac146i_what_is_noted_is_replaced_whole_so_an_interruption_leaves_the_old_or_the_new() {
     let s = store();
-    edit(&s, ROUTE, "Drawn by hand.", "Whispered.");
-    let fake = s.root().join("fake-git-crypt");
-    fs::write(&fake, "#!/bin/sh\nexec cat\n").expect("written");
-    fs::set_permissions(&fake, Permissions::from_mode(0o755)).expect("executable");
-    s.git(&["config", "filter.git-crypt.clean", &format!("\"{}\" clean", fake.display())]).ok();
-    works_without_it(&s);
-    let refs = s.git(&["for-each-ref", "--format=%(refname)"]).ok().stdout;
-    assert!(!refs.contains("pinax"), "{refs}");
-    let objects = s.git(&["cat-file", "--batch-all-objects", "--batch"]).ok().stdout;
-    assert!(!objects.contains("Whispered.") && !objects.contains("Few of them."), "a page is there to be read");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let (old, was) = (s.root().join("the-old-file"), noted(&s));
+    fs::hard_link(note_file(&s), &old).expect("another name of the file");
+    edit(&s, ROUTE, "Few of them.", "Fog.");
+    app.sees(ROUTE);
+    assert_ne!(noted(&s), was);
+    let kept: Value = serde_json::from_slice(&fs::read(&old).expect("the old file")).expect("whole");
+    assert_eq!(kept, was, "no write goes into the file a run may be reading");
 }
 
 #[test]
 fn ac146i_nothing_but_the_web_app_writes_it() {
     let s = store();
-    let none = |s: &Sandbox| !s.git(&["for-each-ref", "--format=%(refname)"]).ok().stdout.contains("pinax");
     s.pinax(&["day"]).ok();
-    assert!(none(&s));
+    assert!(!s.store().join(NOTED).exists());
     drop(s.serve(&[]));
-    let kept = ref_now(&s);
+    let kept = noted(&s);
     edit(&s, ROUTE, "Few of them.", "Fog.");
     s.pinax(&["set", "route", "next", "Rest"]).ok();
     s.pinax(&["commit", ROUTE, "--log", "[[route]]: rested"]).ok();
     s.pinax(&["day"]).ok();
-    assert_eq!(ref_now(&s), kept);
+    assert_eq!(noted(&s), kept);
 }
 
 fn counting_git(s: &Sandbox) -> (PathBuf, PathBuf) {
@@ -1570,12 +1515,44 @@ fn asked_for(client: &mut Client, s: &Sandbox) -> Vec<String> {
     asked
 }
 
-fn let_in(client: &mut Client, web: &Serving<'_>) -> [(String, String); 1] {
-    let let_in = |by: &str| [("authorization".to_owned(), format!("Bearer {by}"))];
-    let (_, key) = web.address().split_once('#').expect("the key in the address");
-    let token = client.request("POST", &format!("{}/api/token", web.origin()), &let_in(key)).expect("an answer").body;
-    let token: Value = serde_json::from_str(&token).expect("a token");
-    let_in(token["token"].as_str().expect("a token"))
+fn old_versions_told(news: usize) -> (usize, usize, usize) {
+    let s = store_of(&[]);
+    let page = |n: usize, says: &str| project(&format!("Page {n}"), &[]) + "\n## One\n\n" + says + "\n";
+    let write = |s: &Sandbox, says: &str, pages: usize| {
+        for n in 1..=pages {
+            s.write(&format!("projects/p{n}.md"), &page(n, says));
+        }
+    };
+    write(&s, "First.", 12);
+    let (git, runs) = counting_git(&s);
+    let s = s.with_env("PINAX_GIT", git.to_str().expect("UTF-8")).counting_programs();
+    s.commit_uncounted("projects: 12 files");
+    drop(s.serve(&[]));
+    write(&s, "Second.", news);
+    s.commit_uncounted("projects: files");
+    s.programs_started();
+    fs::write(&runs, "").expect("none counted yet");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    assert_eq!(app.news().len(), news);
+    let own = fs::read_to_string(&runs).expect("the runs").lines().count();
+    let all = s.programs_started().len();
+    write(&s, "Third.", 1);
+    s.commit_uncounted("projects: 1 file");
+    app.is_told();
+    s.programs_started();
+    assert_eq!(app.news().len(), news);
+    let again = s.programs_started();
+    assert!(!again.iter().any(|program| program.contains("smudge")), "an older version is read once a run: {again:?}");
+    (own, all, again.len())
+}
+
+#[test]
+fn ac162a_each_other_page_with_news_adds_at_most_4_programs_once_and_none_of_pinax_s_own() {
+    let ((own, all, again), (own_of_ten, all_of_ten, again_of_ten)) = (old_versions_told(1), old_versions_told(10));
+    assert_eq!(own, own_of_ten, "the programs Pinax starts itself");
+    assert_eq!(again, again_of_ten, "once a run: the next answer costs as much with ten as with one");
+    assert!(all_of_ten <= all + 9 * 4, "{all_of_ten} for ten pages, {all} for one");
 }
 
 fn first_drawn<'a>(
@@ -1586,12 +1563,11 @@ fn first_drawn<'a>(
     news: usize,
 ) -> Vec<(&'a str, usize)> {
     let web = s.serve(&[]);
-    let let_in = let_in(client, &web);
+    let mut app = web.asked_by(s);
     let counted = || fs::read_to_string(runs).expect("the runs").lines().count();
     let each = asked.iter().map(|url| {
         let before = counted();
-        let answer = client.request("GET", &format!("{}{url}", web.origin()), &let_in).expect("an answer");
-        assert_eq!(answer.status, 200, "{url}");
+        app.get(url);
         (url.as_str(), counted() - before)
     });
     let each = each.collect();
@@ -1628,7 +1604,7 @@ fn ac146j_a_screen_runs_as_many_git_processes_with_forty_pages_new_as_with_none(
     committed(&s, "2026-12-07T12:00:00+00:00");
     let client = &mut s.client();
     let asked = asked_for(client, &s);
-    let forgotten = || s.git(&["update-ref", "-d", REF]).ok();
+    let forgotten = || fs::remove_file(note_file(&s)).expect("what was noted, lost");
     forgotten();
     forty("Second.");
     let with_none = first_drawn(client, &s, &runs, &asked, 0);
@@ -1664,7 +1640,7 @@ fn ac146l_both_screens_read_in_light_and_dark_wide_and_at_760_pixels() {
     edit(&s, ROUTE, "tags: [sea]", "tags: [sea, land]");
     edit(&s, ROUTE, "It holds.", "It leaks by [[harbour]] and `a name`.");
     edit(&s, ROUTE, "Few of them.", "- One\n- Two");
-    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed"]));
+    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", "- 2026-10-02 — [[route]]: begun"]));
     s.write("resources/n-abc201.md", &review(Some("pat-doe"), "\n"));
     let mut client = s.client();
     for scheme in ["light", "dark"] {

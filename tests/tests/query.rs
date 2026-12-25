@@ -326,3 +326,92 @@ fn a_page_still_ciphertext_stops_it() {
     );
     assert_eq!(run.stdout, "");
 }
+
+#[test]
+fn ac162c_the_person_s_rules_start_at_the_store_wherever_pinax_is_run_from() {
+    let s = Sandbox::new().at(DAY);
+    s.hooked_store();
+    for name in ["listed", "personal"] {
+        s.write(&format!("projects/{name}.md"), &project(name, "active", ""));
+    }
+    let rules = s.home().join(".config/git/ignore");
+    std::fs::create_dir_all(rules.parent().expect("a parent")).expect("a directory");
+    std::fs::write(&rules, "projects/personal.md\n").expect("the person's rules");
+    for from in [s.store(), s.root().to_path_buf()] {
+        let run = s.pinax_in(&from, &["q", "--status", "active"]).ok();
+        assert!(run.stdout.contains("listed") && !run.stdout.contains("personal"), "{from:?}: {}", run.stdout);
+    }
+}
+
+#[test]
+fn ac162c_listing_the_store_starts_no_program_and_what_git_ignores_is_not_listed() {
+    let s = Sandbox::new().at(DAY);
+    s.hooked_store();
+    let hidden = |name: &str| project(&format!("Zebra {name}"), "active", "due: 2026-01-02\nmood: odd\n");
+    for name in ["ruled", "excluded", "configured", "tracked", "deep/other"] {
+        s.write(&format!("projects/{name}.md"), &hidden(name));
+    }
+    for name in ["listed", "personal", "deep/kept"] {
+        s.write(&format!("projects/{name}.md"), &project(name, "active", "due: 2026-01-02\n"));
+    }
+    s.git(&["add", "-f", "projects/tracked.md"]).ok();
+    s.commit_past_hooks("projects: 1 file");
+    s.write(".gitignore", &format!("{}projects/ruled.md\nprojects/tracked.md\nprojects/deep/*.md\n", pinax_spec::GITIGNORE));
+    s.write("projects/.gitignore", "!deep/kept.md\n");
+    s.write(".git/info/exclude", "projects/excluded.md\n");
+    let global = s.home().join(".config/git/ignore");
+    std::fs::create_dir_all(global.parent().expect("a parent")).expect("a directory");
+    std::fs::write(&global, "personal.md\n").expect("the person's rules");
+    let listed = |s: &Sandbox| {
+        let mut said = refs(s, &["--status", "active"]);
+        said.sort();
+        said
+    };
+    let s = s.with_dstask().counting_programs();
+    assert_eq!(listed(&s), ["configured", "listed", "p", "projects/deep/kept"], "a page git tracks though a rule names it is out");
+
+    let elsewhere = s.root().join("ignored-everywhere");
+    std::fs::write(&elsewhere, "configured.md\n").expect("the person's other rules");
+    let config = s.real().join("gitconfig");
+    let (config, elsewhere) = (config.to_str().expect("UTF-8"), elsewhere.to_str().expect("UTF-8"));
+    s.git(&["config", "--file", config, "core.excludesFile", elsewhere]).ok();
+    assert_eq!(listed(&s), ["listed", "p", "personal", "projects/deep/kept"], "git reads the one file the person's settings name");
+    s.programs_started();
+
+    s.pinax(&["q"]).ok();
+    let asked = s.programs_started();
+    let of_the_state = |program: &String| [" config ", " rev-parse "].iter().any(|word| program.contains(word));
+    assert!(asked.iter().all(of_the_state), "pages alone are read, and git is asked of the store's state: {asked:?}");
+
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for at in ["/api/day", "/api/side", "/api/list?of=projects", "/api/list?of=changed"] {
+        let answer = app.get(at).to_string();
+        assert!(!answer.contains("Zebra"), "{at}: {answer}");
+    }
+    let titles = app.post("/api/titles", &serde_json::json!({"pages": ["projects/tracked.md", "projects/listed.md"]}));
+    assert_eq!(titles["titles"], serde_json::json!({"projects/listed.md": "listed"}));
+    assert!(app.get("/api/list?of=projects").to_string().contains("personal"));
+    assert_eq!(app.answer("GET", "/api/page?path=projects/tracked.md", "").status, 404);
+    for (args, code) in [
+        (&["q"][..], 0),
+        (&["day"], 0),
+        (&["health", "--no-fetch"], 1),
+        (&["review"], 0),
+        (&["check"], 0),
+        (&["links"], 0),
+        (&["reindex", "--check"], 1),
+    ] {
+        let run = s.pinax(args).code(code);
+        assert!(!run.stdout.contains("Zebra") && !run.stderr.contains("mood"), "{args:?}: {}{}", run.stdout, run.stderr);
+    }
+    let lists = |program: &&String| {
+        let words: Vec<&str> = program.split_whitespace().collect();
+        let short = |word: &&str| word.starts_with('-') && !word.starts_with("--") && word.contains('o');
+        words.contains(&"check-ignore")
+            || words.iter().any(|word| ["--others", "--untracked-files=all", "-uall", "-u"].contains(word))
+            || (words.contains(&"ls-files") && words.iter().any(short))
+    };
+    let programs = s.programs_started();
+    assert_eq!(programs.iter().filter(lists).collect::<Vec<_>>(), Vec::<&String>::new());
+}

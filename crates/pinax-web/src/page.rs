@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::body::{Piece, laid_out, linked, names, text};
-use crate::marks::{Block, Mark, compared, fresh, merged};
+use crate::marks::{Block, Mark, compared, fresh};
 use crate::sheet::Sheet;
 
 pub use crate::body::Templates;
@@ -256,26 +256,6 @@ impl PageScreen {
     }
 }
 
-pub(crate) fn told<T: Clone + PartialEq>(was: T, stood: &T, now: &T) -> T {
-    if stood == now { was } else { now.clone() }
-}
-
-impl PageScreen {
-    pub(crate) fn told(&self, was: PageScreen, stood: &PageScreen) -> PageScreen {
-        PageScreen {
-            title: told(was.title, &stood.title, &self.title),
-            laid: match (was.laid, &stood.laid, &self.laid) {
-                (Laid::Plain(was), Laid::Plain(stood), Laid::Plain(now)) => Laid::Plain(now.told(&was, stood)),
-                (Laid::Sheet(was), Laid::Sheet(stood), Laid::Sheet(now)) => {
-                    Laid::Sheet(Box::new(now.told(*was, stood)))
-                }
-                _ => self.laid.clone(),
-            },
-            ..self.clone()
-        }
-    }
-}
-
 pub(crate) fn fields_since(was: &[FieldShown], now: &[FieldShown]) -> Vec<FieldShown> {
     let as_it_is = |field: FieldShown| match is_never_news(&field.key) {
         true => now.iter().find(|now| now.name == field.name).cloned(),
@@ -285,19 +265,6 @@ pub(crate) fn fields_since(was: &[FieldShown], now: &[FieldShown]) -> Vec<FieldS
 }
 
 impl Plain {
-    fn told(&self, was: &Plain, stood: &Plain) -> Plain {
-        let (before, stand, beside) = (&was.beside, &stood.beside, &self.beside);
-        Plain {
-            fields: merged(&was.fields, &stood.fields, &self.fields),
-            body: merged(&was.body, &stood.body, &self.body),
-            beside: Beside {
-                linked: merged(&before.linked, &stand.linked, &beside.linked),
-                above: merged(&before.above, &stand.above, &beside.above),
-                log: merged(&before.log, &stand.log, &beside.log),
-            },
-        }
-    }
-
     fn since(&self, was: &Plain) -> Plain {
         Plain {
             fields: fields_since(&was.fields, &self.fields),

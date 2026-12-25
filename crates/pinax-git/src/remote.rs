@@ -7,7 +7,8 @@ use pinax_exec::run::RunOutcome;
 
 use crate::cmd::Refused;
 use crate::listing::names;
-use crate::repo::Repo;
+use crate::repo::{Repo, config_records};
+use crate::stands::tip;
 
 const ORIGIN: &str = "origin";
 
@@ -42,10 +43,14 @@ fn outcome(out: RunOutcome) -> Result<(), RemoteError> {
 
 impl Remote for Repo {
     fn has_origin(&self) -> bool {
-        matches!(self.git.run(["remote", "get-url", ORIGIN]), RunOutcome::Ok(_))
+        let RunOutcome::Ok(out) = self.config_read() else { return false };
+        config_records(&out.stdout).contains_key(&format!("remote.{ORIGIN}.url"))
     }
 
     fn branch(&self) -> Option<String> {
+        if let Some(tip) = self.git_directory().ok().and_then(tip) {
+            return tip.branch;
+        }
         let out = self.git.run(["symbolic-ref", "--short", "HEAD"]).ok()?;
         let branch = String::from_utf8_lossy(&out).trim().to_owned();
         (!branch.is_empty()).then_some(branch)

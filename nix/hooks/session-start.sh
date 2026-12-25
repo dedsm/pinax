@@ -1,8 +1,8 @@
 # An agent's SessionStart hook: pinax's store health and the store page this workspace belongs to, given to the session
 # as the agent's hook protocol asks. Its one argument names the agent,
 # claude-code or antigravity; the agent's hook input is on stdin. It always exits 0, so a broken store never blocks a
-# session, and says a broken run rather than nothing. It acts on pinax's exit statuses alone, never on the words it
-# prints: health --hook exits 0 with nothing to report, 1 with tokens (their lines printed), 2 when it broke.
+# session, and says a broken run rather than nothing. Whether a run broke is read from pinax's exit status alone:
+# health --hook exits 0 with nothing to report, 1 with tokens (their lines printed), 2 when it broke.
 set -u -o pipefail
 
 agent=${1-}
@@ -40,12 +40,11 @@ if [ -z "$dir" ]; then dir=$PWD; fi
 
 health=$(pinax health --hook 2>/dev/null)
 status=$?
-# news is what the person is shown: the tokens, or the failure. The tokens are plain health's text, which holds neither
-# the store line nor the owner's pointer, both for the agent alone; the first run fetched already.
+# news is what the person is shown: the tokens, or the failure. The store line, always the first, and the owner's
+# pointer, always the last, are for the agent alone.
 news=
 if [ "$status" -eq 1 ] && [ -n "$health" ]; then
-  news=$(pinax health --no-fetch 2>/dev/null)
-  if [ -z "$news" ]; then news=$health; fi
+  news=$(printf '%s\n' "$health" | sed -e '1{/^store: /d;}' -e "\${/^Pinax owner's instructions: /d;}")
 elif [ "$status" -ne 0 ]; then
   health='pinax health failed — run: pinax health'
   news=$health

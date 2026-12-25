@@ -1,30 +1,25 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use pinax_encryption::fixed::{CRYPT_ATTRIBUTES, FIXED_FILES, current, is_key_file, is_plaintext_path};
+use pinax_encryption::fixed::{CRYPT_ATTRIBUTES, FIXED_FILES, is_plaintext_path};
 use pinax_kernel::finding::{Finding, Rule, Severity};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{StoreFiles, is_ciphertext};
+use pinax_kernel::store::StoreFiles;
 
 use crate::ports::{AttributeSources, Entry, ObjectId, StagedTree, Undecryptable};
 
-pub const PLAINTEXT: Rule = Rule::new("gate.plaintext");
+pub const NOT_REGULAR: Rule = Rule::new("gate.regular");
 
 pub const DECRYPT: Rule = Rule::new("gate.decrypt");
-
-pub const FIXED_BYTES: Rule = Rule::new("gate.fixed-bytes");
 
 pub const ATTRIBUTE_SOURCES: Rule = Rule::new("gate.attribute-sources");
 
 pub const CONFLICT_MARKERS: Rule = Rule::new("gate.conflict-markers");
 
-const G2_PLAINTEXT: &str =
-    "staged in plaintext — every file but .gitattributes, .gitignore and .git-crypt/ is encrypted";
 const G2_MODE: &str = "not a regular file (symlinks and submodules are not stored)";
 const G3_FAILS: &str = "does not decrypt (tampered, or written by a locked checkout)";
 const G3_TWICE: &str = "encrypted twice — run `pinax encrypt --unlock`, then add it again";
 const G3_EMPTY: &str = "empty — an encrypted empty file looks changed to git forever (and breaks `git merge`): give it \
                         a line (`pinax normalize` fills an empty `.gitkeep`)";
-const G4_FIXED: &str = "must equal the bytes pinax writes — run `pinax sync`";
 const G7_MARKERS: &str = "unresolved conflict markers";
 
 const MARKERS: [&str; 2] = ["<<<<<<< ", ">>>>>>> "];
@@ -51,27 +46,14 @@ pub(crate) fn is_openpgp(data: &[u8]) -> bool {
     data.first().is_some_and(|b| *b >= 0x80)
 }
 
-pub fn encryption(tree: &dyn StagedTree, sources: &AttributeSources, attr_source_set: bool) -> Vec<Finding> {
-    let error = |message: String| Finding::bare(Severity::Error, PLAINTEXT, message);
+pub(crate) fn unstorable(tree: &dyn StagedTree) -> Vec<Finding> {
+    let error = |message: String| Finding::bare(Severity::Error, NOT_REGULAR, message);
     let entries = match tree.entries() {
         Ok(entries) => entries,
         Err(e) => return vec![error(format!("cannot read the index: {e}"))],
     };
-    let regular: Vec<ObjectId> =
-        entries.values().filter(|e| e.regular).map(|e| e.id.clone()).collect::<BTreeSet<_>>().into_iter().collect();
-    let raw = match tree.blob_bytes(&regular) {
-        Ok(raw) => raw,
-        Err(e) => return vec![error(format!("cannot read the staged blobs: {e}"))],
-    };
-    let bytes = |entry: &Entry| raw.get(&entry.id).map(Vec::as_slice).unwrap_or_default();
-    let mut found = Vec::new();
-    for (path, entry) in &entries {
-        if !entry.regular {
-            found.push(Finding::error(PLAINTEXT, path, G2_MODE));
-        } else if !is_plaintext_path(path) && !is_ciphertext(bytes(entry)) {
-            found.push(Finding::error(PLAINTEXT, path, G2_PLAINTEXT));
-        }
-    }
+    let irregular = entries.iter().filter(|(_, entry)| !entry.regular);
+    let mut found: Vec<Finding> = irregular.map(|(path, _)| Finding::error(NOT_REGULAR, path, G2_MODE)).collect();
     let head = match tree.head_ids() {
         Ok(head) => head,
         Err(e) => {
@@ -79,51 +61,14 @@ pub fn encryption(tree: &dyn StagedTree, sources: &AttributeSources, attr_source
             return found;
         }
     };
-    let changed: Vec<(&RelPath, &Entry)> = entries
+    let is_changed = |path: &RelPath, entry: &Entry| head.get(path) != Some(&entry.id);
+    let changed: Vec<(ObjectId, RelPath)> = entries
         .iter()
-        .filter(|(path, entry)| {
-            entry.regular
-                && !is_plaintext_path(path)
-                && head.get(*path) != Some(&entry.id)
-                && is_ciphertext(bytes(entry))
-        })
+        .filter(|(path, entry)| entry.regular && !is_plaintext_path(path) && is_changed(path, entry))
+        .map(|(path, entry)| (entry.id.clone(), path.clone()))
         .collect();
-    let blobs: Vec<(ObjectId, RelPath)> = changed.iter().map(|(p, e)| (e.id.clone(), (*p).clone())).collect();
-    for ((path, _), why) in changed.iter().zip(tree.undecryptable(&blobs)) {
-        if let Some(why) = why {
-            found.push(Finding::error(DECRYPT, path, g3(why)));
-        }
-    }
-    found.extend(fixed(&entries, &raw));
-    found.extend(attribute_sources(sources, attr_source_set));
-    found
-}
-
-fn fixed(entries: &BTreeMap<RelPath, Entry>, raw: &BTreeMap<ObjectId, Vec<u8>>) -> Vec<Finding> {
-    let bytes = |entry: &Entry| raw.get(&entry.id).map(Vec::as_slice).unwrap_or_default();
-    let mut found = Vec::new();
-    for path in &FIXED_FILES {
-        let held = entries.get(path).filter(|e| e.regular).map(bytes);
-        if held != current(path).map(str::as_bytes) {
-            found.push(Finding::error(FIXED_BYTES, path, G4_FIXED));
-        }
-    }
-    let under_crypt_dir = |p: &RelPath| is_plaintext_path(p) && !FIXED_FILES.contains(p);
-    for (path, entry) in entries.iter().filter(|(p, _)| under_crypt_dir(p)) {
-        let data = bytes(entry);
-        if *path == CRYPT_ATTRIBUTES {
-            if Some(data) != current(path).map(str::as_bytes) {
-                found.push(Finding::error(FIXED_BYTES, path, G4_FIXED));
-            }
-        } else if !is_key_file(path) || !entry.regular {
-            let why = ".git-crypt/ holds only git-crypt's .gitattributes and keys/default/0/<fingerprint>.gpg — \
-                       remove it (git rm --cached)";
-            found.push(Finding::error(FIXED_BYTES, path, why));
-        } else if !is_openpgp(data) {
-            let why = "not an OpenPGP message (a key file git-crypt writes starts with an OpenPGP packet) — remove \
-                       it (git rm --cached)";
-            found.push(Finding::error(FIXED_BYTES, path, why));
-        }
+    for ((_, path), why) in changed.iter().zip(tree.undecryptable(&changed)) {
+        found.extend(why.map(|why| Finding::error(DECRYPT, path, g3(why))));
     }
     found
 }

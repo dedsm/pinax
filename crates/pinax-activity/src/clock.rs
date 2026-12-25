@@ -380,15 +380,17 @@ fn history_read(sources: &Sources<'_>) -> Result<(BTreeMap<RelPath, Entry>, BTre
             let folded = match cache_read(sources.cache) {
                 Some((cached, folded)) if cached == head => folded,
                 found => {
-                    let mut since = None;
-                    let mut folded = Folded::default();
-                    if let Some((cached, kept)) = found
-                        && history.is_ancestor(&cached, &head, left()?).map_err(|Overrun| overrun())?
-                    {
-                        since = Some(cached);
-                        folded = kept;
-                    }
-                    let commits = history.commits(since.as_deref(), &clock_paths(), left()?).map_err(failed)?;
+                    let since = match found {
+                        Some((cached, folded)) => {
+                            let commits = history.descended(&cached, &clock_paths(), left()?).map_err(failed)?;
+                            commits.map(|commits| (commits, folded))
+                        }
+                        None => None,
+                    };
+                    let (commits, mut folded) = match since {
+                        Some(since) => since,
+                        None => (history.commits(&clock_paths(), left()?).map_err(failed)?, Folded::default()),
+                    };
                     apply(history, &commits, &mut folded, &timer).map_err(failed)?;
                     sources.cache.write(&cache_name(), &cache_bytes(&head, &folded));
                     folded
@@ -534,21 +536,22 @@ mod tests {
             Ok(Repository::Ready { head: self.head.clone() })
         }
 
-        fn commits(
-            &self,
-            since: Option<&str>,
-            _: &[&str],
-            within: Option<Duration>,
-        ) -> Result<Vec<Commit>, HistoryError> {
-            self.asked.borrow_mut().push(format!("log {}", since.unwrap_or("-")));
+        fn commits(&self, _: &[&str], within: Option<Duration>) -> Result<Vec<Commit>, HistoryError> {
+            self.asked.borrow_mut().push("all".to_owned());
             self.limits.borrow_mut().push(within);
-            let from = since.and_then(|s| self.commits.iter().position(|c| c.id == s)).map_or(0, |at| at + 1);
-            Ok(self.commits[from..].to_vec())
+            Ok(self.commits.clone())
         }
 
-        fn is_ancestor(&self, ancestor: &str, _: &str, _: Option<Duration>) -> Result<bool, Overrun> {
-            self.asked.borrow_mut().push(format!("ancestor {ancestor}"));
-            Ok(self.commits.iter().any(|c| c.id == ancestor))
+        fn descended(
+            &self,
+            from: &str,
+            _: &[&str],
+            within: Option<Duration>,
+        ) -> Result<Option<Vec<Commit>>, HistoryError> {
+            self.asked.borrow_mut().push(format!("since {from}"));
+            self.limits.borrow_mut().push(within);
+            let at = self.commits.iter().position(|commit| commit.id == from);
+            Ok(at.map(|at| self.commits[at + 1..].to_vec()))
         }
 
         fn blobs(
@@ -652,17 +655,17 @@ mod tests {
         let clock = ticking(0);
         let (mut history, cache) = (history(), Kept::default());
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-11-10")));
-        assert_eq!(history.asked.take(), ["log -"]);
+        assert_eq!(history.asked.take(), ["all"]);
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-11-10")));
         assert_eq!(history.asked.take(), Vec::<String>::new());
         history.commits.push(commit("c", "2026-12-01", vec![modified("projects/px.md", '2', '1')]));
         history.head = "c".repeat(40);
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-12-01")));
-        assert_eq!(history.asked.take(), [format!("ancestor {}", "b".repeat(40)), format!("log {}", "b".repeat(40))]);
+        assert_eq!(history.asked.take(), [format!("since {}", "b".repeat(40))]);
         history.commits.truncate(1);
         history.head = "a".repeat(40);
         assert_eq!(px_date(&history, &cache, &clock, None).1, Some(date("2026-11-01")));
-        assert_eq!(history.asked.take(), [format!("ancestor {}", "c".repeat(40)), "log -".to_owned()]);
+        assert_eq!(history.asked.take(), [format!("since {}", "c".repeat(40)), "all".to_owned()]);
     }
 
     #[test]

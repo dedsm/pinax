@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::ops::Range;
 
 use pinax_kernel::difflib::{changes, ratio_of};
@@ -27,10 +26,6 @@ pub(crate) trait Block: Clone + std::hash::Hash + Ord {
     fn changed(self, was: &Self) -> Self;
     fn added(self) -> Self;
     fn gone(self) -> Self;
-
-    fn merged(_was: &Self, _stood: &Self, now: &Self) -> Self {
-        now.clone()
-    }
 }
 
 pub(crate) fn compared<B: Block>(was: &[B], now: &[B]) -> Vec<B> {
@@ -43,50 +38,6 @@ pub(crate) fn compared<B: Block>(was: &[B], now: &[B]) -> Vec<B> {
     }
     marked.extend_from_slice(&now[from..]);
     marked
-}
-
-struct Edits<B> {
-    on: BTreeMap<usize, Option<B>>,
-    before: BTreeMap<usize, Vec<B>>,
-}
-
-fn edits<B: Block>(from: &[B], to: &[B]) -> Edits<B> {
-    let mut edits = Edits { on: BTreeMap::new(), before: BTreeMap::new() };
-    for (old, new) in changes(from, to) {
-        let (mut left, mut added) = (old.start, new.start);
-        let pairs = paired(&from[old.clone()], &to[new.clone()]);
-        let pairs = pairs.into_iter().map(|(i, j)| (old.start + i, new.start + j));
-        for (i, j) in pairs.chain([(old.end, new.end)]) {
-            edits.on.extend((left..i).map(|at| (at, None)));
-            if added < j {
-                edits.before.insert(i, to[added..j].to_vec());
-            }
-            if i < old.end {
-                edits.on.insert(i, Some(to[j].clone()));
-            }
-            (left, added) = (i + 1, j + 1);
-        }
-    }
-    edits
-}
-
-pub(crate) fn merged<B: Block>(was: &[B], stood: &[B], now: &[B]) -> Vec<B> {
-    let (mut own, mut theirs) = (edits(stood, now), edits(stood, was));
-    let mut kept = Vec::with_capacity(was.len());
-    for at in 0..=stood.len() {
-        let mine = own.before.remove(&at).unwrap_or_default();
-        let gone = theirs.before.remove(&at).unwrap_or_default();
-        kept.extend(gone.into_iter().filter(|gone| !mine.iter().any(|mine| mine.kin(gone))));
-        kept.extend(mine);
-        let Some(stood) = stood.get(at) else { break };
-        match (own.on.remove(&at), theirs.on.remove(&at)) {
-            (Some(Some(now)), Some(Some(was))) => kept.push(B::merged(&was, stood, &now)),
-            (Some(now), _) => kept.extend(now),
-            (None, Some(was)) => kept.extend(was),
-            (None, None) => kept.push(stood.clone()),
-        }
-    }
-    kept
 }
 
 pub(crate) fn one<B: Block>(was: Option<&B>, now: Option<&B>) -> Option<B> {
@@ -245,22 +196,6 @@ impl Piece {
 }
 
 impl Block for Piece {
-    fn merged(was: &Piece, stood: &Piece, now: &Piece) -> Piece {
-        let is_of_parts = matches!(
-            now,
-            Piece::List { .. }
-                | Piece::Item { .. }
-                | Piece::Quote { .. }
-                | Piece::Table { .. }
-                | Piece::Steps { .. }
-                | Piece::Topics { .. }
-        );
-        if is_of_parts && was.kin(now) && stood.kin(now) {
-            return now.holding(merged(was.inner(), stood.inner(), now.inner()));
-        }
-        now.clone()
-    }
-
     fn kin(&self, other: &Piece) -> bool {
         match (self, other) {
             (Piece::List { start, .. }, Piece::List { start: other, .. }) => start == other,
@@ -491,26 +426,6 @@ mod tests {
 
     fn since(was: &str, now: &str) -> String {
         told(&compared(&read(was), &read(now)))
-    }
-
-    #[test]
-    fn a_change_of_one_s_own_takes_no_mark_but_that_of_the_block_it_changed() {
-        let own = |was: &str, stood: &str, now: &str| {
-            let now = read(now);
-            told(&compared(&merged(&read(was), &read(stood), &now), &now))
-        };
-        let since = |was: &str, now: &str| self::since(was, now);
-        let (was, stood) =
-            ("Next: a\n\nIt holds.\n\nOld.\n\n- one\n- two\n", "Next: a\n\nIt leaks.\n\n- one\n- 2\n\nEnd.\n");
-        let moved = |body: &str| body.replace("Next: a", "Next: b");
-        assert_eq!(own(was, stood, &moved(stood)), since(&moved(was), &moved(stood)));
-        assert_ne!(own(was, stood, &moved(stood)), told(&read(&moved(stood))));
-        assert_eq!(own(was, stood, stood), since(was, stood));
-        assert_eq!(
-            own("- Next: a\n- one\n", "- Next: a\n- 1\n", "- Next: b\n- 1\n"),
-            since("- one\n", "- 1\n").replacen("", "Next: b", 1)
-        );
-        assert_eq!(own("Next: a\n", "Next: b\n", "Next: c\n"), "Next: c", "the same block, changed by both");
     }
 
     #[test]

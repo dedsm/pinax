@@ -34,7 +34,7 @@ Commands:
   notify      The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
   review      The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
   hooks       The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or with --check) say whether git runs them, repairing nothing
-  hook        What a git hook's shim runs (pre-commit, commit-msg, pre-push, post-commit), on the repository git runs it in
+  hook        What the pre-push hook's shim runs, on the repository git runs it in
   init        Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
   clone       Clone a store, install its hooks, then unlock it (--key-file) or say how
   where       Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home) and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a session starting there is told
@@ -146,7 +146,7 @@ Arguments:
 Options:
       --staged                   Judge the staged tree, what the commit records: the commit gate
       --strict                   Warnings fail the check too
-      --commit-msg <FILE>        G6 only: the commit message in FILE is a generated one (the commit-msg hook)
+      --commit-msg <FILE>        G6 only: the commit message in FILE is a generated one
       --pre-push <REMOTE> <URL>  P1: what git's pre-push lines on stdin would send to REMOTE (the pre-push hook)
   -h, --help                     Print help
 
@@ -157,7 +157,7 @@ Usage: pinax reindex [OPTIONS]
 
 Options:
       --check   Write nothing: exit 1, naming the stale files, when reindex would change any
-      --staged  Regenerate from the staged tree and stage the result (the pre-commit hook's): other sessions' unsaved pages stay out
+      --staged  Regenerate from the staged tree and stage the result, as every commit of Pinax's does: other sessions' unsaved pages stay out
   -h, --help    Print help
 
 === q ===
@@ -405,13 +405,13 @@ Options:
   -h, --help     Print help
 
 === hook ===
-What a git hook's shim runs (pre-commit, commit-msg, pre-push, post-commit), on the repository git runs it in
+What the pre-push hook's shim runs, on the repository git runs it in
 
 Usage: pinax hook <NAME> [REST]...
 
 Arguments:
-  <NAME>     pre-commit, commit-msg, pre-push or post-commit
-  [REST]...  git's arguments to the hook (commit-msg: the message file; pre-push: the remote and its URL)
+  <NAME>     pre-push
+  [REST]...  git's arguments to the hook: the remote and its URL
 
 Options:
   -h, --help  Print help

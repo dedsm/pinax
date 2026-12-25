@@ -24,7 +24,6 @@ pub enum RefusalCode {
     VersionSkew,
     DirtyTree,
     ForeignStaged,
-    PlaintextStaged,
     NothingToCommit,
     FixedClockCommit,
     RealStoreGuard,

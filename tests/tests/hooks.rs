@@ -2,20 +2,26 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{HOOKS, Run, Sandbox, bin, fm};
+use pinax_spec::{HOOKS, Sandbox, bin, fm};
 
 const BAD_PAGE: &str = "---\ntitle: Bad\nkind: project\nstatus: sideways\n---\n";
 
 const NOT_INSTALLED: &str = "pinax hooks: commit gate not installed — `pinax hooks --install`:";
 
-fn shim(name: &str, target: &str) -> String {
-    format!("#!/bin/sh\n# pinax-hook {name} v1\nexec {target} hook {name} \"$@\"\n")
+const BY_HAND: &str = "pinax: a commit is made with `pinax commit <paths>`, never with `git commit`";
+
+fn pre_commit() -> String {
+    format!("#!/bin/sh\n# pinax-hook pre-commit v2\nprintf '%s\\n' '{BY_HAND}' >&2\nexit 1\n")
 }
 
-fn target(text: &str, name: &str) -> String {
+fn shim(target: &str) -> String {
+    format!("#!/bin/sh\n# pinax-hook pre-push v2\nexec {target} hook pre-push \"$@\"\n")
+}
+
+fn target(text: &str) -> String {
     let line = text.lines().nth(2).unwrap_or_default();
-    let tail = format!(" hook {name} \"$@\"");
-    assert!(line.starts_with("exec ") && line.ends_with(&tail), "{line:?}");
+    let tail = " hook pre-push \"$@\"";
+    assert!(line.starts_with("exec ") && line.ends_with(tail), "{line:?}");
     line["exec ".len()..line.len() - tail.len()].to_owned()
 }
 
@@ -63,21 +69,23 @@ fn hooked() -> Sandbox {
 }
 
 #[test]
-fn install_writes_a_shim_per_hook_and_pins_the_local_hooks_path() {
+fn ac162e_install_writes_the_two_hooks_and_pins_the_local_hooks_path() {
     let s = Sandbox::new();
     s.opted_in_store();
     let run = s.install_hooks();
     assert_eq!(
         run.stdout,
-        format!("installed pre-commit, commit-msg, pre-push, post-commit in {}\n", real(&s.hooks_dir()).display())
+        format!("installed pre-commit, pre-push in {}\n", real(&s.hooks_dir()).display())
     );
     assert_eq!(run.said(), Vec::<&str>::new());
-    for (name, (text, mode)) in HOOKS.iter().zip(shims(&s)) {
-        let target = target(&text, name);
-        assert_eq!(text, shim(name, &target), "{name}");
-        assert_eq!(real(Path::new(&target)), real(&bin()), "{name} runs this binary");
-        assert_eq!(mode, 0o755, "{name}");
-    }
+    let [(by_hand, its_mode), (push, mode)] = shims(&s).try_into().expect("two hooks");
+    assert_eq!((by_hand, its_mode), (pre_commit(), 0o755), "no `pinax` is started to refuse a commit");
+    let target = target(&push);
+    assert_eq!((push, mode), (shim(&target), 0o755));
+    assert_eq!(real(Path::new(&target)), real(&bin()), "it runs this binary");
+    let mut names: Vec<String> = listing(&s.hooks_dir()).into_iter().map(|(name, ..)| name).collect();
+    names.retain(|name| !name.ends_with(".sample"));
+    assert_eq!(names, HOOKS, "no hook runs after a commit");
     let pinned = s.git(&["config", "--local", "--get", "core.hooksPath"]).ok().stdout.trim().to_owned();
     assert!(Path::new(&pinned).is_absolute(), "{pinned}");
     assert_eq!(real(Path::new(&pinned)), real(&s.hooks_dir()));
@@ -95,7 +103,7 @@ fn install_again_changes_nothing_and_check_says_installed() {
         assert_eq!(run.said(), Vec::<&str>::new(), "{args:?}");
     }
     let run = s.pinax(&["hooks", "--install", "--check"]).ok();
-    assert!(run.stdout.starts_with("installed pre-commit, commit-msg, pre-push, post-commit in "), "{}", run.stdout);
+    assert!(run.stdout.starts_with("installed pre-commit, pre-push in "), "{}", run.stdout);
     assert_eq!(shims(&s), before, "both flags: install, then check");
 }
 
@@ -107,7 +115,7 @@ fn a_broken_hook_blocks_pinax_commit_until_install_mends_it() {
     fs::set_permissions(&pre, fs::Permissions::from_mode(0o644)).expect("its mode");
     let said = problems(&s);
     assert!(said.contains(&"  pre-commit: not executable".to_owned()), "{said:?}");
-    assert!(said.contains(&"  pre-commit: no `# pinax-hook pre-commit v1` marker".to_owned()), "{said:?}");
+    assert!(said.contains(&"  pre-commit: no `# pinax-hook pre-commit v2` marker".to_owned()), "{said:?}");
 
     s.pinax(&["new", "project", "p0", "--status", "active"]).ok();
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
@@ -117,7 +125,7 @@ fn a_broken_hook_blocks_pinax_commit_until_install_mends_it() {
         [
             "pinax: commit gate not installed: run `pinax hooks --install`",
             "  pre-commit: not executable",
-            "  pre-commit: no `# pinax-hook pre-commit v1` marker",
+            "  pre-commit: no `# pinax-hook pre-commit v2` marker",
         ]
     );
     assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
@@ -125,10 +133,10 @@ fn a_broken_hook_blocks_pinax_commit_until_install_mends_it() {
 
     s.install_hooks();
     s.pinax(&["hooks", "--check"]).ok();
-    assert!(fs::read_to_string(&pre).expect("the shim").contains("# pinax-hook pre-commit v1"));
+    assert!(fs::read_to_string(&pre).expect("the shim").contains("# pinax-hook pre-commit v2"));
     s.pinax(&["commit", "projects/p0.md"]).ok();
     let index = s.git(&["show", "--textconv", "HEAD:index.md"]).ok().stdout;
-    assert!(index.contains("[[p0]]"), "the mended pre-commit regenerated the index: {index}");
+    assert!(index.contains("[[p0]]"), "the commit regenerated the index: {index}");
 }
 
 #[test]
@@ -140,8 +148,8 @@ fn a_store_without_hooks_refuses_pinax_commit() {
     let said = run.said();
     assert_eq!(said[0], "pinax: commit gate not installed: run `pinax hooks --install`");
     assert_eq!(
-        said[1..5],
-        ["  pre-commit: missing", "  commit-msg: missing", "  pre-push: missing", "  post-commit: missing"]
+        said[1..],
+        ["  pre-commit: missing", "  pre-push: missing"]
     );
 }
 
@@ -158,12 +166,11 @@ fn another_program_s_shims_are_replaced() {
     }
     let said = problems(&s);
     for name in HOOKS {
-        assert!(said.contains(&format!("  {name}: no `# pinax-hook {name} v1` marker")), "{said:?}");
+        assert!(said.contains(&format!("  {name}: no `# pinax-hook {name} v2` marker")), "{said:?}");
     }
     s.install_hooks();
-    for (name, (text, _)) in HOOKS.iter().zip(shims(&s)) {
-        assert_eq!(text, shim(name, &target(&text, name)), "{name}");
-    }
+    let [(by_hand, _), (push, _)] = shims(&s).try_into().expect("two hooks");
+    assert_eq!((by_hand, &push), (pre_commit(), &shim(&target(&push))));
     s.pinax(&["hooks", "--check"]).ok();
 }
 
@@ -183,25 +190,21 @@ fn a_directory_that_is_no_git_repository_is_refused() {
 fn check_names_every_problem_and_repairs_nothing() {
     let s = hooked();
     let dir = s.hooks_dir();
-    fs::write(dir.join("pre-commit"), "#!/bin/sh\n# pinax-hook pre-commit v1\necho hi\n").expect("written");
-    fs::write(dir.join("commit-msg"), "#!/bin/sh\nexec true\n").expect("written");
+    fs::write(dir.join("pre-commit"), "#!/bin/sh\n# pinax-hook pre-commit v2\nexit 0\n").expect("written");
     fs::write(
         dir.join("pre-push"),
-        "#!/bin/sh\n# pinax-hook pre-push v1\nexec /nonexistent/pinax hook pre-push \"$@\"\n",
+        "#!/bin/sh\n# pinax-hook pre-push v2\nexec /nonexistent/pinax hook pre-push \"$@\"\n",
     )
     .expect("written");
     fs::set_permissions(dir.join("pre-push"), fs::Permissions::from_mode(0o644)).expect("its mode");
-    fs::remove_file(dir.join("post-commit")).expect("removed");
     let before = listing(&dir);
     assert_eq!(
         problems(&s),
         [
             NOT_INSTALLED,
-            "  pre-commit: no `exec … hook pre-commit` line",
-            "  commit-msg: no `# pinax-hook commit-msg v1` marker",
+            "  pre-commit: not the hook pinax writes",
             "  pre-push: not executable",
             "  pre-push: /nonexistent/pinax does not exist",
-            "  post-commit: missing",
         ]
     );
     let after = listing(&dir);
@@ -231,9 +234,8 @@ fn git_must_run_the_store_s_own_hooks_directory() {
     assert_eq!(real(&s.store().join(runs_from)), real(&s.hooks_dir()));
     s.pinax(&["hooks", "--check"]).ok();
     s.stage("projects/bad.md", BAD_PAGE);
-    let run = s.git(&["commit", "-qm", "projects: 1 file"]);
-    assert_ne!(run.code, 0, "the gate refused the commit");
-    assert!(run.stderr.contains("error: projects/bad.md: status 'sideways' not in"), "{}", run.stderr);
+    let run = s.git(&["commit", "-qm", "projects: 1 file"]).code(1);
+    assert_eq!(run.said(), [BY_HAND]);
 
     s.git(&["config", "--local", "core.hooksPath", &elsewhere]).ok();
     let moved = format!(
@@ -255,69 +257,26 @@ fn an_unknown_hook_is_refused() {
     let s = hooked();
     let run = s.hook(&["post-merge"], &[]).code(1);
     assert_eq!(run.stdout, "");
-    assert_eq!(run.said(), ["pinax: unknown hook 'post-merge' (hooks: pre-commit, commit-msg, pre-push, post-commit)"]);
-}
-
-fn pre_commit(s: &Sandbox, env: &[(&str, &str)]) -> Run {
-    let other = s.root().join("other");
-    fs::create_dir_all(&other).expect("another directory");
-    let mut all = vec![("PINAX_DIR", other.to_str().expect("UTF-8"))];
-    all.extend_from_slice(env);
-    s.hook_in(&s.store().join("projects"), &["pre-commit"], &all)
+    assert_eq!(run.said(), ["pinax: unknown hook 'post-merge' (hooks: pre-push)"]);
 }
 
 #[test]
-fn pre_commit_judges_the_repository_it_runs_in() {
+fn ac162e_a_git_commit_made_by_hand_is_refused_in_words_that_name_pinax_commit_and_starts_no_pinax() {
     let s = hooked();
-    s.stage("projects/bad.md", BAD_PAGE);
-    let run = pre_commit(&s, &[]).code(1);
-    assert_eq!(run.stdout, "");
-    assert!(run.stderr.contains("error: projects/bad.md: status 'sideways' not in"), "{}", run.stderr);
-    s.git(&["rm", "-q", "--cached", "projects/bad.md"]).ok();
-    fs::remove_file(s.store().join("projects/bad.md")).expect("removed");
-
-    s.stage("projects/p1.md", &fm("P1", "project", "active", &[], ""));
-    s.write("projects/unstaged.md", &fm("Unstaged", "project", "active", &[], ""));
-    let run = pre_commit(&s, &[]).ok();
-    assert_eq!((run.stdout.as_str(), run.said()), ("", Vec::<&str>::new()), "the reindex is silent");
-    assert_eq!(s.git(&["diff", "--cached", "--name-only"]).ok().stdout, "index.md\nprojects/p1.md\n");
-    let index = s.git(&["show", "--textconv", ":index.md"]).ok().stdout;
-    assert!(index.contains("[[p1]]"), "the staged index lists the staged page: {index}");
-    assert!(!index.contains("[[unstaged]]"), "and not the page no one staged: {index}");
-}
-
-#[test]
-fn a_reindex_that_fails_is_not_the_gate_s_verdict() {
-    let s = hooked();
-    let git = s.failing_git("hash-object");
-    let git = git.to_str().expect("UTF-8");
-    s.stage("projects/bad.md", BAD_PAGE);
-    let run = pre_commit(&s, &[("PINAX_GIT", git)]).code(1);
-    assert!(run.stderr.contains("error: projects/bad.md: status 'sideways' not in"), "{}", run.stderr);
-    assert!(!run.stderr.contains("simulated"), "{}", run.stderr);
-    s.git(&["rm", "-q", "--cached", "projects/bad.md"]).ok();
-    fs::remove_file(s.store().join("projects/bad.md")).expect("removed");
-
-    s.stage("projects/p1.md", &fm("P1", "project", "active", &[], ""));
-    let run = pre_commit(&s, &[("PINAX_GIT", git)]).ok();
-    assert_eq!((run.stdout.as_str(), run.said()), ("", Vec::<&str>::new()));
-    assert_eq!(s.git(&["diff", "--cached", "--name-only"]).ok().stdout, "projects/p1.md\n", "nothing regenerated");
-}
-
-#[test]
-fn commit_msg_judges_the_message_file() {
-    let s = hooked();
-    let run = s.hook(&["commit-msg"], &[]).code(1);
-    assert_eq!(run.said(), ["error: the commit-msg hook needs the message file"]);
-    let file = s.root().join("COMMIT_EDITMSG");
-    let file = file.to_str().expect("UTF-8");
-    fs::write(file, "projects: 1 file\n").expect("a message");
-    let run = s.hook(&["commit-msg", file], &[]).ok();
-    assert_eq!(run.said(), Vec::<&str>::new());
-    fs::write(file, "notes\n").expect("a message");
-    let run = s.hook(&["commit-msg", file], &[]).code(1);
-    let check = s.pinax(&["check", "--commit-msg", file]).code(1);
-    assert_eq!(run.said(), check.said(), "G6, as check --commit-msg says it");
+    let page = fm("P1", "project", "active", &[], "");
+    s.stage("projects/p1.md", &page);
+    let before = (s.git(&["rev-parse", "HEAD"]).ok().stdout, s.git(&["diff", "--cached", "--name-only"]).ok().stdout);
+    for args in [&["commit", "-qm", "projects: 1 file"][..], &["commit", "-qam", "notes"]] {
+        let run = s.git(args).code(1);
+        assert_eq!(run.said(), [BY_HAND], "{args:?}");
+    }
+    let after = (s.git(&["rev-parse", "HEAD"]).ok().stdout, s.git(&["diff", "--cached", "--name-only"]).ok().stdout);
+    assert_eq!(after, before);
+    for name in ["pre-commit", "commit-msg", "post-commit"] {
+        let run = s.hook(&[name], &[]).code(1);
+        assert_eq!(run.said(), [format!("pinax: unknown hook '{name}' (hooks: pre-push)")]);
+    }
+    s.pinax(&["commit", "projects/p1.md"]).ok();
 }
 
 #[test]
@@ -337,4 +296,35 @@ fn pre_push_judges_what_git_would_send() {
     let lines = format!("refs/heads/main {head} refs/heads/main {zero}\n");
     let run = s.pinax_with_input(&["hook", "pre-push", "origin", "url"], &lines).ok();
     assert_eq!(run.said(), Vec::<&str>::new());
+}
+
+#[test]
+fn ac162e_the_hooks_an_older_pinax_wrote_are_named_and_taken_away_and_nobody_else_s_is() {
+    let s = hooked();
+    let program = bin().display().to_string();
+    for name in ["pre-commit", "commit-msg", "pre-push", "post-commit"] {
+        let path = s.hooks_dir().join(name);
+        let text = format!("#!/bin/sh\n# pinax-hook {name} v1\nexec {program} hook {name} \"$@\"\n");
+        fs::write(&path, text).expect("written");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("its mode");
+    }
+    fs::write(s.hooks_dir().join("post-merge"), "#!/bin/sh\nexit 0\n").expect("a hook of the person's own");
+    let run = s.pinax(&["hooks", "--check"]).code(1);
+    assert_eq!(
+        run.said()[1..],
+        [
+            "  pre-commit: no `# pinax-hook pre-commit v2` marker",
+            "  pre-push: no `# pinax-hook pre-push v2` marker",
+            "  commit-msg: an older pinax wrote it, and no such hook is run any more",
+            "  post-commit: an older pinax wrote it, and no such hook is run any more",
+        ]
+    );
+    s.pinax(&["hooks", "--install"]).ok();
+    for name in ["commit-msg", "post-commit"] {
+        assert!(!s.hooks_dir().join(name).exists(), "{name}");
+    }
+    assert!(s.hooks_dir().join("post-merge").exists());
+    s.pinax(&["hooks", "--check"]).ok();
+    s.write("projects/p1.md", &fm("P1", "project", "active", &[], ""));
+    s.pinax(&["commit", "projects/p1.md"]).ok();
 }

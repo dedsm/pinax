@@ -35,13 +35,15 @@ fn whole(s: &Sandbox) -> (Snapshot, String, Vec<String>) {
     (snapshot(s), index, dirs)
 }
 
-fn refuse_commits(s: &Sandbox, before: &str) {
+fn refusing_git(s: &Sandbox, before: &str) -> String {
     let refuse = s.root().join("refuse");
-    fs::write(&refuse, format!("#!/bin/sh\n{before}echo 'refused by the gate' >&2\nexit 1\n")).expect("the program");
+    let script = format!(
+        "#!/bin/sh\nfor a in \"$@\"; do if [ \"$a\" = commit ]; then\n{before}echo 'refused by the gate' >&2\nexit 1\n\
+         fi; done\nexec git \"$@\"\n"
+    );
+    fs::write(&refuse, script).expect("the program");
     fs::set_permissions(&refuse, fs::Permissions::from_mode(0o755)).expect("executable");
-    let shim = format!("#!/bin/sh\n# pinax-hook pre-commit v1\nexec {} hook pre-commit \"$@\"\n", refuse.display());
-    fs::write(s.hooks_dir().join("pre-commit"), shim).expect("the shim");
-    s.pinax(&["hooks", "--check"]).set_up();
+    refuse.display().to_string()
 }
 
 fn count(s: &Sandbox) -> usize {
@@ -362,10 +364,11 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and
     s.commit_past_hooks("store: log.md never committed");
     s.write(".agents/rules/mine.md", "# A rule of mine, never committed\n");
     fs::write(s.store().join(".git/info/exclude"), "projects/old/\n").expect("an exclude rule");
-    refuse_commits(&s, "printf 'their edit\\n' >> projects/other.md\n");
+    let their_page = s.store().join("projects/other.md");
+    let git = refusing_git(&s, &format!("printf 'their edit\\n' >> '{}'\n", their_page.display()));
     let (before, head) = (whole(&s), s.git(&["rev-parse", "HEAD"]).ok().stdout);
 
-    let run = sync(&s, &[]).code(1);
+    let run = s.pinax_with_env(&["sync"], "PINAX_GIT", &git).code(1);
     assert_eq!(
         run.said().first().copied(),
         Some(
@@ -383,8 +386,6 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and
     s.write("projects/other.md", &other);
     assert_eq!(whole(&s), before, "a file removed, created, filled, staged untracked or untracked is as it was, nothing staged");
 
-    fs::remove_file(s.hooks_dir().join("pre-commit")).expect("the refusing hook removed");
-    s.install_hooks();
     let run = sync(&s, &[]).ok();
     assert!(run.stdout.ends_with("store already stamped v23\n"), "{}", run.stdout);
     assert_eq!(s.read("goals/.gitkeep"), GITKEEP);
@@ -758,4 +759,16 @@ fn ac119b_the_sync_of_an_adopted_store_that_is_current_finds_nothing_to_do() {
     assert_eq!(run.said(), Vec::<&str>::new());
     assert_eq!(whole(&s), before);
     assert_eq!(s.read("PERSONAL.md"), BRAIN_PERSONAL, "sync replaces no PERSONAL.md");
+}
+
+#[test]
+fn ac162e_what_a_sync_commits_is_sent() {
+    let s = Sandbox::new();
+    older_manual_store(&s);
+    s.bare_remote();
+    let run = sync(&s, &[]).ok();
+    assert!(run.stdout.starts_with("committed mechanical refresh"), "{}", run.stdout);
+    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned();
+    assert_eq!(s.remote_head(), head, "sent by Pinax, with no hook after the commit");
+    assert_eq!(run.said(), Vec::<&str>::new(), "a push that goes through says nothing");
 }

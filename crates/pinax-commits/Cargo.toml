@@ -12,6 +12,7 @@ pinax-capture = { path = "../pinax-capture" }
 pinax-gate = { path = "../pinax-gate" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
+pinax-pages = { path = "../pinax-pages" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

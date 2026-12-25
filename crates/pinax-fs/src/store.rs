@@ -41,6 +41,10 @@ impl DiskStore {
     pub fn new(root: impl Into<PathBuf>) -> DiskStore {
         DiskStore { root: root.into() }
     }
+
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
 }
 
 impl StoreFiles for DiskStore {

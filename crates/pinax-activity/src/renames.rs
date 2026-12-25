@@ -2,115 +2,97 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::difflib::ratio_of;
 use pinax_kernel::relpath::RelPath;
+use pinax_pages::frontmatter::undated;
 
 use crate::clock::{is_page_path, page_buckets};
-use crate::ports::{BlobId, Change, ChangeKind, Landed, Landings, OneByOne};
+use crate::ports::{BlobId, Change, ChangeKind, HistoryError, Landed, Landings, OneByOne};
 use crate::substance::decode;
 
 const SIMILAR: f32 = 0.5;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Gone {
+    pub path: RelPath,
+    pub digest: String,
+    pub is_committed: bool,
+}
+
+pub struct Present<'a> {
+    pub new: BTreeMap<RelPath, String>,
+    pub is_there: &'a dyn Fn(&RelPath) -> bool,
+    pub is_at_head: &'a dyn Fn(&RelPath) -> bool,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Moves {
     pub pairs: Vec<(RelPath, RelPath)>,
     pub left: Vec<RelPath>,
 }
 
-type Texts = [(RelPath, Vec<u8>)];
-
-pub fn moved_since(history: &dyn Landings, gone: &Texts, new: &Texts, stands: &dyn Fn(&RelPath) -> bool) -> Moves {
-    if gone.is_empty() {
-        return Moves::default();
-    }
-    let Ok(commits) = history.landed(&page_buckets()) else {
-        return Moves { pairs: moved(gone, new), left: Vec::new() };
-    };
-    let mut texts = history.one_by_one().ok();
-    let last = |path: &RelPath| {
-        let of_it = |(nth, commit): (usize, &'_ Landed)| {
-            commit.changes.iter().find(|change| change.path == *path).map(|change| (nth, change.clone()))
+// D-067
+pub fn moved_since(history: &dyn Landings, gone: &[Gone], present: Present<'_>) -> Result<Moves, HistoryError> {
+    let Present { mut new, is_there, is_at_head } = present;
+    let left = gone.iter().filter(|one| one.is_committed && !is_at_head(&one.path));
+    let left: Vec<RelPath> = left.map(|one| one.path.clone()).collect();
+    let followed = if left.is_empty() { BTreeMap::new() } else { followed(history, &left)? };
+    let mut moves = Moves::default();
+    for Gone { path, digest, .. } in gone {
+        let like_it = || new.iter().find(|(_, of)| *of == digest).map(|(to, _)| to.clone());
+        let to = match followed.get(path) {
+            Some(Some(to)) if is_there(to) => Some(to.clone()).filter(|to| new.contains_key(to)),
+            Some(Some(to)) if is_at_head(to) => like_it(),
+            Some(_) => None,
+            None => like_it(),
         };
-        commits.iter().enumerate().find_map(of_it)
-    };
-    let mut removed: BTreeMap<usize, Vec<&RelPath>> = BTreeMap::new();
-    let (mut at, mut left): (BTreeMap<RelPath, RelPath>, Vec<RelPath>) = (BTreeMap::new(), Vec::new());
-    let (mut taken, mut never) = (Vec::new(), Vec::new());
-    for (path, text) in gone {
-        match last(path) {
-            None => never.push((path.clone(), text.clone())),
-            Some((nth, change)) if change.kind == ChangeKind::Deleted => removed.entry(nth).or_default().push(path),
-            Some(_) => taken.push((path.clone(), text.clone())),
-        }
-    }
-    let oldest = removed.keys().next_back().map_or(0, |nth| nth + 1);
-    for (nth, commit) in commits.iter().enumerate().take(oldest).rev() {
-        at.extend(removed.remove(&nth).into_iter().flatten().map(|path| (path.clone(), path.clone())));
-        let is_deleted = |change: &&Change| change.kind == ChangeKind::Deleted;
-        let deleted = commit.changes.iter().filter(is_deleted);
-        let leaving: Vec<(&RelPath, RelPath)> =
-            deleted.filter_map(|change| Some((&change.path, at.remove(&change.path)?))).collect();
-        if leaving.is_empty() {
-            continue;
-        }
-        let moves = moved_in(commit, texts.as_deref_mut());
-        for (from, page) in leaving {
-            match moves.iter().find(|(was, _)| was == from) {
-                Some((_, to)) => drop(at.insert(to.clone(), page)),
-                None => left.push(page),
+        match to {
+            Some(to) => {
+                new.remove(&to);
+                moves.pairs.push((path.clone(), to));
             }
+            None if is_at_head(path) => {}
+            None => moves.left.push(path.clone()),
         }
     }
-    let mut pairs = Vec::new();
-    for (path, page) in at {
-        if new.iter().any(|(at, _)| *at == path) {
-            pairs.push((page, path));
-        } else if stands(&path) || taken.iter().any(|(at, _)| *at == path) {
-            left.push(page);
-        } else {
-            let id = last(&path).and_then(|(_, change)| change.new);
-            let text = id.zip(texts.as_mut()).and_then(|(id, texts)| texts.read(&id, &path));
-            taken.extend(text.map(|text| (page, text)));
-        }
-    }
-    let unpaired = |pairs: &[(RelPath, RelPath)], is: &dyn Fn(&RelPath) -> bool| -> Vec<(RelPath, Vec<u8>)> {
-        let is_free = |path: &RelPath| is(path) && pairs.iter().all(|(_, to)| to != path);
-        new.iter().filter(|(path, _)| is_free(path)).cloned().collect()
-    };
-    let is_uncommitted = |path: &RelPath| last(path).is_none_or(|(_, change)| change.kind == ChangeKind::Deleted);
-    pairs.extend(moved(&taken, &unpaired(&pairs, &is_uncommitted)));
-    let of_the_never = moved(&never, &unpaired(&pairs, &|_| true));
-    left.extend(
-        never.into_iter().map(|(path, _)| path).filter(|path| of_the_never.iter().all(|(from, _)| from != path)),
-    );
-    pairs.extend(of_the_never);
-    Moves { pairs, left }
+    Ok(moves)
 }
 
-fn moved_in(commit: &Landed, mut texts: Option<&mut (dyn OneByOne + '_)>) -> Vec<(RelPath, RelPath)> {
-    let of = |kind: ChangeKind, id: fn(&Change) -> &Option<BlobId>| -> Vec<(RelPath, BlobId)> {
-        let changes = commit.changes.iter().filter(|change| change.kind == kind && is_page_path(&change.path));
-        changes.filter_map(|change| Some((change.path.clone(), id(change).clone()?))).collect()
-    };
-    let (dels, adds) = (of(ChangeKind::Deleted, |change| &change.old), of(ChangeKind::Added, |change| &change.new));
-    if adds.is_empty() {
-        return Vec::new();
-    }
-    let mut read = |(path, id): &(RelPath, BlobId)| Some((id.clone(), texts.as_mut()?.read(id, path)?));
-    let read: BTreeMap<BlobId, Vec<u8>> = dels.iter().chain(&adds).filter_map(&mut read).collect();
-    let told = |of: &[(RelPath, BlobId)], others: &[(RelPath, BlobId)]| -> Vec<(RelPath, BlobId)> {
-        let is_told = |id: &BlobId| read.contains_key(id) || others.iter().any(|(_, other)| other == id);
-        of.iter().filter(|(_, id)| is_told(id)).cloned().collect()
-    };
-    pair(&told(&dels, &adds), &told(&adds, &dels), &read)
+fn followed(history: &dyn Landings, gone: &[RelPath]) -> Result<BTreeMap<RelPath, Option<RelPath>>, HistoryError> {
+    let commits = history.landed(&page_buckets())?;
+    let mut texts = history.one_by_one();
+    Ok(gone.iter().map(|page| (page.clone(), stands_at(page, &commits, &mut *texts))).collect())
 }
 
-fn moved(gone: &[(RelPath, Vec<u8>)], new: &[(RelPath, Vec<u8>)]) -> Vec<(RelPath, RelPath)> {
-    let texts: BTreeMap<&[u8], BlobId> =
-        gone.iter().chain(new).enumerate().map(|(nth, (_, text))| (text.as_slice(), BlobId(nth.to_string()))).collect();
-    let named = |pages: &[(RelPath, Vec<u8>)]| -> Vec<(RelPath, BlobId)> {
-        pages.iter().map(|(path, text)| (path.clone(), texts[text.as_slice()].clone())).collect()
-    };
-    let read = texts.iter().map(|(text, id)| (id.clone(), text.to_vec())).collect();
-    pair(&named(gone), &named(new), &read)
+fn stands_at(page: &RelPath, newest_first: &[Landed], texts: &mut dyn OneByOne) -> Option<RelPath> {
+    let mut at = page.clone();
+    let mut since = newest_first;
+    loop {
+        let touches = |landed: &Landed| landed.changes.iter().any(|change| change.path == at);
+        let nth = match since.iter().position(touches) {
+            Some(nth) if at == *page => nth,
+            _ => match since.iter().rposition(|landed| removed(landed, &at).is_some()) {
+                Some(nth) => nth,
+                None => return Some(at),
+            },
+        };
+        let Some(gone) = removed(&since[nth], &at) else { return Some(at) };
+        at = moved_to(gone, &since[nth], texts)?;
+        since = &since[..nth];
+    }
+}
+
+fn moved_to(gone: &Change, landed: &Landed, texts: &mut dyn OneByOne) -> Option<RelPath> {
+    let is_added = |change: &&Change| change.kind == ChangeKind::Added && is_page_path(&change.path);
+    let added: Vec<&Change> = landed.changes.iter().filter(is_added).collect();
+    if let Some(same) = added.iter().find(|change| change.new == gone.old) {
+        return Some(same.path.clone());
+    }
+    let mut undated = |id: &Option<BlobId>, path: &RelPath| Some(undated(&decode(&texts.read(id.as_ref()?, path)?)));
+    let was = if added.is_empty() { None } else { undated(&gone.old, &gone.path) }?;
+    let same = added.iter().find(|change| undated(&change.new, &change.path).as_ref() == Some(&was))?;
+    Some(same.path.clone())
+}
+
+fn removed<'a>(landed: &'a Landed, path: &RelPath) -> Option<&'a Change> {
+    landed.changes.iter().find(|change| change.kind == ChangeKind::Deleted && change.path == *path)
 }
 
 // D-031
@@ -175,32 +157,10 @@ pub(crate) fn pair(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ports::HistoryError;
-
-    #[test]
-    fn a_page_moved_is_paired_by_its_text_and_one_rewritten_is_not() {
-        let page = |at: &str, text: &str| (path(at), text.as_bytes().to_vec());
-        let gone = [page("a.md", "one\ntwo\nthree\nfour"), page("b.md", "same"), page("c.md", "x\ny")];
-        let new = [page("d.md", "one\ntwo\nthree\nfive"), page("e.md", "same"), page("f.md", "p\nq")];
-        let pairs = moved(&gone, &new);
-        assert_eq!(pairs, [(path("b.md"), path("e.md")), (path("a.md"), path("d.md"))]);
-    }
 
     type Step = (&'static str, ChangeKind, char);
 
     struct Told(Vec<Vec<Step>>);
-
-    struct Reading;
-
-    fn text(of: char) -> Vec<u8> {
-        lines(if of >= 'y' { "other " } else { "line " }, &[&of.to_string()])
-    }
-
-    impl OneByOne for Reading {
-        fn read(&mut self, id: &BlobId, _: &RelPath) -> Option<Vec<u8>> {
-            id.0.chars().next().filter(|of| !of.is_ascii_uppercase()).map(text)
-        }
-    }
 
     impl Landings for Told {
         fn landed(&self, _: &[&str]) -> Result<Vec<Landed>, HistoryError> {
@@ -212,8 +172,17 @@ mod tests {
             Ok(self.0.iter().map(|of| Landed { author: 0, changes: of.iter().map(change).collect() }).collect())
         }
 
-        fn one_by_one(&self) -> Result<Box<dyn OneByOne + '_>, HistoryError> {
-            Ok(Box::new(Reading))
+        fn one_by_one(&self) -> Box<dyn OneByOne + '_> {
+            Box::new(Texts)
+        }
+    }
+
+    struct Texts;
+
+    impl OneByOne for Texts {
+        fn read(&mut self, id: &BlobId, _: &RelPath) -> Option<Vec<u8>> {
+            let (day, says) = if id.0.starts_with('d') { (2, "a") } else { (1, &id.0[..1]) };
+            Some(format!("---\ntitle: P\nupdated: 2026-01-0{day}\n---\n\n{says}\n").into_bytes())
         }
     }
 
@@ -223,34 +192,71 @@ mod tests {
         const A: &str = "projects/a.md";
         const B: &str = "projects/b.md";
         const C: &str = "archive/c.md";
-        let gone = [(path(A), text('a'))];
-        let to =
-            |of: char, history: Vec<Vec<Step>>| moved_since(&Told(history), &gone, &[(path(C), text(of))], &|_| false);
-        let moved = |newest_first: Vec<Vec<Step>>| to('c', newest_first);
-        let paired = Moves { pairs: vec![(path(A), path(C))], left: Vec::new() };
-        let forgotten = Moves { pairs: Vec::new(), left: vec![path(A)] };
-        let (begun, first) = (vec![(A, Added, 'a')], vec![(A, Deleted, 'a'), (B, Added, 'b')]);
+        let (begun, first) = (vec![(A, Added, 'a')], vec![(A, Deleted, 'a'), (B, Added, 'a')]);
         let cases = [
-            ("neither is committed", vec![begun.clone()], &paired),
-            ("in one commit", vec![vec![(C, Modified, 'c')], vec![(A, Deleted, 'a'), (C, Added, 'c')]], &paired),
-            ("twice, in two", vec![vec![(B, Deleted, 'b'), (C, Added, 'c')], first.clone()], &paired),
-            ("twice, the second not committed", vec![first.clone(), begun.clone()], &paired),
-            ("seen before it was committed", vec![vec![(C, Added, 'c')]], &paired),
-            ("removed, then another made", vec![vec![(C, Added, 'c')], vec![(A, Deleted, 'a')]], &forgotten),
-            ("removed, another not committed", vec![vec![(A, Deleted, 'a')]], &forgotten),
-            ("moved, then removed", vec![vec![(C, Added, 'c')], vec![(B, Deleted, 'b')], first], &forgotten),
-            ("another added beside, its text unread", vec![vec![(A, Deleted, 'A'), (C, Added, 'C')]], &forgotten),
-            ("unread, and the same", vec![vec![(A, Deleted, 'A'), (C, Added, 'A')]], &paired),
-            ("another added beside", vec![vec![(A, Deleted, 'a'), (B, Added, 'z')]], &forgotten),
-            ("its removal is not committed", vec![vec![(C, Added, 'c')], begun], &Moves::default()),
+            ("no move is committed", vec![begun.clone()], Some(A)),
+            ("in one commit", vec![vec![(C, Modified, 'c')], vec![(A, Deleted, 'a'), (C, Added, 'a')]], Some(C)),
+            ("twice", vec![vec![(B, Deleted, 'b'), (C, Added, 'b')], first.clone(), begun], Some(C)),
+            ("once, and no more", vec![first.clone()], Some(B)),
+            ("removed, then another made", vec![vec![(C, Added, 'a')], vec![(A, Deleted, 'a')]], None),
+            ("moved, then removed", vec![vec![(C, Added, 'a')], vec![(B, Deleted, 'a')], first], None),
+            ("moved, and dated anew by that", vec![vec![(A, Deleted, 'a'), (C, Added, 'c'), (B, Added, 'd')]], Some(B)),
+            ("moved and rewritten at once", vec![vec![(A, Deleted, 'a'), (B, Added, 'b')]], None),
         ];
         for (name, history, want) in cases {
-            assert_eq!(moved(history), *want, "{name}");
+            let found = followed(&Told(history), &[path(A)]).expect("a history");
+            assert_eq!(found, BTreeMap::from([(path(A), want.map(path))]), "{name}");
         }
-        let rewritten = vec![vec![(C, Modified, 'z')], vec![(A, Deleted, 'a'), (C, Added, 'a')]];
-        assert_eq!(to('z', rewritten), paired, "moved, then rewritten");
-        assert_eq!(to('z', Vec::new()), forgotten, "never committed, and nothing is like it");
-        assert_eq!(moved_since(&Told(Vec::new()), &gone, &[], &|_| false), forgotten, "never committed, and gone");
+    }
+
+    #[test]
+    fn what_was_seen_goes_with_a_page_to_where_it_was_moved_or_is_let_go() {
+        use ChangeKind::{Added, Deleted};
+        const A: &str = "projects/a.md";
+        const B: &str = "projects/b.md";
+        const C: &str = "archive/c.md";
+        let committed = || vec![vec![(A, Deleted, 'a'), (B, Added, 'a')]];
+        type Case =
+            (&'static str, Vec<Vec<Step>>, bool, &'static [(&'static str, &'static str)], &'static [&'static str]);
+        let cases: [(Case, Option<&str>, bool); 8] = [
+            (("moved by a commit", committed(), true, &[(B, "other")], &[B]), Some(B), false),
+            (("moved by a commit to a page seen already", committed(), true, &[(C, "a")], &[B]), None, true),
+            (("moved by a commit, then by hand", committed(), true, &[(C, "a")], &[]), Some(C), false),
+            (("moved by hand, not committed", vec![], true, &[(B, "other"), (C, "a")], &[A]), Some(C), false),
+            (("removed by hand, not committed", vec![], true, &[(C, "other")], &[A]), None, false),
+            (("removed by a commit", vec![vec![(A, Deleted, 'a')]], true, &[(C, "a")], &[]), None, true),
+            (("never committed, moved", vec![], false, &[(C, "a")], &[]), Some(C), false),
+            (("never committed, removed", vec![], false, &[(C, "other")], &[]), None, true),
+        ];
+        for ((name, history, is_committed, new, there), to, is_left) in cases {
+            let gone = [Gone { path: path(A), digest: "a".to_owned(), is_committed }];
+            let is_new = |at: &RelPath| new.iter().any(|(new, _)| *new == at.as_str());
+            let at_head: &[&str] = if history.is_empty() { there } else { &[B] };
+            let present = Present {
+                new: new.iter().map(|(at, digest)| (path(at), (*digest).to_owned())).collect(),
+                is_there: &|at| is_new(at) || (at.as_str() != A && there.contains(&at.as_str())),
+                is_at_head: &|at| at_head.contains(&at.as_str()),
+            };
+            let want = Moves {
+                pairs: to.map(|to| (path(A), path(to))).into_iter().collect(),
+                left: is_left.then(|| path(A)).into_iter().collect(),
+            };
+            assert_eq!(moved_since(&Told(history), &gone, present), Ok(want), "{name}");
+        }
+    }
+
+    #[test]
+    fn two_pages_moved_alike_go_to_two_places() {
+        let gone = ["projects/a.md", "projects/b.md"].map(|at| Gone {
+            path: path(at),
+            digest: "a".to_owned(),
+            is_committed: false,
+        });
+        let new = BTreeMap::from([(path("archive/a.md"), "a".to_owned()), (path("archive/b.md"), "a".to_owned())]);
+        let present = Present { new, is_there: &|_| true, is_at_head: &|_| false };
+        let moves = moved_since(&Told(vec![]), &gone, present).expect("no history to read");
+        let to: Vec<&str> = moves.pairs.iter().map(|(_, to)| to.as_str()).collect();
+        assert_eq!((to, moves.left), (vec!["archive/a.md", "archive/b.md"], vec![]));
     }
 
     fn path(p: &str) -> RelPath {

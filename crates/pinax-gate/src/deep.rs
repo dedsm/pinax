@@ -31,13 +31,13 @@ pub fn deep(
         let found = blob_findings(&blobs, history).and_then(|mut found| {
             if reference.holds_messages() {
                 let range = Range::Reach { reference: reference.clone(), walked: messages_walked.clone() };
-                found.extend(message_findings(&range, history)?);
+                found.said.extend(message_findings(&range, history)?);
                 messages_walked.push(reference.clone());
             }
             Ok(found)
         });
         match found {
-            Ok(found) => out.extend(found.into_iter().map(|f| format!("{MARK} {reference}: {f}"))),
+            Ok(found) => out.extend(found.said.into_iter().map(|f| format!("{MARK} {reference}: {f}"))),
             Err(e) => out.push(format!("{MARK} {reference}: cannot be read: {e}")),
         }
         walked.push(reference);
@@ -55,7 +55,7 @@ mod tests {
     use pinax_kernel::relpath::RelPath;
 
     use super::*;
-    use crate::ports::{InfoAttributes, ObjectId, PushRangeError, RefName, Undecryptable};
+    use crate::ports::{InfoAttributes, Introduced, ObjectId, PushRangeError, RefName, Undecryptable};
 
     fn no_sources() -> AttributeSources {
         AttributeSources {
@@ -83,9 +83,6 @@ mod tests {
         fn refs(&self) -> Result<Vec<RefName>, PushRangeError> {
             Ok(self.refs.iter().map(|r| RefName::parse(r).expect("a ref")).collect())
         }
-        fn has_object(&self, _id: &ObjectId) -> bool {
-            true
-        }
         fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError> {
             self.ask(range, "blobs");
             Ok(Vec::new())
@@ -96,8 +93,8 @@ mod tests {
         fn undecryptable(&self, _blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
             Vec::new()
         }
-        fn introduced_by(&self, _range: &Range) -> BTreeMap<ObjectId, ObjectId> {
-            BTreeMap::new()
+        fn introduced_by(&self, _range: &Range) -> Vec<Introduced> {
+            Vec::new()
         }
         fn messages(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError> {
             self.ask(range, "messages");

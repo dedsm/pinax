@@ -67,8 +67,6 @@ pub trait StagedTree {
 
     fn head(&self) -> Result<Option<BTreeMap<RelPath, Entry>>, StagedTreeError>;
 
-    fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError>;
-
     fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>>;
 
     fn attribute_sources(&self) -> AttributeSources;
@@ -144,10 +142,15 @@ impl Range {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Introduced {
+    pub blob: ObjectId,
+    pub commit: ObjectId,
+    pub is_of_the_first_commit: bool,
+}
+
 pub trait PushRange {
     fn refs(&self) -> Result<Vec<RefName>, PushRangeError>;
-
-    fn has_object(&self, id: &ObjectId) -> bool;
 
     fn blobs(&self, range: &Range) -> Result<Vec<(ObjectId, RelPath)>, PushRangeError>;
 
@@ -155,7 +158,7 @@ pub trait PushRange {
 
     fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>>;
 
-    fn introduced_by(&self, range: &Range) -> BTreeMap<ObjectId, ObjectId>;
+    fn introduced_by(&self, range: &Range) -> Vec<Introduced>;
 
     fn messages(&self, range: &Range) -> Result<Vec<(ObjectId, String)>, PushRangeError>;
 }

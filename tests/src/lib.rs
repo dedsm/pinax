@@ -1,3 +1,4 @@
+mod asking;
 mod browser;
 pub mod changing;
 mod contract;
@@ -12,15 +13,18 @@ mod hooks;
 mod late;
 mod machine;
 mod pages;
+mod programs;
 pub mod reading;
 mod request;
 mod series;
 mod starting;
 mod store;
+mod watched;
 mod web;
 pub mod workload;
 mod workspace;
 
+pub use asking::Asking;
 pub use contract::{dated_by_a_version_before_23, golden, schema, schemas};
 pub use crypt::{
     BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt,
@@ -35,6 +39,7 @@ pub use series::{
     dated, evidence_page, is_neutral, meeting_page, meeting_with, path_of_meeting, review_page, series_page,
 };
 pub use store::ADOPTED_PAGES;
+pub use watched::WatchedGit;
 pub use web::{Client, Heard, Serving, broken, undecided};
 pub use workspace::{WORKSPACES, resolved};
 

@@ -12,7 +12,7 @@ const TODAY: &str = "2026-01-15";
 
 fn store() -> Sandbox {
     let s = Sandbox::new();
-    s.passing_hooks_store();
+    s.hooked_store();
     s
 }
 
@@ -291,20 +291,6 @@ fn a_committed_newer_stamp_cannot_be_hidden() {
 }
 
 #[test]
-fn plaintext_is_never_staged_for_an_encrypted_path() {
-    let s = store();
-    let fake = s.root().join("fake-git-crypt");
-    fs::write(&fake, "#!/bin/sh\nexec cat\n").expect("written");
-    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
-    s.git(&["config", "filter.git-crypt.clean", &format!("\"{}\" clean", fake.display())]).ok();
-    let why =
-        "pinax: log.md: the clean filter did not encrypt it — refusing to stage plaintext (pinax encrypt --status)";
-    refused(&s, &["--log", "mine"], why);
-    s.write("projects/mine.md", &project("Mine"));
-    refused(&s, &["--log", "mine", "projects/mine.md"], why);
-}
-
-#[test]
 fn whether_anything_is_staged_is_asked_of_the_blobs() {
     let s = store();
     let fake = s.root().join("fake-git-crypt");
@@ -502,4 +488,140 @@ fn ac95c_of_the_edits_under_raw_only_an_empty_gitkeep_s_fill_passes_the_gate() {
     assert_eq!(show(&s, "HEAD:raw/2026/.gitkeep"), GITKEEP, "a .gitkeep deeper in raw/ as well");
 
     gate_refuses_raw_edit(&s, "raw/.gitkeep", "other\n");
+}
+
+fn index_as_it_is(s: &Sandbox) -> Vec<u8> {
+    fs::read(s.store().join(".git/index")).expect("the index")
+}
+
+#[test]
+fn ac162e_a_commit_is_checked_once_on_the_text_of_its_pages_and_a_refusal_leaves_the_index_as_it_was() {
+    let s = store();
+    let bad = "---\ntitle: Bad\nkind: project\nstatus: sideways\n---\n\n<<<<<<< ours\nmine\n=======\ntheirs\n>>>>>>> theirs\n";
+    s.write("projects/bad.md", bad);
+    let (before, index) = (state(&s), index_as_it_is(&s));
+    let run = commit(&s, &["--log", "[[bad]]: made", "projects/bad.md"]).code(1);
+    assert_eq!(run.errors().iter().filter(|line| line.contains("status 'sideways' not in")).count(), 1, "{}", run.stderr);
+    assert!(run.errors().contains(&"projects/bad.md: unresolved conflict markers"), "{}", run.stderr);
+    let said = run.said();
+    assert!(said[said.len() - 2].starts_with("pinax check: ") && said[said.len() - 2].ends_with(" error(s)"), "{said:?}");
+    let last = "pinax: commit failed (pre-commit gate?) — fix and rerun `pinax commit`";
+    assert_eq!(said.last().copied(), Some(last));
+    assert_eq!((state(&s), index_as_it_is(&s)), (before, index), "nothing is staged, nothing is logged");
+    assert!(!s.store().join("log.md").exists());
+
+    s.write("projects/bad.md", &project("Good"));
+    commit(&s, &["--log", "[[bad]]: mended", "projects/bad.md"]).ok();
+    assert_eq!(staged(&s), "");
+    assert!(show(&s, "HEAD:index.md").contains("[[bad]]"), "the catalog is generated in the same commit");
+    assert_eq!(show(&s, "HEAD:index.md"), s.read("index.md"));
+
+    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
+    s.write("projects/bad.md", &(project("Good") + "\nMore.\n"));
+    let run = commit(&s, &["-m", "my own words", "projects/bad.md"]).code(1);
+    let why = "error: commit messages are generated: run `pinax commit` without -m; the narrative goes in --log";
+    assert_eq!(run.said(), [why, last]);
+    assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout, head);
+}
+
+#[test]
+fn ac162g_a_commit_made_while_git_s_lock_is_taken_is_refused_and_writes_nothing() {
+    let s = store();
+    s.write("projects/mine.md", &project("Mine"));
+    let (lock, before, tree) = (s.store().join(".git/index.lock"), state(&s), s.tree());
+    fs::write(&lock, "").expect("another program's lock");
+    let run = commit(&s, &["--log", "[[mine]]: made", "projects/mine.md"]).code(1);
+    assert!(run.stderr.contains(".git/index.lock") && run.stderr.contains("then try again"), "{}", run.stderr);
+    assert_eq!(fs::read(&lock).expect("the lock, left"), b"");
+    fs::remove_file(&lock).expect("the lock, let go");
+    assert_eq!((state(&s), s.tree()), (before, tree), "log.md is not written either");
+    commit(&s, &["--log", "[[mine]]: made", "projects/mine.md"]).ok();
+}
+
+#[test]
+fn ac162g_another_session_s_edits_stay_out_of_a_commit_and_as_they_were() {
+    let s = store();
+    s.write("projects/theirs.md", &project("Theirs"));
+    s.commit_all("projects: 1 file");
+    let edited = project("Theirs") + "\nHalf written, by [[nobody]].\n";
+    s.write("projects/theirs.md", &edited);
+    s.write("projects/new.md", &project("Theirs too"));
+    s.write("projects/mine.md", &project("Mine"));
+    let lock = s.store().join(".git/index.lock");
+    commit(&s, &["projects/mine.md"]).ok();
+    let changed = s.git(&["show", "--name-only", "--format=", "HEAD"]).ok().stdout;
+    assert_eq!(changed, "index.md\nprojects/mine.md\n");
+    assert_eq!(s.read("projects/theirs.md"), edited);
+    let status = s.git(&["status", "--porcelain", "--untracked-files=all"]).ok().stdout;
+    assert_eq!(status, " M projects/theirs.md\n?? projects/new.md\n");
+    assert!(!lock.exists(), "no lock is left");
+    s.git(&["add", "projects/new.md"]).ok();
+    let index = index_as_it_is(&s);
+    s.write("projects/mine.md", &(project("Mine") + "\nMore.\n"));
+    commit(&s, &["projects/mine.md"]).code(1);
+    assert_eq!(index_as_it_is(&s), index, "what another session staged is as it was");
+}
+
+#[test]
+fn ac162g_a_page_another_session_staged_and_then_took_away_stays_out_of_a_commit() {
+    let s = store();
+    s.write("projects/new.md", &project("Theirs"));
+    s.git(&["add", "projects/new.md"]).ok();
+    fs::remove_file(s.store().join("projects/new.md")).expect("their file, moved elsewhere");
+    s.write("projects/mine.md", &project("Mine"));
+    let (before, index) = (count(&s), index_as_it_is(&s));
+    let run = commit(&s, &["projects/mine.md"]).code(1);
+    assert!(run.stderr.contains("projects/new.md"), "{}", run.stderr);
+    assert_eq!((count(&s), index_as_it_is(&s)), (before, index));
+}
+
+#[test]
+fn ac162g_what_another_session_writes_between_the_check_and_the_commit_stays_out_of_it() {
+    let s = store();
+    let (page, git) = (s.store().join("projects/mine.md"), s.root().join("git-with-another-beside-it"));
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in *' add '*) echo 'Theirs, by [[nobody]].' >>'{}' ;; esac\nexec git \"$@\"\n",
+        page.display()
+    );
+    fs::write(&git, script).expect("written");
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("executable");
+    s.write("projects/mine.md", &project("Mine"));
+    s.pinax_env(&[("PINAX_GIT", git.to_str().expect("UTF-8"))], &["commit", "projects/mine.md"]).ok();
+    assert_eq!(s.git(&["show", "HEAD:projects/mine.md", "--textconv"]).ok().stdout, project("Mine"));
+    assert_eq!(s.read("projects/mine.md"), project("Mine") + "Theirs, by [[nobody]].\n");
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, " M projects/mine.md\n");
+}
+
+#[test]
+fn ac162e_a_file_of_any_kind_that_is_still_ciphertext_is_refused() {
+    let s = store();
+    let cipher = s.blob("HEAD:index.md");
+    for path in ["resources/x.png", "projects/x.md"] {
+        fs::create_dir_all(s.store().join(path).parent().expect("a folder")).expect("made");
+        fs::write(s.store().join(path), &cipher).expect("written");
+        let n = count(&s);
+        let run = commit(&s, &[path]).code(1);
+        let said = format!("error: {path}: encrypted twice — run `pinax encrypt --unlock`, then add it again");
+        assert!(run.said().contains(&said.as_str()), "{}", run.stderr);
+        assert_eq!(count(&s), n);
+    }
+}
+
+#[test]
+fn ac162f_a_commit_is_made_whatever_the_clean_filter_gives_and_the_push_is_what_refuses() {
+    let s = store();
+    s.bare_remote();
+    let sent = s.remote_head();
+    let fake = s.root().join("fake-git-crypt");
+    fs::write(&fake, "#!/bin/sh\nexec cat\n").expect("written");
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
+    s.git(&["config", "filter.git-crypt.clean", &format!("\"{}\" clean", fake.display())]).ok();
+    s.write("projects/mine.md", &project("Mine"));
+    let n = count(&s);
+    let run = commit(&s, &["--log", "[[mine]]: made", "projects/mine.md"]).ok();
+    assert_eq!(count(&s), n + 1);
+    for path in ["projects/mine.md", "log.md", "index.md"] {
+        assert!(run.stderr.contains(&format!(" {path}: not ciphertext")), "{path}: {}", run.stderr);
+    }
+    assert_eq!(s.remote_head(), sent);
 }

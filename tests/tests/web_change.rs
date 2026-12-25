@@ -716,6 +716,27 @@ fn ac143b_a_change_is_pushed_as_any_commit_is_and_its_line_and_what_others_chang
 }
 
 #[test]
+fn ac162f_what_the_push_of_a_change_refuses_is_said_where_the_app_runs_with_the_way_back() {
+    let s = store_of(&[(ROUTE, route("2026-01-15"))]);
+    s.bare_remote();
+    let sent = s.remote_head();
+    let fake = s.root().join("fake-git-crypt");
+    fs::write(&fake, "#!/bin/sh\nexec cat\n").expect("written");
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
+    s.git(&["config", "filter.git-crypt.clean", &format!("\"{}\" clean", fake.display())]).ok();
+    let mut web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let change = json!({"path": ROUTE, "change": {"due": {"was": "2026-01-15", "to": "2026-01-22"}}});
+    let answer = app.post("/api/change", &change);
+    assert!(answer["made"]["said"].is_string(), "{answer}");
+    let head = s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned();
+    web.notes(&format!("pinax-gate: {head} {ROUTE}: not ciphertext"));
+    web.notes(&format!("reset {head}~1"));
+    web.notes("pinax: not pushed");
+    assert_eq!(s.remote_head(), sent);
+}
+
+#[test]
 fn ac143e_ctrl_z_is_undo_but_not_while_something_is_typed() {
     let s = store();
     let (_web, mut client) = on_page(&s, ROUTE);

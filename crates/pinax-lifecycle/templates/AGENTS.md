@@ -79,7 +79,7 @@ frontmatter is deterministic — see **Tooling** and `.agents/rules/tooling.md`.
   or stalled) is `pinax review`'s Goals section — never hand-maintain it here either.
 - `index.md` — master catalog. The section list is **generated** between the
   `<!-- BEGIN generated -->` / `<!-- END generated -->` markers — never hand-edit inside them.
-  The pre-commit hook regenerates it on **every commit** (`pinax reindex` previews it).
+  `pinax commit` regenerates it on **every commit** (`pinax reindex` previews it).
   Everything outside the markers (preamble, the `▶ Current focus` pointer, hand-listed
   reference files) is preserved.
 - `log.md` — append-only activity log, newest first. **Every entry is dated** — `- YYYY-MM-DD — <what changed> — [[page]]` — making it the canonical "what happened when" timeline. When it grows
@@ -192,7 +192,7 @@ pinax commit [--log "<entry>"] <paths…>
 pinax init [dir] [--gpg-key K | --no-gpg]   # a new encrypted store (never commits; Committing)
 pinax clone <url> [dir]            # copy a store and install its hooks (never plain git clone)
 pinax encrypt --status | --unlock | --lock   # the store's state; unlock needs your GPG key
-pinax hooks [--install | --check]  # the four git hooks (the rebuild installs them)
+pinax hooks [--install | --check]  # the two git hooks (the rebuild installs them)
 pinax where [--dir D] [--json | --all]   # which page this directory's project belongs to
 pinax track <page> [--dir D] [--subdir]  # claim this repo (or its subfolder) for <page>
 pinax ignore [--dir D] | pinax snooze [--dir D] [--days N]
@@ -205,10 +205,10 @@ gate, auto-push and `pinax health`: `.agents/rules/tooling.md`; the daily view: 
 
 ## Committing — other sessions may be writing too
 
-Assume another agent session — another terminal, another harness, the other machine's clone
-after a pull — may be editing this store right now. So:
+Assume another agent session — another terminal, another harness — may be editing this store
+right now. So:
 
-- **Commit only the files you wrote, with `pinax commit`.** Keep a list as you go: every writer
+- **Commit only the files you wrote, with `pinax commit`, never `git commit`** (it is refused). Keep a list as you go: every writer
   prints the path it wrote (`pinax new`, `set`, `done`, `track`, `ignore`/`snooze` →
   `workspaces.md`), `pinax mv` prints the destination and every file whose links it rewrote, and
   pages you hand-edit are yours too. For a move, pass both sides — the old path stages the
@@ -217,8 +217,7 @@ after a pull — may be editing this store right now. So:
   is plaintext on the remote forever; the narrative goes in `--log`, which is encrypted. A new
   store's first commit is `git -C <store> ls-files -z --cached --others --exclude-standard |
   pinax commit --paths-from-stdin` (one commit).
-- **Never `git add -A`, `git add .` or `git commit -a`** — they commit other sessions' half-done
-  work, and the auto-push publishes it.
+- **Never `git add -A` or `git add .`** — they stage other sessions' half-done work.
 - **Your log entry goes through `--log`, not `pinax log` + commit.** `log.md` is shared: every
   session prepends to it, and `--log` writes your entry into the staged version as well as the
   working file, so other sessions' uncommitted entries stay theirs. Wherever this manual says
@@ -249,7 +248,7 @@ This file is the always-loaded core; the rest of the manual is topic files in `.
 | run `pinax day`, or explain a token, a limit or a Workload line | `daily.md` |
 | change or explain a threshold, limit, schedule or a page's quiet or due date | `config.md` |
 | create or edit a 1:1 series, a meeting, evidence or a review; rename a page about a person | `meetings-and-reviews.md` |
-| a command says the store is locked or not encrypted; a push or commit is refused; the hook says "not pushed" | `encryption.md` |
+| a command says the store is locked or not encrypted; a push or commit is refused; a commit is to be undone; `pinax commit` says "not pushed" | `encryption.md` |
 | need to know why a command, the gate or a health flag behaves as it does | `tooling.md` |
 | want a rule, the schema or a hook changed — or the CLI misbehaves | `maintaining.md` |
 
@@ -281,11 +280,11 @@ locally or `--no-verify` past the gate. If the CLI itself misbehaves, report it 
   `--no-verify`; never name a page in a dstask summary or anything outside the store; a locked
   store is read-only until `pinax encrypt --unlock` (writes and page reads run it); a
   new machine gets the store with `pinax clone`, never plain `git clone` (no hooks,
-  no filter); when the post-commit hook says two machines changed the same file, follow
-  `.agents/rules/encryption.md`; a store that is not encrypted is refused (create one with
+  no filter); when `pinax commit` says a page changed here and on the remote, tell the user which
+  and leave it to a person (`.agents/rules/encryption.md`); a store that is not encrypted is refused (create one with
   `pinax init`, if the owner agrees). Never copy, move or back up the store before or after
   a sync or upgrade: git history and the auto-push are the backup. Paths are not hidden: a file name says nothing confidential.
-- **The store auto-pushes** to its remote (post-commit hook) when one exists, auto-reconciling a
+- **`pinax commit` pushes** to the store's remote when one exists, auto-reconciling a
   moved remote (`pull --rebase` + retry, never force). Never force-push, never disable the hooks.
 - **Stamps are not work**: `verified` records a re-check and does not reset quiet (activity does,
   `review-and-lint.md`).

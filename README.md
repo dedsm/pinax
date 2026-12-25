@@ -24,8 +24,10 @@ It links to your issue tracker instead of copying it, and reads your personal ta
 
 - **Plain files.** Markdown pages with typed frontmatter and `[[links]]`. Any editor opens them, and Obsidian can use the
   folder as a vault.
-- **A gate on every commit.** Git hooks run the same checks as `pinax check`: a broken link, an invalid field or a
-  page that would be committed unencrypted stops the commit.
+- **A gate on every commit.** `pinax commit` runs the same checks as `pinax check`: a broken link or an invalid field
+  stops the commit, and a git hook refuses one made with `git commit`.
+- **A gate on every push.** A git hook reads what a push would send, whoever pushes: a page in the clear stops it. With
+  the encryption broken, such a page is committed readable on your computer until then.
 - **Encrypted in git.** [git-crypt](https://github.com/AGWA/git-crypt) encrypts pages in every commit, so a remote holds
   only their ciphertext. File names stay readable, so the gate keeps people's names out of the paths of sensitive
   pages. The files in your unlocked working copy are plain text.

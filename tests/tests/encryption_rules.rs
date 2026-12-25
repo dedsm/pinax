@@ -1,15 +1,11 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 
-use pinax_spec::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
+use pinax_spec::{CRYPT_HEADER, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
 const MARKERS: &str = "<<<<<<< ours\nmine\n=======\ntheirs\n>>>>>>> theirs\n";
 
-const PLAINTEXT: &str = "staged in plaintext — every file but .gitattributes, .gitignore and .git-crypt/ is encrypted";
-
 const NOT_REGULAR: &str = "not a regular file (symlinks and submodules are not stored)";
-
-const FIXED: &str = "must equal the bytes pinax writes — run `pinax sync`";
 
 const G6: &str = "error: commit messages are generated: run `pinax commit` without -m; the narrative goes in --log";
 
@@ -29,76 +25,38 @@ fn page(title: &str, body: &str) -> String {
     format!("{}{body}", fm(title, "project", "active", &[], ""))
 }
 
-fn joined(a: &[u8], b: &[u8]) -> Vec<u8> {
-    [a, b].concat()
-}
-
 #[test]
-fn every_bypass_is_refused_with_its_message_and_the_gate_stops_there() {
+fn ac162f_a_commit_is_refused_for_what_git_cannot_store_and_never_for_the_encryption() {
     let s = store();
     s.write("projects/p1.md", &page("P1", ""));
     s.add_past_the_filter(&["projects/p1.md"]);
-    s.stage_raw("projects/p2.md", b"plain\n", "100644");
+    s.write(".git/info/attributes", "resources/** !filter !diff\n");
+    s.write("resources/2026-12-09-b.md", &fm("B", "resource", "active", &[], ""));
+    s.git(&["add", "resources/2026-12-09-b.md"]).ok();
+    s.stage_raw("raw/.gitattributes", b"* !filter !diff\n", "100644");
+    s.write("sub/.GitAttributes", "* !filter\n");
+    let tree = s.git(&["rev-parse", "HEAD^{tree}"]).ok().stdout.trim().to_owned();
+    s.git(&["config", "attr.tree", &tree]).ok();
+    let s = s.with_env("GIT_ATTR_SOURCE", "HEAD");
+    assert_eq!(gate(&s).ok().said(), Vec::<&str>::new());
+
     symlink("../PERSONAL.md", s.store().join("projects/link.md")).expect("a link");
     s.git(&["add", "projects/link.md"]).ok();
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned();
     s.git(&["update-index", "--add", "--cacheinfo", &format!("160000,{head},vendor")]).ok();
-    s.write("raw/.gitattributes", "* !filter !diff\n");
-    s.write("raw/2026-12-09-a.md", "doc\n");
-    s.git(&["add", "raw/2026-12-09-a.md"]).ok();
-    s.write(".git/info/attributes", "resources/** !filter !diff\n");
-    s.write("resources/2026-12-09-b.md", "doc\n");
-    s.git(&["add", "resources/2026-12-09-b.md"]).ok();
-    s.stage_raw("PERSONAL.md", &joined(&s.blob("HEAD:PERSONAL.md"), b"appended\n"), "100644");
-    s.write_bytes("projects/p.md", &s.blob("HEAD:projects/p.md"));
-    s.git(&["add", "projects/p.md"]).ok();
     s.write("projects/empty.md", "");
     s.write("projects/.gitkeep", "");
     s.git(&["add", "projects/empty.md", "projects/.gitkeep"]).ok();
-    s.stage_raw("areas/.gitattributes", b"# nothing\n", "100644");
-    s.write("sub/.GitAttributes", "* !filter\n");
-    let tree = s.git(&["rev-parse", "HEAD^{tree}"]).ok().stdout.trim().to_owned();
-    s.git(&["config", "attr.tree", &tree]).ok();
     let index = fs::read(s.store().join(".git/index")).expect("the index");
-    let s = s.with_env("GIT_ATTR_SOURCE", "HEAD");
     let run = gate(&s).code(1);
-    let info = s.store().join(".git/info/attributes");
-    let attribute = |path: &str, place: &str| {
-        format!(
-            "error: {path}: an attribute file besides the root .gitattributes (in the {place}) — it can switch \
-             encryption off; remove it"
-        )
-    };
+    let empty = "empty — an encrypted empty file looks changed to git forever (and breaks `git merge`): give it a line \
+                 (`pinax normalize` fills an empty `.gitkeep`)";
     let want = [
-        format!("error: areas/.gitattributes: {PLAINTEXT}"),
         format!("error: projects/link.md: {NOT_REGULAR}"),
-        format!("error: projects/p1.md: {PLAINTEXT}"),
-        format!("error: projects/p2.md: {PLAINTEXT}"),
-        format!("error: raw/2026-12-09-a.md: {PLAINTEXT}"),
-        format!("error: resources/2026-12-09-b.md: {PLAINTEXT}"),
         format!("error: vendor: {NOT_REGULAR}"),
-        "error: PERSONAL.md: does not decrypt (tampered, or written by a locked checkout)".to_owned(),
-        "error: projects/.gitkeep: empty — an encrypted empty file looks changed to git forever (and breaks `git \
-         merge`): give it a line (`pinax normalize` fills an empty `.gitkeep`)"
-            .to_owned(),
-        "error: projects/empty.md: empty — an encrypted empty file looks changed to git forever (and breaks `git \
-         merge`): give it a line (`pinax normalize` fills an empty `.gitkeep`)"
-            .to_owned(),
-        "error: projects/p.md: encrypted twice — run `pinax encrypt --unlock`, then add it again".to_owned(),
-        attribute("areas/.gitattributes", "index"),
-        attribute("raw/.gitattributes", "working tree"),
-        attribute("sub/.GitAttributes", "working tree"),
-        format!(
-            "error: {}: info/attributes holds an attribute line — it can switch encryption off; empty it (comments \
-             only)",
-            info.display()
-        ),
-        format!(
-            "error: attr.tree is set ({tree}) — it makes git read attributes from another tree; unset it (git config \
-             --unset attr.tree)"
-        ),
-        "error: GIT_ATTR_SOURCE is set — it makes git read attributes from another tree; unset it".to_owned(),
-        "pinax check: 17 error(s)".to_owned(),
+        format!("error: projects/.gitkeep: {empty}"),
+        format!("error: projects/empty.md: {empty}"),
+        "pinax check: 4 error(s)".to_owned(),
     ];
     assert_eq!(run.said(), want);
     assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout.trim(), head, "the refusal committed nothing");
@@ -121,24 +79,11 @@ fn what_the_gate_lets_through() {
 }
 
 #[test]
-fn a_plaintext_file_committed_past_the_hooks_blocks_the_next_commit() {
-    let s = store();
-    s.write("projects/leak.md", &page("Leak", ""));
-    s.add_past_the_filter(&["projects/leak.md"]);
-    s.commit_past_hooks("projects: 1 file");
-    s.stage("projects/q.md", &page("Q", ""));
-    let run = gate(&s).code(1);
-    assert_eq!(run.said(), [format!("error: projects/leak.md: {PLAINTEXT}").as_str(), "pinax check: 1 error(s)"]);
-}
-
-#[test]
-fn a_read_the_encryption_rules_need_that_fails_is_an_error_never_a_pass() {
+fn a_read_the_gate_needs_that_fails_is_an_error_never_a_pass() {
     let s = store();
     s.stage("projects/q.md", &page("Q", ""));
     for (word, want) in [
         ("ls-files", "simulated ls-files failure"),
-        ("--batch", "simulated --batch failure"),
-        ("attr.tree", "cannot tell whether attr.tree is set: "),
         ("--filters", "projects/q.md: does not decrypt (tampered, or written by a locked checkout)"),
     ] {
         let git = s.failing_git(word);
@@ -147,74 +92,21 @@ fn a_read_the_encryption_rules_need_that_fails_is_an_error_never_a_pass() {
     }
 }
 
-type Case<'a> = (&'a str, &'a dyn Fn(), Vec<String>);
-
 #[test]
-fn the_fixed_files_hold_today_s_bytes_and_git_crypt_s_directory_its_own() {
+fn ac162f_a_commit_looks_at_no_fixed_file_and_at_nothing_of_git_crypt_s() {
     let s = store();
     s.stage_raw(".git-crypt/.gitattributes", GITCRYPT_ATTRIBUTES.as_bytes(), "100644");
     s.stage_raw(KEY, b"\x85\x01\x0copenpgp", "100644");
-    let run = gate(&s).ok();
-    assert_eq!(run.said(), Vec::<&str>::new(), "the fixed files and a real key file pass");
+    gate(&s).ok();
     s.commit_past_hooks("store: 2 files");
-    let holds_only = "holds only git-crypt's .gitattributes and keys/default/0/<fingerprint>.gpg — remove it (git rm \
-                      --cached)";
-    let cases: [Case<'_>; 8] = [
-        (
-            "a changed line in .gitattributes",
-            &|| {
-                s.stage_raw(".gitattributes", format!("{}*.md -diff\n", pinax_spec::GITATTRIBUTES).as_bytes(), "100644")
-            },
-            vec![format!(".gitattributes: {FIXED}")],
-        ),
-        (
-            "an extra line in .gitignore",
-            &|| s.stage_raw(".gitignore", format!("{GITIGNORE}notes/\n").as_bytes(), "100644"),
-            vec![format!(".gitignore: {FIXED}")],
-        ),
-        (
-            "a missing fixed file",
-            &|| {
-                s.git(&["rm", "-q", "--cached", ".gitignore"]).ok();
-            },
-            vec![format!(".gitignore: {FIXED}")],
-        ),
-        (
-            "a stray file under .git-crypt",
-            &|| s.stage_raw(".git-crypt/notes.txt", b"\x85hello", "100644"),
-            vec![format!(".git-crypt/notes.txt: .git-crypt/ {holds_only}")],
-        ),
-        (
-            "a key file that is not OpenPGP",
-            &|| s.stage_raw(KEY, b"plaintext key", "100644"),
-            vec![format!(
-                "{KEY}: not an OpenPGP message (a key file git-crypt writes starts with an OpenPGP packet) — remove \
-                 it (git rm --cached)"
-            )],
-        ),
-        (
-            "a key file that is a link",
-            &|| s.stage_raw(KEY, b"elsewhere", "120000"),
-            vec![format!("{KEY}: {NOT_REGULAR}"), format!("{KEY}: .git-crypt/ {holds_only}")],
-        ),
-        (
-            "git-crypt's attributes changed",
-            &|| s.stage_raw(".git-crypt/.gitattributes", b"* !filter\n", "100644"),
-            vec![format!(".git-crypt/.gitattributes: {FIXED}")],
-        ),
-        (
-            "a released .gitattributes is history's, never a commit's",
-            &|| s.stage_raw(".gitattributes", BRAIN_GITATTRIBUTES.as_bytes(), "100644"),
-            vec![format!(".gitattributes: {FIXED}")],
-        ),
-    ];
-    for (why, change, want) in cases {
-        change();
-        let run = gate(&s).code(1);
-        assert_eq!(run.errors(), want, "{why}");
-        assert_eq!(run.said().last().copied(), Some(format!("pinax check: {} error(s)", want.len()).as_str()), "{why}");
-        s.git(&["reset", "-q"]).ok();
-    }
+    s.stage_raw(".gitattributes", format!("{}*.md -diff\n", pinax_spec::GITATTRIBUTES).as_bytes(), "100644");
+    s.stage_raw(".gitignore", format!("{GITIGNORE}notes/\n").as_bytes(), "100644");
+    s.stage_raw(".git-crypt/notes.txt", b"\x85hello", "100644");
+    s.stage_raw(".git-crypt/.gitattributes", b"* !filter\n", "100644");
+    s.stage_raw(KEY, b"plaintext key", "100644");
+    assert_eq!(gate(&s).ok().said(), Vec::<&str>::new());
+    s.stage_raw(KEY, b"elsewhere", "120000");
+    assert_eq!(gate(&s).code(1).errors(), [format!("{KEY}: {NOT_REGULAR}")]);
 }
 
 #[test]

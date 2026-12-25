@@ -1,12 +1,15 @@
-use std::ffi::OsStr;
+use std::cell::RefCell;
+use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use pinax_capture::log::{Message, entry};
 use pinax_commits::apart::{Differs, EntryGone, Kept, LogEdit, OnPage, Sides, commit_apart, right_then_again};
 use pinax_commits::commit::Store as Commits;
+use pinax_commits::ports::{Remote, RemoteError};
 use pinax_commits::post_commit::PushOwed;
-use pinax_commits::seen::Given;
-use pinax_exec::run::Command;
+use pinax_gate::ports::StagedTree;
+use pinax_git::repo::Repo;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
@@ -22,12 +25,16 @@ use pinax_web::change::{Outcome, Undo, Undone};
 use pinax_web::screen::Screen;
 
 use super::changed::{Own, Shown, gives};
+use super::check::judged;
 use super::commit::may_commit;
 use super::edit::Links;
+use super::hook::{sends, warm};
 use super::web::{read_unless_unlocking, shut_store};
-use super::{Context, encrypted, generated_files, unreadable};
+use super::{Context, generated_files, unreadable};
 
 static WRITING: Mutex<()> = Mutex::new(());
+
+static SENDING: Mutex<()> = Mutex::new(());
 
 pub fn no_change_half_written() -> MutexGuard<'static, ()> {
     WRITING.lock().unwrap_or_else(PoisonError::into_inner)
@@ -63,7 +70,6 @@ struct Made {
     chosen: Chosen,
     replaced: Sides<Replaced>,
     entry: Option<String>,
-    given: Option<Given>,
 }
 
 type Edited<T> = Result<T, EditError>;
@@ -133,9 +139,8 @@ pub(super) fn written(
     let _whole = no_change_half_written();
     may_commit(cx).map_err(|refusal| right_then_again(&refusal))?;
     let generated = generated_files(cx);
-    let encrypted = encrypted(&cx.crypt_state());
-    let store =
-        Commits { index: cx.git, files: cx.files, writer: cx.writer, generated: &generated, encrypted: &encrypted };
+    let judge = |tree: &dyn StagedTree| judged(tree, cx);
+    let store = Commits { files: cx.files, writer: cx.writer, generated: &generated, judge: &judge };
     match write(&store)? {
         Kept::InTheFile => Ok(None),
         Kept::Committed { past_the_index, push: owed } => {
@@ -146,12 +151,62 @@ pub(super) fn written(
 }
 
 fn push(owed: PushOwed, cx: &Context<'_>) {
-    if !owed.is_due(cx.autopush, cx.hook_push, cx.git) {
+    warm(cx);
+    if !owed.is_due(cx.hook_push, cx.git) {
         return;
     }
-    if let Ok(exe) = cx.exe {
-        let store = [OsStr::new("--store"), cx.store.as_os_str()];
-        let _ = Command::new(exe).args(store).args(["hook", "post-commit"]).detach();
+    let (git, hook_push) = (cx.git.beside(), cx.hook_push.map(str::to_owned));
+    std::thread::spawn(move || {
+        let _in_its_turn = SENDING.lock().unwrap_or_else(PoisonError::into_inner);
+        sends(&BesideTheChanges { git, whole: RefCell::default() }, hook_push.as_deref(), &mut io::stderr());
+    });
+}
+
+struct BesideTheChanges {
+    git: Repo,
+    whole: RefCell<Option<MutexGuard<'static, ()>>>,
+}
+
+impl Remote for BesideTheChanges {
+    fn has_origin(&self) -> bool {
+        self.git.has_origin()
+    }
+
+    fn branch(&self) -> Option<String> {
+        self.git.branch()
+    }
+
+    fn push(&self, branch: &str) -> Result<(), RemoteError> {
+        self.git.push(branch)
+    }
+
+    fn is_clean(&self) -> bool {
+        self.whole.borrow_mut().get_or_insert_with(no_change_half_written);
+        self.git.is_clean()
+    }
+
+    fn rebase(&self, branch: &str) -> Result<(), RemoteError> {
+        self.git.rebase(branch)
+    }
+
+    fn conflicted(&self) -> Vec<String> {
+        self.git.conflicted()
+    }
+
+    fn abort(&self) {
+        self.git.abort();
+    }
+
+    fn fetch(&self, branch: &str, limit: Duration) {
+        self.git.fetch(branch, limit);
+    }
+
+    fn counts(&self, branch: &str) -> Option<(u64, u64)> {
+        self.git.counts(branch)
+    }
+
+    fn fetched(&self) -> Option<i64> {
+        self.git.fetched()
     }
 }
 
@@ -238,7 +293,6 @@ fn changed(
     let logged = chosen.logged(link_ref(path.as_str(), &shared_stems(listed)));
     let entry = logged.map(|says| Message::new(&says).map(|says| entry(today, &says))).transpose()?;
     let mut replaced = Sides { committed: Replaced::default(), file: Replaced::default() };
-    let mut given = None;
     let edit = |texts: Sides<&str>| {
         meets(&page_of(path, &Over { files: cx.files, path, text: texts.file })?)?;
         let made = write.sides(&texts, |store, _| change_page(&chosen.change(), path, store, &Links(listed), today))?;
@@ -247,13 +301,8 @@ fn changed(
         replaced = Sides { committed: of_the_commit, file: of_the_file };
         Ok(Sides { committed, file })
     };
-    let kept = write.write(entry.as_deref().map(LogEdit::Adds), edit, |own| {
-        given = gives(cx, eyes, &own, None, &|seen| {
-            let made = write.on(seen, |store| change_page(&chosen.change(), path, store, &Links(listed), today));
-            made.ok().flatten().map(|made| made.text)
-        });
-    })?;
-    Ok((and_what_is_left(chosen.made(title(path, page), today), kept), Made { chosen, replaced, entry, given }))
+    let kept = write.write(entry.as_deref().map(LogEdit::Adds), edit, |own| gives(cx, eyes, &own))?;
+    Ok((and_what_is_left(chosen.made(title(path, page), today), kept), Made { chosen, replaced, entry }))
 }
 
 fn undo<'c>(cx: &'c Context<'_>, eyes: &'c Shown, path: RelPath, made: Made) -> Undo<'c> {
@@ -269,7 +318,7 @@ fn undo<'c>(cx: &'c Context<'_>, eyes: &'c Shown, path: RelPath, made: Made) -> 
 }
 
 fn undone(cx: &Context<'_>, eyes: &Shown, path: &RelPath, made: &Made) -> Result<String, Halt> {
-    let Made { chosen, replaced, entry, given } = made;
+    let Made { chosen, replaced, entry } = made;
     let listed = cx.universe.files();
     let pages = store_pages(&listed, cx.files);
     let page = page_of(path, cx.files)?;
@@ -294,13 +343,6 @@ fn undone(cx: &Context<'_>, eyes: &Shown, path: &RelPath, made: &Made) -> Result
         said = chosen.undone(title(path, &page), &page, cx.clock.today());
         Ok(sides)
     };
-    let kept = write.write(entry.as_deref().map(LogEdit::TakesBack), edit, |own| {
-        gives(cx, eyes, &own, given.as_ref(), &|seen| match write
-            .on(seen, |store| put_back(&replaced.file, path, store))
-        {
-            Ok(PutBack::Text(text)) => Some(text),
-            _ => None,
-        });
-    })?;
+    let kept = write.write(entry.as_deref().map(LogEdit::TakesBack), edit, |own| gives(cx, eyes, &own))?;
     Ok(and_what_is_left(said, kept))
 }

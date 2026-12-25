@@ -106,7 +106,7 @@ pub enum Command {
     /// The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or
     /// with --check) say whether git runs them, repairing nothing.
     Hooks(HooksArgs),
-    /// What a git hook's shim runs (pre-commit, commit-msg, pre-push, post-commit), on the repository git runs it in.
+    /// What the pre-push hook's shim runs, on the repository git runs it in.
     Hook(HookArgs),
     /// Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG
     /// key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed.
@@ -492,7 +492,7 @@ pub struct CheckArgs {
     /// Warnings fail the check too.
     #[arg(long)]
     pub strict: bool,
-    /// G6 only: the commit message in FILE is a generated one (the commit-msg hook).
+    /// G6 only: the commit message in FILE is a generated one.
     #[arg(long, value_name = "FILE")]
     pub commit_msg: Option<PathBuf>,
     /// P1: what git's pre-push lines on stdin would send to REMOTE (the pre-push hook).
@@ -604,8 +604,8 @@ pub struct ReindexArgs {
     /// Write nothing: exit 1, naming the stale files, when reindex would change any.
     #[arg(long)]
     pub check: bool,
-    /// Regenerate from the staged tree and stage the result (the pre-commit hook's): other sessions' unsaved pages
-    /// stay out.
+    /// Regenerate from the staged tree and stage the result, as every commit of Pinax's does: other sessions' unsaved
+    /// pages stay out.
     #[arg(long)]
     pub staged: bool,
 }
@@ -709,9 +709,9 @@ impl ManualTable for VerbsTable {
 
 #[derive(Debug, clap::Args)]
 pub struct HookArgs {
-    /// pre-commit, commit-msg, pre-push or post-commit.
+    /// pre-push.
     pub name: String,
-    /// git's arguments to the hook (commit-msg: the message file; pre-push: the remote and its URL).
+    /// git's arguments to the hook: the remote and its URL.
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     pub rest: Vec<String>,
 }

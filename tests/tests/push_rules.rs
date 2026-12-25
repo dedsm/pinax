@@ -1,4 +1,4 @@
-use pinax_spec::{BRAIN_GITATTRIBUTES, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
+use pinax_spec::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, fm};
 
 const ZERO: &str = "0000000000000000000000000000000000000000";
 
@@ -249,4 +249,78 @@ fn ac119b_the_history_of_an_adopted_store_leaves_whole_and_is_clean() {
     assert_eq!((run.stdout.as_str(), run.said()), ("", vec![]));
     let run = s.pinax(&["encrypt", "--deep"]).ok();
     assert_eq!(run.said(), Vec::<&str>::new(), "every commit, message and fixed file of it is accepted");
+}
+
+#[test]
+fn ac162f_a_page_in_the_clear_is_refused_at_the_push_alone_and_the_way_back_it_names_sends_it_encrypted() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.bare_remote();
+    let sent = s.remote_head();
+    let info = s.store().join(".git/info/attributes");
+    std::fs::write(&info, "projects/leak*.md !filter !diff\n").expect("info/attributes");
+    s.write("projects/leak.md", &page("Leak"));
+    let run = s.pinax(&["commit", "--log", "[[leak]]: made", "projects/leak.md"]).ok();
+    let leak = id(&s, "HEAD");
+    assert_ne!(leak, sent, "the commit is made: no commit looks at the encryption");
+    let store = s.store().canonicalize().expect("the store").display().to_string();
+    let way_back = format!("git -C {store} reset {leak}~1");
+    let told = |run: &Run| {
+        assert!(run.said().contains(&format!("pinax-gate: {leak} projects/leak.md: not ciphertext").as_str()), "{}", run.stderr);
+        for words in ["nothing was sent", "pinax encrypt --status", &way_back, "pinax commit <paths>"] {
+            assert!(run.stderr.contains(words), "{words}: {}", run.stderr);
+        }
+        assert_eq!(s.remote_head(), sent, "nothing is sent");
+    };
+    told(&run);
+    s.write("projects/q.md", &page("Q"));
+    told(&s.pinax(&["commit", "projects/q.md"]).ok());
+    s.write("projects/leak-too.md", &page("Leak too"));
+    let run = s.pinax(&["commit", "projects/leak-too.md"]).ok();
+    told(&run);
+    let too = format!("pinax-gate: {} projects/leak-too.md: not ciphertext", id(&s, "HEAD"));
+    assert!(run.said().contains(&too.as_str()), "{}", run.stderr);
+    assert_eq!(run.stderr.matches(" reset ").count(), 1, "one way back, from the first of them: {}", run.stderr);
+    told(&s.git(&["push", "-q", "origin", "main"]).code(1));
+
+    std::fs::write(&info, "").expect("info/attributes, mended");
+    s.shell(&way_back, &[]).ok();
+    assert!(s.read("projects/leak.md").contains("Leak") && s.read("log.md").contains("[[leak]]: made"));
+    s.pinax(&["commit", "projects/leak.md", "projects/leak-too.md", "projects/q.md", "log.md"]).ok();
+    assert_eq!(s.remote_head(), id(&s, "HEAD"));
+    for page in ["leak", "leak-too"] {
+        assert!(s.blob(&format!("origin/main:projects/{page}.md")).starts_with(CRYPT_HEADER), "{page}");
+    }
+}
+
+#[test]
+fn ac162f_the_way_back_is_told_when_the_remote_moved_to_a_commit_that_is_not_here() {
+    let s = pushed();
+    s.write("projects/leak.md", &page("Leak"));
+    s.add_past_the_filter(&["projects/leak.md"]);
+    s.commit_past_hooks("projects: 1 file");
+    let leak = id(&s, "HEAD");
+    commit_page(&s, "projects/q.md", &page("Q"));
+    let elsewhere = "2222222222222222222222222222222222222222";
+    let run = s.pinax_with_input(&["hook", "pre-push", "origin", "x"], &main_line(&id(&s, "HEAD"), elsewhere)).code(1);
+    assert!(run.said().contains(&format!("pinax-gate: {leak} projects/leak.md: not ciphertext").as_str()), "{}", run.stderr);
+    assert!(run.stderr.contains(&format!("reset {leak}~1")), "{}", run.stderr);
+}
+
+#[test]
+fn ac162f_the_first_commit_of_a_store_is_taken_back_by_the_way_its_refusal_names() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.git(&["checkout", "-q", "--orphan", "first"]).ok();
+    s.write("projects/p.md", &page("P"));
+    s.add_past_the_filter(&["projects/p.md"]);
+    s.commit_past_hooks("store: 7 files");
+    let remote = remote(&s);
+    s.git_in(s.root(), &["init", "-q", "--bare", &remote]).ok();
+    s.git(&["remote", "add", "origin", &remote]).ok();
+    let run = s.git(&["push", "-q", "origin", "first"]).code(1);
+    let way_back = format!("git -C {} update-ref -d HEAD", s.store().canonicalize().expect("the store").display());
+    assert!(run.stderr.contains(&way_back) && !run.stderr.contains("~1"), "{}", run.stderr);
+    s.shell(&way_back, &[]).ok();
+    assert_ne!(s.git(&["rev-parse", "-q", "--verify", "HEAD"]).code, 0);
 }

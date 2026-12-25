@@ -161,7 +161,7 @@ fn a_clone_without_its_hooks_says_hooks_first() {
     s.install_hooks();
     assert_eq!(status(&s), doc("locked", NO_KEY, Some(UNLOCK)), "installed, the hooks go in no more");
     assert_eq!(s.pinax(&["config"]).code(1).said(), [LOCKED_REFUSAL]);
-    std::fs::remove_file(s.hooks_dir().join("post-commit")).expect("removed");
+    std::fs::remove_file(s.hooks_dir().join("pre-push")).expect("removed");
     assert_eq!(status(&s), hookless(NO_KEY, HOOKS_UNLOCK), "one hook gone fails the check");
 }
 

@@ -17,7 +17,9 @@ use pinax_lifecycle::version::store_version;
 use pinax_pages::normalize::{Target, normalize};
 use pinax_pages::ports::PageUniverse;
 
-use super::{Context, Ran, Stop, activity, encrypted, generated_files, unreadable};
+use super::check::judged;
+use super::hook::sends;
+use super::{Context, Ran, Stop, activity, generated_files, unreadable};
 use crate::args::{SyncArgs, VerbsTable};
 
 struct Listed(Vec<RelPath>);
@@ -41,7 +43,6 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         by_hand(cx, out)?;
         return Ok(0);
     }
-    let encrypted = encrypted(&cx.crypt_state());
     let generated = generated_files(cx);
     let paths = writeset::generated_files(&generated);
     let owners = Owners {
@@ -51,8 +52,13 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
                 .map_err(|e| unreadable(&e.path, e.error))?;
             Ok(set.writes().iter().map(|write| (write.path.clone(), write.text.clone())).collect())
         },
-        reindex: &|| reindex_staged(&generated, cx.git, cx.files, cx.writer, &encrypted),
+        reindex: &|| reindex_staged(&generated, cx.git, cx.files, cx.writer),
         generated: &paths,
+        judge: &|| {
+            let judged = judged(cx.git, cx);
+            if judged.is_right { Ok(()) } else { Err(judged.said) }
+        },
+        sends: &|said| sends(cx.git, cx.hook_push, said),
         warm: &|| activity::warm(cx),
     };
     let store = Store { files: cx.files, writer: cx.writer, clock: cx.clock, is_dir: &is_dir };

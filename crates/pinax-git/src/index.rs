@@ -1,18 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
-use pinax_commits::ports::{Blob, Index, IndexError, Recorded};
+use pinax_commits::ports::{Index, IndexError, Recorded};
 use pinax_encryption::ports::RepoProbe;
 use pinax_exec::run::RunOutcome;
-use pinax_gate::ports::StagedTree;
+use pinax_gate::ports::{StagedTree, StagedTreeError};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::CRYPT_HEADER;
 use pinax_lifecycle::ports::{Change, Commit, State, SyncRepo};
 
 use crate::cmd::Prepared;
-use crate::listing::{entries, fields, names, staged_paths};
+use crate::draft::of_info;
+use crate::listing::{fields, names};
 use crate::repo::Repo;
 
 pub(crate) fn why(out: &RunOutcome) -> String {
@@ -35,16 +34,18 @@ impl Repo {
         self.staged_command(self.own_index(), args).map_err(IndexError::FixedClock)
     }
 
-    pub(crate) fn recorded(&self, message: &str, told: &[(&str, &str)]) -> Result<Recorded, IndexError> {
-        let command = self.on_index(["commit", "-m", message])?;
-        let command = told.iter().fold(command, |command, (name, value)| command.env(*name, *value));
-        match command.run() {
-            RunOutcome::Ok(out) => Ok(Recorded { ok: true, stdout: out.stdout, stderr: out.stderr }),
+    pub(crate) fn recorded(&self, message: &str) -> Result<Recorded, IndexError> {
+        self.settles()?;
+        let command = self.on_index(["-c", "core.hooksPath=/dev/null", "commit", "-m", message])?;
+        let recorded = match command.run() {
+            RunOutcome::Ok(out) => Recorded { ok: true, stdout: out.stdout, stderr: out.stderr },
             RunOutcome::Unavailable(f) if !f.did_not_run() => {
-                Ok(Recorded { ok: false, stdout: f.stdout, stderr: f.stderr })
+                Recorded { ok: false, stdout: f.stdout, stderr: f.stderr }
             }
-            out => Err(IndexError::Git(why(&out))),
-        }
+            out => return Err(IndexError::Git(why(&out))),
+        };
+        self.reads_the_index_again();
+        Ok(recorded)
     }
 
     pub(crate) fn index_output<I, S>(&self, args: I) -> Result<Vec<u8>, IndexError>
@@ -58,28 +59,47 @@ impl Repo {
         }
     }
 
-    fn index_test<I, S>(&self, args: I) -> Result<bool, IndexError>
+    pub(crate) fn staging<I, S>(&self, args: I, input: Vec<u8>) -> Result<(), IndexError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
     {
-        match self.on_index(args)?.run() {
-            RunOutcome::Ok(_) => Ok(true),
-            RunOutcome::Unavailable(f) if f.exit == Some(1) => Ok(false),
+        let out = self.on_index(args)?.stdin(input).run();
+        self.reads_the_index_again();
+        match out {
+            RunOutcome::Ok(_) => Ok(()),
             out => Err(IndexError::Git(why(&out))),
         }
     }
 
-    fn fresh(&self) -> Repo {
-        Repo {
-            git: self.git.clone(),
-            hook_index: self.hook_index.clone(),
-            snapshot: OnceLock::new(),
-            git_dir: self.git_dir.clone(),
-            own_index: self.own_index.clone(),
-            remote_env: self.remote_env.clone(),
+    fn placed_as_a_file(&self, (path, text): &(RelPath, String)) -> bool {
+        self.working_file(path.as_str()).is_some_and(|bytes| bytes == text.as_bytes())
+    }
+
+    pub(crate) fn object_of(&self, path: &RelPath, bytes: &[u8]) -> Result<String, IndexError> {
+        let args = ["hash-object".to_owned(), "-w".to_owned(), "--stdin".to_owned(), format!("--path={path}")];
+        let command = self.git.command(args).map_err(|r| IndexError::FixedClock(r.0))?;
+        match command.stdin(bytes.to_vec()).run() {
+            RunOutcome::Ok(out) => Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned()),
+            out => Err(IndexError::Git(why(&out))),
         }
     }
+
+    fn entry_of(&self, path: &RelPath, text: &str) -> Result<String, IndexError> {
+        let id = self.object_of(path, text.as_bytes())?;
+        let snap = self.snapshot().map_err(unlisted)?;
+        let mode = snap.entry(path.as_str()).map_or("100644", |(mode, _)| mode);
+        Ok(of_info(Some((mode, &id)), path))
+    }
+
+    pub(crate) fn stages(&self, paths: &[RelPath]) -> Result<(), IndexError> {
+        let args = ["add", "-A", "--"].into_iter().chain(paths.iter().map(RelPath::as_str));
+        self.staging(args, Vec::new())
+    }
+}
+
+pub(crate) fn unlisted(error: StagedTreeError) -> IndexError {
+    IndexError::Git(error.0)
 }
 
 fn said(error: IndexError) -> String {
@@ -142,11 +162,7 @@ impl SyncRepo for Repo {
         let out = self.index_output(["ls-files", "-c", "-i", "-z", "--exclude-standard"]).map_err(said)?;
         let count = names(&out).count();
         if count > 0 {
-            let command = self.on_index(["update-index", "--force-remove", "-z", "--stdin"]).map_err(said)?;
-            match command.stdin(out).run() {
-                RunOutcome::Ok(_) => {}
-                failed => return Err(why(&failed)),
-            }
+            self.staging(["update-index", "--force-remove", "-z", "--stdin"], out).map_err(said)?;
         }
         Ok(count)
     }
@@ -163,7 +179,7 @@ impl SyncRepo for Repo {
     }
 
     fn commit(&self, message: &str) -> Result<Commit, String> {
-        let recorded = Index::commit(self, message).map_err(said)?;
+        let recorded = self.recorded(message).map_err(said)?;
         if recorded.ok {
             return Ok(Commit::Recorded);
         }
@@ -177,7 +193,7 @@ impl SyncRepo for Repo {
     }
 
     fn reset_index(&self, tree: &str) -> Result<(), String> {
-        self.index_output(["read-tree", tree]).map(drop).map_err(said)
+        self.staging(["read-tree", tree], Vec::new()).map_err(said)
     }
 }
 
@@ -197,83 +213,74 @@ fn change(record: &[u8]) -> Result<Change, String> {
 
 impl Index for Repo {
     fn tracks(&self, path: &RelPath) -> Result<bool, IndexError> {
-        self.index_test(["ls-files", "--error-unmatch", "--", path.as_str()])
+        self.snapshot().map(|snap| snap.tracks(path.as_str())).map_err(unlisted)
     }
 
     fn in_head(&self, path: &RelPath) -> Result<bool, IndexError> {
-        match self.git.run(["cat-file", "-e", &format!("HEAD:{path}")]) {
-            RunOutcome::Ok(_) => Ok(true),
-            out if out.did_not_run() => Err(IndexError::Git(why(&out))),
-            _ => Ok(false),
-        }
+        self.snapshot().map(|snap| snap.in_head(path.as_str())).map_err(unlisted)
     }
 
     fn staged(&self, renames: bool) -> Result<Vec<String>, IndexError> {
-        let mut args = vec!["diff", "--cached", "--name-only", "-z"];
-        if !renames {
-            args.push("--no-renames");
+        let snap = self.snapshot().map_err(unlisted)?;
+        if renames && snap.may_hold_a_rename() {
+            self.settles()?;
+            return self.index_output(["diff", "--cached", "--name-only", "-z"]).map(|out| names(&out).collect());
         }
-        self.index_output(args).map(|out| names(&out).collect())
+        Ok(snap.staged())
     }
 
     fn add(&self, paths: &[RelPath]) -> Result<(), IndexError> {
-        let mut args = vec!["add", "-A", "--"];
-        args.extend(paths.iter().map(RelPath::as_str));
-        self.index_output(args).map(drop)
+        match &self.draft {
+            Some(draft) => self.drafts_files(draft, paths),
+            None => self.stages(paths),
+        }
     }
 
     fn staged_text(&self, path: &RelPath) -> Result<Option<String>, IndexError> {
-        let listing = self.index_output(["ls-files", "-s", "-z", "--", path.as_str()])?;
-        let id = entries(&listing)
-            .find(|([_, _, stage], name)| *stage == "0" && *name == path.as_str())
-            .map(|([_, id, _], _)| id.to_owned());
-        let Some(id) = id else { return Ok(None) };
-        let fail = |e: pinax_gate::ports::StagedTreeError| IndexError::Git(e.0);
-        let raw = self.raw_blobs(&BTreeSet::from([id.as_str()])).map_err(fail)?.remove(&id).unwrap_or_default();
-        let plain = self.plaintext(&id, path.as_str(), raw).map_err(fail)?;
-        String::from_utf8(plain).map(Some).map_err(|e| IndexError::Git(format!("{path}: not UTF-8 ({e})")))
+        Ok(self.staged_texts(std::slice::from_ref(path))?.remove(path))
     }
 
     fn staged_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, IndexError> {
-        StagedTree::texts(&self.fresh(), paths).map_err(|e| IndexError::Git(e.0))
+        StagedTree::texts(self, paths).map_err(unlisted)
     }
 
     fn listed(&self) -> Result<Vec<RelPath>, IndexError> {
-        let out = self.index_output(["ls-files", "-s", "-z"])?;
-        Ok(staged_paths(&out).filter_map(|n| RelPath::new(&String::from_utf8_lossy(n)).ok()).collect())
+        let snap = self.snapshot().map_err(unlisted)?;
+        let paths: BTreeSet<&String> = snap.index.keys().chain(&snap.unmerged).collect();
+        Ok(paths.into_iter().filter_map(|path| RelPath::new(path).ok()).collect())
     }
 
-    fn hash(&self, path: &RelPath, text: &str) -> Result<Blob, IndexError> {
-        let args = ["hash-object".to_owned(), "-w".to_owned(), "--stdin".to_owned(), format!("--path={path}")];
-        let command = self.git.command(args).map_err(|r| IndexError::FixedClock(r.0))?;
-        let id = match command.stdin(text.as_bytes()).run() {
-            RunOutcome::Ok(out) => String::from_utf8_lossy(&out.stdout).trim().to_owned(),
-            out => return Err(IndexError::Git(why(&out))),
-        };
-        let stored = match self.git.run(["cat-file", "blob", &id]) {
-            RunOutcome::Ok(out) => out.stdout,
-            out => return Err(IndexError::Git(why(&out))),
-        };
-        Ok(Blob { head: stored.get(..CRYPT_HEADER.len()).unwrap_or(&stored).to_vec(), id })
-    }
-
-    fn place(&self, path: &RelPath, id: &str) -> Result<(), IndexError> {
-        let listed = self.index_output(["ls-files", "-s", "-z", "--", path.as_str()])?;
-        let mode = entries(&listed).find(|(_, at)| *at == path.as_str()).map_or("100644", |([mode, ..], _)| mode);
-        let info = format!("{mode},{id},{path}");
-        self.index_output(["update-index", "--add", "--cacheinfo", &info]).map(drop)
+    // D-067
+    fn place(&self, texts: &[(RelPath, String)]) -> Result<(), IndexError> {
+        if let Some(draft) = &self.draft {
+            return self.drafts_texts(draft, texts);
+        }
+        let (as_files, mut others): (Vec<_>, Vec<_>) = texts.iter().partition(|text| self.placed_as_a_file(text));
+        if !as_files.is_empty() {
+            self.add(&as_files.iter().map(|(path, _)| path.clone()).collect::<Vec<_>>())?;
+            others.extend(as_files.into_iter().filter(|text| !self.placed_as_a_file(text)));
+        }
+        if !others.is_empty() {
+            let entries = others.iter().map(|(path, text)| self.entry_of(path, text)).collect::<Result<String, _>>()?;
+            self.staging(["update-index", "-z", "--index-info"], entries.into_bytes())?;
+        }
+        let snap = self.snapshot().map_err(unlisted)?;
+        self.remember(texts.iter().filter_map(|(path, text)| {
+            let (_, id) = snap.entry(path.as_str())?;
+            Some((path.as_str(), id, text.as_bytes().to_vec()))
+        }));
+        Ok(())
     }
 
     fn remove(&self, path: &RelPath) -> Result<(), IndexError> {
-        self.index_output(["update-index", "--force-remove", "--", path.as_str()]).map(drop)
+        if let Some(draft) = &self.draft {
+            return self.drafts_a_removal(draft, path);
+        }
+        self.staging(["update-index", "--force-remove", "--", path.as_str()], Vec::new())
     }
 
     fn has_staged(&self) -> Result<bool, IndexError> {
-        self.index_test(["diff", "--cached", "--quiet", "--no-textconv"]).map(|same| !same)
-    }
-
-    fn commit(&self, message: &str) -> Result<Recorded, IndexError> {
-        self.recorded(message, &[])
+        self.snapshot().map(|snap| !snap.staged().is_empty()).map_err(unlisted)
     }
 }
 
@@ -303,16 +310,13 @@ mod tests {
         assert!(repo.git.run(["status"]).ok().is_some(), "a verb that records nothing runs");
         std::fs::write(dir.path().join("a.md"), "b\n").expect("written");
         repo.add(&[path("a.md")]).expect("staged");
-        assert_eq!(
-            Index::commit(&repo, "store: 1 file"),
-            Err(IndexError::FixedClock("refused: the fixed clock".to_owned()))
-        );
+        assert_eq!(repo.recorded("store: 1 file"), Err(IndexError::FixedClock("refused: the fixed clock".to_owned())));
         git(dir.path(), &["config", "pinax.fixedClockCommits", "true"]);
         git(dir.path(), &["config", "user.name", "t"]);
         git(dir.path(), &["config", "user.email", "t@pinax.invalid"]);
         git(dir.path(), &["config", "commit.gpgsign", "false"]);
         repo.forget();
-        assert!(Index::commit(&repo, "store: 1 file").is_ok_and(|r| r.ok), "opted in");
+        assert!(repo.recorded("store: 1 file").is_ok_and(|r| r.ok), "opted in");
         let free = Repo::new(Tool::find("git", "PINAX_GIT", None, None), dir.path().to_path_buf());
         assert!(free.git.command(["commit"]).is_ok(), "no fixed clock, nothing refused");
     }
@@ -326,9 +330,8 @@ mod tests {
         assert_eq!(Index::in_head(&repo, &path("none.md")), Ok(false));
         assert_eq!(Index::has_staged(&repo), Ok(false));
         assert_eq!(repo.staged_texts(&[path("a.md")]).map(|t| t.len()), Ok(1));
-        let blob = repo.hash(&path("log.md"), "# Log\n").expect("hashed");
-        assert_eq!(blob.head, b"# Log\n");
-        repo.place(&path("log.md"), &blob.id).expect("placed");
+        std::fs::write(dir.path().join("a.md"), "another\n").expect("written");
+        repo.place(&[(path("log.md"), "# Log\n".to_owned())]).expect("placed");
         assert_eq!(repo.staged_text(&path("log.md")), Ok(Some("# Log\n".to_owned())));
         assert_eq!(Index::staged(&repo, true), Ok(vec!["log.md".to_owned()]));
         assert_eq!(Index::has_staged(&repo), Ok(true));
@@ -421,7 +424,7 @@ mod tests {
         std::fs::write(dir.path().join("a.md"), "b\n").expect("written");
         repo.add(&[path("a.md")]).expect("staged");
         assert_eq!(Index::staged(&repo, true), Ok(vec!["a.md".to_owned()]), "the hook's index is the one checked");
-        assert!(Index::commit(&repo, "store: 1 file").is_ok_and(|r| r.ok), "committed");
+        assert!(repo.recorded("store: 1 file").is_ok_and(|r| r.ok), "committed");
         let out = std::process::Command::new("git")
             .args(["-C", &dir.path().to_string_lossy(), "show", "--name-only", "--format=", "HEAD"])
             .output()

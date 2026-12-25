@@ -1,14 +1,21 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, SystemTime};
 
-use pinax_commits::ports::{HeldIndex, HoldError, HoldIndex, Index, IndexError, Recorded, Stands, Unfinished};
+use pinax_commits::ports::{
+    HeldIndex, HoldError, HoldIndex, Holds, Index, IndexError, Judge, Judged, Recorded, Stands, Unfinished,
+};
 use pinax_kernel::relpath::RelPath;
 use tempfile::TempPath;
 
-use crate::listing::entries;
+use crate::draft::{Draft, of_info};
+use crate::index::unlisted;
 use crate::repo::Repo;
+use crate::staged::Snapshot;
+
+const A_WHILE: Duration = Duration::from_secs(60);
 
 const BEGUN: [(&str, Unfinished); 5] = [
     ("MERGE_HEAD", Unfinished::Merge),
@@ -18,13 +25,15 @@ const BEGUN: [(&str, Unfinished); 5] = [
     ("rebase-apply", Unfinished::Rebase),
 ];
 
-struct Held {
+struct Held<'a> {
+    of: &'a Repo,
     lock: TempPath,
     index: PathBuf,
     real: Repo,
     commit: Repo,
-    before: Vec<(String, String)>,
-    _commit_index: TempPath,
+    before: Arc<Snapshot>,
+    is_whole: bool,
+    copy: TempPath,
 }
 
 fn failed(what: &Path) -> impl Fn(io::Error) -> String {
@@ -33,41 +42,32 @@ fn failed(what: &Path) -> impl Fn(io::Error) -> String {
 
 fn copied(index: &Path, dir: &Path) -> Result<TempPath, String> {
     let to = tempfile::Builder::new().prefix("pinax-index-").tempfile_in(dir).map_err(failed(dir))?.into_temp_path();
-    fs::copy(index, &to).map_err(failed(index))?;
+    let copy = || {
+        fs::copy(index, &to)?;
+        File::open(&to)?.set_modified(fs::metadata(index)?.modified()?)
+    };
+    match copy() {
+        Err(why) if why.kind() == ErrorKind::NotFound => fs::remove_file(&to).map_err(failed(&to))?,
+        copied => copied.map_err(failed(index))?,
+    }
     Ok(to)
 }
 
-fn listed(listing: &[u8]) -> Vec<(String, String)> {
-    entries(listing).map(|([mode, _, id], path)| (path.to_owned(), format!("{mode},{id}"))).collect()
-}
-
-fn entry<'e>(entries: &'e [(String, String)], path: &RelPath) -> Option<&'e str> {
-    entries.iter().find(|(at, _)| at == path.as_str()).map(|(_, entry)| entry.as_str())
+fn moves(index: &Path, dates: SystemTime) -> io::Result<()> {
+    File::open(index)?.set_modified(dates)
 }
 
 impl Repo {
     fn over(&self, index: Option<PathBuf>) -> Repo {
         let own_index = OnceLock::new();
         let _ = own_index.set(index);
-        Repo { own_index, hook_index: None, ..self.remembering_nothing() }
-    }
-
-    fn at_head(&self) -> Result<Vec<(String, String)>, IndexError> {
-        self.index_output(crate::repo::HEAD_TREE).map(|listing| listed(&listing))
-    }
-
-    fn in_the_index(&self, path: &RelPath) -> Result<Vec<String>, IndexError> {
-        let listing = self.index_output(["ls-files", "-s", "-z", "--", path.as_str()])?;
-        let own = entries(&listing).filter(|(_, at)| *at == path.as_str());
-        Ok(own
-            .map(|([mode, id, stage], _)| if stage == "0" { format!("{mode},{id}") } else { stage.to_owned() })
-            .collect())
+        Repo { own_index, hook_index: None, draft: None, ..self.beside() }
     }
 }
 
 impl HoldIndex for Repo {
     // D-055
-    fn hold(&self) -> Result<Box<dyn HeldIndex + '_>, HoldError> {
+    fn hold(&self, holds: Holds) -> Result<Box<dyn HeldIndex + '_>, HoldError> {
         let git = |why: IndexError| HoldError::Git(why.to_string());
         let dir = self.git_directory().map_err(|out| HoldError::Git(out.detail().unwrap_or_default().to_owned()))?;
         let index = dir.join("index");
@@ -78,74 +78,96 @@ impl HoldIndex for Repo {
             Err(why) => return Err(HoldError::Git(failed(&lock)(why))),
         }
         let lock = TempPath::try_from_path(lock).map_err(|why| HoldError::Git(why.to_string()))?;
-        if let Some((_, what)) = BEGUN.iter().find(|(name, _)| dir.join(name).exists()) {
+        let is_of_the_last_commit = holds == Holds::TheLastCommit;
+        if is_of_the_last_commit && let Some((_, what)) = BEGUN.iter().find(|(name, _)| dir.join(name).exists()) {
             return Err(HoldError::Unfinished(*what));
         }
-        let commit_index = copied(&index, dir).map_err(HoldError::Git)?;
-        let commit = self.over(Some(commit_index.to_path_buf()));
-        commit.index_output(["read-tree", "--reset", "HEAD"]).map_err(git)?;
-        let before = commit.at_head().map_err(git)?;
-        let held = Held { lock, index, real: self.over(None), commit, before, _commit_index: commit_index };
-        Ok(Box::new(held))
+        self.git.as_it_stands(dir, None);
+        let real = self.over(None);
+        let before = real.snapshot().map_err(unlisted).map_err(git)?;
+        real.reads_what_is_clean(&before, &[]).map_err(unlisted).map_err(git)?;
+        let copy = copied(&index, dir).map_err(HoldError::Git)?;
+        let mut commit = self.over(Some(copy.to_path_buf()));
+        let is_whole = !is_of_the_last_commit || before.staged().is_empty();
+        if is_whole {
+            let same = before.over(&copy);
+            commit.snapshot = Mutex::new(Some(Ok(Arc::new(same))));
+        } else {
+            commit.staging(["read-tree", "--reset", "HEAD"], Vec::new()).map_err(git)?;
+        }
+        commit.draft = Some(Draft::default());
+        Ok(Box::new(Held { of: self, lock, index, real, commit, before, is_whole, copy }))
     }
 }
 
-impl HeldIndex for Held {
+impl HeldIndex for Held<'_> {
     fn of_the_commit(&self) -> &dyn Index {
         &self.commit
     }
 
     fn stands(&self, path: &RelPath) -> Result<Stands, IndexError> {
-        let staged = self.real.in_the_index(path)?;
-        Ok(match entry(&self.before, path) {
-            None if staged.is_empty() => Stands::Unknown,
-            Some(head) if staged == [head] => Stands::Committed,
+        let path = path.as_str();
+        Ok(match (self.before.entry(path), self.before.head_entry(path)) {
+            _ if self.before.unmerged.contains(path) => Stands::Staged,
+            (None, None) => Stands::Unknown,
+            (staged, head) if staged == head => Stands::Committed,
             _ => Stands::Staged,
         })
     }
 
-    fn commit(&self, message: &str, told: (&str, &str)) -> Result<Recorded, IndexError> {
-        self.commit.recorded(message, &[told])
+    fn judged(&self, judge: Judge<'_>) -> Judged {
+        judge(&self.commit)
     }
 
-    fn is_committed(&self, path: &RelPath, id: Option<&str>) -> Result<bool, IndexError> {
-        let now = self.commit.at_head()?;
-        let held = entry(&now, path).and_then(|entry| entry.split_once(',')).map(|(_, id)| id);
-        Ok(held == id)
+    // D-067
+    fn commit(&self, message: &str) -> Result<Recorded, IndexError> {
+        self.commit.settles()?;
+        let failed = |why| IndexError::Git(failed(&self.copy)(why));
+        let written = fs::metadata(&self.copy).and_then(|copy| copy.modified()).map_err(failed)?;
+        moves(&self.copy, written + A_WHILE).map_err(failed)?;
+        let recorded = self.commit.recorded(message);
+        moves(&self.copy, written).map_err(failed)?;
+        recorded
     }
 
     fn follow(self: Box<Self>, paths: &[RelPath]) -> Result<(), IndexError> {
-        let Held { lock, index, real, commit, before, _commit_index } = *self;
-        let dir = index.parent().unwrap_or(&index);
-        let next = copied(&index, dir).map_err(IndexError::Git)?;
-        let now = commit.at_head()?;
-        let moved = real.over(Some(next.to_path_buf()));
-        for path in paths {
-            let (was, is) = (entry(&before, path), entry(&now, path));
-            if was == is || real.in_the_index(path)?.iter().map(String::as_str).ne(was) {
-                continue;
-            }
-            match is {
-                Some(entry) => {
-                    moved.index_output(["update-index", "--add", "--cacheinfo", &format!("{entry},{path}")])?
-                }
-                None => moved.index_output(["update-index", "--force-remove", "--", path.as_str()])?,
-            };
-        }
+        let Held { of, lock, index, real, commit, before, is_whole, copy } = *self;
+        let next = if is_whole {
+            copy
+        } else {
+            let next = copied(&index, index.parent().unwrap_or(&index)).map_err(IndexError::Git)?;
+            let now = commit.snapshot().map_err(unlisted)?;
+            let is_theirs =
+                |path: &str| before.entry(path) != before.head_entry(path) || before.unmerged.contains(path);
+            let moved = paths.iter().filter(|path| !is_theirs(path.as_str()));
+            let moved = moved.filter(|path| now.entry(path.as_str()) != before.entry(path.as_str()));
+            let entries: String = moved.map(|path| of_info(now.entry(path.as_str()), path)).collect();
+            real.over(Some(next.to_path_buf()))
+                .staging(["update-index", "-z", "--index-info"], entries.into_bytes())?;
+            next
+        };
         let written = || -> io::Result<()> {
             let mut to = File::create(&lock)?;
             io::copy(&mut File::open(&next)?, &mut to)?;
-            to.set_permissions(fs::metadata(&index)?.permissions())?;
+            if let Ok(index) = fs::metadata(&index) {
+                to.set_permissions(index.permissions())?;
+            }
             to.sync_all()?;
+            to.set_modified(fs::metadata(&next)?.modified()?)?;
             lock.persist(&index)?;
             Ok(())
         };
-        written().map_err(|why| IndexError::Git(failed(&index)(why)))
+        let written = written().map_err(|why| IndexError::Git(failed(&index)(why)));
+        real.git.staged_elsewhere();
+        of.reads_the_index_again();
+        written
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use pinax_gate::ports::StagedTree;
+
     use super::*;
     use crate::repo::tests::{git, repo};
 
@@ -170,9 +192,7 @@ mod tests {
     }
 
     fn placed(held: &dyn HeldIndex, at: &RelPath, text: &str) {
-        let commit = held.of_the_commit();
-        let blob = commit.hash(at, text).expect("hashed");
-        commit.place(at, &blob.id).expect("placed");
+        held.of_the_commit().place(&[(at.clone(), text.to_owned())]).expect("placed");
     }
 
     #[test]
@@ -181,17 +201,13 @@ mod tests {
         fs::write(dir.path().join("b.md"), "staged\n").expect("written");
         fs::write(dir.path().join("new.md"), "new\n").expect("written");
         git(dir.path(), &["add", "b.md", "new.md"]);
-        let held = repo.hold().unwrap_or_else(|why| panic!("{why:?}"));
-        assert!(matches!(repo.hold(), Err(HoldError::Taken)), "held once at a time");
+        let held = repo.hold(Holds::TheLastCommit).unwrap_or_else(|why| panic!("{why:?}"));
+        assert!(matches!(repo.hold(Holds::TheLastCommit), Err(HoldError::Taken)), "held once at a time");
         let stands = ["a.md", "b.md", "new.md", "none.md"].map(|at| held.stands(&path(at)).expect("told"));
         assert_eq!(stands, [Stands::Committed, Stands::Staged, Stands::Staged, Stands::Unknown]);
         placed(held.as_ref(), &path("a.md"), "A\n");
         placed(held.as_ref(), &path("index.md"), "I\n");
-        let placed = held.of_the_commit().hash(&path("a.md"), "A\n").expect("hashed").id;
-        assert_eq!(held.is_committed(&path("a.md"), Some(&placed)), Ok(false));
-        assert!(held.commit("store: 1 file", ("PINAX_HOOK_PUSH", "defer")).expect("ran").ok);
-        assert_eq!(held.is_committed(&path("a.md"), Some(&placed)), Ok(true));
-        assert_eq!(held.is_committed(&path("b.md"), Some(&placed)), Ok(false));
+        assert!(held.commit("store: 1 file").expect("ran").ok);
         held.follow(&[path("a.md"), path("index.md"), path("b.md")]).expect("followed");
         let repo = repo.remembering_nothing();
         assert_eq!(Index::staged(&repo, false), Ok(vec!["b.md".to_owned(), "new.md".to_owned()]));
@@ -204,11 +220,11 @@ mod tests {
     fn an_index_let_go_is_as_it_was_and_one_that_cannot_be_held_is_left() {
         let (dir, repo) = committing(&[("a.md", "a\n")]);
         let before = fs::read(dir.path().join(".git/index")).expect("an index");
-        let held = repo.hold().unwrap_or_else(|why| panic!("{why:?}"));
+        let held = repo.hold(Holds::TheLastCommit).unwrap_or_else(|why| panic!("{why:?}"));
         placed(held.as_ref(), &path("a.md"), "A\n");
         drop(held);
         fs::write(dir.path().join(".git/REVERT_HEAD"), "x").expect("written");
-        assert!(matches!(repo.hold(), Err(HoldError::Unfinished(Unfinished::Revert))));
+        assert!(matches!(repo.hold(Holds::TheLastCommit), Err(HoldError::Unfinished(Unfinished::Revert))));
         assert_eq!(fs::read(dir.path().join(".git/index")).expect("an index"), before);
         assert_eq!(left_behind(dir.path()), Vec::<String>::new());
     }
@@ -216,14 +232,13 @@ mod tests {
     #[test]
     fn a_file_added_and_one_removed_are_in_the_commit_and_the_index_follows() {
         let (dir, repo) = committing(&[("a.md", "a\n")]);
-        let held = repo.hold().unwrap_or_else(|why| panic!("{why:?}"));
+        let held = repo.hold(Holds::TheLastCommit).unwrap_or_else(|why| panic!("{why:?}"));
+        assert_eq!(StagedTree::head_ids(&repo).expect("read").into_keys().collect::<Vec<_>>(), [path("a.md")]);
         placed(held.as_ref(), &path("b.md"), "b\n");
-        assert_eq!(held.is_committed(&path("a.md"), None), Ok(false));
         held.of_the_commit().remove(&path("a.md")).expect("removed");
-        assert!(held.commit("store: 2 files", ("PINAX_HOOK_PUSH", "defer")).expect("ran").ok);
-        assert_eq!(held.is_committed(&path("a.md"), None), Ok(true));
+        assert!(held.commit("store: 2 files").expect("ran").ok);
         held.follow(&[path("a.md"), path("b.md")]).expect("followed");
-        let repo = repo.remembering_nothing();
+        assert_eq!(StagedTree::head_ids(&repo).expect("read").into_keys().collect::<Vec<_>>(), [path("b.md")]);
         assert_eq!(Index::listed(&repo), Ok(vec![path("b.md")]));
         assert_eq!(Index::staged(&repo, false), Ok(Vec::new()));
         assert_eq!(left_behind(dir.path()), Vec::<String>::new());
@@ -234,10 +249,16 @@ mod tests {
         let (dir, repo) = committing(&[("a.md", "a\n")]);
         git(dir.path(), &["update-index", "--chmod=+x", "a.md"]);
         git(dir.path(), &["commit", "-q", "-m", "x"]);
-        let held = repo.hold().unwrap_or_else(|why| panic!("{why:?}"));
+        let held = repo.hold(Holds::TheLastCommit).unwrap_or_else(|why| panic!("{why:?}"));
         placed(held.as_ref(), &path("a.md"), "A\n");
-        assert!(held.commit("store: 1 file", ("PINAX_HOOK_PUSH", "defer")).expect("ran").ok);
+        assert!(held.commit("store: 1 file").expect("ran").ok);
         held.follow(&[path("a.md")]).expect("followed");
-        assert!(repo.remembering_nothing().in_the_index(&path("a.md")).expect("read")[0].starts_with("100755,"));
+        assert!(
+            repo.remembering_nothing()
+                .snapshot()
+                .expect("read")
+                .entry("a.md")
+                .is_some_and(|(mode, _)| mode == "100755")
+        );
     }
 }

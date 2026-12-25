@@ -2,32 +2,24 @@ use pinax_gate::push::MARK;
 
 use crate::ports::{Remote, RemoteError};
 
-pub const AUTOPUSH_VAR: &str = "PINAX_AUTOPUSH";
-
 pub const HOOK_PUSH_VAR: &str = "PINAX_HOOK_PUSH";
 
 pub const DEFER: &str = "defer";
 
 pub const BATCH_SSH: &str = "ssh -oBatchMode=yes";
 
-pub const PUSH_LATER: (&str, &str) = (HOOK_PUSH_VAR, DEFER);
-
 #[must_use]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PushOwed(pub(crate) ());
 
 impl PushOwed {
-    pub fn is_due(self, autopush: Option<&str>, hook_push: Option<&str>, remote: &dyn Remote) -> bool {
-        pushes(autopush, hook_push) && remote.has_origin()
+    pub fn is_due(self, hook_push: Option<&str>, remote: &dyn Remote) -> bool {
+        pushes(hook_push) && remote.has_origin()
     }
 }
 
-pub fn pushes(autopush: Option<&str>, hook_push: Option<&str>) -> bool {
-    autopush.is_none_or(str::is_empty) && hook_push != Some(DEFER)
-}
-
-pub fn runs(autopush: Option<&str>) -> bool {
-    autopush.is_none_or(str::is_empty)
+pub fn pushes(hook_push: Option<&str>) -> bool {
+    hook_push != Some(DEFER)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,8 +77,9 @@ pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
     if !conflicted.is_empty() {
         let files = conflicted.join(", ");
         say(&format!(
-            "pinax: not pushed — {files} changed here and on the remote, and git cannot merge encrypted files.\nFollow \
-             \"Two machines changed the same file\" in the manual (.agents/rules/encryption.md), then push."
+            "pinax: not pushed — {files} changed here and on the remote, and git cannot merge encrypted files.\nThe \
+             rebase was taken back (`git rebase --abort`), and your commit is kept here: say which pages, and leave it \
+             to a person."
         ));
         return Pushed::Failed(format!("{files} changed here and on the remote"));
     }
@@ -187,11 +180,8 @@ mod tests {
 
     #[test]
     fn who_pushes() {
-        assert!(pushes(None, None));
-        assert!(pushes(Some(""), Some("now")));
-        assert!(!pushes(Some("1"), None));
-        assert!(!pushes(None, Some("defer")));
-        assert!(runs(None) && runs(Some("")) && !runs(Some("1")));
+        assert!(pushes(None) && pushes(Some("now")));
+        assert!(!pushes(Some("defer")));
     }
 
     #[test]

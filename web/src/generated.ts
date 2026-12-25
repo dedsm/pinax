@@ -1258,7 +1258,8 @@ export interface BranchPage {
 }
 /**
  * The screen as it was shown, which what changed is told from. When the browser itself changed the store, `stood` is
- * the screen as it stood before that: what differs since then is its own, and is told of as shown already.
+ * the screen as it stood before that. What differs since then is its own: on the day it is told of as shown already,
+ * and on a page so too, unless the page had something marked, beside which it then shows.
  */
 export interface Since {
   stood: Screen | null;

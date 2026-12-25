@@ -312,7 +312,7 @@
           "defined_in": "commits"
         },
         {
-          "name": "SeenVersions",
+          "name": "SeenNote",
           "defined_in": "commits"
         },
         {
@@ -717,13 +717,6 @@
           "what": "contracts",
           "paths": [
             "crates/pinax-views/**"
-          ]
-        },
-        {
-          "part": "files",
-          "what": "store and machine files and their format",
-          "paths": [
-            "crates/pinax-views/src/changed.rs"
           ]
         },
         {

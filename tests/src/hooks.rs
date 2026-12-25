@@ -1,11 +1,10 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::starting::Runs;
 use crate::{Run, Sandbox, SetUp};
 
-pub const HOOKS: [&str; 4] = ["pre-commit", "commit-msg", "pre-push", "post-commit"];
+pub const HOOKS: [&str; 2] = ["pre-commit", "pre-push"];
 
 impl Sandbox {
     pub fn hooks_dir(&self) -> PathBuf {
@@ -33,19 +32,6 @@ impl Sandbox {
         self.commit_all("store: 1 file");
         self.warm("off");
         self.install_hooks();
-    }
-
-    #[track_caller]
-    pub fn passing_hooks_store(&self) {
-        self.hooked_store();
-        let pass = self.root().join("pass");
-        fs::write(&pass, "#!/bin/sh\nexit 0\n").set_up("a program");
-        fs::set_permissions(&pass, fs::Permissions::from_mode(0o755)).set_up("executable");
-        for name in HOOKS {
-            let shim = format!("#!/bin/sh\n# pinax-hook {name} v1\nexec {} hook {name} \"$@\"\n", pass.display());
-            fs::write(self.hooks_dir().join(name), shim).set_up("a shim");
-        }
-        self.pinax(&["hooks", "--check"]).ok();
     }
 
     #[track_caller]

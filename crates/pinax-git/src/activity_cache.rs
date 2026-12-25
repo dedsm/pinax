@@ -64,13 +64,10 @@ mod tests {
         let dir = tempfile::tempdir().expect("a directory");
         let repo = repo(dir.path());
         assert_eq!(repo.repository(None), Ok(Repository::Empty));
-        assert_eq!(
-            repo.git_dir.get().cloned().and_then(Result::ok),
-            Some(fs::canonicalize(dir.path().join(".git")).expect("it"))
-        );
+        assert_eq!(repo.git_dir.get().cloned(), Some(fs::canonicalize(dir.path().join(".git")).expect("it")));
         let elsewhere = tempfile::tempdir().expect("a directory");
         let moved = Repo::new(Tool::find("git", "PINAX_GIT", None, None), dir.path().join("none"));
-        moved.git_dir.get_or_init(|| Ok(elsewhere.path().to_path_buf()));
+        moved.git_dir.get_or_init(|| elsewhere.path().to_path_buf());
         moved.write("activity-v2.json", b"{}");
         assert_eq!(fs::read(elsewhere.path().join("pinax/activity-v2.json")).ok(), Some(b"{}".to_vec()));
     }

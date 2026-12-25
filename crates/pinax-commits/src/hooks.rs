@@ -5,44 +5,59 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::ports::{HookFile, HooksDir};
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 pub const MODE: u32 = 0o755;
+
+pub const BY_HAND: &str = "pinax: a commit is made with `pinax commit <paths>`, never with `git commit`";
+
+const MARK: &str = "# pinax-hook ";
+
+const OLDER: [&str; 2] = ["commit-msg", "post-commit"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hook {
     PreCommit,
-    CommitMsg,
     PrePush,
-    PostCommit,
 }
 
 impl Hook {
-    pub const ALL: [Hook; 4] = [Hook::PreCommit, Hook::CommitMsg, Hook::PrePush, Hook::PostCommit];
+    pub const ALL: [Hook; 2] = [Hook::PreCommit, Hook::PrePush];
 
     pub fn name(self) -> &'static str {
         match self {
             Hook::PreCommit => "pre-commit",
-            Hook::CommitMsg => "commit-msg",
             Hook::PrePush => "pre-push",
-            Hook::PostCommit => "post-commit",
         }
     }
 
-    pub fn parse(name: &str) -> Result<Hook, Refusal> {
-        Hook::ALL
-            .into_iter()
-            .find(|h| h.name() == name)
-            .ok_or_else(|| Refusal::new(RefusalCode::BadValue, format!("unknown hook '{name}' (hooks: {})", names())))
-    }
-
     pub fn marker(self) -> String {
-        format!("# pinax-hook {} v{VERSION}", self.name())
+        format!("{MARK}{} v{VERSION}", self.name())
     }
 
     pub fn shim(self, program: &str) -> String {
-        let program = shlex::try_quote(program).map_or_else(|_| program.to_owned(), |q| q.into_owned());
-        format!("#!/bin/sh\n{}\nexec {program} hook {} \"$@\"\n", self.marker(), self.name())
+        let does = match self {
+            Hook::PreCommit => format!("printf '%s\\n' '{BY_HAND}' >&2\nexit 1"),
+            Hook::PrePush => {
+                let program = shlex::try_quote(program).map_or_else(|_| program.to_owned(), |q| q.into_owned());
+                format!("exec {program} hook {} \"$@\"", self.name())
+            }
+        };
+        format!("#!/bin/sh\n{}\n{does}\n", self.marker())
+    }
+
+    fn wrong(self, text: &str, dir: &dyn HooksDir) -> Vec<String> {
+        match self {
+            Hook::PreCommit if text == self.shim("") => Vec::new(),
+            Hook::PreCommit => vec![format!("{self}: not the hook pinax writes")],
+            Hook::PrePush => match target(text) {
+                None => vec![format!("{self}: no `exec … hook {self}` line")],
+                Some(words) => {
+                    let gone = words.iter().filter(|word| !dir.exists(word));
+                    gone.map(|word| format!("{self}: {word} does not exist")).collect()
+                }
+            },
+        }
     }
 }
 
@@ -52,12 +67,15 @@ impl fmt::Display for Hook {
     }
 }
 
-pub fn names() -> String {
-    Hook::ALL.map(Hook::name).join(", ")
+pub fn runs(name: &str) -> Result<(), Refusal> {
+    if name == Hook::PrePush.name() {
+        return Ok(());
+    }
+    Err(Refusal::new(RefusalCode::BadValue, format!("unknown hook '{name}' (hooks: {})", Hook::PrePush)))
 }
 
 pub fn installed(location: &Path) -> String {
-    format!("installed {} in {}", names(), location.display())
+    format!("installed {} in {}", Hook::ALL.map(Hook::name).join(", "), location.display())
 }
 
 pub fn target(text: &str) -> Option<Vec<String>> {
@@ -65,6 +83,13 @@ pub fn target(text: &str) -> Option<Vec<String>> {
     let words = shlex::split(line)?;
     let at = words.iter().position(|w| w == "hook")?;
     Some(words[..at].to_vec())
+}
+
+fn older(dir: &dyn HooksDir) -> impl Iterator<Item = &'static str> {
+    OLDER.into_iter().filter(|name| match dir.read(name) {
+        HookFile::Present { text: Some(text), .. } => text.lines().take(3).any(|line| line.starts_with(MARK)),
+        _ => false,
+    })
 }
 
 pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
@@ -80,21 +105,16 @@ pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
         if !executable {
             problems.push(format!("{hook}: not executable"));
         }
-        let Some(text) = text else {
-            problems.push(format!("{hook}: unreadable"));
-            continue;
-        };
-        if !text.lines().take(3).any(|l| l == hook.marker()) {
-            problems.push(format!("{hook}: no `{}` marker", hook.marker()));
-            continue;
-        }
-        match target(&text) {
-            None => problems.push(format!("{hook}: no `exec … hook {hook}` line")),
-            Some(words) => {
-                problems.extend(words.iter().filter(|w| !dir.exists(w)).map(|w| format!("{hook}: {w} does not exist")))
+        match text {
+            None => problems.push(format!("{hook}: unreadable")),
+            Some(text) if !text.lines().take(3).any(|line| line == hook.marker()) => {
+                problems.push(format!("{hook}: no `{}` marker", hook.marker()));
             }
+            Some(text) => problems.extend(hook.wrong(&text, dir)),
         }
     }
+    problems
+        .extend(older(dir).map(|name| format!("{name}: an older pinax wrote it, and no such hook is run any more")));
     let location = dir.location();
     match dir.git_runs_from() {
         Err(why) => problems.push(format!(
@@ -120,6 +140,10 @@ pub fn install(dir: &dyn HooksDir, program: &str) -> Result<(), Refusal> {
                 format!("cannot write the {hook} hook in {}: {why}", dir.location().display()),
             )
         })?;
+    }
+    for name in older(dir) {
+        dir.remove(name)
+            .map_err(|why| Refusal::new(RefusalCode::BadValue, format!("cannot remove the {name} hook: {why}")))?;
     }
     dir.pin()
         .map_err(|why| Refusal::new(RefusalCode::BadValue, format!("could not pin core.hooksPath:\n{}", why.trim())))
@@ -174,6 +198,10 @@ mod tests {
             self.files.borrow_mut().insert(name.to_owned(), (Some(text.to_owned()), mode & 0o111 != 0));
             Ok(())
         }
+        fn remove(&self, name: &str) -> Result<(), String> {
+            self.files.borrow_mut().remove(name);
+            Ok(())
+        }
         fn pin(&self) -> Result<(), String> {
             *self.pinned.borrow_mut() = true;
             Ok(())
@@ -182,19 +210,23 @@ mod tests {
 
     #[test]
     fn the_shim_of_each_hook() {
-        assert_eq!(names(), "pre-commit, commit-msg, pre-push, post-commit");
         assert_eq!(
-            Hook::PreCommit.shim("/nix/store/x-pinax/bin/pinax"),
-            "#!/bin/sh\n# pinax-hook pre-commit v1\nexec /nix/store/x-pinax/bin/pinax hook pre-commit \"$@\"\n"
+            Hook::PrePush.shim("/nix/store/x-pinax/bin/pinax"),
+            "#!/bin/sh\n# pinax-hook pre-push v2\nexec /nix/store/x-pinax/bin/pinax hook pre-push \"$@\"\n"
         );
-        let quoted = Hook::PostCommit.shim("/tmp/a b/pinax");
-        assert!(quoted.contains("exec '/tmp/a b/pinax' hook post-commit"), "{quoted}");
-        assert_eq!(target(&quoted), Some(vec!["/tmp/a b/pinax".to_owned()]));
+        assert_eq!(
+            Hook::PreCommit.shim("/bin/pinax"),
+            "#!/bin/sh\n# pinax-hook pre-commit v2\nprintf '%s\\n' 'pinax: a commit is made with `pinax commit \
+             <paths>`, never with `git commit`' >&2\nexit 1\n"
+        );
+        let quoted = Hook::PrePush.shim("/tmp/a b/pinax");
+        assert_eq!(target(&quoted), Some(vec!["/tmp/a b/pinax".to_owned()]), "{quoted}");
         assert_eq!(target("#!/bin/sh\necho hi\n"), None, "a script that is no shim has no target");
         assert_eq!(target("exec 'unclosed hook x\n"), None);
+        assert_eq!(runs("pre-push"), Ok(()));
         assert_eq!(
-            Hook::parse("post-merge").map_err(|r| r.to_string()),
-            Err("unknown hook 'post-merge' (hooks: pre-commit, commit-msg, pre-push, post-commit)".to_owned())
+            runs("post-commit").map_err(|r| r.to_string()),
+            Err("unknown hook 'post-commit' (hooks: pre-push)".to_owned())
         );
     }
 
@@ -205,10 +237,14 @@ mod tests {
             runs_from: Some(PathBuf::from("/s/.git/hooks")),
             ..Dir::default()
         };
-        assert_eq!(problems(&dir).len(), 4, "every hook missing");
+        let theirs = |text: &str| (Some(text.to_owned()), true);
+        dir.files.borrow_mut().insert("post-commit".into(), theirs("#!/bin/sh\n# pinax-hook post-commit v1\n"));
+        dir.files.borrow_mut().insert("commit-msg".into(), theirs("#!/bin/sh\necho mine\n"));
+        assert_eq!(problems(&dir).len(), 3, "every hook missing, and one an older pinax wrote");
         install(&dir, "/bin/pinax").expect("installed");
         assert!(*dir.pinned.borrow());
         assert_eq!(problems(&dir), Vec::<String>::new());
+        assert!(dir.files.borrow().contains_key("commit-msg"), "the person's own hook stays");
     }
 
     #[test]

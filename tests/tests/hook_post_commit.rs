@@ -56,14 +56,12 @@ fn a_push_the_remote_refuses_says_why_and_keeps_the_commit() {
 #[test]
 fn a_detached_head_pushes_nothing_and_a_branch_does() {
     let s = store();
-    commit_quietly(&s, "p3", "projects: 1 file");
     let remote = s.remote_head();
     s.git(&["checkout", "-q", "--detach"]).ok();
-    let run = s.hook(&["post-commit"], &[]).ok();
-    assert_eq!((run.stdout.as_str(), run.said()), ("", Vec::<&str>::new()));
+    assert_eq!(commit_page(&s, "p3").said(), Vec::<&str>::new());
     assert_eq!(s.remote_head(), remote, "nothing pushed");
-    s.git(&["checkout", "-q", "main"]).ok();
-    s.hook(&["post-commit"], &[]).ok();
+    s.git(&["checkout", "-q", "-B", "main"]).ok();
+    commit_page(&s, "p4");
     assert_eq!(s.remote_head(), head(&s));
 }
 
@@ -78,17 +76,17 @@ fn no_origin_pushes_nothing() {
 }
 
 #[test]
-fn a_deferred_push_and_the_hook_s_own_rebase_push_nothing() {
+fn a_deferred_push_pushes_nothing() {
     let s = store();
-    commit_quietly(&s, "p5", "projects: 1 file");
     let remote = s.remote_head();
-    for env in [("PINAX_HOOK_PUSH", "defer"), ("PINAX_AUTOPUSH", "1")] {
-        let run = s.hook(&["post-commit"], &[env]).ok();
-        assert_eq!((run.stdout.as_str(), run.said()), ("", Vec::<&str>::new()), "{env:?}");
-        assert_eq!(s.remote_head(), remote, "{env:?}");
-    }
-    s.hook(&["post-commit"], &[("PINAX_HOOK_PUSH", "now"), ("PINAX_AUTOPUSH", "")]).ok();
-    assert_eq!(s.remote_head(), head(&s), "only defer defers, and an empty PINAX_AUTOPUSH is unset");
+    let committed = |slug: &str, push: &str| {
+        s.pinax(&["new", "project", slug, "--status", "active"]).ok();
+        s.pinax_env(&[("PINAX_HOOK_PUSH", push)], &["commit", &format!("projects/{slug}.md")]).ok()
+    };
+    assert_eq!(committed("p5", "defer").said(), Vec::<&str>::new());
+    assert_eq!(s.remote_head(), remote);
+    committed("p6", "now");
+    assert_eq!(s.remote_head(), head(&s), "only defer defers");
 }
 
 #[test]
@@ -96,9 +94,9 @@ fn a_push_the_pre_push_gate_refuses_is_not_rebased() {
     let s = store();
     commit_quietly(&s, "p6", "my own words");
     let remote = s.remote_head();
-    let before = head(&s);
     s.write(PAGE, &format!("{}\nanother session's edit\n", fm("P", "project", "active", &[], "")));
-    let run = s.hook(&["post-commit"], &[]).ok();
+    let run = commit_page(&s, "p7");
+    let before = head(&s);
     let said = run.said();
     assert!(said.iter().any(|l| l.starts_with("pinax-gate: ")), "{said:?}");
     assert_eq!(
@@ -147,7 +145,7 @@ fn a_moved_remote_is_rebased_over_with_a_clean_tree() {
 }
 
 #[test]
-fn a_rebase_that_conflicts_is_aborted() {
+fn ac162h_a_rebase_that_conflicts_is_taken_back_and_left_to_a_person() {
     let s = store();
     let clone = s.other_machine();
     s.push_from(&clone, PAGE, &fm("Theirs", "project", "active", &[], ""), "projects: 1 file");
@@ -157,7 +155,8 @@ fn a_rebase_that_conflicts_is_aborted() {
     assert!(
         run.stderr.contains(&format!(
             "pinax: not pushed — {PAGE} changed here and on the remote, and git cannot merge encrypted files.\n\
-             Follow \"Two machines changed the same file\" in the manual (.agents/rules/encryption.md), then push."
+             The rebase was taken back (`git rebase --abort`), and your commit is kept here: say which pages, and leave \
+             it to a person."
         )),
         "{}",
         run.stderr
@@ -172,11 +171,10 @@ fn a_rebase_that_conflicts_is_aborted() {
 #[test]
 fn a_remote_that_cannot_be_reached_keeps_the_commit() {
     let s = store();
-    commit_quietly(&s, "p7", "projects: 1 file");
     let gone = s.root().join("gone.git");
     s.git(&["remote", "set-url", "origin", gone.to_str().expect("UTF-8")]).ok();
     let before = head(&s);
-    let run = s.hook(&["post-commit"], &[]).ok();
+    let run = commit_page(&s, "p7");
     let said = run.said().join("\n");
     assert!(
         said.starts_with(
@@ -185,7 +183,7 @@ fn a_remote_that_cannot_be_reached_keeps_the_commit() {
         ),
         "{said}"
     );
-    assert_eq!(head(&s), before);
+    assert_eq!(s.git(&["rev-parse", "HEAD~1"]).ok().stdout.trim(), before, "the commit is kept");
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
 }
 
@@ -202,18 +200,93 @@ fn the_warm_runs_inline_when_hooks_warm_says_so() {
 }
 
 #[test]
-fn the_warm_runs_whether_the_hook_pushed_or_not_but_not_inside_its_own_push() {
+fn the_warm_runs_whether_the_commit_was_pushed_or_not() {
     let s = Sandbox::new();
     s.hooked_store();
     s.warm("inline");
     let cache = s.store().join(".git/pinax/activity-v2.json");
-    commit_quietly(&s, "p1", "projects: 1 file");
-    s.hook(&["post-commit"], &[("PINAX_AUTOPUSH", "1")]).ok();
-    assert!(!cache.exists(), "inside the push's own git runs: no warm");
-    s.hook(&["post-commit"], &[("PINAX_HOOK_PUSH", "defer")]).ok();
+    s.pinax(&["new", "project", "p1", "--status", "active"]).ok();
+    s.pinax_env(&[("PINAX_HOOK_PUSH", "defer")], &["commit", "projects/p1.md"]).ok();
     assert!(cache.is_file(), "a deferred push still warms");
     std::fs::remove_file(&cache).expect("removed");
     s.git(&["checkout", "-q", "--detach"]).ok();
-    s.hook(&["post-commit"], &[]).ok();
+    commit_page(&s, "p2");
     assert!(cache.is_file(), "a detached HEAD pushes nothing and still warms");
+}
+
+#[test]
+fn ac162e_a_commit_starts_no_other_pinax_but_the_push_s_one_look() {
+    let s = store();
+    let git = s.watched_git();
+    let s = s.with_env("PINAX_GIT", &git.program);
+    let two = "the commit's own, and the one the push's hook starts";
+    s.pinax(&["new", "project", "p1", "--status", "active"]).ok();
+    git.programs_that_ran_git();
+    s.pinax(&["commit", "projects/p1.md"]).ok();
+    git.has_pushed();
+    assert_eq!(s.remote_head(), head(&s));
+    assert_eq!(git.programs_that_ran_git(), 2, "{two}");
+
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    git.programs_that_ran_git();
+    let made = app.post("/api/change", &serde_json::json!({"path": "projects/p1.md", "change": {"standing": {"was": "active", "to": "blocked"}}}));
+    git.has_pushed();
+    assert_eq!(s.remote_head(), head(&s), "{made}");
+    assert_eq!(git.programs_that_ran_git(), 2, "the app's own, and the one the push's hook starts");
+    drop(web);
+
+    let clone = s.other_machine();
+    s.push_from(&clone, "resources/theirs.md", &fm("Theirs", "resource", "active", &[], ""), "resources: 1 file");
+    s.pinax(&["new", "project", "p2", "--status", "active"]).ok();
+    git.programs_that_ran_git();
+    let run = s.pinax(&["commit", "projects/p2.md"]).ok();
+    assert!(run.stderr.contains("pinax: remote had moved — rebased"), "{}", run.stderr);
+    assert_eq!(s.remote_head(), head(&s));
+    assert!(git.programs_that_ran_git() <= 3, "the commit's own, and one look at each push");
+
+    s.git(&["remote", "remove", "origin"]).ok();
+    s.pinax(&["new", "project", "p3", "--status", "active"]).ok();
+    git.programs_that_ran_git();
+    s.pinax(&["commit", "projects/p3.md"]).ok();
+    assert_eq!(git.programs_that_ran_git(), 1, "nothing is pushed, so nothing is looked at");
+}
+
+#[test]
+fn ac162e_the_warm_nobody_waits_for_is_made_all_the_same() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.warm("detach");
+    let kept = s.store().join(".git/pinax");
+    s.pinax(&["day"]).ok();
+    let cache = kept.join("activity-v2.json");
+    std::fs::remove_file(&cache).expect("the cache a read made");
+    s.shell("mkfifo warmed", &[]).ok();
+    let warmed = s.root().join("warmed");
+    let slow = s.root().join("git-held");
+    let script = format!(
+        "#!/bin/sh\ncase \" $* \" in *' log '*) read -r _ <'{}' ;; esac\nexec git \"$@\"\n",
+        warmed.display()
+    );
+    std::fs::write(&slow, script).expect("a program");
+    std::fs::set_permissions(&slow, std::os::unix::fs::PermissionsExt::from_mode(0o755)).expect("executable");
+    s.pinax(&["new", "project", "p1", "--status", "active"]).ok();
+    s.pinax_env(&[("PINAX_GIT", slow.to_str().expect("UTF-8"))], &["commit", "projects/p1.md"]).ok();
+    assert!(!cache.exists(), "the commit is over, and the warming is not");
+    std::fs::write(&warmed, "go on\n").expect("the warming goes on");
+    let told = format!("timeout 30 sh -c \"until [ -e '{}' ]; do :; done\"", cache.display());
+    s.shell(&told, &[]).ok();
+}
+
+#[test]
+fn ac162e_a_plain_git_revert_is_refused_at_the_push_by_its_message() {
+    let s = store();
+    commit_page(&s, "p1");
+    let sent = s.remote_head();
+    s.git(&["-c", "core.editor=true", "revert", "HEAD"]).ok();
+    let reverted = head(&s);
+    let run = s.git(&["push", "-q", "origin", "main"]).code(1);
+    let why = format!("pinax-gate: {reverted}: commit message is not generated");
+    assert!(run.said().contains(&why.as_str()), "{}", run.stderr);
+    assert_eq!(s.remote_head(), sent);
 }

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use pinax_activity::ports::ChangeKind;
@@ -11,17 +11,18 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::is_ciphertext;
 
 use crate::cmd::Prepared;
-use crate::history::raw_changes;
+use crate::history::{Raw, raw_changes, raw_records};
 use crate::listing::{entries, fields, names};
-use crate::pool::parallel_map;
-use crate::repo::{HEAD_TREE, Repo};
+use crate::repo::{HEAD_TREE, LISTING, MOVES, Repo};
+use crate::smudged::Smudged;
+use crate::stands::{Stood, at, stood};
 
-type Texts<'p> = BTreeMap<&'p str, Vec<u8>>;
+pub(crate) type Texts<'p> = BTreeMap<&'p str, Vec<u8>>;
 
-#[derive(Clone, Copy)]
-enum Kept {
-    Decrypted,
-    Staged,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Object {
+    pub(crate) kind: String,
+    pub(crate) bytes: Vec<u8>,
 }
 
 #[derive(Debug)]
@@ -52,7 +53,7 @@ impl BlobsStopped {
     }
 }
 
-fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
+pub(crate) fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
     match deadline {
         None => Ok(None),
         Some(at) => {
@@ -64,13 +65,91 @@ fn left(deadline: Option<Instant>) -> Result<Option<Duration>, BlobsStopped> {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Snapshot {
     pub(crate) index: BTreeMap<String, String>,
-    modes: BTreeMap<String, String>,
+    pub(crate) modes: BTreeMap<String, String>,
     unreadable: Option<String>,
     pub(crate) unmerged: BTreeSet<String>,
-    head: BTreeMap<String, String>,
+    pub(crate) head: BTreeMap<String, String>,
     head_modes: BTreeMap<String, String>,
     has_head: bool,
     pub(crate) index_file: Option<PathBuf>,
+    pub(crate) stood: Stood,
+    pub(crate) differing: OnceLock<Result<BTreeSet<String>, StagedTreeError>>,
+}
+
+pub(crate) const DIFFERING: [&str; 4] = ["--no-optional-locks", "diff-files", "--name-only", "-z"];
+
+const GITLINK: &str = "160000";
+
+impl Snapshot {
+    pub(crate) fn entry(&self, path: &str) -> Option<(&str, &str)> {
+        Some((self.modes.get(path)?, self.index.get(path)?))
+    }
+
+    pub(crate) fn head_entry(&self, path: &str) -> Option<(&str, &str)> {
+        Some((self.head_modes.get(path)?, self.head.get(path)?))
+    }
+
+    pub(crate) fn staged(&self) -> Vec<String> {
+        let paths: BTreeSet<&String> = self.index.keys().chain(self.head.keys()).chain(&self.unmerged).collect();
+        paths.into_iter().filter(|path| self.entry(path) != self.head_entry(path)).cloned().collect()
+    }
+
+    pub(crate) fn over(&self, copy: &Path) -> Snapshot {
+        Snapshot { index_file: Some(copy.to_path_buf()), ..self.clone() }
+    }
+
+    // D-067
+    fn heads_by_its_moves(&mut self, moves: &[u8], store: &Path) {
+        let blobs = self.modes.iter().filter(|(_, mode)| *mode != GITLINK);
+        self.head_modes = blobs.map(|(path, mode)| (path.clone(), mode.clone())).collect();
+        self.head = self.head_modes.keys().map(|path| (path.clone(), self.index[path].clone())).collect();
+        let mut differing = BTreeSet::new();
+        let mut told = BTreeSet::new();
+        for Raw { modes: [mode, _], ids: [old, new], path, .. } in raw_records(moves) {
+            let path = String::from_utf8_lossy(path).into_owned();
+            told.insert(path.clone());
+            if is_none(new) {
+                differing.insert(path.clone());
+            }
+            if is_none(old) || mode == GITLINK {
+                self.head.remove(&path);
+                self.head_modes.remove(&path);
+            } else {
+                self.head.insert(path.clone(), old.to_owned());
+                self.head_modes.insert(path, mode.to_owned());
+            }
+        }
+        let is_gone = |path: &String| store.join(path).symlink_metadata().map_or(true, |file| file.is_dir());
+        let blobs = self.modes.iter().filter(|(_, mode)| *mode != GITLINK).map(|(path, _)| path);
+        for path in blobs.filter(|path| !told.contains(*path) && is_gone(path)) {
+            self.head.remove(path);
+            self.head_modes.remove(path);
+            differing.insert(path.clone());
+        }
+        self.differing = OnceLock::from(Ok(differing));
+    }
+
+    pub(crate) fn may_hold_a_rename(&self) -> bool {
+        let staged = self.staged();
+        staged.iter().any(|path| self.entry(path).is_none())
+            && staged.iter().any(|path| self.head_entry(path).is_none())
+    }
+
+    pub(crate) fn tracks(&self, path: &str) -> bool {
+        is_under(self.index.keys().chain(&self.unmerged), path)
+    }
+
+    pub(crate) fn in_head(&self, path: &str) -> bool {
+        is_under(self.head.keys(), path)
+    }
+}
+
+fn is_none(id: &str) -> bool {
+    id.bytes().all(|byte| byte == b'0')
+}
+
+fn is_under<'a>(mut paths: impl Iterator<Item = &'a String>, path: &str) -> bool {
+    paths.any(|at| at.strip_prefix(path).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
 }
 
 fn regular(mode: Option<&String>) -> bool {
@@ -140,17 +219,23 @@ impl Repo {
             .as_deref()
     }
 
-    pub(crate) fn snapshot(&self) -> Result<&Snapshot, StagedTreeError> {
-        self.snapshot.get_or_init(|| self.list()).as_ref().map_err(Clone::clone)
+    pub(crate) fn snapshot(&self) -> Result<Arc<Snapshot>, StagedTreeError> {
+        let mut held = self.snapshot.lock().unwrap_or_else(PoisonError::into_inner);
+        held.get_or_insert_with(|| self.list().map(Arc::new)).clone()
+    }
+
+    pub(crate) fn reads_the_index_again(&self) {
+        *self.snapshot.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
     fn list(&self) -> Result<Snapshot, StagedTreeError> {
-        if let Err(out) = self.git_directory() {
-            return Err(StagedTreeError(failure("rev-parse", out)));
+        match self.git_directory() {
+            Ok(dir) => self.git.stands_as_listed(dir),
+            Err(out) => return Err(StagedTreeError(failure("rev-parse", &out))),
         }
         let at = self.own_index();
         let mut snap = Snapshot { index_file: at.map(Path::to_path_buf), ..Snapshot::default() };
-        let listing = self.staged_output(at, "ls-files", ["ls-files", "-s", "-z"])?;
+        let listing = self.staged_output(at, "ls-files", LISTING)?;
         snap.unreadable =
             fields(&listing).find(|r| std::str::from_utf8(r).is_err()).map(|r| String::from_utf8_lossy(r).into_owned());
         for ([mode, id, stage], path) in entries(&listing) {
@@ -161,11 +246,18 @@ impl Repo {
                 snap.unmerged.insert(path.to_owned());
             }
         }
+        snap.stood = self.git.files_stood().unwrap_or_else(|| {
+            let listed: Vec<RelPath> = snap.index.keys().filter_map(|path| store_path(path)).collect();
+            stood(self.git.store(), &listed)
+        });
         let has_head = match self.layout(None) {
             Ok(layout) => layout.head.is_some(),
             Err(out) => return Err(StagedTreeError(failure("rev-parse", &out))),
         };
-        if has_head {
+        let is_told_together = has_head && snap.unmerged.is_empty() && self.git.knows_the_files();
+        if is_told_together {
+            snap.heads_by_its_moves(&self.staged_output(at, "diff-index", MOVES)?, self.git.store());
+        } else if has_head {
             for ([mode, kind, id], path) in entries(&self.staged_output(None, "ls-tree", HEAD_TREE)?) {
                 if kind == "blob" {
                     snap.head.insert(path.to_owned(), id.to_owned());
@@ -177,33 +269,23 @@ impl Repo {
         Ok(snap)
     }
 
-    fn worktree_differs(&self, snap: &Snapshot, paths: &[&str]) -> Result<BTreeSet<String>, StagedTreeError> {
-        if paths.is_empty() {
-            return Ok(BTreeSet::new());
-        }
-        let mut args = vec!["--no-optional-locks", "diff-files", "--name-only", "-z", "--"];
-        args.extend(paths);
-        let out = self.staged_output(snap.index_file.as_deref(), "diff-files", args)?;
-        Ok(names(&out).collect())
+    pub(crate) fn differing<'s>(&self, snap: &'s Snapshot) -> Result<&'s BTreeSet<String>, StagedTreeError> {
+        let ask = || {
+            let out = self.staged_output(snap.index_file.as_deref(), "diff-files", DIFFERING)?;
+            Ok(names(&out).collect())
+        };
+        snap.differing.get_or_init(ask).as_ref().map_err(Clone::clone)
     }
 
-    pub(crate) fn raw_blobs(&self, ids: &BTreeSet<&str>) -> Result<BTreeMap<String, Vec<u8>>, StagedTreeError> {
-        self.raw_blobs_by(ids, None).map_err(BlobsStopped::failed)
-    }
-
-    pub(crate) fn raw_blobs_by(
-        &self,
-        ids: &BTreeSet<&str>,
-        deadline: Option<Instant>,
-    ) -> Result<BTreeMap<String, Vec<u8>>, BlobsStopped> {
+    pub(crate) fn raw_objects(&self, ids: &BTreeSet<&str>) -> Result<BTreeMap<String, Object>, StagedTreeError> {
         let mut found = BTreeMap::new();
         let mut ids_left = BTreeSet::new();
         {
             let answers = self.git.answers();
             for id in ids {
-                match answers.blobs.get(*id) {
-                    Some(bytes) => {
-                        found.insert((*id).to_owned(), bytes.clone());
+                match answers.objects.get(*id) {
+                    Some(object) => {
+                        found.insert((*id).to_owned(), object.clone());
                     }
                     None => {
                         ids_left.insert(*id);
@@ -217,65 +299,34 @@ impl Repo {
         }
         let input: String = ids.iter().map(|id| format!("{id}\n")).collect();
         let command = self.git.command(["cat-file", "--batch"]).map_err(|r| StagedTreeError(r.0))?.stdin(input);
-        let out = match left(deadline)? {
-            Some(limit) => command.timeout(limit).run(),
-            None => command.run(),
-        };
-        let out = match out {
+        let out = match command.run() {
             RunOutcome::Ok(out) => out.stdout,
-            RunOutcome::TimedOut { .. } => return Err(BlobsStopped::Overrun),
-            out => return Err(StagedTreeError(failure("cat-file", &out)).into()),
+            out => return Err(StagedTreeError(failure("cat-file", &out))),
         };
         let mut rest = out.as_slice();
         for id in &ids {
             let nl = rest.iter().position(|b| *b == b'\n');
             let header = nl.map(|nl| String::from_utf8_lossy(&rest[..nl]).into_owned()).unwrap_or_default();
             let words: Vec<&str> = header.split(' ').collect();
-            let size = match (nl, words.as_slice()) {
-                (Some(_), [got, "blob", size]) if got == id => size.parse::<usize>().ok(),
+            let told = match words[..] {
+                [got, kind, size] if got == *id => size.parse::<usize>().ok().map(|size| (kind.to_owned(), size)),
                 _ => None,
             };
-            let (Some(nl), Some(size)) = (nl, size) else {
+            let (Some(nl), Some((kind, size))) = (nl, told) else {
                 return Err(StagedTreeError(format!(
                     "git cat-file: {id}: {}",
                     if header.is_empty() { "no answer" } else { &header }
-                ))
-                .into());
+                )));
             };
             let body = rest
                 .get(nl + 1..nl + 1 + size)
                 .ok_or_else(|| StagedTreeError(format!("git cat-file: output ends before {id}")))?;
-            found.insert((*id).to_owned(), body.to_vec());
+            found.insert((*id).to_owned(), Object { kind, bytes: body.to_vec() });
             rest = rest.get(nl + 2 + size..).unwrap_or_default();
         }
         let mut answers = self.git.answers();
-        answers.blobs.extend(ids.iter().filter_map(|id| Some(((*id).to_owned(), found.get(*id)?.clone()))));
+        answers.objects.extend(ids.iter().filter_map(|id| Some(((*id).to_owned(), found.get(*id)?.clone()))));
         Ok(found)
-    }
-
-    pub(crate) fn plaintext(&self, id: &str, path: &str, raw: Vec<u8>) -> Result<Vec<u8>, StagedTreeError> {
-        self.plaintext_by(id, path, raw, None).map_err(BlobsStopped::failed)
-    }
-
-    fn plaintext_by(
-        &self,
-        id: &str,
-        path: &str,
-        raw: Vec<u8>,
-        deadline: Option<Instant>,
-    ) -> Result<Vec<u8>, BlobsStopped> {
-        if !is_ciphertext(&raw) {
-            return Ok(raw);
-        }
-        match self.smudge(id, path, deadline) {
-            Ok(plain) => Ok(plain),
-            Err(Unsmudged::Twice) => Err(StagedTreeError(format!(
-                "{path}: still ciphertext after decryption (no key here, or encrypted twice)"
-            ))
-            .into()),
-            Err(Unsmudged::Fails(why)) => Err(StagedTreeError(format!("{path}: does not decrypt ({why})")).into()),
-            Err(Unsmudged::Overrun) => Err(BlobsStopped::Overrun),
-        }
     }
 
     pub(crate) fn smudge(&self, id: &str, path: &str, deadline: Option<Instant>) -> Result<Vec<u8>, Unsmudged> {
@@ -288,74 +339,81 @@ impl Repo {
         }
     }
 
-    pub(crate) fn decrypt_all<'p>(
-        &self,
-        blobs: &[(&'p str, &str)],
-        raw: &BTreeMap<String, Vec<u8>>,
-    ) -> Result<Vec<(&'p str, Vec<u8>)>, StagedTreeError> {
-        self.decrypt_all_by(blobs, raw, None).map_err(BlobsStopped::failed)
-    }
-
-    pub(crate) fn decrypt_all_by<'p>(
-        &self,
-        blobs: &[(&'p str, &str)],
-        raw: &BTreeMap<String, Vec<u8>>,
-        deadline: Option<Instant>,
-    ) -> Result<Vec<(&'p str, Vec<u8>)>, BlobsStopped> {
-        parallel_map(
-            blobs,
-            |(path, id)| {
-                let blob = raw.get(*id).cloned().unwrap_or_default();
-                self.plaintext_by(id, path, blob, deadline).map(|plain| (*path, plain))
-            },
-            Result::is_err,
-        )
-        .into_iter()
-        .map(|done| done.unwrap_or_else(|| Err(StagedTreeError("a decrypting read failed".to_owned()).into())))
-        .collect()
-    }
-
-    fn read_before<'p, 'i>(&self, kept: Kept, blobs: &[(&'p str, &'i str)]) -> (Texts<'p>, Vec<(&'p str, &'i str)>) {
-        let answers = self.git.answers();
-        let held = match kept {
-            Kept::Decrypted => &answers.decrypted,
-            Kept::Staged => &answers.staged,
-        };
-        let mut known = BTreeMap::new();
-        let mut unread = Vec::new();
-        for (path, id) in blobs {
-            match held.get(&((*id).to_owned(), (*path).to_owned())) {
-                Some(text) => {
-                    known.insert(*path, text.clone());
-                }
-                None => unread.push((*path, *id)),
+    fn checked_out(&self, id: &str, path: &str, deadline: Option<Instant>) -> Result<Vec<u8>, BlobsStopped> {
+        self.smudge(id, path, deadline).map_err(|why| match why {
+            Unsmudged::Twice => {
+                let why = "still ciphertext after decryption (no key here, or encrypted twice)";
+                StagedTreeError(format!("{path}: {why}")).into()
             }
-        }
-        (known, unread)
+            Unsmudged::Fails(why) => StagedTreeError(format!("{path}: does not decrypt ({why})")).into(),
+            Unsmudged::Overrun => BlobsStopped::Overrun,
+        })
     }
 
-    fn remember<'a>(&self, kept: Kept, read: impl Iterator<Item = (&'a str, &'a str, &'a Vec<u8>)>) {
-        let mut answers = self.git.answers();
-        let held = match kept {
-            Kept::Decrypted => &mut answers.decrypted,
-            Kept::Staged => &mut answers.staged,
+    pub(crate) fn texts_read(
+        &self,
+        blobs: &[(&str, &str)],
+        deadline: Option<Instant>,
+    ) -> Result<Vec<Vec<u8>>, BlobsStopped> {
+        let wanted: Vec<(&str, &str)> = blobs.iter().map(|(path, id)| (*id, *path)).collect();
+        let read = self.smudged(&wanted, deadline)?;
+        let text = |((path, id), smudged): (&(&str, &str), Smudged)| match smudged {
+            Some((_, text)) if !is_ciphertext(&text) => Ok(text),
+            _ => self.checked_out(id, path, deadline),
         };
+        blobs.iter().zip(read).map(text).collect()
+    }
+
+    pub(crate) fn texts_of<'p>(&self, blobs: &[(&'p str, &str)]) -> Result<Texts<'p>, StagedTreeError> {
+        let unread = self.unread(blobs);
+        let read = self.texts_read(&unread, None).map_err(BlobsStopped::failed)?;
+        self.remember(unread.iter().zip(read).map(|((path, id), text)| (*path, *id, text)));
+        let mut answers = self.git.answers();
+        let text = |(path, id): &(&'p str, &str)| Some((*path, answers.texts.of(id, path)?.clone()));
+        Ok(blobs.iter().filter_map(text).collect())
+    }
+
+    pub(crate) fn unread<'p, 'i>(&self, blobs: &[(&'p str, &'i str)]) -> Vec<(&'p str, &'i str)> {
+        let mut answers = self.git.answers();
+        let is_unread = |(path, id): &&(&str, &str)| answers.texts.of(id, path).is_none();
+        blobs.iter().filter(is_unread).copied().collect()
+    }
+
+    pub(crate) fn remember<'a>(&self, read: impl Iterator<Item = (&'a str, &'a str, Vec<u8>)>) {
+        let mut answers = self.git.answers();
         for (path, id, text) in read {
-            held.insert((id.to_owned(), path.to_owned()), text.clone());
+            answers.texts.hold(id, path, text);
         }
     }
 
-    fn plaintexts<'p>(&self, blobs: &[(&'p str, &str)]) -> Result<Vec<(&'p str, Vec<u8>)>, StagedTreeError> {
-        let (mut known, unread) = self.read_before(Kept::Decrypted, blobs);
-        let raw = self.raw_blobs(&unread.iter().map(|(_, id)| *id).collect())?;
-        let encrypted: Vec<(&str, &str)> =
-            unread.iter().filter(|(_, id)| raw.get(*id).is_some_and(|b| is_ciphertext(b))).copied().collect();
-        let (checked_out, _) = self.read_before(Kept::Staged, &encrypted);
-        let unread: Vec<(&str, &str)> = unread.into_iter().filter(|(p, _)| !checked_out.contains_key(p)).collect();
-        let read = self.decrypt_all(&unread, &raw)?;
-        self.remember(Kept::Decrypted, unread.iter().zip(&read).map(|((path, id), (_, text))| (*path, *id, text)));
-        known.extend(checked_out);
-        Ok(known.into_iter().chain(read).collect())
+    // D-067
+    pub(crate) fn reads_what_is_clean(&self, snap: &Snapshot, asked: &[&str]) -> Result<(), StagedTreeError> {
+        let is_read = |path: &str| path.ends_with(".md") || asked.contains(&path);
+        let wanted = snap.index.iter().filter(|(path, _)| is_read(path));
+        let wanted: Vec<(&str, &str)> = wanted.map(|(path, id)| (path.as_str(), id.as_str())).collect();
+        let unread = self.unread(&wanted);
+        if unread.is_empty() {
+            return Ok(());
+        }
+        let differing = self.differing(snap)?;
+        let clean = unread.into_iter().filter(|(path, _)| !differing.contains(*path));
+        let read = |path: &str| {
+            let text = self.working_file(path)?;
+            let stood = snap.stood.get(&store_path(path)?)?;
+            (at(&self.git.store().join(path)) == *stood).then_some(text)
+        };
+        self.remember(clean.filter_map(|(path, id)| Some((path, id, read(path)?))));
+        Ok(())
+    }
+
+    fn versions<'p>(&self, snap: &Snapshot, blobs: &[(&'p str, &str)]) -> Result<Texts<'p>, StagedTreeError> {
+        let unread = self.unread(blobs);
+        let is_staged = |(path, id): &&(&str, &str)| snap.index.get(*path).map(String::as_str) == Some(*id);
+        let staged: Vec<&str> = unread.iter().filter(is_staged).map(|(path, _)| *path).collect();
+        if !staged.is_empty() {
+            self.reads_what_is_clean(snap, &staged)?;
+        }
+        self.texts_of(blobs)
     }
 
     pub(crate) fn working_file(&self, path: &str) -> Option<Vec<u8>> {
@@ -409,12 +467,26 @@ impl StagedTree for Repo {
             Change::Added => "A",
             Change::Modified => "MR",
         };
+        let dir = under.map(|d| format!("{d}/"));
+        let staged = snap.staged();
+        let is_under = |path: &String| dir.as_ref().is_none_or(|dir| path.starts_with(dir));
+        let (gone, held): (Vec<String>, Vec<String>) =
+            staged.into_iter().filter(is_under).partition(|path| snap.entry(path).is_none());
+        let is_added = |path: &String| snap.head_entry(path).is_none();
+        if gone.is_empty() || !held.iter().any(is_added) {
+            let is_wanted = |path: &&String| match change {
+                Change::Written => true,
+                Change::Added => is_added(path),
+                Change::Modified => !is_added(path),
+            };
+            let unread = |path: &String| StagedTreeError(format!("git ls-files: a path pinax cannot read: {path}"));
+            return held.iter().filter(is_wanted).map(|path| store_path(path).ok_or_else(|| unread(path))).collect();
+        }
+        self.settles().map_err(|why| StagedTreeError(why.to_string()))?;
         // D-042
         let mut args = vec!["diff", "--cached", "--name-status", "-z", "--find-renames"];
-        let filter = format!("--diff-filter={wanted}");
-        let dir = under.map(|d| format!("{d}/"));
         if let Some(dir) = &dir {
-            args.extend([filter.as_str(), "--", dir.as_str()]);
+            args.extend(["--", dir.as_str()]);
         }
         let out = self.staged_output(snap.index_file.as_deref(), "diff --cached", args)?;
         name_status(&out, wanted)
@@ -427,26 +499,7 @@ impl StagedTree for Repo {
         }
         let held: Vec<(&str, &str)> =
             paths.iter().filter_map(|p| snap.index.get(p.as_str()).map(|id| (p.as_str(), id.as_str()))).collect();
-        let (mut bytes, unread) = self.read_before(Kept::Staged, &held);
-        let same: Vec<&str> = unread
-            .iter()
-            .filter(|(p, id)| snap.head.get(*p).map(String::as_str) == Some(*id))
-            .map(|(p, _)| *p)
-            .collect();
-        let mut working: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
-        for path in same {
-            if let Some(read) = self.working_file(path) {
-                working.insert(path, read);
-            }
-        }
-        let read: Vec<&str> = working.keys().copied().collect();
-        for path in self.worktree_differs(snap, &read)? {
-            working.remove(path.as_str());
-        }
-        let via_blob: Vec<(&str, &str)> = unread.iter().filter(|(p, _)| !working.contains_key(p)).copied().collect();
-        working.extend(self.plaintexts(&via_blob)?);
-        self.remember(Kept::Staged, unread.iter().filter_map(|(p, id)| Some((*p, *id, working.get(p)?))));
-        bytes.extend(working);
+        let bytes = self.versions(&snap, &held)?;
         let mut texts = BTreeMap::new();
         for (path, data) in bytes {
             if is_ciphertext(&data) {
@@ -469,7 +522,7 @@ impl StagedTree for Repo {
         let held: Vec<(&str, &str)> =
             paths.iter().filter_map(|p| snap.head.get(p.as_str()).map(|id| (p.as_str(), id.as_str()))).collect();
         Ok(self
-            .plaintexts(&held)?
+            .versions(&snap, &held)?
             .into_iter()
             .filter_map(|(path, data)| Some((store_path(path)?, String::from_utf8_lossy(&data).into_owned())))
             .collect())
@@ -485,7 +538,7 @@ impl StagedTree for Repo {
         let Some(id) = last.filter(|last| last.kind == ChangeKind::Deleted).and_then(|last| last.old) else {
             return Ok(None);
         };
-        let text = self.plaintexts(&[(path.as_str(), id.0.as_str())])?.pop();
+        let text = self.texts_of(&[(path.as_str(), id.0.as_str())])?.pop_last();
         Ok(text.and_then(|(_, text)| String::from_utf8(text).ok()))
     }
 
@@ -533,10 +586,6 @@ impl StagedTree for Repo {
         entries.collect::<Result<_, _>>().map(Some)
     }
 
-    fn blob_bytes(&self, ids: &[ObjectId]) -> Result<BTreeMap<ObjectId, Vec<u8>>, StagedTreeError> {
-        self.blob_map(ids)
-    }
-
     fn undecryptable(&self, blobs: &[(ObjectId, RelPath)]) -> Vec<Option<Undecryptable>> {
         self.judge_all(blobs)
     }
@@ -558,11 +607,7 @@ mod tests {
         let past = Instant::now().checked_sub(Duration::from_secs(1)).expect("a second ago");
         assert!(matches!(left(Some(past)), Err(BlobsStopped::Overrun)));
         let repo = Repo::new(pinax_exec::tool::Tool::find("git", "PINAX_GIT", None, None), PathBuf::from("/"));
-        assert!(matches!(repo.raw_blobs_by(&BTreeSet::from(["a"]), Some(past)), Err(BlobsStopped::Overrun)));
-        assert!(matches!(
-            repo.plaintext_by("a", "p.md", b"\0GITCRYPT\0x".to_vec(), Some(past)),
-            Err(BlobsStopped::Overrun)
-        ));
+        assert!(matches!(repo.texts_read(&[("p.md", "a")], Some(past)), Err(BlobsStopped::Overrun)));
     }
 
     #[test]
@@ -588,15 +633,14 @@ mod tests {
     }
 
     #[test]
-    fn heads_text_is_the_blobs_whatever_the_staged_read_took_from_the_working_file() {
+    fn a_text_is_as_git_checks_it_out() {
         let (dir, repo) = crate::repo::tests::repo(&[(".gitattributes", "*.md eol=crlf\n"), ("p.md", "a\n")]);
         std::fs::remove_file(dir.path().join("p.md")).expect("removed");
         crate::repo::tests::git(dir.path(), &["checkout", "--", "p.md"]);
         let p = RelPath::new("p.md").expect("a path");
         let staged = repo.texts(std::slice::from_ref(&p)).expect("the index");
         assert_eq!(staged[&p], "a\r\n", "the working file, which is the entry's");
-        assert_eq!(repo.head_texts(std::slice::from_ref(&p)).expect("HEAD")[&p], "a\n", "the blob");
-        assert_eq!(repo.texts(std::slice::from_ref(&p)).expect("the index again")[&p], "a\r\n");
+        assert_eq!(repo.head_texts(std::slice::from_ref(&p)).expect("HEAD")[&p], "a\r\n", "as git checks it out");
     }
 
     #[test]

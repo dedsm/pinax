@@ -102,8 +102,10 @@ rustix = { version = "1", features = ["process"] }
 signal-hook = "0.3"
 # pinax-exec (D-003): waiting for a child process with a timeout, which std::process::Child cannot do.
 wait-timeout = "0.2"
-# pinax-git (D-003): the walk of the store when git cannot say which files it sees.
+# pinax-git (D-003): the attribute files anywhere in the store, which git reads whatever ignores them.
 walkdir = "2"
+# pinax-fs (D-067): the store's files as git's own ignore rules say, with no git started.
+ignore = "0.4"
 
 # pinax-web: a block's text cut into sentences, as Unicode says (UAX 29).
 unicode-segmentation = "1"
