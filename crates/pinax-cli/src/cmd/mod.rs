@@ -20,6 +20,7 @@ mod json;
 mod links;
 mod log;
 mod meet;
+mod meeting;
 mod mv;
 mod new;
 mod normalize;

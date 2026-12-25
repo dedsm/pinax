@@ -9,7 +9,7 @@ use pinax_pages::schema::{Kind, Status};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::page::{is_in_focus, is_plain, kind_of, status_of, status_said};
+use crate::page::{is_in_focus, is_kept_with_a_meeting, kind_of, status_of, status_said};
 use crate::words::{ago, counted, dated};
 use crate::work::said_of;
 
@@ -209,7 +209,7 @@ fn due_of(page: &Page) -> Option<Date> {
 pub fn can_change(page: &Page, index: &RefIndex<'_>) -> bool {
     matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
         && !is_review_or_evidence(page)
-        && !is_plain(page, index)
+        && !is_kept_with_a_meeting(page, index)
 }
 
 pub fn no_work(path: &str) -> String {

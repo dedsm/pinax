@@ -677,7 +677,7 @@ A meeting's page is read before it, during it and after it, and says something e
 - **Design**: meeting-ahead-light-wide.png, decision-dialog-light-wide.png, meeting-light-wide.png, meeting-dark-wide.png, meeting-light-narrow.png, meeting-held-light-wide.png, approved 2026-12-24
 - **Size**: M: one page in its three states, with three changes of one line each: a topic added, one ticked, a decision added.
 - **Risk**: high: it writes in pages about people, and shows them on a screen the person may see.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST139, ST145
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting.rs tests/tests/web_person.rs` passes, then `scripts/dev check`

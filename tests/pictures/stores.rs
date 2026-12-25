@@ -494,6 +494,60 @@ pub fn regular_meeting(draw: Draw<'_>) {
     draw(&mut on_page(&s, &web, "resources/n-abc123.md", "Held"));
 }
 
+const MET_TODAY: &str = "resources/n-abc123/2026-12-09-n-abc123.md";
+
+fn meets_today() -> Sandbox {
+    let s = talked();
+    let topics = [
+        "↩ 2026-12-02#abc123 — Who learns the crane next",
+        "Who else signs on for [[crew]]",
+        "~~The room for the talk~~",
+        "The talk in February: what goes in it",
+    ];
+    let text = meeting_with("n-abc123", "2026-12-09", "planned", &topics, &[]);
+    let notes = "## Notes\n\nThe room is found: the hall by the quay, until four.\n";
+    s.write(MET_TODAY, &text.replace("## Notes\n", notes).replace("- [ ] The talk", "- [x] The talk"));
+    s
+}
+
+pub fn meeting_today(draw: Draw<'_>) {
+    let s = meets_today();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, MET_TODAY, "Decided last time, 2 December"));
+}
+
+pub fn topic_refused(draw: Draw<'_>) {
+    let s = meets_today();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, MET_TODAY, "Decided last time, 2 December");
+    client.fill("Add a topic", "Who learns the crane next");
+    client.press("Enter");
+    client.shows("Nothing was changed");
+    draw(&mut client);
+}
+
+pub fn decision_dialog(draw: Draw<'_>) {
+    let s = meets_today();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, MET_TODAY, "Decided last time, 2 December");
+    client.choose("button", "Add a decision");
+    client.fill("What was decided?", "Sam learns the crane");
+    draw(&mut client);
+}
+
+pub fn meeting_ahead(draw: Draw<'_>) {
+    let s = talked();
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, "resources/n-abc123/2026-12-16-n-abc123.md", "To come"));
+}
+
+pub fn person_unplanned(draw: Draw<'_>) {
+    let s = talked();
+    s.series("n-abc125", "Harbour weekly", &["pat-doe", "sam-roe"]);
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, PAT, "You meet"));
+}
+
 pub fn meeting_held(draw: Draw<'_>) {
     let s = talked();
     let web = s.serve(&[]);

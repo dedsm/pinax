@@ -99,22 +99,25 @@ fn ac139a_the_band_has_the_meeting_planned_with_them_that_comes_first_a_group_s_
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     at(&mut client, &web, PAT, SUMMARY);
-    let group = "Next meeting, in 2 days 11 December Harbour weekly The rota The fuel dock Winter hours The buoys 2 more";
+    let group = "Next meeting, in 2 days 11 December Harbour weekly The rota The fuel dock Winter hours The buoys 2 more Add";
     assert_eq!(band(&mut client), group);
     client.follow("11 December");
     client.shows("The bell");
     assert_eq!(path_of(&mut client), format!("/{path}"));
 
     std::fs::remove_file(s.store().join(&path)).expect("the group's meeting removed");
+    let group = format!("resources/{GROUP}.md");
+    s.write(&group, &s.read(&group).replace("cadence: 1w", "cadence: 4w"));
     at(&mut client, &web, PAT, SUMMARY);
-    let own = "Next meeting, in 7 days 16 December Who learns the crane The talk in The route";
+    let own = "Next meeting, in 7 days 16 December Who learns the crane The talk in The route Add";
     assert_eq!(band(&mut client), own, "one with them alone is not named, and all its topics are there");
 }
 
 #[test]
 fn ac139a_the_band_says_today_and_how_late_and_is_not_there_when_nothing_is_planned() {
     let s = store();
-    meets(&s, ONE, "Pat and me", &["pat-doe"]);
+    let now_and_then = series_page("Pat and me", &["pat-doe"], "").replace("cadence: 1w\n", "");
+    s.write(&format!("resources/{ONE}.md"), &now_and_then);
     meeting(&s, ONE, "2026-12-02", "archived", &["Never held"], &[]);
     held(&s, ONE, "2026-12-01", &["Long over"], &[]);
     let ended = series_page("Walks", &["pat-doe"], "").replace("status: active", "status: archived");
@@ -126,11 +129,11 @@ fn ac139a_the_band_says_today_and_how_late_and_is_not_there_when_nothing_is_plan
     assert_eq!(band(&mut client), "");
     let four = ["One", "Two", "Three", "Four"];
     for (date, topics, told) in [
-        ("2027-01-05", &[][..], "Next meeting, in 27 days 5 January 2027"),
-        ("2026-12-10", &four, "Next meeting, in 1 day 10 December One Two Three Four"),
-        ("2026-12-09", &four[..1], "Next meeting Today 9 December One"),
-        ("2026-12-08", &four[..1], "Next meeting 1 day late 8 December One"),
-        ("2026-12-05", &four[..1], "Next meeting 4 days late 5 December One"),
+        ("2027-01-05", &[][..], "Next meeting, in 27 days 5 January 2027 Add"),
+        ("2026-12-10", &four, "Next meeting, in 1 day 10 December One Two Three Four Add"),
+        ("2026-12-09", &four[..1], "Next meeting Today 9 December One Add"),
+        ("2026-12-08", &four[..1], "Next meeting 1 day late 8 December One Add"),
+        ("2026-12-05", &four[..1], "Next meeting 4 days late 5 December One Add"),
     ] {
         meeting(&s, ONE, date, "planned", topics, &[]);
         at(&mut client, &web, PAT, SUMMARY);
@@ -583,7 +586,7 @@ fn ac139f_a_topic_or_a_decision_that_names_a_review_or_evidence_is_told_on_its_m
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     at(&mut client, &web, PAT, "Likes tea, says n-abc127.");
-    assert_eq!(band(&mut client), "Next meeting Today 9 December The rota");
+    assert_eq!(band(&mut client), "Next meeting Today 9 December The rota Add");
     assert_eq!(said(&mut client, TALKS), ["2 December Go by sea Tides"]);
     s.tasks(&json!([owed(2, "Finish [[n-abc127]] for Pat", &["they-wait", "pat-doe"], "2026-11-01")]));
     at(&mut client, &web, PAT, "Likes tea, says n-abc127.");

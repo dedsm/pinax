@@ -75,11 +75,11 @@ pub(super) fn refusal(error: EditError) -> Refusal {
     }
 }
 
-struct Write<'a, 'c> {
-    cx: &'a Context<'c>,
-    path: &'a RelPath,
-    title: &'a str,
-    listed: &'a [RelPath],
+pub(super) struct Write<'a, 'c> {
+    pub cx: &'a Context<'c>,
+    pub path: &'a RelPath,
+    pub title: &'a str,
+    pub listed: &'a [RelPath],
 }
 
 impl Write<'_, '_> {
@@ -90,14 +90,12 @@ impl Write<'_, '_> {
 
     fn sides<T>(&self, texts: &Sides<&str>, edit: impl Fn(&Store<'_>, bool) -> Edited<T>) -> Result<Sides<T>, Refusal> {
         let file = self.on(texts.file, |store| edit(store, false)).map_err(refusal)?;
-        let committed = self.on(texts.committed, |store| edit(store, true)).map_err(|error| {
-            let why = refusal(error);
-            Refusal::new(why.code(), format!("Of this page as it was last saved: {}", why.message()))
-        })?;
+        let committed =
+            self.on(texts.committed, |store| edit(store, true)).map_err(|error| of_what_is_saved(&refusal(error)))?;
         Ok(Sides { committed, file })
     }
 
-    fn write(
+    pub(super) fn write(
         &self,
         logged: Option<LogEdit<'_>>,
         edit: impl FnOnce(Sides<&str>) -> Result<Sides<Option<String>>, Halt>,
@@ -122,6 +120,10 @@ impl Write<'_, '_> {
             Ok(kept)
         })
     }
+}
+
+pub(super) fn of_what_is_saved(why: &Refusal) -> Refusal {
+    Refusal::new(why.code(), format!("Of this page as it was last saved: {}", why.message()))
 }
 
 pub(super) fn written(

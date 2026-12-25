@@ -8,6 +8,7 @@ import markStyles from './mark.module.css'
 import { Marked } from './mark'
 import styles from './pieces.module.css'
 import { To } from './to'
+import { Topics } from './topic'
 
 const HEADINGS = { 1: 'h2', 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' } as const
 
@@ -91,7 +92,10 @@ function Shown(piece: Piece) {
       return <List {...piece} />
     case 'steps':
       return <Steps {...piece} />
+    case 'topics':
+      return <Topics {...piece} />
     case 'step':
+    case 'topic':
       return <Pieces of={piece.holds} />
     case 'decision':
       return <Decisions of={[piece]} />
@@ -198,7 +202,7 @@ function Shown(piece: Piece) {
   }
 }
 
-const KEPT = ['list', 'steps', 'table', 'quote']
+const KEPT = ['list', 'steps', 'topics', 'table', 'quote']
 
 const nameOf = (piece: Piece) => (KEPT.includes(piece.is) ? piece.is : JSON.stringify(piece))
 

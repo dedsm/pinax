@@ -157,7 +157,7 @@ impl Held {
                 None if is_finished => continue,
                 None => vec![Piece::Yet { text: part.still_empty(is_dated).to_owned() }],
             };
-            body.push(Piece::Heading { level: 2, caption: None, holds: vec![text(part.name())] });
+            body.push(Piece::Heading { level: 2, part: None, caption: None, holds: vec![text(part.name())] });
             body.extend(holds);
         }
         body.extend(std::mem::take(&mut self.others).concat());

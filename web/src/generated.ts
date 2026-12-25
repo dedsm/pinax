@@ -79,7 +79,8 @@ export type Mark =
  * A piece of a text, laid out as markdown says. What it holds is text, never markup. A `line` is an item's words, a
  * `marked` one a block that changed, and a `fresh` one what of it differs. The `steps` are a list of milestones, in
  * which a step that is no milestone is `reached` neither way, and a `decision` holds its title, a heading, then its
- * reason. A `yet` stands where nothing is written, and says so.
+ * reason. The `topics` are those of a meeting, each a `topic` by its words as written, `carried` from an earlier
+ * meeting when it says so. A `yet` stands where nothing is written, and says so.
  */
 export type Piece =
   | {
@@ -117,6 +118,7 @@ export type Piece =
       holds: Piece[];
       is: "heading";
       level: number;
+      part: MeetingPart | null;
     }
   | {
       holds: Piece[];
@@ -143,10 +145,22 @@ export type Piece =
       reached: boolean | null;
     }
   | {
-      at: Day;
+      at: Day | null;
       holds: Piece[];
       is: "decision";
       struck: boolean;
+    }
+  | {
+      holds: Piece[];
+      is: "topics";
+    }
+  | {
+      carried: string | null;
+      holds: Piece[];
+      is: "topic";
+      struck: boolean;
+      ticked: boolean;
+      topic: string;
     }
   | {
       holds: Piece[];
@@ -202,6 +216,10 @@ export type Piece =
       is: "fresh";
     };
 /**
+ * The part of a meeting's page a heading opens.
+ */
+export type MeetingPart = "topics" | "notes" | "decided" | "between";
+/**
  * What changed on a screen: on the day the rows, each by its id, and on a page each block.
  */
 export type Marked =
@@ -241,7 +259,12 @@ export type FactOf =
   | "finished"
   | "frozen"
   | "covers"
-  | "about";
+  | "about"
+  | "ahead"
+  | "today"
+  | "past"
+  | "held"
+  | "on";
 /**
  * What a page is, which its icon says: a review is evidence too, and a page is any other.
  */
@@ -257,6 +280,10 @@ export type PageKind =
   | "map"
   | "review"
   | "page";
+/**
+ * How a meeting stands: before its day, from its day until it is held, held, or set aside.
+ */
+export type Stage = "ahead" | "open" | "held" | "aside";
 /**
  * What of an open review is written.
  */
@@ -337,6 +364,19 @@ export type Listed =
  */
 export type State = "Running" | "Working" | "Waiting for you" | "Ended";
 /**
+ * What a meeting's page takes: a topic for the meeting of that day, a topic talked about or not, and a decision.
+ */
+export type MeetingChange =
+  | {
+      adds: TopicAsked;
+    }
+  | {
+      ticks: TopicTicked;
+    }
+  | {
+      decides: DecisionAsked;
+    };
+/**
  * Where a capture goes: into the history of a page, into a project started from it, or `off` the Inbox alone.
  */
 export type Filed =
@@ -374,7 +414,7 @@ export type TaskAsked = {
 
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
- * capture, to empty the Inbox and to name the pages of sessions.
+ * capture, to empty the Inbox, to change a meeting and to name the pages of sessions.
  */
 export interface Answers {
   answered: Answered;
@@ -385,6 +425,7 @@ export interface Answers {
   followed: Followed;
   found: FoundWords;
   listed: Listed;
+  meeting: MeetingAsked;
   note: NoteAsked;
   pages: TitlesAsked;
   screen: Screen;
@@ -598,6 +639,7 @@ export interface Sheet {
   facts: FactShown[];
   history: LogLine[];
   kind: PageKind;
+  meeting: MeetingShown | null;
   mentions: Neighbour[];
   named: string;
   next: Band | null;
@@ -608,6 +650,7 @@ export interface Sheet {
   summary: Summary | null;
   talking: Talking | null;
   to_come: MeetingToCome | null;
+  unplanned: MeetingUnplanned | null;
   work: WorkUnder | null;
 }
 /**
@@ -670,6 +713,49 @@ export interface LogLine {
   at: Day | null;
   line: Piece[];
   mark: Mark | null;
+}
+/**
+ * What a meeting's page shows beside its text. Its topics and its decisions stand under the headings `topics` and
+ * `decided`, places of the body; `counted` is how many topics, `stage` how it stands, `ticks` whether they are
+ * ticked here, and `adds` where another goes.
+ */
+export interface MeetingShown {
+  adds: TopicBox | null;
+  counted: number | null;
+  decided: number | null;
+  earlier: EarlierMeeting[];
+  lead: MeetingLead | null;
+  path: string;
+  stage: Stage;
+  ticks: boolean;
+  topics: number | null;
+}
+/**
+ * Where a topic typed goes: the meeting's page, or the regular meeting's when the one on that day has none yet.
+ */
+export interface TopicBox {
+  on: string;
+  path: string;
+}
+/**
+ * A meeting held before this one, and how many decisions and topics it had.
+ */
+export interface EarlierMeeting {
+  day: string;
+  mark: Mark | null;
+  path: string;
+  said: string;
+}
+/**
+ * What a meeting's band leads to: what was decided last time, or when they meet again, by its page if it has one.
+ */
+export interface MeetingLead {
+  at: AtRight | null;
+  decided: boolean;
+  label: string;
+  mark: Mark | null;
+  path: string | null;
+  said: string;
 }
 /**
  * A page beside this one: a person it links to, with their summary, or a page that links to it, with how it does.
@@ -808,9 +894,11 @@ export interface HeldRow {
   topics: Piece[][];
 }
 /**
- * The meeting to come: when, whose when it is a group's, and the first of what is to be talked about.
+ * The meeting to come: when, whose when that is not plain, the first of what is to be talked about, and where another
+ * topic goes when one is added here.
  */
 export interface MeetingToCome {
+  adds: TopicBox | null;
   at: AtRight | null;
   day: Day;
   label: string;
@@ -819,6 +907,14 @@ export interface MeetingToCome {
   of: string | null;
   path: string;
   topics: Piece[][];
+}
+/**
+ * The next meeting when it has a day and no page: when, and whose when that is not plain.
+ */
+export interface MeetingUnplanned {
+  adds: TopicBox;
+  label: string;
+  of: Titled | null;
 }
 export interface WorkUnder {
   at: number;
@@ -1056,6 +1152,25 @@ export interface Session {
   page: string | null;
   program: string;
   state: State;
+}
+/**
+ * A change the browser asks of a meeting: its page, or a regular meeting's when the next one has none yet.
+ */
+export interface MeetingAsked {
+  change: MeetingChange;
+  path: string;
+}
+export interface TopicAsked {
+  on: string;
+  topic: string;
+}
+export interface TopicTicked {
+  to: boolean;
+  topic: string;
+}
+export interface DecisionAsked {
+  what: string;
+  why: string;
 }
 /**
  * What the browser asks to do with a capture of the Inbox, named by its file and by the `mark` it was shown with.

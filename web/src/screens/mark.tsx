@@ -1,11 +1,16 @@
 import { type ReactNode, createContext, useContext } from 'react'
-import type { Mark } from '../generated'
+import type { Mark, Piece } from '../generated'
 import { Details, Label, Text } from '../ui'
 import { Within } from './cut'
 import styles from './mark.module.css'
 import { Pieces } from './pieces'
 
 export const NEW = 'New'
+
+export function lifted(holds: Piece[]): { mark: Mark | null; holds: Piece[] } {
+  const [only] = holds
+  return only?.is === 'marked' ? only : { mark: null, holds }
+}
 
 export const OfAPage = createContext(false)
 

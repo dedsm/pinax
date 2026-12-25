@@ -2,7 +2,7 @@ import { createContext, useState } from 'react'
 import type { Mark } from '../generated'
 import { Button } from '../ui'
 
-export const Within = createContext<{ first: number; named?: string }>({ first: Infinity })
+export const Within = createContext<{ first: number; named?: string; ticks?: string }>({ first: Infinity })
 
 interface Cut<T> {
   shown: T[]

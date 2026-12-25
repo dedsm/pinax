@@ -54,6 +54,7 @@ import {
 import styles from './change.module.css'
 import { onALine } from './asked'
 import { CaptureDialog } from './capture'
+import { DecisionDialog } from './decision'
 import { ProjectDialog } from './project'
 import { Words } from './said'
 
@@ -338,6 +339,7 @@ export function ChangeDialog({ shuts }: { shuts: number }) {
   if (!isAsked(asked, shuts)) return null
   if (asked.of === 'capture') return <CaptureDialog {...asked} now={shuts} />
   if (asked.of === 'project') return <ProjectDialog note={asked.note} />
+  if (asked.of === 'decision') return <DecisionDialog title={asked.title} />
   const Asks = asked.of === 'step' ? StepDialog : DateDialog
   return <Asks change={asked.change} />
 }

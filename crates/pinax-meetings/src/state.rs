@@ -9,7 +9,7 @@ use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
 use crate::sensitive::meeting_date;
-use crate::topics::{Topic, decided, topics_of};
+use crate::topics::{Topic, Written, decided, topics_of};
 
 pub type Node = (RelPath, Page);
 
@@ -36,6 +36,10 @@ impl Meeting<'_> {
 
     pub fn decided(&self) -> String {
         decided(self.page.body())
+    }
+
+    pub fn written(&self) -> Written {
+        Written::of(self.page.body(), &self.date.to_string())
     }
 }
 
@@ -122,6 +126,14 @@ impl<'a> SeriesState<'a> {
 
     pub fn next_planned(&self) -> Option<&Meeting<'a>> {
         self.planned().find(|m| Some(m.date) == self.next)
+    }
+
+    pub fn next_without_a_page(&self, today: Date) -> Option<Date> {
+        if !is_active(self.page) || self.planned().next().is_some() {
+            return None;
+        }
+        let on = self.next?.max(today);
+        self.meetings.iter().all(|meeting| meeting.date != on).then_some(on)
     }
 
     pub fn people_stems(&self) -> Vec<String> {

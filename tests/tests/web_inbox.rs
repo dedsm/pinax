@@ -1,11 +1,13 @@
 use std::fs;
 
 use pinax_spec::changing::{
-    SAID, UNDO, answers, commits, committed, message, said, state, stopped, tint, touched,
+    FOCUSED, SAID, UNDO, answers, asked, commits, committed, done, message, press_in, refused, said, state, stopped, tab_to,
+    touched,
 };
+use pinax_spec::reading::reads_well;
 use pinax_spec::workload::page;
-use pinax_spec::{Client, Heard, Sandbox, Serving, broken, evidence_page, review_page, undecided};
-use serde_json::{Value, json};
+use pinax_spec::{Client, Sandbox, Serving, evidence_page, review_page};
+use serde_json::Value;
 
 const NOW: &str = "2026-01-05T09:00:00Z";
 
@@ -136,12 +138,6 @@ fn on<'s>(s: &'s Sandbox, path: &str) -> (Serving<'s>, Client) {
 }
 
 #[track_caller]
-fn done(client: &mut Client, words: &str) {
-    answers(client, words);
-    assert_eq!(tint(client, words), "green", "{words}");
-}
-
-#[track_caller]
 fn no_dialog(client: &mut Client) {
     client.until("document.querySelector('[role=dialog], [role=menu]') === null");
 }
@@ -155,14 +151,6 @@ fn capturing(client: &mut Client) {
 fn shown_as_about(client: &mut Client) -> String {
     let words = "[...document.querySelectorAll('[role=dialog] button[aria-haspopup]')].map((at) => at.textContent.trim()).join(' / ')";
     client.eval(words).as_str().expect("a text").to_owned()
-}
-
-#[track_caller]
-fn press_in(client: &mut Client, scope: &str, button: &str) {
-    client.until(&format!(
-        "[...document.querySelectorAll({scope:?} + ' button')].filter((at) => at.checkVisibility() && at.textContent.trim() === {button:?}
-            && !at.matches(':disabled, [aria-disabled=true]')).map((at) => at.click()).length === 1"
-    ));
 }
 
 const OFFERED: &str = "[...document.querySelectorAll('[role=option]')].filter((at) => at.checkVisibility()).map((at) => at.innerText.split('\\n')[0].trim())";
@@ -227,36 +215,6 @@ fn counts(client: &mut Client, notes: usize) {
 fn no_news(client: &mut Client, when: &str) {
     let news = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed').innerText.trim()";
     assert_eq!(client.eval(news), "What changed", "{when}");
-}
-
-fn asked(client: &mut Client, says: &str) -> Heard {
-    let is_it = |heard: &Heard| heard.method == "POST" && heard.posted.contains(says) && !["/api/page", "/api/find"].iter().any(|other| heard.url.contains(other));
-    client.traffic().into_iter().rfind(is_it).expect("the request that asked for it")
-}
-
-fn sent(heard: &Heard) -> Vec<(String, String)> {
-    let kept = heard.sent.iter().filter(|(name, _)| !name.starts_with(':') && name != "content-length");
-    kept.cloned().collect()
-}
-
-#[track_caller]
-fn refused(client: &mut Client, s: &Sandbox, heard: &Heard, bodies: &[(&str, &str)]) {
-    let before = state(s);
-    for (from, to) in bodies {
-        let body = heard.posted.replacen(from, to, 1);
-        assert_ne!(body, heard.posted, "the request holds {from}");
-        let said = client.request_with(&heard.method, &heard.url, &sent(heard), &body).expect("an answer");
-        assert!((400..500).contains(&said.status), "{body}: {} {}", said.status, said.body);
-        assert_eq!(state(s), before, "{body}");
-    }
-    for (name, value) in
-        [("authorization", "Bearer 0000"), ("origin", "http://evil.example"), ("sec-fetch-site", "cross-site")]
-    {
-        let mut headers: Vec<_> = sent(heard).into_iter().filter(|(k, _)| k != name).collect();
-        headers.push((name.to_owned(), value.to_owned()));
-        let said = client.request_with(&heard.method, &heard.url, &headers, &heard.posted).expect("an answer");
-        assert_eq!((said.status, state(s)), (403, before.clone()), "{name}");
-    }
 }
 
 #[test]
@@ -983,22 +941,9 @@ fn ac147a_ac147b_ac147c_a_page_whose_name_another_shares_is_named_by_its_path() 
 }
 
 #[track_caller]
-fn tab_to(client: &mut Client, js: &str) {
-    for _ in 0..80 {
-        if client.eval(js) == true {
-            return;
-        }
-        client.press("Tab");
-    }
-    panic!("the keyboard does not come to {js}: {}", client.text());
-}
-
-#[track_caller]
 fn focus_is_on_the_note(client: &mut Client, words: &str) {
     client.until(&format!("{ROW}({words:?})?.contains(document.activeElement)"));
 }
-
-const FOCUSED: &str = "document.activeElement?.textContent?.trim()";
 
 #[test]
 fn ac147g_by_keyboard_alone_notes_are_captured_and_filed_and_the_focus_goes_to_the_next() {
@@ -1090,22 +1035,6 @@ fn ac147g_by_keyboard_alone_notes_are_captured_and_filed_and_the_focus_goes_to_t
     client.press("Enter");
     client.shows(NONE);
     client.until("document.activeElement.tagName === 'H1'");
-}
-
-#[track_caller]
-fn reads_well(client: &mut Client, what: &str, scheme: &str) {
-    for width in [1440, 760] {
-        client.resize(width, 900);
-        client.until("document.getAnimations().every((at) => at.playState !== 'running' || !(at.timeline instanceof DocumentTimeline)
-            || !at.effect.target.checkVisibility({ visibilityProperty: true }))");
-        let audit = client.audit();
-        assert_eq!(undecided(&audit), json!([]), "{what}, in {scheme} at {width}");
-        assert_eq!(broken(&audit), json!([]), "{what}, in {scheme} at {width}");
-        let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-        assert_eq!(client.eval(overflow), 0, "{what}, in {scheme} at {width}");
-        let read_out = "[...document.querySelectorAll('live-region')].every((at) => at.getBoundingClientRect().height <= 1)";
-        assert_eq!(client.eval(read_out), true, "{what}, in {scheme} at {width}: what is read out alone is not shown");
-    }
 }
 
 #[test]

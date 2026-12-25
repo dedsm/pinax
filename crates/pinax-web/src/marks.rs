@@ -152,6 +152,8 @@ impl Piece {
             | Piece::Steps { holds }
             | Piece::Step { holds, .. }
             | Piece::Decision { holds, .. }
+            | Piece::Topics { holds }
+            | Piece::Topic { holds, .. }
             | Piece::Table { holds }
             | Piece::Row { holds }
             | Piece::Cell { holds, .. }
@@ -178,6 +180,8 @@ impl Piece {
             | Piece::Steps { holds: held }
             | Piece::Step { holds: held, .. }
             | Piece::Decision { holds: held, .. }
+            | Piece::Topics { holds: held }
+            | Piece::Topic { holds: held, .. }
             | Piece::Table { holds: held }
             | Piece::Row { holds: held }
             | Piece::Cell { holds: held, .. }
@@ -207,6 +211,7 @@ impl Piece {
         vec![match self {
             Piece::Item { .. } => Piece::List { start: None, holds: vec![self] },
             Piece::Step { .. } => Piece::Steps { holds: vec![self] },
+            Piece::Topic { .. } => Piece::Topics { holds: vec![self] },
             Piece::Row { .. } => Piece::Table { holds: vec![self] },
             _ => self,
         }]
@@ -218,6 +223,7 @@ impl Piece {
             Piece::Step { reached, next, at, holds } => {
                 Piece::Step { reached, next, at, holds: vec![Piece::Marked { mark, holds }] }
             }
+            Piece::Topic { ref holds, .. } => self.holding(vec![Piece::Marked { mark, holds: holds.clone() }]),
             Piece::Row { mut holds } => {
                 match holds.last_mut() {
                     Some(Piece::Cell { holds, .. }) => {
@@ -242,7 +248,12 @@ impl Block for Piece {
     fn merged(was: &Piece, stood: &Piece, now: &Piece) -> Piece {
         let is_of_parts = matches!(
             now,
-            Piece::List { .. } | Piece::Item { .. } | Piece::Quote { .. } | Piece::Table { .. } | Piece::Steps { .. }
+            Piece::List { .. }
+                | Piece::Item { .. }
+                | Piece::Quote { .. }
+                | Piece::Table { .. }
+                | Piece::Steps { .. }
+                | Piece::Topics { .. }
         );
         if is_of_parts && was.kin(now) && stood.kin(now) {
             return now.holding(merged(was.inner(), stood.inner(), now.inner()));
@@ -253,6 +264,7 @@ impl Block for Piece {
     fn kin(&self, other: &Piece) -> bool {
         match (self, other) {
             (Piece::List { start, .. }, Piece::List { start: other, .. }) => start == other,
+            (Piece::Topic { topic, .. }, Piece::Topic { topic: other, .. }) => topic == other,
             _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }
@@ -267,7 +279,11 @@ impl Block for Piece {
     fn changed(self, was: &Piece) -> Piece {
         let highlighted = match &self {
             Piece::Item { holds } => return self.holding(compared(&spaced_as(was.inner(), holds), holds)),
-            Piece::List { .. } | Piece::Quote { .. } | Piece::Table { .. } | Piece::Steps { .. } => {
+            Piece::List { .. }
+            | Piece::Quote { .. }
+            | Piece::Table { .. }
+            | Piece::Steps { .. }
+            | Piece::Topics { .. } => {
                 return self.holding(compared(was.inner(), self.inner()));
             }
             Piece::Heading { holds, caption: Some(Caption { part: Some(_), .. }), .. } if holds == was.inner() => {
@@ -278,6 +294,17 @@ impl Block for Piece {
                 let marked = compared(&old, holds);
                 match was {
                     Piece::Step { reached: before, at: on, .. } if (before, on) == (reached, at) => {
+                        return self.holding(marked);
+                    }
+                    _ => self.holding(unmarked(marked)),
+                }
+            }
+            Piece::Topic { ticked, struck, carried, holds, .. } => {
+                let marked = compared(was.inner(), holds);
+                match was {
+                    Piece::Topic { ticked: before, struck: then, carried: from, .. }
+                        if (before, then, from) == (ticked, struck, carried) =>
+                    {
                         return self.holding(marked);
                     }
                     _ => self.holding(unmarked(marked)),
@@ -308,6 +335,9 @@ impl Block for Piece {
     fn gone(self) -> Piece {
         let shell = match &self {
             Piece::Item { .. } | Piece::Row { .. } => self.holding(Vec::new()),
+            Piece::Topic { .. } => {
+                Piece::Topic { topic: String::new(), ticked: false, struck: false, carried: None, holds: Vec::new() }
+            }
             Piece::Step { .. } => Piece::Step { reached: None, next: false, at: None, holds: Vec::new() },
             _ => return Piece::Marked { mark: Mark::Gone { was: vec![self] }, holds: Vec::new() },
         };

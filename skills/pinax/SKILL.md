@@ -96,7 +96,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      focus and next steps there, and finish work, each change a commit made while you work; a
      step done, work finished or set aside has its line in log.md there. They capture there too, and
      empty `raw/inbox/`: a capture goes into log.md, becomes a project's page or is taken off, and
-     one nobody committed, yours included, is committed first. It leaves your other uncommitted
+     one nobody committed, yours included, is committed first. On a meeting's page they add topics,
+     tick them and add decisions. It leaves your other uncommitted
      edits and what you staged alone, and refuses to change a page you have staged, or to write
      such a line, or take it back, while you have log.md staged. They finish tasks there too, which
      commits nothing in the store. A git command of yours that

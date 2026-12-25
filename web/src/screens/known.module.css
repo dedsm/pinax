@@ -39,6 +39,8 @@
 }
 
 .Reason {
+  --prose-width: 76ch;
+
   color: var(--fgColor-default);
   margin-top: var(--base-size-4);
 }

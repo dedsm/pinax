@@ -1074,7 +1074,7 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
 page of it, to a browser of this machine. In the store's files it writes only what the person changes there: a change of a page (Changing the plan, below) is
-a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes the versions of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), a topic added, one ticked and a decision (A meeting, below), the first making the meeting's page when it has none, and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes the versions of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
@@ -1135,12 +1135,12 @@ and a log line, a wikilink opens its file, never at a heading; one that names no
 `(more than one page)`, and opens nothing. A markdown link opens an `http`, `https` or `mailto` address; any other is its
 text, then `(<target>)`. An image is a link of its text, never loaded.
 
-*A page of a meeting of a series* shows its heading, then the fields the registry
+*A page kept under a series that is neither a meeting, a review nor evidence* shows its heading, then the fields the registry
 gives its kind and shapes, but the title, that hold a value, in the registry's order, then those `schema.extra_fields`
 adds, a list's values joined by `, `; then its body, a wikilink by its label, else what it names. Beside it, each list
 left out when empty: `Above`, the pages up the `parent` chain, the nearest first; `Linked from`, the pages `pinax links
 --to P --json` gives, in its order, each with the names of the fields that hold the link, in the page's order, then the
-lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. On a meeting's page neither list, nor
+lines of its body that do, as written; `Log`, the lines `pinax log --for P` prints. On such a page neither list, nor
 what is sent for it, holds a review or evidence page, or a line that links to one. `Day` goes back to the day.
 
 *Any other markdown file* is a sheet (D-052). A file that is no page (`log.md`, one in raw/) has its heading and its body
@@ -1190,8 +1190,9 @@ sent with another page's sheet.
 - Under the heading, no status while it is `active`. A series says its `cadence` in words (`Every two weeks`) and `Next
   <date>` or `Next today`, a meeting still planned from today on; then both say `Changed …`. There is no `Details`.
 - The band is the meeting page still planned that comes first: of a person, over every open series that is `with` them. It says
-  `Next meeting, in <n> days`, or `Next meeting` with `Today` or `<n> days late`; its date, which opens it; on a person's
-  page, the title of its series when others are in it; its first four open topics, then `<n> more`. With none planned there is no band.
+  `Next meeting, in <n> days`, or `Next meeting` with `Today` or `<n> days late`; its date, which opens it; its first four open topics, then `<n> more`. Under it, on a person's page, `Add a topic` (A meeting, below) while the series is active.
+  When the series has a next date and no meeting planned, the band says `You meet on <date>`, or `You meet today` when that is today or has passed, with the same box. On a person's page the first of
+  either kind is the band, by its date. The title of its series is said on a person's page when others are in it, or when two open series are `with` them alone.
 - After the summary and the text before the first section, `Between you`, of a person: `You owe <first name>` and `<first
   name> owes you`, the day's `owed` and `waiting` tasks that name them, but one that links to a review or evidence, the oldest first, each with its button (Settling a promise) and `<n> days` or `Today`, and `<n> days, too long`
   when the day flags it `owed_alert`. A side whose tag is not set is not there; one with no task says `Nothing`; with no
@@ -1216,10 +1217,27 @@ sent with another page's sheet.
   or locked, and the browser keeps no word of them.
 - Nothing else of a review or evidence is on them, nor sent: no field, no line of `History`, no page under `Mentioned in`, and no
   sentence, summary of a person, task, topic or decision that links to one, which no count tells either; `Changed …` does
-  not take its date from such a line. The page's own text is whole, such a link in it read by what it names. A meeting's page
+  not take its date from such a line. The page's own text is whole, such a link in it read by what it names. A meeting's page has none of it either (below), and a page kept with it
   has no such page under `Linked from`, nor such a line there or in its log. The line at the foot of the window about a
   changed page is no part of them: it names a review or evidence as it does any page, by its neutral path.
 - Both show the same with `contexts.meetings = off`: the switch is for what the day and the briefing say unasked.
+
+*A page of a meeting of a series* is a sheet too (D-064), its icon `Meeting`, with these differences. Its heading is its title without the ` — <date>` it ends in, the date being its own. Above it are the pages above the regular meeting, then the regular meeting as `All meetings`.
+
+- Under it, `To come`, `Today` or `<n> days late` until it is `Held` (`done`) or `Set aside` (`archived`); its date; its series' `cadence` in words. There is no `Details`.
+- Its parts are, before its day and when set aside, `To talk about` (the section `Topics`), `Between you`, `What you decided` (`Decisions`), `Notes`; from its day until it is held, `To talk about`, `Between you`, `Notes`, `What you
+  decided`; once held, `What you decided`, `What you talked about` (`Topics`), `Notes`, `Between you`. The sections any other heading makes follow, in the page's order; text before the first section stays first. A part with nothing
+  is not there, but `What you decided`, which says `Nothing decided yet.`, and `To talk about` while it takes a topic. What `pinax meet` keeps between its marks is not shown. A part that only moved, or changed its name with the
+  meeting, is not marked as changed.
+- The band is, from its day until it is held, `Decided last time, <date>` and the first decision of the last one held before it, which opens that one, when it has any not struck; once held, while the series is active, `You meet again`: `Today` or a date, which opens
+  the meeting planned next, `<n> days late` before it, or, with none planned, the series' next date.
+- `To talk about` counts its open topics, `What you talked about` all but those struck. The topics are in the page's order, those struck last and struck through; one carried says `Carried over from <date>`, and no
+  id is shown. What is written further in under a topic stands under it, and what else the section holds after them. From its day until it is held each is a box to tick; before it and after, one ticked is told as `Talked about`.
+- `Between you` is as on a person's page, of the tasks `pinax meet` lists for the series, read now; one tagged as both is on both sides. With one person the sides are named as there, with more `You owe them` and `They owe you`.
+- `What you decided` has the items of `Decisions`, each what was decided, then, after the first ` — `, why; an item that opens with no line of text stays as it is written.
+- Beside it, `Earlier meetings`: those held (`done`) before its date, the latest first, each its date, which opens it, then `<n> decisions, <n> topics`, or `No topics or decisions here`, those struck and those that link to a review or
+  evidence not counted; six, then `Show <n> more`.
+- Nothing of a review or evidence is on it but in its own text, as on a person's page.
 
 *A page of a review or of evidence* is a sheet too (D-056), its icon `Review`, with these differences. Above its heading are the
 pages above the person it is about, then the person; above one about you, its own `parent` chain. It has no `Details`, no
@@ -1339,7 +1357,7 @@ Pinax's server alone, in a request's body, and is kept by neither side (D-049). 
 `Nothing is found: the store cannot be read now.`, and once the run ended the title of the screen that says so
 (`Pinax has stopped.`, `This page is from an earlier run.`).
 
-**Settling a promise.** A task on the day, and one under a person's `Between you`, has a button at its row's end, always shown (D-055): `Sent`
+**Settling a promise.** A task on the day, and one under `Between you`, has a button at its row's end, always shown (D-055): `Sent`
 for what the person owes, one tagged as both among them, `Got it` for what they are owed, `Done` for any other. On the day it is a tick. To a screen reader it
 is `<Sent|Got it|Done>: <text>`. It finishes the task as `pinax task done` does, writes nothing in the store and commits nothing there. The screen
 is then read again, whatever came of it. A row that moves up, or that comes back, has no mark. The second press of a double click, and a key held
@@ -1416,6 +1434,21 @@ what the last lines of it name:
 - `Pinax did not answer. Run pinax web again, open the address it prints, and see there what the page says.` Of a task its title is `This may not have been done: <text>`.
 
 The screen, its groups and the side bar show the change with the line, not marked as what others change is (below); another window marks it.
+
+**A meeting.** A meeting's page, and the band of a person and of a series whose next one has no page, are written on (D-064), each change one commit by the rules above, with its `Undo`.
+
+- `Add a topic`, until the meeting is held or set aside and while its series is active, with `Add`, faded while nothing is written, adds what `pinax meet <series> --date <its date> --topic` adds, `updated` too: `Topic added for <date>`. When the
+  meeting has no page the page is made, as `pinax meet` makes it. What stops it is said under the box, which keeps its words. Its `Undo` takes the line out, and `updated` back unless it was changed since; it is refused once the topic was ticked, struck or reworded. It removes the page the topic made while nothing
+  else was written on it, and is refused when anything links to that page by now.
+- A tick writes `[x]` or `[ ]` on the topic's line and nothing else: `Talked about: <topic>`, `Still to talk about: <topic>`. The line is found by its words, of two with the same the first that stands otherwise.
+- `Add a decision`, on any meeting, opens a box, `What was decided?`, one line, and `Why?`, under it `In half a year this is the part you will look for.`, with `Cancel` and `Add`, faded with nothing decided. It writes `- <what>`, or `- <what> — <why>`, each run of whitespace one space, after the last line
+  of the section `Decisions`, which it makes at the page's end when there is none: `Decision added`. What stops it is said in the box.
+
+After an `Undo` the line says `Undone`. Beside what stops any change, `Nothing was changed` says:
+
+- `“<topic>” is no longer a topic of this meeting.`, or, when no commit holds it, `“<topic>” was never saved. Run pinax commit <path> first, then try again.`
+- What `pinax meet` says of a topic, or `a decision cannot contain an HTML comment marker`, with a full stop; of the committed page, after `Of this page as it was last saved: ` and before `Put that right, then try again.`
+- `<path> is gone, or is no meeting that takes this any more. Open it from where it is now.`
 
 **Capturing, and the Inbox.** `Capture` in the top bar, or `n` but while something is typed, in a menu or a box, or while a session has the keys, opens a box over any screen (D-063):
 `What is it?`, under it `Ctrl and Enter captures it. You can say where it belongs later, in the Inbox.`, then `About`, any page but a review or an evidence page, the open page

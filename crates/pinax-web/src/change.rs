@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use data_encoding::BASE64URL_NOPAD;
+use pinax_kernel::date::Date;
 use pinax_views::change::{Wanted, a_line};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -69,6 +70,65 @@ impl Filed {
             }
             filed => filed,
         })
+    }
+}
+
+/// A change the browser asks of a meeting: its page, or a regular meeting's when the next one has none yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MeetingAsked {
+    pub path: String,
+    pub change: MeetingChange,
+}
+
+/// What a meeting's page takes: a topic for the meeting of that day, a topic talked about or not, and a decision.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+pub enum MeetingChange {
+    Adds(TopicAsked),
+    Ticks(TopicTicked),
+    Decides(DecisionAsked),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TopicAsked {
+    pub topic: String,
+    pub on: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TopicTicked {
+    pub topic: String,
+    pub to: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionAsked {
+    pub what: String,
+    pub why: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OfAMeeting {
+    Topic { topic: String, on: Date },
+    Tick { topic: String, to: bool },
+    Decision { what: String, why: String },
+}
+
+impl MeetingAsked {
+    pub(crate) fn read(body: &[u8]) -> Option<(String, OfAMeeting)> {
+        let MeetingAsked { path, change } = serde_json::from_slice(body).ok()?;
+        let change = match change {
+            MeetingChange::Adds(TopicAsked { topic, on }) => {
+                OfAMeeting::Topic { topic: a_line(&topic)??, on: on.parse().ok()? }
+            }
+            MeetingChange::Ticks(TopicTicked { topic, to }) => OfAMeeting::Tick { topic, to },
+            MeetingChange::Decides(DecisionAsked { what, why }) => OfAMeeting::Decision { what: a_line(&what)??, why },
+        };
+        Some((path, change))
     }
 }
 

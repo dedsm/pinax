@@ -9,6 +9,12 @@ const PRESSES: Record<Presses, { look: string | undefined; icon: ReactNode }> = 
   nothing: { look: styles.Muted, icon: null },
 }
 
+export const Since = ({ said, presses }: AtRight) => (
+  <Text size="medium" className={PRESSES[presses].look}>
+    {said}
+  </Text>
+)
+
 export const At = ({ said, presses }: AtRight) => (
   <Text
     size="medium"

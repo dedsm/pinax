@@ -1,7 +1,10 @@
 use std::sync::LazyLock;
 
+use pinax_kernel::date::Date;
 use pinax_links::blanking::texts;
 use regex::Regex;
+
+use crate::meet::without_the_region;
 
 pub const TOPICS_COMMENT: [&str; 2] = [
     "<!-- Checkboxes: tick a topic once it has been talked through. `pinax meet` copies every still-open",
@@ -89,10 +92,87 @@ pub fn topics_of(body: &str, date: &str) -> Vec<Topic> {
     out
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listed {
+    pub topic: Topic,
+    pub since: Option<Date>,
+    pub under: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Written {
+    pub topics: Vec<Listed>,
+    pub beside_the_topics: String,
+    pub notes: String,
+    pub decisions: String,
+    pub rest: String,
+}
+
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+fn under(lines: &[&str], from: usize) -> usize {
+    let deep = |line: &&str| !line.trim().is_empty() && indent(line) > from;
+    let is_under = |line: &&str| line.trim().is_empty() || deep(line);
+    let run = lines.iter().take_while(|line| is_under(line)).count();
+    lines[..run].iter().rposition(deep).map_or(0, |last| last + 1)
+}
+
+impl Listed {
+    fn of(topic: Topic, line: &str, under: &[&str]) -> Listed {
+        let by = indent(line) + 2;
+        let dedented = |line: &&str| line.get(by.min(indent(line))..).unwrap_or_default().to_owned();
+        let since = topic.id.split_once('#').filter(|_| topic.carried).and_then(|(date, _)| date.parse().ok());
+        Listed { since, under: under.iter().map(dedented).collect::<Vec<_>>().join("\n"), topic }
+    }
+}
+
+impl Written {
+    pub fn of(body: &str, date: &str) -> Written {
+        let body = without_the_region(body);
+        let cleaned = clean(&body);
+        let clean: Vec<&str> = cleaned.split('\n').collect();
+        let lines: Vec<&str> = body.split('\n').collect();
+        let [topics, notes, decisions] = ["Topics", "Notes", "Decisions"].map(|name| heading_range(&clean, name));
+        let is_apart =
+            |n: &usize| [topics, notes, decisions].iter().flatten().any(|(from, to)| (*from..*to).contains(n));
+        let held =
+            |range: Option<(usize, usize)>| range.map(|(from, to)| lines[from + 1..to].join("\n")).unwrap_or_default();
+        let rest: Vec<&str> = lines.iter().enumerate().filter(|(n, _)| !is_apart(n)).map(|(_, line)| *line).collect();
+        let (from, end) = topics.map_or((0, 0), |(from, end)| (from + 1, end));
+        let (mut listed, mut beside, mut at) = (Vec::new(), Vec::new(), from);
+        for topic in topics_of(&body, date) {
+            let line = topic.line;
+            beside.extend_from_slice(&lines[at.min(line)..line]);
+            let next = clean[line + 1..end].iter().position(|line| BOX.is_match(line)).map_or(end, |n| line + 1 + n);
+            let under = under(&lines[line + 1..next], indent(lines[line]));
+            at = line + 1 + under;
+            listed.push(Listed::of(topic, lines[line], &lines[line + 1..at]));
+        }
+        beside.extend_from_slice(&lines[at..end]);
+        Written {
+            topics: listed,
+            beside_the_topics: beside.join("\n"),
+            notes: held(notes),
+            decisions: held(decisions),
+            rest: rest.join("\n"),
+        }
+    }
+}
+
+pub(crate) fn mark_of(line: &str) -> Option<usize> {
+    BOX.captures(line)?.get(1).map(|mark| mark.start())
+}
+
+pub(crate) fn decided_range(clean: &[impl AsRef<str>]) -> Option<(usize, usize)> {
+    heading_range(&clean.iter().map(AsRef::as_ref).collect::<Vec<_>>(), "Decisions")
+}
+
 fn decided_lines(body: &str) -> impl Iterator<Item = (&str, bool)> {
     let cleaned = clean(body);
     let clean: Vec<&str> = cleaned.split('\n').collect();
-    let (start, end) = heading_range(&clean, "Decisions").map_or((0, 0), |(start, end)| (start + 1, end));
+    let (start, end) = decided_range(&clean).map_or((0, 0), |(start, end)| (start + 1, end));
     let says: Vec<bool> = clean.iter().map(|line| !line.trim().is_empty()).collect();
     body.split('\n').zip(says).take(end).skip(start)
 }

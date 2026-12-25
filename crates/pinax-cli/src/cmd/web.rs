@@ -50,6 +50,7 @@ use super::change::{change, no_change_half_written};
 use super::changed::{Shown, changed, counted, first_seen, on_page, sees_these, uncounted};
 use super::day::{Read, read};
 use super::inbox::{capture, file, inbox, waiting};
+use super::meeting::meeting;
 use super::perf::config;
 use super::settle::finish;
 use super::sheet::{self, Named, sheet};
@@ -100,6 +101,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         capture: &|asked| capture(cx, &eyes, asked),
         file_note: &|asked| file(cx, &eyes, asked),
         finish: &|uuid| finish(cx, uuid),
+        meeting: &|path, asked| meeting(cx, &eyes, path, asked),
         undos: Undos::default(),
         secrets: &SystemSecrets,
         sessions,
@@ -355,7 +357,7 @@ fn shown(cx: &Context<'_>, eyes: &Shown, path: &RelPath, text: &str, listed: &[R
     let on_page = if is_page { on_page(cx, eyes, path) } else { None };
     let was = on_page.as_ref().and_then(|on_page| on_page.was.as_ref());
     let (laid, laid_then) = match &held {
-        Some(page) if is_page && is_plain(page, &index) => {
+        Some(page) if is_page && node.is_some_and(|node| is_plain(node, &index)) => {
             let now = plain(cx, path, page, &title, listed, &pages);
             let then = on_page.as_ref().zip(was).map(|(on_page, was)| {
                 let mut then = plain(cx, path, &was.page, meet::title(path, &was.page), listed, &pages);

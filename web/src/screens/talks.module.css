@@ -65,7 +65,11 @@
   gap: var(--base-size-12);
   max-width: 76ch;
   font: var(--text-body-shorthand-medium);
-  padding-top: var(--base-size-8);
+  padding: var(--base-size-8) 0;
+}
+
+.Promise + .Promise {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
 }
 
 .Held {

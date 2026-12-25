@@ -1,3 +1,6 @@
+pub mod change;
+
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use pinax_config::resolved::Resolved;
@@ -28,11 +31,17 @@ pub struct World<'a> {
     pub today: Date,
 }
 
+const UPDATED: &str = "updated";
+
 const REGION_OPENS: &str = "<!-- BEGIN generated: pinax meet";
 static PROMISES: LazyLock<Regex> = LazyLock::new(|| {
     let pattern = format!(r"(?s){}[^\n]*?-->.*?{}", regex::escape(REGION_OPENS), regex::escape(END));
     Regex::new(&pattern).expect("a valid pattern")
 });
+
+pub(crate) fn without_the_region(body: &str) -> Cow<'_, str> {
+    PROMISES.replace_all(body, "")
+}
 
 fn not_found(why: String) -> Refusal {
     Refusal::new(RefusalCode::NotFound, why)
@@ -87,7 +96,7 @@ impl<'a> World<'a> {
         state.overdue(self.today, grace(node, self.config, self.index))
     }
 
-    fn series_tasks(&self, series: &SeriesState<'a>) -> Vec<&'a Task> {
+    pub fn series_tasks(&self, series: &SeriesState<'a>) -> Vec<&'a Task> {
         let tags = task_tags(series);
         self.tasks.tasks().iter().filter(|t| tags.iter().any(|tag| carries(&t.tags, tag))).collect()
     }
@@ -281,6 +290,17 @@ pub(crate) fn with_body(page: &Page, body: &str) -> String {
     format!("{}{body}", &held[..held.len() - page.body().len()])
 }
 
+fn written_on(page: &Page, body: &str, today: Date) -> String {
+    let mut page = page.clone();
+    page.set(UPDATED, Value::Text(today.to_string()));
+    with_body(&page, body)
+}
+
+fn a_topic(given: &str) -> Result<String, Refusal> {
+    let topic = collapsed(given);
+    topic_problem(&topic).map_or(Ok(topic), |why| Err(bad(why)))
+}
+
 fn named_date(given: &str, today: Date) -> Result<Date, Refusal> {
     Date::given(given, today).map_err(|_| bad(format!("--date '{given}' is not YYYY-MM-DD (or 'today')")))
 }
@@ -296,10 +316,7 @@ pub fn plan(world: &World<'_>, series: &Node, date: Option<&str>, topic: Option<
              active to resume it)"
         )));
     }
-    let topic = topic.map(collapsed);
-    if let Some(why) = topic.as_deref().and_then(topic_problem) {
-        return Err(bad(why));
-    }
+    let topic = topic.map(a_topic).transpose()?;
     let today = world.today;
     let date = match (date, &topic) {
         (Some(given), _) => named_date(given, today)?,
@@ -350,11 +367,7 @@ pub fn plan(world: &World<'_>, series: &Node, date: Option<&str>, topic: Option<
                 Some(topic) => add_topic(m.page.body(), &on, topic)?,
                 None => refresh(m.page.body(), &on, &carries, &region),
             };
-            (body != m.page.body()).then(|| {
-                let mut page = m.page.clone();
-                page.set("updated", Value::Text(today.to_string()));
-                with_body(&page, &body)
-            })
+            (body != m.page.body()).then(|| written_on(m.page, &body, today))
         }
     };
     let mut meet = Meet::default();

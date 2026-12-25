@@ -25,7 +25,7 @@ These flows make the app usable. How each screen looks is in `guide.md`. "Exists
 - **Day**: no count of changes, captures or goals (the side bar has them), no menu on a row until the pointer or the keyboard is there (a promise's tick always shows), no box to capture in.
 - **Weekly review**: no screen of its own. Quiet work comes first under `Also open`, with its answers in its menu.
 - **Side bar**: no finished work, no single people or meetings, no pinned or recent pages (the empty find box shows recent ones).
-- **Page**: no toolbar. The facts under the title are the controls. No empty section and no empty `Decisions`, but for a meeting's `What you decided` and a review's parts still to be written.
+- **Page**: no toolbar. The facts under the title are the controls. No empty section and no empty `Decisions`, but for a meeting's `What you decided`, its `To talk about` while a topic can be added there, and a review's parts still to be written.
 - **Lists**: the box to narrow down, and nothing beside it.
 - **What changed**: no text comparison in the list; that is on the page.
 - **Meeting**: nothing asks for a duration, a mood or a summary, and nothing mentions a review or evidence.

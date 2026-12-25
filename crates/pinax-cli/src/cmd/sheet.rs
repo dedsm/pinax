@@ -12,17 +12,20 @@ use pinax_links::lint::backlinks;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_meetings::cycles::{cycles, due_of};
 use pinax_meetings::evidence::is_review_or_evidence;
+use pinax_meetings::meet::World;
 use pinax_meetings::perf::finished;
-use pinax_meetings::state::Node;
+use pinax_meetings::sensitive::meeting_date;
+use pinax_meetings::state::{Node, SeriesState, meeting_of};
 use pinax_pages::milestones::scan;
 use pinax_pages::new::skeletons;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::Tags;
+use pinax_promises::task::TaskRead;
 use pinax_views::change::Changeable;
 use pinax_views::page::{
-    Dated, Dates, Held, Mention, Met, Performance, Reached, Review, Saved, asked_for, beside, between, fields, is_owed,
-    mentions, named, next_step, person_of, summary, titles, unsaid,
+    ALL_MEETINGS, Dated, Dates, Held, MeetingPage, Mention, Met, Owing, Performance, Reached, Review, Saved, asked_for,
+    beside, between, between_those_of, fields, is_owed, mentions, named, next_step, person_of, summary, titles, unsaid,
 };
 use pinax_views::work::{PageKind, Work};
 use pinax_web::page::{Templates, Titled};
@@ -31,7 +34,7 @@ use pinax_web::sheet::{Lines, Neighbour, Reading, Sheet, SheetOf};
 use super::Context;
 use super::changed::OnPage;
 use super::perf::collected;
-use super::state::{Ask, briefed};
+use super::state::{Ask, Briefed, briefed};
 use super::web::titled;
 
 static TEMPLATES: LazyLock<Templates> = LazyLock::new(|| Templates::of(skeletons().chain(templates())));
@@ -60,7 +63,8 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
         return Some(judged(cx, of, page, listed, seen));
     }
     let is_owed = of.page.is_some_and(is_owed);
-    let store = briefed(cx, Ask { no_dstask: !is_owed, ..Ask::default() });
+    let may_owe = is_owed || of.is_page && meeting_date(of.path).is_some();
+    let store = briefed(cx, Ask { no_dstask: !may_owe, ..Ask::default() });
     if store.locked {
         return None;
     }
@@ -122,18 +126,24 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     let tags = Tags::of(&store.resolved);
     let next_on = met.next.as_ref().map(|next| next.on);
     let written = |of: &Named<'_>, page: &Page, above: &[&Node], log, around: SheetOf<'_>| {
+        let meeting = MeetingPage::of(&(path.clone(), page.clone()), pages, &index, today);
+        let of_a_meeting = meeting.is_some();
         let sheet = SheetOf {
             path: path.as_str(),
             kind: Some(kind),
             title: of.title,
             body: of.body,
             reached: Reached::of(&scan(&texts(of.body))),
-            facts: dates.facts(page, kind, next_on, worked),
+            facts: match &meeting {
+                Some(meeting) => meeting.facts.clone(),
+                None => dates.facts(page, kind, next_on, worked),
+            },
             next: next_step(page),
             summary: summary(page),
             checked: dates.verified(page),
-            details: dates.details(page, &extra, !above.is_empty()),
-            above: crumbs(above),
+            details: if meeting.is_some() { Vec::new() } else { dates.details(page, &extra, !above.is_empty()) },
+            meeting,
+            above: if of_a_meeting { crumbs_of_a_meeting(above) } else { crumbs(above) },
             log,
             ..around
         };
@@ -149,7 +159,10 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     let around = SheetOf {
         people: sheet.people,
         mentions: sheet.mentions,
-        between: between(node, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some()),
+        between: match meeting_of(node, &index) {
+            Some((_, series)) => between_them(cx, &store, &index, series, &tags),
+            None => between(node, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some()),
+        },
         met,
         change: Changeable::of(path, page, &index, today, quiet.contains_key(path)),
         work: Work::new(&store.listed, today, &quiet).under(path),
@@ -163,8 +176,25 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     Some(Drawn { now, seen })
 }
 
+fn between_them(cx: &Context<'_>, store: &Briefed, index: &RefIndex<'_>, series: &Node, tags: &Tags) -> Vec<Owing> {
+    let tasks = TaskRead::Ok(store.tasks.clone());
+    let (pages, config, today) = (&store.pages, &store.resolved, store.today);
+    let world = World { pages, index, files: cx.files, config, tasks: &tasks, today };
+    let state = SeriesState::of(series, pages, index);
+    let theirs = world.series_tasks(&state).into_iter().map(|task| task.uuid.as_str()).collect();
+    between_those_of(&state, &theirs, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some())
+}
+
 fn crumbs(above: &[&Node]) -> Vec<Titled> {
     above.iter().rev().map(|(at, page)| Titled::new(at, named(at, page))).collect()
+}
+
+fn crumbs_of_a_meeting(above: &[&Node]) -> Vec<Titled> {
+    let mut crumbs = crumbs(above);
+    if let (Some(last), Some((series, _))) = (crumbs.last_mut(), above.first()) {
+        *last = Titled::new(series, ALL_MEETINGS);
+    }
+    crumbs
 }
 
 fn judged(cx: &Context<'_>, of: &Named<'_>, page: &Page, listed: &[RelPath], seen: Option<&OnPage>) -> Drawn {

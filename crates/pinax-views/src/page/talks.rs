@@ -11,8 +11,9 @@ use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
+use super::meetings::takes_a_topic;
 use crate::change::{Settles, settled_as};
-use crate::words::counted;
+use crate::words::{counted, dated};
 use crate::work::others::{how_often, pressing};
 use crate::work::{AtRight, Presses};
 
@@ -26,6 +27,20 @@ pub struct Coming {
     pub path: RelPath,
     pub of: Option<String>,
     pub topics: Vec<String>,
+    pub adds: Option<AddsTopic>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddsTopic {
+    pub path: RelPath,
+    pub on: Date,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unplanned {
+    pub label: String,
+    pub of: Option<Regular>,
+    pub adds: AddsTopic,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,6 +70,7 @@ pub struct Talks {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Met {
     pub next: Option<Coming>,
+    pub unplanned: Option<Unplanned>,
     pub talks: Option<Talks>,
     pub groups: Vec<Regular>,
     pub held: BTreeSet<RelPath>,
@@ -74,7 +90,16 @@ pub struct Owing {
     pub promises: Vec<Promise>,
 }
 
-fn coming(meeting: &Meeting<'_>, today: Date, of: Option<String>) -> Coming {
+fn unplanned_of(series: &SeriesState<'_>, on: Date, today: Date, is_named: bool) -> Unplanned {
+    let day = if on == today { "today".to_owned() } else { format!("on {}", dated(on, Some(today.year()))) };
+    Unplanned {
+        label: format!("You meet {day}"),
+        of: is_named.then(|| regular(series, None)),
+        adds: AddsTopic { path: series.path.clone(), on },
+    }
+}
+
+fn coming(meeting: &Meeting<'_>, today: Date, of: Option<String>, adds: Option<AddsTopic>) -> Coming {
     let days = meeting.date.days_since(today);
     let label = if days > 0 { format!("Next meeting, in {}", counted(days)) } else { "Next meeting".to_owned() };
     Coming {
@@ -84,10 +109,11 @@ fn coming(meeting: &Meeting<'_>, today: Date, of: Option<String>) -> Coming {
         path: meeting.path.clone(),
         of,
         topics: open_topics([meeting]).into_iter().map(|topic| topic.text).collect(),
+        adds,
     }
 }
 
-fn past<'m>(held: impl Iterator<Item = &'m Meeting<'m>>) -> Vec<Past> {
+pub(super) fn past<'m>(held: impl Iterator<Item = &'m Meeting<'m>>) -> Vec<Past> {
     let mut held: Vec<&Meeting<'_>> = held.collect();
     held.sort_by(|a, b| (b.date, b.path).cmp(&(a.date, a.path)));
     let past = |meeting: &Meeting<'_>| Past {
@@ -124,7 +150,8 @@ impl Met {
         let held = last.iter().map(|past| past.path.clone()).collect();
         let talks = Talks { name: "Held", often: None, held: last.len(), last, regular: Vec::new() };
         Met {
-            next: series.next_planned().map(|meeting| coming(meeting, today, None)),
+            next: series.next_planned().map(|meeting| coming(meeting, today, None, None)),
+            unplanned: series.next_without_a_page(today).map(|on| unplanned_of(&series, on, today, false)),
             talks: (talks.held > 0).then_some(talks),
             groups: Vec::new(),
             held,
@@ -136,13 +163,26 @@ impl Met {
         let mut theirs: Vec<SeriesState<'_>> = every.filter(|series| series.is_with(person)).collect();
         theirs.sort_by_cached_key(|series| (title(series.path, series.page).to_lowercase(), series.path.clone()));
         let is_kept = |series: &SeriesState<'_>| !is_finished(series.page);
-        let planned = theirs.iter().filter(|series| is_kept(series)).filter_map(|series| {
-            let meeting = series.next_planned()?;
-            let of = (!series.is_with_only(person)).then(|| title(series.path, series.page).to_owned());
-            Some((meeting, of))
+        let is_one_of_two = theirs.iter().filter(|series| is_kept(series) && series.is_with_only(person)).count() > 1;
+        let is_named = |series: &SeriesState<'_>| is_one_of_two || !series.is_with_only(person);
+        let ahead = theirs.iter().filter(|series| is_kept(series)).filter_map(|series| {
+            let planned = series.next_planned();
+            let on = planned.map(|meeting| meeting.date).or_else(|| series.next_without_a_page(today))?;
+            Some((on, planned.map_or(series.path, |meeting| meeting.path), planned, series))
         });
-        let every_held = theirs.iter().flat_map(|series| series.held()).map(|meeting| meeting.path.clone()).collect();
-        let next = planned.min_by_key(|(meeting, _)| (meeting.date, meeting.path));
+        let first = ahead.min_by_key(|(on, path, ..)| (*on, *path));
+        let next = first.as_ref().and_then(|(_, _, planned, series)| {
+            let of = is_named(series).then(|| title(series.path, series.page).to_owned());
+            let meeting = (*planned)?;
+            let adds =
+                takes_a_topic(meeting, series.page).then(|| AddsTopic { path: meeting.path.clone(), on: meeting.date });
+            Some(coming(meeting, today, of, adds))
+        });
+        let is_there = |meeting: &&Meeting<'_>| meeting.held() || next.is_none() && meeting.planned();
+        let every = theirs.iter().flat_map(|series| &series.meetings).filter(is_there);
+        let no_longer_next = every.map(|meeting| meeting.path.clone()).collect();
+        let unplanned = first.filter(|(_, _, planned, _)| planned.is_none());
+        let unplanned = unplanned.map(|(on, _, _, series)| unplanned_of(series, on, today, is_named(series)));
         let (alone, groups): (Vec<_>, Vec<_>) = theirs.iter().partition(|series| series.is_with_only(person));
         let alone: Vec<_> =
             alone.into_iter().filter(|series| is_kept(series) || series.held().next().is_some()).collect();
@@ -155,10 +195,11 @@ impl Met {
         };
         let regulars = alone.iter().map(|series| regular(series, Some(all_held(series.held().count())))).collect();
         Met {
-            next: next.map(|(meeting, of)| coming(meeting, today, of)),
+            next,
+            unplanned,
             talks: (!alone.is_empty()).then_some(Talks { name: "1:1s", often, last, held, regular: regulars }),
             groups: groups.into_iter().filter(|series| is_kept(series)).map(|series| regular(series, None)).collect(),
-            held: every_held,
+            held: no_longer_next,
         }
     }
 
@@ -171,12 +212,47 @@ impl Met {
 }
 
 pub fn between(node: &(RelPath, Page), day: &Briefing, owes: bool, waits: bool) -> Vec<Owing> {
-    if !ShapeTag::Person.on(&node.1) || day.sources.dstask.state != SourceState::Ok {
+    if !ShapeTag::Person.on(&node.1) {
         return Vec::new();
     }
     let slug = stem(node.0.as_str());
-    let called = title(&node.0, &node.1);
-    let first = called.split_whitespace().next().unwrap_or(called);
+    let is_theirs = |item: &Item| item.people.iter().any(|person| person == slug);
+    owing(Some(node), day, owes, waits, &is_theirs)
+}
+
+pub fn between_those_of(
+    series: &SeriesState<'_>,
+    tasks: &BTreeSet<&str>,
+    day: &Briefing,
+    owes: bool,
+    waits: bool,
+) -> Vec<Owing> {
+    let only = match series.people.as_slice() {
+        [person] => Some(*person),
+        _ => None,
+    };
+    let is_theirs = |item: &Item| item.task.as_ref().is_some_and(|task| tasks.contains(task.uuid.as_str()));
+    owing(only, day, owes, waits, &is_theirs)
+}
+
+fn owing(
+    with: Option<&(RelPath, Page)>,
+    day: &Briefing,
+    owes: bool,
+    waits: bool,
+    is_theirs: &dyn Fn(&Item) -> bool,
+) -> Vec<Owing> {
+    if day.sources.dstask.state != SourceState::Ok {
+        return Vec::new();
+    }
+    let first = with.map(|(path, page)| {
+        let called = title(path, page);
+        called.split_whitespace().next().unwrap_or(called)
+    });
+    let (mine, theirs) = match first {
+        Some(first) => (format!("You owe {first}"), format!("{first} owes you")),
+        None => ("You owe them".to_owned(), "They owe you".to_owned()),
+    };
     let promise = |item: &Item| {
         let since = item.age_days.map(|days| match counted(days) {
             since if item.has(Flag::OwedAlert) => {
@@ -191,11 +267,11 @@ pub fn between(node: &(RelPath, Page), day: &Briefing, owes: bool, waits: bool) 
         });
         Promise { id: item.id.clone(), said: item.title.clone(), since, settles }
     };
-    let side = |name: String, items: &[Item]| {
-        let theirs = items.iter().filter(|item| item.people.iter().any(|person| person == slug));
-        Owing { name, promises: theirs.map(promise).collect() }
+    let side = |name: String, items: &[Item]| Owing {
+        name,
+        promises: items.iter().filter(|item| is_theirs(item)).map(promise).collect(),
     };
-    let mine = owes.then(|| side(format!("You owe {first}"), &day.sections.owed));
-    let owed = waits.then(|| side(format!("{first} owes you"), &day.sections.waiting));
+    let mine = owes.then(|| side(mine, &day.sections.owed));
+    let owed = waits.then(|| side(theirs, &day.sections.waiting));
     mine.into_iter().chain(owed).collect()
 }

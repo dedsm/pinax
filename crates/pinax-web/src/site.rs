@@ -9,7 +9,10 @@ use pinax_views::work::{ListName, SideWords};
 use sha2::{Digest, Sha256};
 
 use crate::answer::{Answer, App, File, Reply, Request, Status};
-use crate::change::{Answered, CaptureAsked, ChangeAsked, NoteAsked, Outcome, TaskAsked, UndoAsked, Undos, Written};
+use crate::change::{
+    Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, OfAMeeting, Outcome, TaskAsked, UndoAsked, Undos,
+    Written,
+};
 use crate::changes::{News, Reading};
 use crate::door::Door;
 use crate::ports::Secrets;
@@ -52,6 +55,7 @@ pub struct Site<'a> {
     pub capture: &'a dyn Fn(&CaptureAsked) -> Outcome<'a>,
     pub file_note: &'a dyn Fn(&NoteAsked) -> Outcome<'a>,
     pub finish: &'a dyn Fn(&str) -> Outcome<'a>,
+    pub meeting: &'a dyn Fn(&str, &OfAMeeting) -> Outcome<'a>,
     pub undos: Undos<'a>,
     pub secrets: &'a dyn Secrets,
     pub sessions: StoreSessions,
@@ -73,6 +77,7 @@ enum Asked<'r> {
     Capture,
     Note,
     Task,
+    Meeting,
     Undo,
     Evidence(Option<String>),
     Changes(Option<u64>),
@@ -99,6 +104,7 @@ impl Asked<'_> {
             "/api/capture" => Asked::Capture,
             "/api/inbox" => Asked::Note,
             "/api/task" => Asked::Task,
+            "/api/meeting" => Asked::Meeting,
             "/api/undo" => Asked::Undo,
             "/api/evidence" => Asked::Evidence(given(request, "of")),
             "/api/changes" => Asked::Changes(request.query.as_deref().and_then(heard)),
@@ -119,6 +125,7 @@ impl Asked<'_> {
             | Asked::Capture
             | Asked::Note
             | Asked::Task
+            | Asked::Meeting
             | Asked::Undo
             | Asked::Seen => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
@@ -176,6 +183,7 @@ impl App for Site<'_> {
                     | Asked::Capture
                     | Asked::Note
                     | Asked::Task
+                    | Asked::Meeting
                     | Asked::Undo
                     | Asked::Seen
             )
@@ -291,6 +299,10 @@ impl Site<'_> {
             Asked::Task => {
                 let finish = self.finish;
                 self.makes(serde_json::from_slice(&request.body).ok(), |TaskAsked::Done(uuid)| finish(&uuid))
+            }
+            Asked::Meeting => {
+                let meeting = self.meeting;
+                self.makes(MeetingAsked::read(&request.body), |(path, change)| meeting(&path, &change))
             }
             Asked::Undo => match serde_json::from_slice(&request.body) {
                 Ok(UndoAsked { undo }) => self.writes(|site| site.undos.undone(&undo)),
@@ -473,6 +485,7 @@ mod tests {
                 file_note: &|_| made(None),
                 inbox: &|| Screen::inbox(InboxWords::of(Vec::new())),
                 finish: &|_| Outcome::Already,
+                meeting: &|_, _| Outcome::Already,
                 undos: Undos::default(),
                 secrets: &CountedSecrets::default(),
                 sessions,
@@ -604,6 +617,7 @@ mod tests {
             file_note: &|_| Outcome::Already,
             inbox: &|| Screen::absent("", "make", "bring"),
             finish: &|_| Outcome::Already,
+            meeting: &|_, _| Outcome::Already,
             undos: Undos::default(),
             secrets: &CountedSecrets::default(),
             sessions: StoreSessions { store: STORE.to_owned(), sessions: held() },
