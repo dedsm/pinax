@@ -1,1 +1,1 @@
-{ "args": ["--no-zygote"], "cores": 12 }
+{ "args": ["--no-zygote"], "cores": 24 }

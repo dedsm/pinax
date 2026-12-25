@@ -84,7 +84,8 @@ jobs:
     runs-on: ubuntu-latest
     # Every job times out in minutes, so a runner that stops answering never holds one for GitHub's default of 6 hours
     # (run 50587258488's macOS loop share hung, and neither cancel nor force-cancel ended it): this one at 15, past the
-    # longest of the last 30 runs that passed (9.3), the others at 10.
+    # longest of the last 30 runs that passed (9.3) with a late run of the largest file of browser tests beside it (2.8), the
+    # others at 10.
     timeout-minutes: 15
     strategy:
       fail-fast: false
