@@ -11,7 +11,8 @@ repository = "https://github.com/dedsm/pinax"
 [workspace.dependencies]
 anstream = "1"
 anyhow = "1"
-# pinax-web-server (D-043): the web app's server, on the asynchronous runtime it needs, tokio, which lives there alone;
+# pinax-web-server (D-043): the web app's server, on the asynchronous runtime it needs, tokio, which of the product's crates it
+# alone has;
 # `ws`: a session's stream.
 axum = { version = "0.8", features = ["ws"] }
 # The tests crate: a copied starting store's paths swapped for its sandbox's, in bytes that may not be UTF-8.
@@ -22,6 +23,11 @@ clap = { version = "4", features = ["derive"] }
 # pinax-web-server: the system's random source, for the web app's key and token.
 getrandom = "0.4"
 globset = "0.4"
+# The tests crate: the requests a test makes with no browser, on the asynchronous runtime its browser's library needs
+# (D-058), with the client axum's own server is built beside.
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 # The tests crate's goldens (D-003): the published output, byte for byte, as snapshots.
 insta = "1"
 # pinax-lifecycle (D-003): the manual and the store's scaffold, embedded in the binary as a directory tree;
@@ -38,6 +44,10 @@ mime_guess = "2"
 # pinax-fs: the store watched for changes.
 notify = "8"
 path-clean = "1"
+# The tests crate (D-058): the browser the web app's tests drive. Its default features but `native-tls`, which needs
+# OpenSSL and a tool to find it: it gives TLS to a driver or a browser reached over the network, and the tests start both
+# themselves and speak to them over a pipe.
+playwright-rs = { version = "0.22", default-features = false, features = ["macros", "ring", "route-service"] }
 # pinax-web: a page's body read as markdown (CommonMark, with GitHub's tables, task lists and strikethrough).
 pulldown-cmark = "0.13"
 # pinax-web: what a request's query names.
@@ -105,6 +115,14 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
+
+# What a page is answered reaches a browser test as JSON and base64 (D-058): unoptimised, reading it is about a tenth of
+# the test's CPU.
+[profile.dev.package]
+base64 = { opt-level = 2 }
+memchr = { opt-level = 2 }
+playwright-rs = { opt-level = 2 }
+serde_json = { opt-level = 2 }
 
 [profile.release]
 debug = false

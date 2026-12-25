@@ -31,8 +31,9 @@ The declaration gains each context, port and read in the story that first needs 
 
 1. **Web** is a pure context: which request is which view, who may ask, what changed and how a screen differs from what it showed, which
    sessions are the app's. It holds the ports for what it asks of the outside.
-2. **The web server adapter** holds the socket and the random source: axum, and the asynchronous runtime it needs, live
-   there alone. **The hc adapter** starts and streams sessions. The file system adapter watches the store.
+2. **The web server adapter** holds the socket and the random source: of the product's crates, axum, and the asynchronous
+   runtime it needs, live there alone. The tests' part has a runtime and a loopback socket too, for its browser's library
+   and its own requests (D-058). **The hc adapter** starts and streams sessions. The file system adapter watches the store.
 3. The app is TypeScript and React in `web/`, built into the binary. It computes nothing Pinax could: no rank, no date,
    no wording of a refusal. The clock, storage and the network are each used in one file of it. An answer is a contract
    Views has already, or a type of Web's own for what no contract holds, whose words Views gives for the day, and Web

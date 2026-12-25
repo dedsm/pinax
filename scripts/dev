@@ -85,6 +85,13 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
     fi
 fi
 
+# How playwright-rs, which the tests reach the web app's browser by (D-058), finds what it runs: the browser the flake
+# pins and, through tests/driver, the driver web/package-lock.json pins on the dev shell's node. Its build then downloads
+# no driver of its own. It is given the folder and not the two files apart: with those it first asks npm for a driver,
+# twice at every start of a browser.
+unset PLAYWRIGHT_NODE_EXE PLAYWRIGHT_CLI_JS
+export PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD=1 PLAYWRIGHT_BROWSERS_PATH=${PINAX_BROWSERS:-} PLAYWRIGHT_DRIVER_PATH=$here/tests/driver
+
 usage() {
     sed -n '2,/^[^#]/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&2
     exit 2

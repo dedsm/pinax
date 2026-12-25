@@ -1,11 +1,20 @@
-use std::io::{BufRead, BufReader, Read, Write};
-use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Stdio};
+use std::collections::HashMap;
+use std::convert::Infallible;
+use std::ffi::OsStr;
+use std::fmt::Display;
+use std::io::{BufRead, BufReader, Read};
+use std::path::Path;
+use std::process::{Child, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 
-use serde_json::{Value, json};
+use playwright_rs::protocol::Viewport;
+use serde_json::Value;
+use tokio::runtime::Runtime;
+use tokio::time::timeout;
 
-use crate::{LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin, checkout};
+use crate::browser::{Browser, Window, hidden};
+use crate::request::request;
+use crate::{LINE_WAIT, Run, Sandbox, SetUp, bin};
 
 pub struct Serving<'s> {
     sandbox: &'s Sandbox,
@@ -113,9 +122,10 @@ impl Drop for Serving<'_> {
 }
 
 pub struct Client {
-    child: Child,
-    asks: Option<ChildStdin>,
-    lines: Receiver<String>,
+    runtime: Runtime,
+    env: HashMap<String, String>,
+    browser: Option<Browser>,
+    window: Option<Window>,
 }
 
 #[derive(Clone, Debug)]
@@ -150,36 +160,35 @@ const LONG_LINES: &str = "(() => {
 impl Client {
     #[track_caller]
     fn start(sandbox: &Sandbox) -> Client {
-        let web = checkout().join("web/package.json");
-        let browsers = std::env::var_os("PINAX_BROWSERS")
-            .map(PathBuf::from)
-            .set_up("PINAX_BROWSERS, the dev shell's browsers (run through scripts/dev)");
-        let mut child = sandbox
-            .command(Path::new("node"), sandbox.root())
-            .arg(checkout().join("tests/browser/driver.mjs"))
-            .args([web, browsers])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .set_up("the browser's driver runs");
-        let lines = lines_of(child.stdout.take().expect("its stdout"));
-        let asks = child.stdin.take();
-        Client { child, asks, lines }
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().set_up("a runtime");
+        let command = sandbox.command(Path::new("chromium"), sandbox.root());
+        let text = |text: &OsStr| text.to_string_lossy().into_owned();
+        let env = command.get_envs().filter_map(|(name, value)| Some((text(name), text(value?)))).collect();
+        Client { runtime, env, browser: None, window: None }
     }
 
     #[track_caller]
-    fn ask(&mut self, op: &str, mut given: Value) -> Value {
-        given["op"] = op.into();
-        let asks = self.asks.as_mut().expect("its stdin");
-        let one_line = given.to_string().replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
-        writeln!(asks, "{one_line}").set_up("asking the browser's driver");
-        let said = self.lines.recv_timeout(LINE_WAIT).set_up(&format!("the browser's driver answers {op}"));
-        let said: Value = serde_json::from_str(&said).set_up("the driver's JSON");
-        if let Some(error) = said.get("error") {
-            panic!("{SETUP}the browser's driver, {op}: {error}");
-        }
-        said["value"].clone()
+    fn ask<T, E: Display>(&self, op: &str, asked: impl Future<Output = Result<T, E>>) -> T {
+        let said = self.runtime.block_on(async { timeout(LINE_WAIT, asked).await });
+        said.set_up(&format!("the browser answers {op}")).set_up(&format!("the browser, {op}"))
+    }
+
+    #[track_caller]
+    fn is_done<T, E>(&self, op: &str, asked: impl Future<Output = Result<T, E>>) -> bool {
+        self.ask(op, async { Ok::<_, Infallible>(asked.await.is_ok()) })
+    }
+
+    #[track_caller]
+    fn with_window<T, E: Display>(&mut self, op: &str, asked: impl AsyncFnOnce(&mut Window) -> Result<T, E>) -> T {
+        let mut window = self.window.take().set_up("a page the test opened");
+        let said = self.ask(op, asked(&mut window));
+        self.window = Some(window);
+        said
+    }
+
+    #[track_caller]
+    fn window(&self) -> &Window {
+        self.window.as_ref().set_up("a page the test opened")
     }
 
     #[track_caller]
@@ -189,7 +198,13 @@ impl Client {
 
     #[track_caller]
     pub fn open_as(&mut self, url: &str, scheme: &str, (width, height): (u32, u32)) {
-        self.ask("open", json!({"url": url, "scheme": scheme, "width": width, "height": height}));
+        if self.browser.is_none() {
+            self.browser = Some(self.ask("launch", Browser::launch(self.env.clone())));
+        }
+        let browser = self.browser.as_ref().set_up("a browser");
+        let window = self.ask("window", browser.window(scheme, Viewport { width, height }));
+        self.ask("open", window.goto(url));
+        self.window = Some(window);
     }
 
     #[track_caller]
@@ -202,116 +217,112 @@ impl Client {
 
     #[track_caller]
     pub fn goto(&mut self, url: &str) {
-        self.ask("goto", json!({"url": url}));
+        self.ask("goto", self.window().goto(url));
     }
 
     #[track_caller]
     pub fn reload(&mut self) {
-        self.ask("reload", json!({}));
+        self.ask("reload", self.window().reload());
     }
 
     #[track_caller]
     pub fn shows(&mut self, text: &str) {
-        let shown = self.ask("shows", json!({"text": text})) == true;
+        let shown = self.is_done("shows", self.window().text(text, false).first().wait_for(None));
         assert!(shown, "expected {text:?} on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn gone(&mut self, text: &str) {
-        let gone = self.ask("gone", json!({"text": text})) == true;
+        let gone = self.is_done("gone", self.window().text(text, false).first().wait_for(hidden()));
         assert!(gone, "expected no {text:?} left on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn text(&mut self) -> String {
-        self.ask("text", json!({})).as_str().expect("the page's text").to_owned()
+        self.ask("text", self.window().page().evaluate("() => document.body.innerText", ()))
     }
 
     #[track_caller]
     pub fn leaves(&mut self) -> Vec<String> {
-        nested(&self.ask("leaves", json!({}))).concat()
+        self.ask("leaves", self.window().leaves()).concat()
     }
 
     #[track_caller]
     pub fn items(&mut self, list: &str) -> Vec<Vec<String>> {
-        nested(&self.ask("items", json!({"list": list})))
+        self.ask("items", self.window().items(list))
     }
 
     #[track_caller]
     pub fn lists(&mut self, list: &str, items: &[&[&str]]) {
-        let held = self.ask("lists", json!({"list": list, "items": items}));
-        assert!(held == true, "expected {list:?} to hold {items:?}, not {:?}", self.items(list));
+        let held = self.ask("lists", self.window().lists(list, items));
+        assert!(held, "expected {list:?} to hold {items:?}, not {:?}", self.items(list));
     }
 
     #[track_caller]
     pub fn press(&mut self, key: &str) {
-        self.ask("press", json!({"key": key}));
+        self.ask("press", self.window().page().keyboard().press(key, None));
     }
 
     #[track_caller]
     pub fn click(&mut self, text: &str) {
-        self.ask("click", json!({"text": text}));
+        self.ask("click", self.window().text(text, true).click(None));
     }
 
     #[track_caller]
     pub fn offers(&mut self, role: &str, name: &str) {
-        let is_there = self.ask("offers", json!({"role": role, "name": name})) == true;
+        let is_there = self.is_done("offers", self.window().role(role, name).wait_for(None));
         assert!(is_there, "expected a {role} {name:?} on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn choose(&mut self, role: &str, name: &str) {
-        let chosen = self.ask("choose", json!({"role": role, "name": name})) == true;
+        let chosen = self.is_done("choose", self.window().role(role, name).click(None));
         assert!(chosen, "expected a {role} {name:?} on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn menu_has(&mut self, items: &[&[&str]]) {
-        let held = self.ask("menuHas", json!({"items": items}));
-        assert!(
-            held == true,
-            "expected an open menu of {items:?}, not {:?}",
-            nested(&self.ask("menuItems", json!({})))
-        );
+        let held = self.ask("menuHas", self.window().menu_has(items));
+        assert!(held, "expected an open menu of {items:?}, not {:?}", self.ask("menuItems", self.window().menu()));
     }
 
     #[track_caller]
     pub fn pick(&mut self, text: &str) {
-        let picked = self.ask("pick", json!({"text": text})) == true;
-        assert!(picked, "expected {text:?} in an open menu, not {:?}", nested(&self.ask("menuItems", json!({}))));
+        let picked = self.is_done("pick", self.window().menu_item(text).click(None));
+        assert!(picked, "expected {text:?} in an open menu, not {:?}", self.ask("menuItems", self.window().menu()));
     }
 
     #[track_caller]
     pub fn drag(&mut self, role: &str, by: i32) {
-        self.ask("drag", json!({"role": role, "by": by}));
+        self.ask("drag", self.window().drag(role, by));
     }
 
     #[track_caller]
     pub fn point_at(&mut self, row: &str) {
-        let pointed = self.ask("point", json!({"row": row})) == true;
+        let pointed = self.is_done("point", self.window().with_menu(row).hover(None));
         assert!(pointed, "expected a row {row:?} with a menu on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn point_away(&mut self) {
-        self.ask("point", json!({"row": null}));
+        self.ask("point", self.window().page().mouse().move_to(0.0, 0.0, None));
     }
 
     #[track_caller]
     pub fn open_menu_of(&mut self, row: &str) {
-        let opened = self.ask("menu", json!({"row": row})) == true;
+        let opened = self.is_done("menu", self.window().menu_of(row).click(None));
         assert!(opened, "expected a row {row:?} with a menu on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn fill(&mut self, label: &str, text: &str) {
-        let filled = self.ask("fill", json!({"label": label, "text": text})) == true;
+        let filled = self.is_done("fill", self.window().page().get_by_label(label, true).fill(text, None));
         assert!(filled, "expected a field {label:?} on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn keys(&mut self, text: &str) {
-        self.ask("keys", json!({"text": text}));
+        self.ask("keys", self.window().page().keyboard().type_text(text, None));
     }
 
     #[track_caller]
@@ -321,96 +332,96 @@ impl Client {
 
     #[track_caller]
     pub fn paste_by(&mut self, key: &str, text: &str) {
-        let held = self.ask("paste", json!({"text": text, "key": key}));
-        assert!(held == true, "the clipboard did not hold {text:?} as it is");
+        let held = self.ask("paste", self.window().paste(key, text));
+        assert!(held, "the clipboard did not hold {text:?} as it is");
     }
 
     #[track_caller]
     pub fn click_and_paste_at_once(&mut self, click: &str, text: &str) {
-        self.ask("pasteAtOnce", json!({"click": click, "text": text}));
+        self.ask("pasteAtOnce", self.window().click_and_paste_at_once(click, text));
     }
 
     #[track_caller]
     pub fn clock_says(&mut self, at: &str) {
-        self.ask("clock", json!({"at": at}));
+        self.ask("clock", self.window().clock_says(at));
     }
 
     #[track_caller]
     pub fn time_stands_still(&mut self, at: &str) {
-        self.ask("stand", json!({"at": at}));
+        self.ask("stand", self.window().time_stands_still(at));
     }
 
     #[track_caller]
     pub fn time_passes(&mut self, ms: u32) {
-        self.ask("pass", json!({"ms": ms}));
+        self.ask("pass", self.window().time_passes(ms));
     }
 
     #[track_caller]
     pub fn hold_answers(&mut self, path: &str) {
-        self.ask("hold", json!({"path": path}));
+        self.with_window("hold", async |window| window.hold_answers(path).await);
     }
 
     #[track_caller]
     pub fn let_answers_come(&mut self) {
-        self.ask("letCome", json!({}));
+        self.with_window("letCome", async |window| window.let_answers_come().await);
     }
 
     #[track_caller]
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.ask("resize", json!({"width": width, "height": height}));
+        self.ask("resize", self.window().page().set_viewport_size(Viewport { width, height }));
     }
 
     #[track_caller]
     pub fn picture(&mut self, path: &Path, scheme: &str, (width, height): (u32, u32)) {
-        self.ask("picture", json!({"path": path, "scheme": scheme, "width": width, "height": height}));
+        self.ask("picture", self.window().picture(path, scheme, (width, height)));
     }
 
     #[track_caller]
     pub fn until(&mut self, js: &str) -> Value {
-        let value = self.ask("until", json!({"js": js}));
+        let value = self.ask("until", self.window().until(js));
         assert!(!value.is_null(), "expected {js} to hold on the page, which shows:\n{}", self.text());
         value
     }
 
     #[track_caller]
     pub fn follow(&mut self, link: &str) {
-        let followed = self.ask("follow", json!({"link": link})) == true;
+        let followed = self.is_done("follow", self.window().role("link", link).first().click(None));
         assert!(followed, "expected a link {link:?} on the page, which shows:\n{}", self.text());
     }
 
     #[track_caller]
     pub fn back(&mut self) {
-        self.ask("back", json!({}));
+        self.ask("back", self.window().page().go_back(None));
     }
 
     #[track_caller]
     pub fn history(&mut self) -> Vec<Vec<String>> {
-        nested(&self.ask("history", json!({})))
+        self.ask("history", self.window().history())
     }
 
     #[track_caller]
     pub fn eval(&mut self, js: &str) -> Value {
-        self.ask("eval", json!({"js": js}))
+        self.ask("eval", self.window().read(js))
     }
 
     #[track_caller]
     pub fn cookies(&mut self) -> Value {
-        self.ask("cookies", json!({}))
+        self.ask("cookies", self.window().cookies())
     }
 
     #[track_caller]
     pub fn complaints(&mut self) -> Vec<String> {
-        strings(&self.ask("complaints", json!({})))
+        self.ask("complaints", self.window().complaints())
     }
 
     #[track_caller]
     pub fn audit(&mut self) -> Value {
-        self.ask("audit", json!({"but_a_session": false}))
+        self.ask("audit", self.window().audit(false))
     }
 
     #[track_caller]
     pub fn violations_but_in_a_session(&mut self) -> Value {
-        broken(&self.ask("audit", json!({"but_a_session": true})))
+        broken(&self.ask("audit", self.window().audit(true)))
     }
 
     #[track_caller]
@@ -440,8 +451,7 @@ impl Client {
 
     #[track_caller]
     pub fn traffic(&mut self) -> Vec<Heard> {
-        let heard = self.ask("traffic", json!({}));
-        heard.as_array().expect("a list").iter().map(Heard::of).collect()
+        self.ask("traffic", self.window().traffic())
     }
 
     #[track_caller]
@@ -457,45 +467,20 @@ impl Client {
         headers: &[(String, String)],
         body: &str,
     ) -> Result<Heard, String> {
-        let sent: Value = headers.iter().map(|(k, v)| (k.clone(), Value::from(v.as_str()))).collect();
-        let mut said = self.ask("request", json!({"method": method, "url": url, "headers": sent, "body": body}));
-        if let Some(why) = said["refused"].as_str() {
-            return Err(why.to_owned());
-        }
-        said["method"] = method.into();
-        said["url"] = url.into();
-        said["sent"] = sent;
-        said["posted"] = body.into();
-        Ok(Heard::of(&said))
+        self.ask("request", async { Ok::<_, Infallible>(request(method, url, headers, body).await) })
     }
 }
 
 impl Drop for Client {
     fn drop(&mut self) {
-        drop(self.asks.take());
-        if !matches!(self.lines.recv_timeout(LINE_WAIT), Err(RecvTimeoutError::Disconnected)) {
-            let _ = self.child.kill();
+        self.window = None;
+        if let Some(browser) = self.browser.take() {
+            let _ = self.runtime.block_on(async { timeout(LINE_WAIT, browser.end()).await });
         }
-        let _ = self.child.wait();
     }
 }
 
 impl Heard {
-    #[track_caller]
-    fn of(said: &Value) -> Heard {
-        let text = |key: &str| said[key].as_str().unwrap_or_else(|| panic!("a {key} in {said}")).to_owned();
-        let sent = said["sent"].as_object().expect("the headers sent");
-        Heard {
-            method: text("method"),
-            url: text("url"),
-            sent: sent.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_owned())).collect(),
-            posted: text("posted"),
-            status: said["status"].as_u64().expect("a status"),
-            headers: said["headers"].clone(),
-            body: text("body"),
-        }
-    }
-
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers[name].as_str()
     }
@@ -512,15 +497,4 @@ fn broken(audit: &Value) -> Value {
             || !rule["at"].as_array().expect("a list").iter().all(named_by_its_label)
     });
     held.cloned().collect()
-}
-
-#[track_caller]
-fn strings(list: &Value) -> Vec<String> {
-    let list = list.as_array().unwrap_or_else(|| panic!("a list, not {list}"));
-    list.iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
-}
-
-#[track_caller]
-fn nested(lists: &Value) -> Vec<Vec<String>> {
-    lists.as_array().unwrap_or_else(|| panic!("a list, not {lists}")).iter().map(strings).collect()
 }

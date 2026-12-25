@@ -1,3 +1,4 @@
+mod browser;
 mod contract;
 mod crypt;
 mod dstask;
@@ -5,10 +6,12 @@ mod env;
 mod git;
 mod gpg;
 mod hc;
+mod hearing;
 mod hooks;
 mod machine;
 mod pages;
 pub mod reading;
+mod request;
 mod series;
 mod starting;
 mod store;

@@ -397,7 +397,7 @@ The web app's tests reach their browser by a maintained library in place of a pr
 
 - **Size**: S: one swap in the tests' harness and what the declaration must grant for it.
 - **Risk**: high: every test of the web app runs through it, and the declaration changes; nothing of the product does.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST141
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_session.rs tests/tests/web_pictures.rs && scripts/dev check`
