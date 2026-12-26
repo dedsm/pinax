@@ -1,0 +1,1149 @@
+{
+  "story": "spec-03b8a47f009d",
+  "kind": "specs",
+  "epic": null,
+  "status": "stopped",
+  "head": "43adbb03c8908b65607a030f90fab855cc29b983",
+  "pull_request": null,
+  "size": {
+    "declared": null,
+    "lines": 0,
+    "code": 0,
+    "tests": 0,
+    "deleted": 0,
+    "skipped": 39,
+    "tests_only": false
+  },
+  "spec": null,
+  "contexts": [],
+  "models": null,
+  "risk": null,
+  "forecast": null,
+  "ran_on": "9c30f6e5c49e4fd7230e51d6051211247fd21777",
+  "rounds": [
+    {
+      "causes": []
+    },
+    {
+      "causes": [
+        "a finding",
+        "a new commit"
+      ]
+    }
+  ],
+  "gates": {
+    "runs": 2,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0,
+    "red_heads": [],
+    "class": "loop",
+    "head": "43adbb03c8908b65607a030f90fab855cc29b983",
+    "cold": null,
+    "runs": [
+      {
+        "name": "ci",
+        "conclusion": "success",
+        "wall_seconds": 205,
+        "jobs": [
+          {
+            "name": "loop tests (linux, 1/1)",
+            "wall_seconds": 183,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": [
+              {
+                "suite": "loop",
+                "name": "brief.test.mjs",
+                "seconds": 10.694
+              },
+              {
+                "suite": "loop",
+                "name": "check.test.mjs",
+                "seconds": 5.873
+              },
+              {
+                "suite": "loop",
+                "name": "ci-fix-rebased.test.mjs",
+                "seconds": 4.144
+              },
+              {
+                "suite": "loop",
+                "name": "ci-fix.test.mjs",
+                "seconds": 3.848
+              },
+              {
+                "suite": "loop",
+                "name": "ci-health.test.mjs",
+                "seconds": 12.65
+              },
+              {
+                "suite": "loop",
+                "name": "ci-jobs.test.mjs",
+                "seconds": 5.106
+              },
+              {
+                "suite": "loop",
+                "name": "ci-landed.test.mjs",
+                "seconds": 7.522
+              },
+              {
+                "suite": "loop",
+                "name": "ci-red-run.test.mjs",
+                "seconds": 6.618
+              },
+              {
+                "suite": "loop",
+                "name": "ci.test.mjs",
+                "seconds": 3.725
+              },
+              {
+                "suite": "loop",
+                "name": "closing.test.mjs",
+                "seconds": 19.161
+              },
+              {
+                "suite": "loop",
+                "name": "design.test.mjs",
+                "seconds": 12.63
+              },
+              {
+                "suite": "loop",
+                "name": "dev-check.test.mjs",
+                "seconds": 12.788
+              },
+              {
+                "suite": "loop",
+                "name": "dev-draw.test.mjs",
+                "seconds": 0.519
+              },
+              {
+                "suite": "loop",
+                "name": "dev-epic.test.mjs",
+                "seconds": 0.069
+              },
+              {
+                "suite": "loop",
+                "name": "dev-sandbox.test.mjs",
+                "seconds": 2.9
+              },
+              {
+                "suite": "loop",
+                "name": "dev-shares.test.mjs",
+                "seconds": 13.032
+              },
+              {
+                "suite": "loop",
+                "name": "dispatch.test.mjs",
+                "seconds": 1.292
+              },
+              {
+                "suite": "loop",
+                "name": "drive-land.test.mjs",
+                "seconds": 11.792
+              },
+              {
+                "suite": "loop",
+                "name": "drive-pause.test.mjs",
+                "seconds": 6.912
+              },
+              {
+                "suite": "loop",
+                "name": "drive-pulse.test.mjs",
+                "seconds": 5.538
+              },
+              {
+                "suite": "loop",
+                "name": "drive-remove.test.mjs",
+                "seconds": 6.739
+              },
+              {
+                "suite": "loop",
+                "name": "drive-start.test.mjs",
+                "seconds": 1.899
+              },
+              {
+                "suite": "loop",
+                "name": "drive-worktree.test.mjs",
+                "seconds": 15.806
+              },
+              {
+                "suite": "loop",
+                "name": "gate-suites.test.mjs",
+                "seconds": 3.463
+              },
+              {
+                "suite": "loop",
+                "name": "gate.test.mjs",
+                "seconds": 5.317
+              },
+              {
+                "suite": "loop",
+                "name": "judge.test.mjs",
+                "seconds": 2.812
+              },
+              {
+                "suite": "loop",
+                "name": "land.test.mjs",
+                "seconds": 4.897
+              },
+              {
+                "suite": "loop",
+                "name": "loop-class.test.mjs",
+                "seconds": 10.848
+              },
+              {
+                "suite": "loop",
+                "name": "mac-package.test.mjs",
+                "seconds": 1.339
+              },
+              {
+                "suite": "loop",
+                "name": "map.test.mjs",
+                "seconds": 1.22
+              },
+              {
+                "suite": "loop",
+                "name": "measures.test.mjs",
+                "seconds": 1.965
+              },
+              {
+                "suite": "loop",
+                "name": "models.test.mjs",
+                "seconds": 6.854
+              },
+              {
+                "suite": "loop",
+                "name": "moved-land.test.mjs",
+                "seconds": 8.529
+              },
+              {
+                "suite": "loop",
+                "name": "moved-next.test.mjs",
+                "seconds": 2.656
+              },
+              {
+                "suite": "loop",
+                "name": "moved-report.test.mjs",
+                "seconds": 7.815
+              },
+              {
+                "suite": "loop",
+                "name": "next-steps.test.mjs",
+                "seconds": 9.656
+              },
+              {
+                "suite": "loop",
+                "name": "no-browser.test.mjs",
+                "seconds": 0.668
+              },
+              {
+                "suite": "loop",
+                "name": "once.test.mjs",
+                "seconds": 6.319
+              },
+              {
+                "suite": "loop",
+                "name": "own-code.test.mjs",
+                "seconds": 5.03
+              },
+              {
+                "suite": "loop",
+                "name": "paths.test.mjs",
+                "seconds": 4.423
+              },
+              {
+                "suite": "loop",
+                "name": "pointers.test.mjs",
+                "seconds": 4.741
+              },
+              {
+                "suite": "loop",
+                "name": "prices.test.mjs",
+                "seconds": 3.297
+              },
+              {
+                "suite": "loop",
+                "name": "push.test.mjs",
+                "seconds": 7.121
+              },
+              {
+                "suite": "loop",
+                "name": "reader-runs.test.mjs",
+                "seconds": 3.231
+              },
+              {
+                "suite": "loop",
+                "name": "reads.test.mjs",
+                "seconds": 1.766
+              },
+              {
+                "suite": "loop",
+                "name": "rebased.test.mjs",
+                "seconds": 10.922
+              },
+              {
+                "suite": "loop",
+                "name": "record-all.test.mjs",
+                "seconds": 2.201
+              },
+              {
+                "suite": "loop",
+                "name": "records-carry.test.mjs",
+                "seconds": 4.438
+              },
+              {
+                "suite": "loop",
+                "name": "records-clean.test.mjs",
+                "seconds": 6.41
+              },
+              {
+                "suite": "loop",
+                "name": "records-shared.test.mjs",
+                "seconds": 8.75
+              },
+              {
+                "suite": "loop",
+                "name": "records.test.mjs",
+                "seconds": 1.461
+              },
+              {
+                "suite": "loop",
+                "name": "red.test.mjs",
+                "seconds": 3.823
+              },
+              {
+                "suite": "loop",
+                "name": "refactor.test.mjs",
+                "seconds": 3.963
+              },
+              {
+                "suite": "loop",
+                "name": "report.test.mjs",
+                "seconds": 8.428
+              },
+              {
+                "suite": "loop",
+                "name": "retro-questions.test.mjs",
+                "seconds": 0.831
+              },
+              {
+                "suite": "loop",
+                "name": "retro.test.mjs",
+                "seconds": 1.217
+              },
+              {
+                "suite": "loop",
+                "name": "review-architecture.test.mjs",
+                "seconds": 5.963
+              },
+              {
+                "suite": "loop",
+                "name": "review-diff.test.mjs",
+                "seconds": 2.688
+              },
+              {
+                "suite": "loop",
+                "name": "review-fixes-once.test.mjs",
+                "seconds": 1.375
+              },
+              {
+                "suite": "loop",
+                "name": "review-fixes.test.mjs",
+                "seconds": 1.785
+              },
+              {
+                "suite": "loop",
+                "name": "review-rerating.test.mjs",
+                "seconds": 4.272
+              },
+              {
+                "suite": "loop",
+                "name": "review-rounds.test.mjs",
+                "seconds": 10.617
+              },
+              {
+                "suite": "loop",
+                "name": "review.test.mjs",
+                "seconds": 2.957
+              },
+              {
+                "suite": "loop",
+                "name": "rounds.test.mjs",
+                "seconds": 8.36
+              },
+              {
+                "suite": "loop",
+                "name": "run-browser.test.mjs",
+                "seconds": 12.432
+              },
+              {
+                "suite": "loop",
+                "name": "runner.test.mjs",
+                "seconds": 2.318
+              },
+              {
+                "suite": "loop",
+                "name": "send.test.mjs",
+                "seconds": 34.949
+              },
+              {
+                "suite": "loop",
+                "name": "session.test.mjs",
+                "seconds": 1.249
+              },
+              {
+                "suite": "loop",
+                "name": "spec-gate.test.mjs",
+                "seconds": 2.799
+              },
+              {
+                "suite": "loop",
+                "name": "spec-reread.test.mjs",
+                "seconds": 10.747
+              },
+              {
+                "suite": "loop",
+                "name": "spec-span.test.mjs",
+                "seconds": 3.016
+              },
+              {
+                "suite": "loop",
+                "name": "speed-check.test.mjs",
+                "seconds": 2.778
+              },
+              {
+                "suite": "loop",
+                "name": "speed-gate.test.mjs",
+                "seconds": 5.299
+              },
+              {
+                "suite": "loop",
+                "name": "speed-health.test.mjs",
+                "seconds": 3.408
+              },
+              {
+                "suite": "loop",
+                "name": "squash.test.mjs",
+                "seconds": 4.451
+              },
+              {
+                "suite": "loop",
+                "name": "story-trailer.test.mjs",
+                "seconds": 1.363
+              },
+              {
+                "suite": "loop",
+                "name": "tally.test.mjs",
+                "seconds": 2.457
+              },
+              {
+                "suite": "loop",
+                "name": "tests-beside-code.test.mjs",
+                "seconds": 8.358
+              },
+              {
+                "suite": "loop",
+                "name": "tests-review.test.mjs",
+                "seconds": 3.871
+              },
+              {
+                "suite": "loop",
+                "name": "time.test.mjs",
+                "seconds": 10.641
+              },
+              {
+                "suite": "loop",
+                "name": "title.test.mjs",
+                "seconds": 3.728
+              },
+              {
+                "suite": "loop",
+                "name": "trial.test.mjs",
+                "seconds": 5.735
+              },
+              {
+                "suite": "loop",
+                "name": "waits.test.mjs",
+                "seconds": 0.416
+              },
+              {
+                "suite": "loop",
+                "name": "world.test.mjs",
+                "seconds": 0.373
+              }
+            ],
+            "runner": "linux x64, 4 cores",
+            "machine": {
+              "id": "machine-1b7812f1745cc16a",
+              "os": "linux",
+              "arch": "x64",
+              "cores": 4,
+              "kind": "linux x64, 4 cores",
+              "load": 2.34,
+              "speed": {
+                "seconds": 0.042,
+                "reference": 0.1,
+                "factor": 0.42
+              }
+            }
+          },
+          {
+            "name": "check (linux, 5/6)",
+            "wall_seconds": 9,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "package (linux, nix)",
+            "wall_seconds": 27,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 6/6)",
+            "wall_seconds": 7,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 1/6)",
+            "wall_seconds": 8,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 4/6)",
+            "wall_seconds": 5,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 3/6)",
+            "wall_seconds": 6,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 2/6)",
+            "wall_seconds": 10,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (macos, ${{ matrix.share }})",
+            "wall_seconds": 0,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, nix)",
+            "wall_seconds": 3,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          }
+        ]
+      }
+    ]
+  },
+  "suite": [
+    {
+      "commit": "29094ddc9d6fc61143f636a4dde026ab548afa6c",
+      "wall_seconds": 5.491,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 6.6,
+            "end": 6.6
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 2.1,
+          "cpu": 2.2,
+          "load": {
+            "start": 6.6,
+            "end": 6.6
+          }
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 6.6,
+            "end": 6.6
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.9,
+          "cpu": 1.9,
+          "load": {
+            "start": 6.6,
+            "end": 6.15
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "ST170",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 3.78,
+            "end": 3.78
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 3.2,
+          "cpu": 3.2,
+          "load": {
+            "start": 3.78,
+            "end": 3.79
+          }
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 3.78,
+            "end": 3.78
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.8,
+          "cpu": 1.8,
+          "load": {
+            "start": 3.79,
+            "end": 3.79
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 6.6,
+        "speed": {
+          "seconds": 0.037,
+          "reference": 0.1,
+          "factor": 0.37
+        }
+      },
+      "noisy": false
+    },
+    {
+      "commit": "1f51ed2663202a8c19e1baffdea07b1b908482e9",
+      "wall_seconds": 6.251,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 6.31,
+            "end": 6.31
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 2,
+          "cpu": 2.1,
+          "load": {
+            "start": 6.31,
+            "end": 6.04
+          }
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 6.31,
+            "end": 6.31
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 2.6,
+          "cpu": 2.6,
+          "load": {
+            "start": 6.04,
+            "end": 6.04
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "ST170",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 3.78,
+            "end": 3.78
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 3.2,
+          "cpu": 3.2,
+          "load": {
+            "start": 3.78,
+            "end": 3.79
+          }
+        },
+        {
+          "name": "scripts/check.d/loop",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 3.78,
+            "end": 3.78
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.8,
+          "cpu": 1.8,
+          "load": {
+            "start": 3.79,
+            "end": 3.79
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 6.31,
+        "speed": {
+          "seconds": 0.04,
+          "reference": 0.1,
+          "factor": 0.4
+        }
+      },
+      "noisy": false
+    }
+  ],
+  "review": {
+    "findings": 7,
+    "fixed": 3,
+    "rejected": 0,
+    "severities": {
+      "medium": 2,
+      "low": 5
+    },
+    "by_kind": {
+      "spec": {
+        "findings": 7,
+        "severities": {
+          "low": 5,
+          "medium": 2
+        }
+      }
+    },
+    "reads": [
+      {
+        "kind": "spec",
+        "read": 1,
+        "dollars": 0.8572,
+        "severities": {
+          "medium": 1,
+          "low": 2
+        }
+      },
+      {
+        "kind": "spec",
+        "read": 2,
+        "dollars": 0.5057,
+        "severities": {
+          "medium": 1,
+          "low": 3
+        }
+      }
+    ],
+    "own": null
+  },
+  "pictures": null,
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-6",
+        "effort": "medium",
+        "requests": 37,
+        "tokens": {
+          "input": 89,
+          "output": 21294,
+          "cache_read": 11485778,
+          "cache_write": 80129
+        },
+        "first_request": 287520,
+        "dollars": 3.3644,
+        "by_kind": {
+          "input": 0.000356,
+          "output": 0.42588,
+          "cache_read": 2.297156,
+          "cache_write": 0.641032
+        },
+        "tools": {
+          "Bash": 33,
+          "ToolSearch": 1,
+          "TaskStop": 1,
+          "Read": 7
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 11,
+        "tokens": {
+          "input": 22,
+          "output": 9415,
+          "cache_read": 586649,
+          "cache_write": 110304
+        },
+        "first_request": 5743,
+        "dollars": 0.8572,
+        "by_kind": {
+          "input": 0.000088,
+          "output": 0.1883,
+          "cache_read": 0.11733,
+          "cache_write": 0.55152
+        },
+        "tools": {
+          "Read": 8,
+          "Bash": 19,
+          "Grep": 6,
+          "StructuredOutput": 1
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 8,
+        "tokens": {
+          "input": 16,
+          "output": 6739,
+          "cache_read": 223907,
+          "cache_write": 65213
+        },
+        "first_request": 5741,
+        "dollars": 0.5057,
+        "by_kind": {
+          "input": 0.000064,
+          "output": 0.13478,
+          "cache_read": 0.044781,
+          "cache_write": 0.326065
+        },
+        "tools": {
+          "Read": 4,
+          "Bash": 8,
+          "Grep": 7,
+          "StructuredOutput": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-6",
+        "effort": "medium",
+        "tokens": {
+          "input": 89,
+          "output": 21294,
+          "cache_read": 11485778,
+          "cache_write": 80129
+        },
+        "dollars": 3.3644,
+        "by_kind": {
+          "input": 0.0004,
+          "output": 0.4259,
+          "cache_read": 2.2972,
+          "cache_write": 0.641
+        },
+        "requests": 37,
+        "tools": {
+          "Bash": 33,
+          "ToolSearch": 1,
+          "TaskStop": 1,
+          "Read": 7
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-6",
+            "effort": "medium",
+            "requests": 37
+          }
+        ]
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "tokens": {
+          "input": 38,
+          "output": 16154,
+          "cache_read": 810556,
+          "cache_write": 175517
+        },
+        "dollars": 1.3629,
+        "by_kind": {
+          "input": 0.0002,
+          "output": 0.3231,
+          "cache_read": 0.1621,
+          "cache_write": 0.8776
+        },
+        "requests": 19,
+        "tools": {
+          "Read": 12,
+          "Bash": 27,
+          "Grep": 13,
+          "StructuredOutput": 2
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-6",
+            "effort": "high",
+            "requests": 19
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 127,
+      "output": 37448,
+      "cache_read": 12296334,
+      "cache_write": 255646
+    },
+    "dollars": 4.73,
+    "prices": "2026-12-21",
+    "unpriced": [],
+    "minutes": 16.5,
+    "ci_wait_minutes": 4.8,
+    "build_minutes": 11.7
+  },
+  "carry": {
+    "tokens": 39676,
+    "carried": 500686,
+    "dollars": 0.4175,
+    "by_tool": {
+      "Bash": {
+        "calls": 32,
+        "tokens": 39057,
+        "carried": 496850,
+        "dollars": 0.4118
+      },
+      "Read": {
+        "calls": 7,
+        "tokens": 369,
+        "carried": 1072,
+        "dollars": 0.0032
+      },
+      "TaskStop": {
+        "calls": 1,
+        "tokens": 236,
+        "carried": 2596,
+        "dollars": 0.0024
+      },
+      "ToolSearch": {
+        "calls": 1,
+        "tokens": 14,
+        "carried": 168,
+        "dollars": 0.0001
+      }
+    },
+    "by_step": {
+      "ci": {
+        "calls": 26,
+        "tokens": 28533,
+        "carried": 275029,
+        "dollars": 0.2833
+      },
+      "review answer": {
+        "calls": 13,
+        "tokens": 9905,
+        "carried": 182535,
+        "dollars": 0.1157
+      },
+      "before the brief": {
+        "calls": 1,
+        "tokens": 1230,
+        "carried": 43050,
+        "dollars": 0.0185
+      },
+      "review run": {
+        "calls": 1,
+        "tokens": 8,
+        "carried": 72,
+        "dollars": 0.0001
+      }
+    }
+  },
+  "steps": {
+    "before the brief": {
+      "requests": 3,
+      "dollars": 0.2288,
+      "by_kind": {
+        "input": 0.000032,
+        "output": 0.02242,
+        "cache_read": 0.172276,
+        "cache_write": 0.034096
+      },
+      "context_mean": 288550,
+      "findings": 0
+    },
+    "ci": {
+      "requests": 18,
+      "dollars": 1.7865,
+      "by_kind": {
+        "input": 0.000176,
+        "output": 0.23236,
+        "cache_read": 1.12586,
+        "cache_write": 0.428152
+      },
+      "context_mean": 315715,
+      "findings": 0
+    },
+    "review answer": {
+      "requests": 13,
+      "dollars": 1.1258,
+      "by_kind": {
+        "input": 0.000128,
+        "output": 0.15596,
+        "cache_read": 0.80702,
+        "cache_write": 0.162688
+      },
+      "context_mean": 311959,
+      "findings": 3
+    },
+    "gate": {
+      "requests": 1,
+      "dollars": 0.0828,
+      "by_kind": {
+        "input": 0.000008,
+        "output": 0.00954,
+        "cache_read": 0.063801,
+        "cache_write": 0.009472
+      },
+      "context_mean": 320189,
+      "findings": 0
+    },
+    "review run": {
+      "requests": 2,
+      "dollars": 0.1404,
+      "by_kind": {
+        "input": 0.000012,
+        "output": 0.0056,
+        "cache_read": 0.128199,
+        "cache_write": 0.006624
+      },
+      "context_mean": 320913,
+      "findings": 0
+    }
+  },
+  "compactions": [
+    {
+      "step": "ci",
+      "trigger": "auto",
+      "pre_tokens": 368166,
+      "context_after": null,
+      "requests_after": 0,
+      "cache_read_after": 0,
+      "findings_after": 0
+    }
+  ],
+  "trials": [],
+  "loop": {
+    "source": "origin/main",
+    "commit": "9c30f6e5c49e4fd7230e51d6051211247fd21777",
+    "digest": "628303ab57bfc45fcfc857646655a7fa75118dab1fc4e72fa0852209bdde2deb",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "specs spec-03b8a47f009d stopped: $4.73, 12,589,555 tokens, 16.5 min, 2 agents, 2 gates, loop: clean (loop origin/main 9c30f6e5c49e 628303ab57bf)",
+  "cleaned": true,
+  "at": "2026-12-26T07:58:18.760Z",
+  "landed_at": null,
+  "run": "run-40d9433dc75f0fbd"
+}
