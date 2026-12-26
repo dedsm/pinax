@@ -84,6 +84,23 @@ const SETTLED_HEIGHT: &str = "async () => {
     return document.documentElement.scrollHeight
 }";
 
+const STILL: &str = "(async () => {
+    const drawn = () => new Promise((resolve) => {
+        const watch = new IntersectionObserver(() => {
+            watch.disconnect()
+            resolve()
+        })
+        watch.observe(document.documentElement)
+    })
+    const moves = (at) => at.playState === 'running' && at.timeline instanceof DocumentTimeline
+        && at.effect.getComputedTiming().endTime !== Infinity && at.effect.target.checkVisibility({ visibilityProperty: true })
+    for (let look = 0; look < 2; look++) {
+        if (document.getAnimations().some(moves)) return false
+        await drawn()
+    }
+    return !document.getAnimations().some(moves)
+})()";
+
 const AUDIT: &str = "async ([tags, exclude]) => {
     const only = { runOnly: { type: 'tag', values: tags } }
     const { violations, incomplete, passes } = await globalThis.axe.run({ include: [['html']], exclude }, only)
@@ -395,7 +412,13 @@ impl Window {
         Ok(serde_json::to_value(self.context.cookies(None).await?)?)
     }
 
+    pub(crate) async fn stands_still(&self) -> Result<()> {
+        let still_moves = || Error::Timeout(format!("the screen still moves after {} s", WAIT.as_secs()));
+        is_true(&self.until(STILL).await?).then_some(()).ok_or_else(still_moves)
+    }
+
     pub(crate) async fn audit(&self, but_a_session: bool) -> Result<Value> {
+        self.stands_still().await?;
         let axe = std::fs::read_to_string(checkout().join("web/node_modules/axe-core/axe.min.js"))?;
         self.read(&format!("{axe}\n;null")).await?;
         let left_out = if but_a_session { json!([[".xterm"]]) } else { json!([]) };

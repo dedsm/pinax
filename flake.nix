@@ -107,6 +107,7 @@
               ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
                 bubblewrap
+                tini
                 util-linux
               ]
               # flock, which util-linux gives on Linux.

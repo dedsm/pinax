@@ -7,7 +7,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use pinax_spec::{Sandbox, checkout};
+use pinax_spec::{Client, Sandbox, checkout};
 use serde_json::{Value, json};
 
 const NOON: &str = "2026-12-09T12:00:00";
@@ -103,6 +103,41 @@ fn ac152d_the_browser_s_driver_is_given_only_the_variables_it_reads_and_no_home(
         "TMPDIR",
     ];
     assert_eq!(names, read, "all that reaches the driver");
+}
+
+const COMES_IN: &str = "(() => {
+    document.title = 'Comes in'
+    document.documentElement.lang = 'en'
+    document.body.innerHTML = '<main><h1>Comes in</h1><p>Words that come in</p><div>.</div></main>'
+    document.body.style = 'background: white; color: black'
+    const [words, turns] = document.querySelectorAll('p, div')
+    const faint = { opacity: 0.1, transform: 'translateX(100vw)' }
+    words.animate([faint, faint], 1000).onfinish = () => words.animate([faint, { opacity: 1, transform: 'none' }], 1000)
+    turns.animate([{ transform: 'none' }, { transform: 'rotate(360deg)' }], { duration: 1000, iterations: Infinity })
+    return document.documentElement.scrollWidth - document.documentElement.clientWidth
+})()";
+
+type Judge = fn(&mut Client) -> Value;
+
+#[test]
+fn ac169a_a_screen_is_judged_once_nothing_on_it_moves_but_what_never_ends() {
+    const A_WAIT_GIVEN_UP: f64 = 15_000.0;
+    let s = Sandbox::new();
+    let mut client = s.client();
+    let ways: [(&str, Judge); 3] = [
+        ("audit", |client| client.audit()["violations"].clone()),
+        ("violations", Client::violations),
+        ("violations_but_in_a_session", Client::violations_but_in_a_session),
+    ];
+    for (way, judge) in ways {
+        client.open("about:blank");
+        assert_ne!(client.eval(COMES_IN), 0, "the words come from past the window's side");
+        assert_eq!(judge(&mut client), json!([]), "{way}: the words are read once they are there");
+        let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+        assert_eq!(client.eval(overflow), 0, "{way}: and so is their fit");
+        let took = client.eval("performance.now()").as_f64().expect("how long the page is there");
+        assert!(took < A_WAIT_GIVEN_UP, "{way}: what never ends is waited for, {took} ms");
+    }
 }
 
 const RUN_BROWSER: &str = "PINAX_RUN_BROWSER";
@@ -459,6 +494,89 @@ fn a_tree_whose_runs_have(browsers: u32, s: &Sandbox) -> PathBuf {
     given["cores"] = json!(f64::from(u32::try_from(cores).expect("a few")) / f64::from(browsers));
     std::fs::write(tree.join("tests/driver/browser.json"), given.to_string()).expect("written");
     tree
+}
+
+#[cfg(target_os = "linux")]
+struct Running {
+    id: String,
+    parent: String,
+    group: String,
+    own: f64,
+    waited_for: f64,
+}
+
+#[cfg(target_os = "linux")]
+impl Running {
+    fn read(id: &str) -> Option<Running> {
+        const TICKS_IN_A_SECOND: f64 = 100.0;
+        let stat = std::fs::read_to_string(format!("/proc/{id}/stat")).ok()?;
+        let fields: Vec<&str> = stat.rsplit_once(") ")?.1.split(' ').collect();
+        let seconds = |of: [usize; 2]| of.map(|at| fields[at].parse::<f64>().expect("ticks")).iter().sum::<f64>() / TICKS_IN_A_SECOND;
+        let [parent, group] = [1, 2].map(|at| fields[at].to_owned());
+        let id = stat.split(' ').next()?.to_owned();
+        Some(Running { id, parent, group, own: seconds([11, 12]), waited_for: seconds([13, 14]) })
+    }
+
+    fn all() -> Vec<Running> {
+        let processes = std::fs::read_dir("/proc").expect("the processes").filter_map(Result::ok);
+        processes.filter_map(|process| Running::read(process.file_name().to_str()?)).collect()
+    }
+
+    fn leads_a_browser_of(&self, s: &Sandbox) -> bool {
+        let command = std::fs::read_to_string(format!("/proc/{}/cmdline", self.id)).unwrap_or_default();
+        let folder = s.real().join("pinax-browser").display().to_string();
+        self.id == self.group && command.contains("--user-data-dir=") && command.contains(&folder)
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_killed_at_the_end_too() {
+    const SPENDS: &str = "for (const end = performance.now() + 1000; performance.now() < end;);";
+    const ENDING_TAKES: f64 = 1.5;
+    if let Ok(origin) = std::env::var(THIS_ONE_AGAIN) {
+        let s = Sandbox::new().with_env(RUN_BROWSER, &std::env::var(RUN_BROWSER).expect("the run's"));
+        let mut client = s.client();
+        client.open(&origin);
+        client.eval(SPENDS);
+        client.eval("void fetch('/held', { cache: 'no-store' })");
+        let _ = std::io::stdin().read(&mut [0]);
+        return;
+    }
+    let this = "browser::ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_killed_at_the_end_too";
+    let holding = Holding::serve();
+    let waited_for = || Running::read("self").expect("this process").waited_for;
+    let mut told = Vec::new();
+    for is_one_killed in [false, true] {
+        let s = Sandbox::new();
+        let mut run = BrowserRun::start_from(&a_tree_whose_runs_have(2, &s), &s, &[]);
+        let of_it = run.a_test_of_it();
+        let mut client = of_it.client();
+        client.open("about:blank");
+        let mut other = again(this, &holding.origin).env(RUN_BROWSER, &run.asked_on).spawn().expect("a test beside it");
+        client.eval(SPENDS);
+        let _held = [holding.the_window_s(), holding.the_window_s()];
+
+        let all = Running::all();
+        let leaders: Vec<&Running> = all.iter().filter(|one| one.leads_a_browser_of(&s)).collect();
+        assert_eq!(leaders.len(), 2, "each test is in a browser of its own");
+        let of_them = all.iter().filter(|one| leaders.iter().any(|leader| one.group == leader.id));
+        let server = all.iter().find(|one| one.id == leaders[0].parent).expect("the server that started them");
+        let spent: f64 = of_them.chain([server]).map(|one| one.own + one.waited_for).sum();
+        let before = waited_for();
+        if is_one_killed {
+            s.shell(&format!("kill -KILL {}", leaders[0].id), &[]).ok();
+        }
+        run.end();
+        let of_the_run = waited_for() - before;
+        let counted: f64 = run.recorded()[0][3].parse().expect("its seconds");
+        let is_whole = (spent..spent + ENDING_TAKES).contains(&counted) && of_the_run >= counted;
+        told.push((is_whole, format!("one killed: {is_one_killed}, spent {spent}, counted {counted}, by who waits for the run {of_the_run}")));
+        other.kill().expect("it is killed");
+        other.wait().expect("it ends");
+        run.left_no_browser();
+    }
+    assert!(told.iter().all(|(is_whole, _)| *is_whole), "{told:#?}");
 }
 
 #[test]

@@ -82,10 +82,17 @@ while (($#)) && [[ $1 != */scripts/dev ]]; do shift; done
 (($#)) || exit 0
 INSIDE=1 exec "$@"
 `
-// It and a Linux to run on, in a planted tree's bin.
+// What the browsers' server runs under on Linux (scripts/with-browser), which CI's loop job has not: the command alone.
+export const FAKE_TINI = `#!/usr/bin/env bash
+while [[ $1 != -- ]]; do shift; done
+shift
+exec "$@"
+`
+// They and a Linux to run on, in a planted tree's bin.
 export const plantSandbox = (bin) => {
   fs.mkdirSync(bin, { recursive: true })
   fs.writeFileSync(path.join(bin, 'bwrap'), FAKE_BWRAP, { mode: 0o755 })
+  fs.writeFileSync(path.join(bin, 'tini'), FAKE_TINI, { mode: 0o755 })
   fs.writeFileSync(path.join(bin, 'uname'), '#!/bin/sh\necho Linux\n', { mode: 0o755 })
 }
 // What scripts/dev runs the tests beside: the browser they share.

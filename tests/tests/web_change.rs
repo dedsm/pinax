@@ -1221,7 +1221,6 @@ fn ac143k_ac144f_ac145e_no_wcag_violation_in_light_wide_or_in_dark_narrow_with_t
         client.reload();
         client.shows(TODAY);
         let clean = |client: &mut Client, what: &str| {
-            client.until("document.getAnimations().every((at) => at.playState !== 'running' || !(at.timeline instanceof DocumentTimeline))");
             assert_eq!(client.violations(), json!([]), "{what} in {scheme} at {width}");
             let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
             assert_eq!(client.eval(overflow), 0, "{what} in {scheme} at {width}");

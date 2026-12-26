@@ -1,5 +1,5 @@
 ---
-status: accepted, point 1 amended for a shared browser (2026-12-25, below), point 5 and the late answers for the tests that went (2026-12-26, below)
+status: accepted, point 1 amended for a shared browser (2026-12-25, below), point 5 and the late answers for the tests that went, and what a browser's CPU is counted by (2026-12-26, both below)
 date: 2026-12-25
 ---
 
@@ -66,7 +66,7 @@ What a browser's CPU is measured by: Chromium's zygote starts the processes that
 2026-12-25 one full check spent 3,720 CPU s by the kernel's own count of it, and its record held about 2,600. Every browser of the tests is started with `--no-zygote`, which
 `tests/driver/browser.json` says once for them all, so it waits for each of its processes itself and all are counted, for about 0.03 CPU s more a window. With one browser for the run, the same check spent 2,601 by the
 kernel's count. The browser waits for a
-page's process when its window closes, but not always when it is itself closed with the window open, so a test closes its window as it ends and only a killed one's last page may go uncounted. Neither figure holds the loop's own tests, which the check runs only on a change to the loop, about 1,000 to 1,200 CPU s more, and which use no browser.
+page's process when its window closes, but not always for those left when it ends itself: tini waits for these since 2026-12-26 (below). Neither figure holds the loop's own tests, which the check runs only on a change to the loop, about 1,000 to 1,200 CPU s more, and which use no browser.
 The same file turns Chromium's smooth scrolling off: a key pressed on a machine busy past its cores began a scroll whose animation was lost, about once in a few hundred, and the page stood still. Without it a key scrolls at once.
 
 The shared browser is started and held by the tooling context (`scripts/run-browser.mjs`), not by the tests' part, so the declaration names node, headless Chromium and the loopback socket for it too.
@@ -121,8 +121,28 @@ The generated bans keep every test from reading the real clock and from sleeping
 **The tests of the harness hold the faults a run meets, and no more.** Of the three of point 5, the last answer missing from what was heard keeps its test, since what a
 test says was sent rests on it. Two are given up: a text that is a function's name, and a clock let run past a timer that repeats. The harness
 still guards against both, no test has such a text or such a timer, and a release that brought either back would be met only by one that did.
-Gone too are the tests of the line that counts the browsers' CPU, of a run without the pinned fonts, which the harness still
+Gone too are the tests of the line that counts the browsers' CPU (its figure has one again, below), of a run without the pinned fonts, which the harness still
 refuses, and of the programs a test in a shared browser starts, which are still none.
+
+**Every process of a run's browsers is counted.** A browser that ends does not wait for all its processes, and one that is killed for none. They then went to the sandbox's first process, and their CPU was in no figure: ten runs of
+one file read from 5 to 21 s. On Linux the browsers' server now runs under `tini -s` (`scripts/with-browser`), which such processes go to and which waits for them, so bash's `time` counts them, in the browsers' own line and in the tests' phase. The flake's
+shell has it, and the declaration names it among the tooling context's outside programs. Ten runs of the Inbox's tests, held to four cores, read 11.6 to 12.0 s for the browser, and up to 15.2 s beside other builds. A test of the harness sets the line against what the kernel says of two browsers, one of them killed. Reading `/proc` before the end was the other way: it misses a browser that ended earlier, and the phase would still leave out what it
+found. macOS has nothing a process can be handed to in this way, so its figure may still fall short. A browser a test has for itself is counted with that test, as before.
+
+**A look at a screen waits until it stands still.** `Window::audit` first waits until nothing drawn moves, at three looks with a drawn frame between each two, so a movement that another's end sets off is waited for too; what never ends moving is left out. The frame is told by an
+`IntersectionObserver`: `requestAnimationFrame` is one of the things a test's stopped clock stops.
+
+**The Inbox is tested in walks, and other screens as they are.** A walk is one test that goes through a screen in named steps, on one store and in one window, and a table asks the server, with no browser, what the server decides. Two trials of 2026-12-26, and what landed, each held to four cores and in turns with the tests it replaces:
+
+| | CPU of the Inbox's tests that were | Planted faults caught, of ten | Runs that failed, of ten |
+|---|---|---|---|
+| The tests that were | 100% | 7 | |
+| The trial: three walks, one of 26 steps, and a table | 52% | 10 | 0 |
+| What landed: five walks of at most 9 steps, and a table | 52% (23.4 s where they took 45.0, medians of five) | 10 | 0 |
+
+A walk of 26 steps hides all that come after the one that fails, so it was split; each more walk costs a store, a server and a window. Split, they took 61% on `main` as it was by then, and 52% once the store they all start from was built once a run, as the harness's other starting stores are, which the tests that were did not do. The tests of the other screens are not written again: that was to be done only had the walks taken under 35% of the CPU. New screens are tested in walks (AGENTS.md, rule 9).
+
+The other trial had CI compile the tests once for its four Linux shares. A run took 95 s longer, since the shares wait for the one job that compiles. The compiler's shorter debug lines, tried beside it, took 7.5 s off the longest job. Neither is taken: CI compiles in each share.
 
 ## Costs
 

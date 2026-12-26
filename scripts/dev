@@ -98,6 +98,8 @@ if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
             enter=1
         fi
     done
+    # What the browsers' server runs under on Linux alone (scripts/with-browser).
+    [[ $(uname -s) != Linux ]] || command -v tini >/dev/null || enter=1
     # The browsers the black-box tests open the web app in, the fonts these draw with (none on macOS, whose own they are)
     # and the hc they run its sessions in: the flake's, never the caller's own.
     if [[ -n ${enter:-} || -z ${PINAX_BROWSERS:-} || -z ${PINAX_SPEC_HC:-} || -z ${PINAX_FONTS+set} ]]; then

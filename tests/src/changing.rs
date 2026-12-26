@@ -129,6 +129,9 @@ pub fn sent(heard: &Heard) -> Vec<(String, String)> {
     kept.cloned().collect()
 }
 
+pub const FROM_ELSEWHERE: [(&str, &str); 3] =
+    [("authorization", "Bearer 0000"), ("origin", "http://evil.example"), ("sec-fetch-site", "cross-site")];
+
 #[track_caller]
 pub fn refused(client: &mut Client, s: &Sandbox, heard: &Heard, bodies: &[(&str, &str)]) {
     let before = state(s);
@@ -139,9 +142,7 @@ pub fn refused(client: &mut Client, s: &Sandbox, heard: &Heard, bodies: &[(&str,
         assert!((400..500).contains(&said.status), "{body}: {} {}", said.status, said.body);
         assert_eq!(state(s), before, "{body}");
     }
-    for (name, value) in
-        [("authorization", "Bearer 0000"), ("origin", "http://evil.example"), ("sec-fetch-site", "cross-site")]
-    {
+    for (name, value) in FROM_ELSEWHERE {
         let mut headers: Vec<_> = sent(heard).into_iter().filter(|(k, _)| k != name).collect();
         headers.push((name.to_owned(), value.to_owned()));
         let said = client.request_with(&heard.method, &heard.url, &headers, &heard.posted).expect("an answer");
