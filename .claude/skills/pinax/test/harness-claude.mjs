@@ -41,7 +41,7 @@ const list = fs.existsSync(answers) ? JSON.parse(fs.readFileSync(answers, 'utf8'
 const n = fs.existsSync(count) ? Number(fs.readFileSync(count, 'utf8')) : 0
 fs.mkdirSync(path.join(dir, 'answers'), { recursive: true })
 fs.writeFileSync(count, String(n + 1))
-const RERATING = { size: 'S', size_reason: 'one function in one crate, as predicted', risk: 'low', risk_reason: 'nothing it changes is relied on yet' }
+const RERATING = { size: 'S', size_reason: 'one function in one crate, as predicted', risk: 'low', risk_reason: 'nothing it changes is relied on yet', own: [] }
 const answer = list[n] || { output: { findings: [], ...(kind === 'general' ? RERATING : {}) } }
 const session = opt('--session-id') || 'no-session'
 const model = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5' }[opt('--model')] || opt('--model')

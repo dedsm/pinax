@@ -120,6 +120,11 @@ story's code is in commits of its own, with `Fixes-story:`.
 A story that is only a refactor (code gone or reshaped, a tool or a maintained crate in place of our own, every behaviour kept: AGENTS.md rule 10) declares it by its Refactor field, and is the one product story whose done check need add no test: the black-box tests already there show what it keeps. A refactor
 that rides with a feature is named in the text with what must not change.
 
+A story or a decision record that turns down a tool, a library or a feature of either for a rare case stands only with a
+person's answer, dated and naming the case, quoted in the decision record (AGENTS.md rule 10): the words of the agent that wrote either are not that
+answer, and the spec reviewer makes one without it a high finding. What a story asks for only for a case the use does not meet
+(AGENTS.md, "Who it is for") is a finding too.
+
 Every story is a vertical slice: it ends with something a person or an agent can run through `pinax` and see (a
 command, its output, its exit code, a store file, a contract, a hook), and its done check runs the black-box tests
 that show it. No story builds plumbing alone: a process runner, an adapter, a port, a codec or a kernel type arrives

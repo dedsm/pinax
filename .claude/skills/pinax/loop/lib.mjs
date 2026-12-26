@@ -1355,6 +1355,9 @@ export const SEVERE = new Set(['critical', 'high'])
 // beside its findings (D-007).
 // A text the record takes: one that holds more than blanks.
 export const TEXT = { type: 'string', minLength: 1, pattern: '\\S' }
+// What the general reviewer says of each thing of our own: what it is, the tool that does its job, why that was not taken.
+export const OWN_FIELDS = ['what', 'tool', 'why']
+export const ownText = (o) => `${o.what}, where ${o.tool} does it: ${o.why}`
 export const findingsSchema = (kind) => {
   const text = TEXT
   const finding = {
@@ -1367,14 +1370,16 @@ export const findingsSchema = (kind) => {
     finding.properties.picture = text
     finding.required.push('picture')
   }
+  // And names what the change adds of our own for a job a tool does (AGENTS.md rule 10), an empty list its word of none.
+  const own = kind === 'general' ? { own: { type: 'array', items: { type: 'object', properties: { what: text, tool: text, why: text }, required: OWN_FIELDS } } } : {}
   const rerating =
     kind === 'general'
       ? { size: { type: 'string', enum: [...SIZES, `past ${SIZES[SIZES.length - 1]}`] }, size_reason: text, risk: { type: 'string', enum: LEVELS }, risk_reason: text }
       : {}
   return {
     type: 'object',
-    properties: { findings: { type: 'array', items: finding }, ...rerating },
-    required: ['findings', ...Object.keys(rerating)],
+    properties: { findings: { type: 'array', items: finding }, ...own, ...rerating },
+    required: ['findings', ...Object.keys(own), ...Object.keys(rerating)],
   }
 }
 

@@ -47,7 +47,7 @@ proposal's expectations are set against what was measured, and changes that shar
 set. A loop change that makes things worse is fixed
 forward, as the owner decides.
 `node .claude/skills/pinax/loop/loop.mjs health`, which runs after each landed story, says when a retro is due: every
-few landed stories, or at once when a measure crosses its threshold.
+ten landed builds, or at once when a measure crosses its threshold.
 
 ## Current state
 

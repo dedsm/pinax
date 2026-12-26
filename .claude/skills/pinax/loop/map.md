@@ -29,10 +29,10 @@ the brief of a story, the one next step from the branch's state, and each review
 - `state` 1035–1163
 - `nextOf` 1180–1189
 - `next` 1191–1197
-- `CI_FIRST` 1282–1282
-- `briefLine` 1476–1484
-- `dueBriefs` 1488–1496
-- `reviewBrief` 1499–1613
+- `CI_FIRST` 1286–1286
+- `briefLine` 1482–1490
+- `dueBriefs` 1494–1502
+- `reviewBrief` 1505–1619
 
 ## design.mjs
 a screen looked at before it lands (D-047).
@@ -193,13 +193,15 @@ what the build loop's scripts share.
 - `SEVERITIES` 1351–1351
 - `SEVERE` 1352–1352
 - `TEXT` 1357–1357
-- `findingsSchema` 1358–1379
-- `readerAgent` 1384–1394
-- `readerTools` 1397–1397
-- `readerAllowed` 1411–1414
-- `READER_RUNS` 1416–1416
-- `readerRuns` 1508–1524
-- `readerEffort` 1529–1529
+- `OWN_FIELDS` 1359–1359
+- `ownText` 1360–1360
+- `findingsSchema` 1361–1384
+- `readerAgent` 1389–1399
+- `readerTools` 1402–1402
+- `readerAllowed` 1416–1419
+- `READER_RUNS` 1421–1421
+- `readerRuns` 1513–1529
+- `readerEffort` 1534–1534
 
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.
@@ -240,12 +242,12 @@ the proof that a story's tests failed before its code.
 ## report.mjs
 a feat run's report, written by a script from Claude Code's own records of the session (M0.01n, taken into M0.01zf), however the run ends.
 
-- `report` 284–522
+- `report` 287–528
 
 ## review.mjs
 a reviewer's brief, its findings and their answers.
 
-- `review` 406–417
+- `review` 422–433
 
 ## send.mjs
 the one command that takes a gated change to main (D-069).
@@ -275,7 +277,7 @@ a run's span, and what the session and its agents spent in it (P32): the one rea
 - `usageOf` 279–299
 
 ## tally.mjs
-the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every few landed stories, or on a threshold newly crossed.
+the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every ten landed builds, or on a threshold newly crossed.
 
 - `reports` 99–108
 - `windowOf` 115–115

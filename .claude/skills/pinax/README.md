@@ -253,7 +253,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   its tests, the manifests that add only what the tests use: the lock file keeping every package it held, the root
   manifest adding `[workspace.dependencies]` entries only test manifests name.
 - **Review**: one round, each reviewer once, on the whole change (D-062): general always, which re-rates the size and the risk from the code, each with a reason (a review without
-  it is not recorded); docs when the change touches the docs; security when the risk is high: beside the general one
+  it is not recorded), and names each thing the change adds of our own for a job a tool, a library or a feature of one
+  does, with that tool and why it was not taken, a decision record saying it or not, or that there is none (`own`; a
+  review without it is not recorded, and the report lists them, `review.own`); docs when the change touches the docs; security when the risk is high: beside the general one
   when it is high before any re-rating (declared so, by the diff's paths or by the spec's own word), after it when its
   re-rating alone makes it high, its brief giving which as the reason it reads; architecture, on Opus, when the change touches the declaration,
   its check or a decision record. Each brief is the script's, from the story, the criteria, the facts and the diff
@@ -267,7 +269,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   refusing what writes whatever its first words, `READER_DENIED`), the agent's definition the base's, given whole
   (`--agents`), and none of the checkout's settings loaded (`--setting-sources ''`), its answer held to
   the JSON Schema `lib.mjs` generates from what `review record` checks (`--json-schema`: the severities, and the general
-  reviewer's re-rating), its session named (`--session-id`) so its transcript is found, the builder's session variables
+  reviewer's re-rating and what it names of our own), its session named (`--session-id`) so its transcript is found, the builder's session variables
   removed, the installed session hook silenced and its cache written for five minutes (`FORCE_PROMPT_CACHING_5M`, every
   variable that asks for another life taken out; the builder's session keeps its own); and records each from its structured output, numbering the findings (R1, R2, …),
   with its session, transcript and cost (dollars, turns, tokens), which the report counts under its role, every run's,
@@ -379,7 +381,7 @@ rebase, then the gate. It keeps the story's commits
   landed one (a report fetches `main` before it takes its copy), once over its own build's report (`measures`: the
   loop's commit and each measure's lines), so a story that adds a measure shows it on its own build. It reads the session's records and its
   reviewers', and prints one line: dollars, tokens, minutes, agents, gates, the loop's own faults and what the closing read cost and raised (each read of each
-  reviewer with its dollars and severities in `review.reads`), then what caused each round after the second (`rounds`), and what became of its push ("Where the records are"); `health`
+  reviewer with its dollars and severities in `review.reads`), then what caused each round after the second (`rounds`), a line for each thing of our own the general reviewer named or one saying there is none, and what became of its push ("Where the records are"); `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
   and `usage.build_minutes`), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
@@ -517,7 +519,7 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `costs`: the unit costs of CI and check time the closing reviewer is given (a loop step, a test world, a black-box
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date.
-- `retro`: its rhythm (`every`); the loop's files that are generated from elsewhere (the config's top-level `generated`,
+- `retro`: its rhythm (`every`, ten landed builds); the loop's files that are generated from elsewhere (the config's top-level `generated`,
   which also names every `clippy.toml` and the declaration's table, which archcheck regenerates for a product story, so
   such a story is no loop change); the guarantees and the files that enforce each (`guarantees`: red, the gate, review,
   ready and push, ci, land, the done check, the risk floor, the judge), which `retro brief` and `retro facts` give the

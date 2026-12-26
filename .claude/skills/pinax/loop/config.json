@@ -238,7 +238,7 @@
     ]
   },
   "retro": {
-    "every": 5,
+    "every": 10,
     "product": { "outside": "D-042", "amended": 2 },
     "misses": { "repeat": 2 },
     "judge": {

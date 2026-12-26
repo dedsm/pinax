@@ -47,6 +47,7 @@ import {
   offText,
   higher,
   options,
+  ownText,
   priceOf,
   projectDir,
   readBrief,
@@ -271,6 +272,8 @@ const committedBefore = (root, change) => {
 }
 
 const severitiesOf = (findings) => findings.reduce((o, f) => ({ ...o, [f.severity]: (o[f.severity] || 0) + 1 }), {})
+// What the general reviewer named of our own where a tool does the job, a line each; nothing in a run it did not read.
+const ownLines = (own) => (!own ? [] : own.length ? own.map((o) => `of our own: ${ownText(o)}`) : ['of our own where a tool does the job: none'])
 // What the closing read cost and raised, on the report's line; nothing in a run that had none.
 const closingText = (reads) => {
   const own = reads.filter((r) => r.kind === 'closing')
@@ -435,6 +438,8 @@ export const report = async (args) => {
       dollars: entries.find((e) => e.id === v.agent)?.dollars ?? v.cost?.dollars ?? null,
       severities: severitiesOf(v.findings || []),
     }))
+  // What the last general reading said the change adds of our own where a tool does the job; null for none made.
+  const ours = reviews.flatMap((r) => r.reviews || []).filter((v) => v.kind === 'general').sort(byTime).pop()?.own || null
   const line =
     `${kind} ${story} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
     `${agents} agents, ${gates.length} ${gates.length === 1 ? 'gate' : 'gates'}, ${merged?.by === 'outside the loop' ? 'merged outside the loop, ' : ''}${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
@@ -496,6 +501,7 @@ export const report = async (args) => {
       // By reviewer kind, each with its severities: the judge counts the general reviewer's (P33).
       by_kind: findingsByKind(reviews),
       reads,
+      own: ours,
     },
     // The screens drawn for its reviewers, by name: the pictures themselves stay in the build's records (D-047).
     pictures: picturesOf(dir),
@@ -518,5 +524,5 @@ export const report = async (args) => {
   writeJson(path.join(dir, 'report.json'), record)
   keepReport(root, record)
   const shared_as = shareText(cfg, shareRecords(root, cfg))
-  return { data: record, text: [record.line, roundsText(rounds), shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
+  return { data: record, text: [record.line, roundsText(rounds), ...ownLines(ours), shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
 }

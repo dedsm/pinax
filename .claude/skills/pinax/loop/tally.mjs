@@ -1,6 +1,6 @@
 // tally.mjs: the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037;
-// AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every few
-// landed stories, or on a threshold newly crossed. It reads each run's own transcripts too, found by the report's session
+// AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every ten
+// landed builds, or on a threshold newly crossed. It reads each run's own transcripts too, found by the report's session
 // under Claude Code's projects folder, for what a report does not keep: every read a role made, the shell's included, and
 // each shell command's kind and the tokens its output carries into later turns (AC32, AC37). The retro's one proposing
 // agent reads the tally; its proposals, read from its own transcript, go into the project's list (the config's
@@ -1363,7 +1363,7 @@ export const tallyOf = (root, cfg, found = null) => {
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
-  // When the retro is due: every few landed stories since the last retro, or a threshold newly crossed.
+  // When the retro is due: every so many landed builds since the last retro (the config's `retro.every`), or a threshold newly crossed.
   // The last retro is the latest held on any machine, and a build counts by when it landed: a clone learns of another's
   // builds and retros in any order, so a count kept at the retro would tell nothing.
   const retros = retrosOf(root, cfg)
