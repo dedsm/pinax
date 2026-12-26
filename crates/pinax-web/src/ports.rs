@@ -49,6 +49,32 @@ pub trait Sessions: Send + Sync {
     fn follow(&self, label: Label<'_>) -> Result<Line<Vec<Held>, Said>, String>;
 
     fn open(&self, address: &str, size: Size) -> Result<Line<Drawn, Said>, String>;
+
+    fn end(&self, address: &str) -> Result<(), String>;
+
+    fn remove(&self, address: &str) -> Result<(), String>;
+
+    fn tell(&self, address: &str, text: &str) -> Result<(), String>;
+
+    fn label(&self, address: &str, label: Label<'_>) -> Result<(), String>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoSpace {
+    NoProgram,
+    Closed,
+    NotMade,
+}
+
+pub trait Spaces: Send + Sync {
+    fn named(&self, name: &str, folder: &str) -> Result<String, NoSpace>;
+}
+
+#[cfg(any(test, feature = "testing"))]
+impl Spaces for Result<String, NoSpace> {
+    fn named(&self, _: &str, _: &str) -> Result<String, NoSpace> {
+        self.clone()
+    }
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -69,6 +95,7 @@ pub struct HeldSessions {
     pub held: std::sync::Mutex<Vec<Held>>,
     pub started: std::sync::Mutex<Vec<Start>>,
     pub said: std::sync::Arc<std::sync::Mutex<Vec<Said>>>,
+    pub told: std::sync::Mutex<Vec<String>>,
     pub missing: Option<String>,
 }
 
@@ -103,5 +130,31 @@ impl Sessions for HeldSessions {
 
     fn open(&self, address: &str, _: Size) -> Result<Line<Drawn, Said>, String> {
         Ok(self.line(Drawn::Bytes(address.as_bytes().to_vec())))
+    }
+
+    fn end(&self, address: &str) -> Result<(), String> {
+        let mut held = self.held.lock().expect("one thread");
+        held.iter_mut()
+            .filter(|held| held.address == address)
+            .for_each(|held| held.doing = crate::session::Doing::Ended { well: false });
+        Ok(())
+    }
+
+    fn remove(&self, address: &str) -> Result<(), String> {
+        self.held.lock().expect("one thread").retain(|held| held.address != address);
+        Ok(())
+    }
+
+    fn tell(&self, address: &str, text: &str) -> Result<(), String> {
+        self.told.lock().expect("one thread").push(format!("{address}: {text}"));
+        Ok(())
+    }
+
+    fn label(&self, address: &str, (name, value): Label<'_>) -> Result<(), String> {
+        let mut held = self.held.lock().expect("one thread");
+        for held in held.iter_mut().filter(|held| held.address == address) {
+            held.labels.insert(name.to_owned(), value.to_owned());
+        }
+        Ok(())
     }
 }

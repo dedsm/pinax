@@ -214,3 +214,21 @@ fn ac162i_a_health_that_breaks_is_run_once_and_said_to_the_agent_and_the_person(
         assert!(context.contains(failed) && !context.contains("half"), "{broken}: {context}");
     }
 }
+
+#[test]
+fn ac183m_the_start_hook_names_the_page_its_session_moved_to_and_none_for_the_day() {
+    let s = clean_store(NOW).with_hc();
+    let hc = s.real().join("bin/hc");
+    let store = s.store();
+    let input = json!({ "cwd": utf8(&store), "session_id": SESSION });
+    let told = |page: Option<&str>| {
+        let address = s.session(page, &["cat"]);
+        let env = [("PINAX_PAGE", "projects/x.md"), ("PINAX_HC", utf8(&hc)), ("HC_TERMINAL_ID", &address)];
+        let said = parsed(&hook(&s, "claude-code", &input, &env).ok());
+        said["hookSpecificOutput"]["additionalContext"].as_str().expect("additionalContext").to_owned()
+    };
+    let moved = told(Some("resources/pat.md"));
+    assert!(moved.contains("in the web app from 'resources/pat.md'") && !moved.contains("projects/x.md"), "{moved}");
+    let of_the_day = told(None);
+    assert!(!of_the_day.contains("in the web app"), "{of_the_day}");
+}

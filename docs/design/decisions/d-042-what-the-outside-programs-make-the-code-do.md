@@ -125,6 +125,7 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   the answer to `hello`.
 - A terminal's address (`t7`) is its own for good, and one with a `/` is another machine's, whose store of the same path is
   another store: it is no session of this one.
+- hc sets `HC_TERMINAL_ID` in each terminal to that terminal's address, so a program in one can ask for its own labels.
 - An ended terminal cannot be attached to; its last screen is read as text.
 - After `events.subscribe` a plain connection carries only notices, so the list is asked for again, whole, at each notice
   that can change it, rather than each notice applied to a copy; notices that came together ask once, since a program may

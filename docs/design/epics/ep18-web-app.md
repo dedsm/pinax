@@ -798,7 +798,7 @@ The pictures it names were approved before these were asked for, and hold none o
 - **Design**: day-light-wide.png, day-dark-wide.png, day-light-narrow.png, project-light-wide.png, session-light-wide.png, session-dark-wide.png, session-light-narrow.png, approved 2026-12-24
 - **Size**: M: one part of the app, the sessions, in small changes that would each touch the same files.
 - **Risk**: medium: it runs a second outside program, which changes the person's window, it stops a program, and it types one message into another: a fault in the first must not keep a session from starting, nor one in the others reach a terminal that is not the store's.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST141
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_day.rs tests/tests/where.rs tests/tests/session_hooks.rs` passes, then `scripts/dev check`

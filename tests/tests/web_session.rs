@@ -1,8 +1,9 @@
 use pinax_spec::reading::SHAPES;
-use pinax_spec::walking::step;
+use pinax_spec::walking::{step, step_that_complains};
 use pinax_spec::workload::{page as written, project};
 use pinax_spec::{
-    Client, Heard, Sandbox, Serving, evidence_page, meeting_with, path_of_meeting, resolved, review_page, series_page,
+    Client, HERDR_ON_PATH, Heard, Sandbox, Serving, evidence_page, fm, meeting_with, path_of_meeting, resolved,
+    review_page, series_page,
 };
 use serde_json::{Value, json};
 
@@ -13,6 +14,22 @@ const START: &str = "Start a session";
 const SHOW: &str = "Show the session";
 
 const HIDE: &str = "Hide the session";
+
+const CLOSE: &str = "Close the session";
+
+const END: &str = "End the session";
+
+const KEEP: &str = "Keep it running";
+
+const MOVE: &str = "Work on this page";
+
+const YOUR_DAY: &str = "Your day";
+
+const FROM_A_PAGE: &str = "/api/session?from=projects/x.md&cols=80&rows=24";
+
+const UNREADABLE: &str = "Working on a page that cannot be read";
+
+const NOW_ON_PAT: &str = "I am now on resources/pat.md: \"this page\" means that one from here on.";
 
 const SESSIONS: &str = "Sessions";
 
@@ -75,8 +92,9 @@ const NO_ANSWER_TO_TITLES: &str = "(() => {
 })()";
 
 const AT_THE_TITLE_S_RIGHT: &str = "(says) => {
-    const button = [...document.querySelectorAll('main button')].find((at) => at.textContent.trim() === says);
-    const [at, title] = [button, document.querySelector('main h1')].map((one) => one?.getBoundingClientRect());
+    const shown = (of) => [...document.querySelectorAll(of)].filter((at) => at.checkVisibility());
+    const button = shown('button').find((at) => at.textContent.trim() === says);
+    const [at, title] = [button, shown('h1')[0]].map((one) => one?.getBoundingClientRect());
     return Boolean(at && title) && at.left >= title.right && at.top < title.bottom && at.bottom > title.top;
 }";
 
@@ -123,9 +141,9 @@ const AT_THE_TITLE: &str =
     "[...document.querySelectorAll('main header')].filter((at) => at.checkVisibility()).map((at) => at.innerText).join()";
 
 const LAST_BESIDE: &str = "(() => {
-    const heads = [...document.querySelectorAll('main h2')].filter((at) => at.checkVisibility());
+    const heads = [...document.querySelectorAll('h2')].filter((at) => at.checkVisibility());
     const note = heads.find((at) => at.textContent === 'Agent sessions are off');
-    const title = document.querySelector('main h1').getBoundingClientRect();
+    const title = [...document.querySelectorAll('h1')].find((at) => at.checkVisibility()).getBoundingClientRect();
     return note === heads.at(-1) && note.getBoundingClientRect().left > title.right
         && note.parentElement.innerText.replace(/\\s+/g, ' ');
 })()";
@@ -150,6 +168,19 @@ const ON_ANOTHER_LAYOUT: &str = "['KeyL I', 'KeyU L'].forEach((pressed) => {
     at.dispatchEvent(new KeyboardEvent('keydown', how));
     if (key === 'I' && document.activeElement !== at) throw new Error('the key at the place of L is not L');
 })";
+
+const UNDER_THE_BAR: &str = "(says) => {
+    const session = document.querySelector('[aria-label=\"Agent sessions\"]');
+    const is = (text) => (says instanceof RegExp ? says.test(text) : text === says);
+    const said = [...session.querySelectorAll('p')].find((at) => is(at.textContent.trim()));
+    const named = (at) => at.ariaLabel ?? document.getElementById(at.getAttribute('aria-labelledby'))?.textContent;
+    const cross = [...session.querySelectorAll('button')].find((at) => ['Hide the session', 'Close the session'].includes(named(at)));
+    if (!said) return false;
+    const [red, green, blue] = getComputedStyle(said).color.match(/[\\d.]+/g).map(Number);
+    const top = said.getBoundingClientRect().top;
+    const [bar, screen] = [cross, session.querySelector('.xterm')].map((at) => at.getBoundingClientRect());
+    return top >= bar.bottom && top < screen.top && red > green + 60 && red > blue + 60;
+}";
 
 fn stored(s: Sandbox) -> Sandbox {
     s.clean_store();
@@ -255,6 +286,40 @@ fn picks_another(client: &mut Client, says: &str) {
 }
 
 #[track_caller]
+fn hc_has(s: &Sandbox, addresses: &[&str]) {
+    let held = |s: &Sandbox| s.terminals().iter().filter_map(|one| one["address"].as_str().map(str::to_owned)).collect();
+    let is_so = (0..2000).any(|_| {
+        let held: Vec<String> = held(s);
+        held == addresses
+    });
+    assert!(is_so, "expected hc to hold {addresses:?} alone, not {:?}", held(s) as Vec<String>);
+}
+
+#[track_caller]
+fn works_on(client: &mut Client, says: &str, link: Option<&str>) {
+    client.until(&format!("{IN_THE_SESSION}.replace(/\\s+/g, ' ').includes({says:?})"));
+    let links = "[...document.querySelectorAll('[aria-label=\"Agent sessions\"] a')].map((at) => at.getAttribute('href'))";
+    assert_eq!(client.eval(links), json!(link.into_iter().collect::<Vec<_>>()), "{says}");
+}
+
+#[track_caller]
+fn heard(s: &Sandbox, lines: &[&str]) {
+    let is_so = (0..2000).any(|_| !s.terminals().is_empty() && s.agent_heard() == lines);
+    assert!(is_so, "expected the agent to have heard {lines:?}, not {:?}", s.agent_heard());
+}
+
+#[track_caller]
+fn offers_no_move(client: &mut Client) {
+    let said = client.eval(IN_THE_SESSION);
+    assert!(!said.as_str().expect("a text").contains(MOVE), "{said}");
+}
+
+#[track_caller]
+fn says_under_the_bar(client: &mut Client, says: &str) {
+    client.until(&format!("({UNDER_THE_BAR})({says:?})"));
+}
+
+#[track_caller]
 fn cannot_be_run(client: &mut Client) {
     client.until(&format!("{AT_THE_TITLE}.includes('No session was started: not-there cannot be run. Put it on PATH')"));
 }
@@ -279,12 +344,13 @@ fn reads_well(client: &mut Client, state: &str, (scheme, width): (&str, u32)) {
 }
 
 #[track_caller]
-fn says_nothing_elsewhere(client: &mut Client) {
+fn has_the_note_on_the_day(client: &mut Client) {
     assert_eq!(client.eval(BAR_MENU), false);
+    let of_the_page = client.eval(LAST_BESIDE);
     client.follow("Pinax");
     client.shows("Nothing is late");
-    let text = client.text();
-    assert!(!text.contains("hc") && !text.contains("essions"), "the day has no session's place: {text}");
+    client.until(&format!("{LAST_BESIDE} === {of_the_page}"));
+    does_not_start(client);
 }
 
 fn with(headers: &[(String, String)], name: &str, value: &str) -> Vec<(String, String)> {
@@ -412,7 +478,7 @@ fn ac123a_ac123g_the_agent_and_its_labels_are_those_local_toml_names_and_a_wrong
     let started = held.iter().find(|one| one["address"] == second).expect("the session it started");
     assert_eq!((held.len(), ran(started)), (2, Some("claude".into())), "another store's setting is not this one's");
     let address = second.as_str().expect("an address");
-    s.tell(address, "end");
+    s.tell(address, "fail");
     s.hc(&[], &["wait", address]);
     assert!(s.hc(&[], &["read", address]).ok().stdout.contains("ready"));
 
@@ -485,12 +551,12 @@ fn ac123a_ac138i_ac141c_a_session_runs_beside_its_page_stays_as_it_was_dragged_a
             typed(client, word);
             is_said_to(client, "Claude Code", state);
         }
-        assert_eq!(client.eval(OF_THE_PAGE), false, "the page beside it needs no naming");
+        client.until(OF_THE_PAGE);
     });
     step(client, "it stays beside the day, and names its page", |client| {
         client.follow("Pinax");
         client.shows("Nothing is late");
-        does_not_start(client);
+        client.shows(START);
         client.shows("did hello");
         client.until(OF_THE_PAGE);
         client.until(UNDER_THE_DAY);
@@ -520,7 +586,7 @@ fn ac123a_ac138i_ac141c_a_session_runs_beside_its_page_stays_as_it_was_dragged_a
     step(client, "ended, it says so, and still does once hc forgot it", |client| {
         client.choose("button", SHOW);
         client.shows("did wait");
-        client.keys("end");
+        client.keys("fail");
         client.press("Enter");
         is_said_to(client, "Claude Code", "Ended");
         s.hc(&[], &["rm", "t1"]).set_up();
@@ -668,7 +734,7 @@ fn ac141b_ac141c_ac141e_ac141f_the_menus_have_the_store_s_sessions_and_the_page_
     });
     let first = started("projects/x.md", &["one", "work"]);
     let waits = started("projects/y.md", &["wait"]);
-    started("projects/x.md", &["end"]);
+    started("projects/x.md", &["fail"]);
     let runs = started("areas/sea.md", &[]);
     step(client, "the one that waits is first, then the one started last", |client| {
         client.shows(ONE_WAITS);
@@ -762,9 +828,11 @@ fn ac141b_ac141c_ac141e_ac141f_the_menus_have_the_store_s_sessions_and_the_page_
         client.shows("ready");
         client.gone("did three");
         let held = s.terminals();
-        assert_eq!((held.len(), &held[6]["labels"]["pinax.page"]), (7, &json!("projects/x.md")));
+        let last = held.last().expect("the session it started");
+        assert_eq!(last["labels"]["pinax.page"], "projects/x.md");
+        assert!([&first, &third, &runs, &waits].iter().all(|other| last["address"] != ***other), "{last}");
         hide(client);
-        for address in [first.as_str(), &third, held[6]["address"].as_str().expect("an address")] {
+        for address in [first.as_str(), &third, last["address"].as_str().expect("an address")] {
             s.tell(address, "end");
         }
         client.shows(START);
@@ -824,15 +892,15 @@ fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_
     s.session(Some("projects/never.md"), &["sh", "-c", "echo aground; exec cat"]);
     s.session(Some("projects/x.md"), &TITLED);
     let has_them = |client: &mut Client, first: &str| {
-        client.menu_has(&[&[first, "Running"], &["sh", "Running"], &["cat", "Running"], all[0], all[1], all[2]]);
+        client.menu_has(&[&[first, "Running"], &["sh", "Running"], &[YOUR_DAY, "Running"], all[0], all[1], all[2]]);
     };
-    step(client, "one with no page there is has its program's name, and opens all the same", |client| {
+    step(client, "one whose page is gone has its program's name, and one of no page the day's, and both open", |client| {
         page(client, &web, "", "Route finder");
         client.choose("button", SESSIONS);
         has_them(client, "Route finder");
         client.pick("sh");
         client.shows("aground");
-        opens(client, SESSIONS, "cat");
+        opens(client, SESSIONS, YOUR_DAY);
         client.gone("aground");
         is_said_to(client, "cat", "Running");
         client.keys("adrift");
@@ -1006,11 +1074,11 @@ fn ac123c_ac123e_ac141a_ac141e_ac142b_a_session_outlives_the_browser_and_pinax_w
         client.shows("did wait");
     });
     web.interrupt().ok();
-    s.hc(&[], &["send", "--force", "t1", "end"]).set_up();
+    s.hc(&[], &["send", "--force", "t1", "fail"]).set_up();
     s.hc(&[], &["wait", "t1"]);
 
     let web = s.serve(&[]);
-    step(&mut client, "a later run shows the one that ended", |client| {
+    step(&mut client, "a later run shows the one that ended badly", |client| {
         let ended: [&[&str]; 2] = [&["the café & me", "Running"], &[PLANNER, "Ended"]];
         opened_at(client, &web, "", "Nothing is late");
         listed(client, SESSIONS, &ended);
@@ -1034,10 +1102,9 @@ fn ac141c_ac141d_ac141e_ac141f_at_760_pixels_a_switch_shows_the_page_or_its_sess
     let shape = SHAPES[1];
     let client = &mut s.client();
 
-    step(client, "a session starts at the right of any page's title, and from no day", |client| {
+    step(client, "a session starts at the right of any page's title", |client| {
         client.open_as(web.address(), shape.0, (shape.1, 900));
         client.shows("Nothing is late");
-        does_not_start(client);
         for path in [&meeting, "raw/note.md", "projects/x.md"] {
             page(client, &web, path, START);
             for width in [1440, 760] {
@@ -1047,7 +1114,7 @@ fn ac141c_ac141d_ac141e_ac141f_at_760_pixels_a_switch_shows_the_page_or_its_sess
         }
         assert_eq!(client.eval(SWITCH), "", "a switch with no session open");
     });
-    for word in ["one", "work", "end"] {
+    for word in ["one", "work", "fail"] {
         s.tell(&s.session(None, &["claude"]), word);
     }
     step(client, "the session that starts shows alone, and the switch says when it waits", |client| {
@@ -1091,9 +1158,9 @@ fn ac141c_ac141d_ac141e_ac141f_at_760_pixels_a_switch_shows_the_page_or_its_sess
         client.choose("button", ONE_WAITS);
         client.menu_has(&[
             &[PLANNER, "Waiting for you"],
-            &["Claude Code", "Ended"],
-            &["Claude Code", "Working"],
-            &["Claude Code", "Running"],
+            &[YOUR_DAY, "Ended"],
+            &[YOUR_DAY, "Working"],
+            &[YOUR_DAY, "Running"],
         ]);
         reads_well(client, "the sessions", shape);
         client.pick(PLANNER);
@@ -1183,7 +1250,7 @@ fn ac141e_ac141f_without_an_hc_that_answers_a_note_last_beside_the_page_says_why
                 reads_well(client, "the note", SHAPES[0]);
             }
         }
-        says_nothing_elsewhere(client);
+        has_the_note_on_the_day(client);
     });
     drop(web);
     s = s.with_env("PINAX_HC", "/nonexistent/hc");
@@ -1192,7 +1259,7 @@ fn ac141e_ac141f_without_an_hc_that_answers_a_note_last_beside_the_page_says_why
         client.open_as(&address_of(&web, "projects/x.md"), SHAPES[0].0, (SHAPES[0].1, 900));
         let why = "which is not at /nonexistent/hc. Set PINAX_HC to a hc that runs, or unset it for the hc on PATH.";
         assert_eq!(is_noted(client, why, ""), 0);
-        says_nothing_elsewhere(client);
+        has_the_note_on_the_day(client);
     });
     drop(web);
     s = s.with_hc_of_another_generation();
@@ -1201,7 +1268,7 @@ fn ac141e_ac141f_without_an_hc_that_answers_a_note_last_beside_the_page_says_why
         client.open_as(&address_of(&web, "projects/x.md"), SHAPES[0].0, (SHAPES[0].1, 900));
         let why = "which speaks another protocol generation than 1. Set PINAX_HC to an hc of generation 1.";
         assert_eq!(is_noted(client, why, ""), 0);
-        says_nothing_elsewhere(client);
+        has_the_note_on_the_day(client);
     });
     drop(web);
     s = s.with_hc_that_ends_at_once();
@@ -1209,6 +1276,7 @@ fn ac141e_ac141f_without_an_hc_that_answers_a_note_last_beside_the_page_says_why
     step(client, "hc does not answer", |client| {
         client.open_as(&address_of(&web, "projects/x.md"), SHAPES[0].0, (SHAPES[0].1, 900));
         is_noted(client, "which does not answer (", "). Try hc ls in a terminal.");
+        has_the_note_on_the_day(client);
     });
     drop(web);
     s = s.with_hc_that_refuses();
@@ -1219,6 +1287,8 @@ fn ac141e_ac141f_without_an_hc_that_answers_a_note_last_beside_the_page_says_why
         client.resize(SHAPES[1].1, 900);
         client.shows("Agent sessions are off");
         reads_well(client, "the note", SHAPES[1]);
+        client.resize(1440, 900);
+        has_the_note_on_the_day(client);
     });
 }
 
@@ -1271,5 +1341,590 @@ fn ac141f_the_keyboard_alone_goes_into_a_session_and_out_of_it() {
         client.press("Control+Shift+L");
         client.press("Enter");
         client.until(&format!("{FOCUSED} === 'bar: Sessions'"));
+    });
+}
+
+fn space_of(s: &Sandbox, address: &Value) -> Value {
+    let held = s.terminals();
+    let started = held.iter().find(|one| one["address"] == *address).expect("the session it started");
+    started["labels"]["herdr.space"].clone()
+}
+
+#[test]
+fn ac183c_ac183d_ac183e_ac183j_a_session_is_in_the_one_space_brain_whatever_run_starts_it_and_starts_without_one() {
+    let s = store().with_herdr();
+    let herdr = s.herdr(HERDR_ON_PATH);
+    let web = s.serve(&[]);
+    let app = &mut web.asked_by(&s);
+    let first = app.post(FROM_A_PAGE, &Value::Null)["session"].clone();
+    let spaces = herdr.spaces();
+    let made = &spaces[2];
+    let of_it = |key: &str| made[key].as_str().map(str::to_owned);
+    assert_eq!(of_it("name").as_deref(), Some("Brain"));
+    assert_eq!(std::fs::canonicalize(of_it("folder").expect("a folder")).expect("a folder"), {
+        std::fs::canonicalize(s.store()).expect("the store")
+    });
+    assert_eq!(made["active"], false, "what the window shows does not change");
+    assert_eq!(space_of(&s, &first), made["id"]);
+    let second = app.post(FROM_A_PAGE, &Value::Null)["session"].clone();
+    assert_eq!(space_of(&s, &second), made["id"]);
+    drop(web);
+    let web = s.serve(&[]);
+    let app = &mut web.asked_by(&s);
+    let third = app.post(FROM_A_PAGE, &Value::Null)["session"].clone();
+    assert_eq!((space_of(&s, &third), herdr.spaces().len()), (made["id"].clone(), 3), "no second space is made");
+
+    let asked = herdr.asked();
+    machine(&s, "labels = [\"herdr.space=sp1\"]");
+    let named = app.post(FROM_A_PAGE, &Value::Null)["session"].clone();
+    assert_eq!((space_of(&s, &named), herdr.asked()), (json!("sp1"), asked.clone()), "herdr is asked nothing");
+    machine(&s, "labels = []");
+    drop(web);
+
+    let other = s.herdr_at("another-herdr");
+    let s = s.with_env("PINAX_HERDR", other.to_str().expect("UTF-8"));
+    let web = s.serve(&[]);
+    let by_variable = web.asked_by(&s).post(FROM_A_PAGE, &Value::Null)["session"].clone();
+    assert_eq!(space_of(&s, &by_variable), s.herdr("another-herdr").spaces()[2]["id"]);
+    assert_eq!(herdr.asked(), asked, "the one PATH has is not asked");
+    drop(web);
+    let s = s.with_env("PINAX_HERDR", "");
+    let web = s.serve(&[]);
+    let by_path = web.asked_by(&s).post(FROM_A_PAGE, &Value::Null)["session"].clone();
+    assert_eq!(space_of(&s, &by_path), made["id"]);
+    assert!(herdr.asked().len() > asked.len(), "an empty variable is none");
+    drop(web);
+    for missing in ["/nonexistent/herdr", "/dev/null"] {
+        let web = s.serve_with(&[("PINAX_HERDR", missing)]);
+        let with_none = web.asked_by(&s).post(FROM_A_PAGE, &Value::Null)["session"].clone();
+        assert_eq!(space_of(&s, &with_none), Value::Null, "{missing}");
+    }
+}
+
+#[test]
+fn ac183e_a_session_starts_with_no_space_when_herdr_never_answers() {
+    let s = store().with_herdr();
+    let herdr = s.herdr(HERDR_ON_PATH);
+    let web = s.serve(&[]);
+    let app = &mut web.asked_by(&s);
+    for word in ["ls", "space.new"] {
+        herdr.is_well();
+        herdr.hangs_at(word);
+        let started = app.post(FROM_A_PAGE, &Value::Null)["session"].clone();
+        assert_eq!(space_of(&s, &started), Value::Null, "it hangs at {word}");
+        assert!(herdr.asked().iter().any(|asked| asked.contains(word)), "{word}: {:?}", herdr.asked());
+    }
+}
+
+#[test]
+fn ac183c_ac183e_a_session_s_foot_says_why_it_is_not_in_herdr_s_window_until_another_run() {
+    const CLOSED: &str = "Not in herdr's window: it was closed when this session started.";
+    const NOT_MADE: &str = "Not in herdr's window: herdr did not make its space.";
+    let s = store().with_herdr();
+    let herdr = s.herdr(HERDR_ON_PATH);
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    let says_nothing = |client: &mut Client| {
+        client.shows("Same session in a terminal");
+        assert!(!client.text().contains("Not in herdr"), "{}", client.text());
+    };
+    let starts = |client: &mut Client, path: &str, shows: &str| {
+        page(client, &web, path, shows);
+        start(client);
+        client.shows("ready");
+    };
+
+    step(&mut client, "in its space, the day's session says nothing of the window", |client| {
+        opened_at(client, &web, "", "Nothing is late");
+        start(client);
+        client.shows("ready");
+        says_nothing(client);
+        assert_eq!(s.terminals()[0]["labels"]["herdr.space"], herdr.spaces()[2]["id"]);
+    });
+    step(&mut client, "with the window closed it says so, and still does once hidden and shown", |client| {
+        herdr.is_closed();
+        starts(client, "projects/x.md", PLANNER);
+        client.shows(CLOSED);
+        reads_well(client, "a session not in the window", ("light", 1279));
+        hide(client);
+        client.choose("button", SHOW);
+        client.shows(CLOSED);
+        client.reload();
+        client.choose("button", SHOW);
+        client.shows(CLOSED);
+        assert_eq!(s.terminals()[1]["labels"]["herdr.space"], Value::Null);
+    });
+    step(&mut client, "with an answer that lists no spaces it says no space was made", |client| {
+        herdr.is_well();
+        herdr.lists_no_spaces();
+        starts(client, "projects/y.md", HARBOUR);
+        client.shows(NOT_MADE);
+    });
+    drop(client);
+    drop(web);
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    step(&mut client, "a later run says neither", |client| {
+        opened_at(client, &web, "projects/x.md", SHOW);
+        client.choose("button", SHOW);
+        client.shows("ready");
+        says_nothing(client);
+        page(client, &web, "projects/y.md", SHOW);
+        client.choose("button", SHOW);
+        client.shows("ready");
+        says_nothing(client);
+    });
+    let s = stored(Sandbox::new().at(NOW).with_hc()).with_herdr();
+    s.herdr(HERDR_ON_PATH).makes_no_space();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    step(&mut client, "with no space made it says that too", |client| {
+        opened_at(client, &web, "projects/x.md", START);
+        start(client);
+        client.shows("ready");
+        client.shows(NOT_MADE);
+    });
+    let s = store().without_herdr();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    step(&mut client, "with no herdr on the machine nothing is said", |client| {
+        opened_at(client, &web, "projects/x.md", START);
+        start(client);
+        client.shows("ready");
+        says_nothing(client);
+    });
+}
+
+#[test]
+fn ac183a_ac183b_ac183k_ac183l_a_session_starts_from_the_day_is_called_your_day_and_can_move_to_a_page() {
+    let s = store();
+    s.hc(&[("PINAX_DIR", "/elsewhere"), ("PINAX_PAGE", "projects/other.md")], &["server", "start"]).set_up();
+    machine(&s, "labels = [\"note=a=b\"]");
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let mut client = s.client();
+
+    step(&mut client, "the day has the button at the right of its title, at both widths", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.shows(START);
+        for width in [1440, 760] {
+            client.resize(width, 900);
+            client.until(&format!("innerWidth === {width} && ({AT_THE_TITLE_S_RIGHT})('{START}')"));
+        }
+        reads_well(client, "the day", shape);
+        client.resize(1440, 900);
+    });
+    step(&mut client, "it starts the agent in the store, of no page", |client| {
+        start(client);
+        client.shows("ready");
+        is_as_wide(client, 600);
+        let store = resolved(&s.store());
+        assert_eq!(s.terminals()[0]["labels"], json!({ "pinax.store": store, "note": "a=b" }));
+        let lines = ["ran claude with 0", &format!("in {store}"), "page ", "skip unset", &format!("store: {store}")];
+        assert_eq!(s.agent_saw(), lines);
+        works_on(client, "Working on your day", None);
+        offers_no_move(client);
+        does_not_start(client);
+        client.shows("Nothing is late");
+    });
+    step(&mut client, "hidden, the day shows it again, with a menu beside the button", |client| {
+        hide(client);
+        client.until(&format!("({AT_THE_TITLE_S_RIGHT})('{SHOW}')"));
+        does_not_start(client);
+        more_has(client, &[&["Start another"]]);
+        client.press("Escape");
+        listed(client, SESSIONS, &[&[YOUR_DAY, "Running"]]);
+    });
+    let another = s.session(None, &["claude"]);
+    step(&mut client, "its button opens the one that waits, and its menu has the other", |client| {
+        s.tell(&another, "wait");
+        more_has(client, &[&["Claude Code", "Running"], &["Start another"]]);
+        client.press("Escape");
+        client.choose("button", SHOW);
+        client.shows("did wait");
+        is_said_to(client, "Claude Code", "Waiting for you");
+        works_on(client, "Working on your day", None);
+        hide(client);
+        s.hc(&[], &["kill", &another]).set_up();
+        s.hc(&[], &["rm", &another]).set_up();
+        more_has(client, &[&["Start another"]]);
+        client.press("Escape");
+    });
+    step(&mut client, "one that cannot start says why on the day", |client| {
+        machine(&s, "agent = \"not-there\"");
+        picks_another(client, "Start another");
+        client.shows("No session was started: not-there cannot be run. Put it on PATH");
+        client.shows(SHOW);
+        machine(&s, "agent = \"claude\"");
+    });
+    drop(client);
+    drop(web);
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    step(&mut client, "a later run knows it too, and shows it beside a page", |client| {
+        opened_at(client, &web, "projects/x.md", START);
+        opens(client, SESSIONS, YOUR_DAY);
+        client.shows("ready");
+        works_on(client, "Working on your day", None);
+    });
+    step(&mut client, "told to work on that page, it is the page's, and the day may start another", |client| {
+        client.choose("button", MOVE);
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        offers_no_move(client);
+        heard(&s, &["wait", "I am now on projects/x.md: \"this page\" means that one from here on."]);
+        listed(client, SESSIONS, &[&[PLANNER, "Running"]]);
+        client.follow("Pinax");
+        client.shows("Nothing is late");
+        client.shows(START);
+    });
+}
+
+#[test]
+fn ac183f_ac183h_a_session_that_ended_well_is_gone_at_once_and_one_that_ended_badly_is_closed_by_its_cross() {
+    let s = store();
+    let lost = s.session(Some("resources/n-abc123.md"), &["cat"]);
+    s.hc_is_killed();
+    let over = s.session_of_another_store(&["sh", "-c", "exit 0"]);
+    let other = s.session_of_another_store(&["cat"]);
+    let well = s.session(Some("projects/x.md"), &["claude"]);
+    let badly = s.session(Some("projects/y.md"), &["claude"]);
+    let killed = s.session(None, &["sh", "-c", "kill -9 $$"]);
+    s.tell(&well, "end");
+    s.tell(&badly, "fail");
+    for address in [&over, &well, &badly, &killed] {
+        s.hc(&[], &["wait", address]);
+    }
+    let web = s.serve(&[]);
+    hc_has(&s, &[&lost, &over, &other, &badly, &killed]);
+    let client = &mut s.client();
+
+    step(client, "one that ended well while no pinax web ran is not listed, those that ended badly are", |client| {
+        opened_at(client, &web, "projects/x.md", START);
+        listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"], &[HARBOUR, "Ended"], &["n-abc123", "Ended"]]);
+    });
+    step(client, "one that was lost has ended too, and its cross takes it away", |client| {
+        opens(client, SESSIONS, "n-abc123");
+        is_said_to(client, "cat", "Ended");
+        client.choose("button", CLOSE);
+        listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"], &[HARBOUR, "Ended"]]);
+        hc_has(&s, &[&over, &other, &badly, &killed]);
+    });
+    step(client, "the cross of one that ended badly takes it away", |client| {
+        opens(client, SESSIONS, HARBOUR);
+        client.shows("bye now");
+        is_said_to(client, "Claude Code", "Ended");
+        works_on(client, "Working on The harbour", Some("/projects/y.md"));
+        let said = client.eval(IN_THE_SESSION);
+        assert!(!said.as_str().expect("a text").contains(END), "{said}");
+        offers_no_move(client);
+        reads_well(client, "a session that ended", ("light", 1279));
+        client.choose("button", CLOSE);
+        client.until("document.querySelector('[aria-label=\"Agent sessions\"]') === null");
+        listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"]]);
+        hc_has(&s, &[&over, &other, &killed]);
+        acts_on_no_other(client, &badly, &other);
+        acts_on_no_other(client, &badly, &over);
+        hc_has(&s, &[&over, &other, &killed]);
+        assert_eq!(s.terminals()[1]["state"], "live");
+    });
+    step(client, "one that ends well leaves the menu and hc at once, its last screen staying until it is hidden", |client| {
+        start(client);
+        client.shows("ready");
+        typed(client, "hello");
+        client.keys("end");
+        client.press("Enter");
+        client.shows("bye now");
+        is_said_to(client, "Claude Code", "Ended");
+        hc_has(&s, &[&over, &other, &killed]);
+        listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"]]);
+        client.shows("did hello");
+        client.shows(START);
+        assert!(!client.text().contains("no longer followed"), "{}", client.text());
+        client.choose("button", CLOSE);
+        client.gone("did hello");
+        client.shows(START);
+    });
+    step(client, "or until another is opened", |client| {
+        start(client);
+        client.shows("ready");
+        client.keys("end");
+        client.press("Enter");
+        client.shows("bye now");
+        opens(client, SESSIONS, YOUR_DAY);
+        client.gone("bye now");
+        client.choose("button", CLOSE);
+        client.gone(SESSIONS);
+        hc_has(&s, &[&over, &other]);
+    });
+}
+
+#[test]
+fn ac183g_ac183h_a_session_is_ended_once_agreed_and_stays_with_the_reason_when_hc_cannot_stop_it() {
+    let s = store().with_hc_that_refuses_at_times();
+    let other = s.session_of_another_store(&["cat"]);
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+    let mine = |s: &Sandbox| s.terminals()[1]["address"].as_str().expect("an address").to_owned();
+
+    step(client, "it asks first, and the one that keeps it has the focus", |client| {
+        client.open_as(&address_of(&web, "projects/x.md"), shape.0, (shape.1, 900));
+        start(client);
+        client.shows("ready");
+        typed(client, "work");
+        client.choose("button", END);
+        client.shows("End this session?");
+        client.shows("Claude Code stops, and what it was doing is left as it is. What it wrote in the store stays.");
+        client.until(&format!("document.activeElement?.textContent.trim() === '{KEEP}'"));
+        reads_well(client, "the question", shape);
+        client.press("Enter");
+        client.gone("End this session?");
+        is_said_to(client, "Claude Code", "Working");
+        assert_eq!(s.terminals()[1]["state"], "live");
+    });
+    step(client, "hc refuses to stop it, and it stays", |client| {
+        s.has_hc_refuse("terminal.kill");
+        client.choose("button", END);
+        ends(client);
+        says_under_the_bar(client, "The session was not ended: hc refused (the core is full).");
+        reads_well(client, "a session not ended", shape);
+        assert_eq!(s.terminals()[1]["state"], "live");
+        listed(client, SESSIONS, &[&[PLANNER, "Working"]]);
+    });
+    step(client, "hc does not answer, and it says so instead", |client| {
+        s.has_hc_fall_silent_at("terminal.kill");
+        client.choose("button", END);
+        ends(client);
+        client.until(&format!("({UNDER_THE_BAR})(/^The session was not ended: hc does not answer \\(.+\\)\\. Try hc ls in a terminal\\.$/)"));
+        s.has_hc_fall_silent_at("");
+    });
+    let address = mine(&s);
+    step(client, "agreed, it is stopped and gone, its last screen staying", |client| {
+        s.has_hc_refuse("");
+        client.choose("button", END);
+        ends(client);
+        is_said_to(client, "Claude Code", "Ended");
+        client.shows("did work");
+        client.gone(SESSIONS);
+        client.gone("The session was not ended");
+        hc_has(&s, &[&other]);
+        client.choose("button", CLOSE);
+        client.shows(START);
+        client.gone("did work");
+    });
+    step(client, "no other terminal is ended by the request that ended it, whoever asks", |client| {
+        acts_on_no_other(client, &address, &other);
+        assert_eq!(s.terminals()[0]["state"], "live", "a terminal that is no session of the store's was stopped");
+    });
+    step(client, "one that hc would not take away is only hidden next, and asked about again once reopened", |client| {
+        start(client);
+        client.shows("ready");
+        client.keys("fail");
+        client.press("Enter");
+        is_said_to(client, "Claude Code", "Ended");
+        s.has_hc_refuse("terminal.rm");
+        client.choose("button", CLOSE);
+        says_under_the_bar(client, "The session was not closed: hc refused (the core is full).");
+        client.choose("button", CLOSE);
+        client.gone("bye now");
+        s.has_hc_refuse("");
+        opens(client, SESSIONS, PLANNER);
+        client.shows("bye now");
+        client.gone("The session was not closed");
+        client.choose("button", CLOSE);
+        client.gone(SESSIONS);
+        hc_has(&s, &[&other]);
+    });
+}
+
+#[track_caller]
+fn ends(client: &mut Client) {
+    let agree = format!(
+        "[...document.querySelectorAll('[role=dialog] button')].find((at) => at.textContent.trim() === '{END}').click()"
+    );
+    client.shows("End this session?");
+    client.eval(&agree);
+    client.gone("End this session?");
+}
+
+fn naming(heard: &Heard, address: &str) -> bool {
+    names(heard, address) || heard.posted.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == address)
+}
+
+#[track_caller]
+fn acts_on_no_other(client: &mut Client, mine: &str, other: &str) {
+    let asked: Vec<Heard> = client.traffic();
+    let acts: Vec<&Heard> = asked.iter().filter(|heard| heard.method != "GET" && naming(heard, mine)).collect();
+    assert!(!acts.is_empty(), "expected a request that acts on the session: {asked:?}");
+    for heard in acts {
+        refuses_for(client, heard, mine, other);
+    }
+}
+
+#[track_caller]
+fn refuses_for(client: &mut Client, heard: &Heard, mine: &str, other: &str) {
+    let swapped = |text: &str| text.replace(mine, other);
+    let (url, posted, headers) = (swapped(&heard.url), swapped(&heard.posted), sent(heard));
+    let mut status = |headers: &[(String, String)]| {
+        client.request_with(&heard.method, &url, headers, &posted).expect("an answer").status
+    };
+    assert_eq!(status(&headers), 404, "{url} {posted}");
+    assert_eq!(status(&bare(&headers)), 403, "{url} {posted}, with no token");
+    assert_eq!(status(&with(&headers, "origin", "http://evil.example")), 403, "{url} {posted}, from elsewhere");
+}
+
+#[test]
+fn ac183h_ac183k_ac183l_ac183m_a_session_moves_to_the_page_beside_it_by_one_message_and_says_what_it_works_on() {
+    let s = store().with_hc_that_refuses_at_times();
+    let finished = "resources/n-abc203.md";
+    let review = "resources/n-abc202.md";
+    s.write("resources/pat.md", &fm("Pat Doe", "resource", "active", &["person"], ""));
+    s.write(finished, &review_page("2026-12-08", "done", None, "2026-12-01", "\n## Outcome\n\nMade a captain.\n"));
+    s.write(review, &review_page("2027-06-08", "planned", Some("pat"), "2026-12-01", ""));
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let mut client = s.client();
+
+    step(&mut client, "beside its own page it names it, and there is nothing to move to", |client| {
+        client.open_as(&address_of(&web, "projects/x.md"), shape.0, (shape.1, 900));
+        start(client);
+        client.shows("ready");
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        offers_no_move(client);
+        reads_well(client, "a session beside its page", shape);
+    });
+    step(&mut client, "beside the day, a list or a finished review neither", |client| {
+        client.follow("Pinax");
+        client.shows("Nothing is late");
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        offers_no_move(client);
+        for (link, shows) in [("Projects 2", "Active"), ("Reviews 1", "Past")] {
+            client.choose("button", "Side bar");
+            client.follow(link);
+            client.shows(shows);
+            offers_no_move(client);
+        }
+        client.eval(&format!("document.querySelector('main a[href=\"/{finished}\"]').click()"));
+        client.shows("Made a captain.");
+        offers_no_move(client);
+    });
+    step(&mut client, "beside another page it can move, but not while it asks something", |client| {
+        client.eval("document.activeElement.blur()");
+        client.press("Control+k");
+        client.fill("Title or name", "Pat Doe");
+        client.press("Enter");
+        client.until("[...document.querySelectorAll('h1')].some((at) => at.checkVisibility() && at.textContent === 'Pat Doe')");
+        client.offers("button", MOVE);
+        s.tell("t1", "wait");
+        is_said_to(client, "Claude Code", "Waiting for you");
+        client.choose("button", MOVE);
+        says_under_the_bar(client, "The session was not told: it is waiting for your answer. Answer it first.");
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        reads_well(client, "a session not told", shape);
+        heard(&s, &["wait"]);
+    });
+    step(&mut client, "nor when hc does not send it", |client| {
+        s.tell("t1", "work");
+        is_said_to(client, "Claude Code", "Working");
+        s.has_hc_refuse("terminal.send");
+        client.choose("button", MOVE);
+        says_under_the_bar(client, "The session was not told: hc refused (the core is full).");
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        heard(&s, &["wait", "work"]);
+        s.has_hc_refuse("");
+    });
+    step(&mut client, "told, once what is half typed was sent, it is that page's", |client| {
+        client.eval("document.querySelector('[aria-label=\"Agent sessions\"] textarea').focus()");
+        client.keys("half");
+        client.shows("half");
+        client.choose("button", MOVE);
+        let sent = || s.hc_was_asked().iter().filter(|asked| asked.contains("terminal.send")).count();
+        assert!((0..20000).any(|_| sent() == 3), "expected hc to be asked to send it: {:?}", s.hc_was_asked());
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        assert_eq!(s.agent_heard(), ["wait", "work"], "it waits for what is half typed");
+        hide(client);
+        opens(client, SESSIONS, PLANNER);
+        client.shows("half");
+        client.eval("[...document.querySelectorAll('[aria-label=\"Agent sessions\"] button')].find((one) => one.textContent.includes('Work on this page')).click()");
+        client.stands_still();
+        assert_eq!(sent(), 3, "it is told once, also when it was hidden meanwhile");
+        client.eval("document.querySelector('[aria-label=\"Agent sessions\"] textarea').focus()");
+        client.press("Enter");
+        works_on(client, "Working on Pat Doe", Some("/resources/pat.md"));
+        client.gone("The session was not told");
+        offers_no_move(client);
+        heard(&s, &["wait", "work", "half", NOW_ON_PAT]);
+        assert_eq!(s.terminals()[0]["labels"]["pinax.page"], "resources/pat.md");
+        listed(client, SESSIONS, &[&["Pat Doe", "Working"]]);
+    });
+    step(&mut client, "hidden, that page shows it and the first may start one", |client| {
+        hide(client);
+        client.shows(SHOW);
+        page(client, &web, "projects/x.md", START);
+    });
+    step(&mut client, "its hook names the page it is on when its context is cleared", |client| {
+        s.tell("t1", "clear");
+        opens(client, SESSIONS, "Pat Doe");
+        client.shows("did clear");
+        let store = format!("store: {}", resolved(&s.store()));
+        assert_eq!(s.where_said(), [store, STARTED_FROM.replace("projects/x.md", "resources/pat.md")]);
+    });
+    step(&mut client, "no other terminal is told by the request that told it", |client| {
+        let other = s.session_of_another_store(&["cat"]);
+        page(client, &web, "projects/x.md", START);
+        opens(client, SESSIONS, "Pat Doe");
+        client.choose("button", MOVE);
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        acts_on_no_other(client, "t1", &other);
+        let held = s.terminals();
+        assert_eq!(held[1]["labels"], json!({ "pinax.store": format!("{}2", resolved(&s.store())) }));
+        assert!(!s.hc(&[], &["read", &other]).ok().stdout.contains("I am now on"));
+    });
+    drop(client);
+    drop(web);
+
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    let gone = "a later run knows the page it is on, and says when that page is gone";
+    step_that_complains(&mut client, gone, &["404"], |client| {
+        opened_at(client, &web, "projects/x.md", SHOW);
+        client.choose("button", SHOW);
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        std::fs::remove_file(s.store().join("projects/x.md")).expect("a page gone");
+        client.shows("There is no page here");
+        works_on(client, UNREADABLE, None);
+        s.write("projects/x.md", &project(PLANNER, &[]));
+        client.gone("There is no page here");
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+    });
+    let of_the_review = s.session(Some(review), &["claude"]);
+    let unreadable = "a review that cannot be read is one too, whatever its path tells";
+    step_that_complains(&mut client, unreadable, &["404"], |client| {
+        opens(client, SESSIONS, "n-abc202");
+        works_on(client, "Working on n-abc202", Some(&format!("/{review}")));
+        std::fs::write(s.store().join(review), [0xff, 0xfe]).expect("a page that cannot be read");
+        works_on(client, UNREADABLE, None);
+    });
+    let named = "under 768 px, where the page is out of view, the line says which one the button means";
+    step_that_complains(&mut client, named, &["404"], |client| {
+        client.resize(760, 900);
+        client.shows("This page is Route planner");
+        client.offers("button", MOVE);
+        client.resize(1440, 900);
+        client.gone("This page is");
+    });
+    let closed = "one that was not told, and then ended badly, is still taken away by its cross";
+    step_that_complains(&mut client, closed, &["404"], |client| {
+        typed(client, "wait");
+        is_said_to(client, "Claude Code", "Waiting for you");
+        client.choose("button", MOVE);
+        says_under_the_bar(client, "The session was not told: it is waiting for your answer. Answer it first.");
+        client.eval("document.querySelector('[aria-label=\"Agent sessions\"] textarea').focus()");
+        client.keys("fail");
+        client.press("Enter");
+        is_said_to(client, "Claude Code", "Ended");
+        client.choose("button", CLOSE);
+        client.gone("bye now");
+        assert!(s.terminals().iter().all(|one| one["address"] != *of_the_review), "hc still holds it");
     });
 }

@@ -94,8 +94,8 @@ pub enum Command {
     Day(DayArgs),
     /// Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves
     /// until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is,
-    /// and so is a task finished, on the tasks' own branch; a page can also start an agent (web.agent) in hc, which
-    /// works in the store as you do.
+    /// and so is a task finished, on the tasks' own branch; the day or a page can also start an agent (web.agent) in
+    /// hc, which works in the store as you do.
     Web(WebArgs),
     /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
     Health(HealthArgs),

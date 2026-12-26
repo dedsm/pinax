@@ -41,10 +41,21 @@ fn lines_of(from: impl Read + Send + 'static) -> Receiver<String> {
 impl Sandbox {
     #[track_caller]
     pub fn serve(&self, args: &[&str]) -> Serving<'_> {
+        self.serving(args, &[])
+    }
+
+    #[track_caller]
+    pub fn serve_with(&self, env: &[(&str, &str)]) -> Serving<'_> {
+        self.serving(&[], env)
+    }
+
+    #[track_caller]
+    fn serving(&self, args: &[&str], env: &[(&str, &str)]) -> Serving<'_> {
         let mut child = self
             .command(&bin(), self.root())
             .arg("web")
             .args(args)
+            .envs(env.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

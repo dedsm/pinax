@@ -1,6 +1,6 @@
 [package]
 name = "pinax-hc"
-description = "Pinax's hc adapter: the one place hc's protocol is spoken and its records are parsed, behind Web's Sessions port"
+description = "Pinax's hc adapter: the one place hc's protocol is spoken and its records are parsed, behind Web's Sessions port, and where the window over it, herdr's, is asked for one space, behind Web's Spaces port (D-071)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

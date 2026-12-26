@@ -192,3 +192,15 @@
 .Under {
   margin-top: var(--base-size-32);
 }
+
+.Named {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--base-size-8);
+}
+
+.Session {
+  flex: none;
+  margin-top: var(--base-size-8);
+}

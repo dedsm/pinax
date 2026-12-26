@@ -10,6 +10,7 @@ mod git;
 mod gpg;
 mod hc;
 mod hearing;
+mod herdr;
 mod hooks;
 pub mod inbox;
 mod machine;
@@ -36,6 +37,7 @@ pub use crypt::{
 };
 pub use figures::is_as_much_as;
 pub use gpg::RECIPIENTS;
+pub use herdr::{HERDR_ON_PATH, Herdr};
 pub use hooks::HOOKS;
 pub use pages::{BRAIN_PERSONAL, GITKEEP, PERSONAL, STAMP, bucket, fm};
 pub use series::{
@@ -308,6 +310,7 @@ impl Sandbox {
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("PINAX_DIR", root.join("store"))
             .env("PINAX_HC", root.join("no-hc"))
+            .env("PINAX_HERDR", root.join("no-herdr"))
             .env("PINAX_NOW", &self.now)
             .env("TZ", "UTC")
             .env("LANG", "C.UTF-8")

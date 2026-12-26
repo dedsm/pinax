@@ -30,10 +30,6 @@
   color: var(--fgColor-success);
 }
 
-.Done {
-  color: var(--fgColor-done);
-}
-
 .Icon {
   display: inline-flex;
 }
@@ -43,8 +39,21 @@
   gap: var(--base-size-8);
   width: fit-content;
   max-width: min(100%, 60ch);
-  margin: var(--base-size-8) 0 0 auto;
+  margin: 0;
   color: var(--fgColor-danger);
+}
+
+.Failed.Unstarted {
+  margin: var(--base-size-8) 0 0 auto;
+}
+
+.Failed.Refused {
+  max-width: 100%;
+  padding: var(--base-size-12) var(--base-size-16) 0;
+}
+
+.Asked {
+  margin: 0;
 }
 
 .Off {
@@ -115,15 +124,17 @@
 .Bar {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--base-size-8);
-  height: var(--base-size-48);
-  padding: 0 var(--base-size-16);
+  padding: var(--base-size-8) var(--base-size-16);
   border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
 }
 
 .Program {
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 40%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -137,17 +148,48 @@
   margin-left: var(--base-size-8);
 }
 
-.Of {
-  flex: 0 1 auto;
+.Acts {
+  display: flex;
+  flex: none;
+  gap: var(--base-size-8);
+  margin-left: auto;
+}
+
+.Ending [data-component]:focus:not(:focus-visible) {
+  outline: var(--base-size-2) solid var(--focus-outlineColor);
+}
+
+.Move {
+  display: flex;
+  align-items: center;
+  gap: var(--base-size-8);
   min-width: 0;
-  margin-left: var(--base-size-8);
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.MoveButton {
+  flex: none;
+  margin-right: calc(var(--control-small-size) + var(--base-size-8));
+}
+
+.On {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--base-size-4) var(--base-size-8);
+  min-height: var(--control-small-size);
+  min-width: 0;
+}
+
+.Of {
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.Hide {
-  margin-left: auto;
 }
 
 .Inside {

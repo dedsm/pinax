@@ -139,7 +139,7 @@ mod tests {
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
     use pinax_pages::ports::MemoryUniverse;
-    use pinax_web::ports::{HeldSessions, Sessions};
+    use pinax_web::ports::{HeldSessions, NoSpace, Sessions, Spaces};
 
     use super::*;
 
@@ -162,6 +162,7 @@ mod tests {
         let revisions = MemoryRevisions::without_head();
         let git = Repo::new(Tool::find("git", "PINAX_GIT", None, None), PathBuf::from("/s"));
         let sessions: Arc<dyn Sessions> = Arc::new(HeldSessions::default());
+        let spaces: Arc<dyn Spaces> = Arc::new(Err(NoSpace::NoProgram));
         let cx = Context {
             clock: &clock,
             store: Path::new("/s"),
@@ -179,6 +180,8 @@ mod tests {
             gitcrypt: &MemoryGitCrypt::default(),
             keyring: &pinax_encryption::ports::MemoryKeyring::default(),
             sessions: &sessions,
+            spaces: &spaces,
+            terminal: None,
             page_from: None,
             home: None,
             config_home: None,

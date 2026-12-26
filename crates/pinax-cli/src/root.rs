@@ -21,10 +21,11 @@ use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
 use pinax_git::tasks::TaskBranch;
 use pinax_gitcrypt::cli::GitCryptCli;
 use pinax_gpg::cli::GpgCli;
+use pinax_hc::herdr::Herdr;
 use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_web::ports::Sessions;
+use pinax_web::ports::{Sessions, Spaces};
 
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
 use crate::cmd::{self, Context};
@@ -42,6 +43,10 @@ const DEFAULT_STORE: &str = "pinax";
 
 const GIT_VAR: &str = "PINAX_GIT";
 const HC_VAR: &str = "PINAX_HC";
+const HERDR_VAR: &str = "PINAX_HERDR";
+
+// D-042
+const TERMINAL_VAR: &str = "HC_TERMINAL_ID";
 
 const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
 const GPG_VAR: &str = "PINAX_GPG";
@@ -72,6 +77,8 @@ struct Environment {
     gitcrypt_var: Option<OsString>,
     gpg_var: Option<OsString>,
     hc_var: Option<OsString>,
+    herdr_var: Option<OsString>,
+    terminal: Option<String>,
     page_from: Option<String>,
     path_var: Option<OsString>,
     under_git: bool,
@@ -226,6 +233,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let tasks = TaskBranch::new(&repo, GITATTRIBUTES, Box::new(|git_dir| give_key(&repo, &gitcrypt, git_dir)));
     let hc = Tool::find("hc", HC_VAR, env.hc_var.as_deref(), None);
     let sessions: Arc<dyn Sessions> = Arc::new(Hc::new(hc, env.path_var.clone(), env.cwd.clone()));
+    let herdr = Tool::find("herdr-app", HERDR_VAR, env.herdr_var.as_deref(), None);
+    let spaces: Arc<dyn Spaces> = Arc::new(Herdr::new(herdr, env.path_var.clone(), env.cwd.clone()));
     let cx = Context {
         clock,
         store: &store.path,
@@ -243,6 +252,8 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         gitcrypt: &gitcrypt,
         keyring: &gpg,
         sessions: &sessions,
+        spaces: &spaces,
+        terminal: env.terminal.as_deref(),
         page_from: env.page_from.as_deref(),
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
@@ -310,7 +321,9 @@ impl Environment {
             gitcrypt_var: nonempty(GITCRYPT_VAR),
             gpg_var: nonempty(GPG_VAR),
             hc_var: nonempty(HC_VAR),
-            page_from: nonempty(PAGE_VAR).and_then(|page| page.into_string().ok()),
+            herdr_var: nonempty(HERDR_VAR),
+            terminal: nonempty(TERMINAL_VAR).and_then(|terminal| terminal.into_string().ok()),
+            page_from: std::env::var(PAGE_VAR).ok(),
             path_var: nonempty("PATH"),
             under_git: nonempty(GIT_EXEC_PATH_VAR).is_some(),
             pinentry: Pinentry {
@@ -404,6 +417,8 @@ mod tests {
             gitcrypt_var: None,
             gpg_var: None,
             hc_var: None,
+            herdr_var: None,
+            terminal: None,
             page_from: None,
             path_var: None,
             under_git: false,

@@ -1,4 +1,5 @@
 import { Activity, useLayoutEffect, useSyncExternalStore } from 'react'
+import { pathAt } from './address'
 import styles from './app.module.css'
 import { type Lost, type Opened, type Visit, heardOut, onVisits, visitsSeen } from './opening'
 import { stayInPlace } from './place'
@@ -57,6 +58,12 @@ function tabOf(opened: Opened) {
   return ('page' in opened && opened.page.tab) || APP
 }
 
+function pageToWorkOn({ address, now }: Visit) {
+  if (typeof now !== 'object' || now === null || !('page' in now)) return null
+  const { laid, title } = now.page
+  return 'sheet' in laid && laid.sheet.review?.finished ? null : { path: pathAt(address), title }
+}
+
 function Shown({ visit, opened, lost }: { visit: Visit; opened: Opened; lost: Lost | null }) {
   const { id, top, focused, kept, told } = visit
   useLayoutEffect(() => {
@@ -107,7 +114,14 @@ export function App() {
             </div>
             {open && <Foot visit={open} opened={opened} shuts={shuts} />}
           </div>
-          {shown && <SessionBeside shown={shown} stopped={isStopped} isAlone={isAlone} address={open?.address ?? ''} />}
+          {shown && (
+            <SessionBeside
+              shown={shown}
+              stopped={isStopped}
+              isAlone={isAlone}
+              beside={open ? pageToWorkOn(open) : null}
+            />
+          )}
         </div>
       </Frame>
       <ChangeDialog shuts={shuts} />

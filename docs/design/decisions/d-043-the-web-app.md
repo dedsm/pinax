@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-067
+status: accepted, amended by D-067 and D-071
 date: 2026-12-24
 ---
 
@@ -58,7 +58,7 @@ The declaration gains each context, port and read in the story that first needs 
    alone, which passes its components on under the app's names and holds no design of its own, so changing the system
    is that folder and a look at each screen.
 7. A session is found by a label of Pinax's own. Any other label is the machine's setting, passed on unread: Pinax knows
-   hc and not the terminal app over it, so where a session is shown is that app's business.
+   hc and not the terminal app over it, so where a session is shown is that app's business (but for the one space it finds or makes there: D-071).
 8. A session runs in **hc** (herdr-core, Apache-2.0), protocol generation 1, reached through `hc connect` and found as
    every program Pinax runs is, by its variable (`PINAX_HC`, published) and then the PATH, but never baked in: the person's terminals must reach the same hc. Without it the app only
    loses sessions.

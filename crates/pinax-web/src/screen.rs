@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::change::{Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, TaskAsked, UndoAsked};
 use crate::changes::{Changes, OwnStep};
 use crate::page::PageScreen;
-use crate::session::{Listed, Started, Titles, TitlesAsked};
+use crate::session::{Listed, Settled, Started, Titles, TitlesAsked};
 use crate::sheet::Lines;
 
 /// A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
@@ -164,6 +164,7 @@ pub struct Answers<'a> {
     pub token: Token<'a>,
     pub listed: Listed,
     pub started: Started,
+    pub settled: Settled,
     pub pages: TitlesAsked,
     pub titles: Titles,
 }

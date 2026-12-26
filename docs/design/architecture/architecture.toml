@@ -29,7 +29,7 @@ env_prefix = "PINAX_"
 contract_prefix = "pinax."
 default_store = "~/pinax"
 glossary = "docs/design/architecture/glossary.md"
-architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program; one composition root"
+architecture = "bounded contexts, each a hexagon (pure core + ports); one adapter crate per outside program (hc and herdr, its window, share one: D-071); one composition root"
 
 # ---------------------------------------------------------------- shared kernel
 [[context]]
@@ -272,7 +272,7 @@ owns = [
   "quiet thresholds and quiet pages; limits and balance; dated items; pick and reasons; flags",
   "token table (keys, classes, remedies, order) and the briefing (one document for day, health, review)",
   "page hygiene for briefings: unverified, oversized, undigested raw, digest drift, unreadable, focus pointer, now_rot",
-  "health exit rules and hook text; review briefing; notify slots, repeat rules, token ids",
+  "health exit rules and hook text; the message that tells a session the page it is on now (D-071); review briefing; notify slots, repeat rules, token ids",
   "contributor traits DatedSource and TokenSource (Meetings plugs in)",
 ]
 published = [
@@ -280,6 +280,7 @@ published = [
   { part = "exit-statuses", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/notify.rs"] },
   { part = "files", paths = ["crates/pinax-attention/src/notify.rs", "crates/pinax-attention/src/ports.rs"] },
   { part = "output", paths = ["crates/pinax-attention/src/token.rs", "crates/pinax-attention/src/briefing.rs",
+                              "crates/pinax-attention/src/health.rs",
                               "crates/pinax-attention/src/notify.rs",
                               "crates/pinax-attention/src/item.rs", "crates/pinax-attention/src/pick.rs",
                               "crates/pinax-attention/src/limits.rs", "crates/pinax-attention/src/hygiene.rs",
@@ -548,8 +549,9 @@ crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
 surface = ["answer", "change", "changes", "door", "page", "ports", "screen", "session", "sheet", "site"]
 owns = [
-  "Sessions port: the terminals that carry a label, started, followed and opened, their bytes both ways unread, when an opening screen is whole, and why a start failed, the reason alone",
-  "which sessions are the app's, and of which page: the labels `pinax.store` and `pinax.page`, the store and the page they name, what a session is called and the order they are listed in (D-057)",
+  "Sessions port: the terminals that carry a label, started, followed, opened, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
+  "Spaces port: the space of a name in the window over the terminals, found or made, or why there is none (D-071)",
+  "which sessions are the app's, and of which page: the labels `pinax.store` and `pinax.page`, the store and the page they name, what a session is called and the order they are listed in (D-057); the space they are put in, and that one that ended well is removed (D-071)",
   "Secrets port: an unguessable value",
   "StoreChanges port: told when the store may have changed",
   "what changed since a browser last heard, by name alone, and what differs between two readings of a screen, block by block and sentence by sentence",
@@ -615,7 +617,7 @@ reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address (web/src/opening.ts)", "the browser's clock (web/src/clock.ts)"]
 
-# ---------------------------------------------------------------- adapters (one per outside program)
+# ---------------------------------------------------------------- adapters (one per outside program, but hc and its window, D-071)
 [[context]]
 id = "fs"
 name = "File system adapter"
@@ -744,11 +746,11 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-hc"
 paths = ["crates/pinax-hc/**"]
-surface = ["sessions"]
-implements = ["web::Sessions"]
+surface = ["herdr", "sessions"]
+implements = ["web::Sessions", "web::Spaces"]
 published = [{ part = "output", paths = ["crates/pinax-hc/src/sessions.rs"] }]
 reads = [{ context = "web", surface = ["ports", "session"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["hc (its protocol, generation 1, through `hc connect`)", "processes"]
+uses = ["hc (its protocol, generation 1, through `hc connect`)", "herdr (`herdr-app`, to find or make one space: D-071)", "processes"]
 
 # ---------------------------------------------------------------- composition root
 [[context]]
@@ -938,6 +940,10 @@ adapters = ["fs (the system's file events)"]
 name = "Sessions"
 defined_in = "web"
 adapters = ["hc", "web (in-memory)"]
+[[port]]
+name = "Spaces"
+defined_in = "web"
+adapters = ["hc (herdr-app)", "web (in-memory)"]
 [[port]]
 name = "Notifier"
 defined_in = "outside the binary"

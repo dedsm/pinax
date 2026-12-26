@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use data_encoding::BASE64URL_NOPAD;
 use form_urlencoded::parse;
@@ -17,12 +17,16 @@ use crate::changes::{Changes, News, OwnStep, Reading, Wrote};
 use crate::door::Door;
 use crate::ports::Secrets;
 use crate::screen::{Drawn, Followed, Screen, SeenAsked, SeenKept, Since, Sought, Token};
-use crate::session::{Agent, Size, StoreSessions, Titles, TitlesAsked};
+use crate::session::{Agent, On, Size, StoreSessions, Titles, TitlesAsked};
 use crate::sheet::Lines;
 
 const APP: &str = "index.html";
 
 const START: &str = "/api/session";
+
+const END: &str = "/api/session/end";
+
+const MOVE: &str = "/api/session/page";
 
 const WHAT_CHANGED: &str = "changed";
 
@@ -47,7 +51,7 @@ pub struct Site<'a> {
     pub sees: &'a dyn Fn(&SeenAsked),
     pub inbox: &'a dyn Fn() -> Screen,
     pub find: &'a dyn Fn(&str, Among) -> FoundWords,
-    pub titles: &'a dyn Fn(&BTreeSet<String>) -> BTreeMap<String, String>,
+    pub titles: &'a dyn Fn(&BTreeSet<String>) -> Titles,
     pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: News,
@@ -61,7 +65,8 @@ pub struct Site<'a> {
     pub undos: Undos<'a>,
     pub secrets: &'a dyn Secrets,
     pub sessions: StoreSessions,
-    pub agent: &'a dyn Fn(&str) -> Option<Result<Agent, String>>,
+    pub agent: &'a dyn Fn(&On) -> Option<Result<Agent, String>>,
+    pub now_on: &'a dyn Fn(&str) -> Option<String>,
 }
 
 enum Asked<'r> {
@@ -195,8 +200,8 @@ impl App for Site<'_> {
         if let Some(protocols) = &request.opens {
             return self.stream(request, protocols).unwrap_or_else(|no| Reply::Answer(Answer::no(no)));
         }
-        if request.path == START {
-            return self.start(request).unwrap_or_else(|no| Reply::Answer(Answer::no(no)));
+        if [START, END, MOVE].contains(&request.path.as_str()) {
+            return self.of_a_session(request).unwrap_or_else(|no| Reply::Answer(Answer::no(no)));
         }
         self.asked(request).unwrap_or_else(|no| Reply::Answer(Answer::no(no)))
     }
@@ -209,7 +214,7 @@ impl App for Site<'_> {
 }
 
 impl Site<'_> {
-    fn start(&self, request: &Request) -> Result<Reply, Status> {
+    fn of_a_session(&self, request: &Request) -> Result<Reply, Status> {
         if !self.door.is_ours(request) {
             return Err(Status::Refused);
         }
@@ -219,9 +224,24 @@ impl Site<'_> {
         if !self.door.admits(request) {
             return Err(Status::Refused);
         }
-        let page = given(request, "from").ok_or(Status::NotFound)?;
+        let asked = |name: &str| given(request, name).ok_or(Status::NotFound);
+        let settle = match request.path.as_str() {
+            END => self.sessions.end(asked("at")?),
+            MOVE => {
+                let page = asked("to")?;
+                let told = (self.now_on)(&page).ok_or(Status::NotFound)?;
+                self.sessions.moves(asked("at")?, page, told)
+            }
+            _ => return self.start(request, &On::named(&asked("from")?)),
+        };
+        Ok(Reply::Later(Box::new(move || {
+            Reply::Answer(settle().map_or_else(|| Answer::no(Status::NotFound), |settled| Answer::json(&settled)))
+        })))
+    }
+
+    fn start(&self, request: &Request, page: &On) -> Result<Reply, Status> {
         let size = size(request).ok_or(Status::NotFound)?;
-        let start = self.sessions.start((self.agent)(&page).ok_or(Status::NotFound)?, &page, size);
+        let start = self.sessions.start((self.agent)(page).ok_or(Status::NotFound)?, page, size);
         Ok(Reply::Later(Box::new(move || Reply::Answer(Answer::json(&start())))))
     }
 
@@ -278,7 +298,7 @@ impl Site<'_> {
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Titles => match serde_json::from_slice(&request.body) {
-                Ok(TitlesAsked { pages }) => Answer::json(&Titles { titles: (self.titles)(&pages) }),
+                Ok(TitlesAsked { pages }) => Answer::json(&(self.titles)(&pages)),
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Change => {
@@ -374,8 +394,8 @@ mod tests {
     use pinax_views::inbox::InboxWords;
 
     use crate::change::{Undo, Undone};
-    use crate::ports::{CountedSecrets, HeldSessions, Said, Start};
-    use crate::session::{Held, Message, State, Stream};
+    use crate::ports::{CountedSecrets, HeldSessions, NoSpace, Said, Start};
+    use crate::session::{Doing, Held, Message, Stream};
 
     const HERE: &str = "127.0.0.1:4000";
 
@@ -421,7 +441,7 @@ mod tests {
             title: String::new(),
             labels: labels(own),
             started: 0,
-            state: State::Waiting,
+            doing: Doing::Waiting,
             attach: format!("hc attach {address}"),
         };
         let held = vec![
@@ -432,7 +452,8 @@ mod tests {
         Arc::new(HeldSessions { held: held.into(), ..HeldSessions::default() })
     }
 
-    fn agent(page: &str) -> Option<Result<Agent, String>> {
+    fn agent(on: &On) -> Option<Result<Agent, String>> {
+        let page = on.path()?;
         let given = [("a", "b"), ("pinax.store", "/elsewhere"), ("pinax.page", "x.md")];
         if page == "bad.md" {
             return Some(Err("local.toml: a problem".to_owned()));
@@ -455,8 +476,17 @@ mod tests {
         if page == "projects/a.md" { made(Some(page.to_owned())) } else { Outcome::Gone(format!("{page} is gone")) }
     }
 
-    fn titles(pages: &BTreeSet<String>) -> BTreeMap<String, String> {
-        pages.iter().map(|page| (page.clone(), format!("The page {page}"))).collect()
+    fn titles(pages: &BTreeSet<String>) -> Titles {
+        let titles = pages.iter().map(|page| (page.clone(), format!("The page {page}"))).collect();
+        Titles { titles, unread: BTreeSet::new() }
+    }
+
+    fn now_on(page: &str) -> Option<String> {
+        (page == "raw/a & b.md").then(|| format!("now on {page}"))
+    }
+
+    fn of(sessions: Arc<HeldSessions>) -> StoreSessions {
+        StoreSessions::new(STORE.to_owned(), sessions, Arc::new(Err(NoSpace::NoProgram)))
     }
 
     fn unlocking() -> Option<UnlockEnds> {
@@ -482,7 +512,7 @@ mod tests {
             store
         };
         let news = News::from(Reading::default());
-        let sessions = StoreSessions { store: STORE.to_owned(), sessions: held() };
+        let sessions = of(held());
         let side = SideWords::shut;
         let list = |_| Screen::absent("list", "make", "bring");
         let (day, page) = (&day, &page);
@@ -514,6 +544,7 @@ mod tests {
                 secrets: &CountedSecrets::default(),
                 sessions,
                 agent: &agent,
+                now_on: &now_on,
             }),
             key,
             &read,
@@ -646,8 +677,9 @@ mod tests {
             meeting: &|_, _| Outcome::Already,
             undos: Undos::default(),
             secrets: &CountedSecrets::default(),
-            sessions: StoreSessions { store: STORE.to_owned(), sessions: held() },
+            sessions: of(held()),
             agent: &agent,
+            now_on: &now_on,
         });
         for (host, origin, status) in [
             ("127.0.0.1", Some("http://127.0.0.1"), Status::Ok),
@@ -756,7 +788,7 @@ mod tests {
             assert!(asking.0.takes_a_body(&asked(&token, "")) && !asking.0.takes_a_body(&asked(key, "")));
             let answer = asking.answer(&asked(&token, "{\"pages\": [\"a.md\"]}"));
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
-            assert_eq!(said, serde_json::json!({"titles": {"a.md": "The page a.md"}}));
+            assert_eq!(said, serde_json::json!({"titles": {"a.md": "The page a.md"}, "unread": []}));
             assert_eq!(asking.answer(&asked(&token, "")).status, Status::Unreadable);
             assert_eq!(asking.answer(&asked(key, "{\"pages\": []}")).status, Status::Refused);
             assert_eq!(asking.answer(&request("GET", "/api/titles", Some(&token))).status, Status::WrongMethod);
@@ -844,7 +876,7 @@ mod tests {
     fn a_stream_opens_with_the_token_for_a_session_of_the_store_alone() {
         with_site(|site, key, _| {
             let sessions = held();
-            site.0.sessions.sessions = sessions.clone();
+            site.0.sessions = of(sessions.clone());
             let token = token(&site.answer(&request("POST", "/api/token", Some(key))));
             let opened = |site: &mut Asking<'_>, path: &str, query: &str, protocols: &str| {
                 let query = Some(query.to_owned());
@@ -880,11 +912,11 @@ mod tests {
 
             let Reply::Stream(follow) = opened(site, "/api/sessions", "", &offered) else { panic!("a stream") };
             let shown = serde_json::json!({"sessions": [{
-                "address": "t1", "page": "projects/a.md", "name": "Claude Code", "program": "Claude Code", "state": "Waiting for you", "attach": "hc attach t1"
+                "address": "t1", "page": "projects/a.md", "name": "Claude Code", "program": "Claude Code", "state": "Waiting for you", "attach": "hc attach t1",
+                "outside": null
             }]});
             assert_eq!(told(follow()), shown);
-            site.0.sessions.sessions =
-                Arc::new(HeldSessions { missing: Some("no hc".into()), ..HeldSessions::default() });
+            site.0.sessions = of(Arc::new(HeldSessions { missing: Some("no hc".into()), ..HeldSessions::default() }));
             let Reply::Stream(follow) = opened(site, "/api/sessions", "", &offered) else { panic!("a stream") };
             assert_eq!(told(follow()), serde_json::json!({"missing": "no hc"}));
         });
@@ -894,7 +926,7 @@ mod tests {
     fn a_session_starts_from_a_page_there_is_with_the_store_s_own_label_over_any_other() {
         with_site(|site, key, _| {
             let sessions = held();
-            site.0.sessions.sessions = sessions.clone();
+            site.0.sessions = of(sessions.clone());
             let start = |query: &str, secret: Option<&str>| Request {
                 query: Some(query.to_owned()),
                 ..request("POST", "/api/session", secret)
@@ -922,6 +954,35 @@ mod tests {
                 size: Size { cols: 90, rows: 30 },
             };
             assert_eq!(*sessions.started.lock().expect("one thread"), [started]);
+        });
+    }
+
+    #[test]
+    fn a_session_is_moved_and_ended_by_the_token_s_own_request_and_only_to_a_page_there_is() {
+        with_site(|site, key, _| {
+            let sessions = held();
+            site.0.sessions = of(sessions.clone());
+            let ask = |path: &str, query: &str, secret: &str| Request {
+                query: Some(query.to_owned()),
+                ..request("POST", path, Some(secret))
+            };
+            let token = token(&site.answer(&request("POST", "/api/token", Some(key))));
+            let (end, moves) = ("/api/session/end", "/api/session/page");
+            let there = "at=t1&to=raw/a%20%26%20b.md";
+            for (path, query) in [(end, "at=t1"), (moves, there)] {
+                assert_eq!(answered(site.0.answer(&ask(path, query, key))).status, Status::Refused);
+                let read = Request { method: "GET".to_owned(), ..ask(path, query, &token) };
+                assert_eq!(answered(site.0.answer(&read)).status, Status::WrongMethod);
+            }
+            for (path, query) in [(end, ""), (end, "at=t2"), (moves, "at=t1&to=x.md"), (moves, "to=raw/a%20%26%20b.md")]
+            {
+                assert_eq!(answered(site.0.answer(&ask(path, query, &token))).status, Status::NotFound, "{query}");
+            }
+            assert_eq!(*sessions.told.lock().expect("one thread"), Vec::<String>::new());
+            for (path, query) in [(moves, there), (end, "at=t1")] {
+                assert_eq!(answered(site.0.answer(&ask(path, query, &token))).body.trim_ascii_end(), b"\"done\"");
+            }
+            assert_eq!(*sessions.told.lock().expect("one thread"), ["t1: now on raw/a & b.md"]);
         });
     }
 
