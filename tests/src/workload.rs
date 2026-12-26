@@ -37,13 +37,17 @@ pub fn project(title: &str, fields: &[(&str, &str)]) -> String {
 
 pub fn clean_store(now: &str) -> Sandbox {
     let s = Sandbox::new().at(now);
+    s.built_once("clean", build_clean_store);
+    s
+}
+
+pub fn build_clean_store(s: &Sandbox) {
     s.crypt_store();
     s.write("index.md", "# Index\n");
     s.write("PERSONAL.md", "");
     s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 0\n", s.store().display()));
     s.commit_on("2026-12-01", "store");
     s.install_hooks();
-    s
 }
 
 impl Sandbox {

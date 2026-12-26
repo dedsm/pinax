@@ -80,6 +80,14 @@ impl Asking {
     }
 
     #[track_caller]
+    pub fn sheet(&mut self, path: &str) -> Value {
+        let answer = self.page(path);
+        let sheet = &answer["page"]["laid"]["sheet"];
+        assert!(sheet.is_object(), "{path} is laid as no sheet: {answer}");
+        sheet.clone()
+    }
+
+    #[track_caller]
     pub fn sees(&mut self, path: &str) {
         let shown = self.page(path);
         let version = &shown["page"]["version"];
@@ -133,5 +141,23 @@ impl Asking {
             }
         }
         panic!("the app never told that {path} changed");
+    }
+}
+
+pub fn words(of: &Value) -> Vec<String> {
+    match of {
+        Value::Array(held) => held.iter().flat_map(words).collect(),
+        Value::Object(piece) => {
+            let why = piece.get("why").and_then(Value::as_str).map(|why| format!("({why})"));
+            let own = piece.get("text").and_then(Value::as_str).map(str::trim).filter(|text| !text.is_empty());
+            let day = piece.get("at").and_then(|at| at["said"].as_str());
+            own.into_iter()
+                .map(str::to_owned)
+                .chain(why)
+                .chain(piece.get("holds").map(words).unwrap_or_default())
+                .chain(day.map(str::to_owned))
+                .collect()
+        }
+        _ => Vec::new(),
     }
 }

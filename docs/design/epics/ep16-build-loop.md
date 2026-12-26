@@ -3065,11 +3065,160 @@ The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten 
 - **Design**: none: no screen changes.
 - **Size**: M: 88 tests in 3 files, one purpose; what a reviewer holds is the list of what went and what holds it now.
 - **Risk**: medium: a claim lost in the rewriting would leave a fault of the app unseen; no behaviour a person meets is to change.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_lists.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+Found:
+
+All three files are walks and rows now, and none kept its old tests: none takes more than 75% of their CPU. Old and new were run in turns, three times each, on 2026-12-26, each file held to four cores of its own (8 to 19, the three at once), beside other builds (a load of 60 to 99 on 24 cores). CPU seconds, the browser's processes among them:
+
+| File | Tests, old and new | Old | New | New against old, by medians |
+|---|---|---|---|---|
+| `tests/tests/web_page.rs` | 35, 21 | 227.2, 176.0, 195.9 | 131.4, 125.3, 115.3 | 64% |
+| `tests/tests/web_person.rs` | 27, 20 | 126.3, 123.2, 118.8 | 54.5, 61.8, 29.1 | 44% |
+| `tests/tests/web_lists.rs` | 26, 11 | 129.3, 97.8, 145.7 | 67.0, 76.9, 76.8 | 59% |
+
+`web_page.rs` holds in both the three tests that count the programs the app starts, which use no browser and stay as they were. The new tests passed five times of five.
+
+Five faults were planted in each file's part of the app, one at a time, chosen before the new tests were read. The new tests caught all fifteen, and so did the old: none was missed by the old ones alone.
+
+- `web_page.rs`: "Show n more" shows nothing; a decision no longer in force is not struck; the bar does not follow the scrolling; the work under a page is in no order; Back goes to the top of the page left.
+- `web_person.rs`: a promise owed too long is not red; the meetings held stand oldest first; the evidence is still open after Back; a review with no page does not say so; of two regular 1:1s neither is named.
+- `web_lists.rs`: narrowing minds accents; what is folded is not remembered; the rows of a list are in no order; the side bar counts what is finished; the side bar over the page stays open once a list is chosen.
+
+The last fault of `web_page.rs` was first planted where the app reads the place a page was left at from the browser's history, which it does only when Back follows a reload. Neither the old tests nor the new saw it there: Back after a reload to a page left lower down is tested by neither.
+
+A store made of a few files written, with no commit, is written again by each test: a copy of it would write the same files. Those with commits that several tests start from are built once a run.
+
+What holds each test that went from `tests/tests/web_page.rs`:
+
+- `ac121a_a_page_s_body_is_rendered_at_its_store_path`: walk `ac121a_ac138h_a_body_is_drawn_as_markdown_says_…`, "a page's body at its store path, the same once loaded again" (address, heading, tab, every mark of markdown, ticks, the title once, again after a reload) and "a page with no fields" (heading, tab, no field, its section).
+- `ac121a_a_page_kept_with_a_meeting_that_is_none_shows_its_kind_s_fields`: rows `ac121a_ac138g_ac138h_each_kind_s_fields_…`, `plan.md`: all seven fields in order; that such fields are drawn: walk `ac121b_ac138g_beside_a_page_…`, "a page of a meeting: its fields, …" (all eight of another page of a meeting).
+- `ac138h_a_wikilink_goes_to_its_page_or_its_file_…`: walk `ac121a_ac138h_a_body_is_drawn_…`, "a wikilink goes to its page or its file, and an unresolved one nowhere" (every link, the unresolved words, the source field, table, code), "to a file that is no page, the same once loaded again" (address, heading, tab, nothing beside it), "from it to a page, and back", "to the log"; the child's page above it: the row at that walk's end.
+- `ac121a_what_a_body_holds_is_shown_as_text_and_never_run`: the same walk, "what a body holds is shown as text and never run" and "a quote as deep as anyone writes, and deeper".
+- `ac121b_beside_a_page_of_a_meeting_are_the_pages_that_link_to_it_…`: walk `ac121b_ac138g_beside_a_page_…`, "a page of a meeting: its fields, and the pages that link to it, those above it and its log" (the three lists whole, the first against `pinax links`, the last against `pinax log`) and "each of them is gone to".
+- `ac121c_a_sensitive_page_is_read_like_any_other_…`: walk `ac121c_ac121e_a_sensitive_page_…`: "from the day to a meeting", "to all of its meetings, the same once loaded again", "to a page that names it, and back by its link", "to a review and to evidence", "the browser keeps the neutral id of each, and no title" (all eleven entries), "a meeting whose series cannot be read keeps its neutral id".
+- `ac121d_a_path_that_names_no_markdown_file_answers_404_…`: walk of the same name: "without the token nothing of a page is told", "nor that there is none" (told alike), "a link out of the store is no page", "nor is a file that is none" (each: its words, a 404, no secret); all eleven paths as rows (404 of the page's answer, the document's own status, no secret in either).
+- `ac121e_a_pick_opens_its_page_and_back_returns_to_the_day_where_it_was`: walk of the same name, "a pick opened by the keyboard, and back where it was", "one of a list opened whole, through the day again, and back to the list as it was", "and opened again by its link".
+- `ac121e_a_milestone_and_a_meeting_open_the_page_they_are_on_and_a_task_none`: walk `ac121c_ac121e_a_sensitive_page_…`, "a milestone and a meeting of the day name the page they are on, and a task none" and "a milestone of the day opens the page it is on".
+- `ac121d_a_page_of_a_locked_store_is_the_locked_page_and_the_unlock_shows_it`: walk of the same name: "the locked page in place of the day", "the locked page in place of a page, and no answer holds it", "the page once the store is unlocked".
+- `ac138a_above_the_title_are_the_pages_above_it_and_under_it_what_to_know_of_it`: rows `ac138a_what_to_know_of_each_page_…`, all fourteen pages (title, the pages above it in order, facts in order, the icon's name, whether the focus is offered); drawn: walk `ac138a_ac138c_a_sheet_…`, "a project in focus with a due date, under three pages", "to one of the pages above it: blocked, with no focus to give" (gone to by its link), "a late one that can be put in focus, with no next step", "a finished one, which has none", "a page that is no work, and a file that is no page" (each: heading, pages above, facts, one icon).
+- `ac138b_a_bar_goes_to_each_section_and_marks_the_one_being_read`: walk `ac138b_ac138i_a_bar_…`: "a name for each section, the first being read", "each is gone to on the page itself", "what is scrolled to is marked", "the history is a section of the bar", "one section needs no bar".
+- `ac138c_a_sheet_holds_the_next_step_the_summary_and_the_sections_that_hold_something`: order, headings, bar and empty sections: walk `ac138a_ac138c_a_sheet_…`, "the next step, the summary, the text and the sections that hold something, in this order"; the five summaries and the eight kinds' next steps: rows `ac138c_a_summary_the_text_says_is_said_once_…`; none set, and none at all, drawn: that walk's "a late one…" and "a finished one…".
+- `ac138d_milestones_are_a_line_of_steps_with_the_next_one_marked`: walk `ac138d_ac138e_milestones_decisions_…`, "milestones are a line of steps with the next one marked and their dates at the right" and "twelve steps, then the rest".
+- `ac138d_decisions_stand_newest_first_and_what_was_struck_after_them`: the same walk, "decisions stand newest first, and what was struck after as many as were before it" and "five decisions, then the rest".
+- `ac138d_a_heading_with_an_impossible_date_or_struck_in_part_is_no_struck_decision`: rows `ac138d_ac138e_what_is_not_the_usual_…`, `odd.md`: every decision in order, its words, its day and whether it is struck.
+- `ac138d_a_long_list_shows_twelve_items_and_the_date_verified_stands_beside_the_state`: walk `ac138d_ac138e_milestones_decisions_…`, "twelve items of each list, then the rest, and the date it was verified beside the state"; the page with nothing in its state: rows `ac138d_ac138e_what_is_not_the_usual_…`, `none.md`.
+- `ac138e_history_has_the_log_lines_newest_first_five_then_the_rest`: the same walk, "the lines of the log, newest first, five then the rest" and "to a page a line of it names".
+- `ac138f_a_goal_has_the_open_work_under_it_that_no_other_open_goal_or_initiative_holds`: walk `ac138f_the_work_under_a_goal_and_an_area_…`: "a goal has the open work under it…" (rows, headings, bar, no finished), "a row opens its page, and a project has no such list", "with no milestones the work stands before the sections, eight rows then the rest".
+- `ac138f_work_not_started_is_open_work_and_what_is_planned_or_blocked_holds_its_own`: rows `ac138f_which_work_is_under_a_page_…`, `goals/sail.md` and `areas/sea.md`: the block's name and all its rows.
+- `ac138f_an_area_has_its_open_work_first_eight_then_the_rest_then_the_finished`: walk `ac138f_the_work_under_a_goal_and_an_area_…`: "an area has its open work first, eight rows then the rest", "then the finished", "to a goal in it", "an area with none has no such list".
+- `ac138f_an_area_s_rows_say_what_the_lists_do_and_its_finished_work_shows_alone`: the rows' words: rows `ac138f_which_work_is_under_a_page_…`, `areas/shore.md`; the finished alone: the walk's "finished work shows alone, and says when it was done".
+- `ac138g_details_hold_what_the_title_does_not_say_of_each_kind_and_people_whom_a_field_alone_names`: rows `ac121a_ac138g_ac138h_each_kind_s_fields_…`: status and due of the area, the reference, the one set aside and the finished one, and the boat's people.
+- `ac138g_beside_the_sheet_are_the_other_fields_the_people_and_the_pages_that_mention_it`: walk `ac121b_ac138g_beside_a_page_…`: "beside a sheet: six of its other fields then the rest, its people, and the pages that mention it", "a person beside it is gone to", "six people and six mentions, then the rest", "a block with nothing is not there".
+- `ac138h_a_link_to_a_review_or_evidence_keeps_its_name_and_its_title_is_never_sent`: rows `ac121a_ac138g_ac138h_each_kind_s_fields_…`: the next step, summary, text, history, mentions and source of `route.md`, the page above `below.md`, and no title in seven whole answers; what the page itself asks and is answered, in the browser: walk `ac121b_ac138g_beside_a_page_…`, "beside a sheet: …".
+- `ac138h_a_template_s_comment_is_not_shown_and_any_other_is_shown_as_text`: rows `ac138h_a_template_s_comment_is_not_told_…`: the thirteen pages, no comment in the whole answer and none of the empty sections, and the three sections of `kept.md`; a comment drawn as text: walk `ac121a_ac138h_a_body_is_drawn_…`, "what a body holds is shown as text and never run".
+- `ac138d_nothing_of_a_page_is_lost_where_its_sections_steps_and_fields_are_not_the_usual_ones`: walk `ac138d_ac138e_milestones_decisions_…`, "nothing is lost where the sections and the steps are not the usual ones" (headings, steps, the item counted nowhere, the due date as written); the same count on the goal above it, and the history and mentions of a page with no fields: rows `ac138d_ac138e_what_is_not_the_usual_…`, `sail.md` and `bare.md`.
+- `ac138f_a_row_names_no_review_above_it_and_not_the_page_it_stands_on`: rows `ac121a_ac138g_ac138h_each_kind_s_fields_…`, `goals/sail.md`, and no title of a review in the whole list of projects.
+- `ac138b_no_name_in_the_bar_moves_when_another_section_is_read_and_a_long_one_is_cut_short`: walk `ac138b_ac138i_a_bar_…`, "a long name is cut short, and none moves when another is read".
+- `ac138i_a_page_reads_in_light_wide_and_in_dark_narrow_where_what_is_beside_it_falls_below`: walks `ac138i_a_page_reads_in_light_wide_…` and `ac138i_a_page_reads_in_dark_narrow_…`: "a page of work, with every block" (and where what is beside it stands), "a goal", "an area", "a page that is no work".
+- `ac138i_no_line_of_a_page_or_beside_it_holds_more_than_eighty_characters`: the same two walks (1440 and 1270 px in the first, 760 in the second), "a page of work, with every block", "a goal" and "what mentions a page, its fields and its title hold no long line".
+- `ac138i_back_returns_to_a_page_where_it_was_left_with_what_was_opened_of_it`: walk `ac138b_ac138i_a_bar_…`, "back returns to a page where it was left, with what was opened of it".
+- Kept as they were, with no browser: `ac162a_a_change_a_page_a_list_and_a_commit_…`, `ac162a_what_a_commit_made_beside_the_app_…`, `ac162b_what_another_program_does_…`.
+
+What holds each test that went from `tests/tests/web_person.rs`:
+
+- **W-person** `ac139a_ac139b_ac139c_ac139e_a_person_s_page_has_what_is_planned_owed_held_and_written_with_them` (9 steps)
+- **W-series** `ac139d_ac139g_a_regular_meeting_s_page_is_drawn_left_and_come_back_to_and_a_session_stands_beside_a_person` (4 steps)
+- **W-marks** `ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_not_told_as_removed` (9 steps)
+- **W-reads** `ac139g_ac145e_ac140g_both_pages_and_the_evidence_shown_read_in_light_wide` (5 steps) and `…_in_dark_narrow` (3 steps)
+- **W-review** `ac139f_a_review_is_told_beside_a_person_and_their_1_1_by_its_neutral_path_alone` (3 steps)
+- **W-dates** `ac140f_performance_has_the_dates_of_the_reviews_and_how_much_was_saved_and_no_word_of_them` (4 steps)
+- **W-counted** `ac140f_evidence_is_counted_from_the_last_finished_review_and_is_not_there_when_there_is_none` (3 steps)
+- **W-evidence** `ac140g_ac139g_evidence_shown_is_closed_on_the_next_visit_and_a_lock_takes_all_of_both_pages` (7 steps)
+- **W-settled** `ac145a_ac145b_a_promise_is_settled_on_the_person_s_page_and_back_on_today_it_is_not_there` (5 steps)
+- **R-band** `ac139a_the_band_has_the_first_meeting_planned_with_them_and_how_far_off_it_is`; **R-group** `ac139a_a_group_s_meeting_is_named_and_one_with_them_alone_has_all_its_topics`
+- **R-owed** `ac139b_what_each_owes_the_other_is_told_by_age_and_as_too_long_past_the_limit`; **R-limits** `ac139b_the_limit_the_tags_and_the_tasks_there_are_say_what_stands_between_you`
+- **R-held** `ac139c_the_last_held_with_them_alone_and_the_groups_they_are_part_of`; **R-two** `ac139c_two_regular_1_1s_are_each_named_and_one_that_ended_leaves_what_was_held`
+- **R-often** `ac139d_a_regular_meeting_says_how_often_it_is_and_when_the_next_one_is`
+- **R-same** `ac139f_a_person_with_a_review_and_evidence_is_told_as_one_without_but_for_its_dates_and_so_are_their_meetings`; **R-topic** `ac139f_a_topic_or_a_decision_that_names_a_review_or_evidence_is_told_on_its_meeting_s_page_alone`
+- **R-next** `ac140f_the_next_review_says_how_far_off_it_is_and_whether_it_has_a_page`
+
+Each test that was, and what holds each of its claims:
+
+- `ac139a_the_band_has_the_meeting_planned_with_them_that_comes_first_a_group_s_named`: the group's band by its words (four topics, "2 more", what was struck, talked through or carried), not Sam's own: R-group, and drawn in W-person "the band names the group and leads to its meeting", with the way to it. The 1:1's own once the group's is removed, not named, all its topics: R-group; drawn unnamed in W-marks "a topic added to the one planned".
+- `ac139a_the_band_says_today_and_how_late_and_is_not_there_when_nothing_is_planned`: the five days and their words, and nothing planned (archived, held, or of a series that ended): R-band. No band drawn: W-person "all that was decided, two regular 1:1s…"; "Today" drawn: W-marks "a topic added to the one planned".
+- `ac139b_between_you_has_what_each_owes_the_other_and_for_how_long`: who owes what, by age, by the group's tag, "too long", what is not between them, and the day alerting to the same two: R-owed. Drawn, red against not red, side by side: W-person "what each owes the other, side by side, what is too long in red".
+- `ac139b_a_person_s_own_limit_stands_before_the_store_s_and_none_is_no_limit`: R-limits, its three limits.
+- `ac139b_a_side_with_nothing_says_so_and_one_whose_tag_is_not_set_is_not_there`: the sides there are: R-limits ("a side with nothing is there", "a side whose tag is not set is not", "with no task"). "Nothing" drawn: W-person "all that was decided, two regular 1:1s…"; one side alone drawn: W-reads "one side alone has the whole sheet"; no block drawn: W-person "a regular 1:1 with nothing held yet says so" (its only heading is 1:1s).
+- `ac139b_without_tasks_to_read_or_their_tags_there_is_no_such_block`: no tag, tasks off, a task that cannot be read: R-limits, the whole answer holding no "owe". No block drawn: as above.
+- `ac139c_the_last_three_held_with_them_alone_have_their_date_their_decisions_and_their_topics`: which three, their words, how often, four held, the groups: R-held. Drawn: W-person "the last three held with them alone, and the groups"; the ways to a meeting and a group: "a day leads to its meeting, and a group to its page"; to all four: "all that were held leads to the page of the 1:1, laid out like it".
+- `ac139c_all_that_was_decided_is_there_and_a_meeting_with_nothing_written_says_so`: R-held "all that was decided"; drawn piece by piece: W-person "all that was decided, two regular 1:1s…"; "No topics or decisions here": W-person "the last three held…".
+- `ac139c_two_regular_1_1s_are_each_named_and_with_none_there_is_no_such_block`: both named with how many, not how often; one ended, a group ended; Sam's none, a group alone, one ended with nothing held, then with one: R-two. Drawn, with the way to one: W-person "all that was decided, two regular 1:1s…".
+- `ac139c_a_regular_1_1_with_nothing_held_yet_says_so`: R-two "with nothing held yet"; drawn and followed: W-person "a regular 1:1 with nothing held yet says so".
+- `ac139d_a_regular_meeting_s_page_has_how_often_the_next_one_and_every_one_held_then_its_sections`: order, bar, headings, purpose, people: W-series "how often it is, the next one, those held, then its sections"; 14, twelve then the rest: "twelve of those held, then the rest"; the way to the oldest: "Back returns to where it was left…". One with no rhythm, one today, one late: R-often.
+- `ac139e_the_rest_is_as_on_the_pages_of_work_with_no_status_while_active_and_no_details`: the person's page (above, icon, facts, order, bar, headings, context, history, mentions, words not there): W-person "the person's page, in the order of a page of work…", with no details for `owed_alert_days` in "a regular 1:1 with nothing held yet…"; the 1:1's page: "all that were held leads to the page of the 1:1, laid out like it"; "Set aside" on both: "a page set aside says so".
+- `ac139f_a_person_with_a_review_and_evidence_reads_as_one_without_but_for_its_dates_and_so_do_their_meetings`: R-same: four pages' answers equal but for Performance (and the version), with the contexts as they are and off, and no secret word in the person's. Performance drawn with those three words alone: W-review "the person's page, which names no topic, decision, task or sentence of a review".
+- `ac139f_a_topic_or_a_decision_that_names_a_review_or_evidence_is_told_on_its_meeting_s_page_alone`: R-topic, every claim over whole answers; drawn: W-review, its first step (context, band, promises, 1:1s) and "both written beside the page of their 1:1".
+- `ac139f_a_review_or_evidence_written_beside_an_open_page_is_told_by_its_neutral_path_alone`: W-review "both written beside the person's page" and "both written beside the page of their 1:1".
+- `ac139f_a_sentence_that_names_a_review_beside_the_person_is_not_told_on_their_page`: W-review, its first step, shown and in every answer the page was given.
+- `ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_not_told_as_removed`: W-marks, the same changes in the same order, a step each.
+- `ac139g_ac145e_both_pages_read_in_light_wide_and_in_dark_narrow`: W-reads "a regular meeting's page", "a person's page, and where what is beside it stands", "one side alone has the whole sheet"; the buttons counted in both; what cannot be decided of the contrast is now a failure too.
+- `ac139g_back_and_a_session_work_as_on_the_pages_of_work`: W-series "Back returns to where it was left, with what was opened", "a session beside a person moves what is beside the page below it".
+- `ac139g_a_locked_store_replaces_both_pages_and_tells_nothing_of_them`: W-evidence "a lock takes the evidence and the page away…" and "a lock takes the page of the 1:1 away".
+- `ac140f_performance_has_the_dates_of_the_reviews_and_how_much_was_saved_and_no_word_of_them`: W-dates "the dates and the count, and no word", "each date leads to its review", "with none known there is no such block".
+- `ac140f_the_next_review_says_how_far_off_it_is_and_whether_it_has_a_page`: R-next, the nine people, the page each leads to and the list of reviews; no page drawn as no link: W-dates "a review to come with no page is no link"; a page as one: W-dates "each date leads to its review".
+- `ac140f_a_cycle_a_finished_review_covers_is_no_review_to_come`: R-next, its last row.
+- `ac140f_evidence_is_counted_from_the_last_finished_review_and_is_not_there_when_there_is_none`: W-counted, its three steps.
+- `ac140g_show_evidence_shows_the_lines_counted_in_place_and_they_are_closed_on_the_next_visit`: W-evidence: "closed at first, then shown in place…", "hidden again", "closed after another page and Back", "closed after a reload", "a lock takes the evidence and the page away…", "all that was ever saved is a page of its own".
+- `ac140g_evidence_shown_follows_a_change_and_reads_in_light_wide_and_in_dark_narrow`: W-reads "the evidence shown" in both shapes, "the evidence shown follows a change".
+- `ac145a_ac145b_a_promise_is_settled_on_the_person_s_page_and_back_on_today_it_is_not_there`: W-settled, its five steps.
+
+What holds each test that went from `tests/tests/web_lists.rs`:
+
+- SIDE: `ac134a_ac134b_the_side_bar_marks_the_open_list_and_your_work_unfolds_to_the_open_page`
+- KEYS: `ac134g_ac134h_ac135d_the_keyboard_reaches_every_row_and_a_narrow_window_tucks_the_side_bar_away`
+- KEPT: `ac134g_what_is_shown_and_unfolded_is_remembered_by_neutral_id_with_no_title_or_path`
+- SESSION: `ac134g_beside_an_open_session_the_side_bar_is_tucked_away_and_the_session_stays_in_view`
+- DRAWN: `ac134c_ac134h_ac135a_ac135b_ac135d_each_list_is_drawn_in_its_groups_and_reads_in_light_and_in_dark`
+- LEFT: `ac134d_ac134e_a_list_narrows_keeps_its_address_and_comes_back_as_it_was_left`
+- LIVE: `ac134f_ac135d_people_meetings_and_other_pages_fold_and_narrow_and_every_list_shows_a_change_with_no_reload`
+- LOCKED: `ac134f_a_locked_store_shows_neither_titles_nor_counts`
+- rows WORDED: `ac134c_ac135a_ac135b_the_server_words_groups_and_orders_the_lists_and_says_which_holds_a_page`
+- rows OFTEN: `ac135b_ac135c_how_often_is_said_in_words_and_a_review_kept_as_a_meeting_is_in_neither_list`
+- rows OTHER: `ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_or_evidence`
+
+Each test that was:
+
+- `ac134a_every_screen_has_a_side_bar_of_the_lists_that_exist_with_the_open_one_marked`: SIDE: the lists, their counts and "Your work" in "the day, with the lists that exist and the open work"; goals, projects and areas marked in "each list is marked while it is open"; the area in "a page the tree does not hold marks its list"; the finished initiative and goal in "so does a finished page"; the nine entries with no page, and the project marked in the tree alone, in "a path with no page keeps the side bar, and a page the tree holds is marked there alone".
+- `ac134b_your_work_is_the_open_work_under_the_nearest_open_one_with_focus_and_the_way_to_the_open_page_unfolded`: SIDE: the whole tree in "the day, …"; unfolded to the open page in "the tree is unfolded down to the open page"; "Night plan" unfolded and the click in "a branch is unfolded, and a click opens the page".
+- `ac134c_the_lists_group_order_and_word_their_rows_and_show_twenty_of_a_group_at_first`: DRAWN: headings, order and every word in "projects, in light", "goals, in light", "areas, in light"; that the words are the server's: WORDED, rows of `projects`; twenty at first and the rest on a click: LEFT, "a list has an address that opens it, reloaded too" (20 of 33) and "Back from a page returns …" (33), and LIVE's first three steps.
+- `ac134d_the_box_narrows_to_the_titles_that_hold_the_words_case_and_accents_aside`: LEFT: "the box narrows to the titles that hold the words, case and accents aside" (each word tried, one row past the first twenty, none found and no heading left) and "another list narrows the same way".
+- `ac134e_each_list_has_an_address_that_opens_it_reloads_and_goes_back_to_as_it_was_left`: LEFT: "a list has an address that opens it, reloaded too"; "Back from a page returns to the list where it was left, all of it shown" (scroll and rows); "and Back from the day"; "what it was narrowed to comes back too"; "a list there is none of, …".
+- `ac134e_a_page_in_a_folder_named_lists_keeps_its_address_and_a_stray_percent_names_nothing`: LEFT: "a list there is none of, a stray percent, and a page in a folder named lists".
+- `ac134f_a_page_made_finished_renamed_or_moved_shows_in_the_side_bar_and_an_open_list_with_no_reload`: LIVE: "a project made shows in its list, in the side bar and in the tree"; "one finished leaves them"; "one renamed and moved is where it goes" (with no reload).
+- `ac134f_a_locked_store_shows_neither_titles_nor_counts`: LOCKED: "a store never unlocked here shows neither" (the day) and "nor does a list loaded there" (the entries with no count, the text, the tree, and no answer with the title or ciphertext), over a clone never unlocked.
+- `ac134f_a_store_locked_while_a_list_is_open_takes_the_counts_and_the_titles_away`: LOCKED: "a store locked while a list is open takes the counts and the titles away".
+- `ac134g_under_1280_pixels_the_side_bar_is_tucked_away_and_a_button_opens_it_over_the_page`: KEYS: "under 1280 pixels the side bar is tucked away" (1279); "its button opens it over the page, and a list opened from it shuts it"; "at 1280 pixels it stands beside the page".
+- `ac134g_beside_an_open_session_the_side_bar_is_tucked_away_at_any_width`: SESSION: "with no session the side bar stands beside the page" (1900); "beside a session it is tucked away at any width"; "the side bar opens over the page".
+- `ac134g_an_open_session_stands_between_the_top_bar_and_the_windows_foot`: SESSION: "the session stands between the top bar and the window's foot, wherever the page is" (1440 by 700, then scrolled).
+- `ac134g_what_is_shown_and_unfolded_is_remembered_by_neutral_id_with_no_title_or_path`: KEPT: "what was folded and unfolded is so after a reload"; "the browser keeps no title and no path of it"; "a side bar put away stays away after a reload, until it is asked for".
+- `ac134g_what_was_folded_is_still_folded_at_the_next_run_on_another_port`: KEPT: "and at the next run, on another port" (put away still); "where what was folded is still folded" (and the cookie names nothing).
+- `ac134g_the_side_bar_opened_over_the_page_stays_shut_on_back`: KEYS: "opened over a page and left, it stays shut on Back" (loaded at 1000).
+- `ac134h_the_keyboard_reaches_every_row_and_the_tree_is_moved_in_with_the_arrow_keys`: KEYS: "the arrow keys move in the tree and fold it"; "Enter opens a page, and the focus stays in the tree" (one Tab stop too); "Tab reaches every row of a list" (nine).
+- `ac134h_the_focus_stays_in_the_tree_when_a_page_is_opened_from_it`: KEYS: "Enter opens a page, and the focus stays in the tree".
+- `ac134h_no_wcag_violation_in_light_or_dark`: DRAWN: projects at 1440 in light and 760 in dark, goals and areas at 1440 in both, and "the side bar over the page" at 760 in both: rules broken, fit, complaints of the browser.
+- `ac135a_people_are_those_met_regularly_then_everyone_else_with_the_next_meeting_planned`: DRAWN: "people, in light" (groups, order, words, the entry marked); the counts and that a person's page is of the people's list: WORDED, counts and `resources/bo.md`. That the side bar marks the list a page names is drawn in SIDE.
+- `ac135b_meetings_are_every_one_still_planned_by_date_then_the_regular_ones`: DRAWN: "meetings, in light"; the lists of a regular meeting's and of a held meeting's page: WORDED, `resources/n-aaaaaa.md` and `resources/n-cccccc/…`; the row that opens its meeting: LIVE, "a planned meeting opens its own page".
+- `ac135b_how_often_a_regular_meeting_is_held_is_said_in_words_up_to_ten`: OFTEN, the group "Regular meetings".
+- `ac135c_a_review_or_evidence_kept_as_a_meeting_is_in_neither_list_of_meetings_and_nobody_s_next`: OFTEN, the whole lists of meetings and of people.
+- `ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_or_evidence`: OTHER: the whole list; the counts; no word of a review or evidence in the answers of the four lists, the side bar and the changes; title and list of each of the six pages. Drawn in DRAWN, "other pages, in light".
+- `ac135d_the_three_narrow_down_fold_after_twenty_keep_their_address_and_show_a_change_within_a_moment`: LIVE: "people fold after twenty and narrow", "so do meetings", "and other pages" (address, reload, 20, the rest, narrowed, none); "a person renamed and a meeting planned show in the people"; "a regular meeting renamed and one planned show in the meetings"; "a new organisation shows in the other pages, and in their count"; with no reload to the walk's end.
+- `ac135d_the_keyboard_reaches_every_row_of_the_three`: KEYS: "and of the people, the meetings and the other pages" (8, 10, 2).
+- `ac135d_no_wcag_violation_in_the_three_in_light_or_dark`: DRAWN: people and other pages at 1440 and meetings at 760, in light and in dark.
 
 ### ST173: Loop LIX: meetings, reviews and sessions are tested in walks
 

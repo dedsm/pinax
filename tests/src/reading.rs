@@ -112,10 +112,22 @@ pub fn blocks(client: &mut Client, says: &str) -> Vec<String> {
 pub const SHAPES: [(&str, u32); 2] = [("light", 1440), ("dark", 760)];
 
 #[track_caller]
-pub fn reads_well(client: &mut Client, what: &str, (scheme, width): (&str, u32)) {
+pub fn reads_well(client: &mut Client, what: &str, shape: (&str, u32)) {
     let audit = client.audit();
-    assert_eq!(undecided(&audit), json!([]), "{what}, in {scheme} at {width}");
-    assert_eq!(broken(&audit), json!([]), "{what}, in {scheme} at {width}");
+    assert_eq!(undecided(&audit), json!([]), "{what}, in {} at {}", shape.0, shape.1);
+    is_whole(client, &audit, what, shape);
+}
+
+#[track_caller]
+pub fn breaks_no_rule(client: &mut Client, what: &str, shape: (&str, u32)) {
+    let audit = client.audit();
+    is_whole(client, &audit, what, shape);
+    assert_eq!(client.complaints(), Vec::<String>::new(), "{what}, in {} at {}", shape.0, shape.1);
+}
+
+#[track_caller]
+fn is_whole(client: &mut Client, audit: &Value, what: &str, (scheme, width): (&str, u32)) {
+    assert_eq!(broken(audit), json!([]), "{what}, in {scheme} at {width}");
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
     assert_eq!(client.eval(overflow), 0, "{what}, in {scheme} at {width}");
     let read_out =
