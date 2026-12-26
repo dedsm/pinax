@@ -18,6 +18,14 @@ pub fn key_path(git_dir: &Path) -> PathBuf {
     git_dir.join("git-crypt").join("keys").join("default")
 }
 
+pub fn give_key(repo: &dyn RepoProbe, gitcrypt: &dyn GitCrypt, to: &Path) -> Result<(), String> {
+    let own = repo.git_dir().map(|dir| key_path(&dir)).filter(|key| gitcrypt.has_key(key));
+    let key = own.ok_or("the store is not unlocked: its key is not in this checkout")?;
+    let dest = key_path(to);
+    let staged = gitcrypt.stage_key(dest.parent().unwrap_or(to), &gitcrypt.read_key(&key)?)?;
+    staged.install(&dest)
+}
+
 pub fn is_key(data: &[u8]) -> bool {
     data.starts_with(KEY_MAGIC)
 }

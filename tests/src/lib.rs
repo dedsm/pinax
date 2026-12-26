@@ -3,7 +3,6 @@ mod browser;
 pub mod changing;
 mod contract;
 mod crypt;
-mod dstask;
 mod env;
 mod git;
 mod gpg;
@@ -18,6 +17,7 @@ mod request;
 mod series;
 mod starting;
 mod store;
+mod tasks;
 mod watched;
 mod web;
 pub mod workload;
@@ -29,7 +29,6 @@ pub use crypt::{
     BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt,
     on_path,
 };
-pub use dstask::task;
 pub use gpg::RECIPIENTS;
 pub use hooks::HOOKS;
 pub use pages::{BRAIN_PERSONAL, GITKEEP, PERSONAL, STAMP, bucket, fm};
@@ -37,6 +36,7 @@ pub use series::{
     dated, evidence_page, is_neutral, meeting_page, meeting_with, path_of_meeting, review_page, series_page,
 };
 pub use store::ADOPTED_PAGES;
+pub use tasks::{TASKS_BRANCH, task};
 pub use watched::WatchedGit;
 pub use web::{Client, Heard, Serving, broken, undecided};
 pub use workspace::{WORKSPACES, resolved};
@@ -241,7 +241,7 @@ impl Sandbox {
         let dir = tempfile::Builder::new().prefix("pinax-spec-").tempdir().expect("a temporary directory");
         let canonical = fs::canonicalize(dir.path()).expect("a temporary directory");
         let (real, link) = (canonical.join("real"), dir.path().join("l"));
-        for d in ["home", "gnupg", "dstask"] {
+        for d in ["home", "gnupg"] {
             fs::create_dir_all(real.join(d)).expect("a sandbox directory");
         }
         std::os::unix::fs::symlink(&real, &link).expect("a sandbox directory");
@@ -300,7 +300,6 @@ impl Sandbox {
             .env("GNUPGHOME", root.join("gnupg"))
             .env("GIT_CONFIG_GLOBAL", real.join("gitconfig"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("DSTASK_GIT_REPO", real.join("dstask"))
             .env("PINAX_DIR", root.join("store"))
             .env("PINAX_HC", root.join("no-hc"))
             .env("PINAX_NOW", &self.now)

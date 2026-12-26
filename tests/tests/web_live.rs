@@ -29,7 +29,7 @@ const SHOW_ME: &str = "Show me";
 const ROUTE: &str = "projects/route.md";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s
 }
@@ -90,7 +90,7 @@ fn left_and_opened_again(client: &mut Client, shows: &str) {
 
 #[test]
 fn ac122a_a_change_by_an_editor_another_pinax_or_git_reaches_the_open_page() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.crypt_store();
     s.write(ROUTE, &route("Written first.\n"));
     s.commit_on("2026-12-01", "first");
@@ -607,7 +607,7 @@ fn ac146g_a_markdown_file_that_is_no_page_keeps_its_words_and_is_marked_as_read(
 }
 
 fn unlocked_store() -> (Sandbox, String) {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let due = project("Renew the lease", &[("due", "2026-12-05")]) + "\nWith the landlord.\n";
     let key = s.clone_unlocked(&[("projects/open.md", &due)]);
     (s, key)
@@ -972,7 +972,7 @@ fn ac142b_a_locked_store_no_longer_followed_does_not_say_it_opens_by_itself() {
 
 #[test]
 fn ac142b_a_run_that_ends_over_a_screen_of_no_store_says_so_and_asks_for_no_reload() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open(web.address());
@@ -1081,7 +1081,7 @@ fn ac143i_a_change_shows_at_once_in_its_groups_and_the_side_bar_unmarked_and_mar
     s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
     s.write(ROUTE, &project("Route planner", &[("due", "2026-12-04"), ("next", "Ask")]));
     s.commit_all_past_the_gate("store: 3 files");
-    let s = s.with_dstask();
+    let s = s;
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open_as(web.address(), "light", (1440, 900));
@@ -1139,7 +1139,7 @@ fn ac143i_a_change_shows_in_its_own_window_before_any_news_of_the_store_comes() 
     s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
     s.write(ROUTE, &project("Route planner", &[]));
     s.commit_all_past_the_gate("store: 3 files");
-    let s = s.with_dstask();
+    let s = s;
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open_as(web.address(), "light", (1440, 900));
@@ -1166,7 +1166,7 @@ fn ac161b_a_row_another_program_writes_while_the_app_saves_another_is_marked() {
     s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
     s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
     s.commit_all_past_the_gate("store: 2 files");
-    let s = s.with_dstask().with_git_that_lets_others_write();
+    let s = s.with_git_that_lets_others_write();
     let web = s.serve(&[]);
     let mut client = s.client();
     client.open_as(web.address(), "light", (1440, 900));
@@ -1178,4 +1178,64 @@ fn ac161b_a_row_another_program_writes_while_the_app_saves_another_is_marked() {
     client.shows(JUST_CHANGED);
     let marked = blocks(&mut client, JUST_CHANGED);
     assert!(marked.contains(&"Rest better No live work serves it 2 days late".to_owned()), "{marked:?}");
+}
+
+#[test]
+fn ac156h_a_store_s_first_task_and_one_after_a_lock_show_on_the_open_page() {
+    let s = Sandbox::new().at(NOW);
+    s.opted_in_store();
+    s.install_hooks();
+    let key = s.export_key_at(&s.store(), "store");
+    let web = s.serve(&[]);
+    let mut day = s.client();
+    day.open(web.address());
+    day.shows("9 December");
+    day.eval("globalThis.neverReloaded = true");
+    s.pinax(&["task", "add", "Ring the notary", "--due", "2026-12-05"]).ok();
+    day.shows("Ring the notary");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    day.gone("Ring the notary");
+    s.pinax(&["encrypt", "--unlock", "--key-file", key.to_str().expect("UTF-8")]).ok();
+    day.shows("Ring the notary");
+    s.pinax(&["task", "add", "Send the rota", "--due", "2026-12-04"]).ok();
+    day.shows("Send the rota");
+    never_reloaded(&mut day);
+}
+
+#[test]
+fn ac156h_a_task_changed_by_a_command_or_in_another_window_shows_on_the_open_page() {
+    let s = Sandbox::new().at(NOW);
+    s.opted_in_store();
+    s.write("resources/pat-doe.md", &page("Pat Doe", "resource", "active", "2026-12-01", &[("tags", "[person]")]));
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n");
+    let first = s.keeps_task_due("Ring the notary", &[], "2026-12-01", Some("2026-12-05"));
+    let web = s.serve(&[]);
+    let mut day = s.client();
+    day.open(web.address());
+    day.shows("Ring the notary");
+    day.eval("globalThis.neverReloaded = true");
+    let mut other = s.client();
+    other.open_let_in_as(&mut day, web.origin());
+    other.shows("Ring the notary");
+    other.eval("globalThis.neverReloaded = true");
+    let mut person = s.client();
+    person.open_let_in_as(&mut day, web.origin());
+    person.goto(&format!("{}/resources/pat-doe.md", web.origin()));
+    person.shows("Pat Doe");
+    person.eval("globalThis.neverReloaded = true");
+
+    s.pinax(&["task", "add", "Send the rota", "--owed", "--with", "pat-doe", "--due", "2026-12-04"]).ok();
+    for client in [&mut day, &mut other, &mut person] {
+        client.shows("Send the rota");
+    }
+    s.pinax(&["task", "set", &first, "--text", "Ring the bank"]).ok();
+    for client in [&mut day, &mut other] {
+        client.shows("Ring the bank");
+        client.gone("Ring the notary");
+    }
+    day.choose("button", "Done: Ring the bank");
+    other.gone("Ring the bank");
+    for client in [&mut day, &mut other, &mut person] {
+        never_reloaded(client);
+    }
 }

@@ -21,7 +21,7 @@ Two texts are alike by twice their matched characters over both lengths, compute
 and an unknown field at 0.8.
 
 ### 1.3 Time
-- Dates and slots are local time. `generated_at` and the last fetch carry their offset, and a dstask date keeps the day
+- Dates and slots are local time. `generated_at` and the last fetch carry their offset, and a task's date keeps the day
   its own offset gives.
 - A notifier's slot holds across a daylight saving change (D-042).
 - The tests run with TZ=Europe/Amsterdam and need TZDIR.

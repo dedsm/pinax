@@ -7,7 +7,7 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s
 }
@@ -77,11 +77,10 @@ fn a_task_item_is_keyed_by_uuid_and_shows_dstask_s_id() {
     first["status"] = json!("active");
     let mut paused = task("u2", 1, &["owed", "pat-doe"], "");
     paused["status"] = json!("paused");
-    let mut done = task("u3", 1, &["owed", "pat-doe"], "");
-    done["status"] = json!("done");
-    let mut resolved = task("u4", 1, &["owed", "pat-doe"], "");
-    resolved["status"] = json!("resolved");
-    s.tasks(&json!([first, paused, done, resolved]));
+    let done = task("u3", 1, &["owed", "pat-doe"], "");
+    let resolved = task("u4", 1, &["owed", "pat-doe"], "");
+    s.tasks(&json!([first, paused]));
+    s.resolved(&json!([done, resolved]));
     let doc = s.day(&[]);
     let mut ids: Vec<String> = ages(&doc, "owed").into_iter().map(|(id, _)| id).collect();
     ids.sort();
@@ -93,7 +92,7 @@ fn a_task_item_is_keyed_by_uuid_and_shows_dstask_s_id() {
     );
     assert_eq!(
         it["task"],
-        json!({"uuid": "u-77", "id": 7, "tags": ["owed", "pat-doe"], "project": "project-x", "priority": "P1"})
+        json!({"uuid": "u-77", "id": null, "tags": ["owed", "pat-doe"], "project": "project-x", "priority": "P1"})
     );
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
     let doc = s.day(&[]);
@@ -146,7 +145,7 @@ fn the_owed_alert_threshold() {
         ),
     ];
     for (line, today, tasks, count) in runs {
-        let s = Sandbox::new().at(&format!("{today}T09:00:00Z")).with_dstask();
+        let s = Sandbox::new().at(&format!("{today}T09:00:00Z"));
         s.clean_store();
         config(&s, &format!("{OWED}{line}"));
         person(&s, "pat-doe", "");
@@ -545,6 +544,7 @@ fn ac92b_the_text_is_unchanged_by_the_flag() {
     assert_eq!(ctx["sources"][0]["page"]["sensitive"], true, "{ctx}");
     insta::assert_snapshot!(s.pinax(&["day", "--full"]).ok().stdout, @r"
     pinax day — Wed 2026-12-09 · store v23 · dstask ok
+    deep on platform-direction (active 8d ago) · 2 owed past 3d
 
     Pick
       1. owed alert  send the options audit · pat-doe · 7d old · owed alert
@@ -570,8 +570,7 @@ fn ac92b_the_text_is_unchanged_by_the_flag() {
     Tokens
       unverified [store] 1 never verified — check its claims, then pinax set <page> verified <today>
       owed [workload] 2 owed, oldest 7d — answer or renegotiate it: pinax day
-      clock [store] activity clock degraded (not a git repository) — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)
-
-    git off (not a git repository) · clock degraded (not a git repository) · encryption off (not a git repository)
+      hooks [store] commit gate not installed — run pinax hooks --install — run `pinax hooks --install`
+      encryption [store] .gitignore is not the fixed bytes pinax writes — run `pinax sync`
     ");
 }

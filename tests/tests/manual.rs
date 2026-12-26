@@ -285,7 +285,11 @@ fn what_each_file_says(s: &Sandbox) {
                 "Commit with `pinax commit` and no `-m`",
                 "`--log`",
                 "never `--no-verify`",
-                "never name a page in a dstask",
+                "`pinax task` alone changes them",
+                "`pinax task import <folder>`",
+                "encrypted, on a branch of their own",
+                "never a judgment, nor a sensitive page's name",
+                "`pinax task show`",
                 "read-only until `pinax encrypt --unlock`",
                 "`pinax clone`, never plain `git clone`",
                 "`.agents/rules/encryption.md`",
@@ -378,7 +382,19 @@ fn ac130d_the_manual_says_that_mv_carries_the_tasks_over() {
     let people = joined(&read(&s, ".agents/rules/people-and-orgs.md"));
     assert!(people.contains("`pinax task list --tag <old>`"), "how to finish what a move left");
     assert!(people.contains("`pinax task set <id> --untag <old> --tag <new>`"), "how to finish what a move left");
-    assert!(whole_manual(&s).contains("pinax task sync"));
+}
+
+#[test]
+fn ac156k_the_manual_runs_no_dstask_and_names_nowhere_it_keeps_its_tasks() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let manual = joined(&whole_manual(&s));
+    for never in ["DSTASK_GIT_REPO", "~/.dstask", "`dstask ", "pinax task sync"] {
+        assert!(!manual.contains(never), "{never:?}");
+    }
+    for words in ["pinax task import <folder>", "pinax task show <id>"] {
+        assert!(manual.contains(words), "{words:?}");
+    }
 }
 
 fn claude_md_imports_the_manual_then_personal_md(s: &Sandbox) {

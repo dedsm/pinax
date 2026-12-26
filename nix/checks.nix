@@ -73,20 +73,6 @@ let
       "home.packages holds the patched git-crypt" =
         builtins.elem pinax.git-crypt cfg.home.packages
         && lib.any (p: lib.hasSuffix "git-crypt-short-files.patch" (toString p)) pinax.git-crypt.patches;
-      # Here the package's dstask is pkgs' own, so the module is evaluated again with a package baking in another one:
-      # it must install that one, never the dstask of the home's pkgs.
-      "home.packages holds the dstask the package bakes in" =
-        let
-          other = pinax.override {
-            dstask = pkgs.dstask.overrideAttrs (o: {
-              postInstall = (o.postInstall or "") + "\n# another build";
-            });
-          };
-          packages = (home { package = other; }).home.packages;
-        in
-        builtins.elem pinax.dstask cfg.home.packages
-        && builtins.elem other.dstask packages
-        && !(builtins.elem pkgs.dstask packages);
       "an activation step runs after the files are written" =
         lib.elem "writeBoundary" cfg.home.activation.pinax.after;
       "the Claude Code skill and its templates" =
@@ -166,12 +152,11 @@ in
       jq -e '."$schema" and .title' "$f" >/dev/null || fail "$f is no JSON schema"
     done
     [ ! -e ${pinax}/bin/pinax-schemas ] || fail "pinax-schemas is installed"
-    # dstask twice: the package's own, which the module installs, is the channel's.
-    for tool in ${pinax.git-crypt}/bin/git-crypt ${pkgs.git}/bin/git ${pinax.dstask}/bin/dstask \
-      ${pkgs.dstask}/bin/dstask ${pkgs.gnupg}/bin/gpg; do
+    for tool in ${pinax.git-crypt}/bin/git-crypt ${pkgs.git}/bin/git ${pkgs.gnupg}/bin/gpg; do
       grep -qF "$tool" ${pinax}/bin/.pinax-wrapped 2>/dev/null && fail "the binary is wrapped"
       grep -qF "$tool" ${pinax}/bin/pinax || fail "$tool is not compiled into the binary"
     done
+    ! grep -qE '/nix/store/[a-z0-9]+-dstask' ${pinax}/bin/pinax || fail "the binary holds a path of dstask"
     ! grep -i neovim ${
       pkgs.closureInfo { rootPaths = [ pinax ]; }
     }/store-paths || fail "the package carries Neovim"

@@ -1,83 +1,65 @@
-use std::fmt;
+use std::collections::BTreeMap;
 
 use pinax_kernel::date::Date;
-use strum::IntoEnumIterator;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TaskId {
-    Number(i64),
-    Text(String),
-    Missing,
-}
-
-impl TaskId {
-    pub fn number(&self) -> Option<i64> {
-        match self {
-            TaskId::Number(n) => Some(*n),
-            _ => None,
-        }
-    }
-
-    pub fn text(&self) -> Option<&str> {
-        match self {
-            TaskId::Text(t) => Some(t),
-            _ => None,
-        }
-    }
-}
-
-impl fmt::Display for TaskId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            TaskId::Number(n) => write!(f, "{n}"),
-            TaskId::Text(t) => f.write_str(t),
-            TaskId::Missing => f.write_str("None"),
-        }
-    }
-}
+use crate::ports::Unread;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     pub uuid: String,
-    pub id: TaskId,
     pub status: Status,
     pub tags: Vec<String>,
     pub project: String,
     pub summary: String,
-    pub priority: String,
     pub created: Option<Date>,
     pub due: Option<Date>,
     pub resolved: Option<Date>,
+    pub notes: Option<String>,
+    pub fields: BTreeMap<String, String>,
 }
+
+pub const TASKS_BRANCH: &str = "pinax-tasks";
+
+const PRIORITY: &str = "priority";
 
 const PREFIX: &str = "task:";
 
-#[derive(Clone, Debug, PartialEq, Eq, strum::Display, strum::EnumIter)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub enum Status {
     Pending,
     Active,
     Paused,
     Resolved,
-    #[strum(to_string = "{0}")]
-    Other(String),
 }
 
-impl<S: Into<String>> From<S> for Status {
-    fn from(said: S) -> Status {
-        let said = said.into();
-        Status::iter()
-            .find(|known| !matches!(known, Status::Other(_)) && known.to_string() == said)
-            .unwrap_or(Status::Other(said))
+impl From<Progress> for Status {
+    fn from(progress: Progress) -> Status {
+        match progress {
+            Progress::Open => Status::Pending,
+            Progress::Started => Status::Active,
+            Progress::Stopped => Status::Paused,
+        }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray, Serialize, Deserialize)]
 #[strum(serialize_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
 pub enum Progress {
     Open,
     Started,
     Stopped,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
+#[strum(serialize_all = "lowercase")]
+pub enum State {
+    Open,
+    Started,
+    Stopped,
+    Done,
 }
 
 pub fn reference(uuid: &str) -> String {
@@ -102,8 +84,21 @@ impl Task {
             Status::Pending => Some(Progress::Open),
             Status::Active => Some(Progress::Started),
             Status::Paused => Some(Progress::Stopped),
-            Status::Resolved | Status::Other(_) => None,
+            Status::Resolved => None,
         }
+    }
+
+    pub fn state(&self) -> State {
+        match self.status {
+            Status::Pending => State::Open,
+            Status::Active => State::Started,
+            Status::Paused => State::Stopped,
+            Status::Resolved => State::Done,
+        }
+    }
+
+    pub fn priority(&self) -> &str {
+        self.fields.get(PRIORITY).map_or("", String::as_str)
     }
 
     pub fn is_done(&self) -> bool {
@@ -118,10 +113,9 @@ impl Task {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TaskRead {
     Ok(Vec<Task>),
-    Unavailable(String),
+    Unavailable(Unread),
     Off,
     Skipped,
-    Absent(String),
 }
 
 #[cfg(test)]
@@ -129,15 +123,15 @@ impl Task {
     pub(crate) fn bare(uuid: &str) -> Task {
         Task {
             uuid: uuid.into(),
-            id: TaskId::Number(1),
-            status: "pending".into(),
+            status: Status::Pending,
             tags: vec![],
             project: String::new(),
             summary: String::new(),
-            priority: String::new(),
             created: None,
             due: None,
             resolved: None,
+            notes: None,
+            fields: BTreeMap::new(),
         }
     }
 }
@@ -149,7 +143,6 @@ pub enum ReadState {
     Unavailable,
     Off,
     Skipped,
-    Absent,
 }
 
 impl ReadState {
@@ -165,14 +158,13 @@ impl TaskRead {
             TaskRead::Unavailable(_) => ReadState::Unavailable,
             TaskRead::Off => ReadState::Off,
             TaskRead::Skipped => ReadState::Skipped,
-            TaskRead::Absent(_) => ReadState::Absent,
         }
     }
 
     pub fn detail(&self) -> Option<String> {
         match self {
             TaskRead::Ok(_) => None,
-            TaskRead::Unavailable(why) | TaskRead::Absent(why) => Some(why.clone()),
+            TaskRead::Unavailable(unread) => Some(unread.to_string()),
             TaskRead::Off => Some("local.toml".to_owned()),
             TaskRead::Skipped => Some("--no-dstask".to_owned()),
         }
@@ -183,18 +175,5 @@ impl TaskRead {
             TaskRead::Ok(tasks) => tasks,
             _ => &[],
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_id_reads_as_dstask_wrote_it() {
-        assert_eq!(
-            [TaskId::Number(7), TaskId::Text("x".into()), TaskId::Missing].map(|i| i.to_string()),
-            ["7", "x", "None"]
-        );
     }
 }

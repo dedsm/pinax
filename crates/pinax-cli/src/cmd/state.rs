@@ -37,7 +37,7 @@ use pinax_pages::schema::PERSONAL_FILE;
 use pinax_pages::validate::{Store, digests, named_date};
 use pinax_promises::context;
 use pinax_promises::read::{Settings, read as read_tasks};
-use pinax_promises::task::Task;
+use pinax_promises::task::{TASKS_BRANCH, Task};
 use pinax_views::day::{DayConfig, DayStore};
 
 use super::Context;
@@ -309,7 +309,8 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
         let updated = entry.page.as_ref().and_then(|p| p.text("updated")).and_then(|d| d.parse().ok());
         NowPage { body: entry.body().to_owned(), updated }
     });
-    let remote = if repository && !of.ask.no_remote { remote_state(cx.git, cx.clock, of.ask.fetch) } else { None };
+    let remote =
+        if repository && !of.ask.no_remote { remote_state(cx.git, TASKS_BRANCH, cx.clock, of.ask.fetch) } else { None };
     let resolved = store_key(cx.store);
     let resolved = resolved.to_string_lossy();
     Upkeep {

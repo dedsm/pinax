@@ -1,19 +1,16 @@
 [package]
 name = "pinax-dstask"
-description = "Pinax's dstask adapter: the one place dstask runs and its output is parsed, behind the Promises port"
+description = "Pinax's dstask adapter: the one place a dstask repository's files are read, for the import of its tasks"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-anstream.workspace = true
-pinax-exec = { path = "../pinax-exec" }
 pinax-promises = { path = "../pinax-promises" }
 serde.workspace = true
+serde-saphyr = "3.2.0"
 serde_json.workspace = true
-shlex.workspace = true
-tempfile.workspace = true
 
 [lints]
 workspace = true

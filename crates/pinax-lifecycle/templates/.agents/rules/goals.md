@@ -13,7 +13,7 @@ criteria / Milestones / Decisions / Open).
 
 - **Linkage is `parent`, both ways:** a project's or initiative's `parent` names the goal it
   serves; a goal's `parent` names its area (`check` warns on a live goal without one).
-  `review` shows each goal's area on its line. Tasks stay in dstask, referenced via
+  `review` shows each goal's area on its line. Tasks stay tasks (`pinax task`), referenced via
   `links: dstask:<id>` — never duplicated onto the goal page.
 - **Weekly focus is `attention`** — the same three states. No priority ladder here either.
 - **Success criteria are falsifiable** — checkable at quarter end, not aspirations. Milestones

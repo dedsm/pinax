@@ -846,15 +846,14 @@ fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     if unverified > 0 {
         tokens.push(Token::new(Key::Unverified, unverified, format!("{unverified} never verified")));
     }
-    if Tags::of(reading.config).any() {
-        let failed = match reading.tasks {
-            TaskRead::Unavailable(why) => Some(("unavailable", why)),
-            TaskRead::Absent(why) => Some(("absent", why)),
-            _ => None,
-        };
-        if let Some((state, why)) = failed {
-            tokens.push(Token::new(Key::Dstask, 1, format!("dstask {state}: {why}")));
+    if Tags::of(reading.config).any()
+        && let TaskRead::Unavailable(unread) = reading.tasks
+    {
+        let mut token = Token::new(Key::Dstask, 1, format!("tasks unavailable: {}", unread.why));
+        if let Some(remedy) = &unread.remedy {
+            token.remedy.clone_from(remedy);
         }
+        tokens.push(token);
     }
     if !unmatched.is_empty() {
         let named: Vec<&str> = unmatched.iter().take(3).map(String::as_str).collect();

@@ -94,6 +94,15 @@ impl Remote for Repo {
         Some((ahead.parse().ok()?, behind.parse().ok()?))
     }
 
+    fn unsent(&self, branch: &str) -> u64 {
+        let (here, there) = (format!("refs/heads/{branch}"), format!("refs/remotes/{ORIGIN}/{branch}"));
+        let count = |range: &str| {
+            let out = self.git.run(["rev-list", "--count", range, "--"]).ok()?;
+            String::from_utf8_lossy(&out).trim().parse().ok()
+        };
+        count(&format!("{there}..{here}")).or_else(|| count(&here)).unwrap_or(0)
+    }
+
     fn fetched(&self) -> Option<i64> {
         let named = self.layout(None).ok()?.fetch_head.trim_end_matches('\r').to_owned();
         let path = self.git.store().join(Path::new(&named));

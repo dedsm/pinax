@@ -7,7 +7,7 @@ use pinax_spec::changing::{
 };
 use pinax_spec::reading::SHAPES;
 use pinax_spec::workload::page;
-use pinax_spec::{Asking, Client, Heard, Sandbox, Serving, dated, path_of_meeting, series_page, task};
+use pinax_spec::{Asking, Client, Heard, Sandbox, Serving, TASKS_BRANCH, dated, path_of_meeting, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-01-05T09:00:00Z";
@@ -66,7 +66,7 @@ fn store_of(pages: &[(&str, String)]) -> Sandbox {
     let s = Sandbox::new().at(NOW);
     s.hooked_store();
     kept(&s, pages);
-    s.with_dstask()
+    s
 }
 
 fn kept(s: &Sandbox, pages: &[(&str, String)]) {
@@ -740,6 +740,30 @@ fn ac162f_what_the_push_of_a_change_refuses_is_said_where_the_app_runs_with_the_
 }
 
 #[test]
+fn ac156f_a_task_changed_in_the_app_that_was_not_sent_says_so_where_the_app_runs() {
+    let s = promising(&[]);
+    let [rota, notes] = [ROTA, NOTES].map(|text| s.keeps_task(text, &MINE, "2025-12-20"));
+    let remote = s.bare_remote();
+    let away = s.root().join("away.git");
+    fs::rename(&remote, &away).expect("the remote gone");
+    let mut web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    app.makes("/api/task", &json!({"done": rota}));
+    web.notes("pinax: the change of the tasks is kept but not sent");
+    fs::rename(&away, &remote).expect("the remote back");
+    let fake = s.root().join("fake-git-crypt");
+    fs::write(&fake, "#!/bin/sh\nexec cat\n").expect("written");
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).expect("executable");
+    s.git(&["config", "filter.git-crypt.clean", &format!("\"{}\" clean", fake.display())]).ok();
+    app.makes("/api/task", &json!({"done": notes}));
+    let tip = s.git(&["rev-parse", TASKS_BRANCH]).ok().stdout.trim().to_owned();
+    web.notes(&format!("pinax-gate: {tip} done/{notes}.toml: not ciphertext"));
+    web.notes(&format!("reset --hard {tip}~1"));
+    web.notes("pinax: not pushed — the pre-push check refused it (above)");
+    assert_ne!(s.runner("git").cwd(&remote).run(&["rev-parse", "--verify", "-q", TASKS_BRANCH]).code, 0);
+}
+
+#[test]
 fn ac143e_ctrl_z_is_undo_but_not_while_something_is_typed() {
     let s = store();
     let (_web, mut client) = on_page(&s, ROUTE);
@@ -776,7 +800,7 @@ fn ac143e_ctrl_z_belongs_to_the_session_that_has_the_keys() {
     let s = Sandbox::new().at(NOW);
     s.hooked_store();
     kept(&s, &[(ROUTE, route("2026-01-15"))]);
-    let s = s.with_dstask().with_hc();
+    let s = s.with_hc();
     let store = s.store().display().to_string();
     s.write_local(&format!("[stores.\"{store}\".hooks]\nwarm = \"off\"\n[stores.\"{store}\".web]\nagent = \"marking-agent\"\n"));
     let (_web, mut client) = on_page(&s, ROUTE);
@@ -1628,7 +1652,7 @@ fn ac144d_work_is_set_aside_from_its_status_or_when_quiet_from_its_row() {
     s.commit_on("2025-12-01", "store: the pages");
     s.write("projects/jib.md", &page("The jib", "project", "active", "2026-01-04", &[]));
     s.commit_all_past_the_gate("projects: 1 file");
-    let s = s.with_dstask();
+    let s = s;
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     client.shows("Quiet for 35 days");
@@ -1874,12 +1898,11 @@ fn promising_in(s: Sandbox, pages: &[(&str, String)]) -> Sandbox {
     s.hooked_store();
     let pat = unsaved("resource", "Pat Doe", "active", &[("tags", "[person]")]);
     kept(&s, &[&[("pinax.toml", PROMISES.to_owned()), (PAT, pat)], pages].concat());
-    s.keep_tasks();
     s
 }
 
 fn promising(pages: &[(&str, String)]) -> Sandbox {
-    promising_in(Sandbox::new().at(NOW).with_dstask_between(), pages)
+    promising_in(Sandbox::new().at(NOW), pages)
 }
 
 fn short(uuid: &str) -> String {
@@ -1887,7 +1910,7 @@ fn short(uuid: &str) -> String {
 }
 
 fn is_open(s: &Sandbox, uuid: &str) -> bool {
-    s.kept_task(uuid)["status"] != "resolved"
+    s.task_is_open(uuid)
 }
 
 fn finishes(s: &Sandbox, uuid: &str) {
@@ -1895,7 +1918,7 @@ fn finishes(s: &Sandbox, uuid: &str) {
 }
 
 fn task_history(s: &Sandbox) -> String {
-    s.runner("git").cwd(&s.real().join("dstask")).run(&["log", "--all", "--format=%H %s"]).ok().stdout
+    s.git(&["log", "--format=%H %s", TASKS_BRANCH]).ok().stdout
 }
 
 #[track_caller]
@@ -1941,11 +1964,9 @@ fn ac145a_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_the_sen
     let notes = s.keeps_task(NOTES, &MINE, "2025-12-22");
     let both = s.keeps_task("The ledger", &["they-wait", "i-wait", "pat-doe"], "2025-12-24");
     let names = s.keeps_task(NAMES, &THEIRS, "2025-12-30");
-    let rope = s.keeps_task("Buy the rope", &[], "2025-12-30");
-    s.rewrite_task(&rope, "pending", |line| line.starts_with("due: ").then(|| "due: 2026-01-07T00:00:00Z".to_owned()));
+    let rope = s.keeps_task_due("Buy the rope", &[], "2025-12-30", Some("2026-01-07"));
     s.keeps_task("Lend the drill", &MINE, "2026-01-03");
-    let paint = s.keeps_task("Sort the paint", &[], "2025-12-30");
-    s.rewrite_task(&paint, "pending", |line| line.starts_with("due: ").then(|| "due: 2026-01-18T00:00:00Z".to_owned()));
+    s.keeps_task_due("Sort the paint", &[], "2025-12-30", Some("2026-01-18"));
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     client.shows(ROTA);
@@ -2043,7 +2064,7 @@ fn ac145b_undo_makes_the_task_what_it_was_and_keeps_every_other_change() {
     other.shows("The keel");
     other.shows(ROTA);
     let now = s.kept_task(&rota);
-    for key in ["status", "tags", "project", "due", "summary", "notes", "created", "resolved", "priority"] {
+    for key in ["state", "tags", "page", "due", "text", "notes", "created", "done", "fields"] {
         assert_eq!(now[key], was[key], "{key}");
     }
     assert!(is_open(&s, &late));
@@ -2065,16 +2086,12 @@ fn ac145b_undo_takes_back_only_the_finishing_this_run_made() {
         s.pinax(&["task", "reopen", uuid]).ok();
         finishes(s, uuid);
     };
-    let noted: Meanwhile<'_> = &|s, uuid| {
-        s.rewrite_task(uuid, "resolved", |line| line.starts_with("notes: ").then(|| "notes: by hand".to_owned()));
-    };
     let since = "changed since it was finished";
     let cases = [
         (ROTA, reopened, "is open already", true),
         (NOTES, finished_again, since, false),
-        ("The ledger", noted, since, false),
     ];
-    let days = ["2025-12-20", "2025-12-21", "2025-12-22"];
+    let days = ["2025-12-20", "2025-12-21"];
     let tasks: Vec<String> = cases.iter().zip(days).map(|((text, ..), day)| s.keeps_task(text, &MINE, day)).collect();
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
@@ -2085,6 +2102,22 @@ fn ac145b_undo_takes_back_only_the_finishing_this_run_made() {
         app.is_not_undone(&s, &undo, text, &format!("{} {why}", short(uuid)));
         assert_eq!((task_history(&s), is_open(&s, uuid)), (history, is_there), "{text}");
     }
+}
+
+#[test]
+fn ac145b_undo_takes_a_finishing_back_after_the_tasks_were_rebased_on_another_machine_s() {
+    let s = promising(&[]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let undo = app.makes("/api/task", &json!({"done": rota}));
+    let folder = s.tasks_folder();
+    let theirs = s.git_in(&folder, &["commit-tree", "HEAD~1^{tree}", "-p", "HEAD~1", "-m", "tasks: 1 file"]).ok().stdout;
+    s.git_in(&folder, &["-c", "core.hooksPath=/dev/null", "rebase", "-q", "--onto", theirs.trim(), "HEAD~1"]).ok();
+    assert!(!is_open(&s, &rota));
+    let answer = app.post("/api/undo", &json!({ "undo": undo }));
+    assert!(answer["made"]["said"].as_str().is_some_and(|said| said.starts_with("Undone")), "{answer}");
+    assert!(is_open(&s, &rota));
 }
 
 fn late(client: &mut Client) -> Vec<String> {
@@ -2101,53 +2134,60 @@ fn ac145c_what_stops_a_finishing_is_said_as_pinax_task_says_it_and_the_rows_say_
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     let id = short(&rota);
-    let lost: Meanwhile<'_> =
-        &|s, _| s.before_the_next("done", "dstask 1 done -- >/dev/null 2>&1 && echo lost >&2 && exit 1");
-    let refuses: Meanwhile<'_> = &|s, _| s.before_the_next("done", "echo 'cannot do it' >&2; exit 1");
-    for (meanwhile, words, is_there) in [
-        (lost, &["tasks unavailable: lost — check dstask and DSTASK_GIT_REPO"], false),
-        (refuses, &["tasks unavailable: cannot do it — check dstask and DSTASK_GIT_REPO"], true),
-    ] {
-        client.reload();
-        client.shows(ROTA);
-        meanwhile(&s, &rota);
-        settle(&mut client, "Sent", ROTA);
-        stopped(&mut client, words);
-        assert_eq!(late(&mut client).contains(&ROTA.to_owned()), is_there, "{words:?}: {}", client.text());
-        assert_eq!(is_open(&s, &rota), is_there, "{words:?}");
-        assert!(late(&mut client).contains(&NOTES.to_owned()), "{words:?}: {}", client.text());
-        assert!(!client.text().contains("Nothing was changed"), "Pinax cannot say so: {}", client.text());
-        if !is_there {
-            s.pinax(&["task", "reopen", &rota]).ok();
+    let history = task_history(&s);
+    for signs in ["true", "false"] {
+        s.git(&["config", "commit.gpgsign", signs]).ok();
+        s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
+        if signs == "true" {
+            settle(&mut client, "Sent", ROTA);
+            stopped(&mut client, &["tasks not changed: ", "/nonexistent/gpg", "Nothing was changed"]);
+            assert!(late(&mut client).contains(&ROTA.to_owned()), "{}", client.text());
+            assert_eq!((is_open(&s, &rota), task_history(&s)), (true, history.clone()));
         }
     }
     client.reload();
     client.shows(ROTA);
-    s.dstask(&["git", "rm", "-q", &format!("pending/{rota}.yml")]);
-    s.dstask(&["git", "commit", "-qm", "another program"]);
+    let file = s.tasks_folder().join(format!("open/{rota}.toml"));
+    let kept = std::fs::read(&file).expect("the task's file");
+    std::fs::write(&file, "text = \n").expect("the file, broken");
     settle(&mut client, "Sent", ROTA);
-    stopped(&mut client, &["Nothing was changed", &format!("no task {id}")]);
+    let (named, way) = (format!("tasks unavailable: open/{rota}.toml: "), format!("checkout -- open/{rota}.toml"));
+    stopped(&mut client, &[&named, &way, "Nothing was changed"]);
+    std::fs::write(&file, kept).expect("the file, as it was");
+    client.reload();
+    client.shows(ROTA);
+    let folder = s.tasks_folder();
+    s.git_in(&folder, &["rm", "-q", &format!("open/{rota}.toml")]).ok();
+    s.git_in(&folder, &["-c", "core.hooksPath=/dev/null", "commit", "-qm", "tasks: 1 file"]).ok();
+    client.until(&format!("!document.querySelector('main').textContent.includes({ROTA:?})"));
     assert!(s.pinax(&["task", "done", &id]).code(1).stderr.contains(&format!("no task {id}")));
     assert!(!late(&mut client).contains(&ROTA.to_owned()), "{}", client.text());
 }
 
 #[test]
-fn ac145c_with_the_task_program_off_or_absent_the_red_line_says_so_and_no_task_is_shown() {
+fn ac145c_a_click_that_comes_after_the_task_left_changes_nothing_and_says_so_only_when_it_is_gone() {
+    let s = promising(&[]);
+    let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let done = json!({"done": rota});
+    app.makes("/api/task", &done);
+    let history = task_history(&s);
+    assert_eq!(app.post("/api/task", &done), "already");
+    assert_eq!(task_history(&s), history, "it is finished already");
+    let folder = s.tasks_folder();
+    s.git_in(&folder, &["rm", "-q", &format!("done/{rota}.toml")]).ok();
+    s.git_in(&folder, &["-c", "core.hooksPath=/dev/null", "commit", "-qm", "tasks: 1 file"]).ok();
+    let answer = app.post("/api/task", &done);
+    assert!(answer["stopped"]["said"].as_str().is_some_and(|said| said.starts_with("no task ")), "{answer}");
+}
+
+#[test]
+fn ac145c_with_tasks_off_the_red_line_says_so_and_no_task_is_shown() {
     let s = promising_in(Sandbox::new().at(NOW), &[]);
     let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
-    client.shows(ROTA);
-    let (repo, away) = (s.real().join("dstask"), s.real().join("away"));
-    fs::rename(&repo, &away).expect("the tasks moved away");
-    settle(&mut client, "Sent", ROTA);
-    let said = s.pinax(&["task", "done", &rota]).code(1).stderr;
-    let said = said.lines().last().expect("a line").strip_prefix("pinax: ").expect("a refusal").to_owned();
-    assert!(said.starts_with("tasks absent: "), "{said}");
-    stopped(&mut client, &[&said, "Nothing was changed"]);
-    assert!(!late(&mut client).contains(&ROTA.to_owned()), "{}", client.text());
-    fs::rename(&away, &repo).expect("the tasks back");
-    client.reload();
     client.shows(ROTA);
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
     settle(&mut client, "Sent", ROTA);
@@ -2169,15 +2209,11 @@ fn ac145c_a_task_finished_elsewhere_leaves_with_no_red_line_and_a_second_click_c
     client.shows(ROTA);
     finishes(&s, &rota);
     let history = task_history(&s);
-    settle(&mut client, "Sent", ROTA);
     client.until(&format!("!document.querySelector('main').textContent.includes({ROTA:?})"));
     assert_eq!(said(&mut client).trim(), "");
     assert_eq!(task_history(&s), history);
-    s.before_the_next("done", "dstask 2 done --");
-    settle(&mut client, "Sent", NOTES);
+    finishes(&s, &notes);
     client.until(&format!("!document.querySelector('main').textContent.includes({NOTES:?})"));
-    assert!(!is_open(&s, &notes));
-    assert!(!client.leaves().contains(&UNDO.to_owned()), "another finished it: {}", client.text());
 
     settle(&mut client, "Got it", "First");
     answers(&mut client, "Got it: First");
@@ -2211,6 +2247,21 @@ fn ac145c_a_task_finished_elsewhere_leaves_with_no_red_line_and_a_second_click_c
     assert_eq!(now, count + 2, "one request for the two clicks, none for the second press, one for the last");
 }
 
+const TWO_READS_OF_THE_DAY_ANSWERED_TOGETHER: &str = "void (() => {
+    globalThis.daysAsked = 0;
+    let bothAsked;
+    const both = new Promise((asked) => { bothAsked = asked });
+    const real = globalThis.fetch;
+    globalThis.fetch = async (at, given) => {
+        const answer = real(at, given);
+        if (at !== '/api/day') return answer;
+        globalThis.daysAsked += 1;
+        if (globalThis.daysAsked === 2) bothAsked();
+        await both;
+        return answer;
+    };
+})()";
+
 #[test]
 fn ac145c_a_store_locked_meanwhile_finishes_no_task_and_says_how_to_unlock_it() {
     let s = promising(&[]);
@@ -2225,6 +2276,9 @@ fn ac145c_a_store_locked_meanwhile_finishes_no_task_and_says_how_to_unlock_it() 
     settle(&mut client, "Sent", ROTA);
     s.pinax(&["encrypt", "--lock"]).ok();
     client.shows("Your store is locked");
+    client.eval(TWO_READS_OF_THE_DAY_ANSWERED_TOGETHER);
+    s.write("projects/keel.md", &unsaved("project", "The keel", "active", &[]));
+    client.until("daysAsked === 1");
     client.let_answers_come();
     client.until(&format!("{SAID}.includes('pinax encrypt --unlock')"));
     stopped(&mut client, &["store is locked", "Nothing was changed"]);
@@ -2234,7 +2288,7 @@ fn ac145c_a_store_locked_meanwhile_finishes_no_task_and_says_how_to_unlock_it() 
 }
 
 #[test]
-fn ac145c_an_undo_the_task_program_did_not_carry_out_says_why_and_can_be_asked_again() {
+fn ac145c_an_undo_that_could_not_be_kept_says_why_and_can_be_asked_again() {
     let s = promising(&[]);
     let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
     let web = s.serve(&[]);
@@ -2242,11 +2296,13 @@ fn ac145c_an_undo_the_task_program_did_not_carry_out_says_why_and_can_be_asked_a
     client.shows(ROTA);
     settle(&mut client, "Sent", ROTA);
     answers(&mut client, &format!("Sent: {ROTA}"));
-    s.before_the_next("show-resolved", "echo 'cannot say' >&2; exit 1");
+    s.git(&["config", "commit.gpgsign", "true"]).ok();
+    s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
     client.choose("button", UNDO);
-    answers(&mut client, "tasks unavailable: cannot say — check dstask and DSTASK_GIT_REPO");
-    assert_eq!(tint(&mut client, "cannot say"), "red");
+    answers(&mut client, "tasks not changed: ");
+    assert_eq!(tint(&mut client, "/nonexistent/gpg"), "red");
     assert!(!is_open(&s, &rota));
+    s.git(&["config", "commit.gpgsign", "false"]).ok();
     client.eval("document.activeElement.blur()");
     client.press("Control+z");
     answers(&mut client, "Undone");
@@ -2279,12 +2335,20 @@ fn ac145d_a_task_is_finished_and_undone_with_the_token_and_from_the_app_s_own_or
     let far = s.real().join("far.git");
     s.runner("git").run(&["init", "-q", "--bare", far.to_str().expect("UTF-8")]).ok();
     let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
-    s.dstask(&["git", "remote", "add", "origin", far.to_str().expect("UTF-8")]);
+    s.git(&["remote", "add", "origin", far.to_str().expect("UTF-8")]).ok();
+    let keel = s.root().join("keel.md");
+    fs::write(&keel, unsaved("project", "The keel", "active", &[("due", "2026-01-04")])).expect("a page to come");
+    let received = far.join("hooks/post-receive");
+    let comes = format!("#!/bin/sh\ncp '{}' '{}/projects/keel.md'\n", keel.display(), s.store().display());
+    fs::write(&received, comes).expect("a hook");
+    fs::set_permissions(&received, fs::Permissions::from_mode(0o755)).expect("executable");
+    fs::create_dir_all(s.store().join("projects")).expect("a folder");
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     client.shows(ROTA);
     settle(&mut client, "Sent", ROTA);
     answers(&mut client, &format!("Sent: {ROTA}"));
+    client.shows("The keel");
     let asked = settling(&mut client, &rota);
     let already = client.traffic().len();
     client.choose("button", UNDO);
@@ -2304,8 +2368,9 @@ fn ac145d_a_task_is_finished_and_undone_with_the_token_and_from_the_app_s_own_or
     assert!(!is_open(&s, &rota));
     assert_eq!(again(&mut client, &undo, &undo.posted), 200, "the same request, its headers unchanged, undoes it");
     assert!(is_open(&s, &rota));
-    let refs = s.runner("git").cwd(&far).run(&["for-each-ref"]).ok().stdout;
-    assert_eq!(refs, "", "no task is sent anywhere");
+    let refs = s.runner("git").cwd(&far).run(&["for-each-ref", "--format=%(refname)"]).ok().stdout;
+    let tasks = format!("refs/heads/{TASKS_BRANCH}");
+    assert_eq!(refs.trim(), tasks, "the tasks' branch is sent, and nothing else");
 }
 
 #[track_caller]
@@ -2555,7 +2620,7 @@ fn ac161b_what_another_writes_while_the_app_saves_is_marked_in_every_window() {
 
     at(&mut client, &web, "");
     client.shows(ROTA);
-    s.before_the_next("done", &format!("(cd '{}' && {})", s.store().display(), agents("four", "five")));
+    s.others_write_during_the_next_commit(&agents("four", "five"));
     settle(&mut client, "Sent", ROTA);
     answers(&mut client, &format!("Sent: {ROTA}"));
     client.shows(ROUTE);

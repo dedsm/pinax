@@ -1,26 +1,29 @@
 use std::collections::BTreeSet;
 use std::io::Write;
+use std::path::Path;
 
 use pinax_config::resolved::Resolved;
+use pinax_dstask::parse::Repository;
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::Node;
 use pinax_meetings::sensitive::set as sensitive_set;
 use pinax_pages::page::stem;
-use pinax_pages::resolve::store_pages;
-use pinax_promises::change::{Keeper, Outcome, TaskError};
-use pinax_promises::edit::{Edit, Mark, Wanted, changes, new_task, person_tag, project_name};
+use pinax_pages::resolve::{RefIndex, store_pages};
+use pinax_promises::change::{Change, ImportCounts, Keeper, Outcome, TaskError};
+use pinax_promises::edit::{Edit, Mark, Wanted, modification, new_task, person_tag, project_name};
 use pinax_promises::list::{Filter, Store};
 use pinax_promises::people::{People, Tags};
-use pinax_promises::ports::Change;
-use pinax_promises::read::Settings;
-use pinax_promises::task::{ReadState, Task};
-use pinax_views::tasks::TaskList;
+use pinax_promises::ports::TasksElsewhere;
+use pinax_promises::task::Task;
+use pinax_views::tasks::{TaskList, TaskShown};
 
+use super::hook::after_a_change_of_tasks;
 use super::meet::head;
 use super::{Context, Ran, Stop, json};
-use crate::args::{ListArgs, Marks, SetTaskArgs, TaskArgs, TaskCommand};
+use crate::args::{ListArgs, Marks, SetTaskArgs, ShowTaskArgs, TaskArgs, TaskCommand};
+use crate::root::expand_user;
 
 const NONE: &str = "none";
 
@@ -34,10 +37,8 @@ pub(super) fn refusal(error: TaskError) -> Refusal {
         TaskError::NoTask(_) => (RefusalCode::NotFound, None),
         TaskError::Ambiguous { .. } => (RefusalCode::Ambiguous, None),
         TaskError::NeedsWith(_) => (RefusalCode::MissingArgument, None),
-        TaskError::Unreached { state: ReadState::Off, .. } => {
-            (RefusalCode::ContextOff, Some("set tasks.enabled = true in local.toml"))
-        }
-        TaskError::Unreached { .. } => (RefusalCode::BadValue, Some("check dstask and DSTASK_GIT_REPO")),
+        TaskError::Off => (RefusalCode::ContextOff, Some("set tasks.enabled = true in local.toml")),
+        TaskError::Unread(unread) => (RefusalCode::BadValue, unread.remedy.as_deref()),
         _ => (RefusalCode::BadValue, None),
     };
     match remedy {
@@ -59,6 +60,8 @@ struct Asked<'a> {
     due: Option<&'a str>,
     tags: &'a [String],
     untags: &'a [String],
+    text: Option<&'a str>,
+    note: Option<&'a str>,
     clears: bool,
 }
 
@@ -69,8 +72,15 @@ impl<'c, 'a> Run<'c, 'a> {
         Run { cx, config, pages }
     }
 
-    fn keeper(&self) -> Keeper<'a> {
-        Keeper { settings: Settings::of(&self.config), tasks: self.cx.tasks }
+    fn keeper(&self) -> Keeper<'_> {
+        self.cx.keeper(&self.config)
+    }
+
+    fn placing<T>(&self, place: impl FnOnce(&Store<'_>) -> T) -> T {
+        let people = People::of(&self.pages, &self.config);
+        let sensitive: BTreeSet<RelPath> = sensitive_set(&self.pages).into_keys().collect();
+        let tags = Tags::of(&self.config);
+        place(&Store { pages: &self.pages, people: &people, tags: &tags, sensitive: &sensitive })
     }
 
     fn person(&self, named: &str) -> Result<(RelPath, String), Refusal> {
@@ -103,12 +113,34 @@ impl<'c, 'a> Run<'c, 'a> {
             Edit::Clear => Edit::Clear,
             Edit::Keep => Edit::Keep,
         };
-        let mark = asked.marks.mark();
-        Ok(Wanted { mark, person, project, due, tags: asked.tags.to_vec(), untags: asked.untags.to_vec() })
+        Ok(Wanted {
+            mark: asked.marks.mark(),
+            person,
+            project,
+            due,
+            tags: asked.tags.to_vec(),
+            untags: asked.untags.to_vec(),
+            text: asked.text.map(str::to_owned),
+            notes: match asked.note {
+                None => Edit::Keep,
+                Some("") => Edit::Clear,
+                Some(notes) => Edit::To(notes.to_owned()),
+            },
+        })
     }
 }
 
-pub fn run(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
+pub fn run(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    let ran = ran(args, cx, out)?;
+    if !matches!(args.command, TaskCommand::List(_) | TaskCommand::Show(_)) && cx.tasks.moved().is_some() {
+        out.flush()?;
+        after_a_change_of_tasks(cx, err);
+    }
+    Ok(ran)
+}
+
+fn ran(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
+    cx.repository()?;
     let run = Run::of(cx);
     match &args.command {
         TaskCommand::Add(add) => {
@@ -119,6 +151,8 @@ pub fn run(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
                 due: add.due.as_deref(),
                 tags: &add.tag,
                 untags: &[],
+                text: None,
+                note: add.note.as_deref(),
                 clears: false,
             })?;
             let new = new_task(&add.text, &wanted, &Tags::of(&run.config)).map_err(refusal)?;
@@ -134,11 +168,8 @@ pub fn run(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
             outcome_said(out, "reopened", outcome)
         }
         TaskCommand::Set(set) => modify(set, &run, out),
-        TaskCommand::Sync => {
-            run.keeper().sync(cx.task_sync_seconds).map_err(refusal)?;
-            writeln!(out, "tasks synced")?;
-            Ok(0)
-        }
+        TaskCommand::Show(show) => shown(show, &run, out),
+        TaskCommand::Import(args) => imported(&args.folder, &run, out),
     }
 }
 
@@ -166,7 +197,7 @@ fn modify(args: &SetTaskArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
     if !args.any() {
         return Err(Stop::from(Refusal::new(
             RefusalCode::MissingArgument,
-            "set needs a flag saying what to change: --owed, --waiting, --with, --page, --due, --tag or --untag",
+            "set needs a flag saying what to change: --text, --owed, --waiting, --with, --page, --due, --tag, --untag or --note",
         )));
     }
     let keeper = run.keeper();
@@ -178,15 +209,14 @@ fn modify(args: &SetTaskArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
         due: args.due.as_deref(),
         tags: &args.tag,
         untags: &args.untag,
+        text: args.text.as_deref(),
+        note: args.note.as_deref(),
         clears: true,
     })?;
     let tags = Tags::of(&run.config);
     let people = People::of(&run.pages, &run.config);
-    let mut outcome = Outcome::Done(task.clone());
-    for change in changes(&task, &wanted, &tags, &people).map_err(refusal)? {
-        outcome = keeper.change(&args.id, &change).map_err(refusal)?;
-    }
-    outcome_said(out, "changed", outcome)
+    let change = Change::Modify(modification(&task, &wanted, &tags, &people).map_err(refusal)?);
+    outcome_said(out, "changed", keeper.change(&args.id, &change).map_err(refusal)?)
 }
 
 fn listed(args: &ListArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
@@ -204,15 +234,32 @@ fn listed(args: &ListArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
         tag: args.tag.clone(),
     };
     let open = run.keeper().open().map_err(refusal)?;
-    let people = People::of(&run.pages, &run.config);
-    let sensitive: BTreeSet<RelPath> = sensitive_set(&run.pages).into_keys().collect();
-    let store = Store { pages: &run.pages, people: &people, tags: &tags, sensitive: &sensitive };
-    let view = TaskList { listed: store.list(open, &filter) };
+    let view = run.placing(|store| TaskList { listed: store.list(open, &filter) });
     if args.json {
         let (made, head) = head(run.cx);
         writeln!(out, "{}", json::dumps(&view.document(made, head, run.cx.clock.today())))?;
     } else {
         out.write_all(view.text().as_bytes())?;
     }
+    Ok(0)
+}
+
+fn shown(args: &ShowTaskArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
+    let task = run.keeper().find(&args.id).map_err(refusal)?;
+    let view = run.placing(|store| TaskShown { placed: store.placed(task, &RefIndex::of(store.pages)) });
+    if args.json {
+        let (made, head) = head(run.cx);
+        writeln!(out, "{}", json::dumps(&view.document(made, head, run.cx.clock.today())))?;
+    } else {
+        out.write_all(view.text().as_bytes())?;
+    }
+    Ok(0)
+}
+
+fn imported(folder: &Path, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
+    let folder = run.cx.cwd.join(expand_user(folder, run.cx.home));
+    let tasks = Repository { folder }.tasks().map_err(bad)?;
+    let ImportCounts { imported, here } = run.keeper().import(tasks).map_err(refusal)?;
+    writeln!(out, "imported {imported} task(s), {here} already here")?;
     Ok(0)
 }

@@ -9,11 +9,10 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::plan::Store;
 use pinax_pages::resolve::store_pages;
-use pinax_promises::change::Keeper;
-use pinax_promises::read::Settings;
 use pinax_promises::retag::Retag;
 use pinax_workspaces::claims::claims_one;
 
+use super::hook::after_a_change_of_tasks;
 use super::{Context, Ran, Stop, apply, reindex, unreadable};
 use crate::args::MvArgs;
 
@@ -109,12 +108,13 @@ fn retag(
     let Some(retag) = Retag::of(page, old, new) else { return Ok(()) };
     let config = cx.config().unwrap_or_else(|_| Resolved::defaults());
     out.flush()?;
-    let retagged = retag.run(Keeper { settings: Settings::of(&config), tasks: cx.tasks });
+    let retagged = retag.run(cx.keeper(&config));
     if let Some(line) = &retagged.err {
         writeln!(err, "{line}")?;
     }
     if let Some(line) = &retagged.out {
         writeln!(out, "{line}")?;
+        after_a_change_of_tasks(cx, err);
     }
     Ok(())
 }

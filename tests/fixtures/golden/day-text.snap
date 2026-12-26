@@ -4,6 +4,7 @@ expression: actual
 ---
 pinax day — Wed 2026-12-09 · store v23 · dstask ok
 focus 1/2 · active 6/3 ⚠
+deep on f1, l1, o1, o2, s1, t1 (active 8d ago) · 1 other counted page quiet · 1 owed past 3d
 
 Pick
   1. overdue     Renew the lease · due 2026-12-05 (4d ago) · over limit → call the bank
@@ -54,6 +55,5 @@ Tokens
   owed [workload] 1 owed, oldest 5d — answer or renegotiate it: pinax day
   due_soon [workload] 1 due soon — plan it: pinax day
   limit [workload] active 6>3 — park one: pinax set <page> status planned
-  clock [store] activity clock degraded (not a git repository) — run `pinax activity --warm` (a shallow clone: git fetch --unshallow)
-
-git off (not a git repository) · clock degraded (not a git repository) · encryption off (not a git repository)
+  hooks [store] commit gate not installed — run pinax hooks --install — run `pinax hooks --install`
+  encryption [store] .gitignore is not the fixed bytes pinax writes — run `pinax sync`

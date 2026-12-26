@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, git_crypt};
+use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, git_crypt, task};
+use serde_json::json;
 
 const LOCKED: &str = "locked: the working tree is ciphertext and the key is gone from this checkout\n";
 
@@ -200,4 +201,85 @@ fn encrypt_takes_one_mode_and_each_modifier_goes_with_its_own() {
         assert_eq!(run.said(), ["pinax: --json goes with --status or --deep"], "{mode}");
     }
     assert_eq!(state(&s).0, "unlocked", "no refused mode ran");
+}
+
+const TASK: &str = "aaaaaaaa-0000-4000-8000-000000000001";
+
+#[test]
+fn ac156g_a_lock_takes_the_tasks_away_and_an_unlock_gives_them_back() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.install_hooks();
+    let key = s.export_key_at(&s.store(), "store");
+    let mut one = task(TASK, 1, &["x"], "");
+    one["summary"] = json!("Ring the notary");
+    s.tasks(&json!([one]));
+    let folder = s.tasks_folder();
+    let of_the_folder = s.git_dir_of(&folder);
+    let before = s.pinax(&["task", "show", TASK]).ok().stdout;
+    for n in 1..=2 {
+        assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED, "lock {n}");
+        assert!(!folder.exists() && !of_the_folder.exists(), "lock {n}: the folder and its key are gone");
+        let day = s.day(&[]);
+        assert_eq!(day["sources"]["dstask"], json!({"state": "skipped", "detail": "store locked"}), "lock {n}");
+        let said = [
+            s.pinax(&["day"]).stdout,
+            s.pinax(&["day", "--json"]).stdout,
+            s.pinax(&["health", "--json", "--no-fetch"]).stdout,
+            s.pinax(&["health", "--no-fetch"]).stdout,
+        ]
+        .concat();
+        assert!(!said.contains("notary") && !said.contains("1 open"), "lock {n}: {said}");
+        for args in [&["task", "list"][..], &["task", "show", TASK], &["task", "done", TASK], &["task", "add", "a"]] {
+            let run = s.pinax(args).code(1);
+            assert!(run.stderr.contains("pinax: store is locked"), "lock {n} {args:?}: {}", run.stderr);
+        }
+        assert!(!folder.exists(), "lock {n}: nothing brings the folder back");
+        s.pinax(&["encrypt", "--unlock", "--key-file", path(&key)]).ok();
+        assert_eq!(s.pinax(&["task", "show", TASK]).ok().stdout, before, "unlock {n}");
+        s.pinax(&["task", "start", TASK]).ok();
+        s.pinax(&["task", "stop", TASK]).ok();
+        s.pinax(&["task", "set", TASK, "--tag", "x"]).ok();
+        s.tasks(&json!([one]));
+    }
+}
+
+#[test]
+fn ac156g_a_lock_takes_the_key_away_though_the_folder_was_removed_by_hand() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.install_hooks();
+    s.tasks(&json!([task(TASK, 1, &[], "")]));
+    let (folder, of_the_folder) = (s.tasks_folder(), s.git_dir_of(&s.tasks_folder()));
+    std::fs::remove_dir_all(&folder).expect("the folder removed");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    assert!(!of_the_folder.exists(), "the key is in git's own part of the folder");
+}
+
+#[test]
+fn ac156g_a_lock_takes_away_a_folder_an_earlier_lock_left() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.tasks(&json!([task(TASK, 1, &[], "")]));
+    let (folder, of_the_folder) = (s.tasks_folder(), s.git_dir_of(&s.tasks_folder()));
+    s.git_crypt_lock();
+    assert!(folder.exists(), "git-crypt knows its own checkout alone");
+    let run = s.pinax(&["encrypt", "--lock"]).code(1);
+    assert!(run.stderr.contains("pinax: nothing to lock: the store is locked"), "{}", run.stderr);
+    assert!(!folder.exists() && !of_the_folder.exists(), "the folder and its key are gone");
+}
+
+#[test]
+fn ac156g_a_lock_is_refused_while_a_change_no_command_made_is_in_the_tasks_folder() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.install_hooks();
+    s.tasks(&json!([task(TASK, 1, &[], "")]));
+    let file = s.tasks_folder().join(format!("open/{TASK}.toml"));
+    let edited = format!("notes = \"by hand\"\n{}", std::fs::read_to_string(&file).expect("the task's file"));
+    std::fs::write(&file, &edited).expect("the task's file");
+    let run = s.pinax(&["encrypt", "--lock"]).code(1);
+    assert!(run.stderr.contains("holds changes no command made, not committed"), "{}", run.stderr);
+    assert_eq!(std::fs::read_to_string(&file).expect("the task's file"), edited);
+    assert_eq!(s.kept_task(TASK)["notes"], "by hand", "the store is still unlocked");
 }

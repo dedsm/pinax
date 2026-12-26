@@ -20,7 +20,7 @@ const CARRY: &str = "How much you carry";
 const ABOUT: &str = "About your store";
 
 fn quiet() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s
 }
@@ -316,7 +316,7 @@ fn ac137c_a_row_has_its_title_one_second_line_and_one_time() {
         (WAITING, "Two names", "Two names | From Ines Carvalho | For 5 days"),
         (ALSO, "Speak Dutch", "Speak Dutch | Stalled | No live work serves it"),
     ] {
-        client.eval("document.querySelectorAll('main button:not([aria-haspopup])').forEach((at) => at.click())");
+        client.eval("[...document.querySelectorAll('main button')].filter((at) => at.textContent.startsWith('Show ')).forEach((at) => at.click())");
         assert_eq!(row_of(&mut client, named, title), row, "under {named}");
     }
     for scheme in ["light", "dark"] {
@@ -446,6 +446,7 @@ fn ac137e_coming_up_has_what_has_a_date_and_is_not_in_the_sheet_each_date_once_s
     );
     let also: Vec<String> = client.items(ALSO).iter().map(|leaves| leaves[0].clone()).collect();
     assert!(also.contains(&"Agree the number".to_owned()), "{also:?}");
+    client.offers("button", "Show 2 more");
     client.click("Show 2 more");
     let coming = rows(&mut client, COMING);
     assert_eq!(
@@ -586,11 +587,11 @@ fn ac137g_about_your_store_is_there_only_for_a_source_s_token_with_what_to_type(
     assert!(list(&doc["tokens"]).iter().any(|token| token["key"] == "unverified"), "{}", doc["tokens"]);
     assert!(!client.text().contains(ABOUT), "a token of no source: {}", client.text());
 
-    s.dstask_mode("exit1");
+    s.unreadable_task();
     client.reload();
     client.shows(ABOUT);
     mentions(&mut client, &s.day(&[]), "dstask");
-    s.dstask_mode("json");
+    s.readable_again();
     s.tasks(&json!([owed(1, "Send the notes", &["they-wait"], "2026-12-07")]));
     client.reload();
     client.shows("Send the notes");
@@ -723,6 +724,7 @@ fn ac137h_the_whole_row_opens_its_page_and_one_with_no_page_opens_nothing() {
     let s = told_apart();
     let (_web, mut client) = opened(&s);
     client.shows("Customs pilot");
+    client.shows("Owed for 2 days");
     for says in ["Customs pilot", "Next: sign the agreement", "5 days late"] {
         assert_eq!(client.eval(&format!("({OPENS})({says:?})")), "/projects/o1.md", "{says}");
     }
@@ -775,7 +777,7 @@ fn ac137i_the_whole_day_is_reached_by_keyboard_alone() {
 
 #[test]
 fn ac137b_the_day_s_own_text_keeps_the_balance_the_limits_and_the_new_order() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write(
         "pinax.toml",

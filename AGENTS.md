@@ -67,7 +67,7 @@ The simplest thing that does what was asked, and nothing more.
    part, in a row for a part the glossary lists, is no map change but rule 7's bookkeeping, fixed in the story whose
    finding asks for it (D-005).
 2. **The domain is pure.** Domain code takes values and returns values. The clock, randomness, the file system,
-   environment variables, processes (git, git-crypt, gpg, dstask, hc) and the terminal are reached only through ports
+   environment variables, processes (git, git-crypt, gpg, hc) and the terminal are reached only through ports
    (traits in the domain crate) implemented in adapter crates. Domain tests use in-memory adapters: no temp
    directories, no processes, no real time. Clippy's bans (`clippy.toml`) hold it outside adapter crates; they are
    generated from the declaration, never edited.

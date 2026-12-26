@@ -77,7 +77,7 @@ env:
 # macOS, hc's from releases.herdr.dev (HC_SHA256_DARWIN_ARM64), for the tests of the web app's sessions;
 # and, since macOS's own bash is 3.2, GNU bash's release and its patches from ftp.gnu.org (.github/actions/bash,
 # GNU_BASH_SHA256 and GNU_BASH_PATCHES_SHA256, nixpkgs' own pins), built once and kept in GitHub's cache under its
-# version and source sum (the sums guard that build; a bash restored from the cache is not checked again). git-crypt is cloned at its tag and dstask fetched from its GitHub release, as before.
+# version and source sum (the sums guard that build; a bash restored from the cache is not checked again). git-crypt is cloned at its tag.
 jobs:
   linux:
     name: check (linux, ${{ matrix.share }})
@@ -310,13 +310,6 @@ jobs:
             CXXFLAGS="-Wall -pedantic -Wno-long-long -O2 -std=c++11 -I$ssl/include" \
             LDFLAGS="-L$ssl/lib -lcrypto"
           cp "$src/git-crypt" "$HOME/.local/bin/git-crypt"
-      - name: dstask
-        if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download "v$DSTASK" -R naggie/dstask -p dstask-darwin-arm64 -O "$HOME/.local/bin/dstask"
-          chmod +x "$HOME/.local/bin/dstask"
       # The hc the tests run the web app's sessions in, named to them alone and not on PATH.
       - name: hc at the version the flake pins
         if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'

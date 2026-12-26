@@ -186,13 +186,13 @@ fn notify_reads_the_clock_with_no_time_budget() {
 
 #[test]
 fn the_no_store_documents() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let empty = s.root().join("nostore");
     fs::create_dir_all(&empty).expect("setting up the test: an empty directory");
     let missing = s.root().join("missing");
     let off = json!({"state": "off", "detail": "no store"});
     for dir in [&empty, &missing] {
-        let s = Sandbox::new().at(NOW).with_dstask().with_env("PINAX_DIR", dir.to_str().expect("UTF-8"));
+        let s = Sandbox::new().at(NOW).with_env("PINAX_DIR", dir.to_str().expect("UTF-8"));
         let day = s.day(&[]);
         assert_eq!(day["store"], Value::Null);
         assert_eq!(day["config"], json!({"ok": true, "errors": []}));
@@ -221,7 +221,7 @@ fn the_no_store_documents() {
 
 #[test]
 fn the_locked_documents() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.locked_store();
     let day = s.day(&[]);
     let path = s.store().display().to_string();
@@ -345,7 +345,7 @@ fn the_day_document_of_the_same_store_matches_its_golden() {
 
 #[test]
 fn the_day_document_of_a_plain_store_matches_its_golden() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.git_init();
     s.write(".pinax-version", "19\n");
     s.write("index.md", "# Index\n");
@@ -391,7 +391,7 @@ fn working_files_still_ciphertext_in_an_unlocked_store_are_an_encryption_token()
 
 #[test]
 fn a_plain_store_is_an_encryption_token_and_no_drift() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.git_init();
     s.write(".pinax-version", "22\n");
     s.write("index.md", "# Index\n");
@@ -583,19 +583,19 @@ fn a_now_page_too_long_or_behind_the_log_is_a_token() {
 }
 
 #[test]
-fn dstask_unreadable_while_tagged_is_a_token() {
-    let s = clean().with_env("PINAX_DSTASK", "/nowhere/dstask");
-    let d = doc(&s, &[]);
-    assert_eq!(token(&d, "dstask"), None);
-    assert_eq!(d["sources"]["dstask"]["state"], "absent");
-    s.write("pinax.toml", OWED);
-    let d = doc(&s, &[]);
-    let t = token(&d, "dstask").expect("the dstask token");
-    assert!(t["detail"].as_str().expect("a detail").starts_with("dstask absent: "), "{t}");
+fn ac156a_tasks_unreadable_while_tagged_are_a_token() {
     let s = clean();
     s.write("pinax.toml", OWED);
-    s.dstask_mode("exit1");
-    assert!(detail(&doc(&s, &[]), "dstask").starts_with("dstask unavailable: "));
+    let d = doc(&s, &[]);
+    assert_eq!(token(&d, "dstask"), None, "a store that never had a task has none");
+    assert_eq!(d["sources"]["dstask"], json!({"state": "ok", "detail": null}));
+    s.unreadable_task();
+    let t = token(&doc(&s, &[]), "dstask").expect("the tasks' token");
+    assert!(t["detail"].as_str().expect("a detail").starts_with("tasks unavailable: open/broken.toml: "), "{t}");
+    let folder = s.tasks_folder().canonicalize().expect("the folder");
+    assert_eq!(t["remedy"], json!(format!("git -C {} checkout -- open/broken.toml", folder.display())));
+    s.write("pinax.toml", "");
+    assert_eq!(token(&doc(&s, &[]), "dstask"), None, "no tag says whose a task is");
 }
 
 #[test]
@@ -612,13 +612,13 @@ fn an_open_task_of_no_person_is_a_token() {
         t,
         json!({"key": "dstask_unmatched", "class": "store", "count": 1,
                "detail": "1 open task(s) carry no person tag: follow up",
-               "remedy": "add the person's tag: dstask <id> modify +<tag>"})
+               "remedy": "pinax task set <id> --untag <old> --tag <new>"})
     );
 }
 
 #[test]
 fn a_degraded_clock_is_a_store_token_the_hook_shows() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write("PERSONAL.md", "");
     let run = health(&s, &["--no-fetch", "--hook"]).code(1);
@@ -734,7 +734,7 @@ fn the_fetch_runs_with_batch_mode_ssh_unless_one_is_set() {
 
 #[test]
 fn a_store_that_is_a_linked_worktree_knows_when_it_fetched() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let main = s.root().join("main");
     s.git_init_at(&main);
     fs::write(main.join("index.md"), "# Index\n").expect("setting up the test: index.md");
@@ -809,4 +809,47 @@ fn ac119a_a_store_stamped_by_brain_version_alone_drifts_as_one_never_stamped() {
     fs::remove_file(s.store().join(".pinax-version")).expect("the stamp deleted");
     s.write(".brain-version", "23\n");
     assert_eq!(detail(&doc(&s, &[]), "version_drift"), "store unstamped < cli v23 — run pinax sync");
+}
+
+#[test]
+fn ac156f_tasks_none_of_which_was_ever_sent_are_told_of_too() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    s.bare_remote();
+    let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
+    std::fs::rename(&remote, &away).expect("the remote gone");
+    s.pinax(&["task", "add", "a"]).ok();
+    std::fs::rename(&away, &remote).expect("the remote back");
+    let ahead = token(&doc(&s, &[]), "ahead").expect("the ahead token");
+    assert_eq!((&ahead["count"], &ahead["detail"]), (&json!(1), &json!("1 unpushed task change(s)")));
+    s.shell(ahead["remedy"].as_str().expect("the remedy"), &[]).ok();
+    assert_eq!(token(&doc(&s, &[]), "ahead"), None);
+}
+
+#[test]
+fn ac156f_a_change_of_a_task_not_sent_is_told_with_how_to_send_it() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    s.bare_remote();
+    s.pinax(&["task", "add", "a"]).ok();
+    assert_eq!(token(&doc(&s, &[]), "ahead"), None, "all is sent");
+    let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
+    std::fs::rename(&remote, &away).expect("the remote gone");
+    s.pinax(&["task", "add", "b"]).ok();
+    s.pinax(&["task", "add", "c"]).ok();
+    std::fs::rename(&away, &remote).expect("the remote back");
+    let ahead = token(&doc(&s, &[]), "ahead").expect("the ahead token");
+    let way = format!("git -C {} push origin pinax-tasks", resolved(&s));
+    assert_eq!(
+        ahead,
+        json!({"key": "ahead", "class": "store", "count": 2, "detail": "2 unpushed task change(s)", "remedy": way})
+    );
+    s.write("index.md", "# Index\n\nmore\n");
+    s.commit_all("store: 1 file");
+    let both = token(&doc(&s, &[]), "ahead").expect("the ahead token");
+    assert_eq!((&both["count"], &both["detail"]), (&json!(3), &json!("1 unpushed commit(s), 2 unpushed task change(s)")));
+    assert_eq!(both["remedy"], json!(format!("push: git -C {} push && {way}", resolved(&s))));
+    s.shell(&way, &[]).ok();
+    let left = token(&doc(&s, &[]), "ahead").expect("the store's own commit");
+    assert_eq!(left["detail"], "1 unpushed commit(s)");
 }

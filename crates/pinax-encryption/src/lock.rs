@@ -2,7 +2,7 @@ use std::fmt;
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
-use crate::ports::{GitCrypt, RepoProbe};
+use crate::ports::{CheckoutsBeside, GitCrypt, RepoProbe};
 use crate::state::CryptState;
 
 // D-042
@@ -17,7 +17,16 @@ impl fmt::Display for Locked {
     }
 }
 
-pub fn lock(state: &CryptState, repo: &dyn RepoProbe, gitcrypt: &dyn GitCrypt) -> Result<Locked, Refusal> {
+pub fn lock(
+    state: &CryptState,
+    repo: &dyn RepoProbe,
+    gitcrypt: &dyn GitCrypt,
+    beside: &dyn CheckoutsBeside,
+) -> Result<Locked, Refusal> {
+    let left = |why: String| Refusal::new(RefusalCode::BadValue, format!("the tasks are still readable here: {why}"));
+    if matches!(state, CryptState::Locked(_)) {
+        beside.take_away().map_err(left)?;
+    }
     let code = match state {
         CryptState::Unlocked => None,
         CryptState::Off => Some(RefusalCode::NotARepository),
@@ -39,6 +48,10 @@ pub fn lock(state: &CryptState, repo: &dyn RepoProbe, gitcrypt: &dyn GitCrypt) -
     }
     let locked = |message: String| Refusal::new(RefusalCode::StoreLocked, message);
     gitcrypt.program().map_err(locked)?;
+    if let Some(unsaved) = beside.unsaved().map_err(left)? {
+        return Err(Refusal::new(RefusalCode::DirtyTree, unsaved));
+    }
+    beside.take_away().map_err(left)?;
     gitcrypt.lock_checkout().map_err(|why| locked(format!("git-crypt lock failed: {why}")))?;
     Ok(Locked)
 }
@@ -49,11 +62,22 @@ mod tests {
     use crate::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
     use crate::state::{Cause, Locked as LockedState};
 
+    struct NothingBeside;
+
+    impl CheckoutsBeside for NothingBeside {
+        fn unsaved(&self) -> Result<Option<String>, String> {
+            Ok(None)
+        }
+        fn take_away(&self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
     #[test]
     fn only_an_unlocked_store_locks() {
         let repo = MemoryRepo::new(Checkout::Repository { has_key: true });
         let gc = MemoryGitCrypt::default();
-        let refused = |state: CryptState| lock(&state, &repo, &gc).expect_err("refused");
+        let refused = |state: CryptState| lock(&state, &repo, &gc, &NothingBeside).expect_err("refused");
         let off = refused(CryptState::Off);
         assert_eq!(
             (off.code(), off.to_string()),
@@ -70,7 +94,8 @@ mod tests {
     #[test]
     fn a_store_that_keeps_decrypted_diffs_is_refused_before_git_crypt_is_looked_for() {
         let repo = MemoryRepo::new(Checkout::Repository { has_key: true }).with_config(CACHE_TEXTCONV, "true");
-        let refused = lock(&CryptState::Unlocked, &repo, &MemoryGitCrypt::default()).expect_err("refused");
+        let refused =
+            lock(&CryptState::Unlocked, &repo, &MemoryGitCrypt::default(), &NothingBeside).expect_err("refused");
         assert_eq!(refused.code(), RefusalCode::BadValue);
         assert!(refused.to_string().starts_with("diff.git-crypt.cachetextconv is true: "));
     }

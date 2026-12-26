@@ -15,7 +15,7 @@ use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_encryption::state::UNLOCK_COMMAND;
 use pinax_fs::store::{has_store, store_key};
 use pinax_fs::watch::DiskChanges;
-use pinax_kernel::relpath::RelPath;
+use pinax_kernel::relpath::{RelPath, RelPathError};
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WriteError};
 use pinax_links::graph::ancestors;
 use pinax_links::lint::backlinks;
@@ -28,6 +28,7 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_promises::people::persons;
+use pinax_promises::task::TASKS_BRANCH;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, Among, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
@@ -101,7 +102,13 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
             reading(cx)
         },
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
-        wrote: &|| noting.wrote.take(),
+        wrote: &|| {
+            let mut wrote = noting.wrote.take();
+            if let (Some(moved), Ok(branch)) = (cx.tasks.moved(), tasks_branch()) {
+                wrote.puts(&branch, moved.was.as_deref().map(str::as_bytes), Some(moved.now.as_bytes()));
+            }
+            wrote
+        },
         change: &|path, chosen| change(cx, &eyes, path, chosen),
         capture: &|asked| capture(cx, &eyes, asked),
         file_note: &|asked| file(cx, &eyes, asked),
@@ -159,6 +166,10 @@ fn interrupted() -> ! {
     std::process::exit(0)
 }
 
+fn tasks_branch() -> Result<RelPath, RelPathError> {
+    RelPath::new(&format!(".git/{TASKS_BRANCH}"))
+}
+
 fn reading(cx: &Context<'_>) -> Reading {
     let listed = cx.universe.files();
     cx.git.as_it_stands(&listed);
@@ -175,6 +186,9 @@ fn reading(cx: &Context<'_>) -> Reading {
             Some(bytes) if pages.contains(&path) => read.page(path, &bytes),
             bytes => read.file(path, bytes.as_deref()),
         }
+    }
+    if let Ok(branch) = tasks_branch() {
+        read.file(branch, cx.tasks.tip().as_deref().map(str::as_bytes));
     }
     read
 }

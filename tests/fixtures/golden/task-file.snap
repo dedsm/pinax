@@ -1,0 +1,22 @@
+---
+source: tests/tests/dstask.rs
+expression: actual
+---
+text = 'Send the audit: "today"'
+state = "started"
+tags = [
+    "owed",
+    "pat-doe",
+]
+project = "atlas"
+due = 2026-12-30
+created = 2026-12-01T10:00:00.123456789+01:00
+done = 2026-12-09T12:00:00+00:00
+notes = """
+first line
+
+third 'line'"""
+
+[fields]
+priority = "P1"
+subtasks = '[{"resolved":true,"summary":"print it"}]'

@@ -36,11 +36,11 @@ people with no Slack handle, no work email, and no job title.
   place in this store where the "no PII you don't need" guardrail actually bites — addresses,
   phone numbers, birthdays, health details.
 - **A person's 1:1s link back to them.** A series is `with` its people, and the person page
-  lists it among where they appear like any other link. The person's stem is also their dstask
-  tag (`dstask_tag` overrides it): rename a person page only with `pinax mv`, which puts the new
+  lists it among where they appear like any other link. The person's stem is also their tag on
+  tasks (`dstask_tag` overrides it): rename a person page only with `pinax mv`, which puts the new
   stem's tag in place of the old one on each open task and prints how many. A task it could not
   change it says on stderr: `pinax task list --tag <old>` names each, and
-  `pinax task set <id> --untag <old> --tag <new>` finishes it. What you owe a person and wait on lives in dstask
+  `pinax task set <id> --untag <old> --tag <new>` finishes it. What you owe a person and wait on is a task
   with that tag, not on their page (`meetings-and-reviews.md`).
 - **Sensitive pages get IDs, people do not.** A person page keeps its readable stem; the 1:1 or
   the review about them gets a neutral `n-` ID, so the file list never says who it is about.

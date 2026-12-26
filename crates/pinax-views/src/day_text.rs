@@ -1,4 +1,4 @@
-use pinax_attention::briefing::{Reason, Section, SourceState, limit_segment};
+use pinax_attention::briefing::{Reason, Section, SourceName, SourceState, limit_segment};
 use pinax_attention::item::{Flag, ItemType};
 use pinax_kernel::date::Date;
 
@@ -91,6 +91,9 @@ fn sources_line(doc: &DayDoc) -> Option<String> {
             _ => true,
         })
         .map(|(name, state, detail)| match detail.filter(|d| !d.is_empty()) {
+            Some(why) if name == SourceName::Dstask && state == SourceState::Unavailable => {
+                format!("tasks unavailable: {why}")
+            }
             Some(d) => format!("{} {} ({d})", name.name(), state.name()),
             None => format!("{} {}", name.name(), state.name()),
         })

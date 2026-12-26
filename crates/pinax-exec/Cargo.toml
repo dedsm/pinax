@@ -7,8 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-rustix.workspace = true
-signal-hook.workspace = true
 wait-timeout.workspace = true
 
 [dev-dependencies]

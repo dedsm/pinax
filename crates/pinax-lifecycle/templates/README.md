@@ -12,4 +12,4 @@ Personal tracking store maintained by coding agents through the `pinax` skill. P
   changes to the files.
 
 Systems of record: **external / team trackers** (per the active workspace's rules) for their
-issues · **dstask** (`~/.dstask`) for personal tasks · **this store** for narrative + status.
+issues · **tasks** (`pinax task`, kept in this store) for next-actions · **this store** for narrative + status.

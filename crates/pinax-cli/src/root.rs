@@ -9,20 +9,21 @@ use pinax_clock::fixed::{FixedClock, NowError};
 use pinax_clock::system::{LocalZone, SystemClock};
 use pinax_commits::post_commit::{BATCH_SSH, HOOK_PUSH_VAR};
 use pinax_commits::remote::{FETCH_TIMEOUT_VAR, fetch_timeout};
-use pinax_dstask::parse::Dstask;
 use pinax_encryption::auto_unlock::{Pinentry, auto_unlock, wanted};
+use pinax_encryption::fixed::GITATTRIBUTES;
+use pinax_encryption::keys::give_key;
 use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_exec::tool::Tool;
 use pinax_fs::ledger::DiskLedger;
 use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, is_dir, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
+use pinax_git::tasks::TaskBranch;
 use pinax_gitcrypt::cli::GitCryptCli;
 use pinax_gpg::cli::GpgCli;
 use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_promises::change::{SYNC_TIMEOUT_VAR, sync_timeout_seconds};
 use pinax_web::ports::Sessions;
 
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
@@ -40,10 +41,7 @@ const STATE_HOME_VAR: &str = "XDG_STATE_HOME";
 const DEFAULT_STORE: &str = "pinax";
 
 const GIT_VAR: &str = "PINAX_GIT";
-const DSTASK_VAR: &str = "PINAX_DSTASK";
-const DSTASK_REPO_VAR: &str = "DSTASK_GIT_REPO";
 const HC_VAR: &str = "PINAX_HC";
-const DSTASK_REPO: &str = ".dstask";
 
 const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
 const GPG_VAR: &str = "PINAX_GPG";
@@ -58,7 +56,6 @@ const SSH_VAR: &str = "GIT_SSH_COMMAND";
 const ATTR_SOURCE_VAR: &str = "GIT_ATTR_SOURCE";
 
 const BAKED_GIT: Option<&str> = option_env!("PINAX_BAKED_GIT");
-const BAKED_DSTASK: Option<&str> = option_env!("PINAX_BAKED_DSTASK");
 
 const BAKED_GITCRYPT: Option<&str> = option_env!("PINAX_BAKED_GITCRYPT");
 const BAKED_GPG: Option<&str> = option_env!("PINAX_BAKED_GPG");
@@ -72,8 +69,6 @@ struct Environment {
     state_home: Option<PathBuf>,
     cwd: PathBuf,
     git_var: Option<OsString>,
-    dstask_var: Option<OsString>,
-    dstask_repo: Option<PathBuf>,
     gitcrypt_var: Option<OsString>,
     gpg_var: Option<OsString>,
     hc_var: Option<OsString>,
@@ -86,7 +81,6 @@ struct Environment {
     ssh_command: Option<OsString>,
     hook_push: Option<String>,
     fetch_timeout: Option<String>,
-    task_sync_timeout: Option<String>,
     exe: Result<PathBuf, String>,
 }
 
@@ -229,12 +223,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         Box::new(|| repo.forget()),
     );
     let gpg = GpgCli::new(Tool::find("gpg", GPG_VAR, env.gpg_var.as_deref(), BAKED_GPG));
-    let git_local_vars = || repo.local_vars();
-    let dstask = Dstask::new(
-        Tool::find("dstask", DSTASK_VAR, env.dstask_var.as_deref(), BAKED_DSTASK),
-        env.dstask_repo.clone().or_else(|| env.home.as_ref().map(|home| home.join(DSTASK_REPO))),
-        &git_local_vars,
-    );
+    let tasks = TaskBranch::new(&repo, GITATTRIBUTES, Box::new(|git_dir| give_key(&repo, &gitcrypt, git_dir)));
     let hc = Tool::find("hc", HC_VAR, env.hc_var.as_deref(), None);
     let sessions: Arc<dyn Sessions> = Arc::new(Hc::new(hc, env.path_var.clone(), env.cwd.clone()));
     let cx = Context {
@@ -250,7 +239,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         repo: &repo,
         revisions: &repo,
         git: &repo,
-        tasks: &dstask,
+        tasks: &tasks,
         gitcrypt: &gitcrypt,
         keyring: &gpg,
         sessions: &sessions,
@@ -262,7 +251,6 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         exe: env.exe.as_deref().map_err(String::as_str),
         default_store: store.is_default,
         fetch_timeout: fetch_timeout(env.fetch_timeout.as_deref()),
-        task_sync_seconds: sync_timeout_seconds(env.task_sync_timeout.as_deref()),
         hook_push: env.hook_push.as_deref(),
     };
     if !env.under_git
@@ -319,8 +307,6 @@ impl Environment {
             state_home: nonempty(STATE_HOME_VAR).map(PathBuf::from),
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             git_var: nonempty(GIT_VAR),
-            dstask_var: nonempty(DSTASK_VAR),
-            dstask_repo: nonempty(DSTASK_REPO_VAR).map(PathBuf::from),
             gitcrypt_var: nonempty(GITCRYPT_VAR),
             gpg_var: nonempty(GPG_VAR),
             hc_var: nonempty(HC_VAR),
@@ -339,7 +325,6 @@ impl Environment {
             ssh_command: nonempty(SSH_VAR),
             hook_push: std::env::var_os(HOOK_PUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
             fetch_timeout: std::env::var_os(FETCH_TIMEOUT_VAR).map(|v| v.to_string_lossy().into_owned()),
-            task_sync_timeout: nonempty(SYNC_TIMEOUT_VAR).and_then(|v| v.into_string().ok()),
             exe: std::env::current_exe().map_err(|e| e.to_string()),
         }
     }
@@ -416,8 +401,6 @@ mod tests {
             state_home: None,
             cwd: PathBuf::from("/work/dir"),
             git_var: None,
-            dstask_var: None,
-            dstask_repo: None,
             gitcrypt_var: None,
             gpg_var: None,
             hc_var: None,
@@ -430,7 +413,6 @@ mod tests {
             ssh_command: None,
             hook_push: None,
             fetch_timeout: None,
-            task_sync_timeout: None,
             exe: Err("unknown".into()),
         }
     }

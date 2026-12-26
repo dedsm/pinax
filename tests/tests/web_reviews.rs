@@ -605,7 +605,7 @@ fn ac140c_what_the_page_holds_outside_the_kept_region_follows_and_a_group_with_n
 #[test]
 fn ac140c_when_the_task_program_cannot_say_one_line_says_so_and_why() {
     let s = gathered();
-    s.dstask_mode("exit1");
+    s.unreadable_task();
     let doc = s.pinax(&["perf", NEXT, "--json"]).ok().json();
     let why = doc["tasks"]["detail"].as_str().expect("why").to_owned();
     assert!(!why.is_empty());
@@ -623,15 +623,17 @@ fn ac140c_promises_that_cannot_be_read_any_more_are_not_told_as_removed_nor_as_n
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
     at(&mut client, &web, NEXT, "You owe Pat");
-    s.dstask_mode("exit1");
+    s.unreadable_task();
     s.write("projects/hall.md", &project("The hall", &[]));
     client.shows("Promises could not be read: ");
     let text = client.text();
     assert!(!text.contains("Removed") && !text.contains("Pat owes you"), "{text}");
-    s.dstask_mode("");
+    s.readable_again();
     s.write("projects/hall.md", &project("The old hall", &[]));
     client.shows("You owe Pat");
     assert_eq!([CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [0, 0], "{}", client.text());
+    s.keeps_task("Bring the rope", &["they-wait", "pat-doe"], "2026-12-08");
+    client.shows("Bring the rope");
 }
 
 #[test]
@@ -644,7 +646,7 @@ fn ac140c_with_tasks_turned_off_the_line_says_so() {
 }
 
 fn finished() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_hc().with_dstask();
+    let s = Sandbox::new().at(NOW).with_hc();
     s.clean_store();
     s.write("pinax.toml", TAGS);
     s.write(PAT, &person("Pat Doe", ""));
@@ -891,7 +893,7 @@ fn ac140b_the_screens_of_reviews_read_in_light_wide_and_in_dark_narrow() {
 
 #[test]
 fn ac140h_a_locked_store_replaces_a_review_and_tells_nothing_of_it() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let review = of_pat("2026-12-22", "planned", "\n## Assessment\n\nLeads well.\n");
     let key = s.clone_unlocked(&[
         (PAT, &person("Pat Doe", "")),

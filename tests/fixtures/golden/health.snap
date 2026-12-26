@@ -54,7 +54,7 @@ expression: actual
       "class": "store",
       "count": 1,
       "detail": "1 open task(s) carry no person tag: follow up",
-      "remedy": "add the person's tag: dstask <id> modify +<tag>"
+      "remedy": "pinax task set <id> --untag <old> --tag <new>"
     }
   ],
   "issues": [
@@ -113,5 +113,5 @@ expression: actual
       "ahead": null
     }
   },
-  "hook": "1 open task(s) carry no person tag: follow up \u2014 add the person's tag: dstask <id> modify +<tag>\nWorkload: 1 overdue \u00b7 1 quiet \u00b7 1 goal(s) orphaned \u00b7 1 owed past 3d \u00b7 1 due soon \u00b7 active 3/1 \u2014 run pinax day"
+  "hook": "1 open task(s) carry no person tag: follow up \u2014 pinax task set <id> --untag <old> --tag <new>\nWorkload: 1 overdue \u00b7 1 quiet \u00b7 1 goal(s) orphaned \u00b7 1 owed past 3d \u00b7 1 due soon \u00b7 active 3/1 \u2014 run pinax day"
 }

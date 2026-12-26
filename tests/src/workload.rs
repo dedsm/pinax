@@ -36,7 +36,7 @@ pub fn project(title: &str, fields: &[(&str, &str)]) -> String {
 }
 
 pub fn clean_store(now: &str) -> Sandbox {
-    let s = Sandbox::new().at(now).with_dstask();
+    let s = Sandbox::new().at(now);
     s.crypt_store();
     s.write("index.md", "# Index\n");
     s.write("PERSONAL.md", "");

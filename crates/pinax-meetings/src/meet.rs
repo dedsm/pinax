@@ -130,7 +130,7 @@ impl<'a> World<'a> {
     pub fn promises_region(&self, series: &SeriesState<'a>) -> String {
         let begin = format!("{REGION_OPENS} — open dstask tasks for this series on {} -->", self.today);
         let body = match self.promises(series) {
-            Promises::Unread(detail) => vec![format!("dstask unavailable ({detail}) on {}", self.today)],
+            Promises::Unread(detail) => vec![format!("tasks unavailable ({detail}) on {}", self.today)],
             Promises::NoTags => {
                 vec!["no task tags configured (tasks.owed_tag, tasks.waiting_tag in pinax.toml)".to_owned()]
             }
@@ -412,8 +412,6 @@ fn new_meeting(title: &str, sid: &str, date: Date, today: Date, body: &str) -> S
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Promised {
     pub uuid: String,
-    pub number: Option<i64>,
-    pub text_id: Option<String>,
     pub summary: String,
     pub tags: Vec<String>,
     pub project: String,
@@ -427,12 +425,10 @@ impl Promised {
     fn of(task: &Task, people: Vec<String>) -> Promised {
         Promised {
             uuid: task.uuid.clone(),
-            number: task.id.number(),
-            text_id: task.id.text().map(str::to_owned),
             summary: task.summary.clone(),
             tags: task.tags.clone(),
             project: task.project.clone(),
-            priority: task.priority.clone(),
+            priority: task.priority().to_owned(),
             since: task.created,
             due: task.due,
             people,

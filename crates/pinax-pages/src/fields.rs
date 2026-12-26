@@ -148,7 +148,7 @@ pub const FIELDS: &[Field] = &[
     Field {
         shapes: &[ShapeTag::Person, ShapeTag::Series],
         pattern: Some(r"[A-Za-z0-9_.-]+"),
-        ..Field::shaped("dstask_tag", FieldType::Pattern, "the dstask tag whose tasks belong to this page")
+        ..Field::shaped("dstask_tag", FieldType::Pattern, "the tag whose tasks belong to this page")
     },
     Field {
         shapes: &[ShapeTag::Person],

@@ -1,17 +1,17 @@
 ---
 trigger: model_decision
-description: "pinax day, the daily view: the pick list and how it is ranked, its sections, dated items and milestones, limits, the dstask reader, health tokens and their two classes, sensitive items, and the JSON contracts. Read when the user asks what to do now, what is overdue or owed, or when a Workload line, a token or a limit needs explaining."
+description: "pinax day, the daily view: the pick list and how it is ranked, its sections, dated items and milestones, limits, how tasks are read, health tokens and their two classes, sensitive items, and the JSON contracts. Read when the user asks what to do now, what is overdue or owed, or when a Workload line, a token or a limit needs explaining."
 ---
 
 # `pinax day` — what to pick up today
 
-`pinax day` is the answer to "what now". It reads the store, dstask and git in one pass,
+`pinax day` is the answer to "what now". It reads the store, its tasks and git in one pass,
 **never writes and never fetches** (it reports when the store last fetched), and exits 0
 whenever it ran. Without a store it says so. `--full` adds every section and the tokens,
-`--json` prints the `pinax.day/2` document, `--no-dstask` leaves dstask out. `pinax review` is
+`--json` prints the `pinax.day/2` document, `--no-dstask` leaves the tasks out. `pinax review` is
 the long briefing; reach for it for "the state of things", `day` for "what next".
 
-- **Header and limits line:** the date, store version, source states (dstask, git, the activity
+- **Header and limits line:** the date, store version, source states (the tasks, as `dstask`, git, the activity
   clock, encryption, the remote), then each configured limit as `name used/max` with a warning
   mark when over. The numbers are the store's; never quote a limit you have not just read.
 - **The pick list** has `day.pick_max` places. Each item appears once, at its best reason, in
@@ -25,15 +25,15 @@ the long briefing; reach for it for "the state of things", `day` for "what next"
   work with no date, which never goes quiet). Every workload token has an item in a section.
 - **Dated items** come from three places: a page's `due`, an unticked dated milestone (a line
   `- [ ] YYYY-MM-DD — <text>` under `## Milestones`, a real date, an em dash, then text), and a
-  dstask task's `due`. Overdue starts the day after the date; due today is due soon. A lead
+  task's `due`. Overdue starts the day after the date; due today is due soon. A lead
   above 0 (`lead_days` on the page or an ancestor, else `due.lead_days`) makes it push. A
   line that starts like a date but is not that form is invisible, so the gate refuses it.
-- **dstask** is read with `show-open --` (an active context cannot hide tasks). Its state is
-  `ok`, `unavailable` (with the reason: a failure or a timeout is never "no tasks"), `absent`,
-  `off` (`local.toml`) or `skipped`. Tasks with the `tasks.owed_tag` are **owed**, with the
+- **Tasks** are read from the store. Their state is `ok`, `unavailable` (a task's file cannot be
+  read: the reason names it and the command that puts it back; it is never "no tasks"), `off`
+  (`local.toml`) or `skipped`. Tasks with the `tasks.owed_tag` are **owed**, with the
   `tasks.waiting_tag` **waiting**; a task's people are the person pages whose tag it carries,
   and its `context` is what the store says of it: the pages that name it (`dstask:<uuid>`), its
-  project page (its dstask `project:` as a stem) and its creation date. What to write in a task,
+  project page (`pinax task add --page`) and its creation date. What to write in a task,
   and where: `meetings-and-reviews.md`.
 
 ## Tokens and the Workload line

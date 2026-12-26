@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::graph::Node;
@@ -6,9 +8,9 @@ use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
 
 use crate::change::TaskError;
-use crate::people::{OWED_TAG, People, Tags, WAITING_TAG, tag_of};
-use crate::ports::{Change, Modification, NewTask, ProjectEdit};
-use crate::task::Task;
+use crate::file::{Stamp, TaskFile};
+use crate::people::{OWED_TAG, People, Tags, WAITING_TAG, carries, tag_of};
+use crate::task::{Progress, Task};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
@@ -56,6 +58,81 @@ pub struct Wanted {
     pub due: Edit<Date>,
     pub tags: Vec<String>,
     pub untags: Vec<String>,
+    pub text: Option<String>,
+    pub notes: Edit<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewTask {
+    pub text: String,
+    pub tags: Vec<String>,
+    pub project: Option<String>,
+    pub due: Option<Date>,
+    pub notes: Option<String>,
+}
+
+impl NewTask {
+    pub(crate) fn file(&self, now: Stamp) -> TaskFile {
+        let mut tags = self.tags.clone();
+        tags.sort();
+        tags.dedup();
+        TaskFile {
+            text: self.text.clone(),
+            state: Progress::Open,
+            tags,
+            project: self.project.clone(),
+            due: self.due.and_then(Stamp::on),
+            created: Some(now),
+            done: None,
+            notes: self.notes.clone(),
+            fields: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Modification {
+    pub text: Option<String>,
+    pub tags: Vec<String>,
+    pub untags: Vec<String>,
+    pub project: Edit<String>,
+    pub due: Edit<Date>,
+    pub notes: Edit<String>,
+}
+
+impl<T: Clone> Edit<T> {
+    fn to(&self) -> Option<&T> {
+        match self {
+            Edit::To(value) => Some(value),
+            Edit::Keep | Edit::Clear => None,
+        }
+    }
+
+    fn apply<U>(&self, held: &mut Option<U>, put: impl Fn(T) -> Option<U>) {
+        match self {
+            Edit::Keep => {}
+            Edit::Clear => *held = None,
+            Edit::To(value) => *held = put(value.clone()),
+        }
+    }
+}
+
+impl Modification {
+    pub(crate) fn apply(&self, file: &mut TaskFile) {
+        if let Some(text) = &self.text {
+            file.text.clone_from(text);
+        }
+        file.tags.retain(|tag| !carries(&self.untags, tag));
+        for tag in &self.tags {
+            if !carries(&file.tags, tag) {
+                file.tags.push(tag.clone());
+            }
+        }
+        file.tags.sort();
+        self.project.apply(&mut file.project, Some);
+        self.due.apply(&mut file.due, Stamp::on);
+        self.notes.apply(&mut file.notes, Some);
+    }
 }
 
 pub fn tag(text: &str) -> Result<String, TaskError> {
@@ -86,14 +163,16 @@ pub fn project_name(path: &RelPath, pages: &[Node]) -> Result<String, TaskError>
     Ok(name.to_owned())
 }
 
-pub fn new_task(text: &str, wanted: &Wanted, tags: &Tags) -> Result<NewTask, TaskError> {
+pub(crate) fn one_line(text: &str) -> Result<String, TaskError> {
     if text.trim().is_empty() || text.contains(['\r', '\n']) {
         return Err(TaskError::NotOneLine);
     }
-    let person = match &wanted.person {
-        Edit::To(tag) => Some(tag.clone()),
-        Edit::Keep | Edit::Clear => None,
-    };
+    Ok(text.to_owned())
+}
+
+pub fn new_task(text: &str, wanted: &Wanted, tags: &Tags) -> Result<NewTask, TaskError> {
+    let text = one_line(text)?;
+    let person = wanted.person.to().cloned();
     if let Some(mark) = wanted.mark
         && person.is_none()
     {
@@ -108,21 +187,22 @@ pub fn new_task(text: &str, wanted: &Wanted, tags: &Tags) -> Result<NewTask, Tas
         put.push(tag(given)?);
     }
     Ok(NewTask {
-        text: text.to_owned(),
+        text,
         tags: put,
-        project: match &wanted.project {
-            Edit::To(name) => Some(name.clone()),
-            Edit::Keep | Edit::Clear => None,
-        },
-        due: match wanted.due {
-            Edit::To(date) => Some(date),
-            Edit::Keep | Edit::Clear => None,
-        },
+        project: wanted.project.to().cloned(),
+        due: wanted.due.to().copied(),
+        notes: wanted.notes.to().cloned(),
     })
 }
 
-pub fn changes(task: &Task, wanted: &Wanted, tags: &Tags, people: &People<'_>) -> Result<Vec<Change>, TaskError> {
-    let mut modification = Modification::default();
+pub fn modification(task: &Task, wanted: &Wanted, tags: &Tags, people: &People<'_>) -> Result<Modification, TaskError> {
+    let mut modification = Modification {
+        text: wanted.text.as_deref().map(one_line).transpose()?,
+        project: wanted.project.clone(),
+        due: wanted.due.clone(),
+        notes: wanted.notes.clone(),
+        ..Modification::default()
+    };
     if let Some(mark) = wanted.mark {
         modification.tags.push(mark.tag(tags)?.to_owned());
         modification.untags.extend(mark.other().tag(tags).ok().map(str::to_owned));
@@ -142,19 +222,7 @@ pub fn changes(task: &Task, wanted: &Wanted, tags: &Tags, people: &People<'_>) -
         modification.tags.retain(|t| *t != given);
         modification.untags.push(given);
     }
-    modification.project = match &wanted.project {
-        Edit::Keep => None,
-        Edit::Clear => Some(task.project.clone()).filter(|p| !p.is_empty()).map(ProjectEdit::Leave),
-        Edit::To(name) => Some(ProjectEdit::Set(name.clone())),
-    };
-    if let Edit::To(date) = wanted.due {
-        modification.due = Some(date);
-    }
-    let mut changes = vec![Change::Modify(modification)];
-    if wanted.due == Edit::Clear && task.due.is_some() {
-        changes.push(Change::ClearDue);
-    }
-    Ok(changes)
+    Ok(modification)
 }
 
 #[cfg(test)]
@@ -167,20 +235,13 @@ mod tests {
         Tags::named("owed", "waiting")
     }
 
-    fn modification(task: &Task, wanted: &Wanted) -> Modification {
-        let config = Resolved::defaults();
-        let people = People::of(&[], &config);
-        match changes(task, wanted, &tags(), &people).expect("a change").remove(0) {
-            Change::Modify(modification) => modification,
-            other => panic!("not a modification: {other:?}"),
-        }
-    }
-
     #[test]
     fn a_mark_replaces_the_other_and_an_untag_wins() {
         let wanted = Wanted { mark: Some(Mark::Owed), untags: vec!["Extra".into()], ..Wanted::default() };
         let wanted = Wanted { tags: vec!["extra".into(), "kept".into()], ..wanted };
-        let made = modification(&Task::bare("aaaaaaaa"), &wanted);
+        let config = Resolved::defaults();
+        let people = People::of(&[], &config);
+        let made = modification(&Task::bare("aaaaaaaa"), &wanted, &tags(), &people).expect("a change");
         assert_eq!(made.tags, ["owed", "kept"]);
         assert_eq!(made.untags, ["waiting", "extra"]);
     }

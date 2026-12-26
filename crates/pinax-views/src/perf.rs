@@ -1,7 +1,7 @@
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::meet::title;
-use pinax_meetings::perf::{Collected, LineId, NextReview, ReviewRow, SubjectEntry, TaskLine, Window};
+use pinax_meetings::perf::{Collected, NextReview, ReviewRow, SubjectEntry, TaskLine, Window};
 use pinax_pages::page::{Page, stem};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -71,7 +71,7 @@ pub struct HeldJson {
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TaskJson {
     pub uuid: String,
-    /// dstask's id as it printed it: a number, other text, or null.
+    /// Null: a task has no number of its own.
     pub id: serde_json::Value,
     pub summary: String,
     pub since: Option<String>,
@@ -80,14 +80,9 @@ pub struct TaskJson {
 
 impl TaskJson {
     fn of(t: &TaskLine) -> TaskJson {
-        let id = match &t.id {
-            LineId::Number(n) => serde_json::json!(n),
-            LineId::Text(text) => serde_json::json!(text),
-            LineId::Missing => serde_json::Value::Null,
-        };
         TaskJson {
             uuid: t.uuid.clone(),
-            id,
+            id: serde_json::Value::Null,
             summary: t.summary.clone(),
             since: day(t.since),
             resolved: day(t.resolved),
@@ -95,7 +90,7 @@ impl TaskJson {
     }
 }
 
-/// What dstask says of the subject's promises: how reading it went, and the lists (none when it could not say).
+/// What the tasks say of the subject's promises: how reading them went, and the lists (none when it could not say).
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct PromisesJson {
     pub state: String,

@@ -27,9 +27,11 @@ frontmatter is deterministic — see **Tooling** and `.agents/rules/tooling.md`.
 - **External / team trackers** — actionable issues that belong in a project's tracker stay there.
   Which tracker, and how to reference it, follows the **active workspace's own rules** (e.g. a
   repo's `.claude/` rules) — not this file. Link to those issues here; never copy them in.
-- **dstask** (`~/.dstask`, driven via Bash) — the **personal** task lifecycle (start/pause/done)
-  for next-actions that don't belong in a team tracker. Link tasks to pages here.
-- **This store** — the narrative and overall status that neither of the above captures: why an
+- **Tasks** — **personal** next-actions, in this store, encrypted, on a branch of their own, sent
+  with it; `pinax task` alone changes them. A task's text says what, never a judgment, nor a
+  sensitive page's name; the rest goes in its notes (`pinax task show`). `pinax task import
+  <folder>` brings in dstask's, once. Link tasks to pages here.
+- **This store** — the narrative and overall status neither of the above captures: why an
   initiative exists, its rollout state, decisions, and cross-cutting maps.
 
 ## Structure (PARA + Maps of Content)
@@ -165,11 +167,10 @@ pinax evidence [<person>] "<text>" # prepend a dated line to an evidence page (p
 pinax perf <review> [--write] | --new [<person>]      # assemble a review's evidence / create it
 pinax config [--page P | --check]  # every setting and where it came from
 pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, over a limit
-pinax task add|list|set|done       # your tasks (also start, stop, reopen)
-pinax task sync                    # exchange them with their remote, UNENCRYPTED: only when asked
-pinax web [--port N]               # the day and every page in the user's browser, an agent session beside one; serves until interrupted
+pinax task add|list|set|done       # your tasks (start, stop, reopen too)
+pinax web [--port N]               # the day and every page in the user's browser, a session beside one, until interrupted
                                    # the user changes dates, status, focus, next steps, raw/inbox/, a meeting's topics and decisions there,
-                                   # each a commit: your other uncommitted or staged work stays yours; rerun git if it hits .git/index.lock
+                                   # each a commit: your other uncommitted work stays yours; rerun git if it hits .git/index.lock
 pinax review [--since DAYS] [--stale DAYS] [--log N] [--json]   # READ-ONLY briefing
 pinax q [--status S | --kind K | --tag T | --attention A | --overdue | --due-before D
          | --due-within DAYS | --stale DAYS [--all] | --unverified [DAYS] | --under PAGE] [--json]
@@ -277,11 +278,11 @@ locally or `--no-verify` past the gate. If the CLI itself misbehaves, report it 
 - **The store is encrypted** (git-crypt, every file but `.gitattributes`, `.gitignore` and
   `.git-crypt/`, which hold fixed bytes: never edit them). Commit with `pinax commit` and no
   `-m` (only generated messages are accepted; the narrative goes in `--log`); never
-  `--no-verify`; never name a page in a dstask summary or anything outside the store; a locked
+  `--no-verify`; never name a page outside the store; a locked
   store is read-only until `pinax encrypt --unlock` (writes and page reads run it); a
   new machine gets the store with `pinax clone`, never plain `git clone` (no hooks,
-  no filter); when `pinax commit` says a page changed here and on the remote, tell the user which
-  and leave it to a person (`.agents/rules/encryption.md`); a store that is not encrypted is refused (create one with
+  no filter); when `pinax commit` says a page changed here and on the remote, say which
+  and leave it to a person (`.agents/rules/encryption.md`); one not encrypted is refused (make one with
   `pinax init`, if the owner agrees). Never copy, move or back up the store before or after
   a sync or upgrade: git history and the auto-push are the backup. Paths are not hidden: a file name says nothing confidential.
 - **`pinax commit` pushes** to the store's remote when one exists, auto-reconciling a
@@ -289,10 +290,10 @@ locally or `--no-verify` past the gate. If the CLI itself misbehaves, report it 
 - **Stamps are not work**: `verified` records a re-check and does not reset quiet (activity does,
   `review-and-lint.md`).
 - **Dates come from the system clock, never inferred from the corpus.** Let the writers and
-  `pinax log` stamp dates; use `pinax today` for any date you must supply. A date seen in
-  `log.md` or a page is a recorded fact, not "today".
+  `pinax log` stamp dates; use `pinax today` for any date you must supply. A date in
+  `log.md` or a page is a recorded fact.
 - **`pinax review` writes nothing, and no command rewrites a page body.** Trimming `now.md`,
-  splitting an oversized page, or resolving a contradiction is a supervised edit you propose and
-  the user approves — never a side effect of a read.
+  splitting an oversized page, or resolving a contradiction is an edit you propose and
+  the user approves, never a side effect of a read.
 - Never fabricate status. Mark gaps with `<!-- TODO: fill -->`.
-- Never store secrets, credentials, or PII you don't need.
+- Never store secrets, credentials or PII you don't need.

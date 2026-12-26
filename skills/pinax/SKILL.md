@@ -10,7 +10,7 @@ description: >
   to do NOW ("what should I pick up", "what's overdue or owed", `pinax day`), UPDATE a status,
   REORGANIZE / lint the store, or run `--sync` to bring the store to the latest
   conventions.
-  Also handles a personal task lifecycle via dstask, a people directory, 1:1 meetings, evidence and
+  Also handles a personal task lifecycle (`pinax task`), a people directory, 1:1 meetings, evidence and
   performance reviews, and a recurring REVIEW pass ("what's the state of things", "what have I
   not touched", "what's blocked") driven by the read-only `pinax review` briefing. For work that belongs in an external issue tracker, link to it rather than duplicating
   (per the active workspace's rules).
@@ -100,7 +100,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      tick them and add decisions. It leaves your other uncommitted
      edits and what you staged alone, and refuses to change a page you have staged, or to write
      such a line, or take it back, while you have log.md staged. They finish tasks there too, which
-     commits nothing in the store. A git command of yours that
+     commits on the branch of the tasks alone. A git command of yours that
      finds `.git/index.lock` meanwhile is run again. A session
      started there is told its page: "this page" is that one. The limits and thresholds are the store's
      **configured limits** (`pinax config`, `.agents/rules/config.md`): never quote a number from
@@ -108,18 +108,18 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    - **1:1s, meetings, reviews** (`.agents/rules/meetings-and-reviews.md`) → `pinax meet
      <person>` makes the meeting page (open topics carried), `pinax evidence "<what, impact>"`
      adds a dated line the moment something happens, `pinax perf <review>` assembles a review's
-     evidence. **Promises are dstask tasks** with the owed or waiting tag and the person's tag
-     (`dstask add "<what>" +<owed tag> +<person tag>`): write what, **never a judgment** (dstask
-     is not encrypted), and never a page name. A series, its meetings and a review or evidence
+     evidence. **Promises are tasks**
+     (`pinax task add "<what>" --owed|--waiting --with <person>`): write what, **never a judgment**,
+     nor a sensitive page's name (the day, a notification and the app show the text). A series, its meetings and a review or evidence
      page about another person have neutral `n-` file names: commit the person page before them,
      and never rename one (`pinax mv <stem> --neutral` only for a readable stem).
    - **Query** → `pinax review` answers "what's going on" as a whole;
      `pinax q [--status|--kind|--tag|--attention|--overdue|--due-before|--due-within|--stale|--unverified]` for
      structured cuts, `pinax q --under <page>` for everything below a page through `parent`
-     (an area's goals, their projects, those projects' events and digests), `rg` for free-text; pull open `dstask` tasks and any linked external issues
+     (an area's goals, their projects, those projects' events and digests), `rg` for free-text; pull open tasks (`pinax task list`) and any linked external issues
      when relevant; flag stale data; never invent. **Time-range** questions → `pinax review --since
      DAYS`, plus the dated `log.md` (+ `log-archive/`) and `created/started/finished/due` filtered
-     to the window (git log + dstask dates as backstops). **If the answer took synthesizing 3+
+     to the window (git log as a backstop). **If the answer took synthesizing 3+
      pages/systems and lives on no single page, offer to file it back** as a `resources/` page
      with an "Informed by" link list + `verified today` (ask first — never a write as a side
      effect of a read; see `.agents/rules/capture-and-query.md`).
@@ -163,7 +163,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    - **File a session** ("put this session in the pinax") → a conversation, not a template
      (`.agents/rules/file-a-session.md`): find where it belongs (`pinax where`, then the pages the
      session actually touched), sort what it produced into the store's homes (decisions, state,
-     reference knowledge, new work, dstask tasks, an event page for the occasion, or nothing),
+     reference knowledge, new work, tasks, an event page for the occasion, or nothing),
      **propose a filing plan with your open questions**, discuss it, then write only what was
      agreed. The session reference the hook gave (`harness:id`) goes on the anchoring page.
    - **Workspaces** → tracked: offer a one-line update at checkpoints (commit, PR, decision, end
@@ -175,13 +175,15 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      recurs across pages gets `pinax new resource <slug> --org`, its "Where they appear" cell is
      generated, and you `[[link]]` it where it appears. Event and digest pages are also out of
      `index.md`; they are reached from their `parent`.
-3. **Personal tasks** (via dstask, driven by Bash):
-   - `dstask add <desc> +<tag>` · `dstask` (list) · `dstask start|stop|done <id>`.
-   - **Never `dstask note` headlessly.** The bare command gates on a controlling TTY and, run
-     without one, **exits 0 while writing nothing** — no note, no commit, no error. Every other
-     verb above is fine headlessly.
-   - Cross-link: put `dstask:<id>` in the page's `links`; reference the page in the task note.
-   - **Routing rule:** discrete personal next-action → dstask. Overall initiative state/narrative →
+3. **Personal tasks** (`pinax task`): kept in the store, encrypted, on a branch of their own, and
+   sent with it; `pinax task` alone changes them.
+   - `pinax task add "<what>" [--with <person>] [--page <page>] [--due <date>]` · `list` ·
+     `start|stop|done|reopen <id>` · `set <id> [--text …]`.
+   - The text says what, never a judgment nor a sensitive page's name; the rest goes in the task's
+     notes (`--note`), which `pinax task show <id>` alone prints.
+   - Tasks kept in dstask are brought in once with `pinax task import <folder>`, which only reads it.
+   - Cross-link: put `dstask:<id>` in the page's `links`; tie the task to its page with `--page`.
+   - **Routing rule:** discrete personal next-action → a task. Overall initiative state/narrative →
      a `<store>` page (frontmatter + body). Work that belongs in an external/team tracker → that
      tracker, per the active workspace's own rules (e.g. its `AGENTS.md` / `.claude/` rules); link
      to it, don't duplicate.
@@ -260,8 +262,8 @@ content work for the REVIEW/LINT passes, not for sync.
   gate. To change a rule, follow **Governance** above (ask the owner → change pinax → `--sync`).
 - `pinax commit` pushes to the remote when one exists, auto-reconciling a moved remote
   (`pull --rebase` + retry). Never force-push, disable the hooks or `--no-verify`.
-- **The store is encrypted**: commit with `pinax commit` and no `-m`; never name a page in a
-  dstask summary or anywhere outside the store; paths are not hidden, so a file name says nothing
+- **The store is encrypted**: commit with `pinax commit` and no `-m`; never name a sensitive
+  page in a task's text, nor any page outside the store; paths are not hidden, so a file name says nothing
   confidential; a locked store is read-only until `pinax encrypt --unlock` (which a writer or
   page read runs first by itself when the user's PIN prompt can appear).
 - **Dates come from the system clock, never inferred from the corpus.** The writers and

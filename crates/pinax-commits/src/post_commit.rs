@@ -1,4 +1,5 @@
 use pinax_gate::push::MARK;
+use pinax_kernel::refusal::Refusal;
 
 use crate::ports::{Remote, RemoteError};
 
@@ -91,6 +92,34 @@ pub fn push(remote: &dyn Remote, say: &mut dyn FnMut(&str)) -> Pushed {
     Pushed::Failed(first(&pulled))
 }
 
+fn not_sent(why: &str, say: &mut dyn FnMut(&str)) {
+    say(&format!(
+        "pinax: the change of the tasks is kept but not sent ({why}): the next change of a task sends it too"
+    ));
+}
+
+pub fn push_tasks(remote: &dyn Remote, branch: &str, look: Result<(), Refusal>, say: &mut dyn FnMut(&str)) {
+    if !remote.has_origin() {
+        return;
+    }
+    if let Err(refusal) = look {
+        return not_sent(refusal.message().lines().next().unwrap_or_default(), say);
+    }
+    let Err(mut failed) = remote.push(branch) else { return };
+    if gate_refused(&failed, say).is_some() {
+        return;
+    }
+    if remote.is_clean() {
+        match remote.rebase(branch).map(|()| remote.push(branch)) {
+            Ok(Ok(())) => return,
+            Ok(Err(again)) if gate_refused(&again, say).is_some() => return,
+            Ok(Err(again)) => failed = again,
+            Err(_) => remote.abort(),
+        }
+    }
+    not_sent(&first(&failed), say);
+}
+
 fn gate_refused(e: &RemoteError, say: &mut dyn FnMut(&str)) -> Option<String> {
     let lines: Vec<&str> = e.stderr.lines().filter(|l| l.starts_with(MARK)).collect();
     let first = (*lines.first()?).to_owned();
@@ -158,6 +187,9 @@ mod tests {
         }
         fn counts(&self, _: &str) -> Option<(u64, u64)> {
             None
+        }
+        fn unsent(&self, _: &str) -> u64 {
+            0
         }
         fn fetched(&self) -> Option<i64> {
             None
@@ -229,6 +261,38 @@ mod tests {
         let (pushed, said) = run(&remote);
         assert_eq!(pushed, Pushed::Failed("projects/p.md changed here and on the remote".into()));
         assert!(said[0].starts_with("pinax: not pushed — projects/p.md changed here and on the remote"), "{said:?}");
+        assert_eq!(*remote.calls.borrow(), ["push", "rebase", "abort"]);
+    }
+
+    fn tasks_sent(remote: &Fake) -> Vec<String> {
+        let mut said = Vec::new();
+        push_tasks(remote, "tasks", Ok(()), &mut |line| said.push(line.to_owned()));
+        said
+    }
+
+    #[test]
+    fn the_tasks_are_sent_over_a_moved_remote_with_no_word() {
+        let remote = Fake { rebase: Some(Ok(())), ..on_main(vec![rejected("! [rejected]"), Ok(())]) };
+        assert_eq!(tasks_sent(&remote), Vec::<String>::new());
+        assert_eq!(*remote.calls.borrow(), ["push", "rebase", "push"]);
+        assert_eq!(tasks_sent(&Fake::default()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_look_that_stops_the_push_after_a_rebase_says_what_it_found_and_no_more_is_said() {
+        let stopped = rejected("pinax-gate: abc open/x.toml: not ciphertext");
+        let remote = Fake { rebase: Some(Ok(())), ..on_main(vec![rejected("! [rejected]"), stopped]) };
+        let said = tasks_sent(&remote);
+        assert_eq!(said[0], "pinax-gate: abc open/x.toml: not ciphertext");
+        assert!(said.iter().all(|line| !line.contains("the next change of a task sends it too")), "{said:?}");
+    }
+
+    #[test]
+    fn tasks_that_changed_here_and_there_are_kept_and_said_not_sent() {
+        let remote = Fake { rebase: Some(rejected("CONFLICT")), ..on_main(vec![rejected("! [rejected]")]) };
+        let said = tasks_sent(&remote);
+        assert_eq!(said.len(), 1);
+        assert!(said[0].contains("kept but not sent (! [rejected])"), "{said:?}");
         assert_eq!(*remote.calls.borrow(), ["push", "rebase", "abort"]);
     }
 

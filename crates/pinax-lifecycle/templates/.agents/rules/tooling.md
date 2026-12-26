@@ -21,7 +21,7 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
   get today from `pinax today` (or `date +%F`) and compute from it.
 - **`review` writes nothing.** It is the generated half of a "now" page — the goals rollup
   (children, milestones, orphaned/stalled), focus, work grouped by `attention`, blocked, overdue,
-  what's gone quiet, oversized pages, recent log, open dstask, pending inbox. Start any session
+  what's gone quiet, oversized pages, recent log, open tasks, pending inbox. Start any session
   on this store with it. Never hand-maintain a copy of that
   picture: this one is always current.
 - **`capture` is the zero-friction path in.** One line from any terminal, no session, no schema —

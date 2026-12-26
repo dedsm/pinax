@@ -75,7 +75,6 @@ craneLib.buildPackage (
       PINAX_BAKED_GIT = "${git}/bin/git";
       PINAX_BAKED_GITCRYPT = "${git-crypt}/bin/git-crypt";
       PINAX_BAKED_GPG = "${gnupg}/bin/gpg";
-      PINAX_BAKED_DSTASK = "${dstask}/bin/dstask";
     };
 
     # Each contract's JSON schema, one file per contract (pinax.day/2 as pinax.day.v2.json), printed from the types by

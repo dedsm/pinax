@@ -58,6 +58,7 @@ use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_encryption::unlock::Unlock;
 use pinax_fs::store::store_key;
 use pinax_git::repo::Repo;
+use pinax_git::tasks::TaskBranch;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -68,7 +69,8 @@ use pinax_meetings::generated::MeetingsMoc;
 use pinax_pages::fields;
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::resolve;
-use pinax_promises::ports::Tasks;
+use pinax_promises::change::Keeper;
+use pinax_promises::file::Stamp;
 use pinax_promises::read::{Settings, read};
 use pinax_promises::task::TaskRead;
 use pinax_web::ports::Sessions;
@@ -93,7 +95,7 @@ pub struct Context<'a> {
     pub repo: &'a dyn RepoProbe,
     pub revisions: &'a dyn Revisions,
     pub git: &'a Repo,
-    pub tasks: &'a dyn Tasks,
+    pub tasks: &'a TaskBranch<'a>,
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
     pub sessions: &'a Arc<dyn Sessions>,
@@ -105,7 +107,6 @@ pub struct Context<'a> {
     pub exe: Result<&'a Path, &'a str>,
     pub default_store: bool,
     pub fetch_timeout: std::time::Duration,
-    pub task_sync_seconds: u64,
     pub hook_push: Option<&'a str>,
 }
 
@@ -153,6 +154,11 @@ impl Context<'_> {
     pub fn task_read(&self) -> TaskRead {
         let config = self.config().unwrap_or_else(|_| Resolved::defaults());
         read(Settings::of(&config), false, self.tasks)
+    }
+
+    pub fn keeper(&self, config: &Resolved) -> Keeper<'_> {
+        let now = self.clock.now();
+        Keeper { settings: Settings::of(config), tasks: self.tasks, now: Stamp::at(now, self.clock.utc_offset(now)) }
     }
 
     pub fn crypt_state(&self) -> CryptState {
@@ -241,7 +247,7 @@ fn pages_set(set: &pinax_pages::plan::WriteSet) -> impl Iterator<Item = (&RelPat
 
 pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<u8> {
     let ran = match command {
-        Command::Task(args) => task::run(args, cx, out),
+        Command::Task(args) => task::run(args, cx, out, err),
         Command::Today => today::run(cx.clock, out).map(|()| 0).map_err(Stop::from),
         Command::Version(args) => version::run(args, cx, out),
         Command::Sync(args) => sync::run(args, cx, out, err),

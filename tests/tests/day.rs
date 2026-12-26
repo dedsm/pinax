@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 const NOW: &str = "2026-12-09T09:00:00Z";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s
 }

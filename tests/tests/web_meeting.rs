@@ -85,7 +85,7 @@ fn write(s: &Sandbox, date: &str, status: &str, body: &str) -> String {
 }
 
 fn read_alone() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write(PAT, &person("Pat Doe"));
     s.write("resources/sam-roe.md", &person("Sam Roe"));
@@ -106,7 +106,7 @@ fn saved_with(pages: &[(&str, String)]) -> Sandbox {
     s.pinax(&["reindex"]).ok();
     s.commit_all_past_the_gate("store: the pages");
     assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "all is saved");
-    s.with_dstask()
+    s
 }
 
 fn saved(date: &str, status: &str, body: &str) -> (Sandbox, String) {
@@ -480,7 +480,9 @@ fn ac148c_between_you_has_the_tasks_pinax_meet_lists_for_the_series_read_now() {
     at(&mut client, &web, &met, "By the tag Sam has");
     let theirs = ["Send the notes 1 day Sent", "By the tag Sam has 1 day Sent"];
     assert_eq!(said(&mut client, "You owe them"), theirs, "each person's own tag, else their page's name");
-    s.dstask_mode("exit1");
+    s.keeps_task("Bring the rope", &["they-wait", "pat-doe"], "2026-12-08");
+    client.shows("Bring the rope");
+    s.unreadable_task();
     at(&mut client, &web, &path, TOPICS);
     assert!(!client.text().contains(BETWEEN), "{}", client.text());
 }
@@ -492,7 +494,6 @@ fn ac148c_a_promise_is_settled_on_the_meeting_s_page() {
     s.write(PAT, &person("Pat Doe"));
     s.write(SERIES, &series_page("Pat and me", &["pat-doe"], ""));
     s.write("pinax.toml", TAGS);
-    s.keep_tasks();
     s.keeps_task("Send the notes", &["they-wait", "pat-doe"], "2026-12-08");
     let path = write(&s, TODAY, "planned", EMPTY);
     let (_web, mut client) = on(&s, &path, BETWEEN);

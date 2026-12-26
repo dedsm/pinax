@@ -283,8 +283,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             "page or ancestor `lead_days`",
             "days before a due date that a page counts as due soon; 0 = off",
         ),
-        text("tasks.owed_tag", TAG, true, "", "", "dstask tag marking a task you owe someone; empty = off")
-            .noted(TAG_NOTE),
+        text("tasks.owed_tag", TAG, true, "", "", "the tag of a task you owe someone; empty = off").noted(TAG_NOTE),
         int(
             "tasks.owed_alert_days",
             3,
@@ -293,9 +292,8 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             "person `owed_alert_days`",
             "days an owed task may age before it alerts; 0 = never alert",
         ),
-        text("tasks.waiting_tag", TAG, true, "", "", "dstask tag marking a task you wait on; empty = off")
-            .noted(TAG_NOTE),
-        int("tasks.timeout_seconds", 3, 1, 10, "", "how long a dstask call may take"),
+        text("tasks.waiting_tag", TAG, true, "", "", "the tag of a task you wait on; empty = off").noted(TAG_NOTE),
+        int("tasks.timeout_seconds", 3, 1, 10, "", "read by nothing: the tasks are in the store"),
         int(
             "verify.grace_days",
             0,
@@ -399,7 +397,7 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             default: Value::Bool(true),
             scope: Scope::LocalOnly,
             overridable_by: "local.toml only",
-            doc: "read dstask on this machine (false = the task source is off here)",
+            doc: "read the tasks on this machine (false = they are off here)",
             note: None,
         },
         ConfigKey {

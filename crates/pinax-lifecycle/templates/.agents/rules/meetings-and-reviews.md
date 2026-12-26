@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: "1:1 and group meeting series and their meeting pages, topics carried forward, promises kept in dstask, performance reviews and evidence, review cycles, and the neutral IDs (n-xxxxxx) that keep a person out of file names. Read before creating or editing a series, a meeting, an evidence or review page, or renaming a page that is about a person."
+description: "1:1 and group meeting series and their meeting pages, topics carried forward, promises kept as tasks, performance reviews and evidence, review cycles, and the neutral IDs (n-xxxxxx) that keep a person out of file names. Read before creating or editing a series, a meeting, an evidence or review page, or renaming a page that is about a person."
 ---
 
 # 1:1s, meetings, reviews and evidence
@@ -51,27 +51,27 @@ promises, the last decisions); `--list` shows the meetings. A page has `## Topic
   the next page, however it is reworded. `meet` carries every open topic; strike one through
   (`- [ ] ~~text~~`) to drop it on purpose. The gate refuses a new meeting page that misses an
   open topic.
-- **Promises** are a generated region: the open dstask tasks for the series' people. Never
+- **Promises** are a generated region: the open tasks for the series' people. Never
   type into it.
 - **Notes and decisions** are yours: what was said and decided, as facts. Mark the meeting held
   with `pinax done <page>`.
 - **The user writes here too**, in `pinax web`: a topic (which makes the page when there is none),
   a tick on the day, a decision, each a commit. Read the page again before you edit it.
 
-## Promises live in dstask
+## Promises are tasks
 
-What you owe someone and what you wait on is a dstask task, so it has an age and an owner:
-`dstask add "<what, in plain words>" +<owed tag> +<person tag>` (the tags are `tasks.owed_tag`
+What you owe someone and what you wait on is a task, so it has an age and an owner:
+`pinax task add "<what, in plain words>" --owed --with <person>`, or `--waiting` (the tags they put are `tasks.owed_tag`
 and `tasks.waiting_tag` in `pinax config`; the person tag is their `dstask_tag`, else their
-stem). **Write what, never a judgment**: dstask is not encrypted and not part of the store, so
-a summary holds the action ("send the draft"), never an opinion of a person, and never a page
-name. An owed task alerts when it is older than its threshold (`owed_alert_days`).
+stem). Tasks are encrypted and travel with the store. **Write what, never a judgment**, nor
+a sensitive page's name: the day, a notification and the app show the text ("send the draft"). The
+rest goes in the task's notes (`--note`), which `pinax task show <id>` alone prints. An owed task alerts when it is older than its threshold (`owed_alert_days`).
 
-**The store says where a task came from**, since dstask cannot. When you add one, write a line
+**The pages say where a task came from.** When you add one, write a line
 on the page where it arose (the meeting's notes, the project page) that says what was asked and
-names the task by uuid: `- Pat asked for the options audit by Friday (dstask:<uuid>)` (`dstask
-show-open --` lists the uuid; the first eight hex digits do). Set the task's `project:` to the
-stem of the page it belongs to. `pinax day` shows both on the task (its `context`): the pages
+names the task: `- Pat asked for the options audit by Friday (dstask:<id>)`, `<id>` the eight
+characters `pinax task list` prints after `task:`. Tie the task to the page it belongs to with
+`--page <page>`. `pinax day` shows both on the task (its `context`): the pages
 that mention it, with their dates and that line, and its project page. A meeting's generated
 Promises list does not count as a mention.
 
@@ -91,4 +91,4 @@ Promises list does not count as a mention.
   `review_anchor` make `review_missing` fire when a date is near with no page;
   `pinax perf --new [<person>]` creates it.
 - Nothing about a person's performance goes anywhere but these pages: not a commit message, a
-  dstask task, a file name, a log kept elsewhere or a reply to anyone else.
+  task's text, a file name, a log kept elsewhere or a reply to anyone else.

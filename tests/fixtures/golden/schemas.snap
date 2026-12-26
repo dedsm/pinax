@@ -845,7 +845,7 @@ expression: actual
         "type": "object"
       },
       "TaskJson": {
-        "description": "A task item's own parts, as dstask has them: its uuid, its id as dstask printed it (a number, else its text, else\nnull), its tags, its project and its priority.",
+        "description": "A task item's own parts: its permanent id, an id that is always null, since a task has no number of its own, its\ntags, its project and its priority.",
         "properties": {
           "id": true,
           "priority": {
@@ -1758,7 +1758,7 @@ expression: actual
         "type": "object"
       },
       "PromisesJson": {
-        "description": "What dstask says of the subject's promises: how reading it went, and the lists (none when it could not say).",
+        "description": "What the tasks say of the subject's promises: how reading them went, and the lists (none when it could not say).",
         "properties": {
           "detail": {
             "type": [
@@ -1808,7 +1808,7 @@ expression: actual
         "description": "A task as the review lists it.",
         "properties": {
           "id": {
-            "description": "dstask's id as it printed it: a number, other text, or null."
+            "description": "Null: a task has no number of its own."
           },
           "resolved": {
             "type": [
@@ -2036,7 +2036,7 @@ expression: actual
         "type": "object"
       },
       "PromisesJson": {
-        "description": "A series' promises: how reading dstask went, why it gave nothing, and the tasks each way.",
+        "description": "A series' promises: how reading the tasks went, why it gave nothing, and the tasks each way.",
         "properties": {
           "detail": {
             "type": [
@@ -2160,7 +2160,7 @@ expression: actual
             "type": "string"
           },
           "tasks_state": {
-            "description": "How reading dstask went, as Promises' task read names it.",
+            "description": "How reading the tasks went, as Promises' task read names it.",
             "type": "string"
           },
           "title": {
@@ -2241,7 +2241,7 @@ expression: actual
         "type": "object"
       },
       "TaskJson": {
-        "description": "A dstask task as the contracts list it.",
+        "description": "A task as the contracts list it.",
         "properties": {
           "due": {
             "type": [
@@ -2250,7 +2250,7 @@ expression: actual
             ]
           },
           "id": {
-            "description": "Its id as dstask printed it: a number, else its text, else null."
+            "description": "Null: a task has no number of its own."
           },
           "people": {
             "description": "The people it is with, sorted.",
@@ -2884,7 +2884,7 @@ expression: actual
             "type": "string"
           },
           "tasks_state": {
-            "description": "How reading dstask went, as Promises' task read names it.",
+            "description": "How reading the tasks went, as Promises' task read names it.",
             "type": "string"
           },
           "title": {
@@ -2998,6 +2998,231 @@ expression: actual
       "series"
     ],
     "title": "pinax.series/2",
+    "type": "object"
+  },
+  "pinax.task/1": {
+    "$defs": {
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      },
+      "WholeTask": {
+        "description": "A task as pinax.task/1 gives it: what pinax.tasks/1 gives of one, and what only a task shown whole has.",
+        "properties": {
+          "age_days": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "created": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "done": {
+            "description": "The day it was finished.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What an import brought that a task of Pinax has no place for, by the name it had.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The task's whole permanent id.",
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owed": {
+            "description": "The people it is with, when it carries the owed tag.",
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PageRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "open",
+              "started",
+              "stopped",
+              "done"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "waiting": {
+            "description": "The people it is with, when it carries the waiting tag.",
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          },
+          "with": {
+            "items": {
+              "$ref": "#/$defs/PageRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "state",
+          "owed",
+          "waiting",
+          "with",
+          "tags",
+          "fields",
+          "age_days",
+          "created",
+          "done",
+          "due",
+          "notes",
+          "page"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.task/1: one task whole, open or finished. Every key is always present; consumers ignore unknown keys.",
+    "properties": {
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "schema": {
+        "enum": [
+          "pinax.task/1"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "task": {
+        "$ref": "#/$defs/WholeTask"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "task"
+    ],
+    "title": "pinax.task/1",
     "type": "object"
   },
   "pinax.tasks/1": {

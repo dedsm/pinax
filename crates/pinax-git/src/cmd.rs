@@ -330,6 +330,10 @@ impl Git {
         Git { answers: Arc::default(), ..self.clone() }
     }
 
+    pub(crate) fn at_folder(&self, folder: PathBuf) -> Git {
+        Git { store: folder, ..self.remembering_nothing() }
+    }
+
     pub(crate) fn fixed_clock_commits(&self) -> bool {
         let RunOutcome::Ok(out) = self.run(CONFIG_READ) else { return false };
         let named = FIXED_CLOCK_COMMITS.to_lowercase();

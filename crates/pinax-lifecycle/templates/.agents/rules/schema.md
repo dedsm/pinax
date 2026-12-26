@@ -24,7 +24,7 @@ The YAML block itself is in `AGENTS.md`; this is what each field means and how i
   `links:` entry in the `ISSUE-123 https://…` form. The CLI holds the list (`TRACKER_HOSTS`).
 - `next` is the single next concrete move, in one line, and it's what makes `pinax review`
   actionable rather than a status dump. Distinguish it from its neighbours: `next` = the next move
-  ("start STO-496"), **dstask** = actions you will personally do. A `next` may well be someone
+  ("start STO-496"), a **task** = actions you will personally do. A `next` may well be someone
   else's action or a decision, which is why it isn't a task. `next` is judgment, so it may name an
   issue key — it is the one frontmatter field the state-reading rule (`tracker-standings.md`) does not read.
 - `verified` is **when this page's claims were last checked against reality** — code read, tracker
@@ -50,7 +50,7 @@ The YAML block itself is in `AGENTS.md`; this is what each field means and how i
     which rewrites references — never by hand, which breaks them. Filename stems are
     **store-unique**: `new` and `mv` both refuse to mint a second page with an existing stem, so
     a bare `[[slug]]` can never silently change meaning.
-  - **External** links carry a scheme (`https://…`, `dstask:6`, `mailto:`) — plain full URLs.
+  - **External** links carry a scheme (`https://…`, `dstask:<id>`, `mailto:`) — plain full URLs.
     Never checked, never rewritten.
   - A **relative markdown path** (`[text](../repo/doc.md)`) is neither and always **warns**: it
     breaks silently when either side moves. Make it a `[[wikilink]]` (if it's a store page) or an

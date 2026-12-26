@@ -16,7 +16,7 @@ use crate::health::HealthDoc;
 use crate::links::LinksDoc;
 use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
 use crate::perf::{PerfDoc, ReviewsDoc};
-use crate::tasks::TasksDoc;
+use crate::tasks::{TaskDoc, TasksDoc};
 
 pub trait Contract: Serialize + JsonSchema {
     const NAME: &'static str;
@@ -94,6 +94,7 @@ pub fn schemas() -> BTreeMap<String, Value> {
         (ReviewsDoc::id(), schema_of::<ReviewsDoc>()),
         (SeriesDoc::id(), schema_of::<SeriesDoc>()),
         (TasksDoc::id(), schema_of::<TasksDoc>()),
+        (TaskDoc::id(), schema_of::<TaskDoc>()),
     ])
 }
 
@@ -212,6 +213,7 @@ mod tests {
                 "pinax.prep/2",
                 "pinax.reviews/2",
                 "pinax.series/2",
+                "pinax.task/1",
                 "pinax.tasks/1"
             ]
         );

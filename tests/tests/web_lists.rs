@@ -11,7 +11,7 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 const CREATED: &str = "2026-12-01";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s
 }
@@ -443,7 +443,7 @@ fn uncounted(marked: &str) -> Value {
 
 #[test]
 fn ac134f_a_locked_store_shows_neither_titles_nor_counts() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let origin = s.root().join("origin");
     s.crypt_store_at(&origin);
     std::fs::write(origin.join("projects/open.md"), project("Secret project", &[])).expect("a page written");
@@ -506,7 +506,7 @@ fn ac134g_under_1280_pixels_the_side_bar_is_tucked_away_and_a_button_opens_it_ov
 
 #[test]
 fn ac134g_beside_an_open_session_the_side_bar_is_tucked_away_at_any_width() {
-    let s = Sandbox::new().at(NOW).with_dstask().with_hc();
+    let s = Sandbox::new().at(NOW).with_hc();
     s.clean_store();
     s.write("projects/x.md", &project("Route planner", &[]));
     let web = s.serve(&[]);
@@ -665,7 +665,7 @@ const PANEL: &str = "(() => {
 
 #[test]
 fn ac134g_an_open_session_stands_between_the_top_bar_and_the_windows_foot() {
-    let s = Sandbox::new().at(NOW).with_dstask().with_hc();
+    let s = Sandbox::new().at(NOW).with_hc();
     s.clean_store();
     let body: String = (0..80).map(|n| format!("Line {n}\n\n")).collect();
     s.write("projects/x.md", &(project("Route planner", &[]) + &body));

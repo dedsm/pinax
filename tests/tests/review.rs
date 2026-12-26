@@ -8,7 +8,7 @@ const NO_REPOSITORY: &str = "activity clock degraded (not a git repository): qui
                              `pinax activity --warm` (a shallow clone: git fetch --unshallow)";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s
 }
@@ -177,7 +177,7 @@ fn the_review_briefing_counts_the_same_overdue() {
     );
     assert_eq!(overdue[1]["id"], "dstask:u1");
     assert_eq!((&overdue[1]["title"], &overdue[1]["summary"]), (&json!("file taxes"), &json!("file taxes")));
-    assert_eq!(overdue[1]["task"]["id"], 1);
+    assert_eq!(overdue[1]["task"]["id"], Value::Null);
     assert_eq!((&overdue[2]["title"], &overdue[2]["date"]), (&json!("ship beta"), &json!("2026-12-05")));
     assert_eq!((&overdue[0]["date"], &overdue[0]["days_until"]), (&json!("2026-12-01"), &json!(-8)));
     assert_eq!(d["dstask_open"], 1);
@@ -189,17 +189,17 @@ fn the_review_briefing_counts_the_same_overdue() {
     assert!(out.contains("Overdue (3)"), "{out}");
     assert!(out.contains("ship beta (milestone of projects/p2.md)"), "{out}");
     assert!(out.contains("file taxes"), "{out}");
-    assert!(out.contains("dstask (1 open)\n    1  +                file taxes\n"), "{out}");
+    assert!(out.contains("dstask (1 open)\n  task:u1  +                file taxes\n"), "{out}");
 }
 
 #[test]
-fn the_review_reports_an_unavailable_dstask() {
+fn the_review_reports_unavailable_tasks() {
     let s = store();
-    s.dstask_mode("exit1");
+    s.unreadable_task();
     let d = doc(&s, &[]);
     assert_eq!(d["dstask"]["state"], "unavailable");
     assert_eq!(d["dstask_open"], 0);
-    assert!(text(&s, &[]).contains("\ndstask unavailable"));
+    assert!(text(&s, &[]).lines().any(|l| l.starts_with("tasks unavailable: open/broken.toml: ") && l.contains(" checkout -- open/broken.toml")));
 }
 
 #[test]
@@ -396,6 +396,6 @@ fn the_long_lists_are_cut() {
     s.tasks(&json!((1..=12).map(|i| task(&format!("u{i}"), i, &["x"], "")).collect::<Vec<_>>()));
     let out = text(&s, &[]);
     assert!(out.contains("\nNever verified (10)\n  u00, u01, u02, u03, u04, u05, u06, u07, … 2 more\n"), "{out}");
-    assert!(out.contains("\ndstask (12 open)\n    1  +x               a task\n"), "{out}");
-    assert!(out.contains("\n   10  +x               a task\n  … 2 more\n"), "{out}");
+    assert!(out.contains("\ndstask (12 open)\n  task:u1  +x               a task\n"), "{out}");
+    assert!(out.contains("\n  task:u7  +x               a task\n  … 2 more\n"), "{out}");
 }

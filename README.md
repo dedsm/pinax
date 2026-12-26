@@ -17,8 +17,8 @@ The name is Greek πίναξ, a tablet, and the *Pinakes* of Callimachus, the fi
   evidence as it happens, and performance reviews gathered from it.
 - **Knows where you are.** A repository can be tied to a page, so an agent that starts there knows which work it is.
 
-It links to your issue tracker instead of copying it, and reads your personal tasks from
-[dstask](https://github.com/naggie/dstask).
+It links to your issue tracker instead of copying it, and keeps your personal tasks beside
+its pages, encrypted as they are. Tasks kept in [dstask](https://github.com/naggie/dstask) can be brought in once.
 
 ## How it keeps your data
 
@@ -52,7 +52,7 @@ Pinax is a Nix flake with a [Home Manager](https://github.com/nix-community/home
 }
 ```
 
-The module installs the CLI with the git-crypt and dstask it uses, a health notifier (every 15 minutes, only when your
+The module installs the CLI with the git-crypt it uses, a health notifier (every 15 minutes, only when your
 schedule says so), and the skill and session hook for Claude Code and Antigravity. Claude Code's hook also has to be
 added to `~/.claude/settings.json`: the entries are in `programs.pinax.claudeCode.sessionStart`. The options are in
 [`nix/module.nix`](nix/module.nix).

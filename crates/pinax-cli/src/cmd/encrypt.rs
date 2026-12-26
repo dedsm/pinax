@@ -42,7 +42,9 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
     };
     match modifier {
         Some(why) => return Err(Refusal::new(RefusalCode::BadValue, why).into()),
-        None if args.lock => writeln!(out, "{}", lock(&cx.crypt_state_without_hooks(), cx.repo, cx.gitcrypt)?)?,
+        None if args.lock => {
+            writeln!(out, "{}", lock(&cx.crypt_state_without_hooks(), cx.repo, cx.gitcrypt, cx.tasks)?)?
+        }
         None if args.verify_key => {
             let mut written = Ok(());
             verify_key(cx.repo, cx.files, cx.gitcrypt, cx.keyring, &mut |verified| {

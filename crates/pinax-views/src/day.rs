@@ -305,8 +305,8 @@ pub struct ItemJson {
     pub context: Option<ContextJson>,
 }
 
-/// A task item's own parts, as dstask has them: its uuid, its id as dstask printed it (a number, else its text, else
-/// null), its tags, its project and its priority.
+/// A task item's own parts: its permanent id, an id that is always null, since a task has no number of its own, its
+/// tags, its project and its priority.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TaskJson {
     pub uuid: String,
@@ -360,14 +360,10 @@ impl ItemJson {
                 .map(|m| NextMilestoneJson { date: m.date.to_string(), text: m.text.clone() }),
             task: item.task.as_ref().map(|t| TaskJson {
                 uuid: t.uuid.clone(),
-                id: match (t.id.number(), t.id.text()) {
-                    (Some(n), _) => n.into(),
-                    (None, Some(text)) => text.into(),
-                    (None, None) => serde_json::Value::Null,
-                },
+                id: serde_json::Value::Null,
                 tags: t.tags.clone(),
                 project: t.project.clone(),
-                priority: t.priority.clone(),
+                priority: t.priority().to_owned(),
             }),
             sensitive: item.sensitive,
             flags: item.flags().map(Named).collect(),

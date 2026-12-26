@@ -2,7 +2,7 @@
 
 /**
  * What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
- * it, `unsure` when it may have been done all the same. `undo` is what takes it back, while it can be, `path` the page
+ * it. `undo` is what takes it back, while it can be, `path` the page
  * changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
  * moment too.
  */
@@ -20,7 +20,6 @@ export type Answered =
       stopped: {
         said: string;
         undo: string | null;
-        unsure: boolean;
       };
     };
 /**
