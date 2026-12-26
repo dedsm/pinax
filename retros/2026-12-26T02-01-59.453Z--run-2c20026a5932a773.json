@@ -1,0 +1,33 @@
+{
+  "landed": 135,
+  "crossed": [
+    "M high dollars",
+    "M high minutes",
+    "S medium dollars",
+    "S medium minutes",
+    "S high dollars",
+    "S high minutes",
+    "M medium minutes"
+  ],
+  "proposals": [
+    "P92",
+    "P93",
+    "P94",
+    "P95"
+  ],
+  "test_speed": {
+    "proposal": "P92"
+  },
+  "dollars": {
+    "proposal": "P93"
+  },
+  "minutes": {
+    "none": "The step that cost most for what it bought, the whole suites at every gate, has already been cut, and what replaces the rest is already written as ST159. Whole checks took 384.2 of 2,281.5 build minutes over the 20 counted builds (16.8%). In the last ten (ST147 to ST168) they took about 110 of 990 (11%). In the same ten the CI wait, counted apart, was 126 minutes, more than the checks. ST159 (open) lets CI and the reviewers run at once and drops the whole runs here; its own estimate is 35 minutes from code ready to landing, where two builds took 81 and 59. A second proposal on the same steps would compete with it. The share balancing proposed here takes about 30 s off a CI run, too little to be this answer. The rises: M high (118.55 against 39.9) is mostly time outside the whole checks: ST162 spent 6.4 of its 169.2 minutes in them and ST154 16.8 of 221.3. Those builds are also larger than the baseline's: ST146, ST147, ST148 and ST162 measured 3,605 to 6,086 lines, against 1,474 to 2,680. S high (124.5) is one build, ST152, with seven full checks before ST150 cut them. S medium (61.6) is four builds, of which ST145 and ST130 were declared S and re-rated larger from their code. M medium (63.1) is three builds: ST158 at 82 with a red CI run, ST161 at 63.1 and ST168 at 39.3. How the other 89% splits between the builder, the reviewers and idle waiting is not recorded, so no step in it can be named as the costliest. Open P81 would record it, and should be decided before the next proposal on minutes."
+  },
+  "product": {
+    "proposal": "P95"
+  },
+  "cleaned": true,
+  "at": "2026-12-26T02:01:59.453Z",
+  "run": "run-2c20026a5932a773"
+}
