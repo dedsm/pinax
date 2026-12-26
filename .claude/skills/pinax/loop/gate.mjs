@@ -444,7 +444,7 @@ const round1 = (n) => Math.round(n * 10) / 10
 const numberOf = (s) => (s === undefined || String(s).trim() === '' || !Number.isFinite(Number(s)) ? null : Number(s))
 
 // The full check's phases as it wrote their times beside its reports in this run (phases.tsv, one a line: a phase or a
-// conformance check, its start and its end in seconds, its own CPU, and for clippy and the build the dependencies and
+// conformance check, its start and its end in seconds, its own CPU, and for clippy, the build and a share's build of its tests the dependencies and
 // the workspace's crates they compiled; scripts/dev and scripts/conformance), each with its wall and its own CPU, in the
 // order written; and the dependencies and the crates compiled, by phase (null when no phase counted them). Null when it
 // wrote none.
@@ -1325,7 +1325,7 @@ export const ci = async (_args = [], { since = null } = {}) => {
       const cache = cacheOf(cfg, j)
       const bad = j.status === 'completed' && !['success', 'skipped', 'neutral', 'cancelled'].includes(j.conclusion)
       const reports = artifacts || (bad ? artifactOf(r.databaseId, r.attempt, j.name) : null)
-      const { tests, machine } = jobTestsOf(reports, j.name)
+      const { tests, machine, compiled } = jobTestsOf(reports, j.name)
       return {
         name: j.name,
         status: j.status,
@@ -1336,6 +1336,7 @@ export const ci = async (_args = [], { since = null } = {}) => {
         wall_seconds: secondsBetween(started, ended),
         cache,
         cold: cache === null ? null : cache === 'cold',
+        compiled,
         tests,
         ...(bad ? { failed: reports ? failedTests(root, path.join(reports, artifactName(j.name))) : [] } : {}),
         machine,
@@ -1440,7 +1441,7 @@ export const ci = async (_args = [], { since = null } = {}) => {
     `CI at ${tip.slice(0, 12)}${viaPr ? ` (pull request #${viaPr.number} at ${checked.slice(0, 12)})` : ''}: ${verdict}`,
     ...runs.flatMap((r) => [
       `  ${r.name}: ${r.conclusion || r.status} ${r.url}${r.wall_seconds !== null ? `, ${r.wall_seconds} s` : ''}${runCacheText(r)}`,
-      ...r.jobs.map((j) => `    ${j.name}: ${j.state}${j.wall_seconds !== null ? `, ${j.wall_seconds} s` : ''}${j.cache ? `, cache ${j.cache}` : ''}`),
+      ...r.jobs.map((j) => `    ${j.name}: ${j.state}${j.wall_seconds !== null ? `, ${j.wall_seconds} s` : ''}${j.cache ? `, cache ${j.cache}` : ''}${j.compiled === null ? '' : `, ${j.compiled} dependencies compiled`}`),
     ]),
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
@@ -1451,13 +1452,14 @@ export const jobText = (j) => `${j.name} failed${j.failed?.length ? `: ${j.faile
 
 // A CI job's tests as its artifact holds them: `junit-<its name>`, every run of characters but letters and
 // digits a `-`, as ci.yml names it. Each workspace test's wall from cargo.xml (its binary and name), each loop test
-// file's from loop.xml (the sum of its tests', which run one after another), and the machine it ran on. CI gives no
+// file's from loop.xml (the sum of its tests', which run one after another), the machine it ran on, and the dependencies
+// its phases compiled (phases.tsv), none when its compile cache held all it needs. CI gives no
 // per-test CPU worth comparing; its walls are set only against runs of the same runner kind. Nulls when the job
 // uploaded none.
 const artifactName = (job) => `junit-${String(job).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 const jobTestsOf = (artifacts, job) => {
   const at = artifacts && path.join(artifacts, artifactName(job))
-  if (!at || !fs.existsSync(at)) return { tests: null, machine: null }
+  if (!at || !fs.existsSync(at)) return { tests: null, machine: null, compiled: null }
   const tests = junitCases(path.join(at, 'cargo.xml')).map((c) => ({ suite: 'cargo', name: `${c.classname} ${c.name}`, seconds: c.seconds }))
   const files = new Map()
   for (const c of junitCases(path.join(at, 'loop.xml'))) {
@@ -1465,7 +1467,8 @@ const jobTestsOf = (artifacts, job) => {
     files.set(file, Math.round(((files.get(file) || 0) + (c.seconds || 0)) * 1000) / 1000)
   }
   tests.push(...[...files].map(([name, seconds]) => ({ suite: 'loop', name, seconds })))
-  return { tests, machine: readJson(path.join(at, 'machine.json')) || null }
+  const counts = phasesOf(at, 0)?.compiled
+  return { tests, machine: readJson(path.join(at, 'machine.json')) || null, compiled: counts ? Object.values(counts).reduce((a, b) => a + b, 0) : null }
 }
 
 // A time GitHub gives, or null: an unset one (a job not ended reads 0001-01-01) is none.

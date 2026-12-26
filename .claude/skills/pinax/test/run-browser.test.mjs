@@ -30,7 +30,7 @@ const CARGO = `#!/usr/bin/env bash
 [[ $1 != --offline ]] || shift
 if [[ $1 == build ]]; then mkdir -p target/debug; cp bin/tests target/debug/pinax-pictures; fi
 if [[ $1 == nextest && $2 == list ]]; then echo "pinax-spec::spec a::one"; exit; fi
-[[ $1 == nextest ]] || exit 0
+[[ $1 == nextest && " $* " != *" --no-run "* ]] || exit 0
 exec bin/tests "$@"
 `
 // Tests that ask at once, as $D/together says: one a word, `<name>` a test that asks, `end:<k>` the end of the k-th browser

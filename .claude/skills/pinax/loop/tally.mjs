@@ -683,15 +683,20 @@ const coldJobs = (b) => b.jobs.filter((j) => j.cold === true).map((j) => j.name)
 // their medians, and a loop share against the warm jobs alone (AC99). A job of a report from before the ci step named
 // each job's cache is cold when its run was. The latest run is set only against runs of its class (lib.mjs classOf:
 // documents alone, the loop's own files alone, or every check), its baseline and its jobs' medians among them; the
-// config's baseline is a run of every check's, so a run of another class has none until `settle` of its class ran.
+// config's baseline is a run of every check's, so a run of another class has none until `settle` of its class ran. And
+// only against runs of as many Linux shares: more shares make a run faster, so the slower runs of fewer would hide a
+// slowdown. The config's baseline names its own number (`shares`).
+const linuxSharesOf = (b) => Math.max(1, ...b.jobs.map((j) => Number(j.name.match(/^check \(linux, \d+\/(\d+)\)$/)?.[1] || 1)))
 const isWarmJob = (b, j) => (typeof j.cold === 'boolean' ? !j.cold : b.cold !== true)
 const ciHealthOf = (cfg, builds) => {
   const h = { threshold: 1.25, ceiling: 180, settle: 5, last: 10, ...(cfg.health.ci || {}) }
   const runs = builds.filter((b) => b.recorded && Number.isFinite(b.run))
   const latest = runs[runs.length - 1] || null
   const kind = latest?.class || 'all'
-  const recorded = runs.filter((b) => (b.class || 'all') === kind)
+  const shares = latest ? linuxSharesOf(latest) : 1
+  const recorded = runs.filter((b) => (b.class || 'all') === kind && linuxSharesOf(b) === shares)
   const warm = recorded.filter((b) => b !== latest && b.cold !== true).slice(-h.last)
+  const ofRuns = `${kind === 'all' ? '' : ` of ${CLASS_WORDS[kind]}`}${shares > 1 ? ` in ${shares} Linux shares` : ''}`
   const baseline =
     warm.length >= h.settle
       ? {
@@ -699,9 +704,9 @@ const ciHealthOf = (cfg, builds) => {
           provisional: false,
           at: String(warm[warm.length - 1].at || '').slice(0, 10) || null,
           builds: warm.map((b) => b.story),
-          from: `the median of the last ${warm.length} landed warm runs${kind === 'all' ? '' : ` of ${CLASS_WORDS[kind]}`}`,
+          from: `the median of the last ${warm.length} landed warm runs${ofRuns}`,
         }
-      : kind === 'all'
+      : kind === 'all' && (h.baseline?.shares || 1) === shares
         ? h.baseline || null
         : null
   const flags = []
@@ -717,9 +722,9 @@ const ciHealthOf = (cfg, builds) => {
     const loop = new RegExp(cfg.ci?.loopJob || '^loop tests\\b')
     const others = warmJobs.filter((x) => !loop.test(x.name))
     const top = others.reduce((m, j) => (!m || j.seconds > m.seconds ? j : m), null)
-    const shares = kind === 'all' ? warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds) : []
+    const loopShares = kind === 'all' ? warmJobs.filter((x) => loop.test(x.name) && top && x.seconds > top.seconds) : []
     const before = recorded.slice(0, recorded.indexOf(latest))
-    for (const j of warmJobs.filter((x) => !shares.includes(x))) {
+    for (const j of warmJobs.filter((x) => !loopShares.includes(x))) {
       const runs = before.flatMap((b) => b.jobs.filter((x) => x.name === j.name && isWarmJob(b, x)).map((x) => x.seconds)).slice(-h.last)
       if (runs.length < h.last) {
         unmeasured.push({ name: j.name, runs: runs.length })
@@ -728,7 +733,7 @@ const ciHealthOf = (cfg, builds) => {
       const med = round(median(runs), 1)
       if (j.seconds > med * h.threshold) flags.push({ kind: 'job', story: latest.story, name: j.name, seconds: j.seconds, median: med, threshold: h.threshold })
     }
-    for (const j of shares) flags.push({ kind: 'loop', story: latest.story, name: j.name, seconds: j.seconds, longest: top })
+    for (const j of loopShares) flags.push({ kind: 'loop', story: latest.story, name: j.name, seconds: j.seconds, longest: top })
   }
   const pctOf = (b) => (baseline ? `, ${pct(b.run / baseline.seconds)}` : '')
   const flagText = (f) =>
@@ -749,7 +754,7 @@ const ciHealthOf = (cfg, builds) => {
   const where = baseline?.provisional !== false && baseline?.at ? `, recorded ${baseline.at}` : baseline?.at ? `, as of ${baseline.at}` : ''
   const baselineText = baseline
     ? `CI baseline: ${baseline.seconds} s${baseline.provisional ? ', provisional' : ''}${where}, from ${baseline.from || 'no builds'}${(baseline.builds || []).length ? ` (${baseline.builds.join(', ')})` : ''}`
-    : `CI baseline: none${kind === 'all' ? '' : ` of ${CLASS_WORDS[kind]} until ${h.settle} warm runs of it`}`
+    : `CI baseline: none${ofRuns} until ${h.settle} warm runs of it: ${warm.length} of ${h.settle} warm runs so far`
   return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling, gap, unmeasured }
 }
 

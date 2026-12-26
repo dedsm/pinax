@@ -17,11 +17,13 @@ export const passing = (name) =>
   `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} passes', () => { fs.appendFileSync(process.env.D + '/ran', '${name}\\n') })\n`
 
 // A stand-in for cargo, logged a call a line in $D/cargo-calls: `nextest list` prints the planted tests ($D/listed, a name
-// a line) as nextest's oneline format does, each under the binary `fake::bin`, and `nextest run` runs them as nextest's
+// a line) as nextest's oneline format does, each under the black-box binary, `pinax-spec::spec`, but one of a module `unit`, a unit test of
+// `pinax-fake`, `unit_file`, a test of that crate's own test file (`pinax-fake::file`), or `unit_spec`, one beside the black-box program in its
+// crate (`pinax-spec`), which a call that names a test target (`--test`) neither lists nor runs; and `nextest run` runs them as nextest's
 // `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
 // only the ones its `-E` filter names when it has one (`package(…)`, every test; `test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
 // `test(/^(r#)?<file>::[^:]+$/)` for each test of a file; `not (… test(/<pattern>/))`, every test but those it matches),
-// each test it runs appended to $D/ran, through nextest's wrapper where the tree holds it; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
+// each test it runs appended to $D/ran, through nextest's wrapper where the tree holds it; `--no-run` runs none; `clippy`, `build` and nextest's build asked for JSON messages print, as cargo does, a fresh
 // dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
 // compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
 // example fails it; every other command does nothing.
@@ -34,7 +36,7 @@ if [[ $1 == test && " $* " == *" --doc "* && -e $D/doctests-fail ]]; then
   echo "test result: FAILED. 0 passed; 1 failed"
   exit 101
 fi
-if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-render-diagnostics "* ]]; then
+if [[ $1 == @(clippy|build|nextest) && " $* " == *" --"@(cargo-|)"message-format=json-render-diagnostics "* ]]; then
   echo '{"reason":"compiler-artifact","package_id":"registry+https://github.com/rust-lang/crates.io-index#fresh@1.0.0","fresh":true}'
   echo '{"reason":"compiler-artifact","package_id":"path+file:///w/crates/pinax-fresh#0.1.0","fresh":true}'
   for ((c = 0; c < $(cat "$D/crates" 2>/dev/null || echo 0); c++)); do
@@ -45,7 +47,7 @@ if [[ $1 == clippy || $1 == build ]] && [[ " $* " == *" --message-format=json-re
   done
   echo '{"reason":"build-finished","success":true}'
 fi
-[[ $1 == nextest ]] || exit 0
+[[ $1 == nextest && " $* " != *" --no-run "* ]] || exit 0
 i=1 n=1 args=("$@") expr=
 for ((a = 0; a < \${#args[@]}; a++)); do
   part=
@@ -59,6 +61,13 @@ for ((a = 0; a < \${#args[@]}; a++)); do
 done
 k=0
 while read -r t; do
+  binary=pinax-spec::spec
+  if [[ $t == unit* ]]; then
+    [[ " $* " != *" --test "* ]] || continue
+    binary=pinax-fake
+    [[ $t != unit_file::* ]] || binary=pinax-fake::file
+    [[ $t != unit_spec::* ]] || binary=pinax-spec
+  fi
   named=1
   if [[ $expr == *"not ("*"test(/"* ]]; then
     re=\${expr#*"test(/"} re=\${re%%"/)"*}
@@ -67,15 +76,17 @@ while read -r t; do
     named=0
     [[ $expr == *"test(=$t)"* || $expr == *"test(/^(r#)?\${t%%::*}::[^:]+\\$/)"* || $expr == *"test(/^(r#)?$t\\$/)"* || $expr == *"package("* ]] && named=1
   fi
-  if ((named && k % n == i - 1)) && [[ $2 == list ]]; then echo "fake::bin $t"
+  if ((named && k % n == i - 1)) && [[ $2 == list ]]; then echo "$binary $t"
   elif ((named && k % n == i - 1)); then
     echo "$t" >> "$D/ran"
-    [[ ! -e scripts/nextest-timed ]] || NEXTEST_ATTEMPT_ID="run-1:fake::bin\\$$t" scripts/nextest-timed true || failed=100
+    [[ ! -e scripts/nextest-timed ]] || NEXTEST_ATTEMPT_ID="run-1:$binary\\$$t" scripts/nextest-timed true || failed=100
   fi
   k=$((k + 1))
 done < "$D/listed"
 exit "\${failed:-0}"
 `
+// The black-box tests' crate, whose one program scripts/dev reads from its manifest.
+export const BLACK_BOX = '[package]\nname = "pinax-spec"\nautotests = false\n\n[[test]]\nname = "spec"\npath = "spec.rs"\n'
 // A stand-in for bwrap, for a machine or a sandbox that starts none: it runs what follows its own options, as bwrap does,
 // each call's options a line in $D/bwrap-calls and what it runs told it is inside (INSIDE). With $D/bwrap-fails there it
 // starts nothing and says why, as bwrap does where the system forbids it.
@@ -101,9 +112,10 @@ export const plantSandbox = (bin) => {
 }
 // What scripts/dev runs the tests beside: the browser they share.
 export const RUN_BROWSER = ['scripts/with-browser', 'scripts/run-browser.mjs', 'tests/driver/node', 'tests/driver/browser.json']
-// The part of it outside scripts/, for a tree that copies every script.
+// The part of it outside scripts/, and the black-box tests' crate, for a tree that copies every script.
 export const plantDriver = (dir) => {
   fs.mkdirSync(path.join(dir, 'tests/driver'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'tests/Cargo.toml'), BLACK_BOX)
   for (const rel of RUN_BROWSER.filter((r) => r.startsWith('tests/'))) fs.copyFileSync(path.join(CHECKOUT, rel), path.join(dir, rel))
 }
 export const lines = (dir, file) => (fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), 'utf8').split('\n').filter(Boolean) : [])
@@ -154,6 +166,7 @@ export const changeTree = (name, tweak = null) => {
   write('docs/design/epics/ep16-build-loop.md', '# EP16: The build loop\n')
   write('docs/design/decisions/d-099-a-product-choice.md', '# D-099: A product choice\n')
   write('README.md', '# Pinax\n')
+  write('tests/Cargo.toml', BLACK_BOX)
   write('.gitignore', 'tmp/\ntarget/\nbin/\njunit/\n')
   sh(['git', 'add', '.'])
   sh(['git', 'commit', '-q', '-m', 'chore: the start'])

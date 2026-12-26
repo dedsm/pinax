@@ -1,6 +1,6 @@
 {
  "linux": {
-  "first": 76.26,
+  "first": 355.658,
   "tests": {
    "archcheck::bin/archcheck clippy::tests::a_clippy_toml_where_none_is_generated_is_a_crossing": 0.005,
    "archcheck::bin/archcheck clippy::tests::the_generated_files_alone_hold": 0.005,

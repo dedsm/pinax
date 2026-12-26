@@ -290,3 +290,55 @@ test('ac160b: health and the tally read a report that holds a run with late answ
   assert.ok(!('late' in reads.full_checks))
   assert.doesNotMatch(tally.err, /late answers/)
 })
+
+test('ac176g: health judges a run of CI against runs of as many Linux shares alone, and has no baseline for them until five warm ones', () => {
+  const w = world('ci-health-shares', { config: (c) => Object.assign(c.health, { ci: CI_HEALTH }) })
+  const LINUX_PACKAGE = 'package (linux, nix)'
+  const of = (n, seconds, pkg = 90) => ({ ...Object.fromEntries(Array.from({ length: n }, (_, i) => [`check (linux, ${i + 1}/${n})`, seconds])), [LINUX]: 3, [LINUX_PACKAGE]: pkg })
+  let k = 9
+  const landed = (n, wall, more = {}) => {
+    k += 1
+    w.report(`ST${k}`, timed(`ST${k}`, String(k), { wall, jobs: of(n, wall - 10, more.pkg), ...(more.cold ? { cold: true } : {}) }))
+    const text = w.loop('health').out
+    return { ...(JSON.parse(w.loop('health', '--json').out).ci || {}), text }
+  }
+  for (let i = 0; i < 6; i++) landed(4, 340)
+  // The first five of six shares, the slow one among them past the four's median and the config's baseline, whose run was one
+  // of another number, and its package job past its median among the four's.
+  let ci
+  for (const [i, wall] of [500, 246, 250, 240, 246].entries()) {
+    ci = landed(6, wall, { pkg: i === 0 ? 300 : 90 })
+    assert.equal(ci.baseline, null, JSON.stringify(ci.baseline))
+    assert.deepEqual(ci.flags, [])
+    const line = lineOf(ci.text, 'CI baseline', 'none')
+    for (const x of ['6 Linux shares', `${i} of 5 warm runs`]) assert.ok(line.includes(x), `${x} in ${line}`)
+    // A cold run counts toward none.
+    if (i === 2) assert.equal(landed(6, 519, { cold: true }).baseline, null)
+  }
+  // Five warm ones recorded: their median, 246 s, which 320 s is past and the four's 340 s would have hidden.
+  ci = landed(6, 320)
+  assert.equal(ci.baseline?.seconds, 246, JSON.stringify(ci.baseline))
+  assert.equal(ci.baseline.builds.length, 5)
+  assert.ok(ci.flags.some((f) => f.kind === 'run'), JSON.stringify(ci.flags))
+  // A run of four after them is set against the four's.
+  ci = landed(4, 345)
+  assert.equal(ci.baseline?.seconds, 340)
+  assert.deepEqual(ci.flags, [])
+})
+
+test("ac176g: the config's own baseline, a run of two Linux shares, stands for no other number of them, and a loop share longer than every other job is flagged with no baseline", () => {
+  const own = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8')).health.ci
+  const judged = (n, more = {}) => {
+    const w = world(`ci-health-shares-config-${n}`, { config: (c) => Object.assign(c.health, { ci: own }) })
+    const jobs = { ...Object.fromEntries(Array.from({ length: n }, (_, i) => [`check (linux, ${i + 1}/${n})`, 230])), ...more }
+    w.report('ST10', timed('ST10', '10', { wall: own.baseline.seconds * 2, jobs }))
+    return JSON.parse(w.loop('health', '--json').out).ci
+  }
+  const two = judged(2)
+  assert.equal(two.baseline?.seconds, own.baseline.seconds)
+  assert.deepEqual(two.flags.map((f) => f.kind), ['run'])
+  // Set against the run's own other jobs, not against another run: it needs no baseline.
+  const six = judged(6, { 'loop tests (linux, 1/1)': 300 })
+  assert.equal(six.baseline, null)
+  assert.deepEqual(six.flags.map((f) => f.kind), ['loop'])
+})

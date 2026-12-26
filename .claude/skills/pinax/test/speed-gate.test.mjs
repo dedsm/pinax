@@ -227,6 +227,28 @@ test("ac104d: the ci step records the per-test walls of each CI check job from i
   assert.deepEqual(kept.find((j) => j.name === 'check (linux, 1/2)')?.tests, jobs['check (linux, 1/2)'].tests)
 })
 
+test('ac176e: the ci step records how many dependencies each check job compiled, by its own report, and the report keeps them', () => {
+  const w = world('speed-ci-compiled', { at: 'pushed' })
+  const jobs = ['check (linux, 1/6)', 'check (linux, 2/6)', 'check (linux, 3/6)', 'package (linux, nix)']
+  w.answers({
+    'runs.json': [{ databaseId: 32, name: 'ci', status: 'completed', conclusion: 'success', url: 'https://ci/32', startedAt: t(0), updatedAt: t(120) }],
+    'jobs-32.json': { jobs: jobs.map(job) },
+  })
+  const phases = (...rows) => rows.map(([name, compiled]) => `${[name, 10, 20, 5, compiled, compiled && 1, 1, 1].join('\t')}\n`).join('')
+  artifact(w, 32, 'junit-check-linux-1-6', { 'machine.json': LINUX, 'phases.tsv': phases(['formatting', ''], ['clippy', '0'], ['build', '0'], ['tests (built)', '0'], ['tests', '']) })
+  artifact(w, 32, 'junit-check-linux-2-6', { 'machine.json': LINUX, 'phases.tsv': phases(['build', '4'], ['tests (built)', '30'], ['tests', '']) })
+  // A share whose report counts none, as one from before did.
+  artifact(w, 32, 'junit-check-linux-3-6', { 'machine.json': LINUX, 'phases.tsv': phases(['tests', '']) })
+  const ci = w.loop('ci')
+  assert.equal(ci.status, 0, ci.out + ci.err)
+  const counts = (runs) => jobs.map((name) => runs[0].jobs.find((j) => j.name === name).compiled)
+  assert.deepEqual(counts(readJson(path.join(w.records, 'ci.json')).runs), [0, 34, null, null])
+  assert.match(ci.out, /check \(linux, 2\/6\): .*34 dependencies compiled/)
+  assert.equal(w.loop('land').status, 0)
+  assert.equal(w.loop('report', '--status', 'landed').status, 0)
+  assert.deepEqual(counts(readJson(path.join(w.records, 'report.json')).ci.runs), [0, 34, null, null])
+})
+
 test("ac104d: CI's check and loop jobs upload their JUnit reports and machine as an artifact named for the job, whatever the check's verdict", () => {
   const workflow = fs.readFileSync(path.join(CHECKOUT, '.github/workflows/ci.yml'), 'utf8')
   const checks = [...workflow.matchAll(/^\s+(?:nix develop -c )?scripts\/dev check --without loop[^\n]*/gm)]

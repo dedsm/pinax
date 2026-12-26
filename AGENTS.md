@@ -134,7 +134,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 - `scripts/dev compile`: what the full check compiles (the web app, clippy's part, the binaries, the tests), and the
   black-box tests as `test` compiles them alone, nothing run: what `drive/compile-main` keeps `main` compiled with.
 - `scripts/dev sandbox`: whether the sandbox starts on this machine, or why not.
-- `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-browser] [--nix]`: formatting, clippy with
+- `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--for-cache] [--no-browser] [--nix]`: formatting, clippy with
   warnings denied, every test (the workspace through cargo-nextest, then its doctests when a crate holds a doc example: with none it
   leaves them out and says why, since rustdoc would build every library to run no test), and `scripts/check.d/*` (the loop's tests beside the
   Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, against `origin/main`
@@ -144,7 +144,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests, balanced by their measured time
   (`scripts/shares.mjs` over `scripts/test-times.json`, which `scripts/test-times` refreshes; a test with no measure
   placed by count), the build in each,
-  formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the last (CI's check, in four on Linux and two on
+  formatting, clippy, the conformance checks and the crates' unit tests in the first, every other building the black-box tests alone, the doctests, when a crate holds a doc example, in the last (CI's check, in six on Linux and two on
   macOS). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
   records the loop does not read, the architecture notes, the web app's pictures and guide, the README; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
@@ -155,7 +155,8 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   `# check.d: reads the loop's own files` (prose, archcheck, the loop's tests, which run only when a loop path changed),
   saying what it left out and why, and the gate takes that as its check too. Any other change, or one of both
   classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
-  compile cache's key is new).
+  compile cache's key is new), the black-box tests alone among it, as every share but the first builds them, which
+  `--for-cache` has share 1 build first beside its own (CI's push to `main`, whose share 1 alone saves the compile cache).
   `--no-browser` runs everything but the tests that open a browser, those of the black-box files named `web*` and
   `browser*` (and, of the loop's, its map's freshness alone), and a test among those it runs that asks for a browser fails:
   what a story's gate runs, whose whole suites are CI's (D-069).
@@ -196,7 +197,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 CI and check time are measures every change answers to, as its dollars and minutes are. The gate records its
 check's wall and own CPU per phase (from `phases.tsv`, which the check writes beside its JUnit reports: each phase's
 user and system time from bash's `time`, so another build's work never counts, and the dependencies and the workspace's
-crates clippy and the build compiled) and flags a phase by its own CPU, grown past the loop config's `checkTime`
+crates that clippy, the build and a share's build of its tests compiled) and flags a phase by its own CPU, grown past the loop config's `checkTime`
 threshold against the base's last gated build measured alike (on the same machine, whichever worktree made it, warm, compiling the workspace's
 crates or none of them as this check did), a check measured cold set against nothing; the `ci` step records each run's
 and each job's wall and what each check job's compile cache restored, read from its cache (a step after rust-cache's
@@ -287,11 +288,11 @@ to `story/<id>`, opens the pull request as a draft with the same title and body,
 nothing open and its checks passed on its exact head (D-069). A red run of a draft is ordinary news, fixed with what the
 reviewers found. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. The ruleset names the jobs it requires (`check (linux, nix)`, the job that
-passes when all four Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
+passes when all six Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
 1/1)`): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
 story's title, a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
 `main` (a merge) runs CI on
-Linux and macOS (`.github/workflows/ci.yml`: `scripts/dev check --without loop` in four jobs on Linux and two on macOS, each a
+Linux and macOS (`.github/workflows/ci.yml`: `scripts/dev check --without loop` in six jobs on Linux and two on macOS, each a
 share of the workspace's tests (`--tests-share`), a pull request of documents alone running only their checks in the
 first and skipping the rest of each job, a pull request of the loop's own files alone skipping every step of every share but
 prose on Linux, ending in seconds while the loop job runs its tests, and a merge whose tree is its pull request head's running no tests, compiling

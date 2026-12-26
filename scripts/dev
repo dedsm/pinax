@@ -30,7 +30,7 @@
 #       wide, named <screen>-<state>-<light|dark>-<wide|narrow>.png and listed on stdout. --list lists them and draws
 #       none; a screen named draws it alone; --screens reads the app's screens from another folder than web/src/screens.
 #       Exit 1 names a screen that declares no state, and one that could not be drawn.
-#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-browser] [--nix]
+#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--for-cache] [--no-browser] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every
 #       library's to run no test, so the check leaves them out and says why), and each executable under
@@ -47,7 +47,7 @@
 #       does: nextest's as cargo.xml, and each conformance check's own where CHECK_JUNIT names the folder (the
 #       loop's tests as loop.xml, whole or not at all); the loop's gate reads them. Beside them, phases.tsv: when
 #       each phase (the web app, formatting, clippy, build, tests, doctests) and each conformance check started and ended, with
-#       its own CPU (its processes' user and system time, from bash's `time`; the tests' holds the browser they share), and for clippy and the build the
+#       its own CPU (its processes' user and system time, from bash's `time`; the tests' holds the browser they share), and for clippy, the build and a share's build of its tests the
 #       dependencies (none: a warm build) and the workspace's crates they compiled, and the load average at its
 #       start and end, the gate's record of what each phase spent and how it was measured; tests.tsv: each test of
 #       the workspace (scripts/nextest-timed) and each loop test file (scripts/check.d/loop), its wall and own CPU, the
@@ -57,12 +57,14 @@
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
 #       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests, balanced by their measured time
 #       (scripts/shares.mjs over scripts/test-times.json; a test with no measure placed by count; every test in exactly
-#       one share), each share in a CI job of its own, four on Linux: the build in each, formatting, clippy and the conformance checks
-#       in the first share (counted in its load), the doctests (when a crate holds a doc example) in the last, so no
+#       one share), each share in a CI job of its own, six on Linux: the build in each, formatting, clippy, the conformance checks
+#       and the crates' unit tests in the first share (counted in its load), every other building the black-box tests alone, the doctests (when a crate holds a doc example) in the last, so no
 #       share pays for them twice.
 #       --no-run builds what the tests need and runs none of them, nor the doctests: CI's run of a merge to main whose
 #       tree its pull request already passed, when its compile cache's key is new, so the cache it saves holds what
-#       pull requests then restore.
+#       pull requests then restore. It builds the black-box tests alone too, as --for-cache does.
+#       --for-cache builds first, in share 1, what every other share builds, the black-box tests alone: CI's push to
+#       main, whose share 1 alone saves the compile cache.
 #       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser.rs and
 #       web*.rs), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
 #       tests, the whole suites being CI's. It starts no browser, and a test that asks for one fails.
@@ -296,7 +298,7 @@ inside_draw() {
 }
 
 inside_check() {
-    local junit='' without=() share=1/1 since=() no_run=0 no_browser=0
+    local junit='' without=() share=1/1 since=() no_run=0 no_browser=0 for_cache=0
     while (($#)); do
         case $1 in
             --junit) (($# >= 2)) || usage; junit=$2; shift 2 ;;
@@ -304,12 +306,14 @@ inside_check() {
             --tests-share) (($# >= 2)) || usage; share_ok "$2"; share=$2; shift 2 ;;
             --since) [[ -n ${2-} ]] || usage; since=(--since "$2"); shift 2 ;;
             --no-run) no_run=1; shift ;;
+            --for-cache) for_cache=1; shift ;;
             --no-browser | --no-tests) no_browser=1; shift ;;
             *) usage ;;
         esac
     done
     local phases=("$here/scripts/dev" __inside phases --share "$share") c
     ((no_run)) && phases+=(--no-run)
+    ((for_cache)) && phases+=(--for-cache)
     # The loop's own suite too: scripts/check.d/loop checks the map alone.
     ((no_browser)) && phases+=(--no-browser) && export CHECK_LOOP_MAP_ALONE=1
     # The change's class, or why every check runs: node's answer, its first line documents:, loop: or all:, a failure
@@ -402,13 +406,14 @@ dependencies_compiled() {
 workspace_compiled() {
     grep '"reason":"compiler-artifact"' | grep '"fresh":false' | grep -c '"package_id":"path+' || true
 }
-# cargo <command> <args>…, its JSON messages read for the dependencies and the workspace's crates it compiled (into
+# cargo <command> <args>…, or cargo nextest <command> <args>…, its JSON messages read for the dependencies and the workspace's crates it compiled (into
 # `compiled` and `crates`), its diagnostics
 # rendered on stderr as cargo renders them. The format follows the command, before any `--` that hands the rest to rustc.
 counted() {
-    local out status=0
+    local out status=0 command=("$1") option=--message-format
+    [[ $1 != nextest ]] || command=("$1" "$2") option=--cargo-message-format
     out=$(mktemp)
-    cargo "$1" --message-format=json-render-diagnostics "${@:2}" >"$out" || status=$?
+    cargo "${command[@]}" "$option=json-render-diagnostics" "${@:${#command[@]}+1}" >"$out" || status=$?
     compiled=$(dependencies_compiled <"$out")
     crates=$(workspace_compiled <"$out")
     rm -f "$out"
@@ -425,29 +430,27 @@ build_phase() {
 # The tests of the packages named, built and not run. Cargo compiles a dependency again for each choice of packages that
 # asks other features of it: the whole workspace's, as the check runs them, is one, the black-box tests' alone another.
 tests_built() {
-    cargo nextest run --config-file scripts/nextest.toml --offline "$@" --no-run
+    counted nextest run --config-file scripts/nextest.toml --offline "$@" --no-run
 }
-# share_s_tests <i>/<n>: the workspace's tests of a share, `<binary id> <name>` a line, balanced by their measured time
-# (scripts/shares.mjs).
+# share_s_tests <i>/<n>: the workspace's tests of a share, by name into `filter` and by what cargo builds them from into
+# `packages`: the crates' unit tests in the first alone, so every other share builds the black-box program alone, whose
+# tests are balanced by their measured time (scripts/shares.mjs).
 share_s_tests() {
-    local listed
-    listed=$(cargo nextest list --config-file scripts/nextest.toml --offline --workspace --message-format oneline --color never) || return
+    local listed mine
+    [[ ${1%/*} == 1 ]] || packages=("${black_box[@]}")
+    tests_built "${packages[@]}" || return
+    listed=$(cargo nextest list --config-file scripts/nextest.toml --offline "${packages[@]}" --message-format oneline --color never) || return
     if ! grep -qE '^[^[:space:]]+ [^[:space:]]+$' <<<"$listed"; then
         echo "scripts/dev check: nextest listed no test of the workspace as '<binary> <test>', so share $1 would run none" >&2
         return 1
     fi
-    node scripts/shares.mjs "$1" scripts/test-times.json <<<"$listed"
+    mine=$(node scripts/shares.mjs "$1" "${black_box[1]}::${black_box[3]}" scripts/test-times.json <<<"$listed") || return
+    named_filter <<<"$mine"
+    ((${#filter[@]})) || filter=(-E 'none()')
+    filter+=(--no-tests=pass)
 }
 tests_phase() {
-    local junit=$1 share=$2 no_browser=$3 filter=() beside=(scripts/with-browser)
-    if [[ $share != 1/1 ]]; then
-        # The share's tests, named one by one.
-        local mine
-        mine=$(share_s_tests "$share") || return
-        named_filter <<<"$mine"
-        ((${#filter[@]})) || filter=(-E 'none()')
-        filter+=(--no-tests=pass)
-    fi
+    local junit=$1 no_browser=$2 beside=(scripts/with-browser)
     if ((no_browser)); then
         filter=(-E 'not (package(pinax-spec) & test(/^(r#)?(browser|web)(_[a-z_]+)?::/))')
         beside=(env PINAX_NO_BROWSER=1)
@@ -456,7 +459,7 @@ tests_phase() {
     # test failed, so the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
-    "${beside[@]}" cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${filter[@]}" || ran=$?
+    "${beside[@]}" cargo nextest run --config-file scripts/nextest.toml --offline "${packages[@]}" --no-fail-fast --profile junit "${filter[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi
@@ -467,13 +470,14 @@ tests_phase() {
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last
 # when a crate holds a doc example.
 inside_phases() {
-    local junit= share=1/1 no_rust=0 no_run=0 no_browser=0
+    local junit= share=1/1 no_rust=0 no_run=0 no_browser=0 for_cache=0
     while (($#)); do
         case $1 in
             --junit) junit=$2; shift 2 ;;
             --share) share=$2; shift 2 ;;
             --no-rust) no_rust=1; shift ;;
             --no-run) no_run=1; shift ;;
+            --for-cache) for_cache=1; shift ;;
             --no-browser | --no-tests) no_browser=1; shift ;;
             *) usage ;;
         esac
@@ -485,25 +489,32 @@ inside_phases() {
         if ((i == 1)); then timed "build (archcheck)" counted build --offline -q -p archcheck; fi
         return
     fi
+    local black_box
+    black_box=(-p "$(package_of tests)" --test "$(test_target tests/tests/any.rs)")
     if [[ -d web ]]; then timed "web app" web_app; fi
     if ((i == 1)); then
         timed formatting cargo fmt --all --check
         timed clippy clippy_phase
     else
-        echo "scripts/dev check: share $share: formatting, clippy and the conformance checks run in share 1/$n"
+        echo "scripts/dev check: share $share: formatting, clippy, the conformance checks and the crates' unit tests" \
+            "run in share 1/$n"
     fi
     timed build build_phase
+    # A phase of its own: scripts/test-times reads how much longer share 1 builds its own tests from "tests (built)".
+    if ((for_cache || no_run)); then timed "tests (built as every other share does)" tests_built "${black_box[@]}"; fi
     if ((no_run)); then
         echo "scripts/dev check: --no-run: the tests built, none run, nor the doctests"
         timed "tests (built)" tests_built --workspace
         return
     fi
+    local packages=(--workspace) filter=()
+    [[ $share == 1/1 ]] || timed "tests (built)" share_s_tests "$share"
     if ((no_browser)); then
         echo "scripts/dev check: --no-browser: the tests of tests/tests/browser.rs and tests/tests/web*.rs left out," \
             "and the loop's own tests"
-        timed "tests (no browser)" tests_phase "$junit" "$share" "$no_browser"
+        timed "tests (no browser)" tests_phase "$junit" "$no_browser"
     else
-        timed tests tests_phase "$junit" "$share" "$no_browser"
+        timed tests tests_phase "$junit" "$no_browser"
     fi
     # The doctests, which nextest does not run, after it.
     if ((i == n)); then
@@ -614,7 +625,7 @@ case $1 in
                 --junit | --without) (($# >= 2)) || usage; opts+=("$1" "$2"); shift 2 ;;
                 --tests-share) (($# >= 2)) || usage; share_ok "$2"; opts+=("$1" "$2"); shift 2 ;;
                 --since) [[ -n ${2-} ]] || usage; opts+=("$1" "$2"); shift 2 ;;
-                --no-run | --no-browser | --no-tests) opts+=("$1"); shift ;;
+                --no-run | --for-cache | --no-browser | --no-tests) opts+=("$1"); shift ;;
                 *) usage ;;
             esac
         done

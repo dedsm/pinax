@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { jobsOf, sharesOf, workflowText } from './harness-workflow.mjs'
+import { jobsOf, scriptOf, sharesOf, stepsOf, workflowText } from './harness-workflow.mjs'
 import { envOf, FAKE_CARGO, lines, plantDriver, plantSandbox } from './harness-check.mjs'
 
 // The checkout's scripts/dev, its conformance runner and every script of scripts/ it reads, in a planted repository with
@@ -32,7 +32,6 @@ const planted = (name, tests, files = {}) => {
   write('bin/cargo', FAKE_CARGO, 0o755)
   plantSandbox(path.join(work, 'bin'))
   write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
-  write('tests/Cargo.toml', '[package]\nname = "pinax-spec"\nautotests = false\n\n[[test]]\nname = "spec"\npath = "spec.rs"\n')
   for (const file of new Set(tests.map((t) => t.split('::')[0]))) write(`tests/tests/${file}.rs`, '#[test]\nfn one() {}\n')
   write('.gitignore', 'tmp/\ntarget/\nbin/\n')
   for (const [rel, text] of Object.entries(files)) write(rel, text)
@@ -74,9 +73,9 @@ test('ac106b: a black-box test file, and one test of it, still run alone by thei
 const HEAVY = ['a::h1', 'a::h2', 'a::l1', 'a::m']
 const TIMED = ['a::h1', 'a::h2', 'a::l1', 'a::m', 'a::u1', 'a::u2', 'a::u3', 'a::u4']
 const times = () => {
-  const linux = { first: 60, tests: { 'fake::bin a::h1': 100, 'fake::bin a::h2': 90, 'fake::bin a::m': 30 } }
-  const macos = { first: 60, tests: { 'fake::bin a::h1': 90, 'fake::bin a::h2': 100, 'fake::bin a::m': 30 } }
-  const local = { tests: { 'fake::bin a::h1': 50, 'fake::bin a::h2': 45, 'fake::bin a::l1': 40 } }
+  const linux = { first: 60, tests: { 'pinax-spec::spec a::h1': 100, 'pinax-spec::spec a::h2': 90, 'pinax-spec::spec a::m': 30 } }
+  const macos = { first: 60, tests: { 'pinax-spec::spec a::h1': 90, 'pinax-spec::spec a::h2': 100, 'pinax-spec::spec a::m': 30 } }
+  const local = { tests: { 'pinax-spec::spec a::h1': 50, 'pinax-spec::spec a::h2': 45, 'pinax-spec::spec a::l1': 40 } }
   return JSON.stringify({ linux, macos, local })
 }
 // What each share holds of the measured tests on the platform this runs on: macOS's times swap h1's and h2's.
@@ -93,7 +92,7 @@ test('ac168f: scripts/dev test takes no run with late answers: --late is refused
   assert.doesNotMatch(help.all, /--late|late[ _]answers|later than it was sent/)
   // Nothing of it is left behind the flag: neither its script nor what named a test that failed in one.
   assert.ok(!fs.existsSync(path.join(work, 'scripts/late.mjs')), 'the script that chose its tests is there')
-  const env = { ...envOf(path.dirname(work)), PINAX_SPEC_LATE: '700', NEXTEST_ATTEMPT_ID: 'run-1:fake::bin$web::ac1_a_page' }
+  const env = { ...envOf(path.dirname(work)), PINAX_SPEC_LATE: '700', NEXTEST_ATTEMPT_ID: 'run-1:pinax-spec::spec$web::ac1_a_page' }
   const failed = spawnSync('scripts/nextest-timed', ['false'], { cwd: work, env, encoding: 'utf8' })
   assert.deepEqual([failed.status, failed.stderr], [1, ''])
 })
@@ -114,6 +113,132 @@ test("ac106d: the check's shares are balanced by the tests' measured time, the f
   assert.deepEqual([unmeasured('1/2'), unmeasured('2/2')], [2, 2], 'the tests with no measure are placed by count')
 })
 
+// Every kind of test but the black-box program's: a crate's unit tests, its own test file's, and those beside the program.
+const UNITS = ['unit::a', 'unit::b', 'unit_file::a', 'unit_spec::a']
+const [EVERY_TEST, BLACK_BOX_ALONE] = [/^nextest .* --workspace /, /^nextest .* -p pinax-spec --test spec /]
+const nextests = (work) => lines(path.dirname(work), 'cargo-calls').filter((c) => /^nextest /.test(c))
+
+test("ac176a: the crates' unit tests are built and run in share 1 alone, and any number of shares hold every test once", () => {
+  const all = [...UNITS, ...TIMED, 'b::one', 'b::two']
+  const work = planted('dev-shares-units', all, { 'scripts/test-times.json': times() })
+  for (const n of [1, 2, 6]) {
+    const ran = Array.from({ length: n }, (_, k) => {
+      const share = `${k + 1}/${n}`
+      const done = dev(work, ['check', '--tests-share', share])
+      assert.equal(done.status, 0, done.all)
+      const calls = nextests(work)
+      assert.ok(calls.length, share)
+      for (const call of calls) assert.match(call, k === 0 ? EVERY_TEST : BLACK_BOX_ALONE, `${share}: ${call}`)
+      return done.ran
+    })
+    assert.deepEqual(ran.flat().sort(), [...all].sort(), `${n} shares: every test, once`)
+    assert.deepEqual(ran[0].filter((t) => UNITS.includes(t)), UNITS, `${n} shares: the unit tests in the first`)
+  }
+})
+
+test("ac176b: the unit tests' measured times count in share 1's load", () => {
+  // The minute share 1 carries in times() is here one unit test's time, so the shares balance as they do there.
+  const timed = JSON.parse(times())
+  for (const on of ['linux', 'macos']) timed[on] = { first: 0, tests: { ...timed[on].tests, 'pinax-fake unit::a': 60 } }
+  const work = planted('dev-shares-units-load', [...UNITS, ...TIMED], { 'scripts/test-times.json': JSON.stringify(timed) })
+  for (const share of ['1/2', '2/2']) {
+    const done = dev(work, ['check', '--tests-share', share])
+    assert.equal(done.status, 0, done.all)
+    assert.deepEqual(done.ran.filter((t) => HEAVY.includes(t)), EXPECTED[share], share)
+  }
+})
+
+// A CI check job's reports, as scripts/dev check --junit writes them: each phase its wall in seconds, one after another.
+const reports = (work, name, phases, tests) => {
+  const dir = path.join(path.dirname(work), name)
+  fs.mkdirSync(dir)
+  let at = 1000
+  const rows = phases.map(([phase, wall]) => [phase, at, (at += wall), 1, '', '', 0, 0].join('\t'))
+  fs.writeFileSync(path.join(dir, 'machine.json'), JSON.stringify({ os: 'linux', cores: 4 }))
+  fs.writeFileSync(path.join(dir, 'phases.tsv'), rows.map((r) => `${r}\n`).join(''))
+  fs.writeFileSync(path.join(dir, 'tests.tsv'), tests.map(([test, wall]) => `cargo\t${test}\t${wall}\t1\n`).join(''))
+  return ['--ci', dir]
+}
+
+test("ac176b: scripts/test-times works share 1's own load out from CI's reports, what building the unit tests takes it longer in it", () => {
+  const refreshed = (name, jobs) => {
+    const work = planted(name, TIMED)
+    const args = jobs.flatMap(([phases, tests], i) => reports(work, `job-${i}`, phases, tests))
+    const done = spawnSync(path.join(work, 'scripts/test-times'), args, { encoding: 'utf8' })
+    assert.equal(done.status, 0, done.stderr)
+    return JSON.parse(fs.readFileSync(path.join(work, 'scripts/test-times.json'), 'utf8')).linux
+  }
+  const first = (built) => [['formatting', 2], ['clippy', 20], ['build', 30], ...built, ['tests', 90], ['scripts/check.d/one', 3]]
+  const other = (built) => [['build', 30], ...built, ['tests', 90]]
+  const unit = ['pinax-fake unit::a', 0.5]
+  // Share 1's own 25 s, and 60 s of the tests' build against the others' 20 s on average, on 4 cores.
+  const linux = refreshed('test-times-built', [
+    [first([['tests (built)', 60]]), [unit]],
+    [other([['tests (built)', 15]]), [['pinax-spec::spec a::h1', 5]]],
+    [other([['tests (built)', 25]]), []],
+  ])
+  assert.deepEqual(linux, { first: (25 + 40) * 4, tests: { 'pinax-fake unit::a': 0.5, 'pinax-spec::spec a::h1': 5 } })
+  // With no other share's report, nothing says how much longer it takes: its own phases alone.
+  assert.equal(refreshed('test-times-alone', [[first([['tests (built)', 60]]), [unit]]]).first, 25 * 4)
+})
+
+test("ac176b, ac176e: each share's own report holds how long its tests took to build, by the name scripts/test-times reads, and the dependencies that compiled", () => {
+  const work = planted('dev-shares-reports', [...UNITS, ...TIMED])
+  fs.writeFileSync(path.join(path.dirname(work), 'compiled'), '3\n')
+  for (const share of ['1/2', '2/2']) {
+    const done = dev(work, ['check', '--tests-share', share, '--junit', 'tmp/junit'])
+    assert.equal(done.status, 0, done.all)
+    const rows = lines(work, 'tmp/junit/phases.tsv').map((l) => l.split('\t')).filter(([name]) => name === 'tests (built)')
+    assert.equal(rows.length, 1, share)
+    assert.ok(Number(rows[0][2]) >= Number(rows[0][1]), share)
+    assert.equal(rows[0][4], '3', `${share}: the dependencies its tests' build compiled`)
+  }
+})
+
+test("ac176e: only share 1 of a push to main saves the compile cache, and it builds first what every other share builds", () => {
+  const jobs = jobsOf(workflowText('ci.yml'))
+  const event = { pull_request: 'pull_request', push: 'push' }
+  for (const name of ['linux', 'macos']) {
+    const caches = stepsOf(workflowText('ci.yml'), jobs[name]).filter((s) => /uses: Swatinem\/rust-cache@/.test(s))
+    assert.equal(caches.length, 1, name)
+    const [, said] = caches[0].match(/^          save-if: \$\{\{ (.*) \}\}$/m) || []
+    assert.ok(said, `${name} says when it saves`)
+    const saves = (on, share) =>
+      new Function('github', 'matrix', 'startsWith', `return Boolean(${said})`)({ event_name: on, ref: on === 'push' ? 'refs/heads/main' : 'refs/pull/1/merge' }, { share }, (a, b) => a.startsWith(b))
+    for (const share of sharesOf(jobs[name])) {
+      assert.equal(saves(event.push, share), share.startsWith('1/'), `${name}, a push, ${share}`)
+      assert.equal(saves(event.pull_request, share), false, `${name}, a pull request, ${share}`)
+    }
+  }
+  // The check's own step, run as the job runs it, `nix develop -c` standing for the command after it.
+  const work = planted('dev-shares-cache', [...UNITS, ...TIMED], { 'scripts/test-times.json': times(), 'bin/nix': '#!/usr/bin/env bash\nexec "${@:3}"\n' })
+  fs.chmodSync(path.join(work, 'bin/nix'), 0o755)
+  // The loop's tests, which the step leaves out by name.
+  fs.copyFileSync(path.join(work, 'scripts/check.d/one'), path.join(work, 'scripts/check.d/loop'))
+  const built = (name, on, what, share) => {
+    const step = stepsOf(workflowText('ci.yml'), jobs[name]).find((s) => /scripts\/dev check --without loop/.test(s))
+    const dir = path.dirname(work)
+    fs.rmSync(path.join(dir, 'cargo-calls'), { force: true })
+    const env = { PATH: `${path.join(work, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true', EVENT: on, WHAT: what, SHARE: share, BASE: '' }
+    const done = spawnSync('bash', ['-e', '-c', scriptOf(step)], { cwd: work, env: envOf(dir, env), encoding: 'utf8', timeout: 60000 })
+    assert.equal(done.status, 0, `${done.stdout}${done.stderr}`)
+    return nextests(work)
+  }
+  for (const name of ['linux', 'macos']) {
+    const [one, two] = sharesOf(jobs[name])
+    for (const what of ['all', 'merge']) {
+      const calls = built(name, event.push, what, one)
+      assert.match(calls[0], BLACK_BOX_ALONE, `${name}, ${what}: first what the others build: ${calls.join('\n')}`)
+      assert.match(calls[0], / --no-run/, 'built, not run')
+      assert.ok(calls.slice(1).length && calls.slice(1).every((c) => EVERY_TEST.test(c)), `${name}, ${what}: then its own: ${calls.join('\n')}`)
+      assert.equal(calls.some((c) => / run /.test(c) && !/ --no-run/.test(c)), what === 'all', `${name}, ${what}: whether its tests run`)
+    }
+    // What saves nothing builds nothing for the others.
+    assert.ok(built(name, event.pull_request, 'all', one).every((c) => EVERY_TEST.test(c)), name)
+    assert.ok(built(name, event.push, 'all', two).every((c) => BLACK_BOX_ALONE.test(c)), name)
+  }
+})
+
 test('ac106d: with no measure at all, the shares are placed by count, every test in exactly one share', () => {
   const dir = planted('dev-shares-untimed', TIMED)
   const shares = {}
@@ -131,13 +256,14 @@ test("ac160a: CI's Linux check runs the workspace's tests in more shares than tw
   assert.ok(shares.length > 2, `more than two: ${shares}`)
   assert.deepEqual(shares, shares.map((_, i) => `${i + 1}/${shares.length}`), 'each share of them once')
   for (const [name, files] of [['dev-shares-ci', { 'scripts/test-times.json': times() }], ['dev-shares-ci-untimed', {}]]) {
-    const dir = planted(name, TIMED, files)
+    const tests = [...TIMED, ...shares.map((_, i) => `b::u${i}`)]
+    const dir = planted(name, tests, files)
     const ran = shares.map((share) => {
       const done = dev(dir, ['check', '--tests-share', share])
       assert.equal(done.status, 0, done.all)
       return done.ran
     })
-    assert.deepEqual(ran.flat().sort(), [...TIMED].sort(), `${name}: every test, once`)
+    assert.deepEqual(ran.flat().sort(), [...tests].sort(), `${name}: every test, once`)
     assert.ok(ran.every((tests) => tests.length), `${name}: and none is left with nothing: ${JSON.stringify(ran)}`)
   }
 })

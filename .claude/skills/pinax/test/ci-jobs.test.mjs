@@ -190,7 +190,43 @@ test("ac160a: each job of the Linux check runs its own share's tests, and none o
   for (const share of sharesOf(linux)) {
     assert.equal(asked(share, 'all', pull), `${CHECK} --tests-share ${share} --since abc`)
     assert.equal(asked(share, 'documents', pull), `${CHECK} --tests-share ${share} --since abc`)
-    assert.equal(asked(share, 'all', push), `${CHECK} --tests-share ${share}`)
+    // The first of a push may also build what the others do, for the cache it saves (dev-shares.test.mjs).
+    const said = asked(share, 'all', push)
+    if (share.startsWith('1/')) assert.ok(`${said} `.startsWith(`${CHECK} --tests-share ${share} `), said)
+    else assert.equal(said, `${CHECK} --tests-share ${share}`)
     assert.equal(asked(share, 'merge', push), `${CHECK} --no-run`)
   }
+})
+
+test('ac176c: CI runs six Linux shares, all under the job main requires', () => {
+  const jobs = jobsOf(workflow())
+  assert.deepEqual(sharesOf(jobs.linux), ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6'])
+  assert.match(code(jobs.linux), /^    name: check \(linux, \$\{\{ matrix\.share \}\}\)$/m)
+  const [gate] = Object.values(jobs).filter((job) => /^    name: check \(linux, nix\)$/m.test(code(job)))
+  assert.match(code(gate), /^    needs: linux$/m, 'what it asks of their result, the test above runs')
+})
+
+test('ac176d: the Linux check restores its compile cache while Nix installs and the dev shell is fetched, under a key that holds flake.lock', () => {
+  const steps = stepsOf(jobsOf(workflow()).linux)
+  const at = (re) => {
+    const found = steps.flatMap((s, i) => (re.test(s) ? [i] : []))
+    assert.equal(found.length, 1, `one step of ${re}`)
+    return found[0]
+  }
+  const [cache, nix, shell, waited] = [at(/uses: Swatinem\/rust-cache@/), at(/uses: cachix\/install-nix-action@/), at(/nix develop -c which cargo/), at(/^(?:      - |        )wait: cache$/m)]
+  assert.ok(cache < nix && nix < shell && shell < waited, `${[cache, nix, shell, waited]}`)
+  assert.match(steps[cache], /^        id: cache$/m)
+  assert.match(steps[cache], /^        background: true$/m)
+  assert.match(steps[cache], /^          key: .*hashFiles\('flake\.lock'\)/m)
+  // Skipped with the steps beside it, and the wait, which GitHub passes when what it waits for was skipped, never is.
+  const condition = (i) => steps[i].match(/^(?:      - |        )if: (.*)$/m)?.[1]
+  assert.equal(condition(cache), condition(nix))
+  assert.equal(condition(waited), undefined)
+  // Nothing reads what it restored before the wait.
+  for (const step of steps.slice(0, waited)) assert.doesNotMatch(step, /steps\.cache\.|\btarget\b|scripts\/dev /)
+})
+
+test('ac176f: a check job may take 15 minutes', () => {
+  const jobs = jobsOf(workflow())
+  for (const name of ['linux', 'macos']) assert.match(code(jobs[name]), /^    timeout-minutes: 15$/m, name)
 })
