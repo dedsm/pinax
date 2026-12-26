@@ -3818,3 +3818,24 @@ The rest is what was decided with it on 2026-12-26 (P96 and P98): the loop's own
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST192: A pull request stands open with the next release's version and changelog
+
+Who wants to make a release reads one pull request: its number follows from the commits, and its changelog from a line each story wrote. It waits there until a release can be installed (ST194), and is not merged before.
+
+It is the way Pinax is worked on that changes: what a commit and a story hold, and what CI does after a merge. How a release is made from it is EP21's.
+
+- **AC192a** `check`: `scripts/dev check` fails on a commit since `origin/main` that is no Conventional Commit, and names it, by an established linter with the types this repository uses. A merge commit is let through.
+- **AC192b** `check`: `scripts/dev check` fails when what a release holds changed since `origin/main` with no note of it, and says how to add one. A note is a file of its own, named by the story, a line in the words of who uses Pinax, of one kind: new, changed, fixed or removed. A change nobody who uses Pinax meets says so in one named by the story too, which the changelog leaves out.
+- **AC192c** `person`: after a merge into `main` a pull request stands open with the next version in `Cargo.toml` and `Cargo.lock` and the notes gathered into `CHANGELOG.md`, their files gone, and the next merge renews it. The checks `main` requires run on it. A feature that changes only the loop, the site, the tests or the documents opens none and raises nothing.
+- **AC192d** `person`: a pull request whose title is no Conventional Commit has a red check. Until the key of the GitHub App that opens it is stored (D-077), the job says that it waits for the key, and passes.
+- **AC192e** `doc`: AGENTS.md says that a story writes its note, and that a change which breaks a command, a file or a contract is marked `!`; the builder's instructions and the general reviewer's ask for both. The decision record says, step by step, how the App is made and its key stored.
+
+- **Design**: none: nothing on a screen
+- **Size**: M: one outcome, the pull request of a release. It takes three programs of others, the most a story here has: each is configured and none is written, and without the linter or the notes the pull request's number or its text is wrong.
+- **Risk**: medium: it changes CI and the loop's instructions, and gives a program of others leave to write to a branch of this repository.
+- **Status**: open
+- **Depends on**: ST186
+- **Open decisions**: none
+- **Done when**: `scripts/dev check` passes
+- **Contexts**: Build and verification
