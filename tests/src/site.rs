@@ -151,6 +151,20 @@ pub fn yaml_edited(root: &Path, file: &str, edit: &str) {
     assert!(out.status.success(), "{SETUP}{file} is not edited: {}", String::from_utf8_lossy(&out.stderr));
 }
 
+const READ: &str = "
+    const [packages, file] = process.argv.slice(1)
+    const { parse } = require('node:module').createRequire(packages)('yaml')
+    console.log(JSON.stringify(parse(require('node:fs').readFileSync(file, 'utf8'))))";
+
+#[track_caller]
+pub fn yaml_read(file: &str) -> serde_json::Value {
+    let packages = checkout().join("site/package.json");
+    let mut node = Command::new("node");
+    let out = node.args(["-e", READ]).arg(packages).arg(checkout().join(file)).output().set_up("node");
+    assert!(out.status.success(), "{SETUP}{file} is not read: {}", String::from_utf8_lossy(&out.stderr));
+    serde_json::from_slice(&out.stdout).set_up("what a file holds")
+}
+
 pub struct Site(PathBuf);
 
 impl Site {

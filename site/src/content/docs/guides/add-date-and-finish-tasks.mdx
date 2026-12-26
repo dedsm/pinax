@@ -1,0 +1,92 @@
+---
+title: Add, date and finish tasks
+description: Write down a task, give it a day, put it with the work it is for, and finish it.
+---
+
+import Screen from '../../../components/Screen.astro'
+import Video from '../../../components/Video.astro'
+
+A task is one thing you have to do, on one line. What takes several steps is a project, which has a page of its own. You need
+[a store](/pinax/tutorials/your-first-store/).
+
+## In the app
+
+Open the day in your browser, at the address this prints:
+
+```sh unrun="it serves the day until you stop it"
+pinax web
+```
+
+1. Open **Tasks** and press **New task**.
+2. Write it under **What is to be done?**. If it has a day, put that under **Due**. Press **Add**.
+3. Each task has a screen of its own. Open **Order the winter gloves**, the one you added.
+4. To move its day, press the one it has, here **Due 30 December**, put the new one under **Another day** and press **Save**.
+5. To keep it with the work it is for, press **Put it under a page**. Press **Pick a page**, pick the page, here **Winter safety drills**, and press **Save**. That page now lists it under its tasks.
+6. When it is done, press **Done**. If that was too soon, **Open it again** brings it back.
+
+<Video of="add-date-and-finish-tasks" shows="A task added, moved to another day, put under a project and finished, by the steps above" />
+
+You need not open a task to finish it: the tick at the end of its row does that, on this list and on **Today**. A task
+that you owe someone, or that someone owes you, says for how long.
+
+<Screen of="tasks-open" shows="The list of tasks: what is late, what has a date, what you owe, what you wait for, and everything else" />
+
+## Something you owe someone
+
+A promise is a task with a person. It shows on the page of the person, and on that of your next 1:1 with them. Add it
+from a terminal, or ask your agent: the app adds tasks with no person.
+
+Once for each store, say by which tags promises are known. They can be any two words:
+
+```console
+$ printf '[tasks]\nowed_tag = "owed"\nwaiting_tag = "waiting"\n' >> ~/pinax/pinax.toml
+$ pinax commit pinax.toml
+...
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+```
+
+Then, for a person who has a page:
+
+```console
+$ pinax new resource ines-carvalho --person --title "Ines Carvalho"
+resources/ines-carvalho.md
+$ pinax commit resources
+...
+ create mode 100644 resources/ines-carvalho.md
+$ pinax task add "Send the on-call rota draft" --owed --with ines-carvalho
+added task:cc9ea616 Send the on-call rota draft
+```
+
+Put `--waiting` in place of `--owed` for something they owe you. When it is settled, press
+what its screen has in place of **Done**: **Sent** for what you owed, **Got it** for what you waited for.
+
+<Screen of="task-owed" shows="The screen of a task you owe someone: to whom, for how long, its notes, and what else is between you" />
+
+## From a terminal
+
+The same tasks are there. `today` is a day too:
+
+```console
+$ pinax task add "Order the winter gloves" --due today
+added task:92f52b7d Order the winter gloves
+$ pinax task list
+task:92f52b7d  Order the winter gloves · due 2027-01-11
+task:cc9ea616  Send the on-call rota draft · owed to Ines Carvalho
+```
+
+Each line begins with a name Pinax gave the task, so yours are others. The other commands take that name: `pinax task show` prints a task whole,
+`pinax task set` changes its words, its day or its page, `pinax task start` and `pinax task stop` say whether you are at
+it, `pinax task done` finishes it, and `pinax task reopen` brings it back.
+[Every command of tasks](/pinax/reference/commands/#pinax-task)
+
+## Have your agent do it
+
+Tell your agent:
+
+> Remind me to order the winter gloves by the 30th. It is for the safety drills.
+
+And later:
+
+> I sent Ines the rota. What do I still owe people?
+
+It adds the one, finishes the other and reads you what is left.

@@ -58,6 +58,8 @@ step needs: a loop step its summary, a test or a check its result and its failur
    corrected in a commit of its own, made after the first commit of code: it keeps the proof there is and is listed for the
    reviewer, where one made before that commit is proved red again. A new test, for a criterion not yet proved, is still seen
    failing before its code.
+   A change of what a person sees or runs changes its page of the site in this story: `/pinax:site` says how a page and its
+   video are written, and what to do when a check of the site fails.
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
 6. **Gate**: `loop.mjs gate`, in the foreground: the quick check, every test that opens no browser in it, your story's
    tests and those that failed last. The whole suites run in CI alone. Failed: fix, commit, gate again.

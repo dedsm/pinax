@@ -1,0 +1,60 @@
+---
+title: Empty the Inbox
+description: Write a thought down the moment you have it, and later give each one a place, or take it off.
+---
+
+import Screen from '../../../components/Screen.astro'
+import Video from '../../../components/Video.astro'
+
+A thought comes while you are doing something else. Write it down without deciding where it belongs. When you have a few
+minutes, go through what you wrote, until nothing is left. You need [a store](/pinax/tutorials/your-first-store/).
+
+## In the app
+
+Open the day in your browser, at the address this prints:
+
+```sh unrun="it serves the day until you stop it"
+pinax web
+```
+
+1. When something comes to mind, press **Capture**, on any screen. Write it under **What is it?** and press **Capture**.
+2. When you have a few minutes, open **Inbox**. The latest is first.
+3. When one is about work that has a page, press **Where does it belong?**. Write a few letters under **Which page?**, pick the page, here **Berth data feed**, and press **Add to its history**.
+4. When one is work of its own, press **Something else**, then **Start a project from it**. Give it a name under **What is it called?** and press **Start it**. Its page opens.
+5. Go back to **Inbox**. When one needs nothing more, press **Something else**, then **Take it off**. At the end it says **Nothing is waiting**.
+
+<Video of="empty-the-inbox" shows="A thought captured, then the Inbox emptied: one note added to a page's history, one made a project, one taken off, by the steps above" />
+
+Each of these can be undone, by the button in the green line that says it was done.
+
+A note captured on a page is about that page, and has it filled in already:
+
+<Screen of="inbox-menu" shows="The Inbox: each note with when it was captured, the page it belongs to when that is known, and what else can be done with it" />
+
+## From a terminal
+
+```console
+$ pinax capture "The coffee machine on the quay is broken again"
+raw/inbox/2027-01-11-0900-e-dafcb1a9.md ← entry e-dafcb1a9 (1 pending)
+```
+
+The note is a file in `raw/inbox`, whose name has the day and the hour, so yours is another. `--about` and the name of a
+page says what it is about. No commit holds the note until you file it in the app, or commit it as it is:
+
+```console
+$ pinax commit raw/inbox
+...
+ create mode 100644 raw/inbox/2027-01-11-0900-e-dafcb1a9.md
+```
+
+## Have your agent do it
+
+Tell your agent, at any moment:
+
+> Note that the port sends the test credentials on Monday.
+
+And when you have a few minutes:
+
+> Go through my Inbox with me. Say where you would put each one, and wait for my yes.
+
+It files them in the same places, and says what it did with each.

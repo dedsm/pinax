@@ -516,6 +516,12 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn picks(&mut self, what: &str) {
+        let picked = self.is_done("picks", self.window().choice(what).click(None));
+        assert!(picked, "expected {what:?}, and no more, to pick on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
     pub fn ticks(&mut self, what: &str) {
         let ticked = self.is_done("ticks", self.window().button_beside(what).click(None));
         assert!(ticked, "expected a button beside {what:?} on the page, which shows:\n{}", self.text());
@@ -525,6 +531,18 @@ impl Client {
     pub fn writes(&mut self, label: &str, text: &str, a_letter: Option<Duration>) {
         let written = self.is_done("writes", self.window().writes(label, text, a_letter));
         assert!(written, "expected a field {label:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn fills(&mut self, label: &str, text: &str) {
+        let filled = self.is_done("fills", self.window().fills(label, text));
+        assert!(filled, "expected a field {label:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn tells(&mut self, words: &str, a_letter: Option<Duration>) {
+        self.ask("tells", self.window().types(words, a_letter));
+        self.press("Enter");
     }
 
     #[track_caller]

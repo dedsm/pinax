@@ -282,13 +282,22 @@ impl Window {
         self.page.get_by_role(AriaRole::Link, None).filter(has).filter(seen()).first()
     }
 
+    pub(crate) fn choice(&self, title: &str) -> Locator {
+        let begins = format!("xpath=//*[normalize-space((.//text()[normalize-space()])[1]) = \"{title}\"]");
+        let choices = self.page.get_by_role(AriaRole::Option, None);
+        choices.and_(&self.page.locator(&begins)).filter(seen()).first()
+    }
+
     pub(crate) async fn presses(&self, role: &str, name: &str) -> Result<()> {
         let dialog = self.page.get_by_role(AriaRole::Dialog, None).filter(seen());
-        let asked = GetByRoleOptions::default().name(name).exact(true);
+        let named = GetByRoleOptions::default().name(name).exact(true);
+        let says = FilterOptions::default().has(self.page.get_by_text(name, true));
+        let role = aria(role);
         let found = if dialog.count().await? > 0 {
-            dialog.last().get_by_role(aria(role), Some(asked))
+            let asked = dialog.last();
+            asked.get_by_role(role, Some(named)).or_(&asked.get_by_role(role, None).filter(says))
         } else {
-            self.page.get_by_role(aria(role), Some(asked))
+            self.page.get_by_role(role, Some(named)).or_(&self.page.get_by_role(role, None).filter(says))
         };
         found.filter(seen()).first().click(None).await
     }
@@ -300,7 +309,21 @@ impl Window {
     }
 
     pub(crate) async fn writes(&self, label: &str, text: &str, a_letter: Option<Duration>) -> Result<()> {
-        self.page.get_by_label(label, true).click(None).await?;
+        self.field(label).click(None).await?;
+        self.types(text, a_letter).await
+    }
+
+    fn field(&self, label: &str) -> Locator {
+        self.page.get_by_label(label, true).and_(&self.page.locator("input, textarea"))
+    }
+
+    pub(crate) async fn fills(&self, label: &str, text: &str) -> Result<()> {
+        let field = self.field(label);
+        field.click(None).await?;
+        field.fill(text, None).await
+    }
+
+    pub(crate) async fn types(&self, text: &str, a_letter: Option<Duration>) -> Result<()> {
         let typed = a_letter.map(|time| KeyboardOptions::builder().delay(time.as_secs_f64() * 1000.0).build());
         self.page.keyboard().type_text(text, typed).await
     }

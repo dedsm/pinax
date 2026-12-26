@@ -169,3 +169,10 @@ test('a review recorded again numbers its new findings from the highest id recor
   const after = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).flatMap((n) => JSON.parse(fs.readFileSync(path.join(w.records, n), 'utf8')).reviews.flatMap((v) => v.findings))
   assert.deepEqual(after.filter((x) => x.answer).map((x) => x.title), ['third'], 'the answer reached its own finding alone')
 })
+
+test('ac186g: the general reviewer is asked whether a page of the site now says something untrue, one the change leaves alone too', () => {
+  const w = world('ac186g-site', { at: 'gated' })
+  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const said = briefText(w.records, 'general').replace(/\s+/g, ' ')
+  assert.match(said, /pages under site\/src\/content\/docs\/ that name what the change alters for a person, the ones it leaves alone too, and ask whether a page now says something untrue/)
+})

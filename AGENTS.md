@@ -27,7 +27,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `scripts/doc-examples` | Whether a crate may hold a doc example, which `scripts/dev check` asks before the doctests |
 | `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
-| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, and `/pinax:drive` (the session that starts the builds and lands the specs, its scripts in `drive/`), driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`, its reports and retros shared on `origin`'s `loop-records` branch, which holds no home path, person's name, host name, processor model, power state, clock, email address, key, session id or time a run began or ended and is never pushed by hand: D-037); `README.md` says how it works. A build starts with the brief, which prints the story's section, writes its code while its tests are read, and once a quick gate has passed sends the change as a draft that CI and its reviewers read at once, landed by the command that waited (D-069); nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
+| `.claude/skills/pinax/` | How a page of the site and its video are written (`/pinax:site`), and the build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, and `/pinax:drive` (the session that starts the builds and lands the specs, its scripts in `drive/`), driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`, its reports and retros shared on `origin`'s `loop-records` branch, which holds no home path, person's name, host name, processor model, power state, clock, email address, key, session id or time a run began or ended and is never pushed by hand: D-037); `README.md` says how it works. A build starts with the brief, which prints the story's section, writes its code while its tests are read, and once a quick gate has passed sends the change as a draft that CI and its reviewers read at once, landed by the command that waited (D-069); nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
 | `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
 
 ## What defines Pinax
@@ -187,7 +187,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   session starts at it. Every reviewer the loop starts runs at high effort whatever the session's, as the agent it
   runs as (`.claude/agents/pinax-reader.md`) sets it.
 - `scripts/dev site [--videos] <dir>`: the site built with its pictures into a folder of the checkout; look at it when you change a page or its look.
-  Its videos have their first screen alone unless `--videos` records them, which takes about two minutes and which the publishing workflow alone does in CI.
+  Its videos have their first screen alone unless `--videos` records them, which takes about a minute for each and which the publishing workflow alone does in CI.
   A page's video, `<Video of="<walk>">`, is a walk of `tests/src/filmed.rs` that presses what the page's numbered steps name in bold, in their order, so a
   step and the walk change together; watch it when you change either.
 - `scripts/dev draw [--screens <dir>] (--list | <dir>) [<screen>[-<state>]…]`: the web app's screens drawn from the built binary over
@@ -250,6 +250,13 @@ pieces a feature in a row above draws. A piece that is one feature's stays there
 `find`; what is no one feature's, or is needed by two the rows keep apart, goes to `web/src/shared/`, which imports no feature: `opening/`
 (following a screen), `saving/` (a change, its undo, the box asked), `frame/`, `list/`, `sheet/` and `text/`. Moving a feature
 to another row is a decision record (D-075).
+
+### A page of the site
+
+A change of what a person sees or runs changes its page in the same story: the steps that name it, the video that shows it, the
+command and what it prints. The checks find a name, a command or a link that is gone, not a sentence that is no longer true, so
+read the pages that name what you change. `/pinax:site` (`.claude/skills/pinax/skills/site/SKILL.md`) says how a page of each part and a video are
+written, and what to do when a check fails.
 
 ### The shapes a screen is looked at in
 

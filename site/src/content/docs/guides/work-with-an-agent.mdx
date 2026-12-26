@@ -1,0 +1,51 @@
+---
+title: Work with an agent on a page or a task
+description: Start your coding agent beside the page you are reading, tell it what you want, and take it along to a task.
+---
+
+import Video from '../../../components/Video.astro'
+
+You read a page and want it changed, or the work on it done. Your agent can sit beside it and know which page you mean.
+You need [a store](/pinax/tutorials/your-first-store/), a coding agent, and [hc](https://github.com/herdrdev/herdr-core),
+the program agents run in here. Without hc, the page says that agent sessions are off, and what to do.
+
+## In the app
+
+Open the day in your browser, at the address this prints:
+
+```sh unrun="it serves the day until you stop it"
+pinax web
+```
+
+1. Open the page the work is about, here **Route planner rewrite**, and press **Start a session**.
+2. The agent opens beside the page, which it is told about. When it says **Working on Route planner rewrite**, write what you want in it and press Enter. The page changes as the agent writes.
+3. To go on with something else, open that, here the task **Agree the two weeks with Halmsund**, and press **Work on this page**. From then on, "this task" is that one.
+4. Press **Hide the session** when you want the room. The agent goes on without you, and **Show the session** brings it back.
+5. When you are done, press **End the session**. It asks you once: press **End the session** again.
+
+<Video of="work-with-an-agent" shows="An agent started beside a project's page, told to change the next step, taken to a task, hidden, shown again and ended, by the steps above" />
+
+What the agent wrote stays when its session ends, and so does a session when you close the browser or stop `pinax web`.
+
+## When it waits for you
+
+An agent works while you read other pages. When it wants an answer, the top of every screen says **1 session waits for you**.
+Press that to choose the session, and answer it.
+
+**Work on this page** tells an agent nothing while it asks something. Answer it first.
+
+## Which agent it is
+
+It is Claude Code, the program `claude`, unless [`web.agent`](/pinax/reference/settings/) names another.
+
+## Have your agent do it
+
+You can do the same with no browser. Start your agent in the folder of the store and name the page:
+
+> Look at the route planner rewrite. Halmsund can test it for two weeks in January. Make that the next step.
+
+Or the task:
+
+> What is left before I can finish the task about the two weeks with Halmsund?
+
+It changes the same pages, by the same commands, and the app shows it.
