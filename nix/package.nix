@@ -77,7 +77,7 @@ craneLib.buildPackage (
     };
 
     # Each contract's JSON schema, one file per contract (pinax.day/3 as pinax.day.v3.json), printed from the types by
-    # pinax-schemas, which is no program of the package.
+    # pinax-schemas, which is no program of the package; nor is pinax-reference, which makes pages of the site.
     postInstall = ''
       schemas=$out/share/pinax/schemas
       mkdir -p "$schemas"
@@ -85,7 +85,7 @@ craneLib.buildPackage (
       for id in $(jq -r 'keys[]' all.json); do
         jq --arg id "$id" '.[$id]' all.json > "$schemas/''${id/\//.v}.json"
       done
-      rm "$out/bin/pinax-schemas"
+      rm "$out/bin/pinax-schemas" "$out/bin/pinax-reference"
     '';
 
     passthru = {

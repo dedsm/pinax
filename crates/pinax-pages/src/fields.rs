@@ -51,8 +51,8 @@ impl Field {
         }
     }
 
-    const fn core(name: &'static str, ty: FieldType, settable: bool) -> Field {
-        Field { ty, core: true, settable, ..Field::text(name) }
+    const fn core(name: &'static str, ty: FieldType, settable: bool, doc: &'static str) -> Field {
+        Field { ty, core: true, settable, doc, ..Field::text(name) }
     }
 
     const fn shaped(name: &'static str, ty: FieldType, doc: &'static str) -> Field {
@@ -71,19 +71,22 @@ impl Field {
 }
 
 pub const FIELDS: &[Field] = &[
-    Field::core("title", FieldType::Text, true),
-    Field { choices: Kind::NAMES, ..Field::core("kind", FieldType::Enum, false) },
-    Field { choices: Status::NAMES, ..Field::core("status", FieldType::Enum, true) },
-    Field { choices: Attention::NAMES, ..Field::core("attention", FieldType::Enum, true) },
-    Field::core("progress", FieldType::Text, true),
-    Field::core("next", FieldType::Text, true),
-    Field::core("owner", FieldType::Text, true),
-    Field::core("created", FieldType::Date, false),
-    Field::core("updated", FieldType::Date, false),
-    Field::core("verified", FieldType::Date, true),
-    Field::core("started", FieldType::Date, true),
-    Field::core("finished", FieldType::Date, true),
-    Field::core("due", FieldType::Date, true),
+    Field::core("title", FieldType::Text, true, "the page's name, as people read it"),
+    Field { choices: Kind::NAMES, ..Field::core("kind", FieldType::Enum, false, "what sort of page it is") },
+    Field { choices: Status::NAMES, ..Field::core("status", FieldType::Enum, true, "where it stands") },
+    Field {
+        choices: Attention::NAMES,
+        ..Field::core("attention", FieldType::Enum, true, "whether it is in focus now, or only watched")
+    },
+    Field::core("progress", FieldType::Text, true, "how far it has come, in a few words"),
+    Field::core("next", FieldType::Text, true, "the single next concrete step"),
+    Field::core("owner", FieldType::Text, true, "who answers for it; `me` is you"),
+    Field::core("created", FieldType::Date, false, "the day the page was made"),
+    Field::core("updated", FieldType::Date, false, "the day the page was last changed"),
+    Field::core("verified", FieldType::Date, true, "the day what it says was last checked against the world"),
+    Field::core("started", FieldType::Date, true, "the day work on it began"),
+    Field::core("finished", FieldType::Date, true, "the day it was done"),
+    Field::core("due", FieldType::Date, true, "the day it is due"),
     Field {
         inherits: true,
         bounds: Some((0, 180)),
@@ -163,13 +166,23 @@ pub const FIELDS: &[Field] = &[
         shapes: &[ShapeTag::Person],
         ..Field::shaped("review_anchor", FieldType::Date, "the date a review cycle counts from")
     },
-    Field::core("summary", FieldType::Text, true),
-    Field::core("parent", FieldType::Ref, true),
-    Field::core("source", FieldType::Text, false),
-    Field::core("sha256", FieldType::Text, false),
-    Field::core("repos", FieldType::List, false),
-    Field::core("tags", FieldType::List, false),
-    Field::core("links", FieldType::List, false),
+    Field::core("summary", FieldType::Text, true, "what the page is about, in a line"),
+    Field::core("parent", FieldType::Ref, true, "the page it serves: a project's goal, a goal's area"),
+    Field::core(
+        "source",
+        FieldType::Text,
+        false,
+        "where what it says came from; for a digest, the file of `raw/` it reads",
+    ),
+    Field::core("sha256", FieldType::Text, false, "the digest's source as it was read, by its SHA-256"),
+    Field::core(
+        "repos",
+        FieldType::List,
+        false,
+        "the repositories and folders whose work belongs to it (`pinax track`)",
+    ),
+    Field::core("tags", FieldType::List, false, "the words it is found by (`pinax tag`)"),
+    Field::core("links", FieldType::List, false, "its pages elsewhere, in an issue tracker for one"),
 ];
 
 pub fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, Refusal> {

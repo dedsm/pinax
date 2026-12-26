@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+// scripts/check.d/site [<root>]
+//     What keeps Pinax's site right (site/, D-074), beside its tests: each page is in one of the four parts; each command
+//     a page shows is run by the tests, or says why not, and those are listed; each command and each screen of the app is
+//     named by a page or in site/unnamed.yaml; the site's workflow alone may publish it, after a merge alone; and, once
+//     all that holds, the site is built, which refuses a link to a page or a part that is not there.
+//     Run by `scripts/dev check`, which builds pinax-pictures; alone, after scripts/dev draw --list, with
+//     scripts/dev conform site. <root> is the tree that is read, this one by default.
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = join(dirname(fileURLToPath(import.meta.url)), '../..')
+const packages = createRequire(join(here, 'site/package.json'))
+const from = (name) => import(packages.resolve(name))
+const { parse } = packages('yaml')
+const { fromMarkdown } = await from('mdast-util-from-markdown')
+const { frontmatterFromMarkdown } = await from('mdast-util-frontmatter')
+const { mdxFromMarkdown } = await from('mdast-util-mdx')
+const { frontmatter } = await from('micromark-extension-frontmatter')
+const { mdxjs } = await from('micromark-extension-mdxjs')
+const { visit } = await from('unist-util-visit')
+const root = process.argv[2] || here
+const read = (path) => readFileSync(join(root, path), 'utf8')
+const faults = []
+const fault = (where, what) => faults.push(`${where}: ${what}`)
+
+const docs = 'site/src/content/docs'
+const front = 'index.mdx'
+const parts = ['tutorials', 'guides', 'reference', 'explanation']
+const pages = readdirSync(join(root, docs), { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => join(entry.parentPath, entry.name).slice(join(root, docs).length + 1))
+  .sort()
+for (const page of pages) {
+  if (page !== front && !parts.includes(page.split('/')[0])) fault(page, `is in none of the four parts (${parts.join(', ')})`)
+}
+
+// The commands of a page, and the screens it shows, read as Starlight reads it. The tests' runner (trycmd, through
+// tests/src/site.rs) runs what a `console` block at the line's start has after `$ `, and passes over any other in silence.
+const unrun = []
+const treeOf = (page) =>
+  fromMarkdown(read(`${docs}/${page}`), {
+    extensions: [frontmatter(), ...(page.endsWith('.mdx') ? [mdxjs()] : [])],
+    mdastExtensions: [frontmatterFromMarkdown(), ...(page.endsWith('.mdx') ? [mdxFromMarkdown()] : [])],
+  })
+const terminals = ['console', 'terminal', 'sh', 'bash', 'zsh', 'shell', 'shellsession', 'shell-session']
+const contentsOf = (page) => {
+  const held = { commands: [], screens: [] }
+  const source = read(`${docs}/${page}`).split('\n')
+  const tree = treeOf(page)
+  // A sentence names a command freely; one that tells the reader to run it is a command to run, and needs its block.
+  visit(tree, 'paragraph', (paragraph) => visit(paragraph, 'inlineCode', ({ value, position }) => {
+    const before = source.join('\n').slice(paragraph.position.start.offset, position.start.offset)
+    if (/^(pinax|git|git-crypt|nix) /.test(value) && /\b(run|type|enter)\b[^.,;?!`]{0,40}$/i.test(before)) fault(page, `told to be run in a sentence, where no test runs it: ${value} (give it a block of its own)`)
+  }))
+  visit(tree, (node) => {
+    if (node.type === 'code') held.commands.push(...commandsIn(page, node, source))
+    if (node.type === 'inlineCode') held.commands.push(node.value)
+    if (node.name === 'Screen') held.screens.push(node.attributes.find((one) => one.name === 'of')?.value)
+  })
+  return held
+}
+const commandsIn = (page, { lang, value, position }, source) => {
+  const says = source[position.start.line - 1]
+  const alone = position.start.column === 1 && /^```\s*$/.test(source[position.end.line - 1])
+  const lines = value.split('\n')
+  const typed = lines.map((line) => line.trim()).filter((line) => line.startsWith('$ ')).map((line) => line.slice(2))
+  const reason = says.match(/^```sh unrun="([^"]*\S[^"]*)"$/)?.[1]
+  if (alone && says === '```console') {
+    if (!lines[0].startsWith('$ ')) fault(page, `a console block that begins with no command: ${lines[0]}`)
+    for (const line of lines) if (/\[(\.\.|[A-Z_]+)\]/.test(line)) fault(page, `a mark of the tests' runner, which a reader would see: ${line}`)
+    const said = value.split(/^\$ /m).slice(1).map((one) => one.trimEnd().split('\n'))
+    for (const [command, ...out] of said) if (out.includes('...') && out.every((line) => line === '...')) fault(page, `nothing is said of what this prints: ${command}`)
+    return typed
+  }
+  if (alone && reason && !typed.length) {
+    unrun.push(...lines.filter(Boolean).map((line) => `${page}: ${line}: ${reason}`))
+    return lines
+  }
+  if (!typed.length && !terminals.includes(lang)) return []
+  const shown = typed.length ? typed : lines.filter(Boolean)
+  for (const command of shown) fault(page, `not run by the tests, and no reason said: ${command} (\`\`\`console and \`$ \` at the line's start, or \`\`\`sh unrun="<reason>")`)
+  return shown
+}
+
+const waiting = 'site/unnamed.yaml'
+const listed = parse(read(waiting))
+const drawn = execFileSync(process.env.PINAX_PICTURES || join(here, 'target/debug/pinax-pictures'), ['--list'], { encoding: 'utf8' }).split('\n').filter(Boolean)
+const named = { command: new Map(), screen: new Map() }
+const all = {
+  command: [...read(`${docs}/reference/commands.md`).matchAll(/^#+ `(pinax \S.*)`$/gm)].map((heading) => heading[1]),
+  screen: [...new Set(drawn.map((picture) => picture.split('-')[0]))],
+}
+for (const page of pages) {
+  const { commands, screens: shown } = contentsOf(page)
+  for (const state of shown) if (!drawn.includes(`${state}-light-wide.png`)) fault(page, `shows ${state}, which is no state of a screen (scripts/dev draw --list)`)
+  if (page.startsWith('reference/')) continue
+  for (const name of all.command) if (commands.some((command) => new RegExp(`(^|[ |])${name}( |$)`).test(command)) && !named.command.has(name)) named.command.set(name, page)
+  for (const screen of shown.map((state) => state.split('-')[0])) if (!named.screen.has(screen)) named.screen.set(screen, page)
+}
+for (const [kind, key] of [['command', 'commands'], ['screen', 'screens']]) {
+  const why = listed[key] || {}
+  for (const name of all[kind]) {
+    if (!(name in why) && !named[kind].has(name)) fault(waiting, `the ${kind} ${name} is named by no page: name it in one, or say here which story will or why none needs to`)
+    if (name in why && named[kind].has(name)) fault(waiting, `the ${kind} ${name} has a page, ${named[kind].get(name)}: take it off this list`)
+  }
+  for (const [name, reason] of Object.entries(why)) {
+    if (!all[kind].includes(name)) fault(waiting, `Pinax has no ${kind} ${name}: take it off this list`)
+    if (!`${reason ?? ''}`.trim()) fault(waiting, `the ${kind} ${name} has no story and no reason`)
+  }
+}
+
+const workflows = '.github/workflows'
+const site = `${workflows}/site.yml`
+const ci = `${workflows}/ci.yml`
+const publishes = ({ permissions }) =>
+  typeof permissions === 'string' ? (permissions === 'write-all' ? [permissions] : []) : ['pages', 'id-token'].filter((name) => permissions?.[name] === 'write').map((name) => `${name}: write`)
+const stepsOf = (workflow) => Object.values(workflow.jobs).flatMap((job) => job.steps || [])
+const triggers = (workflow) => (typeof workflow.on === 'string' ? { [workflow.on]: null } : Array.isArray(workflow.on) ? Object.fromEntries(workflow.on.map((name) => [name, null])) : workflow.on)
+for (const file of readdirSync(join(root, workflows)).filter((name) => /\.ya?ml$/.test(name)).map((name) => `${workflows}/${name}`)) {
+  const workflow = parse(read(file))
+  if (!('permissions' in workflow)) fault(file, "says no permissions, so it has whatever the repository's settings give")
+  if (file === site) continue
+  for (const holder of [workflow, ...Object.values(workflow.jobs)]) for (const held of publishes(holder)) fault(file, `holds ${held}, which ${site} alone may: it publishes the site`)
+}
+const publisher = parse(read(site))
+const on = triggers(publisher)
+for (const name of Object.keys(on)) if (name !== 'push') fault(site, `runs on ${name}: the site is published after a push to main alone`)
+if (JSON.stringify([on.push?.branches].flat()) !== '["main"]' || on.push?.tags) fault(site, 'runs on a push to more than main, or to all')
+for (const path of ['site/**', 'web/**', 'crates/**', 'tests/pictures/**']) if (![on.push?.paths].flat().includes(path)) fault(site, `does not run when ${path} changes`)
+for (const [id, job] of Object.entries(publisher.jobs)) if (!`${job.name}`.startsWith('site: ')) fault(site, `the job ${job.name ?? id} could be taken for one main requires: begin its name with "site: "`)
+for (const [what, does] of [
+  ['draw the pictures and build the site (scripts/dev site)', (step) => /^scripts\/dev site \S+$/m.test(step.run)],
+  ['hand over what it built (actions/upload-pages-artifact)', (step) => /^actions\/upload-pages-artifact@/.test(step.uses)],
+  ['publish it (actions/deploy-pages)', (step) => /^actions\/deploy-pages@/.test(step.uses)],
+]) if (!stepsOf(publisher).some(does)) fault(site, `has no step to ${what}`)
+const checks = parse(read(ci))
+if (!('pull_request' in triggers(checks)) || !stepsOf(checks).some((step) => /scripts\/dev check /.test(step.run) && !/--without site\b/.test(step.run))) fault(ci, 'builds the site of no pull request: it runs scripts/dev check, this check in it')
+
+if (!faults.length) {
+  const built = mkdtempSync(join(here, 'target/site-check.'))
+  const build = spawnSync(join(here, 'scripts/site'), ['--no-pictures', built], { encoding: 'utf8', env: { ...process.env, SITE_ROOT: root } })
+  rmSync(built, { recursive: true, force: true })
+  if (build.status !== 0) fault('the site is not built', `\n${build.stdout}${build.stderr}`.split('\n').filter((line) => !/^ {4}at /.test(line)).join('\n'))
+}
+for (const one of unrun) console.log(`site: not run: ${one}`)
+for (const one of faults) console.error(`site: ${one}`)
+process.exit(faults.length ? 1 : 0)

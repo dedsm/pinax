@@ -1,0 +1,47 @@
+---
+title: Pinax
+description: Goals, projects, people and meetings in plain files on your own computer, kept by your coding agent.
+template: splash
+hero:
+  tagline: Your goals, projects, people and meetings in plain files on your own computer, encrypted before they leave it. You talk to your agent, and it does the writing.
+  actions:
+    - text: Make your first store
+      link: /pinax/tutorials/your-first-store/
+    - text: See the guides
+      link: /pinax/guides/hold-a-one-to-one/
+      variant: minimal
+---
+
+import Screen from '../../components/Screen.astro'
+
+<Screen of="day-busy" shows="The day in Pinax: what is late, what is soon and what is in focus on the left, and the meetings that come up on the right" />
+
+## What it does
+
+<ul class="does">
+  <li>
+    <Screen of="page-goal" shows="A goal's page: where it stands, when it is due, and the projects that serve it" />
+    **It says what to do now.** Goals and projects each have a next step and a date. The day lists what to pick up, and
+    what is late, due or gone quiet. [Make your first store](/pinax/tutorials/your-first-store/)
+  </li>
+  <li>
+    <Screen of="page-meeting" shows="A 1:1's page: what to talk about, what each of you promised, notes and decisions" />
+    **It gets your meetings ready.** What you did not get to comes back next time, promises are kept both ways, and what
+    happened is there when a performance review comes. [Hold a 1:1](/pinax/guides/hold-a-one-to-one/)
+  </li>
+  <li>
+    <Screen of="page-project" shows="A project's page: its next step, its sections and its history, all of it one plain file" />
+    **It keeps plain files.** Each page is a markdown file in a git repository. Any editor opens it, and a remote holds
+    only its encrypted text. [Why plain files](/pinax/explanation/why-plain-files/)
+  </li>
+  <li>
+    <Screen of="terminal-session" shows="An agent at work in a session beside the page it was started from" />
+    **Your agent keeps it.** Say "track this" or "what is blocked?", and it files the answer or finds it. A repository
+    can belong to a page, so an agent that starts there knows which work it is. It uses the same commands you can.
+    [Every command](/pinax/reference/commands/)
+  </li>
+</ul>
+
+It keeps your own tasks too, beside your pages and encrypted as they are. It links to your issue tracker instead of copying it. It needs no account and no server.
+
+The name is Greek, πίναξ, a tablet, and that of the *Pinakes* of Callimachus, the first library catalogue.

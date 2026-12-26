@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# scripts/site [--no-pictures] <folder>
+#     Pinax's site (site/), built into <folder> with the pictures its pages show, which are drawn from the app
+#     (PINAX_PICTURES, or target/debug/pinax-pictures) and never committed (D-074). --no-pictures leaves them out: the check
+#     builds the site for its links alone. SITE_ROOT is the tree to build the site of, when it is not this checkout.
+#     It is built in a copy of its own: two builds at once would each write what Astro keeps between its steps.
+#     `scripts/dev site <folder>` runs it in the sandbox, with what it needs built first.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+root=${SITE_ROOT:-$here}
+pictures=1
+if [[ ${1-} == --no-pictures ]]; then pictures=0; shift; fi
+(($# == 1)) || { sed -n 2p "${BASH_SOURCE[0]}" | sed 's/^# //' >&2; exit 2; }
+mkdir -p "$1"
+to=$(cd "$1" && pwd)
+
+# Beside the packages, under one folder with them: Astro takes a file of theirs for the site's own otherwise.
+mkdir -p "$here/target"
+copy=$(mktemp -d "$here/target/site.XXXXXX")
+trap 'rm -rf "$copy"' EXIT
+tar -C "$root/site" --exclude=./node_modules --exclude=./dist --exclude=./.astro -cf - . | tar -C "$copy" -xf -
+ln -s "$here/site/node_modules" "$copy/node_modules"
+
+if ((pictures)); then
+    mapfile -t shown < <(grep -rhoE '<Screen of="[^"]+"' "$copy/src/content" | cut -d'"' -f2 | sort -u)
+    "${PINAX_PICTURES:-$here/target/debug/pinax-pictures}" "$copy/public/pictures" "${shown[@]}"
+    rm -f "$copy"/public/pictures/*-narrow.png
+fi
+
+cd "$copy"
+ASTRO_TELEMETRY_DISABLED=1 node node_modules/astro/bin/astro.mjs build --silent --outDir "$to"

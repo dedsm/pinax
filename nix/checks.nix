@@ -151,7 +151,9 @@ in
     for f in "$schemas"/*.json; do
       jq -e '."$schema" and .title' "$f" >/dev/null || fail "$f is no JSON schema"
     done
-    [ ! -e ${pinax}/bin/pinax-schemas ] || fail "pinax-schemas is installed"
+    for made in pinax-schemas pinax-reference; do
+      [ ! -e "${pinax}/bin/$made" ] || fail "$made is installed"
+    done
     for tool in ${pinax.git-crypt}/bin/git-crypt ${pkgs.git}/bin/git ${pkgs.gnupg}/bin/gpg; do
       grep -qF "$tool" ${pinax}/bin/.pinax-wrapped 2>/dev/null && fail "the binary is wrapped"
       grep -qF "$tool" ${pinax}/bin/pinax || fail "$tool is not compiled into the binary"

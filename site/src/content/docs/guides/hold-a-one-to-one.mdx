@@ -1,0 +1,76 @@
+---
+title: Hold a 1:1
+description: Put topics on the list, tick them while you talk, write down what you decided, and close the meeting with the next one ready.
+---
+
+import Screen from '../../../components/Screen.astro'
+
+You meet someone every week or two, and want each meeting to start where the last one ended. You need
+[a store](/pinax/tutorials/your-first-store/).
+
+## Before the first one
+
+Give the person a page, and the meeting another. Commit them one at a time: names of files are not encrypted, so the
+meeting gets a name that says nothing of the person, and one commit with both would tie them together. Yours is another
+name than `n-2cb487`, and you never have to type it.
+
+```console
+$ pinax new resource ines-carvalho --person --title "Ines Carvalho" --summary "Runs the port of Halmsund"
+resources/ines-carvalho.md
+$ pinax commit resources
+...
+ create mode 100644 resources/ines-carvalho.md
+$ pinax new resource --series --with ines-carvalho --cadence 1w --title "1:1 with Ines"
+resources/n-2cb487.md
+$ pinax commit resources
+...
+ create mode 100644 resources/n-2cb487.md
+```
+
+`--cadence 1w` is every week. Use `2w` for every two weeks, or `1m` for every month.
+
+## When you think of something to say
+
+Put it on the list. This makes the page of today's meeting if there is none:
+
+```console
+$ pinax meet ines-carvalho --date today --topic "Who covers the nights in January"
+resources/n-2cb487/2027-01-11-n-2cb487.md
+$ pinax commit resources
+...
+ create mode 100644 resources/n-2cb487/2027-01-11-n-2cb487.md
+```
+
+Yours has the day you do this on. Without `--date`, the topic waits for the next meeting.
+
+## While you talk
+
+Open the day in your browser, at the address this prints:
+
+```sh unrun="it serves the day until you stop it"
+pinax web
+```
+
+1. On **Today**, open **1:1 with Ines**.
+2. Under **To talk about**, tick each topic once you have talked about it. What you do not tick comes back next time.
+3. Write in **Notes**. They are kept as soon as you leave the box.
+4. For something you settled, press **Add a decision** and write it under **What was decided?**. Ctrl+Enter keeps it.
+5. Press **Close the meeting**.
+6. Look at the date under **You meet again on**, change it if you need to, and press **Close it**.
+
+<Screen of="page-meeting" shows="A 1:1's page during the meeting: the topics to tick, what each of you promised, the notes and the decisions" />
+
+The next meeting has its page now, with the topics you did not get to.
+
+## Have your agent do it
+
+Tell your agent, before:
+
+> Put the nights in January on the list for Ines. What did we promise each other last time?
+
+And after:
+
+> I met Ines. Bo covers the nights until the 24th. We did not get to the crane inspection. Close it, and we meet again
+> next Monday.
+
+It ticks, writes and closes the same page, with the same commands.

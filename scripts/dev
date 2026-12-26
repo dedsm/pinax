@@ -23,13 +23,17 @@
 #   scripts/dev cargo <args>…
 #       cargo, in the sandbox (build, test, clippy, fmt…): agents use this, never a bare cargo.
 #   scripts/dev conform <check> [<arg>…]
-#       One conformance check (scripts/check.d/<check>), in the sandbox: for one that runs the web app's npm packages.
-#   scripts/dev draw [--screens <dir>] (--list | <dir>) [<screen>…]
+#       One conformance check (scripts/check.d/<check>), in the sandbox: for one that runs npm packages.
+#   scripts/dev draw [--screens <dir>] (--list | <dir>) [<screen>[-<state>]…]
 #       The web app's screens, drawn in the sandbox from the binary built now, over invented stores, into <dir> (inside
 #       the checkout): a picture for each state a screen declares (tests/pictures), light and dark, 1440 and 760 px
 #       wide, named <screen>-<state>-<light|dark>-<wide|narrow>.png and listed on stdout. --list lists them and draws
-#       none; a screen named draws it alone; --screens reads the app's screens from another folder than web/src, in it and its folders.
+#       none; a screen named draws it alone, and a state of one that state alone; --screens reads the app's screens from another folder than web/src, in it and its folders.
 #       Exit 1 names a screen that declares no state, two files that hold a screen of one name, and one that could not be drawn.
+#   scripts/dev site <dir>
+#       Pinax's site (site/), built in the sandbox into <dir> (inside the checkout) with the pictures its pages show, drawn
+#       from the binary built now (scripts/site): what the workflow that publishes it runs (D-074). To see it, serve
+#       <dir> as /pinax/ of any web server.
 #   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--for-cache] [--no-browser] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every
@@ -65,8 +69,8 @@
 #       pull requests then restore. It builds the black-box tests alone too, as --for-cache does.
 #       --for-cache builds first, in share 1, what every other share builds, the black-box tests alone: CI's push to
 #       main, whose share 1 alone saves the compile cache.
-#       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser.rs and
-#       web*.rs), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
+#       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser.rs,
+#       site.rs and web*.rs), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
 #       tests, the whole suites being CI's. It starts no browser, and a test that asks for one fails.
 #       --no-tests is its name to the gate of a build whose loop is from before D-069.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
@@ -79,7 +83,7 @@
 # `cores` cores of the machine (tests/driver/browser.json), at least one, each started when a test is first given to it
 # and all ended with the run (scripts/with-browser).
 #
-# test, check, compile, draw, cargo and conform fetch the crates and the web app's npm packages first (the only step with network),
+# test, check, compile, draw, site, cargo and conform fetch the crates and the npm packages of the web app and the site first (the only step with network),
 # then run in a bubblewrap sandbox, the same on every Linux machine, a desk or CI's: the Nix store read-only, the checkout
 # and the cargo home's crates writable, a fresh empty home and /tmp, and no network. Of the machine's own settings it
 # shows the files of MACHINE_FILES alone, never its system profile, its git's or cargo's configuration, or /run (so no gpg
@@ -132,17 +136,26 @@ share_ok() {
     exit 2
 }
 
-# What the build needs from the network, fetched before the sandbox starts: the crates, and the web app's packages
-# (web/node_modules, installed again when it is not what web/package-lock.json says, each package checked against the sum
-# the lock pins and no install script run, whatever web/.npmrc says).
+# What the build needs from the network, fetched before the sandbox starts: the crates, and the packages of the web app
+# and the site's (each's node_modules, installed again when it is not what its package-lock.json says, each package
+# checked against the sum the lock pins and no install script run, whatever its .npmrc says).
 fetched() {
     cargo fetch -q
-    # A change no Rust phase reads builds no app, and a tree the loop's tests plant holds none.
-    if [[ ${1-} == documents || ${1-} == loop || ! -d web ]]; then return; fi
-    local installed=web/node_modules/.installed-lock.json
-    if ! cmp -s web/package-lock.json "$installed"; then
-        npm ci --prefix web --ignore-scripts --silent --prefer-offline
-        cp web/package-lock.json "$installed"
+    # A change no Rust phase reads builds neither, and a tree the loop's tests plant holds none.
+    if [[ ${1-} == documents || ${1-} == loop ]]; then return; fi
+    local app fetching=()
+    for app in web site; do
+        [[ -d $app ]] || continue
+        npm_packages "$app" &
+        fetching+=($!)
+    done
+    for app in "${fetching[@]}"; do wait "$app"; done
+}
+npm_packages() {
+    local installed=$1/node_modules/.installed-lock.json
+    if ! cmp -s "$1/package-lock.json" "$installed"; then
+        npm ci --prefix "$1" --ignore-scripts --silent --prefer-offline
+        cp "$1/package-lock.json" "$installed"
     fi
 }
 
@@ -153,6 +166,13 @@ web_app() {
     local from=(web/src web/index.html web/package.json web/package-lock.json web/vite.config.ts web/tsconfig.json)
     if [[ ! -f web/dist/index.html || -n $(find "${from[@]}" -newer web/dist/index.html -print -quit) ]]; then
         (cd web && node_modules/.bin/vite build --logLevel warn)
+    fi
+}
+
+in_the_checkout() {
+    if [[ $(node -p 'require("path").resolve(process.argv[1])' "$2")/ != "$here"/* ]]; then
+        echo "scripts/dev $1: $2 is outside the checkout, where the sandbox writes nothing" >&2
+        exit 2
     fi
 }
 
@@ -288,13 +308,14 @@ inside_test() {
     return "$status"
 }
 
+# inside_draw <command> [<arg>…]: a command that draws the app's screens, with what it draws them with built first.
 inside_draw() {
     # Its list alone is stdout's: what a build says goes to stderr.
     web_app >&2 || return
     cargo build --offline -q -p pinax-cli >&2 || return
     cargo build --offline -q -p pinax-spec --bin pinax-pictures >&2 || return
     binaries
-    scripts/with-browser "$here/target/debug/pinax-pictures" "$@"
+    scripts/with-browser "$@"
 }
 
 inside_check() {
@@ -452,7 +473,7 @@ share_s_tests() {
 tests_phase() {
     local junit=$1 no_browser=$2 beside=(scripts/with-browser)
     if ((no_browser)); then
-        filter=(-E 'not (package(pinax-spec) & test(/^(r#)?(browser|web)(_[a-z_]+)?::/))')
+        filter=(-E 'not (package(pinax-spec) & test(/^(r#)?(browser|site|web)(_[a-z_]+)?::/))')
         beside=(env PINAX_NO_BROWSER=1)
     fi
     # Every test (of the share) through nextest, whose junit profile writes the report; the report is kept even when a
@@ -510,7 +531,7 @@ inside_phases() {
     local packages=(--workspace) filter=()
     [[ $share == 1/1 ]] || timed "tests (built)" share_s_tests "$share"
     if ((no_browser)); then
-        echo "scripts/dev check: --no-browser: the tests of tests/tests/browser.rs and tests/tests/web*.rs left out," \
+        echo "scripts/dev check: --no-browser: the tests of tests/tests/browser.rs, site.rs and web*.rs left out," \
             "and the loop's own tests"
         timed "tests (no browser)" tests_phase "$junit" "$no_browser"
     else
@@ -682,12 +703,16 @@ case $1 in
             esac
         done
         [[ -n $folder ]] || usage
-        if [[ $folder != - && $(node -p 'require("path").resolve(process.argv[1])' "$folder")/ != "$here"/* ]]; then
-            echo "scripts/dev draw: $folder is outside the checkout, where the sandbox writes nothing" >&2
-            exit 2
-        fi
+        [[ $folder == - ]] || in_the_checkout draw "$folder"
         fetched >&2
         sandboxed draw "$@"
+        ;;
+    site)
+        shift
+        (($# == 1)) || usage
+        in_the_checkout site "$1"
+        fetched
+        sandboxed site "$1"
         ;;
     sandbox)
         if [[ $(uname -s) != Linux ]]; then echo "scripts/dev: no sandbox on this system" >&2; exit 1; fi
@@ -707,7 +732,8 @@ case $1 in
             test) shift; inside_test "$@" ;;
             check) shift; inside_check "$@" ;;
             compile) web_app && clippy_phase && build_phase && tests_built --workspace && tests_built -p pinax-spec ;;
-            draw) shift; inside_draw "$@" ;;
+            draw) shift; inside_draw "$here/target/debug/pinax-pictures" "$@" ;;
+            site) shift; inside_draw scripts/site "$@" ;;
             phases) shift; inside_phases "$@" ;;
             cargo) shift; web_app && scripts/with-browser cargo --offline "$@" ;;
             *) usage ;;

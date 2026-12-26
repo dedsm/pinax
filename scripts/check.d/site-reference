@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+// scripts/check.d/site-reference [--write] [<root>]
+//     The reference pages of Pinax's site (site/src/content/docs/reference/), as pinax-reference makes them from what
+//     Pinax declares of its commands, page fields and settings (D-074). A stale one fails, and so does a page there it does not make;
+//     make them again with: scripts/dev cargo build -p pinax-cli, then scripts/dev conform site-reference --write
+//     Run by `scripts/dev check`, which builds pinax-reference. <root> is the tree whose pages are read, this one by default.
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = join(dirname(fileURLToPath(import.meta.url)), '../..')
+const words = process.argv.slice(2)
+const write = words[0] === '--write'
+const root = words[write ? 1 : 0] || here
+const at = 'site/src/content/docs/reference'
+const folder = join(root, at)
+const pages = JSON.parse(execFileSync(join(here, 'target/debug/pinax-reference'), { encoding: 'utf8' }))
+
+if (write) {
+  mkdirSync(folder, { recursive: true })
+  for (const [name, text] of Object.entries(pages)) writeFileSync(join(folder, name), text)
+  console.log(`wrote ${Object.keys(pages).length} pages in ${at}`)
+  process.exit(0)
+}
+const held = existsSync(folder) ? readdirSync(folder) : []
+const stale = Object.keys(pages).filter((name) => !held.includes(name) || readFileSync(join(folder, name), 'utf8') !== pages[name])
+const strays = held.filter((name) => !(name in pages))
+for (const name of stale) console.error(`site-reference: ${at}/${name} is not what Pinax declares; make it again with: scripts/dev conform site-reference --write`)
+for (const name of strays) console.error(`site-reference: ${at}/${name} is not made from what Pinax declares, as every page there is: remove it, or write it in another part`)
+process.exit(stale.length || strays.length ? 1 : 0)

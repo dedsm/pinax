@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use playwright_rs::protocol::{
     Animations, AriaRole, BrowserContext, BrowserContextOptions, Caret, ClockInstallOptions, ColorScheme,
-    EmulateMediaOptions, FilterOptions, GetByRoleOptions, Locator, Page, Playwright, ReducedMotion, Route,
-    ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
+    EmulateMediaOptions, FilterOptions, FulfillOptions, GetByRoleOptions, Locator, Page, Playwright, ReducedMotion,
+    Route, ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
 };
 use playwright_rs::server::connection::{Connection, ConnectionExt as _};
 use playwright_rs::server::transport::WebSocketTransport;
@@ -380,6 +380,29 @@ impl Window {
             }
         };
         self.page.route(&format!("**{path}"), let_come).await
+    }
+
+    pub(crate) async fn is_answered_from(&self, site: &str, base: &str, folder: &Path) -> Result<()> {
+        let (under, folder) = (format!("{site}{base}"), folder.to_owned());
+        let answers = move |route: Route| {
+            let asked = route.request().url().to_owned();
+            let path = asked.split(['?', '#']).next().and_then(|asked| asked.strip_prefix(&under)).map(str::to_owned);
+            let file = path.map(|path| {
+                folder.join(if path.is_empty() || path.ends_with('/') { path + "index.html" } else { path })
+            });
+            async move {
+                let answer = FulfillOptions::builder();
+                let answer = match file.and_then(|file| Some((std::fs::read(&file).ok()?, file))) {
+                    Some((body, file)) => {
+                        let kind = mime_guess::from_path(file).first_or_octet_stream();
+                        answer.body(body).content_type(kind.essence_str())
+                    }
+                    None => answer.status(404).body_string("not found"),
+                };
+                route.fulfill(answer.build()).await
+            }
+        };
+        self.page.route(&format!("{site}/**"), answers).await
     }
 
     pub(crate) async fn let_answers_come(&mut self) -> Result<()> {

@@ -1,0 +1,183 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::{Client, SETUP, Sandbox, SetUp, bin, checkout, on_path};
+
+pub const SITE: &str = "https://dedsm.github.io";
+
+pub const BASE: &str = "/pinax/";
+
+pub const REFERENCE: &str = "reference/";
+
+const PAGES: &str = "site/src/content/docs";
+
+const MADE: [&str; 3] = ["node_modules", "dist", ".astro"];
+
+const CLOCK_IS_FIXED: &str = "pinax: clock overridden";
+
+#[track_caller]
+pub fn pages() -> Vec<String> {
+    let folder = checkout().join(PAGES);
+    assert!(folder.is_dir(), "expected the site's pages at {}", folder.display());
+    let files = walkdir::WalkDir::new(&folder).sort_by_file_name().into_iter().map(|file| file.expect("a page"));
+    let pages = files.filter(|file| file.file_type().is_file());
+    pages.map(|page| page.path().strip_prefix(&folder).expect("a page").to_string_lossy().into_owned()).collect()
+}
+
+#[track_caller]
+pub fn page(name: &str) -> String {
+    let path = checkout().join(PAGES).join(name);
+    fs::read_to_string(&path).unwrap_or_else(|why| panic!("expected the site's page {}: {why}", path.display()))
+}
+
+pub fn address(page: &str) -> String {
+    let name = page.trim_end_matches(".mdx").trim_end_matches(".md");
+    if name == "index" { BASE.to_owned() } else { format!("{BASE}{name}/") }
+}
+
+fn sources(root: &Path) -> impl Iterator<Item = walkdir::DirEntry> {
+    let is_made = |entry: &walkdir::DirEntry| MADE.iter().any(|made| entry.file_name() == *made);
+    let files = walkdir::WalkDir::new(root).sort_by_file_name().into_iter().filter_entry(move |entry| !is_made(entry));
+    files.map(|file| file.set_up("a file of the site")).filter(|file| file.file_type().is_file())
+}
+
+#[track_caller]
+pub fn planted(s: &Sandbox, edit: impl FnOnce(&Path)) -> PathBuf {
+    let root = s.root().join("tree");
+    for part in ["site", ".github"] {
+        assert!(checkout().join(part).is_dir(), "expected {part}/ in the checkout");
+        for file in sources(&checkout().join(part)) {
+            let to = root.join(file.path().strip_prefix(checkout()).set_up("a path of the checkout"));
+            fs::create_dir_all(to.parent().set_up("a folder")).set_up("a folder of the planted tree");
+            fs::copy(file.path(), to).set_up("a file of the planted tree");
+        }
+    }
+    std::os::unix::fs::symlink(checkout().join("site/node_modules"), root.join("site/node_modules"))
+        .set_up("the site's packages");
+    edit(&root);
+    root
+}
+
+#[track_caller]
+pub fn site_check(name: &str, args: &[&str], root: &Path) -> (Option<i32>, String) {
+    let script = checkout().join("scripts/check.d").join(name);
+    assert!(script.is_file(), "expected the site's check at {}", script.display());
+    let out = Command::new(script).args(args).arg(root).output().expect("the check runs");
+    (out.status.code(), String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned())
+}
+
+const EDITS: &str = "
+    const [packages, file, edit] = process.argv.slice(1)
+    const { readFileSync, writeFileSync } = require('node:fs')
+    const { parse } = require('node:module').createRequire(packages)('yaml')
+    const held = parse(readFileSync(file, 'utf8'))
+    new Function('held', edit)(held)
+    writeFileSync(file, JSON.stringify(held))";
+
+#[track_caller]
+pub fn yaml_edited(root: &Path, file: &str, edit: &str) {
+    let packages = checkout().join("site/package.json");
+    let mut node = Command::new("node");
+    let out = node.args(["-e", EDITS]).arg(packages).arg(root.join(file)).arg(edit).output().set_up("node");
+    assert!(out.status.success(), "{SETUP}{file} is not edited: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+pub struct Site(PathBuf);
+
+impl Site {
+    #[track_caller]
+    pub fn built() -> Site {
+        let script = checkout().join("scripts/site");
+        assert!(script.is_file(), "expected what builds the site at {}", script.display());
+        let pictures = std::env::var_os("NEXTEST_BIN_EXE_pinax-pictures").map(PathBuf::from);
+        let pictures = pictures.set_up("the program that draws the app's screens (run through scripts/dev)");
+        let mut made_of = sha1_smol::Sha1::new();
+        for file in sources(&checkout().join("site")) {
+            made_of.update(file.path().to_string_lossy().as_bytes());
+            made_of.update(&fs::read(file.path()).set_up("a file of the site"));
+        }
+        for program in [&script, &pictures, &bin()] {
+            let about = fs::metadata(program).set_up("a program the site is built with");
+            made_of.update(format!("{}{:?}", about.len(), about.modified().ok()).as_bytes());
+        }
+        let exe = std::env::current_exe().set_up("the test binary");
+        let builds = exe.parent().set_up("the test binary's folder").join("pinax-spec-site");
+        fs::create_dir_all(&builds).set_up("the built sites' folder");
+        let folder = builds.join(&made_of.digest().to_string()[..16]);
+        let lock = fs::File::create(builds.join("lock")).set_up("the built site's lock");
+        lock.lock().set_up("the built site's lock, held");
+        if !folder.is_dir() {
+            let part = folder.with_extension("part");
+            let _ = fs::remove_dir_all(&part);
+            let out = Command::new(&script).arg(&part).env("PINAX_PICTURES", &pictures).output().expect("it runs");
+            let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+            assert!(out.status.success(), "the site is not built:\n{said}");
+            fs::rename(&part, &folder).set_up("the built site kept");
+        }
+        Site(folder)
+    }
+
+    #[track_caller]
+    pub fn file(&self, name: &str) -> String {
+        fs::read_to_string(self.0.join(name)).unwrap_or_else(|why| panic!("expected {name} in the built site: {why}"))
+    }
+
+    #[track_caller]
+    pub fn opened(&self, client: &mut Client, page: &str, scheme: &str, size: (u32, u32)) {
+        client.open_as("about:blank", scheme, size);
+        client.is_answered_from(SITE, BASE, &self.0);
+        client.goto(&format!("{SITE}{page}"));
+    }
+}
+
+impl Sandbox {
+    // D-074
+    #[track_caller]
+    pub fn follows(&self, name: &str, page: &str) {
+        let commands: Vec<&str> = page.lines().filter_map(|line| line.strip_prefix("$ ")).collect();
+        if commands.is_empty() {
+            return;
+        }
+        let templates = self.root().join("template");
+        fs::create_dir_all(&templates).set_up("a new repository's template");
+        fs::write(templates.join("config"), "[pinax]\n\tfixedClockCommits = true\n").set_up("its settings");
+        if !commands.iter().any(|command| command.starts_with("pinax init")) {
+            self.committed_store();
+        }
+        let store = self.store().display().to_string();
+        let there = |line: &str| {
+            let elsewhere = "~/pinax.";
+            let kept = line.replace(elsewhere, "\0").replace("/home/ana/pinax", &store).replace("~/pinax", &store);
+            kept.replace('\0', elsewhere)
+        };
+        let run = |command: &str| {
+            let printed = format!("{{ {}; }} 2>&1 | sed '/^{CLOCK_IS_FIXED}/d'", there(command));
+            let typed = format!("said=$({printed}); ended=$?; printf %s \"$said\"; exit $ended");
+            let typed = shlex::try_quote(&typed).expect("a command with no NUL").into_owned();
+            format!("$ bash -o pipefail -c {typed}")
+        };
+        let lines = page.lines().map(|line| line.strip_prefix("$ ").map_or_else(|| there(line), run));
+        let typed = self.root().join("page.md");
+        fs::write(&typed, lines.collect::<Vec<_>>().join("\n") + "\n").set_up("the page, its paths this sandbox's");
+        std::os::unix::fs::symlink(self.home(), typed.with_extension("in")).set_up("where a terminal opens");
+        let cases = trycmd::TestCases::new();
+        cases.register_bin("bash", trycmd::schema::Bin::Path(on_path("bash")));
+        let command = self.command(Path::new("bash"), self.root());
+        for (key, value) in command.get_envs() {
+            if let Some(value) = value {
+                cases.env(key.to_string_lossy(), value.to_string_lossy());
+            }
+        }
+        let programs = bin().parent().set_up("pinax's folder").to_path_buf();
+        let path = std::env::var_os("PATH").set_up("PATH");
+        let path = std::env::join_paths(std::iter::once(programs).chain(std::env::split_paths(&path)));
+        cases
+            .env("PATH", path.set_up("PATH joins").to_string_lossy())
+            .env("GIT_TEMPLATE_DIR", templates.to_string_lossy());
+        eprintln!("the commands of {name}:");
+        cases.case(&typed).run();
+        fs::remove_file(typed.with_extension("in")).set_up("where the terminal opened");
+        assert!(self.store().is_dir(), "{SETUP}{name} was followed in no store");
+    }
+}

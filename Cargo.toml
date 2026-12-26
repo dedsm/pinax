@@ -19,6 +19,8 @@ bstr = "1"
 # tools/archcheck (D-003): the workspace's packages and dependencies (A2), path globs (A1), Rust sources (A3).
 cargo_metadata = "0.23"
 clap = { version = "4", features = ["derive"] }
+# pinax-cli (D-074): the site's page of commands, from the argument parser's own declaration.
+clap-markdown = "0.1"
 # pinax-web-server: the system's random source, for the web app's key and token.
 getrandom = "0.4"
 globset = "0.4"
@@ -91,6 +93,8 @@ subtle = "2"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
 toml = "1"
+# The tests crate (D-074): the commands the site's pages show, run as they are shown, and what they print.
+trycmd = "1"
 # What `pinax sync` clears from pinax.toml: the spans of each table and key, which say header from dotted. Its own
 # `remove` would take the comment above a removed table's header with it, which the owner keeps.
 toml_edit = "0.25"

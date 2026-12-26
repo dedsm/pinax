@@ -258,8 +258,8 @@ impl Client {
     fn its_browser(&self) -> Browser {
         assert!(
             self.set_for_the_run(NO_BROWSER).is_none(),
-            "this test asks for a browser, among the tests that open none: it belongs in tests/tests/web_*.rs or browser.rs, \
-             which the gate leaves to CI"
+            "this test asks for a browser, among the tests that open none: it belongs in tests/tests/web_*.rs, site.rs or \
+             browser.rs, which the gate leaves to CI"
         );
         if self.whose == Whose::ItsOwn {
             return self.ask("launch", Browser::launch(self.env.clone()));
@@ -466,6 +466,11 @@ impl Client {
     #[track_caller]
     pub fn let_answers_come(&mut self) {
         self.with_window("letCome", async |window| window.let_answers_come().await);
+    }
+
+    #[track_caller]
+    pub fn is_answered_from(&mut self, site: &str, base: &str, folder: &Path) {
+        self.ask("answers", self.window().is_answered_from(site, base, folder));
     }
 
     #[track_caller]

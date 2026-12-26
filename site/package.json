@@ -1,0 +1,19 @@
+{
+  "name": "pinax-site",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "@primer/primitives": "11.10.1",
+    "astro": "7.5.3",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-frontmatter": "2.0.1",
+    "mdast-util-mdx": "3.0.0",
+    "micromark-extension-frontmatter": "2.0.0",
+    "micromark-extension-mdxjs": "3.0.0",
+    "starlight-links-validator": "0.27.2",
+    "unist-util-visit": "5.2.0",
+    "yaml": "2.9.1"
+  }
+}
