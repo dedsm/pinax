@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Mark, PageScreen as PageShown, Piece, Plain, ReviewShown, Sheet, Talking } from '../generated'
+import { areMet, notesSeen, onNotes } from '../notes'
 import { type Visit, hideSince } from '../opening'
 import { showTheFirst } from '../place'
 import { onSessions, sessionsSeen } from '../sessions'
@@ -84,6 +85,14 @@ function partsMarked({ retitled, laid }: PageShown): string[] {
 const inWords = (names: string[]) =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
 
+const NOTES = 'Notes'
+
+function useHasMetNotes(page: PageShown | null) {
+  useSyncExternalStore(onNotes, notesSeen)
+  const meeting = page && 'sheet' in page.laid ? page.laid.sheet.meeting : null
+  return meeting !== null && areMet(meeting.path)
+}
+
 function useIsBesideAPane(page: PageShown | null) {
   const missing = useWhyOff()
   const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
@@ -95,7 +104,9 @@ export function Since({ visit }: { visit: Visit }) {
   const { now, marked, uncompared, hidden } = visit
   const page = typeof now === 'object' && now !== null && 'page' in now ? now.page : null
   const hasAPane = useIsBesideAPane(page)
-  const parts = page?.is_page && marked && 'page' in marked ? partsMarked(marked.page) : []
+  const hasMetNotes = useHasMetNotes(page)
+  const all = page?.is_page && marked && 'page' in marked ? partsMarked(marked.page) : []
+  const parts = all.filter((name) => name !== NOTES || !hasMetNotes)
   const said = uncompared ?? (parts.length > 0 ? `Changed since you last looked: ${inWords(parts)}` : null)
   const shown = said === hidden ? null : said
   const isThere = shown !== null

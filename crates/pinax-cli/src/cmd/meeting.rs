@@ -4,6 +4,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::change::{Edit, NotMade};
+use pinax_meetings::meet::notes::{ends_the_section, notes_in, trimmed};
 use pinax_meetings::meet::{Meet, World, plan, title};
 use pinax_meetings::state::{Meeting, Node, SeriesState, is_series, meeting_of};
 use pinax_pages::frontmatter::parse;
@@ -11,23 +12,25 @@ use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_tasks::task::TaskRead;
 use pinax_views::inbox::{in_the_way, is_linked_to};
 use pinax_views::page::{
-    DECISION_ADDED, UNDONE, no_meeting, no_topic, takes_a_tick, takes_a_topic, ticked, topic_added, unsaved_topic,
+    DECISION_ADDED, NOTES_SAVED, UNDONE, ends_the_notes, is_open, no_meeting, no_topic, notes_changed, takes_a_topic,
+    ticked, topic_added, unsaved_topic,
 };
-use pinax_web::change::{OfAMeeting, Outcome, Undo, Undone};
+use pinax_web::change::{NotesAsked, OfAMeeting, Outcome, Undo, Undone};
 use pinax_web::screen::Screen;
 
 use super::Context;
 use super::change::{Halt, Write, and_what_is_left, of_what_is_saved, undone_or_not, written};
 use super::changed::{Shown, gives, gives_a_page, takes_a_page_back};
+use super::closing::Closed;
 use super::inbox::is_linked;
 use super::perf::config;
 use super::web::{read_unless_unlocking, shut_store};
 
 const THIS_PAGE: &str = "The meeting's page";
 
-type WasNow = (Option<String>, String);
+pub(super) type WasNow = (Option<String>, String);
 
-struct Made {
+pub(super) struct Made {
     path: RelPath,
     title: String,
     edit: Edit,
@@ -45,10 +48,40 @@ impl Made {
     }
 }
 
-struct Done {
-    said: String,
-    left: Option<String>,
-    made: Made,
+pub(super) enum What {
+    Page(Made),
+    Closed(Box<Closed>),
+}
+
+impl From<Made> for What {
+    fn from(made: Made) -> What {
+        What::Page(made)
+    }
+}
+
+pub(super) struct Done {
+    pub said: String,
+    pub left: Option<String>,
+    pub made: What,
+}
+
+impl What {
+    fn path(&self) -> &RelPath {
+        match self {
+            What::Page(made) => &made.path,
+            What::Closed(closed) => closed.path(),
+        }
+    }
+
+    fn undone(&self, cx: &Context<'_>, eyes: &Shown) -> Result<Option<String>, Halt> {
+        match self {
+            What::Closed(closed) => closed.opened_again(cx, eyes),
+            What::Page(made) => match taken_away(cx, eyes, made) {
+                Err(Halt::Differs(_)) => taken_out(cx, eyes, made),
+                left => left,
+            },
+        }
+    }
 }
 
 pub fn meeting<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, asked: &OfAMeeting) -> Outcome<'c> {
@@ -65,9 +98,10 @@ pub fn meeting<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, asked: &Of
         let Some(node) = node else { return gone() };
         let asking = Asking { cx: now, eyes, listed: &listed, pages: &pages, index: &index };
         let made = match (meeting_of(node, &index), asked) {
-            (Some((meeting, series)), _) if asking.is_taken(&meeting, series, asked) => {
-                asking.changes(node, series, asked)
-            }
+            (Some((meeting, series)), _) if asking.is_taken(&meeting, series, asked) => match asked {
+                OfAMeeting::Closing { notes, next } => asking.closes(&meeting, series, notes, *next),
+                asked => asking.changes(node, series, asked),
+            },
             (None, OfAMeeting::Topic { topic, on }) if is_series(&node.1) => {
                 let state = SeriesState::of(node, &pages, &index);
                 if state.next_without_a_page(now.clock.today()) != Some(*on) {
@@ -80,11 +114,12 @@ pub fn meeting<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, asked: &Of
         match made {
             Ok(Done { said, left, made }) => Outcome::Made {
                 said: and_what_is_left(said, left),
-                path: Some(made.path.to_string()),
+                path: Some(made.path().to_string()),
                 undo: Some(undo(cx, eyes, made)),
             },
             Err(Halt::Already) => Outcome::Already,
             Err(Halt::Says(said)) => Outcome::Stopped(said),
+            Err(Halt::NotesChanged { said, now }) => Outcome::NotesChanged { said, now },
             Err(Halt::Refused(refusal)) if refusal.code() == RefusalCode::NotFound => gone(),
             Err(Halt::Refused(refusal)) => Outcome::Stopped(refusal.message().to_owned()),
             Err(Halt::Differs(Differs::InTheFile(path) | Differs::InTheCommit(path))) => {
@@ -95,23 +130,23 @@ pub fn meeting<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, asked: &Of
     })
 }
 
-struct Asking<'a> {
-    cx: &'a Context<'a>,
-    eyes: &'a Shown,
-    listed: &'a [RelPath],
-    pages: &'a [Node],
-    index: &'a RefIndex<'a>,
+pub(super) struct Asking<'a> {
+    pub cx: &'a Context<'a>,
+    pub eyes: &'a Shown,
+    pub listed: &'a [RelPath],
+    pub pages: &'a [Node],
+    pub index: &'a RefIndex<'a>,
 }
 
 fn sentence(refusal: &Refusal) -> String {
     format!("{}.", refusal.message().trim_end_matches('.'))
 }
 
-fn not_taken(refusal: Refusal) -> Halt {
+pub(super) fn not_taken(refusal: Refusal) -> Halt {
     Halt::Says(sentence(&refusal))
 }
 
-fn not_taken_as_saved(refusal: Refusal) -> Halt {
+pub(super) fn not_taken_as_saved(refusal: Refusal) -> Halt {
     let why = Refusal::new(refusal.code(), sentence(&refusal));
     Halt::Refused(right_then_again(&of_what_is_saved(&why)))
 }
@@ -120,11 +155,31 @@ fn both(text: String) -> Sides<Option<WasNow>> {
     Sides { committed: Some((None, text.clone())), file: Some((None, text)) }
 }
 
+pub(super) fn of_the_notes(NotesAsked { was, to }: &NotesAsked) -> Result<Option<Edit>, Halt> {
+    if trimmed(was) == trimmed(to) {
+        return Ok(None);
+    }
+    match ends_the_section(to) {
+        Some(ends) => Err(Halt::Says(ends_the_notes(&ends))),
+        None => Ok(Some(Edit::Notes(to.clone()))),
+    }
+}
+
+pub(super) fn stand_as_opened(text: &str, NotesAsked { was, to }: &NotesAsked) -> Result<(), Halt> {
+    let held = notes_in(text).unwrap_or_default();
+    if held == trimmed(was) || held == trimmed(to) {
+        return Ok(());
+    }
+    Err(Halt::NotesChanged { said: notes_changed(was != to), now: held.to_owned() })
+}
+
 impl Asking<'_> {
     fn is_taken(&self, meeting: &Meeting<'_>, (_, series): &Node, asked: &OfAMeeting) -> bool {
         match asked {
             OfAMeeting::Topic { on, .. } => takes_a_topic(meeting, series) && meeting.date == *on,
-            OfAMeeting::Tick { .. } => takes_a_tick(meeting, self.cx.clock.today()),
+            OfAMeeting::Tick { .. } | OfAMeeting::Notes(_) | OfAMeeting::Closing { .. } => {
+                is_open(meeting, self.cx.clock.today())
+            }
             OfAMeeting::Decision { .. } => true,
         }
     }
@@ -143,6 +198,9 @@ impl Asking<'_> {
             }
             OfAMeeting::Tick { topic, to } => Edit::Tick { topic: topic.clone(), to: *to },
             OfAMeeting::Decision { what, why } => Edit::decision(what, why).map_err(not_taken)?,
+            OfAMeeting::Notes(notes) | OfAMeeting::Closing { notes, .. } => {
+                of_the_notes(notes)?.ok_or(Halt::Already)?
+            }
         })
     }
 
@@ -151,11 +209,14 @@ impl Asking<'_> {
         let edit = self.edit(series, asked)?;
         let topic = match asked {
             OfAMeeting::Topic { topic, .. } | OfAMeeting::Tick { topic, .. } => topic.as_str(),
-            OfAMeeting::Decision { .. } => "",
+            _ => "",
         };
         let write = Write { cx, path, title, listed: self.listed };
         let mut sides = Sides { committed: None, file: None };
         let change = |texts: Sides<&str>| {
+            if let OfAMeeting::Notes(notes) = asked {
+                stand_as_opened(texts.file, notes)?;
+            }
             let file = edit.on(texts.file).map_err(|why| match why {
                 NotMade::Refused(refusal) => not_taken(refusal),
                 NotMade::NoSuchTopic => Halt::Says(no_topic(topic)),
@@ -177,9 +238,10 @@ impl Asking<'_> {
             OfAMeeting::Topic { on, .. } => topic_added(*on, cx.clock.today()),
             OfAMeeting::Tick { topic, to } => ticked(topic, *to),
             OfAMeeting::Decision { .. } => DECISION_ADDED.to_owned(),
+            OfAMeeting::Notes(_) | OfAMeeting::Closing { .. } => NOTES_SAVED.to_owned(),
         };
         let made = Made { path: path.clone(), title: title.to_owned(), edit, sides, is_new: false };
-        Ok(Done { said, left, made })
+        Ok(Done { said, left, made: made.into() })
     }
 
     fn makes_its_page(&self, series: &Node, topic: &str, on: Date) -> Result<Done, Halt> {
@@ -193,24 +255,21 @@ impl Asking<'_> {
             gives_a_page(cx, eyes, &made.path, made.text(), None);
             Ok(kept)
         })?;
-        Ok(Done { said: topic_added(on, today), left, made })
+        Ok(Done { said: topic_added(on, today), left, made: made.into() })
     }
 }
 
-fn undo<'c>(cx: &'c Context<'_>, eyes: &'c Shown, made: Made) -> Undo<'c> {
+fn undo<'c>(cx: &'c Context<'_>, eyes: &'c Shown, made: What) -> Undo<'c> {
     Box::new(move || {
         let shut = |shut: Screen| Undone::Stopped(shut.in_a_line());
         read_unless_unlocking(cx, shut, |now| {
             if let Some(screen) = shut_store(now) {
                 return shut(screen);
             }
-            let left = match taken_away(now, eyes, &made) {
-                Err(Halt::Differs(_)) => taken_out(now, eyes, &made),
-                left => left,
-            };
+            let left = made.undone(now, eyes);
             undone_or_not(left.map(|left| and_what_is_left(UNDONE.to_owned(), left)).map_err(|halt| match halt {
                 Halt::Refused(refusal) if refusal.code() == RefusalCode::NotFound => {
-                    Halt::Says(no_meeting(made.path.as_str()))
+                    Halt::Says(no_meeting(made.path().as_str()))
                 }
                 halt => halt,
             }))

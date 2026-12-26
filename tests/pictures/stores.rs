@@ -500,6 +500,13 @@ const MET_TODAY: &str = "resources/n-abc123/2026-12-09-n-abc123.md";
 
 fn meets_today() -> Sandbox {
     let s = talked();
+    for held in fs::read_dir(s.store().join("resources/n-abc123")).expect("the meetings") {
+        let held = held.expect("a meeting").path();
+        let text = fs::read_to_string(&held).expect("a meeting read");
+        if text.contains("status: done") {
+            fs::write(&held, text.replace("- [ ] ", "- [x] ")).expect("a meeting whose topics were talked about");
+        }
+    }
     let topics = [
         "↩ 2026-12-02#abc123 — Who learns the crane next",
         "Who else signs on for [[crew]]",
@@ -535,6 +542,62 @@ pub fn decision_dialog(draw: Draw<'_>) {
     client.choose("button", "Add a decision");
     client.fill("What was decided?", "Sam learns the crane");
     draw(&mut client);
+}
+
+fn writes_notes(draw: Draw<'_>, meanwhile: impl FnOnce(&Sandbox), says: &str) {
+    let s = saved(meets_today());
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, MET_TODAY, "Decided last time, 2 December");
+    client.fill(
+        "Notes",
+        "The hall is ours until four.\n\n- Sam brings the charts\n- Pat asks the port about the *north* berth",
+    );
+    meanwhile(&s);
+    client.press("Control+Enter");
+    client.shows(says);
+    draw(&mut client);
+}
+
+pub fn notes_saved(draw: Draw<'_>) {
+    writes_notes(draw, |_| {}, "Saved");
+}
+
+pub fn notes_changed(draw: Draw<'_>) {
+    let theirs = |s: &Sandbox| {
+        let text = s.read(MET_TODAY).replace("until four.", "until four.\n\n- The port wants a list of who comes");
+        s.write(MET_TODAY, &text);
+    };
+    writes_notes(draw, theirs, "What is there now");
+}
+
+fn closing(s: &Sandbox, draw: Draw<'_>, then: impl FnOnce(&mut Client)) {
+    let web = s.serve(&[]);
+    let mut client = on_page(s, &web, MET_TODAY, "Decided last time, 2 December");
+    client.choose("button", "Close the meeting");
+    client.shows("Close this meeting");
+    then(&mut client);
+    draw(&mut client);
+}
+
+fn meets_today_and_no_other_is_planned() -> Sandbox {
+    let s = meets_today();
+    fs::remove_file(s.store().join("resources/n-abc123/2026-12-16-n-abc123.md")).expect("a meeting removed");
+    s
+}
+
+pub fn closing_dialog(draw: Draw<'_>) {
+    closing(&meets_today_and_no_other_is_planned(), draw, |_| {});
+}
+
+pub fn closing_dialog_of_one_planned(draw: Draw<'_>) {
+    closing(&meets_today(), draw, |_| {});
+}
+
+pub fn closing_dialog_with_no_date(draw: Draw<'_>) {
+    closing(&meets_today_and_no_other_is_planned(), draw, |client| {
+        client.fill("You meet again on", "");
+        client.shows("no page is made");
+    });
 }
 
 pub fn meeting_ahead(draw: Draw<'_>) {

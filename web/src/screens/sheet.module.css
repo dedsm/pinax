@@ -31,7 +31,11 @@
 }
 
 .Session {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--base-size-8);
   margin: var(--base-size-8) 0 0 auto;
 }
 

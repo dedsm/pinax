@@ -2,8 +2,8 @@
 
 /**
  * What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
- * it. `undo` is what takes it back, while it can be, `path` the page
- * changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
+ * it, with the `notes` the page holds now when that is why. `undo` is what takes it back, while it can be, `path` the
+ * page changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
  * moment too.
  */
 export type Answered =
@@ -18,6 +18,7 @@ export type Answered =
     }
   | {
       stopped: {
+        notes: string | null;
         said: string;
         undo: string | null;
       };
@@ -281,6 +282,25 @@ export type PageKind =
   | "review"
   | "page";
 /**
+ * When a series meets again after a meeting that is being closed: on the day a meeting is `planned` for, on one
+ * `chosen` from the day after today, the first its cadence gives if it has one, or never, a series that is `over`.
+ */
+export type MeetsNext =
+  | "over"
+  | {
+      planned: {
+        on: string;
+        said: string;
+      };
+    }
+  | {
+      chosen: {
+        from: string;
+        on: string | null;
+        said: string;
+      };
+    };
+/**
  * How a meeting stands: before its day, from its day until it is held, held, or set aside.
  */
 export type Stage = "ahead" | "open" | "held" | "aside";
@@ -364,7 +384,8 @@ export type Listed =
  */
 export type State = "Running" | "Working" | "Waiting for you" | "Ended";
 /**
- * What a meeting's page takes: a topic for the meeting of that day, a topic talked about or not, and a decision.
+ * What a meeting's page takes: a topic for the meeting of that day, a topic talked about or not, a decision, its
+ * notes, and its closing.
  */
 export type MeetingChange =
   | {
@@ -375,6 +396,12 @@ export type MeetingChange =
     }
   | {
       decides: DecisionAsked;
+    }
+  | {
+      notes: NotesAsked;
+    }
+  | {
+      closes: ClosingAsked;
     };
 /**
  * Where a capture goes: into the history of a page, into a project started from it, or `off` the Inbox alone.
@@ -726,14 +753,16 @@ export interface LogLine {
 /**
  * What a meeting's page shows beside its text. Its topics and its decisions stand under the headings `topics` and
  * `decided`, places of the body; `counted` is how many topics, `stage` how it stands, `ticks` whether they are
- * ticked here, and `adds` where another goes.
+ * ticked here, and `adds` where another goes. `notes` and `closes` are there while it is held.
  */
 export interface MeetingShown {
   adds: TopicBox | null;
+  closes: ClosingShown | null;
   counted: number | null;
   decided: number | null;
   earlier: EarlierMeeting[];
   lead: MeetingLead | null;
+  notes: NotesShown | null;
   path: string;
   stage: Stage;
   ticks: boolean;
@@ -745,6 +774,15 @@ export interface MeetingShown {
 export interface TopicBox {
   on: string;
   path: string;
+}
+/**
+ * What closing a meeting does: how many of its topics were talked about, which come `along` to the next, and when
+ * that is.
+ */
+export interface ClosingShown {
+  along: Piece[][];
+  next: MeetsNext;
+  talked: string;
 }
 /**
  * A meeting held before this one, and how many decisions and topics it had.
@@ -765,6 +803,14 @@ export interface MeetingLead {
   mark: Mark | null;
   path: string | null;
   said: string;
+}
+/**
+ * A meeting's notes as they are written here: `text` is their markdown, `at` the place of their heading in the body.
+ */
+export interface NotesShown {
+  at: number | null;
+  mark: Mark | null;
+  text: string;
 }
 /**
  * A page beside this one: a person it links to, with their summary, or a page that links to it, with how it does.
@@ -1186,6 +1232,21 @@ export interface TopicTicked {
 export interface DecisionAsked {
   what: string;
   why: string;
+}
+/**
+ * The notes as they were when their box was opened, and as they are to be.
+ */
+export interface NotesAsked {
+  to: string;
+  was: string;
+}
+/**
+ * A meeting closed: its notes, and the day of the next one, if there is to be one.
+ */
+export interface ClosingAsked {
+  next: string | null;
+  to: string;
+  was: string;
 }
 /**
  * What the browser asks to do with a capture of the Inbox, named by its file and by the `mark` it was shown with.

@@ -56,7 +56,9 @@ promises, the last decisions); `--list` shows the meetings. A page has `## Topic
 - **Notes and decisions** are yours: what was said and decided, as facts. Mark the meeting held
   with `pinax done <page>`.
 - **The user writes here too**, in `pinax web`: a topic (which makes the page when there is none),
-  a tick on the day, a decision, each a commit. Read the page again before you edit it.
+  a tick on the day, a decision, each a commit. From its day until it is held they can also rewrite all that is
+  under `## Notes`, and close the meeting: that marks it held and makes the next one's page, or carries the open
+  topics to it, in one commit. Read the page again before you edit it.
 
 ## Promises are tasks
 

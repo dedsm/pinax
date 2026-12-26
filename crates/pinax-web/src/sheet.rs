@@ -278,7 +278,7 @@ impl Sheet {
             next: one(was.next.as_ref(), self.next.as_ref()),
             to_come: to_come(was.to_come.as_ref(), self.to_come.as_ref(), &self.held),
             unplanned: self.unplanned.clone(),
-            meeting: self.meeting.as_ref().map(|meeting| meeting.since(was.meeting.as_ref(), &body)),
+            meeting: self.meeting.as_ref().map(|meeting| meeting.since(was.meeting.as_ref(), &was.body, &body)),
             talking: talking(was.talking.as_ref(), self.talking.as_ref(), stands(true)),
             summary: one(was.summary.as_ref(), self.summary.as_ref()),
             work: work(was.work.as_ref(), self.work.as_ref(), stands),

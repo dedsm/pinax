@@ -82,13 +82,16 @@ pub struct MeetingAsked {
     pub change: MeetingChange,
 }
 
-/// What a meeting's page takes: a topic for the meeting of that day, a topic talked about or not, and a decision.
+/// What a meeting's page takes: a topic for the meeting of that day, a topic talked about or not, a decision, its
+/// notes, and its closing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum MeetingChange {
     Adds(TopicAsked),
     Ticks(TopicTicked),
     Decides(DecisionAsked),
+    Notes(NotesAsked),
+    Closes(ClosingAsked),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -112,11 +115,31 @@ pub struct DecisionAsked {
     pub why: String,
 }
 
+/// The notes as they were when their box was opened, and as they are to be.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NotesAsked {
+    pub was: String,
+    pub to: String,
+}
+
+/// A meeting closed: its notes, and the day of the next one, if there is to be one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ClosingAsked {
+    pub was: String,
+    pub to: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub next: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OfAMeeting {
     Topic { topic: String, on: Date },
     Tick { topic: String, to: bool },
     Decision { what: String, why: String },
+    Notes(NotesAsked),
+    Closing { notes: NotesAsked, next: Option<Date> },
 }
 
 impl MeetingAsked {
@@ -128,6 +151,11 @@ impl MeetingAsked {
             }
             MeetingChange::Ticks(TopicTicked { topic, to }) => OfAMeeting::Tick { topic, to },
             MeetingChange::Decides(DecisionAsked { what, why }) => OfAMeeting::Decision { what: a_line(&what)??, why },
+            MeetingChange::Notes(notes) => OfAMeeting::Notes(notes),
+            MeetingChange::Closes(ClosingAsked { was, to, next }) => {
+                let next = next.map(|next| next.parse()).transpose().ok()?;
+                OfAMeeting::Closing { notes: NotesAsked { was, to }, next }
+            }
         };
         Some((path, change))
     }
@@ -154,22 +182,22 @@ pub struct UndoAsked {
 }
 
 /// What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
-/// it. `undo` is what takes it back, while it can be, `path` the page
-/// changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
+/// it, with the `notes` the page holds now when that is why. `undo` is what takes it back, while it can be, `path` the
+/// page changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
 /// moment too.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Answered {
     Already,
     Made { said: String, path: Option<String>, step: Option<OwnStep>, undo: Option<String> },
-    Stopped { said: String, undo: Option<String> },
+    Stopped { said: String, notes: Option<String>, undo: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Written {
     Already,
     Made { said: String, path: Option<String>, undo: Option<String> },
-    Stopped { said: String, undo: Option<String> },
+    Stopped { said: String, notes: Option<String>, undo: Option<String> },
     Gone(String),
 }
 
@@ -179,6 +207,7 @@ pub enum Outcome<'a> {
     Already,
     Made { said: String, path: Option<String>, undo: Option<Undo<'a>> },
     Stopped(String),
+    NotesChanged { said: String, now: String },
     Gone(String),
 }
 
@@ -200,7 +229,7 @@ pub struct Undos<'a>(BTreeMap<String, Made<'a>>);
 const SPENT: &str = "This change was undone already, or another run of `pinax web` made it.";
 
 fn stopped(said: String, undo: Option<String>) -> Written {
-    Written::Stopped { said, undo }
+    Written::Stopped { said, notes: None, undo }
 }
 
 impl<'a> Undos<'a> {
@@ -212,6 +241,7 @@ impl<'a> Undos<'a> {
         match change() {
             Outcome::Already => Written::Already,
             Outcome::Stopped(said) => stopped(said, None),
+            Outcome::NotesChanged { said, now } => Written::Stopped { said, notes: Some(now), undo: None },
             Outcome::Gone(said) => Written::Gone(said),
             Outcome::Made { said, path, undo } => {
                 let undo = undo.map(|undo| {
@@ -240,8 +270,8 @@ impl Answered {
         match written {
             Written::Already => Answered::Already,
             Written::Made { said, path, undo } => Answered::Made { said, path, step, undo },
-            Written::Stopped { said, undo } => Answered::Stopped { said, undo },
-            Written::Gone(said) => Answered::Stopped { said, undo: None },
+            Written::Stopped { said, notes, undo } => Answered::Stopped { said, notes, undo },
+            Written::Gone(said) => Answered::Stopped { said, notes: None, undo: None },
         }
     }
 }

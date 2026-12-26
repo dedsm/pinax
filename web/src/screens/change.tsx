@@ -30,7 +30,7 @@ import {
 } from '../changing'
 import type { Changeable } from '../generated'
 import { INBOX } from '../address'
-import { addressNow, go } from '../opening'
+import { addressNow, addressOf, go } from '../opening'
 import { isTyped } from '../typed'
 import {
   ActionList,
@@ -54,11 +54,10 @@ import {
 import styles from './change.module.css'
 import { onALine } from './asked'
 import { CaptureDialog } from './capture'
+import { ClosingDialog, LAST_DAY } from './closing'
 import { DecisionDialog } from './decision'
 import { ProjectDialog } from './project'
 import { Words } from './said'
-
-const LAST_DAY = '9999-12-31'
 
 interface ItemProps {
   icon: ReactNode
@@ -340,6 +339,7 @@ export function ChangeDialog({ shuts }: { shuts: number }) {
   if (asked.of === 'capture') return <CaptureDialog {...asked} now={shuts} />
   if (asked.of === 'project') return <ProjectDialog note={asked.note} />
   if (asked.of === 'decision') return <DecisionDialog title={asked.title} />
+  if (asked.of === 'closing') return <ClosingDialog title={asked.title} closes={asked.closes} />
   const Asks = asked.of === 'step' ? StepDialog : DateDialog
   return <Asks change={asked.change} />
 }
@@ -386,7 +386,8 @@ export function ChangeLine({ opened, shuts }: { opened: number; shuts: number })
   }, [])
   useLayoutEffect(returnToPlace, [line, settled])
   const saving = isWaiting && !isAsked(asked, shuts)
-  const isShown = line !== null && isStill(line, { opened, shuts })
+  const isBeside = line !== null && line.notes !== null && addressNow() === addressOf(line.notes)
+  const isShown = line !== null && !isBeside && isStill(line, { opened, shuts })
   return (
     <div aria-live="polite" className={saving || isShown ? styles.Foot : undefined}>
       {(saving || isShown) && (

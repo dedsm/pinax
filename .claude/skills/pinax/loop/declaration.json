@@ -688,6 +688,7 @@
             "crates/pinax-meetings/src/perf.rs",
             "crates/pinax-meetings/src/kept.rs",
             "crates/pinax-meetings/src/meet/change.rs",
+            "crates/pinax-meetings/src/meet/notes.rs",
             "crates/pinax-meetings/src/neutral.rs",
             "crates/pinax-meetings/src/sensitive.rs"
           ]
@@ -849,6 +850,8 @@
             "web/src/screens/asked.tsx",
             "web/src/screens/topic.tsx",
             "web/src/screens/decision.tsx",
+            "web/src/screens/notes.tsx",
+            "web/src/screens/closing.tsx",
             "web/src/screens/pick.tsx"
           ]
         }

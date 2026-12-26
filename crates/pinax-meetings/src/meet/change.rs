@@ -3,7 +3,9 @@ use pinax_kernel::refusal::Refusal;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 
-use super::{UPDATED, a_topic, add_topic, bad, split, with_body, written_on};
+use super::notes::{notes_back, with_notes};
+use super::{UPDATED, a_topic, add_topic, bad, over, refresh, split, topic_carried, with_body, written_on};
+use crate::state::OpenTopic;
 use crate::topics::{Topic, collapsed, decided_range, mark_of, topics_of};
 
 pub const BECAUSE: &str = " — ";
@@ -13,6 +15,8 @@ pub enum Edit {
     Topic { topic: String, on: Date, today: Date },
     Tick { topic: String, to: bool },
     Decision(String),
+    Notes(String),
+    Carried { topics: Vec<OpenTopic>, region: String, on: Date, today: Date },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,10 +29,6 @@ impl From<Refusal> for NotMade {
     fn from(refusal: Refusal) -> NotMade {
         NotMade::Refused(refusal)
     }
-}
-
-fn over(text: &str, page: &Page, body: &str) -> String {
-    format!("{}{body}", &text[..text.len() - page.body().len()])
 }
 
 fn without(body: &str, at: usize) -> String {
@@ -47,6 +47,18 @@ fn marked(body: &str, line: usize, mark: &str) -> Option<String> {
     let at = mark_of(held)?;
     held.replace_range(at..=at, mark);
     Some(lines.join("\n"))
+}
+
+fn as_it_was_dated(was: Option<&str>, now: &str, text: &str, page: &Page, body: &str) -> String {
+    let stamped = |text: &str| parse(text)?.get(UPDATED).cloned();
+    match was.and_then(stamped).filter(|was| page.get(UPDATED) != Some(was)) {
+        Some(before) if stamped(now).as_ref() == page.get(UPDATED) => {
+            let mut page = page.clone();
+            page.set(UPDATED, before);
+            with_body(&page, body)
+        }
+        _ => over(text, page, body),
+    }
 }
 
 fn mark_at(body: &str, line: usize) -> Option<String> {
@@ -94,6 +106,14 @@ impl Edit {
                 Ok(marked(body, open.line, if *to { "x" } else { " " }).map(|body| over(text, &page, &body)))
             }
             Edit::Decision(line) => Ok(Some(over(text, &page, &with_decision(body, line)))),
+            Edit::Notes(to) => {
+                let now = with_notes(body, to);
+                Ok((now != body).then(|| over(text, &page, &now)))
+            }
+            Edit::Carried { topics, region, on, today } => {
+                let now = refresh(body, &on.to_string(), topics, region);
+                Ok((now != body).then(|| written_on(&page, &now, *today)))
+            }
         }
     }
 
@@ -108,16 +128,7 @@ impl Edit {
                 let written = format!("- [ ] {topic}");
                 let mut held = named(body, topic).into_iter();
                 let line = held.find(|held| body.split('\n').nth(held.line) == Some(&written))?.line;
-                let body = without(body, line);
-                let stamped = |text: &str| parse(text)?.get(UPDATED).cloned();
-                match was.and_then(stamped).filter(|was| page.get(UPDATED) != Some(was)) {
-                    Some(before) if stamped(now).as_ref() == page.get(UPDATED) => {
-                        let mut page = page;
-                        page.set(UPDATED, before);
-                        Some(with_body(&page, &body))
-                    }
-                    _ => Some(over(text, &page, &body)),
-                }
+                Some(as_it_was_dated(was, now, text, &page, &without(body, line)))
             }
             Edit::Tick { topic, to } => {
                 let before = parse(was?)?;
@@ -133,12 +144,25 @@ impl Edit {
                 let at = (from + 1..end).rev().find(|&n| lines[n] == *line)?;
                 Some(over(text, &page, &without(body, at)))
             }
+            Edit::Notes(to) => notes_back(was?, to, text),
+            Edit::Carried { topics, on, .. } => {
+                let had = topics_of(parse(was?)?.body(), &on.to_string());
+                let is_new = |topic: &&OpenTopic| had.iter().all(|held| held.id != topic.id);
+                let taken_out = topics.iter().filter(is_new).try_fold(body.to_owned(), |body, topic| {
+                    let written = topic_carried(topic);
+                    let at = topics_of(&body, "").into_iter().find(|held| held.id == topic.id)?.line;
+                    (body.split('\n').nth(at) == Some(&written)).then(|| without(&body, at))
+                })?;
+                Some(as_it_was_dated(was, now, text, &page, &taken_out))
+            }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use pinax_links::region::END;
+
     use super::*;
 
     const PAGE: &str = "---\ntitle: T\nupdated: 2026-12-01\n---\n\n## Topics\n- [ ] The rota\n  * [X] The rota\n\n## Notes\n\n- [ ] The bell\n";
@@ -186,6 +210,25 @@ mod tests {
         for since in ["- [x] The ferry", "- [ ] ~~The ferry~~", "- [ ] The ferries"] {
             assert_eq!(ferry.back(Some(PAGE), &now, &now.replace("- [ ] The ferry", since)), None, "{since}");
         }
+    }
+
+    #[test]
+    fn topics_carried_are_taken_out_alone_and_never_when_one_was_touched() {
+        let topics = vec![OpenTopic { id: "2026-12-02#abc123".to_owned(), text: "Tides".to_owned(), carried: false }];
+        let on = day("2026-12-16");
+        let carried = Edit::Carried {
+            topics,
+            region: format!("<!-- BEGIN generated: pinax meet -->\nI owe:\n{END}"),
+            on,
+            today: day("2026-12-09"),
+        };
+        let now = made(&carried, PAGE);
+        assert_eq!(carried.back(Some(PAGE), &now, &now), Some(PAGE.to_owned()));
+        let since = now.replace("* [X] The rota", "* [X] The rota, again").replace("The bell", "The bells");
+        let back = carried.back(Some(PAGE), &now, &since).expect("taken out");
+        assert!(back.contains("updated: 2026-12-01") && back.contains("again") && !back.contains("Tides"), "{back}");
+        assert_eq!(carried.back(Some(PAGE), &now, &now.replace("- [ ] ↩", "- [x] ↩")), None);
+        assert_eq!(carried.on(&now), Ok(None), "carried once");
     }
 
     #[test]

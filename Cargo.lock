@@ -1857,6 +1857,7 @@ dependencies = [
  "pinax-links",
  "pinax-pages",
  "pinax-tasks",
+ "pulldown-cmark",
  "regex",
  "sha1_smol",
  "sha2 0.10.9",

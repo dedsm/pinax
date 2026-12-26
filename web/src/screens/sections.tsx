@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Caption, Piece } from '../generated'
 import { keysOf } from '../keys'
 import { Heading, ProgressBar, Text, UnderlineNav } from '../ui'
@@ -81,6 +81,7 @@ export const Titled = ({ id, name, children }: { id: string; name: ReactNode; ch
 )
 
 export interface Around {
+  holds?: Piece[]
   before?: ReactNode
   beside?: ReactNode
   after?: ReactNode
@@ -132,14 +133,22 @@ export function Section({
 }
 
 interface SectionsProps {
-  of: Part[]
+  before: Part[]
+  after: Part[]
   ids: string[]
-  around?: (head: Piece) => Around
+  around: (part: Part) => Around
+  children: ReactNode
 }
 
-export const Sections = ({ of, ids, around }: SectionsProps) => {
+export const Sections = ({ before, after, ids, around, children }: SectionsProps) => {
+  const of = [...before, ...after]
   const keys = keysOf(of, ({ name }) => name)
-  return of.map((part, at) => <Section {...part} {...around?.(part.head)} id={ids[at] ?? ''} key={keys[at]} />)
+  const sections = of.map((part, at) => <Section {...part} {...around(part)} id={ids[at] ?? ''} key={keys[at]} />)
+  return [
+    ...sections.slice(0, before.length),
+    <Fragment key=" between">{children}</Fragment>,
+    ...sections.slice(before.length),
+  ]
 }
 
 export interface Stop {

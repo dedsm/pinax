@@ -4,6 +4,7 @@ mod change;
 mod changed;
 mod check;
 mod clone;
+mod closing;
 mod commit;
 mod config;
 mod config_page;
