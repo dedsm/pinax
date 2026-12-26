@@ -1,5 +1,5 @@
-
 use pinax_spec::reading::{SHAPES, blocks, reads_well, shows_a_block};
+use pinax_spec::walking::{step, step_that_complains, step_to_nothing};
 use pinax_spec::workload::{page, project};
 use pinax_spec::{Client, Heard, Sandbox, Serving};
 use serde_json::{Value, json};
@@ -20,6 +20,8 @@ const REMOVED: &str = "Removed";
 
 const BEFORE: &str = "What it said before";
 
+const NEW: &str = "New";
+
 const READ: &str = "Mark as read";
 
 const SHOW: &str = "Show it";
@@ -27,6 +29,12 @@ const SHOW: &str = "Show it";
 const SHOW_ME: &str = "Show me";
 
 const ROUTE: &str = "projects/route.md";
+
+const SHUT: &str = "Your store is locked";
+
+const NO_TITLE: &str = "There is no page here";
+
+const IS_SILENT: &[&str] = &["ERR_CONNECTION"];
 
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW);
@@ -39,14 +47,10 @@ fn route(body: &str) -> String {
 }
 
 #[track_caller]
-fn opened(s: &Sandbox, web: &Serving<'_>, path: &str, shows: &str) -> Client {
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Wednesday 9 December");
+fn at(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str) {
     client.goto(&format!("{}/{path}", web.origin()));
     client.shows(shows);
     client.eval("globalThis.neverReloaded = true");
-    client
 }
 
 #[track_caller]
@@ -88,54 +92,286 @@ fn left_and_opened_again(client: &mut Client, shows: &str) {
     assert_eq!(highlighted(client), json!([]));
 }
 
-#[test]
-fn ac122a_a_change_by_an_editor_another_pinax_or_git_reaches_the_open_page() {
-    let s = Sandbox::new().at(NOW);
-    s.crypt_store();
-    s.write(ROUTE, &route("Written first.\n"));
-    s.commit_on("2026-12-01", "first");
-    s.write(ROUTE, &route("Written second.\n"));
-    s.commit_on("2026-12-02", "second");
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Written second.");
-
-    s.git(&["reset", "-q", "--hard", "HEAD~1"]).ok();
-    client.shows("Written first.");
-    s.write(ROUTE, &route("Written by an editor.\n"));
-    client.shows("Written by an editor.");
-    s.commit_on("2026-12-03", "third");
-    let beside = s.store().join("projects/.route.md.swp");
-    std::fs::write(&beside, route("Written beside and moved over.\n")).expect("a file beside");
-    std::fs::rename(&beside, s.store().join(ROUTE)).expect("moved over");
-    client.shows("Written beside and moved over.");
-    s.pinax(&["set", "route", "next", "Call the harbour"]).ok();
-    client.shows("Call the harbour");
-    std::fs::create_dir_all(s.store().join("goals/deep")).expect("a folder");
-    s.write("goals/deep/far.md", &(page("Sail far", "goal", "active", "2026-12-01", &[]) + "\nBy way of [[route]].\n"));
-    client.shows("By way of Route planner.");
-    std::fs::remove_file(s.store().join(ROUTE)).expect("a page removed");
-    client.shows("There is no page here");
-    s.write(ROUTE, &route("Written again.\n"));
-    client.shows("Written again.");
-    never_reloaded(&mut client);
-    assert_eq!(client.complaints().iter().filter(|said| !said.contains("404")).count(), 0);
+fn rows(client: &mut Client, named: &str) -> Vec<String> {
+    client.items(named).iter().map(|leaves| leaves.join(" | ")).collect()
 }
 
 fn tells_changes(heard: &Heard, path: &str) -> bool {
     heard.status == 200 && heard.body.contains(path)
 }
 
+const KNOWN: &str = "
+## Milestones
+
+- [ ] 2026-12-20 — Off we go
+- [ ] 2026-12-30 — Back again
+
+## Decisions
+
+### Go by sea — 2026-12-02
+
+It is near.
+
+### ~~Go by land~~ — 2026-11-11
+
+It was far.
+
+## All of it
+
+";
+
+const BODY: &str = "One is here. Two is here. Three is here.
+
+## The plan
+
+- First
+- Second
+  - Inside
+
+| Port | Boats |
+| --- | --- |
+| North | 12 |
+| East | 7 |
+| South | 3 |
+
+Kept at [[hub]] with `a name`.
+
+Last words.
+";
+
+fn read_as_it_stands(next: &str) -> String {
+    let list: String = (1..=15).map(|n| format!("- Item {n}\n")).collect();
+    let fields = [("tags", "[sea]"), ("due", "2026-12-20"), ("next", next)];
+    project("Route planner", &fields) + KNOWN + &list + "\n" + BODY
+}
+
+struct Written<'s> {
+    s: &'s Sandbox,
+    text: String,
+}
+
+impl Written<'_> {
+    #[track_caller]
+    fn change(&mut self, parts: &[(&str, &str)]) {
+        for (from, to) in parts {
+            assert!(self.text.contains(from), "{from:?}");
+            self.text = self.text.replacen(from, to, 1);
+        }
+        self.s.write(ROUTE, &self.text);
+    }
+}
+
+#[track_caller]
+fn shows_what_it_was(client: &mut Client, nth: usize, was: &str) {
+    let before = told(client);
+    open(client, BEFORE, nth);
+    let after = told(client);
+    let more = after.len() - before.len();
+    assert_eq!((more, after.contains(was)), (was.len() + 1, true), "{was:?} is shown on request:\n{after}");
+}
+
+#[track_caller]
+fn fits(client: &mut Client, scheme: &str) {
+    let audit = client.audit();
+    assert_eq!((&audit["violations"], &audit["incomplete"]), (&json!([]), &json!([])), "in {scheme}");
+    let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+    assert_eq!(client.eval(overflow), 0, "in {scheme}");
+    assert_eq!(client.complaints(), Vec::<String>::new());
+}
+
 #[test]
-fn ac122a_the_message_names_what_changed_and_holds_none_of_its_text_and_a_write_of_the_same_bytes_sends_nothing() {
+fn ac122a_ac122b_ac138i_what_changed_on_a_page_is_marked_where_it_stands_and_what_it_was_is_shown_on_request() {
     let s = store();
-    s.write(ROUTE, &route("Opening words.\n"));
+    let mut page = Written { s: &s, text: read_as_it_stands("Call the bank") };
+    page.change(&[]);
+    s.write("projects/hub.md", &project("The hub", &[]));
     s.write("projects/still.md", &project("Standing still", &[]));
     s.write("projects/other.md", &project("Another one", &[]));
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Opening words.");
+    let client = &mut s.client();
+
+    step(client, "a page with no news has no mark", |client| {
+        client.open(web.address());
+        client.shows(TODAY);
+        at(client, &web, ROUTE, "0 of 2 reached");
+        client.shows("Last words.");
+        assert_eq!([CHANGED, ADDED, REMOVED].map(|says| blocks(client, says).len()), [0, 0, 0]);
+    });
+    step(client, "the message names what changed, holds none of its text, and the same bytes send nothing", |client| {
+        the_message_names_what_changed_alone(client, &s);
+    });
+    step(
+        client,
+        "each block that changed is marked, its sentence highlighted, and what it was shown on request",
+        |client| {
+            page.change(&[
+                ("Two is here.", "Two went away."),
+                ("The plan", "The plan of today"),
+                ("- Second", "- The second"),
+                ("| North | 12 |", "| North | 14 |"),
+            ]);
+            shows_a_block(client, CHANGED);
+            let now =
+                ["One is here. Two went away. Three is here.", "The plan of today", "The second Inside", "North 14"];
+            assert_eq!(blocks(client, CHANGED), now);
+            assert_eq!(highlighted(client), json!(["Two went away.", "The plan of today", "The second", "14"]));
+            for (nth, was) in
+                ["One is here. Two is here. Three is here.", "The plan", "Second", "North 12"].iter().enumerate()
+            {
+                shows_what_it_was(client, nth, was);
+            }
+            assert!(!client.text().contains(REMOVED), "{}", client.text());
+            left_and_opened_again(client, "Last words.");
+        },
+    );
+    step(client, "what a page is read as is marked where it stands", |client| {
+        page.change(&[
+            ("- [ ] 2026-12-20 — Off", "- [x] 2026-12-20 — Off"),
+            ("Back again", "Home again"),
+            ("It is near.", "It is near. It is calm."),
+            ("status: active", "status: blocked"),
+            ("due: 2026-12-20", "due: 2026-12-04"),
+            ("tags: [sea]", "tags: [sea, land]"),
+            ("- Item 14\n", "- The last but one\n"),
+            ("One is here. Two went away. Three is here.", "One has gone. Two went away. Three has too."),
+        ]);
+        shows_a_block(client, CHANGED);
+        assert_eq!(
+            blocks(client, CHANGED),
+            [
+                "Blocked",
+                "5 days late",
+                "Off we go 20 December",
+                "Home again 30 December",
+                "Go by sea 2 December It is near. It is calm.",
+                "The last but one",
+                "One has gone. Two went away. Three has too.",
+                "sea, land",
+            ]
+        );
+        assert_eq!(
+            highlighted(client),
+            json!([
+                "Blocked",
+                "5 days late",
+                "Home again",
+                "It is calm.",
+                "The last but one",
+                "One has gone.",
+                "Three has too.",
+                "sea, land"
+            ])
+        );
+        shows_what_it_was(client, 6, "One is here. Two went away. Three is here.");
+        client.shows("1 of 2 reached");
+        assert!(!client.text().contains(REMOVED), "{}", client.text());
+        left_and_opened_again(client, "1 of 2 reached");
+    });
+    step(client, "a decision of another day is marked whole", |client| {
+        page.change(&[("### Go by sea — 2026-12-02", "### Go by sea — 2026-12-03")]);
+        shows_a_block(client, CHANGED);
+        assert_eq!(blocks(client, CHANGED), ["Go by sea 3 December It is near. It is calm."]);
+        assert!(!client.text().contains(REMOVED), "{}", client.text());
+        left_and_opened_again(client, "1 of 2 reached");
+    });
+    step(client, "what is added is marked, with nothing before it to show", |client| {
+        page.change(&[
+            ("### Go by sea", "### Take Sam — 2026-12-08\n\nSam knows.\n\n### Go by sea"),
+            ("## The plan", "Between the two.\n\n## The plan"),
+            ("- First\n", "- First\n- Next\n"),
+        ]);
+        client.shows("Between the two.");
+        assert_eq!(blocks(client, ADDED), ["Take Sam 8 December Sam knows.", "Between the two.", "Next"]);
+        assert_eq!(blocks(client, CHANGED), Vec::<String>::new());
+        let before = client.leaves();
+        for nth in 0..3 {
+            open(client, ADDED, nth);
+            assert_eq!(client.leaves(), before, "an added block has nothing before it to show");
+        }
+        assert!(!client.text().contains(REMOVED), "{}", client.text());
+        left_and_opened_again(client, "Last words.");
+    });
+    step(client, "what is removed leaves a line where it was, which shows it", |client| {
+        page.change(&[
+            ("### Take Sam — 2026-12-08\n\nSam knows.\n\n", ""),
+            ("Between the two.\n\n", ""),
+            ("| South | 3 |\n", ""),
+        ]);
+        shows_a_block(client, REMOVED);
+        assert_eq!(blocks(client, REMOVED).len(), 3);
+        assert_eq!(blocks(client, CHANGED), Vec::<String>::new());
+        let text = told(client);
+        assert!(!["Sam knows.", "Between the two.", "South"].iter().any(|gone| text.contains(gone)), "{text}");
+        let (sheet, _) = text.split_once(" Details ").expect("what stands beside the sheet");
+        let places: Vec<usize> = sheet.match_indices(REMOVED).map(|(at, _)| at).collect();
+        let at = |words: &str| sheet.rfind(words).unwrap_or_else(|| panic!("no {words:?} in {text}"));
+        let order = [
+            places[0],
+            at("Three has too."),
+            places[1],
+            at("The plan of today"),
+            at("North"),
+            places[2],
+            at("Last words."),
+        ];
+        assert!(order.is_sorted(), "each line stands where its block was: {text}");
+        let was = ["Sam knows.", "Between the two.", "South"];
+        for nth in 0..3 {
+            open(client, BEFORE, nth);
+            client.shows(was[nth]);
+            let leaves = client.leaves();
+            assert!(
+                !was[nth + 1..].iter().any(|other| leaves.contains(&(*other).to_owned())),
+                "it shows its own: {leaves:?}"
+            );
+        }
+        left_and_opened_again(client, "Last words.");
+        let text = told(client);
+        assert!(!text.contains("Between the two.") && !text.contains("South"), "{text}");
+    });
+    step(client, "what stands around the text is marked too, and a mark outlives the next change", |client| {
+        page.change(&[("next: Call the bank", "next: Call the harbour")]);
+        client.shows("Call the harbour");
+        assert_eq!(highlighted(client), json!(["Call the harbour"]));
+        s.write("projects/child.md", &project("Child", &[("parent", "[[route]]")]));
+        client.shows("Mentioned in");
+        assert_eq!([CHANGED, ADDED].map(|says| blocks(client, says).len()), [1, 1], "{}", client.text());
+        left_and_opened_again(client, "Mentioned in");
+    });
+    step(client, "every sort of mark, with links and code in it, reads in light at 700 pixels", |client| {
+        page.change(&[
+            ("with `a name`", "with [[nowhere]] and `another`"),
+            ("| East | 7 |\n", ""),
+            ("- First\n", ""),
+            ("| North | 14 |", "| North | [[hub]] |"),
+        ]);
+        shows_a_block(client, REMOVED);
+        client.resize(700, 800);
+        client.eval("document.querySelectorAll('summary').forEach((at) => at.click())");
+        fits(client, "light");
+        client.resize(1279, 800);
+    });
+    step(client, "a line of the log is new in the history", |client| {
+        left_and_opened_again(client, "Last words.");
+        s.write("log.md", "# Log\n\n- 2026-12-08 — sailed [[route]]\n");
+        client.shows("sailed");
+        assert_eq!(blocks(client, NEW), ["8 December sailed Route planner"]);
+        never_reloaded(client);
+    });
+    step(client, "a decision removed from those behind Show more is told too", |client| {
+        let older: String = (1..=7).map(|n| format!("\n### Choice {n} — 2026-11-0{n}\n")).collect();
+        page.change(&[("## Decisions\n", &format!("## Decisions\n{older}"))]);
+        at(client, &web, ROUTE, "Show 4 more");
+        page.change(&[("\n### Choice 1 — 2026-11-01\n", "")]);
+        shows_a_block(client, REMOVED);
+    });
+}
+
+#[track_caller]
+fn the_message_names_what_changed_alone(client: &mut Client, s: &Sandbox) {
     let already = client.traffic().len();
-    s.write("projects/still.md", &project("Standing still", &[]));
     let same = s.read("projects/still.md");
+    s.write("projects/still.md", &same);
     let beside = s.store().join("projects/still.tmp");
     std::fs::write(&beside, same).expect("a file beside");
     std::fs::rename(&beside, s.store().join("projects/still.md")).expect("moved over");
@@ -161,383 +397,72 @@ fn ac122a_the_message_names_what_changed_and_holds_none_of_its_text_and_a_write_
     }
 }
 
-const BODY: &str = "One is here. Two is here. Three is here.
-
-## The plan
-
-- First
-- Second
-  - Inside
-
-| Port | Boats |
-| --- | --- |
-| North | 12 |
-| South | 3 |
-
-Last words.
-";
-
 #[test]
-fn ac122b_the_block_that_changed_is_marked_its_sentences_highlighted_and_what_it_was_shown_on_request() {
-    let s = store();
-    s.write(ROUTE, &route(BODY));
+fn ac122a_ac142c_ac146g_a_change_by_an_editor_another_pinax_or_git_reaches_the_open_page_and_a_file_that_is_no_page() {
+    let s = Sandbox::new().at(NOW);
+    s.crypt_store();
+    s.write(ROUTE, &route("Written first.\n"));
+    s.commit_on("2026-12-01", "first");
+    s.write(ROUTE, &route("Written second.\n"));
+    s.commit_on("2026-12-02", "second");
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Last words.");
-    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new());
-    let mut body = BODY.to_owned();
-    for (from, to, block, sentence, was) in [
-        (
-            "Two is here.",
-            "Two went away.",
-            "One is here. Two went away. Three is here.",
-            "Two went away.",
-            "One is here. Two is here. Three is here.",
-        ),
-        (
-            "One is here. Two went away. Three is here.",
-            "One has gone. Two went away. Three has too.",
-            "One has gone. Two went away. Three has too.",
-            "One has gone.|Three has too.",
-            "One is here. Two went away. Three is here.",
-        ),
-        ("The plan", "The plan of today", "The plan of today", "The plan of today", "The plan"),
-        ("- Second", "- The second", "The second Inside", "The second", "Second"),
-        ("| North | 12 |", "| North | 14 |", "North 14", "14", "North 12"),
-    ] {
-        body = body.replacen(from, to, 1);
-        s.write(ROUTE, &route(&body));
-        shows_a_block(&mut client, CHANGED);
-        assert_eq!(blocks(&mut client, CHANGED), [block]);
-        assert_eq!(highlighted(&mut client), json!(sentence.split('|').collect::<Vec<_>>()));
-        let before = told(&mut client);
-        client.click(BEFORE);
-        let after = told(&mut client);
-        let more = after.len() - before.len();
-        assert_eq!((more, after.contains(was)), (was.len() + 1, true), "{was:?} is shown on request:\n{after}");
-        left_and_opened_again(&mut client, "Last words.");
-    }
-    never_reloaded(&mut client);
-}
+    let client = &mut s.client();
 
-#[test]
-fn ac122b_an_added_block_is_marked_with_nothing_before_it_and_a_removed_one_leaves_a_line_that_shows_it() {
-    let s = store();
-    s.write(ROUTE, &route(BODY));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Last words.");
-    let added = BODY.replace("## The plan", "Between the two.\n\n## The plan").replace("- First\n", "- First\n- Next\n");
-    s.write(ROUTE, &route(&added));
-    client.shows("Between the two.");
-    assert_eq!(blocks(&mut client, ADDED), ["Between the two.", "Next"]);
-    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new());
-    let before = client.leaves();
-    for nth in 0..2 {
-        open(&mut client, ADDED, nth);
-        assert_eq!(client.leaves(), before, "an added block has nothing before it to show");
-    }
-    left_and_opened_again(&mut client, "Last words.");
-
-    s.write(ROUTE, &route(&added.replace("Between the two.\n\n", "").replace("| South | 3 |\n", "")));
-    shows_a_block(&mut client, REMOVED);
-    assert_eq!(blocks(&mut client, REMOVED).len(), 2);
-    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new());
-    let text = told(&mut client);
-    assert!(!text.contains("Between the two.") && !text.contains("South"), "{text}");
-    let places: Vec<usize> = text.match_indices(REMOVED).map(|(at, _)| at).collect();
-    let at = |words: &str| text.find(words).unwrap_or_else(|| panic!("no {words:?} in {text}"));
-    let order = [at("Three is here."), places[0], at("The plan"), at("North"), places[1], at("Last words.")];
-    assert!(order.is_sorted(), "each line stands where its block was: {text}");
-    open(&mut client, BEFORE, 0);
-    client.shows("Between the two.");
-    assert!(!client.leaves().contains(&"South".to_owned()), "the first line shows its own block");
-    open(&mut client, BEFORE, 1);
-    client.shows("South");
-    left_and_opened_again(&mut client, "Last words.");
-    let text = told(&mut client);
-    assert!(!text.contains("Between the two.") && !text.contains("South"), "{text}");
-}
-
-#[test]
-fn ac122b_what_stands_around_the_body_is_marked_too_and_a_mark_outlives_the_next_change() {
-    let s = store();
-    s.write(ROUTE, &(project("Route planner", &[("next", "Call the bank")]) + "\nOpening words.\n"));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Opening words.");
-    s.write(ROUTE, &(project("Route planner", &[("next", "Call the harbour")]) + "\nOpening words.\n"));
-    client.shows("Call the harbour");
-    assert_eq!(highlighted(&mut client), json!(["Call the harbour"]));
-    s.write("projects/child.md", &project("Child", &[("parent", "[[route]]")]));
-    client.shows("Mentioned in");
-    assert_eq!([CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [1, 1], "{}", client.text());
-    left_and_opened_again(&mut client, "Mentioned in");
-}
-
-const NEW: &str = "New";
-
-fn rows(client: &mut Client, named: &str) -> Vec<String> {
-    client.items(named).iter().map(|leaves| leaves.join(" | ")).collect()
-}
-
-const KNOWN: &str = "
-## Milestones
-
-- [ ] 2026-12-20 — Off we go
-- [ ] 2026-12-30 — Back again
-
-## Decisions
-
-### Go by sea — 2026-12-02
-
-It is near.
-
-### ~~Go by land~~ — 2026-11-11
-
-It was far.
-
-## All of it
-
-";
-
-#[test]
-fn ac138i_what_a_page_is_read_as_is_marked_where_it_stands() {
-    let s = store();
-    let list: String = (1..=15).map(|n| format!("- Item {n}\n")).collect();
-    let mut page = project("Route planner", &[("tags", "[sea]"), ("due", "2026-12-20")]) + KNOWN + &list;
-    s.write(ROUTE, &page);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "0 of 2 reached");
-    for (from, to, block, fresh) in [
-        ("- [ ] 2026-12-20 — Off", "- [x] 2026-12-20 — Off", "Off we go 20 December", None),
-        ("Back again", "Home again", "Home again 30 December", Some("Home again")),
-        ("It is near.", "It is near. It is calm.", "Go by sea 2 December It is near. It is calm.", Some("It is calm.")),
-        ("### Go by sea — 2026-12-02", "### Go by sea — 2026-12-03", "Go by sea 3 December It is near. It is calm.", None),
-        ("### Go by sea", "### Take Sam — 2026-12-08\n\nSam knows.\n\n### Go by sea", "Take Sam 8 December Sam knows.", None),
-        ("status: active", "status: blocked", "Blocked", Some("Blocked")),
-        ("due: 2026-12-20", "due: 2026-12-04", "5 days late", Some("5 days late")),
-        ("tags: [sea]", "tags: [sea, land]", "sea, land", None),
-        ("- Item 14\n", "- The last but one\n", "The last but one", Some("The last but one")),
-    ] {
-        assert!(page.contains(from), "{from:?}");
-        page = page.replacen(from, to, 1);
-        s.write(ROUTE, &page);
-        let says = if to.starts_with("### Take Sam") { ADDED } else { CHANGED };
-        client.until(&format!("[...document.querySelectorAll('main *')].some((at) => at.textContent === {says:?})"));
-        assert_eq!(blocks(&mut client, says), [block], "{from:?} to {to:?}");
-        if let Some(fresh) = fresh {
-            assert_eq!(highlighted(&mut client), json!([fresh]), "{from:?} to {to:?}");
+    step(client, "git takes a commit back, and an editor writes", |client| {
+        client.open(web.address());
+        client.shows(TODAY);
+        at(client, &web, ROUTE, "Written second.");
+        s.git(&["reset", "-q", "--hard", "HEAD~1"]).ok();
+        client.shows("Written first.");
+        s.write(ROUTE, &route("Written by an editor.\n"));
+        client.shows("Written by an editor.");
+    });
+    step(client, "an editor writes beside it and moves that over", |client| {
+        s.commit_on("2026-12-03", "third");
+        let beside = s.store().join("projects/.route.md.swp");
+        std::fs::write(&beside, route("Written beside and moved over.\n")).expect("a file beside");
+        std::fs::rename(&beside, s.store().join(ROUTE)).expect("moved over");
+        client.shows("Written beside and moved over.");
+    });
+    step(client, "another pinax sets a field", |client| {
+        s.pinax(&["set", "route", "next", "Call the harbour"]).ok();
+        client.shows("Call the harbour");
+    });
+    step(client, "a page in a new folder links to it", |client| {
+        std::fs::create_dir_all(s.store().join("goals/deep")).expect("a folder");
+        let far = page("Sail far", "goal", "active", "2026-12-01", &[]) + "\nBy way of [[route]].\n";
+        s.write("goals/deep/far.md", &far);
+        client.shows("By way of Route planner.");
+    });
+    step_to_nothing(client, "the page is removed, and written again", |client| {
+        std::fs::remove_file(s.store().join(ROUTE)).expect("a page removed");
+        client.shows(NO_TITLE);
+        s.write(ROUTE, &route("Written again.\n"));
+        client.shows("Written again.");
+        never_reloaded(client);
+    });
+    step(client, "a markdown file that is no page keeps its words, and is marked as read", |client| {
+        let note = "raw/note.md";
+        s.write(note, "One is here.\n\nTwo is here.\n");
+        at(client, &web, note, "Two is here.");
+        s.write(note, "One went away.\n");
+        client.shows("One went away.");
+        assert_eq!([JUST_CHANGED, JUST_REMOVED].map(|says| blocks(client, says).len()), [1, 1]);
+        for says in [CHANGED, REMOVED, BEFORE, "Changed since you last looked:"] {
+            assert!(
+                !client.leaves().iter().any(|leaf| leaf.starts_with(says) && !leaf.ends_with("just now")),
+                "{says}"
+            );
         }
-        assert!(!client.text().contains(REMOVED), "{}", client.text());
-        left_and_opened_again(&mut client, "of 2 reached");
-    }
-    client.shows("1 of 2 reached");
-    s.write(ROUTE, &page.replace("### Take Sam — 2026-12-08\n\nSam knows.\n\n", ""));
-    shows_a_block(&mut client, REMOVED);
-    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new());
-    open(&mut client, BEFORE, 0);
-    client.shows("Sam knows.");
-    left_and_opened_again(&mut client, "of 2 reached");
-    s.write("log.md", "# Log\n\n- 2026-12-08 — sailed [[route]]\n");
-    client.shows("sailed");
-    assert_eq!(blocks(&mut client, NEW), ["8 December sailed Route planner"]);
-    never_reloaded(&mut client);
-
-    let older: String = (1..=7).map(|n| format!("\n### Choice {n} — 2026-11-0{n}\n")).collect();
-    let page = page.replace("## Decisions\n", &format!("## Decisions\n{older}"));
-    s.write(ROUTE, &page);
-    client.goto(&format!("{}/{ROUTE}", web.origin()));
-    client.shows("Show 5 more");
-    s.write(ROUTE, &page.replace("\n### Choice 1 — 2026-11-01\n", ""));
-    shows_a_block(&mut client, REMOVED);
-}
-
-fn picks(client: &mut Client) -> Vec<String> {
-    rows(client, "Late")
-}
-
-#[test]
-fn ac122c_on_the_day_a_pick_new_or_read_differently_is_marked_until_read_or_left_and_one_gone_leaves_no_line() {
-    let s = store();
-    s.write("projects/o1.md", &project("Renew the lease", &[("due", "2026-12-05")]));
-    s.write("projects/o2.md", &project("Return the keys", &[("due", "2026-12-06")]));
-    s.write("projects/o3.md", &project("Sign the form", &[("due", "2026-12-07")]));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Sign the form");
-    client.eval("globalThis.neverReloaded = true");
-    s.write("projects/o4.md", &project("Book the train", &[("due", "2026-12-04")]));
-    client.shows("Book the train");
-    let marked = |client: &mut Client| {
-        let marked: Vec<String> =
-            picks(client).into_iter().filter(|row| row.split(" | ").any(|leaf| leaf == JUST_CHANGED || leaf == NEW)).collect();
-        marked
-    };
-    let new = "Book the train | New | 5 days late";
-    assert_eq!(marked(&mut client), [new]);
-    s.write("projects/o2.md", &project("Return the keys", &[("due", "2026-12-06"), ("next", "Find them")]));
-    client.shows("Next: Find them");
-    let other = "Return the keys | Changed just now | Next: Find them | 3 days late";
-    assert_eq!(marked(&mut client), [new, other], "a mark stays");
-    assert_eq!(client.eval("document.querySelectorAll('main summary').length"), 0, "no earlier text is offered");
-    std::fs::remove_file(s.store().join("projects/o1.md")).expect("a page removed");
-    client.gone("Renew the lease");
-    assert_eq!((picks(&mut client).len(), marked(&mut client).len()), (3, 2));
-    let text = client.text();
-    assert!(!text.contains(JUST_REMOVED) && !text.contains("projects/o1.md"), "{text}");
-    client.click(READ);
-    client.gone(JUST_CHANGED);
-    assert_eq!((picks(&mut client).len(), marked(&mut client).len()), (3, 0));
-
-    s.write("projects/o3.md", &project("Sign the form", &[("due", "2026-12-07"), ("next", "Find a pen")]));
-    client.shows(JUST_CHANGED);
-    client.follow("Sign the form");
-    client.shows("Find a pen");
-    client.gone(JUST_CHANGED);
-    client.back();
-    client.shows("Return the keys");
-    assert_eq!(marked(&mut client), Vec::<String>::new(), "the screen was left");
-    never_reloaded(&mut client);
-}
-
-#[test]
-fn ac137h_a_row_new_or_read_differently_is_marked_in_the_group_it_is_in_now_and_in_the_lists() {
-    let s = store();
-    s.write("projects/d1.md", &project("Book the train", &[("due", "2026-12-10")]));
-    s.write("projects/b1.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[]));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Paint the hall");
-    s.write("projects/d1.md", &project("Book the train", &[("due", "2026-12-05")]));
-    client.shows(JUST_CHANGED);
-    assert_eq!(rows(&mut client, "Late"), ["Book the train | Changed just now | 4 days late"]);
-    assert_eq!(rows(&mut client, "Soon"), Vec::<String>::new());
-    s.write("projects/b1.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[("next", "Wait")]));
-    s.write("projects/b2.md", &page("Sweep the yard", "project", "blocked", "2026-12-01", &[]));
-    client.shows("Sweep the yard");
-    client.shows("Next: Wait");
-    assert_eq!(
-        rows(&mut client, "Waiting and blocked"),
-        ["Paint the hall | Changed just now | Blocked | Next: Wait", "Sweep the yard | New | Blocked"]
-    );
-    assert_eq!(client.eval("document.querySelectorAll('main summary').length"), 0, "no earlier text is offered");
-    client.follow("Sweep the yard");
-    client.shows("owner");
-    assert_eq!(client.eval("location.pathname"), "/projects/b2.md");
-}
-
-fn long() -> Vec<String> {
-    (1..=80).map(|n| format!("Paragraph {n} is here.")).collect()
-}
-
-const TOP: &str = "(says) => Math.round([...document.querySelectorAll('main *')].findLast((at) => at.textContent.includes(says))
-    .getBoundingClientRect().top)";
-
-const IN_VIEW: &str = "(says) => new Promise((done) => {
-    let frames = 0;
-    const look = () => {
-        const at = [...document.querySelectorAll('main *')].findLast((at) => at.textContent.includes(says));
-        const { top, bottom } = at.getBoundingClientRect();
-        const seen = top < innerHeight && bottom > 0;
-        if (seen || ++frames > 120) done(seen);
-        else requestAnimationFrame(look);
-    };
-    look();
-})";
-
-#[test]
-fn ac122d_a_change_out_of_view_moves_nothing_and_a_line_offers_to_show_it() {
-    let s = store();
-    let mut body = long();
-    s.write(ROUTE, &route(&body.join("\n\n")));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Paragraph 80 is here.");
-    let middle = "Paragraph 40 is here.";
-    for (at, new) in [(3, "Slipped in above."), (75, "Slipped in below.")] {
-        left_and_opened_again(&mut client, "Paragraph 80 is here.");
-        client.eval(&format!("window.scrollBy(0, ({TOP})({middle:?}) - 300)"));
-        let before = client.eval(&format!("({TOP})({middle:?})"));
-        body.insert(at, new.to_owned());
-        s.write(ROUTE, &route(&body.join("\n\n")));
-        client.shows(SHOW_ME);
-        assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "{new} moved what is read");
-        assert_eq!(client.eval(&format!("({TOP})({new:?}) > innerHeight || ({TOP})({new:?}) < 0")), true);
-        client.click(SHOW_ME);
-        assert_eq!(client.eval(&format!("({IN_VIEW})({new:?})")), true, "{new} is brought into view");
-        assert_eq!(blocks(&mut client, ADDED), [new]);
-    }
-    client.eval("window.scrollTo(0, 0)");
-    body[0] = "The first is seen as it changes.".to_owned();
-    s.write(ROUTE, &route(&body.join("\n\n")));
-    client.shows("The first is seen as it changes.");
-    assert!(!client.leaves().contains(&SHOW.to_owned()), "a page's own change is told by its one line");
-    never_reloaded(&mut client);
-}
-
-#[test]
-fn ac122d_a_pick_that_changes_out_of_view_moves_nothing_and_a_line_offers_to_show_it() {
-    let s = store();
-    s.write("pinax.toml", "[day]\npick_max = 20\n");
-    for n in 10..30 {
-        s.write(&format!("projects/o{n}.md"), &project(&format!("Errand {n}"), &[("due", "2026-12-05")]));
-    }
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Errand 29");
-    let middle = "Errand 20";
-    client.eval(&format!("window.scrollBy(0, ({TOP})({middle:?}) - 300)"));
-    let before = client.eval(&format!("({TOP})({middle:?})"));
-    s.write("projects/first.md", &project("Renew the lease", &[("due", "2026-12-01")]));
-    client.shows(SHOW);
-    assert!(client.text().contains("projects/first.md"), "the line names the page: {}", client.text());
-    assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "a new first pick moved what is read");
-    client.click(SHOW);
-    assert_eq!(client.eval(&format!("({IN_VIEW})('Renew the lease')")), true);
-    assert_eq!(blocks(&mut client, NEW), ["Renew the lease 8 days late"]);
-    assert_eq!(client.eval("location.pathname"), "/");
-}
-
-#[test]
-fn ac122d_the_lines_of_many_pages_cover_nothing_of_the_end_of_the_page() {
-    let s = store();
-    s.write(ROUTE, &route(&long().join("\n\n")));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Paragraph 80 is here.");
-    for nth in 0..8 {
-        s.write(&format!("projects/other-{nth}.md"), &project(&format!("Other {nth}"), &[]));
-    }
-    client.shows("projects/other-7.md changed.");
-    client.eval("window.scrollTo(0, document.documentElement.scrollHeight)");
-    let is_clear = format!(
-        "(() => {{ const last = [...document.querySelectorAll('p')].find((at) => at.textContent === 'Paragraph 80 is here.')
-            const lines = [...document.querySelectorAll('button')].find((at) => at.textContent === {SHOW:?}).closest('[aria-live]')
-            return last.getBoundingClientRect().bottom <= lines.getBoundingClientRect().top }})()"
-    );
-    assert_eq!(client.eval(&is_clear), true, "the last paragraph is read above the lines");
-}
-
-#[test]
-fn ac122d_a_change_to_a_page_the_screen_does_not_show_is_a_line_that_opens_it() {
-    let s = store();
-    s.write("projects/o1.md", &project("Renew the lease", &[("due", "2026-12-05")]));
-    s.write(ROUTE, &route("Opening words.\n"));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Renew the lease");
-    let place = "JSON.stringify([...document.querySelectorAll('h1, li')].map((at) => at.getBoundingClientRect().top))";
-    let (before, rows) = (client.eval(place), picks(&mut client));
-    s.write(ROUTE, &route("Opening words. More of them.\n"));
-    client.shows(ROUTE);
-    assert_eq!((client.eval(place), picks(&mut client)), (before, rows));
-    assert_eq!(blocks(&mut client, JUST_CHANGED), Vec::<String>::new());
-    client.click(SHOW);
-    client.shows("Opening words. More of them.");
-    assert_eq!(client.eval("location.pathname"), "/projects/route.md");
-    client.back();
-    client.shows("Renew the lease");
-    assert!(!client.leaves().contains(&SHOW.to_owned()), "a line followed is gone");
+        client.click(READ);
+        client.gone("just now");
+        assert_eq!(highlighted(client), json!([]));
+    });
+    step_to_nothing(client, "a path that holds a backquote is told apart from the words", |client| {
+        at(client, &web, "projects/a%60b.md", NO_TITLE);
+        let codes = "[...document.querySelectorAll('main code')].map((at) => at.textContent)";
+        assert_eq!(client.eval(codes), json!(["projects/a`b.md"]));
+    });
 }
 
 const HOLD_THE_NEXT_ANSWER: &str = "((method) => {
@@ -565,219 +490,6 @@ const RELEASE: &str = "new Promise((done) => {
 fn hold_the_next_answer(client: &mut Client, method: &str) {
     client.eval(&format!("({HOLD_THE_NEXT_ANSWER})({method:?})"));
 }
-
-#[test]
-fn ac122c_a_mark_read_while_a_change_is_on_its_way_stays_read() {
-    let s = store();
-    let pick = |title: &str, next: &str| project(title, &[("due", "2026-12-05"), ("next", next)]);
-    s.write("projects/o1.md", &pick("Renew the lease", "Ask"));
-    s.write("projects/o2.md", &pick("Return the keys", "Look"));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Next: Look");
-    s.write("projects/o1.md", &pick("Renew the lease", "Sign"));
-    client.shows(JUST_CHANGED);
-    hold_the_next_answer(&mut client, "POST");
-    s.write("projects/o2.md", &pick("Return the keys", "Find them"));
-    client.eval("asked");
-    client.click(READ);
-    client.gone(JUST_CHANGED);
-    client.eval(RELEASE);
-    client.shows("Next: Find them");
-    assert_eq!(blocks(&mut client, JUST_CHANGED), ["Return the keys Next: Find them 4 days late"]);
-}
-
-#[test]
-fn ac146g_a_markdown_file_that_is_no_page_keeps_its_words_and_is_marked_as_read() {
-    let s = store();
-    let note = "raw/note.md";
-    s.write(note, "One is here.\n\nTwo is here.\n");
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, note, "Two is here.");
-    s.write(note, "One went away.\n");
-    client.shows("One went away.");
-    assert_eq!([JUST_CHANGED, JUST_REMOVED].map(|says| blocks(&mut client, says).len()), [1, 1]);
-    for says in [CHANGED, REMOVED, BEFORE, "Changed since you last looked:"] {
-        assert!(!client.leaves().iter().any(|leaf| leaf.starts_with(says) && !leaf.ends_with("just now")), "{says}");
-    }
-    client.click(READ);
-    client.gone("just now");
-    assert_eq!(highlighted(&mut client), json!([]));
-}
-
-fn unlocked_store() -> (Sandbox, String) {
-    let s = Sandbox::new().at(NOW);
-    let due = project("Renew the lease", &[("due", "2026-12-05")]) + "\nWith the landlord.\n";
-    let key = s.clone_unlocked(&[("projects/open.md", &due)]);
-    (s, key)
-}
-
-const EVERYWHERE: &str = "document.body.textContent";
-
-#[track_caller]
-fn holds_nothing_of_the_store(client: &mut Client) {
-    let text = client.eval(EVERYWHERE).as_str().expect("a text").to_owned();
-    for word in ["Renew", "landlord", "Changed", "projects/"] {
-        assert!(!text.contains(word), "{word:?} in {text}");
-    }
-}
-
-#[test]
-fn ac122e_a_store_locked_while_the_browser_is_open_replaces_every_screen_with_the_locked_page() {
-    let (s, key) = unlocked_store();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Renew the lease");
-    client.follow("Renew the lease");
-    client.shows("With the landlord.");
-    client.eval("globalThis.neverReloaded = true");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Your store is locked");
-    holds_nothing_of_the_store(&mut client);
-    assert!(client.text().contains("pinax encrypt --unlock"), "{}", client.text());
-    client.back();
-    client.shows("Your store is locked");
-    holds_nothing_of_the_store(&mut client);
-    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
-    client.shows("Renew the lease");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Your store is locked");
-    holds_nothing_of_the_store(&mut client);
-    never_reloaded(&mut client);
-}
-
-#[test]
-fn ac122e_an_answer_on_its_way_when_the_store_locks_brings_nothing_back() {
-    let (s, _) = unlocked_store();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Renew the lease");
-    client.eval("globalThis.neverReloaded = true");
-    hold_the_next_answer(&mut client, "POST");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    client.eval("asked");
-    client.follow("Renew the lease");
-    client.shows("Your store is locked");
-    client.eval(RELEASE);
-    client.back();
-    client.shows("Your store is locked");
-    client.gone("Renew the lease");
-    holds_nothing_of_the_store(&mut client);
-    never_reloaded(&mut client);
-}
-
-#[test]
-fn ac122e_a_page_still_loading_when_the_store_locks_never_shows_what_it_read() {
-    let (s, _) = unlocked_store();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Renew the lease");
-    hold_the_next_answer(&mut client, "GET");
-    client.follow("Renew the lease");
-    client.eval("asked");
-    client.back();
-    client.shows("Renew the lease");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Your store is locked");
-    client.eval(RELEASE);
-    holds_nothing_of_the_store(&mut client);
-}
-
-const UNLOCKING: &str = "Another command is unlocking it. This page opens by itself once it is unlocked.";
-
-#[test]
-fn ac133b_every_screen_waits_for_the_unlock_and_shows_with_no_reload_when_it_ends() {
-    let (s, _) = unlocked_store();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Renew the lease");
-    client.follow("Renew the lease");
-    client.shows("With the landlord.");
-    client.eval("globalThis.neverReloaded = true");
-    let lock = s.hold_unlock_lock(&s.store());
-    s.write(ROUTE, &route("Opening words.\n"));
-    client.shows(UNLOCKING);
-    client.shows("Your store is locked");
-    holds_nothing_of_the_store(&mut client);
-    client.back();
-    client.shows(UNLOCKING);
-    holds_nothing_of_the_store(&mut client);
-    drop(lock);
-    client.shows("Renew the lease");
-    client.gone(UNLOCKING);
-    client.follow("Renew the lease");
-    client.shows("With the landlord.");
-    client.back();
-    client.shows("Wednesday 9 December");
-    never_reloaded(&mut client);
-    assert_eq!(client.complaints(), Vec::<String>::new());
-}
-
-#[test]
-fn ac122b_marks_and_lines_read_in_light_and_dark_at_700_pixels() {
-    let s = store();
-    s.write("projects/o1.md", &project("Renew the lease", &[("due", "2026-12-05")]));
-    s.write("projects/hub.md", &project("The hub", &[]));
-    let mut client = s.client();
-    for scheme in ["light", "dark"] {
-        let body = BODY.replace("Two is here.", "Two is at [[hub]] with `a name`.");
-        s.write(ROUTE, &route(&body));
-        s.write("projects/o1.md", &project("Renew the lease", &[("due", "2026-12-05")]));
-        let web = s.serve(&[]);
-        client.open_as(web.address(), scheme, (700, 800));
-        client.shows("Renew the lease");
-        s.write("projects/o1.md", &project("Renew the lease", &[("due", "2026-12-04")]));
-        client.shows(JUST_CHANGED);
-        s.write("projects/hub.md", &(project("The hub", &[]) + &format!("\nIn {scheme}.\n")));
-        client.shows("projects/hub.md");
-        fits(&mut client, scheme);
-        client.goto(&format!("{}/{ROUTE}", web.origin()));
-        client.shows("Last words.");
-        let body = body.replace("with `a name`", "with [[nowhere]] and `another`").replace("| South | 3 |\n", "");
-        s.write(ROUTE, &route(&body.replace("- First\n", "").replace("| North | 12 |", "| North | [[hub]] |")));
-        shows_a_block(&mut client, REMOVED);
-        client.eval("document.querySelectorAll('summary').forEach((at) => at.click())");
-        fits(&mut client, scheme);
-    }
-}
-
-#[track_caller]
-fn fits(client: &mut Client, scheme: &str) {
-    let audit = client.audit();
-    assert_eq!((&audit["violations"], &audit["incomplete"]), (&json!([]), &json!([])), "in {scheme}");
-    let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-    assert_eq!(client.eval(overflow), 0, "in {scheme}");
-    assert_eq!(client.complaints(), Vec::<String>::new());
-}
-
-const SHAPE: &str = "(() => [...document.querySelectorAll('[aria-busy=\"true\"] *')]
-    .filter((at) => at.checkVisibility() && at.childElementCount === 0 && !at.textContent)
-    .map((at) => at.getBoundingClientRect())
-    .map(({ left, top, width, height }) => [left, top, width, height].map(Math.round)))()";
-
-const STANDS_IN: &str = "[...document.querySelectorAll('body *')]
-    .filter((at) => !at.closest('header, nav, [role=\"tree\"], [role=\"dialog\"], script, style') && at.textContent !== 'Your work')
-    .filter((at) => at.checkVisibility({ visibilityProperty: true }) && at.childElementCount === 0)
-    .filter((at) => at.closest('svg, [aria-busy], [role=\"progressbar\"], [role=\"status\"]') || at.textContent.trim() ||
-        getComputedStyle(at).backgroundImage !== 'none' ||
-        (at.clientHeight > 0 && at.clientHeight < 200 && !/, 0\\)$|transparent/.test(getComputedStyle(at).backgroundColor)))
-    .map((at) => at.outerHTML.slice(0, 200))";
-
-const COLUMNS: &str = "(() => {
-    const seen = [...document.querySelectorAll('[class*=\"PageLayout-Content\"], [class*=\"PageLayout-Pane\"]')]
-        .filter((at) => at.checkVisibility() && at.getBoundingClientRect().width > 0 && at.innerHTML);
-    return seen.map((at) => at.getBoundingClientRect()).map(({ left, right }) => [left, right].map(Math.round));
-})()";
-
-const TITLE: &str = "(() => {
-    const { left, top, bottom } = [...document.querySelectorAll('h1')].find((at) => at.checkVisibility()).getBoundingClientRect();
-    return [left, top, bottom].map(Math.round);
-})()";
 
 const STOPPED: &str = "Pinax has stopped";
 
@@ -807,13 +519,456 @@ fn is_a_yellow_line_over_the_screen(client: &mut Client, says: &str) {
 fn stopped_since(client: &mut Client, at: &str, shows: &str) {
     client.shows(STOPPED);
     let text = client.text();
-    for words in
-        [&format!("as it was at {at}."), "Run pinax web again and open the address it prints.", shows]
-    {
+    for words in [&format!("as it was at {at}."), "Run pinax web again and open the address it prints.", shows] {
         assert!(text.contains(words), "expected {words:?} in:\n{text}");
     }
     is_a_yellow_line_over_the_screen(client, STOPPED);
 }
+
+fn picks(client: &mut Client) -> Vec<String> {
+    rows(client, "Late")
+}
+
+fn marked(client: &mut Client) -> Vec<String> {
+    let is_a_mark = |leaf: &str| leaf == JUST_CHANGED || leaf == NEW;
+    picks(client).into_iter().filter(|row| row.split(" | ").any(is_a_mark)).collect()
+}
+
+#[track_caller]
+fn offers_no_earlier_text(client: &mut Client) {
+    assert_eq!(client.eval("document.querySelectorAll('main summary').length"), 0, "no earlier text is offered");
+}
+
+#[test]
+fn ac122c_ac122d_ac137h_ac142b_on_the_day_a_row_new_or_read_differently_is_marked_until_read_or_left_and_the_run_s_end_is_said()
+ {
+    let s = store();
+    let late = |title: &str, due: &str| project(title, &[("due", due)]);
+    let pick = |title: &str, next: &str| project(title, &[("due", "2026-12-05"), ("next", next)]);
+    s.write("projects/o1.md", &late("Renew the lease", "2026-12-05"));
+    s.write("projects/o2.md", &late("Return the keys", "2026-12-06"));
+    s.write("projects/o3.md", &late("Sign the form", "2026-12-07"));
+    s.write("projects/d1.md", &late("Book the ferry", "2026-12-10"));
+    s.write("projects/b1.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[]));
+    s.write("projects/hub.md", &project("The hub", &[]));
+    s.write(ROUTE, &route("Opening words.\n"));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let new = "Book the train | New | 5 days late";
+
+    step(client, "a new pick is marked, and one read differently beside it", |client| {
+        client.open(web.address());
+        client.shows("Sign the form");
+        client.eval("globalThis.neverReloaded = true");
+        s.write("projects/o4.md", &late("Book the train", "2026-12-04"));
+        client.shows("Book the train");
+        assert_eq!(marked(client), [new]);
+        s.write("projects/o2.md", &project("Return the keys", &[("due", "2026-12-06"), ("next", "Find them")]));
+        client.shows("Next: Find them");
+        let other = "Return the keys | Changed just now | Next: Find them | 3 days late";
+        assert_eq!(marked(client), [new, other], "a mark stays");
+        offers_no_earlier_text(client);
+    });
+    step(client, "a pick that is gone leaves no line", |client| {
+        std::fs::remove_file(s.store().join("projects/o1.md")).expect("a page removed");
+        client.gone("Renew the lease");
+        assert_eq!((picks(client).len(), marked(client).len()), (3, 2));
+        let text = client.text();
+        assert!(!text.contains(JUST_REMOVED) && !text.contains("projects/o1.md"), "{text}");
+    });
+    step(client, "marks are marked as read", |client| {
+        client.click(READ);
+        client.gone(JUST_CHANGED);
+        assert_eq!((picks(client).len(), marked(client).len()), (3, 0));
+    });
+    step(client, "a screen that was left has no mark", |client| {
+        s.write("projects/o3.md", &project("Sign the form", &[("due", "2026-12-07"), ("next", "Find a pen")]));
+        client.shows(JUST_CHANGED);
+        client.follow("Sign the form");
+        client.shows("Find a pen");
+        client.gone(JUST_CHANGED);
+        client.back();
+        client.shows("Return the keys");
+        assert_eq!(marked(client), Vec::<String>::new(), "the screen was left");
+    });
+    step(client, "a row that moves is marked in the group it is in now", |client| {
+        assert_eq!(rows(client, "Soon"), ["Book the ferry | Due tomorrow"]);
+        s.write("projects/d1.md", &late("Book the ferry", "2026-12-05"));
+        client.shows(JUST_CHANGED);
+        assert_eq!(marked(client), ["Book the ferry | Changed just now | 4 days late"]);
+        assert_eq!(rows(client, "Soon"), Vec::<String>::new());
+    });
+    step(client, "a mark and a line read in light at 700 pixels", |client| {
+        s.write("projects/hub.md", &(project("The hub", &[]) + "\nIn light.\n"));
+        client.shows("projects/hub.md");
+        client.resize(700, 800);
+        fits(client, "light");
+        client.resize(1279, 800);
+    });
+    step(client, "and in the lists, where a new row opens its page", |client| {
+        s.write("projects/b1.md", &page("Paint the hall", "project", "blocked", "2026-12-01", &[("next", "Wait")]));
+        s.write("projects/b2.md", &page("Sweep the yard", "project", "blocked", "2026-12-01", &[]));
+        client.shows("Sweep the yard");
+        client.shows("Next: Wait");
+        assert_eq!(
+            rows(client, "Waiting and blocked"),
+            ["Paint the hall | Changed just now | Blocked | Next: Wait", "Sweep the yard | New | Blocked"]
+        );
+        offers_no_earlier_text(client);
+        client.follow("Sweep the yard");
+        client.shows("owner");
+        assert_eq!(client.eval("location.pathname"), "/projects/b2.md");
+        client.back();
+        client.shows("Sign the form");
+        client.click(READ);
+        client.gone("projects/hub.md");
+    });
+    step(client, "a change to a page it does not show moves nothing, and is a line that opens the page", |client| {
+        let place = "JSON.stringify([...document.querySelectorAll('h1, li')].filter((at) => at.checkVisibility()).map((at) => at.getBoundingClientRect().top))";
+        let (before, rows) = (client.eval(place), picks(client));
+        s.write(ROUTE, &route("Opening words. More of them.\n"));
+        client.shows(ROUTE);
+        assert_eq!((client.eval(place), picks(client)), (before, rows));
+        assert_eq!(blocks(client, JUST_CHANGED), Vec::<String>::new());
+        client.click(SHOW);
+        client.shows("Opening words. More of them.");
+        assert_eq!(client.eval("location.pathname"), "/projects/route.md");
+        client.back();
+        client.shows("Sign the form");
+        assert!(!client.leaves().contains(&SHOW.to_owned()), "a line followed is gone");
+    });
+    step(client, "a mark read while a change is on its way stays read", |client| {
+        s.write("projects/o1.md", &pick("Renew the lease", "Ask"));
+        s.write("projects/o2.md", &pick("Return the keys", "Look"));
+        client.shows("Next: Ask");
+        client.shows("Next: Look");
+        client.click(READ);
+        client.gone(JUST_CHANGED);
+        assert_eq!(blocks(client, NEW), Vec::<String>::new());
+        s.write("projects/o1.md", &pick("Renew the lease", "Sign"));
+        client.shows(JUST_CHANGED);
+        hold_the_next_answer(client, "POST");
+        s.write("projects/o2.md", &pick("Return the keys", "Find them"));
+        client.eval("asked");
+        client.click(READ);
+        client.gone(JUST_CHANGED);
+        client.eval(RELEASE);
+        client.shows("Next: Find them");
+        assert_eq!(blocks(client, JUST_CHANGED), ["Return the keys Next: Find them 4 days late"]);
+        assert_eq!(blocks(client, NEW), Vec::<String>::new(), "nor does a row new before it come back");
+        never_reloaded(client);
+    });
+    step(client, "a run that goes on says nothing of its end", |client| {
+        client.clock_says("2026-12-09T14:32:00");
+        client.reload();
+        client.shows("Next: Sign");
+        client.follow("Renew the lease");
+        client.shows("owner");
+        client.clock_says("2026-12-09T14:36:00");
+        s.write(ROUTE, &route("Opening words. Even more of them.\n"));
+        client.shows(ROUTE);
+        assert!(!client.text().contains(STOPPED), "{}", client.text());
+    });
+    step_that_complains(
+        client,
+        "a line over the screen says since when the run has ended, and the screen stays",
+        IS_SILENT,
+        |client| {
+            client.clock_says("2026-12-09T14:40:00");
+            web.interrupt().ok();
+            stopped_since(client, "14:40", "Sign");
+            client.clock_says("2026-12-09T14:50:00");
+            client.back();
+            client.shows("Next: Sign");
+            stopped_since(client, "14:32", "Next: Sign");
+        },
+    );
+    let again = s.serve(&[]);
+    step(client, "another run is followed anew", |client| {
+        client.goto(again.address());
+        client.shows("Next: Sign");
+        s.write("projects/o1.md", &pick("Renew the lease", "Seal"));
+        client.shows("Next: Seal");
+        assert!(!client.text().contains(STOPPED), "{}", client.text());
+    });
+}
+
+fn long(says: &str) -> Vec<String> {
+    (1..=80).map(|n| format!("{says} {n} is here.")).collect()
+}
+
+const FIRST: &str = "Renew the lease";
+
+const TOP: &str =
+    "(says) => Math.round([...document.querySelectorAll('main *')].findLast((at) => at.textContent.includes(says))
+    .getBoundingClientRect().top)";
+
+const IN_VIEW: &str = "(says) => new Promise((done) => {
+    let frames = 0;
+    const look = () => {
+        const at = [...document.querySelectorAll('main *')].findLast((at) => at.textContent.includes(says));
+        const { top, bottom } = at.getBoundingClientRect();
+        const seen = top < innerHeight && bottom > 0;
+        if (seen || ++frames > 120) done(seen);
+        else requestAnimationFrame(look);
+    };
+    look();
+})";
+
+#[track_caller]
+fn scrolled_to(client: &mut Client, middle: &str) -> Value {
+    client.eval(&format!("window.scrollBy(0, ({TOP})({middle:?}) - 300)"));
+    client.eval(&format!("({TOP})({middle:?})"))
+}
+
+#[test]
+fn ac122d_ac142b_a_change_out_of_view_moves_nothing_read_and_no_line_covers_what_is_read() {
+    let s = store();
+    s.write("pinax.toml", "[day]\npick_max = 20\n");
+    for n in 10..30 {
+        s.write(&format!("projects/o{n}.md"), &project(&format!("Errand {n}"), &[("due", "2026-12-05")]));
+    }
+    let (mut why, how) = (long("Paragraph"), long("Step").join("\n\n"));
+    let sheet = |why: &[String]| route(&format!("## Why\n\n{}\n\n## How\n\n{how}\n", why.join("\n\n")));
+    s.write(ROUTE, &sheet(&why));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let middle = "Paragraph 40 is here.";
+
+    step(client, "a pick that changes out of view moves nothing, and a line offers to show it", |client| {
+        client.open(web.address());
+        client.shows("Errand 29");
+        let before = scrolled_to(client, "Errand 20");
+        s.write("projects/first.md", &project(FIRST, &[("due", "2026-12-01")]));
+        client.shows(SHOW);
+        assert!(client.text().contains("projects/first.md"), "the line names the page: {}", client.text());
+        assert_eq!(client.eval(&format!("({TOP})('Errand 20')")), before, "a new first pick moved what is read");
+        client.click(SHOW);
+        assert_eq!(client.eval(&format!("({IN_VIEW})({FIRST:?})")), true);
+        assert_eq!(blocks(client, NEW), ["Renew the lease 8 days late"]);
+        assert_eq!(client.eval("location.pathname"), "/");
+    });
+    for (name, at_line, new) in [
+        ("a change above what is read moves nothing, and a line shows it", 3, "Slipped in above."),
+        ("a change below it neither", 75, "Slipped in below."),
+    ] {
+        step(client, name, |client| {
+            if at_line == 3 {
+                at(client, &web, ROUTE, "Paragraph 80 is here.");
+            }
+            left_and_opened_again(client, "Paragraph 80 is here.");
+            let before = scrolled_to(client, middle);
+            why.insert(at_line, new.to_owned());
+            s.write(ROUTE, &sheet(&why));
+            client.shows(SHOW_ME);
+            assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "{new} moved what is read");
+            assert_eq!(client.eval(&format!("({TOP})({new:?}) > innerHeight || ({TOP})({new:?}) < 0")), true);
+            client.click(SHOW_ME);
+            assert_eq!(client.eval(&format!("({IN_VIEW})({new:?})")), true, "{new} is brought into view");
+            assert_eq!(blocks(client, ADDED), [new]);
+        });
+    }
+    step(client, "a page's own change is told by its one line", |client| {
+        client.eval("window.scrollTo(0, 0)");
+        why[0] = "The first is seen as it changes.".to_owned();
+        s.write(ROUTE, &sheet(&why));
+        client.shows("The first is seen as it changes.");
+        assert!(!client.leaves().contains(&SHOW.to_owned()), "a page's own change is told by its one line");
+        never_reloaded(client);
+    });
+    step(client, "the lines of many pages cover nothing of the end of the page", |client| {
+        for nth in 0..8 {
+            s.write(&format!("projects/other-{nth}.md"), &project(&format!("Other {nth}"), &[]));
+        }
+        client.shows("projects/other-7.md changed.");
+        client.eval("window.scrollTo(0, document.documentElement.scrollHeight)");
+        let is_clear = format!(
+            "(() => {{ const last = [...document.querySelectorAll('p')].find((at) => at.textContent === 'Step 80 is here.')
+                const lines = [...document.querySelectorAll('button')].find((at) => at.textContent === {SHOW:?}).closest('[aria-live]')
+                return last.getBoundingClientRect().bottom <= lines.getBoundingClientRect().top }})()"
+        );
+        assert_eq!(client.eval(&is_clear), true, "the last paragraph is read above the lines");
+    });
+    step_that_complains(
+        client,
+        "the line that the run has ended stays in view, and moves nothing read",
+        IS_SILENT,
+        |client| {
+            at(client, &web, ROUTE, "Step 80 is here.");
+            let before = scrolled_to(client, middle);
+            web.interrupt().ok();
+            client.shows(STOPPED);
+            client.until("[...document.querySelectorAll('h2')].some((at) => at.textContent === 'Pinax has stopped' && at.getBoundingClientRect().top >= 0 && at.getBoundingClientRect().bottom <= innerHeight)");
+            assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "the line moved what is read");
+        },
+    );
+    for (name, width) in [
+        ("far down a wide sheet it covers no part of the sections, and starts where the sheet does", 1440),
+        ("and of a narrow one", 760),
+    ] {
+        step_that_complains(client, name, IS_SILENT, |client| {
+            let place = |of: &str| format!("document.querySelector('{of}').getBoundingClientRect()");
+            let (line, bar) = (place("[aria-live] section"), place("nav[aria-label=\"Sections\"]"));
+            client.resize(width, 900);
+            client.eval("scrollTo(0, 2000)");
+            client.until(&format!("scrollY > 1000 && ({bar}.bottom <= 0 || {bar}.top >= {line}.bottom)"));
+            client.eval("document.querySelectorAll('nav[aria-label=\"Sections\"] a')[1].click()");
+            client.until(&format!(
+                "[...document.querySelectorAll('h2')].some((at) => at.textContent === 'How' && at.getBoundingClientRect().top >= {line}.bottom && at.getBoundingClientRect().top < innerHeight / 2)"
+            ));
+            client.eval("scrollTo(0, 0)");
+            client.until(&format!("{line}.left === {bar}.left"));
+        });
+    }
+}
+
+fn unlocked_store() -> (Sandbox, String) {
+    let s = Sandbox::new().at(NOW);
+    let due = project("Renew the lease", &[("due", "2026-12-05")]) + "\nWith the landlord.\n";
+    let key = s.clone_unlocked(&[("projects/open.md", &due)]);
+    (s, key)
+}
+
+const EVERYWHERE: &str = "document.body.textContent";
+
+#[track_caller]
+fn holds_nothing_of_the_store(client: &mut Client) {
+    let text = client.eval(EVERYWHERE).as_str().expect("a text").to_owned();
+    for word in ["Renew", "landlord", "Changed", "projects/"] {
+        assert!(!text.contains(word), "{word:?} in {text}");
+    }
+}
+
+const UNLOCKING: &str = "Another command is unlocking it. This page opens by itself once it is unlocked.";
+
+#[test]
+fn ac122e_ac133b_ac142b_a_store_that_locks_takes_every_screen_away_and_its_unlock_brings_them_back() {
+    let (s, key) = unlocked_store();
+    let lock = || s.pinax(&["encrypt", "--lock"]).ok();
+    let unlock = || s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    let none = Sandbox::new().at(NOW);
+    let (web, absent) = (s.serve(&[]), none.serve(&[]));
+    let client = &mut s.client();
+
+    step_that_complains(
+        client,
+        "a run that ends over a screen of no store says so, and asks for no reload",
+        IS_SILENT,
+        |client| {
+            client.open(absent.address());
+            client.shows("Then reload this page.");
+            absent.interrupt().ok();
+            client.shows(STOPPED);
+            let text = client.text();
+            assert!(text.contains("There is no store here") && !text.contains("reload this page"), "{text}");
+        },
+    );
+    step(client, "a page still loading when the store locks never shows what it read", |client| {
+        client.open(web.address());
+        client.shows("Renew the lease");
+        client.eval("globalThis.neverReloaded = true");
+        hold_the_next_answer(client, "GET");
+        client.follow("Renew the lease");
+        client.eval("asked");
+        client.back();
+        client.shows("Renew the lease");
+        lock();
+        client.shows(SHUT);
+        client.eval(RELEASE);
+        holds_nothing_of_the_store(client);
+    });
+    step(client, "an answer on its way when the store locks brings nothing back", |client| {
+        unlock();
+        client.shows("Renew the lease");
+        hold_the_next_answer(client, "POST");
+        lock();
+        client.eval("asked");
+        client.follow("Renew the lease");
+        client.shows(SHUT);
+        client.eval(RELEASE);
+        client.back();
+        client.shows(SHUT);
+        client.gone("Renew the lease");
+        holds_nothing_of_the_store(client);
+    });
+    step(client, "every screen gives way to the locked page, which says what to type", |client| {
+        unlock();
+        client.shows("Renew the lease");
+        client.follow("Renew the lease");
+        client.shows("With the landlord.");
+        lock();
+        client.shows(SHUT);
+        holds_nothing_of_the_store(client);
+        assert!(client.text().contains("pinax encrypt --unlock"), "{}", client.text());
+        client.back();
+        client.shows(SHUT);
+        holds_nothing_of_the_store(client);
+    });
+    step(client, "every screen waits for an unlock, and shows with no reload when it ends", |client| {
+        unlock();
+        client.shows("Renew the lease");
+        client.follow("Renew the lease");
+        client.shows("With the landlord.");
+        let held = s.hold_unlock_lock(&s.store());
+        s.write(ROUTE, &route("Opening words.\n"));
+        client.shows(UNLOCKING);
+        client.shows(SHUT);
+        holds_nothing_of_the_store(client);
+        client.back();
+        client.shows(UNLOCKING);
+        holds_nothing_of_the_store(client);
+        drop(held);
+        client.shows("Renew the lease");
+        client.gone(UNLOCKING);
+        client.follow("Renew the lease");
+        client.shows("With the landlord.");
+        client.back();
+        client.shows(TODAY);
+    });
+    step(client, "the day locks again", |client| {
+        std::fs::remove_file(s.store().join(ROUTE)).expect("the page no commit holds");
+        lock();
+        client.shows(SHUT);
+        holds_nothing_of_the_store(client);
+        client.shows("This page opens by itself once it is unlocked.");
+        never_reloaded(client);
+    });
+    step_that_complains(
+        client,
+        "a locked store no longer followed does not say it opens by itself",
+        IS_SILENT,
+        |client| {
+            web.interrupt().ok();
+            client.shows(STOPPED);
+            let text = client.text();
+            assert!(text.contains(SHUT) && !text.contains("opens by itself"), "{text}");
+        },
+    );
+}
+
+const SHAPE: &str = "(() => [...document.querySelectorAll('[aria-busy=\"true\"] *')]
+    .filter((at) => at.checkVisibility() && at.childElementCount === 0 && !at.textContent)
+    .map((at) => at.getBoundingClientRect())
+    .map(({ left, top, width, height }) => [left, top, width, height].map(Math.round)))()";
+
+const STANDS_IN: &str = "[...document.querySelectorAll('body *')]
+    .filter((at) => !at.closest('header, nav, [role=\"tree\"], [role=\"dialog\"], script, style') && at.textContent !== 'Your work')
+    .filter((at) => at.checkVisibility({ visibilityProperty: true }) && at.childElementCount === 0)
+    .filter((at) => at.closest('svg, [aria-busy], [role=\"progressbar\"], [role=\"status\"]') || at.textContent.trim() ||
+        getComputedStyle(at).backgroundImage !== 'none' ||
+        (at.clientHeight > 0 && at.clientHeight < 200 && !/, 0\\)$|transparent/.test(getComputedStyle(at).backgroundColor)))
+    .map((at) => at.outerHTML.slice(0, 200))";
+
+const COLUMNS: &str = "(() => {
+    const seen = [...document.querySelectorAll('[class*=\"PageLayout-Content\"], [class*=\"PageLayout-Pane\"]')]
+        .filter((at) => at.checkVisibility() && at.getBoundingClientRect().width > 0 && at.innerHTML);
+    return seen.map((at) => at.getBoundingClientRect()).map(({ left, right }) => [left, right].map(Math.round));
+})()";
+
+const TITLE: &str = "(() => {
+    const { left, top, bottom } = [...document.querySelectorAll('h1')].find((at) => at.checkVisibility()).getBoundingClientRect();
+    return [left, top, bottom].map(Math.round);
+})()";
 
 #[track_caller]
 fn waits_in_its_shape(client: &mut Client, screen: &str) -> Vec<Value> {
@@ -839,226 +994,183 @@ fn came_where_its_shape_was(client: &mut Client, screen: &str, shape: &[Value]) 
     assert!(shape.iter().any(lies_there), "{screen}: nothing of {shape:?} stood for {title}");
 }
 
-#[test]
-fn ac142a_a_screen_not_there_within_300_ms_shows_its_shape_until_it_is_and_no_sooner() {
-    let s = store();
+const OFF: &str = "Agent sessions are off";
+
+const START: &str = "Start a session";
+
+#[track_caller]
+fn offers_no_session_yet(client: &mut Client) {
+    for told in [START, OFF] {
+        assert!(!client.text().contains(told), "{told:?} in {}", client.text());
+    }
+}
+
+fn of_two_pages(s: &Sandbox) {
+    s.clean_store();
     s.write(ROUTE, &route("Opening words.\n"));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows("Wednesday 9 December");
-    client.time_stands_still("2026-12-09T14:32:00");
-    client.hold_answers("/api/day");
-    client.reload();
-    client.shows("Your work");
-    let first = waits_in_its_shape(&mut client, "the first load");
-    client.let_answers_come();
-    client.shows("Wednesday 9 December");
-    came_where_its_shape_was(&mut client, "the first load", &first);
-    let mut shapes = Vec::new();
-    for (link, before, shows) in [
-        ("Projects 1", "Nothing is late", "Active"),
-        ("Route planner", "Active", "Opening words."),
-        ("Today", "Opening words.", "Nothing is late"),
+    s.write("projects/quay.md", &project("The quay", &[]));
+}
+
+#[track_caller]
+fn each_shape_reads(client: &mut Client, shape: (&str, u32), session: &str) {
+    for (name, link, shows) in [
+        ("the shape of a list reads", "Projects 2", "Active"),
+        ("the shape of a page, with no word of sessions yet", "Route planner", "Opening words."),
+        ("the shape of the day", "Today", "Nothing is late"),
     ] {
-        hold_the_next_answer(&mut client, "GET");
-        client.follow(link);
-        client.eval("asked");
-        client.gone(before);
-        let shape = waits_in_its_shape(&mut client, link);
-        let columns = client.eval(COLUMNS);
-        client.eval("release()");
-        client.shows(shows);
-        client.until(&format!("{SHAPE}.length === 0"));
-        assert_eq!(client.eval(COLUMNS), columns, "{link}: what is beside what");
-        came_where_its_shape_was(&mut client, link, &shape);
-        assert!(!shapes.contains(&shape), "{link} has the shape of another kind of screen");
-        shapes.push(shape);
-    }
-    assert_eq!(shapes[2], first, "the day has one shape");
-    client.follow("Projects 1");
-    client.shows("Active");
-    client.time_passes(1000);
-    assert_eq!(client.eval(&format!("{SHAPE}.length")), 0, "a quick screen never shows its shape");
-}
-
-#[test]
-fn ac142b_when_the_run_ends_a_line_over_the_screen_says_since_when_and_what_to_type_and_the_screen_stays() {
-    let s = store();
-    let lease = |next: &str| project("Renew the lease", &[("due", "2026-12-05"), ("next", next)]);
-    s.write("projects/o1.md", &lease("Ask"));
-    s.write(ROUTE, &route("Opening words.\n"));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Next: Ask");
-    client.clock_says("2026-12-09T14:32:00");
-    client.reload();
-    client.shows("Next: Ask");
-    client.follow("Renew the lease");
-    client.shows("owner");
-    client.clock_says("2026-12-09T14:36:00");
-    s.write(ROUTE, &route("Opening words. More of them.\n"));
-    client.shows(ROUTE);
-    assert!(!client.text().contains(STOPPED), "{}", client.text());
-    client.clock_says("2026-12-09T14:40:00");
-    web.interrupt().ok();
-    stopped_since(&mut client, "14:40", "Ask");
-    client.clock_says("2026-12-09T14:50:00");
-    client.back();
-    client.shows("Next: Ask");
-    stopped_since(&mut client, "14:32", "Next: Ask");
-    let again = s.serve(&[]);
-    client.goto(again.address());
-    client.shows("Next: Ask");
-    s.write("projects/o1.md", &lease("Sign"));
-    client.shows("Next: Sign");
-    assert!(!client.text().contains(STOPPED), "{}", client.text());
-}
-
-#[test]
-fn ac142b_the_line_stays_in_view_of_a_reader_far_down_the_page_and_moves_nothing_read() {
-    let s = store();
-    s.write(ROUTE, &route(&long().join("\n\n")));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Paragraph 80 is here.");
-    let middle = "Paragraph 40 is here.";
-    client.eval(&format!("window.scrollBy(0, ({TOP})({middle:?}) - 300)"));
-    let before = client.eval(&format!("({TOP})({middle:?})"));
-    web.interrupt().ok();
-    client.shows(STOPPED);
-    let in_view = "[...document.querySelectorAll('h2')].some((at) => at.textContent === 'Pinax has stopped' && at.getBoundingClientRect().top >= 0 && at.getBoundingClientRect().bottom <= innerHeight)";
-    client.until(in_view);
-    assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "the line moved what is read");
-}
-
-#[test]
-fn ac142b_far_down_a_sheet_the_line_covers_no_part_of_its_sections_and_starts_where_the_sheet_does() {
-    let s = store();
-    s.write(ROUTE, &route(&format!("## Why\n\n{0}\n\n## How\n\n{0}\n", long().join("\n\n"))));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Paragraph 80 is here.");
-    web.interrupt().ok();
-    client.shows(STOPPED);
-    let place = |of: &str| format!("document.querySelector('{of}').getBoundingClientRect()");
-    let (line, bar) = (place("[aria-live] section"), place("nav[aria-label=\"Sections\"]"));
-    for width in [1440, 760] {
-        client.resize(width, 900);
-        client.eval("scrollTo(0, 2000)");
-        client.until(&format!("scrollY > 1000 && ({bar}.bottom <= 0 || {bar}.top >= {line}.bottom)"));
-        client.eval("document.querySelectorAll('nav[aria-label=\"Sections\"] a')[1].click()");
-        client.until(&format!(
-            "[...document.querySelectorAll('h2')].some((at) => at.textContent === 'How' && at.getBoundingClientRect().top >= {line}.bottom && at.getBoundingClientRect().top < innerHeight / 2)"
-        ));
-        client.eval("scrollTo(0, 0)");
-        client.until(&format!("{line}.left === {bar}.left"));
-    }
-}
-
-#[test]
-fn ac142b_a_locked_store_no_longer_followed_does_not_say_it_opens_by_itself() {
-    let (s, _) = unlocked_store();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Renew the lease");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("This page opens by itself once it is unlocked.");
-    web.interrupt().ok();
-    client.shows(STOPPED);
-    let text = client.text();
-    assert!(text.contains("Your store is locked") && !text.contains("opens by itself"), "{text}");
-}
-
-#[test]
-fn ac142b_a_run_that_ends_over_a_screen_of_no_store_says_so_and_asks_for_no_reload() {
-    let s = Sandbox::new().at(NOW);
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Then reload this page.");
-    web.interrupt().ok();
-    client.shows(STOPPED);
-    let text = client.text();
-    assert!(text.contains("There is no store here") && !text.contains("reload this page"), "{text}");
-}
-
-#[test]
-fn ac142c_a_path_that_holds_a_backquote_is_told_apart_from_the_words() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows("Wednesday 9 December");
-    client.goto(&format!("{}/projects/a%60b.md", web.origin()));
-    client.shows("There is no page here");
-    let codes = "[...document.querySelectorAll('main code')].map((at) => at.textContent)";
-    assert_eq!(client.eval(codes), json!(["projects/a`b.md"]));
-}
-
-#[test]
-fn ac142a_a_page_awaited_offers_no_session_until_it_is_known_to_be_one() {
-    let with_hc = Sandbox::new().at(NOW).with_hc();
-    with_hc.clean_store();
-    for (s, offered) in [(store(), "Agent sessions are off"), (with_hc, "Start a session")] {
-        s.write(ROUTE, &route("Opening words.\n"));
-        s.write("projects/quay.md", &project("The quay", &[]));
-        let web = s.serve(&[]);
-        let mut client = s.client();
-        client.open_as(web.address(), "light", (1440, 900));
-        client.shows("Your work");
-        client.follow("The quay");
-        client.shows(offered);
-        client.back();
-        client.shows("Your work");
-        hold_the_next_answer(&mut client, "GET");
-        client.follow("Route planner");
-        client.eval("asked");
-        client.until(&format!("{SHAPE}.length > 0"));
-        for told in ["Start a session", "Agent sessions are off"] {
-            assert!(!client.text().contains(told), "{told:?} in {}", client.text());
-        }
-        client.eval("release()");
-        client.shows("Opening words.");
-        client.shows(offered);
-    }
-}
-
-#[test]
-fn ac142e_the_shape_and_the_line_read_in_light_wide_and_in_dark_at_760_pixels() {
-    let s = store();
-    s.write(ROUTE, &route("Opening words.\n"));
-    let mut client = s.client();
-    for (scheme, width) in SHAPES {
-        let web = s.serve(&[]);
-        client.open_as(web.address(), scheme, (1440, 900));
-        client.shows("Your work");
-        for (link, shows) in [("Projects 1", "Active"), ("Route planner", "Opening words."), ("Today", "Nothing is late")] {
+        step(client, name, |client| {
             client.resize(1440, 900);
-            hold_the_next_answer(&mut client, "GET");
+            hold_the_next_answer(client, "GET");
             client.follow(link);
             client.eval("asked");
             client.until(&format!("{SHAPE}.length > 0"));
-            client.resize(width, 900);
-            reads_well(&mut client, link, (scheme, width));
+            offers_no_session_yet(client);
+            client.resize(shape.1, 900);
+            reads_well(client, link, shape);
             client.eval("release()");
             client.shows(shows);
-        }
-        web.interrupt().ok();
-        client.shows(STOPPED);
-        is_a_yellow_line_over_the_screen(&mut client, STOPPED);
-        reads_well(&mut client, "the day, stopped", (scheme, width));
-        for (back, shows) in [("a page", "Opening words."), ("a list", "Active")] {
-            client.back();
-            client.shows(shows);
-            is_a_yellow_line_over_the_screen(&mut client, STOPPED);
-            reads_well(&mut client, back, (scheme, width));
-        }
+            if link == "Route planner" {
+                client.shows(session);
+            }
+        });
     }
 }
 
+#[track_caller]
+fn each_screen_reads_once_the_run_ended(client: &mut Client, web: Serving<'_>, shape: (&str, u32)) {
+    step_that_complains(client, "the day, once the run ended", IS_SILENT, |client| {
+        web.interrupt().ok();
+        client.shows(STOPPED);
+        stands_stopped(client, "the day, stopped", shape);
+    });
+    for (name, shows) in [("a page, once the run ended", "Opening words."), ("a list, once the run ended", "Active")] {
+        step_that_complains(client, name, IS_SILENT, |client| {
+            client.back();
+            client.shows(shows);
+            stands_stopped(client, name, shape);
+        });
+    }
+}
+
+#[track_caller]
+fn stands_stopped(client: &mut Client, screen: &str, shape: (&str, u32)) {
+    is_a_yellow_line_over_the_screen(client, STOPPED);
+    reads_well(client, screen, shape);
+}
+
+#[test]
+fn ac142a_ac142b_ac142e_a_screen_not_there_within_300_ms_shows_its_shape_and_each_reads_in_light_wide() {
+    let s = Sandbox::new().at(NOW);
+    of_two_pages(&s);
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+    let mut shapes = Vec::new();
+
+    step(client, "the first load shows the day's shape after 300 ms, where the day then comes", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
+        client.shows(TODAY);
+        client.time_stands_still("2026-12-09T14:32:00");
+        client.hold_answers("/api/day");
+        client.reload();
+        client.shows("Your work");
+        let first = waits_in_its_shape(client, "the first load");
+        client.let_answers_come();
+        client.shows(TODAY);
+        came_where_its_shape_was(client, "the first load", &first);
+        shapes.push(first);
+    });
+    step(client, "a quick screen never shows its shape", |client| {
+        client.follow("Projects 2");
+        client.shows("Active");
+        client.time_passes(1000);
+        assert_eq!(client.eval(&format!("{SHAPE}.length")), 0, "a quick screen never shows its shape");
+        client.follow("The quay");
+        client.shows(OFF);
+    });
+    for (name, link, before, shows) in [
+        ("a list shows its shape, then comes", "Projects 2", OFF, "Active"),
+        ("a page its own, with no word of sessions yet", "Route planner", "Active", "Opening words."),
+        ("the day its own", "Today", "Opening words.", "Nothing is late"),
+    ] {
+        step(client, name, |client| {
+            hold_the_next_answer(client, "GET");
+            client.follow(link);
+            client.eval("asked");
+            client.gone(before);
+            let held = waits_in_its_shape(client, link);
+            offers_no_session_yet(client);
+            let columns = client.eval(COLUMNS);
+            client.eval("release()");
+            client.shows(shows);
+            client.until(&format!("{SHAPE}.length === 0"));
+            assert_eq!(client.eval(COLUMNS), columns, "{link}: what is beside what");
+            came_where_its_shape_was(client, link, &held);
+            assert!(!shapes[1..].contains(&held), "{link} has the shape of another kind of screen");
+            shapes.push(held);
+        });
+    }
+    assert_eq!(shapes[3], shapes[0], "the day has one shape");
+    step(client, "time goes on", |client| {
+        client.time_goes_on();
+    });
+    each_shape_reads(client, shape, OFF);
+    each_screen_reads_once_the_run_ended(client, web, shape);
+}
+
+#[test]
+fn ac122b_ac142a_ac142e_marks_and_each_shape_and_the_line_read_in_dark_and_narrow_and_a_page_awaited_offers_no_session() {
+    let s = Sandbox::new().at(NOW).with_hc();
+    of_two_pages(&s);
+    let lease = |due: &str| project("Renew the lease", &[("due", due)]);
+    s.write("projects/o1.md", &lease("2026-12-05"));
+    s.write("projects/hub.md", &project("The hub", &[]));
+    s.write(ROUTE, &route(BODY));
+    let web = s.serve(&[]);
+    let shape = SHAPES[1];
+    let client = &mut s.client();
+
+    step(client, "the day, with a mark and a line, at 700 pixels", |client| {
+        client.open_as(web.address(), shape.0, (700, 800));
+        client.shows("Renew the lease");
+        s.write("projects/o1.md", &lease("2026-12-04"));
+        client.shows(JUST_CHANGED);
+        s.write("projects/hub.md", &(project("The hub", &[]) + "\nIn dark.\n"));
+        client.shows("projects/hub.md");
+        fits(client, "dark");
+    });
+    step(client, "a page, with every sort of mark opened, links and code in it, at 700 pixels", |client| {
+        at(client, &web, ROUTE, "Last words.");
+        let body = BODY.replace("with `a name`", "with [[nowhere]] and `another`").replace("| South | 3 |\n", "");
+        s.write(ROUTE, &route(&body.replace("- First\n", "").replace("| North | 12 |", "| North | [[hub]] |")));
+        shows_a_block(client, REMOVED);
+        client.eval("document.querySelectorAll('summary').forEach((at) => at.click())");
+        fits(client, "dark");
+    });
+    step(client, "with hc a page offers a session", |client| {
+        for path in ["projects/o1.md", "projects/hub.md"] {
+            std::fs::remove_file(s.store().join(path)).expect("a page removed");
+        }
+        s.write(ROUTE, &route("Opening words.\n"));
+        client.resize(1440, 900);
+        client.goto(web.origin());
+        client.shows("Your work");
+        client.follow("The quay");
+        client.shows(START);
+        client.back();
+        client.shows("Your work");
+    });
+    each_shape_reads(client, shape, START);
+    each_screen_reads_once_the_run_ended(client, web, shape);
+}
+
 fn unmarked(client: &mut Client, title: &str) {
-    let marked: Vec<String> = client.leaves().windows(2).filter(|pair| pair[1] == JUST_CHANGED || pair[1] == NEW).map(|pair| pair[0].clone()).collect();
+    let marked: Vec<String> = client
+        .leaves()
+        .windows(2)
+        .filter(|pair| pair[1] == JUST_CHANGED || pair[1] == NEW)
+        .map(|pair| pair[0].clone())
+        .collect();
     assert!(!marked.contains(&title.to_owned()), "{title:?} is marked: {marked:?}");
 }
 
@@ -1072,170 +1184,179 @@ fn moves(client: &mut Client, title: &str, day: &str) {
 const GOALS: &str = "[...document.querySelectorAll('[role=\"tree\"][aria-label=\"Your work\"] [role=\"treeitem\"][aria-level=\"1\"]')]
     .map((at) => document.getElementById(at.getAttribute('aria-labelledby').split(' ')[0]).textContent.trim()).slice(0, 2).join(', ')";
 
+fn goal(title: &str, due: &str) -> String {
+    page(title, "goal", "active", "2026-12-01", &[("due", due)])
+}
+
 #[test]
-fn ac143i_a_change_shows_at_once_in_its_groups_and_the_side_bar_unmarked_and_marked_in_another_window() {
+fn ac143i_ac161b_a_change_shows_at_once_in_its_groups_and_the_side_bar_unmarked_and_marked_in_another_window() {
     let s = Sandbox::new().at(NOW);
     s.hooked_store();
-    let goal = |title: &str, due: &str| page(title, "goal", "active", "2026-12-01", &[("due", due)]);
     s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
     s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
     s.write(ROUTE, &project("Route planner", &[("due", "2026-12-04"), ("next", "Ask")]));
     s.commit_all_past_the_gate("store: 3 files");
-    let s = s;
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows("Rest better");
-    client.until(&format!("{GOALS} === 'Sail far, Rest better'"));
-    client.eval("globalThis.neverReloaded = true");
-    let mut other = s.client();
-    other.open_let_in_as(&mut client, web.origin());
-    other.shows("Sail far");
-
-    moves(&mut client, "Sail far", "In two weeks");
-    client.shows("Moved to 23 December");
-    let late = rows(&mut client, "Late");
-    assert_eq!(late, ["Route planner | Next: Ask | 5 days late", "Rest better | No live work serves it | 3 days late"]);
-    client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
-    other.gone("4 days late");
-    other.shows("Due 23 December");
-    assert_eq!(blocks(&mut other, JUST_CHANGED), ["Sail far No live work serves it Due 23 December"], "and in another window it is marked");
-
-    s.write("goals/rest.md", &goal("Rest better", "2026-12-07"));
-    client.shows("2 days late");
-    assert_eq!(blocks(&mut client, JUST_CHANGED), ["Rest better No live work serves it 2 days late"], "what another program wrote is marked");
-    assert!(!client.text().contains("goals/sail.md"), "{}", client.text());
-    unmarked(&mut client, "Sail far");
-
-    moves(&mut client, "Route planner", "In a week");
-    client.shows("Moved to 16 December");
-    unmarked(&mut client, "Route planner");
-    assert_eq!(blocks(&mut client, JUST_CHANGED), ["Rest better No live work serves it 2 days late"], "a mark stays past one's own change");
-    client.follow("Route planner");
-    client.shows("Due 16 December");
-    other.goto(&format!("{}/{ROUTE}", web.origin()));
-    other.shows("Due 16 December");
-    client.choose("button", "Active");
-    client.choose("menuitemradio", "Blocked");
-    client.shows("“Route planner” is now blocked");
-    other.shows(BEFORE);
-    assert_eq!(blocks(&mut other, CHANGED), ["Blocked"]);
-    s.write(ROUTE, &s.read(ROUTE).replace("next: Ask", "next: Ask again"));
-    client.shows("Ask again");
-    assert_eq!(highlighted(&mut client), json!(["Ask again"]));
-    client.back();
-    client.shows(TODAY);
-    unmarked(&mut client, "Route planner");
-    client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
-    never_reloaded(&mut client);
-}
-
-#[test]
-fn ac143i_a_change_shows_in_its_own_window_before_any_news_of_the_store_comes() {
-    let s = Sandbox::new().at(NOW);
-    s.hooked_store();
-    let goal = |title: &str, due: &str| page(title, "goal", "active", "2026-12-01", &[("due", due)]);
-    s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
-    s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
-    s.write(ROUTE, &project("Route planner", &[]));
-    s.commit_all_past_the_gate("store: 3 files");
-    let s = s;
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows("Rest better");
-    client.hold_answers("/api/changes?since=*");
-    client.goto(web.origin());
-    client.until(&format!("{GOALS} === 'Sail far, Rest better'"));
-    moves(&mut client, "Sail far", "In two weeks");
-    client.shows("Moved to 23 December");
-    client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
-    assert_eq!(rows(&mut client, "Late"), ["Rest better | No live work serves it | 3 days late"]);
-    client.goto(&format!("{}/{ROUTE}", web.origin()));
-    client.choose("button", "Active");
-    client.choose("menuitemradio", "Blocked");
-    client.shows("“Route planner” is now blocked");
-    client.until("[...document.querySelectorAll('main header button')].some((at) => at.textContent.trim() === 'Blocked')");
-}
-
-#[test]
-fn ac161b_a_row_another_program_writes_while_the_app_saves_another_is_marked() {
-    let s = Sandbox::new().at(NOW);
-    s.hooked_store();
-    let goal = |title: &str, due: &str| page(title, "goal", "active", "2026-12-01", &[("due", due)]);
-    s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
-    s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
-    s.commit_all_past_the_gate("store: 2 files");
     let s = s.with_git_that_lets_others_write();
     let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows("3 days late");
-    s.others_write_during_the_next_commit("sed -i s/2026-12-06/2026-12-07/ goals/rest.md");
-    moves(&mut client, "Sail far", "In two weeks");
-    client.shows("Moved to 23 December");
-    client.shows("2 days late");
-    client.shows(JUST_CHANGED);
-    let marked = blocks(&mut client, JUST_CHANGED);
-    assert!(marked.contains(&"Rest better No live work serves it 2 days late".to_owned()), "{marked:?}");
+    let client = &mut s.client();
+    let other = &mut s.client();
+    let rest = "Rest better No live work serves it 2 days late";
+
+    step(client, "two windows on the day", |client| {
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows("Rest better");
+        client.until(&format!("{GOALS} === 'Sail far, Rest better'"));
+        client.eval("globalThis.neverReloaded = true");
+        other.open_let_in_as(client, web.origin());
+        other.shows("Sail far");
+    });
+    step(client, "a date moved shows at once, in its groups and the side bar", |client| {
+        moves(client, "Sail far", "In two weeks");
+        client.shows("Moved to 23 December");
+        let late = rows(client, "Late");
+        assert_eq!(
+            late,
+            ["Route planner | Next: Ask | 5 days late", "Rest better | No live work serves it | 3 days late"]
+        );
+        client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
+    });
+    step(client, "in another window it is marked", |_| {
+        other.gone("4 days late");
+        other.shows("Due 23 December");
+        assert_eq!(blocks(other, JUST_CHANGED), ["Sail far No live work serves it Due 23 December"]);
+    });
+    step(client, "what another program wrote is marked, and one's own is not", |client| {
+        s.write("goals/rest.md", &goal("Rest better", "2026-12-07"));
+        client.shows("2 days late");
+        assert_eq!(blocks(client, JUST_CHANGED), [rest], "what another program wrote is marked");
+        assert!(!client.text().contains("goals/sail.md"), "{}", client.text());
+        unmarked(client, "Sail far");
+    });
+    step(client, "a mark stays past one's own change", |client| {
+        moves(client, "Route planner", "In a week");
+        client.shows("Moved to 16 December");
+        unmarked(client, "Route planner");
+        assert_eq!(blocks(client, JUST_CHANGED), [rest], "a mark stays past one's own change");
+    });
+    step(client, "a page's status set here is marked in the other window alone", |client| {
+        client.follow("Route planner");
+        client.shows("Due 16 December");
+        other.goto(&format!("{}/{ROUTE}", web.origin()));
+        other.shows("Due 16 December");
+        client.choose("button", "Active");
+        client.choose("menuitemradio", "Blocked");
+        client.shows("“Route planner” is now blocked");
+        other.shows(BEFORE);
+        assert_eq!(blocks(other, CHANGED), ["Blocked"]);
+        assert_eq!(other.complaints(), Vec::<String>::new());
+    });
+    step(client, "and beside it what another program wrote on the page alone is highlighted", |client| {
+        s.write(ROUTE, &s.read(ROUTE).replace("next: Ask", "next: Ask again"));
+        client.shows("Ask again");
+        assert_eq!(highlighted(client), json!(["Ask again"]));
+        client.back();
+        client.shows(TODAY);
+        unmarked(client, "Route planner");
+        client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
+        never_reloaded(client);
+    });
+    step(client, "a change shows in its own window before any news of the store comes", |client| {
+        s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
+        s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
+        s.write(ROUTE, &project("Route planner", &[]));
+        s.commit_all_past_the_gate("store: 3 files");
+        client.hold_answers("/api/changes?since=*");
+        client.goto(web.origin());
+        client.until(&format!("{GOALS} === 'Sail far, Rest better'"));
+        moves(client, "Sail far", "In two weeks");
+        client.shows("Moved to 23 December");
+        client.until(&format!("{GOALS} === 'Rest better, Sail far'"));
+        assert_eq!(rows(client, "Late"), ["Rest better | No live work serves it | 3 days late"]);
+    });
+    step(client, "and so does a page's status", |client| {
+        client.goto(&format!("{}/{ROUTE}", web.origin()));
+        client.choose("button", "Active");
+        client.choose("menuitemradio", "Blocked");
+        client.shows("“Route planner” is now blocked");
+        client.until(
+            "[...document.querySelectorAll('main header button')].some((at) => at.textContent.trim() === 'Blocked')",
+        );
+        client.let_answers_come();
+    });
+    step(client, "a row another program writes while the app saves another is marked", |client| {
+        s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
+        s.commit_all_past_the_gate("store: 1 file");
+        client.goto(web.origin());
+        client.shows("3 days late");
+        s.others_write_during_the_next_commit("sed -i s/2026-12-06/2026-12-07/ goals/rest.md");
+        moves(client, "Sail far", "In two weeks");
+        client.shows("Moved to 23 December");
+        client.shows("2 days late");
+        client.shows(JUST_CHANGED);
+        let marked = blocks(client, JUST_CHANGED);
+        assert!(marked.contains(&rest.to_owned()), "{marked:?}");
+    });
 }
 
 #[test]
-fn ac156h_a_store_s_first_task_and_one_after_a_lock_show_on_the_open_page() {
+fn ac156h_a_store_s_first_task_one_after_a_lock_and_one_changed_elsewhere_show_on_the_open_pages() {
     let s = Sandbox::new().at(NOW);
     s.opted_in_store();
     s.install_hooks();
-    let key = s.export_key_at(&s.store(), "store");
-    let web = s.serve(&[]);
-    let mut day = s.client();
-    day.open(web.address());
-    day.shows("9 December");
-    day.eval("globalThis.neverReloaded = true");
-    s.pinax(&["task", "add", "Ring the notary", "--due", "2026-12-05"]).ok();
-    day.shows("Ring the notary");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    day.gone("Ring the notary");
-    s.pinax(&["encrypt", "--unlock", "--key-file", key.to_str().expect("UTF-8")]).ok();
-    day.shows("Ring the notary");
-    s.pinax(&["task", "add", "Send the rota", "--due", "2026-12-04"]).ok();
-    day.shows("Send the rota");
-    never_reloaded(&mut day);
-}
-
-#[test]
-fn ac156h_a_task_changed_by_a_command_or_in_another_window_shows_on_the_open_page() {
-    let s = Sandbox::new().at(NOW);
-    s.opted_in_store();
     s.write("resources/pat-doe.md", &page("Pat Doe", "resource", "active", "2026-12-01", &[("tags", "[person]")]));
     s.write("pinax.toml", "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n");
-    let first = s.keeps_task_due("Ring the notary", &[], "2026-12-01", Some("2026-12-05"));
+    s.commit_all_past_the_gate("store: 2 files");
+    let key = s.export_key_at(&s.store(), "store");
     let web = s.serve(&[]);
-    let mut day = s.client();
-    day.open(web.address());
-    day.shows("Ring the notary");
-    day.eval("globalThis.neverReloaded = true");
-    let mut other = s.client();
-    other.open_let_in_as(&mut day, web.origin());
-    other.shows("Ring the notary");
-    other.eval("globalThis.neverReloaded = true");
-    let mut person = s.client();
-    person.open_let_in_as(&mut day, web.origin());
-    person.goto(&format!("{}/resources/pat-doe.md", web.origin()));
-    person.shows("Pat Doe");
-    person.eval("globalThis.neverReloaded = true");
+    let day = &mut s.client();
+    let (other, person) = (&mut s.client(), &mut s.client());
 
-    s.pinax(&["task", "add", "Send the rota", "--owed", "--with", "pat-doe", "--due", "2026-12-04"]).ok();
-    for client in [&mut day, &mut other, &mut person] {
-        client.shows("Send the rota");
-    }
-    s.pinax(&["task", "set", &first, "--text", "Ring the bank"]).ok();
-    for client in [&mut day, &mut other] {
-        client.shows("Ring the bank");
-        client.gone("Ring the notary");
-    }
-    day.choose("button", "Done: Ring the bank");
-    other.gone("Ring the bank");
-    for client in [&mut day, &mut other, &mut person] {
-        never_reloaded(client);
-    }
+    step(day, "a store's first task shows on the open day", |day| {
+        day.open(web.address());
+        day.shows(TODAY);
+        day.eval("globalThis.neverReloaded = true");
+        s.pinax(&["task", "add", "Ring the notary", "--due", "2026-12-05"]).ok();
+        day.shows("Ring the notary");
+    });
+    step(day, "a lock takes it away, and an unlock brings it back, and the next one", |day| {
+        s.pinax(&["encrypt", "--lock"]).ok();
+        day.gone("Ring the notary");
+        s.pinax(&["encrypt", "--unlock", "--key-file", key.to_str().expect("UTF-8")]).ok();
+        day.shows("Ring the notary");
+        s.pinax(&["task", "add", "Send the rota", "--due", "2026-12-04"]).ok();
+        day.shows("Send the rota");
+    });
+    step(day, "a task added by a command shows in two windows and on its person's page", |day| {
+        other.open_let_in_as(day, web.origin());
+        other.shows("Ring the notary");
+        person.open_let_in_as(day, web.origin());
+        person.goto(&format!("{}/resources/pat-doe.md", web.origin()));
+        person.shows("Pat Doe");
+        for client in [&mut *other, &mut *person] {
+            client.eval("globalThis.neverReloaded = true");
+        }
+        let owed = ["task", "add", "Lend the drill", "--owed", "--with", "pat-doe", "--due", "2026-12-04"];
+        s.pinax(&owed).ok();
+        for client in [&mut *day, &mut *other, &mut *person] {
+            client.shows("Lend the drill");
+        }
+    });
+    step(day, "a task changed by a command, then finished in one window, is so in the other", |day| {
+        let first = s.keeps_task_due("Ring the harbour", &[], "2026-12-01", Some("2026-12-05"));
+        day.shows("Ring the harbour");
+        other.shows("Ring the harbour");
+        s.pinax(&["task", "set", &first, "--text", "Ring the bank"]).ok();
+        for client in [&mut *day, &mut *other] {
+            client.shows("Ring the bank");
+            client.gone("Ring the harbour");
+        }
+        day.choose("button", "Done: Ring the bank");
+        other.gone("Ring the bank");
+        for client in [&mut *day, &mut *other, &mut *person] {
+            never_reloaded(client);
+        }
+        for client in [&mut *other, &mut *person] {
+            assert_eq!(client.complaints(), Vec::<String>::new());
+        }
+    });
 }

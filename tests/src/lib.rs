@@ -1,6 +1,7 @@
 mod asking;
 mod browser;
 pub mod changing;
+pub mod closed;
 mod contract;
 mod crypt;
 mod env;

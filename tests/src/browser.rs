@@ -358,6 +358,10 @@ impl Window {
         self.context.clock().pause_at(reached).await
     }
 
+    pub(crate) async fn time_goes_on(&self) -> Result<()> {
+        self.context.clock().resume().await
+    }
+
     pub(crate) async fn hold_answers(&mut self, path: &str) -> Result<()> {
         let (hold, held) = watch::channel(());
         self.held.push(hold);
