@@ -437,6 +437,11 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn time_goes_on(&mut self) {
+        self.ask("goOn", self.window().time_goes_on());
+    }
+
+    #[track_caller]
     pub fn hold_answers(&mut self, path: &str) {
         self.with_window("hold", async |window| window.hold_answers(path).await);
     }

@@ -40,8 +40,15 @@ fn stands(client: &mut Client, walks: impl FnOnce(&mut Client)) -> Vec<String> {
 
 #[track_caller]
 pub fn step(client: &mut Client, name: &'static str, walks: impl FnOnce(&mut Client)) {
+    step_that_complains(client, name, &[], walks);
+}
+
+#[track_caller]
+pub fn step_that_complains(client: &mut Client, name: &'static str, of: &[&str], walks: impl FnOnce(&mut Client)) {
     let _named = Named(name);
-    assert_eq!(stands(client, walks), Vec::<String>::new(), "after it");
+    let mut others = stands(client, walks);
+    others.retain(|said| !of.iter().any(|known| said.contains(known)));
+    assert_eq!(others, Vec::<String>::new(), "after it");
 }
 
 #[track_caller]

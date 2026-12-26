@@ -3246,11 +3246,146 @@ The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten 
 - **Design**: none: no screen changes.
 - **Size**: M: 104 tests in 4 files, one purpose; what a reviewer holds is the list of what went and what holds it now.
 - **Risk**: medium: a claim lost in the rewriting would leave a fault of the app unseen; no behaviour a person meets is to change.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_day.rs tests/tests/web_find.rs tests/tests/web.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+Found:
+
+All four files are walks and rows now, and none kept its old tests: by medians none takes more than 75% of their CPU. Old and new were run in turns on 2026-12-26, held to the same four cores (8 to 11), beside other builds (a load of 53 to 143 on 24 cores), so single turns vary widely; every turn of the tests as they are is here. CPU seconds, the browser's processes among them:
+
+| File | Tests, old and new | Old | New | New against old, by medians |
+|---|---|---|---|---|
+| `tests/tests/web_live.rs` | 33, 9 | 105.1, 135.0, 70.3 | 62.0, 58.4, 43.8 | 56% |
+| `tests/tests/web_day.rs` | 30, 11 | 49.0, 78.2, 40.4, 78.0 | 12.4, 31.8, 20.6, 22.5 | 34% |
+| `tests/tests/web_find.rs` | 16, 8 | 68.2, 43.8, 49.2, 36.7 | 35.3, 40.5, 26.1, 19.8 | 66% |
+| `tests/tests/web.rs` | 25, 10 | 69.8, 123.6, 59.2, 50.2, 108.1, 74.4, 101.4, 102.9, 119.3 | 38.3, 68.7, 30.0, 50.4, 53.0, 62.0, 63.2, 62.1, 65.0 | 61% |
+
+Three turns were past 75% by themselves: one of `web_find.rs` (92%) and two of `web.rs`, the fourth (100%), for which it was given five turns more, and one of those five (83%). `web_live.rs` was measured first with ten walks, at 126%, 64%, 81% and 66% of the old in four turns; two of its walks in dark were then made one, and the figures above are of that. One assertion was added to it after them, which asks the page once more.
+
+Five faults were planted in each file's part of the app, one at a time. The new tests catch all twenty; the old caught fourteen:
+
+- `web_live.rs`: a change marked as read is forgotten as the one to compare with; an answer on its way when the store locks brings its lines back; the room at the foot for the lines is gone (the old missed it); a mark is told by where it stands alone; a shape shows after 600 ms. The first went by the new tests at first, where the old caught it: the row that came back was marked as new, which the step did not look at. It does now, and catches it.
+- `web_day.rs`: the row's link does not cover the row; a group shows one row too many; "Show more" of the dates leaves one out; a blocked row says no due date (the old missed it); the sentences beside the sheet are wider than a narrow window. The last was first planted on the limits, at a width that made nothing overflow, and neither old nor new failed; planted wide enough to be seen, both do.
+- `web_find.rs`: with nothing typed a row is chosen (the old missed it); spaces alone are searched for (the old missed it); the page chosen is lost when a late answer comes; words captured are about no page; a lock does not take what was found away.
+- `web.rs`: a request from another origin is let in; the key stays in the address bar; what to type is told as opening by itself where it does not; the line that the run has ended overflows a narrow window (the old missed it); a store that turns out locked is asked for its changes again, with no token (the old missed it).
+
+The new tests, as they are now, passed five times of five.
+
+What holds each test of `tests/tests/web_live.rs` that went (33 tests, now 9). The walks: **page** (what changed on a page is marked), **programs** (an editor, another pinax, git), **day** (a row new or read differently), **far** (a change out of view), **lock** (a store that locks), **light shapes**, **dark shapes**, **own** (a change of one's own, two windows), **tasks**.
+
+- `ac122a_a_change_by_an_editor_another_pinax_or_git_reaches_the_open_page`: programs, "git takes a commit back, and an editor writes", "an editor writes beside it and moves that over", "another pinax sets a field", "a page in a new folder links to it", "the page is removed, and written again" (which allows the 404 alone)
+- `ac122a_the_message_names_what_changed_…_a_write_of_the_same_bytes_sends_nothing`: page, "the message names what changed, holds none of its text, and the same bytes send nothing"
+- `ac122b_the_block_that_changed_is_marked_…_shown_on_request`: page, "a page with no news has no mark", "each block that changed is marked, …" (four of its five changes, at once, each with what it was); the fifth, two sentences of one paragraph, in "what a page is read as is marked where it stands"; what each was is shown for all five
+- `ac122b_an_added_block_…_and_a_removed_one_leaves_a_line_that_shows_it`: page, "what is added is marked, …", "what is removed leaves a line where it was, which shows it"
+- `ac122b_what_stands_around_the_body_is_marked_too_and_a_mark_outlives_the_next_change`: page, "what stands around the text is marked too, …"
+- `ac138i_what_a_page_is_read_as_is_marked_where_it_stands`: page, "what a page is read as is marked where it stands" (step, title, reason, status, due, tags, item), "a decision of another day is marked whole", "what is added is marked, …" (the decision), "what is removed leaves a line …" (the decision), "a line of the log is new in the history", "a decision removed from those behind Show more is told too"
+- `ac122c_on_the_day_a_pick_new_or_read_differently_is_marked_until_read_or_left_and_one_gone_leaves_no_line`: day, "a new pick is marked, …", "a pick that is gone leaves no line", "marks are marked as read", "a screen that was left has no mark"
+- `ac137h_a_row_new_or_read_differently_is_marked_in_the_group_it_is_in_now_and_in_the_lists`: day, "a row that moves is marked in the group it is in now", "and in the lists, where a new row opens its page"
+- `ac122d_a_change_out_of_view_moves_nothing_and_a_line_offers_to_show_it`: far, "a change above what is read moves nothing, …", "a change below it neither", "a page's own change is told by its one line"
+- `ac122d_a_pick_that_changes_out_of_view_…`: far, "a pick that changes out of view moves nothing, …"
+- `ac122d_the_lines_of_many_pages_cover_nothing_of_the_end_of_the_page`: far, "the lines of many pages cover nothing of the end of the page"
+- `ac122d_a_change_to_a_page_the_screen_does_not_show_is_a_line_that_opens_it`: day, "a change to a page it does not show moves nothing, …"
+- `ac122c_a_mark_read_while_a_change_is_on_its_way_stays_read`: day, the step of that name
+- `ac146g_a_markdown_file_that_is_no_page_keeps_its_words_and_is_marked_as_read`: programs, "a markdown file that is no page keeps its words, …"
+- `ac122e_a_store_locked_while_the_browser_is_open_replaces_every_screen_with_the_locked_page`: lock, "every screen gives way to the locked page, …", "every screen waits for an unlock, …" (it comes back), "the day locks again"
+- `ac122e_an_answer_on_its_way_when_the_store_locks_brings_nothing_back`: lock, the step of that name
+- `ac122e_a_page_still_loading_when_the_store_locks_never_shows_what_it_read`: lock, the step of that name
+- `ac133b_every_screen_waits_for_the_unlock_and_shows_with_no_reload_when_it_ends`: lock, "every screen waits for an unlock, …"
+- `ac122b_marks_and_lines_read_in_light_and_dark_at_700_pixels`: light: page, "every sort of mark, … reads in light at 700 pixels", and day, "a mark and a line read in light at 700 pixels"; dark: dark shapes, "the day, with a mark and a line, at 700 pixels" and "a page, with every sort of mark opened, …"
+- `ac142a_a_screen_not_there_within_300_ms_shows_its_shape_until_it_is_and_no_sooner`: light shapes, "the first load shows the day's shape after 300 ms, …", "a quick screen never shows its shape", "a list shows its shape, then comes", "a page its own, …", "the day its own"
+- `ac142b_when_the_run_ends_a_line_over_the_screen_says_since_when_…`: day, "a run that goes on says nothing of its end", "a line over the screen says since when the run has ended, …", "another run is followed anew"
+- `ac142b_the_line_stays_in_view_of_a_reader_far_down_the_page_…`: far, "the line that the run has ended stays in view, …"
+- `ac142b_far_down_a_sheet_the_line_covers_no_part_of_its_sections_…`: far, "far down a wide sheet …", "and of a narrow one"
+- `ac142b_a_locked_store_no_longer_followed_does_not_say_it_opens_by_itself`: lock, the step of that name
+- `ac142b_a_run_that_ends_over_a_screen_of_no_store_…`: lock, "a run that ends over a screen of no store says so, …"
+- `ac142c_a_path_that_holds_a_backquote_is_told_apart_from_the_words`: programs, the step of that name
+- `ac142a_a_page_awaited_offers_no_session_until_it_is_known_to_be_one`: with no hc, light shapes, "a quick screen …" (sessions are off), "a page its own, …", "the shape of a page, …"; with hc, dark shapes, "with hc a page offers a session", "the shape of a page, …"
+- `ac142e_the_shape_and_the_line_read_in_light_wide_and_in_dark_at_760_pixels`: light shapes and dark shapes, "the shape of a list reads", "the shape of a page, …", "the shape of the day", "the day / a page / a list, once the run ended"
+- `ac143i_a_change_shows_at_once_in_its_groups_and_the_side_bar_unmarked_and_marked_in_another_window`: own, its first seven steps
+- `ac143i_a_change_shows_in_its_own_window_before_any_news_of_the_store_comes`: own, "a change shows in its own window before any news …", "and so does a page's status"
+- `ac161b_a_row_another_program_writes_while_the_app_saves_another_is_marked`: own, the last step
+- `ac156h_a_store_s_first_task_and_one_after_a_lock_show_on_the_open_page`: tasks, "a store's first task …", "a lock takes it away, …"
+- `ac156h_a_task_changed_by_a_command_or_in_another_window_shows_on_the_open_page`: tasks, "a task added by a command …", "a task changed by a command, …"
+
+What holds each test of `tests/tests/web_day.rs` that went (30 tests, now 11). Rows are asked of `/api/day` with no browser: *groups* (`ac137a_ac137b_ac137d_each_item…`), *dates* (`ac137e_what_has_a_date…`), *sentence* (`ac137c_ac137f_one_sentence…`). Walks: *light* (`ac137c_ac137h_ac137i_…light_and_wide`), *dark* (`ac137c_ac137i_…dark_and_narrow…`), *drawn* (`ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn…`). Each step of *drawn* that changes the store holds what is on the screen (the sentence, each row, each count, dates and limits) against the server's own words, so a word a row holds is a word drawn.
+
+- `137a the picks stand in one sheet…`: *drawn*, steps "the picks stand in one sheet under their groups, in order, each with its count" and "the rest of each group is behind its Show more"; *groups*, row "four groups, two picks"
+- `137a a project due tomorrow is soon…`: *groups*, row "due tomorrow, with no setting of dates"
+- `137a a due soon past seven days and quiet work picked…`: *groups*, row "due soon past seven days, and quiet work, picked"
+- `137a a due lead past seven days is soon…`: *groups*, row "in its lead past seven days, picked or not"; the button in *drawn*, "the rest of each group is behind its Show more"
+- `137b a meeting of today is picked before all that is not late…`: `ac137b_…in_the_text_and_the_document`; the page in *groups*, row "a meeting of today"
+- `137b the manual a store holds…`: kept as it was
+- `137c a row has its title, one second line and one time`: *light*, step "each row has its title, one second line and one time" (17 rows); the colours in *light* and *dark*, step "what is late, soon and neither has its colour"
+- `137d what the sheet does not hold…`: *drawn*, step "what the sheet does not hold stands once in one of two lists…"; *groups*, row "what the sheet does not hold", now with every word of each row
+- `137e coming up has what has a date…`: *dates*, row "what has a date"; *drawn*, step "six dates are coming up, then Show more"
+- `137e a date of several is written once`: *dates*, row "a date of several"
+- `137e a review still to be scheduled today…`: *dates*, row of that name
+- `137f one sentence under the date…`: *sentence*, its first five rows; where it stands in *drawn*, each step
+- `137g how much you carry…`: *drawn*, step "how much you carry has each limit, and how much is over it in amber"
+- `137g about your store is there only for a source's token…`: a test of that name, asked of the server; *drawn*, step "about your store says what a source's token does and what to type"
+- `137g the page says neither the balance…`: `ac137g_the_page_is_told_neither…`, over the whole answer
+- `137i the groups, order, dates and words come from the server`: *groups*, row "by due date"
+- `137i the day reads in light wide and in dark narrow…`: *light* and *dark*, step "the day reads, what is beside the sheet…"
+- `137h the whole row opens its page…`: *light*, step "the whole row opens its page, and one with no page opens nothing"
+- `137i the whole day is reached by keyboard alone`: *light*, steps "the End key brings the last row of a low window into view" and "Tab reaches each control"
+- `137b the day's own text…`: kept as it was
+- `137a a clean store shows only the date…`: *drawn*, step of that name
+- `137b a meeting of today stands in soon though an older one was never closed`: *groups*, row "a meeting of today, an older one never closed"; its reasons in `ac137b_…in_the_text_and_the_document`
+- `137a what is owed or in focus and due within seven days…`: *groups*, row "owed or in focus, and due within seven days"
+- `137f work in its lead past seven days…`: *sentence*, row "in its lead past seven days"
+- `137a a focus area no pick shows…`: *groups*, row "an area in focus that no pick shows"
+- `137e a milestone of a page that is not work…`: *dates*, row of that name, over the whole answer
+- `137c a person is named by their own page…`: *sentence*, row "two of one first name, and a project of a person's"
+- `137e a review says whose it is`: *dates*, row of that name
+- `137f with no pick the day says so above…`: *drawn*, step "with no pick the day says so above what no pick shows"; *groups*, row "no pick"
+- `137a quiet work due beyond what counts as soon…`: *groups*, row of that name
+
+What holds each test of `tests/tests/web_find.rs` that went (16 tests, now 8). "the box" is the walk `..._the_box_opens_over_each_screen_...` (light, 1440), "typed" the walk `..._what_is_typed_goes_in_the_body_...` (dark, 760), "locked" the walk `..._a_store_locked_while_the_box_is_open_...`, "session" the walk `ac135e_a_session_gets_both_keys`; "rows" are asked of `/api/find` with no browser.
+
+- `135e a button and either key open the box over the screen and escape gives the focus back`: the box, "its button opens it…" and "either key opens it over each screen…"
+- `135e neither key opens the box while something is typed in a field`: the box, "neither key opens it while something is typed in a field"
+- `135e a session gets both keys`: session, its three steps
+- `135f it finds by title and file name…`: rows of `135f what is found holds every word…` (HARBOUR cafe to projects); that rows and none are drawn: the box, "a row says its title and its line…", and "the words that find nothing…"
+- `135f open pages come first…`: the same test, rows PORT, port pl, plan port
+- `135f arrow keys choose and enter opens and at most twenty…`: the box, "twenty are shown with how many more…" and "Enter pressed before the answer…, and so does a click on a row"; the twenty and "And 3 more" also a row (going)
+- `135f the page chosen stays chosen when the answer… comes after the arrow key`: the box, step of that name
+- `135f enter opens the page chosen even when the late answer no longer holds it`: the box, step of that name
+- `135g with nothing typed it shows the six worked on last…`: rows of `135g with nothing typed it holds the six…`, with what is told of `/api/side`, `/api/changes` and `/api/page`; that they are drawn, go with a word and come back: the box, "with nothing typed it shows what was worked on lately…"
+- `135h a row has the title and the page above or the summary…`: rows of the test of that name, and that nothing else of a review is told; each kind of line drawn: the box, "a row says its title and its line…"
+- `135i what is typed goes in the body with the token and is kept by neither side`: typed, "what is typed goes in the body alone…", "nor is it kept once the box is shut…", "nor once it opened a page…", and what is asserted once the run ended (its output, the store, the files)
+- `142b once the run ended the box says so`: typed, "once the run ended the box says so"
+- `135i of a locked store nothing is found`: rows of `135i of a locked store nothing is found and nothing is told`; locked, "loaded again, the box says that nothing is found…"
+- `135i a store locked while the box is open takes what was found away`: locked, "the lock takes it away and leaves the words"
+- `135e no WCAG violation in the box in light or dark`: nothing typed, rows, and none at 400 px: the box (light, 1440) and typed (dark, 760, by the two shapes AGENTS.md names), three steps each
+- `147a when nothing is found the words can be captured`: the box, "the words that find nothing are captured…"
+
+What holds each test of `tests/tests/web.rs` that went (25 tests, now 10). Walks: **Address** (`..._an_address_opens_pinax_once_for_its_run_alone`), **Locked** (`..._a_locked_store_shows_nothing_until_it_is_wholly_unlocked`), **Unlock** (`..._an_unlock_that_opens_nothing_leaves_the_locked_page_and_one_that_ends_is_followed`), **Cloned** (`..._a_store_cloned_while_it_serves_is_read_as_it_is_on_the_next_load`), **Waiting** (`..._while_a_screen_waits_for_an_unlock_the_app_opens_and_refuses_as_at_any_time`). Table: **Closed** (`ac142c_what_keeps_a_store_or_a_page_locked_says_what_to_type`), asked of the server.
+
+- `ac120a_it_prints_the_address…`, `ac120a_the_port_is_the_one_given…`, `ac120a_the_default_store…`, `ac120c_it_listens_on_the_loopback…`: kept as they were (no browser)
+- `ac120c_a_request_without_the_token_or_from_elsewhere…`: Address, "its address opens the day, and is told to nobody" (no request holds the key) and "what holds the store's text is refused without the token or from elsewhere"
+- `ac120c_every_answer_is_checked_and_carries_the_policy…`: Address, "every answer is checked and carries the policy, and none sets a cookie" and "the side bar folded is the one cookie, and holds no token"
+- `ac120c_the_token_ends_with_the_run`: Address, "the token ended with its run, and the new address opens the day"
+- `ac120h_reloading_keeps_the_page_open_and_a_used_address…`: Address, "its address opens the day" (the key leaves the address bar), "a reload keeps the page open, twice", "the address used again says how to get back in", "and a reload after it opens the day", "in another window the address used says so…", "with no key it says how to get in"
+- `ac120d_a_locked_store_says_so_with_its_remedy_and_the_page_follows…`: Locked, "a locked store says so, with what to type", "unlocked, it opens by itself and at a load", "locked again, it says so again"
+- `ac120d_a_store_cloned_while_it_serves…`: Cloned, its first three steps
+- `ac120d_a_load_waits_for_an_unlock_still_decrypting…`: Unlock, "a load waits for an unlock still decrypting" and "an interrupt waits for neither"
+- `ac120d_no_store_says_so…`: Cloned, "no store says so, and how to have one, dark and narrow"; Waiting, "where there is no store it says so, light and wide"
+- `ac120d_a_store_not_encrypted_is_read…`: Address, "its address opens the day" (its store is one)
+- `ac133a_while_a_screen_waits… the_app_opens_in_that_browser_and_in_another`: Waiting, its first four steps
+- `ac133a_a_request_without_the_token_is_refused_while_a_screen_waits…`: Waiting, "both show the change once the unlock ends" and "a request without the token, or from elsewhere, is refused while a screen waits"
+- `ac133b_an_unlock_that_ends_with_the_store_still_locked…`: Unlock, its first three steps
+- `ac133c_a_store_half_unlocked_is_never_shown…`: Locked, "an unlock still asking for its key is not waited for", "a store half unlocked is waited for…", "nor is a page of it shown…", "it is shown with no reload once the unlock ends"
+- `ac142c_no_such_page_says_where_it_looked…`: Address, "where no page is, it says where it looked and leads to finding one"
+- `ac142c_a_locked_store_says_what_to_type…`: Locked, "a locked store says so, with what to type" (`--unlock`) and "unlocked, it opens by itself"; Closed, rows "unlocked, its filter not required" and "… and without its hook"
+- `ac142c_what_an_unlock_alone_does_not_open…`: Closed, rows "locked, without its hook", "unlocked, but for one page", "where git does not run"; the page's screen is drawn in Waiting, "a page still locked says so on its screen"; two commands are drawn in the steps of no store
+- `ac142c_a_page_asked_of_a_run_that_has_ended…`: Address, "a page asked of a run that has ended says so" and "the token ended with its run…"
+- `ac142c_a_store_being_unlocked_and_no_store…`: Waiting, "a load waits too, and has the app's files" and "where there is no store…"
+- `ac142c_an_address_that_does_not_open…`: Address, "in another window the address used says so…" (no bar over it) and "with no key it says how to get in"
+- `ac142d_with_no_token_a_page_there_and_one_there_is_not…`: Address, "in another window the address used says so, and tells no page that is there apart"; Locked, "it names neither a page there is nor one there is not"
+- `ac142e_each_screen_reads…`: light at 1440: Address (no page of a long name, address used), Locked (locked, unlocking), Waiting (no store); dark at 760: Unlock (locked, unlocking), Cloned (no store, no page of a long name, address used)
 
 ### ST175: Loop LXI: what the walks found is written down, and the shares know their times
 
