@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-071
 date: 2026-12-25
 ---
 
@@ -13,7 +13,7 @@ have the sessions in the top bar, named by their pages, and an open one at the r
 
 ## Decision
 
-1. **The page is a label of the session, `pinax.page`, beside `pinax.store`.** Web owns both names (its `owns`), and `web.labels` can set
+1. **The page is a label of the session, `pinax.page`, beside `pinax.store`** (the page it is on, which can change after its start: D-071). Web owns both names (its `owns`), and `web.labels` can set
    neither, as no name that starts `pinax.`. It owns what a session is called too, which the hc adapter chose before: with a page's title to weigh, the choice is
    no longer hc's, and the names programs go by to people (`Claude Code` for `claude`) are one table beside it. hc keeps labels as long as the session, so a run of `pinax web` started
    later knows the page with nothing kept in the store or by the browser. `PINAX_PAGE` stays what the agent reads.
@@ -32,7 +32,7 @@ have the sessions in the top bar, named by their pages, and an open one at the r
 6. **While the page's own session is open its title has no button**, as the approved picture draws it. What else could start from there
    is one click on the cross away. A finished review shows the sessions it has and starts none (D-056).
 7. A start that fails puts back the session that was open, and says why under its button.
-8. **An open session names its page when another is beside it.** With two that wait, the program's name does not say which one is answered.
+8. **An open session names its page when another is beside it** (always, since D-071). With two that wait, the program's name does not say which one is answered.
 9. **A fault of hc is worded once**, by its adapter, for the note, for a start and for a screen, each with its own beginning; that of a start is Web's, which
    says it of a configuration that cannot be read too. What hc says of a program it cannot run is left out: it is an error of the system, and the remedy is the same.
 
@@ -46,7 +46,7 @@ have the sessions in the top bar, named by their pages, and an open one at the r
 
 ## Costs
 
-`pinax.page` is published: a session started before it has no page, and is listed by its program. A page that was moved
+`pinax.page` is published: a session started before it has no page, and is listed by its program (as `Your day` since D-071). A page that was moved
 loses its sessions' names until they end. Each change of the store asks for the titles again, one small request that reads the pages of the sessions alone.
 
 ## Reversal

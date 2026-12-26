@@ -49,6 +49,7 @@ export {
   ChecklistIcon,
   ChevronRightIcon,
   CircleIcon,
+  CircleSlashIcon,
   CommentDiscussionIcon,
   DatabaseIcon,
   DotFillIcon,

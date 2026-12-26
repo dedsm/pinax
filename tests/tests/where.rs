@@ -425,3 +425,43 @@ fn ac128b_a_path_that_could_hide_or_reorder_what_it_says_gives_no_line() {
         assert_eq!(told_of(&s, &format!("raw/a{unseen}b.md")), without, "{unseen:?}");
     }
 }
+
+#[test]
+fn ac183m_the_hook_names_the_page_a_session_of_the_app_is_on_now_and_asks_hc_only_when_it_is_one() {
+    let s = Sandbox::new().at(DAY).with_hc().with_hc_that_refuses_at_times();
+    s.clean_store();
+    let on = |page: &str| {
+        format!("this session was started in the web app from '{page}' — \"this page\" means that one")
+    };
+    let of_another_store = s.hc(&[], &["run", "--bg", "--label", "pinax.store=/elsewhere", "cat"]).set_up();
+    let of_another_store: serde_json::Value = serde_json::from_str(&of_another_store.stdout).expect("hc's JSON");
+    let of_another_store = of_another_store["address"].as_str().expect("an address").to_owned();
+    let moved = s.session(Some("resources/pat.md"), &["cat"]);
+    let of_the_day = s.session(None, &["cat"]);
+    let hears = |s: &Sandbox, env: &[(&str, &str)]| -> Vec<String> {
+        let run = s.pinax_env(env, &["where", "--hook"]).ok();
+        run.stdout.lines().skip(1).map(str::to_owned).collect()
+    };
+    let said = |env: &[(&str, &str)]| hears(&s, env);
+    let none = Vec::<String>::new();
+
+    assert_eq!(said(&[("HC_TERMINAL_ID", &moved)]), none, "PINAX_PAGE is not set");
+    assert_eq!(s.hc_was_asked(), none, "hc is asked nothing for a session that is not the app's");
+    for started_from in ["projects/x.md", ""] {
+        let from = ("PINAX_PAGE", started_from);
+        assert_eq!(said(&[from, ("HC_TERMINAL_ID", &moved)]), [on("resources/pat.md")], "{started_from:?}");
+        assert_eq!(said(&[from, ("HC_TERMINAL_ID", &of_the_day)]), none, "{started_from:?}");
+    }
+    let from = ("PINAX_PAGE", "projects/x.md");
+    for elsewhere in [of_another_store.as_str(), "t99", ""] {
+        assert_eq!(said(&[from, ("HC_TERMINAL_ID", elsewhere)]), [on("projects/x.md")], "{elsewhere:?}");
+    }
+    s.has_hc_refuse("terminal.list");
+    assert_eq!(said(&[from, ("HC_TERMINAL_ID", &moved)]), [on("projects/x.md")], "hc refuses");
+    let s = s.with_hc_that_ends_at_once();
+    assert_eq!(hears(&s, &[from, ("HC_TERMINAL_ID", &moved)]), [on("projects/x.md")], "hc ends at once");
+    let s = s.with_hc_that_hangs();
+    assert_eq!(hears(&s, &[from, ("HC_TERMINAL_ID", &moved)]), [on("projects/x.md")], "hc never answers");
+    let gone = ("PINAX_HC", "/nonexistent/hc");
+    assert_eq!(hears(&s, &[from, gone, ("HC_TERMINAL_ID", &moved)]), [on("projects/x.md")], "there is no hc");
+}

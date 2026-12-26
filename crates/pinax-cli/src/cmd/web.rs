@@ -5,6 +5,7 @@ use std::io::{ErrorKind, Write};
 
 use pinax_activity::clock::Dating;
 use pinax_activity::ports::{History, Repository};
+use pinax_attention::health::now_on;
 use pinax_capture::log::entries_for;
 use pinax_commits::ports::SeenNote;
 use pinax_commits::seen::digest;
@@ -41,7 +42,7 @@ use pinax_web::door::Door;
 use pinax_web::page::{Above, Beside, FieldShown, Laid, Linked, Logged, PageScreen, Plain, Templates, Titled, body};
 use pinax_web::ports::StoreChanges;
 use pinax_web::screen::{Drawn, Screen, port_taken};
-use pinax_web::session::{Agent, StoreSessions};
+use pinax_web::session::{Agent, On, Titles};
 use pinax_web::sheet::Lines;
 use pinax_web::site::{Site, UnlockEnds, kept_id};
 use pinax_web_server::files;
@@ -79,7 +80,9 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     }
     let noting = Noting { files: cx.files, writer: cx.writer, wrote: RefCell::default() };
     let cx = &Context { writer: &noting, ..*cx };
-    let sessions = StoreSessions { store: store_text(cx), sessions: cx.sessions.clone() };
+    let sessions = cx.store_sessions();
+    let tidied = sessions.clone();
+    std::thread::spawn(move || tidied.tidy());
     let mut site = Site {
         door,
         file: &files::file,
@@ -118,7 +121,8 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         undos: Undos::default(),
         secrets: &SystemSecrets,
         sessions,
-        agent: &|page| agent(cx, page),
+        agent: &|on| agent(cx, on),
+        now_on: &|page| there(cx, page).then(|| now_on(page)).flatten(),
     };
     let why = listening.serve(&mut site, interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
@@ -198,12 +202,16 @@ fn store_text(cx: &Context<'_>) -> String {
     store_key(cx.store).to_string_lossy().into_owned()
 }
 
-fn agent(cx: &Context<'_>, page: &str) -> Option<Result<Agent, String>> {
-    discover::markdown(&cx.universe.files()).find(|path| path.as_str() == page)?;
-    Some(cx.config().map_err(|why| why.to_string()).and_then(|config| configured(cx, page, &config)))
+fn there(cx: &Context<'_>, page: &str) -> bool {
+    discover::markdown(&cx.universe.files()).any(|path| path.as_str() == page)
 }
 
-fn configured(cx: &Context<'_>, page: &str, config: &Resolved) -> Result<Agent, String> {
+fn agent(cx: &Context<'_>, on: &On) -> Option<Result<Agent, String>> {
+    on.path().map_or_else(|| has_store(cx.store), |page| there(cx, page)).then_some(())?;
+    Some(cx.config().map_err(|why| why.to_string()).and_then(|config| configured(cx, on, &config)))
+}
+
+fn configured(cx: &Context<'_>, on: &On, config: &Resolved) -> Result<Agent, String> {
     if let Some(problem) = config.local_problem_that_may_concern_this_store() {
         return Err(problem.to_string());
     }
@@ -215,7 +223,7 @@ fn configured(cx: &Context<'_>, page: &str, config: &Resolved) -> Result<Agent, 
             .filter_map(|text| label(text))
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect(),
-        environment: [(STORE_VAR, store_text(cx)), (PAGE_VAR, page.to_owned())]
+        environment: [(STORE_VAR, store_text(cx)), (PAGE_VAR, on.path().unwrap_or_default().to_owned())]
             .map(|(name, value)| (name.to_owned(), value))
             .into(),
     })
@@ -350,7 +358,7 @@ fn unread(asked: &BTreeSet<String>) -> BTreeMap<String, String> {
     named.collect()
 }
 
-fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> BTreeMap<String, String> {
+fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
     let read = |cx: &Context<'_>| {
         if shut_store(cx).is_some() {
             return BTreeMap::new();
@@ -364,9 +372,11 @@ fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> BTreeMap<String, String
         });
         titled.collect()
     };
-    let mut titles = unread(asked);
-    titles.extend(read_unless_unlocking(cx, |_| BTreeMap::new(), read));
-    titles
+    let read: BTreeMap<String, String> = read_unless_unlocking(cx, |_| BTreeMap::new(), read);
+    let missed = asked.iter().filter(|page| !read.contains_key(*page)).cloned().collect();
+    let mut titles = unread(&missed);
+    titles.extend(read);
+    Titles { titles, unread: missed }
 }
 
 fn evidence(cx: &Context<'_>, of: &str) -> Option<Lines> {

@@ -34,14 +34,14 @@ Reviews: **Coming**, by date, yours among them as `Your review`; one with no pag
 - A fact is its own control: click the date to move it. A project's or a goal's row has a menu with the same actions, shown on hover or focus, its place always kept free (`day-menu`). That menu says `Step done, what next`, or `Set the next step` where there is none, never both. On active work Pinax calls quiet it adds `Set aside`.
 - A promise is settled where it stands: `Sent` for yours, `Got it` for theirs. On Today it is a tick at the row's end, always shown.
 - One field to fill opens a `Dialog`. A choice needs no dialog. A meeting's notes are written in place.
-- Every change answers at the bottom: a green `Banner` that names it, with `Undo` (`day-step-done`). It leaves by the cross, the next change, or the second page after it. Nothing asks "are you sure".
+- Every change answers at the bottom: a green `Banner` that names it, with `Undo` (`day-step-done`). It leaves by the cross, the next change, or the second page after it. Nothing asks "are you sure" but the end of a session, which no `Undo` brings back.
 - One green button at most on a screen: `Close the meeting`, or a dialog's own.
 
 ## The day (`day`, `day-quiet`, `day-small`)
 
 | Where | What | With |
 |---|---|---|
-| Header | The date, then one sentence on what presses | `PageHeader` |
+| Header | The date, `Start a session` at its right as on a page, then one sentence on what presses | `PageHeader` |
 | Main sheet | The picks, in Pinax's order, under **Late**, **Soon** (today first), **In focus**, **If there is time** | `Heading`, `CounterLabel`, our `Row` |
 | Under it, two sheets side by side | **Waiting and blocked**, **Also open** | the same `Row`, four shown, then `Show n more`. Quiet work leads **Also open**, longest first, saying for how long. Only active work counts as quiet; ideas are not on Today |
 | Pane | **Coming up**: what has a date, by date, each on a calendar tile | a list |
@@ -96,8 +96,10 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 ## An agent session (`session`, `no-sessions`)
 
-- It opens at the right of the page, 600 px, dragged wider or narrower, full height, and stays while the page scrolls. The pane's parts move below the text. Its bar: `Claude Code`, its state, a cross that hides it while it keeps running. At the foot, the line that opens it in a terminal.
-- States: none (`Start a session` on the title), working (`Spinner`), waiting for you (amber, reply icon), finished (purple, tick), hidden (`Show the session` on the title).
+- It opens at the right of the page, 600 px, dragged wider or narrower, full height, and stays while the page scrolls. The pane's parts move below the text. Its bar: `Claude Code`, its state, `End the session`, a cross that hides it while it keeps running. Under them, always, what it works on: `Working on` and its page, a link, or `Working on your day`. At the foot, the line that opens it in a terminal, and why it is not in herdr's window when it could not be.
+- It starts from the day too, as `Your day` in the menu. Beside another page than its own it has `Work on this page`, at the end of the line that says what it works on: the agent is told, and the session is that page's from then on. Under 768 px, with the page out of view, the line before the button names it: `This page is Find a crew`.
+- `End the session` asks first, in a `Dialog` whose `Keep it running` has the focus. One whose program ended well is gone by itself; one that ended badly stays as `Ended` until its cross closes it. What hc refuses is red text under the bar.
+- States: none (`Start a session` on the title), working (`Spinner`), waiting for you (amber, reply icon), ended badly (grey, struck circle), hidden (`Show the session` on the title).
 - Under 768 px a `SegmentedControl` switches Page and Session, and says when the session waits. No `hc`: no button. A quiet note last in the pane says sessions are off and that all else works.
 
 ## Something changed (`changed`, `project-changed`)

@@ -48,9 +48,18 @@ fn misleads(c: char) -> bool {
     c != JOINER && matches!(get_general_category(c), Control | Format | LineSeparator | ParagraphSeparator)
 }
 
+fn is_told_as_it_is(page: &str) -> bool {
+    RelPath::new(page).is_ok_and(|path| path.as_str() == page) && !page.contains(misleads)
+}
+
+pub fn now_on(page: &str) -> Option<String> {
+    is_told_as_it_is(page).then(|| format!("I am now on {page}: \"this page\" means that one from here on."))
+}
+
 pub fn started_from(page: &str) -> Option<String> {
-    RelPath::new(page).ok().filter(|path| path.as_str() == page && !page.contains(misleads))?;
-    Some(format!("this session was started in the web app from {} — \"this page\" means that one", py::repr(page)))
+    is_told_as_it_is(page).then(|| {
+        format!("this session was started in the web app from {} — \"this page\" means that one", py::repr(page))
+    })
 }
 
 #[cfg(test)]
@@ -87,10 +96,12 @@ mod tests {
     fn the_page_a_session_was_started_from_is_named_when_it_is_a_path_of_the_store() {
         let said = "this session was started in the web app from 'raw/a & b.md' — \"this page\" means that one";
         assert_eq!(started_from("raw/a & b.md").as_deref(), Some(said));
+        let told = "I am now on raw/a & b.md: \"this page\" means that one from here on.";
+        assert_eq!(now_on("raw/a & b.md").as_deref(), Some(told));
         for none in
             ["", "/x.md", "../x.md", "./x.md", "a//b.md", "x.md\ny", "x\u{1b}[2J.md", "x\u{202e}.md", "x\u{2028}.md"]
         {
-            assert_eq!(started_from(none), None, "{none:?}");
+            assert_eq!((started_from(none), now_on(none)), (None, None), "{none:?}");
         }
     }
 

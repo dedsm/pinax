@@ -74,7 +74,8 @@ use pinax_tasks::change::Keeper;
 use pinax_tasks::file::Stamp;
 use pinax_tasks::read::{Settings, read};
 use pinax_tasks::task::TaskRead;
-use pinax_web::ports::Sessions;
+use pinax_web::ports::{Sessions, Spaces};
+use pinax_web::session::StoreSessions;
 
 use crate::args::Command;
 
@@ -100,6 +101,8 @@ pub struct Context<'a> {
     pub gitcrypt: &'a dyn GitCrypt,
     pub keyring: &'a dyn Keyring,
     pub sessions: &'a Arc<dyn Sessions>,
+    pub spaces: &'a Arc<dyn Spaces>,
+    pub terminal: Option<&'a str>,
     pub page_from: Option<&'a str>,
     pub home: Option<&'a Path>,
     pub config_home: Option<&'a Path>,
@@ -112,6 +115,11 @@ pub struct Context<'a> {
 }
 
 impl Context<'_> {
+    pub fn store_sessions(&self) -> StoreSessions {
+        let store = store_key(self.store).to_string_lossy().into_owned();
+        StoreSessions::new(store, self.sessions.clone(), self.spaces.clone())
+    }
+
     pub fn store_rel(&self, path: &Path) -> Option<PathBuf> {
         store_key(path).strip_prefix(store_key(self.store)).ok().map(Path::to_path_buf)
     }

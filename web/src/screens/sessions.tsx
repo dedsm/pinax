@@ -1,13 +1,19 @@
-import { type ReactNode, useLayoutEffect, useSyncExternalStore } from 'react'
+import { type ReactNode, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { pathAt } from '../address'
 import type { Session } from '../generated'
 import {
   type Shown,
   bringForward,
+  closeShown,
+  endShown,
+  failureOf,
   hideSession,
+  isOver,
   isShownOf,
   isStarting,
+  isUnderway,
   liveOf,
+  moveShown,
   onSessions,
   openSession,
   returnFromSession,
@@ -24,7 +30,8 @@ import {
   AlertIcon,
   Button,
   ButtonGroup,
-  CheckCircleIcon,
+  CircleSlashIcon,
+  Dialog,
   DotFillIcon,
   Heading,
   IconButton,
@@ -57,7 +64,7 @@ const STATES: Record<Session['state'], { icon: ReactNode; tone?: string }> = {
   'Waiting for you': { icon: <ReplyIcon />, tone: styles.Waits },
   Working: { icon: <Spinner size="small" srText={null} />, tone: styles.Muted },
   Running: { icon: <DotFillIcon className={styles.Good} />, tone: styles.Muted },
-  Ended: { icon: <CheckCircleIcon className={styles.Done} />, tone: styles.Muted },
+  Ended: { icon: <CircleSlashIcon />, tone: styles.Muted },
 }
 
 const Choice = ({ of, called }: { of: Session; called: string }) => (
@@ -155,20 +162,22 @@ export function PageSessions({ address, isFinished = false }: OfPageProps) {
   )
 }
 
+const Failed = ({ why, className }: { why: string; className?: string }) => (
+  <Text as="p" size="medium" className={`${styles.Failed} ${className ?? ''}`}>
+    <span className={styles.Icon}>
+      <AlertIcon />
+    </span>
+    <span>
+      <Words text={why} />
+    </span>
+  </Text>
+)
+
 export function NotStarted({ address }: { address: string }) {
   const { unstarted } = useSessions()
   return (
     <div aria-live="polite">
-      {unstarted?.page === pathAt(address) && (
-        <Text as="p" size="medium" className={styles.Failed}>
-          <span className={styles.Icon}>
-            <AlertIcon />
-          </span>
-          <span>
-            <Words text={unstarted.why} />
-          </span>
-        </Text>
-      )}
+      {unstarted?.page === pathAt(address) && <Failed why={unstarted.why} className={styles.Unstarted} />}
     </div>
   )
 }
@@ -208,19 +217,63 @@ export function Switch({ isInFront }: { isInFront: boolean }) {
   )
 }
 
+const toTheCross = () => document.querySelector<HTMLElement>('[data-hides-session]')?.focus()
+
+function EndDialog({ program, leave }: { program: string; leave: () => void }) {
+  const end = () => {
+    leave()
+    void endShown().then(toTheCross)
+  }
+  return (
+    <Dialog
+      title="End this session?"
+      width="large"
+      className={styles.Ending}
+      onClose={leave}
+      footerButtons={[
+        { content: 'End the session', onClick: end },
+        { content: 'Keep it running', autoFocus: true, onClick: leave },
+      ]}
+    >
+      <Text as="p" className={styles.Asked}>
+        {program} stops, and what it was doing is left as it is. What it wrote in the store stays.
+      </Text>
+    </Dialog>
+  )
+}
+
+function WorkingOn({ page }: { page: string | null }) {
+  const { titles, unread } = useSessions()
+  if (page === null) return 'Working on your day'
+  if (unread.has(page)) return 'Working on a page that cannot be read'
+  return (
+    <>
+      Working on <To path={page}>{titles.get(page) ?? page}</To>
+    </>
+  )
+}
+
+export interface PageBeside {
+  path: string
+  title: string
+}
+
 interface OpenedProps {
   shown: Shown
   stopped: boolean
-  address: string
+  isAlone: boolean
+  beside: PageBeside | null
 }
 
-function Opened({ shown, stopped, address }: OpenedProps) {
+function Opened({ shown, stopped, isAlone, beside }: OpenedProps) {
+  const [isAsked, setAsked] = useState(false)
   const sessions = useSessions()
   const session = shownOf(sessions)
-  const page = session?.page ?? null
-  const title = page === null || page === pathAt(address) ? undefined : sessions.titles.get(page)
-  const isCut = shown.over && shown.why === null && session?.state !== 'Ended'
-  const leave = () => document.querySelector<HTMLElement>('[data-hides-session]')?.focus()
+  const hasEnded = isOver(sessions)
+  const state = hasEnded ? 'Ended' : session?.state
+  const isListed = session !== null && sessions.held?.includes(session)
+  const failure = failureOf(sessions)
+  const isCut = shown.over && shown.why === null && !hasEnded
   return (
     <div className={styles.Opened}>
       <div className={styles.Bar}>
@@ -228,33 +281,60 @@ function Opened({ shown, stopped, address }: OpenedProps) {
         <Text size="medium" weight="semibold" className={styles.Program}>
           {session?.program ?? (isStarting(sessions) ? 'Starting…' : 'Session')}
         </Text>
-        {session && (
-          <span className={`${styles.State} ${STATES[session.state].tone ?? ''}`}>
-            {STATES[session.state].icon}
-            <Text size="medium">{session.state}</Text>
+        {state && (
+          <span className={`${styles.State} ${STATES[state].tone ?? ''}`}>
+            {STATES[state].icon}
+            <Text size="medium">{state}</Text>
           </span>
         )}
-        {page !== null && title !== undefined && (
-          <Text size="medium" className={styles.Of}>
-            <To path={page}>{title}</To>
-          </Text>
+        <div className={styles.Acts}>
+          {session && !hasEnded && (
+            <Button size="small" loading={isUnderway(sessions, 'end')} onClick={() => setAsked(true)}>
+              End the session
+            </Button>
+          )}
+          <IconButton
+            data-hides-session
+            icon={XIcon}
+            size="small"
+            variant="invisible"
+            aria-label={hasEnded ? 'Close the session' : 'Hide the session'}
+            onClick={hasEnded ? closeShown : hideSession}
+          />
+        </div>
+        {session && (
+          <div className={styles.On}>
+            <Text size="medium" className={styles.Of}>
+              <WorkingOn page={session.page} />
+            </Text>
+            {beside !== null && beside.path !== session.page && !hasEnded && (
+              <div className={styles.Move}>
+                {isAlone && (
+                  <Text size="medium" className={`${styles.Of} ${styles.Muted}`}>
+                    This page is {beside.title}
+                  </Text>
+                )}
+                <Button
+                  size="small"
+                  loading={isUnderway(sessions, 'move')}
+                  className={styles.MoveButton}
+                  onClick={() => moveShown(beside.path)}
+                >
+                  Work on this page
+                </Button>
+              </div>
+            )}
+          </div>
         )}
-        <IconButton
-          data-hides-session
-          icon={XIcon}
-          size="small"
-          variant="invisible"
-          aria-label="Hide the session"
-          className={styles.Hide}
-          onClick={hideSession}
-        />
       </div>
+      <div aria-live="polite">{failure !== null && <Failed why={failure.why} className={styles.Refused} />}</div>
+      {isAsked && session && !hasEnded && <EndDialog program={session.program} leave={() => setAsked(false)} />}
       <div className={styles.Inside}>
         {shown.why !== null && <Said text={shown.why} />}
         {isCut && <Said text={stopped ? STOPPED : OVER} />}
-        {(shown.why === null || shown.address !== null) && <TerminalScreen shown={shown} leave={leave} />}
+        {(shown.why === null || shown.address !== null) && <TerminalScreen shown={shown} leave={toTheCross} />}
       </div>
-      {session && sessions.held?.includes(session) && (
+      {isListed && (
         <Text as="p" size="small" className={styles.Foot}>
           <span>
             Same session in a terminal: <code>{session.attach}</code>
@@ -262,6 +342,7 @@ function Opened({ shown, stopped, address }: OpenedProps) {
           <span>
             <kbd>Ctrl+Shift+L</kbd> leaves its screen
           </span>
+          {session.outside !== null && <span>{session.outside}</span>}
         </Text>
       )}
     </div>
@@ -272,10 +353,10 @@ interface BesideProps {
   shown: Shown
   stopped: boolean
   isAlone: boolean
-  address: string
+  beside: PageBeside | null
 }
 
-export function SessionBeside({ shown, stopped, isAlone, address }: BesideProps) {
+export function SessionBeside({ shown, stopped, isAlone, beside }: BesideProps) {
   const { isInFront, width } = useSessions()
   const widest = Math.max(NARROWEST, useSyncExternalStore(onSize, widthNow) - LEAST_OF_THE_PAGE)
   const place = isInFront ? styles.Front : styles.Behind
@@ -289,7 +370,7 @@ export function SessionBeside({ shown, stopped, isAlone, address }: BesideProps)
           currentWidth={Math.min(width ?? OPENED, widest)}
           onResizeEnd={widen}
         >
-          <Opened key={shown.id} shown={shown} stopped={stopped} address={address} />
+          <Opened key={shown.id} shown={shown} stopped={stopped} isAlone={isAlone} beside={beside} />
         </PageLayout.Pane>
       </PageLayout>
     </section>

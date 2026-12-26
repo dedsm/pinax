@@ -415,6 +415,14 @@ export type Filed =
       project: ProjectAsked;
     };
 /**
+ * What is answered to ending a session, or to moving it to another page: that it is done, or why it is not.
+ */
+export type Settled =
+  | "done"
+  | {
+      failed: string;
+    };
+/**
  * The kind of a piece of work, which its icon says.
  */
 export type WorkKind = "goal" | "initiative" | "project" | "area";
@@ -458,6 +466,7 @@ export interface Answers {
   pages: TitlesAsked;
   screen: Screen;
   seen: SeenAsked;
+  settled: Settled;
   side: SideWords;
   since: Since;
   sought: Sought;
@@ -1204,13 +1213,15 @@ export interface SeenKept {
   step: OwnStep | null;
 }
 /**
- * A session of this store's: its address in hc, the page it was started from, the title its program set, else the
- * program's name, that name, what it does, and the line that opens it in a terminal.
+ * A session of this store's: its address in hc, the page it is on (none: the day), the title its program set, else the
+ * program's name, that name, what it does, the line that opens it in a terminal, and why it is not in herdr's window
+ * when this run of the app started it and could not have it there.
  */
 export interface Session {
   address: string;
   attach: string;
   name: string;
+  outside: string | null;
   page: string | null;
   program: string;
   state: State;
@@ -1266,7 +1277,7 @@ export interface ProjectAsked {
   under: string | null;
 }
 /**
- * The pages sessions were started from, in the body of what asks for their titles.
+ * The pages sessions are on, in the body of what asks for their titles.
  */
 export interface TitlesAsked {
   pages: string[];
@@ -1358,12 +1369,14 @@ export interface Sought {
 }
 /**
  * The title of each of them there still is, by its path: a review's or an evidence page's is its file's name, which
- * is a neutral id for one about a person. One that is gone or cannot be read has its neutral id alone, if its path holds one.
+ * is a neutral id for one about a person. One that is gone or cannot be read is among the unread, and has its neutral
+ * id alone, if its path holds one.
  */
 export interface Titles {
   titles: {
     [k: string]: string;
   };
+  unread: string[];
 }
 /**
  * What a key is exchanged for.

@@ -17,6 +17,7 @@ use pinax_pages::new::Store;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::store_pages;
 use pinax_pages::set::{EditError, add_item, read};
+use pinax_web::session::On;
 use pinax_workspaces::claims::{self, FIELD, Track, Where, all};
 use pinax_workspaces::file::{File, WORKSPACES, switched_on, until};
 use pinax_workspaces::hook::{advice, other_store};
@@ -26,12 +27,18 @@ use super::{Context, Ran, apply, json, pages_set, state, unreadable, write};
 use crate::args::{PlaceArgs, SnoozeArgs, TrackArgs, WhereArgs};
 use crate::root::expand_user;
 
+fn page_now(cx: &Context<'_>) -> Option<On> {
+    let started = cx.page_from?;
+    let now = cx.terminal.and_then(|terminal| cx.store_sessions().page_of(terminal));
+    Some(now.unwrap_or_else(|| On::named(started)))
+}
+
 pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let named = folder(args.dir.as_deref(), cx);
     let store = store_key(cx.store);
     let mut lines = if args.hook { store_lines(cx.default_store, &store) } else { Vec::new() };
     if args.hook {
-        lines.extend(cx.page_from.and_then(started_from));
+        lines.extend(page_now(cx).as_ref().and_then(On::path).and_then(started_from));
         lines.extend(other_store(enclosing(&named, STAMP.as_str()).as_deref(), &store));
     }
     if !is_dir(cx.store) {

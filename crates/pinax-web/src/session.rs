@@ -1,16 +1,20 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use pinax_views::contract::{NonAscii, dumps};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::ports::{Drawn, Label, Line, Said, Sessions, Start};
+use crate::ports::{Drawn, Label, Line, NoSpace, Said, Sessions, Spaces, Start};
 
 pub const STORE_LABEL: &str = "pinax.store";
 
 pub const PAGE_LABEL: &str = "pinax.page";
+
+pub const SPACE_LABEL: &str = "herdr.space";
+
+const SPACE: &str = "Brain";
 
 const CALLED: [(&str, &str); 1] = [("claude", "Claude Code")];
 
@@ -39,6 +43,44 @@ pub enum State {
     Ended,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doing {
+    Running,
+    Working,
+    Waiting,
+    Ended { well: bool },
+}
+
+impl From<Doing> for State {
+    fn from(doing: Doing) -> State {
+        match doing {
+            Doing::Running => State::Running,
+            Doing::Working => State::Working,
+            Doing::Waiting => State::Waiting,
+            Doing::Ended { .. } => State::Ended,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum On {
+    Day,
+    Page(String),
+}
+
+impl On {
+    pub fn named(path: &str) -> On {
+        if path.is_empty() { On::Day } else { On::Page(path.to_owned()) }
+    }
+
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            On::Day => None,
+            On::Page(path) => Some(path),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
     pub address: String,
@@ -46,12 +88,13 @@ pub struct Held {
     pub title: String,
     pub labels: BTreeMap<String, String>,
     pub started: u64,
-    pub state: State,
+    pub doing: Doing,
     pub attach: String,
 }
 
-/// A session of this store's: its address in hc, the page it was started from, the title its program set, else the
-/// program's name, that name, what it does, and the line that opens it in a terminal.
+/// A session of this store's: its address in hc, the page it is on (none: the day), the title its program set, else the
+/// program's name, that name, what it does, the line that opens it in a terminal, and why it is not in herdr's window
+/// when this run of the app started it and could not have it there.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Session {
     pub address: String,
@@ -60,34 +103,37 @@ pub struct Session {
     pub program: String,
     pub state: State,
     pub attach: String,
+    pub outside: Option<String>,
 }
 
 impl From<Held> for Session {
     fn from(held: Held) -> Session {
-        let Held { address, program, title, mut labels, state, attach, .. } = held;
+        let Held { address, program, title, mut labels, doing, attach, .. } = held;
         let known = CALLED.iter().find(|(name, _)| *name == program);
         let program = known.map_or(program, |(_, called)| (*called).to_owned());
         let name = if title.is_empty() { program.clone() } else { title };
-        Session { address, page: labels.remove(PAGE_LABEL), name, program, state, attach }
+        Session { address, page: labels.remove(PAGE_LABEL), name, program, state: doing.into(), attach, outside: None }
     }
 }
 
 fn arranged(mut held: Vec<Held>) -> Vec<Session> {
-    held.sort_by_key(|held| (held.state != State::Waiting, Reverse(held.started)));
+    held.sort_by_key(|held| (held.doing != Doing::Waiting, Reverse(held.started)));
     held.into_iter().map(Session::from).collect()
 }
 
-/// The pages sessions were started from, in the body of what asks for their titles.
+/// The pages sessions are on, in the body of what asks for their titles.
 #[derive(Serialize, Deserialize, JsonSchema)]
 pub struct TitlesAsked {
     pub pages: BTreeSet<String>,
 }
 
 /// The title of each of them there still is, by its path: a review's or an evidence page's is its file's name, which
-/// is a neutral id for one about a person. One that is gone or cannot be read has its neutral id alone, if its path holds one.
+/// is a neutral id for one about a person. One that is gone or cannot be read is among the unread, and has its neutral
+/// id alone, if its path holds one.
 #[derive(Serialize, JsonSchema)]
 pub struct Titles {
     pub titles: BTreeMap<String, String>,
+    pub unread: BTreeSet<String>,
 }
 
 /// What `/api/sessions` says, again at each change: the store's sessions, those that wait first and then the one started
@@ -107,6 +153,14 @@ pub enum Started {
     Failed(String),
 }
 
+/// What is answered to ending a session, or to moving it to another page: that it is done, or why it is not.
+#[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Settled {
+    Done,
+    Failed(String),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
     Bytes(Vec<u8>),
@@ -123,9 +177,12 @@ pub struct Agent {
     pub environment: BTreeMap<String, String>,
 }
 
+#[derive(Clone)]
 pub struct StoreSessions {
-    pub store: String,
-    pub sessions: Arc<dyn Sessions>,
+    store: String,
+    sessions: Arc<dyn Sessions>,
+    spaces: Arc<dyn Spaces>,
+    outside: Arc<Mutex<BTreeMap<String, String>>>,
 }
 
 fn said(message: Message) -> Option<Said> {
@@ -165,6 +222,12 @@ fn drawn(drawn: Drawn) -> Message {
     }
 }
 
+type Settling = Box<dyn FnOnce() -> Option<Settled> + Send>;
+
+const NOT_ENDED: &str = "The session was not ended";
+
+const NOT_TOLD: &str = "The session was not told";
+
 fn listed(listed: &Listed) -> String {
     dumps(listed, NonAscii::Keep)
 }
@@ -173,52 +236,165 @@ fn not_started(why: &str) -> Started {
     Started::Failed(format!("No session was started: {why}"))
 }
 
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn outside(why: NoSpace) -> Option<String> {
+    let why = match why {
+        NoSpace::NoProgram => return None,
+        NoSpace::Closed => "it was closed when this session started",
+        NoSpace::NotMade => "herdr did not make its space",
+    };
+    Some(format!("Not in herdr's window: {why}."))
+}
+
 impl StoreSessions {
+    pub fn new(store: String, sessions: Arc<dyn Sessions>, spaces: Arc<dyn Spaces>) -> StoreSessions {
+        StoreSessions { store, sessions, spaces, outside: Arc::default() }
+    }
+
     fn label(&self) -> Label<'_> {
         (STORE_LABEL, &self.store)
+    }
+
+    pub fn page_of(&self, address: &str) -> Option<On> {
+        let own = self.own(address).ok()??;
+        Some(own.labels.get(PAGE_LABEL).map_or(On::Day, |page| On::named(page)))
+    }
+
+    fn own(&self, address: &str) -> Result<Option<Held>, String> {
+        let held = self.sessions.labelled(self.label())?;
+        Ok(held.into_iter().find(|session| session.address == address))
+    }
+
+    pub fn tidy(&self) {
+        if let Ok(line) = self.sessions.follow(self.label()) {
+            line.gives.for_each(|held| drop(self.kept(held)));
+        }
+    }
+
+    fn kept(&self, held: Vec<Held>) -> Vec<Held> {
+        let (over, kept): (Vec<_>, Vec<_>) =
+            held.into_iter().partition(|session| session.doing == Doing::Ended { well: true });
+        for session in over {
+            let _ = self.sessions.remove(&session.address);
+        }
+        kept
+    }
+
+    fn listed(&self, sessions: Vec<Held>) -> Listed {
+        let mut sessions = arranged(self.kept(sessions));
+        let outside = held(&self.outside);
+        for session in &mut sessions {
+            session.outside = outside.get(&session.address).cloned();
+        }
+        Listed::Sessions(sessions)
+    }
+
+    fn placed(&self, labels: &mut BTreeMap<String, String>) -> Option<String> {
+        if labels.contains_key(SPACE_LABEL) {
+            return None;
+        }
+        match self.spaces.named(SPACE, &self.store) {
+            Ok(space) => {
+                labels.insert(SPACE_LABEL.to_owned(), space);
+                None
+            }
+            Err(why) => outside(why),
+        }
+    }
+
+    fn started(&self, mut start: Start) -> Started {
+        let why_outside = self.placed(&mut start.labels);
+        let mut outside = held(&self.outside);
+        match self.sessions.start(&start) {
+            Ok(address) => {
+                outside.extend(why_outside.map(|why| (address.clone(), why)));
+                Started::Session(address)
+            }
+            Err(why) => not_started(&why),
+        }
     }
 
     pub(crate) fn start(
         &self,
         agent: Result<Agent, String>,
-        page: &str,
+        page: &On,
         size: Size,
     ) -> Box<dyn FnOnce() -> Started + Send> {
         let agent = match agent {
             Ok(agent) => agent,
             Err(why) => return Box::new(move || not_started(&why)),
         };
-        let own = [self.label(), (PAGE_LABEL, page)].map(|(name, value)| (name.to_owned(), value.to_owned()));
-        let labels = agent.labels.into_iter().chain(own).collect();
+        let page = page.path().map(|page| (PAGE_LABEL, page));
+        let own = [self.label()].into_iter().chain(page).map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let others = agent.labels.into_iter().filter(|(name, _)| name != PAGE_LABEL);
+        let labels: BTreeMap<_, _> = others.chain(own).collect();
         let folder = self.store.clone();
         let start = Start { program: agent.program, folder, environment: agent.environment, labels, size };
-        let sessions = self.sessions.clone();
-        Box::new(move || sessions.start(&start).map_or_else(|why| not_started(&why), Started::Session))
+        let own = self.clone();
+        Box::new(move || own.started(start))
     }
 
     pub(crate) fn follow(&self) -> Opening {
-        let (sessions, store) = (self.sessions.clone(), self.store.clone());
+        let own = self.clone();
         Box::new(move || {
-            let given = |held| Message::Text(listed(&Listed::Sessions(arranged(held))));
-            stream(sessions.follow((STORE_LABEL, &store)), given, |why| listed(&Listed::Missing(why)))
+            let followed = own.sessions.follow(own.label());
+            stream(followed, move |held| Message::Text(listed(&own.listed(held))), |why| listed(&Listed::Missing(why)))
         })
     }
 
     pub(crate) fn open(&self, address: String, size: Size) -> Box<dyn FnOnce() -> Option<Opening> + Send> {
-        let (sessions, store) = (self.sessions.clone(), self.store.clone());
+        let own = self.clone();
         Box::new(move || {
-            let held = sessions.labelled((STORE_LABEL, &store)).ok()?;
-            held.iter().find(|session| session.address == address)?;
-            Some(Box::new(move || stream(sessions.open(&address, size), drawn, |why| why)))
+            own.own(&address).ok()??;
+            Some(Box::new(move || stream(own.sessions.open(&address, size), drawn, |why| why)))
         })
+    }
+
+    fn settles(
+        &self,
+        address: String,
+        settle: impl FnOnce(&StoreSessions, &Held) -> Result<(), String> + Send + 'static,
+        not_asked: &'static str,
+    ) -> Settling {
+        let own = self.clone();
+        Box::new(move || {
+            let done = match own.own(&address) {
+                Ok(held) => settle(&own, &held?),
+                Err(why) => Err(format!("{not_asked}: {why}")),
+            };
+            Some(done.map_or_else(Settled::Failed, |()| Settled::Done))
+        })
+    }
+
+    pub(crate) fn end(&self, address: String) -> Settling {
+        let settle = |own: &StoreSessions, session: &Held| {
+            if !matches!(session.doing, Doing::Ended { .. }) {
+                own.sessions.end(&session.address).map_err(|why| format!("{NOT_ENDED}: {why}"))?;
+            }
+            own.sessions.remove(&session.address).map_err(|why| format!("The session was not closed: {why}"))
+        };
+        self.settles(address, settle, NOT_ENDED)
+    }
+
+    pub(crate) fn moves(&self, address: String, page: String, told: String) -> Settling {
+        let settle = move |own: &StoreSessions, session: &Held| {
+            own.sessions.tell(&session.address, &told).map_err(|why| format!("{NOT_TOLD}: {why}"))?;
+            let noted = own.sessions.label(&session.address, (PAGE_LABEL, &page));
+            noted.map_err(|why| format!("The session was told, but its page was not changed: {why}"))
+        };
+        self.settles(address, settle, NOT_TOLD)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ports::HeldSessions;
 
-    fn held(address: &str, program: &str, title: &str, state: State) -> Held {
+    fn held(address: &str, program: &str, title: &str, doing: Doing) -> Held {
         let (program, title) = (program.to_owned(), title.to_owned());
         Held {
             address: address.to_owned(),
@@ -226,7 +402,7 @@ mod tests {
             title,
             labels: BTreeMap::new(),
             started: 0,
-            state,
+            doing,
             attach: String::new(),
         }
     }
@@ -234,7 +410,7 @@ mod tests {
     #[test]
     fn a_session_is_called_by_its_title_or_its_program_whose_own_name_is_said_when_known() {
         let called = |program: &str, title: &str| {
-            let Session { name, program, .. } = held("t1", program, title, State::Running).into();
+            let Session { name, program, .. } = held("t1", program, title, Doing::Running).into();
             (name, program)
         };
         assert_eq!(called("claude", ""), ("Claude Code".to_owned(), "Claude Code".to_owned()));
@@ -244,9 +420,9 @@ mod tests {
 
     #[test]
     fn those_that_wait_come_first_then_the_one_started_last() {
-        let states = [State::Waiting, State::Ended, State::Waiting, State::Working, State::Running];
+        let states = [Doing::Waiting, Doing::Ended { well: false }, Doing::Waiting, Doing::Working, Doing::Running];
         let started =
-            (1..).zip(states).map(|(n, state)| Held { started: n, ..held(&format!("t{n}"), "claude", "", state) });
+            (1..).zip(states).map(|(n, doing)| Held { started: n, ..held(&format!("t{n}"), "claude", "", doing) });
         let addresses: Vec<String> = arranged(started.collect()).into_iter().map(|session| session.address).collect();
         assert_eq!(addresses, ["t3", "t1", "t5", "t4", "t2"]);
     }
@@ -260,5 +436,78 @@ mod tests {
         for wrong in ["", "size 80", "size 0 24", "size 80 1001", "size a b", "took -1", "took", "x"] {
             assert_eq!(text(wrong), None, "{wrong:?}");
         }
+    }
+
+    const STORE: &str = "/s/pinax";
+
+    fn of_the_store(address: &str, doing: Doing) -> Held {
+        let labels = [(STORE_LABEL, STORE), (PAGE_LABEL, "projects/a.md")];
+        let labels = labels.map(|(name, value)| (name.to_owned(), value.to_owned())).into();
+        Held { labels, ..held(address, "claude", "", doing) }
+    }
+
+    fn store_of(held: Vec<Held>, space: Result<&str, NoSpace>) -> (Arc<HeldSessions>, StoreSessions) {
+        let sessions = Arc::new(HeldSessions { held: held.into(), ..HeldSessions::default() });
+        let spaces = Arc::new(space.map(str::to_owned));
+        (sessions.clone(), StoreSessions::new(STORE.to_owned(), sessions, spaces))
+    }
+
+    fn addresses(sessions: &HeldSessions) -> Vec<String> {
+        sessions.held.lock().expect("one thread").iter().map(|held| held.address.clone()).collect()
+    }
+
+    fn agent(labels: &[(&str, &str)]) -> Agent {
+        let labels = labels.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect();
+        Agent { program: "claude".to_owned(), labels, environment: BTreeMap::new() }
+    }
+
+    #[test]
+    fn a_session_of_the_day_has_no_page_whatever_the_labels_named_say() {
+        let (sessions, own) = store_of(Vec::new(), Err(NoSpace::NoProgram));
+        let size = Size { cols: 80, rows: 24 };
+        own.start(Ok(agent(&[(PAGE_LABEL, "x.md"), ("a", "b")])), &On::Day, size)();
+        let started = sessions.started.lock().expect("one thread");
+        assert_eq!(started[0].labels.keys().collect::<Vec<_>>(), ["a", STORE_LABEL]);
+    }
+
+    #[test]
+    fn a_session_is_in_the_space_named_or_the_one_found_and_says_why_it_is_in_none() {
+        let placed = |space: Result<&str, NoSpace>, labels: &[(&str, &str)]| {
+            let (sessions, own) = store_of(Vec::new(), space);
+            own.start(Ok(agent(labels)), &On::named("projects/a.md"), Size { cols: 80, rows: 24 })();
+            let started = sessions.started.lock().expect("one thread")[0].labels.get(SPACE_LABEL).cloned();
+            let Listed::Sessions(listed) = own.listed(vec![of_the_store("t1", Doing::Running)]) else {
+                panic!("a list");
+            };
+            (started, listed[0].outside.clone())
+        };
+        let says = |why: &str| Some(format!("Not in herdr's window: {why}."));
+        assert_eq!(placed(Ok("sp1"), &[]), (Some("sp1".to_owned()), None));
+        assert_eq!(placed(Err(NoSpace::Closed), &[(SPACE_LABEL, "sp2")]), (Some("sp2".to_owned()), None));
+        assert_eq!(placed(Err(NoSpace::NoProgram), &[]), (None, None));
+        assert_eq!(placed(Err(NoSpace::Closed), &[]), (None, says("it was closed when this session started")));
+        assert_eq!(placed(Err(NoSpace::NotMade), &[]), (None, says("herdr did not make its space")));
+    }
+
+    #[test]
+    fn one_that_ended_well_is_neither_listed_nor_kept() {
+        let over = of_the_store("t2", Doing::Ended { well: true });
+        let (sessions, own) =
+            store_of(vec![over, of_the_store("t3", Doing::Ended { well: false })], Err(NoSpace::NoProgram));
+        own.tidy();
+        assert_eq!(addresses(&sessions), ["t3"]);
+    }
+
+    #[test]
+    fn only_a_session_of_the_store_is_ended_or_told_and_the_one_told_is_on_the_page_named() {
+        let other = held("t1", "claude", "", Doing::Running);
+        let own = [of_the_store("t2", Doing::Working), of_the_store("t3", Doing::Running)];
+        let (sessions, store) = store_of([vec![other], own.into()].concat(), Err(NoSpace::NoProgram));
+        let moves = |address: &str| store.moves(address.to_owned(), "x.md".to_owned(), "now x".to_owned())();
+        assert_eq!((store.end("t1".to_owned())(), moves("t1")), (None, None));
+        assert_eq!((store.end("t2".to_owned())(), moves("t3")), (Some(Settled::Done), Some(Settled::Done)));
+        assert_eq!(addresses(&sessions), ["t1", "t3"]);
+        assert_eq!(*sessions.told.lock().expect("one thread"), ["t3: now x"]);
+        assert_eq!((store.page_of("t3"), store.page_of("t1")), (Some(On::named("x.md")), None));
     }
 }

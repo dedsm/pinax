@@ -1515,36 +1515,52 @@ capture (`Undone: it is no longer captured`). What was changed since, the captur
 - For an `Undo` of a started project: `“<title>” is linked to by now. Take the links to it out first, then undo again.`, when a page, another entry of the log or a capture names it.
 - What `pinax capture` or `pinax new` says, and what the gate says of a capture nobody committed that is malformed, which it never lets in.
 
-**Sessions.** At the right of its title a page has `Start a session`, but a finished review. It runs `web.agent` (local.toml only; one program's
+**Sessions.** At the right of its title the day has `Start a session`, and so has a page, but a finished review. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,
-protocol generation 1), in the store's folder, with no argument and two variables: `PINAX_PAGE`, the page's store path,
+protocol generation 1), in the store's folder, with no argument and two variables: `PINAX_PAGE`, the page's store path, empty from the day,
 and `PINAX_DIR`, the store. What else is in its environment is hc's. A name that is one of hc's templates starts the
 template. The session carries the labels of `web.labels` (local.toml only; a list, empty by default, of texts
 `<name>=<value>`, split at the first `=`, the name neither empty nor starting `pinax.`; another is refused: `web.labels:
 item "<text>" does not match <name>=<value>, the name none that starts pinax.`), `pinax.store=<store, links
-resolved>` and `pinax.page=<the page's store path>`, which a later run knows it by (D-057). The hc terminals of this machine whose `pinax.store` is this store are its sessions, and the app lists and
-reaches no other: a request that names another is answered 404, as one to start from a path that is no markdown file of
+resolved>` and `pinax.page=<the page's store path>`, the page it is on now, which a later run knows it by (D-057); one on the day has no `pinax.page`. The hc terminals of this machine whose `pinax.store` is this store are its sessions, and the app lists and
+reaches, ends, tells and takes away no other: a request that names another is answered 404, as one to start from, or move to, a path that is no markdown file of
 the store is.
 
+A session is in herdr's window by its label `herdr.space`, a space's id. When `web.labels` sets none, Pinax gives it that of the space of this computer
+named `Brain`, which it asks herdr's program for (`herdr-app`, see "Tools") and has it make, in the store's folder and without showing it, when there is
+none (D-071). Whatever herdr answers the session starts. In its space, or with no such program, nothing is said. When herdr's window was closed the session's foot says, until `pinax web` ends, `Not in herdr's window: it was closed when this session
+started.`, or, when the answer is no list of spaces, comes in no three seconds, or no space was made, `Not in herdr's window: herdr did not make its space.`
+
+A session whose program ended with exit 0 is no longer listed, and is removed from hc: at once while `pinax web` runs, else when it next starts. One that ended otherwise, or was lost,
+is listed as `Ended` until it is closed.
+
 On every screen, when there is one, the top bar has a menu of them, kept up to date: `Sessions`, or in amber `1 session waits for you` or `<n>
-sessions wait for you`. Those that wait come first, then the one started last first. Each has the title of the page it was started from (a review's or an evidence page's is its file's name,
-a neutral id for one about a person). With no page recorded, or one that is gone, was moved or cannot be read, as in a locked store, it has the title its program set, else the program's name (`Claude Code` for `claude`);
+sessions wait for you`. Those that wait come first, then the one started last first. Each has the title of the page it is on (a review's or an evidence page's is its file's name,
+a neutral id for one about a person), or `Your day` with no page recorded. With a page that is gone, was moved or cannot be read, as in a locked store, it has the title its program set, else the program's name (`Claude Code` for `claude`);
 but a path that holds a neutral id gives that id, since a program may title itself by the person a review is about. When `pinax web` does not answer, a session keeps the title it had, else its page's path. Beside it is one of `Running` (it never said what it does), `Working`, `Waiting for
 you` (any other status it reports) or `Ended`.
 
-A page with a session of its own not ended has `Show the session` in place of `Start a session`: it opens the one that waits, else the
+The day, or a page, with a session of its own not ended has `Show the session` in place of `Start a session`: it opens the one that waits, else the
 one started last. The menu beside it, `More sessions of this page`, has the others not ended, by their program's title, and
 `Start another`; a finished review has the others alone. Neither button is there while such a session is the one open.
 
 An open session is at the right of the page, from the top bar to the window's foot, 600 px wide until its edge is dragged or moved with
 the arrow keys (no less than 320 px for either side; the width is forgotten when the page is loaded again), and stays while the page scrolls and while other pages are
 opened; what stood beside the page's text is then under it, and the lines about a change are at the foot of the page's own part, over no
-row of the session's. Its bar has the program's name (`Starting…` until hc lists it, `Session` when hc can no longer be asked), its state, the title of its page, a link to it, when that is not the page
-beside it, and a cross, `Hide the session`. Under the bar is its screen (an ended one's last
+row of the session's. Its bar has the program's name (`Starting…` until hc lists it, `Session` when hc can no longer be asked), its state, `End the session` while it has not
+ended, and a cross, `Hide the session`, or `Close the session` for one that ended, which takes it away from hc and the menu (or only hides it when hc cannot, or `pinax web` does not answer). Under them it says what the session works on: `Working on <title>`, its page's, a link to it;
+`Working on your day`; or `Working on a page that cannot be read`, for one that is gone or cannot be. Under the bar is its screen (an ended one's last
 screen, as text), which takes keys and passes every byte both ways as it is, but for a paste (below) and for
 Ctrl+Shift+L, which goes to the cross and never to the program; at the foot, `Same session in a
-terminal: <hc> attach <address>` and `Ctrl+Shift+L leaves its screen`. Under 768 px one of the page and the session shows at a time, under
+terminal: <hc> attach <address>` and `Ctrl+Shift+L leaves its screen`. One that ended with exit 0 while open keeps its last screen until it is hidden or another is opened. Under 768 px one of the page and the session shows at a time, under
 a switch, `Page` and `Session`, or `Session, waiting for you`: a session opened shows, and so does a page opened after it. Hiding a session, closing the browser or `pinax web` ends none.
+
+`End the session` asks first, `End this session?`: `<program> stops, and what it was doing is left as it is. What it wrote in the store stays.`, with `End the session` and
+`Keep it running`, which has the focus. Once agreed the program is stopped, and the session is removed from hc however it ended. Beside a page that is not its own, but a finished review, a session that has not ended has
+`Work on this page`, and under 768 px, where that page is out of view, `This page is <title>` before it. It sends the program one message, and nothing else is ever typed into a session: `I am now on <the page's store path>: "this page" means that one from here on.` hc sends it once
+a line half typed is sent or left alone. Then the session is on that page. What was not done is said in red under the bar, until another is asked for or the page beside it is left: `The session was not ended: `, `The session was not closed: ` or `The session was
+not told: `, then `hc ` and one of the four reasons below, or, but for a closing, `pinax web does not answer.`; `The session was not told: it is waiting for your answer. Answer it first.` when the program asks something; `The session was not told: it has ended, or the page
+is gone.`; and `The session was told, but its page was not changed: hc `, with the reason. The cross of an ended one that could not be closed then hides it.
 
 Text pasted into a session's screen is sent with each line break in it (a carriage return and a line feed, or either
 alone) as one carriage return, and without its other control characters (Unicode's category Cc: Escape, and U+0080 to
@@ -1553,7 +1569,7 @@ sent between `ESC[200~` and `ESC[201~`, so nothing in it can end the paste. A pr
 text with no marks, each line break then being Enter, as in any terminal. A paste made before the screen is drawn is sent
 once it is, what is typed after it following it. What is typed is sent as it is.
 
-Without hc there is no button. Every page but a finished review has a note, last of what stands beside it, `Agent sessions are off`: `They run in a program called hc, which `,
+Without hc there is no button. The day, and every page but a finished review, has a note, last of what stands beside it, `Agent sessions are off`: `They run in a program called hc, which `,
 one of these, and `Everything else works without it.`:
 
 - `is not on this computer.`, or `is not at <program>.`, and the remedy: `Put hc on PATH, or set PINAX_HC to a hc that runs.`, or
@@ -1569,7 +1585,7 @@ table of another store, never the default program in the place of the one named;
 web` does not answer, or the page is gone.` A session whose screen cannot be opened says so in its place: `This session cannot be shown: hc `, then one of the
 four. When the list alone can no longer be followed, `The sessions are no longer
 followed: reload the page.`, and when a live session's screen cannot, `This screen is no longer followed: open the
-session again.`, or `Pinax has stopped: run pinax web again and open the address it prints.` once the run ended. Opening the app asks hc for its list, which starts hc's server when none runs.
+session again.`, or `Pinax has stopped: run pinax web again and open the address it prints.` once the run ended. `pinax web` asks hc for its list as it starts, which starts hc's server when none runs.
 
 An open screen follows the store: a change to a file's bytes, whoever makes it and committed or not, and a commit or a change of a task, shows within a
 moment, with no reload; what changes no byte of the store and is no commit (the hour) shows with the next one or
@@ -1976,9 +1992,10 @@ body 1 (at most 4), 2 to count; a finished page, a MOC and a person, org, event,
 
 `pinax where --hook [--session S]` (no command class: it never unlocks) prints, one per line: `store: <store, links
 resolved>` unless it is the default store; `this session was started in the web app from <page, quoted> — "this page"
-means that one` when `PINAX_PAGE` holds a store path with no control character, line or paragraph separator (U+2028,
+means that one` when the page is a store path with no control character, line or paragraph separator (U+2028,
 U+2029) or character of Unicode's format category (Cf) but the joiner U+200D (anything else in it is passed over in
-silence); `this folder is the pinax store <other>, but pinax works in <store>: start
+silence): the page is the one the session is on now, `pinax.page` of the hc terminal `HC_TERMINAL_ID` names, none on the day, which hc is asked for only when `PINAX_PAGE` is set, empty or not; what
+`PINAX_PAGE` holds when hc does not say within five seconds, or has no such session of this store; `this folder is the pinax store <other>, but pinax works in <store>: start
 with PINAX_DIR=<other, quoted for a POSIX shell>` when D is inside another store (the nearest folder at or above it
 holding `.pinax-version`); in a locked store, the hooks line when they are missing
 and the locked line (as health's), and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked
@@ -2010,10 +2027,10 @@ can claim a repo several projects share; a project can claim a subfolder with //
 the pages the commit writes and, on the store's pass, the claims the index holds.
 
 ### Tools
-Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_GITCRYPT, PINAX_GPG, PINAX_HC; empty
+Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_GITCRYPT, PINAX_GPG, PINAX_HC, PINAX_HERDR for `herdr-app`; empty
 means unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_GITCRYPT`,
 `PINAX_BAKED_GPG`… read at compile time; none in a dev build; the Nix package compiles in its git, patched
-git-crypt and gpg; never hc, which must be the person's own, that their terminals reach) > PATH. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
+git-crypt and gpg; never hc nor herdr's, which must be the person's own, that their terminals and their window reach) > PATH. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
 objects as the repository holds them, as a push sends them: a replace ref can hide a plaintext commit or blob from the
 gate), without the variables `git rev-parse --local-env-vars` lists (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE…), so a
 caller's repository never moves the store; the index a hook on the store is given (GIT_INDEX_FILE) is kept for the gate's staged reads when the directory pinax runs in is in the

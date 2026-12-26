@@ -19,11 +19,14 @@ const AGENT: &str = r#"#!/bin/sh
 printf '{"cwd":"%s","session_id":"s1"}' "$PWD" | bash "$HOME/start-hook" claude-code > "$HOME/hook-said" 2>/dev/null
 echo ready
 while read -r word; do
+    printf '%s\n' "$word" >> "$HOME/agent-heard"
     case $word in
         work) printf '\033]7501;state=working\033\\' ;;
         flood) yes 'one more line of what an agent prints' | head -n 40000 ;;
         write) sh "$HOME/agent-writes" ;;
         wait) printf '\033]7501;state=blocked:kind=question\033\\' ;;
+        clear) pinax where --hook > "$HOME/where-said" ;;
+        fail) echo "bye now"; exit 3 ;;
         end) echo "bye now"; exit 0 ;;
     esac
     echo "did $word"
@@ -71,17 +74,40 @@ while read -r asked; do
 done
 "#;
 
+const REFUSING_AT_TIMES: &str = r#"#!/bin/sh
+real="$HOME/../bin/hc"
+[ "$1" = connect ] || exec "$real" "$@"
+IFS= read -r hello
+asked=
+case $hello in
+    *'"framed":true'*) ;;
+    *) IFS= read -r asked ;;
+esac
+printf '%s\n' "$asked" >> "$HOME/hc-asked"
+silent=$(cat "$HOME/hc-is-silent-at" 2>/dev/null)
+if [ "$silent" ] && printf '%s' "$asked" | grep -q "\"$silent\""; then exit 3; fi
+refused=$(cat "$HOME/hc-refuses" 2>/dev/null)
+if [ "$refused" ] && printf '%s' "$asked" | grep -q "\"$refused\""; then
+    echo '{"jsonrpc":"2.0","id":0,"result":{}}'
+    echo '{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"the core is full"}}'
+    exit 0
+fi
+{ printf '%s\n' "$hello"; [ -z "$asked" ] || printf '%s\n' "$asked"; cat; } | "$real" connect
+"#;
+
 const SILENT: &str = "#!/bin/sh\nexit 3\n";
 
+const HANGING: &str = "#!/bin/sh\nexec sleep 60\n";
+
 #[track_caller]
-fn script(at: &Path, text: &str) {
+pub(crate) fn script(at: &Path, text: &str) {
     fs::create_dir_all(at.parent().set_up("a parent")).set_up("the programs' directory");
     fs::write(at, text).set_up("a program");
     fs::set_permissions(at, fs::Permissions::from_mode(0o755)).set_up("a program's mode");
 }
 
 impl Sandbox {
-    fn programs(&self) -> PathBuf {
+    pub(crate) fn programs(&self) -> PathBuf {
         self.real().join("bin")
     }
 
@@ -122,10 +148,15 @@ impl Sandbox {
 
     #[track_caller]
     pub fn without_hc(self) -> Sandbox {
+        self.with_no("hc", "PINAX_HC")
+    }
+
+    #[track_caller]
+    pub(crate) fn with_no(self, program: &str, variable: &str) -> Sandbox {
         let path = std::env::var_os("PATH").unwrap_or_default();
-        let kept = std::env::split_paths(&path).filter(|dir| !dir.join("hc").exists());
+        let kept = std::env::split_paths(&path).filter(|dir| !dir.join(program).exists());
         let path = self.path_with(kept.collect::<Vec<_>>().into_iter());
-        self.without("PINAX_HC").with_env("PATH", &path)
+        self.without(variable).with_env("PATH", &path)
     }
 
     #[track_caller]
@@ -144,8 +175,53 @@ impl Sandbox {
     }
 
     #[track_caller]
+    pub fn with_hc_that_hangs(self) -> Sandbox {
+        self.with_hc_that(HANGING)
+    }
+
+    #[track_caller]
+    pub fn with_hc_that_refuses_at_times(self) -> Sandbox {
+        let at = self.programs().join("hc-at-times");
+        script(&at, REFUSING_AT_TIMES);
+        let at = at.to_str().set_up("UTF-8").to_owned();
+        self.with_env("PINAX_HC", &at)
+    }
+
+    #[track_caller]
+    pub fn has_hc_refuse(&self, method: &str) {
+        fs::write(self.home().join("hc-refuses"), method).set_up("what hc refuses");
+    }
+
+    #[track_caller]
+    pub fn has_hc_fall_silent_at(&self, method: &str) {
+        fs::write(self.home().join("hc-is-silent-at"), method).set_up("what hc is silent at");
+    }
+
+    #[track_caller]
+    pub fn session_of_another_store(&self, program: &[&str]) -> String {
+        let store = format!("pinax.store={}2", resolved(&self.store()));
+        let args = [&["run", "--bg", "--label", &store], program].concat();
+        let ran: Value = serde_json::from_str(&self.hc(&[], &args).set_up().stdout).set_up("hc's JSON");
+        ran["address"].as_str().set_up("an address").to_owned()
+    }
+
+    #[track_caller]
+    pub fn hc_is_killed(&self) {
+        let status = self.hc(&[], &["server", "status", "--json"]).set_up();
+        let status: Value = serde_json::from_str(&status.stdout).set_up("hc's JSON");
+        let holders = status["holders"].as_array().set_up("what holds its terminals").iter();
+        for one in holders.chain([&status]) {
+            self.shell(&format!("kill -9 {}", one["pid"]), &[]).set_up();
+        }
+    }
+
+    pub fn hc_was_asked(&self) -> Vec<String> {
+        self.lines_of("hc-asked")
+    }
+
+    #[track_caller]
     fn with_hc_that(self, does: &str) -> Sandbox {
-        let at = self.programs().join("hc");
+        let at = self.programs().join("hc-instead");
         script(&at, does);
         let at = at.to_str().set_up("UTF-8").to_owned();
         self.with_env("PINAX_HC", &at)
@@ -215,9 +291,21 @@ impl Sandbox {
         fs::write(self.home().join("agent-writes"), script).set_up("what the agent writes");
     }
 
+    fn lines_of(&self, file: &str) -> Vec<String> {
+        let held = fs::read_to_string(self.home().join(file)).unwrap_or_default();
+        held.lines().map(str::to_owned).collect()
+    }
+
     pub fn agent_saw(&self) -> Vec<String> {
-        let saw = fs::read_to_string(self.home().join("agent-saw")).unwrap_or_default();
-        saw.lines().map(str::to_owned).collect()
+        self.lines_of("agent-saw")
+    }
+
+    pub fn agent_heard(&self) -> Vec<String> {
+        self.lines_of("agent-heard")
+    }
+
+    pub fn where_said(&self) -> Vec<String> {
+        self.lines_of("where-said")
     }
 
     #[track_caller]

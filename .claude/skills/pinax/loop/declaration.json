@@ -446,6 +446,7 @@
           "paths": [
             "crates/pinax-attention/src/token.rs",
             "crates/pinax-attention/src/briefing.rs",
+            "crates/pinax-attention/src/health.rs",
             "crates/pinax-attention/src/notify.rs",
             "crates/pinax-attention/src/item.rs",
             "crates/pinax-attention/src/pick.rs",
@@ -774,6 +775,10 @@
         },
         {
           "name": "Sessions",
+          "defined_in": "web"
+        },
+        {
+          "name": "Spaces",
           "defined_in": "web"
         }
       ],

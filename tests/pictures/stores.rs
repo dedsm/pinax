@@ -1,7 +1,9 @@
 use std::fs;
 
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, series_page, task};
+use pinax_spec::{
+    Client, HERDR_ON_PATH, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, series_page, task,
+};
 use serde_json::{Value, json};
 
 use crate::Draw;
@@ -900,7 +902,7 @@ pub fn session_waiting(draw: Draw<'_>) {
 
 pub fn session_menu(draw: Draw<'_>) {
     let s = with_sessions();
-    s.tell(&s.session(Some("resources/winter-hours.md"), &CLAUDE), "end");
+    s.tell(&s.session(Some("resources/winter-hours.md"), &CLAUDE), "fail");
     s.tell(&s.session(Some("projects/crew.md"), &CLAUDE), "work");
     s.session(None, &CLAUDE);
     s.tell(&s.session(Some(ROUTE), &CLAUDE), "wait");
@@ -909,6 +911,81 @@ pub fn session_menu(draw: Draw<'_>) {
     client.shows("1 session waits for you");
     client.choose("button", "1 session waits for you");
     client.shows("Working");
+    draw(&mut client);
+}
+
+pub fn session_of_the_day(draw: Draw<'_>) {
+    let s = with_sessions();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), "Wednesday 9 December");
+    client.shows("Start a session");
+    client.choose("button", "Start a session");
+    client.shows("Working on your day");
+    client.shows("ready");
+    draw(&mut client);
+}
+
+fn beside_another_page(s: &Sandbox, web: &Serving<'_>) -> Client {
+    let mut client = on_page(s, web, "projects/crew.md", "Find a crew");
+    client.shows("Sessions");
+    client.choose("button", "Sessions");
+    client.pick("Route planner");
+    client.shows("Work on this page");
+    client.shows("ready");
+    client
+}
+
+pub fn session_to_move(draw: Draw<'_>) {
+    let s = with_sessions();
+    s.session(Some(ROUTE), &CLAUDE);
+    let web = s.serve(&[]);
+    draw(&mut beside_another_page(&s, &web));
+}
+
+pub fn session_not_told(draw: Draw<'_>) {
+    let s = with_sessions();
+    let session = s.session(Some(ROUTE), &CLAUDE);
+    let web = s.serve(&[]);
+    let mut client = beside_another_page(&s, &web);
+    s.tell(&session, "wait");
+    client.shows("1 session waits for you");
+    client.choose("button", "Work on this page");
+    client.shows("Answer it first.");
+    draw(&mut client);
+}
+
+pub fn session_to_end(draw: Draw<'_>) {
+    let s = with_sessions();
+    s.session(Some(ROUTE), &CLAUDE);
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.choose("button", "Show the session");
+    client.shows("ready");
+    client.choose("button", "End the session");
+    client.shows("End this session?");
+    draw(&mut client);
+}
+
+pub fn session_ended(draw: Draw<'_>) {
+    let s = with_sessions();
+    let session = s.session(Some(ROUTE), &CLAUDE);
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.choose("button", "Show the session");
+    client.shows("ready");
+    s.tell(&session, "fail");
+    client.shows("Ended");
+    draw(&mut client);
+}
+
+pub fn session_outside(draw: Draw<'_>) {
+    let s = with_sessions().with_herdr();
+    s.herdr(HERDR_ON_PATH).is_closed();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+    client.choose("button", "Start a session");
+    client.shows("Not in herdr's window");
+    client.shows("ready");
     draw(&mut client);
 }
 

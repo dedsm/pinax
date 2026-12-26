@@ -10,7 +10,7 @@ import type {
   PageWords,
   RowWords,
 } from '../generated'
-import { addressOf } from '../opening'
+import { DAY, addressOf } from '../opening'
 import { onSessions, sessionsSeen } from '../sessions'
 import {
   Blankslate,
@@ -30,6 +30,7 @@ import { At } from './at'
 import { RowMenu } from './change'
 import styles from './day.module.css'
 import { Said } from './said'
+import { NotStarted, PageSessions, SessionsOff, useWhyOff } from './sessions'
 import { Settle } from './settle'
 import { KindIcon } from './side'
 import { follow } from './to'
@@ -223,17 +224,25 @@ export function DayScreen({ words, marked }: { words: PageWords; marked: DayMark
   const marks = new Map(marked.map((mark) => [mark.id, mark]))
   const { date, said, nothing, groups, lists, coming, carry, about } = words
   const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
-  const beside = (coming || carry || about) && (
+  const off = useWhyOff()
+  const beside = (coming || carry || about || off !== null) && (
     <div className={styles.Beside}>
       {coming && <Coming {...coming} />}
       {carry && <Carry {...carry} />}
       {about && <About {...about} />}
+      {off !== null && <SessionsOff why={off} />}
     </div>
   )
   return (
     <PageLayout containerWidth="xlarge">
       <PageLayout.Header>
-        <Heading as="h1">{date}</Heading>
+        <div className={styles.Named}>
+          <Heading as="h1">{date}</Heading>
+          <div className={styles.Session}>
+            <PageSessions address={DAY} />
+          </div>
+        </div>
+        <NotStarted address={DAY} />
         <Text as="p" className={`${styles.Sentence} ${styles.Muted}`}>
           {said}
         </Text>
