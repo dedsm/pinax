@@ -158,7 +158,7 @@ const SHAPES: [(&str, u32, u32); 2] = [("wide", 1440, 900), ("narrow", 760, 900)
 
 const SCHEMES: [&str; 2] = ["light", "dark"];
 
-const USAGE: &str = "usage: scripts/dev draw [--screens <folder>] (--list | <folder>) [<screen>…]";
+const USAGE: &str = "usage: scripts/dev draw [--screens <folder>] (--list | <folder>) [<screen>[-<state>]…]";
 
 const FAILED: u8 = 1;
 
@@ -243,17 +243,22 @@ fn main() -> ExitCode {
         return failed(&wrong, FAILED);
     }
     let app: Vec<String> = app.into_iter().map(|(screen, _)| screen).collect();
-    let unknown = asked.named.iter().filter(|name| !app.contains(name));
+    let every =
+        SCREENS.iter().flat_map(|(screen, states)| states.iter().map(move |(state, draw)| (*screen, *state, *draw)));
+    let is_asked = |screen: &str, state: &str, name: &str| {
+        name == screen || name.strip_prefix(screen).and_then(|rest| rest.strip_prefix('-')) == Some(state)
+    };
+    let unknown =
+        asked.named.iter().filter(|name| !every.clone().any(|(screen, state, _)| is_asked(screen, state, name)));
     let unknown: Vec<String> = unknown.map(|name| format!("no screen {name}: one of {}", app.join(", "))).collect();
     if !unknown.is_empty() {
         return failed(&unknown, MISUSED);
     }
-    let wanted = |screen: &str| asked.named.is_empty() || asked.named.iter().any(|name| name == screen);
-    let states: Vec<_> = SCREENS
-        .iter()
-        .filter(|(screen, _)| wanted(screen))
-        .flat_map(|(screen, states)| states.iter().map(move |(state, draw)| (names(screen, state), *draw)))
-        .collect();
+    let wanted = |screen: &str, state: &str| {
+        asked.named.is_empty() || asked.named.iter().any(|name| is_asked(screen, state, name))
+    };
+    let states = every.filter(|(screen, state, _)| wanted(screen, state));
+    let states: Vec<_> = states.map(|(screen, state, draw)| (names(screen, state), draw)).collect();
     if let Some(folder) = &asked.folder {
         if !bin().is_file() {
             return failed(&[format!("no pinax to draw from at {}", bin().display())], FAILED);

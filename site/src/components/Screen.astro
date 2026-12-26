@@ -1,0 +1,8 @@
+---
+// A screen of the web app in one of its states (tests/pictures/), as scripts/site draws it, light and dark.
+const { of, shows } = Astro.props
+const at = (scheme) => `${import.meta.env.BASE_URL.replace(/\/$/, '')}/pictures/${of}-${scheme}-wide.png`
+---
+
+<img class="screen light:sl-hidden" src={at('dark')} alt={shows} />
+<img class="screen dark:sl-hidden" src={at('light')} alt={shows} />

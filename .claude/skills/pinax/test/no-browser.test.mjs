@@ -10,7 +10,7 @@ import { GIT_ENV, changeTree, envOf, lines } from './harness-check.mjs'
 
 test('AC159a: scripts/dev check --no-browser runs formatting, clippy, the conformance checks and every test but those of the files a browser is opened from, and starts none', () => {
   const t = changeTree('no-browser')
-  const [here, there] = [['a::one', 'asks_inbox::answers', 'day::web_is_named'], ['browser::one', 'web::shows', 'web_day::shows', 'web_lists::shows']]
+  const [here, there] = [['a::one', 'asks_inbox::answers', 'day::web_is_named'], ['browser::one', 'site::shows', 'web::shows', 'web_day::shows', 'web_lists::shows']]
   fs.writeFileSync(path.join(t.dir, 'listed'), `${[...here, ...there].sort().join('\n')}\n`)
   t.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() -> u8 {\n    1\n}\n', '.claude/skills/pinax/test/one.test.mjs': "throw new Error('run')\n" }, 'feat(kernel): one')
   const done = t.check('--no-browser')

@@ -1,0 +1,135 @@
+---
+title: Your first store
+description: Install Pinax, make a store with a goal and a project in it, and open your day in the browser.
+---
+
+import Screen from '../../../components/Screen.astro'
+
+A store is the folder Pinax keeps your pages in. You make one here, put a goal and a project in it, and open your day
+in the browser. It takes about ten minutes.
+
+You need a computer with Linux, or a Mac with Apple silicon, and a terminal. Lines that begin with `$` are what you
+type, without the `$`. The lines under them are what is printed, and `...` stands for lines left out.
+
+## Install Pinax
+
+Pinax is installed with [Nix](https://nixos.org/download/). Install that first if `nix --version` finds nothing, and
+open a new terminal after it. Then install Pinax, with git and git-crypt, which encrypts your pages:
+
+```sh unrun="it installs programs from the network"
+nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
+```
+
+The first time, this can take several minutes. When it ends, this prints a version:
+
+```console
+$ pinax --version
+pinax 0.1.0
+```
+
+Git writes a name and an address on each change. Give it yours, unless it has them already:
+
+```console
+$ git config --global user.name "Ana Ferreira"
+$ git config --global user.email "ana@example.com"
+```
+
+## Make the store
+
+```console
+$ pinax init --no-gpg
+initialised /home/ana/pinax (branch main, v23, encrypted, hooks installed); nothing is committed yet. First commit:
+  git -C /home/ana/pinax ls-files -z --cached --others --exclude-standard | pinax commit --paths-from-stdin
+```
+
+The store is the folder `pinax` in your home. It has pages for your agent, which say how a store is kept, and none of
+yours yet. Commit them with the line it printed:
+
+```console
+$ git -C ~/pinax ls-files -z --cached --others --exclude-standard | pinax commit --paths-from-stdin
+...
+ create mode 100644 resources/.gitkeep
+ create mode 100644 workspaces.md
+```
+
+What is committed is encrypted, and the key is in this folder alone. Without a copy of it, nobody can read the store
+on another computer, you included. Write one to a file:
+
+```console
+$ git -C ~/pinax crypt export-key ~/pinax.key
+```
+
+Move `pinax.key` somewhere safe that is not this computer, such as a password manager.
+
+## Add a goal and a project
+
+A goal is something you want to be true one day. A project is work that brings it nearer, and has a next step.
+
+```console
+$ pinax new goal half-marathon --title "Run a half marathon" --status active --horizon half --due 2027-06-27
+goals/half-marathon.md
+$ pinax new project training-plan --title "Follow a training plan" --status active --parent half-marathon --attention focus --next "Run five kilometres"
+projects/training-plan.md
+```
+
+`--due` is the day you want it by: put one of your own, a few months from now. Each is a file you can open in any editor. Commit both:
+
+```console
+$ pinax commit goals/half-marathon.md projects/training-plan.md
+...
+ create mode 100644 goals/half-marathon.md
+ create mode 100644 projects/training-plan.md
+warning: goals/half-marathon.md: live goal with no 'parent' — name the area it serves (pinax set half-marathon parent <area>)
+```
+
+The warning stops nothing. A goal can belong to an area of your life, such as your health, and you have made none yet.
+
+## Open your day
+
+```console
+$ pinax day
+pinax day — Mon 2027-01-11 · store v23 · tasks ok
+
+Pick
+  1. focus       Follow a training plan → Run five kilometres
+
+pinax day --full for everything
+```
+
+Yours has the date you do this on. The same day is in your browser:
+
+```sh unrun="it serves the day until you stop it"
+pinax web
+```
+
+It prints an address that works once. Open it in a browser on this computer. Your project is under **In focus**, with
+its next step. Click it to read its page, or to change its date, its status or its next step. You can also capture a
+thought from any screen, empty the Inbox, hold a meeting and settle a promise there. Each change you make is a commit,
+and can be undone. With [hc](https://github.com/herdrdev/herdr-core) installed, an agent can work in a session beside the
+page. When you are done, press Ctrl+C in the terminal.
+
+With more in it, a day looks like this:
+
+<Screen of="day-busy" shows="A day with more in it: what is late, what is soon and what is in focus on the left, and the meetings that come up on the right" />
+
+## Let your agent keep it
+
+From here on, you talk and your agent writes. Open Claude Code, or another agent that reads `AGENTS.md`, in `~/pinax` and
+tell it something:
+
+> I ran five kilometres today. Next is seven, by Sunday.
+
+It finds the project, writes what happened, sets the next step and commits.
+
+## Where to go next
+
+- [Hold a 1:1](/pinax/guides/hold-a-one-to-one/), if you meet someone regularly.
+- [Why plain files](/pinax/explanation/why-plain-files/): what you gain from a store like this, and what it costs.
+- To have the store on another computer, give it a private git remote and push.
+  [`pinax clone`](/pinax/reference/commands/#pinax-clone) brings it there, with `--key-file` and the key you put away.
+- If you use GPG, `pinax init --gpg-key` and your key's ID, in place of `--no-gpg`, encrypts the store's key to it. Then
+  there is no key file, and it is the GPG key you must not lose.
+- To keep the store in another folder, name it to `pinax init`, and tell the other commands with `PINAX_DIR` or
+  [`--store`](/pinax/reference/commands/#pinax).
+- With Home Manager, [Pinax's module](https://github.com/dedsm/pinax#install) also tells your agents about the store
+  wherever they start, and sends you a notification when something needs you.

@@ -26,6 +26,18 @@ sites were tried that day, each with the same pages and the same video, built wi
 4. **Videos and pictures of the site are never committed.** They are made when the site is published, so the repository holds no large file and needs no Git LFS. The README shows them from the published site.
 5. **The commands in pages are run by a maintained crate that tests commands in markdown** (`trycmd`), set up as it needs to run in the tests' sandbox. It was not tried there on 2026-12-26: if it cannot, the build stops and asks, and writes no runner of its own.
 
+## What was found when it was built
+
+- `trycmd` runs in the tests' sandbox. It passes in silence over a block that is not exactly `console`, one that is indented, and a program it was not given. So each line is handed to a shell, as a
+  terminal would be, and the site's check refuses a block of commands that `trycmd` would pass over.
+- The reference's page of commands is written by `clap-markdown` from the argument parser's own declaration; those of the fields and the settings by the tables the store's manual already has.
+- `starlight-links-validator` refuses, as the site is built, a link to a page or a part that is not there, the front page's buttons among them.
+- The site's check reads the pages with the markdown parser the site's packages bring (`mdast-util-from-markdown`, with its MDX and frontmatter extensions), so a block in a quote or a list, which `trycmd`
+  does not see, is found.
+- Building the site takes about 2 s. Its packages, fetched where the web app's are and beside them, take about 8 s with an empty cache. In CI each share of the check fetches them, since which share has the site's
+  tests is known only once they are built and listed: accepted for now.
+- The publishing workflow reads the compile cache of CI's check and never writes it: its job has that job's name in the file, which is in the cache's key.
+
 ## Rejected
 
 - **Doctocat.** The site would say it is GitHub's. Taking that out means keeping a changed copy of its header and footer.

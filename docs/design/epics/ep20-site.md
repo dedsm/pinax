@@ -46,7 +46,7 @@ Publishing is a job of its own after a merge, which nothing waits for. GitHub Pa
 - **Design**: site-home-light-wide.png, site-guide-light-wide.png, site-guide-dark-wide.png, approved 2026-12-26
 - **Size**: M: one new thing a person uses, the site. It brings a site generator with packages of its own and a crate that runs commands in pages, beside a workflow and three checks. They stay together since each serves the same few pages and none can be seen without them, and no context of Pinax's own changes its rules. The videos are ST188's, the guides, with the skill they are written by, are ST186's, and the app's shortcuts are ST187's.
 - **Risk**: medium: it adds a workflow that may publish to the public, a tool and its packages to the build, and a context to the architecture's declaration. It changes nothing a store holds.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST184
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check --nix`

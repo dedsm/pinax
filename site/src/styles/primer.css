@@ -1,0 +1,128 @@
+:root,
+:root[data-theme='light'],
+::backdrop {
+  --sl-font: var(--fontStack-sansSerif);
+  --sl-font-mono: var(--fontStack-monospace);
+  --sl-color-white: var(--fgColor-default);
+  --sl-color-gray-1: var(--fgColor-default);
+  --sl-color-gray-2: var(--fgColor-default);
+  --sl-color-gray-3: var(--fgColor-muted);
+  --sl-color-gray-4: var(--borderColor-emphasis);
+  --sl-color-gray-5: var(--borderColor-default);
+  --sl-color-gray-6: var(--bgColor-neutral-muted);
+  --sl-color-gray-7: var(--bgColor-muted);
+  --sl-color-black: var(--bgColor-default);
+  --sl-color-accent-low: var(--bgColor-accent-muted);
+  --sl-color-accent: var(--bgColor-accent-emphasis);
+  --sl-color-accent-high: var(--fgColor-accent);
+  --sl-color-text: var(--fgColor-default);
+  --sl-color-text-accent: var(--fgColor-accent);
+  --sl-color-text-invert: var(--fgColor-onEmphasis);
+  --sl-color-bg: var(--bgColor-default);
+  --sl-color-bg-nav: var(--bgColor-default);
+  --sl-color-bg-sidebar: var(--bgColor-muted);
+  --sl-color-bg-inline-code: var(--bgColor-neutral-muted);
+  --sl-color-bg-accent: var(--bgColor-accent-emphasis);
+  --sl-color-hairline-light: var(--borderColor-default);
+  --sl-color-hairline: var(--borderColor-default);
+  --sl-color-hairline-shade: var(--borderColor-default);
+  --sl-color-backdrop-overlay: var(--overlay-backdrop-bgColor);
+}
+
+.screen {
+  border: 1px solid var(--borderColor-default);
+  border-radius: 6px;
+}
+
+.sidebar-pane {
+  background: var(--bgColor-muted);
+}
+
+/* The menu's chosen page, as the app's side bar has it. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover {
+  color: var(--fgColor-default);
+  background: var(--bgColor-neutral-muted);
+  box-shadow: inset 4px 0 var(--bgColor-accent-emphasis);
+}
+
+/* The front page: its words on the left and one green button, as the app's own are. */
+.hero {
+  text-align: start;
+}
+.hero .stack {
+  align-items: flex-start;
+  text-align: start;
+}
+.hero .copy {
+  align-items: flex-start;
+}
+.hero .actions {
+  justify-content: flex-start;
+}
+.hero .sl-link-button.primary {
+  background: var(--button-primary-bgColor-rest);
+  border-color: var(--button-primary-borderColor-rest);
+  border-radius: 6px;
+  color: var(--button-primary-fgColor-rest);
+}
+.does {
+  display: grid;
+  gap: 2.5rem 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  list-style: none;
+  padding: 0;
+}
+.does li {
+  margin: 0;
+}
+.does .screen {
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  width: 100%;
+}
+
+/* The list of a page's parts: Starlight gives it the window's whole width, most of it past the window's edge. */
+@media (min-width: 72rem) {
+  .right-sidebar {
+    background: var(--bgColor-default);
+    margin-top: calc(-1 * var(--sl-nav-height));
+    position: sticky;
+  }
+}
+
+/* The site is read on phones too: a command or a row takes more lines there, and is never scrolled sideways. */
+.sl-markdown-content table {
+  display: table;
+  overflow: visible;
+  width: 100%;
+}
+.sl-markdown-content :is(td, th, li, p, h2, h3, code) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 50rem) {
+  .sl-markdown-content :is(table, tbody, tr) {
+    display: block;
+  }
+  .sl-markdown-content thead {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+  .sl-markdown-content tr {
+    border-bottom: 1px solid var(--borderColor-default);
+    padding-block: 0.75rem;
+  }
+  .sl-markdown-content td {
+    border: 0;
+    display: inline;
+    padding: 0 0.5rem 0 0;
+  }
+  .sl-markdown-content td:last-child {
+    display: block;
+    padding: 0.25rem 0 0;
+  }
+}

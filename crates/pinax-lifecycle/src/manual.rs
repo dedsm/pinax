@@ -105,10 +105,22 @@ impl ManualTable for FieldsTable {
     }
 
     fn table(&self) -> Table {
-        FIELDS.iter().filter(|f| !f.core).fold(Table::new(&["Field", "On", "Value", "What it means"]), |table, f| {
-            table.row(vec![format!("`{}`", f.name), on(f), value(f), f.doc.to_owned()])
-        })
+        table_of(FIELDS.iter().filter(|f| !f.core))
     }
+}
+
+pub fn unsettable_fields() -> impl Iterator<Item = &'static str> {
+    FIELDS.iter().filter(|f| !f.settable).map(|f| f.name)
+}
+
+pub fn every_field() -> Table {
+    table_of(FIELDS.iter())
+}
+
+fn table_of(fields: impl Iterator<Item = &'static Field>) -> Table {
+    fields.fold(Table::new(&["Field", "On", "Value", "What it means"]), |table, f| {
+        table.row(vec![format!("`{}`", f.name), on(f), value(f), f.doc.to_owned()])
+    })
 }
 
 fn codes(names: &[&str]) -> String {

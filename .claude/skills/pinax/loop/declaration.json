@@ -1163,6 +1163,16 @@
       "published": []
     },
     {
+      "id": "site",
+      "name": "Site",
+      "crate": null,
+      "paths": [
+        "site/**"
+      ],
+      "ports": [],
+      "published": []
+    },
+    {
       "id": "docs",
       "name": "Documentation",
       "crate": null,

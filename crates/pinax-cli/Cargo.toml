@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+clap-markdown.workspace = true
 path-clean.workspace = true
 pinax-activity = { path = "../pinax-activity" }
 pinax-attention = { path = "../pinax-attention" }

@@ -1,0 +1,72 @@
+name: site
+
+# Pinax's site (site/, D-074), published at https://dedsm.github.io/pinax after a merge that changes it, the web app its
+# pictures are of, or a command its reference has. A workflow of its own: nothing requires it or waits for it, so a
+# publication that fails holds no change, and the site stays as it was. It alone may publish, on a push to main alone,
+# which scripts/check.d/site holds; a pull request builds the site in its check and publishes nothing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - web/**
+      - crates/**
+      - tests/pictures/**
+      - scripts/site
+      - .github/workflows/site.yml
+
+permissions:
+  contents: read
+
+# One publication at a time, never cancelled half way; of those that wait GitHub keeps the last, which is the newest main.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+# The cache and its key are ci.yml's, which says who writes it and how it is trusted.
+env:
+  CACHIX: dedsm-pinax
+  CACHIX_KEY: dedsm-pinax.cachix.org-1:DPl6UdGwvhXgUAO+w1VDLhMCdMTpXi8ZgADNdqcTsfE=
+
+jobs:
+  # The job has the name in this file that ci.yml's check has, which is in the key of that job's compile cache: it is read
+  # here, never saved, and restored before Nix's rustc is on PATH, as there.
+  linux:
+    name: "site: pictures and pages"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ hashFiles('flake.lock') }}
+          save-if: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = false
+            extra-substituters = https://${{ env.CACHIX }}.cachix.org
+            extra-trusted-public-keys = ${{ env.CACHIX_KEY }}
+            connect-timeout = 5
+            fallback = true
+      # As ci.yml's check does, which says why.
+      - run: nix develop -c scripts/sandbox-grant
+      - run: scripts/dev site tmp/site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: tmp/site
+
+  publish:
+    name: "site: published"
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.published.outputs.page_url }}
+    steps:
+      - id: published
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

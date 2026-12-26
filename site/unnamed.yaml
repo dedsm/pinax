@@ -1,0 +1,52 @@
+# The commands of the reference and the screens of the web app that no page but the reference names, each with
+# the story that will write its page or the reason it needs none. scripts/check.d/site holds the list to what is there:
+# one named by no page and not here fails, and so does one here that has a page.
+commands:
+  pinax today: for agents, which take the date from it
+  pinax version: tells whether a store is of this Pinax's format, which every command says when it is not
+  pinax sync: ST186
+  pinax config: ST186
+  pinax encrypt: ST186
+  pinax normalize: for agents, which run it after they edit pages by hand
+  pinax links: for agents, and what it finds is in what pinax check says
+  pinax reindex: for agents, and pinax commit does it
+  pinax q: ST186
+  pinax capture: ST186
+  pinax log: ST186
+  pinax rotate-log: for agents, which move old entries when pinax health asks
+  pinax set: ST186
+  pinax unset: ST186
+  pinax done: ST186
+  pinax tag: ST186
+  pinax mv: ST186
+  pinax activity: what the day and the review tell activity by, for agents and other programs
+  pinax health: ST186
+  pinax notify: ST186
+  pinax review: ST186
+  pinax hooks: pinax init and pinax clone install them, and pinax health says when they are gone
+  pinax hook: git runs it, never a person
+  pinax where: for the hook that starts an agent's session
+  pinax track: ST186
+  pinax ignore: ST186
+  pinax snooze: ST186
+  pinax evidence: ST186
+  pinax perf: ST186
+  pinax task: ST186
+  pinax task add: ST186
+  pinax task list: ST186
+  pinax task done: ST186
+  pinax task start: ST186
+  pinax task stop: ST186
+  pinax task reopen: ST186
+  pinax task set: ST186
+  pinax task show: ST186
+screens:
+  changed: ST186
+  closed: says itself what to do when the store is locked or missing
+  find: ST186
+  inbox: ST186
+  list: ST186
+  shut: says itself how to open the app again
+  task: ST186
+  tasks: ST186
+  waiting: seen for the moment a screen takes to come
