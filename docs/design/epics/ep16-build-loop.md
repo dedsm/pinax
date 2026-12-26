@@ -2989,7 +2989,7 @@ Expectations: about a sixth of the suite's seconds in CI, an estimate from the t
 - **Design**: none: no screen changes.
 - **Size**: M: one purpose, a suite that holds what is used; the deletions touch many files, and each needs its test read.
 - **Risk**: medium: a test taken for needless would leave a fault of the app unseen. No behaviour a person meets is to change.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST161
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_inbox.rs tests/tests/web_meeting.rs tests/tests/web_session.rs tests/tests/web_day.rs tests/tests/web_lists.rs tests/tests/web_find.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_reviews.rs tests/tests/browser.rs tests/tests/harness.rs` passes, then `scripts/dev check`

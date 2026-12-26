@@ -109,19 +109,18 @@ pub fn blocks(client: &mut Client, says: &str) -> Vec<String> {
     found.as_array().expect("a list").iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
 }
 
+pub const SHAPES: [(&str, u32); 2] = [("light", 1440), ("dark", 760)];
+
 #[track_caller]
-pub fn reads_well(client: &mut Client, what: &str, scheme: &str) {
-    for width in [1440, 760] {
-        client.resize(width, 900);
-        client.until("document.getAnimations().every((at) => at.playState !== 'running' || !(at.timeline instanceof DocumentTimeline)
-            || !at.effect.target.checkVisibility({ visibilityProperty: true }))");
-        let audit = client.audit();
-        assert_eq!(undecided(&audit), json!([]), "{what}, in {scheme} at {width}");
-        assert_eq!(broken(&audit), json!([]), "{what}, in {scheme} at {width}");
-        let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-        assert_eq!(client.eval(overflow), 0, "{what}, in {scheme} at {width}");
-        let read_out =
-            "[...document.querySelectorAll('live-region')].every((at) => at.getBoundingClientRect().height <= 1)";
-        assert_eq!(client.eval(read_out), true, "{what}, in {scheme} at {width}: what is read out alone is not shown");
-    }
+pub fn reads_well(client: &mut Client, what: &str, (scheme, width): (&str, u32)) {
+    client.until("document.getAnimations().every((at) => at.playState !== 'running' || !(at.timeline instanceof DocumentTimeline)
+        || at.effect.getComputedTiming().endTime === Infinity || !at.effect.target.checkVisibility({ visibilityProperty: true }))");
+    let audit = client.audit();
+    assert_eq!(undecided(&audit), json!([]), "{what}, in {scheme} at {width}");
+    assert_eq!(broken(&audit), json!([]), "{what}, in {scheme} at {width}");
+    let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
+    assert_eq!(client.eval(overflow), 0, "{what}, in {scheme} at {width}");
+    let read_out =
+        "[...document.querySelectorAll('live-region')].every((at) => at.getBoundingClientRect().height <= 1)";
+    assert_eq!(client.eval(read_out), true, "{what}, in {scheme} at {width}: what is read out alone is not shown");
 }

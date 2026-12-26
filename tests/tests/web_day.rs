@@ -1,3 +1,4 @@
+use pinax_spec::reading::SHAPES;
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Client, Sandbox, Serving, broken, fm, golden, meeting_with, task};
 use serde_json::{Value, json};
@@ -684,30 +685,26 @@ const BESIDE: &str = "(() => {
 })()";
 
 const BACKDROP: &str = "(() => {
-    let at = document.querySelector('li');
+    let at = document.querySelector('main li');
     while (at && /^(transparent|rgba\\(.*, 0\\))$/.test(getComputedStyle(at).backgroundColor)) at = at.parentElement;
     const [red, green, blue] = getComputedStyle(at ?? document.body).backgroundColor.match(/[\\d.]+/g).map(Number);
     return (red + green + blue) / 3;
 })()";
 
 #[test]
-fn ac137i_the_day_reads_in_light_and_dark_and_what_is_beside_the_sheet_falls_below_it_when_narrow() {
+fn ac137i_the_day_reads_in_light_wide_and_in_dark_narrow_where_what_is_beside_the_sheet_falls_below_it() {
     let s = told_apart();
     s.write("projects/long.md", &project(&"Unbroken".repeat(20), &[]));
     s.write("projects/far.md", &project("Far off", &[("due", "2027-03-01")]));
     let mut backdrops = Vec::new();
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
-        client.open_as(web.address(), scheme, (1440, 900));
+        client.open_as(web.address(), scheme, (width, 900));
         client.shows(TODAY);
         accessible(&mut client, scheme);
-        assert_eq!(client.eval(OVERFLOW), 0, "wide, in {scheme}");
-        assert_eq!(client.eval(BESIDE), "beside", "wide, in {scheme}");
-        client.resize(760, 900);
-        assert_eq!(client.eval(OVERFLOW), 0, "narrow, in {scheme}");
-        assert_eq!(client.eval(BESIDE), "below", "narrow, in {scheme}");
-        accessible(&mut client, scheme);
+        assert_eq!(client.eval(OVERFLOW), 0, "in {scheme} at {width}");
+        assert_eq!(client.eval(BESIDE), if width == 760 { "below" } else { "beside" }, "in {scheme} at {width}");
         assert_eq!(client.complaints(), Vec::<String>::new());
         backdrops.push(client.eval(BACKDROP).as_f64().expect("a colour"));
     }

@@ -1,13 +1,13 @@
 use std::fs;
 
 use pinax_spec::changing::{
-    FOCUSED, SAID, UNDO, answers, asked, commits, committed, done, message, press_in, refused, said, state, stopped, tab_to,
+    FOCUSED, SAID, UNDO, asked, commits, committed, done, message, press_in, refused, said, state, stopped, tab_to,
     touched,
 };
-use pinax_spec::reading::reads_well;
+use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::workload::page;
-use pinax_spec::{Client, Sandbox, Serving, evidence_page, review_page};
-use serde_json::Value;
+use pinax_spec::{Asking, Client, Sandbox, Serving, evidence_page, review_page};
+use serde_json::{Value, json};
 
 const NOW: &str = "2026-01-05T09:00:00Z";
 
@@ -480,7 +480,7 @@ fn ac147c_a_note_goes_into_the_history_of_the_page_picked_and_leaves_the_inbox_i
 }
 
 #[test]
-fn ac147c_a_note_goes_to_no_review_or_evidence_and_not_when_it_or_the_log_is_not_what_was_shown() {
+fn ac147c_a_note_goes_to_no_review_or_evidence_and_not_when_it_is_not_what_was_shown() {
     let s = with_judged();
     let note = today(&s, &["--about", "route", "Buy the rope"]);
     let other = captured(&s, "2026-01-05T08:30:00Z", &["Mend the sail"]);
@@ -490,13 +490,6 @@ fn ac147c_a_note_goes_to_no_review_or_evidence_and_not_when_it_or_the_log_is_not
     looks_for(&mut client, "pat");
     client.until(&format!("JSON.stringify({OFFERED}) === JSON.stringify(['Pat Doe'])"));
     client.press("Escape");
-
-    s.stage(LOG, &(s.read(LOG) + "- 2026-01-01 — a session's\n"));
-    let before = state(&s);
-    press_on(&mut client, "rope", ADD);
-    stopped(&mut client, &["log.md", "is staged: a session is about to save it"]);
-    assert_eq!(state(&s), before);
-    s.pinax(&["commit", LOG]).ok();
 
     client.hold_answers("/api/*");
     press_on(&mut client, "rope", ADD);
@@ -532,7 +525,6 @@ fn ac147c_a_note_goes_to_no_review_or_evidence_and_not_when_it_or_the_log_is_not
             (note.as_str(), ROUTE),
             (note.as_str(), LOG),
             (note.as_str(), "../outside.md"),
-            ("{", "{\"text\":\"mine\","),
         ],
     );
     fs::remove_file(s.store().join(&other)).expect("a note removed");
@@ -640,8 +632,6 @@ fn ac147d_a_project_needs_a_name_and_is_under_nothing_but_a_goal_an_initiative_o
             ("goals/sail.md", ROUTE),
             ("goals/sail.md", LOG),
             ("goals/sail.md", "goals/none.md"),
-            ("The flag", "  "),
-            ("The flag", "The flag\\nowner: you"),
         ],
     );
 }
@@ -716,6 +706,18 @@ fn ac147e_undo_takes_out_the_entry_and_the_page_it_made_and_puts_the_note_back_i
 
 type Since = fn(&Sandbox, &str);
 
+fn marks(app: &mut Asking, note: &str) -> Value {
+    let list = app.get("/api/list?of=inbox");
+    let notes = list["inbox"]["notes"].as_array().expect("the notes").clone();
+    let there = notes.into_iter().find(|row| row["path"] == note).unwrap_or_else(|| panic!("no {note} in {list}"));
+    there["mark"].clone()
+}
+
+fn files(app: &mut Asking, note: &str, filed: &Value) -> String {
+    let mark = marks(app, note);
+    app.makes("/api/inbox", &json!({"path": note, "mark": mark, "filed": filed}))
+}
+
 #[test]
 fn ac147e_undo_is_refused_whole_when_the_entry_or_the_page_changed_or_the_page_is_linked_to() {
     const ROPE: &str = "projects/the-rope.md";
@@ -732,36 +734,24 @@ fn ac147e_undo_is_refused_whole_when_the_entry_or_the_page_changed_or_the_page_i
         ("a note is about it", |s, _| drop(today(s, &["--about", "the-rope", "Is it long enough?"])), "is linked to by now"),
     ];
     let s = store();
-    for (nth, _) in cases.iter().enumerate() {
-        captured(&s, &format!("2026-01-05T08:{nth:02}:00Z"), &[&format!("Buy rope number {nth}")]);
-    }
+    let note = today(&s, &["--about", "route", "Buy the rope"]);
     saved(&s);
     let start = s.git(&["rev-parse", "HEAD"]).ok().stdout;
-    let (web, mut client) = on(&s, INBOX);
-    for (nth, (what, since, says)) in cases.into_iter().enumerate() {
-        started(&mut client, &format!("number {nth}"), "The rope");
-        done(&mut client, "“The rope” is started");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let starts = json!({"project": {"title": "The rope", "under": null, "step": null}});
+    for (what, since, says) in cases {
+        let undo = files(&mut app, &note, &starts);
+        assert!(is_saved(&s, ROPE), "{what}");
         since(&s, ROPE);
-        let before = state(&s);
-        client.choose("button", UNDO);
-        client.until(&format!("{SAID}.includes({says:?})"));
-        answers(&mut client, says);
-        assert_eq!(state(&s), before, "{what}");
+        app.is_not_undone(&s, &undo, what, says);
         s.git(&["reset", "-q", "--hard", start.trim()]).ok();
         s.git(&["clean", "-qfd"]).ok();
-        at(&mut client, &web, INBOX);
     }
-    let gone = today(&s, &["--about", "route", "Buy the oars"]);
-    saved(&s);
-    client.shows("Buy the oars");
-    press_on(&mut client, "oars", ADD);
-    done(&mut client, "Added to the history of “Route planner”");
-    s.write(LOG, &s.read(LOG).replace("Buy the oars", "Bought the oars"));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    stopped(&mut client, &["changed since"]);
-    assert_eq!(state(&s), before);
-    assert!(!is_there(&s, &gone));
+    let undo = files(&mut app, &note, &json!({"history": ROUTE}));
+    s.write(LOG, &s.read(LOG).replace("Buy the rope", "Bought the rope"));
+    app.is_not_undone(&s, &undo, "the entry of its page is rewritten", "changed since");
+    assert!(!is_there(&s, &note));
 }
 
 #[test]
@@ -818,72 +808,13 @@ fn ac147f_a_note_nobody_committed_stays_so_when_what_is_done_with_it_is_stopped(
     client.until(&format!("{DIALOG}.innerText.includes('is staged: a session is about to save it')"));
     assert_eq!(client.eval(&format!("{DIALOG}.querySelector('input').value")), "Buy the rope", "the dialog keeps its words");
     assert_eq!(state(&s), before, "started as a project");
-    client.press("Escape");
-    no_dialog(&mut client);
-    fs::remove_file(s.hooks_dir().join("pre-commit")).expect("a hook removed");
-    let before = state(&s);
-    otherwise(&mut client, "rope", TAKE_OFF);
-    stopped(&mut client, &["commit gate not installed", "pinax hooks --install"]);
-    assert_eq!(state(&s), before, "taken off");
-}
-
-#[test]
-fn ac147c_ac147d_ac147e_what_is_no_well_formed_capture_is_filed_as_it_is_and_comes_back_byte_for_byte() {
-    let s = store();
-    let odd = [
-        ("raw/inbox/by-hand.md", "---\r\ncolour: blue\r\n---\r\nWritten  by hand", "--- colour: blue --- Written by hand", "colour: blue"),
-        ("raw/inbox/2026-01-03-1015-e-00000001.md", "\n\tNo head at all\n\n\n", "No head at all", "No head at all"),
-    ];
-    for (path, text, ..) in odd {
-        s.write(path, text);
-    }
-    let (web, mut client) = on(&s, INBOX);
-    client.shows("Written  by hand");
-    s.write("index.md", "An index of an earlier day\n");
-    s.git(&["add", "index.md"]).ok();
-    s.git(&["commit", "-q", "--no-verify", "-m", "store: past the hooks"]).ok();
-    let before = state(&s);
-    otherwise(&mut client, "by hand", TAKE_OFF);
-    stopped(&mut client, &["not named <YYYY-MM-DD>-<HHMM>-e-<8 hex>.md"]);
-    assert_eq!(state(&s), before, "the gate lets no such file into the history, so its words are kept");
-    saved(&s);
-    for (path, text, entry, title) in odd {
-        let words = text.split_whitespace().last().expect("a word");
-        let back = |client: &mut Client, how: &str| {
-            assert!(!is_there(&s, path) && !is_saved(&s, path), "{path}, {how}");
-            client.choose("button", UNDO);
-            done(client, "Undone");
-            assert_eq!(s.git_bytes(&["show", "--textconv", &format!("HEAD:{path}")]), text.as_bytes(), "{path}, {how}");
-            assert_eq!(s.tree()[path], text.as_bytes(), "{path}, {how}");
-            assert_eq!(entries(&s.read(LOG)), Vec::<&str>::new(), "{path}, {how}");
-            assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "{path}, {how}");
-        };
-        press_on(&mut client, words, WHERE);
-        picks(&mut client, "planner", PLANNER);
-        press_on(&mut client, words, ADD);
-        done(&mut client, "Added to the history of “Route planner”");
-        assert_eq!(entries(&s.read(LOG)), [format!("- 2026-01-05 — [[route]]: {entry}")]);
-        back(&mut client, "added to a history");
-        client.shows(words);
-        otherwise(&mut client, words, TAKE_OFF);
-        done(&mut client, "Taken off the Inbox");
-        back(&mut client, "taken off");
-        client.shows(words);
-        starting(&mut client, words);
-        assert_eq!(client.eval("document.activeElement.value"), title);
-        client.choose("button", START_IT);
-        client.offers("heading", title);
-        assert!(s.read(LOG).contains(&format!("]]: started from: {entry}\n")), "{}", s.read(LOG));
-        back(&mut client, "started as a project");
-        at(&mut client, &web, INBOX);
-    }
 }
 
 #[test]
 fn ac147a_a_capture_is_not_undone_when_its_words_changed_or_it_left_the_inbox_since() {
     let s = store();
-    let (_web, mut client) = on(&s, ROUTE);
-    type Since = fn(&Sandbox, &str);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
     let cases: [(&str, Since); 2] = [
         ("Buy the rope", |s, note| s.write(note, &(s.read(note) + "Nine metres.\n"))),
         ("Mend the sail", |s, note| {
@@ -892,17 +823,9 @@ fn ac147a_a_capture_is_not_undone_when_its_words_changed_or_it_left_the_inbox_si
         }),
     ];
     for (words, since) in cases {
-        capturing(&mut client);
-        client.keys(words);
-        client.press("Control+Enter");
-        client.until(&format!("{DIALOG} === null"));
-        done(&mut client, "Captured");
+        let undo = app.makes("/api/capture", &json!({"about": ROUTE, "text": words}));
         since(&s, &touched(&s)[0]);
-        let before = state(&s);
-        client.choose("button", UNDO);
-        client.until(&format!("{SAID}.includes('changed since')"));
-        stopped(&mut client, &["changed since"]);
-        assert_eq!(state(&s), before, "{words}");
+        app.is_not_undone(&s, &undo, words, "changed since");
     }
 }
 
@@ -1038,42 +961,43 @@ fn ac147g_by_keyboard_alone_notes_are_captured_and_filed_and_the_focus_goes_to_t
 }
 
 #[test]
-fn ac147g_no_wcag_violation_in_light_or_dark_wide_or_at_760_pixels_with_the_dialogs_open() {
+fn ac147g_no_wcag_violation_in_light_wide_or_in_dark_at_760_pixels_with_the_dialogs_open() {
     let s = store();
     today(&s, &["--about", "route", &format!("Buy the rope {}", "o".repeat(200))]);
     captured(&s, "2026-01-04T10:00:00Z", &["Mend the sail"]);
     saved(&s);
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows(TODAY);
         at(&mut client, &web, INBOX);
         client.shows("Mend the sail");
-        reads_well(&mut client, "the Inbox", scheme);
+        client.resize(width, 900);
+        reads_well(&mut client, "the Inbox", (scheme, width));
         press_on(&mut client, "sail", WHERE);
         looks_for(&mut client, "");
         client.until(&format!("({OFFERED}).length > 0"));
-        reads_well(&mut client, "the pages to pick from", scheme);
+        reads_well(&mut client, "the pages to pick from", (scheme, width));
         client.press("Escape");
         client.until("document.querySelector('[role=listbox]') === null");
         starting(&mut client, "sail");
-        reads_well(&mut client, "the project's dialog", scheme);
+        reads_well(&mut client, "the project's dialog", (scheme, width));
         client.press("Escape");
         no_dialog(&mut client);
         capturing(&mut client);
-        reads_well(&mut client, "the capture's dialog", scheme);
+        reads_well(&mut client, "the capture's dialog", (scheme, width));
         fs::write(s.store().join(".git/index.lock"), "").expect("a lock");
         client.keys("Call Ann");
         client.press("Control+Enter");
         client.until(&format!("{DIALOG}.innerText.includes('index.lock')"));
-        reads_well(&mut client, "why it was not captured", scheme);
+        reads_well(&mut client, "why it was not captured", (scheme, width));
         fs::remove_file(s.store().join(".git/index.lock")).expect("a lock removed");
         client.press("Escape");
         no_dialog(&mut client);
         otherwise(&mut client, "sail", TAKE_OFF);
         client.shows("Taken off the Inbox");
-        reads_well(&mut client, "a green line", scheme);
+        reads_well(&mut client, "a green line", (scheme, width));
         client.choose("button", UNDO);
         client.shows("Mend the sail");
         assert!(said(&mut client).contains("Undone"));

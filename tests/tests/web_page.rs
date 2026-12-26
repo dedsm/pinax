@@ -1,6 +1,6 @@
 use std::os::unix::fs::symlink;
 
-use pinax_spec::reading::{BAR, above, at, bar, headings, in_order, opened, under};
+use pinax_spec::reading::{SHAPES, BAR, above, at, bar, headings, in_order, opened, under};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Client, Sandbox, fm, meeting_page, meeting_with, series_page, task};
 use serde_json::{Value, json};
@@ -1398,7 +1398,7 @@ fn crowded() -> Sandbox {
 }
 
 #[test]
-fn ac138i_a_page_reads_in_light_and_dark_and_what_is_beside_it_falls_below_when_narrow() {
+fn ac138i_a_page_reads_in_light_wide_and_in_dark_narrow_where_what_is_beside_it_falls_below() {
     let s = crowded();
     let mut client = s.client();
     let below = "(() => {
@@ -1407,7 +1407,7 @@ fn ac138i_a_page_reads_in_light_and_dark_and_what_is_beside_it_falls_below_when_
         return [box(of('Details')).top > box(of('History')).bottom, box(of('Details')).left > box(of('History')).right];
     })()";
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-    for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (width, 900));
         client.shows("Wednesday 9 December");

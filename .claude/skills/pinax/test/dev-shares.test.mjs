@@ -82,6 +82,22 @@ const times = () => {
 // What each share holds of the measured tests on the platform this runs on: macOS's times swap h1's and h2's.
 const EXPECTED = process.platform === 'darwin' ? { '1/2': ['a::h1', 'a::m'], '2/2': ['a::h2', 'a::l1'] } : { '1/2': ['a::h2', 'a::m'], '2/2': ['a::h1', 'a::l1'] }
 
+test('ac168f: scripts/dev test takes no run with late answers: --late is refused as any unknown flag is, and the help does not list it', () => {
+  const work = planted('no-late-run', ['web::ac1_a_page'])
+  const file = 'tests/tests/web.rs'
+  const [late, unknown, help] = [['test', '--late', '700', file], ['test', '--unknown', '700', file], ['--help']].map((args) => dev(work, args))
+  assert.equal(unknown.status, 2, unknown.all)
+  assert.equal(late.status, 2, 'a run with late answers is made')
+  assert.deepEqual([late.all, late.ran], [unknown.all, []])
+  assert.match(help.all, /scripts\/dev test /)
+  assert.doesNotMatch(help.all, /--late|late[ _]answers|later than it was sent/)
+  // Nothing of it is left behind the flag: neither its script nor what named a test that failed in one.
+  assert.ok(!fs.existsSync(path.join(work, 'scripts/late.mjs')), 'the script that chose its tests is there')
+  const env = { ...envOf(path.dirname(work)), PINAX_SPEC_LATE: '700', NEXTEST_ATTEMPT_ID: 'run-1:fake::bin$web::ac1_a_page' }
+  const failed = spawnSync('scripts/nextest-timed', ['false'], { cwd: work, env, encoding: 'utf8' })
+  assert.deepEqual([failed.status, failed.stderr], [1, ''])
+})
+
 test("ac106d: the check's shares are balanced by the tests' measured time, the first share's own phases counted, every test in exactly one share", () => {
   const dir = planted('dev-shares-timed', TIMED, { 'scripts/test-times.json': times() })
   const shares = {}

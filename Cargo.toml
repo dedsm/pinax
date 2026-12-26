@@ -20,13 +20,11 @@ bstr = "1"
 # tools/archcheck (D-003): the workspace's packages and dependencies (A2), path globs (A1), Rust sources (A3).
 cargo_metadata = "0.23"
 clap = { version = "4", features = ["derive"] }
-# The tests crate (D-058): what a browser asks of the proxy that brings it the app's answers late.
-fast-socks5 = "1"
 # pinax-web-server: the system's random source, for the web app's key and token.
 getrandom = "0.4"
 globset = "0.4"
 # The tests crate: the requests a test makes with no browser, on the asynchronous runtime its browser's library needs
-# (D-058), with the client axum's own server is built beside; and the body a test's own server sends part by part.
+# (D-058), with the client axum's own server is built beside.
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }

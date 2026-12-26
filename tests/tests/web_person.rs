@@ -1,4 +1,4 @@
-use pinax_spec::reading::{above, at, bar, blocks, headings, in_order, opened, shows_a_block, under};
+use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, opened, shows_a_block, under};
 use pinax_spec::workload::{clean_store, project};
 use pinax_spec::{Client, Sandbox, evidence_page, fm, meeting_with, path_of_meeting, review_page, series_page, task};
 use serde_json::{Value, json};
@@ -743,13 +743,13 @@ const BESIDE: &str = "(() => {
 })()";
 
 #[test]
-fn ac139g_ac145e_both_pages_read_in_light_and_dark_wide_and_narrow() {
+fn ac139g_ac145e_both_pages_read_in_light_wide_and_in_dark_narrow() {
     let s = store();
     crowded(&s);
     let mut client = s.client();
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
     let pages = [(PAT.to_owned(), TALKS), (format!("resources/{ONE}.md"), HELD)];
-    for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (width, 900));
         client.shows("Wednesday 9 December");
@@ -1059,14 +1059,14 @@ fn ac140g_show_evidence_shows_the_lines_counted_in_place_and_they_are_closed_on_
 }
 
 #[test]
-fn ac140g_evidence_shown_follows_a_change_and_reads_in_light_and_dark_wide_and_narrow() {
+fn ac140g_evidence_shown_follows_a_change_and_reads_in_light_wide_and_in_dark_narrow() {
     let s = store();
     judged(&s);
     let zeros = "0".repeat(400);
     s.write(SAVED, &evidence(&["- 2026-12-02 — a secret", &format!("- 2026-12-01 — 1{zeros} — [[route]]")]));
     let mut client = s.client();
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-    for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (width, 900));
         client.shows("Wednesday 9 December");

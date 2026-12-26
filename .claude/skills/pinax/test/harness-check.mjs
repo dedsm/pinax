@@ -21,8 +21,7 @@ export const passing = (name) =>
 // `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
 // only the ones its `-E` filter names when it has one (`package(…)`, every test; `test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
 // `test(/^(r#)?<file>::[^:]+$/)` for each test of a file),
-// each test it runs appended to $D/ran (to $D/late-ran when its answers are to be late, and how late to $D/late-by, PINAX_SPEC_LATE), through nextest's wrapper
-// where the tree holds it, those $D/late-fails names failing with late answers; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
+// each test it runs appended to $D/ran, through nextest's wrapper where the tree holds it; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
 // dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
 // compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
 // example fails it; every other command does nothing.
@@ -66,13 +65,8 @@ while read -r t; do
   fi
   if ((named && k % n == i - 1)) && [[ $2 == list ]]; then echo "fake::bin $t"
   elif ((named && k % n == i - 1)); then
-    echo "$t" >> "$D/\${PINAX_SPEC_LATE:+late-}ran"
-    [[ -z \${PINAX_SPEC_LATE:-} ]] || echo "$PINAX_SPEC_LATE" >> "$D/late-by"
-    if [[ -e scripts/nextest-timed ]]; then
-      passes=true
-      if [[ -n \${PINAX_SPEC_LATE:-} ]] && grep -qxF "$t" "$D/late-fails" 2>/dev/null; then passes=false; fi
-      NEXTEST_ATTEMPT_ID="run-1:fake::bin\\$$t" scripts/nextest-timed "$passes" || failed=100
-    fi
+    echo "$t" >> "$D/ran"
+    [[ ! -e scripts/nextest-timed ]] || NEXTEST_ATTEMPT_ID="run-1:fake::bin\\$$t" scripts/nextest-timed true || failed=100
   fi
   k=$((k + 1))
 done < "$D/listed"
@@ -136,7 +130,7 @@ export const changeTree = (name, tweak = null) => {
     tweak(cfg)
     write('.claude/skills/pinax/loop/config.json', JSON.stringify(cfg, null, 2))
   }
-  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', 'scripts/late.mjs', ...RUN_BROWSER, 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop'].filter((r) => fs.existsSync(path.join(CHECKOUT, r)))) {
+  for (const rel of ['scripts/dev', 'scripts/conformance', 'scripts/shares.mjs', ...RUN_BROWSER, 'scripts/check.d/prose', 'scripts/check.d/archcheck', 'scripts/check.d/loop'].filter((r) => fs.existsSync(path.join(CHECKOUT, r)))) {
     write(rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'), 0o755)
   }
   plantScan(work)

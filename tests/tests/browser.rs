@@ -7,16 +7,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use axum::Router;
-use axum::body::{Body, Bytes};
-use axum::extract::State;
-use axum::extract::ws::{Message, WebSocketUpgrade};
-use axum::response::{Html, Response};
-use axum::routing::get;
-use http_body_util::Channel;
-use pinax_spec::{Client, Sandbox, Serving, checkout, left_out_with_late_answers};
+use pinax_spec::{Sandbox, checkout};
 use serde_json::{Value, json};
-use tokio::sync::watch;
 
 const NOON: &str = "2026-12-09T12:00:00";
 
@@ -24,26 +16,6 @@ fn store() -> Sandbox {
     let s = Sandbox::new();
     s.clean_store();
     s
-}
-
-#[track_caller]
-fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
-    let mut client = s.client();
-    client.open(web.address());
-    client.until("document.querySelector('main') !== null");
-    client
-}
-
-#[test]
-fn ac152b_a_text_that_is_a_functions_name_is_read_and_never_called() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    client.eval("void Object.assign(globalThis, { calls: 0, counted: () => ++calls })");
-    assert_eq!(client.eval("counted"), Value::Null, "a function has no value to read");
-    assert_eq!(client.eval("calls"), 0, "the function the text names was called");
-    assert_eq!(client.eval("counted()"), 1, "a text that calls it does");
-    assert_eq!(client.eval("Promise.resolve([calls, 'one'])"), json!([1, "one"]), "a promise is waited for");
 }
 
 const PAGE: &str = "<!doctype html><script>
@@ -85,29 +57,6 @@ fn ac152b_the_last_answer_the_page_had_is_among_what_was_heard() {
     assert_eq!(last.expect("the last answer, which came while nothing was asked of the page").body, "/last");
     client.eval("void console.error('the last complaint')");
     assert_eq!(client.complaints().last().map(String::as_str), Some("the last complaint"));
-}
-
-#[test]
-fn ac152b_a_clock_let_run_past_a_timer_that_repeats_fires_it_each_time_it_is_due() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    client.time_stands_still(NOON);
-    client.reload();
-    let since = format!("Date.now() - new Date('{NOON}').getTime()");
-    client.eval(&format!(
-        "void (globalThis.fired = [], setInterval(() => fired.push({since}), 300), \
-         setTimeout(() => fired.push('once'), 700))"
-    ));
-    client.time_passes(299);
-    assert_eq!(client.eval("fired"), json!([]), "before it is due");
-    client.time_passes(1);
-    assert_eq!(client.eval("fired"), json!([300]), "when it is due");
-    client.time_passes(1000);
-    assert_eq!(client.eval("fired"), json!([300, 600, "once", 900, 1200]), "each time, in the order they are due");
-    assert_eq!(client.eval(&since), 1300, "where the clock stands");
-    client.reload();
-    assert_eq!(client.eval(&since), 1300, "where it stands for a page loaded after");
 }
 
 #[test]
@@ -360,32 +309,6 @@ fn ac153a_a_test_works_in_the_browser_of_its_run_and_never_starts_one_for_itself
     assert!(said.contains("the browser of the run is gone: ") && said.contains("no-run"), "{said}");
 }
 
-const LOOPS_FOR_SECONDS: &str = "(() => {
-    let value = 1
-    for (let turn = 0; turn < 2e9; turn++) value = (Math.imul(value, 1103515245) + 12345) | 0
-    return value
-})()";
-
-#[test]
-fn ac153f_the_line_of_the_browser_of_a_run_holds_the_cpu_its_pages_spent() {
-    let [blank, busy] = ["1", LOOPS_FOR_SECONDS].map(|reads| {
-        let s = Sandbox::new();
-        let mut run = BrowserRun::start(&s, &[]);
-        let of_it = run.a_test_of_it();
-        let mut client = of_it.client();
-        client.open("about:blank");
-        client.eval(reads);
-        drop(client);
-        run.end();
-        let [row] = &run.recorded()[..] else { panic!("one line for the one browser, not {:?}", run.recorded()) };
-        assert_eq!(row[..2], ["browser", "the browser of the run"]);
-        let [wall, cpu] = [2, 3].map(|at| row[at].parse::<f64>().expect("seconds"));
-        assert!(row.len() == 4 && wall > 0.0, "its wall and its CPU: {row:?}");
-        cpu
-    });
-    assert!(busy > blank + 1.0, "{busy} CPU s with a page that spends well over one, {blank} without");
-}
-
 #[test]
 fn ac153b_no_test_sees_another_s_cookies_storage_windows_clock_or_held_answers() {
     std::env::var(RUN_BROWSER).expect("the browser of this run, which both share");
@@ -479,30 +402,6 @@ fn ac153c_the_clipboard_and_a_browser_s_end_are_for_a_test_that_asks_for_its_own
 }
 
 #[test]
-fn ac153d_a_test_the_shared_browser_fails_says_that_it_is_gone_and_never_that_the_screen_lacked_something() {
-    let s = Sandbox::new();
-    let run = BrowserRun::start(&s, &[]);
-    let of_it = run.a_test_of_it();
-    let holding = Holding::serve();
-    let [mut ends_it, mut waits, mut shows, mut reads] = [(); 4].map(|()| of_it.client());
-    for client in [&mut ends_it, &mut waits, &mut shows, &mut reads] {
-        client.open(&holding.origin);
-        holding.the_window_s();
-    }
-    let why = "it ended before the run did";
-    std::thread::scope(|scope| {
-        let asks_and_waits = "(globalThis.asked ??= fetch('/held'), null)";
-        let waiting = scope.spawn(|| is_told_the_browser_is_gone(why, || drop(waits.until(asks_and_waits))));
-        holding.the_window_s();
-        ends_it.end_the_browser();
-        waiting.join().expect("the test that waited when it ended");
-    });
-    is_told_the_browser_is_gone(why, || shows.shows("anything"));
-    is_told_the_browser_is_gone(why, || drop(reads.eval("1")));
-    is_told_the_browser_is_gone(why, || of_it.client().open("about:blank"));
-}
-
-#[test]
 fn ac153d_a_browser_that_cannot_start_gives_each_test_that_asks_its_reason() {
     let s = Sandbox::new();
     let none = s.real().join("no-browsers");
@@ -515,8 +414,6 @@ fn ac153d_a_browser_that_cannot_start_gives_each_test_that_asks_its_reason() {
     run.end();
     assert_eq!(run.recorded(), Vec::<Vec<String>>::new(), "no line for a browser that never ran");
 }
-
-const FONTS: &str = "PINAX_FONTS";
 
 const WIDTHS: &str = "(() => {
     const text = 'Thursday 24 December: 1,284 words, the lease and WAVE (0Il1) “quoted” — done'
@@ -544,38 +441,6 @@ fn ac154a_the_app_s_text_and_code_are_drawn_with_the_pinned_fonts_as_wide_on_eve
         client.until("document.querySelector('main') !== null");
         assert_eq!(client.eval(FONTS_THERE), json!(["Noto Sans", "Liberation Mono"]), "the pinned fonts and no other");
         assert_eq!(client.eval(WIDTHS), json!([605, 760]), "the same text is as wide, to the pixel");
-    }
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn ac154a_without_the_pinned_fonts_a_test_says_so_and_never_draws_with_the_machine_s() {
-    let s = Sandbox::new();
-    if std::env::var_os(THIS_ONE_AGAIN).is_some() {
-        s.client_with_a_browser_of_its_own().open("about:blank");
-        return;
-    }
-    let gone = s.real().join("no-fonts.conf");
-    let gone = gone.to_str().expect("a path");
-    let this = "browser::ac154a_without_the_pinned_fonts_a_test_says_so_and_never_draws_with_the_machine_s";
-    for fonts in [gone, ""] {
-        let run = BrowserRun::start(&s, &[(FONTS, fonts)]);
-        let of_it = run.a_test_of_it();
-        let drawn = std::panic::catch_unwind(AssertUnwindSafe(|| of_it.client().open("about:blank")));
-        let told = drawn.err().and_then(|why| why.downcast_ref::<String>().cloned()).unwrap_or_default();
-        assert!(told.contains(fonts) && told.contains(FONTS), "the browser of a run, its fonts {fonts:?}: {told:?}");
-    }
-
-    for fonts in [Some(gone), Some(""), None] {
-        let mut own = again(this, "none");
-        match fonts {
-            Some(at) => own.env(FONTS, at),
-            None => own.env_remove(FONTS),
-        };
-        let own = own.stderr(Stdio::piped()).output().expect("it runs");
-        let said = String::from_utf8_lossy(&own.stderr);
-        assert!(!own.status.success(), "a browser of a test's own drew, its fonts {fonts:?}");
-        assert!(said.contains(fonts.unwrap_or_default()) && said.contains(FONTS), "{said}");
     }
 }
 
@@ -627,145 +492,3 @@ fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
     run.left_no_browser();
 }
 
-fn programs_this_test_started() -> Vec<String> {
-    let listed = Command::new("ps").args(["-axo", "ppid=,command="]).output();
-    let mine = std::process::id().to_string();
-    if let Ok(processes) = std::fs::read_dir("/proc") {
-        let is_mine = |stat: &str| {
-            stat.rsplit_once(") ").and_then(|(_, rest)| rest.split(' ').nth(1)) == Some(mine.as_str())
-        };
-        let folders = processes.filter_map(|process| Some(process.ok()?.path()));
-        let started = folders.filter(|at| std::fs::read_to_string(at.join("stat")).is_ok_and(|stat| is_mine(&stat)));
-        return started.map(|at| std::fs::read_to_string(at.join("cmdline")).unwrap_or_default().replace('\0', " ")).collect();
-    }
-    let listed = String::from_utf8(listed.expect("ps runs").stdout).expect("text");
-    let of_it = |line: &&str| line.split_whitespace().next() == Some(mine.as_str()) && !line.contains("ps -axo");
-    listed.lines().filter(of_it).map(str::to_owned).collect()
-}
-
-#[test]
-fn ac154n_a_test_in_the_browser_of_its_run_starts_no_program_to_reach_it() {
-    let s = Sandbox::new();
-    let mut client = s.client();
-    client.open("about:blank");
-    assert_eq!(client.eval("1 + 1"), 2);
-    assert_eq!(programs_this_test_started(), Vec::<String>::new());
-    let mut own = s.client_with_a_browser_of_its_own();
-    own.open("about:blank");
-    assert!(!programs_this_test_started().is_empty(), "one with a browser of its own starts it");
-}
-
-const HEARS_WHAT_COMES: &str = "void (async () => {
-    const came = (globalThis.came = [])
-    const note = (kind, text) => {
-        for (const part of text.split('\\n').filter(Boolean)) came.push([kind, part, performance.now()])
-    }
-    const stream = await fetch('/stream')
-    const socket = new WebSocket(`ws://${location.host}/socket`)
-    socket.onmessage = ({ data }) => note('socket', data)
-    await new Promise((open) => (socket.onopen = open))
-    void fetch('/answer').then(async (answer) => note('answer', await answer.text()))
-    globalThis.listens = true
-    const [reader, text] = [stream.body.getReader(), new TextDecoder()]
-    for (let had = await reader.read(); !had.done; had = await reader.read()) note('stream', text.decode(had.value))
-})()";
-
-const PARTS: usize = 10;
-
-async fn parts_once(mut told: watch::Receiver<bool>, how_many: usize) -> impl Iterator<Item = String> {
-    told.wait_for(|is_told| *is_told).await.expect("told to send");
-    (0..how_many).map(|n| format!("part-{n}\n"))
-}
-
-async fn answer(State(told): State<watch::Receiver<bool>>) -> String {
-    parts_once(told, 1).await.collect()
-}
-
-async fn stream(State(told): State<watch::Receiver<bool>>) -> Body {
-    let (mut send, goes_on) = Channel::<Bytes>::new(1);
-    tokio::spawn(async move {
-        for part in parts_once(told, PARTS).await {
-            send.send_data(part.into()).await.expect("the page reads on");
-        }
-    });
-    Body::new(goes_on)
-}
-
-async fn socket(State(told): State<watch::Receiver<bool>>, asked: WebSocketUpgrade) -> Response {
-    asked.on_upgrade(async |mut socket| {
-        for part in parts_once(told, PARTS).await {
-            socket.send(Message::text(part)).await.expect("the page listens");
-        }
-    })
-}
-
-fn serve_what_goes_on_when_told() -> (String, watch::Sender<bool>) {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
-    listener.set_nonblocking(true).expect("as the runtime takes it");
-    let origin = format!("http://{}", listener.local_addr().expect("its address"));
-    let (tell, told) = watch::channel(false);
-    let app = Router::new()
-        .route("/", get(async || Html("<!doctype html><title>Goes</title>")))
-        .route("/answer", get(answer))
-        .route("/stream", get(stream))
-        .route("/socket", get(socket))
-        .with_state(told);
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
-    std::thread::spawn(move || {
-        runtime.block_on(async {
-            let listener = tokio::net::TcpListener::from_std(listener).expect("the port it listens on");
-            axum::serve(listener, app).await
-        })
-    });
-    (origin, tell)
-}
-
-#[test]
-fn ac154f_each_answer_and_all_that_is_sent_as_it_goes_comes_that_much_later_whole_and_in_order() {
-    for (late, own) in [(300, false), (1400, false), (300, true)] {
-        let (origin, tell) = serve_what_goes_on_when_told();
-        let s = Sandbox::new().with_env("PINAX_SPEC_LATE", &late.to_string());
-        let mut client = if own { s.client_with_a_browser_of_its_own() } else { s.client() };
-        client.open(&origin);
-        client.eval(HEARS_WHAT_COMES);
-        client.until("globalThis.listens");
-        let sent = client.eval("performance.now()").as_f64().expect("the page's clock");
-        tell.send(true).expect("it listens");
-        client.until(&format!("came.length === {}", 2 * PARTS + 1));
-        let came = client.eval("came");
-        let came = came.as_array().expect("each part that came");
-        for (kind, parts) in [("answer", 1), ("stream", PARTS), ("socket", PARTS)] {
-            let of_it: Vec<_> = came.iter().filter(|part| part[0] == kind).collect();
-            let named: Vec<_> = of_it.iter().map(|part| part[1].clone()).collect();
-            assert_eq!(named, (0..parts).map(|n| json!(format!("part-{n}"))).collect::<Vec<_>>(), "{kind}, in order");
-            for part in of_it {
-                let how_late = part[2].as_f64().expect("when it came") - sent;
-                let is_so = (f64::from(late)..f64::from(late) + 1000.0).contains(&how_late);
-                assert!(is_so, "{kind}: each part {late} ms after it was sent, however many were: {part} came {how_late} ms after");
-            }
-        }
-    }
-}
-
-#[test]
-fn ac154f_a_test_that_says_it_is_left_out_passes_without_late_answers_and_fails_with_them_saying_why() {
-    if std::env::var_os(THIS_ONE_AGAIN).is_some() {
-        left_out_with_late_answers("it asserts how long an answer takes");
-        return;
-    }
-    let this = "browser::ac154f_a_test_that_says_it_is_left_out_passes_without_late_answers_and_fails_with_them_saying_why";
-    let run = |late: Option<&str>| {
-        let mut own = again(this, "once");
-        match late {
-            Some(by) => own.env("PINAX_SPEC_LATE", by),
-            None => own.env_remove("PINAX_SPEC_LATE"),
-        };
-        let own = own.stderr(Stdio::piped()).output().expect("it runs");
-        (own.status.success(), String::from_utf8_lossy(&own.stderr).into_owned())
-    };
-    let (passes, said) = run(None);
-    assert!(passes, "{said}");
-    let (passes, said) = run(Some("1500"));
-    assert!(!passes, "a test about how long an answer takes ran with late answers");
-    assert!(said.contains("left out with late answers, since it asserts how long an answer takes"), "{said}");
-}

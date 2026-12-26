@@ -57,14 +57,6 @@ printf '\033[?2004hmarks asked\r\n'
 exec cat -t
 "#;
 
-const UNMARKING_AGENT: &str = r#"#!/bin/sh
-stty raw -echo
-printf '\033[?2004hmarks asked\r\n'
-head -c 1 > /dev/null
-printf '\033[?2004lno more marks\r\n'
-exec cat -t
-"#;
-
 const OTHER_GENERATION: &str = r#"#!/bin/sh
 while read -r asked; do
     id=$(printf '%s' "$asked" | sed 's/.*"id": *\([0-9]*\).*/\1/')
@@ -114,7 +106,6 @@ impl Sandbox {
         script(&self.programs().join("claude"), AGENT);
         script(&self.programs().join("raw-agent"), RAW_AGENT);
         script(&self.programs().join("marking-agent"), MARKING_AGENT);
-        script(&self.programs().join("unmarking-agent"), UNMARKING_AGENT);
         fs::copy(checkout().join("nix/hooks/session-start.sh"), self.home().join("start-hook"))
             .set_up("the start hook");
         let path = self.path_with(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));

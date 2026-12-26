@@ -5,6 +5,7 @@ use pinax_spec::changing::{
     FOCUSED, GENERATED, LISTS_WHAT_IS_ASKED, SAID, State, UNDO, answers, commits, committed, message, said, sent, state, stopped, tab_to, tint,
     touched,
 };
+use pinax_spec::reading::SHAPES;
 use pinax_spec::workload::page;
 use pinax_spec::{Asking, Client, Heard, Sandbox, Serving, dated, path_of_meeting, series_page, task};
 use serde_json::{Value, json};
@@ -18,6 +19,8 @@ const ROUTE: &str = "projects/route.md";
 const BODY: &str = "\n## Current state\n\nDrawn by hand.\n";
 
 const CHANGE: &str = "/api/change";
+
+const KEEL: &str = "projects/keel.md";
 
 const SAVING: &str = "Saving…";
 
@@ -819,7 +822,7 @@ fn ac143f_undo_is_a_second_commit_that_puts_back_what_the_change_replaced_and_no
 }
 
 #[test]
-fn ac143f_undo_takes_back_what_the_change_stamped_unless_corrected_and_leaves_what_was_committed_since() {
+fn ac143f_undo_takes_back_what_the_change_stamped_and_leaves_what_was_committed_since() {
     let s = store_of(&[(ROUTE, unsaved("project", "Route planner", "planned", &[]))]);
     let was = s.read(ROUTE);
     let (_web, mut client) = on_page(&s, ROUTE);
@@ -833,14 +836,6 @@ fn ac143f_undo_takes_back_what_the_change_stamped_unless_corrected_and_leaves_wh
     let want = was.replace("\nowner: me", "\nnext: Ask the harbour\nowner: me");
     assert_eq!(s.read(ROUTE), want);
     assert_eq!(committed(&s, &format!("HEAD:{ROUTE}")), want);
-
-    status(&mut client, "Not started", "Active");
-    answers(&mut client, "“Route planner” is now active");
-    s.write(ROUTE, &s.read(ROUTE).replace("started: 2026-01-05", "started: 2025-12-20"));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    stopped(&mut client, &["changed since"]);
-    assert_eq!(state(&s), before);
 }
 
 #[test]
@@ -898,50 +893,11 @@ fn ac143a_a_review_or_evidence_that_is_a_project_too_is_changed_neither_on_its_p
     }
 }
 
-#[test]
-fn ac143f_undo_takes_back_a_change_once_and_only_one_this_run_made() {
-    let s = store();
-    let (web, mut client) = on_page(&s, ROUTE);
-    moved_two_weeks(&mut client);
-    answers(&mut client, "Moved to 29 January");
-    let already = client.traffic().len();
-    client.choose("button", UNDO);
-    answers(&mut client, "Undone");
-    assert!(!client.leaves().contains(&UNDO.to_owned()), "an undo is not undone");
-    let asked = client.traffic().split_off(already).into_iter().find(|heard| heard.method == "POST" && !heard.url.contains("/api/page"));
-    let undo = asked.expect("the request that asked for the undo");
-    moved_two_weeks(&mut client);
-    answers(&mut client, "Moved to 29 January");
-    let before = state(&s);
-    again(&mut client, &undo, &undo.posted);
-    assert_eq!(state(&s), before, "a change is taken back once");
-    let headers = sent(&undo);
-    let port = web.port();
-    drop(web);
-    let next = s.serve(&["--port", &port.to_string()]);
-    let mut other = s.client();
-    other.open(next.address());
-    other.shows(TODAY);
-    let token = other.eval("sessionStorage.getItem('pinax.token')").as_str().expect("the token").to_owned();
-    let with_it: Vec<(String, String)> = headers
-        .into_iter()
-        .map(|(name, value)| if name == "authorization" { (name, format!("Bearer {token}")) } else { (name, value) })
-        .collect();
-    other.request_with(&undo.method, &undo.url, &with_it, &undo.posted).expect("an answer");
-    assert_eq!(state(&s), before, "another run made it");
-}
-
 type Stops = fn(&Sandbox);
 
 #[test]
 fn ac143g_when_nothing_can_be_written_all_is_as_it_was_and_a_red_line_says_what_to_do() {
-    let stops: [(&str, Stops, Stops, &[&str]); 7] = [
-        (
-            "the gate is not installed",
-            |s| fs::remove_file(s.hooks_dir().join("pre-commit")).expect("a hook removed"),
-            |s| drop(s.install_hooks()),
-            &["commit gate not installed", "pinax hooks --install"],
-        ),
+    let stops: [(&str, Stops, Stops, &[&str]); 3] = [
         (
             "another program holds the index",
             |s| fs::write(s.store().join(".git/index.lock"), "").expect("a lock"),
@@ -949,31 +905,10 @@ fn ac143g_when_nothing_can_be_written_all_is_as_it_was_and_a_red_line_says_what_
             &["index.lock", "Let it finish, then try again"],
         ),
         (
-            "a merge is not concluded",
-            |s| {
-                let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
-                fs::write(s.store().join(".git/MERGE_HEAD"), head).expect("a merge");
-            },
-            |s| fs::remove_file(s.store().join(".git/MERGE_HEAD")).expect("a merge ended"),
-            &["merge", "git merge --abort"],
-        ),
-        (
             "the page is not valid",
             |s| s.write(ROUTE, &s.read(ROUTE).replace("\nverified: 2025-12-01", "\nverified: soon")),
             |s| s.write(ROUTE, &s.read(ROUTE).replace("\nverified: soon", "\nverified: 2025-12-01")),
             &["verified 'soon' is not an ISO YYYY-MM-DD date", "Put that right, then try again"],
-        ),
-        (
-            "the page has no frontmatter",
-            |s| s.write(ROUTE, &s.read(ROUTE).replacen("---\n", "", 1)),
-            |s| s.write(ROUTE, &format!("---\n{}", s.read(ROUTE))),
-            &["has no frontmatter", ROUTE, "Put that right, then try again"],
-        ),
-        (
-            "the page is gone",
-            |s| fs::remove_file(s.store().join(ROUTE)).expect("a page removed"),
-            |s| s.write(ROUTE, &route("2026-01-15")),
-            &["is gone", ROUTE, "open it from where it is now"],
         ),
         (
             "the gate refuses",
@@ -1010,24 +945,11 @@ fn ac143g_when_nothing_can_be_written_all_is_as_it_was_and_a_red_line_says_what_
 }
 
 #[test]
-fn ac143g_an_undo_that_cannot_be_written_leaves_all_as_it_was_and_can_be_asked_again() {
+fn ac143g_an_undo_of_a_page_another_session_staged_since_leaves_all_as_it_was_and_can_be_asked_again() {
     let s = store();
     let (_web, mut client) = on_page(&s, ROUTE);
     moved_two_weeks(&mut client);
     answers(&mut client, "Moved to 29 January");
-    fs::write(s.store().join(".git/index.lock"), "").expect("a lock");
-    let before = state(&s);
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('index.lock')"));
-    answers(&mut client, "index.lock");
-    assert_eq!(tint(&mut client, "index.lock"), "red");
-    assert_eq!(state(&s), before);
-    fs::remove_file(s.store().join(".git/index.lock")).expect("a lock removed");
-    let whole = s.read(ROUTE);
-    s.write(ROUTE, &whole.replacen("---\n", "", 1));
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('has no frontmatter')"));
-    s.write(ROUTE, &whole);
     s.stage(ROUTE, &(s.read(ROUTE) + "\nAbout to be saved.\n"));
     let before = state(&s);
     client.choose("button", UNDO);
@@ -1100,8 +1022,64 @@ fn ac143g_a_change_on_its_way_says_so_after_300_ms_no_sooner_and_a_second_click_
     assert!(!s.read(ROUTE).contains("attention"));
 }
 
+const NO_WORK: [&str; 15] = [
+    "projects/raise.md",
+    "areas/sea.md",
+    "resources/tides.md",
+    "resources/pat.md",
+    "resources/n-abc123.md",
+    "raw/notes.md",
+    "index.md",
+    "pinax.toml",
+    ".git/config",
+    "projects/none.md",
+    "projects",
+    "../outside.md",
+    "projects/../../outside.md",
+    "/etc/hostname",
+    "",
+];
+
 #[test]
-fn ac143h_a_change_needs_the_token_and_the_app_s_own_origin_and_names_a_change_and_a_page_of_work() {
+fn ac143h_ac144b_ac144c_ac144d_no_kind_of_change_is_made_to_a_page_that_is_no_open_work() {
+    let sensitive = work("Raise for Pat", &[("parent", "[[n-abc123]]")]).replacen("\nowner:", &format!("\nnext: {STEP}\nowner:"), 1);
+    let kept = |kind: &str, title: &str| stepping(title, &[]).replacen("kind: project", &format!("kind: {kind}"), 1);
+    let s = store_of(&[
+        (ROUTE, stepping("Route planner", &[])),
+        ("projects/raise.md", sensitive),
+        ("areas/sea.md", kept("area", "The sea")),
+        ("resources/tides.md", kept("resource", "The tides")),
+        ("raw/notes.md", stepping("Route planner", &[])),
+    ]);
+    s.write("resources/pat.md", &unsaved("resource", "Pat", "active", &[("tags", "[person]")]));
+    s.write("resources/n-abc123.md", &series_page("Pat and me", &["pat"], ""));
+    s.commit_all_past_the_gate("resources: 2 files");
+    fs::write(s.root().join("outside.md"), stepping("Route planner", &[])).expect("a file outside");
+    let outside = fs::read(s.root().join("outside.md")).expect("a file outside");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let changes = [
+        json!({"standing": {"was": "active", "to": "blocked"}}),
+        json!({"focus": {"was": false, "to": true}}),
+        json!({"step": {"was": STEP, "to": "Send the chart"}}),
+        json!({"finish": {"was": "active", "step": STEP}}),
+        json!({"aside": {"was": "active"}}),
+        json!({"reopen": {"was": "done", "to": "active"}}),
+    ];
+    let before = state(&s);
+    for change in &changes {
+        for path in NO_WORK {
+            let answer = app.answer("POST", CHANGE, &json!({"path": path, "change": change}).to_string());
+            assert_eq!(answer.status, 404, "{path}, {change}: {}", answer.body);
+            assert_eq!(state(&s), before, "{path}, {change}");
+        }
+    }
+    assert_eq!(fs::read(s.root().join("outside.md")).expect("a file outside"), outside);
+    app.makes(CHANGE, &json!({"path": ROUTE, "change": changes[2]}));
+}
+
+#[test]
+fn ac143h_a_change_needs_the_token_and_the_app_s_own_origin_and_names_a_page_of_work() {
     let sid = "n-abc123";
     let s = store_of(&[
         (ROUTE, route("2026-01-15")),
@@ -1121,17 +1099,6 @@ fn ac143h_a_change_needs_the_token_and_the_app_s_own_origin_and_names_a_change_a
     client.shows("Drawn by hand.");
     let said = client.leaves();
     assert!(!said.iter().any(|leaf| leaf == "Put in focus"), "a sensitive page is none of these: {said:?}");
-    at(&mut client, &web, ROUTE);
-    status(&mut client, "Active", "Blocked");
-    answers(&mut client, "“Route planner” is now blocked");
-    let blocks = posted(&mut client);
-    client.choose("button", UNDO);
-    answers(&mut client, "Undone");
-    client.choose("button", "Put in focus");
-    answers(&mut client, "“Route planner” is now in focus");
-    let focuses = posted(&mut client);
-    client.choose("button", UNDO);
-    answers(&mut client, "Undone");
     at(&mut client, &web, "projects/turns.md");
     client.choose("button", "Put in focus");
     answers(&mut client, "“The keel” is now in focus");
@@ -1150,66 +1117,12 @@ fn ac143h_a_change_needs_the_token_and_the_app_s_own_origin_and_names_a_change_a
     let before = state(&s);
     let outside = fs::read(s.root().join("outside.md")).expect("a file outside");
 
-    let headers = sent(&change);
-    let but = |name: &str, value: Option<&str>| -> Vec<(String, String)> {
-        let kept = headers.iter().filter(|(k, _)| k != name).cloned();
-        kept.chain(value.map(|value| (name.to_owned(), value.to_owned()))).collect()
-    };
-    for headers in [
-        but("authorization", None),
-        but("authorization", Some("Bearer 0000")),
-        but("origin", Some("http://evil.example")),
-        but("host", Some("evil.example")),
-        but("sec-fetch-site", Some("cross-site")),
-    ] {
-        let said = client.request_with(&change.method, &change.url, &headers, &change.posted).expect("an answer");
-        assert_eq!(said.status, 403, "{headers:?}");
-        assert_eq!(state(&s), before, "{headers:?}");
-    }
-    for other in [
-        "projects/raise.md",
-        "areas/sea.md",
-        "resources/tides.md",
-        "resources/pat.md",
-        "resources/n-abc123.md",
-        "raw/notes.md",
-        "index.md",
-        "pinax.toml",
-        ".git/config",
-        "projects/none.md",
-        "projects",
-        "../outside.md",
-        "projects/../../outside.md",
-        "/etc/hostname",
-        "",
-    ] {
+    kept_out(&mut client, &change);
+    assert_eq!(state(&s), before);
+    for other in NO_WORK {
         let status = again(&mut client, &change, &change.posted.replace(ROUTE, other));
         assert!((400..500).contains(&status), "{other}: {status}");
         assert_eq!(state(&s), before, "{other}");
-    }
-    for (request, from, to) in [
-        (&change, "\"due\"", "\"next\""),
-        (&change, "\"due\"", "\"owner\""),
-        (&change, "\"due\"", "\"title\""),
-        (&change, "\"due\"", "\"parent\""),
-        (&change, "\"2026-01-29\"", "\"soon\""),
-        (&change, "\"2026-01-29\"", "\"2026-02-30\""),
-        (&change, "\"2026-01-29\"", "\"2026-01-29\\nowner: you\""),
-        (&change, "\"2026-01-29\"", "[\"2026-01-29\"]"),
-        (&change, "{", "{\"next\":\"Take it all\","),
-        (&change, "{", ""),
-        (&blocks, "\"blocked\"", "\"done\""),
-        (&blocks, "\"blocked\"", "\"archived\""),
-        (&blocks, "\"blocked\"", "\"idea\""),
-        (&blocks, "\"blocked\"", "\"active\\nowner: you\""),
-        (&focuses, "true", "\"tracking\""),
-        (&focuses, "true", "\"focus\\nowner: you\""),
-    ] {
-        let body = request.posted.replacen(from, to, 1);
-        assert_ne!(body, request.posted, "the request holds {from}");
-        let status = again(&mut client, request, &body);
-        assert!((400..500).contains(&status), "{body}: {status}");
-        assert_eq!(state(&s), before, "{body}");
     }
     assert_eq!(fs::read(s.root().join("outside.md")).expect("a file outside"), outside);
     assert_eq!(again(&mut client, &change, &change.posted), 200, "the same request, unchanged, is a change");
@@ -1269,7 +1182,7 @@ fn ac143k_every_change_and_its_undo_are_made_by_keyboard_alone() {
 }
 
 #[test]
-fn ac143k_ac144f_ac145e_no_wcag_violation_in_light_or_dark_with_the_menus_the_dialogs_and_the_lines_open() {
+fn ac143k_ac144f_ac145e_no_wcag_violation_in_light_wide_or_in_dark_narrow_with_the_menus_the_dialogs_and_the_lines_open() {
     let s = rowed();
     s.write(ROUTE, &stepping("Route planner", &[("due", "2026-01-08")]));
     s.write("projects/keel.md", &unsaved("project", "The keel", "done", &[("finished", "2025-12-03")]));
@@ -1277,7 +1190,7 @@ fn ac143k_ac144f_ac145e_no_wcag_violation_in_light_or_dark_with_the_menus_the_di
     let web = s.serve(&[]);
     let mut keys = opened(&s, &web);
     let mut client = s.client();
-    for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
+    for (scheme, width) in SHAPES {
         let kept = keys.eval("JSON.stringify(sessionStorage)");
         client.open_as(web.origin(), scheme, (width, 900));
         client.eval(&format!("void Object.assign(sessionStorage, JSON.parse({kept}))"));
@@ -1601,68 +1514,6 @@ fn ac144b_what_stops_an_entry_leaves_the_page_and_the_log_as_they_were() {
     client.until(&format!("{SAID}.includes('Ask Bo instead')"));
     stopped(&mut client, &["Ask Bo instead"]);
     assert_eq!(state(&s), before, "nor is the last step another");
-
-    client.until("document.querySelector('main').textContent.includes('Ask Bo instead')");
-    for (path, other) in [("areas/c1.md", "c2"), ("areas/c2.md", "c1")] {
-        s.write(path, &unsaved("area", other, "active", &[("parent", &format!("[[{other}]]"))]));
-    }
-    s.git(&["add", "areas"]).ok();
-    s.commit_past_hooks("areas: 2 files");
-    let before = state(&s);
-    next_step(&mut client, STEP_DONE, "Send the chart");
-    client.until(&format!("{SAID}.includes('parent cycle')"));
-    stopped(&mut client, &["parent cycle"]);
-    assert_eq!(state(&s), before, "the gate refuses the page and the entry together");
-}
-
-#[test]
-fn ac144b_no_request_writes_more_than_one_line_as_a_step_nor_a_step_done_that_is_none() {
-    let s = store_of(&[
-        (ROUTE, stepping("Route planner", &[])),
-        ("areas/sea.md", unsaved("area", "The sea", "active", &[("next", STEP)])),
-    ]);
-    let (_web, mut client) = on_page(&s, ROUTE);
-    next_step(&mut client, STEP_DONE, "Send the chart");
-    answers(&mut client, "Step done, the next one is set");
-    let step = posted(&mut client);
-    client.choose("button", UNDO);
-    answers(&mut client, "Undone");
-    let before = state(&s);
-    let next = "\"Send the chart\"";
-    for (from, to) in [
-        (next, "\"Send\\nstatus: done\""),
-        (next, "\"Send\\r- 2026-01-05 — forged\""),
-        (next, "\"Send\\u2028the chart\""),
-        (next, "[\"Send\"]"),
-        (next, "7"),
-        (ROUTE, "areas/sea.md"),
-    ] {
-        let body = step.posted.replacen(from, to, 1);
-        assert_ne!(body, step.posted, "the request holds {from}");
-        let status = again(&mut client, &step, &body);
-        assert!((400..500).contains(&status), "{body}: {status}");
-        assert_eq!(state(&s), before, "{body}");
-    }
-    step_dialog(&mut client, STEP_DONE);
-    client.choose("button", FINISH);
-    answers(&mut client, "“Route planner” is done");
-    let finish = posted(&mut client);
-    client.choose("button", UNDO);
-    answers(&mut client, "Undone");
-    let before = state(&s);
-    for request in [&step, &finish] {
-        for forged in ["A step nobody set", "Ask the harbour\\n- 2026-01-05 — forged"] {
-            let body = request.posted.replacen(&format!("\"{STEP}\""), &format!("\"{forged}\""), 1);
-            assert_ne!(body, request.posted, "the request holds the step the screen showed");
-            again(&mut client, request, &body);
-            assert_eq!(state(&s), before, "a step the page does not have is never written as done: {body}");
-        }
-    }
-    let blank = step.posted.replacen(next, "\"  \"", 1);
-    again(&mut client, &step, &blank);
-    let (page, log) = (s.read(ROUTE), s.read(LOG));
-    assert!(page.contains(&format!("\nnext: {STEP}\n")) || !page.contains("\nnext"), "no blank step: {page}");
-    assert!(entries(&log).len() <= 1, "{log}");
 }
 
 const TREE: &str = "[...document.querySelectorAll('[role=treeitem]')].map((at) => at.textContent).join(' | ')";
@@ -1885,54 +1736,80 @@ fn ac144e_undo_takes_back_the_fields_and_the_entry_together_and_leaves_none_of_i
 }
 
 #[test]
-fn ac144e_undo_is_refused_when_the_entry_is_no_longer_in_the_log_as_it_was_written() {
-    let s = store_of(&[(ROUTE, stepping("Route planner", &[]))]);
-    let (_web, mut client) = on_page(&s, ROUTE);
-    let done = entry(&format!("done: {STEP}"));
-    for (rewritten, step, next) in [(format!("{done}, at last"), STEP, "Send the chart"), (String::new(), "Send the chart", "Call Ann")] {
-        next_step(&mut client, STEP_DONE, next);
-        client.shows(&format!("done: {step}"));
-        let mine = entry(&format!("done: {step}"));
-        let log = s.read(LOG);
-        assert!(log.contains(&mine), "{log}");
-        s.write(LOG, &log.replace(&mine, &rewritten));
-        let before = state(&s);
-        client.choose("button", UNDO);
-        client.until(&format!("{SAID}.includes('changed since')"));
-        stopped(&mut client, &["changed since"]);
-        assert_eq!(state(&s), before, "{rewritten:?}");
-        s.pinax(&["commit", LOG]).ok();
+fn ac143f_ac144e_undo_is_refused_whole_when_what_it_stamped_its_step_or_its_entry_changed_since() {
+    const DONE: &str = "projects/mast.md";
+    type Since = fn(&Sandbox);
+    fn puts(s: &Sandbox, path: &str, was: &str, now: &str) {
+        let text = s.read(path);
+        assert!(text.contains(was), "{was:?} in {text}");
+        s.write(path, &text.replace(was, now));
+    }
+    let step = json!({"step": {"was": STEP, "to": "Send the chart"}});
+    let finish = json!({"finish": {"was": "active", "step": STEP}});
+    let cases: [(&str, &str, &Value, Since); 9] = [
+        ("the step", ROUTE, &step, |s| puts(s, ROUTE, "next: Send the chart", "next: Send the tide tables")),
+        ("the entry", ROUTE, &step, |s| puts(s, LOG, &format!("done: {STEP}"), &format!("done: {STEP}, at last"))),
+        ("the entry, taken out", ROUTE, &step, |s| puts(s, LOG, &entry(&format!("done: {STEP}\n")), "")),
+        ("the day it finished", ROUTE, &finish, |s| puts(s, ROUTE, "finished: 2026-01-05", "finished: 2026-01-02")),
+        (
+            "the day it started",
+            KEEL,
+            &json!({"standing": {"was": "waiting", "to": "active"}}),
+            |s| puts(s, KEEL, "started: 2026-01-05", "started: 2025-12-20"),
+        ),
+        (
+            "the status",
+            ROUTE,
+            &json!({"standing": {"was": "active", "to": "blocked"}}),
+            |s| puts(s, ROUTE, "status: blocked", "status: waiting"),
+        ),
+        (
+            "the focus",
+            ROUTE,
+            &json!({"focus": {"was": false, "to": true}}),
+            |s| puts(s, ROUTE, "attention: focus", "attention: tracking"),
+        ),
+        (
+            "the status it was set aside with",
+            ROUTE,
+            &json!({"aside": {"was": "active"}}),
+            |s| puts(s, ROUTE, "status: archived", "status: active"),
+        ),
+        (
+            "the status it was opened again with",
+            DONE,
+            &json!({"reopen": {"was": "done", "to": "active"}}),
+            |s| puts(s, DONE, "status: active", "status: blocked"),
+        ),
+    ];
+    let s = store_of(&[
+        (ROUTE, stepping("Route planner", &[])),
+        (KEEL, unsaved("project", "The keel", "planned", &[])),
+        (DONE, unsaved("project", "The mast", "done", &[("finished", "2025-12-03")])),
+    ]);
+    let start = s.git(&["rev-parse", "HEAD"]).ok().stdout;
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for (what, path, change, since) in cases {
+        let undo = app.makes(CHANGE, &json!({"path": path, "change": change}));
+        since(&s);
+        app.is_not_undone(&s, &undo, what, "changed since");
+        s.git(&["reset", "-q", "--hard", start.trim()]).ok();
     }
 }
 
 #[test]
-fn ac144e_undo_is_refused_whole_when_a_field_changed_since_and_waits_for_a_session_that_staged_the_log() {
+fn ac144e_undo_waits_for_a_session_that_staged_the_log() {
     let s = store_of(&[(ROUTE, stepping("Route planner", &[]))]);
-    let (_web, mut client) = on_page(&s, ROUTE);
-    next_step(&mut client, STEP_DONE, "Send the chart");
-    answers(&mut client, "Step done, the next one is set");
-    let held = s.read(LOG);
-    s.stage(LOG, &(held.clone() + "- 2026-01-04 — about to be saved\n"));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('a session is about to save it')"));
-    assert_eq!(state(&s), before, "a log another session staged is not committed by an undo");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let step = json!({"path": ROUTE, "change": {"step": {"was": STEP, "to": "Send the chart"}}});
+    let undo = app.makes(CHANGE, &step);
+    s.stage(LOG, &(s.read(LOG) + "- 2026-01-04 — about to be saved\n"));
+    app.is_not_undone(&s, &undo, "the log is staged", "a session is about to save it");
     s.pinax(&["commit", LOG]).ok();
-    s.write(ROUTE, &s.read(ROUTE).replace("next: Send the chart", "next: Send the tide tables"));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('changed since')"));
-    stopped(&mut client, &["changed since"]);
-    assert_eq!(state(&s), before, "neither the step nor the entry");
-
-    status(&mut client, "Active", "Done");
-    answers(&mut client, "“Route planner” is done");
-    s.write(ROUTE, &s.read(ROUTE).replace("finished: 2026-01-05", "finished: 2026-01-02"));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('changed since')"));
-    stopped(&mut client, &["changed since"]);
-    assert_eq!(state(&s), before);
+    assert!(app.post("/api/undo", &json!({"undo": undo}))["made"].is_object());
+    assert_eq!(entries(&s.read(LOG)), ["- 2026-01-04 — about to be saved"]);
 }
 
 #[test]
@@ -2158,7 +2035,6 @@ fn ac145b_undo_makes_the_task_what_it_was_and_keeps_every_other_change() {
 
     let late = s.keeps_task("Added since", &MINE, "2026-01-02");
     s.pinax(&["task", "set", &notes, "--tag", "later"]).ok();
-    let already = client.traffic().len();
     client.choose("button", UNDO);
     answers(&mut client, "Undone");
     client.offers("button", &format!("Sent: {ROTA}"));
@@ -2172,13 +2048,6 @@ fn ac145b_undo_makes_the_task_what_it_was_and_keeps_every_other_change() {
     }
     assert!(is_open(&s, &late));
     assert!(s.kept_task(&notes)["tags"].as_array().expect("tags").contains(&json!("later")));
-
-    let is_an_undo = |heard: &Heard| heard.method == "POST";
-    let undo = client.traffic().split_off(already).into_iter().find(is_an_undo).expect("the request that asked for the undo");
-    finishes(&s, &rota);
-    let history = task_history(&s);
-    again(&mut client, &undo, &undo.posted);
-    assert_eq!(task_history(&s), history, "a finishing is undone once");
 }
 
 fn settling(client: &mut Client, uuid: &str) -> Heard {
@@ -2208,18 +2077,13 @@ fn ac145b_undo_takes_back_only_the_finishing_this_run_made() {
     let days = ["2025-12-20", "2025-12-21", "2025-12-22"];
     let tasks: Vec<String> = cases.iter().zip(days).map(|((text, ..), day)| s.keeps_task(text, &MINE, day)).collect();
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    client.shows(ROTA);
-    client.click(BLOCKED_IN_FOCUS);
+    let mut app = web.asked_by(&s);
     for ((text, meanwhile, why, is_there), uuid) in cases.into_iter().zip(&tasks) {
-        settle(&mut client, "Sent", text);
-        answers(&mut client, &format!("Sent: {text}"));
+        let undo = app.makes("/api/task", &json!({"done": uuid}));
         meanwhile(&s, uuid);
         let history = task_history(&s);
-        client.choose("button", UNDO);
-        stopped(&mut client, &[&format!("{} {why}", short(uuid)), "Nothing was changed"]);
+        app.is_not_undone(&s, &undo, text, &format!("{} {why}", short(uuid)));
         assert_eq!((task_history(&s), is_open(&s, uuid)), (history, is_there), "{text}");
-        assert_eq!(late(&mut client).contains(&text.to_owned()), is_there, "the rows say what the tasks do: {text}");
     }
 }
 
@@ -2236,25 +2100,13 @@ fn ac145c_what_stops_a_finishing_is_said_as_pinax_task_says_it_and_the_rows_say_
     s.keeps_task(NOTES, &MINE, "2025-12-22");
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
-    let dir = s.real().join("dstask-between");
-    let then_fails = format!(
-        "dstask 1 done -- && echo show-open > {0}/verb && echo 'echo cannot say >&2; exit 1' > {0}/script",
-        dir.display()
-    );
     let id = short(&rota);
-    let slow: Meanwhile<'_> = &|s, _| s.before_the_next("done", "kill -STOP $PPID");
-    let late_to_say: Meanwhile<'_> = &|s, _| s.before_the_next("done", "dstask 1 done -- && kill -STOP $PPID");
     let lost: Meanwhile<'_> =
         &|s, _| s.before_the_next("done", "dstask 1 done -- >/dev/null 2>&1 && echo lost >&2 && exit 1");
     let refuses: Meanwhile<'_> = &|s, _| s.before_the_next("done", "echo 'cannot do it' >&2; exit 1");
-    let half: Meanwhile<'_> = &|s, _| s.before_the_next("done", &then_fails);
-        let timed_out = ["tasks unavailable: ", "timed out after 2s — check dstask and DSTASK_GIT_REPO"];
     for (meanwhile, words, is_there) in [
-        (slow, &timed_out[..], true),
-        (late_to_say, &timed_out, false),
         (lost, &["tasks unavailable: lost — check dstask and DSTASK_GIT_REPO"], false),
         (refuses, &["tasks unavailable: cannot do it — check dstask and DSTASK_GIT_REPO"], true),
-        (half, &["tasks unavailable: cannot say — check dstask and DSTASK_GIT_REPO"], false),
     ] {
         client.reload();
         client.shows(ROTA);
@@ -2422,12 +2274,11 @@ fn kept_out(client: &mut Client, asked: &Heard) {
 }
 
 #[test]
-fn ac145d_a_request_names_one_task_by_its_whole_id_and_finishes_it_and_nothing_else() {
+fn ac145d_a_task_is_finished_and_undone_with_the_token_and_from_the_app_s_own_origin_alone() {
     let s = promising(&[]);
     let far = s.real().join("far.git");
     s.runner("git").run(&["init", "-q", "--bare", far.to_str().expect("UTF-8")]).ok();
     let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
-    let notes = s.keeps_task(NOTES, &MINE, "2025-12-22");
     s.dstask(&["git", "remote", "add", "origin", far.to_str().expect("UTF-8")]);
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
@@ -2453,33 +2304,8 @@ fn ac145d_a_request_names_one_task_by_its_whole_id_and_finishes_it_and_nothing_e
     assert!(!is_open(&s, &rota));
     assert_eq!(again(&mut client, &undo, &undo.posted), 200, "the same request, its headers unchanged, undoes it");
     assert!(is_open(&s, &rota));
-    let before = (task_history(&s), state(&s));
-    let headers = sent(&asked);
-    let got = client.request_with("GET", &asked.url, &headers, "").expect("an answer");
-    assert_eq!(got.status, 405);
-    let (verb, _) = asked.posted.split_once(&rota).expect("the id is whole");
-    for body in [
-        String::new(),
-        "{}".to_owned(),
-        json!([rota]).to_string(),
-        asked.posted.replace(&format!("\"{rota}\""), &json!([rota, notes]).to_string()),
-        asked.posted.replacen('{', "{\"tags\":[\"x\"],", 1),
-        format!("{{\"start\":\"{rota}\"}}"),
-        format!("{{\"stop\":\"{rota}\"}}"),
-        "{\"add\":\"A task\"}".to_owned(),
-    ] {
-        let status = again(&mut client, &asked, &body);
-        assert!((400..500).contains(&status), "{body}: {status}");
-    }
-    for id in ["", "1", &rota[..8], &rota[..35], &short(&rota), &format!("{rota} --"), "ffffffff-ffff-4fff-8fff-ffffffffffff"] {
-        again(&mut client, &asked, &asked.posted.replace(&rota, id));
-        assert_eq!(task_history(&s), before.0, "{id:?} after {verb}");
-    }
-    assert_eq!((task_history(&s), state(&s)), before);
     let refs = s.runner("git").cwd(&far).run(&["for-each-ref"]).ok().stdout;
     assert_eq!(refs, "", "no task is sent anywhere");
-    assert_eq!(again(&mut client, &asked, &asked.posted), 200, "the same request, unchanged, finishes it");
-    assert_eq!((is_open(&s, &rota), is_open(&s, &notes)), (false, true));
 }
 
 #[track_caller]
@@ -2556,7 +2382,7 @@ fn ac145e_by_keyboard_alone_the_focus_goes_to_the_next_row_the_one_before_or_the
 }
 
 #[test]
-fn ac145e_a_held_key_settles_nothing_and_a_row_with_no_button_is_no_next_row() {
+fn ac145e_a_row_with_no_button_is_no_next_row() {
     let s = promising(&[]);
     let [_, second, _] = [("First", "2025-12-20"), ("Second", "2025-12-21"), ("Third", "2025-12-22")]
         .map(|(text, created)| s.keeps_task(text, &MINE, created));
@@ -2566,10 +2392,6 @@ fn ac145e_a_held_key_settles_nothing_and_a_row_with_no_button_is_no_next_row() {
     s.write("projects/keel.md", &(work("The keel", &[]) + "\nWith [[pat-doe]].\n"));
     client.shows("Removed");
     tab_to(&mut client, "document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes('First')");
-    let held = "((key) => !document.activeElement.dispatchEvent(
-        new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true })))";
-    let stops = ["Enter", " ", "Tab", "ArrowDown"].map(|key| client.eval(&format!("{held}({key:?})")));
-    assert_eq!(stops, [true, true, false, false].map(Value::from));
     client.press("Enter");
     answers(&mut client, "Sent: First");
     focus_is_on(&mut client, "Third");

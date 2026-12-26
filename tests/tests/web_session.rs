@@ -1,3 +1,4 @@
+use pinax_spec::reading::SHAPES;
 use pinax_spec::workload::{page as written, project};
 use pinax_spec::{
     Client, Heard, Sandbox, Serving, evidence_page, meeting_with, path_of_meeting, resolved, review_page, series_page,
@@ -298,45 +299,6 @@ fn ac128a_hc_ends_the_opening_of_a_screen_with_the_mode_its_end_is_known_by() {
         let opening = s.opening_of(address);
         assert!(opening.contains("shown") && opening.ends_with(last), "{opening:?}");
     }
-}
-
-#[test]
-fn ac128a_a_program_that_asked_for_no_marks_gets_the_same_text_without_them() {
-    let s = store();
-    machine(&s, "agent = \"raw-agent\"");
-    let web = s.serve(&[]);
-    let mut client = opened_in(s.client_with_a_browser_of_its_own(), &web);
-    page(&mut client, &web, "projects/x.md", "Route planner");
-    start(&mut client);
-    client.shows("half caf");
-    client.keys("x");
-    client.shows("half café whole");
-    client.keys("x");
-    client.until(SIZE);
-    client.keys("|");
-    client.paste("one\u{1b}[201~\ttwo\u{9b}\r\nthree\n");
-    client.keys("|");
-    client.shows("|one[201~^Itwo^Mthree^M|");
-    client.paste_by("Shift+Insert", CONTROLS);
-    client.keys("|");
-    client.shows("|a^Ib201~c^Md^Me^M^Mf|");
-}
-
-#[test]
-fn ac128a_a_program_that_asks_for_marks_no_more_gets_none() {
-    let s = store();
-    machine(&s, "agent = \"unmarking-agent\"");
-    let web = s.serve(&[]);
-    let mut client = opened_in(s.client_with_a_browser_of_its_own(), &web);
-    page(&mut client, &web, "projects/x.md", "Route planner");
-    start(&mut client);
-    client.shows("marks asked");
-    client.keys("x");
-    client.shows("no more marks");
-    client.keys("|");
-    client.paste("one\u{1b}[201~two\n");
-    client.keys("|");
-    client.shows("|one[201~two^M|");
 }
 
 #[test]
@@ -1186,7 +1148,7 @@ fn reads_well(client: &mut Client, state: &str) {
 }
 
 #[test]
-fn ac141f_a_session_its_menus_and_its_notes_read_in_light_and_dark_wide_and_at_760_pixels() {
+fn ac141f_a_session_its_menus_and_its_notes_read_in_light_wide_and_in_dark_at_760_pixels() {
     let s = store();
     for (path, word) in [(None, "one"), (Some("projects/y.md"), "work"), (Some("projects/x.md"), "wait")] {
         s.tell(&s.session(path, &["claude"]), word);
@@ -1197,50 +1159,44 @@ fn ac141f_a_session_its_menus_and_its_notes_read_in_light_and_dark_wide_and_at_7
     let sessions: [&[&str]; 4] =
         [&["Route planner", "Waiting for you"], &["The harbour", "Ended"], &["The harbour", "Working"], &["Claude Code", "Running"]];
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
-        client.open_as(web.address(), scheme, (1440, 900));
+        client.open_as(web.address(), scheme, (width, 900));
         client.shows("Nothing is late");
-        for width in [1440, 760] {
-            let state = |of: &str| format!("{of}, in {scheme} at {width}");
-            client.resize(width, 900);
-            page(&mut client, &web, "projects/x.md", SHOW);
-            client.choose("button", ONE_WAITS);
-            client.menu_has(&sessions);
-            reads_well(&mut client, &state("the sessions"));
-            client.press("Escape");
-            client.choose("button", "More sessions of this page");
-            client.menu_has(&[&["Start another"]]);
-            reads_well(&mut client, &state("the page's sessions"));
-            client.press("Escape");
-            client.choose("button", SHOW);
-            client.shows("did wait");
-            reads_well(&mut client, &state("a session"));
-            if width == 760 {
-                client.choose("button", "Page");
-                client.until(&format!("{SHOWN} === 'true,false'"));
-                reads_well(&mut client, &state("the page of a session"));
-            }
-            page(&mut client, &web, "projects/y.md", SHOW);
-            client.choose("button", SHOW);
-            client.shows("did work");
-            reads_well(&mut client, &state("a session that works"));
-            page(&mut client, &web, "raw/note.md", START);
-            client.choose("button", START);
-            client.shows("cannot be run");
-            reads_well(&mut client, &state("a session not started"));
+        let state = |of: &str| format!("{of}, in {scheme} at {width}");
+        page(&mut client, &web, "projects/x.md", SHOW);
+        client.choose("button", ONE_WAITS);
+        client.menu_has(&sessions);
+        reads_well(&mut client, &state("the sessions"));
+        client.press("Escape");
+        client.choose("button", "More sessions of this page");
+        client.menu_has(&[&["Start another"]]);
+        reads_well(&mut client, &state("the page's sessions"));
+        client.press("Escape");
+        client.choose("button", SHOW);
+        client.shows("did wait");
+        reads_well(&mut client, &state("a session"));
+        if width == 760 {
+            client.choose("button", "Page");
+            client.until(&format!("{SHOWN} === 'true,false'"));
+            reads_well(&mut client, &state("the page of a session"));
         }
+        page(&mut client, &web, "projects/y.md", SHOW);
+        client.choose("button", SHOW);
+        client.shows("did work");
+        reads_well(&mut client, &state("a session that works"));
+        page(&mut client, &web, "raw/note.md", START);
+        client.choose("button", START);
+        client.shows("cannot be run");
+        reads_well(&mut client, &state("a session not started"));
     }
     let none = stored(Sandbox::new().at(NOW));
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let web = none.serve(&[]);
-        client.open_as(web.address(), scheme, (1440, 900));
+        client.open_as(web.address(), scheme, (width, 900));
         client.shows("Nothing is late");
         page(&mut client, &web, "projects/x.md", "Agent sessions are off");
-        for width in [1440, 760] {
-            client.resize(width, 900);
-            reads_well(&mut client, &format!("the note, in {scheme} at {width}"));
-        }
+        reads_well(&mut client, &format!("the note, in {scheme} at {width}"));
     }
 }
 

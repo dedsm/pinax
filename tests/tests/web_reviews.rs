@@ -1,4 +1,4 @@
-use pinax_spec::reading::{above, at, bar, blocks, headings, in_order, opened, under};
+use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, opened, under};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Client, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, series_page, task};
 use serde_json::{Value, json};
@@ -866,7 +866,7 @@ fn reads(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str, how: &
 }
 
 #[test]
-fn ac140b_the_screens_of_reviews_read_in_light_and_dark_wide_and_narrow() {
+fn ac140b_the_screens_of_reviews_read_in_light_wide_and_in_dark_narrow() {
     let s = store();
     crowded(&s);
     let mut client = s.client();
@@ -877,7 +877,7 @@ fn ac140b_the_screens_of_reviews_read_in_light_and_dark_wide_and_narrow() {
             return box('{OTHERS}').top > box('{JUDGED}').bottom ? 'below' : 'beside';
         }})()"
     );
-    for (scheme, width) in [("light", 1440), ("dark", 1440), ("light", 760), ("dark", 760)] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (width, 900));
         client.shows("Wednesday 9 December");

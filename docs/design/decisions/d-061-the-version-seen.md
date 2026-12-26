@@ -88,7 +88,7 @@ hold the same words. The app's first run on a computer writes them all, once, be
 one repository (`git worktree`) share the ref, so they share what was seen.
 Its tests drive a browser, and are the dearest of the suite: two of them read many screens or start the app many times,
 since no smaller test shows that no screen runs more processes, nor that an interruption at any moment is safe. The
-activity clock's processes (4) make the test of forty pages the dearest.
+activity clock's processes (4) make the test of forty pages the dearest. Both went on 2026-12-26, with others: D-067, which this record gave way to, says which.
 A store with no repository, or whose objects cannot be written, has none of it.
 
 ## Reversal

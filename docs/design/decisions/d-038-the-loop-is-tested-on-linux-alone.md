@@ -28,7 +28,7 @@ The jobs that remain are the Linux check's four shares, `check (linux, 1/4)` to 
 `loop tests (linux, 1/1)` and, while the macOS jobs are on, `check (macos, 1/2)`, `check (macos, 2/2)` and
 `package (macos, nix)`. This amends D-026's list of required checks and its proof for a landing after GitHub's rebase.
 
-None of them runs a browser test again with late answers: such a run is made by hand alone (D-058).
+None of them runs a browser test again with late answers: there is no such run any more (D-058).
 
 The number of Linux shares is the fewest whose longest job is within 10% of the best, each number measured four times on 2026-12-25 on one
 tree, its compile cache warm, the three numbers side by side:

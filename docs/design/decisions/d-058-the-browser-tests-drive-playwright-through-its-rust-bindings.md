@@ -1,5 +1,5 @@
 ---
-status: accepted, point 1 amended for a shared browser (2026-12-25, below)
+status: accepted, point 1 amended for a shared browser (2026-12-25, below), point 5 and the late answers for the tests that went (2026-12-26, below)
 date: 2026-12-25
 ---
 
@@ -33,7 +33,7 @@ slower than those after it (inferred: neither was measured apart).
 4. **The tests' part of the declaration may use an async runtime and a loopback socket**, which the generated bans refuse now, for the library and for the requests a test makes with no browser. D-043 keeps both in the web server adapter
    alone: that stays so for the product's crates, and the reason the bans print says it of them. The declaration names the runtime apart from the
    socket, so it names it for the web server adapter as well, which already had it under the socket's name.
-5. **The faults the trial met are held by tests of the harness**: a text to evaluate that is a function's name, the last answer missing from what was
+5. **The faults the trial met are held by tests of the harness** (one of the three alone since 2026-12-26, below): a text to evaluate that is a function's name, the last answer missing from what was
    heard, and a clock let run past a timer that is due more than once.
 6. **The requests a test makes with no browser go through `hyper`'s client**, which axum's server already brings: it sends any method and any header as
    given, `Host` and an upgrade among them, which these tests are about and a client of a higher level sets itself.
@@ -55,7 +55,7 @@ What the library makes the harness do, for a line that cites this record:
 - An answer it tells of does not say which request it answers; a request says which answer it had. So each answer is matched to the first request that had one of its address and status.
 - Its clock has no `runFor`, and its `fast_forward` fires a timer once however often it was due. The harness calls the `runFor` that Playwright's own clock has in the page,
   the function Playwright calls for the same action, then tells the library's clock where it stands, for the pages loaded after. A release of
-  Playwright that renames it fails the test of point 5.
+  Playwright that renames it fails the tests that let time pass.
 - It says nothing when a shared browser ends: Playwright's server tells only the program that launched it, and a call left without its answer when the connection closed waits for ever.
   So a test keeps its connection to the program that started the browser (`scripts/run-browser.mjs`), which says why it ended, and each call is raced against that. A call that failed asks the
   browser for a window before it blames the page, and when that fails too waits for that program's word: a browser that is ending refuses a window before anyone is told that it ended.
@@ -107,19 +107,22 @@ that thread was the limit, whatever the number of browsers.
 **They draw with the fonts the flake pins**, and no others: Noto Sans for text and Liberation Mono for code, the first a Linux machine can have of the list the web app's design system names, through a
 fontconfig file that names their folder alone. Two builds had failed in CI for the width of a line. macOS's Chromium reads no such file and draws with the machine's.
 
-**Late answers are made by hand alone.** For a day the check ran the browser tests of each file a change edits a second time, each answer 1,500 ms
-late, here and in CI. That took up to 162 s of a share of CI and found one test of 379 that hung on how fast the app answers, so every build waited for a run that nearly always
-told it nothing new. Neither the check nor CI makes one now; `scripts/dev test --late` stays, to look into a test. What is given up: a test that hangs on the pace of an answer is met when it fails, on a slower
-machine, and not before it lands. Beside it a second proof went the same day, of the loop's: a test corrected once the code has begun is judged by the reviewer, and not proved to fail again, which took 6 to 8 minutes.
+## Amended on 2026-12-26
 
-**Late answers are a proxy of our own** (`tests/src/late.rs`): a run may have each answer the app gives a browser come later (`scripts/dev test --late`), to show the test that hangs on how fast the
-app answers. Each window goes to the app through a SOCKS proxy in the test's own process, which hands on what the app sent each time it is due, so an answer that goes on and a socket's messages come late as well,
-in their order. Nothing in use does that. Playwright's routes hold a whole answer, read its end before giving any of it, and reach no message a socket's server sends without taking the socket's place. Chromium's own emulated latency holds back the head of an answer and
-neither what follows it nor a socket. toxiproxy, the usual tool, delays bytes as we need, but by standing at another address, and the app refuses a request whose `Host` and `Origin` are not its own.
-What the browser asks of a SOCKS proxy is read and answered by a maintained library, `fast-socks5`: the delay alone is ours. An answer is late by the real clock. The generated bans keep every test from reading it and from sleeping by it, by the
-asynchronous runtime's names for both as well, and excuse that one function by name (`comes_late`): it sleeps in the proxy, in no test, and no assertion reads its clock. They leave the runtime's
+**No run gives the browser its answers late.** For a day the check ran the browser tests of each file a change edits a second time, each answer
+1,500 ms late, through a SOCKS proxy of ours in the test's own process; then such a run was made by hand alone. It took up to 162 s of a share of CI
+and found one test of 379 that hung on how fast the app answers. The proxy, its library (`fast-socks5`), its scripts and
+the flag are gone. What is given up: a test that hangs on the pace of an answer is met when it fails, on a slower machine, and not before it lands. Beside it a second proof went, of the
+loop's: a test corrected once the code has begun is judged by the reviewer, and not proved to fail again, which took 6 to 8 minutes.
+
+The generated bans keep every test from reading the real clock and from sleeping by it, by the asynchronous runtime's names for both as well. They leave the runtime's
 `timeout` and `interval`, which take the same clock: the harness waits with them, the one as a wait's limit and the other between two looks at the page. Of the product's crates the web server adapter alone may run them.
 
+**The tests of the harness hold the faults a run meets, and no more.** Of the three of point 5, the last answer missing from what was heard keeps its test, since what a
+test says was sent rests on it. Two are given up: a text that is a function's name, and a clock let run past a timer that repeats. The harness
+still guards against both, no test has such a text or such a timer, and a release that brought either back would be met only by one that did.
+Gone too are the tests of the line that counts the browsers' CPU, of a run without the pinned fonts, which the harness still
+refuses, and of the programs a test in a shared browser starts, which are still none.
 
 ## Costs
 

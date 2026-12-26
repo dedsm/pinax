@@ -1,13 +1,13 @@
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use pinax_spec::changing::LISTS_WHAT_IS_ASKED;
-use pinax_spec::reading::{blocks, in_order, shows_a_block};
+use pinax_spec::reading::{SHAPES, blocks, in_order, reads_well, shows_a_block};
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
-    Client, Heard, Sandbox, Serving, broken, evidence_page, fm, meeting_page, on_path, review_page,
-    series_page, undecided,
+    Client, Heard, Sandbox, Serving, evidence_page, fm, meeting_page, on_path, review_page,
+    series_page,
 };
 use serde_json::{Value, json};
 
@@ -180,18 +180,6 @@ fn has_no_mark(client: &mut Client) {
     assert!(!client.text().contains(SINCE), "{}", client.text());
 }
 
-const HOLD_THE_NEXT_POST: &str = "(() => {
-    const real = globalThis.fetch;
-    globalThis.asked = new Promise((asked) => {
-        globalThis.fetch = (at, given) => {
-            const answer = real(at, given);
-            if (given?.method !== 'POST' || !at.startsWith('/api/page')) return answer;
-            globalThis.fetch = real;
-            return new Promise(() => asked(true));
-        };
-    });
-})()";
-
 #[test]
 fn ac146a_a_page_is_seen_once_another_screen_is_opened_in_the_window_that_showed_it() {
     let s = store();
@@ -229,7 +217,7 @@ fn ac146a_a_page_is_seen_once_another_screen_is_opened_in_the_window_that_showed
 }
 
 #[test]
-fn ac146a_a_reload_an_address_typed_a_window_closed_and_a_screen_no_longer_followed_leave_it_unseen() {
+fn ac146a_a_reload_an_address_typed_and_a_window_closed_leave_it_unseen() {
     let s = store();
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
@@ -245,39 +233,10 @@ fn ac146a_a_reload_an_address_typed_a_window_closed_and_a_screen_no_longer_follo
     closed.open_let_in_as(&mut client, &format!("{}/{ROUTE}", web.origin()));
     closed.shows("Fog.");
     drop(closed);
-    at(&mut client, &web, ROUTE, "Fog.");
-    client.eval(
-        "(() => {
-            const real = globalThis.fetch;
-            globalThis.fetch = (at, given) =>
-                at.startsWith('/api/changes') ? Promise.reject(new TypeError('cut')) : real(at, given);
-        })()",
-    );
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    client.shows("Pinax has stopped");
-    client.follow("Today");
-    client.shows(TODAY);
     let again = s.serve(&[]);
     let mut other = opened(&s, &again);
     in_the_list(&mut other, &again);
-    unseen(
-        &mut other,
-        &[&["Route planner", "Risks changed", UNCOMMITTED], &["The harbour", "Depth changed", UNCOMMITTED]],
-    );
-}
-
-#[test]
-fn ac146a_the_version_last_shown_is_the_one_seen_not_one_whose_answer_was_on_its_way() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    at(&mut client, &web, ROUTE, "Fog.");
-    client.eval(HOLD_THE_NEXT_POST);
-    edit(&s, ROUTE, "Drawn by hand.", "Drawn by machine.");
-    client.eval("asked");
-    follow_the_list(&mut client);
-    unseen(&mut client, &[&["Route planner", "Current state changed", "Risks changed", UNCOMMITTED]]);
+    unseen(&mut other, &[&["Route planner", "Risks changed", UNCOMMITTED]]);
 }
 
 #[test]
@@ -501,22 +460,6 @@ fn ac146c_a_page_moved_keeps_what_was_seen_of_it_and_a_link_that_followed_it_is_
 }
 
 #[test]
-fn ac146c_a_page_made_after_one_like_it_was_removed_is_a_new_page_and_not_that_one_moved() {
-    let like = |title: &str| project(title, &FIELDS) + BODY;
-    let s = store_of(&[("projects/ferry.md", like("The ferry")), (HARBOUR, harbour())]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    fs::remove_file(s.store().join("projects/ferry.md")).expect("removed");
-    committed(&s, "2026-12-07T10:00:00+00:00");
-    in_the_list(&mut client, &web);
-    unseen(&mut client, &[]);
-    s.write("projects/barge.md", &like("The barge"));
-    unseen(&mut client, &[&["The barge", "A new page", UNCOMMITTED]]);
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    unseen(&mut client, &[&["The barge", "A new page", "yesterday, 18:20"]]);
-}
-
-#[test]
 fn ac162d_a_page_moved_and_rewritten_in_one_commit_reads_as_a_new_page() {
     let s = store();
     drop(s.serve(&[]));
@@ -525,21 +468,6 @@ fn ac162d_a_page_moved_and_rewritten_in_one_commit_reads_as_a_new_page() {
     committed(&s, "2026-12-08T18:20:00+00:00");
     let web = s.serve(&[]);
     assert_eq!(web.asked_by(&s).news(), [["The harbour", "A new page"]]);
-}
-
-#[test]
-fn ac146c_a_page_made_after_a_draft_like_it_was_thrown_away_is_a_new_page() {
-    let like = |title: &str| project(title, &FIELDS) + BODY;
-    let s = store_of(&[(HARBOUR, harbour())]);
-    s.write("projects/draft.md", &like("A draft"));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    fs::remove_file(s.store().join("projects/draft.md")).expect("removed");
-    in_the_list(&mut client, &web);
-    unseen(&mut client, &[]);
-    s.write("projects/barge.md", &like("The barge"));
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    unseen(&mut client, &[&["The barge", "A new page", "yesterday, 18:20"]]);
 }
 
 #[test]
@@ -559,30 +487,6 @@ fn ac146c_a_page_moved_and_then_rewritten_keeps_what_was_seen_of_it() {
     in_the_list(&mut client, &web);
     let rows = client.items(UNSEEN);
     assert!(rows.len() == 1 && !rows[0].contains(&"A new page".to_owned()), "{rows:?}");
-}
-
-#[test]
-fn ac146c_a_page_moved_more_than_once_or_first_committed_where_it_was_moved_to_keeps_what_was_seen_of_it() {
-    let s = store();
-    s.write("projects/quay.md", &(project("The quay", &FIELDS) + BODY));
-    drop(s.serve(&[]));
-    s.pinax(&["mv", "harbour", "projects/port"]).ok();
-    s.pinax(&["mv", "quay", "projects/pier"]).ok();
-    committed(&s, "2026-12-07T10:00:00+00:00");
-    s.pinax(&["mv", "port", "projects/haven"]).ok();
-    committed(&s, "2026-12-08T10:00:00+00:00");
-    edit(&s, "projects/haven.md", "Nine metres.", "Ten metres.");
-    let noted = fs::read(note_file(&s)).expect("what was noted");
-    let listed = |when: &str| {
-        let web = s.serve(&[]);
-        let mut client = opened(&s, &web);
-        in_the_list(&mut client, &web);
-        unseen(&mut client, &[&["The harbour", "Depth changed", when]]);
-    };
-    listed(UNCOMMITTED);
-    fs::write(s.store().join(NOTED), noted).expect("what was noted, before the move was followed");
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    listed("yesterday, 18:20");
 }
 
 #[test]
@@ -1148,51 +1052,6 @@ fn ac162d_a_change_made_in_the_app_to_a_page_with_news_shows_beside_the_rest_unt
     unseen(&mut client, &[]);
 }
 
-const HOLD_THE_CHANGE_S_ANSWER: &str = "(() => {
-    const real = globalThis.fetch;
-    const held = new Promise((come) => { globalThis.letItCome = come; });
-    globalThis.fetch = async (at, given) => {
-        const answer = await real(at, given);
-        if (at.startsWith('/api/change') && given?.method === 'POST') {
-            globalThis.isAnswered = true;
-            await held;
-        }
-        return answer;
-    };
-})()";
-
-#[test]
-fn ac146h_a_page_left_before_its_own_change_was_shown_has_no_news_of_it() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    let mut beside = s.client();
-    let page = format!("{}/{ROUTE}", web.origin());
-    beside.open_let_in_as(&mut client, &page);
-    beside.resize(1440, 900);
-    client.goto(&page);
-    for client in [&mut client, &mut beside] {
-        client.hold_answers("/api/changes?since=*");
-        client.reload();
-        client.shows("Few of them.");
-    }
-    client.eval(HOLD_THE_CHANGE_S_ANSWER);
-    client.choose("button", "Step done");
-    client.fill("What comes next?", "Rest");
-    client.press("Enter");
-    client.until("globalThis.isAnswered === true");
-    for client in [&mut client, &mut beside] {
-        client.eval("[...document.querySelectorAll('[aria-label=\"Lists\"] a')][0].click()");
-        client.shows(TODAY);
-        client.let_answers_come();
-    }
-    client.eval("letItCome()");
-    client.shows("Step done, the next one is set");
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    follow_the_list(&mut client);
-    unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
-}
-
 #[test]
 fn ac146h_what_an_agent_writes_in_a_session_beside_the_page_is_news() {
     let s = store().with_hc();
@@ -1475,70 +1334,6 @@ fn ac146i_a_version_that_cannot_be_read_any_more_says_so_and_marks_nothing() {
 }
 
 #[test]
-fn ac146i_with_no_record_or_none_that_can_be_read_it_is_the_first_run_again() {
-    let s = store();
-    drop(s.serve(&[]));
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    let news = |s: &Sandbox| s.serve(&[]).asked_by(s).news().len();
-    assert_eq!(news(&s), 1);
-    fs::remove_file(note_file(&s)).expect("what was noted, lost");
-    assert_eq!(news(&s), 0);
-    edit(&s, ROUTE, "Fog.", "Ice.");
-    assert_eq!(news(&s), 1);
-    fs::write(note_file(&s), "{\"pages\": {\"proj").expect("a file cut short");
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(&s);
-    assert_eq!(app.news().len(), 0);
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    assert_eq!(app.news(), [["The harbour", "Depth changed"]]);
-}
-
-#[track_caller]
-fn works_without_it(s: &Sandbox) {
-    let web = s.serve(&[]);
-    let mut client = opened(s, &web);
-    client.until(&format!("{ENTRY} === 'none'"));
-    client.follow("Route planner");
-    client.shows("Few of them.");
-    edit(s, ROUTE, "Few of them.", "Fog.");
-    client.shows("Fog.");
-    assert_eq!(blocks(&mut client, CHANGED), ["Fog."]);
-    client.follow("Today");
-    client.shows(TODAY);
-    client.until(&format!("{ENTRY} === 'none'"));
-    at(&mut client, &web, "lists/changed", "There is no page here");
-}
-
-#[test]
-fn ac146i_where_it_cannot_be_kept_it_is_not_there_and_the_rest_works() {
-    let s = Sandbox::new().at(NOW).with_dstask();
-    s.clean_store();
-    s.write(ROUTE, &route());
-    works_without_it(&s);
-
-    let s = store();
-    let kept = s.store().join(".git/pinax");
-    fs::create_dir_all(&kept).expect("Pinax's folder");
-    fs::set_permissions(&kept, Permissions::from_mode(0o500)).expect("a mode");
-    works_without_it(&s);
-    fs::set_permissions(&kept, Permissions::from_mode(0o700)).expect("a mode");
-}
-
-#[test]
-fn ac146i_what_is_noted_is_replaced_whole_so_an_interruption_leaves_the_old_or_the_new() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(&s);
-    let (old, was) = (s.root().join("the-old-file"), noted(&s));
-    fs::hard_link(note_file(&s), &old).expect("another name of the file");
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    app.sees(ROUTE);
-    assert_ne!(noted(&s), was);
-    let kept: Value = serde_json::from_slice(&fs::read(&old).expect("the old file")).expect("whole");
-    assert_eq!(kept, was, "no write goes into the file a run may be reading");
-}
-
-#[test]
 fn ac146i_nothing_but_the_web_app_writes_it() {
     let s = store();
     s.pinax(&["day"]).ok();
@@ -1563,42 +1358,6 @@ fn counting_git(s: &Sandbox) -> (PathBuf, PathBuf) {
 const JUDGED: &str = "resources/n-abc201.md";
 
 const MET: &str = "resources/weekly/2026-12-08-weekly.md";
-
-const SCREENS: [&str; 13] = [
-    "",
-    "lists/projects",
-    "lists/changed",
-    "lists/people",
-    "lists/meetings",
-    "lists/reviews",
-    "projects/p1.md",
-    ROUTE,
-    PAT,
-    JUDGED,
-    MET,
-    "projects/far.md",
-    "projects/ground.md",
-];
-
-fn asked_for(client: &mut Client, s: &Sandbox) -> Vec<String> {
-    let web = s.serve(&[]);
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows(TODAY);
-    let mut asked: Vec<String> = Vec::new();
-    for screen in SCREENS {
-        client.goto(&format!("{}/{screen}", web.origin()));
-        client.until("document.querySelector('h1') !== null");
-        for heard in client.traffic() {
-            let url = heard.url.replace(web.origin(), "");
-            let is_drawn = heard.method == "GET" && heard.status == 200 && url.starts_with("/api/");
-            if is_drawn && !url.starts_with("/api/changes") && !asked.contains(&url) {
-                asked.push(url);
-            }
-        }
-    }
-    assert!(asked.len() > SCREENS.len(), "every screen and the side bar: {asked:?}");
-    asked
-}
 
 fn old_versions_told(news: usize) -> (usize, usize, usize) {
     let s = store_of(&[]);
@@ -1640,83 +1399,8 @@ fn ac162a_each_other_page_with_news_adds_at_most_4_programs_once_and_none_of_pin
     assert!(all_of_ten <= all + 9 * 4, "{all_of_ten} for ten pages, {all} for one");
 }
 
-fn first_drawn<'a>(
-    client: &mut Client,
-    s: &Sandbox,
-    runs: &Path,
-    asked: &'a [String],
-    news: usize,
-) -> Vec<(&'a str, usize)> {
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(s);
-    let counted = || fs::read_to_string(runs).expect("the runs").lines().count();
-    let each = asked.iter().map(|url| {
-        let before = counted();
-        app.get(url);
-        (url.as_str(), counted() - before)
-    });
-    let each = each.collect();
-    drop(web);
-    let web = s.serve(&[]);
-    client.open_as(web.address(), "light", (1440, 900));
-    counts(client, news);
-    each
-}
-
 #[test]
-fn ac146j_a_screen_runs_as_many_git_processes_with_forty_pages_new_as_with_none() {
-    let s = store_of(&[
-        (ROUTE, route()),
-        (PAT, person("")),
-        (JUDGED, review(Some("pat-doe"), "\n")),
-        ("resources/weekly.md", series_page("Weekly", &["pat-doe"], "")),
-        (MET, meeting_page("weekly", "2026-12-08")),
-        ("projects/far.md", page("Sail far", "goal", "active", "2026-12-01", &[])),
-        ("projects/ground.md", page("The ground", "area", "active", "2026-12-01", &[])),
-    ]);
-    s.write_local(&format!("[stores.\"{}\".activity]\nbudget_seconds = 0\n", s.store().display()));
-    let (git, runs) = counting_git(&s);
-    let s = s.with_env("PINAX_GIT", git.to_str().expect("UTF-8"));
-    let forty = |says: &str| {
-        let mut lines = vec!["- 2026-10-02 — [[route]]: begun".to_owned()];
-        for n in 1..=40 {
-            s.write(&format!("projects/p{n}.md"), &(project(&format!("Page {n}"), &[]) + "\n## One\n\n" + says + "\n"));
-            lines.insert(0, format!("- 2026-12-08 — [[p{n}]]: {says}"));
-        }
-        s.write(LOG, &logged(&lines.iter().map(String::as_str).collect::<Vec<_>>()));
-    };
-    forty("First.");
-    committed(&s, "2026-12-07T12:00:00+00:00");
-    let client = &mut s.client();
-    let asked = asked_for(client, &s);
-    let forgotten = || fs::remove_file(note_file(&s)).expect("what was noted, lost");
-    forgotten();
-    forty("Second.");
-    let with_none = first_drawn(client, &s, &runs, &asked, 0);
-    forty("Third.");
-    assert_eq!(first_drawn(client, &s, &runs, &asked, 40), with_none, "not committed");
-    committed(&s, "2026-12-08T13:00:00+00:00");
-    s.pinax(&["activity", "--warm"]).ok();
-    let with_forty = first_drawn(client, &s, &runs, &asked, 40);
-    forgotten();
-    assert_eq!(with_forty, first_drawn(client, &s, &runs, &asked, 0), "committed");
-}
-
-#[track_caller]
-fn reads_well(client: &mut Client, scheme: &str, state: &str) {
-    for width in [1440, 760] {
-        client.resize(width, 900);
-        let audit = client.audit();
-        assert_eq!(undecided(&audit), json!([]), "{state}, in {scheme} at {width}");
-        assert_eq!(broken(&audit), json!([]), "{state}, in {scheme} at {width}");
-        let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-        assert_eq!(client.eval(overflow), 0, "{state}, in {scheme} at {width}");
-    }
-    client.resize(1440, 900);
-}
-
-#[test]
-fn ac146l_both_screens_read_in_light_and_dark_wide_and_at_760_pixels() {
+fn ac146l_both_screens_read_in_light_wide_and_in_dark_at_760_pixels() {
     let s = store_of(&[(PAT, person("")), (ROUTE, route()), (HARBOUR, harbour())]);
     edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
     committed(&s, "2026-12-08T12:00:00+00:00");
@@ -1728,19 +1412,19 @@ fn ac146l_both_screens_read_in_light_and_dark_wide_and_at_760_pixels() {
     s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", "- 2026-10-02 — [[route]]: begun"]));
     s.write("resources/n-abc201.md", &review(Some("pat-doe"), "\n"));
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
-        client.open_as(web.address(), scheme, (1440, 900));
+        client.open_as(web.address(), scheme, (width, 900));
         client.shows(TODAY);
         client.goto(&format!("{}/lists/changed", web.origin()));
         client.shows("and 2 more");
         client.click(SEEN);
         client.shows("yesterday");
-        reads_well(&mut client, scheme, "what changed");
+        reads_well(&mut client, "what changed", (scheme, width));
         client.goto(&format!("{}/{ROUTE}", web.origin()));
         client.shows("It leaks by");
         client.eval("[...document.querySelectorAll('details:not([open]) > summary')].forEach((at) => at.click())");
-        reads_well(&mut client, scheme, "a page marked");
+        reads_well(&mut client, "a page marked", (scheme, width));
         client.goto(&format!("{}/lists/projects", web.origin()));
         client.shows("Active");
     }

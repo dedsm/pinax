@@ -14,9 +14,8 @@ use tokio::time::error::Elapsed;
 use tokio::time::timeout;
 
 use crate::browser::{Browser, Window, hidden};
-use crate::late::LATE;
 use crate::request::request;
-use crate::{LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin, late};
+use crate::{LINE_WAIT, Run, SETUP, Sandbox, SetUp, bin};
 
 pub struct Serving<'s> {
     sandbox: &'s Sandbox,
@@ -276,9 +275,7 @@ impl Client {
             self.browser = Some(self.its_browser());
         }
         let browser = self.browser.as_ref().set_up("a browser");
-        let late = self.set_for_the_run(LATE).map(|said| late::a_way_that_brings_answers_late(late::by(&said)));
-        let way = late.transpose().set_up("a way that brings answers late");
-        let window = self.ask("window", browser.window(scheme, Viewport { width, height }, &self.env["TZ"], way));
+        let window = self.ask("window", browser.window(scheme, Viewport { width, height }, &self.env["TZ"]));
         self.ask("open", window.goto(url));
         self.window = Some(window);
     }
