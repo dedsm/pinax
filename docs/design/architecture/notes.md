@@ -32,8 +32,8 @@ fails the verdict, never passes unread. The added lines come from HEAD's decrypt
 textconv runs and no diff is parsed. The staged tree is a value built once a command.
 
 ### 1.5 git-crypt
-- A file under 22 bytes (`.pinax-version`, a short capture) needs the patched git-crypt the package carries
-  (`nix/git-crypt.nix`): the released one stops on it.
+- The released git-crypt 0.8.0 writes an unencrypted file of up to 22 bytes out empty, in `smudge` and in `diff`; an
+  encrypted one it writes whole. The package carries a patched one (`nix/git-crypt.nix`) until D-077 is built.
 - Unlocks take one lock and wait 120 seconds for it, and every command first waits for an unlock under way.
 - The filters name git-crypt by an absolute Nix store path, which changes with a new package, so they are pointed again
   at each Home Manager switch (`pinax encrypt --repoint`).

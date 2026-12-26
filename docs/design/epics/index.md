@@ -167,3 +167,4 @@ so a story of it carries the proposals the owner accepts from a retro together, 
 | [EP18](ep18-web-app.md) | The store in the browser, beside an agent session |
 | [EP19](ep19-tasks.md) | Tasks are Pinax's own |
 | [EP20](ep20-site.md) | A site that shows what Pinax does and how to use it |
+| [EP21](ep21-releases.md) | Releases, which a person without Nix installs |
