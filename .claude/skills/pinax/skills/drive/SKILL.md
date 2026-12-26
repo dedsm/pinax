@@ -53,9 +53,14 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
 ## Building a story
 
 1. `scripts/dev epic next` (or `--story <id>`) says which stories are ready: their dependencies landed, no open
-   decision. Up to three stories build at once, where they touch different files, since none runs the whole suites here
-   (D-069): CI does. Each is started once the one before has briefed (its `tmp/loop/<story>/brief.json`): a trial of two models gives a story its model by the
-   turns the briefed ones hold.
+   decision. As many stories build at once as change different files, since none runs the whole suites here (D-069): CI
+   does. The machine's load is what limits them: start another only while the load stays under its cores (`uptime`, `nproc`),
+   since past that a run is noisy and is judged by nothing. Each one more has a price at every landing too: the others are brought up to
+   date with `main` and run in CI again. While a trial of two models runs, each is started once the one before has briefed
+   (its `tmp/loop/<story>/brief.json`), since the trial gives a story its model by the turns the briefed ones hold.
+   A story whose Contexts name Build and verification alone does not start until ten stories that name another context
+   have landed after the one that wrote this rule (2026-12-26, "Loop LXVI" in `git log --first-parent main`), so the loop's last
+   changes are judged by builds of the product before it changes again. The one exception is a fault that stops a build or has the loop judge one wrongly: its story starts at once.
 2. `drive/start <epic> <story>`: makes the story's worktree and starts the session there in a herdr terminal (the space named
    Pinax, or `PINAX_HERDR_SPACE`), at the model and effort `loop.mjs start` prints. The session runs in the flake's dev
    shell (`nix develop … -c claude`), so `node` and the other tools of `scripts/dev` are on its PATH whatever the
@@ -160,7 +165,7 @@ checkout (`drive/spec reset` first):
    `--drop "<reason>"`, and send the list out again; an accepted proposal becomes a story.
 
 Every retro asks for the test suites' speed, what costs most for what it buys in dollars and in minutes, and what in the
-product costs more to keep than to replace or drop; `health` lists the open proposals by the saving each expects. Timings are compared only on the same machine under the same load;
+product costs more to keep than to replace or drop; `health` lists the open proposals by the saving each expects. Timings are compared only on the same machine in the same power state under the same load;
 counts and shares compare across machines.
 
 ## What is the owner's

@@ -3813,7 +3813,7 @@ The rest is what was decided with it on 2026-12-26 (P96 and P98): the loop's own
 - **Design**: none: no screen changes.
 - **Size**: S
 - **Risk**: medium: it changes what health flags, and what is published of a machine, which cannot be taken back; no check, reviewer or rule of landing changes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST179
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

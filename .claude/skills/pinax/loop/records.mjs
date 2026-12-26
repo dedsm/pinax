@@ -11,7 +11,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { detailOf, hardwarePasses } from './hardware.mjs'
+import { POWER_STATE, detailOf, hardwarePasses } from './hardware.mjs'
 import { HERE, allRecords, blobAt, blobsOf, ciWaitOf, config, git, listDirs, oldShape, readBrief, readJson, readLines, recordsOf, refuse, run, sharedDir, top } from './lib.mjs'
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -156,8 +156,23 @@ const identity = (kind, what) => `${kind}-${crypto.createHmac('sha256', (secret 
 const IDENTITY = /^machine-[0-9a-f]{16}$/
 const machineId = (id) => (IDENTITY.test(id) ? id : identity('machine', id === os.hostname() ? '' : id))
 const checkoutId = (at) => (path.isAbsolute(at) ? identity('checkout', at) : at)
-// Whether a kept check was measured on this machine: by its identity, or by its host name in a record from before.
-export const sameMachine = (id) => Boolean(id) && (id === os.hostname() || id === machineId(os.hostname()))
+// The power state a check ran in (its CPU governor and its platform profile), by an identity made as its machine's is:
+// the one its record holds, or what the check read of it; null when the system said neither, or the record does not say.
+// The machine's own identity is part of what is hashed, so no two machines have one in common, and a runner's state, which
+// anyone can look up, tells no desk's (D-037).
+export const powerStateOf = (machine) => {
+  if (POWER_STATE.test(machine?.state)) return machine.state
+  const { governor = null, profile = null } = machine?.power || {}
+  return machine?.id && (governor || profile) ? identity('power', JSON.stringify([machineId(machine.id), governor, profile])) : null
+}
+// A machine as a report names it, told apart by its power state too when that is known.
+export const withPowerState = (machine) => {
+  const state = powerStateOf(machine)
+  return state ? { ...machine, state } : machine
+}
+// Whether a kept check ran as `now` does: on one machine (its identity, or its host name in a record from before) in one
+// power state, known of both.
+export const sameConditions = (kept, now) => Boolean(kept?.id && now?.id) && machineId(kept.id) === machineId(now.id) && powerStateOf(now) !== null && powerStateOf(kept) === powerStateOf(now)
 // A report as this machine reads its own from before: its machine and checkouts under the identities it now writes.
 const identified = (r) => {
   const own = (s) => s && typeof s === 'object' && (s.machine?.id === os.hostname() || path.isAbsolute(String(s.checkout || '')))
@@ -254,6 +269,7 @@ export const cleanRecord = (who, record) => {
   }
   const walk = (value, field, key, parent) => {
     if (typeof value === 'string') {
+      if (key === 'state' && parent === 'machine') return value
       const named = key === 'checkout' && path.isAbsolute(value) ? checkoutId(value) : key === 'id' && parent === 'machine' ? machineId(value) : null
       if (named === null) return text(value, field)
       if (named !== value) cleaned.push({ field, what: key === 'id' ? 'a host name' : 'a path under a home directory' })

@@ -513,8 +513,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   `M medium`, settled by the retro's proposal accepted on 2026-12-21: the medians at today's rates of its last ten counted builds that ran at the risk they declared (the declared-medium
   misses the risk floor now refuses left out), in place of its first five builds of the loop's first day.
   `health.speed`: how health judges the test suites' speed (below, "CI and check time"): the `threshold` a measure
-  must grow past, against the median of the same machine's `last` quiet builds, in each of its last `consecutive`
-  builds, by `least` CPU seconds at least (a share by `share_least`). `health.ci`: CI's
+  must grow past, against the median of the `last` quiet builds of the same machine in the same power state, in each of
+  the last `consecutive` of them, by `least` CPU seconds at least (a share by `share_least`). `health.ci`: CI's
   baseline, recorded with its date as the dollar baselines are (provisional until `settle` warm runs are recorded, then
   the median run wall of the last `last` landed warm runs), the `threshold` a run's wall must pass it by to be flagged,
   and the `ceiling`, the target health prints with the longest job's gap to it and flags nothing by.
@@ -563,12 +563,12 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   dependencies and the workspace's crates they compiled; the gate records each phase's wall and own CPU in its record
   (`suite.phases`), with its checkout, whether the build was warm (`suite.warm`: no dependency compiled) and whether
   it compiled the workspace's crates (`suite.rust`), sets each phase against the same phase in the base's last gated
-  build measured alike (the latest landed report that keeps them measured warm on this machine, whichever worktree made it, its check compiling
+  build measured alike (the latest landed report that keeps them measured warm on this machine in the same power state, whichever worktree made it, its check compiling
   the workspace's crates or none of them as this one did: a loop-only build's clippy is no measure of a product
   build's; clippy and the build, whose CPU scales with the crates they compile, only against the same phase that
   compiled as many, named apart otherwise, `suite.apart`), and names a phase whose own CPU grew past `checkTime`'s
   threshold, so a slow test or a new dependency shows in the build that added it: the gate flags a phase by its own
-  CPU, never by its wall, which another build's load stretches. A check measured cold is set against nothing.
+  CPU, never by its wall, which another build's load stretches. A check measured cold, or on a machine whose power state is not known, is set against nothing.
 - The `ci` step records in `tmp/loop/<story>/ci.json` each run's wall (from its start to its last job's end), each
   job's start, end and wall, and what each check job's compile cache restored, read from its cache, never predicted:
   a step after rust-cache's restore in `ci.yml` runs for warm (an exact hit, its `cache-hit`), partial (a previous
@@ -593,8 +593,7 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
 - The test suites' speed is a measure of its own, asked of every retro. The full check first writes
   `machine.json` (`scripts/machine.mjs`, outside the sandbox, which hides the power state): an identity of the
   system, its processor model and core count, its kind (what CI's runners of one label share), its power state (the
-  CPU governor and the platform profile) and clock, and this run's speed factor, the CPU a small fixed workload took
-  over a reference. Each phase's line in `phases.tsv` adds the load average at its start and end. `tests.tsv` holds
+  CPU governor and the platform profile, each null where the system says none) and clock. Each phase's line in `phases.tsv` adds the load average at its start and end. `tests.tsv` holds
   each workspace test (nextest runs each through `scripts/nextest-timed`, a wrapper script) and each loop test file
   (`scripts/check.d/loop` runs each file in a process of its own under bash's `time`) with its wall and own CPU, the
   processes it started included, and for a loop file the steps its tests ran (the harness notes each in
@@ -614,15 +613,17 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   The gate keeps the measure of every test it ran in its record, the tests that open no browser (the suites' whole CPU is
   no longer measured at a build), and the report carries the last check's: each suite's test
   count, CPU and critical path (its costliest test, or the loop's costliest file, whose tests run one after another),
-  each test's CPU as measured and divided by the speed factor, and its share of its suite's CPU; a check with a load
+  each test's CPU as measured, and its share of its suite's CPU; a check with a load
   past the machine's cores when it began (`machine.json`'s `load`, before the check's own side-by-side work, which loads
   it past its cores every run) is kept and marked `noisy`. Seconds compare only on the machine
-  that measured them, as the same suite's wall moved threefold with load alone: health sets a suite's CPU, its
-  critical path and each test's CPU, divided, only against the same machine's median, a noisy build entering no
+  that measured them, in the power state it was in, as the same suite's wall moved threefold with load alone: health sets a suite's CPU, its
+  critical path and each test's CPU, as measured, only against the median of the same machine in the same power state, a noisy build entering no
   median and raising no flag, and flags only growth past `health.speed`'s threshold in consecutive builds of that
-  machine; counts and shares, which no machine or load changes, it sets across machines. CI's check and loop jobs
+  machine and state. A build whose state is not known is set against none, and health says so: one on a system that says neither (macOS
+  among them), and every record from before 2026-12-26, which held none; the CPU such a record measured is still read, for
+  the tests each build added and, until a later build runs its suite, the costliest tests. Nothing divides a CPU figure. Counts and shares, which no machine or load changes, it sets across machines. CI's check and loop jobs
   upload their reports and machine as an artifact named for the job; the `ci` step reads each test's wall from it,
-  with the runner's kind, and the tally ranks the costliest tests by local CPU and, apart, by CI's wall on each runner
+  with the runner's kind, and the tally ranks the costliest tests by local CPU, among the builds of the machine and state its suite last ran in, and, apart, by CI's wall on each runner
   kind, and names the tests each build added with their cost. The retro's brief asks for a proposal with its
   arithmetic from this measure, or the measure's reason none is needed, and `retro record` refuses a block that
   answers neither.
@@ -658,8 +659,9 @@ shared and is kept in the clone's `pinax-loop/builds/<story>--<when>/` once its 
   written) and a host name are each replaced by a mark (`<home path>`, `<name>`, `<host>`), and the machine and the
   checkout it was measured in are named by identities made with a secret the machine keeps
   (`~/.local/state/pinax-loop/identity`, made at first use; deleted, the machine's later checks are compared with none of
-  its earlier ones). A full check is still set only against one of the same machine. Of a machine a
-  record holds its identity, its operating system and architecture, its core count, its load and the run's speed factor,
+  its earlier ones). A full check is still set only against one of the same machine in the same power state. Of a machine a
+  record holds its identity, its operating system and architecture, its core count, its load and the identity of its power
+  state (`state`, made with the same secret from the machine and the state, and absent when the system says none),
   which are all the measures need. It never holds the processor's model, the power state (the governor, the platform
   profile) or the clock: the fields are left out, and in a sentence a mark stands in their place (`<processor>`,
   `<power state>`, `<clock>`; `loop/hardware.mjs` says how each is told). The gate's own record, in `tmp/loop/`, keeps
@@ -805,7 +807,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | The forecast: declared size and risk beside their re-ratings, a miss named twice (`forecast`) | how stories declare size and risk | never |
 | A build run off its model or effort, `apart` and `off_brief` (`apart`) | which builds the baselines count | never |
 | The check's phases, each its wall and its own CPU (`phases`) | what the gate's quick check runs | never |
-| The test suites' speed: each test's and loop file's CPU divided by its run's speed factor, by machine, noisy runs apart; counts, critical paths and shares; the costliest tests locally and on each CI runner kind; the tests each build added (`speed`) | what each retro proposes for the test suites' speed | never |
+| The test suites' speed: each test's and loop file's CPU as measured, by machine and power state, noisy runs apart; counts, critical paths and shares; the costliest tests locally and on each CI runner kind; the tests each build added (`speed`) | what each retro proposes for the test suites' speed | never |
 | CI's run and job walls, each check job's cache as its step read it, health's CI flags (`ci`) | a change to CI (a share, a cache) | never |
 | The unit costs, `costs.units` (`costs`) | the closing reviewer's added-time finding | never |
 | Each role's dollars by kind of token, turns, tool calls and reads (`roles`) | which role a retro's proposal works on | never |

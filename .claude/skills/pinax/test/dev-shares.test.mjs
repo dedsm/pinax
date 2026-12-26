@@ -182,6 +182,20 @@ test("ac176b: scripts/test-times works share 1's own load out from CI's reports,
   assert.equal(refreshed('test-times-alone', [[first([['tests (built)', 60]]), [unit]]]).first, 25 * 4)
 })
 
+test("ac181a: scripts/test-times takes a desk's times as measured, whatever factor its report gives", () => {
+  const work = planted('test-times-local', TIMED)
+  const dirs = [[0.5, 6], [2, 8]].map(([factor, cpu], i) => {
+    const dir = path.join(path.dirname(work), `desk-${i}`)
+    fs.mkdirSync(dir)
+    fs.writeFileSync(path.join(dir, 'machine.json'), JSON.stringify({ os: 'linux', cores: 24, speed: { factor } }))
+    fs.writeFileSync(path.join(dir, 'tests.tsv'), `cargo\tpinax-spec::spec a::h1\t99\t${cpu}\nloop\tgate.test.mjs\t9\t9\n`)
+    return ['--local', dir]
+  })
+  const done = spawnSync(path.join(work, 'scripts/test-times'), dirs.flat(), { encoding: 'utf8' })
+  assert.equal(done.status, 0, done.stderr)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(work, 'scripts/test-times.json'), 'utf8')).local, { tests: { 'pinax-spec::spec a::h1': 7 } })
+})
+
 test("ac176b, ac176e: each share's own report holds how long its tests took to build, by the name scripts/test-times reads, and the dependencies that compiled", () => {
   const work = planted('dev-shares-reports', [...UNITS, ...TIMED])
   fs.writeFileSync(path.join(path.dirname(work), 'compiled'), '3\n')

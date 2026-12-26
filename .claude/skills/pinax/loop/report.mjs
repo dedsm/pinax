@@ -18,7 +18,7 @@ import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
 import { picturesOf } from './design.mjs'
 import { roundsOf } from './gate.mjs'
-import { cleanRecord, keepReport, shareRecords, shareText, whoOf } from './records.mjs'
+import { cleanRecord, keepReport, shareRecords, shareText, whoOf, withPowerState } from './records.mjs'
 import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {
   SEVERITIES,
@@ -484,14 +484,15 @@ export const report = async (args) => {
     // Each red head is kept by name too, the ones the ci step's record carries past a fix included (AC93).
     // The class of the change CI ran on (lib.mjs classOf): health sets a run only against runs of its class.
     ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), class: classAt(root, cfg, readJson(path.join(dir, 'ci.json'))?.head, mine), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
-    // What each full check of the run spent, as its gate measured it: each phase's wall, own CPU and load, the machine,
+    // What each full check of the run spent, as its gate measured it: each phase's wall, own CPU and load, the machine with
+    // the identity of its power state,
     // and the last check's tests and loop test files with theirs; an earlier check's tests are its own gate's
     // record, not carried again.
     suite: gates
       .filter((e) => e.suite)
       .map((e, i, all) => {
-        const { suites, ...rest } = e.suite
-        return { commit: e.commit, ...rest, ...(i === all.length - 1 && suites ? { suites } : {}) }
+        const { suites, machine, ...rest } = e.suite
+        return { commit: e.commit, ...rest, ...(machine === undefined ? {} : { machine: withPowerState(machine) }), ...(i === all.length - 1 && suites ? { suites } : {}) }
       }),
     review: {
       findings: findings.length,

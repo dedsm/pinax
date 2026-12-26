@@ -4,13 +4,18 @@
 
 // ---- As fields ----
 
-// What a record keeps of a machine: its identity, its system, its core count (its kind is the three), its load and its
-// speed factor. Anything else a check comes to measure of one stays off the records until it is named here.
-const KEPT = new Set(['id', 'os', 'arch', 'cores', 'kind', 'load', 'speed'])
+// What a record keeps of a machine: its identity, its system, its core count (its kind is the three), its load and the
+// identity of its power state (records.mjs powerStateOf). `speed` is a field of the records from before, which divided
+// their CPU by it: it says no hardware, so those stand as they are. Anything else a check comes to measure of one stays
+// off the records until it is named here.
+const KEPT = new Set(['id', 'os', 'arch', 'cores', 'kind', 'load', 'state', 'speed'])
+// A power state's identity, the one form its field may have.
+export const POWER_STATE = /^power-[0-9a-f]{16}$/
 const NAMED = { cpu: 'a processor model', power: 'a power state', governor: 'a power state', clock_mhz: 'a clock' }
 // What a field says of a machine that no record holds, `key` in the object `parent` names; null for any other. A
 // number called `cpu` is CPU seconds.
 export const detailOf = (key, value, parent) => {
+  if (parent === 'machine' && key === 'state') return POWER_STATE.test(value) ? null : NAMED.power
   if (parent === 'machine') return KEPT.has(key) ? null : NAMED[key] || 'a detail of the machine'
   if (key === 'cpu') return typeof value === 'string' ? NAMED.cpu : null
   if (key === 'power') return value && typeof value === 'object' ? NAMED.power : null

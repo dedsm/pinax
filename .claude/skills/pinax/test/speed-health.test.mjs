@@ -9,22 +9,24 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, LOOP, world, reportOf, lineOf, proposer, assessed, proposalsOf } from './harness.mjs'
+import { HOST, eventsOf, keptIn, onMachine } from './harness-records.mjs'
 
-const machine = (id, cores = 8) => ({ id, os: 'linux', arch: 'x64', cpu: `CPU of ${id}`, cores, kind: `linux x64, ${cores} cores`, power: { governor: null, profile: null }, clock_mhz: null, speed: { at: 1, seconds: 0.25, reference: 0.25, factor: 1 } })
+const machine = (id, cores = 8) => ({ id, os: 'linux', arch: 'x64', cpu: `CPU of ${id}`, cores, kind: `linux x64, ${cores} cores`, power: { governor: 'schedutil', profile: 'balanced' }, clock_mhz: null })
 const A = machine('host-a')
 const B = machine('host-b')
-// A suite as the gate keeps it, from its tests ([name, cpu_norm] or [name, cpu_norm, cpu]), its CPU as measured `factor`
-// times the divided figure.
-const suiteOf = (tests, { factor = 1, count = tests.length, files = null } = {}) => {
+// A suite as the gate keeps it, from its tests ([name, cpu]); with a `factor`, as a record from before holds it: each
+// figure divided by it beside the one measured, and the critical path's divided alone.
+const suiteOf = (tests, { factor = null, count = tests.length, files = null } = {}) => {
   const total = tests.reduce((n, [, c]) => n + c, 0)
-  const items = tests.map(([name, norm, cpu = norm * factor]) => ({ name, seconds: norm, cpu, cpu_norm: norm, share: Math.round((norm / total) * 1000) / 1000 }))
-  const top = items.reduce((m, x) => (!m || x.cpu_norm > m.cpu_norm ? x : m), null)
-  return { count, ...(files === null ? {} : { files }), cpu: total * factor, cpu_norm: total, critical: { name: top.name, cpu_norm: top.cpu_norm }, tests: items }
+  const divided = (cpu) => (factor ? { cpu_norm: cpu / factor } : {})
+  const items = tests.map(([name, cpu]) => ({ name, seconds: cpu, cpu, ...divided(cpu), share: Math.round((cpu / total) * 1000) / 1000 }))
+  const top = items.reduce((m, x) => (!m || x.cpu > m.cpu ? x : m), null)
+  return { count, ...(files === null ? {} : { files }), cpu: total, ...divided(total), critical: { name: top.name, ...(factor ? divided(top.cpu) : { cpu: top.cpu }) }, tests: items }
 }
 // A landed build whose report carries its gate's suite: the machine, whether it was noisy, and its loop and workspace
 // suites. Builds are an hour apart from ST10.
 // `loop: null` is a build whose check skipped the loop's tests (no loop path changed): no loop suite.
-const measured = (w, story, { browser = null, apart = false, on = A, noisy = false, loop = [['gate.test.mjs', 50], ['tally.test.mjs', 50]], cargo = [['pinax-spec::a one', 30]], factor = 1, counts = {}, ci = null } = {}) => {
+const measured = (w, story, { browser = null, apart = false, on = A, noisy = false, loop = [['gate.test.mjs', 50], ['tally.test.mjs', 50]], cargo = [['pinax-spec::a one', 30]], factor = null, counts = {}, ci = null } = {}) => {
   const h = String(Number(story.slice(2))).padStart(2, '0')
   const r = reportOf(story, { size: 'M', dollars: 10, start: `2026-12-02T${h}:00:00Z`, end: `2026-12-02T${h}:30:00Z`, at: `2026-12-02T${h}:40:00Z` })
   r.suite = [
@@ -32,7 +34,7 @@ const measured = (w, story, { browser = null, apart = false, on = A, noisy = fal
       commit: 'a'.repeat(40),
       wall_seconds: 100,
       phases: [{ name: 'tests', seconds: 60, cpu: 100 }],
-      machine: { ...on, speed: { ...on.speed, factor } },
+      machine: { ...on, ...(factor ? { speed: { at: 1, seconds: factor / 10, reference: 0.1, factor } } : {}) },
       noisy,
       suites: { ...(loop ? { loop: suiteOf(loop, { factor, count: counts.loop ?? 40, files: loop.length }) } : {}), cargo: suiteOf(cargo, { factor, count: counts.cargo ?? 300 }) },
     },
@@ -42,7 +44,7 @@ const measured = (w, story, { browser = null, apart = false, on = A, noisy = fal
   if (apart) r.suite[0].suites.browser = suiteOf([['the browser of the run', browser]], { factor, count: 1 })
   else if (browser) {
     const x = r.suite[0].suites.cargo
-    Object.assign(x, { cpu: x.cpu + browser * factor, cpu_norm: x.cpu_norm + browser, browser: { seconds: 60, cpu: browser * factor, cpu_norm: browser, share: 0.5 } })
+    Object.assign(x, { cpu: x.cpu + browser, browser: { seconds: 60, cpu: browser, share: 0.5 } })
   }
   if (ci) r.ci = { red: 0, runs: [{ name: 'ci', wall_seconds: 200, jobs: ci }] }
   w.report(story, r)
@@ -53,6 +55,13 @@ const healthOf = (w) => {
   const done = w.loop('health', '--json')
   assert.equal(done.status, 0, done.err)
   return { json: JSON.parse(done.out), text: done.err }
+}
+// A machine as the report of a check on it publishes it.
+const published = (w, machine) => {
+  eventsOf(w, 'ST01', { suite: { machine } })
+  const done = w.loop('report', '--story', 'ST01', '--status', 'stopped')
+  assert.equal(done.status, 0, done.out + done.err)
+  return keptIn(w, 'ST01--session-1').suite.at(-1).machine
 }
 const flagsOf = (h) => (h.json.speed?.flags || []).map((f) => [f.kind, f.suite, f.name || null]).sort()
 
@@ -113,17 +122,21 @@ test('ac104e: a build on another machine is never set against this one', () => {
 })
 
 test("ac116a: a machine's builds whose records name its processor and those whose do not are set against each other, and two machines' never are", () => {
-  const { cpu: _cpu, power: _power, clock_mhz: _clock, ...bare } = A
   const w = speedWorld('speed-health-bare')
-  for (const s of ['ST10', 'ST11', 'ST12']) measured(w, s)
+  // This machine's builds as its records from before hold it, by its host name with its processor and what it said of its
+  // power state; then as a report names it now.
+  const before = { ...A, id: HOST }
+  const bare = published(w, before)
+  assert.deepEqual([bare.cpu, bare.power], [undefined, undefined])
+  for (const s of ['ST10', 'ST11', 'ST12']) measured(w, s, { on: before })
   const grown = [['gate.test.mjs', 90], ['tally.test.mjs', 60]]
   measured(w, 'ST13', { on: bare, loop: grown })
   measured(w, 'ST14', { on: bare, loop: grown })
   const flags = () => (JSON.parse(w.loop('health', '--json').out).speed?.flags || []).filter((f) => f.kind !== 'share')
   assert.deepEqual(flags().find((f) => f.kind === 'cpu')?.median, 100, 'set against its builds from before')
   // Another machine alike in all a record still holds.
-  measured(w, 'ST15', { on: { ...bare, id: 'host-c' }, loop: [['gate.test.mjs', 300], ['tally.test.mjs', 60]] })
-  measured(w, 'ST16', { on: { ...bare, id: 'host-c' }, loop: [['gate.test.mjs', 300], ['tally.test.mjs', 60]] })
+  measured(w, 'ST15', { on: { ...bare, id: 'machine-0123456789abcdef' }, loop: [['gate.test.mjs', 300], ['tally.test.mjs', 60]] })
+  measured(w, 'ST16', { on: { ...bare, id: 'machine-0123456789abcdef' }, loop: [['gate.test.mjs', 300], ['tally.test.mjs', 60]] })
   assert.deepEqual(flags(), [])
 })
 
@@ -147,16 +160,122 @@ test('ac104e: a measurement under a load past the cores is kept, marked noisy, e
   assert.deepEqual(cpu.builds, ['ST20', 'ST21'])
 })
 
-test("ac104b: health reads the CPU divided by each run's speed factor, so a slower power state moves no flag", () => {
-  const w = speedWorld('speed-health-factor')
+test('ac181a: health compares the CPU as measured, whatever factor a record from before divided it by', () => {
+  const w = speedWorld('speed-health-measured')
+  // The same CPU in each, divided by factors that swing as they did: divided, the last two would have doubled.
+  for (const [s, factor] of [['ST10', 1], ['ST11', 0.9], ['ST12', 1], ['ST13', 0.5], ['ST14', 0.4]]) measured(w, s, { factor })
+  const steady = healthOf(w)
+  assert.deepEqual(flagsOf(steady), [], JSON.stringify(steady.json.speed))
+  lineOf(steady.text, 'test speed', 'loop 100 CPU s (median 100)', 'critical path gate.test.mjs 50 CPU s')
+  // Two builds of today's records, grown by half: set against those from before, by what each measured.
+  for (const s of ['ST15', 'ST16']) measured(w, s, { loop: [['gate.test.mjs', 90], ['tally.test.mjs', 60]] })
+  const grown = healthOf(w)
+  assert.deepEqual(flagsOf(grown), [
+    ['cpu', 'loop', null],
+    ['critical', 'loop', 'gate.test.mjs'],
+    ['test', 'loop', 'gate.test.mjs'],
+  ])
+  const flag = (kind) => grown.json.speed.flags.find((f) => f.kind === kind)
+  assert.deepEqual([flag('cpu').value, flag('cpu').median, flag('critical').value, flag('critical').median], [150, 100, 90, 50])
+  const tally = JSON.parse(w.loop('tally', '--json').out).speed
+  assert.doesNotMatch(JSON.stringify([grown.json.speed, tally]), /norm/, 'no divided figure is given')
+})
+
+test('ac181a: no text of the loop or the check speaks of a speed factor', () => {
+  for (const rel of ['AGENTS.md', '.claude/skills/pinax/README.md', '.claude/skills/pinax/skills/drive/SKILL.md', '.claude/skills/pinax/skills/retro/SKILL.md', '.claude/skills/pinax/loop/config.json', 'scripts/dev', 'scripts/machine.mjs', 'scripts/test-times']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(CHECKOUT, rel), 'utf8').replace(/[\s#/]+/g, ' '), /speed factor/, rel)
+  }
+})
+
+test('ac181b: the costliest tests are ranked by the builds of one machine in one power state alone', () => {
+  const w = speedWorld('speed-tally-state')
+  const ranked = () => JSON.parse(w.loop('tally', '--json').out).speed.costliest.local.loop.map((x) => [x.name, x.cpu])
+  // Another state, another machine and one of no known state, each slower, then the state the last builds ran in.
+  measured(w, 'ST10', { on: { ...A, power: FAST }, loop: TRIPLED })
+  measured(w, 'ST11', { on: B, loop: [['gone.test.mjs', 900], ['gate.test.mjs', 150]] })
+  measured(w, 'ST12', { on: { ...A, power: null }, loop: TRIPLED })
+  measured(w, 'ST13')
+  measured(w, 'ST14', { loop: [['gate.test.mjs', 60], ['tally.test.mjs', 40]] })
+  assert.deepEqual(ranked(), [['gate.test.mjs', 55], ['tally.test.mjs', 45]])
+  // A build that ran no loop test leaves the last that did to say which.
+  measured(w, 'ST15', { on: B, loop: null })
+  assert.deepEqual(ranked(), [['gate.test.mjs', 55], ['tally.test.mjs', 45]])
+  // One whose state is not known is ranked by itself.
+  measured(w, 'ST16', { on: { ...A, power: null }, loop: [['gate.test.mjs', 7], ['tally.test.mjs', 8]] })
+  assert.deepEqual(ranked(), [['tally.test.mjs', 8], ['gate.test.mjs', 7]])
+})
+
+test("ac181a: the retro's brief asks of the CPU as measured", () => {
+  const w = speedWorld('speed-retro-measured')
+  measured(w, 'ST10')
+  const done = w.loop('retro', 'brief', '--json')
+  assert.equal(done.status, 0, done.out + done.err)
+  const text = fs.readFileSync(JSON.parse(done.out).path, 'utf8')
+  assert.match(text, /## The test suites' speed/)
+  assert.doesNotMatch(text, /speed factor|divided by/)
+})
+
+const FAST = { governor: 'performance', profile: 'performance' }
+const TRIPLED = [['gate.test.mjs', 150], ['tally.test.mjs', 150]]
+const GROWN = [['gate.test.mjs', 90], ['tally.test.mjs', 60]]
+const growthOf = (h) => flagsOf(h).filter(([kind]) => kind !== 'share')
+
+test('ac181b: a build is set only against builds of the same machine in the same power state', () => {
+  const w = speedWorld('speed-health-state')
   for (const s of ['ST10', 'ST11', 'ST12', 'ST13', 'ST14']) measured(w, s)
-  // Measured at twice the CPU, the workload twice as slow: the same divided figure.
-  measured(w, 'ST15', { factor: 2 })
-  measured(w, 'ST16', { factor: 2 })
+  // The same machine in another state, at three times the CPU: no median of its own yet, and no growth.
+  for (const s of ['ST15', 'ST16']) measured(w, s, { on: { ...A, power: FAST }, loop: TRIPLED })
+  assert.deepEqual(growthOf(healthOf(w)), [])
+  // One of the two that say a state differs, and so does the state.
+  for (const s of ['ST17', 'ST18']) measured(w, s, { on: { ...A, power: { ...A.power, profile: 'low-power' } }, loop: TRIPLED })
+  assert.deepEqual(growthOf(healthOf(w)), [])
+  // Back in the first: set against its builds alone.
+  for (const s of ['ST19', 'ST20']) measured(w, s, { loop: GROWN })
+  const back = healthOf(w)
+  const cpu = back.json.speed.flags.find((f) => f.kind === 'cpu')
+  assert.deepEqual([cpu?.median, cpu?.builds], [100, ['ST19', 'ST20']], JSON.stringify(back.json.speed))
+})
+
+test('ac181b: a machine that says one half of its power state has a state its builds are set against', () => {
+  const w = speedWorld('speed-health-half')
+  const half = { ...A, power: { governor: 'schedutil', profile: null } }
+  for (const s of ['ST10', 'ST11', 'ST12']) measured(w, s, { on: half })
+  for (const s of ['ST13', 'ST14']) measured(w, s, { on: half, loop: GROWN })
+  const cpu = healthOf(w).json.speed.flags.find((f) => f.kind === 'cpu')
+  assert.deepEqual([cpu?.median, cpu?.builds], [100, ['ST13', 'ST14']])
+})
+
+test('ac181b: a build whose power state is not known is set against none, and none against it', () => {
+  const w = speedWorld('speed-health-stateless')
+  const { power: _power, ...bare } = A
+  const unread = { ...A, power: { governor: null, profile: null } }
+  // As a machine that says none gives it, and as the records published before told it.
+  for (const s of ['ST10', 'ST11', 'ST12']) measured(w, s, { on: unread })
+  for (const s of ['ST13', 'ST14']) measured(w, s, { on: bare })
+  for (const s of ['ST15', 'ST16']) measured(w, s, { on: unread, loop: GROWN })
+  assert.deepEqual(growthOf(healthOf(w)), [])
+  for (const s of ['ST17', 'ST18']) measured(w, s, { on: bare, loop: GROWN })
   const h = healthOf(w)
-  assert.equal(h.json.speed?.latest, 'ST16', 'health set the build against its machine')
-  assert.equal(h.json.speed?.machine, 'host-a')
-  assert.deepEqual(flagsOf(h), [])
+  assert.deepEqual(growthOf(h), [])
+  lineOf(h.text, 'test speed', 'power state', 'not known')
+  // A state that is known has none of them for its median.
+  for (const s of ['ST19', 'ST20']) measured(w, s, { loop: GROWN })
+  assert.deepEqual(growthOf(healthOf(w)), [])
+})
+
+test('ac181b: health sets builds against each other by the identity their published records give the state', () => {
+  const w = speedWorld('speed-health-published')
+  const [slow, fast] = [published(w, A), published(w, { ...A, power: FAST })]
+  for (const s of ['ST10', 'ST11', 'ST12']) measured(w, s, { on: slow })
+  for (const s of ['ST13', 'ST14']) measured(w, s, { on: fast, loop: TRIPLED })
+  assert.deepEqual(growthOf(healthOf(w)), [], 'another state')
+  for (const s of ['ST15', 'ST16']) measured(w, s, { on: slow, loop: GROWN })
+  // Read on another machine, which cannot make the identity itself.
+  for (const at of [null, 'far']) {
+    if (at) onMachine(w, at)
+    const cpu = healthOf(w).json.speed.flags.find((f) => f.kind === 'cpu')
+    assert.deepEqual([cpu?.median, cpu?.builds], [100, ['ST15', 'ST16']], `read ${at || 'here'}`)
+  }
 })
 
 test('ac104e: counts and shares are compared across machines', () => {
@@ -175,10 +294,10 @@ test('ac104e: counts and shares are compared across machines', () => {
 test("ac104f: the tally ranks the costliest tests and files by local CPU and, apart, by CI's wall on each runner kind, and names the tests each build added with their cost", () => {
   const w = speedWorld('speed-tally')
   const job = (name, runner, tests) => ({ name, wall_seconds: 100, runner, tests: tests.map(([suite, n, seconds]) => ({ suite, name: n, seconds })) })
-  // ST10 measured at four times the CPU of its divided figure, ST11 at one, ST12 at two: by raw CPU gate.test.mjs (200
-  // and 50) would rank before speed.test.mjs (70); divided, it does not.
+  // ST10's record is from before, its CPU also divided by a factor that made gate.test.mjs 250 (against the 70 of
+  // speed.test.mjs): it is ranked by the 50 measured.
   measured(w, 'ST10', {
-    factor: 4,
+    factor: 0.2,
     loop: [['gate.test.mjs', 50], ['tally.test.mjs', 20]],
     ci: [job('check (linux, 1/2)', 'linux x64, 4 cores', [['cargo', 'pinax-spec::a one', 2]]), job('loop tests (macos, 1/2)', 'darwin arm64, 3 cores', [['loop', 'tally.test.mjs', 40], ['loop', 'gate.test.mjs', 10]])],
   })
@@ -189,7 +308,6 @@ test("ac104f: the tally ranks the costliest tests and files by local CPU and, ap
     ci: [job('check (linux, 2/2)', 'linux x64, 4 cores', [['cargo', 'pinax-spec::b new', 9]]), job('loop tests (linux, 1/1)', 'linux x64, 4 cores', [['loop', 'tally.test.mjs', 5]])],
   })
   measured(w, 'ST12', {
-    factor: 2,
     loop: [['gate.test.mjs', 50], ['tally.test.mjs', 20], ['speed.test.mjs', 70]],
     cargo: [['pinax-spec::a one', 30], ['pinax-spec::b new', 4], ['pinax-spec::c newer', 3]],
   })
@@ -208,11 +326,11 @@ test("ac104f: the tally ranks the costliest tests and files by local CPU and, ap
   // What ST11 added, with its cost.
   const added = (speed.added || []).find((a) => a.story === 'ST11')
   assert.deepEqual(added?.tests, [
-    { suite: 'cargo', name: 'pinax-spec::b new', cpu_norm: 4 },
-    { suite: 'loop', name: 'speed.test.mjs', cpu_norm: 70 },
+    { suite: 'cargo', name: 'pinax-spec::b new', cpu: 4 },
+    { suite: 'loop', name: 'speed.test.mjs', cpu: 70 },
   ])
-  // What ST12 added, its CPU divided by its factor of 2.
-  assert.deepEqual((speed.added || []).find((a) => a.story === 'ST12')?.tests, [{ suite: 'cargo', name: 'pinax-spec::c newer', cpu_norm: 3 }])
+  // What ST12 added.
+  assert.deepEqual((speed.added || []).find((a) => a.story === 'ST12')?.tests, [{ suite: 'cargo', name: 'pinax-spec::c newer', cpu: 3 }])
   // A build whose check skipped the loop's tests adds none, and the next that ran them is set against the last that did.
   measured(w, 'ST13', { loop: null, cargo: [['pinax-spec::a one', 30], ['pinax-spec::b new', 4], ['pinax-spec::c newer', 3]] })
   measured(w, 'ST14', { loop: [['gate.test.mjs', 50], ['tally.test.mjs', 20], ['speed.test.mjs', 70]], cargo: [['pinax-spec::a one', 30], ['pinax-spec::b new', 4], ['pinax-spec::c newer', 3]] })
@@ -229,11 +347,11 @@ test("ac153f: health names the browser of the run apart in its suite's CPU, flag
   for (const s of ['ST11', 'ST12', 'ST13']) measured(w, s, { browser: 40 })
   const h = healthOf(w)
   lineOf(h.text, 'test speed', 'cargo 70 CPU s (median 70), the browser of the run 40 of them (median 40), critical path pinax-spec::a one')
-  assert.deepEqual(h.json.speed.browser, { cpu_norm: 40, median: 40 })
+  assert.deepEqual(h.json.speed.browser, { cpu: 40, median: 40 })
   assert.deepEqual(h.json.speed.counts.cargo, { count: 300, before: 300, against: 'ST12' })
   assert.deepEqual(flagsOf(h), [])
   const speed = JSON.parse(w.loop('tally', '--json').out).speed
-  assert.deepEqual(speed.browser, { cpu_norm: 40, median: 40 }, "the tally reads it as the browser's")
+  assert.deepEqual(speed.browser, { cpu: 40, median: 40 }, "the tally reads it as the browser's")
   assert.doesNotMatch(JSON.stringify([speed.costliest, speed.added]), /browser/, 'no test of either list')
   for (const s of ['ST14', 'ST15']) measured(w, s, { browser: 52 })
   assert.deepEqual(flagsOf(healthOf(w)), [['browser', 'cargo', null]], 'grown past its own median, its suite not')
@@ -242,9 +360,9 @@ test("ac153f: health names the browser of the run apart in its suite's CPU, flag
 
 test("ac153f: a record that holds the browser as a suite of one test is read as the browser of its suite", () => {
   const w = speedWorld('speed-browser-apart')
-  measured(w, 'ST10', { browser: 40, apart: true })
+  measured(w, 'ST10', { browser: 40, apart: true, factor: 2 })
   const speed = JSON.parse(w.loop('tally', '--json').out).speed
-  assert.equal(speed.browser?.cpu_norm, 40)
+  assert.equal(speed.browser?.cpu, 40)
   assert.deepEqual(Object.keys(speed.counts), Object.keys(speed.counts).filter((suite) => suite !== 'browser'), 'no suite of its own')
   assert.doesNotMatch(JSON.stringify([speed.costliest, speed.added]), /browser/, 'no test of either list')
   lineOf(healthOf(w).text, 'test speed', 'cargo 70 CPU s, no median of its machine yet, the browser of the run 40 of them')

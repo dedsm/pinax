@@ -9,7 +9,7 @@
 // gate passed, squashed into one commit and opened as a draft, `ci` watches what CI makes of it, and `land` merges it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { sameMachine } from './records.mjs'
+import { powerStateOf, sameConditions } from './records.mjs'
 import { CI_FIRST, dueBriefs, failedJobs, findingsOf, fixBase, gapText, glossaryGap, jobText, reviewRecords, state, testsFindings } from './brief.mjs'
 import {
   allRecords,
@@ -95,8 +95,9 @@ export const gate = async () => {
   const check = launch(root, cfg, [...cfg.commands.check, ...cfg.commands.quick, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))])
   // What the check took, measured as it runs, so no one times it by hand: its wall, and each phase's wall and own CPU as
   // the check wrote them. The machine's CPU and load are no measure of the change (ST80).
-  const suite = { wall_seconds: Math.round(Date.now() - since) / 1000, ...phasesAgainst(root, cfg, story, from, reports, since) }
-  Object.assign(suite, speedOf(reports, since, suite.phases))
+  const machine = machineOf(reports, since)
+  const suite = { wall_seconds: Math.round(Date.now() - since) / 1000, ...phasesAgainst(root, cfg, story, from, reports, since, machine) }
+  Object.assign(suite, speedOf(reports, since, suite.phases, machine))
   const checks = checksOf(root)
   if (check.status !== 0) {
     const failed = junitFailures(reports, since, { checks })
@@ -494,7 +495,7 @@ const phasesOf = (dir, since) => {
 }
 
 // The suite of a landed build's report set against: the last of its gates' that measured its phases warm on this
-// machine, whichever worktree it ran in, and did the same kind of work, compiling the workspace's crates (`rust`) or none of them, as this check did: a build
+// machine in the power state of this check, whichever worktree it ran in, and did the same kind of work, compiling the workspace's crates (`rust`) or none of them, as this check did: a build
 // that compiled none (a loop-only or a spec build) set against one that did would read clippy, the build and the
 // doctests as grown on every product build after it.
 // A check that runs no Rust phase (scripts/dev check on the loop config's documents alone, or its loop's own files
@@ -504,16 +505,16 @@ const phasesOf = (dir, since) => {
 const LOOP_CHECK = 'scripts/check.d/loop'
 const QUICK = 'tests (no browser)'
 const classOfPhases = (phases) => (phases.some((p) => p.name === 'tests' || p.name === QUICK) ? 'all' : phases.some((p) => p.name === LOOP_CHECK) ? 'loop' : 'documents')
-const comparable = (r, rust, kind) =>
+const comparable = (r, rust, kind, machine) =>
   [...(Array.isArray(r.suite) ? r.suite : [])]
     .reverse()
-    .find((x) => Array.isArray(x?.phases) && sameMachine(x.machine?.id) && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
+    .find((x) => Array.isArray(x?.phases) && sameConditions(x.machine, machine) && x.warm === true && x.rust === rust && classOfPhases(x.phases) === kind) || null
 
 // The base's last gated build: the latest landed story but this one whose report keeps its full check's phases
-// measured warm on this machine, doing the same kind of work (a build measured cold, or on another machine, is no measure
-// of this one, AC100, AC158e), and whose head the base this change left holds (a build landed after it is not its
+// measured warm on this machine in the power state `machine` says, doing the same kind of work (a build measured cold, on
+// another machine or in another state, is no measure of this one, AC100, AC158e), and whose head the base this change left holds (a build landed after it is not its
 // base's), from the reports the clone keeps (P10) and this worktree's records. Null when none does.
-export const lastGated = (root, cfg, story, from, rust = true, kind = 'all') => {
+export const lastGated = (root, cfg, story, from, machine, rust = true, kind = 'all') => {
   const files = []
   const kept = path.join(sharedDir(root), 'reports')
   const own = allRecords(root, cfg)
@@ -526,10 +527,10 @@ export const lastGated = (root, cfg, story, from, rust = true, kind = 'all') => 
   return (
     files
       .map((f) => readJson(f))
-      .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, rust, kind) && Number.isFinite(Date.parse(r.at)))
+      .filter((r) => r && !oldShape(r) && r.status === 'landed' && r.story !== story && comparable(r, rust, kind, machine) && Number.isFinite(Date.parse(r.at)))
       .filter((r) => /^[0-9a-f]{40}$/.test(String(r.head)) && git(['merge-base', '--is-ancestor', r.head, from], { cwd: root, allow: true }) !== null)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, rust, kind).phases, crates: comparable(r, rust, kind).crates || {} }))
+      .map((r) => ({ story: r.story, at: r.at, phases: comparable(r, rust, kind, machine).phases, crates: comparable(r, rust, kind, machine).crates || {} }))
       .pop() || null
   )
 }
@@ -541,7 +542,7 @@ export const lastGated = (root, cfg, story, from, rust = true, kind = 'all') => 
 // the same phase that compiled as many: its CPU scales with them, so a broad change set against a narrow one is no
 // growth (`apart`, named, never flagged). A run measured cold, or with no count of what it compiled, is set against
 // nothing.
-const phasesAgainst = (root, cfg, story, from, reports, since) => {
+const phasesAgainst = (root, cfg, story, from, reports, since, machine) => {
   const read = phasesOf(reports, since)
   if (!read) return { phases: null }
   const { phases, compiled, crates } = read
@@ -550,7 +551,7 @@ const phasesAgainst = (root, cfg, story, from, reports, since) => {
   const own = { phases, checkout: root, warm, rust, compiled, crates }
   const none = { ...own, against: null, before: null, grew: [], apart: [] }
   if (warm !== true || rust === null) return none
-  const last = lastGated(root, cfg, story, from, rust, classOfPhases(phases))
+  const last = lastGated(root, cfg, story, from, machine, rust, classOfPhases(phases))
   if (!last) return none
   const { threshold, least } = timeCfg(cfg)
   const grew = []
@@ -568,11 +569,10 @@ const phasesAgainst = (root, cfg, story, from, reports, since) => {
   return { ...own, against: last.story, before: last.phases, grew, apart }
 }
 
-// The test suites' speed as this run of the check measured it: the machine it ran on and its speed factor
-// (machine.json, which the check writes before any phase), whether it ran noisy (a load past the machine's cores when
+// The test suites' speed as this run of the check measured it: the machine it ran on (machine.json, which the check writes before any phase), whether it ran noisy (a load past the machine's cores when
 // the check began: kept, and set against nothing), and each suite (the workspace's, `cargo`, and the loop's) with
 // its tests (tests.tsv: a workspace test or a loop test file a line, its wall and own CPU, a loop file's steps), each
-// test's CPU also divided by the speed factor (null with no factor), its share of its suite's CPU, the suite's test
+// test's share of its suite's CPU, the suite's test
 // count (the loop's from its JUnit report, its files apart) and its critical path: the longest test by CPU, which
 // bounds the wall of a suite whose tests run side by side, or the longest file of the loop's, whose tests run one
 // after another. The browser the workspace's tests share has a line of its own there (`browser`, scripts/with-browser): it
@@ -593,22 +593,25 @@ const stepsOf = (text) =>
       .filter(([name, n]) => name && Number.isFinite(Number(n)))
       .map(([name, n]) => [name, Number(n)]),
   )
-const speedOf = (dir, since, phases) => {
-  const rows = fresh(path.join(dir, 'tests.tsv'), since)
-  let machine = null
+// The machine the check wrote it ran on; null when it wrote none.
+const machineOf = (dir, since) => {
   try {
-    machine = JSON.parse(fresh(path.join(dir, 'machine.json'), since) || 'null')
-  } catch {}
+    return JSON.parse(fresh(path.join(dir, 'machine.json'), since) || 'null')
+  } catch {
+    return null
+  }
+}
+const speedOf = (dir, since, phases, machine) => {
+  const rows = fresh(path.join(dir, 'tests.tsv'), since)
   // Noisy by the load when the check began: its own side-by-side work loads the machine past its cores every run, so
   // the phases' loads are records, never the verdict.
   const noisy = machine && Number.isFinite(machine.cores) && Number.isFinite(machine.load) ? machine.load > machine.cores : null
   if (!rows) return machine ? { machine, noisy } : {}
-  const factor = Number.isFinite(machine?.speed?.factor) && machine.speed.factor > 0 ? machine.speed.factor : null
   const suites = {}
   let browser = null
   for (const [suite, name, wall, cpu, steps] of rows.split('\n').filter(Boolean).map((l) => l.split('\t'))) {
     if (!name || !Number.isFinite(Number(wall)) || !Number.isFinite(Number(cpu))) continue
-    const cost = { seconds: Number(wall), cpu: Number(cpu), cpu_norm: factor ? round3(Number(cpu) / factor) : null }
+    const cost = { seconds: Number(wall), cpu: Number(cpu) }
     if (suite === 'browser') {
       browser = cost
       continue
@@ -628,22 +631,21 @@ const speedOf = (dir, since, phases) => {
       count: name === 'loop' && loopCases !== null ? loopCases : tests.length,
       ...(name === 'loop' ? { files: tests.length } : {}),
       cpu,
-      cpu_norm: factor ? round3(cpu / factor) : null,
-      critical: { name: top.name, cpu_norm: top.cpu_norm },
+      critical: { name: top.name, cpu: top.cpu },
       ...(shared ? { browser: shared } : {}),
       tests,
     }
   }
   return { machine, noisy, suites: out }
 }
-// What the gate says of the run's speed: its machine and factor, the suites' counts and CPU, and a noisy run named.
+// What the gate says of the run's speed: its machine, the suites' counts and CPU, and a noisy run named.
 const speedText = (suite) => {
   const lines = []
   const m = suite.machine
-  if (m) lines.push(`  measured on ${m.id} (${m.cpu}, ${m.cores} cores), speed factor ${m.speed?.factor ?? 'unknown'}`)
+  if (m) lines.push(`  measured on ${m.id} (${m.cpu}, ${m.cores} cores)`)
   if (suite.noisy) lines.push(`  noisy: a load of ${m.load} when the check began, past the machine's ${m.cores} cores: kept, set against nothing, and no flag`)
   for (const [name, x] of Object.entries(suite.suites || {})) {
-    lines.push(`  ${name} suite: ${x.count} tests${x.files ? ` in ${x.files} files` : ''}, ${x.cpu} CPU s${x.cpu_norm === null ? '' : ` (${x.cpu_norm} at the factor)`}${x.browser ? `, the browser of the run ${x.browser.cpu} of them` : ''}, critical path ${x.critical.name}`)
+    lines.push(`  ${name} suite: ${x.count} tests${x.files ? ` in ${x.files} files` : ''}, ${x.cpu} CPU s${x.browser ? `, the browser of the run ${x.browser.cpu} of them` : ''}, critical path ${x.critical.name}`)
   }
   return lines
 }
@@ -656,8 +658,9 @@ const measuredText = (suite) => {
   }
   if (suite.warm !== true || suite.rust === null) return ['  measured with no count of the dependencies compiled: set against none, never flagged as grown']
   if (!suite.against) {
+    if (powerStateOf(suite.machine) === null) return ["  set against: none: the machine's power state is not known, and a check is set only against one of the same state"]
     const kind = suite.rust ? "compiling the workspace's crates as this check did" : "compiling none of the workspace's crates, as this check did"
-    return [`  set against: none: no landed build in the base measured its phases warm on this machine ${kind}`]
+    return [`  set against: none: no landed build in the base measured its phases warm on this machine ${kind}, in the same power state`]
   }
   if (!suite.apart?.length) return []
   return [`  compiled another number of the workspace's crates than ${suite.against}'s same phase, not set against it: ${suite.apart.map((a) => `${a.name} (${a.crates} crates, was ${a.before_crates ?? 'uncounted'})`).join(', ')}`]

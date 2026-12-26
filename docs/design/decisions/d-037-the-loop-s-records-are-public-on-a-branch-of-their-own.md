@@ -29,10 +29,22 @@ email address or a key.
 - **No hardware past the core count** (the decision of 2026-12-22, which changes this record's first text: it published
   the processor's model, its clock and its power settings as measured). They say what hardware a person uses, and no
   measure needs them: the machine's identity tells machines apart, its core count and load say whether a run was noisy, and
-  the speed factor sets its seconds. A record keeps of a machine its identity, operating system, architecture, core count,
-  load and speed factor, a list of what stays, so what a check comes to measure later is not published until it is named
-  there. A machine's builds are compared by its identity and its cores, so those from before, which name the processor, are
-  still set against those after.
+  the identity of its power state says which runs' seconds compare. A record keeps of a machine its identity, operating system, architecture, core count,
+  load and that identity, a list of what stays, so what a check comes to measure later is not published until it is named
+  there. A machine's builds are compared by its identity, its cores and its power state, never by its processor, so a record that
+  names one is told from one that does not by nothing.
+- **The power state by an identity, never by name** (2026-12-26, in place of the speed factor). A processor spends other CPU
+  seconds on the same work under another governor or platform profile, so a run is set only against runs of the same
+  machine in the same state, and a record has to tell states apart. The speed factor, which a record held until then so that seconds of any
+  state could be compared, swung with what else ran at that instant; the records that hold it stand as they are, since it says no hardware.
+  The identity (`state`, `power-` and 16 hexadecimal digits) is the keyed hash of the machine's identity,
+  the governor and the profile, made with the secret the clone's machine keeps (below). There are only a few states, so a plain hash would be
+  found by trying each; without the secret there is nothing to try them with. The machine is part of what is hashed, so one
+  state on two machines gives two identities, and a machine whose state anyone can look up, such as a CI runner, gives
+  away no other's. What a reader does learn is which of one machine's runs were in the same state, and how often it changed, never which state
+  it was. Only the report that a build writes makes one: `records carry` takes a state out of an earlier record and puts no
+  identity in its place, since some of those were published with their state named, and an identity beside a name already read
+  would name it in every other record. A state the system does not say has no identity, and its run is compared with none.
 - **No session and no time of a run** (the owner's decision of 2026-12-22, which changes this record's first text: it
   published both). No decision needs another machine's: they say when a person worked and which of their sessions did what.
   The published copy leaves out every session's and agent's id and every time but the record's own (`at`) and its merge's
@@ -47,7 +59,7 @@ email address or a key.
   place in a sentence, a field of the machine's left out. Each record is read again before its push, as it is written
   and with its escapes read (`%41da`), and one that still holds any of them is not pushed: the loop names the record and
   the field, never the value.
-- **What stands for the machine and the checkout.** Two checks are compared only when one machine measured them,
+- **What stands for the machine and the checkout.** Two checks are compared only when one machine measured them in one power state,
   whichever checkout they ran in (D-066), so a record names the machine by an identity, and the checkout by one too, which
   says that two checks shared their compiled files and no more: a keyed hash (HMAC-SHA-256) with a random secret the machine keeps in
   `$XDG_STATE_HOME/pinax-loop/identity` (`~/.local/state` by default) and never publishes. A plain hash of a host name

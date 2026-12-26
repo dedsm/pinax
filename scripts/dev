@@ -51,8 +51,8 @@
 #       dependencies (none: a warm build) and the workspace's crates they compiled, and the load average at its
 #       start and end, the gate's record of what each phase spent and how it was measured; tests.tsv: each test of
 #       the workspace (scripts/nextest-timed) and each loop test file (scripts/check.d/loop), its wall and own CPU, the
-#       processes it started included, and the browser the tests share, on a line of its own; and machine.json, written first (scripts/machine.mjs): the machine and this
-#       run's speed factor, by which the loop divides each CPU figure.
+#       processes it started included, and the browser the tests share, on a line of its own; and machine.json, written first (scripts/machine.mjs): the machine and its
+#       power state, which the loop compares CPU figures within.
 #       --without <check> leaves out scripts/check.d/<check> and says so, for a CI job whose others run it (the
 #       loop's tests, in shares: scripts/check.d/loop --shard <i>/<n>); the gate's check never leaves one out.
 #       --tests-share <i>/<n> runs the i-th of n shares of the workspace's tests, balanced by their measured time
@@ -636,8 +636,7 @@ case $1 in
             class=$(node .claude/skills/pinax/loop/touches.mjs --class ${since[@]+"${since[@]}"} 2>/dev/null) || class=all
         fi
         fetched "${class%%:*}"
-        # The machine the check runs on and this run's speed factor, measured before any phase starts and outside the
-        # sandbox, which hides the power state (scripts/machine.mjs): beside the reports, which the gate keeps.
+        # The machine the check runs on, read before any phase starts and outside the sandbox, which hides the power state (scripts/machine.mjs): beside the reports, which the gate keeps.
         for ((o = 0; o < ${#opts[@]}; o++)); do
             if [[ ${opts[o]} == --junit ]]; then
                 mkdir -p "${opts[o + 1]}"

@@ -1,6 +1,6 @@
 // The build loop's offline tests of a builder's trial that sets two models side by side (EP16's ST117): which model a
 // story of it is built on, which builds count for each, when it ends, what the tally and health say of it, and the
-// trial the config declares. `scripts/dev test .claude/skills/pinax/test/trial.test.mjs`, and every file of the folder
+// trials the config records. `scripts/dev test .claude/skills/pinax/test/trial.test.mjs`, and every file of the folder
 // in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -272,21 +272,19 @@ test('ac117d: the tally and health set the two models side by side, build minute
   }
 })
 
-test("ac117e: the config tries Sonnet 5.6 against Opus 5.6, and keeps the trial of the family's as ended, inconclusive", () => {
-  const trials = CONFIG.models.trials.filter((t) => t.role === 'builder')
-  const pair = trials.find((t) => t.beside)
-  assert.ok(pair, `a trial of two models: ${JSON.stringify(trials)}`)
-  assert.deepEqual([pair.model, pair.beside, pair.risks, pair.effort, pair.builds, pair.product, pair.lead], [SONNET, OPUS, ['low', 'medium'], 'medium', 8, { builds: 3, besides: 'tooling' }, 3])
-  const was = trials.find((t) => t.model === 'sonnet')
-  assert.ok(was, 'the trial before it is kept')
-  const SEVEN = ['ST100', 'ST101', 'ST102', 'ST103', 'ST112', 'ST113', 'ST114']
+// A trial of the config, its builds planted: each on the model `on` gives, as its reports have them.
+const SEVEN = ['ST100', 'ST101', 'ST102', 'ST103', 'ST112', 'ST113', 'ST114']
+const ON_SONNET = ['ST111', 'ST118', 'ST129', 'ST134', 'ST151', 'ST137']
+const ON_OPUS = ['ST125', 'ST122', 'ST127', 'ST135', 'ST142']
+
+test("ac117e: the config keeps the trial of the family's as ended, inconclusive", () => {
+  const was = CONFIG.models.trials.find((t) => t.role === 'builder' && t.model === 'sonnet')
+  assert.ok(was, 'the trial is kept')
   assert.equal(was.ended?.verdict, 'inconclusive')
   assert.equal(was.ended.at, '2026-12-22')
   assert.deepEqual(was.ended.builds, SEVEN)
-  // The config as it is: a medium S story of the loop's own, with no build counted, goes to Sonnet 5.6.
   const w = world('trial-config')
   for (const story of SEVEN) built(w, story, 'sonnet', { trial: was.name, effort: 'high', ran: [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 3 }], severities: story === 'ST103' ? { high: 1 } : {} })
-  assert.deepEqual(given(w), { model: SONNET, effort: 'medium', trial: pair.name })
   const { out, text } = tallied(w)
   const m = out.model_trials.find((x) => x.name === was.name)
   assert.equal(m.verdict, 'inconclusive')
@@ -294,6 +292,40 @@ test("ac117e: the config tries Sonnet 5.6 against Opus 5.6, and keeps the trial 
   const line = lineOf(text, `model trial ${was.name} `, 'inconclusive', '2026-12-22', '7 builds')
   assert.doesNotMatch(line, /regressed|end the trial/)
   assert.deepEqual(out.apart, [], 'its builds are its own')
+})
+
+test('ac181c: the trial of Sonnet 5.6 beside Opus 5.6 is recorded as ended, with the builds it read and why, and health asks for no decision on it', () => {
+  const pair = CONFIG.models.trials.find((t) => t.role === 'builder' && t.model === SONNET && t.beside === OPUS)
+  assert.ok(pair, 'the trial is kept')
+  assert.equal(pair.ended?.at, '2026-12-26')
+  assert.deepEqual([...pair.ended.builds].sort(), [...ON_SONNET, ...ON_OPUS].sort())
+  assert.equal(pair.ended.verdict, 'inconclusive')
+  assert.match(pair.ended.why, /later defect in ST137/)
+  assert.match(pair.ended.why, /no second change of what is measured/)
+  const w = world('trial-config-ended')
+  for (const [model, stories] of [[SONNET, ON_SONNET], [OPUS, ON_OPUS]]) for (const story of stories) built(w, story, model, { trial: pair.name })
+  landChange(w, 'ST190', 'crates/pinax-new/src/a.rs', { fixes: 'ST137' })
+  const { out, text } = tallied(w)
+  const m = out.model_trials.find((x) => x.name === pair.name)
+  assert.deepEqual([m.verdict, m.decided, m.ended], [pair.ended.verdict, '2026-12-26', null])
+  assert.deepEqual(m.sides.map((s) => [...s.builds].sort()), [[...ON_SONNET].sort(), [...ON_OPUS].sort()])
+  lineOf(text, `model trial ${pair.name} `, 'by the decision of 2026-12-26')
+  const health = w.loop('health')
+  assert.equal(health.status, 0, health.err)
+  assert.doesNotMatch(health.out, /model trial|due a decision/)
+})
+
+test('ac181c: every story is briefed to the configured builder, Opus, as the config is', () => {
+  assert.equal(CONFIG.models.builder.model, 'opus')
+  const w = world('trial-config-opus')
+  for (const size of ['XS', 'S', 'M']) {
+    for (const risk of ['low', 'medium', 'high']) {
+      for (const contexts of [LOOP_ALONE, PRODUCT]) {
+        const said = given(w, { size, risk, contexts })
+        assert.deepEqual([said.model, said.trial], ['opus', null], `${size}, ${risk}, ${contexts}`)
+      }
+    }
+  }
 })
 
 test('ac117f: the decision record, the README, AGENTS.md and the retro skill say how a trial of two models gives a story its model and what ends it', () => {

@@ -135,8 +135,11 @@ const PHASES = [
   ['doctests', 1108, 1110, 3],
   ['scripts/check.d/loop', 1000.25, 1050.75, 90],
 ]
-const plantPhases = (w, rows = PHASES) => {
+// The machine of a check of these tests: this one, in a power state it says.
+const HERE = { id: os.hostname(), power: { governor: 'schedutil', profile: 'balanced' } }
+const plantPhases = (w, rows = PHASES, machine = HERE) => {
   fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
+  fs.writeFileSync(path.join(w.fake, 'check-junit', 'machine.json'), JSON.stringify(machine))
   fs.writeFileSync(path.join(w.fake, 'check-junit', 'phases.tsv'), rows.map((p) => `${p.join('\t')}\n`).join(''))
 }
 // The phases with `name`'s row changed by `change`.
@@ -152,11 +155,11 @@ const landedBefore = (w, suite = {}, { story = 'ST00', minute = '31' } = {}) => 
   const r = reportOf(story, { dollars: 10, start: '2026-12-18T10:00:00Z', end: `2026-12-18T10:${minute}:00Z`, at: `2026-12-18T10:${minute}:00Z` })
   r.head = w.sh(['git', 'rev-parse', 'origin/main'])
   const phases = [['formatting', 1, 0.8], ['clippy', 30, 58], ['build', 8, 19], ['tests', 40, 100], ['scripts/check.d/loop', 50, 88]].map(([name, seconds, cpu]) => ({ name, seconds, cpu }))
-  r.suite = [{ commit: 'b'.repeat(40), wall_seconds: 120, machine: { id: os.hostname() }, checkout: '/another/worktree', warm: true, rust: true, crates: { clippy: 2, build: 2 }, phases, ...suite }]
+  r.suite = [{ commit: 'b'.repeat(40), wall_seconds: 120, machine: HERE, checkout: '/another/worktree', warm: true, rust: true, crates: { clippy: 2, build: 2 }, phases, ...suite }]
   w.report(story, r)
   const elsewhere = reportOf('ST02', { dollars: 10, start: '2026-12-18T11:00:00Z', end: '2026-12-18T11:30:00Z', at: '2026-12-18T11:31:00Z' })
   elsewhere.head = 'c'.repeat(40)
-  elsewhere.suite = [{ commit: 'c'.repeat(40), wall_seconds: 60, machine: { id: os.hostname() }, warm: true, rust: true, phases: [{ name: 'tests', seconds: 10, cpu: 10 }] }]
+  elsewhere.suite = [{ commit: 'c'.repeat(40), wall_seconds: 60, machine: HERE, warm: true, rust: true, phases: [{ name: 'tests', seconds: 10, cpu: 10 }] }]
   w.report('ST02', elsewhere)
 }
 
@@ -198,13 +201,46 @@ test("ac158e: the gate sets a check's phases against the last landed build measu
   // Two landed builds of this machine, each in a worktree of its own, gone since; a later one of another machine's.
   landedBefore(w, { checkout: '/work/st00' }, { story: 'ST00', minute: '10' })
   landedBefore(w, { checkout: 'checkout-0123456789abcdef' }, { story: 'ST03', minute: '20' })
-  landedBefore(w, { machine: { id: 'machine-0123456789abcdef' }, checkout: w.work }, { story: 'ST04', minute: '40' })
+  landedBefore(w, { machine: { ...HERE, id: 'machine-0123456789abcdef' }, checkout: w.work }, { story: 'ST04', minute: '40' })
   plantPhases(w)
   builtToGate(w)
   const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
   const { suite } = readJson(path.join(w.records, `gate-${tip}.json`))
   assert.equal(suite?.against, 'ST03')
   assert.deepEqual(suite?.grew, [{ name: 'tests', cpu: 150, before: 100 }])
+})
+
+test("ac181b: the gate sets a check's phases only against a build of this machine in the same power state, and one whose state is not known against none", () => {
+  const w = world('gate-phases-state', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
+  const FAST = { ...HERE, power: { governor: 'performance', profile: 'balanced' } }
+  const NONE = { ...HERE, power: { governor: null, profile: null } }
+  landedBefore(w, {}, { story: 'ST00', minute: '10' })
+  landedBefore(w, { machine: FAST }, { story: 'ST03', minute: '20' })
+  landedBefore(w, { machine: { id: HERE.id } }, { story: 'ST04', minute: '30' })
+  landedBefore(w, { machine: NONE }, { story: 'ST05', minute: '40' })
+  plantPhases(w)
+  builtToGate(w)
+  const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
+  const suiteOf = () => readJson(path.join(w.records, `gate-${tip}.json`)).suite
+  assert.equal(suiteOf()?.against, 'ST00', 'past three later builds, of another state and of none known')
+  assert.deepEqual(suiteOf()?.grew, [{ name: 'tests', cpu: 150, before: 100 }])
+  plantPhases(w, PHASES, FAST)
+  wholeGate(w)
+  assert.equal(suiteOf()?.against, 'ST03')
+  // One that says a half of it is known by that half.
+  const HALF = { ...HERE, power: { governor: 'schedutil', profile: null } }
+  plantPhases(w, PHASES, HALF)
+  wholeGate(w)
+  assert.equal(suiteOf()?.against, null)
+  landedBefore(w, { machine: HALF }, { story: 'ST06', minute: '50' })
+  wholeGate(w)
+  assert.equal(suiteOf()?.against, 'ST06')
+  for (const machine of [NONE, { id: HERE.id }]) {
+    plantPhases(w, PHASES, machine)
+    const said = wholeGate(w)
+    assert.deepEqual([suiteOf()?.against, suiteOf()?.grew], [null, []])
+    assert.match(said.out + said.err, /set against: none:.*power state.*not known/)
+  }
 })
 
 test("the gate leaves unflagged a phase whose wall grew on a loaded machine while its own CPU did not, and never flags one measured cold", () => {
@@ -230,7 +266,7 @@ test("the gate leaves unflagged a phase whose wall grew on a loaded machine whil
   assert.match(said.out + said.err, /measured cold \(dependencies compiled: clippy 0, build 12\): set against none, never flagged as grown/)
 
   // The base's last gated build measured on another machine, or on one its report does not name, or cold: set against none.
-  for (const [name, suite] of [['elsewhere', { machine: { id: 'machine-0123456789abcdef' }, checkout: w.work }], ['unnamed', { machine: null, checkout: w.work }], ['cold base', { warm: false }]]) {
+  for (const [name, suite] of [['elsewhere', { machine: { ...HERE, id: 'machine-0123456789abcdef' }, checkout: w.work }], ['unnamed', { machine: null, checkout: w.work }], ['cold base', { warm: false }]]) {
     landedBefore(w, suite)
     plantPhases(w)
     const apart = wholeGate(w)
