@@ -25,9 +25,26 @@ and why Pinax is as it is.
 
 ## Install
 
-Pinax is a Nix flake. To install the command alone, follow
-[Your first store](https://dedsm.github.io/pinax/tutorials/your-first-store/); to try it, run
-`nix run github:dedsm/pinax -- --help`. With [Home Manager](https://github.com/nix-community/home-manager):
+On Linux (x86-64 or ARM, with glibc 2.35 or later, as Ubuntu 22.04 and Debian 12 have), or on a Mac with Apple silicon and macOS 15 or later, with `git`, `git-crypt`
+and `curl` there:
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
+```
+
+It puts `pinax` in `~/.local/bin`. The same line again brings the newest release.
+While the [page of releases](https://github.com/dedsm/pinax/releases) has none, it finds nothing: use Nix, below.
+[Your first store](https://dedsm.github.io/pinax/tutorials/your-first-store/) goes on from there, and says how to install
+git-crypt. If you download the archive in a browser instead, macOS does not start what is in it until
+`xattr -d com.apple.quarantine ~/.local/bin/pinax` takes its mark off.
+
+The other way is [Nix](https://nixos.org/download/), which brings git and git-crypt too, from what `main` holds today:
+
+```sh
+nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
+```
+
+To try it, run `nix run github:dedsm/pinax -- --help`. With [Home Manager](https://github.com/nix-community/home-manager):
 
 ```nix
 {
@@ -44,7 +61,7 @@ your schedule says so), and the skill and session hook for Claude Code and Antig
 be added to `~/.claude/settings.json`: the entries are in `programs.pinax.claudeCode.sessionStart`. The options are in
 [`nix/module.nix`](nix/module.nix).
 
-Pinax is before its first release: its format and its commands may still change. It builds for Linux (x86-64 and
+Pinax is young: its format and its commands may still change. It builds for Linux (x86-64 and
 ARM) and for macOS on Apple silicon. CI tests Linux alone for now.
 
 ## Develop

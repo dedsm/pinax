@@ -24,6 +24,13 @@ $ pinax check
 
 ## After you install a newer Pinax
 
+If you installed Pinax with the line that begins with `curl`, the same line brings the newer one, and the store finds it where
+the old one was:
+
+```sh unrun="it installs programs from the network"
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
+```
+
 If Home Manager installs it, that also points the store at the new one. If you installed it with `nix profile`, bring the newer one:
 
 ```sh unrun="it installs programs from the network"
@@ -38,7 +45,7 @@ $ pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
 hooks: installed
 ```
 
-Either way, a newer Pinax may bring a newer manual for your agent. This writes it into the store and commits it. Commit your own changes first:
+Whichever way, a newer Pinax may bring a newer manual for your agent. This writes it into the store and commits it. Commit your own changes first:
 
 ```console
 $ pinax sync --dry-run

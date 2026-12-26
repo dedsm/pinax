@@ -1,0 +1,17 @@
+# What each machine that builds a release is given first (dist-workspace.toml): the flake's rustc and node, by the pins of
+# tools.env, and the web app, which the binary holds. cargo-dist writes these steps into workflows/release.yml,
+# all but a `working-directory`, which it leaves out.
+# The job holds a token that may write here: the steps that run the web app's packages
+# are not given it (what that leaves open is in D-077).
+- name: the tools at the versions the flake pins
+  run: grep -v '^#' .github/tools.env >> "$GITHUB_ENV"
+- name: rustc
+  run: rustup toolchain install "$RUST" --profile minimal --no-self-update && rustup default "$RUST"
+- name: node
+  uses: ./.github/actions/node
+- name: the web app's packages, none of their scripts run
+  run: npm ci --prefix web --ignore-scripts
+  env: { GH_TOKEN: '' }
+- name: the web app
+  run: cd web && node_modules/.bin/vite build
+  env: { GH_TOKEN: '' }

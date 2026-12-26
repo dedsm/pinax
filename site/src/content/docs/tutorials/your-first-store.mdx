@@ -8,19 +8,36 @@ import Screen from '../../../components/Screen.astro'
 A store is the folder Pinax keeps your pages in. You make one here, put a goal and a project in it, and open your day
 in the browser. It takes about ten minutes.
 
-You need a computer with Linux, or a Mac with Apple silicon, and a terminal. Lines that begin with `$` are what you
-type, without the `$`. The lines under them are what is printed, and `...` stands for lines left out.
+You need a computer with Linux, or a Mac with Apple silicon and
+macOS 15 or later, and a terminal. Lines that begin with `$` are what you type, without the `$`. The lines under them are
+what is printed, and `...` stands for lines left out.
 
 ## Install Pinax
 
-Pinax is installed with [Nix](https://nixos.org/download/). Install that first if `nix --version` finds nothing, and
-open a new terminal after it. Then install Pinax, with git and git-crypt, which encrypts your pages:
+This is for a Linux with glibc 2.35 or later, as Ubuntu 22.04, Debian 12 and Fedora 36 have: `ldd --version` prints it. On an
+older one, or while the [page of releases](https://github.com/dedsm/pinax/releases) has none, install it [with Nix](#with-nix).
+
+Pinax needs git, and git-crypt, which encrypts your pages. The line that installs it needs curl. On Ubuntu or Debian, this
+installs all three:
 
 ```sh unrun="it installs programs from the network"
-nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
+sudo apt install git git-crypt curl
 ```
 
-The first time, this can take several minutes. When it ends, this prints a version:
+On Fedora it is `sudo dnf install` with the same names. A Mac has curl, and [Homebrew](https://brew.sh) brings the other two:
+
+```sh unrun="it installs programs from the network"
+brew install git git-crypt
+```
+
+Then install Pinax:
+
+```sh unrun="it installs programs from the network"
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
+```
+
+It puts `pinax` in the folder `.local/bin` of your home, and needs no password. Open a new terminal, which finds it there. If
+yours does not, log out of the computer and in again. This prints a version:
 
 {/* x-release-please-start-version */}
 
@@ -30,6 +47,28 @@ pinax 0.1.0
 ```
 
 {/* x-release-please-end */}
+
+The same line again, on another day, brings the newest release.
+
+### With Nix
+
+[Nix](https://nixos.org/download/) is the other way. It brings git and git-crypt too. Once it is there, in a new terminal:
+
+```sh unrun="it installs programs from the network"
+nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
+```
+
+### On a Mac, not in a browser
+
+Use one of these two ways. If you download the archive from the
+[page of releases](https://github.com/dedsm/pinax/releases) in a browser instead, macOS marks the file, and does not start a
+program with that mark. Once `pinax` is in `.local/bin`, this takes the mark off:
+
+```sh unrun="it is for a file a browser downloaded on a Mac"
+xattr -d com.apple.quarantine ~/.local/bin/pinax
+```
+
+## Say who you are
 
 Git writes a name and an address on each change. Give it yours, unless it has them already:
 

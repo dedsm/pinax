@@ -1,0 +1,45 @@
+# What a release of Pinax is (D-077): cargo-dist builds it, writes its install script and publishes it, in the workflow it
+# writes from this file, .github/workflows/release.yml, which is never edited. After a change here, or of the flake's
+# cargo-dist: nix develop -c dist generate. A workflow that is out of step stops every run of dist, the tests' too.
+[workspace]
+members = ["cargo:."]
+
+[dist]
+# The flake's, and what the workflow installs: dist refuses to run at another.
+cargo-dist-version = "0.34.0"
+ci = "github"
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin"]
+installers = ["shell"]
+install-path = "~/.local/bin"
+# gzip, which every system's tar opens: a small Linux has no xz.
+unix-archive = ".tar.gz"
+# GitHub adds the source to each release itself.
+source-tarball = false
+# No package but the one that says so (crates/pinax-cli/Cargo.toml), and that one alone is built.
+dist = false
+precise-builds = true
+# A pull request runs none of it: the tests plan a release and build its files (tests/tests/install.rs).
+pr-run-mode = "skip"
+github-build-setup = "../build-setup.yml"
+# release-please made the tag and a draft, which nobody sees; the last job adds the files to it and publishes it, once every
+# other job has passed.
+create-release = false
+global-artifacts-jobs = ["./release-notes"]
+# Of all that is published, the install script and the sums too, where the default attests the archives alone.
+github-attestations = true
+github-attestations-phase = "host"
+
+[dist.binaries]
+"*" = ["pinax"]
+
+[dist.github-custom-runners]
+aarch64-unknown-linux-gnu = "ubuntu-22.04-arm"
+
+[dist.github-custom-job-permissions]
+release-notes = { contents = "write" }
+
+[dist.github-action-commits]
+"actions/checkout" = "d23441a48e516b6c34aea4fa41551a30e30af803"          # v6.1.0
+"actions/upload-artifact" = "cf430e030ddbb5b0abf93d22962f4752f3646cd9"   # v7.0.2
+"actions/download-artifact" = "9000827ccba6bdab643e8b6fd33ac0654aef8333" # v8.0.2
+"actions/attest" = "1e69f48acb82d1966a394da916b4c1698aa569d6"            # v4.2.2

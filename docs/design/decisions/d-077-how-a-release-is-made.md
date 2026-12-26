@@ -26,12 +26,23 @@ for the version and the pull request, towncrier for the text.
 7. **Each tool is pinned**: those the flake has by the flake, an action by its commit.
 8. **The declaration follows**: `uses` of the git-crypt adapter is git-crypt, no more a patched one; `uses` of Build and verification gains release-please, towncrier, the commits' linter, cargo-dist and GitHub's releases, the tools' settings in its paths; `CHANGELOG.md` and the folder of the notes are
    Documentation's.
-   The pull request's part of it is there: release-please, towncrier and committed, the commits' linter. cargo-dist and GitHub's releases come with the run that uses them.
+   Acceptance tests use cargo-dist too, and with it cargo, curl and zsh: what they install is a release's files, made by it, fetched and found as a person's shell does.
 9. If release-please, towncrier or cargo-dist cannot do its part, the build stops and asks; none is replaced by our own.
 
 ## How it is set up
 
-The settings are in `.github/`: `committed.toml`, `towncrier.toml`, `release-please-config.json` and `release-please-manifest.json`, whose version is the last release's. It says 0.1.0, which was never released. The first release is 0.2.0, counted from the commits since 4c5c0aef12d4: one of them, the change that set this up, was titled `feat` by the loop as it was before it, and counts as a feature. It opens no pull request by that: none is opened while `changelog.d/` holds no note for who uses Pinax. release-please writes the version into `Cargo.toml`, `Cargo.lock` and the site's first tutorial, which shows it; the workflow `release-pull-request.yml` then deletes the notes marked `internal`, has towncrier write `CHANGELOG.md`, and commits that to the same branch. Until a release can be installed it makes no tag, so the pull request is not merged before: release-please opens no other while a merged one has no tag.
+The settings are in `.github/`: `committed.toml`, `towncrier.toml`, `release-please-config.json` and `release-please-manifest.json`, whose version is the last release's. It says 0.1.0, which was never released. The first release is 0.2.0, counted from the commits since 4c5c0aef12d4: one of them, the change that set this up, was titled `feat` by the loop as it was before it, and counts as a feature. It opens no pull request by that: none is opened while `changelog.d/` holds no note for who uses Pinax. release-please writes the version into `Cargo.toml`, `Cargo.lock` and the site's first tutorial, which shows it; the workflow `release-pull-request.yml` then deletes the notes marked `internal`, has towncrier write `CHANGELOG.md`, and commits that to the same branch. When it is merged, release-please makes the version's tag, `v0.2.0`, and a release that is a draft, which only who may write here sees.
+
+The tag starts `release.yml`, which cargo-dist writes from `dist-workspace.toml` and no one edits. It builds Pinax on a machine of each system, with the rustc, the node and the web app's packages the flake and the lock files pin (`.github/build-setup.yml`). Then it writes the install script and the sums, puts the changelog's part for the version in the draft (`release-notes.yml`), attests every file, adds them to the draft and publishes it, in this order. A job that fails leaves the draft unseen: run the failed jobs again. If it was the last, `host`, first delete the files it had added to the draft, since it adds none twice. To give the release up, delete the draft and its tag, with the ruleset of tags (step 7 below) turned off for that moment. The text is given by a job of ours because cargo-dist writes it only into a release it creates, and release-please makes the tag only with a release, which is then there already. The tests make a release's files with the same tool and settings, the compiler alone left out, and install them; a workflow out of step with its settings fails them.
+
+What is as cargo-dist does it:
+
+- The files are named by the package, `pinax-cli`, and so is the folder the install script keeps its notes in, `~/.config/pinax-cli`.
+- The Linux programs are built on Ubuntu 22.04 and need its C library, glibc 2.35, or a newer one. The script says so to a system that has an older one, or another.
+- The script puts the folder on the `PATH` of the shells whose settings are there, and else in `.profile` and `.zshrc`. A terminal of bash in a home with no `.bashrc` finds `pinax` after the next login: the systems people use give each home one.
+- The script looks at a file's sum with `sha256sum`, and goes on without looking where there is none. Every Linux has it, and macOS from version 15, so the site asks for that version. On an older Mac the file still comes over HTTPS from the page the script came from. No person has decided on this case yet.
+- Its workflow fetches cargo-dist itself by its version, over HTTPS, and holds no sum of the script that installs it. It is a looser pin than point 7 asks: whoever could replace that file at its address could change what is published. cargo-dist writes that step itself and takes no sum for it; the other way is a workflow of our own. No person has decided on this either.
+- Each machine that builds has one job, whose token may write here. The web app's packages are built in it: the steps that run them are not given the token, but a package that means harm could still change what a later step of that job runs, which is. The lock file's sums are what keeps such a package out. This is not closed.
 
 Until the App's key is stored the workflow says that it waits for it, and passes. A person stores it once:
 
@@ -41,7 +52,8 @@ Until the App's key is stored the workflow says that it waits for it, and passes
 4. Under **Install App**, install it on the account for **only select repositories**: this one.
 5. In this repository's Settings, **Environments**: open `release`, or make it when no run has yet. Under **Deployment branches and tags** choose *Selected branches and tags* and add `main`, so that no other branch reads the key.
 6. In that environment add the variable `RELEASE_APP_CLIENT_ID`, the client ID, and the secret `RELEASE_APP_KEY`, the whole text of the `.pem` file. From a terminal: `gh variable set RELEASE_APP_CLIENT_ID --env release --body <client ID>` and `gh secret set RELEASE_APP_KEY --env release < <the .pem file>`. Then delete the file.
-7. The next merge opens the pull request, once `changelog.d/` holds a note for who uses Pinax. To see it at once, run the last run of `release pull request` again from the repository's Actions.
+7. In this repository's Settings, **Rules**, **Rulesets**: a new tag ruleset, active, for **All tags**, that restricts creations, updates and deletions, with the App alone on its bypass list. Any tag that looks like a version starts the run that publishes, with the workflow as the tagged commit has it, so without this whoever may push here could publish what no one reviewed.
+8. The next merge opens the pull request, once `changelog.d/` holds a note for who uses Pinax. To see it at once, run the last run of `release pull request` again from the repository's Actions.
 
 ## Rejected
 

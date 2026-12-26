@@ -56,6 +56,28 @@ import Video from '../../components/Video.astro'
   </li>
 </ul>
 
+## Install it
+
+You need Linux with glibc 2.35 or later, as Ubuntu 22.04 and Debian 12 have, or a Mac with Apple silicon and macOS 15 or later, with git, git-crypt and curl. Then this
+line installs Pinax:
+
+```sh unrun="it installs programs from the network"
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
+```
+
+Or install it with [Nix](https://nixos.org/download/), which brings git and git-crypt too. It is the way on any other Linux, and while the
+[page of releases](https://github.com/dedsm/pinax/releases) has none:
+
+```sh unrun="it installs programs from the network"
+nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
+```
+
+[Your first store](/pinax/tutorials/your-first-store/) starts with this, and says how to get what is missing.
+On a Mac, do not download Pinax in a browser: macOS marks such a file and does not start it, until
+`xattr -d com.apple.quarantine ~/.local/bin/pinax` takes the mark off.
+
+## What else to know
+
 It keeps your own tasks too, beside your pages and encrypted as they are. It links to your issue tracker instead of copying it. It needs no account and no server.
 
 The name is Greek, πίναξ, a tablet, and that of the *Pinakes* of Callimachus, the first library catalogue.

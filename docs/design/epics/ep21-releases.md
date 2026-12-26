@@ -48,7 +48,7 @@ A person on Linux or on a Mac runs the line the site gives and has `pinax`, and 
 - **Design**: none: words and a command on pages that are there
 - **Size**: S: a tool's configuration, and the pages that give its line.
 - **Risk**: high: people run what it publishes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST192, ST193
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/install.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`

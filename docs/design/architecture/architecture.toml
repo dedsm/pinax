@@ -806,7 +806,7 @@ name = "Build and verification"
 kind = "tooling"
 pattern = "tooling"
 paths = ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock", "nix/**", "scripts/**", "tools/**", "xtask/**",
-         "rustfmt.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
+         "rustfmt.toml", "dist-workspace.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
 published = [
   { part = "hook-protocol", paths = ["nix/hooks/session-start.sh", "nix/hooks/health-notify.sh", "nix/module.nix",
                                      "flake.nix"] },
@@ -814,7 +814,7 @@ published = [
   { part = "contracts", paths = ["nix/package.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "cargo-dist", "GitHub's releases"]
 
 [[context]]
 id = "acceptance"
@@ -823,7 +823,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "hc", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "curl", "zsh", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
 
 [[context]]
 id = "site"
