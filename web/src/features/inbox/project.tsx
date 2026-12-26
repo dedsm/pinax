@@ -3,6 +3,7 @@ import type { PageNamed } from '../../generated'
 import { Field, Refused, onALine } from '../../shared/saving/asked'
 import styles from '../../shared/saving/asked.module.css'
 import { leave } from '../../shared/saving/saving'
+import { isPressed } from '../../shared/shortcuts'
 import { Dialog, FormControl, TextInput } from '../../ui'
 import { PagePicker } from '../find'
 import { type Note, start } from './changes'
@@ -16,7 +17,7 @@ export function ProjectDialog({ note }: { note: Note }) {
   const isUnnamed = title.trim() === ''
   const save = () => start(note, { title: title.trim(), under: under?.path ?? null, step: step.trim() || null })
   const pressed = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (!isPressed('keepTheLine', event.nativeEvent)) return
     event.preventDefault()
     if (!isUnnamed) save()
   }

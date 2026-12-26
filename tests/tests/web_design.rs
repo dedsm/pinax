@@ -157,3 +157,40 @@ fn ac120f_ac189d_each_planted_break_is_refused_at_its_file_and_line_and_nothing_
     let said = format!("{}{}", run.stdout, run.stderr);
     assert!(said.contains("web/src/history.ts"), "expected the one file that may reach the address, named: {said}");
 }
+
+#[test]
+fn ac187b_a_key_read_or_told_outside_the_app_s_one_list_of_shortcuts_fails_the_check() {
+    let s = features();
+    let reads = [
+        "export const isSave = (event: KeyboardEvent) => event.key === 's'",
+        "export const isSaved = ({ key }: KeyboardEvent) => key === 's'",
+        "export const isAt = (event: KeyboardEvent) => event.code === 'KeyS'",
+        "export function isOld(event: KeyboardEvent) {",
+        "  const { keyCode } = event",
+        "  return keyCode === 83 || event.which === 83",
+        "}",
+        "export const Told = () => <p aria-keyshortcuts=\"s\">Save</p>",
+        "export const Braced = () => <p aria-keyshortcuts={'s'}>Save</p>",
+        "export const Made = ({ at }: { at: string }) => <p aria-keyshortcuts={`${at}`}>Save</p>",
+        "export const Mixed = ({ toldOf }: { toldOf: () => string }) => <p aria-keyshortcuts={`s ${toldOf()}`}>Save</p>",
+        "export const isHeld = (event: KeyboardEvent) => event.ctrlKey && !event.repeat",
+    ];
+    s.write("web/src/features/find/keys.tsx", &(reads.join("\n") + "\n"));
+    let others = ["app.tsx", "clock.ts", "history.ts", "network.ts", "shared/frame/keys.ts", "storage.ts", "ui/keys.ts"];
+    let otherwise = "export const isAny = (e: React.KeyboardEvent) =>\n  e.key === 's' ||\n  e.nativeEvent.key === 's' ||\n  e['key'] === 's'\n";
+    for file in others {
+        s.write(&format!("web/src/{file}"), otherwise);
+    }
+    let by_the_library = ["features/find/matches.ts", "ui/matches.ts"];
+    for file in by_the_library {
+        s.write(&format!("web/src/{file}"), "import { tinykeys } from 'tinykeys'\n\nexport const all = tinykeys\n");
+    }
+    let run = lints(&s).code(1);
+    let mut planted: Vec<(String, usize)> = [1, 2, 3, 5, 6, 8, 9, 10, 11].map(|line| ("features/find/keys.tsx".to_owned(), line)).into();
+    planted.extend(others.iter().flat_map(|file| [2, 3, 4].map(|line| ((*file).to_owned(), line))));
+    planted.extend(by_the_library.map(|file| (file.to_owned(), 1)));
+    planted.sort();
+    let said = format!("{}{}", run.stdout, run.stderr);
+    assert_eq!(refused(&run), planted, "{said}");
+    assert!(said.contains("web/src/shared/shortcuts.ts"), "expected the one file that may read a key, named: {said}");
+}

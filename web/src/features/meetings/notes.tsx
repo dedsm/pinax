@@ -3,6 +3,7 @@ import type { NotesShown } from '../../generated'
 import { visitsSeen } from '../../shared/opening/opening'
 import { Told } from '../../shared/saving/asked'
 import { isStill, onSaving, savingSeen, undo } from '../../shared/saving/saving'
+import { isPressed } from '../../shared/shortcuts'
 import { Titled } from '../../shared/sheet/sheet'
 import { Marked } from '../../shared/text/mark'
 import { Button, CheckIcon, Text, Textarea } from '../../ui'
@@ -56,7 +57,7 @@ export function NotesBox({ path, text, mark, isOpen = true }: NotesProps) {
     if (!isToClose(relatedTarget)) leaveNotes(path)
   }
   const pressed = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return
+    if (!isPressed('keep', event.nativeEvent)) return
     event.preventDefault()
     saveNotes(path)
   }

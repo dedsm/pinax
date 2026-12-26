@@ -125,7 +125,7 @@ Ctrl does, the page says so once, above both. Keys the app does not read, which 
 - **Design**: none: a page of the kind ST185 makes, and no change to how the app looks
 - **Size**: S: one page, and one place in the web app for what several screens each say today.
 - **Risk**: medium: it moves how the web app reads the keys people use to undo, to keep what they wrote and to leave a session, where a slip would lose one, and it adds a check to the build.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST185, ST189
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/web_find.rs tests/tests/web_change.rs tests/tests/web_meeting.rs tests/tests/web_session.rs tests/tests/web_walk_inbox.rs` passes, then `scripts/dev check`

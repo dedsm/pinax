@@ -3,6 +3,7 @@ import type { PageNamed } from '../../generated'
 import { Field, Refused, onALine } from '../../shared/saving/asked'
 import styles from '../../shared/saving/asked.module.css'
 import { leave } from '../../shared/saving/saving'
+import { isPressed } from '../../shared/shortcuts'
 import { Dialog, FormControl, TextInput } from '../../ui'
 import { PagePicker } from '../find'
 import { DayField, useDay } from '../work'
@@ -53,7 +54,7 @@ export function NewTaskDialog() {
     if (day.isWhole()) addTask(text.trim(), under?.path ?? null, day.value || null)
   }
   const pressed = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (!isPressed('keepTheLine', event.nativeEvent)) return
     event.preventDefault()
     if (!isEmpty) save()
   }

@@ -2,6 +2,7 @@ import { type KeyboardEvent, useRef, useState } from 'react'
 import type { OpenWork } from '../../generated'
 import { onALine } from '../../shared/saving/asked'
 import { leave } from '../../shared/saving/saving'
+import { isPressed } from '../../shared/shortcuts'
 import { ActionList, Dialog, FormControl, Text, TextInput } from '../../ui'
 import { type Open, finish, moveTo, stepTo } from './changes'
 import { DayField, useDay } from './dated'
@@ -14,7 +15,7 @@ function StepDialog({ change: { title, open } }: { change: Open }) {
   const step = next.trim() || null
   const isNothing = !isSet && step === null
   const pressed = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (!isPressed('keepTheLine', event.nativeEvent)) return
     event.preventDefault()
     if (!isNothing) stepTo(step)
   }
@@ -65,7 +66,7 @@ export function DateDialog({ title, due, said, days, save: keep }: DateDialogPro
     if (day.isWhole()) keep(day.value || null)
   }
   const pressed = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter') return
+    if (!isPressed('keepTheLine', event.nativeEvent)) return
     event.preventDefault()
     save()
   }

@@ -853,6 +853,7 @@
             "web/src/features/find/find.tsx",
             "web/src/features/find/pick.tsx",
             "web/src/shared/address.ts",
+            "web/src/shared/shortcuts.ts",
             "web/src/shared/opening/closed.tsx",
             "web/src/shared/opening/shut.tsx",
             "web/src/shared/opening/stopped.tsx",

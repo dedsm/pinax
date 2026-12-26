@@ -1,0 +1,114 @@
+import { type KeybindingPress, matchKeybindingPress, parseKeybinding } from 'tinykeys'
+
+export interface Shortcut {
+  keys: readonly [string, ...string[]]
+  orCmd?: true
+  does: string
+  where: string
+  evenWhileComposing?: true
+}
+
+const WITH_ANY = '[Shift]+[Alt]+[Control]+[Meta]'
+
+const WHILE_TYPING = "while you type in a box or use a session's screen"
+
+const ANYWHERE = {
+  find: {
+    keys: ['[Shift]+/', 'Control+k'],
+    does: 'Find a page',
+    where: `On every screen, but not ${WHILE_TYPING}, nor in a meeting shown alone`,
+  },
+  capture: {
+    keys: ['n'],
+    does: 'Capture something',
+    where: `On every screen, but not ${WHILE_TYPING}, nor with a box or a menu open, nor in a meeting shown alone`,
+  },
+  undo: {
+    keys: ['Control+z'],
+    orCmd: true,
+    does: 'Undo the last change, while its line or its Undo is shown',
+    where: `On every screen, but not ${WHILE_TYPING}`,
+  },
+  hide: {
+    keys: ['Control+Shift+h'],
+    does: 'Hide what is private, or show everything again',
+    where: "On every screen, while you type and in a session's screen too",
+  },
+} satisfies Record<string, Shortcut>
+
+const IN_ONE_PLACE = {
+  keep: {
+    keys: ['[Shift]+[Alt]+Control+Enter'],
+    orCmd: true,
+    does: 'Keep what is written',
+    where: 'In a box of several lines',
+  },
+  keepTheLine: {
+    keys: [`${WITH_ANY}+Enter`],
+    does: 'Keep what is written',
+    where: 'In a box of one line that is saved, or one with a date',
+  },
+  next: {
+    keys: [`${WITH_ANY}+ArrowDown`],
+    does: 'Choose the next page',
+    where: 'In Find a page',
+  },
+  previous: {
+    keys: [`${WITH_ANY}+ArrowUp`],
+    does: 'Choose the page before',
+    where: 'In Find a page',
+  },
+  open: {
+    keys: [`${WITH_ANY}+Enter`],
+    does: 'Open the page that is chosen',
+    where: 'In Find a page',
+  },
+  finish: {
+    keys: [`${WITH_ANY}+Enter`, `${WITH_ANY}+Space`],
+    does: 'Finish the task, once however long the key is held',
+    where: 'On the button that finishes a task',
+  },
+  leave: {
+    keys: ['Control+Shift+l'],
+    does: "Leave the session's screen, which goes on running",
+    where: "In a session's screen",
+    evenWhileComposing: true,
+  },
+} satisfies Record<string, Shortcut>
+
+export const PARTS: Record<string, Record<string, Shortcut>> = { Anywhere: ANYWHERE, 'In one place': IN_ONE_PLACE }
+
+const SHORTCUTS: Record<keyof typeof ANYWHERE | keyof typeof IN_ONE_PLACE, Shortcut> = { ...ANYWHERE, ...IN_ONE_PLACE }
+
+type Name = keyof typeof SHORTCUTS
+
+const pressesOf = ({ keys, orCmd }: Shortcut) =>
+  [...keys, ...(orCmd ? keys.map((key) => key.replace('Control', 'Meta')) : [])].flatMap(parseKeybinding)
+
+const PRESSES = new Map(Object.entries(SHORTCUTS).map(([name, shortcut]) => [name, pressesOf(shortcut)]))
+
+// D-031
+function isOnAnotherAlphabet(event: KeyboardEvent, [held, optional, key]: KeybindingPress) {
+  if (!held.includes('Shift') || /^[a-z]$/i.test(event.key)) return false
+  return matchKeybindingPress(event, [held, optional, `Key${String(key).toUpperCase()}`])
+}
+
+export function isPressed(name: Name, event: KeyboardEvent) {
+  if (event.isComposing && !SHORTCUTS[name].evenWhileComposing) return false
+  const presses = PRESSES.get(name) ?? []
+  return presses.some((press) => matchKeybindingPress(event, press) || isOnAnotherAlphabet(event, press))
+}
+
+const SIGNS: Record<string, string> = { Control: 'Ctrl', ArrowDown: 'Down arrow', ArrowUp: 'Up arrow' }
+
+function signOf(binding: string) {
+  const [[held, , key] = [[], [], '']] = parseKeybinding(binding)
+  const letter = held.length > 0 && String(key).length === 1 ? String(key).toUpperCase() : String(key)
+  return [...held, letter].map((part) => SIGNS[part] ?? part).join('+')
+}
+
+export const signsOf = ({ keys }: Shortcut) => keys.map(signOf)
+
+export const signFor = (name: Name) => signOf(SHORTCUTS[name].keys[0])
+
+export const toldOf = (name: Name) => signsOf(SHORTCUTS[name]).join(' ').replaceAll('Ctrl', 'Control')

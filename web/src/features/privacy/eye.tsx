@@ -1,22 +1,17 @@
 import { type ReactNode, useEffect, useId, useState } from 'react'
 import { pathAt } from '../../shared/address'
 import { hide, isAMeeting, showAll, showOnly } from '../../shared/opening/opening'
-import { isLetter } from '../../shared/typed'
+import { isPressed, signFor, toldOf } from '../../shared/shortcuts'
 import { ActionList, ActionMenu, EyeClosedIcon, EyeIcon, FileIcon, IconButton, Text } from '../../ui'
 import styles from './privacy.module.css'
 
 const PRIVATE = 'People, meetings, reviews, tasks, the Inbox and sessions'
 
-const KEYS = 'Ctrl Shift H'
-
-function isToTurn(event: KeyboardEvent) {
-  const { ctrlKey, shiftKey, altKey, metaKey, isComposing } = event
-  return isLetter(event, 'h') && ctrlKey && shiftKey && !altKey && !metaKey && !isComposing
-}
+const KEYS = signFor('hide').replaceAll('+', ' ')
 
 function onKeysToTurn(turn: () => void) {
   const pressed = (event: KeyboardEvent) => {
-    if (!isToTurn(event)) return
+    if (!isPressed('hide', event)) return
     event.preventDefault()
     event.stopPropagation()
     if (!event.repeat) turn()
@@ -89,7 +84,7 @@ export function PrivacyMenu({ isHidden, isAlone, address, title }: PrivacyProps)
         <ActionMenu.Anchor>
           <IconButton
             aria-labelledby={named}
-            aria-keyshortcuts="Control+Shift+H"
+            aria-keyshortcuts={toldOf('hide')}
             icon={isHidden ? EyeClosedIcon : EyeIcon}
             variant="invisible"
           />

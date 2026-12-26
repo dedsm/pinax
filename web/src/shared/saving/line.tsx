@@ -3,6 +3,7 @@ import { Banner } from '../../ui'
 import { addressOf } from '../address'
 import { addressNow, go } from '../opening/opening'
 import { To } from '../opening/to'
+import { isPressed } from '../shortcuts'
 import { Why, Words } from '../text/said'
 import { isTyped } from '../typed'
 import styles from './line.module.css'
@@ -38,9 +39,8 @@ function Said({ line }: { line: Line }) {
   )
 }
 
-function onKeyToUndo(event: globalThis.KeyboardEvent) {
-  const { key, ctrlKey, metaKey, altKey, shiftKey } = event
-  if (key.toLowerCase() !== 'z' || !(ctrlKey || metaKey) || altKey || shiftKey || isTyped(event)) return
+function onKeyToUndo(event: KeyboardEvent) {
+  if (!isPressed('undo', event) || isTyped(event)) return
   event.preventDefault()
   undo()
 }

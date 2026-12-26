@@ -36,7 +36,13 @@ const OUTSIDE_UI = {
   message: 'The design system is imported in web/src/ui/ alone, which passes its components on.',
 }
 
-// Each reached in one file of the app (D-043, D-075).
+const SHORTCUTS = 'src/shared/shortcuts.ts'
+const OUTSIDE_SHORTCUTS = {
+  regex: '^tinykeys(/|$)',
+  message: `The key a person presses is used in web/${SHORTCUTS} alone.`,
+}
+
+// Each reached in one file of the app (D-043, D-075); the keys, in the one that declares each shortcut (D-074).
 const REACHES = {
   'src/clock.ts': {
     what: 'The clock',
@@ -57,6 +63,11 @@ const REACHES = {
     what: 'The page’s address, with its history,',
     globals: ['location', 'history', 'navigation'],
     properties: ['location', 'URL', 'documentURI'].map((name) => ['document', name]),
+  },
+  [SHORTCUTS]: {
+    what: 'The key a person presses',
+    globals: [],
+    properties: ['key', 'code', 'keyCode', 'charCode', 'which'].map((name) => [undefined, name]),
   },
 }
 const GLOBAL_OBJECTS = ['window', 'globalThis', 'self', 'top', 'parent', 'frames']
@@ -143,7 +154,7 @@ export default [
       ...reached(null),
       'app/comment': 'error',
       'app/recorded': 'error',
-      'no-restricted-imports': ['error', { patterns: [...DEPRECATED, OUTSIDE_UI] }],
+      'no-restricted-imports': ['error', { patterns: [...DEPRECATED, OUTSIDE_UI, OUTSIDE_SHORTCUTS] }],
       'no-restricted-syntax': [
         'error',
         {
@@ -161,6 +172,10 @@ export default [
             'An inline style: use a component’s own properties, or a CSS module with the design system’s tokens.',
         },
         {
+          selector: 'JSXAttribute[name.name="aria-keyshortcuts"]:not([value.expression.callee.name="toldOf"])',
+          message: 'A shortcut is told as web/src/shared/shortcuts.ts declares it.',
+        },
+        {
           selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
           message: 'A store’s text is never markup (D-043).',
         },
@@ -173,7 +188,11 @@ export default [
   },
   {
     files: files.map((glob) => glob.replace('src/', 'src/ui/')),
-    rules: { 'no-restricted-imports': ['error', { patterns: DEPRECATED }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [...DEPRECATED, OUTSIDE_SHORTCUTS] }] },
+  },
+  {
+    files: [SHORTCUTS],
+    rules: { 'no-restricted-imports': ['error', { patterns: [...DEPRECATED, OUTSIDE_UI] }] },
   },
   ...Object.keys(REACHES).map((file) => ({ files: [file], rules: reached(file) })),
 ]

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // scripts/check.d/site-reference [--write] [<root>]
-//     The reference pages of Pinax's site (site/src/content/docs/reference/), as pinax-reference makes them from what
-//     Pinax declares of its commands, page fields and settings (D-074). A stale one fails, and so does a page there it does not make;
+//     The reference pages of Pinax's site (site/src/content/docs/reference/), made from what Pinax declares (D-074): its
+//     commands, page fields and settings, which pinax-reference writes, and the web app's keyboard shortcuts, which
+//     node reads in web/src/shared/shortcuts.ts, the one file of the app that reads a key. A stale one fails, and so does a page there it does not make;
 //     make them again with: scripts/dev cargo build -p pinax-cli, then scripts/dev conform site-reference --write
-//     Run by `scripts/dev check`, which builds pinax-reference. <root> is the tree whose pages are read, this one by default.
+//     Run by `scripts/dev check`, which builds pinax-reference. <root> is the tree whose pages and shortcuts are read, this one by default.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const words = process.argv.slice(2)
@@ -15,7 +16,26 @@ const write = words[0] === '--write'
 const root = words[write ? 1 : 0] || here
 const at = 'site/src/content/docs/reference'
 const folder = join(root, at)
-const pages = JSON.parse(execFileSync(join(here, 'target/debug/pinax-reference'), { encoding: 'utf8' }))
+const { PARTS, signsOf } = await import(pathToFileURL(resolve(root, 'web/src/shared/shortcuts.ts')).href)
+const keysOf = (shortcut) => signsOf(shortcut).map((sign) => `<kbd>${sign}</kbd>`)
+const tableOf = (shortcuts) =>
+  ['| Key | What it does | Where it works |', '|---|---|---|', ...shortcuts.map((one) => `| ${keysOf(one).join(' or ')} | ${one.does} | ${one.where} |`)].join('\n')
+const parts = Object.entries(PARTS).map(([name, shortcuts]) => [name, Object.values(shortcuts)])
+const withCmd = parts.flatMap(([, shortcuts]) => shortcuts.filter(({ orCmd }) => orCmd).flatMap(keysOf))
+const shortcuts = `---
+title: Keyboard shortcuts
+description: Every key the web app takes, what it does and where it works.
+---
+
+<!-- Made by scripts/dev conform site-reference --write from what the web app declares; checked by scripts/dev check. Never edit. -->
+
+These work in the web app. <kbd>Cmd</kbd> does what <kbd>Ctrl</kbd> does in ${withCmd.join(' and ')} alone.
+
+${parts.map(([name, shortcuts]) => `## ${name}\n\n${tableOf(shortcuts)}\n`).join('\n')}`
+const pages = {
+  ...JSON.parse(execFileSync(join(here, 'target/debug/pinax-reference'), { encoding: 'utf8' })),
+  'keyboard-shortcuts.md': shortcuts,
+}
 
 if (write) {
   mkdirSync(folder, { recursive: true })

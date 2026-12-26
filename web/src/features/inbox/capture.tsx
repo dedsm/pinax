@@ -3,6 +3,7 @@ import type { PageNamed } from '../../generated'
 import { Field, Refused } from '../../shared/saving/asked'
 import styles from '../../shared/saving/asked.module.css'
 import { leave } from '../../shared/saving/saving'
+import { isPressed, signFor } from '../../shared/shortcuts'
 import { Dialog, FormControl, Textarea } from '../../ui'
 import { PagePicker } from '../find'
 import { capture, type } from './changes'
@@ -23,7 +24,7 @@ export function CaptureDialog({ text, about, shuts, now }: CaptureProps) {
   const isEmpty = words.trim() === ''
   const save = () => capture(words, page)
   const pressed = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return
+    if (!isPressed('keep', event.nativeEvent)) return
     event.preventDefault()
     if (!isEmpty) save()
   }
@@ -54,7 +55,7 @@ export function CaptureDialog({ text, about, shuts, now }: CaptureProps) {
             onKeyDown={pressed}
           />
           <FormControl.Caption>
-            Ctrl and Enter captures it. You can say where it belongs later, in the Inbox.
+            {signFor('keep').replace('+', ' and ')} captures it. You can say where it belongs later, in the Inbox.
           </FormControl.Caption>
         </FormControl>
         <Field id={label} label="About">
