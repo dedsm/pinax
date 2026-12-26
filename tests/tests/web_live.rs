@@ -1354,3 +1354,25 @@ fn ac143i_a_change_shows_in_its_own_window_before_any_news_of_the_store_comes() 
     client.shows("“Route planner” is now blocked");
     client.until("[...document.querySelectorAll('main header button')].some((at) => at.textContent.trim() === 'Blocked')");
 }
+
+#[test]
+fn ac161b_a_row_another_program_writes_while_the_app_saves_another_is_marked() {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    let goal = |title: &str, due: &str| page(title, "goal", "active", "2026-12-01", &[("due", due)]);
+    s.write("goals/sail.md", &goal("Sail far", "2026-12-05"));
+    s.write("goals/rest.md", &goal("Rest better", "2026-12-06"));
+    s.commit_all_past_the_gate("store: 2 files");
+    let s = s.with_dstask().with_git_that_lets_others_write();
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows("3 days late");
+    s.others_write_during_the_next_commit("sed -i s/2026-12-06/2026-12-07/ goals/rest.md");
+    moves(&mut client, "Sail far", "In two weeks");
+    client.shows("Moved to 23 December");
+    client.shows("2 days late");
+    client.shows(JUST_CHANGED);
+    let marked = blocks(&mut client, JUST_CHANGED);
+    assert!(marked.contains(&"Rest better No live work serves it 2 days late".to_owned()), "{marked:?}");
+}

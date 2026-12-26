@@ -68,7 +68,7 @@ export const theScreen = (token: string, address: string) =>
 export const theScreenSince = (token: string, address: string, since: Answers['since']) =>
   ask<Answers['followed']>('POST', asked(address), token, since)
 
-export const theSeen = (token: string, seen: Answers['seen']) => ask<null>('POST', '/api/seen', token, seen)
+export const theSeen = (token: string, seen: Answers['seen']) => ask<Answers['kept']>('POST', '/api/seen', token, seen)
 
 export const theChange = (token: string, change: Answers['change']) => write('/api/change', token, change)
 

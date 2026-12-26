@@ -6,6 +6,7 @@ use pinax_views::change::{Wanted, a_line};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::changes::OwnStep;
 use crate::ports::Secrets;
 
 /// A change the browser asks for: a page of work, and one fact of it.
@@ -154,12 +155,13 @@ pub struct UndoAsked {
 
 /// What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
 /// it, `unsure` when it may have been done all the same. `undo` is what takes it back, while it can be, `path` the page
-/// changed, if one was, and `at` when the store changed by it, as its changes are told.
+/// changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
+/// moment too.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Answered {
     Already,
-    Made { said: String, path: Option<String>, at: u64, undo: Option<String> },
+    Made { said: String, path: Option<String>, step: Option<OwnStep>, undo: Option<String> },
     Stopped { said: String, undo: Option<String>, unsure: bool },
 }
 
@@ -238,10 +240,10 @@ impl<'a> Undos<'a> {
 }
 
 impl Answered {
-    pub(crate) fn of(written: Written, at: u64) -> Answered {
+    pub(crate) fn of(written: Written, step: Option<OwnStep>) -> Answered {
         match written {
             Written::Already => Answered::Already,
-            Written::Made { said, path, undo } => Answered::Made { said, path, at, undo },
+            Written::Made { said, path, undo } => Answered::Made { said, path, step, undo },
             Written::Stopped { said, undo, unsure } => Answered::Stopped { said, undo, unsure },
             Written::Gone(said) => Answered::Stopped { said, undo: None, unsure: false },
         }

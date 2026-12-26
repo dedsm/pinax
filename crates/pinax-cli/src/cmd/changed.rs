@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -7,6 +8,7 @@ use pinax_activity::ports::{BlobId, Change, History, Landings};
 use pinax_activity::renames::{Gone, Moves, Present, moved_since};
 use pinax_capture::log::{ByPage, entries_by_page, read_line};
 use pinax_commits::apart::LogEdit;
+use pinax_commits::ports::SeenNote;
 use pinax_commits::seen::{self, Noted, Seen, digest, digest_of};
 use pinax_encryption::ports::Checkout;
 use pinax_gate::ports::StagedTree;
@@ -171,10 +173,11 @@ impl Looked {
         if !is_a_repository(cx) {
             return None;
         }
-        Looked::with(cx, shown, Now::of(cx)).map_err(|why| shown.cannot(&why)).ok()
+        let held = cx.git.held();
+        Looked::with(cx, shown, held, Now::of(cx)).map_err(|why| shown.cannot(&why)).ok()
     }
 
-    fn with(cx: &Context<'_>, shown: &Shown, now: Now) -> Result<Looked, String> {
+    fn with(cx: &Context<'_>, shown: &Shown, held: Option<Box<dyn Any>>, now: Now) -> Result<Looked, String> {
         let read = Seen::read(cx.git)?;
         let mut is_anew = read.is_none() || !shown.waiting.borrow().is_empty();
         let mut seen = read.unwrap_or_else(|| {
@@ -191,6 +194,7 @@ impl Looked {
         if is_anew {
             let _ = seen.keep(cx.git);
         }
+        drop(held);
         let mut versions = cx.git.one_by_one();
         let texts = seen.paths().into_iter().filter_map(|path| {
             let noted = seen.of(&path)?;
@@ -420,6 +424,7 @@ pub fn sees_these(cx: &Context<'_>, shown: &Shown, asked: &SeenAsked) {
 }
 
 fn keeps(cx: &Context<'_>, edit: impl FnOnce(&mut Seen)) -> Result<(), String> {
+    let _held = cx.git.held();
     let Some(was) = Seen::read(cx.git)? else { return Ok(()) };
     let mut seen = was.clone();
     edit(&mut seen);

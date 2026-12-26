@@ -67,7 +67,8 @@ A store is one person's, written on one machine, by two or three sessions at mos
 ### What is noted of a page seen
 
 12. **For each page, three things**: the version git had of it, a digest of its text, and how many lines of the log named
-    it. They stand in `.git/pinax/seen-v1.json`, which holds no word of a page, is replaced whole, and is sent nowhere. Commits owns it (`seen`, the
+    it. They stand in `.git/pinax/seen-v1.json`, which holds no word of a page, is replaced whole, and is sent nowhere. It is read and
+    replaced under a lock on its folder, so two runs that note at once lose nothing of each other. Commits owns it (`seen`, the
     port SeenNote), and what the digest is of, for which it reads Pages' `frontmatter`.
 13. **The digest is of the page as Pinax writes it, without its `updated`.** `pinax mv` dates a page anew and puts its fields
     in order, and a page moved so has no other edit.

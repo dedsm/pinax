@@ -1,7 +1,10 @@
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use crate::{Run, Sandbox, SetUp};
+use crate::{Run, Sandbox, SetUp, on_path};
+
+const OTHERS: &str = "others-write";
 
 const NO_MAINTENANCE: [&str; 2] = ["-c", "maintenance.auto=false"];
 
@@ -48,6 +51,32 @@ impl Sandbox {
         let shim = self.failing_git(word);
         let shim = shim.to_str().expect("UTF-8").to_owned();
         self.with_env("PINAX_GIT", &shim)
+    }
+
+    #[track_caller]
+    pub fn with_git_that(self, first: &str) -> Sandbox {
+        let path = self.root().join("git-that");
+        let script = format!("#!/bin/sh\n{first}\nexec {} \"$@\"\n", on_path("git").display());
+        fs::write(&path, script).set_up("a program");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).set_up("executable");
+        self.with_env("PINAX_GIT", path.to_str().set_up("a path in UTF-8"))
+    }
+
+    #[track_caller]
+    pub fn with_git_that_lets_others_write(self) -> Sandbox {
+        let (script, ran) = (self.root().join(OTHERS), self.root().join("others-ran"));
+        let first = format!(
+            "case \" $* \" in *' commit '*) if mv '{script}' '{ran}' 2>/dev/null; then (cd '{store}' && sh '{ran}'); fi;; esac",
+            script = script.display(),
+            ran = ran.display(),
+            store = self.store().display(),
+        );
+        self.with_git_that(&first)
+    }
+
+    #[track_caller]
+    pub fn others_write_during_the_next_commit(&self, script: &str) {
+        fs::write(self.root().join(OTHERS), script).set_up("what others write");
     }
 
     #[track_caller]

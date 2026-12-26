@@ -69,7 +69,6 @@ async function admitted(): Promise<Opened | null> {
 async function read(address: string): Promise<Told> {
   const token = keptToken()
   if (!token) return alone(shut('no key'))
-  await seeing
   const said = await theScreen(token, address)
   return said === 'refused' ? alone(shut('ended')) : toldOf(said)
 }
@@ -90,6 +89,7 @@ let seen: Seen = { visits: new Map(), at: 0, lost: null, opened: 0, shuts: 0 }
 let made = 0
 let changed = () => {}
 let seeing: Promise<unknown> = Promise.resolve()
+let heard = 0
 
 const visit = (address: string, opened: Promise<Told>, top = 0): Visit => ({
   id: made++,
@@ -174,33 +174,50 @@ function without(paths: string[], now: Opened | null) {
   return { changed: { ...words, unseen: { ...unseen, rows: unseen.rows.filter(({ path }) => !paths.includes(path)) } } }
 }
 
-function sees(pages: Answers['seen']['pages'], all: boolean) {
+type Step = Answers['kept']['step']
+
+function isOwn(step: Step): step is NonNullable<Step> {
+  if (step === null || step.from > heard) return false
+  heard = Math.max(heard, step.to)
+  return true
+}
+
+async function sees(pages: Answers['seen']['pages'], all: boolean) {
   const token = keptToken()
   if (!token) return
   const paths = all ? [] : pages.map(({ path }) => path)
-  const listed = (visit: Visit) => ({ ...visit, now: without(paths, visit.now), stale: true })
-  see({ visits: each((visit) => (visit.address === WHAT_CHANGED ? listed(visit) : visit)) })
-  const before = seeing
-  seeing = before.then(() => theSeen(token, { pages, all })).catch(() => {})
-  void seeing.then(readSide)
+  const listsAreStale = () =>
+    see({
+      visits: each((visit) =>
+        visit.address === WHAT_CHANGED ? { ...visit, now: without(paths, visit.now), stale: true } : visit,
+      ),
+    })
+  listsAreStale()
+  const said = seeing.then(() => theSeen(token, { pages, all })).catch(() => null)
+  seeing = said
+  const kept = await said
+  const before = heard
+  if (typeof kept === 'object' && kept && isOwn(kept.step) && heard === before && !seen.lost) return
+  listsAreStale()
+  void readSide()
+  if (current()?.address === WHAT_CHANGED) await follow(null).catch(() => {})
 }
 
 export async function markAllAsSeen(rows: Answers['seen']['pages']) {
-  sees(
+  const kept = sees(
     rows.map(({ path, version }) => ({ path, version })),
     true,
   )
   toTheTitle()
-  await follow(null).catch(() => {})
+  await kept
 }
 
 function leave() {
   leavePage()
   const left = current()
-  if (!left) return
+  if (!left) return null
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
   const version = versionShown(left)
-  if (version) sees([version], false)
   revise(left.id, {
     top: scrollY,
     focused,
@@ -212,17 +229,19 @@ function leave() {
     kept: null,
   })
   see({ opened: seen.opened + 1 })
+  return version
 }
 
 const keepPlace = () => history.replaceState({ at: seen.at, top: scrollY } satisfies Place, '')
 
 export function go(address: string) {
-  leave()
+  const left = leave()
   keepPlace()
   const at = seen.at + 1
   see({ visits: new Map([...seen.visits].filter(([kept]) => kept < at)) })
   history.pushState({ at, top: 0 } satisfies Place, '', address)
   show(at, () => visit(address, read(address).catch(silent)))
+  if (left) void sees([left], false)
 }
 
 const isRead = (screen: Opened | null): screen is Screen =>
@@ -244,11 +263,13 @@ let writing = false
 
 let showing: Promise<unknown> | null = null
 
-const own = new Map<string, number>()
+interface Own {
+  own: number | null
+}
 
-const ofOthers = (told: Pages) => told.filter(({ path, at }) => own.get(path) !== at)
+const isOwnChange = (told: Pages | Own | null): told is Own => told !== null && 'own' in told
 
-async function follow(told: Pages | 'own' | null): Promise<void> {
+async function follow(told: Pages | Own | null): Promise<void> {
   const open = current()
   const token = keptToken()
   if (!open || !token) return
@@ -257,8 +278,9 @@ async function follow(told: Pages | 'own' | null): Promise<void> {
   const mine = ++asks
   const shown = current()
   const was = told && shown?.id === open.id ? shown.was : null
-  const stood = told === 'own' ? (shown?.now ?? null) : null
-  const since = isRead(was) ? { was, stood: isRead(stood) ? stood : null } : null
+  const stood = shown?.now ?? null
+  const at = isOwnChange(told) ? told.own : null
+  const since = isRead(was) ? { was, own: at !== null && isRead(stood) ? { stood, at } : null } : null
   const said = await (since ? theScreenSince(token, open.address, since) : theScreen(token, open.address))
   if (said === 'refused') return lose('ended')
   const { now, marked, was: next, uncompared } = toldOf(said)
@@ -280,14 +302,14 @@ async function follow(told: Pages | 'own' | null): Promise<void> {
     if (isUnlocking(now)) void followTheUnlock()
     return mine !== asks && told ? follow(told) : undefined
   }
-  if (told !== 'own' && told && showing) {
+  if (told && !isOwnChange(told) && showing) {
     await showing
     return follow(told)
   }
   const isMoved = told && current()?.was !== was
   if (mine !== asks || current()?.id !== open.id || isMoved) return told ? follow(told) : undefined
   const left = pathsShown(current()?.now ?? null).filter((path) => !pathsShown(now).includes(path))
-  const others = told === 'own' ? null : told && ofOthers(told)
+  const others = isOwnChange(told) ? null : told
   revise(open.id, {
     now,
     asOf: timeOfDay(),
@@ -302,14 +324,15 @@ async function follow(told: Pages | 'own' | null): Promise<void> {
 
 export const isWriting = () => writing
 
-type Made = Pick<Extract<Answers['answered'], { made: unknown }>['made'], 'path' | 'at'>
+type Made = Extract<Answers['answered'], { made: unknown }>['made']
 
 async function showOwn(made: Made | null, to: string | null) {
-  if (made && made.path !== null) own.set(made.path, made.at)
+  const step = made ? made.step : { from: heard, to: heard }
+  const own = isOwn(step) ? step.to : null
   see({ visits: each((visit) => ({ ...visit, stale: true })) })
   readAround()
   if (to !== null) go(to)
-  showing = to === null ? follow('own').catch(() => {}) : (current()?.opened ?? null)
+  showing = to === null ? follow({ own }).catch(() => {}) : (current()?.opened ?? null)
   await showing
   showing = null
 }
@@ -354,16 +377,17 @@ const TRIES = 3
 async function followFrom(from: number) {
   const token = keptToken()
   if (!token) return
-  let heard = from
+  heard = from
   for (let failed = 0; failed < TRIES;) {
     try {
       const told = await theChangesSince(token, heard)
       if (typeof told === 'string') break
-      if (told) {
+      if (told && told.at > heard) {
+        const others = told.pages.filter(({ at }) => at > heard)
         see({ visits: each((visit) => ({ ...visit, stale: true })) })
         readAround()
-        await follow(told.pages)
-        heard = told.at
+        await follow(others)
+        heard = Math.max(heard, told.at)
       }
       failed = 0
     } catch {
@@ -395,9 +419,10 @@ export function open() {
   addEventListener('pagehide', keepPlace)
   addEventListener('popstate', ({ state }) => {
     if (location.hash) return
-    leave()
+    const left = leave()
     const to = state as Place | null
     show(to?.at ?? 0, () => visit(location.pathname, read(location.pathname).catch(silent), to?.top))
+    if (left) void sees([left], false)
   })
   show(place?.at ?? 0, () => visit(location.pathname, entered().catch(silent), place?.top))
 }

@@ -76,6 +76,12 @@ The declaration gains each context, port and read in the story that first needs 
     paths. The app then sends the screen as it showed it and is answered with the screen now and the same one marked, so
     Web alone compares, and the server keeps no screen. A change is one of bytes: Web compares digests of the store's
     files, so an event that changed nothing is not told. D-067 has the last commit and what was seen, which are told as well.
+    However much is written while the store is being read, one more reading follows.
+    A window draws its own change once and passes over the news of it. The answer to a change, and to a page seen, says when
+    the store changed by it, unless anything else changed in that moment: the composition root notes what each file the app
+    writes held and was given, and Web compares that with the store. The window takes nothing for its own when it is not
+    told, when it had not heard of all that came before, or when the store changed again before it drew. It then marks all
+    that differs, its own change beside the other program's, so none is lost.
 14. A session's stream and the list of sessions are each a WebSocket, whose opening carries the token as a subprotocol (a
     browser lets a page set no header there), so it is in no address, and passes the checks of any request. What the
     browser has drawn, it says, and hc is told, so a program that prints without end waits for the page. An empty
