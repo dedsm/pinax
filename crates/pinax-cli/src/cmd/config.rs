@@ -182,7 +182,7 @@ mod tests {
             sessions: &sessions,
             spaces: &spaces,
             terminal: None,
-            page_from: None,
+            started_on: None,
             home: None,
             config_home: None,
             fixed_clock: true,

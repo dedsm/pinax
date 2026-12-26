@@ -123,7 +123,7 @@ export function TopicBox({ adds, address }: { adds: Adds; address: string }) {
           Add
         </Button>
       </div>
-      <Told title={refused?.title} said={refused?.said ?? null} />
+      <Told title={refused?.title} why={refused} />
     </Stack>
   )
 }

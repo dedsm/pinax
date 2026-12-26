@@ -255,7 +255,7 @@ fn build_every_list(s: &Sandbox) {
 }
 
 fn uncounted(marked: &str) -> Value {
-    let names = ["Today", "What changed", "Inbox", "Goals", "Projects", "Areas", "People", "Meetings", "Reviews", "Other pages"];
+    let names = ["Today", "What changed", "Inbox", "Goals", "Projects", "Tasks", "Areas", "People", "Meetings", "Reviews", "Other pages"];
     names.iter().map(|name| json!([name, *name == marked])).collect()
 }
 
@@ -296,7 +296,7 @@ fn ac134a_ac134b_the_side_bar_marks_the_open_list_and_your_work_unfolds_to_the_o
     let client = &mut s.client();
     let side = |marked: &str| {
         let names =
-            ["Today", "Inbox", "Goals 3", "Projects 9", "Areas 1", "People 0", "Meetings 0", "Reviews 0", "Other pages 1"];
+            ["Today", "Inbox", "Goals 3", "Projects 9", "Tasks 0", "Areas 1", "People 0", "Meetings 0", "Reviews 0", "Other pages 1"];
         Value::from_iter(names.map(|name| json!([name, name == marked])))
     };
     let port = [
@@ -335,7 +335,7 @@ fn ac134a_ac134b_the_side_bar_marks_the_open_list_and_your_work_unfolds_to_the_o
     });
     step(client, "a path with no page keeps the side bar, and a page the tree holds is marked there alone", |client| {
         at(client, &web, "projects/none.md", "here is no page here");
-        assert_eq!(entries(client).as_array().map(Vec::len), Some(9));
+        assert_eq!(entries(client).as_array().map(Vec::len), Some(10));
         at(client, &web, "projects/route.md", "Route planner");
         entries_are(client, side(""));
         client.until(&format!("JSON.stringify(({TREE}).filter((row) => row[3]).map((row) => row[1])) === '[\"Route planner\"]'"));
@@ -812,6 +812,7 @@ fn ac134f_ac135d_people_meetings_and_other_pages_fold_and_narrow_and_every_list_
             ("Inbox".to_owned(), false),
             (format!("Goals {goals}"), false),
             (format!("Projects {projects}"), true),
+            ("Tasks 0".to_owned(), false),
             ("Areas 0".to_owned(), false),
             ("People 30".to_owned(), false),
             ("Meetings 8".to_owned(), false),
@@ -958,7 +959,7 @@ fn ac134c_ac135a_ac135b_the_server_words_groups_and_orders_the_lists_and_says_wh
     assert_eq!(projects[0], focus);
     assert_eq!(projects[1][1][0], json!(["Customs pilot", "Next: get it signed", "5 days late"]));
     assert_eq!(projects[1][1][5], json!(["Old handbook", "Quiet for 38 days"]));
-    let every = [("Goals", 5), ("Projects", 14), ("Areas", 2), ("People", 8), ("Meetings", 6), ("Reviews", 0), ("Other pages", 2)];
+    let every = [("Goals", 5), ("Projects", 14), ("Tasks", 0), ("Areas", 2), ("People", 8), ("Meetings", 6), ("Reviews", 0), ("Other pages", 2)];
     assert_eq!(counts(app), json!(every));
     for (path, list) in [
         ("resources/bo.md", "people"),
@@ -1017,7 +1018,7 @@ fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_o
         ["Reference", [["books to lend"], ["How the tides work", "Twice a day"], ["Map of harbours"], ["The boat fair"]]]
     ]);
     assert_eq!(listed(app, "other"), other);
-    let every = [("Goals", 0), ("Projects", 0), ("Areas", 0), ("People", 1), ("Meetings", 0), ("Reviews", 2), ("Other pages", 6)];
+    let every = [("Goals", 0), ("Projects", 0), ("Tasks", 0), ("Areas", 0), ("People", 1), ("Meetings", 0), ("Reviews", 2), ("Other pages", 6)];
     assert_eq!(counts(app), json!(every));
     let lists = ["projects", "people", "meetings", "other"].map(|list| format!("/api/list?of={list}"));
     for at in lists.iter().map(String::as_str).chain(["/api/side", "/api/changes"]) {
@@ -1038,4 +1039,68 @@ fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_o
         let shown = app.page(path);
         assert_eq!((&shown["page"]["title"], &shown["page"]["list"]), (&json!(title), &json!(list)), "{path}");
     }
+}
+
+const TOLD_WHOLE: &str = "[...document.querySelectorAll('[role=tooltip], [popover]')]
+    .filter((at) => at.matches(':popover-open')).map((at) => at.textContent.trim())";
+
+const HEARD: &str = "(title) => {
+    const row = [...document.querySelectorAll('[role=treeitem]')].findLast((at) => at.textContent.includes(title));
+    const of = (name) => (row.getAttribute(name) ?? '').split(' ').filter(Boolean)
+        .map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+    const heard = [of('aria-labelledby'), of('aria-describedby')].join(' ');
+    const beside = [...row.querySelectorAll('[role=tooltip], [popover]')].filter((at) => at.textContent.includes(title));
+    return heard.split(title).length - 1 === 1 && beside.every((at) => at.getAttribute('aria-hidden') === 'true');
+}";
+
+#[test]
+fn ac184q_a_title_cut_short_in_your_work_is_shown_whole_to_the_pointer_and_the_keyboard_and_heard_once() {
+    let s = store();
+    let long = "Agree with all three ports on who answers when a berth is given away";
+    s.write("projects/long.md", &project(long, &[("attention", "focus")]));
+    s.write("projects/short.md", &project("Short one", &[]));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let whole = json!([long]);
+    let none = json!([]);
+    let tells = |client: &mut Client, want: &Value| {
+        client.until(&format!("JSON.stringify({TOLD_WHOLE}) === {}", json!(want.to_string())));
+    };
+
+    step(client, "while the pointer is on its row", |client| {
+        opens(client, &web, "light", (1440, 900));
+        client.shows("Short one");
+        tells(client, &none);
+        client.point_at_branch(long);
+        tells(client, &whole);
+        breaks_no_rule(client, "a title shown whole", ("light", 1440));
+        client.point_away();
+        tells(client, &none);
+    });
+    step(client, "one that fits has none", |client| {
+        client.point_at_branch("Short one");
+        client.stands_still();
+        tells(client, &none);
+        client.point_away();
+    });
+    step(client, "while the keyboard is on it, and Escape takes it away", |client| {
+        press_in_the_tree(client, long, "ArrowDown");
+        client.stands_still();
+        press_in_the_tree(client, "Short one", "ArrowUp");
+        tells(client, &whole);
+        client.press("Escape");
+        tells(client, &none);
+        press_in_the_tree(client, long, "ArrowDown");
+        press_in_the_tree(client, "Short one", "ArrowUp");
+        tells(client, &whole);
+        client.press("ArrowDown");
+        tells(client, &none);
+    });
+    step(client, "a screen reader hears it once", |client| {
+        press_in_the_tree(client, "Short one", "ArrowUp");
+        tells(client, &whole);
+        for title in [long, "Short one"] {
+            assert_eq!(client.eval(&format!("({HEARD})({})", json!(title))), true, "{title}");
+        }
+    });
 }

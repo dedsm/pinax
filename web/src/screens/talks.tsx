@@ -69,14 +69,14 @@ export function ToCome({
   )
 }
 
-function Promised({ id, said, since, settles, mark }: PromiseShown) {
+function Promised({ id, said, path, since, settles, mark }: PromiseShown) {
   const titled = useId()
   return (
     <li className={styles.Promise} data-row={id}>
       <div className={styles.Promised}>
         <Marked mark={mark}>
           <Text as="div" size="medium" id={titled}>
-            {said}
+            {path === null ? said : <To path={path}>{said}</To>}
           </Text>
           {since && (
             <div className={styles.Label}>

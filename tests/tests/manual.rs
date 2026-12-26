@@ -285,7 +285,7 @@ fn what_each_file_says(s: &Sandbox) {
                 "Commit with `pinax commit` and no `-m`",
                 "`--log`",
                 "never `--no-verify`",
-                "`pinax task` alone changes them",
+                "only `pinax task` and the app change them",
                 "encrypted, on a branch of their own",
                 "never a judgment, nor a sensitive page's name",
                 "`pinax task show`",
@@ -490,4 +490,18 @@ fn ac182a_what_a_store_is_given_names_no_old_program_and_no_import_of_its_tasks(
     for (path, bytes) in s.tree() {
         names_no_old_program_and_no_import_of_its_tasks(&path, &String::from_utf8_lossy(&bytes));
     }
+}
+
+#[test]
+fn ac184n_the_manual_says_that_a_task_s_notes_are_on_its_screen_and_what_never_goes_in_one() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    for file in ["AGENTS.md", ".agents/rules/meetings-and-reviews.md"] {
+        let text = joined(&read(&s, file));
+        for words in ["its screen in the app", "neither in its text nor in its notes"] {
+            assert!(text.contains(words), "{file} says {words:?}");
+        }
+        assert!(!text.contains("alone prints"), "{file}");
+    }
+    assert!(joined(&read(&s, ".agents/rules/meetings-and-reviews.md")).contains("belongs in evidence"));
 }

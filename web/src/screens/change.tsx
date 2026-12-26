@@ -15,6 +15,7 @@ import {
   askFor,
   change as make,
   changingSeen,
+  dateTask,
   dismiss,
   finish,
   isAsked,
@@ -28,7 +29,7 @@ import {
   stepTo,
   undo,
 } from '../changing'
-import type { Changeable } from '../generated'
+import type { Changeable, OpenWork } from '../generated'
 import { INBOX } from '../address'
 import { addressNow, addressOf, go } from '../opening'
 import { isTyped } from '../typed'
@@ -54,10 +55,13 @@ import {
 import styles from './change.module.css'
 import { onALine } from './asked'
 import { CaptureDialog } from './capture'
-import { ClosingDialog, LAST_DAY } from './closing'
+import { ClosingDialog } from './closing'
+import { DayField, useDay } from './dated'
 import { DecisionDialog } from './decision'
 import { ProjectDialog } from './project'
-import { Words } from './said'
+import { Why, Words } from './said'
+import { NewTaskDialog, UnderDialog } from './tasking'
+import { To } from './to'
 
 interface ItemProps {
   icon: ReactNode
@@ -166,14 +170,22 @@ export const StatusFact = ({ change: { path, statuses }, icon, tone, children }:
   </ActionMenu>
 )
 
-export const DateFact = ({ change, icon, tone, children }: FactProps) => (
+interface FactButtonProps {
+  place: string
+  icon: ReactNode
+  tone?: string
+  press: (place: string) => void
+  children: ReactNode
+}
+
+export const FactButton = ({ place, icon, tone, press, children }: FactButtonProps) => (
   <Button
-    data-changes={placeOf(change.path, 'date')}
+    data-changes={place}
     size="small"
     variant="invisible"
     className={styles.Fact}
     leadingVisual={<span className={tone}>{icon}</span>}
-    onClick={() => askFor('date', placeOf(change.path, 'date'), change)}
+    onClick={() => press(place)}
   >
     <Text size="medium" weight="normal" className={tone}>
       {children}
@@ -181,28 +193,15 @@ export const DateFact = ({ change, icon, tone, children }: FactProps) => (
   </Button>
 )
 
-export const FocusFact = ({
-  change: {
-    path,
-    open: { focus },
-  },
-  icon,
-  tone,
-  children,
-}: FactProps) => (
-  <Button
-    data-changes={placeOf(path, 'focus')}
-    size="small"
-    variant="invisible"
-    className={styles.Fact}
-    leadingVisual={<span className={tone}>{icon}</span>}
-    onClick={() => focus !== null && make(placeOf(path, 'focus'), path, { focus: { was: focus, to: !focus } })}
-  >
-    <Text size="medium" weight="normal" className={tone}>
-      {children}
-    </Text>
-  </Button>
+export const DateFact = ({ change, ...shown }: FactProps) => (
+  <FactButton {...shown} place={placeOf(change.path, 'date')} press={(place) => askFor('date', place, change)} />
 )
+
+export function FocusFact({ change: { path, open }, ...shown }: FactProps) {
+  const { focus } = open
+  const press = (place: string) => focus !== null && make(place, path, { focus: { was: focus, to: !focus } })
+  return <FactButton {...shown} place={placeOf(path, 'focus')} press={press} />
+}
 
 export function StepButton({ change }: { change: Open }) {
   const isSet = change.open.step !== null
@@ -265,21 +264,15 @@ function StepDialog({ change: { title, open } }: { change: Open }) {
   )
 }
 
-function DateDialog({
-  change: {
-    title,
-    open: { due, said, days },
-  },
-}: {
-  change: Open
-}) {
-  const [day, setDay] = useState(due ?? '')
-  const [isHalfWritten, setHalfWritten] = useState(false)
-  const [isUnfinished, setUnfinished] = useState(false)
-  const field = useRef<HTMLInputElement>(null)
+interface DateDialogProps extends Pick<OpenWork, 'due' | 'said' | 'days'> {
+  title: string
+  save: (day: string | null) => void
+}
+
+function DateDialog({ title, due, said, days, save: keep }: DateDialogProps) {
+  const day = useDay(due ?? '')
   const save = () => {
-    if (field.current?.validity.valid) moveTo(day || null)
-    else setUnfinished(true)
+    if (day.isWhole()) keep(day.value || null)
   }
   const pressed = (event: KeyboardEvent) => {
     if (event.key !== 'Enter') return
@@ -291,43 +284,32 @@ function DateDialog({
       title={due === null ? 'Give it a date' : 'Move the date'}
       subtitle={title}
       width="large"
-      initialFocusRef={field}
+      initialFocusRef={day.field}
       onClose={leave}
       footerButtons={[
         { content: 'Cancel', onClick: leave },
-        { content: 'Save', buttonType: 'primary', disabled: day === (due ?? '') && !isHalfWritten, onClick: save },
+        {
+          content: 'Save',
+          buttonType: 'primary',
+          disabled: day.value === (due ?? '') && !day.isHalfWritten,
+          onClick: save,
+        },
       ]}
     >
       <ActionList variant="full" className={styles.Days}>
         {days.map(({ name, said, on }) => (
-          <ActionList.Item key={on} onSelect={() => moveTo(on)}>
+          <ActionList.Item key={on} onSelect={() => keep(on)}>
             {name}
             <ActionList.TrailingVisual>{` ${said}`}</ActionList.TrailingVisual>
           </ActionList.Item>
         ))}
       </ActionList>
-      <FormControl>
-        <FormControl.Label>Another day</FormControl.Label>
-        <TextInput
-          ref={field}
-          block
-          type="date"
-          max={LAST_DAY}
-          value={day}
-          onChange={(event) => {
-            setDay(event.target.value)
-            setUnfinished(false)
-          }}
-          onKeyDown={pressed}
-          onKeyUp={() => setHalfWritten(field.current?.validity.badInput ?? false)}
-        />
-        {isUnfinished && (
-          <FormControl.Validation variant="error">Write the day, the month and the year.</FormControl.Validation>
-        )}
-        <FormControl.Caption>
-          {due === null ? 'It has no date.' : `${said} Empty takes the date away.`}
-        </FormControl.Caption>
-      </FormControl>
+      <DayField
+        of={day}
+        label="Another day"
+        caption={due === null ? 'It has no date.' : `${said} Empty takes the date away.`}
+        pressed={pressed}
+      />
     </Dialog>
   )
 }
@@ -340,19 +322,22 @@ export function ChangeDialog({ shuts }: { shuts: number }) {
   if (asked.of === 'project') return <ProjectDialog note={asked.note} />
   if (asked.of === 'decision') return <DecisionDialog title={asked.title} />
   if (asked.of === 'closing') return <ClosingDialog title={asked.title} closes={asked.closes} />
-  const Asks = asked.of === 'step' ? StepDialog : DateDialog
-  return <Asks change={asked.change} />
+  if (asked.of === 'under') return <UnderDialog task={asked.task} />
+  if (asked.of === 'new task') return <NewTaskDialog />
+  if (asked.of === 'task date') return <DateDialog {...asked.change} title={asked.task.title} save={dateTask} />
+  if (asked.of === 'step') return <StepDialog change={asked.change} />
+  return <DateDialog {...asked.change.open} title={asked.change.title} save={moveTo} />
 }
 
 function Said({ line }: { line: Line }) {
-  const { made, task, title, said, inInbox, undo: id } = line
+  const { made, task, title, said, detail, inInbox, opens, undo: id } = line
   return (
     <Banner
       variant={made ? 'success' : 'critical'}
       layout="compact"
       actionsLayout="inline"
       title={title ?? undefined}
-      description={made ? undefined : <Words text={said} />}
+      description={made ? undefined : <Why said={said} detail={detail} />}
       primaryAction={id !== null && <Banner.PrimaryAction onClick={undo}>Undo</Banner.PrimaryAction>}
       secondaryAction={
         inInbox &&
@@ -364,7 +349,10 @@ function Said({ line }: { line: Line }) {
     >
       {made && (
         <Banner.Title>
-          <span className={styles.Says}>{task === null ? <Words text={said} /> : said}</span>
+          <span className={styles.Says}>
+            {opens !== null && <To path={opens}>{said}</To>}
+            {opens === null && (task === null ? <Words text={said} /> : said)}
+          </span>
         </Banner.Title>
       )}
     </Banner>

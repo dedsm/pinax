@@ -63,6 +63,11 @@
   color: var(--fgColor-muted);
 }
 
+.Unsaid {
+  margin: 0;
+  color: var(--fgColor-muted);
+}
+
 .Good {
   color: var(--fgColor-success);
 }
@@ -123,6 +128,10 @@
   margin-top: 0;
 }
 
+.Text > :last-child > :last-child {
+  margin-bottom: 0;
+}
+
 .Head {
   display: flex;
   align-items: baseline;
@@ -158,6 +167,10 @@
   list-style: none;
   margin: 0 calc(-1 * var(--base-size-16));
   padding: 0;
+}
+
+.OverTasks {
+  padding-right: var(--base-size-36);
 }
 
 .Row:hover {

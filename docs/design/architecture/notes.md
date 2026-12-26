@@ -127,9 +127,9 @@ Used only where an invariant needs protecting (AGENTS.md rule 8), and plain func
    their commands (ContextOff), tokens, findings and generated files.
 5. **No editor.** The package carries none, and `ui` settings are removed by sync (D-039). The one interface beside the
    command line is the web app `pinax web` serves, which shows what the commands compute, starts an
-   agent beside the day or a page (D-043, D-071), and changes a page's date, status, focus and next step, captures, empties
-   the inbox into log.md or a new project's page, and writes a meeting's topics, ticks and decisions, each change a commit, and finishes tasks in the task program, which
-   is none (D-055, D-063, D-064).
+   agent beside the day, a page or a task (D-043, D-071, D-073), and changes a page's date, status, focus and next step, captures, empties
+   the inbox into log.md or a new project's page, and writes a meeting's topics, ticks and decisions, each change a commit, and adds, finishes, opens again and dates tasks
+   and puts them under a page, each a commit on the tasks' branch (D-055, D-063, D-064, D-073).
 6. **Notifications are the wrapper's.** The Home Manager module sends them; the binary only says what is due.
 7. **Commits under a fixed clock** need the store's own git configuration to allow them
    (`pinax.fixedClockCommits`), which only a test store sets.

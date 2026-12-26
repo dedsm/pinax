@@ -20,13 +20,15 @@ use pinax_pages::milestones::scan;
 use pinax_pages::new::skeletons;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_tasks::people::Tags;
+use pinax_tasks::people::{People, Tags};
 use pinax_tasks::task::TaskRead;
 use pinax_views::change::Changeable;
+use pinax_views::find::Among;
 use pinax_views::page::{
     ALL_MEETINGS, Dated, Dates, Held, MeetingPage, Mention, Met, Owing, Performance, Reached, Review, Saved, asked_for,
     beside, between, between_those_of, fields, is_owed, mentions, named, next_step, person_of, summary, titles, unsaid,
 };
+use pinax_views::task_text::{TasksAround, TasksOfPage};
 use pinax_views::work::{PageKind, Work};
 use pinax_web::page::{Templates, Titled};
 use pinax_web::sheet::{Lines, Neighbour, Reading, Sheet, SheetOf};
@@ -63,7 +65,8 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
         return Some(judged(cx, of, page, listed, seen));
     }
     let is_owed = of.page.is_some_and(is_owed);
-    let may_owe = is_owed || of.is_page && meeting_date(of.path).is_some();
+    let has_tasks = of.page.is_some_and(|page| of.is_page && Among::Work.holds(page));
+    let may_owe = has_tasks || is_owed || of.is_page && meeting_date(of.path).is_some();
     let store = briefed(cx, Ask { no_tasks: !may_owe, no_remote: true, ..Ask::default() });
     if store.locked {
         return None;
@@ -174,6 +177,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
         met,
         change: Changeable::of(path, page, &index, today, quiet.contains_key(path)),
         work,
+        tasks: has_tasks.then(|| tasks_of(&store, node, &files, &tags)).flatten(),
         performance: is_owed
             .then(|| Performance::of(path, pages, &index, &cycles(pages, &index, &store.resolved, today), dates))
             .flatten(),
@@ -182,6 +186,12 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     let now = written(of, page, &above, told, around);
     let seen = then.flatten().map(|then| then.among_what_is_around(&now));
     Some(Drawn { now, seen })
+}
+
+fn tasks_of(store: &Briefed, node: &Node, files: &Files, tags: &Tags) -> Option<TasksOfPage> {
+    let (pages, today) = (&store.pages, store.today);
+    let people = &People::of(pages, &store.resolved);
+    TasksOfPage::of(node, &store.tasks, &TasksAround { pages, people, tags, mentions: &[], files, today })
 }
 
 fn between_them(cx: &Context<'_>, store: &Briefed, index: &RefIndex<'_>, series: &Node, tags: &Tags) -> Vec<Owing> {

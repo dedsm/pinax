@@ -26,7 +26,7 @@ likely to be open while the person they are about sits beside the reader, so wha
    change, and is not marked.
 4. **Nothing of a review or of evidence is told there, not that there is any**, but the dates and counts of `Performance`
    on a person's page (D-056). Views says which pages those are, and on
-   which pages they are left out (`unsaid`); Web has the one rule of whether words name one (`names`, in `body.rs`), code
+   which pages they are left out (`unsaid`); Views has too the one rule of whether words name one (`names_one_of`, moved from Web by D-073), which Web asks of the pieces it sends (`names`, in `body.rs`), code
    included. On these two pages, and beside a meeting's own, a line of the log, a page that links here, a topic, a
    decision, a task, a person's summary or a sentence that names one is left out before anything is sent, and so is every
    field. When the activity clock's date comes from the log and a line was left out, Views has `Changed …` say (`Dates::changed`) the latest date of

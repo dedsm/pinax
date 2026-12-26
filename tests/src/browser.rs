@@ -279,6 +279,13 @@ impl Window {
             .filter(FilterOptions::default().has(self.page.locator(WITH_MENU)))
     }
 
+    pub(crate) fn branch(&self, title: &str) -> Locator {
+        self.page
+            .get_by_role(AriaRole::Treeitem, None)
+            .filter(FilterOptions::default().has(self.page.get_by_text(title, true)))
+            .last()
+    }
+
     pub(crate) fn menu_of(&self, row: &str) -> Locator {
         self.with_menu(row).locator(WITH_MENU)
     }
@@ -493,6 +500,7 @@ fn aria(role: &str) -> AriaRole {
     let known = [
         AriaRole::Button,
         AriaRole::Checkbox,
+        AriaRole::Dialog,
         AriaRole::Heading,
         AriaRole::Link,
         AriaRole::Menuitem,

@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
+use std::fmt;
+use std::str::FromStr;
 
 use pinax_kernel::date::Date;
 use serde::{Deserialize, Serialize};
-
-use crate::ports::Unread;
+use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
@@ -68,6 +69,24 @@ pub fn reference(uuid: &str) -> String {
     format!("{PREFIX}{}", uuid.get(..START).unwrap_or(uuid))
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PermanentId(String);
+
+impl PermanentId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl FromStr for PermanentId {
+    type Err = ();
+
+    fn from_str(id: &str) -> Result<PermanentId, ()> {
+        let is_whole = Uuid::try_parse(id).is_ok_and(|uuid| uuid.hyphenated().to_string() == id);
+        is_whole.then(|| PermanentId(id.to_owned())).ok_or(())
+    }
+}
+
 pub fn whole_reference(uuid: &str) -> String {
     format!("{PREFIX}{uuid}")
 }
@@ -118,6 +137,19 @@ impl Task {
 
     pub fn is_open(&self) -> bool {
         self.progress().is_some()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub why: String,
+    pub remedy: Option<String>,
+}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.why)?;
+        self.remedy.iter().try_for_each(|remedy| write!(f, " — {remedy}"))
     }
 }
 
@@ -185,6 +217,30 @@ impl TaskRead {
         match self {
             TaskRead::Ok(tasks) => tasks,
             _ => &[],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_permanent_id_is_read_in_the_one_form_a_task_s_file_has() {
+        let id = "0a1b2c3d-1111-4111-8111-11111111111a";
+        assert_eq!(id.parse::<PermanentId>().map(|read| read.as_str().to_owned()), Ok(id.to_owned()));
+        let others = [
+            String::new(),
+            id[..START].to_owned(),
+            id.to_uppercase(),
+            id.replace('-', ""),
+            format!("{{{id}}}"),
+            format!("urn:uuid:{id}"),
+            whole_reference(id),
+            format!("{id}\n"),
+        ];
+        for other in others {
+            assert_eq!(other.parse::<PermanentId>(), Err(()), "{other:?}");
         }
     }
 }

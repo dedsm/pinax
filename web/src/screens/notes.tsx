@@ -94,7 +94,7 @@ export function NotesBox({ path, text, mark, isOpen = true }: NotesProps) {
         )}
         <Kept path={path} />
       </div>
-      <Told title={refused?.title} said={refused?.said ?? null} action={isMet && again} />
+      <Told title={refused?.title} why={refused} action={isMet && again} />
       {isMet && refused === null && again}
       {!isMet && <Marked mark={mark} />}
     </>

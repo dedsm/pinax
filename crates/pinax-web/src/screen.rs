@@ -5,6 +5,7 @@ use pinax_views::changed::{ChangedWords, NOT_COMPARED};
 use pinax_views::day_text::{GroupWords, PageWords, RowWords};
 use pinax_views::find::{Among, FoundWords};
 use pinax_views::inbox::InboxWords;
+use pinax_views::task_text::TasksWords;
 use pinax_views::work::{ListWords, SideWords};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,7 @@ use crate::changes::{Changes, OwnStep};
 use crate::page::PageScreen;
 use crate::session::{Listed, Settled, Started, Titles, TitlesAsked};
 use crate::sheet::Lines;
+use crate::task::TaskScreen;
 
 /// A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
 /// holds. What stands between backquotes is a path or a command, between as many of them as CommonMark asks of a code span.
@@ -33,7 +35,8 @@ pub enum Needs {
     Following,
 }
 
-/// What `/api/day` and `/api/list` answer when first asked: the day, a list, what changed or the Inbox, or why it cannot be shown,
+/// What `/api/day`, `/api/list` and `/api/task` answer when first asked: the day, a list, the tasks, what changed, the
+/// Inbox or one task, or why it cannot be shown,
 /// and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
 /// `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -44,6 +47,8 @@ pub enum Screen {
     List(Box<ListWords>),
     Changed(Box<ChangedWords>),
     Inbox(Box<InboxWords>),
+    Tasks(Box<TasksWords>),
+    Task(Box<TaskScreen>),
     Locked(Closed),
     Unlocking(Closed),
     Absent(Closed),
@@ -141,7 +146,7 @@ pub struct Sought {
 }
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
-/// capture, to empty the Inbox, to change a meeting and to name the pages of sessions.
+/// capture, to empty the Inbox, to change a meeting or a task and to name the pages of sessions.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -256,12 +261,26 @@ impl Screen {
         Screen::Inbox(Box::new(words))
     }
 
+    pub fn tasks(words: TasksWords) -> Screen {
+        Screen::Tasks(Box::new(words))
+    }
+
+    pub fn task(task: TaskScreen) -> Screen {
+        Screen::Task(Box::new(task))
+    }
+
     pub fn in_a_line(&self) -> String {
         match self {
             Screen::Locked(shut) | Screen::Unlocking(shut) | Screen::Absent(shut) | Screen::Unreadable(shut) => {
                 format!("{}. {}", shut.title, shut.says)
             }
-            Screen::Day(_) | Screen::Page(_) | Screen::List(_) | Screen::Changed(_) | Screen::Inbox(_) => String::new(),
+            Screen::Day(_)
+            | Screen::Page(_)
+            | Screen::List(_)
+            | Screen::Changed(_)
+            | Screen::Inbox(_)
+            | Screen::Tasks(_)
+            | Screen::Task(_) => String::new(),
         }
     }
 
@@ -307,6 +326,10 @@ impl Screen {
     pub fn unreadable(path: &str, why: &str) -> Screen {
         let says = format!("This computer does not let Pinax open {} ({why}). Check the file.", code(path));
         Screen::Unreadable(reloaded(UNREADABLE, &says))
+    }
+
+    pub fn task_unread(why: &str) -> Screen {
+        Screen::Unreadable(reloaded("This task cannot be read", why))
     }
 }
 

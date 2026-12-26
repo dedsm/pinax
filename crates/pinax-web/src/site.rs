@@ -3,15 +3,17 @@ use std::collections::BTreeSet;
 use data_encoding::BASE64URL_NOPAD;
 use form_urlencoded::parse;
 use pinax_kernel::relpath::RelPath;
+use pinax_tasks::task::PermanentId;
 use pinax_views::change::Chosen;
 use pinax_views::find::{Among, FoundWords};
+use pinax_views::task_text::TASKS_AT;
 use pinax_views::work::{ListName, SideWords};
 use sha2::{Digest, Sha256};
 
 use crate::answer::{Answer, App, File, Reply, Request, Status};
 use crate::change::{
-    Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, OfAMeeting, Outcome, TaskAsked, UndoAsked, Undos,
-    Written,
+    Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, OfAMeeting, OfATask, Outcome, TaskAsked, UndoAsked,
+    Undos, Written,
 };
 use crate::changes::{Changes, News, OwnStep, Reading, Wrote};
 use crate::door::Door;
@@ -60,13 +62,14 @@ pub struct Site<'a> {
     pub change: &'a dyn Fn(&str, Chosen) -> Outcome<'a>,
     pub capture: &'a dyn Fn(&CaptureAsked) -> Outcome<'a>,
     pub file_note: &'a dyn Fn(&NoteAsked) -> Outcome<'a>,
-    pub finish: &'a dyn Fn(&str) -> Outcome<'a>,
+    pub task: &'a dyn Fn(&PermanentId) -> Option<Screen>,
+    pub change_task: &'a dyn Fn(&OfATask) -> Outcome<'a>,
     pub meeting: &'a dyn Fn(&str, &OfAMeeting) -> Outcome<'a>,
     pub undos: Undos<'a>,
     pub secrets: &'a dyn Secrets,
     pub sessions: StoreSessions,
     pub agent: &'a dyn Fn(&On) -> Option<Result<Agent, String>>,
-    pub now_on: &'a dyn Fn(&str) -> Option<String>,
+    pub now_on: &'a dyn Fn(&On) -> Option<String>,
 }
 
 enum Asked<'r> {
@@ -83,7 +86,8 @@ enum Asked<'r> {
     Change,
     Capture,
     Note,
-    Task,
+    Task(Option<PermanentId>),
+    ChangeTask,
     Meeting,
     Undo,
     Evidence(Option<String>),
@@ -110,7 +114,8 @@ impl Asked<'_> {
             "/api/change" => Asked::Change,
             "/api/capture" => Asked::Capture,
             "/api/inbox" => Asked::Note,
-            "/api/task" => Asked::Task,
+            "/api/task" if request.method == "POST" => Asked::ChangeTask,
+            "/api/task" => Asked::Task(given(request, "id").and_then(|id| id.parse().ok())),
             "/api/meeting" => Asked::Meeting,
             "/api/undo" => Asked::Undo,
             "/api/evidence" => Asked::Evidence(given(request, "of")),
@@ -118,7 +123,7 @@ impl Asked<'_> {
             "/api/unlocked" => Asked::Unlocked,
             "/" => Asked::File(APP),
             path if path.ends_with(".md") => Asked::File(APP),
-            path if path.starts_with("/lists/") => Asked::File(APP),
+            path if is_a_screen(path) => Asked::File(APP),
             path => Asked::File(path.trim_start_matches('/')),
         }
     }
@@ -131,7 +136,7 @@ impl Asked<'_> {
             | Asked::Change
             | Asked::Capture
             | Asked::Note
-            | Asked::Task
+            | Asked::ChangeTask
             | Asked::Meeting
             | Asked::Undo
             | Asked::Seen => method == "POST",
@@ -140,12 +145,17 @@ impl Asked<'_> {
             | Asked::List(_)
             | Asked::WhatChanged
             | Asked::Inbox
+            | Asked::Task(_)
             | Asked::Evidence(_)
             | Asked::Changes(_)
             | Asked::Unlocked
             | Asked::File(_) => method == "GET",
         }
     }
+}
+
+fn is_a_screen(path: &str) -> bool {
+    path.strip_prefix('/').is_some_and(|under| ["lists/", TASKS_AT].iter().any(|screens| under.starts_with(screens)))
 }
 
 fn given(request: &Request, name: &str) -> Option<String> {
@@ -187,7 +197,7 @@ impl App for Site<'_> {
                     | Asked::Change
                     | Asked::Capture
                     | Asked::Note
-                    | Asked::Task
+                    | Asked::ChangeTask
                     | Asked::Meeting
                     | Asked::Undo
                     | Asked::Seen
@@ -228,9 +238,9 @@ impl Site<'_> {
         let settle = match request.path.as_str() {
             END => self.sessions.end(asked("at")?),
             MOVE => {
-                let page = asked("to")?;
-                let told = (self.now_on)(&page).ok_or(Status::NotFound)?;
-                self.sessions.moves(asked("at")?, page, told)
+                let to = On::named(&asked("to")?);
+                let told = (self.now_on)(&to).ok_or(Status::NotFound)?;
+                self.sessions.moves(asked("at")?, to, told)
             }
             _ => return self.start(request, &On::named(&asked("from")?)),
         };
@@ -239,9 +249,9 @@ impl Site<'_> {
         })))
     }
 
-    fn start(&self, request: &Request, page: &On) -> Result<Reply, Status> {
+    fn start(&self, request: &Request, on: &On) -> Result<Reply, Status> {
         let size = size(request).ok_or(Status::NotFound)?;
-        let start = self.sessions.start((self.agent)(page).ok_or(Status::NotFound)?, page, size);
+        let start = self.sessions.start((self.agent)(on).ok_or(Status::NotFound)?, on, size);
         Ok(Reply::Later(Box::new(move || Reply::Answer(Answer::json(&start())))))
     }
 
@@ -315,9 +325,10 @@ impl Site<'_> {
                 let file_note = self.file_note;
                 self.makes(NoteAsked::read(&request.body), |asked| file_note(&asked))
             }
-            Asked::Task => {
-                let finish = self.finish;
-                self.makes(serde_json::from_slice(&request.body).ok(), |TaskAsked::Done(uuid)| finish(&uuid))
+            Asked::Task(id) => self.shows(request, |site| id.and_then(|id| (site.task)(&id)).map(Drawn::from))?,
+            Asked::ChangeTask => {
+                let change_task = self.change_task;
+                self.makes(TaskAsked::read(&request.body), |asked| change_task(&asked))
             }
             Asked::Meeting => {
                 let meeting = self.meeting;
@@ -453,7 +464,7 @@ mod tests {
     }
 
     fn agent(on: &On) -> Option<Result<Agent, String>> {
-        let page = on.path()?;
+        let page = on.page();
         let given = [("a", "b"), ("pinax.store", "/elsewhere"), ("pinax.page", "x.md")];
         if page == "bad.md" {
             return Some(Err("local.toml: a problem".to_owned()));
@@ -481,7 +492,8 @@ mod tests {
         Titles { titles, unread: BTreeSet::new() }
     }
 
-    fn now_on(page: &str) -> Option<String> {
+    fn now_on(on: &On) -> Option<String> {
+        let page = on.page();
         (page == "raw/a & b.md").then(|| format!("now on {page}"))
     }
 
@@ -538,7 +550,8 @@ mod tests {
                 capture: &|_| made(None),
                 file_note: &|_| made(None),
                 inbox: &|| Screen::inbox(InboxWords::of(Vec::new())),
-                finish: &|_| Outcome::Already,
+                task: &|_| None,
+                change_task: &|_| Outcome::Already,
                 meeting: &|_, _| Outcome::Already,
                 undos: Undos::default(),
                 secrets: &CountedSecrets::default(),
@@ -673,7 +686,8 @@ mod tests {
             capture: &|_| Outcome::Already,
             file_note: &|_| Outcome::Already,
             inbox: &|| Screen::absent("", "make", "bring"),
-            finish: &|_| Outcome::Already,
+            task: &|_| None,
+            change_task: &|_| Outcome::Already,
             meeting: &|_, _| Outcome::Already,
             undos: Undos::default(),
             secrets: &CountedSecrets::default(),
@@ -838,6 +852,15 @@ mod tests {
             }
             assert_eq!(asking.answer(&request("GET", "/api/change", Some(&token))).status, Status::WrongMethod);
         });
+    }
+
+    #[test]
+    fn a_path_that_is_empty_or_starts_with_no_slash_is_no_screen_and_ends_nothing() {
+        for path in ["", "tasks/", "é"] {
+            assert!(matches!(Asked::of(&request("CONNECT", path, None)), Asked::File(_)), "{path:?}");
+            assert!(!is_a_screen(path), "{path:?}");
+        }
+        assert!(is_a_screen("/tasks/x") && is_a_screen("/lists/goals"));
     }
 
     #[test]

@@ -22,6 +22,10 @@
   margin-bottom: var(--base-size-16);
 }
 
+.Days [type='button'] {
+  font-family: inherit;
+}
+
 .Fact {
   margin-inline: calc(-1 * var(--control-small-paddingInline-condensed));
 }

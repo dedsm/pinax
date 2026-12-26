@@ -14,3 +14,7 @@
   margin-top: var(--base-size-16);
   overflow-wrap: anywhere;
 }
+
+.Why {
+  padding-inline-end: var(--base-size-16);
+}

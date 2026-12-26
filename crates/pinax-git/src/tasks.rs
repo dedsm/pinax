@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use pinax_commits::ports::IndexError;
 use pinax_encryption::ports::{CheckoutsBeside, RepoProbe};
 use pinax_exec::run::RunOutcome;
-use pinax_tasks::ports::{FileEdit, Finishing, Folder, Place, RecordError, SUFFIX, Tasks, Unread};
-use pinax_tasks::task::TASKS_BRANCH;
+use pinax_tasks::ports::{FileEdit, Folder, LastChange, Place, RecordError, SUFFIX, Tasks};
+use pinax_tasks::task::{TASKS_BRANCH, Unread};
 
 use crate::index::why;
 use crate::repo::Repo;
@@ -49,7 +49,7 @@ fn failed(why: String) -> RecordError {
     let reasons = ["error: ", "fatal: "];
     let named = lines.clone().find_map(|line| reasons.iter().find_map(|mark| line.strip_prefix(mark)));
     let reason = named.or_else(|| lines.next()).unwrap_or("git did not say why").trim_end_matches([':', '.']);
-    RecordError::Failed(format!("{reason}. Put that right, then try again."))
+    RecordError::Failed(reason.to_owned())
 }
 
 fn quoted(path: &Path) -> String {
@@ -266,10 +266,10 @@ impl Tasks for TaskBranch<'_> {
         })
     }
 
-    fn last_change(&self, place: &Place) -> Result<Finishing, Unread> {
+    fn last_change(&self, place: &Place) -> Result<LastChange, Unread> {
         let repo = self.repo().ok_or_else(|| unread("the tasks' folder is not there".to_owned()))?;
         let changes = Self::asked(&repo, &["rev-list", "--count", "HEAD", "--", &place.to_string()]).map_err(unread)?;
-        changes.parse().map(Finishing).map_err(|_| unread(format!("git counted {changes:?}")))
+        changes.parse().map(LastChange).map_err(|_| unread(format!("git counted {changes:?}")))
     }
 }
 

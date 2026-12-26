@@ -10,7 +10,7 @@ use pinax_meetings::cycles::{Cycle, due_of, review_id};
 use pinax_meetings::evidence::{Subject, subject_key};
 use pinax_meetings::meet::title;
 use pinax_meetings::perf::{finished, is_review, window};
-use pinax_meetings::state::{SeriesState, is_active, is_series, meeting_id, meeting_of, people_of};
+use pinax_meetings::state::{SeriesState, is_active, is_series, meeting_id, meeting_of};
 use pinax_pages::page::Page;
 use pinax_pages::query::{Listed, dated_milestones, is_finished};
 use pinax_pages::resolve::RefIndex;
@@ -23,8 +23,9 @@ use strum::VariantArray;
 use crate::change::{Changeable, Settles, settled_as};
 use crate::day::{DayDoc, ItemJson, LimitJson};
 use crate::links::PageRef;
+use crate::task_text::{came_from, task_path};
 use crate::words::capital;
-use crate::words::{counted, dated, days_to, listed_in_words};
+use crate::words::{counted, dated, days_to, listed_in_words, month};
 use crate::work::others::topics;
 use crate::work::reviews::{SOON_DAYS, covers, cycle_title, review_title, within_a_week};
 use crate::work::{AtRight, PageKind, Presses};
@@ -292,7 +293,7 @@ fn under(reason: Reason, due_soon_in: Option<i64>) -> Under {
     }
 }
 
-fn source(token: &Token) -> String {
+pub(crate) fn source(token: &Token) -> String {
     if token.detail.ends_with(&token.remedy.replace('`', "")) {
         return token.detail.clone();
     }
@@ -371,7 +372,7 @@ impl<'a> Teller<'a, '_> {
                 if rows.is_empty() {
                     return None;
                 }
-                let shown = rows.iter().filter(|(_, picked)| *picked).count();
+                let shown = rows.iter().filter(|(_, picked)| *picked).count().max(1);
                 let rows = rows
                     .iter()
                     .map(|(row, _)| self.row(index, row.id, Some(row.reason), group == Under::Soon))
@@ -463,7 +464,7 @@ impl<'a> Teller<'a, '_> {
             id: id.to_owned(),
             kind: self.kind(index, held),
             title: self.title(held),
-            path: held.item.path.clone(),
+            path: held.item.task.as_ref().map(|task| task_path(&task.id)).or_else(|| held.item.path.clone()),
             flags,
             line: self.line(index, held),
             at: self.at(held, reason, soon),
@@ -552,14 +553,8 @@ impl<'a> Teller<'a, '_> {
     }
 
     fn mentioned(&self, index: &RefIndex<'_>, page: &PageRef, date: &str) -> String {
-        let meeting = self.node(&page.path).and_then(|node| meeting_of(node, index));
-        match meeting {
-            Some((_, series)) if people_of(&series.1, index).len() == 1 => {
-                let date = date.parse().map_or_else(|_| date.to_owned(), |date| self.date(date));
-                format!("your 1:1 on {date}")
-            }
-            _ => page.title.clone(),
-        }
+        let node = self.node(&page.path);
+        node.map_or_else(|| page.title.clone(), |node| came_from(node, date.parse().ok(), index, self.today))
     }
 
     fn said(&self, sheet: &[(Sheet<'a>, bool)]) -> String {
@@ -634,12 +629,10 @@ impl<'a> Teller<'a, '_> {
         for (date, entry) in entries {
             if last != Some(date) {
                 last = Some(date);
-                let worded = date.worded();
-                let month = worded.split_whitespace().nth(1).unwrap_or_default();
                 dates.push(DateWords {
                     weekday: date.weekday_name().chars().take(3).collect(),
                     day: date.day().to_string(),
-                    month: month.chars().take(3).collect(),
+                    month: month(date).chars().take(3).collect(),
                     entries: Vec::new(),
                 });
             }
@@ -682,7 +675,7 @@ impl<'a> Teller<'a, '_> {
         for task in self.around.tasks {
             if let Some(date) = task.due {
                 let id = whole_reference(&task.uuid);
-                due.push((date, entry(id, DayKind::Task, &task.summary, None, "Task")));
+                due.push((date, entry(id, DayKind::Task, &task.summary, Some(&task_path(&task.uuid)), "Task")));
             }
         }
         due

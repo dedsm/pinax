@@ -51,6 +51,7 @@ pub struct Side {
 pub struct PromiseShown {
     pub id: String,
     pub said: String,
+    pub path: Option<String>,
     pub since: Option<AtRight>,
     pub settles: Option<Settles>,
     pub mark: Option<Mark>,
@@ -151,6 +152,7 @@ impl Reading<'_> {
                     .map(|promise| PromiseShown {
                         id: promise.id,
                         said: promise.said,
+                        path: promise.path,
                         since: promise.since,
                         settles: promise.settles,
                         mark: None,
@@ -442,6 +444,7 @@ mod tests {
             let promise = |id: &&str| PromiseShown {
                 id: (*id).to_owned(),
                 said: (*id).to_owned(),
+                path: None,
                 since: since.clone(),
                 settles: None,
                 mark: None,

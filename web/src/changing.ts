@@ -4,6 +4,7 @@ import type {
   Answers,
   Changeable,
   ClosingShown,
+  DateOfTask,
   Filed,
   MeetingAsked,
   NoteWords,
@@ -11,6 +12,7 @@ import type {
   OpenWork,
   PageNamed,
   ProjectAsked,
+  TaskAsked,
   TopicBox,
   Wanted,
 } from './generated'
@@ -25,17 +27,23 @@ const PAGES = 2
 
 const UNHEARD = {
   said: 'Pinax did not answer. Run `pinax web` again, open the address it prints, and see there what the page says.',
+  detail: null,
   undo: null,
 }
 
-export interface Line {
+export interface Stopping {
+  said: string
+  detail: string | null
+}
+
+export interface Line extends Stopping {
   made: boolean
   task: string | null
   inInbox: boolean
   started: string | null
   notes: string | null
   title: string | null
-  said: string
+  opens: string | null
   undo: string | null
   opened: number
   shuts: number
@@ -47,18 +55,26 @@ export const isOpen = (change: Changeable | null): change is Open => change !== 
 
 export type Note = NoteWords & { mark: string }
 
+export interface TaskHere {
+  id: string
+  title: string
+  path: string
+}
+
 type Asked = { shuts: number } & (
   | { of: 'date' | 'step'; change: Open }
+  | { of: 'task date'; task: TaskHere; change: DateOfTask }
+  | { of: 'under'; task: TaskHere }
+  | { of: 'new task' }
   | { of: 'capture'; text: string; about: PageNamed | null }
   | { of: 'project'; note: Note }
   | { of: 'decision'; path: string; title: string }
   | { of: 'closing'; path: string; title: string; closes: ClosingShown }
 )
 
-interface Beside {
+interface Beside extends Stopping {
   place: string
   title: string
-  said: string
   shuts: number
 }
 
@@ -66,6 +82,9 @@ interface How {
   task?: string
   inInbox?: boolean
   started?: string | null
+  opens?: boolean
+  instead?: string | null
+  meets?: string | null
   asked?: Asked | null
   box?: string
   notes?: NotesAsked & { path: string }
@@ -77,7 +96,7 @@ interface Seen {
   saving: boolean
   keeping: boolean
   asked: Asked | null
-  refused: string | null
+  refused: Stopping | null
   beside: Beside | null
   settled: number
 }
@@ -85,6 +104,7 @@ interface Seen {
 let seen: Seen = { line: null, saving: false, keeping: false, asked: null, refused: null, beside: null, settled: 0 }
 let changed = () => {}
 let from: string | null = null
+let instead: string | null = null
 let meets: string | null = null
 let left: Left | null = null
 let isLeft = false
@@ -94,6 +114,13 @@ let notesUnderWay: Promise<void> | null = null
 function see(next: Partial<Seen>) {
   seen = { ...seen, ...next }
   changed()
+}
+
+function leaves(place: string, { instead: other = null, meets: at = null }: Pick<How, 'instead' | 'meets'> = {}) {
+  from = place
+  instead = other
+  meets = at
+  left = null
 }
 
 const PLACE_ENDS = ' '
@@ -114,7 +141,8 @@ export function returnToPlace() {
   const page = pageOf(from)
   const places = placesShown()
   const near = places.find((at) => pageOf(at.dataset.changes) === page)
-  const back = places.find((at) => at.dataset.changes === from) ?? near
+  const standing = (place: string | null) => places.find((at) => at.dataset.changes === place)
+  const back = standing(from) ?? standing(instead) ?? near
   const title = meets !== null && meets === addressNow() ? headingOf('') : undefined
   ;(back ?? title)?.focus({ preventScroll: true })
 }
@@ -141,13 +169,13 @@ function say({ said, undo, ...how }: Omit<Line, 'opened' | 'shuts'>) {
 export const isAsked = (asked: Asked | null, shuts: number): asked is Asked =>
   asked !== null && (asked.of === 'capture' || asked.shuts === shuts)
 
-function stays(how: How, title: string, { said, undo }: { said: string; undo: string | null }) {
+function stays(how: How, title: string, { said, detail, undo }: Stopping & { undo: string | null }) {
   const { task = null, started = null, asked, box } = how
   const { shuts } = visitsSeen()
   if (box !== undefined && undo === null && placesShown().some((at) => at.dataset.changes === box))
-    see({ beside: { place: box, title, said, shuts } })
-  else if (asked && seen.asked === asked && isAsked(asked, shuts)) see({ refused: said })
-  else say({ made: false, task, inInbox: false, started, notes: null, title, said, undo })
+    see({ beside: { place: box, title, said, detail, shuts } })
+  else if (asked && seen.asked === asked && isAsked(asked, shuts)) see({ refused: { said, detail } })
+  else say({ made: false, task, inInbox: false, started, notes: null, title, opens: null, said, detail, undo })
 }
 
 function shut({ asked }: How) {
@@ -207,7 +235,9 @@ async function makes(write: Parameters<typeof written>[0], how: How): Promise<bo
   }
   const { said, undo, path } = answered.made
   const started = goesTo(path) === null ? null : path
-  say({ made: true, task, inInbox, started, notes: isKept ? notes.path : null, title: null, said, undo })
+  const opens = how.opens ? path : null
+  const kept = isKept ? notes.path : null
+  say({ made: true, task, inInbox, started, notes: kept, title: null, opens, said, detail: null, undo })
   return true
 }
 
@@ -222,18 +252,57 @@ export function finishTask(row: Element | null, id: string, text: string) {
   void make((token) => theTask(token, { done: id }), { task: text })
 }
 
+type AskedOf = Asked extends infer One ? (One extends Asked ? Omit<One, 'shuts'> : never) : never
+
+function ask(place: string, asked: AskedOf) {
+  leaves(place)
+  see({ asked: { ...asked, shuts: visitsSeen().shuts }, refused: null })
+}
+
+function changeTask(place: string, { title }: Pick<TaskHere, 'title'>, asked: TaskAsked, how: How = {}) {
+  leaves(place, how)
+  void make((token) => theTask(token, asked), { ...how, task: title })
+}
+
+export const finishHere = (place: string, task: TaskHere) => changeTask(place, task, { done: task.id })
+
+export const openAgain = (place: string, task: TaskHere) => changeTask(place, task, { reopened: task.id })
+
+export const askForItsDate = (place: string, task: TaskHere, change: DateOfTask) =>
+  ask(place, { of: 'task date', task, change })
+
+export const askWhatItIsUnder = (place: string, task: TaskHere) => ask(place, { of: 'under', task })
+
+export const askForATask = (place: string) => ask(place, { of: 'new task' })
+
+export function dateTask(to: string | null) {
+  const { asked } = seen
+  leave()
+  if (asked?.of !== 'task date' || from === null) return
+  const { task, change } = asked
+  changeTask(from, task, { due: { task: task.id, was: change.due, to } })
+}
+
+export function putUnder(page: string, instead: string) {
+  const { asked } = seen
+  if (asked?.of !== 'under' || from === null) return
+  changeTask(from, asked.task, { under: { task: asked.task.id, page } }, { asked, instead })
+}
+
+export function addTask(text: string, under: string | null, due: string | null) {
+  const { asked } = seen
+  if (asked?.of !== 'new task' || from === null) return
+  changeTask(from, { title: text }, { added: { text, under, due } }, { asked, opens: true })
+}
+
 export function change(place: string, path: string, wanted: Wanted) {
-  from = place
-  meets = null
-  left = null
+  leaves(place)
   const asked: Answers['change'] = { path, change: wanted }
   void make((token) => theChange(token, asked), {})
 }
 
 function meet(place: string, asked: MeetingAsked, how: How) {
-  from = place
-  meets = addressNow()
-  left = null
+  leaves(place, { meets: addressNow() })
   return make((token) => theMeeting(token, asked), how)
 }
 
@@ -252,10 +321,7 @@ export function decide(what: string, why: string) {
 }
 
 export function askToDecide(place: string, path: string, title: string) {
-  from = place
-  meets = null
-  left = null
-  see({ asked: { of: 'decision', path, title, shuts: visitsSeen().shuts }, refused: null })
+  ask(place, { of: 'decision', path, title })
 }
 
 async function keepNotes(path: string) {
@@ -284,10 +350,7 @@ export function leaveNotes(path: string) {
 }
 
 export function askToClose(place: string, path: string, title: string, closes: ClosingShown) {
-  from = place
-  meets = null
-  left = null
-  see({ asked: { of: 'closing', path, title, closes, shuts: visitsSeen().shuts }, refused: null })
+  ask(place, { of: 'closing', path, title, closes })
 }
 
 export function close(next: string | null) {
@@ -317,10 +380,7 @@ export function dismiss() {
 }
 
 export function askFor(of: 'date' | 'step', place: string, asked: Open) {
-  from = place
-  meets = null
-  left = null
-  see({ refused: null, asked: { of, change: asked, shuts: visitsSeen().shuts } })
+  ask(place, { of, change: asked })
 }
 
 export function askToCapture(text: string, about: PageNamed | null) {
@@ -356,7 +416,8 @@ export function start(note: Note, project: ProjectAsked) {
 function answer(wanted: (open: OpenWork) => Wanted) {
   const { asked } = seen
   leave()
-  if (asked && 'change' in asked && from !== null) change(from, asked.change.path, wanted(asked.change.open))
+  if (asked && (asked.of === 'date' || asked.of === 'step') && from !== null)
+    change(from, asked.change.path, wanted(asked.change.open))
 }
 
 export const moveTo = (due: string | null) => answer((open) => ({ due: { was: open.due, to: due } }))

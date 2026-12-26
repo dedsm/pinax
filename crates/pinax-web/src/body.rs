@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_views::changed::Heading;
-use pinax_views::page::{Day, MeetingPart};
+use pinax_views::page::{Day, MeetingPart, has_the_name_of_one_of, leads_to_one_of, names_one_of};
 use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,8 @@ use crate::marks::Mark;
 pub(crate) const SECTION: u8 = 2;
 
 const DEEPEST: usize = 16;
+
+const PRIVATE: &str = "a private page";
 
 const OPENS: &str = "<!--";
 
@@ -121,13 +123,10 @@ impl Templates {
 }
 
 pub(crate) fn names(pieces: &[Piece], pages: &BTreeSet<RelPath>, files: &Files) -> bool {
-    let is_written = |words: &str| {
-        files.in_text(words).iter().any(|link| matches!(&link.to, To::File(path) if pages.contains(path)))
-    };
     !pages.is_empty()
         && pieces.iter().any(|piece| match piece {
             Piece::Page { path, .. } => pages.iter().any(|page| page.as_str() == path),
-            Piece::Text { text } | Piece::Code { text } => is_written(text),
+            Piece::Text { text } | Piece::Code { text } => names_one_of(pages, text, files),
             _ => names(piece.inner(), pages, files),
         })
 }
@@ -161,14 +160,19 @@ pub fn linked(value: &str, links: &[Link]) -> Vec<Piece> {
 struct Marked<'a> {
     source: &'a str,
     links: &'a [Link],
+    private: &'a BTreeSet<RelPath>,
     mark: char,
 }
 
 impl<'a> Marked<'a> {
-    fn new(source: &'a str, links: &'a [Link]) -> Marked<'a> {
+    fn new(source: &'a str, links: &'a [Link], private: &'a BTreeSet<RelPath>) -> Marked<'a> {
         let used: BTreeSet<char> = source.chars().collect();
         let mark = ('\u{e000}'..='\u{f8ff}').find(|mark| !used.contains(mark)).unwrap_or('\u{e000}');
-        Marked { source, links, mark }
+        Marked { source, links, private, mark }
+    }
+
+    fn is_private(&self, link: &Link) -> bool {
+        leads_to_one_of(self.private, link, self.source)
     }
 
     fn text(&self) -> String {
@@ -187,7 +191,11 @@ impl<'a> Marked<'a> {
         let mut told: Vec<Piece> = Vec::new();
         for (at, part) in marked.split(self.mark).enumerate() {
             let named = if at % 2 == 1 { part.parse().ok().and_then(|n: usize| self.links.get(n)) } else { None };
-            told.push(named.map_or_else(|| text(part), &link));
+            told.push(match named {
+                Some(named) if self.is_private(named) => text(PRIVATE),
+                Some(named) => link(named),
+                None => text(part),
+            });
         }
         told.retain(|piece| *piece != text(""));
         told
@@ -364,6 +372,9 @@ impl<'a> Builder<'a> {
         if OUTSIDE.iter().any(|scheme| to.get(..scheme.len()).is_some_and(|start| start.eq_ignore_ascii_case(scheme))) {
             return self.add([Piece::Outside { to, holds }]);
         }
+        if has_the_name_of_one_of(self.marked.private, &to) {
+            return self.add([text(PRIVATE)]);
+        }
         if !to.is_empty() && holds != [text(&*to)] {
             holds.push(text(format!(" ({to})")));
         }
@@ -401,8 +412,17 @@ pub fn headings(body: &str) -> Vec<Heading> {
 }
 
 pub fn laid_out(body: &str, files: &Files, templates: &Templates) -> Vec<Piece> {
+    laid_out_without(&BTreeSet::new(), body, files, templates)
+}
+
+pub(crate) fn laid_out_without(
+    private: &BTreeSet<RelPath>,
+    body: &str,
+    files: &Files,
+    templates: &Templates,
+) -> Vec<Piece> {
     let links = files.in_body(body);
-    let marked = Marked::new(body, &links);
+    let marked = Marked::new(body, &links, private);
     let source = marked.text();
     let open = vec![Open { tag: None, holds: Vec::new() }];
     let mut builder = Builder { marked: &marked, templates, open, markup: String::new() };
@@ -430,6 +450,32 @@ mod tests {
 
     fn paragraph(holds: Vec<Piece>) -> Piece {
         Piece::Paragraph { holds }
+    }
+
+    #[test]
+    fn a_link_to_a_private_page_says_neither_its_words_nor_its_name_however_it_is_written() {
+        let path = |text: &str| RelPath::new(text).expect("a path");
+        let files = Files::of(&["resources/pay.md", "resources/two/pay.md", "projects/a.md"].map(path));
+        let private = BTreeSet::from([path("resources/pay.md")]);
+        for written in [
+            "[[pay]]",
+            "[[pay|her pay]]",
+            "[[resources/pay|her pay]]",
+            "[[resources/pay.md|her pay]]",
+            "[[resources/pay.md]]",
+            "[[old/pay|her pay]]",
+            "[[old/pay #talk|her pay]]",
+            "[[pay #talk]]",
+            "[[ old/Pay.md #talk | her pay ]]",
+            "[[old/pay\\|her pay]]",
+            "[her pay](/resources/pay.md)",
+            "[her pay](../resources/pay.md#the-talk)",
+            "[her pay](pay)",
+            "![her pay](resources/pay.md)",
+        ] {
+            let laid = laid_out_without(&private, &format!("{written} [[a]]"), &files, &Templates::default());
+            assert_eq!(laid, [paragraph(vec![text(PRIVATE), text(" "), page("a")])], "{written}");
+        }
     }
 
     #[test]

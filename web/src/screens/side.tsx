@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useState } from 'react'
+import { type FocusEvent, type MouseEvent, type ReactNode, useRef, useState } from 'react'
 import { INBOX, WHAT_CHANGED, listAddress } from '../address'
 import type { Branch, DayKind, ListName, PageKind, SideWords } from '../generated'
 import { addressOf, go } from '../opening'
@@ -12,6 +12,7 @@ import {
   Heading,
   InboxIcon,
   IterationsIcon,
+  Link,
   LogIcon,
   MilestoneIcon,
   NavList,
@@ -22,6 +23,7 @@ import {
   StackIcon,
   SunIcon,
   Text,
+  Tooltip,
   TreeView,
 } from '../ui'
 import { follow } from './to'
@@ -30,6 +32,7 @@ import styles from './side.module.css'
 const ICONS: Record<ListName, ReactNode> = {
   goals: <GoalIcon />,
   projects: <ProjectIcon />,
+  tasks: <ChecklistIcon />,
   areas: <IterationsIcon />,
   people: <PersonIcon />,
   meetings: <CommentDiscussionIcon />,
@@ -60,6 +63,11 @@ export function KindIcon({ kind, ...shown }: { kind: PageKind | DayKind; size?: 
 
 const holds = ({ page, under }: Branch, at: string): boolean => page?.path === at || under.some((one) => holds(one, at))
 
+function isCut(row: Element) {
+  const held = row.querySelector('[data-title]')?.parentElement
+  return held ? held.scrollWidth > held.clientWidth : false
+}
+
 interface TreeProps {
   work: Branch[]
   at: string
@@ -71,6 +79,12 @@ function Work({ work, at, unfolded, leave }: TreeProps) {
   const [folds, setFolds] = useState<{ at: string; folded: ReadonlySet<string> }>({ at, folded: new Set() })
   if (folds.at !== at) setFolds({ at, folded: new Set() })
   const { folded } = folds
+  const [told, setTold] = useState<{ id: string; title: string } | null>(null)
+  const whole = useRef<HTMLSpanElement>(null)
+  const quiet = () => setTold(null)
+  const tellOf = ({ id, title, page }: Branch, row: Element) => {
+    if (told?.id !== id) setTold(page && isCut(row) ? { id, title } : null)
+  }
   const branch = (one: Branch) => {
     const way = one.under.some((under) => holds(under, at))
     const expanded = !folded.has(one.id) && (way || (unfolded[one.id] ?? one.unfolded))
@@ -94,14 +108,40 @@ function Work({ work, at, unfolded, leave }: TreeProps) {
         expanded={expanded}
         onExpandedChange={fold}
         onSelect={path === null ? undefined : () => select(path)}
+        onMouseOver={(event: MouseEvent) => {
+          event.stopPropagation()
+          tellOf(one, event.currentTarget)
+        }}
+        onMouseLeave={({ relatedTarget }: MouseEvent) => {
+          if (!(relatedTarget instanceof Node && whole.current?.contains(relatedTarget))) quiet()
+        }}
+        onFocusCapture={({ target, currentTarget }: FocusEvent) => {
+          if (target === currentTarget && target.matches(':focus-visible')) tellOf(one, currentTarget)
+        }}
+        onBlurCapture={quiet}
       >
         <TreeView.LeadingVisual>{one.page ? <KindIcon kind={one.page.kind} /> : <StackIcon />}</TreeView.LeadingVisual>
-        {one.title}
+        <span data-title>
+          {told?.id === one.id && path !== null ? (
+            <Tooltip.Trigger as={Link} href={addressOf(path)} tabIndex={-1} className={styles.Told}>
+              {one.title}
+            </Tooltip.Trigger>
+          ) : (
+            one.title
+          )}
+        </span>
         {one.under.length > 0 && <TreeView.SubTree>{one.under.map(branch)}</TreeView.SubTree>}
       </TreeView.Item>
     )
   }
-  return <TreeView aria-label="Your work">{work.map(branch)}</TreeView>
+  return (
+    <Tooltip.Root type="label" open={told !== null} onOpenChange={({ open }) => !open && quiet()}>
+      <TreeView aria-label="Your work">{work.map(branch)}</TreeView>
+      <Tooltip.Popup ref={whole} direction="se">
+        {told?.title}
+      </Tooltip.Popup>
+    </Tooltip.Root>
+  )
 }
 
 export type Listed = ListName | 'today' | 'changed' | 'inbox'

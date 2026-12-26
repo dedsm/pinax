@@ -1,4 +1,4 @@
-import { WHAT_CHANGED, listAt, pathAt } from './address'
+import { WHAT_CHANGED, listAt, pathAt, taskAt } from './address'
 import { timeOfDay } from './clock'
 import type { Answers } from './generated'
 import { exchange, theChanges, theChangesSince, theScreen, theScreenSince, theSeen, theUnlock } from './network'
@@ -250,6 +250,8 @@ export function go(address: string) {
 const isRead = (screen: Opened | null): screen is Screen =>
   typeof screen === 'object' && screen !== null && ('day' in screen || 'page' in screen)
 
+const isMarked = (address: string) => listAt(address) === null && taskAt(address) === null
+
 const isUnlocking = (screen: Opened | null) => typeof screen === 'object' && screen !== null && 'unlocking' in screen
 
 const isShutStore = (screen: Opened) =>
@@ -321,7 +323,7 @@ async function follow(told: Pages | Own | null): Promise<void> {
     was: next ?? was ?? now,
     uncompared: since ? (current()?.uncompared ?? null) : uncompared,
     stale: false,
-    told: listAt(open.address) === null ? others && others.filter(({ path }) => !left.includes(path)) : null,
+    told: isMarked(open.address) ? others && others.filter(({ path }) => !left.includes(path)) : null,
     kept: inView(),
   })
 }

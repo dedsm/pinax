@@ -232,3 +232,20 @@ fn ac183m_the_start_hook_names_the_page_its_session_moved_to_and_none_for_the_da
     let of_the_day = told(None);
     assert!(!of_the_day.contains("in the web app"), "{of_the_day}");
 }
+
+#[test]
+fn ac184i_the_start_hook_names_the_task_its_session_works_on() {
+    let s = clean_store(NOW).with_hc();
+    let id = "0000000b-1111-4111-8111-111111111111";
+    let mut task = pinax_spec::task(id, 1, &[], "");
+    task["summary"] = json!("Buy the rope");
+    s.tasks(&json!([task]));
+    let hc = s.real().join("bin/hc");
+    let input = json!({ "cwd": utf8(&s.store()), "session_id": SESSION });
+    let address = s.session_on(Some(("pinax.task", id)), &["cat"]);
+    let env = [("PINAX_PAGE", ""), ("PINAX_TASK", id), ("PINAX_HC", utf8(&hc)), ("HC_TERMINAL_ID", &address)];
+    let said = parsed(&hook(&s, "claude-code", &input, &env).ok());
+    let told = said["hookSpecificOutput"]["additionalContext"].as_str().expect("additionalContext");
+    assert!(told.contains("from the task task:0000000b 'Buy the rope'"), "{told}");
+    assert!(told.contains("`pinax task show task:0000000b` reads it whole"), "{told}");
+}

@@ -6,6 +6,8 @@ use crate::day::{DayDoc, ItemJson, Named};
 
 mod page;
 
+pub(crate) use page::source;
+
 pub use page::{
     AboutWords, Around, CalendarWords, CarryWords, DateWords, DayKind, EntryWords, GroupWords, LimitWords,
     NothingWords, PageWords, RowFlag, RowWords,

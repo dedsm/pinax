@@ -12,7 +12,7 @@ use pinax_pages::query::{Listed, dated_milestones};
 use pinax_pages::schema::{Horizon, Kind, is_live_work, is_work};
 use pinax_tasks::context::{Contexts, Mention};
 use pinax_tasks::people::{People, Tags};
-use pinax_tasks::task::{ReadState, Task, TaskRead};
+use pinax_tasks::task::{ReadState, Task, TaskRead, Unread};
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::hygiene::{self, Upkeep};
@@ -840,6 +840,14 @@ fn sources(reading: &Reading<'_>) -> Sources {
     Sources { tasks, git, clock, clock_kind: Some(ClockKind::Activity), encryption, remote }
 }
 
+pub fn unread_tasks(unread: &Unread) -> Token {
+    let mut token = Token::new(Key::Tasks, 1, format!("tasks unavailable: {}", unread.why));
+    if let Some(remedy) = &unread.remedy {
+        token.remedy.clone_from(remedy);
+    }
+    token
+}
+
 fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     let mut tokens = hygiene::tokens(reading.upkeep, reading.crypt, reading.today);
     let unverified = unverified(reading).len();
@@ -849,11 +857,7 @@ fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     if Tags::of(reading.config).any()
         && let TaskRead::Unavailable(unread) = reading.tasks
     {
-        let mut token = Token::new(Key::Tasks, 1, format!("tasks unavailable: {}", unread.why));
-        if let Some(remedy) = &unread.remedy {
-            token.remedy.clone_from(remedy);
-        }
-        tokens.push(token);
+        tokens.push(unread_tasks(unread));
     }
     if !unmatched.is_empty() {
         let named: Vec<&str> = unmatched.iter().take(3).map(String::as_str).collect();

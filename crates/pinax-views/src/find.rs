@@ -16,6 +16,7 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::inbox::{holds_projects, takes_notes};
 use crate::page::named_in_words;
+use crate::work::holds_tasks;
 use crate::work::{PageKind, above, said_of};
 
 type Node = (RelPath, Page);
@@ -24,13 +25,14 @@ const SHOWN: usize = 20;
 
 const LATELY: usize = 6;
 
-/// Which pages are sought: any, those a capture can be about, or those a project can stand under.
+/// Which pages are sought: any, those a capture can be about, those a project can stand under, or those a task can.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Among {
     All,
     Notes,
     Projects,
+    Work,
 }
 
 impl Among {
@@ -39,7 +41,12 @@ impl Among {
             Among::All => true,
             Among::Notes => takes_notes(page),
             Among::Projects => holds_projects(page),
+            Among::Work => holds_tasks(page),
         }
+    }
+
+    pub fn is_listed_whole(self) -> bool {
+        matches!(self, Among::Projects | Among::Work)
     }
 }
 

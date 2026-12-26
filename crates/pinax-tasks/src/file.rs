@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use jiff::Timestamp;
 use pinax_kernel::date::{Date, LocalDateTime, UtcOffset};
 use serde::{Deserialize, Serialize};
 use toml::value::Datetime;
@@ -19,6 +20,10 @@ impl Stamp {
 
     pub fn on(date: Date) -> Option<Stamp> {
         date.to_string().parse().ok().map(Stamp)
+    }
+
+    pub fn moment(&self) -> Option<Timestamp> {
+        self.to_string().parse().ok()
     }
 
     pub fn date(&self) -> Option<Date> {

@@ -220,7 +220,7 @@ pub fn unsettled_day(draw: Draw<'_>) {
     s.git(&["config", "commit.gpgsign", "true"]).ok();
     s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
     client.choose("button", "Sent: Send Pat the notes");
-    client.shows("tasks not changed");
+    client.shows("Your tasks could not be saved.");
     draw(&mut client);
 }
 
@@ -1273,5 +1273,190 @@ pub fn project_dialog(draw: Draw<'_>) {
         press_on(client, SWEEP, "Something else");
         client.choose("menuitem", "Start a project from it");
         client.shows("What is it called?");
+    });
+}
+
+const ROTA: &str = "aaaaaaaa-1111-4111-8111-111111111111";
+
+const CRANE: &str = "aaaaaaaa-2222-4222-8222-222222222222";
+
+const METER: &str = "aaaaaaaa-3333-4333-8333-333333333333";
+
+const ROPE: &str = "aaaaaaaa-4444-4444-8444-444444444444";
+
+const SCREWS: &str = "aaaaaaaa-5555-4555-8555-555555555555";
+
+const NOTED: &str = "Pat needs it before planning January, so that [[berth]] is never without a name.\n\n\
+                     - Two people a night, never the same two weeks running.\n- Sam cannot take the first week.\n\
+                     - The old rota is a good start: only the names change.\n";
+
+fn kept(uuid: &str, text: &str, created: &str, fields: &[(&str, &str)]) -> Value {
+    let mut task = task(uuid, 1, &[], "");
+    task["summary"] = json!(text);
+    task["priority"] = json!("");
+    task["created"] = json!(format!("{created}T10:00:00Z"));
+    for (field, value) in fields {
+        task[*field] = json!(value);
+    }
+    task
+}
+
+fn tasked() -> Sandbox {
+    let s = worked();
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    let with = |tags: &[&str], mut task: Value| {
+        task["tags"] = json!(tags);
+        task
+    };
+    s.tasks(&json!([
+        with(&["they-wait", "pat-doe"], kept(ROTA, "Send the on-call rota draft", "2026-11-25", &[("notes", NOTED)])),
+        with(&["i-wait", "pat-doe"], kept(CRANE, "Two names of who could learn the crane", "2026-12-04", &[])),
+        kept(
+            METER,
+            "Read the meter on the first of the month",
+            "2026-12-01",
+            &[("due", "2027-01-01T00:00:00Z"), ("project", "warm")]
+        ),
+        kept(ROPE, "Buy nine metres of rope", "2026-12-03", &[]),
+        with(
+            &["they-wait", "sam-roe"],
+            kept("aaaaaaaa-6666-4666-8666-666666666666", LONG, "2026-12-07", &[("project", "berth")]),
+        ),
+        with(&["pat-doe"], kept("aaaaaaaa-7777-4777-8777-777777777777", "Speak of the year", "2026-12-04", &[])),
+        kept(
+            "aaaaaaaa-8888-4888-8888-888888888888",
+            "Ask two firms for a price on the attic",
+            "2026-11-19",
+            &[("project", "warm")]
+        ),
+        with(
+            &["they-wait", "pat-doe"],
+            kept("aaaaaaaa-9999-4999-8999-999999999999", "Share the January calendar", "2026-12-07", &[]),
+        ),
+    ]));
+    let done = |n: u32, text: &str, on: &str| {
+        kept(
+            &format!("bbbbbbbb-{n:04}-4111-8111-111111111111"),
+            text,
+            "2026-11-01",
+            &[("resolved", &format!("{on}T09:00:00Z"))],
+        )
+    };
+    let chores = (1..=21).map(|n| done(n, &format!("Oil the winch of boat {n}"), "2026-12-03"));
+    let mut finished: Vec<Value> = chores.collect();
+    finished.push(done(30, "Lend the drill to Sam", "2026-11-28"));
+    finished.push(kept(
+        SCREWS,
+        "Order the brass screws",
+        "2026-11-20",
+        &[("resolved", "2026-12-08T09:00:00Z"), ("project", "warm")],
+    ));
+    s.resolved(&json!(finished));
+    s
+}
+
+fn with_tasks(draw: Draw<'_>, path: &str, shows: &str, then: fn(&mut Client)) {
+    let s = tasked();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, path, shows);
+    then(&mut client);
+    draw(&mut client);
+}
+
+fn of_a_task(draw: Draw<'_>, uuid: &str, shows: &str, then: fn(&mut Client)) {
+    with_tasks(draw, &format!("tasks/{uuid}"), shows, then);
+}
+
+const TASKS: &str = "lists/tasks";
+
+const ROW: &str = "Buy nine metres of rope";
+
+pub fn tasks_open(draw: Draw<'_>) {
+    with_tasks(draw, TASKS, ROW, |_| {});
+}
+
+pub fn tasks_finished(draw: Draw<'_>) {
+    with_tasks(draw, TASKS, ROW, |client| {
+        client.eval("document.querySelectorAll('[aria-label=\"Which tasks\"] button')[1].click()");
+        client.shows("November 2026");
+    });
+}
+
+pub fn tasks_none(draw: Draw<'_>) {
+    let s = worked();
+    s.tasks(&json!([]));
+    let web = s.serve(&[]);
+    draw(&mut on_page(&s, &web, TASKS, "No tasks here yet"));
+}
+
+pub fn new_task_dialog(draw: Draw<'_>) {
+    with_tasks(draw, TASKS, ROW, |client| {
+        client.choose("button", "New task");
+        client.shows("What is to be done?");
+    });
+}
+
+pub fn new_task_refused(draw: Draw<'_>) {
+    let s = tasked();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, TASKS, ROW);
+    s.git(&["config", "commit.gpgsign", "true"]).ok();
+    s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
+    client.choose("button", "New task");
+    client.shows("What is to be done?");
+    client.keys("Mend the net");
+    client.press("Enter");
+    client.shows("Your tasks could not be saved.");
+    draw(&mut client);
+}
+
+pub fn task_added(draw: Draw<'_>) {
+    with_tasks(draw, TASKS, ROW, |client| {
+        client.choose("button", "New task");
+        client.shows("What is to be done?");
+        client.keys("Mend the net");
+        client.press("Enter");
+        client.shows("Task added:");
+    });
+}
+
+pub fn task_owed(draw: Draw<'_>) {
+    of_a_task(draw, ROTA, "Two people a night", |_| {});
+}
+
+pub fn task_of_nobody(draw: Draw<'_>) {
+    of_a_task(draw, ROPE, "Nothing is noted yet.", |_| {});
+}
+
+pub fn task_for_a_page(draw: Draw<'_>) {
+    of_a_task(draw, METER, "Also for", |_| {});
+}
+
+pub fn task_finished(draw: Draw<'_>) {
+    of_a_task(draw, SCREWS, "Open it again", |_| {});
+}
+
+pub fn task_dated(draw: Draw<'_>) {
+    of_a_task(draw, METER, "Also for", |client| {
+        client.choose("button", "Due 1 January 2027");
+        client.shows("Another day");
+    });
+}
+
+pub fn task_under(draw: Draw<'_>) {
+    of_a_task(draw, ROPE, "Nothing is noted yet.", |client| {
+        client.choose("button", "Put it under a page");
+        client.shows("Pick a page");
+    });
+}
+
+pub fn goal_with_tasks(draw: Draw<'_>) {
+    with_tasks(draw, "goals/warm.md", "Ask two firms", |_| {});
+}
+
+pub fn session_on_a_task(draw: Draw<'_>) {
+    of_a_task(draw, ROTA, "Start a session", |client| {
+        client.choose("button", "Start a session");
+        client.shows("ready");
     });
 }

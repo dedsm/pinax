@@ -695,7 +695,7 @@ it was with, `--owed` and `--waiting` each other (neither needs `--with`), `--un
 (MissingArgument).
 
 `show ID` prints a task whole, open or finished: the line `list` prints for one; `open`, `started`, `stopped` or `done <date>`; `created <date>`; `<name>: <value>` for each of its `[fields]`, by name; then an empty line and its notes, when it has any. `--json` is pinax.task/1: the head and `task`, the keys
-pinax.tasks/1 gives of one (`state` `done` too), then `done` (a date or null), `fields` (an object of texts) and `notes` (null when it has none). No other output or contract says a task has notes.
+pinax.tasks/1 gives of one (`state` `done` too), then `done` (a date or null), `fields` (an object of texts) and `notes` (null when it has none). Its screen in the web app shows them too (The tasks, under Web). No other output or contract says a task has notes.
 
 ### Meet
 `pinax meet REF [--date YYYY-MM-DD|today] [--topic TEXT]` (a writer) creates or refreshes the meeting page of a series
@@ -1092,7 +1092,7 @@ milestone `next milestone <date> — <text>`, joined by ` · `, then ` → <next
 ### Web
 `pinax web [--port N]` (no command class: like the day, it answers whatever the state) serves the store's day, and any
 page of it, to a browser of this machine. In the store's files it writes only what the person changes there: a change of a page (Changing the plan, below) is
-a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), a topic added, one ticked, a decision, notes and a meeting closed (A meeting, below), the first making the meeting's page when it has none and the last the next one's, and a task (Settling a promise, below) is finished in the task program, with no commit in the store. Beside them it writes what is noted of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
+a commit, pushed as any commit is (Hook protocol), so is a capture made, filed or taken off (Capturing, and the Inbox, below), a topic added, one ticked, a decision, notes and a meeting closed (A meeting, below), the first making the meeting's page when it has none and the last the next one's. A task added, finished, opened again, dated or put under a page (Settling a promise, and The tasks, below) is one commit on the tasks' branch, with none on the store's own. Beside them it writes what is noted of the pages seen (What changed since you last looked, below), as it starts and as a page is left. It otherwise never fetches; a session it starts (Sessions, below) works in the store as the person does. It listens on 127.0.0.1 alone, at `--port` (1 to 65535; anything else, 0
 included, is a usage error), else at a free port the system gives, a new one each run, which `--port`'s help advises on a
 computer other people use too (D-043). It prints one line, the address to open,
 `http://127.0.0.1:<port>/#<key>`, and serves until it is interrupted (SIGINT or SIGTERM), then exits 0 at once, a load
@@ -1112,14 +1112,14 @@ One sheet holds what needs the person, in groups, each under its name with its c
 `Late` (overdue, owed_alert), `Soon` (meeting_today, due_lead, and any other due_soon of the next seven days, today
 included, whatever picked it, quiet excepted), `In focus` (focus), `If there is time` (owed, quiet, any other due_soon). An owed task or
 a focus under `Soon` says when it is due. Each shows its picks in the pick's order; what is late, soon, in focus or owed and no pick shows (a focus with no next step among it) stands behind `Show <n>
-more`, in the pick's order. With no pick the sheet says `Nothing needs you today`, above any group, and, when a list below holds something, `What is
+more`, in the pick's order; a group with no pick shows its first item. With no pick the sheet says `Nothing needs you today`, above any group, and, when a list below holds something, `What is
 waiting and what is open is below, if you want to get ahead.`.
 
 Under the sheet, two lists hold every other open item of the day's sections but meetings and reviews, each once, with its
 count and four rows, then `Show <n> more`: `Waiting and blocked` (blocked, by id, then owed to the person, oldest first)
 and `Also open` (the rest: quiet first, longest first, then by due date, then title).
 
-A row is its title, which opens its item's page and whose link covers the whole row (a task's and a review's still to schedule have no page and open nothing; a review of the person is `Your review`,
+A row is its title, which opens its item's page, a task's its screen (The tasks, below), and whose link covers the whole row (a review's still to schedule has no page and opens nothing; a review of the person is `Your review`,
 another's `Review of <name>`); `Blocked`, `Stalled`, `No live work
 serves it` when they hold; one line: a task's `To <people>` (owed) or `From <people>` (owed to the person), then `, for
 <page>` when the task names one, else `, from <page>` (the dated page that mentioned it last; a 1:1's, `your 1:1 on
@@ -1132,7 +1132,7 @@ none, or 0 days owed or quiet. What is late is red and what is soon amber, each 
 Beside the sheet, under it in a narrow window: `Coming up`, what has a date from today on and is not in the sheet, by
 date, each date written once on a tile (weekday and month in three letters, the day, no year), six dates then `Show <n> more`
 (entries); an entry's title opens its page: a meeting's planned page, else its series'; a review's, else the person's
-whose review has no page yet; a task and the person's own review to schedule open nothing. It holds meetings (the next of each
+whose review has no page yet; a task's its screen; the person's own review to schedule opens nothing. It holds meetings (the next of each
 active series and each planned page; `Every week`, the cadence in words, else `Meeting`), reviews (`Performance review`, and `, no page yet` for every review cycle with no page; yours is `Your review`, another's
 `Review of <name>`), and work due (`Due`, a goal's `Goal`, an undone milestone's `Milestone`, a task's `Task`), which may be in
 `Also open` too; while meetings are off it holds no meeting and no review. `How much you carry`: each limit `In focus`,
@@ -1197,6 +1197,8 @@ sent with another page's sheet.
   other open goal or initiative under it holds, late first, then by due date, then by title, each as in its list (below),
   a blocked one saying `Blocked` before its line, and none that it is `Under` this page. Eight, then `Show <n> more`; an area then has `Show <n> finished`, the
   `done` and `archived` ones anywhere under it, the last finished first, each `Done <date>`, `Done` or `Set aside`.
+- An open project, initiative, goal or area has `Tasks`, with its count, after the work under it, where that would stand when there is none: the open
+  tasks tied to that very page, the oldest first, all of them, each as on the list of tasks (The tasks, below) without the page's name. With none, or when they cannot be read or are off, it is not there.
 - Beside the sheet, or under it when the window is narrow or a session is open, each left out when empty, six of each,
   then `Show <n> more`, the note of sessions being off last (Sessions). `Details`: the fields that hold a value and are not said above, a kind, a status and a `due` that
   cannot be read among them, in the order the plain page has them, by their names in words (`Quiet days`), a date in
@@ -1213,7 +1215,7 @@ sent with another page's sheet.
   When the series has a next date and no meeting planned, the band says `You meet on <date>`, or `You meet today` when that is today or has passed, with the same box. On a person's page the first of
   either kind is the band, by its date. The title of its series is said on a person's page when others are in it, or when two open series are `with` them alone.
 - After the summary and the text before the first section, `Between you`, of a person: `You owe <first name>` and `<first
-  name> owes you`, the day's `owed` and `waiting` tasks that name them, but one that links to a review or evidence, the oldest first, each with its button (Settling a promise) and `<n> days` or `Today`, and `<n> days, too long`
+  name> owes you`, the day's `owed` and `waiting` tasks that name them, but one that links to a review or evidence, the oldest first, each a link to its screen with its button (Settling a promise) and `<n> days` or `Today`, and `<n> days, too long`
   when the day flags it `owed_alert`. A side whose tag is not set is not there; one with no task says `Nothing`; with no
   task on either, or when the tasks cannot be read or are off, there is no block.
 - Then `1:1s`, of a person: the last three meetings held (`done`) of the series that are `with` them alone, ended ones
@@ -1296,14 +1298,15 @@ marks gone, read again only when the store changed meanwhile.
 
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
-`Pinax`, which goes to the day, `Find a page`, the sessions, when there is one (Sessions), and `Capture`. Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, `Inbox` (`/lists/inbox`, Capturing, and the Inbox, below) with how many captures wait and nothing beside it at none, then `Goals`, `Projects`, `Areas`, `People`,
-`Meetings`, `Reviews` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
-`/lists/reviews`, `/lists/other`, the lists), each with how many rows its list holds, `Meetings` and `Reviews` with those coming alone, then `Your work`. A markdown file of the store
+`Pinax`, which goes to the day, `Find a page`, the sessions, when there is one (Sessions), and `Capture`. Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, `Inbox` (`/lists/inbox`, Capturing, and the Inbox, below) with how many captures wait and nothing beside it at none, then `Goals`, `Projects`, `Tasks`, `Areas`, `People`,
+`Meetings`, `Reviews` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/tasks`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
+`/lists/reviews`, `/lists/other`, the lists), each with how many rows its list holds, `Meetings` and `Reviews` with those coming alone, `Tasks` with the open ones and no count while they cannot be read or are off, then `Your work`. A markdown file of the store
 under a folder `lists/` keeps its path; any other address that starts `/lists/` is `There is no page here`.
-The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list, a meeting's page `Meetings`, held or not, and a review's or an evidence page `Reviews`. `Your work`
+The entry of the open screen is marked; a page whose kind has a list and is not in the tree marks that list, a meeting's page `Meetings`, held or not, a review's or an evidence page `Reviews`, and a task's screen `Tasks`. `Your work`
 holds the open (not `done` or `archived`) goals, initiatives and projects, but a review's, each under the nearest open one of them its
 `parent` chain names, a chain that loops cut at its first path; goals with none stand at the top, by horizon, and the
-rest with none under `Under no goal`; under one parent, late first, then by due date, then by title. A branch that holds
+rest with none under `Under no goal`; under one parent, late first, then by due date, then by title. A title cut short in it is
+shown whole beside it while the pointer is on its row or the keyboard's focus is, until Escape; a screen reader hears it once, whole. A branch that holds
 something in focus is unfolded at first, and so is the way to the open page. Whether the side bar is shown, and what was
 unfolded, is kept by the browser between visits and runs, in the cookie `pinax.side`, each branch by a digest of its path
 (D-048). A locked store and no store
@@ -1365,6 +1368,27 @@ box, `Narrow down`, keeps the rows whose title holds every word typed, letter ca
 says `No title here holds those words.` when none does. A change of the store shows in the side bar and the open list
 within a moment; on a list nothing is marked and no line is said.
 
+**The tasks.** `Tasks` (`/lists/tasks`) is the list of every task, and each has a screen, `/tasks/<its permanent id>` (D-073). An address there that names no task, a reference or the start of an id among them, is
+`There is no page here`; a markdown file of a folder `tasks/` keeps its path. No screen of a task is marked with what changed; the list, a screen and a page's `Tasks` follow a change made anywhere as an open screen does.
+
+- *The list* has a box, `Narrow down`, as the others, and beside it a switch, `Open` and `Finished`, each with how many there are, whatever is typed. The open ones are each once in the first group that takes it, none
+  left out or behind a button: `Late` (its date has passed, or it is owed for longer than the day allows: by date, then those with no date, the oldest first), `With a date` (by date), `You owe`, `You wait for` and `Everything else` (the oldest first in each;
+  one tagged both is owed, and one with a person and neither tag is under `Everything else`). The finished ones are by the month they were finished in, `December 2026` (`No day` for one that does not say), the latest first, two of one day by the hour, twenty of a month, then `Show <n> more`.
+- A row is its text, which opens its screen; `To <people>`, `From <people>` or `With <people>`, then `, for <page>`, the page it is tied to, else `, from <page>`, the one that mentioned it last, as on the day; at the right `<n> day(s) late`, else, when it
+  is owed too long, `Owed for <n> day(s)`, else `Due <date>`, else `Owed for`, `For` (waited for) or `Open for <n> day(s)`, or `Added today`; then the tick a task has on the day. The first two are red. A finished one has the day it was finished and no tick.
+- With no task at all it says `No tasks here yet`; `No task is open.` or `No task is finished yet.` on a side with none; and why, as the day says it under `About your store`, when they are off or cannot be read, with neither box, switch nor `New task`.
+- *A task's screen* has its text as its title, its icon `Task`. Above it stand the page it is for and those above that one, else the first person it is with and what is above them. At the right is the green button that finishes it (`Sent`, `Got it` or `Done`, as below) and `Start a session` (Sessions). Under the title:
+  `You owe it to <people>`, `You wait for it from <people>` or `With <people>`, each a link; `Owed for`, `Waiting for` or `Open for <n> day(s)`, or `Added today`, in red with `, too long` when the day flags it `owed_alert`; and its date, `Due <date>`, or `Give it a date`, a button. One that is with nobody and tied to no page has `Put it under a page` too.
+- Its sheet is `Notes`, read as a page's text is, or `Nothing is noted yet.`. Beside it `Details`: `Added`, the day; `From`, the page that mentioned it last, when it is not the one it is for; `For`, the page it is tied to. Then `Also between you and <first names>`, the
+  other open tasks with any of its people, or, when it is with nobody, `Also for <page>`, those tied to the same page: the oldest first, each a link, with `Owed for`, `Waiting for` or `Open for <n> day(s)`.
+- A finished one says `Done <date>` where how long it is open stands, its date as text, and `Open it again` as its one button, which opens it as `pinax task reopen` does. When the tasks are off or cannot be read the screen is `This task cannot be read`, and why.
+- *Changing it.* Each change does what `pinax task set` or `pinax task add` does, one commit on the tasks' branch, with a green line and its `Undo`. Its date opens the box a project's date has (Changing the plan, below): `Moved to <date>`, `Due on <date>`, `It has no date any more`. `Put it under a page` asks `Under`, a menu of the open projects,
+  initiatives, goals and areas, with `Save` faded while none is picked: `“<text>” is now under “<page>”`. `Open it again`: `“<text>” is open again`. The green line of a finishing is that of a promise (below), and the screen stays, showing it finished.
+- `New task`, at the right of the list's title, opens `A new task`: `What is to be done?`, one line; `Under`, `Nothing` or a page as above; `Due`, a day, `Leave it empty if there is no hurry.`; `Cancel` and `Add`, faded while the first is empty. The green line, `Task added: <text>`, opens the new task's screen. What stops it is said in the box, `The task was not added`, which keeps what was written.
+- `Undo` puts back what the task was, or takes a new one away: `Undone: “<text>” is due on <date>|is without a date|is under no page|is done|is open|is taken away again`. When the task was changed since it takes nothing back and says `task:<id> changed since it was finished|changed|added|opened again`.
+- Refused, under `Nothing was changed: <text>`: `“<text>” is due on <date>|is without a date now.` when its date is not the one the screen showed; `“<text>” is with a person or under a page now.`; ``A task cannot be put under `<path>`: it is no open project, initiative, goal or area.``; a finished one as `pinax task set` says; and what stops any change of a task (Settling a promise, below).
+- *A review or an evidence page* is never named here nor offered under `Under`. A task tied to one, or that one mentions, has no page in its row and on its screen, and is not among the other open tasks of a person. A link to such a page in its notes, whatever words the link has, is `a private page`, which opens nothing.
+
 **Finding a page.** `Find a page` in the top bar, `/` or Ctrl+K opens a box over the screen, `Title or name`; while a field
 or a session has the focus the key is its own. It finds the pages whose title or file name (its stem, without `.md`)
 hold every word typed between them, letter case and accents aside; a review and an evidence page by the name of the person
@@ -1378,17 +1402,19 @@ Pinax's server alone, in a request's body, and is kept by neither side (D-049). 
 `Nothing is found: the store cannot be read now.`, and once the run ended the title of the screen that says so
 (`Pinax has stopped.`, `This page is from an earlier run.`).
 
-**Settling a promise.** A task on the day, and one under `Between you`, has a button at its row's end, always shown (D-055): `Sent`
-for what the person owes, one tagged as both among them, `Got it` for what they are owed, `Done` for any other. On the day it is a tick. To a screen reader it
+**Settling a promise.** A task on the day, on the list of tasks and under a page's `Tasks`, and one under `Between you`, has a button at its row's end, always shown (D-055): `Sent`
+for what the person owes, one tagged as both among them, `Got it` for what they are owed, `Done` for any other. It is a tick everywhere but under `Between you`, where it is a button with its word. To a screen reader it
 is `<Sent|Got it|Done>: <text>`. It finishes the task as `pinax task done` does, writes nothing among the store's pages, and its commit is on the tasks' branch (Task). The screen
 is then read again, whatever came of it. A row that moves up, or that comes back, has no mark. The second press of a double click, and a key held
 down, press nothing. The focus goes to the next row, to the one before it from the last, to the list's heading when none is left, and to the page's when
 that heading left too.
 
-The green line is `Sent|Got it|Done: <text>`, with `Undo`, which makes the task what `pinax task reopen` does and says `Undone: “<text>” is open again`.
+The green line is `Sent|Got it|Done: <text>`, with `Undo`, which makes the task what it was, open, and says `Undone: “<text>” is open again`.
 It takes back the finishing this run made and no later one: a task reopened and finished again since is `task:<id> changed since it was finished`. One that somebody else finished meanwhile leaves with no line. The line leaves as
 that of a change of a page does (below), Ctrl+Z is its `Undo` too, and `Saving…` is said as there.
-The red line says what `pinax task` says (Task), a store that cannot be read as below. Its title is `Nothing was changed: <text>`. Over the screen of a store that cannot be read the
+When a change of a task cannot be saved, the red line says `Your tasks could not be saved.` and what to do: `Put right what git says below, then try again.`,
+`Another program is using git: let it finish, then try again.`, or `They cannot be read: put right what is said below, then try again.`; under it, smaller, stands what git or the program said, the lock's file, or the file that cannot
+be read and what puts it back. What else stops it, it says as `pinax task` does (Task), a store that cannot be read as below. Its title is `Nothing was changed: <text>`. Over the screen of a store that cannot be read the
 title has no text. It has `Undo` again when the undoing could not be committed or the tasks or the store could not be read, none when the task is open already, is gone or changed since.
 
 **Changing the plan.** An open project, initiative or goal that reads as a sheet (above), but a review or evidence, is changed there and on its rows (D-055). Under its title the
@@ -1509,16 +1535,16 @@ capture (`Undone: it is no longer captured`). What was changed since, the captur
 - For an `Undo` of a started project: `“<title>” is linked to by now. Take the links to it out first, then undo again.`, when a page, another entry of the log or a capture names it.
 - What `pinax capture` or `pinax new` says, and what the gate says of a capture nobody committed that is malformed, which it never lets in.
 
-**Sessions.** At the right of its title the day has `Start a session`, and so has a page, but a finished review. It runs `web.agent` (local.toml only; one program's
+**Sessions.** At the right of its title the day has `Start a session`, and so has a page, but a finished review, and the screen of an open task. It runs `web.agent` (local.toml only; one program's
 name, letters, digits, `_ . + -`, first none of `. + -`; `claude` by default; read at each start) in hc (herdr-core,
-protocol generation 1), in the store's folder, with no argument and two variables: `PINAX_PAGE`, the page's store path, empty from the day,
-and `PINAX_DIR`, the store. What else is in its environment is hc's. A name that is one of hc's templates starts the
+protocol generation 1), in the store's folder, with no argument and three variables: `PINAX_PAGE`, the page's store path, empty from the day and from a task,
+`PINAX_TASK`, the task's permanent id, whole and with no `task:` before it, empty from the day and from a page, and `PINAX_DIR`, the store. What else is in its environment is hc's. A name that is one of hc's templates starts the
 template. The session carries the labels of `web.labels` (local.toml only; a list, empty by default, of texts
 `<name>=<value>`, split at the first `=`, the name neither empty nor starting `pinax.`; another is refused: `web.labels:
 item "<text>" does not match <name>=<value>, the name none that starts pinax.`), `pinax.store=<store, links
-resolved>` and `pinax.page=<the page's store path>`, the page it is on now, which a later run knows it by (D-057); one on the day has no `pinax.page`. The hc terminals of this machine whose `pinax.store` is this store are its sessions, and the app lists and
+resolved>` and `pinax.page=<the page's store path>`, the page it is on now, which a later run knows it by (D-057), or `pinax.task=<the task's permanent id>`, the task it is on now (D-073); one on the day has neither, and one that was moved has the label of what it left with no value. hc is told nothing else of a task. The hc terminals of this machine whose `pinax.store` is this store are its sessions, and the app lists and
 reaches, ends, tells and takes away no other: a request that names another is answered 404, as one to start from, or move to, a path that is no markdown file of
-the store is.
+the store, or a task there is not, is.
 
 A session is in herdr's window by its label `herdr.space`, a space's id. When `web.labels` sets none, Pinax gives it that of the space of this computer
 named `Brain`, which it asks herdr's program for (`herdr-app`, see "Tools") and has it make, in the store's folder and without showing it, when there is
@@ -1530,19 +1556,19 @@ is listed as `Ended` until it is closed.
 
 On every screen, when there is one, the top bar has a menu of them, kept up to date: `Sessions`, or in amber `1 session waits for you` or `<n>
 sessions wait for you`. Those that wait come first, then the one started last first. Each has the title of the page it is on (a review's or an evidence page's is its file's name,
-a neutral id for one about a person), or `Your day` with no page recorded. With a page that is gone, was moved or cannot be read, as in a locked store, it has the title its program set, else the program's name (`Claude Code` for `claude`);
+a neutral id for one about a person), the text of the task it is on, or that task's reference when it cannot be read, or `Your day` with neither recorded. With a page that is gone, was moved or cannot be read, as in a locked store, it has the title its program set, else the program's name (`Claude Code` for `claude`);
 but a path that holds a neutral id gives that id, since a program may title itself by the person a review is about. When `pinax web` does not answer, a session keeps the title it had, else its page's path. Beside it is one of `Running` (it never said what it does), `Working`, `Waiting for
 you` (any other status it reports) or `Ended`.
 
-The day, or a page, with a session of its own not ended has `Show the session` in place of `Start a session`: it opens the one that waits, else the
+The day, a page or a task with a session of its own not ended has `Show the session` in place of `Start a session`: it opens the one that waits, else the
 one started last. The menu beside it, `More sessions of this page`, has the others not ended, by their program's title, and
-`Start another`; a finished review has the others alone. Neither button is there while such a session is the one open.
+`Start another`; a finished review and a finished task have the others alone. A session whose task is finished goes on. Neither button is there while such a session is the one open.
 
 An open session is at the right of the page, from the top bar to the window's foot, 600 px wide until its edge is dragged or moved with
 the arrow keys (no less than 320 px for either side; the width is forgotten when the page is loaded again), and stays while the page scrolls and while other pages are
 opened; what stood beside the page's text is then under it, and the lines about a change are at the foot of the page's own part, over no
 row of the session's. Its bar has the program's name (`Starting…` until hc lists it, `Session` when hc can no longer be asked), its state, `End the session` while it has not
-ended, and a cross, `Hide the session`, or `Close the session` for one that ended, which takes it away from hc and the menu (or only hides it when hc cannot, or `pinax web` does not answer). Under them it says what the session works on: `Working on <title>`, its page's, a link to it;
+ended, and a cross, `Hide the session`, or `Close the session` for one that ended, which takes it away from hc and the menu (or only hides it when hc cannot, or `pinax web` does not answer). Under them it says what the session works on: `Working on <title>`, its page's or its task's text, a link to it;
 `Working on your day`; or `Working on a page that cannot be read`, for one that is gone or cannot be. Under the bar is its screen (an ended one's last
 screen, as text), which takes keys and passes every byte both ways as it is, but for a paste (below) and for
 Ctrl+Shift+L, which goes to the cross and never to the program; at the foot, `Same session in a
@@ -1550,11 +1576,11 @@ terminal: <hc> attach <address>` and `Ctrl+Shift+L leaves its screen`. One that 
 a switch, `Page` and `Session`, or `Session, waiting for you`: a session opened shows, and so does a page opened after it. Hiding a session, closing the browser or `pinax web` ends none.
 
 `End the session` asks first, `End this session?`: `<program> stops, and what it was doing is left as it is. What it wrote in the store stays.`, with `End the session` and
-`Keep it running`, which has the focus. Once agreed the program is stopped, and the session is removed from hc however it ended. Beside a page that is not its own, but a finished review, a session that has not ended has
-`Work on this page`, and under 768 px, where that page is out of view, `This page is <title>` before it. It sends the program one message, and nothing else is ever typed into a session: `I am now on <the page's store path>: "this page" means that one from here on.` hc sends it once
-a line half typed is sent or left alone. Then the session is on that page. What was not done is said in red under the bar, until another is asked for or the page beside it is left: `The session was not ended: `, `The session was not closed: ` or `The session was
+`Keep it running`, which has the focus. Once agreed the program is stopped, and the session is removed from hc however it ended. Beside a page or a task that is not its own, but a finished review or a finished task, a session that has not ended has
+`Work on this page`, and under 768 px, where that page is out of view, `This page is <title>` before it. It sends the program one message, and nothing else is ever typed into a session: `I am now on <the page's store path>: "this page" means that one from here on.`, or, of a task, `I am now on task:<its first eight>: "this task" means that one from here on. pinax task show task:<its first eight> reads it.` hc sends it once
+a line half typed is sent or left alone. Then the session is on that page, or that task, alone. What was not done is said in red under the bar, until another is asked for or the page beside it is left: `The session was not ended: `, `The session was not closed: ` or `The session was
 not told: `, then `hc ` and one of the four reasons below, or, but for a closing, `pinax web does not answer.`; `The session was not told: it is waiting for your answer. Answer it first.` when the program asks something; `The session was not told: it has ended, or the page
-is gone.`; and `The session was told, but its page was not changed: hc `, with the reason. The cross of an ended one that could not be closed then hides it.
+is gone.`; and `The session was told, but what it is on was not changed: hc `, with the reason. The cross of an ended one that could not be closed then hides it.
 
 Text pasted into a session's screen is sent with each line break in it (a carriage return and a line feed, or either
 alone) as one carriage return, and without its other control characters (Unicode's category Cc: Escape, and U+0080 to
@@ -1988,8 +2014,9 @@ body 1 (at most 4), 2 to count; a finished page, a MOC and a person, org, event,
 resolved>` unless it is the default store; `this session was started in the web app from <page, quoted> — "this page"
 means that one` when the page is a store path with no control character, line or paragraph separator (U+2028,
 U+2029) or character of Unicode's format category (Cf) but the joiner U+200D (anything else in it is passed over in
-silence): the page is the one the session is on now, `pinax.page` of the hc terminal `HC_TERMINAL_ID` names, none on the day, which hc is asked for only when `PINAX_PAGE` is set, empty or not; what
-`PINAX_PAGE` holds when hc does not say within five seconds, or has no such session of this store; `this folder is the pinax store <other>, but pinax works in <store>: start
+silence): the page is the one the session is on now, `pinax.page` of the hc terminal `HC_TERMINAL_ID` names, none on the day, which hc is asked for only when `PINAX_PAGE` or `PINAX_TASK` is set, empty or not; for a session on a task, by `pinax.task`, the line is
+`this session was started in the web app from the task task:<its first eight> <its text, quoted> — "this task" means that one: `pinax task show task:<its first eight>` reads it whole`, without the text when the task cannot be read, and nothing when what is named is no permanent id; what
+`PINAX_TASK`, else `PINAX_PAGE`, holds when hc does not say within five seconds, or has no such session of this store; `this folder is the pinax store <other>, but pinax works in <store>: start
 with PINAX_DIR=<other, quoted for a POSIX shell>` when D is inside another store (the nearest folder at or above it
 holding `.pinax-version`); in a locked store, the hooks line when they are missing
 and the locked line (as health's), and nothing else; in a plain store, `store is not encrypted (plain) — pinax encrypt --status`; then for a tracked
@@ -2112,7 +2139,7 @@ pushed.`, or `pinax: rebased on the remote, but the push failed — push again l
 cannot merge encrypted files.\nThe rebase was taken back (`git rebase --abort`), and your commit is kept here: say which
 pages, and leave it to a person.`, or with none conflicted `pinax: not pushed — could not rebase on the remote
 (unreachable?); the commit is kept, and the next commit pushes it (never force).`; each of these but the conflict followed
-by what git said, each line indented two spaces. What follows a change of the tasks (`pinax task`, `pinax mv`, a task finished or taken back in the app) is its push, under the same PINAX_HOOK_PUSH and after the same pre-push gate: `git push --quiet origin pinax-tasks`, and, rejected with nothing uncommitted there, a `git pull --rebase` and another; the store's own branch is not
+by what git said, each line indented two spaces. What follows a change of the tasks (`pinax task`, `pinax mv`, every change of a task in the app and its `Undo`) is its push, under the same PINAX_HOOK_PUSH and after the same pre-push gate: `git push --quiet origin pinax-tasks`, and, rejected with nothing uncommitted there, a `git pull --rebase` and another; the store's own branch is not
 sent. A command that changed no task sends nothing. While the look is not installed nothing is sent either, and the line below says `commit gate not installed: run `pinax hooks --install`` for `<why>`. One that goes through says nothing; one the gate refuses says what a commit's does; any other that fails, on stderr, `pinax: the change of the tasks is kept but not sent (<why>): the next change of a task sends it too`, and the exit is the change's. A commit then warms the activity cache per `hooks.warm`:
 `detach` (the default) starts `pinax --store <store> activity --warm` in a process group of its own and returns,
 `inline` warms it before returning, `off` does nothing.

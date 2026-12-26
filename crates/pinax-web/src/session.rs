@@ -2,7 +2,9 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use pinax_tasks::task::PermanentId;
 use pinax_views::contract::{NonAscii, dumps};
+use pinax_views::task_text::{task_at, task_path};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +13,8 @@ use crate::ports::{Drawn, Label, Line, NoSpace, Said, Sessions, Spaces, Start};
 pub const STORE_LABEL: &str = "pinax.store";
 
 pub const PAGE_LABEL: &str = "pinax.page";
+
+pub const TASK_LABEL: &str = "pinax.task";
 
 pub const SPACE_LABEL: &str = "herdr.space";
 
@@ -66,18 +70,47 @@ impl From<Doing> for State {
 pub enum On {
     Day,
     Page(String),
+    Task(PermanentId),
 }
 
 impl On {
     pub fn named(path: &str) -> On {
-        if path.is_empty() { On::Day } else { On::Page(path.to_owned()) }
+        match task_at(path) {
+            Some(id) => On::Task(id),
+            None if path.is_empty() => On::Day,
+            None => On::Page(path.to_owned()),
+        }
     }
 
-    pub fn path(&self) -> Option<&str> {
+    pub fn started(page: Option<String>, task: Option<String>) -> Option<On> {
+        let task = task.and_then(|task| task.parse().ok()).map(On::Task);
+        task.or_else(|| page.map(|page| if page.is_empty() { On::Day } else { On::Page(page) }))
+    }
+
+    fn labelled(labels: &BTreeMap<String, String>) -> On {
+        On::started(labels.get(PAGE_LABEL).cloned(), labels.get(TASK_LABEL).cloned()).unwrap_or(On::Day)
+    }
+
+    fn labels(&self) -> [(&'static str, &str); 2] {
+        let mut labels = [(PAGE_LABEL, self.page()), (TASK_LABEL, self.task())];
+        labels.sort_by_key(|(_, value)| value.is_empty());
+        labels
+    }
+
+    fn path(self) -> Option<String> {
         match self {
             On::Day => None,
             On::Page(path) => Some(path),
+            On::Task(id) => Some(task_path(id.as_str())),
         }
+    }
+
+    pub fn page(&self) -> &str {
+        if let On::Page(path) = self { path } else { "" }
+    }
+
+    pub fn task(&self) -> &str {
+        if let On::Task(id) = self { id.as_str() } else { "" }
     }
 }
 
@@ -92,7 +125,7 @@ pub struct Held {
     pub attach: String,
 }
 
-/// A session of this store's: its address in hc, the page it is on (none: the day), the title its program set, else the
+/// A session of this store's: its address in hc, the page or the task it is on (none: the day), the title its program set, else the
 /// program's name, that name, what it does, the line that opens it in a terminal, and why it is not in herdr's window
 /// when this run of the app started it and could not have it there.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -108,11 +141,19 @@ pub struct Session {
 
 impl From<Held> for Session {
     fn from(held: Held) -> Session {
-        let Held { address, program, title, mut labels, doing, attach, .. } = held;
+        let Held { address, program, title, labels, doing, attach, .. } = held;
         let known = CALLED.iter().find(|(name, _)| *name == program);
         let program = known.map_or(program, |(_, called)| (*called).to_owned());
         let name = if title.is_empty() { program.clone() } else { title };
-        Session { address, page: labels.remove(PAGE_LABEL), name, program, state: doing.into(), attach, outside: None }
+        Session {
+            address,
+            page: On::labelled(&labels).path(),
+            name,
+            program,
+            state: doing.into(),
+            attach,
+            outside: None,
+        }
     }
 }
 
@@ -121,7 +162,7 @@ fn arranged(mut held: Vec<Held>) -> Vec<Session> {
     held.into_iter().map(Session::from).collect()
 }
 
-/// The pages sessions are on, in the body of what asks for their titles.
+/// The pages and the tasks sessions are on, in the body of what asks for their titles.
 #[derive(Serialize, Deserialize, JsonSchema)]
 pub struct TitlesAsked {
     pub pages: BTreeSet<String>,
@@ -129,7 +170,7 @@ pub struct TitlesAsked {
 
 /// The title of each of them there still is, by its path: a review's or an evidence page's is its file's name, which
 /// is a neutral id for one about a person. One that is gone or cannot be read is among the unread, and has its neutral
-/// id alone, if its path holds one.
+/// id alone, if its path holds one. A task's is its text, or its short id when it cannot be read, and is never unread.
 #[derive(Serialize, JsonSchema)]
 pub struct Titles {
     pub titles: BTreeMap<String, String>,
@@ -153,7 +194,7 @@ pub enum Started {
     Failed(String),
 }
 
-/// What is answered to ending a session, or to moving it to another page: that it is done, or why it is not.
+/// What is answered to ending a session, or to moving it to another page or task: that it is done, or why it is not.
 #[derive(Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Settled {
@@ -258,9 +299,9 @@ impl StoreSessions {
         (STORE_LABEL, &self.store)
     }
 
-    pub fn page_of(&self, address: &str) -> Option<On> {
+    pub fn on(&self, address: &str) -> Option<On> {
         let own = self.own(address).ok()??;
-        Some(own.labels.get(PAGE_LABEL).map_or(On::Day, |page| On::named(page)))
+        Some(On::labelled(&own.labels))
     }
 
     fn own(&self, address: &str) -> Result<Option<Held>, String> {
@@ -320,16 +361,16 @@ impl StoreSessions {
     pub(crate) fn start(
         &self,
         agent: Result<Agent, String>,
-        page: &On,
+        on: &On,
         size: Size,
     ) -> Box<dyn FnOnce() -> Started + Send> {
         let agent = match agent {
             Ok(agent) => agent,
             Err(why) => return Box::new(move || not_started(&why)),
         };
-        let page = page.path().map(|page| (PAGE_LABEL, page));
-        let own = [self.label()].into_iter().chain(page).map(|(name, value)| (name.to_owned(), value.to_owned()));
-        let others = agent.labels.into_iter().filter(|(name, _)| name != PAGE_LABEL);
+        let on = on.labels().into_iter().filter(|(_, value)| !value.is_empty());
+        let own = [self.label()].into_iter().chain(on).map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let others = agent.labels.into_iter().filter(|(name, _)| ![PAGE_LABEL, TASK_LABEL].contains(&name.as_str()));
         let labels: BTreeMap<_, _> = others.chain(own).collect();
         let folder = self.store.clone();
         let start = Start { program: agent.program, folder, environment: agent.environment, labels, size };
@@ -379,11 +420,11 @@ impl StoreSessions {
         self.settles(address, settle, NOT_ENDED)
     }
 
-    pub(crate) fn moves(&self, address: String, page: String, told: String) -> Settling {
+    pub(crate) fn moves(&self, address: String, to: On, told: String) -> Settling {
         let settle = move |own: &StoreSessions, session: &Held| {
             own.sessions.tell(&session.address, &told).map_err(|why| format!("{NOT_TOLD}: {why}"))?;
-            let noted = own.sessions.label(&session.address, (PAGE_LABEL, &page));
-            noted.map_err(|why| format!("The session was told, but its page was not changed: {why}"))
+            let noted = to.labels().into_iter().try_for_each(|label| own.sessions.label(&session.address, label));
+            noted.map_err(|why| format!("The session was told, but what it is on was not changed: {why}"))
         };
         self.settles(address, settle, NOT_TOLD)
     }
@@ -416,6 +457,22 @@ mod tests {
         assert_eq!(called("claude", ""), ("Claude Code".to_owned(), "Claude Code".to_owned()));
         assert_eq!(called("claude", "A plan"), ("A plan".to_owned(), "Claude Code".to_owned()));
         assert_eq!(called("raw-agent", ""), ("raw-agent".to_owned(), "raw-agent".to_owned()));
+    }
+
+    #[test]
+    fn a_session_is_on_a_page_a_task_or_the_day() {
+        let id = "0a1b2c3d-1111-4111-8111-111111111111";
+        let task = || On::Task(id.parse().expect("an id"));
+        let started =
+            |page: Option<&str>, task: Option<&str>| On::started(page.map(str::to_owned), task.map(str::to_owned));
+        assert_eq!(started(None, None), None);
+        assert_eq!(started(Some(""), None), Some(On::Day));
+        assert_eq!(started(Some("x.md"), Some("")), Some(On::Page("x.md".to_owned())));
+        assert_eq!(started(Some(""), Some(id)), Some(task()));
+        assert_eq!(On::named(&format!("tasks/{id}")), task());
+        assert_eq!(started(Some(""), Some(&id[..8])), Some(On::Day));
+        assert_eq!(On::named("tasks/x.md"), On::Page("tasks/x.md".to_owned()));
+        assert_eq!(task().labels(), [(TASK_LABEL, id), (PAGE_LABEL, "")]);
     }
 
     #[test]
@@ -503,11 +560,11 @@ mod tests {
         let other = held("t1", "claude", "", Doing::Running);
         let own = [of_the_store("t2", Doing::Working), of_the_store("t3", Doing::Running)];
         let (sessions, store) = store_of([vec![other], own.into()].concat(), Err(NoSpace::NoProgram));
-        let moves = |address: &str| store.moves(address.to_owned(), "x.md".to_owned(), "now x".to_owned())();
+        let moves = |address: &str| store.moves(address.to_owned(), On::named("x.md"), "now x".to_owned())();
         assert_eq!((store.end("t1".to_owned())(), moves("t1")), (None, None));
         assert_eq!((store.end("t2".to_owned())(), moves("t3")), (Some(Settled::Done), Some(Settled::Done)));
         assert_eq!(addresses(&sessions), ["t1", "t3"]);
         assert_eq!(*sessions.told.lock().expect("one thread"), ["t3: now x"]);
-        assert_eq!((store.page_of("t3"), store.page_of("t1")), (Some(On::named("x.md")), None));
+        assert_eq!((store.on("t3"), store.on("t1")), (Some(On::named("x.md")), None));
     }
 }

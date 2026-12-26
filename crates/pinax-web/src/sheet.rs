@@ -7,6 +7,7 @@ use pinax_views::change::Changeable;
 use pinax_views::page::{
     Dates, Day, Detail, Entry, Fact, FactOf, MeetingPage, Met, NextStep, Owing, Performance, Reached, Review,
 };
+use pinax_views::task_text::TasksOfPage;
 use pinax_views::work::{ListRow, PageKind, Under};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -21,7 +22,8 @@ pub use crate::reviews::{DueShown, EvidenceGroup, EvidenceRow, Lines, ReviewShow
 use crate::talks::{MeetingToCome, Talking, talking, to_come};
 
 /// A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
-/// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them.
+/// sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them,
+/// its open `tasks` after that work.
 /// A page of evidence has the lines `saved`, before its body. Its facts are what `change` changes, when it has any.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Sheet {
@@ -37,6 +39,7 @@ pub struct Sheet {
     pub summary: Option<Summary>,
     pub body: Vec<Piece>,
     pub work: Option<WorkUnder>,
+    pub tasks: Option<TasksOfPage>,
     pub talking: Option<Talking>,
     pub review: Option<ReviewShown>,
     pub saved: Option<Vec<EvidenceRow>>,
@@ -132,6 +135,7 @@ pub struct SheetOf<'a> {
     pub checked: Option<String>,
     pub reached: Option<Reached>,
     pub work: Option<Under>,
+    pub tasks: Option<TasksOfPage>,
     pub met: Met,
     pub meeting: Option<MeetingPage>,
     pub between: Vec<Owing>,
@@ -245,6 +249,7 @@ impl Sheet {
                 rows: rows(under.rows),
                 finished: rows(under.finished),
             }),
+            tasks: of.tasks,
             body,
             review,
             saved: of.saved.map(|entries| read.saved(entries)),
@@ -282,6 +287,7 @@ impl Sheet {
             talking: talking(was.talking.as_ref(), self.talking.as_ref(), stands(true)),
             summary: one(was.summary.as_ref(), self.summary.as_ref()),
             work: work(was.work.as_ref(), self.work.as_ref(), stands),
+            tasks: self.tasks.clone(),
             review: self.review.as_ref().map(|review| review.since(was.review.as_ref(), &body)),
             saved: self.saved.as_ref().map(|saved| compared(was.saved.as_deref().unwrap_or_default(), saved)),
             performance: self.performance.clone(),

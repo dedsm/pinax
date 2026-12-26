@@ -40,7 +40,7 @@ pub struct NoteWords {
     pub name: String,
 }
 
-/// A page a capture can be about, or a project stand under.
+/// A page a capture can be about, a project stand under, or a task name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct PageNamed {
     pub path: String,

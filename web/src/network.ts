@@ -1,4 +1,4 @@
-import { listAt } from './address'
+import { listAt, taskAt } from './address'
 import type { Answers } from './generated'
 
 type Asked<T> = T | 'refused' | 'missing'
@@ -55,6 +55,8 @@ function asked(address: string) {
   if (address === '/') return '/api/day'
   const list = listAt(address)
   if (list !== null) return `/api/list?of=${inAQuery(list)}`
+  const task = taskAt(address)
+  if (task !== null) return `/api/task?id=${inAQuery(task)}`
   return `/api/page?path=${inAQuery(address.slice(1))}`
 }
 

@@ -14,11 +14,15 @@ These flows make the app usable. How each screen looks is in `guide.md`. "Exists
 | 8 | **Capture something.** `Capture`, or `n` anywhere, type, Ctrl+Enter. You are where you were, and the message leads to the Inbox. | A thought lost once, and the second brain is not one. | `pinax capture --about` exists. |
 | 9 | **Hold a 1:1.** Day, the meeting. Before: add topics. During: tick, write notes, add decisions. After: `Close the meeting` says what comes along and when you meet again. | It has a time of day, and it is where an agent cannot type for you. | `pinax meet`, `--topic`, `--prep` and `done` exist. New: tick a topic, write notes, append a decision, and close and make the next page in one commit. |
 | 10 | **Empty the Inbox.** Side bar `Inbox`: each note, with the page it was captured about filled in. `Add to its history`; or start a project from it; or take it off. | It is `pinax capture`'s other half. A pile you cannot see only grows. | `pinax log` and `new` exist. New: take a capture off the inbox, in the same commit. |
-| 11 | **Settle a promise.** Today, a person or a 1:1: `Sent`, `Got it`. | Owed things turn red, and red you cannot clear is only a reproach. | New: Pinax finishing a task, and reopening it for Undo. |
+| 11 | **Settle a promise.** Today, `Tasks`, the task's own screen, a person or a 1:1: `Sent`, `Got it`. | Owed things turn red, and red you cannot clear is only a reproach. | New: Pinax finishing a task, and reopening it for Undo. |
 | 12 | **Know a person.** People, the person: the next topics, what you owe each other, the last 1:1s and what they decided, when the next review is. `All n held` for the rest. | It is what you open before you talk to someone. Four pages to put together in your head is no overview. | The dates exist (`pinax meet --list`), and the last meeting's decisions (`--prep`). New: topics and decisions of every meeting held. |
 | 13 | **See which reviews are coming.** Side bar `Reviews`, or Today's row. One without a page: the person, `Make its page`. | A review forgotten until its week is written from memory. | `pinax perf --list` and `--new` exist. |
 | 14 | **Prepare a review.** Its page: what is judged, the evidence. `Start a session`, answer it, read the draft as it lands above the evidence. | It is what the evidence is saved for. | `pinax perf <review>` gathers it. The sessions beside a page. |
 | 15 | **Look at the evidence.** A person, `Show evidence`; `All that was ever saved` for the older lines. | You want it when you are alone, and never when you are not. | `pinax evidence --list` exists. New: how much since the last review when the next one has no page. |
+| 16 | **See everything you have to do.** Side bar `Tasks`: late first, then what has a date, what you owe, what you wait for, the rest. `Finished` for what is behind you. | The day shows what presses, and a task nobody presses is forgotten. | `pinax task list` exists. New: the finished ones, and the groups. |
+| 17 | **Read a task.** Click it, anywhere it stands: whom it is with, how long, its date, its notes, what else is open there. | Its notes could be read in a terminal alone. | `pinax task show` exists. |
+| 18 | **Add a task, or give it a place.** `New task`, write it, Enter; on its screen `Give it a date`, `Put it under a page`. Undo takes it back. | A thing to do is thought of while looking at the others. | `pinax task add` and `set` exist. |
+| 19 | **Have an agent do it.** The task, `Start a session`: the agent is told which one, and reads its notes. | The notes are what it needs to begin. | The sessions beside a page. |
 
 ## What is left out, to keep it calm
 
@@ -26,7 +30,8 @@ These flows make the app usable. How each screen looks is in `guide.md`. "Exists
 - **Weekly review**: no screen of its own. Quiet work comes first under `Also open`, with its answers in its menu.
 - **Side bar**: no finished work, no single people or meetings, no pinned or recent pages (the empty find box shows recent ones).
 - **Page**: no toolbar. The facts under the title are the controls. No empty section and no empty `Decisions`, but for a meeting's `What you decided`, its `To talk about` while a topic can be added there, and a review's parts still to be written.
-- **Lists**: the box to narrow down, and nothing beside it.
+- **Lists**: the box to narrow down, and nothing beside it, but for the switch of `Tasks`.
+- **Task**: no field for its text, its notes or its person, no priority, no tags, no start and stop.
 - **What changed**: no text comparison in the list; that is on the page.
 - **Meeting**: nothing asks for a duration, a mood or a summary, and nothing mentions a review or evidence.
 - **Person**: no score, no level, no chart, not a word of an assessment.

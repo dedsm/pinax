@@ -50,9 +50,9 @@ writes it; the narrative goes in `--log "<entry>"`, which lands in the encrypted
 `-m` with free text, a merge commit and git's own messages (a plain `git revert`'s) are refused:
 rebase, never merge. **Every commit is `pinax commit`'s**: it alone checks the pages, and a
 `git commit` made by hand is refused. **Never `--no-verify`** on a commit or a push, and never name
-a sensitive page in a task's text, nor any page outside the store. The tasks are encrypted as the pages are, on the
+a sensitive page in a task, neither in its text nor in its notes, nor any page outside the store. The tasks are encrypted as the pages are, on the
 branch `pinax-tasks`, checked out inside the repository's own directory: a lock takes that folder and its key away, and
-`pinax task` alone commits there.
+only `pinax task` and the app commit there.
 
 In every block of this file `$STORE` is the store's path (`<store>`: set it first, `STORE=<path>`).
 

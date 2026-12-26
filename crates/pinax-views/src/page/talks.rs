@@ -13,6 +13,7 @@ use pinax_pages::schema::ShapeTag;
 
 use super::meetings::takes_a_topic;
 use crate::change::{Settles, settled_as};
+use crate::task_text::task_path;
 use crate::words::{counted, dated};
 use crate::work::others::{how_often, pressing};
 use crate::work::{AtRight, Presses};
@@ -80,6 +81,7 @@ pub struct Met {
 pub struct Promise {
     pub id: String,
     pub said: String,
+    pub path: Option<String>,
     pub since: Option<AtRight>,
     pub settles: Option<Settles>,
 }
@@ -265,7 +267,8 @@ fn owing(
             task: task.uuid.clone(),
             name: settled_as(day.sections.owed.iter().any(|owed| owed.id == item.id), true).to_owned(),
         });
-        Promise { id: item.id.clone(), said: item.title.clone(), since, settles }
+        let path = item.task.as_ref().map(|task| task_path(&task.uuid));
+        Promise { id: item.id.clone(), said: item.title.clone(), path, since, settles }
     };
     let side = |name: String, items: &[Item]| Owing {
         name,

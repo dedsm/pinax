@@ -14,3 +14,4 @@ pub mod session;
 pub mod sheet;
 pub mod site;
 mod talks;
+pub mod task;

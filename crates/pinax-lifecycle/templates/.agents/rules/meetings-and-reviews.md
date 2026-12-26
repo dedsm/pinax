@@ -65,9 +65,10 @@ promises, the last decisions); `--list` shows the meetings. A page has `## Topic
 What you owe someone and what you wait on is a task, so it has an age and an owner:
 `pinax task add "<what, in plain words>" --owed --with <person>`, or `--waiting` (the tags they put are `tasks.owed_tag`
 and `tasks.waiting_tag` in `pinax config`; the person tag is their `task_tag`, else their
-stem). Tasks are encrypted and travel with the store. **Write what, never a judgment**, nor
-a sensitive page's name: the day, a notification and the app show the text ("send the draft"). The
-rest goes in the task's notes (`--note`), which `pinax task show <id>` alone prints. An owed task alerts when it is older than its threshold (`owed_alert_days`).
+stem). Tasks are encrypted and travel with the store. **Write what, never a judgment**:
+the day, a notification and the app show the text ("send the draft"). The rest goes in the task's
+notes (`--note`), which `pinax task show <id>` and its screen in the app alone show. A judgment of
+a person belongs in evidence, and a review or evidence page is named neither in its text nor in its notes. An owed task alerts when it is older than its threshold (`owed_alert_days`).
 
 **The pages say where a task came from.** When you add one, write a line
 on the page where it arose (the meeting's notes, the project page) that says what was asked and

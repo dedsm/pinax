@@ -21,3 +21,9 @@
   color: var(--fgColor-default);
   font-weight: var(--text-title-weight-small);
 }
+
+.Told {
+  color: inherit;
+  text-decoration: none;
+  pointer-events: none;
+}

@@ -1,3 +1,4 @@
+import type { Stopping } from '../changing'
 import { Text } from '../ui'
 import styles from './said.module.css'
 
@@ -16,6 +17,19 @@ export const Words = ({ text }: { text: string }) =>
     if (at % PARTS === 0) return part
     return at % PARTS === PARTS - 1 && <code key={at}>{part}</code>
   })
+
+export const Why = ({ said, detail }: Stopping) => (
+  <>
+    <span>
+      <Words text={said} />
+    </span>
+    {detail !== null && (
+      <Text as="div" size="small" className={styles.Detail}>
+        <Words text={detail} />
+      </Text>
+    )}
+  </>
+)
 
 export const Said = ({ text }: { text: string }) => (
   <Text as="p" className={styles.Said}>

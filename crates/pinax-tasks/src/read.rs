@@ -4,8 +4,8 @@ use pinax_pages::page::Page;
 use pinax_pages::resolve::RefIndex;
 
 use crate::file::{Kept, TaskFile};
-use crate::ports::{Folder, Place, Tasks, Unread};
-use crate::task::{Task, TaskRead, is_named, referenced};
+use crate::ports::{Folder, Place, Tasks};
+use crate::task::{Task, TaskRead, Unread, is_named, referenced};
 
 const ENABLED: &str = "tasks.enabled";
 

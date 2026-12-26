@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::task::Unread;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase")]
 pub enum Folder {
@@ -34,26 +36,13 @@ pub struct FileEdit {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unread {
-    pub why: String,
-    pub remedy: Option<String>,
-}
-
-impl fmt::Display for Unread {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.why)?;
-        self.remedy.iter().try_for_each(|remedy| write!(f, " — {remedy}"))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecordError {
     Taken(String),
     Failed(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Finishing(pub usize);
+pub struct LastChange(pub usize);
 
 pub trait Tasks {
     fn ids(&self, folder: Folder) -> Result<Vec<String>, Unread>;
@@ -64,7 +53,7 @@ pub trait Tasks {
 
     fn record(&self, edits: &[FileEdit], message: &str) -> Result<(), RecordError>;
 
-    fn last_change(&self, place: &Place) -> Result<Finishing, Unread>;
+    fn last_change(&self, place: &Place) -> Result<LastChange, Unread>;
 }
 
 #[cfg(test)]
@@ -76,7 +65,7 @@ pub(crate) mod memory {
 
     #[derive(Default)]
     pub(crate) struct MemoryTasks {
-        pub(crate) files: RefCell<BTreeMap<Place, (String, Finishing)>>,
+        pub(crate) files: RefCell<BTreeMap<Place, (String, LastChange)>>,
         pub(crate) messages: RefCell<Vec<String>>,
         pub(crate) reads: Cell<usize>,
         pub(crate) refuses: Option<RecordError>,
@@ -86,7 +75,7 @@ pub(crate) mod memory {
     impl MemoryTasks {
         pub(crate) fn holds(&self, folder: Folder, id: &str, text: &str) {
             let place = Place { folder, id: id.to_owned() };
-            self.files.borrow_mut().insert(place, (text.to_owned(), Finishing(0)));
+            self.files.borrow_mut().insert(place, (text.to_owned(), LastChange(0)));
         }
     }
 
@@ -109,7 +98,7 @@ pub(crate) mod memory {
                 return Err(refused.clone());
             }
             self.messages.borrow_mut().push(message.to_owned());
-            let commit = Finishing(self.messages.borrow().len());
+            let commit = LastChange(self.messages.borrow().len());
             for FileEdit { place, text } in edits.iter().cloned() {
                 match text {
                     Some(text) => self.files.borrow_mut().insert(place, (text, commit.clone())),
@@ -119,7 +108,7 @@ pub(crate) mod memory {
             Ok(())
         }
 
-        fn last_change(&self, place: &Place) -> Result<Finishing, Unread> {
+        fn last_change(&self, place: &Place) -> Result<LastChange, Unread> {
             let known = self.files.borrow().get(place).map(|(_, commit)| commit.clone());
             known.filter(|_| !self.forgets.get()).ok_or(Unread { why: "no answer".to_owned(), remedy: None })
         }

@@ -33,6 +33,7 @@ export {
   TextInput,
   Textarea,
   Timeline,
+  Tooltip,
   TreeView,
   UnderlineNav,
 } from '@primer/react'
@@ -62,6 +63,7 @@ export {
   IssueDraftIcon,
   IterationsIcon,
   KebabHorizontalIcon,
+  LinkIcon,
   LockIcon,
   LogIcon,
   MilestoneIcon,

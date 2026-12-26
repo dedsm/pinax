@@ -72,6 +72,11 @@ const TINT_OF: &str = "((of) => {
     return red > green && red > blue ? 'red' : green > red && green > blue ? 'green' : [red, green, blue].join(' ');
 })";
 
+const IS_WRITTEN_IN_RED: &str = "((of) => {
+    const [red, green, blue] = getComputedStyle(of).color.match(/[\\d.]+/g).map(Number);
+    return red > 2 * green && red > 2 * blue;
+})";
+
 const LAST_THAT_SAYS: &str = "((words) => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const found = [];
@@ -81,6 +86,10 @@ const LAST_THAT_SAYS: &str = "((words) => {
 
 pub fn tint(client: &mut Client, words: &str) -> Value {
     client.eval(&format!("{TINT_OF}({LAST_THAT_SAYS}({words:?}))"))
+}
+
+pub fn is_written_in_red(client: &mut Client, words: &str) -> bool {
+    client.eval(&format!("{IS_WRITTEN_IN_RED}({LAST_THAT_SAYS}({words:?}))")) == true
 }
 
 pub fn green_buttons(client: &mut Client) -> Vec<String> {

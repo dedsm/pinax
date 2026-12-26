@@ -2275,7 +2275,7 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
         beside_the_notes(client, "is no meeting that takes this any more");
         the_notes_hold(client, "Last words");
         s.write(&path, &open);
-        client.shows("Today");
+        client.gone("You meet again");
         client.eval(&format!("{NOTES_BOX}.focus()"));
         client.press("Control+Enter");
         beside_the_notes(client, "Saved");

@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react'
-import type { ListGroup, ListRow, ListWords } from '../generated'
+import type { DayKind, ListGroup, ListRow, ListWords, PageKind } from '../generated'
 import { isOpen } from '../changing'
 import { keysOf } from '../keys'
 import { addressOf } from '../opening'
@@ -10,16 +10,35 @@ import { RowMenu } from './change'
 import { KindIcon } from './side'
 import { follow } from './to'
 
-const FIRST = 20
+export const FIRST = 20
 
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-function narrowed(rows: ListRow[], words: string) {
+export function narrowedIn<Group extends { rows: { title: string }[] }>(groups: Group[], words: string): Group[] {
   const each = folded(words).split(/\s+/).filter(Boolean)
-  return rows.filter(({ title }) => each.every((word) => folded(title).includes(word)))
+  const holds = ({ title }: { title: string }) => each.every((word) => folded(title).includes(word))
+  return groups.map((group) => ({ ...group, rows: group.rows.filter(holds) })).filter(({ rows }) => rows.length > 0)
 }
 
-interface RowProps extends Omit<ListRow, 'change'> {
+interface NarrowProps {
+  label: string
+  words: string
+  type: (words: string) => void
+}
+
+export const Narrow = ({ label, words, type }: NarrowProps) => (
+  <TextInput
+    aria-label={label}
+    placeholder={label}
+    leadingVisual={SearchIcon}
+    value={words}
+    onChange={(event) => type(event.target.value)}
+    className={styles.Narrow}
+  />
+)
+
+interface RowProps extends Omit<ListRow, 'change' | 'kind'> {
+  kind: PageKind | DayKind
   titled?: string
 }
 
@@ -96,23 +115,14 @@ function Group({ name, rows }: ListGroup) {
 
 export function ListScreen({ title, narrow, none, groups }: ListWords) {
   const [words, setWords] = useState('')
-  const found = groups
-    .map((group) => ({ ...group, rows: narrowed(group.rows, words) }))
-    .filter(({ rows }) => rows.length > 0)
+  const found = narrowedIn(groups, words)
   return (
     <PageLayout containerWidth="large">
       <PageLayout.Header>
         <Heading as="h1">{title}</Heading>
       </PageLayout.Header>
       <PageLayout.Content>
-        <TextInput
-          aria-label={narrow}
-          placeholder={narrow}
-          leadingVisual={SearchIcon}
-          value={words}
-          onChange={(event) => setWords(event.target.value)}
-          className={styles.Narrow}
-        />
+        <Narrow label={narrow} words={words} type={setWords} />
         {found.map((group) => (
           <Group {...group} key={group.name} />
         ))}
