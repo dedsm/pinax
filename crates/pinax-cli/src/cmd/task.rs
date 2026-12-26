@@ -1,9 +1,7 @@
 use std::collections::BTreeSet;
 use std::io::Write;
-use std::path::Path;
 
 use pinax_config::resolved::Resolved;
-use pinax_dstask::parse::Repository;
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -11,11 +9,10 @@ use pinax_links::graph::Node;
 use pinax_meetings::sensitive::set as sensitive_set;
 use pinax_pages::page::stem;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_tasks::change::{Change, ImportCounts, Keeper, Outcome, TaskError};
+use pinax_tasks::change::{Change, Keeper, Outcome, TaskError};
 use pinax_tasks::edit::{Edit, Mark, Wanted, modification, new_task, person_tag, project_name};
 use pinax_tasks::list::{Filter, Store};
 use pinax_tasks::people::{People, Tags};
-use pinax_tasks::ports::TasksElsewhere;
 use pinax_tasks::task::Task;
 use pinax_views::tasks::{TaskList, TaskShown};
 
@@ -23,7 +20,6 @@ use super::hook::after_a_change_of_tasks;
 use super::meet::head;
 use super::{Context, Ran, Stop, json};
 use crate::args::{ListArgs, Marks, SetTaskArgs, ShowTaskArgs, TaskArgs, TaskCommand};
-use crate::root::expand_user;
 
 const NONE: &str = "none";
 
@@ -169,7 +165,6 @@ fn ran(args: &TaskArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         }
         TaskCommand::Set(set) => modify(set, &run, out),
         TaskCommand::Show(show) => shown(show, &run, out),
-        TaskCommand::Import(args) => imported(&args.folder, &run, out),
     }
 }
 
@@ -253,13 +248,5 @@ fn shown(args: &ShowTaskArgs, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
     } else {
         out.write_all(view.text().as_bytes())?;
     }
-    Ok(0)
-}
-
-fn imported(folder: &Path, run: &Run<'_, '_>, out: &mut dyn Write) -> Ran {
-    let folder = run.cx.cwd.join(expand_user(folder, run.cx.home));
-    let tasks = Repository { folder }.tasks().map_err(bad)?;
-    let ImportCounts { imported, here } = run.keeper().import(tasks).map_err(refusal)?;
-    writeln!(out, "imported {imported} task(s), {here} already here")?;
     Ok(0)
 }

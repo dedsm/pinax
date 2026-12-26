@@ -49,18 +49,27 @@ fn ac162h_the_skill_makes_every_commit_with_pinax_commit_and_leaves_a_page_chang
 fn ac156k_the_skill_says_where_tasks_are_and_runs_no_other_program_for_them() {
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
-    for words in ["encrypted, on a branch of their own", "`pinax task` alone changes them", "`pinax task import <folder>`"] {
+    for words in ["encrypted, on a branch of their own", "`pinax task` alone changes them"] {
         assert!(text.contains(words), "the skill says {words:?}");
-    }
-    for never in ["DSTASK_GIT_REPO", "~/.dstask", "`dstask "] {
-        assert!(!text.contains(never), "the skill must not say {never:?}");
     }
 }
 
 #[test]
-fn ac131f_the_skill_names_the_old_program_only_where_its_tasks_are_brought_in() {
+fn ac182a_neither_the_skill_nor_the_readme_names_the_old_program_or_an_import_of_its_tasks() {
+    for file in ["skills/pinax/SKILL.md", "README.md"] {
+        let text = std::fs::read_to_string(checkout().join(file)).expect("the document reads").to_lowercase();
+        assert!(!text.contains("dstask") && !text.contains("task import"), "{file}");
+    }
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
-    let lines: Vec<&str> = skill.lines().filter(|line| line.to_lowercase().contains("dstask")).collect();
-    assert!(!lines.is_empty() && lines.iter().all(|line| line.contains("pinax task import")), "{lines:?}");
     assert!(skill.contains("`task:<id>`"), "the reference a page holds");
+}
+
+#[test]
+fn ac182b_the_skill_says_that_a_sync_is_one_commit_and_of_no_field_to_rename() {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains("as one mechanical commit"), "what a sync commits");
+    for never in ["has a new name", "have a new name", "person pages first", "person pages had one"] {
+        assert!(!text.contains(never), "the skill says {never:?}");
+    }
 }

@@ -181,7 +181,6 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      `start|stop|done|reopen <id>` · `set <id> [--text …]`.
    - The text says what, never a judgment nor a sensitive page's name; the rest goes in the task's
      notes (`--note`), which `pinax task show <id>` alone prints.
-   - Tasks kept in dstask are brought in once with `pinax task import <folder>`, which only reads it.
    - Cross-link: put `task:<id>` in the page's `links`; tie the task to its page with `--page`.
    - **Routing rule:** discrete personal next-action → a task. Overall initiative state/narrative →
      a `<store>` page (frontmatter + body). Work that belongs in an external/team tracker → that
@@ -237,14 +236,12 @@ latest conventions after a rebuild shipped a new CLI.
    missing bucket dirs / scaffold files (**never overwriting an existing one**: `pinax.toml`,
    `PERSONAL.md`, `mocs/meetings.md` among them; `.gitattributes` and `.gitignore` are fixed bytes
    the CLI rewrites, a store's own ignore lines moving to `.git/info/exclude`), `normalize`,
-   `reindex`, untrack newly-ignored files — as one mechanical commit. When a field has a new name,
-   it is renamed in the pages too, the person pages first, in a commit of their own. It never
+   `reindex`, untrack newly-ignored files — as one mechanical commit. It never
    writes the stamp: a store with none is told to run `pinax check`, then `pinax version --stamp`. It
    refuses a dirty tree (commit first), a plain store, and a store below v23.
 2. **Check and report.** `pinax hooks --check` (the rebuild, `pinax init`, `pinax clone` and
    `pinax encrypt --unlock` install them), then report a summary and append it to `log.md`. The
-   store auto-pushes, so rollback of a bad step undoes its commit (both, the newest
-   first, when the person pages had one), never a force-push:
+   store auto-pushes, so rollback of a bad step undoes its commit, never a force-push:
    `git -C <store> revert --no-commit <sha>`, then `pinax commit <the paths it changed>`. A plain
    `git revert` checks nothing and the push refuses it; the way out is in
    `.agents/rules/encryption.md` ("Undoing a commit"). Never cherry-pick (nothing checks it and

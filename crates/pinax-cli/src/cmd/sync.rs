@@ -11,11 +11,10 @@ use pinax_fs::store::{is_dir, read_named};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::init::files;
-use pinax_lifecycle::ports::SyncRepo;
 use pinax_lifecycle::sync_apply::{Owners, Stopped, Store, sync};
-use pinax_lifecycle::sync_plan::{Plan, Rename, gap};
+use pinax_lifecycle::sync_plan::{Plan, gap};
 use pinax_lifecycle::version::store_version;
-use pinax_pages::normalize::{Renamed, Target, normalize, renames};
+use pinax_pages::normalize::{Target, normalize};
 use pinax_pages::ports::PageUniverse;
 
 use super::check::judged;
@@ -38,15 +37,7 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         .map_err(|missing| Refusal::new(RefusalCode::BadValue, format!("the manual: {missing}")))?;
     let is_dir = |dir: &RelPath| is_dir(&cx.store.join(dir.as_str()));
     let present = cx.universe.files();
-    let tracked = SyncRepo::tracked(cx.git).map_err(|why| Refusal::new(RefusalCode::BadValue, why))?;
-    let renames = renames(&tracked, cx.files).into_iter().map(|Renamed { write, was, now, is_person }| Rename {
-        path: write.path,
-        was,
-        now,
-        text: write.text,
-        is_person,
-    });
-    let plan = Plan::make(gap, template, cx.files, &present, &is_dir, renames.collect());
+    let plan = Plan::make(gap, template, cx.files, &present, &is_dir);
     if args.dry_run {
         write!(out, "{}", plan.dry_run())?;
         by_hand(cx, out)?;

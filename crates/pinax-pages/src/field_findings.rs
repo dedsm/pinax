@@ -127,10 +127,6 @@ pub(crate) fn field_findings(
             found.push(Finding::error(rules::FIELD_VALUE, path, format!("{} {why}", f.name)));
         }
     }
-    if let Some(old) = page.old_names().first() {
-        let why = format!("'{}' is '{}' now — run `pinax sync`", old.was, old.now);
-        found.push(Finding::warning(rules::OLD_FIELD, path, why));
-    }
     let slug = stem(path.as_str());
     let missing = |key: &str| page.get(key).is_none_or(Value::is_falsy);
     if tagged(page, ShapeTag::Series) && missing("with") {

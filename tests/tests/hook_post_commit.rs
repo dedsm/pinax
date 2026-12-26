@@ -398,28 +398,20 @@ fn ac156f_a_store_with_no_origin_sends_no_task_and_says_nothing() {
 }
 
 #[test]
-fn ac156f_a_move_and_an_import_send_the_tasks_they_change() {
+fn ac156f_a_move_sends_the_tasks_it_changes() {
     let s = store();
     s.write("resources/pat-doe.md", &fm("Pat Doe", "resource", "active", &["person"], ""));
     s.keeps_task("a", &["pat-doe"], "2026-12-01");
-    s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok();
-    assert_eq!(remote_tasks(&s), tasks_tip(&s), "a move");
-    let from = s.root().join("old-tasks");
-    std::fs::create_dir_all(from.join("pending")).expect("a folder of tasks");
-    std::fs::write(from.join("pending/0a0a0a0a-1111-4000-8000-000000000001.yml"), "summary: b\n").expect("a task");
     let before = tasks_tip(&s);
-    s.pinax(&["task", "import", from.to_str().expect("UTF-8")]).ok();
+    s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok();
     assert_ne!(tasks_tip(&s), before);
-    assert_eq!(remote_tasks(&s), tasks_tip(&s), "an import");
+    assert_eq!(remote_tasks(&s), tasks_tip(&s));
     let sent = tasks_tip(&s);
     let (remote, away) = (s.root().join("remote.git"), s.root().join("away.git"));
     std::fs::rename(&remote, &away).expect("the remote gone");
     let said = "the change of the tasks is kept but not sent";
     let run = s.pinax(&["mv", "pat-roe", "resources/pat-poe"]).ok();
-    assert!(run.stderr.contains(said), "a move: {}", run.stderr);
-    std::fs::write(from.join("pending/0b0b0b0b-1111-4000-8000-000000000002.yml"), "summary: c\n").expect("a task");
-    let run = s.pinax(&["task", "import", from.to_str().expect("UTF-8")]).ok();
-    assert!(run.stderr.contains(said), "an import: {}", run.stderr);
+    assert!(run.stderr.contains(said), "{}", run.stderr);
     std::fs::rename(&away, &remote).expect("the remote back");
     assert_eq!(remote_tasks(&s), sent);
 }

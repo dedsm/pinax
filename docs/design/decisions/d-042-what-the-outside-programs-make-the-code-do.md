@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-067
+status: accepted, amended by D-067 and D-072
 date: 2026-12-24
 ---
 
@@ -198,11 +198,6 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   stub would prove itself. It is the one the flake pins (`PINAX_SPEC_HC`), in a home, a runtime directory and an hc session of the
   sandbox's own, stopped with it; every other sandbox names an hc that is not there. Its login profile gives the
   sandbox's PATH, since an hc that takes the login environment would find the person's own `claude` first.
-
-### dstask
-
-- Pinax put one space before a text that dstask reads as syntax (one starting with `+`, `-`, `project:`, `due:`, `due.` or `template:`, or being a priority, `--` or `/`), and dstask kept it, so the import takes it off again.
-- dstask writes a date that is not set as `0001-01-01`, so a date of the year 1 is none.
 
 ### Order that matters
 

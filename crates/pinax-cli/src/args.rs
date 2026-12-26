@@ -41,8 +41,7 @@ pub enum Command {
     /// --stamp, writes the stamp.
     Version(VersionArgs),
     /// Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's
-    /// templates, fields that have a new name renamed, the pages normalized, newly ignored files untracked and the index
-    /// rebuilt, in one mechanical commit, or two when person pages have a field to rename: theirs goes first.
+    /// templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit.
     /// --dry-run prints the plan.
     Sync(SyncArgs),
     /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
@@ -132,7 +131,7 @@ pub enum Command {
     Evidence(EvidenceArgs),
     /// Performance reviews: gather a review's evidence, list the reviews, create the next one.
     Perf(PerfArgs),
-    /// Your tasks, kept in the store: add, list, show, change, finish, reopen or import.
+    /// Your tasks, kept in the store: add, list, show, change, finish or reopen.
     Task(TaskArgs),
 }
 
@@ -347,12 +346,9 @@ pub enum TaskCommand {
     Reopen(TaskIdArgs),
     /// Change a task's text, marks, person, page, due date, tags or notes.
     Set(SetTaskArgs),
-    /// Print one task whole, open or finished: what list prints for it, its state, when it was made, what an import
-    /// brought and its notes.
+    /// Print one task whole, open or finished: what list prints for it, its state, when it was made, its other
+    /// fields and its notes.
     Show(ShowTaskArgs),
-    /// Bring in every task of a dstask repository, open and finished, by reading its files, in one commit. Nothing there is
-    /// changed, dstask need not be installed, and a task already here is left as it is.
-    Import(ImportTasksArgs),
 }
 
 #[derive(Debug, clap::Args)]
@@ -368,12 +364,6 @@ pub struct ShowTaskArgs {
     /// The document (pinax.task/1).
     #[arg(long)]
     pub json: bool,
-}
-
-#[derive(Debug, clap::Args)]
-pub struct ImportTasksArgs {
-    /// The dstask repository's folder.
-    pub folder: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]

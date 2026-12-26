@@ -36,26 +36,16 @@ const PROGRAMS: &str = "pinax|brain";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mechanical {
     SyncRefresh { old: Option<i64>, new: i64 },
-    PersonTag { old: Option<i64>, new: i64 },
     RotateLog { entries: usize },
-}
-
-impl Mechanical {
-    pub fn opening(&self) -> String {
-        let subject = self.to_string();
-        subject.split_once('(').map_or(subject.as_str(), |(opening, _)| opening).to_owned()
-    }
 }
 
 impl fmt::Display for Mechanical {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let from = |form, old: &Option<i64>, new: &i64| {
-            let old = old.map_or_else(|| "?".to_owned(), |v| v.to_string());
-            fill(form, &[("prog", PROGRAM), ("old", &old), ("new", &new.to_string())])
-        };
         let text = match self {
-            Mechanical::SyncRefresh { old, new } => from(MSG_REFRESH, old, new),
-            Mechanical::PersonTag { old, new } => from(MSG_PERSON_TAG, old, new),
+            Mechanical::SyncRefresh { old, new } => {
+                let old = old.map_or_else(|| "?".to_owned(), |v| v.to_string());
+                fill(MSG_REFRESH, &[("prog", PROGRAM), ("old", &old), ("new", &new.to_string())])
+            }
             Mechanical::RotateLog { entries } => fill(MSG_ROTATE, &[("prog", PROGRAM), ("n", &entries.to_string())]),
         };
         f.write_str(&text)
@@ -287,8 +277,8 @@ mod tests {
             "pinax sync: stamp v20".to_owned(),
             Mechanical::SyncRefresh { old: Some(19), new: 20 }.to_string(),
             Mechanical::SyncRefresh { old: None, new: 20 }.to_string(),
-            Mechanical::PersonTag { old: Some(23), new: 23 }.to_string(),
-            Mechanical::PersonTag { old: None, new: 23 }.to_string(),
+            "pinax sync: the person pages' task tag (v23 → v23)".to_owned(),
+            "pinax sync: the person pages' task tag (v? → v23)".to_owned(),
             Mechanical::RotateLog { entries: 150 }.to_string(),
             "pinax sync: adopt brain v22 (v22 → v23)".to_owned(),
             "brain sync: stamp v20".to_owned(),

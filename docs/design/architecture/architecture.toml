@@ -79,7 +79,6 @@ owns = [
   "the name of a page's file made from its title, and the next one that is free (D-063)",
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
-  "the old name of a field, read as the new one, and the renaming of a page's old fields (D-068)",
   "frontmatter codec (the store format's bytes)",
   "page discovery (among the store's files, which no ignore rule names; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
   "reference resolution: a field's reference (parent included) to the one page it names, as a link resolves (RefIndex)",
@@ -370,7 +369,7 @@ owns = [
   "the task read: Ok/Unavailable/Off/Skipped; task dates and age",
   "owed and waiting classification; person tags (task_tag); owed alert thresholds",
   "task mentions and context; the tasks a renamed page's tag moves to; a capture item's project page",
-  "the task's id as a person names it; adding, changing, finishing, reopening and importing one; the open tasks filtered and ordered",
+  "the task's id as a person names it; adding, changing, finishing and reopening one; the open tasks filtered and ordered",
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "message"] },
@@ -386,7 +385,7 @@ published = [
   { part = "files", paths = ["crates/pinax-tasks/src/file.rs", "crates/pinax-tasks/src/ports.rs", "crates/pinax-tasks/src/task.rs"] },
 ]
 uses = []
-ports = ["Tasks", "TasksElsewhere"]
+ports = ["Tasks"]
 
 [[context]]
 id = "lifecycle"
@@ -689,19 +688,6 @@ reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", su
 uses = ["gpg", "processes"]
 
 [[context]]
-id = "dstask"
-name = "dstask adapter"
-kind = "adapter"
-pattern = "adapter"
-crate = "crates/pinax-dstask"
-paths = ["crates/pinax-dstask/**"]
-surface = ["parse"]
-implements = ["tasks::TasksElsewhere"]
-published = [{ part = "output", paths = ["crates/pinax-dstask/src/parse.rs"] }]
-reads = [{ context = "tasks", surface = ["ports", "task", "file"] }]
-uses = ["file system (the files of the dstask repository a person names for the import, D-060)"]
-
-[[context]]
 id = "clock"
 name = "clock adapter"
 kind = "adapter"
@@ -908,10 +894,6 @@ adapters = ["fs (XDG_STATE_HOME/pinax/notify.json + notify.lock)"]
 name = "Tasks"
 defined_in = "tasks"
 adapters = ["git (the branch pinax-tasks, checked out in .git/pinax/tasks)"]
-[[port]]
-name = "TasksElsewhere"
-defined_in = "tasks"
-adapters = ["dstask"]
 [[port]]
 name = "CheckoutsBeside"
 defined_in = "encryption"

@@ -19,7 +19,6 @@ pinax-capture = { path = "../pinax-capture" }
 pinax-clock = { path = "../pinax-clock" }
 pinax-commits = { path = "../pinax-commits" }
 pinax-config = { path = "../pinax-config" }
-pinax-dstask = { path = "../pinax-dstask" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-exec = { path = "../pinax-exec" }
 pinax-fs = { path = "../pinax-fs" }

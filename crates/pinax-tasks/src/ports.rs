@@ -1,10 +1,5 @@
 use std::fmt;
 
-use uuid::Uuid;
-
-use crate::edit::{one_line, tag};
-use crate::file::TaskFile;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase")]
 pub enum Folder {
@@ -70,35 +65,6 @@ pub trait Tasks {
     fn record(&self, edits: &[FileEdit], message: &str) -> Result<(), RecordError>;
 
     fn last_change(&self, place: &Place) -> Result<Finishing, Unread>;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Imported {
-    pub(crate) id: String,
-    pub(crate) is_done: bool,
-    pub(crate) file: TaskFile,
-}
-
-impl Imported {
-    pub fn of(id: &str, is_done: bool, mut file: TaskFile) -> Result<Imported, String> {
-        if !Uuid::parse_str(id).is_ok_and(|whole| whole.to_string() == id) {
-            return Err("its name is no permanent id (a UUID, in lower case)".to_owned());
-        }
-        let checked = || {
-            one_line(&file.text)?;
-            file.tags.iter().map(|text| tag(text)).collect::<Result<Vec<_>, _>>()
-        };
-        file.tags = checked().map_err(|why| why.to_string())?;
-        Ok(Imported { id: id.to_owned(), is_done, file })
-    }
-
-    pub fn id(&self) -> &str {
-        &self.id
-    }
-}
-
-pub trait TasksElsewhere {
-    fn tasks(&self) -> Result<Vec<Imported>, String>;
 }
 
 #[cfg(test)]

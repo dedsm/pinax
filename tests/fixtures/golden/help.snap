@@ -9,7 +9,7 @@ Usage: pinax [OPTIONS] <COMMAND>
 Commands:
   today       Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store
   version     The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with --stamp, writes the stamp
-  sync        Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, fields that have a new name renamed, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit, or two when person pages have a field to rename: theirs goes first. --dry-run prints the plan
+  sync        Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit. --dry-run prints the plan
   config      The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from
   encrypt     The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy
   normalize   Repair-on-drift in place: rewrite pages' frontmatter canonically (synonyms, sorted tags, owner, references, scaffold dates) and fill empty .gitkeep files
@@ -44,7 +44,7 @@ Commands:
   meet        A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed)
   evidence    Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's evidence (pinax.evidence/1)
   perf        Performance reviews: gather a review's evidence, list the reviews, create the next one
-  task        Your tasks, kept in the store: add, list, show, change, finish, reopen or import
+  task        Your tasks, kept in the store: add, list, show, change, finish or reopen
   help        Print this message or the help of the given subcommand(s)
 
 Options:
@@ -77,7 +77,7 @@ Options:
   -h, --help   Print help
 
 === sync ===
-Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, fields that have a new name renamed, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit, or two when person pages have a field to rename: theirs goes first. --dry-run prints the plan
+Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit. --dry-run prints the plan
 
 Usage: pinax sync [OPTIONS]
 
@@ -538,7 +538,7 @@ Options:
   -h, --help   Print help
 
 === task ===
-Your tasks, kept in the store: add, list, show, change, finish, reopen or import
+Your tasks, kept in the store: add, list, show, change, finish or reopen
 
 Usage: pinax task <COMMAND>
 
@@ -550,8 +550,7 @@ Commands:
   stop    Stop a started task
   reopen  Make a finished task open again, as it was before it was finished
   set     Change a task's text, marks, person, page, due date, tags or notes
-  show    Print one task whole, open or finished: what list prints for it, its state, when it was made, what an import brought and its notes
-  import  Bring in every task of a dstask repository, open and finished, by reading its files, in one commit. Nothing there is changed, dstask need not be installed, and a task already here is left as it is
+  show    Print one task whole, open or finished: what list prints for it, its state, when it was made, its other fields and its notes
   help    Print this message or the help of the given subcommand(s)
 
 Options:

@@ -1,7 +1,6 @@
 use std::fs;
-use std::path::{Path, PathBuf};
 
-use pinax_spec::{Run, Sandbox, TASKS_BRANCH, fm, golden, task};
+use pinax_spec::{Run, Sandbox, fm, golden, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T12:00:00Z";
@@ -111,14 +110,12 @@ fn ac130a_a_person_with_no_open_task_or_a_tag_of_their_own_prints_nothing() {
     let s = store();
     person(&s, "pat-doe", "");
     person(&s, "sam-roe", "task_tag: lead\n");
-    person(&s, "lee-moe", "dstask_tag: lead\n");
     person(&s, "kim-poe", "");
     s.write("projects/p1.md", &fm("P1", "project", "active", &[], ""));
-    let tagged = ["sam-roe", "lee-moe", "kim-poe", "p1"].map(|tag| (tag, s.keeps_task(tag, &[tag], "2026-12-01")));
+    let tagged = ["sam-roe", "kim-poe", "p1"].map(|tag| (tag, s.keeps_task(tag, &[tag], "2026-12-01")));
     says_nothing_of_tasks(&mv(&s, &["pat-doe", "resources/pat-poe"]), "no task carries it");
     for (args, why) in [
         (["sam-roe", "resources/sam-poe"], "a page with a tag of its own keeps it"),
-        (["lee-moe", "resources/lee-poe"], "one whose tag is under the old field"),
         (["kim-poe", "archive/kim-poe"], "a move that keeps the stem"),
         (["p1", "projects/p2"], "a page that is neither a person nor a series"),
     ] {
@@ -131,6 +128,17 @@ fn ac130a_a_person_with_no_open_task_or_a_tag_of_their_own_prints_nothing() {
     let task = s.keeps_task("the proof", &["pat-doe"], "2026-12-01");
     mv(&s, &["pat-doe", "resources/pat-roe"]);
     assert_eq!(tags(&s, &task), json!(["pat-roe"]));
+}
+
+#[test]
+fn ac182b_a_person_s_tasks_are_those_of_their_page_s_name_whatever_dstask_tag_says() {
+    let s = store();
+    person(&s, "lee-moe", "dstask_tag: lead\n");
+    let [named, lead] = ["lee-moe", "lead"].map(|tag| s.keeps_task(tag, &[tag], "2026-12-01"));
+    let run = mv(&s, &["lee-moe", "resources/lee-poe"]);
+    assert!(run.stdout.ends_with("\n1 task(s) now tagged +lee-poe\n"), "{}", run.stdout);
+    assert_eq!((tags(&s, &named), tags(&s, &lead)), (json!(["lee-poe"]), json!(["lead"])));
+    assert!(s.read("resources/lee-poe.md").contains("\ndstask_tag: lead\n"), "the key is kept as it is");
 }
 
 #[test]
@@ -305,190 +313,27 @@ fn ac130b_tasks_off_or_a_store_that_never_had_one_say_nothing() {
     says_nothing_of_tasks(&mv(&s, &["pat-poe", "resources/pat-roe"]), "off");
 }
 
-struct Repository {
-    at: PathBuf,
-}
-
 const AUDIT: &str = "0a0a0a0a-1111-4000-8000-000000000001";
-const STARTED: &str = "0b0b0b0b-1111-4000-8000-000000000002";
-const PAUSED: &str = "0c0c0c0c-1111-4000-8000-000000000003";
-const HANDED: &str = "0d0d0d0d-1111-4000-8000-000000000004";
-const FINISHED: &str = "0e0e0e0e-1111-4000-8000-000000000005";
 
-const PLAIN: &str = "notes: \"\"\ntags: []\nproject: \"\"\npriority: P2\ndelegatedto: \"\"\nsubtasks: []\ndependencies: \
-                     []\ncreated: 2026-11-20T08:15:00+01:00\nresolved: 0001-01-01T00:00:00Z\ndue: 0001-01-01T00:00:00Z\n";
+const HELD: &str = r#"text = "Send the audit: \"today\""
+state = "started"
+tags = ["owed", "pat-doe"]
+project = "atlas"
+due = 2026-12-30
+created = 2026-12-01T10:00:00.123456789+01:00
+notes = "first line\n\nthird 'line'"
 
-impl Repository {
-    fn planted(s: &Sandbox) -> Repository {
-        let repository = Repository { at: s.root().join("old-tasks") };
-        repository.holds(
-            "pending",
-            AUDIT,
-&format!("summary: 'Send the audit: today'\nnotes: |-\n  first line\n\n  third line\ntags:\n- owed\n- pat-doe\nproject: \
-             atlas\npriority: P1\ndelegatedto: \"\"\nsubtasks:\n- summary: print it\n  resolved: true\ndependencies:\n- {STARTED}\nsomeday: \
-             maybe\ncreated: 2026-12-01T10:00:00.123456789+01:00\nresolved: 0001-01-01T00:00:00Z\ndue: 2026-12-30T00:00:00+01:00\n"),
-        );
-        repository.holds("active", STARTED, &format!("summary: start it\n{PLAIN}"));
-        repository.holds("paused", PAUSED, &format!("summary: ' +5 seats'\n{PLAIN}"));
-        repository.holds("delegated", HANDED, &format!("summary: hand it over\n{PLAIN}").replace("delegatedto: \"\"", "delegatedto: sam"));
-        repository.holds("resolved", FINISHED, &format!("summary: it is over\n{PLAIN}").replace("resolved: 0001-01-01T00:00:00Z", "resolved: 2026-12-02T18:30:00Z"));
-        fs::create_dir_all(repository.at.join(".git/dstask")).expect("its own folder");
-        fs::write(repository.at.join(".git/dstask/ids.bin"), "x").expect("its own file");
-        repository
-    }
-
-    fn holds(&self, state: &str, id: &str, text: &str) {
-        fs::create_dir_all(self.at.join(state)).expect("a folder of tasks");
-        fs::write(self.at.join(state).join(format!("{id}.yml")), text).expect("a task's file");
-    }
-
-    fn files(&self) -> Vec<(PathBuf, Vec<u8>)> {
-        fn walk(dir: &Path, found: &mut Vec<(PathBuf, Vec<u8>)>) {
-            for entry in fs::read_dir(dir).expect("a folder").flatten() {
-                match entry.path() {
-                    path if path.is_dir() => walk(&path, found),
-                    path => found.push((path.clone(), fs::read(&path).expect("a file"))),
-                }
-            }
-        }
-        let mut found = Vec::new();
-        walk(&self.at, &mut found);
-        found.sort();
-        found
-    }
-}
-
-fn import(s: &Sandbox, from: &Repository) -> Run {
-    s.pinax(&["task", "import", from.at.to_str().expect("UTF-8")])
-}
-
-fn commits(s: &Sandbox) -> usize {
-    s.task_commits().len()
-}
-
-#[test]
-fn ac156i_import_brings_in_every_task_as_it_was() {
-    let s = store();
-    person(&s, "pat-doe", "");
-    s.write("projects/atlas.md", &fm("Atlas", "project", "active", &[], ""));
-    let from = Repository::planted(&s);
-    let before = from.files();
-    assert_eq!(import(&s, &from).ok().stdout, "imported 5 task(s), 0 already here\n");
-    assert_eq!(from.files(), before, "nothing there is changed");
-    assert_eq!(commits(&s), 1);
-
-    let audit = s.kept_task(AUDIT);
-    assert_eq!((&audit["id"], &audit["text"], &audit["state"]), (&json!(AUDIT), &json!("Send the audit: today"), &json!("open")));
-    assert_eq!((&audit["tags"], &audit["page"]["stem"]), (&json!(["owed", "pat-doe"]), &json!("atlas")));
-    assert_eq!((&audit["created"], &audit["due"], &audit["done"]), (&json!("2026-12-01"), &json!("2026-12-30"), &Value::Null));
-    assert_eq!(audit["notes"], "first line\n\nthird line");
-    assert_eq!(audit["fields"]["priority"], "P1");
-    let subtasks = audit["fields"]["subtasks"].as_str().expect("the subtasks");
-    assert!(subtasks.contains("print it") && subtasks.contains("true"), "{subtasks}");
-    let dependencies = audit["fields"]["dependencies"].as_str().expect("what it waits for");
-    assert!(dependencies.contains(STARTED), "{dependencies}");
-    assert_eq!(audit["fields"]["someday"], "maybe", "a field Pinax does not know");
-    let states = [STARTED, PAUSED, HANDED, FINISHED].map(|id| s.kept_task(id)["state"].clone());
-    assert_eq!(states, ["started", "stopped", "open", "done"].map(|state| json!(state)));
-    assert_eq!(s.kept_task(PAUSED)["text"], "+5 seats", "the space Pinax put before a text for dstask is gone");
-    assert_eq!(s.kept_task(HANDED)["fields"], json!({"delegatedto": "sam", "priority": "P2", "state": "delegated"}));
-    assert_eq!(s.kept_task(FINISHED)["done"], "2026-12-02");
-    let shown = s.pinax(&["task", "show", HANDED]).ok().stdout;
-    assert!(shown.ends_with("\nopen\ncreated 2026-11-20\ndelegatedto: sam\npriority: P2\nstate: delegated\n"), "{shown}");
-
-    let shown = s.pinax(&["task", "show", AUDIT]).ok().stdout;
-    let (head, notes) = shown.split_once("\n\n").expect("its notes after an empty line");
-    assert!(head.contains("\nopen\ncreated 2026-12-01\ndependencies: "), "{shown}");
-    assert!(head.contains("\npriority: P1\n") && notes == "first line\n\nthird line\n", "{shown}");
-
-    s.pinax(&["task", "reopen", FINISHED]).ok();
-    assert_eq!(s.kept_task(FINISHED)["state"], "open", "an imported one is reopened as open");
-}
-
-#[test]
-fn ac156i_import_run_again_adds_only_what_is_new() {
-    let s = store();
-    let from = Repository::planted(&s);
-    import(&s, &from).ok();
-    s.pinax(&["task", "set", AUDIT, "--text", "changed here"]).ok();
-    s.pinax(&["task", "done", STARTED]).ok();
-    assert_eq!(import(&s, &from).ok().stdout, "imported 0 task(s), 5 already here\n");
-    assert_eq!(commits(&s), 3, "nothing new, nothing committed");
-    for (here, state) in (5..).zip(["template", "deferred", "recurring"]) {
-        let id = format!("0f0f0f0f-1111-4000-8000-00000000000{here}");
-        from.holds(state, &id, &format!("summary: weekly\n{PLAIN}"));
-        assert_eq!(import(&s, &from).ok().stdout, format!("imported 1 task(s), {here} already here\n"), "{state}");
-        let weekly = s.kept_task(&id);
-        assert_eq!((&weekly["state"], &weekly["fields"]["state"]), (&json!("open"), &json!(state)));
-    }
-    assert_eq!((&s.kept_task(AUDIT)["text"], &s.kept_task(STARTED)["state"]), (&json!("changed here"), &json!("done")));
-}
-
-#[test]
-fn ac156i_a_file_that_cannot_be_read_is_named_and_nothing_is_imported() {
-    let s = store();
-    let from = Repository::planted(&s);
-    let broken = "0f0f0f0f-1111-4000-8000-000000000006";
-    for text in ["summary: [\n", "- a list\n", "summary: x\ncreated: whenever\n"] {
-        from.holds("pending", broken, text);
-        let run = import(&s, &from).code(1);
-        assert_eq!(run.stdout, "");
-        assert!(run.stderr.contains(&format!("pending/{broken}.yml")), "{text:?}: {}", run.stderr);
-        assert_ne!(s.git(&["rev-parse", "--verify", "-q", TASKS_BRANCH]).code, 0, "{text:?}: nothing is written");
-    }
-    for nowhere in ["nowhere", "store"] {
-        let run = s.pinax(&["task", "import", s.root().join(nowhere).to_str().expect("UTF-8")]).code(1);
-        assert!(run.stderr.contains(nowhere), "{}", run.stderr);
-    }
-}
-
-#[test]
-fn ac156c_an_import_that_cannot_be_committed_brings_in_nothing_and_says_why() {
-    let s = store();
-    s.keeps_task("a", &[], "2026-12-01");
-    let folder = s.tasks_folder();
-    let held = |s: &Sandbox| (s.git(&["ls-tree", "-r", TASKS_BRANCH]).ok().stdout, s.pinax(&["task", "list"]).ok().stdout);
-    let before = held(&s);
-    s.git(&["config", "commit.gpgsign", "true"]).ok();
-    s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
-    let run = import(&s, &Repository::planted(&s)).code(1);
-    assert!(run.stderr.contains("/nonexistent/gpg"), "{}", run.stderr);
-    assert_eq!((held(&s), run.stdout.as_str()), (before, ""));
-    assert_eq!(s.git_in(&folder, &["status", "--porcelain"]).ok().stdout, "");
-}
-
-#[test]
-fn ac156i_a_file_that_is_no_task_of_its_own_is_named_and_nothing_is_imported() {
-    let s = store();
-    let one = "0f0f0f0f-1111-4000-8000-000000000006";
-    for (state, name, text, why) in [
-        ("pending", "call-ana-about-her-raise", format!("summary: a\n{PLAIN}"), "permanent id"),
-        ("pending", "0F0F0F0F-1111-4000-8000-000000000006", format!("summary: a\n{PLAIN}"), "permanent id"),
-        ("resolved", AUDIT, format!("summary: a\n{PLAIN}"), "pending"),
-        ("pending", one, format!("summary: \"a\\nb\"\n{PLAIN}"), "one line"),
-        ("pending", one, format!("summary: a\n{PLAIN}").replace("tags: []", "tags: [two words]"), "is not a tag"),
-    ] {
-        let from = Repository::planted(&s);
-        from.holds(state, name, &text);
-        let run = import(&s, &from).code(1);
-        assert!(run.stderr.contains(&format!("{state}/{name}.yml")) && run.stderr.contains(why), "{name}: {}", run.stderr);
-        assert_ne!(s.git(&["rev-parse", "--verify", "-q", TASKS_BRANCH]).code, 0, "{name}: nothing is written");
-        fs::remove_file(from.at.join(state).join(format!("{name}.yml"))).expect("the file taken away");
-    }
-}
+[fields]
+priority = "P1"
+subtasks = "[{\"resolved\":true,\"summary\":\"print it\"}]"
+"#;
 
 #[test]
 fn ac156b_a_task_s_file_has_the_format_the_glossary_holds() {
     let s = store();
-    let from = Repository { at: s.root().join("old-tasks") };
-    from.holds(
-        "active",
-        AUDIT,
-        "summary: 'Send the audit: \"today\"'\nnotes: |-\n  first line\n\n  third 'line'\ntags: [owed, pat-doe]\nproject: \
-         atlas\npriority: P1\nsubtasks:\n- summary: print it\n  resolved: true\ncreated: \
-         2026-12-01T10:00:00.123456789+01:00\ndue: 2026-12-30T00:00:00+01:00\n",
-    );
-    import(&s, &from).ok();
+    s.keeps_task_file(&format!("open/{AUDIT}.toml"), HELD);
+    let shown = s.pinax(&["task", "show", AUDIT]).ok().stdout;
+    assert!(shown.contains("\npriority: P1\nsubtasks: [{"), "what Pinax has no key for is kept and shown: {shown}");
     s.pinax(&["task", "done", AUDIT]).ok();
     golden("task-file", &s.task_file(&format!("done/{AUDIT}.toml")));
 }

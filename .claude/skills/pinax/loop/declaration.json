@@ -545,10 +545,6 @@
         {
           "name": "Tasks",
           "defined_in": "tasks"
-        },
-        {
-          "name": "TasksElsewhere",
-          "defined_in": "tasks"
         }
       ],
       "published": [
@@ -955,24 +951,6 @@
       ],
       "ports": [],
       "published": []
-    },
-    {
-      "id": "dstask",
-      "name": "dstask adapter",
-      "crate": "crates/pinax-dstask",
-      "paths": [
-        "crates/pinax-dstask/**"
-      ],
-      "ports": [],
-      "published": [
-        {
-          "part": "output",
-          "what": "text and --json output outside the contracts",
-          "paths": [
-            "crates/pinax-dstask/src/parse.rs"
-          ]
-        }
-      ]
     },
     {
       "id": "clock",

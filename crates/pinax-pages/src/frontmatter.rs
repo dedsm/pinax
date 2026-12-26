@@ -120,14 +120,6 @@ pub fn serialize(page: &Page) -> String {
     format!("{}\n{gap}{}", out.join("\n"), page.body())
 }
 
-pub(crate) fn renamed(text: &str, page: &Page) -> String {
-    let current = |(at, line): (usize, &str)| match page.old_names().iter().find(|old| old.line == at + 1) {
-        Some(old) => line.replacen(old.was, old.now, 1),
-        None => line.to_owned(),
-    };
-    text.split_inclusive('\n').enumerate().map(current).collect()
-}
-
 pub fn undated(text: &str) -> String {
     let Some(mut page) = parse(text) else { return text.to_owned() };
     page.remove("updated");
@@ -147,25 +139,6 @@ mod tests {
         assert_eq!(key_line("title :T"), None);
         assert_eq!(key_line(": x"), None);
         assert_eq!(key_line("  - item"), None);
-    }
-
-    #[test]
-    fn an_old_name_is_renamed_on_its_own_lines_and_kept_beside_the_new_one() {
-        for (text, want) in [
-            (
-                "---\n# a\ndstask_tag:  x\r\n---\ndstask_tag: b\n",
-                Some("---\n# a\ntask_tag:  x\r\n---\ndstask_tag: b\n"),
-            ),
-            ("---\ndstask_tag: x\ndstask_tag: y\n---", Some("---\ntask_tag: x\ntask_tag: y\n---")),
-            ("---\ndstask_tag: x\ntask_tag: y\n---\n", None),
-            ("---\nt: dstask_tag\n---\n", None),
-        ] {
-            let page = parse(text).expect("a page");
-            assert_eq!(page.old_names().is_empty(), want.is_none(), "{text:?}");
-            assert_eq!(renamed(text, &page), want.unwrap_or(text), "{text:?}");
-        }
-        let page = parse("---\ndstask_tag: x\ndstask_tag: y\n---\n").expect("a page");
-        assert_eq!((page.text("task_tag"), page.has("dstask_tag")), (Some("y"), false));
     }
 
     #[test]

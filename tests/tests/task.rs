@@ -214,7 +214,7 @@ fn ac129a_a_locked_store_or_none_is_refused_as_any_page_reader() {
     let locked = Sandbox::new().at(NOW);
     locked.locked_store();
     for args in [&["list"][..], &["add", "x"], &["done", "abcdef12"], &["start", "abcdef12"], &["stop", "abcdef12"], &["reopen", "abcdef12"], &["show", "abcdef12"],
-        &["import", "."], &["set", "abcdef12", "--tag", "a"]] {
+        &["set", "abcdef12", "--tag", "a"]] {
         let said = refuses(&locked, args);
         assert!(said.starts_with("pinax: store is locked"), "{args:?}: {said}");
     }
@@ -768,9 +768,6 @@ fn ac156g_a_store_that_is_not_encrypted_has_no_task_and_takes_none() {
     assert_eq!(says(&s, &["list"]), "no open tasks");
     let said = refuses(&s, &["add", "a"]);
     assert_eq!(said, refuses(&s, &["set", "abcdef12", "--tag", "x"]));
-    let from = s.root().join("old-tasks");
-    fs::create_dir_all(from.join("pending")).expect("a folder of tasks");
-    assert_eq!(said, refuses(&s, &["import", from.to_str().expect("UTF-8")]));
     assert!(said.starts_with("pinax: this store is not encrypted"), "{said}");
     assert!(!s.tasks_folder().exists());
 }
@@ -780,6 +777,20 @@ fn ac156j_sync_is_no_command() {
     let s = store();
     let gone = run(&s, &["sync"]).code(2);
     assert_eq!(gone.stderr.replace("sync", "nonesuch"), run(&s, &["nonesuch"]).code(2).stderr);
+}
+
+#[test]
+fn ac182a_import_is_no_command_and_no_help_speaks_of_it() {
+    let s = store();
+    let from = s.root().join("old-tasks");
+    fs::create_dir_all(from.join("pending")).expect("a folder of tasks");
+    let from = from.to_str().expect("UTF-8");
+    let gone = run(&s, &["import", from]).code(2);
+    assert_eq!(gone.stderr.replace("import", "nonesuch"), run(&s, &["nonesuch", from]).code(2).stderr);
+    for args in [&["--help"][..], &["task", "--help"], &["task", "show", "--help"]] {
+        let help = s.pinax(args).ok().stdout.to_lowercase();
+        assert!(!help.contains("import") && !help.contains("dstask"), "{args:?}: {help}");
+    }
 }
 
 #[test]
