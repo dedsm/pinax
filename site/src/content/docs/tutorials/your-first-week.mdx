@@ -1,0 +1,123 @@
+---
+title: Your first week
+description: Begin a day, capture a thought, hold a 1:1 and look back on the week, in the store you made.
+---
+
+import Video from '../../../components/Video.astro'
+
+You have made [your first store](/pinax/tutorials/your-first-store/). Here you use it for a week: you begin a day, write a thought down, hold a 1:1, and
+look back on Friday. Each part takes a few minutes. Do one a day, or all of them now: nothing on this page waits
+for the calendar.
+
+You lead the work of a port in this one. You add to the store you have, and what you put in it before stays.
+
+## Before Monday
+
+Make a project of your work and put it in focus, which says that it comes first:
+
+```console
+$ pinax new project route-planner --title "Route planner rewrite" --status active --attention focus --next "time the new solver on a calm day"
+projects/route-planner.md
+$ pinax commit projects
+...
+ create mode 100644 projects/route-planner.md
+```
+
+You meet Ines every week. Give her a page, then the meeting. Commit them one at a time, so that nothing outside the
+encryption ties the meeting to her name:
+
+```console
+$ pinax new resource ines-carvalho --person --title "Ines Carvalho" --summary "Runs the port of Halmsund"
+resources/ines-carvalho.md
+$ pinax commit resources
+...
+ create mode 100644 resources/ines-carvalho.md
+$ pinax new resource --series --with ines-carvalho --cadence 1w --title "1:1 with Ines"
+resources/n-2cb487.md
+$ pinax commit resources
+...
+ create mode 100644 resources/n-2cb487.md
+```
+
+Yours is another name than `n-2cb487`. You never type it.
+
+## Monday: begin the day
+
+Open the day in your browser, at the address this prints. Leave it open for the rest of this page, and give the next commands in another
+terminal:
+
+```sh unrun="it serves the day until you stop it"
+pinax web
+```
+
+1. Open **Today**. The project you put in focus is there, with its next step. Open **Route planner rewrite**.
+2. Say that you did that step: press **Step done**. Under **What comes next?**, write "time both on a day of ice", and press **Save**.
+
+The step you did is in the history of the page now, and the new one is on your day.
+
+## Tuesday: write a thought down
+
+A thought comes while you read that page. You do not stop to decide what to do with it.
+
+3. Press **Capture**. Under **What is it?**, write "Halmsund has the ice reports of ten winters", and press **Capture**.
+
+It waits in the Inbox until you have time.
+
+## The day you meet Ines
+
+Put something on the list for today. When you do this on another day than the one you meet, it is the same:
+
+```console
+$ pinax meet ines-carvalho --date today --topic "Who covers the nights in January"
+resources/n-2cb487/2027-01-11-n-2cb487.md
+$ pinax commit resources
+...
+ create mode 100644 resources/n-2cb487/2027-01-11-n-2cb487.md
+```
+
+Yours has today's date. Now hold the meeting:
+
+4. Open **Today**. The meeting is there. Open **1:1 with Ines**.
+5. You talked about the nights: tick **Who covers the nights in January**.
+6. Press **Close the meeting**, then **Close it**.
+
+The page of the next meeting is made, a week from this one. A topic you had not ticked would be on it.
+
+## Friday: look back
+
+First find a place for the thought from Tuesday. Pinax knows which page you were reading, so it is one press.
+
+7. Open **Inbox**, and press **Add to its history**.
+8. Go back to **Today** and open **Route planner rewrite**. Under **History** is the week: the step you did, and the thought.
+
+<Video of="your-first-week" shows="A week in Pinax: a step done, a thought captured, a 1:1 held and closed, and the page's history at the end, by the steps above" />
+
+And the whole store in a few lines, what began, what ended and what was touched:
+
+```console
+$ pinax review --since 7
+Window 2027-01-04 → 2027-01-11
+
+Started (1)    route-planner
+Finished (0)   (none)
+...
+```
+
+Yours has the days of your own week, and the pages of your first store too.
+
+## What you have now
+
+A day that says what comes first, a meeting that remembers, and a history you did not have to write. Next week, begin
+with your own work: a project for each thing you want to see end, and a page for each person you meet.
+
+You did it all by hand once, so that you know what is there. From here on, tell your agent, and it does the same:
+
+> I did the timing on the calm day. Next is a day of ice. And when do I meet Ines again?
+
+## Where to go next
+
+- [Connect an agent](/pinax/guides/connect-an-agent/), so that you can say that from any folder.
+- [Hold a 1:1](/pinax/guides/hold-a-one-to-one/): what you decide, notes, topics for next time, and what to tell the agent.
+- [Empty the Inbox](/pinax/guides/empty-the-inbox/), when a thought has no page yet.
+- [Plan the quarter's goals](/pinax/guides/plan-the-quarter/), when a week is too short to see where you are going.
+- [How the day chooses](/pinax/explanation/how-the-day-chooses/): why something is on your day, and something else is not.

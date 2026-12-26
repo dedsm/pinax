@@ -47,8 +47,9 @@ rest of your file names can be read by whoever holds the remote.
 
 **It is for one person.** Two people cannot share a store, and it has no phone app.
 
-**It asks for some git.** Pinax does the daily part. If two computers change the same page, you settle it as you would in any
-repository, or your agent does.
+**It asks for some git.** Pinax does the daily part. If two computers change the same file before one has the other's
+change, you [put the two together by
+hand](/pinax/guides/use-a-second-machine/#when-both-wrote-at-once), since git cannot merge what is encrypted.
 
 ## What still works without Pinax
 

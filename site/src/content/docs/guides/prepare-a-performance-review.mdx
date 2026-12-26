@@ -1,0 +1,123 @@
+---
+title: Prepare a performance review
+description: Keep a line of evidence when something happens, and find it all in one place when the review comes.
+---
+
+import Screen from '../../../components/Screen.astro'
+import Video from '../../../components/Video.astro'
+
+A review asks what someone did in half a year, and you remember the last three weeks. Save a line the day something
+happens. When the review comes, Pinax puts those lines beside the 1:1s you held and what you promised each other. It
+works for the people you lead, and for your own review. You need [a store](/pinax/tutorials/your-first-store/).
+
+## Before the first line
+
+Give the person a page, unless they have one, and a page for the evidence. Commit them one at a time: names of files are
+not encrypted, so a page of evidence gets a name that says nothing of the person, and one commit with both would tie them together.
+
+```console
+$ pinax new resource bo-dahl --person --title "Bo Dahl" --summary "Plans the berths"
+resources/bo-dahl.md
+$ pinax commit resources
+...
+ create mode 100644 resources/bo-dahl.md
+$ pinax new resource --evidence --subject bo-dahl
+resources/n-rsmytg.md
+$ pinax commit resources
+...
+ create mode 100644 resources/n-rsmytg.md
+```
+
+Yours has another name than `n-rsmytg`, and you never have to type it.
+
+## When something happens
+
+Write what happened and what came of it, in one line:
+
+```console
+$ pinax evidence bo-dahl "Planned the first week of January alone, and no ship waited"
+resources/n-rsmytg.md
+$ pinax evidence bo-dahl "Two ships asked for one berth, and Bo settled it in a morning" --date 2027-01-05
+resources/n-rsmytg.md
+$ pinax commit resources
+...
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+```
+
+A line has today's date unless `--date` gives another. `--page` names the page of the work it is about, and `--from` the
+person who told you. A line that is saved stays as it is: Pinax refuses a commit that changes or removes one.
+
+## When the review has a date
+
+Make its page, for the day the review is due. Use the date of yours:
+
+```console
+$ pinax new resource --perf-review --subject bo-dahl --due 2027-01-29
+resources/n-3v5r20.md
+$ pinax commit resources
+...
+ create mode 100644 resources/n-3v5r20.md
+$ pinax perf --list
+Bo Dahl: next review 2027-01-29 (1 evidence in its window)
+```
+
+A review covers the time since the one before it. The first one begins on the day you made the page of evidence, so the
+line from 5 January is saved and not counted here.
+
+Two weeks before that day, `pinax day --full` begins to say that it is coming.
+
+## Read it, and write what you think
+
+Open the day in your browser, at the address this prints:
+
+```sh unrun="it serves the day until you stop it"
+pinax web
+```
+
+1. Open **Reviews**, then **Review of Bo Dahl**. At the top it says when it is due, and **Your assessment is still to be written.**
+2. Under **What you saved** is each line of evidence, the latest first. Under that are the 1:1s you held, and what you owe each other.
+3. A 1:1 opens from its day, here **17 December**. It has what you talked about and what you decided.
+4. Open **People**, then **Bo Dahl**. Press **Show evidence** to read the same lines beside the rest of what you know of the person, and press the day of the next review, here **20 January**, to go back.
+5. Press **Start a session**, and tell the agent beside **Review of Bo Dahl** what you think. It writes it in the page.
+6. Read it under **Your assessment**.
+
+<Video of="prepare-a-performance-review" shows="A performance review read, with its evidence and a 1:1 of the time it covers, and its assessment written by an agent, by the steps above" />
+
+What you think of someone is yours to say. The agent can write it down and put it in order. A session needs
+[hc](https://github.com/herdrdev/herdr-core). Without it, write under `## Assessment` in the file of the review, and commit it.
+
+<Screen of="page-review-begun" shows="A review with its assessment begun: what is judged, what you think, and under it the evidence" />
+
+## After the talk
+
+Write what came of it under `## Outcome`, in the same file. `pinax perf` with the name of the review and `--write` then
+puts the evidence into the page, as it was that day, and `pinax done` with the same name finishes the review. Its name is
+the one `pinax new` printed, without `resources/` and `.md`. Commit it, and the next review covers the time from this one on.
+
+## Your own review
+
+Leave the person out. Your evidence has a page of its own, with a name you choose:
+
+```console
+$ pinax new resource my-evidence --evidence --title "What I did"
+resources/my-evidence.md
+$ pinax evidence "Cut the wait in the port from 31 hours to 24"
+resources/my-evidence.md
+$ pinax commit resources
+...
+ create mode 100644 resources/my-evidence.md
+```
+
+Your review also gathers the work you finished in that time and what the history says of it.
+
+## Have your agent do it
+
+Tell your agent, on the day:
+
+> Keep this for Bo's review: Bo planned the first week of January alone, and no ship waited.
+
+And when the review is near:
+
+> Bo's review is on the 29th. Make its page, and tell me what I have for each thing that is judged, and where I have nothing.
+
+It saves the same lines and makes the same page. What you think, you tell it.

@@ -228,7 +228,7 @@ impl Sandbox {
         let templates = self.root().join("template");
         fs::create_dir_all(&templates).set_up("a new repository's template");
         fs::write(templates.join("config"), "[pinax]\n\tfixedClockCommits = true\n").set_up("its settings");
-        if !commands.iter().any(|command| command.starts_with("pinax init")) {
+        if !self.store().is_dir() && !commands.iter().any(|command| command.starts_with("pinax init")) {
             self.committed_store();
         }
         let store = self.store().display().to_string();

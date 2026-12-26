@@ -4,32 +4,12 @@
 commands:
   pinax today: for agents, which take the date from it
   pinax version: tells whether a store is of this Pinax's format, which every command says when it is not
-  pinax sync: ST191
-  pinax config: ST191
-  pinax encrypt: ST191
   pinax normalize: for agents, which run it after they edit pages by hand
   pinax links: for agents, and what it finds is in what pinax check says
   pinax reindex: for agents, and pinax commit does it
-  pinax q: ST191
-  pinax log: ST191
   pinax rotate-log: for agents, which move old entries when pinax health asks
-  pinax set: ST191
-  pinax unset: ST191
-  pinax done: ST191
-  pinax tag: ST191
-  pinax mv: ST191
   pinax activity: what the day and the review tell activity by, for agents and other programs
-  pinax health: ST191
-  pinax notify: ST191
-  pinax review: ST191
-  pinax hooks: pinax init and pinax clone install them, and pinax health says when they are gone
   pinax hook: git runs it, never a person
-  pinax where: for the hook that starts an agent's session
-  pinax track: ST191
-  pinax ignore: ST191
-  pinax snooze: ST191
-  pinax evidence: ST191
-  pinax perf: ST191
 screens:
   closed: says itself what to do when the store is locked or missing
   shut: says itself how to open the app again
