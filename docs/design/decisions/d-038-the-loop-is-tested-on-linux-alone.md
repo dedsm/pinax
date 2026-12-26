@@ -23,14 +23,14 @@ the package job): other pull requests' and merges' runs waited for a runner, thr
 - A push to `main` whose tree is its pull request head's runs none of the loop's tests: the loop job's first step
   says so and ends it. `loop/touches.mjs --merge` answers whether a push is one, for that step and the check jobs'.
 
-The jobs that remain are the Linux check's four shares, `check (linux, 1/4)` to `check (linux, 4/4)` (two until
-2026-12-25), `check (linux, nix)`, which passes when all four did, `package (linux, nix)`,
+The jobs that remain are the Linux check's six shares, `check (linux, 1/6)` to `check (linux, 6/6)` (two until
+2026-12-25, four until 2026-12-26), `check (linux, nix)`, which passes when all six did, `package (linux, nix)`,
 `loop tests (linux, 1/1)` and, while the macOS jobs are on, `check (macos, 1/2)`, `check (macos, 2/2)` and
 `package (macos, nix)`. This amends D-026's list of required checks and its proof for a landing after GitHub's rebase.
 
 None of them runs a browser test again with late answers: there is no such run any more (D-058).
 
-The number of Linux shares is the fewest whose longest job is within 10% of the best, each number measured four times on 2026-12-25 on one
+The number of Linux shares was four for a day, the fewest whose longest job is within 10% of the best, each number measured four times on 2026-12-25 on one
 tree, its compile cache warm, the three numbers side by side:
 
 | Linux shares | The longest check job, each run: s | Median | The whole run, each: s | Median |
@@ -41,6 +41,17 @@ tree, its compile cache warm, the three numbers side by side:
 
 Four, by a second: 10% over its median is 451 s. By their means (440 and 408 s) three would have passed, so the two are close to even, and three is the number
 to go back to if CI's jobs come to wait for a runner. One run in two shares had a browser test fail on a slow machine; its job took its whole time all the same.
+
+Six since 2026-12-26, with three changes beside it: the crates' unit tests built and run in share 1 alone, the compile
+cache restored while Nix installs, and that cache saved by share 1 of a push to `main` alone. Five pairs of runs begun
+together, four shares as they were against six with the three changes: the whole run's median went from 342 s to 246 s,
+faster in every pair by 82 to 137 s, the same tests run once each. More shares cost little once each but the first
+compiles the black-box tests alone (28 s, from 75).
+
+What share 1 alone does (`first` for Linux in `scripts/test-times.json`) is what `scripts/test-times` works out of those
+five pairs' six-share runs and the one that ran before them (51900216173, 51900850232, 51901495540, 51902093973,
+51902754814 and 51903433248). The tests' own times stay from the refresh before: the trial's tree held older tests, and
+its runs measured neither macOS nor a desk, whose times a whole rewrite from them would drop.
 
 ## Rejected
 

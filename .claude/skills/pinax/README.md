@@ -550,7 +550,7 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
 - The full check writes when each of its phases (formatting, clippy, the build, the tests, the doctests, each
   conformance check) started and ended to `phases.tsv` beside its JUnit reports (`CHECK_TIMES`, `scripts/dev` and
   `scripts/conformance`), with each one's own CPU (the user and system seconds of its processes, from bash's `time`,
-  which counts the processes it waited for and so never another build's work) and, for clippy and the build, the
+  which counts the processes it waited for and so never another build's work) and, for clippy, the build and a share's build of its tests, the
   dependencies and the workspace's crates they compiled; the gate records each phase's wall and own CPU in its record
   (`suite.phases`), with its checkout, whether the build was warm (`suite.warm`: no dependency compiled) and whether
   it compiled the workspace's crates (`suite.rust`), sets each phase against the same phase in the base's last gated
@@ -566,7 +566,8 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   cache under a new key: the target directory came back without it) or cold (nothing), the others skipped, and the
   step reads which ran (`cacheStep`). A package job reads Cachix, which says nothing of the kind, and is never named
   cold (a nixpkgs bump, its one cold case, shows once in health as a slow run). The report keeps them (`ci.runs`,
-  each job's `cache` and `cold`, and `ci.cold`, when any job was), and a report with none is read so. It keeps the
+  each job's `cache` and `cold`, and `ci.cold`, when any job was), with the dependencies each check job compiled, by its own
+  phases (`compiled`: none when the cache held all it needs), and a report with none is read so. It keeps the
   class of the change CI ran on (`ci.class`, `lib.mjs` `classOf` on the net change of the head CI checked, the story
   squashed onto its base: `all`, `loop` or `documents`), a report with none read as `all`.
 - The tally sets beside each build its run's wall, its longest job, each job's wall and the check's wall per phase;
@@ -577,7 +578,9 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   baseline and the flags. The latest run is set only against runs of its class: its baseline and its jobs' medians
   among them, so a run of the loop's own files alone, whose check jobs end in seconds, is never set against a run of
   every check nor one of those against it; the config's baseline is a run of every check's, so a run of another class
-  has none until `settle` warm runs of its class landed.
+  has none until `settle` warm runs of its class landed. It is set only against runs of as many Linux shares too, by
+  its jobs' names: until `settle` warm ones of that number landed there is no baseline, `health` says so and flags no run
+  by one, but for the number the config's baseline names (`shares`), which that baseline stands for.
 - The test suites' speed is a measure of its own, asked of every retro. The full check first writes
   `machine.json` (`scripts/machine.mjs`, outside the sandbox, which hides the power state): an identity of the
   system, its processor model and core count, its kind (what CI's runners of one label share), its power state (the
@@ -887,10 +890,10 @@ where git cannot tell, they run); with none, the check leaves them out, says why
 
 CI (`.github/workflows/ci.yml`) runs on each pull request into `main` and each push to `main` (a merge), one run at a
 time per pull request, its older run cancelled by its newer one, and each push to `main` a group of its own; it runs
-`scripts/dev check --without loop` on Linux, in four jobs, and on macOS, in two, which leaves the loop's tests out and says so, each job a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
-formatting, clippy and the conformance checks in the first, the doctests, when a crate holds a doc example, in the
-last; on Linux a job of the name the
-ruleset on `main` requires, `check (linux, nix)`, passes when all four shares did), and the loop's tests in a job of
+`scripts/dev check --without loop` on Linux, in six jobs, and on macOS, in two, which leaves the loop's tests out and says so, each job a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
+formatting, clippy, the conformance checks and the crates' unit tests in the first, every other building the black-box
+tests alone, the doctests, when a crate holds a doc example, in the last; on Linux a job of the name the
+ruleset on `main` requires, `check (linux, nix)`, passes when all six shares did), and the loop's tests in a job of
 their own beside it, on Linux alone (D-038), which first asks `loop/touches.mjs` whether the push is a merge whose tree
 is its pull request head's, then fetches the pull request's or the push's base and asks whether the push touches the
 loop's paths, and when it is such a merge, or touches none, ends there, in seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
@@ -899,11 +902,14 @@ them), each job still a success for the ruleset; a pull request of the loop's ow
 share but prose on Linux's share 1, ending in seconds, while the loop job runs its tests (archcheck, which needs a
 build, runs in the gate's check); a push to `main` whose tree is its merged pull request head's, which
 passed on that tree, runs no tests, and in share 1 compiles (`scripts/dev check --no-run`: formatting, clippy, the build
-and the tests' build) only when its compile cache's key is new, so the cache it saves holds what pull requests then
+and the tests' build, the black-box tests' alone too) only when its compile cache's key is new, so the cache it saves holds what pull requests then
 restore; any other pull request or push runs every check. While the macOS jobs are on (off for now), a run holds three of
 them, the macOS check's two shares and the package job, of the five runners a free account holds at once, so the `ci` step's record of each job's start shows whether
 one waits; the flake's checks run in a package job per platform. Compiled dependencies are cached by
-`Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain. CI's Nix jobs read a binary cache of
+`Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain (`flake.lock` on Linux, where the cache
+is restored while Nix installs and the dev shell is fetched). Only share 1 of a push to `main` saves it, and it builds
+first what every other share builds (`--for-cache`, or `--no-run`), so the cache holds what each needs. A check job may
+take 15 minutes, every other 10. CI's Nix jobs read a binary cache of
 their own, the Cachix cache `dedsm-pinax`, which a machine that installs Pinax may read too (the flake names no
 cache): it holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, built in a
 derivation of their own by crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the

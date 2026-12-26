@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, passing, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck, plantSandbox, plantScan, RUN_BROWSER } from './harness-check.mjs'
+import { envOf, passing, BLACK_BOX, FAKE_CARGO, lines, changeTree, EXAMPLE, everyCheck, plantSandbox, plantScan, RUN_BROWSER } from './harness-check.mjs'
 
 const RUNNER = path.join(CHECKOUT, 'scripts/conformance')
 
@@ -48,6 +48,7 @@ const devTree = (name, tests) => {
     'scripts/shares.mjs': fs.readFileSync(path.join(CHECKOUT, 'scripts/shares.mjs'), 'utf8'),
     ...Object.fromEntries(RUN_BROWSER.map((rel) => [rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')])),
     'bin/cargo': FAKE_CARGO,
+    'tests/Cargo.toml': BLACK_BOX,
     'target/debug/pinax-schemas': '#!/usr/bin/env bash\necho {}\n',
   })
   plantScan(dir)

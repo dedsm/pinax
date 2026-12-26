@@ -57,8 +57,8 @@ the gate, once per commit, and what a pull request and a landing ask of it.
 - `titleOf` 890–909
 - `describe` 948–975
 - `land` 1000–1092
-- `ci` 1211–1447
-- `jobText` 1450–1450
+- `ci` 1211–1448
+- `jobText` 1451–1451
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -289,16 +289,16 @@ the retro's tally, a script over every run's report, this clone's and every othe
 - `turnOf` 348–354
 - `regressionsOf` 400–401
 - `baselineOf` 482–507
-- `addedTimeOf` 760–777
-- `factsOf` 817–824
-- `defectsOf` 856–873
-- `tallyOf` 1151–1482
-- `PRINTED` 1598–1598
-- `measuresOver` 1617–1617
-- `tally` 1619–1639
-- `health` 1652–1672
-- `proposalsSchema` 1688–1711
-- `retro` 1914–1928
+- `addedTimeOf` 765–782
+- `factsOf` 822–829
+- `defectsOf` 861–878
+- `tallyOf` 1156–1487
+- `PRINTED` 1603–1603
+- `measuresOver` 1622–1622
+- `tally` 1624–1644
+- `health` 1657–1677
+- `proposalsSchema` 1693–1716
+- `retro` 1919–1933
 
 ## touches.mjs
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.

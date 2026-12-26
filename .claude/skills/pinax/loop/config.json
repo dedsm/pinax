@@ -181,7 +181,7 @@
     "last": 20,
     "speed": { "threshold": 1.25, "last": 10, "consecutive": 2, "least": 1, "share_least": 0.02 },
     "ci": {
-      "baseline": { "seconds": 347, "provisional": true, "at": "2026-12-21", "builds": ["ST97"], "run": 50692836551, "from": "the first warm run after CI's Linux check split into two shares (P59), its wall set by check (linux, 2/2) at 330 s; provisional until its first five warm runs" },
+      "baseline": { "seconds": 347, "provisional": true, "at": "2026-12-21", "builds": ["ST97"], "shares": 2, "run": 50692836551, "from": "the first warm run after CI's Linux check split into two shares (P59), its wall set by check (linux, 2/2) at 330 s; provisional until its first five warm runs" },
       "settle": 5,
       "last": 10,
       "threshold": 1.25,

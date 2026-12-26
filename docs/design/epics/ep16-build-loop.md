@@ -3593,7 +3593,7 @@ Each of CI's Linux shares compiles every crate's unit tests, which take ten seco
 - **Design**: none: no screen changes.
 - **Size**: S
 - **Risk**: medium: a test left out of every share would go unseen; the trial's reports and AC176a show each in one.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST159
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
