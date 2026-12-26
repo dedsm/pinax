@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, world, pushStory, reportOf, builtToGate, briefOf } from './harness.mjs'
+import { CHECKOUT, LOOP, world, pushStory, reportOf, builtToGate, briefOf, reviewBy } from './harness.mjs'
 import { wholeGate } from './harness-next.mjs'
 
 const T0 = Date.parse('2026-12-19T10:00:00Z')
@@ -287,7 +287,7 @@ const DOCUMENTS = [
   ['scripts/check.d/archcheck', 1002, 1003, 0.9],
 ]
 
-test("ac97a: the gate takes a check of documents alone as the change's full check, and sets no later check against its phases", () => {
+test("ac97a: the gate takes a check of documents alone as the change's check, and sets no later check against its phases", () => {
   const w = world('gate-documents', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   plantPhases(w, DOCUMENTS)
   builtToGate(w)
@@ -295,7 +295,7 @@ test("ac97a: the gate takes a check of documents alone as the change's full chec
   const gateOf = () => readJson(path.join(w.records, `gate-${tip}.json`))
   const gate = gateOf()
   assert.equal(gate.ok, true, JSON.stringify(gate.why))
-  assert.deepEqual(gate.done.find((d) => d.command === 'scripts/dev check'), { command: 'scripts/dev check', exit: 0, reused: true }, 'the done check counts it')
+  assert.deepEqual(gate.left, ['scripts/dev check'], "the done check's whole run is CI's")
   assert.deepEqual(gate.suite?.phases.map((p) => p.name), DOCUMENTS.map((p) => p[0]))
 
   // A loop-only build's check is set against the last base whose check ran its phases, past a later one of documents.
@@ -314,14 +314,14 @@ test("ac97a: the gate takes a check of documents alone as the change's full chec
 // The phases of a check of the loop's own files alone: the documents' checks and the loop's tests.
 const LOOP_OWN = [...DOCUMENTS, ['scripts/check.d/loop', 1000, 1040, 60]]
 
-test("ac108b: the gate takes a check of the loop's own files alone as the change's full check", () => {
+test("ac108b: the gate takes a check of the loop's own files alone as the change's check", () => {
   const w = world('gate-loop-own', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   plantPhases(w, LOOP_OWN)
   builtToGate(w)
   const tip = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
   const gate = readJson(path.join(w.records, `gate-${tip}.json`))
   assert.equal(gate.ok, true, JSON.stringify(gate.why))
-  assert.deepEqual(gate.done.find((d) => d.command === 'scripts/dev check'), { command: 'scripts/dev check', exit: 0, reused: true }, 'the done check counts it')
+  assert.deepEqual(gate.left, ['scripts/dev check'], "the done check's whole run is CI's")
   assert.deepEqual(gate.suite?.phases.map((p) => p.name), LOOP_OWN.map((p) => p[0]))
 })
 
@@ -374,16 +374,18 @@ test('the gate says when the check wrote no phases', () => {
   assert.match(again.out + again.err, /its phases: not recorded: the check wrote no tmp\/check\/junit\/phases\.tsv/)
 })
 
-test("the general reviewer is asked whether the change adds CI or check time, given the phases' deltas and the unit costs with their platforms", () => {
+test("the closing reviewer is asked whether the change adds time, given the unit costs with their platforms, and the gate says the phases' deltas", () => {
   const w = world('time-brief', { at: 'tested', config: (c) => Object.assign(c, { checkTime: TIME }) })
   landedBefore(w)
   plantPhases(w)
   builtToGate(w)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  const said = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
-  assert.match(said, /adds? CI or check time/)
-  assert.match(said, /tests 68 s wall, 150 CPU s, was 100 CPU s in ST00 \(\+50 CPU s\)/, "the gate's phase deltas, by their own CPU")
-  assert.match(said, /doctests 2 s wall, 3 CPU s, new/)
+  const gate = wholeGate(w)
+  assert.match(gate.out, /phases grown past 125% of ST00's own CPU: tests 150 CPU s \(was 100 CPU s\)/, "the gate's phase deltas, by their own CPU")
+  assert.match(gate.out, /doctests 2 s wall, 3 CPU s/)
+  reviewBy(w, w.records, 'general', 'g1')
+  assert.equal(w.loop('review', 'brief', 'closing').status, 0)
+  const said = fs.readFileSync(briefOf(w.records, 'closing'), 'utf8')
+  assert.match(said, /whether the change adds time/)
   assert.match(said, /a loop step[^\n]*130 ms[^\n]*Linux/)
   assert.match(said, /starts the binary[^\n]*macOS/)
   assert.match(said, /added time is a finding like any other/i)

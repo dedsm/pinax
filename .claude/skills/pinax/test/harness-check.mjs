@@ -20,13 +20,14 @@ export const passing = (name) =>
 // a line) as nextest's oneline format does, each under the binary `fake::bin`, and `nextest run` runs them as nextest's
 // `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
 // only the ones its `-E` filter names when it has one (`package(…)`, every test; `test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
-// `test(/^(r#)?<file>::[^:]+$/)` for each test of a file),
+// `test(/^(r#)?<file>::[^:]+$/)` for each test of a file; `not (… test(/<pattern>/))`, every test but those it matches),
 // each test it runs appended to $D/ran, through nextest's wrapper where the tree holds it; `clippy` and `build` asked for JSON messages print, as cargo does, a fresh
 // dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
 // compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
 // example fails it; every other command does nothing.
 export const FAKE_CARGO = `#!/usr/bin/env bash
 echo "$*" >> "$D/cargo-calls"
+if [[ "$1 $2" == "nextest run" ]]; then echo "browser: \${PINAX_RUN_BROWSER:+shared}, refused: \${PINAX_NO_BROWSER:-no}" >> "$D/browsers"; fi
 if [[ $1 == clippy && -e $D/clippy-fails ]]; then echo "error: a lint" >&2; exit 101; fi
 if [[ $1 == test && " $* " == *" --doc "* && -e $D/doctests-fail ]]; then
   echo "---- crates/pinax-kernel/src/example.rs - one (line 3) stdout ----"
@@ -59,7 +60,10 @@ done
 k=0
 while read -r t; do
   named=1
-  if [[ -n $expr ]]; then
+  if [[ $expr == *"not ("*"test(/"* ]]; then
+    re=\${expr#*"test(/"} re=\${re%%"/)"*}
+    [[ ! $t =~ $re ]] || named=0
+  elif [[ -n $expr ]]; then
     named=0
     [[ $expr == *"test(=$t)"* || $expr == *"test(/^(r#)?\${t%%::*}::[^:]+\\$/)"* || $expr == *"test(/^(r#)?$t\\$/)"* || $expr == *"package("* ]] && named=1
   fi

@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-040, D-062 (the reviewer of the fixes) and D-066 (who makes a worktree)
+status: accepted, amended by D-040, D-062 (the reviewer of the fixes) , D-066 (who makes a worktree) and D-069 (the tests are read while the code is written)
 date: 2026-12-20
 ---
 

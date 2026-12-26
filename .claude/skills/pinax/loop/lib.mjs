@@ -52,6 +52,8 @@ export const fault = (message, data) => {
 // it runs, may change what git answers.
 const READS = new Set(['grep', 'rev-parse', 'log', 'diff', 'merge-base', 'patch-id', 'ls-tree', 'cat-file', 'show', 'rev-list', 'for-each-ref', 'status', 'ls-files', 'diff-tree', 'diff-index', 'show-ref', 'symbolic-ref', 'name-rev', 'describe', 'var', 'cherry', 'check-ignore'])
 const answers = (globalThis[Symbol.for('pinax.loop.git')] ??= new Map())
+// A step that waits forgets them before it looks again: another process may have written meanwhile.
+export const forget = () => answers.clear()
 const readOnly = (argv) => {
   if (argv[0] !== 'git') return false
   const words = argv.slice(1).filter((a) => !a.startsWith('-'))
@@ -61,9 +63,9 @@ const readOnly = (argv) => {
   return READS.has(words[0])
 }
 // The programs a step runs that change nothing git answers: gh, which acts on GitHub alone, and the launcher's epic
-// reader, tests, full check and drawing, which read the checkout and write only their reports. The launcher's cargo is a write:
+// reader, tests, checks and drawing, which read the checkout and write only their reports. The launcher's cargo is a write:
 // the formatter rewrites the tree.
-const leavesGit = (argv) => path.basename(argv[0]) === 'gh' || (path.basename(argv[0]) === 'dev' && ['epic', 'test', 'check', 'draw'].includes(argv[1]))
+const leavesGit = (argv) => path.basename(argv[0]) === 'gh' || (path.basename(argv[0]) === 'dev' && ['epic', 'test', 'check', 'draw', 'mac-paths'].includes(argv[1]))
 // A program run to its end, its argv as given (no shell): its status, its output, and whether it could start at all.
 export const run = (argv, { cwd = process.cwd(), input, env, timeout } = {}) => {
   const asked = !env && readOnly(argv) ? `${cwd}\0${argv.join('\0')}\0${input ?? ''}` : null
@@ -180,6 +182,13 @@ export const isLoopOwn = (cfg, file) => matches(cfg.loopOwn || [], file) && !mat
 // every check; a change of no file is `all`, nothing skipped on a guess.
 export const classOf = (cfg, files) =>
   !files.length ? 'all' : files.every((f) => isDocument(cfg, f)) ? 'documents' : files.every((f) => isLoopOwn(cfg, f)) ? 'loop' : 'all'
+// The class of the change a head holds: the net change of the story squashed onto its base as one commit, as CI's own step
+// reads the pull request's; a file edited and restored on the way is none of it. Without the head, the files `mine` touched.
+export const classAt = (root, cfg, sha, mine) => {
+  const net = /^[0-9a-f]{40}$/.test(String(sha)) ? git(['diff', '--no-renames', '--name-only', '-z', `${sha}^1`, sha], { cwd: root, allow: true }) : null
+  const files = net !== null ? net.split('\0').filter(Boolean) : mine.flatMap((c) => c.files.map((f) => f.path))
+  return classOf(cfg, [...new Set(files)])
+}
 // What each class is, in words.
 export const CLASS_WORDS = { documents: 'documents alone', loop: "the loop's own files alone", all: 'every check' }
 
@@ -337,16 +346,35 @@ export const ownPatch = (root, from, sha) => {
   const left = run(['git', 'merge-base', '--is-ancestor', from, sha], { cwd: root }).status === 0 ? from : git(['merge-base', from, sha], { cwd: root, allow: true })
   return patchOf(root, left, sha)
 }
+// Whether `sha` is what a rebase onto a base that moved made of `old`, a commit HEAD's line no longer holds, whatever it
+// did to the patch: the author, the author's date and the subject, which a rebase keeps, are the same, and the two
+// left the base at different commits. One amended where it stands left it at the same, and is another commit; so is one
+// a hand changed before or after that rebase, as HEAD's own log says.
+export const rebasedFrom = (root, old, sha) => {
+  if (!old || !sha || old === sha) return false
+  const said = (rev) => git(['log', '-1', '--format=%an%x1f%ae%x1f%at%x1f%s', rev], { cwd: root, allow: true })
+  const left = (rev) => git(['merge-base', config().base, rev], { cwd: root, allow: true })
+  const was = said(old)
+  return Boolean(was) && was === said(sha) && Boolean(left(old)) && left(old) !== left(sha) && !rewritten(root, old, was)
+}
+// Whether, since HEAD last held `old`, a commit of the same author, date and subject was amended, or another melted into
+// it, to another patch: HEAD's log names each such act, and the entry before it the commit it was made of.
+const rewritten = (root, old, was) => {
+  const log = (git(['log', '-g', '--format=%H%x1e%gs%x1e%an%x1f%ae%x1f%at%x1f%s', 'HEAD'], { cwd: root, allow: true }) || '').split('\n').map((l) => l.split('\x1e'))
+  const at = log.findIndex(([sha]) => sha === old)
+  return log.slice(0, at < 0 ? log.length : at).some(([sha, act, id], i) => id === was && /^(?:commit \(amend\)|rebase \((?:fixup|squash)\))/.test(act) && commitPatch(root, sha) !== commitPatch(root, log[i + 1]?.[0]))
+}
 // Whether a record made at one head (a review's, a red proof's: its `head` or `commit`, its `base`, its `patch` when it
 // kept one) is of the change `from..sha` is now: the same head, or the same patch-id from its base. A proof or a review
-// stands through a rebase that leaves the change as it was; the gate, keyed by its commit, runs again on the new head.
+// stands through a rebase, one that changed the patch included, which the closing reviewer reads; the gate, keyed by its
+// tree, runs again on the new head.
 export const sameChange = (root, from, record, sha) => {
   const at = record?.head || record?.commit
   if (!at) return false
   if (at === sha) return true
   if (record.tree && record.tree === treeOf(root, sha)) return true
   const theirs = record.patch || patchOf(root, record.base, at)
-  return Boolean(theirs) && theirs === ownPatch(root, from, sha)
+  return (Boolean(theirs) && theirs === ownPatch(root, from, sha)) || rebasedFrom(root, at, sha)
 }
 
 // Where `sha`'s change is in the base, the base fetched by the caller: `sha` itself when the base holds it; else, when
@@ -414,13 +442,13 @@ export const mergedOutside = (root, cfg, pushed) => {
 // The patch-id of what one commit changes: its identity through a rebase that leaves it as it was.
 export const commitPatch = (root, sha) => patchOf(root, `${sha}^`, sha)
 // The commit among `list` (the story's commits since the base) that holds a finding's fix now: the one its answer
-// named, or, after a rebase, the one with its patch-id (AC95). Null when the branch holds it neither way: the answer
-// is stale.
+// named, or, after a rebase, the one with its patch-id (AC95) or the one the rebase made of it. Null when the branch
+// holds it no way: the answer is stale.
 export const fixNow = (root, list, answer) => {
   if (!answer?.fixed) return null
   if (list.some((c) => c.sha === answer.fixed)) return answer.fixed
   const want = answer.patch || commitPatch(root, answer.fixed)
-  return (want && list.find((c) => commitPatch(root, c.sha) === want)?.sha) || null
+  return ((want && list.find((c) => commitPatch(root, c.sha) === want)) || list.find((c) => rebasedFrom(root, answer.fixed, c.sha)))?.sha || null
 }
 // A commit's trailers, as git reads them: its Story: (the story it builds, its last) and its Fixes-story: (the stories
 // whose landed code it fixes), each a log format of its own.
@@ -537,12 +565,11 @@ export const dirty = (root) =>
 // The records of a story, in the worktree's records folder (git ignores it).
 export const recordsOf = (root, cfg, story) => path.join(root, cfg.records, story)
 export const allRecords = (root, cfg) => path.join(root, cfg.records)
-// The review that runs, noted in a story's records by `review run` while it does: its event is written only once it ended,
-// and a gate writes the briefs of reviewers nobody started. One whose process is gone was cut short, and runs no more.
-export const REVIEWING = 'reviewing.json'
-export const reviewRuns = (dir) => {
-  const { pid } = readJson(path.join(dir, REVIEWING), {})
-  if (!pid) return false
+// The reviewers that run, each `review run` noting its own in a story's records while it does (a file a process, since
+// send starts several): its event is written only once it ended, and a gate writes the briefs of reviewers nobody
+// started. One whose process is gone was cut short, and runs no more.
+export const reviewingFile = (dir, pid = process.pid) => path.join(dir, `reviewing-${pid}.json`)
+export const alive = (pid) => {
   try {
     process.kill(pid, 0)
     return true
@@ -550,6 +577,14 @@ export const reviewRuns = (dir) => {
     return e.code === 'EPERM'
   }
 }
+export const reviewing = (dir) => {
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => /^reviewing(-\d+)?\.json$/.test(n))
+  } catch {}
+  return names.map((n) => readJson(path.join(dir, n), {})).filter((x) => x?.pid && alive(x.pid)).flatMap((x) => x.kinds || ['a reviewer'])
+}
+export const reviewRuns = (dir) => reviewing(dir).length > 0
 // A run's brief record; `fallback` when it has none.
 export const readBrief = (dir, fallback = null) => readJson(path.join(dir, 'brief.json'), fallback)
 // The clone's shared git directory, where the loop keeps what every worktree shares and outlives any of them: each retro
@@ -771,11 +806,11 @@ export const riskOf = (cfg, paths0, deleted0 = []) => {
 // The story's tests commit: the last of the commits it opens with that hold test paths alone (a commit of tests that
 // were not red is followed by another, and red proves that one), with every test path they hold; null before any.
 // Given the story's records folder, it is instead the last of them red has a record of, found by its commit, by its
-// tree (a tests commit reworded holds the same tests), or, given `patch` (a commit's patch-id from the base), by its
-// patch-id (a rebase that leaves the tests as they were): a test fixed in a later tests commit leaves that proof
+// tree (a tests commit reworded holds the same tests), or, given `same` (whether a record is of a commit as the branch
+// holds it now: sameChange), through a rebase: a test fixed in a later tests commit leaves that proof
 // standing, and the gate lists the test among those changed since. `count` is always every leading tests commit;
 // `index` is where the tests commit is among the story's commits.
-export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
+export const testsCommitOf = (cfg, mine, dir = null, same = null) => {
   if (!mine.length) return null
   const testPaths = new RegExp(cfg.testPaths)
   let n = 0
@@ -785,7 +820,7 @@ export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
   let proof = null
   if (dir && n) {
     for (let i = leading.length - 1; i >= 0 && !proof; i--) {
-      proof = redRecord(dir, leading[i], patch)
+      proof = redRecord(dir, leading[i], same)
       if (proof) index = i
     }
   }
@@ -811,14 +846,17 @@ export const testsCommitOf = (cfg, mine, dir = null, patch = null) => {
 export const unprovenOf = (mine, testsCommit) => (testsCommit?.red && testsCommit.index < testsCommit.count - 1 ? mine[testsCommit.count - 1] : null)
 export const unprovenWhy = (commit, testsCommit) => `${commit.sha.slice(0, 12)} changed the tests since red proved ${testsCommit.sha.slice(0, 12)}, before the first code commit: red proves the last tests commit`
 
+export const correctedWhy = (fixes) =>
+  `${fixes.map((c) => c.sha.slice(0, 12)).join(', ')} corrected a test for a critical or high finding once the code had begun: red proves it on the tree red was proved on, none of the code in it`
+
 // Whether a test is named for a criterion (D-028): its own name, past its class, holds the criterion's label as a word of
 // its own, any case (`ac2a_meet_refuses` and `AC2a: meet refuses` are AC2a's, never AC2's nor AC21's).
 export const namedFor = (label, test) =>
   new RegExp(`(?<![a-z0-9])${String(label).toLowerCase()}(?![a-z0-9])`).test(String(test).split('::').pop().toLowerCase())
 
 // Red's record of a tests commit: the one named after it, else one made at a commit with the same tree, else, given
-// `patch`, one that kept the same patch-id from its base (the tests commit rebased, its change as it was).
-export const redRecord = (dir, commit, patch = null) => {
+// `same`, one of the commit a rebase made this one of.
+export const redRecord = (dir, commit, same = null) => {
   const own = readJson(path.join(dir, `red-${commit.sha}.json`))
   if (own) return own
   let names = []
@@ -828,10 +866,25 @@ export const redRecord = (dir, commit, patch = null) => {
     return null
   }
   const all = names.map((n) => readJson(path.join(dir, n))).filter(Boolean)
-  const same = commit.tree ? all.filter((r) => r.tree === commit.tree) : []
-  if (same.length) return same.sort(byTime).pop()
-  const want = patch && all.some((r) => r.patch) ? patch(commit.sha) : null
-  return (want && all.filter((r) => r.patch === want).sort(byTime).pop()) || null
+  const alike = commit.tree ? all.filter((r) => r.tree === commit.tree) : []
+  if (alike.length) return alike.sort(byTime).pop()
+  return (same && all.filter((r) => same(r, commit.sha)).sort(byTime).pop()) || null
+}
+// The proof of a test corrected for a critical or high finding of the tests reviewer once code had begun: run on the tree
+// red was proved on, holding none of the code (red.mjs), its record named for the commit that corrected it.
+export const correctionFile = (dir, sha) => path.join(dir, `red-fix-${sha}.json`)
+// The corrections of a severe finding of the tests review made since the code began that red has not proved, oldest first:
+// each the commit its answer names, which changes a test, with no passing record of its own, through a rebase.
+export const unprovenFixes = (root, cfg, dir, mine, testsCommit, findings) => {
+  const tests = new RegExp(cfg.testPaths)
+  const severe = new Set(findings.filter((f) => SEVERE.has(f.severity)).map((f) => fixNow(root, mine, f.answer)).filter(Boolean))
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => /^red-fix-[0-9a-f]{40}\.json$/.test(n))
+  } catch {}
+  const proofs = names.map((n) => readJson(path.join(dir, n))).filter((r) => r?.ok)
+  const proved = (c) => proofs.some((r) => r.commit === c.sha || r.patch === commitPatch(root, c.sha) || rebasedFrom(root, r.commit, c.sha))
+  return mine.slice(testsCommit.count).filter((c) => severe.has(c.sha) && c.files.some((f) => tests.test(f.path)) && !proved(c))
 }
 
 // A story that reshapes the tests alone: past the tests commits it opens with, every path its commits change is a test
@@ -936,38 +989,6 @@ export const findingsByKind = (records) => {
       .map((k) => [k, { findings: out[k].findings, severities: Object.fromEntries(Object.keys(out[k].severities).sort().map((s) => [s, out[k].severities[s]])) }]),
   )
 }
-// What the JUnit reports a run wrote in a folder since `since` (milliseconds) name: each test case's file, as node's
-// reporter gives it (absolute), each suite and class, as nextest names a test binary (<package>::<binary>), and each
-// test case by its class and name (<package>::<binary>::<test>). The
-// evidence the gate reads of what the full check ran, from the check's own run (P35, AGENTS.md rule 4).
-export const junitNames = (dir, since = 0) => {
-  const out = { files: new Set(), suites: new Set(), cases: new Set() }
-  let names = []
-  try {
-    names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml'))
-  } catch {
-    return out
-  }
-  for (const name of names.sort()) {
-    const file = path.join(dir, name)
-    if (fs.statSync(file).mtimeMs + 1000 < since) continue
-    const parser = sax.parser(true)
-    parser.onopentag = ({ name: tag, attributes }) => {
-      if (tag === 'testsuite' && attributes.name) out.suites.add(attributes.name)
-      if (tag !== 'testcase') return
-      if (attributes.file) out.files.add(path.resolve(attributes.file))
-      if (attributes.classname) out.suites.add(attributes.classname)
-      if (attributes.classname && attributes.name) out.cases.add(`${attributes.classname}::${attributes.name}`)
-    }
-    try {
-      parser.write(fs.readFileSync(file, 'utf8')).close()
-    } catch {
-      // A report that cannot be read names nothing: the done command it would have covered runs as before.
-    }
-  }
-  return out
-}
-
 // Each test case of a JUnit report, its name, class, file (node's reporter gives it), time in seconds and whether it
 // failed: what the gate
 // counts of the loop's tests and the ci step reads of each CI job's tests. None for a report that cannot be read.
@@ -1162,13 +1183,14 @@ export const baselineToday = (prices, b) => {
 
 // The minutes a build waited on CI (P22): from each push, and each land that had GitHub bring the pull request up to
 // date, to the next ci step that gave a verdict (passed or red), summed; what the run's minutes hold beside the build's
-// own work. Its events, as events.jsonl keeps them; `inside`, a time's test, keeps those of one run's span.
+// own work. Where send followed CI beside the reviewers, only what was waited on CI alone counts (`alone`, the event's own
+// time). Its events, as events.jsonl keeps them; `inside`, a time's test, keeps those of one run's span.
 export const ciWaitOf = (events, inside = () => true) => {
   let wait = 0
   events.forEach((e, i) => {
     if (e.exit !== 0 || !(e.step === 'push' || (e.step === 'land' && e.updated)) || !inside(Date.parse(e.at))) return
     const verdict = events.slice(i + 1).find((x) => x.step === 'ci' && (x.ok === true || x.ok === false || x.exit === 1))
-    const from = Date.parse(e.end || e.at)
+    const from = Math.max(Date.parse(e.end || e.at), verdict?.alone ? Date.parse(verdict.at) : -Infinity)
     const to = verdict ? Date.parse(verdict.end || verdict.at) : NaN
     if (Number.isFinite(from) && Number.isFinite(to) && to > from) wait += to - from
   })
@@ -1300,9 +1322,9 @@ export const unsquash = (root, cfg, list) => {
       intact ||
       (pushed.squash_message && first.story === d && git(['log', '-1', '--format=%B', first.sha], { cwd: root }).trimEnd() === pushed.squash_message)
     // The last of them stands for the squash HEAD holds (`stands_for`): a record of the squash (a red head, a review)
-    // is placed there. One a conflict settled by hand changed carries what the squash holds now (`hand`), which no review
-    // of the commits read.
-    if (same) return [...pushed.originals.map((c, i, all) => ({ ...c, files: c.files || [], fixes: c.fixes || [], ...(i === all.length - 1 ? { stands_for: first.sha, ...(intact ? {} : { hand: first.files }) } : {}) })), ...list.slice(1)]
+    // is placed there. One a conflict settled by hand changed carries what the squash holds now (`hand`), the commit that
+    // holds it (`settled`) and the one it was (`was`), which no review of the commits read: a later push keeps the three.
+    if (same) return [...pushed.originals.map((c, i, all) => ({ ...c, files: c.files || [], fixes: c.fixes || [], ...(i === all.length - 1 ? { stands_for: first.sha, ...(intact ? {} : { hand: first.files, was: c.was || pushed.squash, settled: first.sha }) } : {}) })), ...list.slice(1)]
   }
   return list
 }
@@ -1327,6 +1349,7 @@ export const keepCommits = (root, story, sha) => {
 // A finding's severities, most severe first: the one list review record checks, the reviewers' schema gives, and the
 // tally counts by.
 export const SEVERITIES = ['critical', 'high', 'medium', 'low']
+export const SEVERE = new Set(['critical', 'high'])
 // What a reviewer answers, as the JSON Schema Claude Code holds its run's output to (D-035): generated from the lists
 // review record checks, so the run and the record read one shape. The general reviewer re-rates the size and the risk
 // beside its findings (D-007).

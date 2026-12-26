@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, RED, reviewBy, nextOf, specDir, declaring } from './harness.mjs'
-import { gateNext } from './harness-next.mjs'
+import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 
 test('a story goes from its brief to main: tests, red, code, gate, review, ready, push as one commit in a pull request, CI, land', () => {
   const w = world('whole')
@@ -26,15 +26,14 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   w.answers({ 'test.exit': '0' })
   // Every story with a red has its tests read before the build (D-028).
   assert.equal(nextOf(w).step, 'review-tests')
-  reviewBy(w, w.records, 'tests', 't1')
-  assert.match(w.loop('next').out, /build/)
+  assert.equal(nextIn(reviewBy(w, w.records, 'tests', 't1')).step, 'build')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   const gate = w.loop('gate')
   assert.equal(gate.status, 0, gate.out + gate.err)
   const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
-  assert.match(calls, /^check(?: --junit \S+)?$/m, 'the full check ran')
+  assert.match(calls, /^check --no-browser --junit \S+$/m, 'the quick check ran')
   assert.match(calls, /^test (--junit \S+ )?tests\/tests\/a\.rs$/m, "the done check's own command ran")
-  assert.equal(calls.match(/^check(?: --junit \S+)?$/gm).length, 1, 'the full check ran once, the done check reusing it')
+  assert.equal(calls.match(/^check\b/gm).length, 1, 'once, the whole suites of the done check being CI\'s')
 
   const next = w.loop('next', '--json')
   assert.equal(JSON.parse(next.out).step, 'review')
@@ -47,16 +46,13 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   const recorded = w.loop('review', 'record', 'general', 'a1')
   assert.equal(recorded.status, 0, recorded.err)
   assert.match(recorded.out, /R1 \(low\) a nit/)
-  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'fix', 'a low finding waits for its answer too')
+  assert.equal(nextIn(recorded.out).step, 'fix', 'a low finding waits for its answer too')
   assert.equal(w.loop('review', 'answer', 'R1', '--reject', 'it reads well as it is').status, 0)
   // Before ready, one closing reviewer reads the fixes and the builder's trail.
   assert.deepEqual(nextOf(w).kinds, ['closing'], 'the closing read is due before ready')
   reviewBy(w, w.records, 'closing', 'c1')
 
-  assert.equal(w.loop('push').status, 1, 'no push before the ready record')
   const base = w.sh(['git', 'rev-parse', 'origin/main'])
-  const ready = w.loop('ready')
-  assert.equal(ready.status, 0, ready.out + ready.err)
   const tip = w.sh(['git', 'rev-parse', 'HEAD'])
   const [tests, code] = w.sh(['git', 'log', '--reverse', '--format=%H', `${base}..HEAD`]).split('\n')
   const pushed = w.loop('push')
@@ -72,7 +68,7 @@ test('a story goes from its brief to main: tests, red, code, gate, review, ready
   assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'ci', 'the squash keeps the records its tree was gated and reviewed by')
   const gh = () => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
   // The title is the story's own as a Conventional Commit, never its first commit's subject (D-028).
-  assert.match(gh(), /^pr create --base main --head story\/ST01 --title feat\(new\): A thing --body-file -$/m, 'the pull request opened into main')
+  assert.match(gh(), /^pr create --base main --head story\/ST01 --title feat\(new\): A thing --body-file - --draft$/m, 'the pull request opened into main, a draft')
   const body = fs.readFileSync(path.join(w.fake, 'pr-body'), 'utf8')
   // The body says what was done, in its order: the outcome and the criteria, what changed by area, the reviews, size
   // and risk, the commits last.
@@ -141,16 +137,14 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   assert.equal(brief.risk.level, 'high')
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(gate): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
+  assert.equal(stepNext(w, 0, 'red').step, 'review-tests')
   w.answers({ 'test.exit': '0' })
-  assert.equal(nextOf(w).step, 'review-tests')
   reviewBy(w, w.records, 'tests', 't1')
   w.commit({ 'crates/pinax-gate/src/lib.rs': 'pub fn gate() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Risk**: low: it adds one function and publishes nothing', '**Risk**: high: it changes the gate').replace('**Status**: open', '**Status**: done') }, 'feat(gate): the thing')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'security', 's1')
-  reviewBy(w, w.records, 'closing', 'c1')
-  assert.equal(nextOf(w).step, 'push', 'gated and reviewed')
+  assert.equal(nextIn(reviewBy(w, w.records, 'closing', 'c1')).step, 'push', 'gated and reviewed')
 
   // Another change lands; the build is rebased onto it, its own diff byte for byte the same.
   w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
@@ -160,8 +154,6 @@ test('a rebase that leaves the change as it was keeps its red proof and its revi
   assert.equal(next.step, 'gate', `the new head is gated again, nothing else: ${next.why}`)
   next = gateNext(w)
   assert.equal(next.step, 'push', `neither red nor a review again: ${next.why}`)
-  const ready = w.loop('ready')
-  assert.equal(ready.status, 0, ready.out + ready.err)
 })
 
 test('the gate, the reviews and ready stand by the tree they read: a reworded commit and the code squashed into one keep them all (D-030)', () => {
@@ -171,12 +163,10 @@ test('the gate, the reviews and ready stand by the tree they read: a reworded co
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'g1')
   reviewBy(w, w.records, 'closing', 'c1')
-  const ready = w.loop('ready')
-  assert.equal(ready.status, 0, ready.out + ready.err)
-  const files = () => fs.readdirSync(w.records).filter((n) => /^(gate|review|ready)-/.test(n)).sort()
+  const files = () => fs.readdirSync(w.records).filter((n) => /^(gate|review)-/.test(n)).sort()
   const before = files()
   const tree = w.sh(['git', 'rev-parse', 'HEAD^{tree}'])
-  assert.ok(before.includes(`gate-${tree}.json`) && before.includes(`ready-${tree}.json`), `keyed by the tree: ${before}`)
+  assert.ok(before.includes(`gate-${tree}.json`) && before.includes(`review-${tree}.json`), `keyed by the tree: ${before}`)
   // Reworded: a new commit, the same tree; nothing runs again.
   w.sh(['git', 'commit', '-q', '--amend', '-m', 'docs(new): the story is done, said better', '-m', 'Story: ST01'])
   let next = nextOf(w)
@@ -195,8 +185,7 @@ test('a change to the specs alone keeps its records through a rebase that leaves
   w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  reviewBy(w, specDir(w), 'spec', 'sp1')
-  const before = nextOf(w)
+  const before = nextIn(reviewBy(w, specDir(w), 'spec', 'sp1'))
   assert.equal(before.step, 'push', before.why)
 
   w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')

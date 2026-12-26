@@ -17,6 +17,7 @@ import path from 'node:path'
 import { reratingOf, reviewRecords, state } from './brief.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
 import { picturesOf } from './design.mjs'
+import { roundsOf } from './gate.mjs'
 import { cleanRecord, keepReport, shareRecords, shareText, whoOf } from './records.mjs'
 import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {
@@ -27,7 +28,7 @@ import {
   base,
   changeOf,
   ciWaitOf,
-  classOf,
+  classAt,
   commitPatch,
   commits,
   config,
@@ -83,15 +84,9 @@ const ciTimeOf = (record) => {
     })),
   }
 }
-// The class of the change CI ran on: the net change of the head it checked, the story squashed onto its base as one
-// commit, as CI's own step reads the pull request's against its base; a file edited and restored on the way is none of
-// it. Without that head, the files the story's commits touched.
-const ciClassOf = (root, cfg, record, mine) => {
-  const head = /^[0-9a-f]{40}$/.test(String(record?.head)) ? record.head : null
-  const net = head ? git(['diff', '--no-renames', '--name-only', '-z', `${head}^1`, head], { cwd: root, allow: true }) : null
-  const files = net !== null ? net.split('\0').filter(Boolean) : mine.flatMap((c) => c.files.map((f) => f.path))
-  return classOf(cfg, [...new Set(files)])
-}
+// The rounds as the report's text says them: how many, and what caused each after the second.
+const roundsText = (rounds) =>
+  rounds.length ? `${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'}${rounds.length > 2 ? `: ${rounds.slice(2).map((r, i) => `${i + 3}: ${r.causes.join(' and ')}`).join('; ')}` : ''}` : ''
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 // What was predicted beside what happened (EP16's AC22, Proofhouse's M0.01zt), and the calls declared beside their
@@ -417,7 +412,6 @@ export const report = async (args) => {
     // The minutes waiting on CI, and the build's own (P22): the tally counts the build's own.
     ci_wait_minutes: ciWaitOf(events),
     build_minutes: round(Math.max(0, minutes - ciWaitOf(events)), 1),
-    full_checks: events.filter((e) => e.step === 'gate' && e.full_check).length,
     ...(missing ? { missing } : {}),
   }
   const spec = said.story
@@ -443,8 +437,9 @@ export const report = async (args) => {
     }))
   const line =
     `${kind} ${story} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
-    `${agents} agents, ${usage.full_checks} full checks, ${merged?.by === 'outside the loop' ? 'merged outside the loop, ' : ''}${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
+    `${agents} agents, ${gates.length} ${gates.length === 1 ? 'gate' : 'gates'}, ${merged?.by === 'outside the loop' ? 'merged outside the loop, ' : ''}${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
     `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}${off ? `; ${off}` : ''}${closingText(reads)}`
+  const rounds = roundsOf(dir).map(({ causes }) => ({ causes }))
   const out = {
     story,
     kind,
@@ -475,13 +470,15 @@ export const report = async (args) => {
     // What the brief predicted beside what happened, and the loop the brief ran on, where the tally places the build.
     forecast: said.story && said.risk ? forecastOf(root, cfg, said, mine, lastGate?.size, round(dollars, 2), rerating) : null,
     ran_on: ranOnOf(events),
+    // Each head of it CI ran on, with what caused it (D-069): the tally sums those after the second.
+    rounds,
     gates: { runs: gates.length, failed: gates.filter((e) => e.exit === 1).length },
     // The pushed heads whose CI went red, each once however often ci looked: a quality signal the tally weighs. And
     // what CI spent on the head it last followed, as the ci step recorded it (AC72): each run's wall and each job's,
     // and whether the compile cache was cold. A report written before records none, and the tally reads it so.
     // Each red head is kept by name too, the ones the ci step's record carries past a fix included (AC93).
     // The class of the change CI ran on (lib.mjs classOf): health sets a run only against runs of its class.
-    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), class: ciClassOf(root, cfg, readJson(path.join(dir, 'ci.json')), mine), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
+    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), class: classAt(root, cfg, readJson(path.join(dir, 'ci.json'))?.head, mine), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
     // What each full check of the run spent, as its gate measured it: each phase's wall, own CPU and load, the machine,
     // and the last check's tests and loop test files with theirs; an earlier check's tests are its own gate's
     // record, not carried again.
@@ -521,5 +518,5 @@ export const report = async (args) => {
   writeJson(path.join(dir, 'report.json'), record)
   keepReport(root, record)
   const shared_as = shareText(cfg, shareRecords(root, cfg))
-  return { data: record, text: [record.line, shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
+  return { data: record, text: [record.line, roundsText(rounds), shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
 }

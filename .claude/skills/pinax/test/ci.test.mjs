@@ -5,13 +5,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, reviewBy, nextOf, specDir } from './harness.mjs'
+import { nextIn } from './harness-next.mjs'
 
 test('a red CI run asks for its fix before the next story', () => {
   const w = world('ci-red', { at: 'pushed' })
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://ci/8' }] })
   const ci = w.loop('ci')
   assert.equal(ci.status, 1)
-  const next = JSON.parse(w.loop('next', '--json').out)
+  const next = nextIn(ci.out)
   assert.equal(next.step, 'fix')
   assert.match(next.why, /CI failed .*CI failure \(https:\/\/ci\/8\)/)
 })
@@ -33,7 +34,7 @@ test('the ci step returns while a run goes on, says it is still running, and nex
   const again = w.loop('ci')
   assert.equal(again.status, 0, again.out + again.err)
   assert.match(again.out, /passed/)
-  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'land')
+  assert.equal(nextIn(again.out).step, 'land')
 })
 
 test('a change pushed by hand still gets its CI verdict and its report once it is in the base', () => {
@@ -44,12 +45,12 @@ test('a change pushed by hand still gets its CI verdict and its report once it i
   const ci = w.loop('ci')
   assert.equal(ci.status, 0, ci.out + ci.err)
   assert.match(ci.out, /passed/)
-  next = nextOf(w)
+  next = nextIn(ci.out)
   assert.equal(next.step, 'report', next.why)
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   assert.match(report.out, /feat ST01 landed/)
-  assert.equal(nextOf(w).step, 'done')
+  assert.equal(nextIn(report.out).step, 'done')
 })
 
 test('ci tells a job that never ran for want of a runner from a failure, reruns it once, and shows each job', () => {
@@ -67,7 +68,7 @@ test('ci tells a job that never ran for want of a runner from a failure, reruns 
   assert.match(ci.out, /check \(linux\): done/)
   assert.doesNotMatch(ci.out, /: failed/)
   assert.equal(reruns(), 1, 'the run is rerun once')
-  let next = nextOf(w)
+  let next = nextIn(ci.out)
   assert.equal(next.step, 'ci', next.why)
   assert.match(next.why, /runner/)
 
@@ -76,7 +77,7 @@ test('ci tells a job that never ran for want of a runner from a failure, reruns 
   assert.equal(early.status, 0, early.out + early.err)
   assert.doesNotMatch(early.out, /again after a rerun/)
   assert.equal(reruns(), 1, 'never rerun twice')
-  assert.equal(nextOf(w).step, 'ci')
+  assert.equal(nextIn(early.out).step, 'ci')
 
   // The rerun goes on: one job done, one still waiting for a runner.
   w.answers({
@@ -88,7 +89,7 @@ test('ci tells a job that never ran for want of a runner from a failure, reruns 
   assert.match(going.out, /check \(macos\): queued/)
   assert.match(going.out, /package \(nix\): running/)
   assert.match(going.out, /check \(linux\): done/)
-  assert.equal(nextOf(w).step, 'ci')
+  assert.equal(nextIn(going.out).step, 'ci')
 
   w.answers({
     'runs.json': [{ databaseId: 11, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/11' }],
@@ -97,7 +98,7 @@ test('ci tells a job that never ran for want of a runner from a failure, reruns 
   const passed = w.loop('ci')
   assert.equal(passed.status, 0, passed.out + passed.err)
   assert.match(passed.out, /passed/)
-  assert.equal(nextOf(w).step, 'land')
+  assert.equal(nextIn(passed.out).step, 'land')
 })
 
 test('a change to the specs alone pushed by hand still gets its CI verdict and its report', () => {
@@ -108,8 +109,7 @@ test('a change to the specs alone pushed by hand still gets its CI verdict and i
   w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  reviewBy(w, specDir(w), 'spec', 'sp1')
-  const id = nextOf(w).story
+  const id = nextIn(reviewBy(w, specDir(w), 'spec', 'sp1')).story
   w.sh(['git', 'push', '-q', 'origin', 'HEAD:main'])
   let next = nextOf(w)
   assert.equal(next.story, id, next.why)
@@ -120,7 +120,7 @@ test('a change to the specs alone pushed by hand still gets its CI verdict and i
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   assert.match(report.out, /^specs spec-[0-9a-f]{12} landed/m)
-  assert.equal(nextOf(w).step, 'done')
+  assert.equal(nextIn(report.out).step, 'done')
 })
 
 // A commit of main carries the macOS package's runs beside CI's, which nothing waits for and none reruns: here a red
@@ -145,5 +145,5 @@ test('ac151c: ci on a commit of main neither waits on, fails on nor reruns a run
   assert.equal(ci.status, 0, ci.out + ci.err)
   assert.match(ci.out, /passed/)
   assert.doesNotMatch(fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8'), /^run rerun/m, 'no run is rerun')
-  assert.equal(nextOf(w).step, 'report')
+  assert.equal(nextIn(ci.out).step, 'report')
 })

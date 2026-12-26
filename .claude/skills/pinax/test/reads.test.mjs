@@ -27,11 +27,10 @@ test('AC150n: the report says what the closing read cost and raised, and keeps e
     { kind: 'closing', read: 1, dollars: 0.25, severities: { high: 1, low: 1 } },
     { kind: 'closing', read: 2, dollars: 0.25, severities: {} },
   ])
-  assert.equal(said.usage.full_checks, 1, 'a gate that ran a part is no full check')
-  assert.equal(said.suite.length, 1, 'nor is its time one')
+  assert.equal(said.suite.length, 2, 'the check of each gate')
 })
 
-test("AC150o: the tally gives what each reviewer's first read and its later ones cost and raised, and the full checks' share of a build's minutes", () => {
+test("AC150o: the tally gives what each reviewer's first read and its later ones cost and raised, and its checks' share of a build's minutes", () => {
   const w = world('ac150o-tally')
   const reads = {
     ST10: [
@@ -61,10 +60,10 @@ test("AC150o: the tally gives what each reviewer's first read and its later ones
   assert.deepEqual(of('general'), { kind: 'general', first: { reads: 2, dollars: 5, severities: { high: 1, low: 3 } }, later: { reads: 0, dollars: 0, severities: {} } })
   assert.deepEqual(of('closing'), { kind: 'closing', first: { reads: 2, dollars: 1.2, severities: { medium: 1 } }, later: { reads: 3, dollars: 1, severities: { high: 1 } } })
   assert.deepEqual(out.reads.not_measured, ['ST12'], 'a report from before says none')
-  // 30 minutes of full checks in 150.
+  // 30 minutes of its gates' checks in 150.
   assert.deepEqual(out.reads.full_checks, { builds: 3, minutes: 30, of: 150, share: 0.2 })
   lineOf(text, 'closing', 'first', '$1.20', '1 medium', 'later', '$1.00', '1 high')
-  lineOf(text, 'full checks', '20%')
+  lineOf(text, 'checks:', '20%')
 })
 
 test('AC150o: health lists the open proposals by the saving each expects, the largest first', () => {

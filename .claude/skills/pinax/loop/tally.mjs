@@ -753,6 +753,29 @@ const ciHealthOf = (cfg, builds) => {
   return { baseline, flags, cold: latest?.cold === true ? latest.story : null, latest: latest?.story || null, line, baseline_text: baselineText, threshold: h.threshold, ceiling: h.ceiling, gap, unmeasured }
 }
 
+// What a change's own CI run says of the time it adds, for its closing reviewer: `first`, the record of CI's first run of
+// it, set against the landed builds' reports. The tests it ran that no landed build's CI had, the slowest first (null when
+// it kept no test, or no report did to tell a new one from), and each job's wall beside the median of its last warm runs of
+// the change's class (null with none).
+export const addedTimeOf = (cfg, landed, first, kind) => {
+  const jobs = (first.runs || []).flatMap((x) => x.jobs || [])
+  const testsOf = (js) => js.flatMap((j) => (j.tests || []).map((t) => ({ suite: t.suite, name: t.name, seconds: t.seconds || 0 })))
+  const keyOf = (t) => `${t.suite}\0${t.name}`
+  const known = new Set(landed.flatMap((x) => testsOf((x.ci?.runs || []).flatMap((y) => y.jobs || []))).map(keyOf))
+  const ran = testsOf(jobs)
+  const last = cfg.health.ci?.last || 10
+  const before = landed.map(ciBuildOf).filter((b) => b.recorded && b.class === kind)
+  return {
+    tests: ran.length && known.size ? ran.filter((t) => !known.has(keyOf(t))).sort((a, b) => b.seconds - a.seconds) : null,
+    jobs: jobs
+      .filter((j) => Number.isFinite(j.wall_seconds))
+      .map((j) => {
+        const runs = before.flatMap((b) => b.jobs.filter((x) => x.name === j.name && isWarmJob(b, x)).map((x) => x.seconds)).slice(-last)
+        return { name: j.name, seconds: j.wall_seconds, cache: j.cache || null, median: runs.length ? round(median(runs), 1) : null, runs: runs.length }
+      }),
+  }
+}
+
 // The project's list of proposals: each with its id and its state, as the retro recorded it and David decided.
 const proposalsFile = (root, cfg) => path.join(root, cfg.proposals)
 const listOf = (root, cfg) => {
@@ -818,7 +841,9 @@ const generalOf = (r) => {
 const QUALITY = {
   severe: { name: 'critical and high findings', of: (r) => (generalOf(r)?.severities ? (generalOf(r).severities.critical || 0) + (generalOf(r).severities.high || 0) : null) },
   findings: { name: 'findings', of: (r) => finite(generalOf(r)?.findings) },
-  ci_red: { name: 'CI runs red on the pushed head', of: (r) => finite(r.ci?.red) },
+  // A build that keeps its rounds sent its change to CI before its suites ran anywhere: a red run there is ordinary news,
+  // and no signal (D-069).
+  ci_red: { name: 'CI runs red on the pushed head', of: (r) => (Array.isArray(r.rounds) ? null : finite(r.ci?.red)) },
   defects: { name: 'defects found later', of: (r, defects) => defects.filter((d) => d.fixes === r.story).length },
 }
 // Each other reviewer kind's findings a build, shown apart and never a regression: none for a build that knows no kinds.
@@ -1072,7 +1097,7 @@ const missesText = (m) => {
 }
 
 // What each reviewer's first read of a story and its later ones cost and raised, over the builds whose reports keep each
-// read, the others named; and the whole suites' share of the builds' own minutes, over those that recorded both.
+// read, the others named; and the gates' checks' share of the builds' own minutes, over those that recorded both.
 const readsOf = (root, cfg, all) => {
   const kinds = new Map()
   const not_measured = []
@@ -1100,6 +1125,15 @@ const readsOf = (root, cfg, all) => {
     not_measured,
     full_checks: { builds: timed.length, minutes: round(minutes, 1), of: round(of, 1), share: of ? round(minutes / of, 3) : null },
   }
+}
+// The rounds of the builds that keep them (D-069): how many a build took, and those after the second summed by what caused
+// each, one with two causes counted under both.
+const roundsOver = (all) => {
+  const kept = all.filter((x) => Array.isArray(x.rounds) && x.rounds.length)
+  const later = kept.flatMap((x) => x.rounds.slice(2))
+  const causes = {}
+  for (const c of later.flatMap((x) => x.causes || [])) causes[c] = (causes[c] || 0) + 1
+  return { builds: kept.length, rounds: kept.reduce((n, x) => n + x.rounds.length, 0), later: later.length, causes: Object.fromEntries(Object.entries(causes).sort((a, b) => b[1] - a[1])) }
 }
 // The proposals that wait for a decision, by the saving a build each expects, the largest first: in dollars, then in
 // minutes, each the most any size it names saves.
@@ -1320,6 +1354,7 @@ export const tallyOf = (root, cfg, found = null) => {
   const { changes } = loopChanges(root, cfg, all, list, defects)
   const misses = missesOf(cfg, every)
   const reads = readsOf(root, cfg, lastLanded)
+  const rounds = roundsOver(lastLanded)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
@@ -1430,6 +1465,7 @@ export const tallyOf = (root, cfg, found = null) => {
     carry: { ...carry, dollars: round(carry.dollars, 2) },
     steps,
     reads,
+    rounds,
     roles: ranked,
     shell: shellKinds,
     waits: { ...waits, sleep_seconds: round(waits.sleep_seconds, 1), by_size: Object.fromEntries(SIZES.filter((k) => waits.by_size[k]).concat(Object.keys(waits.by_size).filter((k) => !SIZES.includes(k))).map((k) => [k, { ...waits.by_size[k], sleep_seconds: round(waits.by_size[k].sleep_seconds, 1) }])) },
@@ -1541,13 +1577,18 @@ const LINES = {
       ...missing,
     ]
   },
+  rounds: ({ rounds: x }) => [
+    x.builds
+      ? `rounds: ${x.rounds} over ${x.builds} ${x.builds === 1 ? 'build' : 'builds'}; rounds after the second: ${x.later}${x.later ? `, by cause: ${Object.entries(x.causes).map(([cause, n]) => `${cause} ${n}`).join(', ')}` : ''}`
+      : 'rounds: no build recorded them yet',
+  ],
   reads: (t) => {
     const told = (x) => (x.reads ? `${x.reads} reads, ${money(x.dollars)}, ${SEVERITIES.filter((k) => x.severities[k]).map((k) => `${x.severities[k]} ${k}`).join(', ') || 'no finding'}` : 'none')
     const f = t.reads.full_checks
     return [
       ...t.reads.reviewers.map((r) => `reads ${r.kind}: first ${told(r.first)}; later ${told(r.later)}`),
       ...(t.reads.not_measured.length ? [`reads: not measured in ${t.reads.not_measured.join(', ')} (a report from before they were kept)`] : []),
-      f.builds ? `full checks: ${f.minutes} of ${f.of} build min over ${f.builds} build${f.builds === 1 ? '' : 's'}, ${Math.round(f.share * 100)}%` : 'full checks: no build recorded their minutes yet',
+      f.builds ? `checks: ${f.minutes} of ${f.of} build min over ${f.builds} build${f.builds === 1 ? '' : 's'}, ${Math.round(f.share * 100)}%` : 'checks: no build recorded their minutes yet',
     ]
   },
   proposals: (t, cfg) => [`proposals: ${t.states.open} open, ${t.states.accepted} accepted, ${t.states.dropped} dropped (${t.retro.proposals})`],

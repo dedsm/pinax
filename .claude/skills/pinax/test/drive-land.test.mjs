@@ -22,11 +22,8 @@ const done = fs.existsSync(file('done')) ? JSON.parse(fs.readFileSync(file('done
 if (step === 'next' && !fs.existsSync(file('next'))) {
   const lacks = (name) => done[name] !== at
   const said = lacks('gate') ? ['gate', 'no gate record for HEAD', 'gate']
-    : lacks('review') ? ['review', 'no review yet by spec', 'review run']
-      : fs.existsSync(file('findings')) ? ['fix', 'findings open: ' + fs.readFileSync(file('findings'), 'utf8').trim() + ': fix each in a commit or answer it in writing', 'review answer <id>']
-        : lacks('ready') ? ['push', 'the change is gated and reviewed: run ready, then push', 'ready']
-          : lacks('push') ? ['push', 'ready: push HEAD', 'push']
-            : lacks('ci') ? ['ci', 'pushed: follow its checks', 'ci'] : ['land', 'the checks passed: merge it', 'land']
+    : fs.existsSync(file('findings')) && done.sent ? ['fix', 'findings open: ' + fs.readFileSync(file('findings'), 'utf8').trim() + ': fix each in a commit or answer it in writing', 'review answer <id>']
+      : ['review', 'no review yet by spec', 'send']
   if (process.argv.includes('--json')) console.log(JSON.stringify({ story: 'spec-1', step: said[0], why: said[1], run: 'node loop.mjs ' + said[2] }))
   else console.log('spec-1: ' + said[0] + ': ' + said[1])
   process.exit(0)
@@ -41,25 +38,21 @@ if (fs.existsSync(file('during-' + step))) {
 const lines = fs.readFileSync(d + '/' + step, 'utf8').trim().split('\\n')
 const n = fs.readFileSync(d + '/steps', 'utf8').split('\\n').filter((s) => s === step).length
 const [, exit, words] = /^(\\d+) (.*)$/.exec(lines[Math.min(n, lines.length) - 1])
-if (exit === '0') {
-  if (step !== 'ci' || !/run ci again/.test(words)) done[step] = at
-  if (step === 'land') delete done.ci
+if (step === 'send') done.sent = true
+if (exit === '0' || step === 'send') {
+  done[step] = at
   fs.writeFileSync(file('done'), JSON.stringify(done))
 }
 if (step === 'next' && process.argv.includes('--json')) {
   const [, story, name, why] = /^([^:]+): ([^:]+): (.*)$/.exec(words)
-  console.log(JSON.stringify({ story, step: name, why, run: 'node loop.mjs ' + (/run ready/.test(why) ? 'ready' : name) }))
+  console.log(JSON.stringify({ story, step: name, why, run: 'node loop.mjs ' + name }))
 } else console.log(words.replaceAll('|', '\\n'))
 process.exitCode = Number(exit)
 `
 // What each step answers in a landing that goes well.
 const WELL = {
-  gate: '0 spec-1: ready: gated and reviewed: run ready, then push',
-  review: '0 spec reviewer s1: no findings',
-  ready: '0 ready',
-  push: '0 pushed abc to story/spec-1: pull request #9 https://pr/9',
-  ci: '0 CI passed at abc: land',
-  land: '0 merged pull request #9 as 0123456789ab',
+  gate: '0 spec-1: review: no review yet by spec',
+  send: '0 the spec reviewer found nothing|CI passed at abc|merged pull request #9 as 0123456789ab',
   report: '0 specs spec-1 landed: $1.00',
 }
 const planted = (name, steps = {}, open = []) => {
@@ -85,8 +78,7 @@ const planted = (name, steps = {}, open = []) => {
   // The open pull requests at each ask, the last kept; a wait slept is noted, never slept.
   open.forEach((prs, i) => fs.writeFileSync(path.join(d, `open-${i + 1}`), JSON.stringify(prs)))
   const bin = (tool, text) => fs.writeFileSync(path.join(d, 'bin', tool), `#!/usr/bin/env bash\n${text}\n`, { mode: 0o755 })
-  bin('gh', `if [[ "$1 $2" == "run rerun" ]]; then echo "$*" >> "$D/reruns"; fi
-[[ "$1 $2" == "pr list" ]] || exit 0
+  bin('gh', `[[ "$1 $2" == "pr list" ]] || exit 0
 n=$(($(cat "$D/asked" 2>/dev/null || echo 0) + 1)); echo "$n" > "$D/asked"
 while ((n > 0)) && [[ ! -f $D/open-$n ]]; do n=$((n - 1)); done
 answer='[]'; ((n == 0)) || answer=$(cat "$D/open-$n")
@@ -112,7 +104,7 @@ test('AC150e: spec-land waits while a story pull request is open, saying which, 
   assert.match(done.out, /#7[^\n]*story\/ST155|story\/ST155[^\n]*#7/)
   assert.ok(fs.existsSync(path.join(t.d, 'slept')), 'it waited')
   assert.match(done.last, /^landed\b/)
-  assert.ok(done.steps.includes('land') && done.steps.includes('report'), String(done.steps))
+  assert.ok(done.steps.includes('send') && done.steps.includes('report'), String(done.steps))
 })
 
 test('AC150e: spec-land lands nothing once its wait runs out, 40 minutes or the time given, and ends 1 saying so', () => {
@@ -122,35 +114,28 @@ test('AC150e: spec-land lands nothing once its wait runs out, 40 minutes or the 
     assert.equal(done.status, 1, done.out)
     assert.match(done.last, /#7/)
     assert.doesNotMatch(done.last, /^landed/)
-    assert.deepEqual(done.steps.filter((s) => ['push', 'land', 'report'].includes(s)), [], 'nothing landed')
+    assert.deepEqual(done.steps.filter((s) => ['send', 'report'].includes(s)), [], 'nothing landed')
     const slept = fs.readFileSync(path.join(t.d, 'slept'), 'utf8').split('\n').reduce((n, s) => n + Number(s || 0), 0)
     assert.ok(slept >= least && slept <= most, `${slept} s waited`)
   }
 })
 
-test('AC150e: spec-land follows CI while it runs and a pull request GitHub rebased, and says landed only of a merged one', () => {
-  const running = '0 CI on pull request #9: still running: run ci again'
-  const rebased = '0 pull request #9 was behind origin/main: GitHub rebased it, its head now 0123456789ab: run ci, then land again'
-  const t = planted('ac150e-follows', { ci: `${running}\n${WELL.ci}`, land: `${rebased}\n${WELL.land}` })
-  const done = t.run('spec-land')
+test('AC150e: spec-land takes up a round that has not answered, and says landed only of a merged change', () => {
+  const waiting = '0 not answered after 50 minutes: the spec reviewer, CI: send again, which takes the round up where it is'
+  const done = planted('ac150e-follows', { send: `${waiting}\n${WELL.send}` }).run('spec-land')
   assert.equal(done.status, 0, done.out)
   assert.match(done.last, /^landed\b/)
-  assert.deepEqual(done.steps.filter((s) => ['ci', 'land', 'report'].includes(s)), ['ci', 'ci', 'land', 'ci', 'land', 'report'])
-  for (const [name, steps, last] of [['never-merged', { land: rebased }, 'land'], ['never-ends', { ci: running }, 'ci']]) {
-    const never = planted(`ac150e-${name}`, steps).run('spec-land')
-    assert.equal(never.status, 1, `${name}: ${never.out}`)
-    assert.doesNotMatch(never.last, /^landed/, name)
-    assert.equal(never.steps.pop(), last, `${name}: nothing reported as landed`)
-  }
+  assert.deepEqual(went(done), ['gate', 'send', 'send', 'report'])
+  const never = planted('ac150e-never-ends', { send: waiting }).run('spec-land')
+  assert.equal(never.status, 1, never.out)
+  assert.match(never.last, /not answered[^\n]*spec reviewer, CI[^\n]*drive\/spec-land again/)
+  assert.equal(never.steps.pop(), 'send', 'nothing reported as landed')
 })
 
 test('AC150e: a step that refuses ends spec-land there, 1, its last line what stopped it, and a specs pull request is never waited for', () => {
   for (const [step, words] of [
     ['gate', '1 gate at abc: failed'],
-    ['ready', '1 no gate at HEAD'],
-    ['push', '1 origin/main moved'],
-    ['ci', '1 CI failed at abc: land waits for its fix'],
-    ['land', '1 pull request #9 was not merged'],
+    ['send', '1 pull request #9 was not merged'],
   ]) {
     const t = planted(`ac150e-${step}`, { [step]: words, ...(step === 'gate' ? { next: '0 spec-1: gate: no gate at HEAD' } : {}) }, [[{ number: 9, headRefName: 'story/spec-1', title: 'docs: x' }]])
     const done = t.run('spec-land')
@@ -170,27 +155,27 @@ test('ac167c: spec-land takes a committed change the whole way, the review that 
   t.sh(['bash', '-c', commitOf('a.md')])
   const done = t.run('spec-land')
   assert.equal(done.status, 0, done.out)
-  assert.deepEqual(went(done), ['gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
+  assert.deepEqual(went(done), ['gate', 'send', 'report'])
   assert.match(done.last, /^landed\b/)
 })
 
-test('ac167c: spec-land stops at a finding, saying which and how to go on, and nothing is pushed', () => {
-  const t = planted('ac167c-finding', { findings: 'R1, R2' })
+test('ac167c: spec-land stops at a finding, saying which and how to go on, and nothing lands', () => {
+  const t = planted('ac167c-finding', { findings: 'R1, R2', send: `1 to answer, one list:\n${WELL.send}` })
   const done = t.run('spec-land')
   assert.equal(done.status, 1, done.out)
-  assert.deepEqual(went(done), ['gate', 'review'])
+  assert.deepEqual(went(done), ['gate', 'send'])
   for (const said of [/R1, R2/, /drive\/spec review answer/, /--fixed/, /--reject/, /drive\/spec-land/]) assert.match(done.last, said)
   // Answered, the same command goes on from there.
   fs.rmSync(path.join(t.d, 'findings'))
   const again = t.run('spec-land')
   assert.equal(again.status, 0, again.out)
-  assert.deepEqual(went(again), ['gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
+  assert.deepEqual(went(again), ['gate', 'send', 'send', 'report'], 'gated once')
 })
 
 test('ac167c: a reviewer that gives no answer ends spec-land there, saying so', () => {
-  const done = planted('ac167c-no-answer', { review: '1 spec reviewer: no answer, nothing recorded' }).run('spec-land')
+  const done = planted('ac167c-no-answer', { send: '1 spec reviewer: no answer, nothing recorded' }).run('spec-land')
   assert.equal(done.status, 1, done.out)
-  assert.deepEqual(went(done), ['gate', 'review'])
+  assert.deepEqual(went(done), ['gate', 'send'])
   assert.match(done.last, /spec reviewer: no answer/)
 })
 
@@ -210,7 +195,7 @@ test('ac167c: spec-land stops at a rebase with a conflict, naming the file and h
 })
 
 test('ac167c: of two reviewers, the last line names the one that gave no answer, and how to go on', () => {
-  const done = planted('ac167c-two', { review: '1 spec reviewer s1:|  no findings|architecture reviewer: no answer, nothing recorded: it failed' }).run('spec-land')
+  const done = planted('ac167c-two', { send: '1 spec reviewer s1:|  no findings|architecture reviewer: no answer, nothing recorded: it failed' }).run('spec-land')
   assert.equal(done.status, 1, done.out)
   assert.match(done.last, /architecture reviewer: no answer/)
   assert.match(done.last, /drive\/spec-land/)
@@ -220,7 +205,7 @@ test('ac167c: a gate that failed and a red CI run say how each is asked again', 
   for (const [name, steps] of [
     ['gate', { gate: '1 gate at abc: failed' }],
     ['gate-again', { next: '0 spec-1: fix: the gate failed at HEAD: archcheck' }],
-    ['ci', { ci: '1 CI failed at abc: prose' }],
+    ['ci', { next: '0 spec-1: fix: CI failed at abc: prose: fix it in a commit of its own; then gate, and send' }],
     ['ci-again', { next: '0 spec-1: stop: CI failed at abc: prose: fix it in a commit of its own' }],
   ]) {
     const done = planted(`ac167c-again-${name}`, steps).run('spec-land')
@@ -231,7 +216,7 @@ test('ac167c: a gate that failed and a red CI run say how each is asked again', 
 })
 
 test('ac167c: a commit made while the change merges, which the landing takes off the branch, is named', () => {
-  const t = planted('ac167c-during-land', { 'during-land': `${commitOf('late.md')} && git rev-parse HEAD > "$D/late" && git reset -q --keep HEAD~1` })
+  const t = planted('ac167c-during-land', { 'during-send': `${commitOf('late.md')} && git rev-parse HEAD > "$D/late" && git reset -q --keep HEAD~1` })
   t.sh(['bash', '-c', commitOf('a.md')])
   const done = t.run('spec-land')
   assert.equal(done.status, 0, done.out)
@@ -240,23 +225,16 @@ test('ac167c: a commit made while the change merges, which the landing takes off
   assert.match(done.last, /^landed\b/)
 })
 
-test('ac167c: a job GitHub gave no runner is rerun by the id of its run', () => {
-  const t = planted('ac167c-rerun', { ci: `0 no runner took a job: gh run rerun 4242 --failed, then run ci again\n${WELL.ci}` })
-  const done = t.run('spec-land')
-  assert.equal(done.status, 0, done.out)
-  assert.deepEqual(fs.readFileSync(path.join(t.d, 'reruns'), 'utf8').trim().split('\n'), ['run rerun 4242 --failed'])
-})
-
-for (const step of ['gate', 'review', 'ready', 'push', 'ci']) {
+for (const step of ['gate', 'send']) {
   test(`ac167c: a commit made during ${step} is gated and read before anything lands`, () => {
-    const t = planted(`ac167c-during-${step}`, { [`during-${step}`]: commitOf('late.md') })
+    const t = planted(`ac167c-during-${step}`, { [`during-${step}`]: commitOf('late.md'), ...(step === 'send' ? { send: `1 HEAD moved while it was being read: gate it, then send again\n${WELL.send}` } : {}) })
     t.sh(['bash', '-c', commitOf('a.md')])
     const done = t.run('spec-land')
     assert.equal(done.status, 0, done.out)
     const heads = fs.readFileSync(path.join(t.d, 'heads'), 'utf8').trim().split('\n').map((l) => l.split(' '))
-    const landed = heads.find(([s]) => s === 'land')[1]
-    for (const s of ['gate', 'review', 'ready', 'push', 'ci']) assert.ok(heads.some(([x, at]) => x === s && at === landed), `${s} at the head that landed: ${JSON.stringify(heads)}`)
-    assert.equal(heads.filter(([s]) => s === 'land').length, 1)
+    const landed = heads.filter(([s]) => s === 'send').pop()[1]
+    assert.ok(heads.some(([x, at]) => x === 'gate' && at === landed), `gated at the head that landed: ${JSON.stringify(heads)}`)
+    assert.ok(heads.some(([, at]) => at !== landed), 'the commit was made meanwhile')
     assert.ok(fs.existsSync(path.join(t.specs, 'late.md')))
   })
 }
@@ -280,4 +258,24 @@ test('AC150f: watch ends 1 for a session that is not there or that ended with no
   // Ended after its report was written: watched to its end.
   fs.writeFileSync(path.join(well.d, 'session'), JSON.stringify({ state: 'exited' }))
   assert.equal(well.run('watch', 'st155', 'ST155').status, 0)
+})
+
+test('ac167c: a base that moves between the gate and send is followed by the same run: rebased, gated again and sent', () => {
+  const steps = {
+    next: '0 spec-1: gate: no gate record\n0 spec-1: review: no review yet by spec\n0 spec-1: rebase: the base moved\n0 spec-1: gate: no gate record\n0 spec-1: review: no review yet by spec',
+    send: `1 nothing is sent: the next step is rebase: the base moved\n${WELL.send}`,
+  }
+  const done = planted('ac167c-base-moves', steps).run('spec-land')
+  assert.equal(done.status, 0, done.out)
+  assert.deepEqual(went(done), ['gate', 'send', 'gate', 'send', 'report'])
+})
+
+test("ac167c: a finding's words that say merged are no merge", () => {
+  for (const [exit, last] of [[1, 'to answer, one list:'], [0, 'not answered after 50 minutes: CI: send again']]) {
+    const said = `${exit} the spec reviewer found 1:|  R1 (low) an odd word: it says|merged twice in the text|${last}`
+    const done = planted(`ac167c-says-merged-${exit}`, { findings: 'R1', send: said }).run('spec-land')
+    assert.equal(done.status, 1, done.out)
+    assert.doesNotMatch(done.last, /^landed/)
+    assert.ok(!went(done).includes('report'), String(went(done)))
+  }
 })

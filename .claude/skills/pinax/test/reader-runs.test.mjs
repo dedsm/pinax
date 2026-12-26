@@ -8,6 +8,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
 import { ANSWERS, RERATING, assessed, buildLines, nextOf, proposalsOf, world } from './harness.mjs'
+import { nextIn } from './harness-next.mjs'
 
 const opt = (argv, name) => {
   const i = argv.indexOf(name)
@@ -23,7 +24,7 @@ test('ac105f: a reviewer whose answer the record refuses is started again once, 
   assert.equal(claudeCalls(w.fake).length, 2, 'the refused answer is a failed run, started again once')
   assert.match(done.out, /started again/)
   assert.match(done.out, /no title/, 'why the first run failed')
-  assert.deepEqual(nextOf(w).kinds, ['closing'], 'the second answer recorded')
+  assert.match(nextIn(done.out).why, /one closing reviewer/, 'the second answer recorded')
   const title = JSON.parse(opt(claudeCalls(w.fake)[0].argv, '--json-schema')).properties.findings.items.properties.title
   assert.ok(title.pattern && new RegExp(title.pattern).test('a title') && !new RegExp(title.pattern).test('   '), `a title holds more than blanks: ${JSON.stringify(title)}`)
 })
@@ -59,13 +60,13 @@ test("ac105f: every run the loop started is counted under its role, a failed one
 
 test('ac167d: a review is noted in the records while it runs, by the process that runs it, and no longer once it ended, answered or not', () => {
   const w = world('ac167d-reviewing', { at: 'gated' })
-  const note = path.join(w.records, 'reviewing.json')
-  assert.ok(!fs.existsSync(note), 'a gate that wrote the briefs is no review that runs')
+  const notes = () => fs.readdirSync(w.records).filter((n) => n.startsWith('reviewing'))
+  assert.deepEqual(notes(), [], 'a gate that wrote the briefs is no review that runs')
   answering(w.fake, 'general', [{ fail: 'the API is down' }, { fail: 'the API is down' }])
   assert.equal(w.loop('review', 'run').status, 1)
-  assert.ok(!fs.existsSync(note))
+  assert.deepEqual(notes(), [])
   assert.equal(w.loop('review', 'run').status, 0)
-  assert.ok(!fs.existsSync(note))
+  assert.deepEqual(notes(), [])
   const calls = claudeCalls(w.fake)
   assert.equal(calls.length, 3)
   for (const { noted } of calls) assert.ok(Number.isInteger(noted?.pid) && noted.kinds.includes('general'), JSON.stringify(noted))

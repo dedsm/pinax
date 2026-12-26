@@ -6,25 +6,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { world, pushStory, briefText, nextOf, tallied, reviewBy } from './harness.mjs'
-import { gateNext } from './harness-next.mjs'
+import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
-test("after a red CI run on its pushed head, the story's fix goes through gate, the closing reviewer, ready, push and ci, and the story lands at its newest head", () => {
+test("after a red CI run on its pushed head, the story's fix goes through gate, the closing reviewer, push and ci, and the story lands at its newest head", () => {
   const w = world('red-then-fix', { ...fast, at: 'pushed' })
   const red = headOf(w)
   w.answers({ 'runs.json': runOf(8, 'failure') })
-  assert.equal(w.loop('ci').status, 1)
-  let next = nextOf(w)
+  let next = stepNext(w, 1, 'ci')
   assert.equal(next.step, 'fix', next.why)
   assert.match(next.why, new RegExp(`CI failed at ${red.slice(0, 12)}`))
-  for (const word of [/Story: ST01/, /Fixes-story: ST01/, /gate/, /closing reviewer/, /ready/, /push/]) assert.match(next.why, word)
+  for (const word of [/Story: ST01/, /gate/, /send/]) assert.match(next.why, word)
 
-  // A fix with no Fixes-story: trailer is named before it is gated.
+  // A red run of a draft is ordinary news (D-069): its fix carries the story's trailer alone.
   commitWith(w, FIXED, 'fix(new): CI is green again', 'Story: ST01')
-  next = nextOf(w)
-  assert.equal(next.step, 'fix', next.why)
-  assert.match(next.why, /Fixes-story: ST01/)
-  w.sh(['git', 'commit', '--amend', '-q', '-m', 'fix(new): CI is green again', '-m', 'Why.', '-m', 'Story: ST01\nFixes-story: ST01'])
   const fix = headOf(w)
   next = nextOf(w)
   assert.equal(next.step, 'gate', next.why)
@@ -32,34 +27,27 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   assert.equal(gate.status, 0, gate.out + gate.err)
 
   // The closing reviewer reads that commit alone, and is told what failed.
-  next = nextOf(w)
+  next = nextIn(gate.out)
   assert.deepEqual(next.kinds, ['closing'], next.why)
   assert.match(next.why, new RegExp(fix.slice(0, 12)))
-  assert.equal(w.loop('ready').status, 1, 'not ready before the closing reviewer')
-  reviewBy(w, w.records, 'closing', 'c2')
+  const read = reviewBy(w, w.records, 'closing', 'c2')
   const brief = briefText(w.records, 'closing')
   assert.match(brief, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
   assert.doesNotMatch(brief, /^diff --git a\/tests\/tests\/a\.rs/m, 'and nothing before the red head')
   assert.match(brief, new RegExp(`CI failed at ${red.slice(0, 12)}`))
-  // Then the whole suites, on the tree that is pushed.
-  next = nextOf(w)
-  assert.equal(next.step, 'gate', next.why)
-  assert.equal(w.loop('gate').status, 0)
-
-  next = nextOf(w)
+  next = nextIn(read)
   assert.equal(next.step, 'push', next.why)
-  assert.equal(w.loop('ready').status, 0)
   const first = w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.out + pushed.err)
-  // The story squashed again replaces its branch: one commit on the base, the fix's trailer on it, the pull request's
+  // The story squashed again replaces its branch: one commit on the base, its trailer on it, the pull request's
   // text brought up to date.
   const squash = w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
   assert.notEqual(squash, first)
   assert.equal(w.sh(['git', 'rev-parse', `${squash}^`], w.remote), w.sh(['git', 'rev-parse', 'origin/main']))
-  assert.match(w.sh(['git', 'log', '-1', '--format=%B', squash], w.remote), /\n\nStory: ST01\nFixes-story: ST01$/)
+  assert.match(w.sh(['git', 'log', '-1', '--format=%B', squash], w.remote), /\n\nStory: ST01$/)
   assert.match(fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8'), /^pr edit 5 --title feat\(new\): A thing --body-file -$/m)
-  assert.equal(nextOf(w).step, 'ci')
+  assert.equal(nextIn(pushed.out).step, 'ci')
   w.answers({ 'runs.json': runOf(9, 'success') })
   const ci = w.loop('ci')
   assert.equal(ci.status, 0, ci.out + ci.err)
@@ -68,10 +56,9 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   assert.equal(ciOf(w).head, squash, "ci follows the squash of the fix's head")
   assert.deepEqual(ciOf(w).red, [red], 'the red head is kept')
 
-  next = nextOf(w)
+  next = nextIn(ci.out)
   assert.equal(next.step, 'land', next.why)
-  assert.equal(w.loop('land').status, 0)
-  assert.equal(nextOf(w).step, 'report')
+  assert.equal(stepNext(w, 0, 'land').step, 'report')
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   assert.match(report.out, /feat ST01 landed/)

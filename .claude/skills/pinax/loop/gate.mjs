@@ -1,25 +1,25 @@
 // gate.mjs: the gate, once per commit, and what a pull request and a landing ask of it. On a clean tree: the formatter
-// changes nothing, the full check passes, each failed check named with what
-// it found, read from its own report, and what it spent recorded (its CPU seconds and wall time, with the machine's
-// load, and each phase's wall, set against the same phase in the base's last gated build measured alike: on
-// this machine, whichever worktree made it, warm, under a load within the config's bound), each command of the done check exits 0 (the full check run once, and a test command whose every file the
-// check's own JUnit reports name counted from it, P35), the size is measured, the story is marked done in its epic (as the epic reader gives it at HEAD), and every test path changed since the red commit is listed, fixtures and the harness named as such. A
-// record per commit, which `ready` reads with the review records: `push` sends only a HEAD whose ready record names
-// its gate record and a settled review, squashed into one commit and opened as a pull request, `ci` watches what CI
-// makes of it, and `land` merges it.
+// changes nothing; the quick check passes (scripts/dev check --no-browser: clippy, the conformance checks and every test of
+// the workspace that opens no browser), each failed check named with what it found, read from its own report, and what it
+// spent recorded (its wall, and each phase's wall and own CPU, set against the same phase in the base's last gated build
+// measured alike); the tests the story adds or changes pass, with those that failed at the last gate and in CI; the size
+// is measured, the story is marked done in its epic (as the epic reader gives it at HEAD), and every test path changed
+// since the red commit is listed, fixtures and the harness named as such. The whole suites, those of the done check too,
+// are CI's, on the head that lands (D-069). A record per tree, which every later step reads: `push` sends only a HEAD whose
+// gate passed, squashed into one commit and opened as a draft, `ci` watches what CI makes of it, and `land` merges it.
 import fs from 'node:fs'
 import path from 'node:path'
 import { sameMachine } from './records.mjs'
-import { dueBriefs, fixBase, gapText, glossaryGap, reviewRecords, state } from './brief.mjs'
+import { CI_FIRST, dueBriefs, findingsOf, fixBase, gapText, glossaryGap, reviewRecords, state, testsFindings } from './brief.mjs'
 import {
   allRecords,
   blobAt,
   base,
   changeOf,
   commitPatch,
-  classOf,
   commits,
   config,
+  correctedWhy,
   declarationTable,
   fixNow,
   keepCommits,
@@ -38,13 +38,11 @@ import {
   landing,
   launch,
   loopInfo,
-  matches,
   measure,
   junitFailures,
-  junitNames,
   junitCases,
   now,
-  ownPatch,
+  rebasedFrom,
   readBrief,
   readJson,
   redHeadIn,
@@ -55,27 +53,18 @@ import {
   refuse,
   run,
   saidOf,
+  sameChange,
   sharedDir,
   specChange,
   storyCommits,
   oldShape,
   storyOf,
+  unprovenFixes,
   unprovenOf,
   unprovenWhy,
   top,
   writeJson,
 } from './lib.mjs'
-
-// The reports a whole check writes of the suites the change calls: the workspace's, unless it is of documents or of the
-// loop's own files alone, which no Rust phase reads; and the loop's, when it touches the loop's paths.
-const suitesOf = (cfg, mine) => {
-  const files = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))]
-  return [...(classOf(cfg, files) === 'all' ? ['cargo.xml'] : []), ...(files.some((p) => matches(cfg.loopPaths || [], p) && !matches(cfg.generated || [], p)) ? ['loop.xml'] : [])]
-}
-const wroteReport = (reports, name, since) => {
-  const file = path.join(reports, name)
-  return fs.existsSync(file) && fs.statSync(file).mtimeMs >= since - 1000
-}
 
 export const gate = async () => {
   const root = top()
@@ -92,11 +81,7 @@ export const gate = async () => {
   const from = base(root, cfg)
   const mine = changeOf(root, cfg, from, story)
   const why = []
-  // The whole suites run at the story's first gate and at the one ready asks for, on the tree that is pushed; a gate
-  // between them runs what the story adds or changes and what failed last (D-062). A change to the specs alone has no
-  // suite of its own to leave out.
   const before = gatesOf(dir)
-  const whole = spec || !before.some((g) => g.full !== false) || state(root, cfg, story, { gate: { ok: true, full: false } }).step === 'gate'
 
   const fmt = launch(root, cfg, cfg.commands.fmt)
   const touched = dirty(root)
@@ -104,30 +89,20 @@ export const gate = async () => {
   if (touched.length) why.push(`the formatter changed ${touched.join(', ')}: commit what it wrote, then gate again`)
 
   const since = Date.now()
-  // The full check writes the JUnit reports of the tests it runs into the config's folder (checkReports), where the
-  // failures are named from and the done check reads what it ran.
+  // The check writes the JUnit reports of the tests it runs into the config's folder (checkReports), where the failures
+  // are named from.
   const reports = path.join(root, cfg.checkReports.dir)
-  const full = `${cfg.launcher} ${cfg.commands.check.join(' ')}`
-  const tests = `${cfg.launcher} ${cfg.commands.test.join(' ')} `
-  // A done command that is the full check with the flake's checks is that check run with them: the one run is the
-  // gate's, and no second run of the whole check follows it. The flake's checks end that run, which fails when they do.
-  const withFlake = `${full} ${cfg.commands.nix.join(' ')}`
-  const flake = whole && (said.done_commands || []).includes(withFlake)
-  const checkArgs = [...cfg.commands.check, ...(whole ? [] : cfg.commands.noTests), ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir)), ...(flake ? cfg.commands.nix : [])]
-  const check = launch(root, cfg, checkArgs)
-  // What the full check took, measured as it runs, so no one times the suite by hand: its wall, and each phase's wall
-  // and own CPU as the check wrote them. The machine's CPU and load are no measure of the change (ST80).
+  const check = launch(root, cfg, [...cfg.commands.check, ...cfg.commands.quick, ...cfg.checkReports.args.map((a) => a.replaceAll('{dir}', cfg.checkReports.dir))])
+  // What the check took, measured as it runs, so no one times it by hand: its wall, and each phase's wall and own CPU as
+  // the check wrote them. The machine's CPU and load are no measure of the change (ST80).
   const suite = { wall_seconds: Math.round(Date.now() - since) / 1000, ...phasesAgainst(root, cfg, story, from, reports, since) }
-  if (whole) Object.assign(suite, speedOf(reports, since, suite.phases))
+  Object.assign(suite, speedOf(reports, since, suite.phases))
   const checks = checksOf(root)
   if (check.status !== 0) {
     const failed = junitFailures(reports, since, { checks })
     const part = partFailed(check, failed)
-    why.push(...saidOf(failed), ...(part ? [part] : failed.length ? [] : [`the full check failed (exit ${check.status})`]))
+    why.push(...saidOf(failed), ...(part ? [part] : failed.length ? [] : [`the check failed (exit ${check.status})`]))
   }
-  // A failure ends every part of the check still running, and a suite writes its report whole or not at all: a failed
-  // check that left a suite the change calls without its report ran no whole suites, and the next gate runs them again.
-  const ranWhole = whole && (check.status === 0 || suitesOf(cfg, mine).every((name) => wroteReport(reports, name, since)))
   // Tests run by path, their report beside the check's, each that failed named from it.
   const runTests = (paths, said) => {
     const at = path.join(root, path.dirname(cfg.checkReports.dir), 'tests')
@@ -138,56 +113,38 @@ export const gate = async () => {
       const failed = junitFailures(at, 0, { checks })
       why.push(...saidOf(failed), ...(failed.length ? [] : [`${said} exited ${ran.status}`]))
     }
-    return { status: ran.status, failed: failedTests(root, at, 0) }
+    return { status: ran.status, failed: failedTests(root, at), ran: failedTests(root, at, 0, { all: true }) }
   }
-  const paths = whole ? null : partOf(root, cfg, mine, before.at(-1)?.failed || [])
-  const part = paths?.length ? runTests(paths, 'the tests of the story') : null
-  // One that ended early names what it saw fail beside what failed before it, which it may not have run.
-  const failed = whole ? [...new Set([...failedTests(root, reports, since), ...(ranWhole ? [] : before.at(-1)?.failed || [])])] : part ? (part.status !== 0 && !part.failed.length ? before.at(-1)?.failed || [] : part.failed) : []
-
-  // What the check's own reports of this run name, read once: a done command whose every test file they name was run
-  // and passed by the check at this commit, and is counted from it (P35).
-  const checked = check.status === 0 ? junitNames(reports, since) : null
-  const done = []
-  // The done check is the whole suites' or a test of the story: a gate between runs it no more than those.
-  for (const command of whole ? said.done_commands || [] : []) {
-    if (command === full) {
-      done.push({ command, exit: check.status, reused: true })
-      continue
-    }
-    if (command === withFlake) {
-      done.push({ command, exit: check.status, reused: true })
-      if (check.status !== 0) why.push(`the done check's \`${command}\` exited ${check.status}`)
-      continue
-    }
-    const files = checked && command.startsWith(tests) ? testFilesOf(root, command.slice(tests.length).split(' ')) : null
-    if (files && files.length && files.every((f) => namedIn(root, cfg, checked, f))) {
-      done.push({ command, exit: check.status, reused: true, files })
-      continue
-    }
-    const none = files ? files.filter((f) => ranNone(root, cfg, checked, f)) : []
-    if (none.length) {
-      done.push({ command, exit: null, files })
-      why.push(`the done check's \`${command}\` names ${none.join(', ')}, of which the full check ran no test`)
-      continue
-    }
-    const said = `the done check's \`${command}\``
-    if (command.startsWith(tests)) {
-      done.push({ command, exit: runTests(command.slice(tests.length).split(' '), said).status })
-      continue
-    }
-    const ran = launch(root, cfg, command.split(' ').slice(1))
-    done.push({ command, exit: ran.status })
-    if (ran.status !== 0) why.push(`${said} exited ${ran.status}`)
+  // The tests of the story's own, those the last gate saw fail and those CI's last run of it did.
+  const owed = [...new Set([...(before.at(-1)?.failed || []), ...(readJson(path.join(dir, 'ci.json'))?.failed || [])])]
+  const { tests, whole, others } = doneTests(root, cfg, said.done_commands || [])
+  const absent = tests.filter((p) => !fs.existsSync(path.join(root, p.split('::')[0])))
+  if (absent.length) why.push(`the done check names ${absent.join(', ')}, which HEAD does not hold`)
+  const paths = partOf(root, cfg, mine, [...tests, ...owed])
+  const part = paths.length ? runTests(paths, 'the tests of the story') : null
+  for (const c of others) {
+    const ran = launch(root, cfg, c.split(/\s+/).slice(1))
+    if (ran.status !== 0) why.push(`the done check's \`${c}\` exited ${ran.status}: ${`${ran.stdout}\n${ran.stderr}`.trim().split('\n').at(-1)}`)
   }
+  // A file of the done check of which no test ran (a module no binary holds) proves nothing.
+  const ran = new Set((part?.ran || []).map((p) => p.split('::')[0]))
+  const silent = part?.status === 0 ? tests.filter((p) => !absent.includes(p) && !ran.has(p.split('::')[0]) && !ran.has(crateIn(p))) : []
+  if (silent.length) why.push(`the done check names ${silent.join(', ')}, of which no test ran`)
+  // What failed is run by the next gate; one that ended early names what it saw beside what failed before it.
+  const failed = [
+    ...new Set([
+      ...(check.status !== 0 ? failedTests(root, reports, since) : []),
+      ...(part ? (part.status !== 0 && !part.failed.length ? owed : part.failed) : []),
+    ]),
+  ].sort()
 
-  // A story that reshapes the tests alone has no red: the full suite passing here is its proof.
+  // A story that reshapes the tests alone has no red: its suites passing is its proof.
   const only = !spec && testsOnly(cfg, mine, said.epic_path)
   // After a red CI run, the story up to its red head and the fix since the base HEAD left: another lane's commits a
   // rebase put between them are not the story's (AC93).
   const redAt = spec ? null : redHeadIn(dir, mine, tip, root)
   const size = redAt ? sizeOf(measure(root, cfg, from, said.story.size, { testsOnly: only, to: redAt }), measure(root, cfg, fixBase(root, cfg, redAt) || redAt, said.story.size, { testsOnly: only })) : measure(root, cfg, from, said.story.size, { testsOnly: only })
-  const testsCommit = testsCommitOf(cfg, mine, dir, (sha) => ownPatch(root, from, sha))
+  const testsCommit = testsCommitOf(cfg, mine, dir, (r, sha) => sameChange(root, from, r, sha))
   const red = testsCommit && !only ? testsCommit.red : null
   // A refactor (its Refactor field) has no red when its tests commit, if it has one, held tests that passed on the code
   // as it was (red's record says so); a failing one made it red as any story.
@@ -195,7 +152,10 @@ export const gate = async () => {
   const noRed = refactor && (!testsCommit?.tests || red?.refactor)
   if (!spec && !only && !noRed && (!red || !red.ok)) why.push('the tests commit is not proven red')
   const unproven = spec || only || noRed ? null : unprovenOf(mine, testsCommit)
-  if (unproven) why.push(unprovenWhy(unproven, testsCommit))
+  const owedRed = unproven ? [unprovenWhy(unproven, testsCommit)] : []
+  const corrected = unproven || spec || only || noRed ? [] : unprovenFixes(root, cfg, dir, mine, testsCommit, testsFindings(reviewRecords(root, cfg, story)))
+  if (corrected.length) owedRed.push(correctedWhy(corrected))
+  why.push(...owedRed)
   const kept = refactor ? keptChanged(root, cfg, from) : { refused: [], grown: [] }
   why.push(...kept.refused)
   // Every test path changed since red, a fixture and the harness among them and named as such (P13): each can weaken
@@ -229,16 +189,6 @@ export const gate = async () => {
   const epics = spec ? epicProblems(root, cfg, from) : null
   if (epics) why.push(...epics.refused)
 
-  // A change to the loop's paths runs the loop's tests in the check (scripts/check.d/loop): a passing check that wrote no
-  // loop.xml skipped them, which stands only when no loop path changed.
-  if (whole && check.status === 0) {
-    // A file generated from elsewhere (the declaration's table) is no change of the loop (P54).
-    const touched = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))].filter((p) => matches(cfg.loopPaths || [], p) && !matches(cfg.generated || [], p)).sort()
-    if (touched.length && !wroteReport(reports, 'loop.xml', since)) {
-      why.push(`the full check ran none of the loop's tests (it wrote no ${cfg.checkReports.dir}/loop.xml), and the change touches the loop's paths: ${touched.join(', ')}: run them in it`)
-    }
-  }
-
   const ok = why.length === 0
   const record = {
     commit: tip,
@@ -246,14 +196,15 @@ export const gate = async () => {
     story,
     ok,
     why,
-    // Whether the whole suites ran; when not, the tests that did; and the tests that failed, which the next gate runs.
-    full: ranWhole,
-    ...(whole ? {} : { tests: paths }),
+    // What of it is a test red has not proved, which red mends with no commit.
+    ...(owedRed.length ? { owed_red: owedRed } : {}),
+    // The tests run by name; those that failed, which the next gate runs; and the done check's commands left to CI.
+    tests: paths,
     failed,
+    left: whole,
     fmt: { exit: fmt.status, changed: touched },
-    check: { exit: check.status, flake, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
-    suite: whole ? suite : null,
-    done,
+    check: { exit: check.status, tail: `${check.stdout}\n${check.stderr}`.trim().split('\n').slice(-15) },
+    suite,
     size,
     tests_changed,
     glossary_gap,
@@ -265,13 +216,8 @@ export const gate = async () => {
     loop: loopInfo(),
     at: now(),
   }
-  // Gated again on a tree whose gate ran the whole suites: that one's record is kept in this one's, the whole run made
-  // and measured.
-  const over = ranWhole ? null : before.filter((g) => g.full !== false && g.tree === record.tree).pop()
-  if (over) record.whole = over
   writeJson(recordFile(dir, 'gate', root, tip), record)
-  // A passing gate writes the briefs of the reviewers then due, which `next` names, and says how to start each: the build
-  // starts them in one message, with no call of `review brief` between.
+  // A passing gate writes the briefs of the reviewers then due, which `send` starts.
   const briefed = ok ? dueBriefs(root, cfg, story) : []
   const text = [
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
@@ -284,15 +230,16 @@ export const gate = async () => {
     `  published files changed, the glossary unchanged: ${gapText(glossary_gap) || 'none'}${glossary_gap.length ? ': a fact for the reviewer, never a refusal; say in the glossary what changes, if a published word does (AGENTS.md rule 7)' : ''}`,
     `  dependencies added: ${dependencies_added.join(', ') || 'none'}${dependencies_added.length ? ': a fact for the general reviewer, who judges whether one the workspace already has does the job (AGENTS.md rule 10)' : ''}`,
     ...(epics?.standing.length ? [`  problems the epics already had with the base, which refuse nothing here: ${epics.standing.join('; ')}`] : []),
-    ...(whole ? [] : [`  not the whole suites: formatting, clippy, the conformance checks and ${paths.join(', ') || 'no test, the story changing none'}`]),
-    `  the ${whole ? 'full ' : ''}check${flake ? " with the flake's checks" : ''}: ${suite.wall_seconds} s wall`,
+    `  run by name: ${paths.join(', ') || 'no test, the story changing none'}`,
+    `  the whole suites are CI's, on the head that lands${whole.length ? `: ${whole.map((c) => `\`${c}\``).join(', ')}` : ''}`,
+    `  the check, no browser opened: ${suite.wall_seconds} s wall`,
     `  its phases: ${suite.phases ? suite.phases.map((p) => `${p.name} ${p.seconds} s wall${p.cpu === null ? '' : `, ${p.cpu} CPU s`}`).join('; ') : `not recorded: the check wrote no ${cfg.checkReports.dir}/phases.tsv`}`,
-    ...(whole && suite.phases ? measuredText(suite) : []),
-    ...(whole ? speedText(suite) : []),
+    ...(suite.phases ? measuredText(suite) : []),
+    ...speedText(suite),
     ...(suite.grew?.length ? [`  phases grown past ${Math.round(timeCfg(cfg).threshold * 100)}% of ${suite.against}'s own CPU: ${suite.grew.map((g) => `${g.name} ${g.cpu} CPU s (was ${g.before} CPU s)`).join(', ')}`] : []),
-    ...(briefed.length ? ['', `reviewers due, their briefs written (start ${briefed.length > 1 ? 'them in one message' : 'it'}, then review record):`, ...briefed] : []),
+    ...(briefed.length ? ['', `${briefed.length > 1 ? 'reviewers' : 'reviewer'} due, ${briefed.length > 1 ? 'their briefs' : 'its brief'} written, which send starts:`, ...briefed] : []),
   ].join('\n')
-  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, full_check: ranWhole, ...(whole ? { suite } : {}) } }
+  return { status: ok ? 0 : 1, data: record, text, story, fields: { commit: tip, tree: record.tree, ok, suite } }
 }
 
 // The conformance checks' names, as scripts/check.d holds them.
@@ -322,9 +269,9 @@ const partFailed = (check, failed) => {
 
 // The folder of the workspace's package of a name, the folder being named for it.
 const crateOf = (root, name) => [`crates/${name}`, `tools/${name}`, name].find((p) => name && fs.existsSync(path.join(root, p, 'Cargo.toml'))) || null
-// The tests a run's reports say failed, each as scripts/dev test takes it: a loop test's file, a black-box test in its
-// file, a crate's test file, or the crate.
-const failedTests = (root, dir, since) => {
+// The tests a run's reports hold, those that failed unless `all`, each as scripts/dev test takes it: a loop test's file, a
+// black-box test in its file, a crate's test file, or the crate.
+const failedTests = (root, dir, since = 0, { all = false } = {}) => {
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml') && fs.statSync(path.join(dir, n)).mtimeMs + 1000 >= since)
@@ -338,14 +285,35 @@ const failedTests = (root, dir, since) => {
     const crate = crateOf(root, pkg)
     if (crate && crate !== 'tests') return target && there(`${crate}/tests/${target}.rs`) ? `${crate}/tests/${target}.rs` : crate
     const [file, ...rest] = c.name.replace(/^r#/, '').split('::')
-    return rest.length ? `tests/tests/${file}.rs::${rest.join('::')}` : null
+    return rest.length ? `tests/tests/${file}.rs::${rest.join('::')}` : target ? `tests/tests/${target}.rs::${file}` : null
   }
-  const failed = names.flatMap((n) => junitCases(path.join(dir, n))).filter((c) => c.failed)
+  const failed = names.flatMap((n) => junitCases(path.join(dir, n))).filter((c) => all || c.failed)
   return [...new Set(failed.map(pathOf).filter((p) => p && there(p.split('::')[0])))].sort()
 }
-// What a gate between runs of the tests: each test file the story adds or changes that HEAD still holds, each crate a
-// changed source of which holds unit tests, and the tests that failed last, each by name.
-const partOf = (root, cfg, mine, failed) => {
+// The tests a done check names that are the story's own, by path; its commands that name a whole suite, which CI runs (the
+// check, and every loop test, by their folder); and those that CI has none of, which the gate runs as they are.
+const doneTests = (root, cfg, commands) => {
+  const test = `${cfg.launcher} ${cfg.commands.test.join(' ')} `
+  const runs = new RegExp(cfg.red.tests)
+  const check = `${cfg.launcher} ${cfg.commands.check.join(' ')}`
+  const out = { tests: [], whole: [], others: [] }
+  for (const c of commands) {
+    const paths = c.startsWith(test) ? c.slice(test.length).split(/\s+/) : []
+    if (c === check || c.startsWith(`${check} `) || c === test.trim()) out.whole.push(c)
+    else if (!paths.length || paths.some((p) => p.startsWith('-'))) out.others.push(c)
+    else {
+      const own = (p) => runs.test(p.split('::')[0]) || crateIn(p)
+      out.tests.push(...paths.filter(own))
+      const left = paths.filter((p) => !own(p))
+      if (left.length) out.whole.push(test + left.join(' '))
+    }
+  }
+  return out
+}
+const crateIn = (p) => /^(?:crates\/[^/]+|tools\/[^/]+|xtask)/.exec(p)?.[0] || null
+// What a gate runs of the tests by name: each test file the story adds or changes that HEAD still holds, each crate a
+// changed source of which holds unit tests, and the tests it is given (the done check's own, those that failed last).
+const partOf = (root, cfg, mine, given) => {
   const tests = new RegExp(cfg.red.tests)
   const there = (p) => fs.existsSync(path.join(root, p))
   const changed = [...new Set(mine.flatMap((c) => (c.hand || c.files).map((f) => f.path)))].filter(there)
@@ -353,7 +321,7 @@ const partOf = (root, cfg, mine, failed) => {
     .filter((p) => !tests.test(p) && /^(?:crates\/[^/]+|tools\/[^/]+|xtask)\/.+\.rs$/.test(p) && /#\[(?:\w+::)?(?:test|rstest)\b|\bproptest!/.test(fs.readFileSync(path.join(root, p), 'utf8')))
     .map((p) => /^(?:crates\/[^/]+|tools\/[^/]+|xtask)/.exec(p)[0])
   const whole = [...new Set([...changed.filter((p) => tests.test(p)), ...units])]
-  return [...whole, ...failed.filter((p) => there(p.split('::')[0]) && !whole.includes(p))].sort()
+  return [...whole, ...[...new Set(given)].filter((p) => there(p.split('::')[0]) && !whole.includes(p.split('::')[0]))].sort()
 }
 
 // The packages from outside the workspace a lock file holds, each `name version`: Cargo.lock's `[[package]]` tables that
@@ -517,7 +485,8 @@ const phasesOf = (dir, since) => {
 // clippy and tests would have nothing to grow from. Its class is read from its phases: the tests ran (every check), or
 // the loop's tests' check ran (the loop's own files alone), or neither (documents alone).
 const LOOP_CHECK = 'scripts/check.d/loop'
-const classOfPhases = (phases) => (phases.some((p) => p.name === 'tests') ? 'all' : phases.some((p) => p.name === LOOP_CHECK) ? 'loop' : 'documents')
+const QUICK = 'tests (no browser)'
+const classOfPhases = (phases) => (phases.some((p) => p.name === 'tests' || p.name === QUICK) ? 'all' : phases.some((p) => p.name === LOOP_CHECK) ? 'loop' : 'documents')
 const comparable = (r, rust, kind) =>
   [...(Array.isArray(r.suite) ? r.suite : [])]
     .reverse()
@@ -637,7 +606,8 @@ const speedOf = (dir, since, phases) => {
     const cpu = round3(tests.reduce((n, t) => n + t.cpu, shared?.cpu || 0))
     for (const t of [...tests, ...(shared ? [shared] : [])]) t.share = cpu > 0 ? round3(t.cpu / cpu) : null
     const top = tests.reduce((m, t) => (!m || t.cpu > m.cpu ? t : m), null)
-    out[name] = {
+    // The tests that open no browser are a suite of their own, set against no run of them all.
+    out[name === 'cargo' && (phases || []).some((p) => p.name === QUICK) ? 'no browser' : name] = {
       count: name === 'loop' && loopCases !== null ? loopCases : tests.length,
       ...(name === 'loop' ? { files: tests.length } : {}),
       cpu,
@@ -676,66 +646,6 @@ const measuredText = (suite) => {
   return [`  compiled another number of the workspace's crates than ${suite.against}'s same phase, not set against it: ${suite.apart.map((a) => `${a.name} (${a.crates} crates, was ${a.before_crates ?? 'uncounted'})`).join(', ')}`]
 }
 
-// The test files a `scripts/dev test` command's paths hold, as scripts/dev reads them: a loop test file, every loop
-// test file of a folder, a black-box or a crate's integration test file (one test in it, past its `::`, is its file);
-// null when a path holds anything else (a crate, whose tests no file names), so the command runs as before.
-const testFilesOf = (root, paths) => {
-  const out = []
-  for (const p of paths) {
-    const file = p.split('::')[0].replace(/\/$/, '')
-    if (/^\.claude\/skills\/pinax\/test(\/|$)/.test(file) && !file.endsWith('.test.mjs')) {
-      let names = []
-      try {
-        names = fs.readdirSync(path.join(root, file)).filter((n) => n.endsWith('.test.mjs'))
-      } catch {
-        return null
-      }
-      out.push(...names.sort().map((n) => `${file}/${n}`))
-    } else if (/^\.claude\/skills\/pinax\/test\/[^/]+\.test\.mjs$|^tests\/tests\/[^/]+\.rs$|^crates\/[^/]+\/tests\/[^/]+\.rs$/.test(file)) out.push(file)
-    else return null
-  }
-  return [...new Set(out)]
-}
-
-// The package named by the Cargo.toml above a test file's tests/ folder, and its manifest's one [[test]] target.
-const manifestOf = (root, file) => {
-  let text = ''
-  try {
-    text = fs.readFileSync(path.join(root, path.dirname(path.dirname(file)), 'Cargo.toml'), 'utf8')
-  } catch {
-    return { pkg: null, target: null }
-  }
-  const pkg = (text.match(/^name\s*=\s*"([^"]+)"/m) || [])[1] || null
-  const target = (text.match(/^\[\[test\]\]\s*\nname\s*=\s*"([^"]+)"/m) || [])[1] || null
-  return { pkg, target }
-}
-// The file's name, when the loop config's `oneBinary` says its tests are a module of one test binary (its crate's
-// [[test]] target), and that binary.
-const moduleOf = (root, cfg, file) => {
-  const one = cfg.oneBinary && new RegExp(cfg.oneBinary.files).exec(file)
-  if (!one) return null
-  const { pkg, target } = manifestOf(root, file)
-  return pkg && target ? { binary: `${pkg}::${target}`, module: one[1] } : null
-}
-// A file named as a Rust keyword is the module `r#<file>`.
-const ranModule = (ran, { binary, module }) => [...ran.cases].some((c) => c.startsWith(`${binary}::${module}::`) || c.startsWith(`${binary}::r#${module}::`))
-// Whether the full check ran the one binary a test file is a module of, and no test of that file.
-const ranNone = (root, cfg, ran, file) => {
-  const of = moduleOf(root, cfg, file)
-  return Boolean(of) && ran.suites.has(of.binary) && !ranModule(ran, of)
-}
-
-// Whether the check's reports name a test file: a node test file by its path, a black-box test file by a test of its
-// module in the one binary (`oneBinary`), a Rust test file by the binary nextest names it (its package, from the
-// Cargo.toml above its tests/ folder, and its file's name).
-const namedIn = (root, cfg, ran, file) => {
-  if (file.endsWith('.mjs')) return ran.files.has(path.resolve(root, file))
-  const of = moduleOf(root, cfg, file)
-  if (of && ranModule(ran, of)) return true
-  const { pkg } = manifestOf(root, file)
-  return Boolean(pkg) && ran.suites.has(`${pkg}::${path.basename(file, '.rs')}`)
-}
-
 // Whether the epic at HEAD marks the story done, as the epic reader gives it (EP16's AC112: the loop parses no epic's
 // Markdown): null when it does, else why not, the reader's own reasons when it gives no story at all (a problem in
 // the epic, or a run that failed), which fail the gate as a story not marked done does.
@@ -752,51 +662,44 @@ const epicStatus = (root, cfg, said) => {
   return `the epic reader at HEAD gives no story ${said.story.id}, so whether it is marked done is unknown: ${why}`
 }
 
-// What the push asks: the gate's record for HEAD, passed, and a settled review the state accepts. Written as the
-// ready record for HEAD, which `push` looks for.
-export const ready = async () => {
-  const root = top()
-  const cfg = config()
-  const story = currentStory(root, cfg, null)
-  const dir = recordsOf(root, cfg, story)
-  const tip = head(root)
+// What is owed before a change may land, its checks aside: its gate passed at HEAD, every read owed was made, every finding
+// is answered and none waits for David, as the state reads its records (brief.mjs), never as anyone says; and
+// origin/main's loop judged it, not the branch's own. `land` asks it, and `ready` says it.
+const owing = (root, cfg, dir, tip, s) => {
   const gated = recordAt(dir, 'gate', root, tip)
   const why = []
   if (!gated) why.push(`no gate record for HEAD ${tip.slice(0, 12)}: run gate`)
   else if (!gated.ok) why.push(`the gate failed at HEAD: ${gated.why.join('; ')}`)
-  const s = state(root, cfg, story)
-  const records = reviewRecords(root, cfg, story).filter((r) => r.settled !== undefined)
-  const latest = records[records.length - 1]
-  if (!['push', 'ci', 'land', 'report', 'done'].includes(s.step)) why.push(`not ready for review's sake: the next step is ${s.step}: ${s.why}`)
-  if (!latest) why.push('no review record')
+  if (!['push', 'ci', 'nix', 'land', 'report', 'done'].includes(s.step)) why.push(`the next step is ${s.step}: ${s.why}`)
   // The branch's own loop (PINAX_LOOP=branch) is for the change that first brings a loop to main alone, or one whose loop
   // is the base's to the byte, which judges as the base's copy would (the loop's own tests run so, ST105).
   const mainHasLoop = Boolean(git(['ls-tree', '--name-only', cfg.base, '--', `${cfg.home}/loop.mjs`], { cwd: root, allow: true }))
   const byBranch = [gated?.loop?.source, loopInfo().source].includes('branch')
   // The loop HEAD holds, which the gate at HEAD ran, against the base's; and the working tree's the same, or the loop
-  // that runs ready is not the one gated.
+  // that lands it is not the one gated.
   const sameLoop = () =>
     run(['git', 'diff', '--quiet', cfg.base, tip, '--', cfg.home], { cwd: root }).status === 0 &&
     !(git(['status', '--porcelain', '--untracked-files=all', '--', cfg.home], { cwd: root, allow: true }) || '').trim()
   if (mainHasLoop && byBranch && !sameLoop()) why.push(`the branch's own loop ran this: ${cfg.base} has a loop, so run without PINAX_LOOP=branch`)
-  for (const r of records.filter((x) => !x.settled)) why.push(`the review of ${r.head.slice(0, 12)} is not settled`)
-  // An answer whose fix the branch holds neither by its commit nor by its patch (a rebase dropped or changed it) is
-  // stale: answered again before ready, whatever the state says (AC95).
-  const list = isSpec(story) ? specChange(root, cfg)?.commits || [] : changeOf(root, cfg, base(root, cfg), story)
-  const stale = records.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || [])).filter((f) => f.answer?.fixed && !fixNow(root, list, f.answer))
-  for (const f of stale) why.push(`${f.id}'s fix ${String(f.answer.fixed).slice(0, 12)} is no longer on the branch, by its commit or its patch: answer it again`)
+  return why
+}
+export const ready = async () => {
+  const root = top()
+  const cfg = config()
+  const story = currentStory(root, cfg, null)
+  const tip = head(root)
+  const s = state(root, cfg, story)
+  const why = owing(root, cfg, recordsOf(root, cfg, story), tip, s)
   if (why.length) return { status: 1, data: { story, ready: false, why }, text: `not ready:\n${why.map((w) => `  - ${w}`).join('\n')}`, story }
-  const file = recordFile(dir, 'ready', root, tip)
-  const record = { commit: tip, tree: treeOf(root, tip), story, gate: path.basename(recordFile(dir, 'gate', root, tip)), review: latest.file, at: now() }
-  writeJson(file, record)
-  return { data: { ...record, ready: true }, text: `ready at ${tip.slice(0, 12)}: push it${s.spared ? `\n  ${s.spared}` : ''}`, story }
+  return { data: { story, commit: tip, ready: true }, text: `ready at ${tip.slice(0, 12)}: nothing is owed before it lands but its checks${s.spared ? `\n  ${s.spared}` : ''}`, story }
 }
 
-// A change reaches main through a pull request, as one commit (D-026): only a HEAD with its ready record goes, and only
+// A change reaches main through a pull request, as one commit (D-026), opened as a draft, so CI runs on it while its
+// reviewers read (D-069) and nothing merges it before `land` takes that away: only a HEAD whose gate passed goes, and only
 // when the base's tip is under it (else the build rebases and gates first). The story is squashed into one commit on
 // the base's tip by an ordinary squash (D-030): `git reset --soft` onto the tip and `git commit`, so commit.gpgsign and
-// the hooks apply as to any commit and HEAD is what is pushed; its tree is HEAD's, so the gate's, the reviews' and the
-// ready record, kept by tree, stand for it. Its title is the story's own as a Conventional Commit, its body what the
+// the hooks apply as to any commit and HEAD is what is pushed; its tree is HEAD's, so the gate's and the
+// reviews' records, kept by tree, stand for it. Its title is the story's own as a Conventional Commit, its body what the
 // story did (titleOf, describe), its trailers its Story: and every Fixes-story: its commits carry, once each; the pull
 // request has the same title and body. The commits it squashes stay reachable under refs/pinax/landed/<id> and are
 // recorded (`originals`), so the loop reads the change as those commits after the squash (lib.mjs unsquash). The
@@ -810,8 +713,8 @@ export const push = async () => {
   const story = currentStory(root, cfg, null)
   const dir = recordsOf(root, cfg, story)
   const tip = head(root)
-  if (!recordAt(dir, 'ready', root, tip)) {
-    return { status: 1, text: `not ready: no ready record for HEAD ${tip.slice(0, 12)}: run ready`, story }
+  if (!recordAt(dir, 'gate', root, tip)?.ok) {
+    return { status: 1, text: `not sent: no gate passed at HEAD ${tip.slice(0, 12)}: run gate`, story }
   }
   const changed = dirty(root)
   if (changed.length) refuse(`the tree is not clean, so nothing is pushed: ${changed.join(', ')}`)
@@ -823,7 +726,7 @@ export const push = async () => {
   if (!isAncestor(root, onto, tip)) {
     return {
       status: 1,
-      text: `${cfg.base} has moved past where HEAD left it (now ${onto.slice(0, 12)}): rebase onto it (git rebase ${cfg.base}), gate again, then ready and push`,
+      text: `${cfg.base} has moved past where HEAD left it (now ${onto.slice(0, 12)}): rebase onto it (git rebase ${cfg.base}), gate again, and send`,
       story,
     }
   }
@@ -837,7 +740,7 @@ export const push = async () => {
   if (strays.length) {
     return {
       status: 1,
-      text: `HEAD holds ${strays.length > 1 ? 'commits' : 'a commit'} past ${cfg.base} that ${strays.length > 1 ? 'are' : 'is'} not ${story}'s, which its squashed commit would carry under its trailer: ${strays.map((c) => `${c.sha.slice(0, 12)} ${c.story ? `(${c.story})` : '(no Story:)'} ${c.subject}`).join('; ')}: land ${strays.length > 1 ? 'them' : 'it'} first, or rebuild the branch on ${cfg.base} with the story's commits alone (git cherry-pick), then gate, ready and push`,
+      text: `HEAD holds ${strays.length > 1 ? 'commits' : 'a commit'} past ${cfg.base} that ${strays.length > 1 ? 'are' : 'is'} not ${story}'s, which its squashed commit would carry under its trailer: ${strays.map((c) => `${c.sha.slice(0, 12)} ${c.story ? `(${c.story})` : '(no Story:)'} ${c.subject}`).join('; ')}: land ${strays.length > 1 ? 'them' : 'it'} first, or rebuild the branch on ${cfg.base} with the story's commits alone (git cherry-pick), then gate, and send`,
       story,
     }
   }
@@ -861,13 +764,13 @@ export const push = async () => {
       return { status: 1, text: `the squashed commit was not made, so nothing is pushed: git commit${sign.length ? ' (signing it)' : ''} failed: ${`${made.stderr}${made.stdout}`.trim() || made.error}`, story }
     }
     squash = head(root)
-    // The squash holds the tree ready read, or nothing goes: a hook that changed the index made a tree no gate saw.
+    // The squash holds the tree the gate read, or nothing goes: a hook that changed the index made a tree no gate saw.
     if (treeOf(root, squash) !== treeOf(root, tip)) {
       run(['git', 'reset', '--soft', '--quiet', tip], { cwd: root })
-      return { status: 1, text: `the squashed commit's tree is not the tree ready read (a commit hook changed what it holds), so nothing is pushed: HEAD is back at the story's commits, the hook's changes staged; commit them, gate, ready and push again`, story }
+      return { status: 1, text: `the squashed commit's tree is not the tree the gate read (a commit hook changed what it holds), so nothing is pushed: HEAD is back at the story's commits, the hook's changes staged; commit them, gate and send again`, story }
     }
   }
-  const originals = list.map((c) => ({ sha: c.sha, tree: c.tree, subject: c.subject, story: c.story, fixes: c.fixes, files: c.files, ...(c.lock_adds ? { lock_adds: true } : {}) }))
+  const originals = list.map((c) => ({ sha: c.sha, tree: c.tree, subject: c.subject, story: c.story, fixes: c.fixes, files: c.files, ...(c.lock_adds ? { lock_adds: true } : {}), ...(c.hand ? { hand: c.hand, was: c.was, settled: c.settled } : {}) }))
   const record = {
     ...(before?.branch === branch && before.pr ? { pr: before.pr, pr_head: before.pr_head } : {}),
     head: squash,
@@ -884,8 +787,8 @@ export const push = async () => {
     // What the merge commit says beside the title (land): the outcome and what changed by area.
     description: text.short,
     signed: Boolean(sign.length),
-    originals: already && Array.isArray(before?.originals) ? before.originals : originals,
-    commits: already && Array.isArray(before?.originals) ? before.originals : originals,
+    originals,
+    commits: originals,
     // Written before it is sent: a send that fails leaves the squash named, and push run again sends it as it is.
     pending: true,
     at: now(),
@@ -909,14 +812,16 @@ export const push = async () => {
     if (done.status === null || done.status === 126 || done.status === 127) fault(`gh ${args[0]} ${args[1]} could not run: ${(done.error || done.stderr).trim()}`)
     return done
   }
-  const open = gh(['pr', 'list', '--head', branch, '--base', into, '--state', 'open', '--json', 'number,url', '--limit', '1'])
+  const open = gh(['pr', 'list', '--head', branch, '--base', into, '--state', 'open', '--json', 'number,url,isDraft', '--limit', '1'])
   if (open.status !== 0) fault(`gh pr list failed: ${open.stderr.trim()}`)
   let pr = (JSON.parse(open.stdout || '[]') || [])[0] || null
   if (pr) {
+    // One taken out of draft by a landing that then failed, or by hand, is a draft again: nothing merges it before `land`.
+    if (pr.isDraft === false) gh(['pr', 'ready', String(pr.number), '--undo'])
     const edited = gh(['pr', 'edit', String(pr.number), '--title', text.title, '--body-file', '-'], body)
     if (edited.status !== 0) return { status: 1, text: `pushed ${branch}, but its pull request #${pr.number} was not brought up to date:\n${edited.stderr.trim()}`, story }
   } else {
-    const made = gh(['pr', 'create', '--base', into, '--head', branch, '--title', text.title, '--body-file', '-'], body)
+    const made = gh(['pr', 'create', '--base', into, '--head', branch, '--title', text.title, '--body-file', '-', '--draft'], body)
     const url = (made.stdout.match(/https?:\/\/\S+\/pull\/\d+/) || [])[0]
     if (made.status !== 0 || !url) return { status: 1, text: `pushed ${branch}, but its pull request was not opened:\n${`${made.stderr}${made.stdout}`.trim()}`, story }
     pr = { number: Number(url.match(/\/pull\/(\d+)$/)[1]), url }
@@ -924,12 +829,42 @@ export const push = async () => {
   const { pending: _, ...sent } = record
   const done = { ...sent, pr: { number: pr.number, url: pr.url }, pr_head: squash }
   writeJson(path.join(dir, 'push.json'), done)
+  roundBegins(root, cfg, story, dir, squash, onto)
   return {
     data: done,
     text: `pushed ${squash.slice(0, 12)} (${list.length} ${list.length === 1 ? 'commit' : 'commits'} squashed, HEAD now the squash) to ${branch}: pull request #${pr.number} ${pr.url}`,
     story,
     fields: { commit: squash, built: record.built, squash, pr: pr.number },
   }
+}
+
+// The rounds of a change: each head of it CI runs on, and what caused it, the first apart: a finding it answers, a job that
+// failed at the head before, a base that moved, else a new commit. Its report says them and the tally sums them. A head
+// sent again is the round it was.
+const ROUNDS = 'rounds.json'
+export const roundsOf = (dir) => readJson(path.join(dir, ROUNDS), [])
+const roundBegins = (root, cfg, story, dir, sha, onto, { rebase = false } = {}) => {
+  const rounds = roundsOf(dir)
+  const last = rounds.at(-1)
+  if (last?.head === sha) return
+  const tree = treeOf(root, sha)
+  if (last && last.tree === tree && last.base === onto) return
+  const list = isSpec(story) ? specChange(root, cfg)?.commits || [] : changeOf(root, cfg, base(root, cfg), story)
+  const ids = list.map((c) => c.sha)
+  const causes = []
+  if (last && rebase) causes.push('a rebase')
+  else if (last) {
+    const before = new Set(last.commits)
+    const patches = new Set(last.commits.map((x) => commitPatch(root, x)).filter(Boolean))
+    const added = list.filter((c) => !before.has(c.sha) && !patches.has(commitPatch(root, c.sha)) && !last.commits.some((x) => rebasedFrom(root, x, c.sha)))
+    const fixes = new Set(findingsOf(reviewRecords(root, cfg, story)).map((f) => fixNow(root, list, f.answer)).filter(Boolean))
+    const ci = readJson(path.join(dir, 'ci.json'))
+    if (added.some((c) => fixes.has(c.sha))) causes.push('a finding')
+    if (added.some((c) => !fixes.has(c.sha))) causes.push(ci?.checked === last.head && ci.ok === false ? 'a failed job' : 'a new commit')
+    if (last.base !== onto) causes.push('a rebase')
+    if (!causes.length) causes.push('a new commit')
+  }
+  writeJson(path.join(dir, ROUNDS), [...rounds, { head: sha, tree, base: onto, commits: ids, causes, at: now() }])
 }
 
 const quiet = { ...process.env, GIT_TERMINAL_PROMPT: '0' }
@@ -1069,7 +1004,7 @@ export const land = async () => {
   const dir = recordsOf(root, cfg, story)
   const tip = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
-  if (!pushed?.pr || pushed.pending || pushed.head !== tip) refuse(`HEAD ${tip.slice(0, 12)} has no pull request: run push`)
+  if (!pushed?.pr || pushed.pending || pushed.head !== tip) refuse(`HEAD ${tip.slice(0, 12)} has no pull request: run send`)
   const seen = readJson(path.join(dir, 'ci.json'))
   const current = seen?.head === tip && seen.checked === pushed.pr_head
   // Red as another story's head was, which the base has passed past since: brought onto the base and checked again,
@@ -1078,6 +1013,10 @@ export const land = async () => {
   if (cfg.ci && !(current && (seen.ok === true || redFixed))) {
     refuse(`the checks of pull request #${pushed.pr.number} have not passed at ${String(pushed.pr_head).slice(0, 12)}: run ci`)
   }
+  const s = state(root, cfg, story)
+  const owed = owing(root, cfg, dir, tip, s)
+  const held = owed.length || s.step === 'land' ? owed : [`the next step is ${s.step}: ${s.why}`]
+  if (held.length) return { status: 1, text: `pull request #${pushed.pr.number} is not merged:\n${held.map((w) => `  - ${w}`).join('\n')}`, story }
   const changed = dirty(root)
   if (changed.length) refuse(`the tree is not clean, so nothing is merged: ${changed.join(', ')}`)
   const number = String(pushed.pr.number)
@@ -1102,7 +1041,7 @@ export const land = async () => {
     if (refused.length) {
       return {
         status: 1,
-        text: `pull request #${number} is not merged: on ${cfg.base} as it is now, ${refused.join('; ')}: rebase onto it here (git rebase ${cfg.base}), mend it in a commit, gate again, then ready and push`,
+        text: `pull request #${number} is not merged: on ${cfg.base} as it is now, ${refused.join('; ')}: rebase onto it here (git rebase ${cfg.base}), mend it in a commit, gate again, and send`,
         story,
       }
     }
@@ -1111,10 +1050,14 @@ export const land = async () => {
   // The merge commit, which `git log --first-parent` shows, says what the story did: its title, a short description, its
   // trailers (D-028); a push recorded before D-028 has its trailers alone.
   const mergeBody = [...(pushed.description ? [pushed.description, ''] : []), ...trailersOf(story, pushed.commits || [])].join('\n')
+  // A draft no more, now that nothing is owed and its very head passed: the one thing between it and the merge.
+  const readied = run(['gh', 'pr', 'ready', number], { cwd: root, timeout: 60000 })
+  if (readied.status !== 0) return { status: 1, text: `pull request #${number} could not be taken out of draft, so it is not merged:\n${`${readied.stderr}${readied.stdout}${readied.error || ''}`.trim()}`, story }
   const merge = run(['gh', 'pr', 'merge', number, '--merge', '--match-head-commit', pushed.pr_head, '--subject', subject, '--body', mergeBody], { cwd: root, timeout: 120000 })
   if (merge.status === null || merge.status === 126 || merge.status === 127) fault(`gh pr merge could not run: ${(merge.error || merge.stderr).trim()}`)
   const pr = pullOf(root, number)
   if (merge.status !== 0 && pr?.state !== 'MERGED') {
+    run(['gh', 'pr', 'ready', number, '--undo'], { cwd: root, timeout: 60000 })
     if (pr?.mergeStateStatus === 'BEHIND') return updateBranch(root, cfg, story, dir, pushed, 'was behind')
     return { status: 1, text: `pull request #${number} was not merged (${pr?.mergeStateStatus || 'its state unknown'}):\n${`${merge.stderr}${merge.stdout}`.trim()}`, story }
   }
@@ -1165,7 +1108,7 @@ const updateBranch = (root, cfg, story, dir, pushed, why) => {
   if (update.status !== 0) {
     return {
       status: 1,
-      text: `pull request #${number} ${why} ${cfg.base}, and GitHub could not rebase it (${`${update.stderr}${update.stdout}`.trim() || 'it gave no reason'}): rebase onto it here (git rebase ${cfg.base}), gate again, then ready and push`,
+      text: `pull request #${number} ${why} ${cfg.base}, and GitHub could not rebase it (${`${update.stderr}${update.stdout}`.trim() || 'it gave no reason'}): rebase onto it here (git rebase ${cfg.base}), gate again, and send`,
       story,
     }
   }
@@ -1182,7 +1125,7 @@ const updateBranch = (root, cfg, story, dir, pushed, why) => {
   if (!moved(after)) {
     return {
       status: 1,
-      text: `pull request #${number} ${why} ${cfg.base}: GitHub took the update of its branch, but showed no new head within ${bound} s: run land again, which follows the head once GitHub shows it`,
+      text: `pull request #${number} ${why} ${cfg.base}: GitHub took the update of its branch, but showed no new head within ${bound} s: send follows the head once GitHub shows it`,
       story,
     }
   }
@@ -1203,15 +1146,16 @@ const followRebase = (root, cfg, story, dir, pushed, rebased, why) => {
   if (signed.error) {
     return {
       status: 1,
-      text: `pull request #${number} ${why} ${cfg.base}: GitHub rebased it, unsigned, and signing it again failed (${signed.error}): rebase onto it here (git rebase ${cfg.base}), gate again, then ready and push`,
+      text: `pull request #${number} ${why} ${cfg.base}: GitHub rebased it, unsigned, and signing it again failed (${signed.error}): rebase onto it here (git rebase ${cfg.base}), gate again, and send`,
       story,
     }
   }
   const to = signed.commit || rebased
   writeJson(path.join(dir, 'push.json'), { ...pushed, base: under, pr_head: to, updated: [...(pushed.updated || []), { from: pushed.pr_head, to, base: under, ...(signed.commit ? { rebased } : {}), at: now() }] })
+  roundBegins(root, cfg, story, dir, to, under, { rebase: true })
   return {
     status: 0,
-    text: `pull request #${number} ${why} ${cfg.base}: GitHub rebased it, its head now ${to.slice(0, 12)}${signed.commit ? ' (signed again here)' : ''}: run ci, then land again`,
+    text: `pull request #${number} ${why} ${cfg.base}: GitHub rebased it, its head now ${to.slice(0, 12)}${signed.commit ? ' (signed again here)' : ''}: its checks are followed`,
     story,
     fields: { commit: pushed.head, pr: pushed.pr.number, updated: to },
   }
@@ -1249,7 +1193,7 @@ const resignOf = (root, pushed, rebased) => {
   return { commit }
 }
 // CI on the pushed HEAD, from GitHub's own records through gh: every run made for the commit, followed for the
-// config's ci.timeout seconds at most (240: no builder's wait outlives a 5-minute cache, EP16's AC7), and passed only
+// config's ci.timeout seconds at most, and passed only
 // when each concluded success. A run still going then is reported as still running, and `next` names ci again. Each
 // run's jobs are read and shown, queued, running or done (P12); a job cancelled before any step ran had no runner
 // (GitHub's "not acquired by Runner": capacity, never the change), so its run is rerun once (`gh run rerun --failed`)
@@ -1259,7 +1203,12 @@ const resignOf = (root, pushed, rebased) => {
 // end, each job's start, end and wall, and whether its compile cache was cold, by its own cache alone (AC99, the
 // config's ci.cache): a check job's when its toolchain changed or the lockfile changed a package it held, a package
 // job's when its Nix inputs changed, since the base the change left; a run is cold when any of its jobs was.
-export const ci = async () => {
+//
+// `since`, given by send, is when it began to follow the head: one look is taken, nothing is waited for, and no run yet is
+// no answer until ci.appear seconds have passed since. A failed job's tests are read as soon as it ends, from the reports
+// it uploaded, while its run goes on. CI's first run of the change, once it ended, is kept past every later one
+// (CI_FIRST): the time the change adds is read from it.
+export const ci = async (_args = [], { since = null } = {}) => {
   const root = top()
   const cfg = config()
   if (!cfg.ci) refuse('the config names no CI')
@@ -1297,13 +1246,14 @@ export const ci = async () => {
       const parent = githubRebase(root, cfg, pushed, checked)
       if (!parent) refuse(foreignHead(pushed, checked))
       writeJson(path.join(dir, 'push.json'), { ...pushed, pr_head: checked, base: parent })
+      roundBegins(root, cfg, story, dir, checked, parent, { rebase: true })
     }
   }
   const before = readJson(path.join(dir, 'ci.json'))
   // The runs rerun for want of a runner, each with the attempt it was at: a later attempt shows the rerun.
   const reran = before?.head === tip ? (before.reran || []).map((x) => (typeof x === 'object' ? x : { id: x, attempt: null })) : []
   const started = Date.now()
-  const bound = cfg.ci.timeout || 240
+  const bound = cfg.ci.timeout || 3000
   const deadline = started + bound * 1000
   const poll = cfg.ci.poll || 15
   // The most one gh call may take: the waits leave room for the last look and the jobs, so the step returns within
@@ -1331,10 +1281,10 @@ export const ci = async () => {
       return null
     }
   }
-  // A completed run's artifacts, downloaded once into the story's records (each a folder named as its job uploaded it),
+  // A completed run's artifacts, downloaded once for each attempt into the story's records (each a folder named as its job uploaded it),
   // or null when it has none or gh cannot give them: each check and loop job uploads its JUnit reports and machine.
-  const artifactsOf = (id) => {
-    const into = path.join(dir, 'ci-artifacts', String(id))
+  const artifactsOf = (id, attempt) => {
+    const into = path.join(dir, 'ci-artifacts', `${id}-${attempt || 1}`)
     if (!fs.existsSync(into)) {
       const got = gh(['run', 'download', String(id), '--dir', `${into}.part`], call * 1000)
       if (got.status !== 0) {
@@ -1345,26 +1295,37 @@ export const ci = async () => {
     }
     return into
   }
+  // The reports of one job that failed while its run goes on, downloaded once.
+  const artifactOf = (id, attempt, job) => {
+    const into = path.join(dir, 'ci-artifacts', `${id}-${attempt || 1}-jobs`)
+    const one = path.join(into, artifactName(job))
+    if (!fs.existsSync(one) && gh(['run', 'download', String(id), '--name', artifactName(job), '--dir', one], call * 1000).status !== 0) fs.rmSync(one, { recursive: true, force: true })
+    return into
+  }
   // Waits a poll's length, never so long that the looks after it could pass the bound: whether there is time to look
   // again.
   const wait = (until) => {
+    if (since !== null) return false
     const left = (Math.min(until, deadline - 2 * call * 1000) - Date.now()) / 1000
     if (left <= 0) return false
     run(['sleep', String(Math.min(poll, left))])
     return true
   }
-  const appear = started + (cfg.ci.appear || 180) * 1000
+  const appear = (since ?? started) + (cfg.ci.appear || 180) * 1000
   let runs = list()
   while (runs.length < (cfg.ci.runs || 1) && Date.now() < appear && wait(appear)) runs = list()
-  if (!runs.length) fault(`no CI run appeared for ${checked.slice(0, 12)}${viaPr ? ` (pull request #${viaPr.number})` : ''} within ${Math.round((Date.now() - started) / 1000)} s`)
+  if (!runs.length && since !== null && Date.now() < appear) return { status: 0, data: null, text: '', story }
+  if (!runs.length) fault(`no CI run appeared for ${checked.slice(0, 12)}${viaPr ? ` (pull request #${viaPr.number})` : ''} within ${Math.round((Date.now() - (since ?? started)) / 1000)} s`)
   while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
   for (const r of runs) {
     const jobs = jobsOf(r.databaseId)
-    const artifacts = r.status === 'completed' ? artifactsOf(r.databaseId) : null
+    const artifacts = r.status === 'completed' ? artifactsOf(r.databaseId, r.attempt) : null
     r.jobs = (jobs || []).map((j) => {
       const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]
       const cache = cacheOf(cfg, j)
-      const { tests, machine } = jobTestsOf(artifacts, j.name)
+      const bad = j.status === 'completed' && !['success', 'skipped', 'neutral', 'cancelled'].includes(j.conclusion)
+      const reports = artifacts || (bad ? artifactOf(r.databaseId, r.attempt, j.name) : null)
+      const { tests, machine } = jobTestsOf(reports, j.name)
       return {
         name: j.name,
         status: j.status,
@@ -1376,6 +1337,7 @@ export const ci = async () => {
         cache,
         cold: cache === null ? null : cache === 'cold',
         tests,
+        ...(bad ? { failed: reports ? failedTests(root, path.join(reports, artifactName(j.name))) : [] } : {}),
         machine,
         runner: machine?.kind || null,
       }
@@ -1404,7 +1366,12 @@ export const ci = async () => {
     if (done.status === 0) reran.push({ id: r.databaseId, attempt: Number.isFinite(r.attempt) ? r.attempt : null })
     else again.push(r)
   }
-  const why = failed.map((r) => `${r.name} ${r.conclusion} (${r.url})`)
+  // What failed, each job by its name with its failed tests, which the next gate runs.
+  const failedJobs = runs.flatMap((r) => (r.starved ? [] : r.jobs.filter((j) => j.failed)))
+  const why = failed.map((r) => {
+    const jobs = r.jobs.filter((j) => j.failed).map(jobText)
+    return `${r.name} ${r.conclusion} (${r.url})${jobs.length ? `: ${jobs.join('; ')}` : ''}`
+  })
   const noRunners = starved.flatMap((r) => r.jobs.filter((j) => j.state === NO_RUNNER).map((j) => `${r.name} / ${j.name}`))
   // A red run stacked on another story's pushed head whose same jobs failed there is that run's, not this one's
   // (AC94): the verdict waits for the base's CI to pass again at a commit that holds this head, and the record follows
@@ -1455,6 +1422,7 @@ export const ci = async () => {
     starved: noRunners,
     reran,
     why,
+    failed: [...new Set(failedJobs.flatMap((j) => j.failed))].sort(),
     red,
     ...(inherited ? { inherited, passed_at: passedAt } : {}),
     ...(update ? { update } : {}),
@@ -1463,6 +1431,9 @@ export const ci = async () => {
     at: now(),
   }
   writeJson(path.join(dir, 'ci.json'), record)
+  const first = readJson(path.join(dir, CI_FIRST))
+  const measured = (rs) => rs.some((r) => r.jobs.some((j) => j.tests?.length))
+  if (!running.length && !starved.length && (!first || (!measured(first.runs) && measured(runs)))) writeJson(path.join(dir, CI_FIRST), { head: checked, runs, at: now() })
   const verdict =
     ok === true ? `passed${passedAt ? ` at ${passedAt.slice(0, 12)}, the base's head, past ${inherited.by}'s red at ${inherited.head.slice(0, 12)}` : ''}` : ok === false ? 'failed' : open
   const text = [
@@ -1474,6 +1445,9 @@ export const ci = async () => {
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
 }
+
+// A failed job as a line says it: its name, and its failed tests.
+export const jobText = (j) => `${j.name} failed${j.failed?.length ? `: ${j.failed.join(', ')}` : ''}`
 
 // A CI job's tests as its artifact holds them: `junit-<its name>`, every run of characters but letters and
 // digits a `-`, as ci.yml names it. Each workspace test's wall from cargo.xml (its binary and name), each loop test

@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { world, pushStory, nextOf } from './harness.mjs'
+import { nextIn } from './harness-next.mjs'
 import { LANE, byOtherHands, ciOf, fast, otherCode, pushedOf, rebaseHere, remoteRev } from './harness-ci.mjs'
 
 // The ci step's bounds, and how long land waits for GitHub to show the head its rebase made: two looks, a second apart.
@@ -21,7 +22,7 @@ test('ac110a: land waits for the head GitHub reports to change, records it as th
   w.answers({ 'pr-update-late': '2' })
   const first = w.loop('land')
   assert.equal(first.status, 0, first.out + first.err)
-  assert.match(first.out, /GitHub rebased it, its head now [0-9a-f]{12}: run ci, then land again/)
+  assert.match(first.out, /GitHub rebased it, its head now [0-9a-f]{12}: its checks are followed/)
   assert.doesNotMatch(first.out, /git rebase/, 'nothing sends the builder to rebase')
   const rebased = remoteRev(w, 'refs/heads/story/ST01')
   assert.equal(remoteRev(w, `${rebased}^`), lane, "GitHub's rebase, on the moved main")
@@ -43,9 +44,9 @@ test('ac110a: land that gives up on GitHub showing its rebase says why, sends no
   const gave = w.loop('land')
   assert.equal(gave.status, 1, gave.out + gave.err)
   assert.match(gave.out, /no new head within 1 s/, 'why it gave up')
-  assert.match(gave.out, /run land again/)
+  assert.match(gave.out, /send follows the head once GitHub shows it/)
   assert.doesNotMatch(gave.out, /git rebase|gate again/, 'nothing sends the builder to rebase')
-  assert.equal(nextOf(w).step, 'land')
+  assert.equal(nextIn(gave.out).step, 'land')
   // A head someone else pushed meanwhile is never taken for GitHub's rebase.
   const pushedAt = pushedOf(w).pr_head
   byOtherHands(w, 'other-late', otherCode(1))
@@ -57,7 +58,7 @@ test('ac110a: land that gives up on GitHub showing its rebase says why, sends no
   w.answers({ 'pr-update-late': '1' })
   const again = w.loop('land')
   assert.equal(again.status, 0, again.out + again.err)
-  assert.match(again.out, /its head now [0-9a-f]{12}: run ci, then land again/)
+  assert.match(again.out, /its head now [0-9a-f]{12}: its checks are followed/)
   const rebased = remoteRev(w, 'refs/heads/story/ST01')
   assert.equal(pushedOf(w).pr_head, rebased)
   assert.equal(ghCalls(w).match(/^pr update-branch /gm).length, 1)
@@ -76,7 +77,6 @@ test("ac110b: push replaces the head GitHub's own rebase made, and still refuses
   assert.notEqual(github, pushedOf(w).pr_head)
   rebaseHere(w)
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('ready').status, 0)
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.out + pushed.err)
   const head = w.sh(['git', 'rev-parse', 'HEAD'])

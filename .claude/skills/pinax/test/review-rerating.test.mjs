@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { RERATING, world, TABLE, briefOf, reviewBy, nextOf, HELD, declaring, builtToGate, briefText } from './harness.mjs'
-import { gateNext } from './harness-next.mjs'
+import { gateNext, nextIn } from './harness-next.mjs'
 
 test('the general reviewer is given the declared calls and the facts, and review record refuses its review without a re-rating', () => {
   const w = world('rerate-brief', { at: 'tested', declaration: TABLE })
@@ -31,7 +31,7 @@ test('the general reviewer is given the declared calls and the facts, and review
   assert.equal(recorded.status, 0, recorded.out + recorded.err)
   assert.match(recorded.out, /re-rated: size S/)
   assert.match(recorded.out, /risk now: medium/, 'the re-rating held at its floor, the diff')
-  assert.deepEqual(nextOf(w).kinds, ['closing'], 'no security reviewer at medium: the closing read is next')
+  assert.match(nextIn(recorded.out).why, /one closing reviewer/, 'no security reviewer at medium: the closing read is next')
 })
 
 test('after the code the risk is the highest re-rating, at its floors: the security reviewer follows it, in the same round', () => {

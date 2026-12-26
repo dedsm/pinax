@@ -9,6 +9,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
 import { ANSWERS, CHECKOUT, RERATING, assessed, buildLines, nextOf, proposalsOf, world } from './harness.mjs'
+import { nextIn, stepNext } from './harness-next.mjs'
 
 const opt = (argv, name) => {
   const i = argv.indexOf(name)
@@ -98,7 +99,7 @@ test('ac105f: a reviewer that fails or ends without valid output is started agai
   const twice = w.loop('review', 'run')
   assert.equal(twice.status, 0, twice.out + twice.err)
   assert.deepEqual(claudeCalls(w.fake).map((c) => c.kind), ['general', 'general'], 'started again once')
-  assert.deepEqual(nextOf(w).kinds, ['closing'], 'the second run recorded: the closing read is next')
+  assert.match(nextIn(twice.out).why, /one closing reviewer/, 'the second run recorded: the closing read is next')
 
   const v = world('ac105f-fails', { at: 'gated' })
   answering(v.fake, 'general', [{ none: true }, { fail: 'the API is down' }, { output: { findings: [], ...RERATING } }])
@@ -116,7 +117,7 @@ test('ac105f: a reviewer that fails or ends without valid output is started agai
   assert.deepEqual(reviewed, ['tests'], 'nothing of the general reviewer recorded, the tests review before it alone')
   const next = nextOf(v)
   assert.equal(next.step, 'review', 'the review is still due')
-  assert.match(next.run, /review run/)
+  assert.match(next.run, /loop\.mjs send$/)
 })
 
 test('ac105f: the retro run starts the proposer itself on its brief, its answer held to the proposals schema, and records it', () => {
@@ -159,16 +160,15 @@ test('ac105g: one command runs the reviewers a step needs side by side, and the 
   // A change that touches the docs: the general and docs reviewers are due at once.
   const w = world('ac105g-side', { at: 'gated' })
   w.commit({ 'docs/notes.md': 'A note.\n' }, 'docs(new): a note')
-  assert.equal(w.loop('gate').status, 0)
-  const next = nextOf(w)
+  const next = stepNext(w, 0, 'gate')
   assert.deepEqual(next.kinds, ['general', 'docs'])
-  assert.match(next.run, /review run$/, 'one command')
+  assert.match(next.run, /loop\.mjs send$/, 'one command')
   fs.writeFileSync(path.join(w.fake, 'barrier'), 'general\ndocs\n')
   const done = w.loop('review', 'run')
   assert.equal(done.status, 0, done.out + done.err)
   assert.deepEqual(claudeCalls(w.fake).map((c) => c.kind).sort(), ['docs', 'general'])
   assert.deepEqual(fs.readdirSync(w.fake).filter((n) => n.startsWith('alone-')), [], 'each started while the other ran')
-  assert.deepEqual(nextOf(w).kinds, ['closing'], 'both recorded by the one command: the closing read is next')
+  assert.match(nextIn(done.out).why, /one closing reviewer/, 'both recorded by the one command: the closing read is next')
   // Each at its role's model, as the brief names it: the general reviewer on opus, the docs reviewer on sonnet.
   const cfg = JSON.parse(fs.readFileSync(path.join(CHECKOUT, '.claude/skills/pinax/loop/config.json'), 'utf8'))
   for (const c of claudeCalls(w.fake)) assert.equal(opt(c.argv, '--model'), cfg.models.reviewers[c.kind], `the ${c.kind} reviewer's model`)

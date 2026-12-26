@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { EPIC, world, RED, briefOf, reviewBy, reviewsBy, nextOf, specDir, builtToGate, briefText } from './harness.mjs'
-import { gateNext, nextIn } from './harness-next.mjs'
+import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 
 test("a story's change to the declaration or its check needs the architecture reviewer before it is ready", () => {
   const w = world('architecture')
@@ -20,11 +20,9 @@ test("a story's change to the declaration or its check needs the architecture re
   reviewBy(w, w.records, 'tests', 't1')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [toml]: '[contexts]\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
-  reviewsBy(w, { general: [], docs: [] })
-  let next = nextOf(w)
+  let next = nextIn(reviewsBy(w, { general: [], docs: [] }))
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
-  assert.equal(w.loop('ready').status, 1, 'not ready before the architecture review')
   const made = JSON.parse(w.loop('review', 'brief', 'architecture', '--json').out)
   assert.equal(made.model, 'opus')
   const said = fs.readFileSync(briefOf(w.records, 'architecture'), 'utf8')
@@ -35,8 +33,7 @@ test("a story's change to the declaration or its check needs the architecture re
   assert.equal(w.loop('review', 'record', 'architecture', 'a1').status, 0)
   // Last before ready, the closing read.
   assert.deepEqual(nextOf(w).kinds, ['closing'])
-  reviewBy(w, w.records, 'closing', 'c1')
-  next = nextOf(w)
+  next = nextIn(reviewBy(w, w.records, 'closing', 'c1'))
   assert.equal(next.step, 'push', next.why)
 })
 
@@ -47,12 +44,10 @@ test('a change to the specs alone that touches the declaration needs the archite
   w.sh(['git', 'add', toml])
   w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): a context', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  reviewBy(w, specDir(w), 'spec', 'sp1')
-  let next = nextOf(w)
+  let next = nextIn(reviewBy(w, specDir(w), 'spec', 'sp1'))
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
-  reviewBy(w, specDir(w), 'architecture', 'ar1')
-  next = nextOf(w)
+  next = nextIn(reviewBy(w, specDir(w), 'architecture', 'ar1'))
   assert.equal(next.step, 'push', next.why)
 })
 
@@ -72,7 +67,6 @@ test('AC150l: once the closing read is made, a commit that changes the declarati
     w.commit({ [file]: text }, `fix(new): ${file}`)
     const next = gateNext(w)
     assert.deepEqual(next.kinds, [kind], `${file}: ${next.why}`)
-    assert.equal(w.loop('ready').status, 1, `${file}: not ready before it is read`)
     const after = nextIn(reviewBy(w, w.records, kind, `a${++n}`))
     const said = briefText(w.records, kind)
     assert.match(said, /rules 1 to 5/, file)
@@ -88,8 +82,7 @@ test('a change to the specs alone calls the architecture reviewer again when a f
   w.sh(['git', 'add', TOML])
   w.sh(['git', 'commit', '-q', '-m', 'docs(architecture): a context', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  reviewBy(w, specDir(w), 'spec', 'sp1')
-  let next = nextOf(w)
+  let next = nextIn(reviewBy(w, specDir(w), 'spec', 'sp1'))
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
   reviewBy(w, specDir(w), 'architecture', 'ar1', [{ severity: 'low', title: 'the context unnamed', where: `${TOML}:1`, why: 'y' }])
@@ -101,19 +94,16 @@ test('a change to the specs alone calls the architecture reviewer again when a f
   // The round of fixes answered first, then one re-read of it.
   next = nextOf(w)
   assert.equal(next.step, 'fix', next.why)
-  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
-  next = nextOf(w)
+  next = stepNext(w, 0, 'review', 'answer', 'R1', '--fixed', fix)
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
-  assert.equal(w.loop('ready').status, 1, 'not ready before the architecture reviewer reads the fix')
   assert.equal(w.loop('review', 'brief', 'architecture').status, 0)
   const said = briefText(specDir(w), 'architecture')
   assert.match(said, /^\+\[contexts\.new\]$/m, "the fix's diff")
   assert.doesNotMatch(said, /^\+\[contexts\]$/m, 'nothing before its last review')
   assert.match(said, /R1 \(low\) the context unnamed[^\n]*fixed in/, 'the findings so far, with their answers')
   w.reviewer('ar2', briefOf(specDir(w), 'architecture'), [])
-  assert.equal(w.loop('review', 'record', 'architecture', 'ar2').status, 0)
-  next = nextOf(w)
+  next = stepNext(w, 0, 'review', 'record', 'architecture', 'ar2')
   assert.equal(next.step, 'push', next.why)
 })
 
@@ -121,8 +111,7 @@ test('a decision record calls the architecture reviewer at its first review', ()
   const w = world('architecture-decision', { at: 'tested' })
   const record = 'docs/design/decisions/d-009-a-choice.md'
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [record]: '# D-009: A choice\n' })
-  reviewsBy(w, { general: [], docs: [] })
-  const next = nextOf(w)
+  const next = nextIn(reviewsBy(w, { general: [], docs: [] }))
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
   assert.equal(w.loop('review', 'brief', 'architecture').status, 0)

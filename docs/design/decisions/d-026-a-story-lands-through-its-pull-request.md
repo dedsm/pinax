@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-030, D-038 and D-062 (decision 2)
+status: accepted, amended by D-030, D-038, D-062 (decision 2) and D-069 (sent as a draft beside its reviewers, and landed by the command that waited)
 date: 2026-12-20
 ---
 

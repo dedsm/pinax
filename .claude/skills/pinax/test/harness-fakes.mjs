@@ -49,7 +49,11 @@ case $1 in
       if [[ -f $FAKE_DIR/junit.xml ]]; then mkdir -p "$(dirname "$2")"; cp "$FAKE_DIR/junit.xml" "$2"; fi
       shift 2
     fi
+    # The tree it ran in: the sources there, and each test file it was given, whole.
+    { for f in crates/*/src/*.rs; do echo "source $f"; done; for f in "$@"; do echo "== $f"; cat "\${f%%::*}" 2>/dev/null; done; } > "$FAKE_DIR/tested"
     exit "$(code test)" ;;
+  # What of the flake's checks CI does not run: a line of $FAKE_DIR/mac-paths-at for each run, the tree it ran in.
+  mac-paths) git rev-parse 'HEAD^{tree}' >> "$FAKE_DIR/mac-paths-at"; exit "$(code mac-paths)" ;;
   check)
     # Given --junit <dir> (in any position, as scripts/dev takes it), the check's JUnit reports and its phases' times:
     # the files in $FAKE_DIR/check-junit/, as its run wrote them.
@@ -80,6 +84,12 @@ case $1 in
     # source, so a picture differs between two trees when its screen does. A tree whose web/broken says so fails, its
     # reason on stderr; each run is a line of $FAKE_DIR/draws: the tree it ran in and the commit there.
     echo "$PWD $(git rev-parse HEAD)" >> "$FAKE_DIR/draws"
+    # Given $FAKE_DIR/draw-after (a reviewer's kind), it waits up to 5 s for that one to have started, and notes
+    # draw-first when it never did: the drawing held it back.
+    if [[ -f $FAKE_DIR/draw-after ]]; then
+      for ((i = 0; i < 250; i++)); do [[ -f $FAKE_DIR/began-$(cat "$FAKE_DIR/draw-after") ]] && break; sleep 0.02; done
+      [[ -f $FAKE_DIR/began-$(cat "$FAKE_DIR/draw-after") ]] || touch "$FAKE_DIR/draw-first"
+    fi
     if [[ -s web/broken ]]; then echo "draw: the screen harbour declares no state" >&2; exit 1; fi
     mkdir -p "$2"
     for p in day-busy-light-wide day-busy-dark-narrow page-project-light-wide; do

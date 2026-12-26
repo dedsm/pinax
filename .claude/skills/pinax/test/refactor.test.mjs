@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EPIC, RED, atBase, briefText, epicJson, junit, nextOf, reviewBy, world } from './harness.mjs'
-import { gateNext } from './harness-next.mjs'
+import { gateNext, nextIn } from './harness-next.mjs'
 
 const REFACTOR = "keeps every page the store reads; deletes our own YAML parser for serde_yaml's"
 const EPIC_REFACTOR = EPIC.replace('- **Contexts**: Kernel\n', `- **Contexts**: Kernel\n- **Refactor**: ${REFACTOR}\n`)
@@ -30,7 +30,7 @@ test('a refactor whose tests all pass on the code as it is has no red: red says 
   assert.match(red.out, /refactor/)
   assert.match(red.out, /no red/)
   assert.doesNotMatch(red.out, /not red/)
-  assert.equal(nextOf(w).step, 'build')
+  assert.equal(nextIn(red.out).step, 'build')
   w.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n', 'docs/design/epics/ep01-a.md': DONE }, 'refactor(kernel): the swap')
   assert.equal(nextOf(w).step, 'gate')
   const gate = w.loop('gate')
@@ -55,7 +55,7 @@ test('a refactor whose tests commit holds a failing test, a fix the swap makes, 
   const red = w.loop('red')
   assert.equal(red.status, 0, red.out + red.err)
   assert.match(red.out, /: red: 1 failed on an assertion/)
-  assert.equal(nextOf(w).step, 'review-tests', 'a story with a red has its tests read before the build (D-028)')
+  assert.equal(nextIn(red.out).step, 'review-tests', 'a story with a red has its tests read before the build (D-028)')
 })
 
 test('the gate refuses a refactor that edits or deletes a black-box test or a golden it did not add, naming each', () => {
@@ -110,6 +110,8 @@ test('the gate refuses a refactor that edits or deletes a black-box test or a go
 
 test('the brief and the general reviewer name a refactor with what it keeps and deletes', () => {
   const w = refactoring('refactor-briefs')
+  atBase(w, { 'tests/tests/a.rs': '#[test]\nfn keeps() {}\n' })
+  w.answers({ 'junit.xml': junit([['keeps']]) })
   const brief = w.loop('brief', 'EP1', 'ST01')
   assert.equal(brief.status, 0, brief.err)
   assert.match(brief.out, new RegExp(`^refactor: ${REFACTOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'm'))
@@ -129,14 +131,15 @@ test('the brief and the general reviewer name a refactor with what it keeps and 
 
 test("a refactor with no tests commit keeps its general review, before a rebase and after one that leaves its patch as it was (ST82's fault)", () => {
   const w = refactoring('refactor-reviewed')
+  atBase(w, { 'tests/tests/a.rs': '#[test]\nfn keeps() {}\n' })
+  w.answers({ 'junit.xml': junit([['keeps']]) })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n', 'docs/design/epics/ep01-a.md': DONE }, 'refactor(kernel): the swap')
   assert.equal(nextOf(w).step, 'gate')
   const gate = w.loop('gate')
   assert.equal(gate.status, 0, gate.out + gate.err)
   reviewBy(w, w.records, 'general', 'g1')
-  reviewBy(w, w.records, 'closing', 'c1')
-  let next = nextOf(w)
+  let next = nextIn(reviewBy(w, w.records, 'closing', 'c1'))
   assert.equal(next.step, 'push', `its code commit's review is no tests review: ${next.why}`)
   // Another lane lands; the refactor is rebased onto it, its one commit's patch unchanged.
   w.land({ 'crates/pinax-pages/src/lib.rs': 'pub fn pages() {}\n' }, 'feat(pages): another lane')

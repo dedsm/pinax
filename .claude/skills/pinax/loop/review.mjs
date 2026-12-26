@@ -5,11 +5,11 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { SEVERE, briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
+import { briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
 import {
   LEVELS,
   READER_RUNS,
-  REVIEWING,
+  SEVERE,
   SEVERITIES,
   SIZES,
   briefedAgent,
@@ -30,6 +30,8 @@ import {
   readJson,
   readLines,
   readerRuns,
+  reviewingFile,
+  alive,
   findingsSchema,
   requestsOf,
   changeOf,
@@ -119,7 +121,36 @@ const findingsRefused = (kind, data, pictures = []) => {
   return null
 }
 
-const recordData = (root, cfg, story, kind, { id, data, model, briefed, ran, run = null }) => {
+// One writer of a story's review records at a time: send starts each reviewer as a process of its own, and two that end
+// together would number their findings alike. The lock is a folder, made or not; one whose process is gone is taken.
+const alone = (dir, work) => {
+  fs.mkdirSync(dir, { recursive: true })
+  const lock = path.join(dir, 'review.lock')
+  const held = path.join(lock, 'pid')
+  for (const end = Date.now() + 60000; ; ) {
+    try {
+      fs.mkdirSync(lock)
+      break
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e
+    }
+    let pid = 0
+    try {
+      pid = Number(fs.readFileSync(held, 'utf8'))
+    } catch {}
+    if ((pid && !alive(pid)) || Date.now() > end) fs.rmSync(lock, { recursive: true, force: true })
+    else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+  }
+  try {
+    fs.writeFileSync(held, String(process.pid))
+    return work()
+  } finally {
+    fs.rmSync(lock, { recursive: true, force: true })
+  }
+}
+
+const recordData = (root, cfg, story, kind, given) => alone(recordsOf(root, cfg, story), () => recordOneOf(root, cfg, story, kind, given))
+const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, run = null }) => {
   const agent = { id }
   const refused = findingsRefused(kind, data, briefed.pictures)
   if (refused) return { status: 1, text: `the ${kind} reviewer ${agent.id}: ${refused}: start it again with review run ${kind}, which the loop runs itself`, story }
@@ -262,10 +293,17 @@ const runReviewers = async (root, cfg, story, rest) => {
   const s = rest.length ? null : state(root, cfg, story)
   const kinds = rest.length ? rest : ['review-tests', 'review'].includes(s.step) ? s.kinds || [] : []
   if (!kinds.length) refuse(`no reviewer is due: the next step is ${s.step}: ${s.why}`)
-  const briefs = kinds.map((kind) => ({ kind, made: reviewBrief(root, cfg, story, kind) }))
-  const effort = readerEffort(root) || 'high'
-  const noted = path.join(recordsOf(root, cfg, story), REVIEWING)
+  // Noted before the briefs are written, which for one who looks at the screens draws them first.
+  const noted = reviewingFile(recordsOf(root, cfg, story))
   writeJson(noted, { pid: process.pid, kinds, at: now() })
+  let briefs
+  try {
+    briefs = kinds.map((kind) => ({ kind, made: reviewBrief(root, cfg, story, kind) }))
+  } catch (e) {
+    fs.rmSync(noted, { force: true })
+    throw e
+  }
+  const effort = readerEffort(root) || 'high'
   const ran = await readerRuns(
     root,
     briefs.map(({ kind, made }) => ({ brief: made.file, model: made.model, effort, schema: findingsSchema(kind), check: (data) => findingsRefused(kind, data, readJson(made.file.replace(/\.md$/, '.json'))?.pictures) })),
@@ -323,7 +361,8 @@ const record = (root, cfg, story, rest, opts) => {
   return recordOne(root, cfg, story, kind, agentId, opts)
 }
 
-const answer = (root, cfg, story, rest, opts) => {
+const answer = (root, cfg, story, rest, opts) => alone(recordsOf(root, cfg, story), () => answerOf(root, cfg, story, rest, opts))
+const answerOf = (root, cfg, story, rest, opts) => {
   const [id] = rest
   if (!id || (!opts.fixed && !opts.reject) || (opts.fixed && opts.reject)) {
     refuse('usage: review answer <id> --fixed <commit> | --reject <why>')
@@ -339,6 +378,13 @@ const answer = (root, cfg, story, rest, opts) => {
     if (!ancestor) refuse(`${opts.fixed} is not on this branch`)
     if (sha === holder.head || git(['merge-base', '--is-ancestor', sha, holder.head], { cwd: root, allow: true }) !== null) {
       refuse(`${opts.fixed} is not after the review of ${holder.head.slice(0, 12)}: a fix is a commit made since`)
+    }
+    // A severe finding of the tests is answered by the commit that corrects a test, which red then proves (lib.mjs
+    // unprovenFixes); where several correct it, the last, whose tests are the ones run.
+    if (SEVERE.has(finding.severity) && (holder.reviews || []).some((v) => v.kind === 'tests' && v.findings.includes(finding))) {
+      const tests = new RegExp(cfg.testPaths)
+      const changed = (git(['show', '--no-renames', '--name-only', '--format=', sha], { cwd: root, allow: true }) || '').split('\n')
+      if (!changed.some((p) => p && tests.test(p))) refuse(`${id} is a ${finding.severity} finding of the tests, and ${opts.fixed} changes no test: name the commit that corrects it, the last where there are several`)
     }
     // Its patch-id beside its commit: after a rebase the fix is found by it, and an answer the branch no longer holds
     // either way is stale (AC95).

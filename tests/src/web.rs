@@ -134,6 +134,7 @@ enum Whose {
 }
 
 const RUN_BROWSER: &str = "PINAX_RUN_BROWSER";
+const NO_BROWSER: &str = "PINAX_NO_BROWSER";
 
 pub struct Client {
     runtime: Runtime,
@@ -244,6 +245,11 @@ impl Client {
 
     #[track_caller]
     fn its_browser(&self) -> Browser {
+        assert!(
+            self.set_for_the_run(NO_BROWSER).is_none(),
+            "this test asks for a browser, among the tests that open none: it belongs in tests/tests/web_*.rs or browser.rs, \
+             which the gate leaves to CI"
+        );
         if self.whose == Whose::ItsOwn {
             return self.ask("launch", Browser::launch(self.env.clone()));
         }

@@ -79,7 +79,7 @@ $ARGUMENTS
    it records none of an answer in which a proposal lacks them, or that leaves a question unanswered, and a run
    that fails is started again once. Every proposal waits for the owner whatever its advice.
 4. **Send**: the list is a spec. Commit `docs/design/proposals.json` alone, as a change to the specs alone, and send it
-   through the spec path `next` names: the gate, a spec reviewer, ready, push.
+   through the spec path `next` names: the gate, then `send`, which has a spec reviewer read it beside CI and lands it.
 5. **Decide**: when the owner decides on a proposal, record it with
    `node .claude/skills/pinax/loop/loop.mjs retro decide <id> --accept <story>` or `--drop "<the reason>"`, and send
    the list out the same way.

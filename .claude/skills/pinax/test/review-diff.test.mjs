@@ -3,18 +3,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
+import { gateNext, stepNext } from './harness-next.mjs'
 
 // `n` numbered lines of 40 bytes each: 1,000 of them pass the 32 KB a file is given whole.
 const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
 
 test("each reviewer's brief inlines the diff of the range it reviews: the whole change, the tests commit, the fixes", () => {
   // At high risk, a reviewer of the tests commit reads its diff alone.
-  const w = world('diff-ranges', { story: declaring('high: it changes the gate') })
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
+  const w = world('diff-ranges', { at: 'proven', story: declaring('high: it changes the gate') })
   assert.equal(nextOf(w).step, 'review-tests')
   assert.equal(w.loop('review', 'brief', 'tests').status, 0)
   let said = briefText(w.records, 'tests')
@@ -31,14 +27,12 @@ test("each reviewer's brief inlines the diff of the range it reviews: the whole 
   assert.match(said, /^\+pub fn new\(\) \{\}$/m)
   assert.match(said, /^diff --git a\/tests\/tests\/a\.rs b\/tests\/tests\/a\.rs$/m, "and the tests'")
   w.reviewer('g1', briefOf(w.records, 'general'), [{ severity: 'high', title: 'a fault', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
-  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
-  if (nextOf(w).step === 'review') reviewBy(w, w.records, 'security', 's1')
+  if (stepNext(w, 0, 'review', 'record', 'general', 'g1').step === 'review') reviewBy(w, w.records, 'security', 's1')
 
   // The closing reviewer reads the fixes since the round of reviews alone.
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the fault')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
-  assert.equal(w.loop('gate').status, 0)
-  assert.deepEqual(nextOf(w).kinds, ['closing'])
+  assert.deepEqual(gateNext(w).kinds, ['closing'])
   assert.equal(w.loop('review', 'brief', 'closing').status, 0)
   said = briefText(w.records, 'closing')
   assert.match(said, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")

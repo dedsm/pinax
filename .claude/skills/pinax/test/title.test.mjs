@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, reviewBy, nextOf } from './harness.mjs'
+import { stepNext } from './harness-next.mjs'
 import { titleOf } from '../loop/gate.mjs'
 
 const gh = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
@@ -19,9 +20,8 @@ test("a story whose code commits are all fixes is titled fix, by the scope they 
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'general', 'a1')
   reviewBy(w, w.records, 'closing', 'c1')
-  assert.equal(w.loop('ready').status, 0)
   assert.equal(w.loop('push').status, 0)
-  assert.match(gh(w), /^pr create --base main --head story\/ST01 --title fix\(new\): A thing --body-file -$/m)
+  assert.match(gh(w), /^pr create --base main --head story\/ST01 --title fix\(new\): A thing --body-file - --draft$/m)
   assert.match(fs.readFileSync(path.join(w.fake, 'pr-body'), 'utf8'), /^- views: a first part\n- new: the thing; the other thing$/m, 'what changed, by area')
 })
 
@@ -66,7 +66,7 @@ test("when GitHub rebases a branch behind the base, land signs GitHub's unsigned
   w.land({ 'crates/pinax-kernel/src/lane.rs': 'pub fn lane() {}\n' }, 'feat(kernel): another lane')
   const first = w.loop('land')
   assert.equal(first.status, 0, first.out + first.err)
-  assert.match(first.out, /GitHub rebased it, its head now [0-9a-f]{12} \(signed again here\): run ci, then land again/)
+  assert.match(first.out, /GitHub rebased it, its head now [0-9a-f]{12} \(signed again here\): its checks are followed/)
   const head = remoteHead(w)
   const updated = JSON.parse(fs.readFileSync(path.join(w.records, 'push.json'), 'utf8')).updated[0]
   assert.equal(updated.to, head)
@@ -74,8 +74,7 @@ test("when GitHub rebases a branch behind the base, land signs GitHub's unsigned
   assert.equal(w.sh(['git', 'log', '-1', '--format=%G?', updated.rebased]), 'N', "GitHub's rebase is unsigned")
   assert.equal(w.sh(['git', 'log', '-1', '--format=%G?', head]), 'G')
   assert.equal(w.sh(['git', 'rev-parse', `${head}^{tree}`, `${head}^`], w.remote), w.sh(['git', 'rev-parse', `${updated.rebased}^{tree}`, `${updated.rebased}^`], w.remote))
-  assert.equal(w.loop('ci').status, 0)
-  assert.equal(nextOf(w).step, 'land')
+  assert.equal(stepNext(w, 0, 'ci').step, 'land')
   assert.equal(w.loop('land').status, 0)
 })
 
@@ -115,7 +114,7 @@ test('a signature that fails ends the push with its message, and nothing unsigne
   assert.equal(w.sh(['git', 'ls-remote', w.remote, 'refs/heads/story/ST01']), '', 'no branch pushed')
 })
 
-test("a commit hook that changes what the squash holds ends the push: only the tree ready read is sent", () => {
+test("a commit hook that changes what the squash holds ends the push: only the tree the gate read is sent", () => {
   const w = world('hook-changes-tree', { at: 'ready' })
   const tip = w.sh(['git', 'rev-parse', 'HEAD'])
   const hook = path.join(w.work, '.git', 'hooks', 'pre-commit')
@@ -123,7 +122,7 @@ test("a commit hook that changes what the squash holds ends the push: only the t
   fs.writeFileSync(hook, '#!/bin/sh\necho formatted > formatted.txt\ngit add formatted.txt\n', { mode: 0o755 })
   const pushed = w.loop('push')
   assert.equal(pushed.status, 1, pushed.out + pushed.err)
-  assert.match(pushed.out, /the squashed commit's tree is not the tree ready read \(a commit hook changed what it holds\), so nothing is pushed/)
+  assert.match(pushed.out, /the squashed commit's tree is not the tree the gate read \(a commit hook changed what it holds\), so nothing is pushed/)
   assert.equal(w.sh(['git', 'rev-parse', 'HEAD']), tip, "HEAD back at the story's own commits")
   assert.equal(w.sh(['git', 'ls-remote', w.remote, 'refs/heads/story/ST01']), '', 'no branch pushed')
 })

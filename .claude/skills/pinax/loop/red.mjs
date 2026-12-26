@@ -13,12 +13,18 @@
 //
 // It runs where HEAD is the tests commit; when the branch has moved on, in a worktree of that commit of its own beside
 // the checkout, removed after.
+//
+// A test corrected for a critical or high finding of the tests reviewer once code has begun is proved there too: the tree
+// red was proved on, holding none of the code, with the test paths as the correction has them.
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import {
   base,
+  blobAt,
   changeOf,
+  commitPatch,
+  correctionFile,
   config,
   currentStory,
   dirty,
@@ -32,12 +38,15 @@ import {
   readBrief,
   recordsOf,
   refuse,
+  sameChange,
   strayPaths,
   testsCommitOf,
   testsOnly,
   top,
+  unprovenFixes,
   writeJson,
 } from './lib.mjs'
+import { reviewRecords, testsFindings } from './brief.mjs'
 
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 
@@ -134,6 +143,64 @@ const prove = (where, cfg, paths) => {
   return out
 }
 
+// `where` a worktree of `commit` of its own beside the checkout, removed once `work` has run in it.
+const beside = (root, commit, work) => {
+  const tree = `${root}-red-${commit.slice(0, 8)}`
+  // Only a copy of its own goes: a folder there that git does not list as a worktree is someone else's.
+  const listed = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '').split('\n')
+  if (listed.includes(`worktree ${tree}`)) git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
+  else if (fs.existsSync(tree)) refuse(`${tree} is there and is no worktree of this clone: move it, then run red again`)
+  git(['worktree', 'prune'], { cwd: root, allow: true })
+  git(['worktree', 'add', '--detach', '-q', tree, commit], { cwd: root })
+  try {
+    return work(tree)
+  } finally {
+    git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
+  }
+}
+
+// The corrections made since the code began, proved red over the tests commit that holds the proof: its tree with every
+// test path as the last of them has it, the test files they change run (all the story's, when they change none but a
+// fixture or the harness). One that failed at red and passes there now is no longer proven, nor is a criterion whose
+// tests that failed at red were all in those files, when none named for it fails there any more.
+const proveFixes = (root, cfg, story, dir, proven, owed, criteria) => {
+  const last = owed.at(-1)
+  const tests = new RegExp(cfg.testPaths)
+  const changed = (git(['diff', '--no-renames', '--name-only', '-z', proven.sha, last.sha], { cwd: root }) || '').split('\0').filter((p) => p && tests.test(p))
+  const runs = new RegExp(cfg.red.tests)
+  const touched = [...new Set(owed.flatMap((c) => c.files.map((f) => f.path)))].filter((p) => runs.test(p))
+  const own = touched.length ? touched : proven.paths
+  const plain = (text) => text.replaceAll('\\', '')
+  const elsewhere = plain(proven.paths.filter((p) => runs.test(p) && !own.includes(p)).map((p) => blobAt(root, proven.sha, p)?.toString('utf8') || '').join('\n'))
+  const inOwn = (f) => !elsewhere.includes(plain(String(f.test).split('::').pop()))
+  const proof = beside(root, proven.sha, (where) => {
+    for (const p of changed) {
+      const held = git(['cat-file', '-e', `${last.sha}:${p}`], { cwd: root, allow: true }) !== null
+      git(held ? ['checkout', '-q', last.sha, '--', p] : ['rm', '-q', '--ignore-unmatch', '--', p], { cwd: where })
+    }
+    return prove(where, cfg, own)
+  })
+  const onAssertion = proof.failed.filter((f) => f.assertion)
+  const failedOnce = new Set((proven.red?.failed || []).map((f) => f.test))
+  const passes = proof.passed.filter((t) => failedOnce.has(t))
+  const broken = [...proof.errors, ...proof.setup]
+  const shown = (label, tests) => tests.some((f) => namedFor(label, f.test))
+  const before = (proven.red?.failed || []).filter((f) => f.assertion)
+  const gone = criteria.map((c) => c.label).filter((label) => shown(label, before.filter(inOwn)) && !shown(label, before.filter((f) => !inOwn(f))) && !shown(label, onAssertion))
+  const ok = onAssertion.length > 0 && !broken.length && !passes.length && !gone.length
+  const names = owed.map((c) => c.sha.slice(0, 12)).join(', ')
+  const why = broken.length
+    ? `${broken.length} errored or failed in their setup: ${broken.map((e) => e.test).join(', ')}`
+    : passes.length
+      ? `${passes.join(', ')} failed at red and ${passes.length > 1 ? 'pass' : 'passes'} there as corrected`
+      : gone.length
+        ? `no test named for ${gone.join(', ')} fails there any more, as one did at red`
+        : `${onAssertion.length || 'none'} failed on an assertion`
+  for (const c of owed) writeJson(correctionFile(dir, c.sha), { commit: c.sha, patch: commitPatch(root, c.sha), over: proven.sha, story, ok, why, ...proof, at: now() })
+  const text = [`red of ${names} on the tree of ${proven.sha.slice(0, 12)}, none of the code in it: ${ok ? 'red' : 'not red'}: ${why}${ok ? '' : ': correct it in another commit, and answer the finding again with that one'}`, ...onAssertion.map((f) => `  failed: ${f.test}`)].join('\n')
+  return { status: ok ? 0 : 1, data: { story, commits: owed.map((c) => c.sha), over: proven.sha, ok, why, ...proof }, text, story, fields: { commit: last.sha, ok } }
+}
+
 export const red = async () => {
   const root = top()
   const cfg = config()
@@ -154,30 +221,17 @@ export const red = async () => {
   if (strays.length) {
     refuse(`the tests commit ${testsCommit.sha.slice(0, 12)} holds paths that are not tests: ${strays.join(', ')}${strays.some((p) => /(^|\/)Cargo\.(toml|lock)$/.test(p)) ? ' (a tests commit may add packages to Cargo.lock, changing none it holds, with root [workspace.dependencies] entries that only test crates use)' : ''}`)
   }
+  // Once the tests commits the story opens with are proved, what is owed is a correction made since the code began.
+  const dir = recordsOf(root, cfg, story)
+  const proven = testsCommitOf(cfg, mine, dir, (r, sha) => sameChange(root, from, r, sha))
+  const owed = proven.red?.ok && proven.index === proven.count - 1 ? unprovenFixes(root, cfg, dir, mine, proven, testsFindings(reviewRecords(root, cfg, story))) : []
+  if (owed.length) return proveFixes(root, cfg, story, dir, proven, owed, (said?.criteria || []).filter((c) => c.tag === 'test'))
   // Every test path the leading tests commits hold, run as the last of them has it.
   const paths = testsCommit.paths
-  let where = root
-  let tree = null
-  if (head(root) !== testsCommit.sha) {
-    // Beside the checkout, as a worktree of its own.
-    tree = `${root}-red-${testsCommit.sha.slice(0, 8)}`
-    // Only a copy of its own goes: a folder there that git does not list as a worktree is someone else's.
-    const listed = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '').split('\n')
-    if (listed.includes(`worktree ${tree}`)) git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
-    else if (fs.existsSync(tree)) refuse(`${tree} is there and is no worktree of this clone: move it, then run red again`)
-    git(['worktree', 'prune'], { cwd: root, allow: true })
-    git(['worktree', 'add', '--detach', '-q', tree, testsCommit.sha], { cwd: root })
-    where = tree
-  } else {
-    const changed = dirty(root)
-    if (changed.length) refuse(`the tree is not clean: ${changed.join(', ')}`)
-  }
-  let proof
-  try {
-    proof = prove(where, cfg, paths)
-  } finally {
-    if (tree) git(['worktree', 'remove', '--force', tree], { cwd: root, allow: true })
-  }
+  const here = head(root) === testsCommit.sha
+  const changed = here ? dirty(root) : []
+  if (changed.length) refuse(`the tree is not clean: ${changed.join(', ')}`)
+  const proof = here ? prove(root, cfg, paths) : beside(root, testsCommit.sha, (where) => prove(where, cfg, paths))
   const onAssertion = proof.failed.filter((f) => f.assertion)
   // Each `test` criterion of the brief needs a test named for it that failed on an assertion (D-028); a refactor's are
   // kept, never proven red. One whose named tests all pass already is no refusal, since a criterion an earlier story made

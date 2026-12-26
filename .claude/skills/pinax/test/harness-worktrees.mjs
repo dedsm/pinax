@@ -11,8 +11,7 @@ import { after } from 'node:test'
 import { BASE, CHECKOUT, LOOP } from './harness.mjs'
 
 const DRIVE = '.claude/skills/pinax/drive'
-// Each step of a landing answered as in one that goes well, `next` naming the step after the last one asked (none past
-// `ready` before it); `start` the command line a session is started by, or what $D/refused holds; `health` what
+// Each step of a landing answered as in one that goes well, `next` naming a gated change to send; `start` the command line a session is started by, or what $D/refused holds; `health` what
 // $D/health does with --json, a line of text without, or a failure with $D/health-fails there
 // (`report` too, with $D/report-fails; one of a story is written in its records, landed where
 // $D/merged says it is). What it was asked is in $D/loop.
@@ -20,16 +19,8 @@ const FAKE_LOOP = `import fs from 'node:fs'
 fs.appendFileSync(process.env.D + '/loop', process.argv.slice(2).join(' ') + '\\n')
 if (process.argv[2] === 'report' && fs.existsSync(process.env.D + '/report-fails')) process.exit(2)
 if (process.argv[2] === 'report' && process.argv.includes('--story')) fs.writeFileSync('tmp/loop/' + process.argv[process.argv.indexOf('--story') + 1] + '/report.json', JSON.stringify({ status: fs.existsSync(process.env.D + '/merged') ? 'landed' : 'stopped' }))
-const ran = process.env.D + '/ran'
-const last = fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : ''
-const after = { ready: ['push', 'ready: push HEAD', 'push'], push: ['ci', 'pushed: follow its checks', 'ci'], ci: ['land', 'the checks passed: merge it', 'land'] }[last]
-if (process.argv[2] === 'next' && after) {
-  if (process.argv.includes('--json')) console.log(JSON.stringify({ story: 'spec-1', step: after[0], why: after[1], run: 'node loop.mjs ' + after[2] }))
-  else console.log('spec-1: ' + after[0] + ': ' + after[1])
-  process.exit(0)
-}
 if (process.argv[2] === 'next' && process.argv.includes('--json')) {
-  console.log(JSON.stringify({ story: 'spec-1', step: 'push', why: 'gated and reviewed: run ready, then push', run: 'node loop.mjs ready' }))
+  console.log(JSON.stringify({ story: 'spec-1', step: 'review', why: 'no review yet by spec', run: 'node loop.mjs send' }))
   process.exit(0)
 }
 if (process.argv[2] === 'health' && fs.existsSync(process.env.D + '/health-fails')) process.exit(3)
@@ -37,11 +28,10 @@ if (process.argv[2] === 'health' && fs.existsSync(process.env.D + '/health')) {
   console.log(process.argv.includes('--json') ? fs.readFileSync(process.env.D + '/health', 'utf8') : 'loop health')
   process.exit(0)
 }
-if (process.argv[2] !== 'next') fs.writeFileSync(ran, process.argv[2])
 const said = {
   start: "SKIP_PINAX_HOOK=1 claude --model claude-opus-5-6 --effort medium '/pinax:feat EP1 ST01'",
-  next: 'spec-1: push: gated and reviewed: run ready, then push',
-  land: 'merged pull request #9 as 0123456789ab',
+  next: 'spec-1: review: no review yet by spec',
+  send: 'merged pull request #9 as 0123456789ab',
 }
 const refused = process.env.D + '/refused'
 if (process.argv[2] === 'start' && fs.existsSync(refused)) {
