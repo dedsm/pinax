@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use playwright_rs::protocol::{
     Animations, AriaRole, BrowserContext, BrowserContextOptions, Caret, ClockInstallOptions, ColorScheme,
-    EmulateMediaOptions, FilterOptions, GetByRoleOptions, Locator, Page, Playwright, ProxySettings, ReducedMotion,
-    Route, ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
+    EmulateMediaOptions, FilterOptions, GetByRoleOptions, Locator, Page, Playwright, ReducedMotion, Route,
+    ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
 };
 use playwright_rs::server::connection::{Connection, ConnectionExt as _};
 use playwright_rs::server::transport::WebSocketTransport;
@@ -165,16 +165,9 @@ impl Browser {
         Err(if self.of_the_run.is_some() { is_told_why.await.unwrap_or(why.to_string()) } else { why.to_string() })
     }
 
-    pub(crate) async fn window(
-        &self,
-        scheme: &str,
-        viewport: Viewport,
-        zone: &str,
-        way: Option<ProxySettings>,
-    ) -> Result<Window> {
+    pub(crate) async fn window(&self, scheme: &str, viewport: Viewport, zone: &str) -> Result<Window> {
         let options = BrowserContextOptions::builder().color_scheme(scheme.to_owned()).viewport(viewport);
         let options = options.timezone_id(zone.to_owned());
-        let options = if let Some(way) = way { options.proxy(way) } else { options };
         let context = self.browser.new_context_with_options(options.build()).await?;
         let wait = WAIT.as_secs_f64() * 1000.0;
         context.set_default_timeout(wait).await;

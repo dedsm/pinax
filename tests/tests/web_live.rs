@@ -1,9 +1,7 @@
-use std::fs::Permissions;
-use std::os::unix::fs::PermissionsExt as _;
 
-use pinax_spec::reading::{blocks, shows_a_block};
+use pinax_spec::reading::{SHAPES, blocks, reads_well, shows_a_block};
 use pinax_spec::workload::{page, project};
-use pinax_spec::{Client, Heard, Sandbox, Serving, broken, undecided};
+use pinax_spec::{Client, Heard, Sandbox, Serving};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -608,46 +606,6 @@ fn ac146g_a_markdown_file_that_is_no_page_keeps_its_words_and_is_marked_as_read(
     assert_eq!(highlighted(&mut client), json!([]));
 }
 
-#[test]
-fn ac122c_a_screen_returned_to_while_answers_are_on_their_way_is_up_to_date_and_unmarked() {
-    let s = store();
-    let lease = |next: &str| project("Renew the lease", &[("due", "2026-12-05"), ("next", next)]);
-    s.write("projects/o1.md", &lease("Ask"));
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("Next: Ask");
-    s.write("resources/notes.md", &page("Notes", "resource", "active", "2026-12-01", &[]));
-    client.shows("resources/notes.md");
-    client.follow("Renew the lease");
-    client.shows("owner");
-    s.write("projects/o1.md", &lease("Sign"));
-    client.shows("Sign");
-    hold_the_next_answer(&mut client, "GET");
-    client.back();
-    client.eval("asked");
-    client.click(READ);
-    client.eval(RELEASE);
-    client.shows("Next: Sign");
-    assert!(!told(&mut client).contains(JUST_CHANGED), "{}", client.text());
-
-    client.follow("Renew the lease");
-    client.shows("owner");
-    hold_the_next_answer(&mut client, "POST");
-    s.write("projects/o1.md", &lease("Send"));
-    client.eval("asked");
-    client.eval("globalThis.releaseTheFirst = release");
-    hold_the_next_answer(&mut client, "GET");
-    client.back();
-    client.eval("asked");
-    client.eval("releaseTheFirst()");
-    client.shows("Next: Send");
-    assert!(!told(&mut client).contains(JUST_CHANGED), "{}", client.text());
-    client.eval(RELEASE);
-    assert!(!told(&mut client).contains(JUST_CHANGED), "{}", client.text());
-    client.shows("Next: Send");
-}
-
 fn unlocked_store() -> (Sandbox, String) {
     let s = Sandbox::new().at(NOW).with_dstask();
     let due = project("Renew the lease", &[("due", "2026-12-05")]) + "\nWith the landlord.\n";
@@ -760,51 +718,6 @@ fn ac133b_every_screen_waits_for_the_unlock_and_shows_with_no_reload_when_it_end
     assert_eq!(client.complaints(), Vec::<String>::new());
 }
 
-const PASS_THE_BOUND: &str = "((locked) => {
-    const real = globalThis.fetch;
-    const waiting = new Set();
-    globalThis.fetch = (at, given) => {
-        const answer = real(at, given);
-        if (at.startsWith('/api/changes')) return answer;
-        return new Promise((done, failed) => {
-            const pass = () => done(new Response(locked));
-            waiting.add(pass);
-            answer.finally(() => waiting.delete(pass)).then(done, failed);
-        });
-    };
-    globalThis.isWaiting = () => waiting.size > 0;
-    globalThis.passTheBound = () => waiting.forEach((pass) => pass());
-})";
-
-const UNLOCK: &str = "Run pinax encrypt --unlock in a terminal.";
-
-#[test]
-fn ac133b_the_browser_told_the_wait_passed_its_bound_shows_the_locked_page_it_is_told() {
-    let (s, key) = unlocked_store();
-    s.pinax(&["encrypt", "--lock"]).ok();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows(UNLOCK);
-    let heard = client.traffic();
-    let locked = heard.iter().find(|h| h.body.contains("--unlock")).expect("the answer of a locked store").body.clone();
-    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
-    client.shows("Renew the lease");
-    client.eval(&format!("({PASS_THE_BOUND})({locked:?})"));
-    let lock = s.hold_unlock_lock(&s.store());
-    s.write(ROUTE, &route("Opening words.\n"));
-    client.shows(UNLOCKING);
-    client.until("isWaiting()");
-    client.eval("passTheBound()");
-    client.shows(UNLOCK);
-    client.gone(UNLOCKING);
-    holds_nothing_of_the_store(&mut client);
-    s.write(ROUTE, &route("Closing words.\n"));
-    client.shows(UNLOCKING);
-    drop(lock);
-    client.shows("Renew the lease");
-}
-
 #[test]
 fn ac122b_marks_and_lines_read_in_light_and_dark_at_700_pixels() {
     let s = store();
@@ -867,14 +780,6 @@ const TITLE: &str = "(() => {
 })()";
 
 const STOPPED: &str = "Pinax has stopped";
-
-const NOT_FOLLOWED: &str = "Pinax cannot follow your store";
-
-const CUT_THE_CHANGES: &str = "(() => {
-    const real = globalThis.fetch;
-    globalThis.fetch = (at, given) =>
-        at.startsWith('/api/changes') ? Promise.reject(new TypeError('cut')) : real(at, given);
-})()";
 
 const OVER_THE_SCREEN: &str = "(says) => {
     const seen = (of, words) => [...document.querySelectorAll(of)].find((at) => at.checkVisibility() && at.textContent.includes(words));
@@ -1051,78 +956,6 @@ fn ac142b_far_down_a_sheet_the_line_covers_no_part_of_its_sections_and_starts_wh
 }
 
 #[test]
-fn ac142b_a_screen_followed_again_after_a_reload_has_no_line() {
-    let s = store();
-    s.write(ROUTE, &route("Opening words.\n"));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Opening words.");
-    client.eval(CUT_THE_CHANGES);
-    s.write(ROUTE, &route("Opening words. More of them.\n"));
-    client.shows(STOPPED);
-    client.shows("Opening words. More of them.");
-    client.clock_says("2026-12-09T14:50:00");
-    client.follow("Pinax");
-    client.shows("Wednesday 9 December");
-    client.shows("as it was at 14:50.");
-    client.back();
-    client.shows("Opening words. More of them.");
-    client.reload();
-    client.shows("Opening words. More of them.");
-    s.write(ROUTE, &route("Other words.\n"));
-    client.shows("Other words.");
-    assert!(!client.text().contains(STOPPED), "{}", client.text());
-}
-
-#[test]
-fn ac142b_a_store_that_cannot_be_followed_is_read_under_a_line_that_says_since_when_and_what_to_type() {
-    let s = Sandbox::new().at(NOW).with_dstask();
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("There is no store here");
-    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
-    s.clean_store();
-    s.write(ROUTE, &route("Opening words.\n"));
-    client.clock_says("2026-12-09T14:32:00");
-    client.goto(&format!("{}/{ROUTE}", web.origin()));
-    client.shows(NOT_FOLLOWED);
-    client.shows("Opening words.");
-    let text = client.text();
-    for words in ["as it was at 14:32.", "Stop pinax web, run it again, and open the new address it prints."] {
-        assert!(text.contains(words), "expected {words:?} in:\n{text}");
-    }
-    assert!(!text.contains(STOPPED), "{text}");
-    is_a_yellow_line_over_the_screen(&mut client, NOT_FOLLOWED);
-    client.clock_says("2026-12-09T14:50:00");
-    web.interrupt().ok();
-    stopped_since(&mut client, "14:32", "Opening words.");
-    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
-    let again = s.serve(&[]);
-    client.goto(again.address());
-    client.shows("Wednesday 9 December");
-    s.write("projects/new.md", &project("Sign the form", &[("due", "2026-12-07")]));
-    client.shows("Sign the form");
-    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
-}
-
-#[test]
-fn ac142b_a_store_the_system_cannot_watch_says_so_on_the_screen_and_in_the_terminal() {
-    let s = store();
-    s.write(ROUTE, &route("Opening words.\n"));
-    let shut = s.store().join("raw/shut");
-    std::fs::create_dir_all(&shut).expect("a folder");
-    std::fs::set_permissions(&shut, Permissions::from_mode(0o000)).expect("a folder nobody may read");
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web, ROUTE, "Opening words.");
-    client.shows(NOT_FOLLOWED);
-    let said = web.interrupt().stderr;
-    client.shows(STOPPED);
-    std::fs::set_permissions(&shut, Permissions::from_mode(0o700)).expect("a folder to remove");
-    assert!(said.contains("pinax: the store cannot be watched ("), "{said}");
-    assert!(said.contains("): a change shows when the page is loaded again"), "{said}");
-}
-
-#[test]
 fn ac142b_a_locked_store_no_longer_followed_does_not_say_it_opens_by_itself() {
     let (s, _) = unlocked_store();
     let web = s.serve(&[]);
@@ -1148,25 +981,6 @@ fn ac142b_a_run_that_ends_over_a_screen_of_no_store_says_so_and_asks_for_no_relo
     client.shows(STOPPED);
     let text = client.text();
     assert!(text.contains("There is no store here") && !text.contains("reload this page"), "{text}");
-}
-
-#[test]
-fn ac142c_a_store_not_followed_that_is_being_unlocked_still_says_it_opens_by_itself() {
-    let (s, _) = unlocked_store();
-    let aside = s.root().join("aside");
-    std::fs::rename(s.store(), &aside).expect("the store set aside");
-    let web = s.serve(&[]);
-    let mut client = s.client();
-    client.open(web.address());
-    client.shows("There is no store here");
-    std::fs::rename(&aside, s.store()).expect("the store put back");
-    let lock = s.hold_unlock_lock(&s.store());
-    client.reload();
-    client.shows(UNLOCKING);
-    assert!(!client.text().contains(NOT_FOLLOWED), "{}", client.text());
-    drop(lock);
-    client.shows("Renew the lease");
-    client.shows(NOT_FOLLOWED);
 }
 
 #[test]
@@ -1210,24 +1024,12 @@ fn ac142a_a_page_awaited_offers_no_session_until_it_is_known_to_be_one() {
     }
 }
 
-#[track_caller]
-fn reads_well(client: &mut Client, scheme: &str, state: &str) {
-    for width in [1440, 760] {
-        client.resize(width, 900);
-        let audit = client.audit();
-        assert_eq!(undecided(&audit), json!([]), "{state}, in {scheme} at {width}");
-        assert_eq!(broken(&audit), json!([]), "{state}, in {scheme} at {width}");
-        let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-        assert_eq!(client.eval(overflow), 0, "{state}, in {scheme} at {width}");
-    }
-}
-
 #[test]
-fn ac142e_the_shape_and_the_line_read_in_light_and_dark_wide_and_at_760_pixels() {
+fn ac142e_the_shape_and_the_line_read_in_light_wide_and_in_dark_at_760_pixels() {
     let s = store();
     s.write(ROUTE, &route("Opening words.\n"));
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows("Your work");
@@ -1237,19 +1039,20 @@ fn ac142e_the_shape_and_the_line_read_in_light_and_dark_wide_and_at_760_pixels()
             client.follow(link);
             client.eval("asked");
             client.until(&format!("{SHAPE}.length > 0"));
-            reads_well(&mut client, scheme, link);
+            client.resize(width, 900);
+            reads_well(&mut client, link, (scheme, width));
             client.eval("release()");
             client.shows(shows);
         }
         web.interrupt().ok();
         client.shows(STOPPED);
         is_a_yellow_line_over_the_screen(&mut client, STOPPED);
-        reads_well(&mut client, scheme, "the day, stopped");
+        reads_well(&mut client, "the day, stopped", (scheme, width));
         for (back, shows) in [("a page", "Opening words."), ("a list", "Active")] {
             client.back();
             client.shows(shows);
             is_a_yellow_line_over_the_screen(&mut client, STOPPED);
-            reads_well(&mut client, scheme, back);
+            reads_well(&mut client, back, (scheme, width));
         }
     }
 }

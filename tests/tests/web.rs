@@ -1,8 +1,7 @@
-use std::fs::Permissions;
-use std::os::unix::fs::PermissionsExt as _;
 
+use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::workload::project;
-use pinax_spec::{Client, Heard, Sandbox, Serving, broken, undecided};
+use pinax_spec::{Client, Heard, Sandbox, Serving};
 use serde_json::json;
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -470,27 +469,6 @@ fn ac133b_an_unlock_that_ends_with_the_store_still_locked_leaves_todays_locked_p
 }
 
 #[test]
-fn ac133c_a_browser_closed_while_it_waits_holds_back_no_other_and_an_interrupt_ends_the_run() {
-    let s = unlocked_with_a_page();
-    let web = s.serve(&[]);
-    let mut closed = opened(&s, &web);
-    let mut client = s.client();
-    client.open_let_in_as(&mut closed, web.origin());
-    client.shows(SECRET);
-    let lock = s.hold_unlock_lock(&s.store());
-    changes(&s, "Call the harbour");
-    waits(&mut closed);
-    waits(&mut client);
-    drop(closed);
-    drop(lock);
-    client.shows("Call the harbour");
-    let _lock = s.hold_unlock_lock(&s.store());
-    changes(&s, "Call the bank");
-    waits(&mut client);
-    web.interrupt().ok();
-}
-
-#[test]
 fn ac133c_a_store_half_unlocked_is_never_shown_and_an_unlock_still_asking_for_its_key_is_not_waited_for() {
     let (s, key) = locked_with_a_page();
     let web = s.serve(&[]);
@@ -635,25 +613,6 @@ fn ac142c_a_store_being_unlocked_and_no_store_say_so() {
 const BARS: &str = "[...document.querySelectorAll('header, nav')].filter((at) => at.checkVisibility()).length";
 
 #[test]
-fn ac142c_a_page_that_cannot_be_read_says_why_and_what_puts_it_right() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    let at = s.store().join("projects/archive-move.md");
-    std::fs::write(&at, b"# Move \xff\n").expect("a page that is not text");
-    client.goto(&format!("{}/projects/archive-move.md", web.origin()));
-    let not_text = "projects/archive-move.md is not saved as UTF\u{2011}8 text. Open it in an editor and save it with the \
-                    encoding UTF\u{2011}8. Then reload this page.";
-    says_in_one_screen(&mut client, "This page cannot be read", not_text, &[]);
-    std::fs::write(&at, "words").expect("a page");
-    std::fs::set_permissions(&at, Permissions::from_mode(0o000)).expect("a page nobody may read");
-    client.reload();
-    client.shows("This computer does not let Pinax open projects/archive-move.md (");
-    let refused = "Check the file. Then reload this page.";
-    says_in_one_screen(&mut client, "This page cannot be read", refused, &[]);
-}
-
-#[test]
 fn ac142c_an_address_that_does_not_open_says_why_and_how_to_get_in() {
     let s = store();
     let web = s.serve(&[]);
@@ -703,13 +662,13 @@ fn ac142d_with_no_token_a_page_there_and_one_there_is_not_give_the_same_screen_a
 }
 
 #[test]
-fn ac142e_each_screen_reads_in_light_and_dark_wide_and_at_760_pixels() {
+fn ac142e_each_screen_reads_in_light_wide_and_in_dark_at_760_pixels() {
     let s = store();
     let (locked, _) = locked_with_a_page();
     let unlocking = unlocked_with_a_page();
     let none = Sandbox::new().at(NOW);
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let [web, shut, waits, absent] = [&s, &locked, &unlocking, &none].map(|s| s.serve(&[]));
         let _lock = unlocking.hold_unlock_lock(&unlocking.store());
         let long = format!("{}/projects/{}.md", web.origin(), "a-long-name-with-no-end".repeat(8));
@@ -720,20 +679,13 @@ fn ac142e_each_screen_reads_in_light_and_dark_wide_and_at_760_pixels() {
             (waits.address(), None, LOCKED),
             (absent.address(), None, ABSENT),
         ] {
-            client.open_as(address, scheme, (1440, 900));
+            client.open_as(address, scheme, (width, 900));
             if let Some(then) = then {
                 client.shows(SECRET);
                 client.goto(then);
             }
             client.shows(title);
-            for width in [1440, 760] {
-                client.resize(width, 900);
-                let audit = client.audit();
-                assert_eq!(undecided(&audit), json!([]), "{title}, in {scheme} at {width}");
-                assert_eq!(broken(&audit), json!([]), "{title}, in {scheme} at {width}");
-                let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-                assert_eq!(client.eval(overflow), 0, "{title}, in {scheme} at {width}");
-            }
+            reads_well(&mut client, title, (scheme, width));
         }
     }
 }

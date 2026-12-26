@@ -53,8 +53,7 @@ env:
 # 1, ending in seconds, while the loop job runs its tests; a push to main (a merge) whose tree
 # is its pull request head's, which passed on that same tree, runs no tests, and in share 1 compiles (clippy, the build
 # and the tests' build, `--no-run`) only when its compile cache's key is new, so the cache it saves holds what pull
-# requests then restore; any other pull request or push runs every check. No job runs a browser test again with late answers:
-# such a run is made by hand alone (`scripts/dev test --late`, D-058). The build loop's own tests run in a job of
+# requests then restore; any other pull request or push runs every check. The build loop's own tests run in a job of
 # their own, which needs only node and git, on Linux alone (D-038: macOS is where developing Pinax is supported, its
 # loop best effort), and only when the push touches the loop's paths (the loop config's loopPaths) and is no merge
 # whose tree is its pull request head's: the loop job's first step asks, and otherwise ends it. While the macOS

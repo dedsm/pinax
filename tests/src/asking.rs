@@ -1,5 +1,6 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use crate::changing::state;
 use crate::{Client, Heard, Sandbox, Serving, SetUp};
 
 pub struct Asking {
@@ -75,7 +76,22 @@ impl Asking {
         let shown = self.page(path);
         let version = &shown["page"]["version"];
         assert!(version.is_string(), "{path} was shown with no version: {shown}");
-        self.post("/api/seen", &serde_json::json!({"pages": [{"path": path, "version": version}], "all": false}));
+        self.post("/api/seen", &json!({"pages": [{"path": path, "version": version}], "all": false}));
+    }
+
+    #[track_caller]
+    pub fn makes(&mut self, at: &str, asked: &Value) -> String {
+        let answer = self.post(at, asked);
+        answer["made"]["undo"].as_str().unwrap_or_else(|| panic!("{asked} made nothing to undo: {answer}")).to_owned()
+    }
+
+    #[track_caller]
+    pub fn is_not_undone(&mut self, s: &Sandbox, undo: &str, since: &str, says: &str) {
+        let before = state(s);
+        let answer = self.post("/api/undo", &json!({ "undo": undo }));
+        let said = answer["stopped"]["said"].as_str().unwrap_or_else(|| panic!("{since}: it was undone: {answer}"));
+        assert!(said.contains(says), "{since}: expected {says:?} in {said:?}");
+        assert_eq!(state(s), before, "{since}: {said}");
     }
 
     #[track_caller]

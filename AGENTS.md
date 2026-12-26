@@ -21,7 +21,6 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
 | `scripts/with-browser`, `scripts/run-browser.mjs` | What `scripts/dev` runs the tests beside: the browsers they share (see "The browsers of a run") |
-| `scripts/late.mjs`, `tests/src/late.rs` | The runs with late answers (`scripts/dev test --late`, made by hand alone): which tests, and the delay |
 | `scripts/sandbox-grant` | What lets the sandbox start on CI's Linux machines, granted to its program alone, and the proof of both |
 | `scripts/doc-examples` | Whether a crate may hold a doc example, which `scripts/dev check` asks before the doctests |
 | `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
@@ -130,8 +129,6 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it), in one cargo-nextest run (doctests run in
   `check`); `--junit` writes its JUnit report (nextest's, node's for the loop's own tests, or both in one), which the loop's
   red step reads.
-- `scripts/dev test --late <ms> <path>…`: the browser tests at the paths with each answer the app gives that much later (see
-  "Late answers").
 - `scripts/dev compile`: what the full check compiles (the web app, clippy's part, the binaries, the tests), and the
   black-box tests as `test` compiles them alone, nothing run: what `drive/compile-main` keeps `main` compiled with.
 - `scripts/dev sandbox`: whether the sandbox starts on this machine, or why not.
@@ -226,6 +223,13 @@ Run every command directly, never through `bash -c`/`sh -c` and never after `cd 
 desk for approval, and the build runs unattended. Put anything longer in a script under `tmp/scratch/` and run it.
 Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
 
+### The shapes a screen is looked at in
+
+A test that looks at a screen's contrast and its fit in both schemes and at both widths does it in two shapes, light at 1440 px wide
+and dark at 760 px, which `pinax_spec::reading::SHAPES` names once, and never in all four pairs: a fault that only light at 760 px or dark at 1440 px shows is met
+by who sees it, a person or the design reviewer, whose pictures are drawn in all four. A test that looks at
+fewer, or at another width, keeps its own (most lists, Find a page), so such a screen is not seen in both shapes. The keyboard is walked in one shape.
+
 ### The browsers of a run
 
 A run of `test`, of `draw`, of a share of `check` or of `cargo` has headless browsers its tests share: one for every 24 cores of
@@ -237,17 +241,6 @@ window in one of them, the one with the fewest tests in it (cookies, storage, cl
 starts Playwright's driver and the browser. When a shared browser is
 gone each test in it fails, saying so and why, those in another go on, and none is run again. The CPU of them all is in the check's tests phase and on
 one line of its own in `tests.tsv` (`browser`), never in a test's: a test whose CPU did not grow may still have made the browser's grow.
-
-### Late answers
-
-A run with late answers is one whose browser tests have each answer the app gives later than it was sent, in the order and with the
-content it had, and what the app sends as it goes (what changed, a session's screen) as late: it shows, here, the test that
-hangs on how fast the app answers and would fail on a slower machine. `scripts/dev test --late <ms> <path>…` makes one, by hand
-alone, to look into a test that may hang so: neither `scripts/dev check` nor CI makes one, so a test
-that hangs on the pace of an answer is met when it fails (D-058 says why). No test's time is recorded in one. A test that fails there
-is mended by waiting for what it asserts, never by waiting longer. A test about how long an answer takes says so
-in its first line, `left_out_with_late_answers("<why>")` (`pinax_spec`), and is left out, named with that reason in what the
-command prints.
 
 ## Checks
 

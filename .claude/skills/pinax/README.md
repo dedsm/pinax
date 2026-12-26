@@ -589,10 +589,8 @@ a build counts as landed, so CI's wall is in every build's minutes, and the full
   ranking holds it, and health names it with its own median and flags its growth as a suite's. A record from before
   the tests shared one misses most of what their browsers spent (nobody waited for the processes that draw), so the
   first builds after it are set against figures that were too low.
-  A run with late answers (`scripts/dev test --late <ms> <path>…`: AGENTS.md, "Late answers") is made by hand alone, to look into a test: neither the
-  check nor CI makes one (D-058), and it records no test's time. What is given up is that a test that hangs on the pace of an answer is met when it fails,
-  on a slower machine, and not before it lands. A report from when the check made one is read as any, the run's time in its job's and its check's. A test about
-  how long an answer takes says so in its first line, `left_out_with_late_answers("<why>")`, and is left out, named with that reason.
+  No run gives a browser test its answers late (D-058): a test that hangs on the pace of an answer is met when it fails, on a slower
+  machine. A report from when the check made such a run is read as any, the run's time in its job's and its check's.
   The check runs in the same sandbox in CI as here, with the same tools and the flake's fonts (`scripts/dev`'s help): what differs is the machine's
   speed, macOS, which has no such sandbox and draws with its own fonts, and what CI runs without Nix, in no sandbox: the loop's own tests and, for a change of the loop's own files alone, prose.
   The gate keeps the measure of every test in its record and the report carries the last check's: each suite's test

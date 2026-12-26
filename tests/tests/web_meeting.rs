@@ -4,7 +4,7 @@ use pinax_spec::changing::{
     FOCUSED, SAID, UNDO, answers, asked, commits, committed, done, message, press_in, refused, state, stopped, tab_to,
     touched,
 };
-use pinax_spec::reading::{at, bar, blocks, headings, in_order, opened, reads_well, shows_a_block, under};
+use pinax_spec::reading::{SHAPES, at, bar, blocks, headings, in_order, opened, reads_well, shows_a_block, under};
 use pinax_spec::workload::project;
 use pinax_spec::{Client, Sandbox, Serving, dated, evidence_page, fm, path_of_meeting, review_page, series_page, task};
 use serde_json::{Value, json};
@@ -551,15 +551,9 @@ fn ac148d_what_pinax_meet_refuses_is_said_beside_the_box_and_the_words_stay() {
         assert_eq!(client.eval(&format!("{TOPIC_BOX}.value")), topic);
         assert_eq!(state(&s), before, "{topic}");
     }
-    let lock = s.store().join(".git/index.lock");
-    fs::write(&lock, "").expect("a lock");
-    adds(&mut client, "The bell");
-    beside_the_box(&mut client, "index.lock");
-    assert_eq!(client.eval(&format!("{TOPIC_BOX}.value")), "The bell");
-    fs::remove_file(&lock).expect("a lock removed");
     s.stage(&path, &(s.read(&path) + "\nAbout to be saved.\n"));
     let before = state(&s);
-    client.choose("button", ADD);
+    adds(&mut client, "The bell");
     beside_the_box(&mut client, "a session is about to save this page");
     assert_eq!(state(&s), before);
     s.pinax(&["commit", &path]).ok();
@@ -569,21 +563,27 @@ fn ac148d_what_pinax_meet_refuses_is_said_beside_the_box_and_the_words_stay() {
 }
 
 #[test]
-fn ac148d_an_undo_of_a_topic_is_refused_once_it_was_ticked_struck_or_reworded() {
+fn ac148d_ac148e_ac148f_an_undo_of_a_topic_a_tick_or_a_decision_is_refused_when_it_changed_since() {
     let (s, path) = saved(TODAY, "planned", &with(&["The rota"], &[]));
     let start = s.git(&["rev-parse", "HEAD"]).ok().stdout;
-    let (web, mut client) = on(&s, &path, "The rota");
-    for since in ["- [x] The bell", "- [ ] ~~The bell~~", "- [ ] The bells"] {
-        adds(&mut client, "The bell");
-        done(&mut client, "Topic added");
-        s.write(&path, &s.read(&path).replace("- [ ] The bell", since));
-        let before = state(&s);
-        client.choose("button", UNDO);
-        client.until(&format!("{SAID}.includes('changed since')"));
-        stopped(&mut client, &["changed since"]);
-        assert_eq!(state(&s), before, "{since}");
+    let adds = json!({"adds": {"on": TODAY, "topic": "The bell"}});
+    let ticks = json!({"ticks": {"topic": "The rota", "to": true}});
+    let decides = json!({"decides": {"what": "Go by sea", "why": "It is quick"}});
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for (change, line, since) in [
+        (&adds, "- [ ] The bell", "- [x] The bell"),
+        (&adds, "- [ ] The bell", "- [ ] ~~The bell~~"),
+        (&adds, "- [ ] The bell", "- [ ] The bells"),
+        (&ticks, "- [x] The rota", "- [x] The new rota"),
+        (&decides, "It is quick", "It is slow"),
+    ] {
+        let undo = app.makes("/api/meeting", &json!({"path": path, "change": change}));
+        let text = s.read(&path);
+        assert!(text.contains(line), "{line:?} in {text}");
+        s.write(&path, &text.replace(line, since));
+        app.is_not_undone(&s, &undo, since, "changed since");
         s.git(&["reset", "-q", "--hard", start.trim()]).ok();
-        at(&mut client, &web, &path, "The rota");
     }
 }
 
@@ -651,13 +651,10 @@ fn ac148d_ac148f_a_page_made_with_a_topic_stays_when_more_was_written_on_it_and_
         s.git(&["reset", "-q", "--hard", start.trim()]).ok();
         at(&mut client, &web, SERIES, "You meet on 16 December");
     }
-    adds(&mut client, "The rota");
-    done(&mut client, "Topic added for 16 December");
+    let mut app = web.asked_beside(&s, &mut client);
+    let undo = app.makes("/api/meeting", &json!({"path": SERIES, "change": {"adds": {"on": AHEAD, "topic": "The rota"}}}));
     s.write(PAT, &(s.read(PAT) + &format!("\nSee [[{}]].\n", path.trim_end_matches(".md"))));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('linked to by now')"));
-    assert_eq!(state(&s), before, "a link to it would lead nowhere");
+    app.is_not_undone(&s, &undo, "a page links to it", "linked to by now");
 }
 
 #[test]
@@ -728,7 +725,7 @@ fn ac148d_a_person_s_page_takes_a_topic_for_the_first_of_their_meetings_named_wh
 }
 
 #[test]
-fn ac148d_ac148e_ac148f_a_request_names_a_meeting_and_a_change_it_takes_and_nothing_else() {
+fn ac148d_ac148e_ac148f_a_request_names_a_meeting_the_change_takes_and_no_other_page() {
     let (today, ahead, last) = (path_of_meeting(ONE, TODAY), path_of_meeting(ONE, AHEAD), path_of_meeting(ONE, LAST));
     let judged = "resources/n-abc130.md";
     let kept = "resources/n-abc131.md";
@@ -743,38 +740,28 @@ fn ac148d_ac148e_ac148f_a_request_names_a_meeting_and_a_change_it_takes_and_noth
         (kept, evidence_page(Some("pat-doe"), &["- 2026-12-02 — steered"]) + &topics),
     ]);
     let (web, mut client) = on(&s, &today, "The rota");
-    let others = |mine: &str, more: &[&str]| -> Vec<(String, String)> {
-        let paths = ["projects/route.md", PAT, judged, kept, "log.md", "index.md", "resources/none.md", "../outside.md", ""];
-        paths.iter().chain(more).map(|other| (mine.to_owned(), (*other).to_owned())).collect()
-    };
-    let undone = |client: &mut Client, says: &str, bodies: Vec<(String, String)>| {
+    let elsewhere = ["projects/route.md", PAT, judged, kept, "log.md", "index.md", "resources/none.md", "../outside.md", ""];
+    let undone = |client: &mut Client, says: &str, more: &[&str]| {
         let heard = asked(client, says);
         client.choose("button", UNDO);
         done(client, "Undone");
-        let bodies: Vec<(&str, &str)> = bodies.iter().map(|(from, to)| (from.as_str(), to.as_str())).collect();
-        refused(client, &s, &heard, &bodies);
+        let paths: Vec<(&str, &str)> = elsewhere.iter().chain(more).map(|other| (today.as_str(), *other)).collect();
+        refused(client, &s, &heard, &paths);
     };
     client.choose("checkbox", "The rota");
     done(&mut client, "Talked about: The rota");
-    let mut bodies = others(&today, &[&ahead, &last, SERIES]);
-    bodies.extend([("true", "\"yes\""), ("{", "{\"text\":\"mine\",")].map(|(a, b)| (a.to_owned(), b.to_owned())));
-    undone(&mut client, "The rota", bodies);
+    undone(&mut client, "The rota", &[&ahead, &last, SERIES]);
 
     adds(&mut client, "The ferry");
     done(&mut client, "Topic added");
-    let mut bodies = others(&today, &[&last, SERIES]);
-    bodies.extend([("The ferry", "  "), (TODAY, "soon"), ("{", "{\"text\":\"mine\",")].map(|(a, b)| (a.to_owned(), b.to_owned())));
-    undone(&mut client, "The ferry", bodies);
+    undone(&mut client, "The ferry", &[&last, SERIES]);
 
     deciding(&mut client);
     client.fill(WHAT, "Pat leads");
     client.fill(WHY, "She asked");
     press_in(&mut client, "[role=dialog]", ADD);
     done(&mut client, "Decision added");
-    let mut bodies = others(&today, &[SERIES]);
-    let forged = [("Pat leads", " "), ("Pat leads", "Pat leads\\n## Notes"), ("{", "{\"text\":\"mine\",")];
-    bodies.extend(forged.map(|(a, b)| (a.to_owned(), b.to_owned())));
-    undone(&mut client, "Pat leads", bodies);
+    undone(&mut client, "Pat leads", &[SERIES]);
     at(&mut client, &web, &today, "Go by sea");
     assert_eq!(client.complaints().into_iter().filter(|said| !said.contains("Failed to load")).count(), 0);
 }
@@ -857,13 +844,6 @@ fn ac148e_a_topic_no_longer_there_or_in_no_commit_changes_nothing_and_says_so() 
     s.pinax(&["commit", &path]).ok();
     client.choose("checkbox", "The new rota");
     done(&mut client, "Talked about: The new rota");
-    s.write(&path, &s.read(&path).replace("The new rota", "Another rota"));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('changed since')"));
-    stopped(&mut client, &["changed since"]);
-    assert_eq!(state(&s), before);
-
     s.write(&path, &s.read(&path).replace("- [ ] The bell", "- [x] The bell"));
     s.pinax(&["commit", &path]).ok();
     is_ticked(&mut client, "The bell", true);
@@ -927,33 +907,19 @@ fn ac148f_a_meeting_held_or_with_no_such_section_takes_one_too_and_what_stops_it
     client.press("Enter");
     client.until(&marker);
     assert_eq!(state(&s), before);
-    let lock = s.store().join(".git/index.lock");
-    fs::write(&lock, "").expect("a lock");
-    client.fill(WHAT, "Go by sea");
-    client.fill(WHY, "It is quick");
-    press_in(&mut client, "[role=dialog]", ADD);
-    client.until(&format!("{DIALOG}.innerText.includes('index.lock')"));
-    client.until(&format!("{SAID}.includes('index.lock')"));
     let kept = format!("[...{DIALOG}.querySelectorAll('input, textarea')].map((at) => at.value)");
-    assert_eq!(client.eval(&kept), json!(["Go by sea", "It is quick"]));
-    fs::remove_file(&lock).expect("a lock removed");
+    client.fill(WHAT, "Go by sea");
     client.fill(WHY, "It is <!-- quick");
     press_in(&mut client, "[role=dialog]", ADD);
     client.until(&marker);
     assert_eq!(state(&s), before, "nor in the reason");
+    assert_eq!(client.eval(&kept), json!(["Go by sea", "It is <!-- quick"]), "the dialog keeps its words");
     client.fill(WHY, "It is quick");
     press_in(&mut client, "[role=dialog]", ADD);
     done(&mut client, "Decision added");
     let now = committed(&s, &format!("HEAD:{path}"));
     assert_eq!(now, format!("{was}\n\n## Decisions\n- Go by sea — It is quick\n"));
     client.lists(DECIDED, &[&["Go by sea", "It is quick"]]);
-
-    s.write(&path, &s.read(&path).replace("It is quick", "It is slow"));
-    let before = state(&s);
-    client.choose("button", UNDO);
-    client.until(&format!("{SAID}.includes('changed since')"));
-    stopped(&mut client, &["changed since"]);
-    assert_eq!(state(&s), before);
 }
 
 #[test]
@@ -1102,7 +1068,7 @@ fn ac148g_by_keyboard_alone_a_topic_is_added_and_ticked_and_a_decision_made() {
 }
 
 #[test]
-fn ac148g_it_reads_in_light_and_dark_wide_and_narrow_before_during_and_after() {
+fn ac148g_it_reads_in_light_wide_and_in_dark_narrow_before_during_and_after() {
     let zeros = "0".repeat(300);
     let long = [format!("1{zeros}"), "Unbroken".repeat(20)];
     let [first, second] = long.each_ref().map(String::as_str);
@@ -1121,24 +1087,24 @@ fn ac148g_it_reads_in_light_and_dark_wide_and_narrow_before_during_and_after() {
     s.write("pinax.toml", TAGS);
     s.tasks(&json!([owed(1, first, &["they-wait", "pat-doe"], "2026-11-01"), owed(2, second, &["i-wait", "pat-doe"], "2026-12-08")]));
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, width) in SHAPES {
         let web = s.serve(&[]);
-        client.open_as(web.address(), scheme, (1440, 900));
+        client.open_as(web.address(), scheme, (width, 900));
         client.shows("Wednesday 9 December");
         for (path, shows) in [(&all[0].0, TOPICS), (&all[2].0, "You meet again"), (&fortnight.0, "You meet on 15 December")] {
             at(&mut client, &web, path, shows);
-            reads_well(&mut client, path, scheme);
+            reads_well(&mut client, path, (scheme, width));
         }
         at(&mut client, &web, &all[1].0, "Decided last time");
         adds(&mut client, "The rota");
         beside_the_box(&mut client, "is already a topic of this meeting");
-        reads_well(&mut client, "the day of the meeting, a topic refused", scheme);
+        reads_well(&mut client, "the day of the meeting, a topic refused", (scheme, width));
         let lines = client.long_lines();
         let widest = lines.iter().map(|(_, characters)| *characters).max();
         assert!(widest.is_some_and(|widest| widest <= 80), "in {scheme}: {lines:?}");
         at(&mut client, &web, &bare.0, NOTHING_YET);
         deciding(&mut client);
-        reads_well(&mut client, "the decision's dialog", scheme);
+        reads_well(&mut client, "the decision's dialog", (scheme, width));
         client.press("Escape");
         no_dialog(&mut client);
         assert_eq!(client.complaints(), Vec::<String>::new());

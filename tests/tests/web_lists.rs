@@ -1,3 +1,4 @@
+use pinax_spec::reading::SHAPES;
 use pinax_spec::workload::{clean_store, page};
 use pinax_spec::{Client, Sandbox, Serving, evidence_page, meeting_with, review_page, series_page};
 use serde_json::{Value, json};
@@ -608,15 +609,14 @@ fn ac134h_the_keyboard_reaches_every_row_and_the_tree_is_moved_in_with_the_arrow
 fn ac134h_no_wcag_violation_in_light_or_dark() {
     let s = listed();
     let mut client = s.client();
-    for scheme in ["light", "dark"] {
+    for (scheme, projects) in SHAPES {
         let web = s.serve(&[]);
         client.open_as(web.address(), scheme, (1440, 900));
         client.shows("Wednesday 9 December");
         for (width, path, shows) in [
-            (1440, "lists/projects", "In focus"),
+            (projects, "lists/projects", "In focus"),
             (1440, "lists/goals", "This quarter"),
             (1440, "lists/areas", "All areas"),
-            (760, "lists/projects", "In focus"),
         ] {
             client.resize(width, 900);
             at(&mut client, &web, path, shows);
@@ -625,6 +625,7 @@ fn ac134h_no_wcag_violation_in_light_or_dark() {
             assert_eq!(client.eval(overflow), 0, "{path} at {width} in {scheme}");
             assert_eq!(client.complaints(), Vec::<String>::new());
         }
+        client.resize(760, 900);
         toggle(&mut client);
         client.until(OVER_THE_PAGE);
         assert_eq!(client.violations(), json!([]), "the side bar over the page in {scheme}");

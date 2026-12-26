@@ -15,13 +15,6 @@
 #       tests did not build. --junit writes the run's JUnit report to <file> (the loop's red step reads it): nextest's,
 #       node's for the loop's own tests, or both merged into one.
 #       Doctests run in check, not here.
-#   scripts/dev test --late <ms> [--junit <file>] <path>…
-#       The tests of each black-box test file at the paths whose tests open a browser, each answer the app gives that
-#       browser <ms> milliseconds later than it was sent, its order and its content as they were: what the app sends as
-#       it goes over an open answer or a socket too (tests/src/late.rs). A test that hangs on how fast the app answers
-#       fails so here, and not on a slower machine alone. A test about how long an answer takes is left out: it says so
-#       with its reason in its first line, left_out_with_late_answers("<why>"), and is printed by name with it. No
-#       test's time is recorded. Made by hand alone, to look into a test: neither the check nor CI makes one (D-058).
 #   scripts/dev compile
 #       What the full check compiles, and nothing run: the web app, clippy's part (a warning fails it), the binaries and
 #       the tests, the black-box ones as `test` compiles them alone too. drive/compile-main keeps `main` so, for a build's worktree to start as a copy of it.
@@ -182,12 +175,6 @@ export_binaries() {
     "$here/target/debug/pinax-schemas" >"$PINAX_SCHEMAS"
 }
 
-# The black-box test files whose tests open a browser.
-browser_files() { grep -lE '\bClient\b|\.client(_with_a_browser_of_its_own)?\(\)' tests/tests/*.rs 2>/dev/null || true; }
-
-# How many tests run at once with late answers, for each core: they wait far more than they work.
-LATE_AT_ONCE=4
-
 # named_filter: the filterset of the tests on stdin (`<binary id> <name>`, a test a line), into `filter`: each by its name, at
 # most 200 a `-E` (nextest unions them), since one argument may hold no more than 128 KiB on Linux.
 named_filter() {
@@ -204,34 +191,16 @@ named_filter() {
     [[ -z $expr ]] || filter+=(-E "$expr")
 }
 
-# late_run <ms> <report> <packages>…: the tests on stdin, of the packages as cargo is told them, each answer the app gives
-# their browser that much later (tests/src/late.rs), each that fails naming that (scripts/nextest-timed); the JUnit report
-# to <report> when it is given. No test's time is recorded: it is no measure of the test.
-late_run() {
-    local ms=$1 report=$2 filter=() ran=0
-    named_filter
-    rm -f target/nextest/junit/junit.xml
-    env -u CHECK_TESTS PINAX_SPEC_LATE="$ms" scripts/with-browser cargo nextest run --config-file scripts/nextest.toml \
-        --offline "${@:3}" --no-fail-fast --profile junit --test-threads "$((LATE_AT_ONCE * $(getconf _NPROCESSORS_ONLN)))" "${filter[@]}" </dev/null || ran=$?
-    [[ -z $report || ! -f target/nextest/junit/junit.xml ]] || cp target/nextest/junit/junit.xml "$report"
-    return "$ran"
-}
-
 inside_test() {
-    local junit= late=
+    local junit=
     while [[ ${1-} == --* ]]; do
         (($# >= 3)) || usage
         case $1 in
             --junit) junit=$2 ;;
-            --late) late=$2 ;;
             *) usage ;;
         esac
         shift 2
     done
-    if [[ -n $late && ! $late =~ ^[1-9][0-9]*$ ]]; then
-        echo "scripts/dev test: --late takes how many milliseconds late each answer comes, not '$late'" >&2
-        return 2
-    fi
     # One nextest filterset for every Rust path (a black-box file a module of one binary, a crate's test file a binary,
     # each crate a package), so one run, and one JUnit report, covers them all; the loop's own tests run with node.
     local p path name pkg file expr loop_tests=() exprs=() pkgs=()
@@ -263,10 +232,6 @@ inside_test() {
         exprs+=("$expr")
         pkgs+=(-p "$pkg")
     done
-    if [[ -n $late ]] && ((${#loop_tests[@]})); then
-        echo "scripts/dev test: --late is for the tests that open a browser, and the loop's own open none" >&2
-        return 2
-    fi
     local status=0 node_report=
     if [[ -n $junit ]]; then
         mkdir -p "$(dirname "$junit")"
@@ -289,19 +254,6 @@ inside_test() {
     export_binaries || return 101
     local filter
     filter=$(IFS='|'; echo "${exprs[*]}")
-    if [[ -n $late ]]; then
-        local files listed named
-        mapfile -t files < <(browser_files)
-        listed=$(cargo nextest list --config-file scripts/nextest.toml --offline "${pkgs[@]}" -E "$filter" --message-format oneline --color never) || return 101
-        named=$(node scripts/late.mjs "${files[@]}" <<<"$listed") || return
-        if [[ -z $named ]]; then
-            echo "scripts/dev test: no test there opens a browser, so none is run with late answers" >&2
-            return
-        fi
-        echo "scripts/dev test: $(wc -l <<<"$named") tests, each answer the app gives their browser $late ms late"
-        late_run "$late" "$junit" "${pkgs[@]}" <<<"$named"
-        return
-    fi
     local args=(nextest run --config-file scripts/nextest.toml --offline --no-fail-fast --no-tests=warn "${pkgs[@]}" -E "$filter")
     [[ -n $junit ]] && args+=(--profile junit) && rm -f target/nextest/junit/junit.xml
     local ran=0

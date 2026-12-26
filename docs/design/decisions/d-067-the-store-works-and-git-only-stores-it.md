@@ -91,6 +91,10 @@ A store is one person's, written on one machine, by two or three sessions at mos
 - In `What changed`: marks on what was read before it was committed, on a page that changes again; a page moved and
   edited in one commit; one's own change told apart from the news of the same page.
 - A line of the log replaced by another: the lines are counted.
+- Since 2026-12-26, tests of what one person's store does not meet, the app doing in each as this record says: that the file of point 12 is
+  replaced whole, that one lost or torn is the first run again, and that where it cannot be kept the rest works; a page moved more than once, or
+  made just like one removed (point 15); and as many processes on every screen with forty pages new as with none, where
+  what each page adds is counted still (point 14).
 
 ### The programs started
 

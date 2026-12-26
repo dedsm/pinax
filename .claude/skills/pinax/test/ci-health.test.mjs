@@ -266,3 +266,28 @@ test("ac108d: the report records the class of the change CI ran on, from its net
   }
   assert.equal(classOf(world('ci-class-restored', own), restored), 'loop')
 })
+
+test('ac160b: health and the tally read a report that holds a run with late answers, whose jobs and checks took what they took', () => {
+  const w = world('late-health', { config: (c) => Object.assign(c.health, { ci: { baseline: null, settle: 5, threshold: 1.25, ceiling: 180, last: 5 } }) })
+  const job = 'check (linux, 1/2)'
+  const landed = (story, minute, seconds, late = null) => {
+    const r = reportOf(story, { dollars: 10, start: `2026-12-01T10:${minute}:00Z`, end: `2026-12-01T10:${minute}:30Z`, at: `2026-12-01T10:${minute}:40Z` })
+    r.ci = { red: 0, cold: false, runs: [{ name: 'ci', wall_seconds: seconds + 10, jobs: [{ name: job, wall_seconds: seconds, cold: false, ...(late ? { late } : {}) }, { name: 'package (linux, nix)', wall_seconds: 90, cold: false }] }] }
+    r.suite = [{ commit: 'a'.repeat(40), wall_seconds: 300, ...(late ? { late } : {}) }]
+    w.report(story, r)
+  }
+  for (let i = 0; i < 5; i++) landed(`ST1${i}`, `0${i}`, 150)
+  landed('ST15', '05', 250, { seconds: 95, cpu: 60 })
+  const health = w.loop('health', '--json')
+  assert.equal(health.status, 0, health.err)
+  assert.deepEqual(JSON.parse(health.out).ci.flags.map((f) => f.kind).sort(), ['job', 'run'], 'a job is set against its median by its wall, whole')
+  const said = w.loop('health').out
+  lineOf(said, 'CI of ST15', 'run 260 s', `${job} 250 s`)
+  assert.doesNotMatch(said, /late answers/)
+  const tally = w.loop('tally', '--json')
+  const { ci, reads } = JSON.parse(tally.out)
+  assert.deepEqual(ci.builds.at(-1).longest, { name: job, seconds: 250, cold: false })
+  assert.equal(reads.full_checks.minutes, 30, 'six checks of 5 minutes, the late run in its own')
+  assert.ok(!('late' in reads.full_checks))
+  assert.doesNotMatch(tally.err, /late answers/)
+})

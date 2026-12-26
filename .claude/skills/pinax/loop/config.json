@@ -85,7 +85,6 @@
     "scripts/dev",
     "scripts/conformance",
     "scripts/shares.mjs",
-    "scripts/late.mjs",
     "scripts/nextest-timed",
     "scripts/sandbox-grant",
     "scripts/doc-examples",
