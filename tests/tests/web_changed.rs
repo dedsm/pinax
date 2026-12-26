@@ -2,12 +2,12 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-use pinax_spec::changing::LISTS_WHAT_IS_ASKED;
-use pinax_spec::reading::{SHAPES, blocks, in_order, reads_well, shows_a_block};
+use pinax_spec::changing::{LISTS_WHAT_IS_ASKED, tab_to};
+use pinax_spec::reading::{SHAPES, blocks, reads_well, shows_a_block};
+use pinax_spec::walking::step;
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
-    Client, Heard, Sandbox, Serving, evidence_page, fm, meeting_page, on_path, review_page,
-    series_page,
+    Asking, Client, Sandbox, Serving, evidence_page, fm, meeting_page, on_path, review_page, series_page,
 };
 use serde_json::{Value, json};
 
@@ -53,6 +53,10 @@ const HARBOUR: &str = "projects/harbour.md";
 
 const PAT: &str = "resources/pat-doe.md";
 
+const JUDGED: &str = "resources/n-abc201.md";
+
+const MET: &str = "resources/weekly/2026-12-08-weekly.md";
+
 const FIELDS: [(&str, &str); 3] = [("due", "2026-12-20"), ("next", "Call the bank"), ("tags", "[sea]")];
 
 const BODY: &str = "
@@ -67,6 +71,24 @@ Drawn by hand. It holds.
 Few of them.
 ";
 
+const YARD: &str = "projects/yard.md";
+
+const PLANS: &str = "projects/plans.md";
+
+const PORT: &str = "projects/port.md";
+
+const CHILD: &str = "projects/child.md";
+
+const BEGUN: &str = "- 2026-10-02 — [[route]]: begun";
+
+const LAST_NIGHT: &str = "2026-12-08T18:20:00+00:00";
+
+const THIS_MORNING: &str = "2026-12-09T07:55:00+00:00";
+
+const NEXT: &str = "What comes next?";
+
+const STEP_DONE: &str = "Step done, the next one is set";
+
 fn route() -> String {
     project("Route planner", &FIELDS) + BODY
 }
@@ -79,22 +101,73 @@ fn logged(lines: &[&str]) -> String {
     format!("{LOG_HEAD}{}\n", lines.join("\n"))
 }
 
-fn store_of(pages: &[(&str, String)]) -> Sandbox {
-    let s = Sandbox::new().at(NOW);
+fn build(s: &Sandbox, pages: &[(&str, String)]) {
     s.hooked_store();
     s.git(&["rm", "-q", "--", "projects/p.md"]).ok();
-    committed(&s, "2026-10-01T12:00:00+00:00");
-    s.write(LOG, &logged(&["- 2026-10-02 — [[route]]: begun"]));
+    committed(s, "2026-10-01T12:00:00+00:00");
+    s.write(LOG, &logged(&[BEGUN]));
     for (path, text) in pages {
         s.write(path, text);
     }
     s.pinax(&["reindex"]).ok();
-    committed(&s, "2026-10-02T12:00:00+00:00");
+    committed(s, "2026-10-02T12:00:00+00:00");
+}
+
+fn store_of(pages: &[(&str, String)]) -> Sandbox {
+    let s = Sandbox::new().at(NOW);
+    build(&s, pages);
     s
 }
 
+fn build_the_store(s: &Sandbox) {
+    build(s, &[(ROUTE, route()), (HARBOUR, harbour()), (YARD, project("The yard", &[]))]);
+}
+
 fn store() -> Sandbox {
-    store_of(&[(ROUTE, route()), (HARBOUR, harbour())])
+    let s = Sandbox::new().at(NOW);
+    s.built_once("changed-three-projects", build_the_store);
+    s
+}
+
+fn build_a_person_s(s: &Sandbox) {
+    build(
+        s,
+        &[
+            (PAT, person("")),
+            (JUDGED, review(Some("pat-doe"), "\n## Assessment\n\nSecret words.\n")),
+            (OWN, review(None, "\n## Assessment\n\nSecret words.\n")),
+            (SAVED, evidence_page(Some("pat-doe"), &["- 2026-12-02 — secret words"])),
+            (BARE, review(Some("pat-doe"), "\n")),
+            (AT_SEA, fm("Pat at sea", "resource", "active", &[], "")),
+            (TORN, project("Torn apart", &[])),
+            (ROUTE, route()),
+            (HARBOUR, harbour()),
+        ],
+    );
+}
+
+fn store_of_a_person() -> Sandbox {
+    let s = Sandbox::new().at(NOW);
+    s.built_once("changed-a-person", build_a_person_s);
+    s
+}
+
+const OWN: &str = "resources/n-abc202.md";
+
+const SAVED: &str = "resources/n-abc203.md";
+
+const BARE: &str = "resources/n-abc204.md";
+
+const AT_SEA: &str = "resources/n-abc205.md";
+
+const TORN: &str = "projects/torn.md";
+
+fn person(extra: &str) -> String {
+    fm("Pat Doe", "resource", "active", &["person"], extra) + "\n## Context\n\nLikes tea.\n"
+}
+
+fn review(subject: Option<&str>, body: &str) -> String {
+    review_page("2026-12-22", "planned", subject, "2026-06-01", body).replace("Review", "Pat in private")
 }
 
 fn committed(s: &Sandbox, at: &str) {
@@ -113,311 +186,132 @@ fn edit(s: &Sandbox, path: &str, from: &str, to: &str) {
     s.write(path, &text.replacen(from, to, 1));
 }
 
-#[track_caller]
-fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows(TODAY);
-    client
+fn is_gone(s: &Sandbox, path: &str) {
+    fs::remove_file(s.store().join(path)).expect("a page removed");
 }
 
-#[track_caller]
-fn at(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str) {
-    client.goto(&format!("{}/{path}", web.origin()));
-    client.shows(shows);
+fn list(app: &mut Asking) -> Value {
+    app.get("/api/list?of=changed")["changed"].clone()
 }
+
+const NONE: [[&str; 0]; 0] = [];
 
 #[track_caller]
-fn in_the_list(client: &mut Client, web: &Serving<'_>) {
-    client.goto(&format!("{}/lists/changed", web.origin()));
-    client.offers("heading", NEWS);
+fn is_not_marked(app: &mut Asking, path: &str) {
+    let page = app.get(&format!("/api/page?path={path}"));
+    assert!(page["now"]["page"].is_object(), "{path} is shown: {page}");
+    assert_eq!((&page["marked"], &page["uncompared"]), (&Value::Null, &Value::Null), "{path}");
 }
 
-const ENTRY: &str = "(() => {
-    const at = [...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed');
-    return at ? at.innerText.split(/\\s+/).filter(Boolean).join(' ') : 'none';
-})()";
-
-const TO_THE_LIST: &str = "(() => {
-    const at = [...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed');
-    at?.click();
-    return !!at;
-})()";
-
-#[track_caller]
-fn follow_the_list(client: &mut Client) {
-    client.until(TO_THE_LIST);
-    client.until("location.pathname === '/lists/changed'");
-    client.offers("heading", NEWS);
+struct Row {
+    of: (&'static str, &'static str),
+    from: &'static str,
+    to: &'static str,
+    says: &'static str,
 }
 
-#[track_caller]
-fn counts(client: &mut Client, pages: usize) {
-    let entry = if pages == 0 { NEWS.to_owned() } else { format!("{NEWS} {pages}") };
-    client.until(&format!("{ENTRY} === {entry:?}"));
+const PLANNER: (&str, &str) = (ROUTE, "Route planner");
+
+const GIVEN: (&str, &str) = ("projects/given.md", "In focus, no date");
+
+const WAITING: (&str, &str) = ("projects/waiting.md", "Not begun");
+
+const fn row(of: (&'static str, &'static str), from: &'static str, to: &'static str, says: &'static str) -> Row {
+    Row { of, from, to, says }
 }
 
-#[track_caller]
-fn unseen(client: &mut Client, rows: &[&[&str]]) {
-    if rows.is_empty() {
-        client.shows("Nothing is new since you last looked.");
-        assert_eq!(client.items(UNSEEN), Vec::<Vec<String>>::new());
-        return;
-    }
-    client.lists(UNSEEN, rows);
-}
-
-fn highlighted(client: &mut Client) -> Value {
-    client.eval("[...document.querySelectorAll('mark')].filter((at) => at.checkVisibility()).map((at) => at.textContent.trim())")
-}
-
-#[track_caller]
-fn has_no_mark(client: &mut Client) {
-    for says in [CHANGED, ADDED, REMOVED, "New"] {
-        assert_eq!(blocks(client, says), Vec::<String>::new(), "{says}");
-    }
-    assert_eq!(highlighted(client), json!([]));
-    assert!(!client.text().contains(SINCE), "{}", client.text());
-}
+const WORDS: [Row; 20] = [
+    row(PLANNER, "status: active", "status: blocked", "Now blocked"),
+    row(PLANNER, "status: active", "status: planned", "Now not started"),
+    row(PLANNER, "status: active", "status: done", "Now done"),
+    row(PLANNER, "status: active", "status: archived", "Now set aside"),
+    row(PLANNER, "due: 2026-12-20", "due: 2026-12-29", "The date moved to 29 December"),
+    row(PLANNER, "due: 2026-12-20\n", "", "The date was taken away"),
+    row(PLANNER, "next: Call the bank", "next: Call the port", "The next step changed"),
+    row(PLANNER, "next: Call the bank\n", "", "The next step changed"),
+    row(PLANNER, "tags: [sea]", "tags: [sea]\nattention: focus", "Put in focus"),
+    row(PLANNER, "Opening words.", "Closing words.", "The introduction changed"),
+    row(PLANNER, "\n## Risks\n", "\n## Costs\n\nNone.\n\n## Risks\n", "Costs was added"),
+    row(PLANNER, "Few of them.", "Many of them.", "Risks changed"),
+    row(PLANNER, "\n## Risks\n\nFew of them.\n", "", "Risks was removed"),
+    row(PLANNER, "tags: [sea]", "tags: [sea, land]", "Tags changed"),
+    row(PLANNER, "tags: [sea]", "tags: [sea]\nquiet_days: 30", "Quiet days changed"),
+    row(PLANNER, "owner: me", "owner: you", "Owner changed"),
+    row(GIVEN, "attention: focus", "attention: focus\ndue: 2027-01-29", "Due 29 January 2027"),
+    row(GIVEN, "attention: focus\n", "", "Taken out of focus"),
+    row(WAITING, "status: planned", "status: active", "Now active"),
+    row(WAITING, "status: planned", "status: planned\nnext: Call the bank", "The next step changed"),
+];
 
 #[test]
-fn ac146a_a_page_is_seen_once_another_screen_is_opened_in_the_window_that_showed_it() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    counts(&mut client, 0);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("Fog.");
-    client.follow("Today");
-    client.shows(TODAY);
-    counts(&mut client, 0);
-
-    edit(&s, ROUTE, "Fog.", "Fog and ice.");
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("Fog and ice.");
-    client.back();
-    client.shows(TODAY);
-    counts(&mut client, 0);
-
-    edit(&s, HARBOUR, "Nine metres.", "Nine metres, by [[route]].");
-    edit(&s, ROUTE, "Fog and ice.", "Ice.");
-    counts(&mut client, 2);
-    at(&mut client, &web, HARBOUR, "Nine metres, by");
-    client.follow("Route planner");
-    client.shows("Ice.");
-    counts(&mut client, 1);
-    client.follow("Projects 2");
-    client.shows("Active");
-    counts(&mut client, 0);
-    let mut other = opened(&s, &s.serve(&[]));
-    counts(&mut other, 0);
-}
-
-#[test]
-fn ac146a_a_reload_an_address_typed_and_a_window_closed_leave_it_unseen() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    counts(&mut client, 1);
-    at(&mut client, &web, ROUTE, "Fog.");
-    client.reload();
-    client.shows("Fog.");
-    counts(&mut client, 1);
-    at(&mut client, &web, "", TODAY);
-    counts(&mut client, 1);
-    let mut closed = s.client();
-    closed.open_let_in_as(&mut client, &format!("{}/{ROUTE}", web.origin()));
-    closed.shows("Fog.");
-    drop(closed);
-    let again = s.serve(&[]);
-    let mut other = opened(&s, &again);
-    in_the_list(&mut other, &again);
-    unseen(&mut other, &[&["Route planner", "Risks changed", UNCOMMITTED]]);
-}
-
-#[test]
-fn ac146a_a_version_shown_is_forgotten_when_the_store_is_locked_though_no_window_asks() {
-    let s = Sandbox::new().at(NOW);
-    let key = s.clone_unlocked(&[(ROUTE, &route())]);
+fn ac146b_ac146d_each_thing_that_changed_is_news_in_its_words_and_a_page_never_seen_says_that_alone() {
+    let s = store_of(&[
+        (ROUTE, route()),
+        (GIVEN.0, project(GIVEN.1, &[("attention", "focus")])),
+        (WAITING.0, page(WAITING.1, "project", "planned", "2026-12-01", &[])),
+    ]);
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    let version = app.page(ROUTE)["page"]["version"].clone();
-    assert!(version.is_string(), "a version");
-    s.pinax(&["encrypt", "--lock"]).ok();
-    s.write("projects/last.md", "Written once it was locked.");
-    app.is_told_of("projects/last.md");
-    fs::remove_file(s.store().join("projects/last.md")).expect("removed");
-    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
-    app.post("/api/seen", &json!({"pages": [{"path": ROUTE, "version": version}], "all": false}));
-    assert_eq!(app.news(), [["Route planner", "Risks changed"]]);
-}
-
-#[test]
-fn ac146a_a_store_locked_while_a_page_is_open_leaves_it_unseen() {
-    let s = Sandbox::new().at(NOW);
-    let key = s.clone_unlocked(&[(ROUTE, &route())]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    committed(&s, "2026-12-09T07:55:00+00:00");
-    at(&mut client, &web, ROUTE, "Fog.");
-    counts(&mut client, 1);
-    s.pinax(&["encrypt", "--lock"]).ok();
-    client.shows("Your store is locked");
-    client.follow("Today");
-    client.shows("Your store is locked");
-    client.until(&format!("{ENTRY} === {NEWS:?}"));
-    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
-    client.shows(TODAY);
-    counts(&mut client, 1);
-}
-
-#[test]
-fn ac146a_a_store_lost_while_a_page_is_open_leaves_it_unseen() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("Fog.");
-    let aside = s.root().join("aside");
-    fs::rename(s.store(), &aside).expect("the store set aside");
-    client.eval("[...document.querySelectorAll('[aria-label=\"Lists\"] a')][0].click()");
-    client.shows("There is no store here");
-    fs::rename(&aside, s.store()).expect("the store put back");
-    let again = s.serve(&[]);
-    counts(&mut opened(&s, &again), 1);
-}
-
-#[test]
-fn ac146a_on_the_first_run_every_page_counts_as_seen_as_it_is() {
-    let s = store();
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    s.write("projects/new.md", &project("Never saved", &[]));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    unseen(&mut client, &[]);
-    counts(&mut client, 0);
-    edit(&s, "projects/new.md", "status: active", "status: blocked");
-    unseen(&mut client, &[&["Never saved", "A new page", UNCOMMITTED]]);
-}
-
-#[test]
-fn ac146b_what_is_news_and_its_words() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    unseen(&mut client, &[]);
-    let log = s.read(LOG);
-    for (from, to, says) in [
-        ("status: active", "status: blocked", "Now blocked"),
-        ("status: active", "status: planned", "Now not started"),
-        ("status: active", "status: done", "Now done"),
-        ("status: active", "status: archived", "Now set aside"),
-        ("due: 2026-12-20", "due: 2026-12-29", "The date moved to 29 December"),
-        ("due: 2026-12-20\n", "", "The date was taken away"),
-        ("next: Call the bank", "next: Call the port", "The next step changed"),
-        ("next: Call the bank\n", "", "The next step changed"),
-        ("tags: [sea]", "tags: [sea]\nattention: focus", "Put in focus"),
-        ("Opening words.", "Closing words.", "The introduction changed"),
-        ("\n## Risks\n", "\n## Costs\n\nNone.\n\n## Risks\n", "Costs was added"),
-        ("Few of them.", "Many of them.", "Risks changed"),
-        ("\n## Risks\n\nFew of them.\n", "", "Risks was removed"),
-        ("tags: [sea]", "tags: [sea, land]", "Tags changed"),
-        ("tags: [sea]", "tags: [sea]\nquiet_days: 30", "Quiet days changed"),
-        ("owner: me", "owner: you", "Owner changed"),
-    ] {
-        s.write(ROUTE, &route());
-        edit(&s, ROUTE, from, to);
-        unseen(&mut client, &[&["Route planner", says, UNCOMMITTED]]);
+    assert_eq!(app.news_and_when(), NONE);
+    for Row { of: (path, title), from, to, says } in WORDS {
+        let was = s.read(path);
+        edit(&s, path, from, to);
+        assert_eq!(app.news_and_when(), [[title, says, UNCOMMITTED]], "{from:?} is {to:?} in {path}");
+        s.write(path, &was);
     }
-    s.write(ROUTE, &route());
     let entry = "- 2026-12-09 — [[route]]: the permit is signed";
-    s.write(LOG, &log.replace(LOG_HEAD, &format!("{LOG_HEAD}{entry}\n")));
-    unseen(&mut client, &[&["Route planner", "History has a new line: the permit is signed", UNCOMMITTED]]);
-    s.write(LOG, &log.replace(LOG_HEAD, &format!("{LOG_HEAD}{entry}\n- 2026-12-08 — asked at [[route]]\n")));
-    unseen(&mut client, &[&["Route planner", "History has 2 new lines", UNCOMMITTED]]);
-}
-
-#[test]
-fn ac146b_a_date_given_and_a_focus_taken_away_say_so_and_a_page_never_seen_says_that_alone() {
-    let given = project("Route planner", &[("attention", "focus")]);
-    let s = store_of(&[(ROUTE, given.clone())]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    s.write(ROUTE, &given.replace("attention: focus", "attention: focus\ndue: 2027-01-29"));
-    unseen(&mut client, &[&["Route planner", "Due 29 January 2027", UNCOMMITTED]]);
-    s.write(ROUTE, &given.replace("attention: focus\n", ""));
-    unseen(&mut client, &[&["Route planner", "Taken out of focus", UNCOMMITTED]]);
-    s.write(ROUTE, &given);
+    for (lines, says) in [
+        (&[entry, BEGUN][..], "History has a new line: the permit is signed"),
+        (&[entry, "- 2026-12-08 — asked at [[route]]", BEGUN], "History has 2 new lines"),
+    ] {
+        s.write(LOG, &logged(lines));
+        assert_eq!(app.news_and_when(), [["Route planner", says, UNCOMMITTED]], "{lines:?}");
+    }
     s.write(HARBOUR, &harbour());
-    s.write(LOG, &logged(&["- 2026-12-09 — [[harbour]]: dug", "- 2026-10-02 — [[route]]: begun"]));
-    unseen(&mut client, &[&["The harbour", "A new page", UNCOMMITTED]]);
-}
-
-#[test]
-fn ac146b_work_taken_up_again_and_a_first_next_step_say_so() {
-    let waiting = page("Route planner", "project", "planned", "2026-12-01", &[]);
-    let s = store_of(&[(ROUTE, waiting.clone())]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    s.write(ROUTE, &waiting.replace("status: planned", "status: active"));
-    unseen(&mut client, &[&["Route planner", "Now active", UNCOMMITTED]]);
-    s.write(ROUTE, &waiting.replace("status: planned", "status: planned\nnext: Call the bank"));
-    unseen(&mut client, &[&["Route planner", "The next step changed", UNCOMMITTED]]);
+    s.write(LOG, &logged(&["- 2026-12-09 — [[harbour]]: dug", BEGUN]));
+    assert_eq!(app.news_and_when(), [["The harbour", "A new page", UNCOMMITTED]], "a page never seen");
 }
 
 #[test]
 fn ac146b_they_come_in_order_and_past_three_say_how_many_more() {
     let s = store();
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
+    let mut app = web.asked_by(&s);
+    let mut say = |what: &str, says: &[&str]| {
+        let row = [&["Route planner"], says, &[UNCOMMITTED]].concat();
+        assert_eq!(app.news_and_when(), [row], "{what}");
+    };
     edit(&s, ROUTE, "tags: [sea]", "tags: [land]");
-    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", "- 2026-10-02 — [[route]]: begun"]));
+    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", BEGUN]));
     let sailed = "History has a new line: sailed";
-    unseen(&mut client, &[&["Route planner", sailed, "Tags changed", UNCOMMITTED]]);
+    say("the history before the other fields", &[sailed, "Tags changed"]);
     edit(&s, ROUTE, "Few of them.", "Fog.");
-    unseen(&mut client, &[&["Route planner", "Risks changed", sailed, "Tags changed", UNCOMMITTED]]);
+    say("a section before both", &["Risks changed", sailed, "Tags changed"]);
     edit(&s, ROUTE, "Drawn by hand. It holds.\n", "Drawn by hand.\n\n## Costs\n\nNone.\n");
-    let sections = ["Current state changed", "Costs was added", "Risks changed"];
-    unseen(&mut client, &[&["Route planner", sections[0], sections[1], sections[2], "and 2 more", UNCOMMITTED]]);
+    say("the sections as they stand", &["Current state changed", "Costs was added", "Risks changed", "and 2 more"]);
     edit(&s, ROUTE, "Opening words.", "Closing words.");
     edit(&s, ROUTE, "next: Call the bank", "next: Call the port\nattention: focus");
-    let first = ["The next step changed", "Put in focus", "The introduction changed"];
-    unseen(&mut client, &[&["Route planner", first[0], first[1], first[2], "and 5 more", UNCOMMITTED]]);
+    let first = ["The next step changed", "Put in focus", "The introduction changed", "and 5 more"];
+    say("the step, the focus and the introduction before them", &first);
     edit(&s, ROUTE, "due: 2026-12-20", "due: 2026-12-21");
     edit(&s, ROUTE, "status: active", "status: blocked");
-    let first = ["Now blocked", "The date moved to 21 December", "The next step changed"];
-    unseen(&mut client, &[&["Route planner", first[0], first[1], first[2], "and 7 more", UNCOMMITTED]]);
-}
-
-#[track_caller]
-fn nothing_but_the_harbour(client: &mut Client, s: &Sandbox, nth: usize, case: &str) {
-    s.write(HARBOUR, &(harbour() + &format!("\n## Case {nth}\n\n{case}.\n")));
-    unseen(client, &[&["The harbour", &format!("Case {nth} was added"), UNCOMMITTED]]);
+    let first = ["Now blocked", "The date moved to 21 December", "The next step changed", "and 7 more"];
+    say("the status and the date before all", &first);
 }
 
 #[test]
-fn ac146c_dates_kept_by_pinax_whitespace_a_generated_region_and_a_line_put_in_the_archive_are_no_news() {
+fn ac146a_ac146c_what_was_there_on_the_first_run_dates_kept_by_pinax_whitespace_a_region_and_an_archived_line_are_no_news() {
     let region = |text: &str| format!("<!-- BEGIN generated: pinax meet -->\n{text}\n<!-- END generated -->\n");
     let route = route() + "\n## Pages\n\n" + &region("- one");
-    let s = store_of(&[(ROUTE, route.clone()), (HARBOUR, harbour())]);
+    let s = store();
+    s.write(ROUTE, &route);
+    committed(&s, THIS_MORNING);
+    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+    s.write("projects/new.md", &project("Never saved", &[]));
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    let cases = [
+    let mut app = web.asked_by(&s);
+    assert_eq!(app.news_and_when(), NONE, "on the first run every page counts as seen as it is");
+    for (from, to) in [
         ("updated: 2026-12-01", "updated: 2026-12-09"),
         ("created: 2026-12-01", "created: 2026-11-01"),
         ("started: 2026-12-01", "started: 2026-11-01"),
@@ -426,308 +320,77 @@ fn ac146c_dates_kept_by_pinax_whitespace_a_generated_region_and_a_line_put_in_th
         ("Drawn by hand. It holds.\n", "Drawn by hand.  \nIt holds.\n\n\n"),
         ("tags: [sea]", "tags:  [ sea ]"),
         ("- one", "- one\n- two"),
-    ];
-    for (nth, (from, to)) in cases.iter().enumerate() {
-        s.write(ROUTE, &route.replacen(from, to, 1));
-        nothing_but_the_harbour(&mut client, &s, nth, from);
+    ] {
+        s.write(ROUTE, &route);
+        edit(&s, ROUTE, from, to);
+        assert_eq!(app.news_and_when(), NONE, "{from:?} is {to:?}");
     }
     s.write(ROUTE, &route);
     s.write(LOG, LOG_HEAD);
-    s.write("log-archive/2026.md", "# Log, 2026\n\n- 2026-10-02 — [[route]]: begun\n");
-    nothing_but_the_harbour(&mut client, &s, cases.len(), "a line archived");
+    s.write("log-archive/2026.md", &format!("# Log, 2026\n\n{BEGUN}\n"));
+    assert_eq!(app.news_and_when(), NONE, "a line put in the archive");
+    edit(&s, "projects/new.md", "status: active", "status: blocked");
+    assert_eq!(app.news_and_when(), [["Never saved", "A new page", UNCOMMITTED]], "there on the first run, in no commit, and changed since");
 }
 
 #[test]
 fn ac146c_a_page_moved_keeps_what_was_seen_of_it_and_a_link_that_followed_it_is_no_news() {
-    let links = route().replace("Few of them.", "See [[harbour]].");
-    let s = store_of(&[(ROUTE, links), (HARBOUR, harbour()), ("projects/yard.md", project("The yard", &[]))]);
+    let s = store();
+    edit(&s, ROUTE, "Few of them.", "See [[harbour]].");
     s.write(LOG, &logged(&["- 2026-12-01 — [[harbour]]: dug, for [[route]]"]));
+    committed(&s, THIS_MORNING);
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
+    let mut app = web.asked_by(&s);
     edit(&s, ROUTE, "[[harbour]]", "[[yard]]");
-    unseen(&mut client, &[&["Route planner", "Risks changed", UNCOMMITTED]]);
+    assert_eq!(app.news_and_when(), [["Route planner", "Risks changed", UNCOMMITTED]], "a link to another page");
     edit(&s, ROUTE, "[[yard]]", "[[harbour]]");
-    unseen(&mut client, &[]);
+    assert_eq!(app.news_and_when(), NONE, "and back");
     s.pinax(&["mv", "harbour", "projects/port"]).ok();
     assert!(s.read(ROUTE).contains("[[port]]"), "{}", s.read(ROUTE));
-    edit(&s, "projects/yard.md", "status: active", "status: blocked");
-    unseen(&mut client, &[&["The yard", "Now blocked", UNCOMMITTED]]);
-    edit(&s, "projects/port.md", "Nine metres.", "Ten metres.");
-    unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED], &["The yard", "Now blocked", UNCOMMITTED]]);
-    fs::remove_file(s.store().join("projects/yard.md")).expect("a page removed");
-    unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
+    assert_eq!(app.news_and_when(), NONE, "moved, and the link that followed it");
+    let yard = ["The yard", "Now blocked", UNCOMMITTED];
+    let port = ["The harbour", "Depth changed", UNCOMMITTED];
+    edit(&s, YARD, "status: active", "status: blocked");
+    assert_eq!(app.news_and_when(), [yard], "another page");
+    edit(&s, PORT, "Nine metres.", "Ten metres.");
+    assert_eq!(app.news_and_when(), [port, yard], "the page moved, changed since");
+    is_gone(&s, YARD);
+    assert_eq!(app.news_and_when(), [port], "a page removed");
 }
 
 #[test]
-fn ac162d_a_page_moved_and_rewritten_in_one_commit_reads_as_a_new_page() {
-    let s = store();
-    drop(s.serve(&[]));
-    s.pinax(&["mv", "harbour", "projects/port"]).ok();
-    edit(&s, "projects/port.md", "Nine metres.", "Ten metres.");
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    let web = s.serve(&[]);
-    assert_eq!(web.asked_by(&s).news(), [["The harbour", "A new page"]]);
-}
-
-#[test]
-fn ac146c_a_page_moved_and_then_rewritten_keeps_what_was_seen_of_it() {
-    let s = store();
-    drop(s.serve(&[]));
-    s.pinax(&["mv", "harbour", "projects/port"]).ok();
+fn ac146c_ac162d_a_page_moved_then_rewritten_is_known_and_one_moved_and_rewritten_in_one_commit_is_new() {
+    let moved = || {
+        let s = store();
+        drop(s.serve(&[]));
+        s.pinax(&["mv", "harbour", "projects/port"]).ok();
+        s
+    };
+    let s = moved();
+    edit(&s, PORT, "Nine metres.", "Ten metres.");
+    committed(&s, LAST_NIGHT);
+    assert_eq!(s.serve(&[]).asked_by(&s).news(), [["The harbour", "A new page"]], "in one commit");
+    let s = moved();
     committed(&s, "2026-12-07T10:00:00+00:00");
-    s.write(
-        "projects/port.md",
-        &(project("The harbour", &[])
-            + "\n## Tides\n\nTwice a day.\n"
-            + &(1..=30).map(|n| format!("\nTide {n}.\n")).collect::<String>()),
-    );
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    let rows = client.items(UNSEEN);
-    assert!(rows.len() == 1 && !rows[0].contains(&"A new page".to_owned()), "{rows:?}");
+    let tides = (1..=30).map(|n| format!("\nTide {n}.\n")).collect::<String>();
+    s.write(PORT, &(project("The harbour", &[]) + "\n## Tides\n\nTwice a day.\n" + &tides));
+    let rows = s.serve(&[]).asked_by(&s).news();
+    assert!(rows.len() == 1 && !rows[0].contains(&"A new page".to_owned()), "moved first: {rows:?}");
 }
 
 #[test]
-fn ac162d_what_was_read_before_it_was_committed_is_news_again_once_the_page_is_rewritten() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Drawn by hand. It holds.", "Drawn by an agent.");
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("Drawn by an agent.");
-    follow_the_list(&mut client);
-    unseen(&mut client, &[]);
-    committed(&s, "2026-12-09T07:55:00+00:00");
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
-    edit(&s, ROUTE, "Drawn by an agent.", "Drawn again.");
-    unseen(
-        &mut client,
-        &[&["Route planner", "Current state changed", UNCOMMITTED], &["The harbour", "Depth changed", UNCOMMITTED]],
-    );
-    client.follow("Route planner");
-    client.shows("Drawn again.");
-    client.click(BEFORE);
-    client.shows("Drawn by hand.");
-    assert!(!client.text().contains("Drawn by an agent."), "{}", client.text());
-}
-
-#[test]
-fn ac146d_a_commit_alone_changes_when_on_a_list_that_is_open() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    unseen(&mut client, &[&["The harbour", "Depth changed", "yesterday, 18:20"]]);
-}
-
-#[test]
-fn ac146d_the_list_says_when_the_latest_first_and_what_is_not_committed_before_all() {
+fn ac146d_ac146f_the_latest_is_first_what_is_not_committed_before_all_and_what_was_worked_on_has_its_date() {
     let text = |name: &str| project(&format!("Page {name}"), &[]) + "\n## One\n\nFirst.\n\n## Two\n\nSecond.\n";
-    let pages = [
-        ("projects/a.md", "a"),
-        ("projects/b.md", "b"),
-        ("projects/c.md", "c"),
-        ("projects/d.md", "d"),
-        ("projects/e.md", "e"),
-        ("projects/f.md", "f"),
-    ];
-    let s = store_of(&pages.map(|(path, name)| (path, text(name))));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    let entries =
-        "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
-    assert_eq!(client.eval(entries), "/ /lists/changed /lists/inbox /lists/goals");
-    counts(&mut client, 0);
-    edit(&s, "projects/c.md", "First.", "Third.");
-    committed_as(&s, "store: rebased", "2026-11-30T10:00:00+00:00", "2026-12-09T08:30:00+00:00");
-    edit(&s, "projects/a.md", "First.", "Third.");
-    committed(&s, "2026-12-07T10:00:00+00:00");
-    s.write(LOG, &logged(&["- 2026-12-08 — [[b]]: said", "- 2026-10-02 — [[route]]: begun"]));
-    committed(&s, "2026-12-08T20:20:00+02:00");
-    edit(&s, "projects/a.md", "Second.", "Fourth.");
-    edit(&s, "projects/d.md", "First.", "Third.");
-    committed(&s, "2026-12-09T07:55:00+00:00");
-    edit(&s, "projects/d.md", "Second.", "Fourth.");
-    s.write(
-        LOG,
-        &logged(&["- 2026-12-09 — [[e]]: more", "- 2026-12-08 — [[b]]: said", "- 2026-10-02 — [[route]]: begun"]),
-    );
-    counts(&mut client, 5);
-    client.follow(&format!("{NEWS} 5"));
-    unseen(
-        &mut client,
-        &[
-            &["Page d", "One changed", "Two changed", UNCOMMITTED],
-            &["Page e", "History has a new line: more", UNCOMMITTED],
-            &["Page a", "One changed", "Two changed", "today, 07:55"],
-            &["Page b", "History has a new line: said", "yesterday, 18:20"],
-            &["Page c", "One changed", "30 November"],
-        ],
-    );
-    let icons = "[...document.querySelectorAll('main li')].filter((at) => at.checkVisibility()).every((at) => at.querySelector('svg'))";
-    assert_eq!(client.eval(icons), true, "each has its icon");
-    client.follow("Page a");
-    client.shows("Fourth.");
-    client.back();
-    counts(&mut client, 4);
-    in_order(&mut client, &["Page e", "Page b", "Page c"]);
-    assert_eq!(client.items(UNSEEN).len(), 4);
-}
-
-fn person(extra: &str) -> String {
-    fm("Pat Doe", "resource", "active", &["person"], extra) + "\n## Context\n\nLikes tea.\n"
-}
-
-fn review(subject: Option<&str>, body: &str) -> String {
-    review_page("2026-12-22", "planned", subject, "2026-06-01", body).replace("Review", "Pat in private")
-}
-
-fn sent(client: &mut Client) -> String {
-    let heard: Vec<Heard> = client.traffic().into_iter().filter(|heard| heard.url.contains("/api/")).collect();
-    assert!(!heard.is_empty(), "the store was asked for");
-    heard.into_iter().map(|heard| heard.body).collect()
-}
-
-#[test]
-fn ac146e_a_review_and_an_evidence_page_say_no_more_than_that_they_changed() {
-    let (pat, own, saved) = ("resources/n-abc201.md", "resources/n-abc202.md", "resources/n-abc203.md");
-    let s = store_of(&[
-        (PAT, person("")),
-        (pat, review(Some("pat-doe"), "\n## Assessment\n\nSecret words.\n")),
-        (own, review(None, "\n## Assessment\n\nSecret words.\n")),
-        (saved, evidence_page(Some("pat-doe"), &["- 2026-12-02 — secret words"])),
-        ("resources/n-abc204.md", review(Some("pat-doe"), "\n")),
-        ("resources/n-abc205.md", fm("Pat at sea", "resource", "active", &[], "")),
-        ("projects/torn.md", project("Torn apart", &[])),
-    ]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    edit(&s, pat, "Secret words.", "More secret words.");
-    unseen(&mut client, &[&["A review", "It changed", UNCOMMITTED]]);
-    edit(&s, own, "Secret words.", "More secret words.");
-    edit(&s, saved, "secret words", "more secret words");
-    let evidence = s.read("resources/n-abc204.md").replace("tags: [perf-review]", "tags: [sea]");
-    assert_ne!(evidence, s.read("resources/n-abc204.md"), "it was a review");
-    s.write("resources/n-abc204.md", &evidence.replace("subject:", "about:"));
-    s.write("resources/n-abc205.md", &review(Some("pat-doe"), "\n"));
-    s.write("resources/n-abc206.md", &review(Some("pat-doe"), "\nSecret words.\n"));
-    s.write_bytes("projects/torn.md", b"---\ntitle: Pat in private\nkind: project\n---\n\xff\xfe secret words\n");
-    let changed = ["It changed", UNCOMMITTED];
-    client.until("document.body.innerText.includes('Your review') && document.body.innerText.includes('A new page')");
-    client.shows("A page that cannot be read");
-    let mut rows = client.items(UNSEEN);
-    rows.sort();
-    let row = |name: &str, [says, when]: [&str; 2]| vec![name.to_owned(), says.to_owned(), when.to_owned()];
-    assert_eq!(
-        rows,
-        [
-            row("A page that cannot be read", changed),
-            row("A review", ["A new page", UNCOMMITTED]),
-            row("A review", changed),
-            row("A review", changed),
-            row("A review", changed),
-            row("Evidence", changed),
-            row("Your review", changed),
-        ]
-    );
-    let sent = sent(&mut client);
-    assert!(!sent.contains("in private") && !sent.to_lowercase().contains("secret"), "{sent}");
-}
-
-#[test]
-fn ac146e_a_person_s_row_says_nothing_of_a_review_and_no_words_of_a_line_of_the_history() {
-    let judged = "resources/n-abc201.md";
-    let saved = ("resources/n-abc203.md", evidence_page(Some("pat-doe"), &["- 2026-12-02 — kept"]));
-    let s = store_of(&[
-        (PAT, person("")),
-        (judged, review(Some("pat-doe"), "\n")),
-        saved,
-        (ROUTE, route()),
-        (HARBOUR, harbour()),
-    ]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    s.write(PAT, &person("review_cycle: 6m\nreview_anchor: 2026-12-20\nowed_alert_days: 3\n"));
-    let begun = "- 2026-10-02 — [[route]]: begun";
-    let judging = "- 2026-12-09 — [[n-abc201]] of [[pat-doe]] begun, for [[route]]";
-    s.write(LOG, &logged(&[judging, "- 2026-12-09 — [[route]]: kept in [[n-abc203]] of [[pat-doe]]", begun]));
-    nothing_but_the_harbour(&mut client, &s, 1, "a review planned");
-    client.follow("Today");
-    client.shows(TODAY);
-    counts(&mut client, 1);
-    for (path, shows) in [(PAT, "Likes tea."), (ROUTE, "Few of them.")] {
-        at(&mut client, &web, path, shows);
-        has_no_mark(&mut client);
-    }
-    in_the_list(&mut client, &web);
-    let line = "- 2026-12-09 — wrote the review of [[pat-doe]] beside [[route]]";
-    s.write(HARBOUR, &harbour());
-    s.write(LOG, &logged(&[line, begun]));
-    let told = "History has a new line: wrote the review of Pat Doe beside Route planner";
-    unseen(&mut client, &[&["Pat Doe", "History has a new line", UNCOMMITTED], &["Route planner", told, UNCOMMITTED]]);
-    let web_says = sent(&mut client);
-    assert!(!web_says.contains("n-abc201") && !web_says.contains("n-abc203"), "{web_says}");
-}
-
-#[test]
-fn ac146e_a_line_that_links_to_a_review_torn_or_no_longer_tagged_is_told_nowhere() {
-    let (torn, bare) = ("resources/n-abc201.md", "resources/n-abc203.md");
-    let s = store_of(&[
-        (PAT, person("")),
-        (torn, review(Some("pat-doe"), "\n")),
-        (bare, review(Some("pat-doe"), "\n")),
-        (ROUTE, route()),
-        (HARBOUR, harbour()),
-    ]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    s.write(torn, &s.read(torn).replacen("---\n", "<<<\n", 1));
-    edit(&s, bare, "tags: [perf-review]", "tags: [sea]");
-    let judging = "- 2026-12-09 — [[n-abc201]] of [[pat-doe]] begun, for [[route]]";
-    let judged = "- 2026-12-09 — [[route]]: kept in [[n-abc203]] of [[pat-doe]]";
-    s.write(LOG, &logged(&[judging, judged, "- 2026-10-02 — [[route]]: begun"]));
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    client.shows("The harbour");
-    let mut rows = client.items(UNSEEN);
-    rows.sort();
-    let row = |name: &str, says: &str| vec![name.to_owned(), says.to_owned(), UNCOMMITTED.to_owned()];
-    let changed = |name| row(name, "It changed");
-    let harbour = row("The harbour", "Depth changed");
-    assert_eq!(rows, [changed("A page that cannot be read"), changed("A review"), harbour]);
-    for (path, shows) in [(PAT, "Likes tea."), (ROUTE, "Few of them.")] {
-        at(&mut client, &web, path, shows);
-        has_no_mark(&mut client);
-    }
-}
-
-fn dated(client: &mut Client) -> Vec<Vec<String>> {
-    client.click(SEEN);
-    client.items(SEEN)
-}
-
-#[test]
-fn ac146f_what_was_worked_on_in_two_weeks_and_has_no_news_is_folded_away_with_its_date() {
     let old = |text: String| text.replace("2026-12-01", "2026-10-01");
-    let s = store_of(&[(PAT, old(person(""))), (ROUTE, old(route())), (HARBOUR, old(harbour()))]);
+    let lettered = ["a", "b", "c", "d", "e", "f"].map(|name| (format!("projects/{name}.md"), old(text(name))));
+    let mut pages: Vec<_> = lettered.iter().map(|(path, text)| (path.as_str(), text.clone())).collect();
+    pages.extend([(PAT, old(person(""))), (ROUTE, old(route())), (HARBOUR, old(harbour()))]);
+    let s = store_of(&pages);
     for (path, text, at) in [
         ("projects/old.md", project("Long ago", &[]) + "\nIt was.\n", "2026-11-24T10:00:00+00:00"),
         ("projects/edge.md", project("Two weeks ago", &[]) + "\nIt is.\n", "2026-11-25T10:00:00+00:00"),
-        ("resources/n-abc201.md", review(Some("pat-doe"), "\nSecret words.\n"), "2026-12-01T10:00:00+00:00"),
-        (
-            "resources/n-abc202.md",
-            evidence_page(Some("pat-doe"), &["- 2026-12-02 — secret words"]),
-            "2026-12-01T10:00:00+00:00",
-        ),
+        (JUDGED, review(Some("pat-doe"), "\nSecret words.\n"), "2026-12-01T10:00:00+00:00"),
+        (OWN, evidence_page(Some("pat-doe"), &["- 2026-12-02 — secret words"]), "2026-12-01T10:00:00+00:00"),
         ("projects/fresh.md", project("Yesterday's", &[]) + "\nIt is.\n", "2026-12-08T10:00:00+00:00"),
         ("projects/told.md", project("Told of", &[]) + "\nIt was.\n", "2026-11-23T10:00:00+00:00"),
         ("projects/kept.md", project("Kept by Pinax", &[]) + "\nIt was.\n", "2026-11-23T10:00:00+00:00"),
@@ -736,397 +399,132 @@ fn ac146f_what_was_worked_on_in_two_weeks_and_has_no_news_is_folded_away_with_it
         s.write(path, &old(text));
         committed(&s, at);
     }
-    s.write(LOG, &logged(&["- 2026-12-03 — [[told]]: said", "- 2026-10-02 — [[route]]: begun"]));
+    let told = "- 2026-12-03 — [[told]]: said";
+    s.write(LOG, &logged(&[told, BEGUN]));
     committed(&s, "2026-12-03T10:00:00+00:00");
     edit(&s, "projects/kept.md", "It was.", "It is.");
     committed_as(&s, "pinax sync: 1 file", "2026-12-07T10:00:00+00:00", "2026-12-07T10:00:00+00:00");
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
+    let mut app = web.asked_by(&s);
     edit(&s, HARBOUR, "Dug.", "Dug deep.");
-    counts(&mut client, 1);
-    in_the_list(&mut client, &web);
-    client.shows("The last two weeks, your own changes too");
-    assert!(!client.leaves().contains(&"Two weeks ago".to_owned()), "it is folded: {:?}", client.leaves());
-    let worked_on = [["Yesterday's", "yesterday"], ["Told of", "3 December"], ["Two weeks ago", "25 November"]];
-    assert_eq!(dated(&mut client), worked_on);
-}
-
-#[test]
-fn ac146f_marked_all_as_seen_what_landed_since_the_list_was_drawn_stays_new() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    counts(&mut client, 2);
-    client.hold_answers("/api/changes?since=*");
-    in_the_list(&mut client, &web);
-    unseen(
-        &mut client,
-        &[&["Route planner", "Risks changed", UNCOMMITTED], &["The harbour", "Depth changed", UNCOMMITTED]],
+    let seen = list(&mut app)["seen"].clone();
+    assert_eq!((&seen["name"], &seen["says"]), (&json!(SEEN), &json!("The last two weeks, your own changes too")));
+    let rows: Vec<_> = seen["rows"].as_array().expect("rows").iter().map(|row| [&row["title"], &row["when"]]).collect();
+    assert_eq!(
+        json!(rows),
+        json!([["Yesterday's", "yesterday"], ["Told of", "3 December"], ["Two weeks ago", "25 November"]]),
+        "worked on in two weeks, with no news, no review and no evidence, by no commit of Pinax's own"
     );
-    edit(&s, ROUTE, "Opening words.", "Closing words.");
-    client.choose("button", ALL_SEEN);
-    unseen(&mut client, &[&["Route planner", "The introduction changed", "Risks changed", UNCOMMITTED]]);
-    counts(&mut client, 1);
-    client.let_answers_come();
-    client.choose("button", ALL_SEEN);
-    unseen(&mut client, &[]);
-    counts(&mut client, 0);
-    assert!(!client.text().contains(ALL_SEEN), "nothing is left to mark: {}", client.text());
+    app.sees(HARBOUR);
+
+    edit(&s, "projects/c.md", "First.", "Third.");
+    committed_as(&s, "store: rebased", "2026-11-30T10:00:00+00:00", "2026-12-09T08:30:00+00:00");
+    edit(&s, "projects/a.md", "First.", "Third.");
+    committed(&s, "2026-12-07T10:00:00+00:00");
+    let said = "- 2026-12-08 — [[b]]: said";
+    s.write(LOG, &logged(&[said, told, BEGUN]));
+    committed(&s, "2026-12-08T20:20:00+02:00");
+    edit(&s, "projects/a.md", "Second.", "Fourth.");
+    edit(&s, "projects/d.md", "First.", "Third.");
+    committed(&s, THIS_MORNING);
+    edit(&s, "projects/d.md", "Second.", "Fourth.");
+    s.write(LOG, &logged(&["- 2026-12-09 — [[e]]: more", said, told, BEGUN]));
+    assert_eq!(
+        json!(app.news_and_when()),
+        json!([
+            ["Page d", "One changed", "Two changed", UNCOMMITTED],
+            ["Page e", "History has a new line: more", UNCOMMITTED],
+            ["Page a", "One changed", "Two changed", "today, 07:55"],
+            ["Page b", "History has a new line: said", "yesterday, 18:20"],
+            ["Page c", "One changed", "30 November"],
+        ])
+    );
 }
 
-fn foot(client: &mut Client) -> String {
-    let said = "[...document.querySelectorAll('[aria-live] *')].map((at) => at.textContent).find((says) => says.startsWith('Changed since')) ?? ''";
-    client.eval(said).as_str().expect("a text").to_owned()
-}
-
-const IN_VIEW: &str = "(says) => {
-    const at = [...document.querySelectorAll('main *')].findLast((at) => at.textContent.includes(says));
-    const { top, bottom } = at.getBoundingClientRect();
-    return top < innerHeight && bottom > 0;
-}";
-
-#[test]
-fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_left() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    let far = (1..=60).map(|n| format!("Paragraph {n}.\n\n")).collect::<String>();
-    edit(&s, ROUTE, "Opening words.\n", &format!("Opening words.\n\n{far}"));
-    committed(&s, "2026-12-09T07:55:00+00:00");
-    client.follow("Route planner");
-    client.shows("Paragraph 60.");
-    client.follow("Today");
-    counts(&mut client, 0);
-
-    edit(&s, ROUTE, "due: 2026-12-20", "due: 2026-12-29");
-    edit(&s, ROUTE, "It holds.", "It leaks.");
-    edit(&s, ROUTE, "Few of them.", "Few of them.\n\nAnd the ice.");
-    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", "- 2026-10-02 — [[route]]: begun"]));
-    s.write("projects/child.md", &project("Child", &[("parent", "[[route]]")]));
-    counts(&mut client, 2);
-    client.follow("Route planner");
-    client.shows("It leaks.");
-    assert_eq!(blocks(&mut client, CHANGED), ["Due 29 December", "Drawn by hand. It leaks."]);
-    assert_eq!(blocks(&mut client, ADDED), ["And the ice."], "what other pages give is not news of this one");
-    assert_eq!(blocks(&mut client, "New"), ["9 December sailed"]);
-    assert_eq!(highlighted(&mut client), json!(["Due 29 December", "It leaks."]));
-    assert_eq!(foot(&mut client), format!("{SINCE} its details, Current state, Risks and History"));
-    let text = client.text();
-    assert!(!text.contains("Mark as read") && !text.contains("just now"), "a page has its own words: {text}");
-
-    assert!(!client.text().contains("Drawn by hand. It holds."), "{}", client.text());
-    client.eval("[...document.querySelectorAll('details:not([open]) > summary')].forEach((at) => at.click())");
-    client.shows("Drawn by hand. It holds.");
-
-    client.eval("scrollTo(0, document.documentElement.scrollHeight)");
-    client.choose("button", SHOW_ME);
-    client.until(&format!("({IN_VIEW})('Due 29 December')"));
-
-    s.write("projects/child.md", &project("Child", &[("parent", "[[route]]"), ("next", "Walk")]));
-    s.write("projects/other.md", &(project("Another", &[]) + "\nBy way of [[route]].\n"));
-    client.shows("By way of Route planner.");
-    assert!(blocks(&mut client, ADDED).iter().any(|block| block.contains("Another")), "{}", client.text());
-    edit(&s, ROUTE, "\n## Current state\n\nDrawn by hand. It leaks.\n", "\n## Current state\n\n");
-    shows_a_block(&mut client, REMOVED);
-    edit(&s, ROUTE, "And the ice.", "And the ice. And fog.");
-    client.shows("And fog.");
-    assert_eq!(blocks(&mut client, ADDED).iter().filter(|block| block.contains("And the ice. And fog.")).count(), 1);
-
-    client.choose("button", CROSS);
-    client.gone(SINCE);
-    assert!(!blocks(&mut client, REMOVED).is_empty(), "the cross hides the line alone");
-    client.follow("Today");
-    client.shows(TODAY);
-    client.back();
-    client.shows("And fog.");
-    has_no_mark(&mut client);
-}
-
-#[test]
-fn ac146g_what_was_taken_away_since_it_was_seen_is_said_and_opens_in_its_place() {
-    let body = BODY.replace("It holds.\n", "It holds.\n\nBy a hand long gone.\n");
-    let s = store_of(&[(ROUTE, project("Route planner", &FIELDS) + &body)]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "\nBy a hand long gone.\n", "");
-    edit(&s, ROUTE, "due: 2026-12-20\n", "");
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("Few of them.");
-    assert_eq!(blocks(&mut client, REMOVED).len(), 2, "{}", client.text());
-    assert_eq!(blocks(&mut client, CHANGED), Vec::<String>::new());
-    assert_eq!(foot(&mut client), format!("{SINCE} its details and Current state"));
-    assert!(!client.text().contains("long gone") && !client.text().contains("Due 20 December"), "{}", client.text());
-    client.eval("[...document.querySelectorAll('details:not([open]) > summary')].forEach((at) => at.click())");
-    client.shows("By a hand long gone.");
-    client.shows("Due 20 December");
-}
-
-#[test]
-fn ac146g_a_fact_that_is_never_news_is_not_marked_on_an_open_page_and_what_an_agent_changed_stays_marked() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    client.follow("Route planner");
-    client.shows("Started");
-    edit(&s, ROUTE, "started: 2026-12-01\n", "");
-    edit(&s, ROUTE, "tags: [sea]", "tags: [ice]");
-    client.until("!document.body.innerText.includes('Started')");
-    client.shows("ice");
-    let marked = |client: &mut Client, changed: &[&str], places: &str| {
-        assert_eq!(blocks(client, CHANGED), changed);
-        assert_eq!(blocks(client, REMOVED), Vec::<String>::new());
-        assert_eq!(foot(client), format!("{SINCE} {places}"));
-    };
-    marked(&mut client, &["ice"], "its details");
-    client.choose("button", "Step done");
-    client.fill("What comes next?", "Rest");
-    client.press("Enter");
-    client.shows("Step done, the next one is set");
-    client.shows("Rest");
-    marked(&mut client, &["Rest", "ice"], "its details and History");
-    assert_eq!(blocks(&mut client, "New"), ["9 December done: Call the bank"]);
-}
-
-#[test]
-fn ac146h_a_step_done_and_a_status_chosen_after_an_agent_s_leave_every_other_mark_on_the_page() {
-    let s = store_of(&[(ROUTE, route().replace("Opening words.", "Opening words.\n\n**Next:** Call the bank"))]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "It holds.", "It leaks.");
-    edit(&s, ROUTE, "Few of them.", "Few of them.\n\nAnd the ice.");
-    edit(&s, ROUTE, "status: active", "status: blocked");
-    counts(&mut client, 1);
-    client.follow("Route planner");
-    client.shows("It leaks.");
-    let marked = |client: &mut Client, changed: &[&str], places: &str| {
-        assert_eq!(blocks(client, CHANGED), changed);
-        assert_eq!(blocks(client, ADDED), ["And the ice."]);
-        assert_eq!(blocks(client, REMOVED), Vec::<String>::new());
-        assert_eq!(foot(client), format!("{SINCE} {places}"));
-    };
-    client.choose("button", "Blocked");
-    client.choose("menuitemradio", "Active");
-    client.gone("Blocked");
-    marked(&mut client, &["Drawn by hand. It leaks."], "Current state and Risks");
-    client.choose("button", "Step done");
-    client.fill("What comes next?", "Rest");
-    client.press("Enter");
-    client.shows("Step done, the next one is set");
-    client.shows("Next: Rest");
-    let changed = ["Rest", "Next: Rest", "Drawn by hand. It leaks."];
-    marked(&mut client, &changed, "its details, its introduction, Current state, Risks and History");
-}
-
-#[test]
-fn ac146g_a_person_a_review_and_a_meeting_open_with_what_is_new_marked_too() {
-    let judged = review(Some("pat-doe"), "\n## Assessment\n\nDoes it well.\n");
-    let met = meeting_page("weekly", "2026-12-08") + "\n## Notes\n\nWe sat down.\n";
-    let s = store_of(&[
-        (PAT, person("")),
-        (JUDGED, judged),
-        ("resources/weekly.md", series_page("Weekly", &["pat-doe"], "")),
-        (MET, met),
-    ]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    for (path, from, to) in [
-        (PAT, "Likes tea.", "Likes coffee."),
-        (JUDGED, "Does it well.", "Does it very well."),
-        (MET, "We sat down.", "We stood up."),
-    ] {
-        edit(&s, path, from, to);
-        at(&mut client, &web, path, to);
-        assert_eq!(blocks(&mut client, CHANGED), [to], "{path}");
-        assert_eq!(highlighted(&mut client), json!([to]), "{path}");
-        client.click(BEFORE);
-        client.shows(from);
-        assert!(foot(&mut client).starts_with(SINCE), "{path}");
+#[track_caller]
+fn tells_nothing_of(app: &mut Asking, words: &[&str], last: &str) {
+    app.is_told_of(last);
+    let told = app.get("/api/changes?since=0");
+    assert!(told["pages"].as_array().is_some_and(|pages| !pages.is_empty()), "the changes name their pages: {told}");
+    for (at, said) in [("the list", app.get("/api/list?of=changed")), ("the side bar", app.get("/api/side")), ("the changes", told)] {
+        let said = said.to_string().to_lowercase();
+        for word in words {
+            assert!(!said.contains(word), "{at} says {word:?}: {said}");
+        }
     }
 }
 
-#[test]
-fn ac146g_a_section_has_one_name_in_the_list_and_on_the_page_however_its_heading_is_written() {
-    let s = store_of(&[(ROUTE, route().replace("## Risks", "Risks\n-----")), (HARBOUR, harbour())]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    in_the_list(&mut client, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    unseen(&mut client, &[&["Route planner", "Risks changed", UNCOMMITTED]]);
-    client.follow("Route planner");
-    client.shows("Fog.");
-    assert_eq!(foot(&mut client), format!("{SINCE} Risks"));
+fn sorted(mut rows: Vec<Vec<String>>) -> Vec<Vec<String>> {
+    rows.sort();
+    rows
 }
 
 #[test]
-fn ac146g_a_page_never_seen_and_one_with_nothing_new_have_no_mark() {
-    let s = store();
+fn ac146e_a_review_and_an_evidence_page_say_no_more_than_that_they_changed() {
+    let s = store_of_a_person();
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    s.write("projects/new.md", &(project("Just made", &[]) + "\n## Plan\n\nTo go.\n"));
-    counts(&mut client, 1);
-    client.follow("Just made");
-    client.shows("To go.");
-    has_no_mark(&mut client);
-    edit(&s, "projects/new.md", "To go.", "To stay.");
-    client.shows("To stay.");
-    assert_eq!(blocks(&mut client, CHANGED), ["To stay."]);
-    client.follow("Today");
-    counts(&mut client, 0);
-    edit(&s, ROUTE, "verified: 2026-12-01", "verified: 2026-12-08");
-    edit(&s, ROUTE, "Opening words.\n", "Opening\nwords.\n");
-    client.follow("Route planner");
-    client.shows("Few of them.");
-    has_no_mark(&mut client);
-}
-
-#[test]
-fn ac146h_a_change_made_in_the_app_its_entry_and_its_undo_are_no_news() {
-    let dated = route().replace("due: 2026-12-20", "due: 2026-12-08").replace("Call the bank", "Call [[harbour]]");
-    let s = store_of(&[(ROUTE, dated), (HARBOUR, harbour())]);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    client.open_menu_of("Route planner");
-    client.choose("menuitem", "Move the date…");
-    client.click("In a week");
-    client.shows("Moved to 16 December");
-    counts(&mut client, 0);
-    client.follow("Route planner");
-    client.shows("Few of them.");
-    client.choose("button", "Step done");
-    client.fill("What comes next?", "Rest");
-    client.press("Enter");
-    client.shows("Step done, the next one is set");
-    has_no_mark(&mut client);
-    follow_the_list(&mut client);
-    unseen(&mut client, &[]);
-    client.choose("button", "Undo");
-    client.shows("Undone");
-    counts(&mut client, 0);
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
-    edit(&s, ROUTE, "due: 2026-12-16", "due: 2026-12-17");
-    unseen(
-        &mut client,
-        &[
-            &["Route planner", "The date moved to 17 December", UNCOMMITTED],
-            &["The harbour", "Depth changed", UNCOMMITTED],
+    let mut app = web.asked_by(&s);
+    edit(&s, JUDGED, "Secret words.", "More secret words.");
+    assert_eq!(app.news_and_when(), [["A review", "It changed", UNCOMMITTED]], "a review");
+    edit(&s, OWN, "Secret words.", "More secret words.");
+    edit(&s, SAVED, "secret words", "more secret words");
+    edit(&s, BARE, "tags: [perf-review]", "tags: [sea]");
+    edit(&s, BARE, "subject:", "about:");
+    s.write(AT_SEA, &review(Some("pat-doe"), "\n"));
+    s.write("resources/n-abc206.md", &review(Some("pat-doe"), "\nSecret words.\n"));
+    s.write_bytes(TORN, b"---\ntitle: Pat in private\nkind: project\n---\n\xff\xfe secret words\n");
+    assert_eq!(
+        sorted(app.news_and_when()),
+        [
+            ["A page that cannot be read", "It changed", UNCOMMITTED],
+            ["A review", "A new page", UNCOMMITTED],
+            ["A review", "It changed", UNCOMMITTED],
+            ["A review", "It changed", UNCOMMITTED],
+            ["A review", "It changed", UNCOMMITTED],
+            ["Evidence", "It changed", UNCOMMITTED],
+            ["Your review", "It changed", UNCOMMITTED],
         ],
+        "a review, one's own, evidence, one that was a review, one that is one now, a new one and one torn"
     );
+    tells_nothing_of(&mut app, &["in private", "secret"], TORN);
 }
 
 #[test]
-fn ac162d_a_change_made_in_the_app_to_a_page_with_news_shows_beside_the_rest_until_the_page_is_left() {
-    let step = route().replace("Call the bank", "Call [[harbour]]").replace("due: 2026-12-20", "due: 2026-12-08");
-    let s = store_of(&[(ROUTE, step), (HARBOUR, harbour())]);
+fn ac146e_a_line_of_the_history_that_links_to_a_review_is_told_nowhere_and_a_person_s_row_has_no_words_of_one() {
+    let s = store_of_a_person();
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    let agents = ["Route planner", "Risks changed", UNCOMMITTED];
-    counts(&mut client, 1);
-    client.open_menu_of("Route planner");
-    client.choose("menuitem", "Step done, what next…");
-    client.fill("What comes next?", "Rest");
-    client.press("Enter");
-    client.shows("Step done, the next one is set");
-    follow_the_list(&mut client);
-    let entry = "History has a new line: done: Call The harbour";
-    unseen(&mut client, &[&["Route planner", "The next step changed", "Risks changed", entry, UNCOMMITTED]]);
-    client.choose("button", "Undo");
-    client.shows("Undone");
-    assert!(s.read(ROUTE).contains("[[harbour]]") && !s.read(LOG).contains("harbour"), "{}", s.read(LOG));
-    unseen(&mut client, &[&agents]);
-
-    client.follow("Route planner");
-    client.shows("Fog.");
-    client.choose("button", "Step done");
-    client.fill("What comes next?", "Rest");
-    client.press("Enter");
-    client.shows("Step done, the next one is set");
-    assert_eq!(blocks(&mut client, CHANGED), ["Rest", "Fog."]);
-    assert_eq!(blocks(&mut client, "New"), ["9 December done: Call The harbour"]);
-    assert_eq!(foot(&mut client), format!("{SINCE} its details, Risks and History"));
-    follow_the_list(&mut client);
-    unseen(&mut client, &[]);
-}
-
-#[test]
-fn ac146h_what_an_agent_writes_in_a_session_beside_the_page_is_news() {
-    let s = store().with_hc();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    client.follow("Route planner");
-    client.choose("button", "Start a session");
-    client.shows("ready");
-    let both = format!("sed -i 's/Few of them/Fog/' {ROUTE}; sed -i 's/Nine metres/Ten metres/' {HARBOUR}");
-    s.has_agent_write(&both);
-    client.keys("write");
-    client.press("Enter");
-    client.shows("did write");
-    client.shows("Fog.");
-    assert_eq!(blocks(&mut client, CHANGED), ["Fog."]);
-    client.choose("button", "Side bar");
-    counts(&mut client, 2);
-    follow_the_list(&mut client);
-    unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
-}
-
-const ASKED_BUT_THE_WAIT_FOR_CHANGES: &str = "asked.filter((at) => !at.startsWith('/api/changes'))";
-
-#[test]
-fn ac161d_a_click_asks_for_its_page_first_and_the_page_left_is_still_seen_and_said_to_be() {
-    let s = store();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Few of them, and the ice.");
+    let mut app = web.asked_by(&s);
+    let harbour_alone = [["The harbour", "Depth changed", UNCOMMITTED]];
+    s.write(PAT, &person("review_cycle: 6m\nreview_anchor: 2026-12-20\nowed_alert_days: 3\n"));
+    let judging = "- 2026-12-09 — [[n-abc201]] of [[pat-doe]] begun, for [[route]]";
+    s.write(LOG, &logged(&[judging, "- 2026-12-09 — [[route]]: kept in [[n-abc203]] of [[pat-doe]]", BEGUN]));
     edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    counts(&mut client, 2);
-    client.follow("Route planner");
-    client.shows("and the ice.");
-    client.eval(LISTS_WHAT_IS_ASKED);
-    let mut clicks = |to: &str, shows: &str, first: &str, left: usize| {
-        client.eval("void (asked.length = 0)");
-        client.hold_answers("/api/seen");
-        client.until(&format!("(() => {{ const at = {to}; at?.click(); return !!at }})()"));
-        client.shows(shows);
-        let asked = client.eval(ASKED_BUT_THE_WAIT_FOR_CHANGES);
-        assert_eq!(asked[0], first, "the page clicked is asked for first: {asked}");
-        client.let_answers_come();
-        counts(&mut client, left);
-    };
-    let link = |to: &str| format!("[...document.querySelectorAll('a')].find((at) => at.pathname === {to:?})");
-    clicks(&link(&format!("/{HARBOUR}")), "Ten metres.", &format!("/api/page?path={HARBOUR}"), 1);
-    clicks(&link("/"), TODAY, "/api/day", 0);
+    assert_eq!(app.news_and_when(), harbour_alone, "a review planned, and lines that link to it and to evidence");
+    for path in [PAT, ROUTE] {
+        is_not_marked(&mut app, path);
+    }
+    tells_nothing_of(&mut app, &["n-abc201", "n-abc203"], HARBOUR);
 
-    edit(&s, HARBOUR, "Ten metres.", "Eleven metres.");
-    counts(&mut client, 1);
-    client.follow("The harbour");
-    client.shows("Eleven metres.");
-    client.eval("void (asked.length = 0)");
-    client.hold_answers("/api/seen");
-    client.until(TO_THE_LIST);
-    client.offers("heading", NEWS);
-    let asked = client.eval(ASKED_BUT_THE_WAIT_FOR_CHANGES);
-    assert_eq!(asked[0], "/api/list?of=changed", "the list clicked is asked for first: {asked}");
-    client.let_answers_come();
-    counts(&mut client, 0);
-    unseen(&mut client, &[]);
+    s.write(HARBOUR, &harbour());
+    s.write(LOG, &logged(&["- 2026-12-09 — wrote the review of [[pat-doe]] beside [[route]]", BEGUN]));
+    let told = "History has a new line: wrote the review of Pat Doe beside Route planner";
+    assert_eq!(
+        json!(app.news_and_when()),
+        json!([["Pat Doe", "History has a new line", UNCOMMITTED], ["Route planner", told, UNCOMMITTED]]),
+        "a line that names no review"
+    );
+    tells_nothing_of(&mut app, &["n-abc201", "n-abc203"], HARBOUR);
 
-    edit(&s, HARBOUR, "Eleven metres.", "Twelve metres.");
-    counts(&mut client, 1);
-    client.follow("The harbour");
-    client.shows("Twelve metres.");
-    client.hold_answers("/api/seen");
-    follow_the_list(&mut client);
-    client.until(&format!("(() => {{ const at = {}; at?.click(); return !!at }})()", link("/")));
-    client.shows(TODAY);
-    client.let_answers_come();
-    counts(&mut client, 0);
-    client.eval("history.back()");
-    client.offers("heading", NEWS);
-    unseen(&mut client, &[]);
+    s.write(JUDGED, &s.read(JUDGED).replacen("---\n", "<<<\n", 1));
+    edit(&s, BARE, "tags: [perf-review]", "tags: [sea]");
+    s.write(LOG, &logged(&[judging, "- 2026-12-09 — [[route]]: kept in [[n-abc204]] of [[pat-doe]]", BEGUN]));
+    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+    let changed = |title: &str| [title, "It changed", UNCOMMITTED].map(str::to_owned).to_vec();
+    let rows = [changed("A page that cannot be read"), changed("A review"), harbour_alone[0].map(str::to_owned).to_vec()];
+    assert_eq!(sorted(app.news_and_when()), rows, "one review torn, one no longer tagged");
+    for path in [PAT, ROUTE] {
+        is_not_marked(&mut app, path);
+    }
 }
 
 #[track_caller]
@@ -1156,6 +554,25 @@ fn every_file(s: &Sandbox) -> Vec<(PathBuf, Vec<u8>)> {
 
 fn holds(bytes: &[u8], word: &str) -> bool {
     bytes.windows(word.len()).any(|at| at == word.as_bytes())
+}
+
+#[test]
+fn ac146a_a_version_shown_is_forgotten_when_the_store_is_locked_though_no_window_asks() {
+    let s = Sandbox::new().at(NOW);
+    let key = s.clone_unlocked(&[(ROUTE, &route())]);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    edit(&s, ROUTE, "Few of them.", "Fog.");
+    committed(&s, "2026-12-08T18:20:00+00:00");
+    let version = app.page(ROUTE)["page"]["version"].clone();
+    assert!(version.is_string(), "a version");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    s.write("projects/last.md", "Written once it was locked.");
+    app.is_told_of("projects/last.md");
+    fs::remove_file(s.store().join("projects/last.md")).expect("removed");
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    app.post("/api/seen", &json!({"pages": [{"path": ROUTE, "version": version}], "all": false}));
+    assert_eq!(app.news(), [["Route planner", "Risks changed"]]);
 }
 
 #[test]
@@ -1249,39 +666,22 @@ fn ac162d_what_was_read_is_no_news_until_its_text_changes_and_then_all_that_diff
 }
 
 #[test]
-fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_run_that_ends_keeps_it() {
-    let s = store_of(&[(ROUTE, route()), (HARBOUR, harbour()), ("projects/yard.md", project("The yard", &[]))]);
-    let (web, beside) = (s.serve(&[]), s.serve(&[]));
-    let (mut one, mut two) = (opened(&s, &web), opened(&s, &beside));
-    let mut third = s.client();
-    third.open_let_in_as(&mut one, web.origin());
-    third.resize(1440, 900);
-    third.shows(TODAY);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
+fn ac162d_what_was_read_before_it_was_committed_is_news_again_once_the_page_is_rewritten_told_from_what_git_had() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    edit(&s, ROUTE, "Drawn by hand. It holds.", "Drawn by an agent.");
+    app.sees(ROUTE);
+    assert_eq!(app.news_and_when(), NONE, "read");
+    committed(&s, THIS_MORNING);
     edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    edit(&s, "projects/yard.md", "status: active", "status: blocked");
-    for (client, title, shows) in [
-        (&mut one, "Route planner", "Fog."),
-        (&mut two, "The harbour", "Ten metres."),
-        (&mut third, "The yard", "Blocked"),
-    ] {
-        counts(client, 3);
-        client.follow(title);
-        client.shows(shows);
-    }
-    let leave = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')][0].click()";
-    for client in [&mut one, &mut two, &mut third] {
-        client.eval(leave);
-    }
-    for client in [&mut one, &mut two, &mut third] {
-        client.shows(TODAY);
-    }
-    counts(&mut one, 0);
-    counts(&mut third, 0);
-    drop(web);
-    beside.interrupt().ok();
-    let again = s.serve(&[]);
-    counts(&mut opened(&s, &again), 0);
+    let harbour = ["The harbour", "Depth changed", UNCOMMITTED];
+    assert_eq!(app.news_and_when(), [harbour], "committed as it was read");
+    edit(&s, ROUTE, "Drawn by an agent.", "Drawn again.");
+    assert_eq!(app.news_and_when(), [["Route planner", "Current state changed", UNCOMMITTED], harbour], "rewritten");
+    let page = app.get(&format!("/api/page?path={ROUTE}")).to_string();
+    assert!(page.contains("Drawn again.") && page.contains("Drawn by hand."), "{page}");
+    assert!(!page.contains("Drawn by an agent."), "{page}");
 }
 
 #[test]
@@ -1315,27 +715,6 @@ fn ac146i_two_runs_that_note_pages_as_seen_at_once_lose_none() {
 }
 
 #[test]
-fn ac146i_a_version_that_cannot_be_read_any_more_says_so_and_marks_nothing() {
-    let s = store();
-    drop(s.serve(&[]));
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    committed(&s, "2026-12-08T18:20:00+00:00");
-    lose_what_was_seen(&s);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    counts(&mut client, 1);
-    in_the_list(&mut client, &web);
-    unseen(&mut client, &[&["Route planner", NO_COMPARING, "yesterday, 18:20"]]);
-    edit(&s, ROUTE, "Opening words.", "Closing words.");
-    client.follow("Route planner");
-    client.shows("Closing words.");
-    client.shows(NO_COMPARING);
-    has_no_mark(&mut client);
-    client.follow("Today");
-    counts(&mut client, 0);
-}
-
-#[test]
 fn ac146i_nothing_but_the_web_app_writes_it() {
     let s = store();
     s.pinax(&["day"]).ok();
@@ -1356,10 +735,6 @@ fn counting_git(s: &Sandbox) -> (PathBuf, PathBuf) {
     fs::set_permissions(&path, Permissions::from_mode(0o755)).expect("its mode");
     (path, runs)
 }
-
-const JUDGED: &str = "resources/n-abc201.md";
-
-const MET: &str = "resources/weekly/2026-12-08-weekly.md";
 
 fn old_versions_told(news: usize) -> (usize, usize, usize) {
     let s = store_of(&[]);
@@ -1401,9 +776,657 @@ fn ac162a_each_other_page_with_news_adds_at_most_4_programs_once_and_none_of_pin
     assert!(all_of_ten <= all + 9 * 4, "{all_of_ten} for ten pages, {all} for one");
 }
 
+#[track_caller]
+fn opens_the_day(client: &mut Client, web: &Serving<'_>) {
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows(TODAY);
+}
+
+#[track_caller]
+fn today(client: &mut Client) {
+    client.follow("Today");
+    client.shows(TODAY);
+}
+
+fn link(to: &str) -> String {
+    format!("[...document.querySelectorAll('a')].find((at) => decodeURIComponent(at.pathname) === {to:?})")
+}
+
+#[track_caller]
+fn clicks(client: &mut Client, at: &str) {
+    client.until(&format!("(() => {{ const at = {at}; at?.click(); return !!at }})()"));
+}
+
+#[track_caller]
+fn shows_page(client: &mut Client, title: &str, words: &str) {
+    client.follow(title);
+    client.shows(words);
+}
+
+const ENTRY: &str = "(() => {
+    const at = [...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed');
+    return at ? at.innerText.split(/\\s+/).filter(Boolean).join(' ') : 'none';
+})()";
+
+const THE_LIST: &str = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed')";
+
+#[track_caller]
+fn is_on_the_list(client: &mut Client) {
+    client.until("location.pathname === '/lists/changed'");
+    client.offers("heading", NEWS);
+}
+
+#[track_caller]
+fn follow_the_list(client: &mut Client) {
+    clicks(client, THE_LIST);
+    is_on_the_list(client);
+}
+
+#[track_caller]
+fn counts(client: &mut Client, pages: usize) {
+    let entry = if pages == 0 { NEWS.to_owned() } else { format!("{NEWS} {pages}") };
+    client.until(&format!("{ENTRY} === {entry:?}"));
+}
+
+#[track_caller]
+fn unseen(client: &mut Client, rows: &[&[&str]]) {
+    if rows.is_empty() {
+        client.shows("Nothing is new since you last looked.");
+        assert_eq!(client.items(UNSEEN), Vec::<Vec<String>>::new());
+        return;
+    }
+    client.lists(UNSEEN, rows);
+}
+
+fn highlighted(client: &mut Client) -> Value {
+    client.eval("[...document.querySelectorAll('mark')].filter((at) => at.checkVisibility()).map((at) => at.textContent.trim())")
+}
+
+#[track_caller]
+fn has_no_mark(client: &mut Client) {
+    for says in [CHANGED, ADDED, REMOVED, "New"] {
+        assert_eq!(blocks(client, says), Vec::<String>::new(), "{says}");
+    }
+    assert_eq!(highlighted(client), json!([]));
+    assert!(!client.text().contains(SINCE), "{}", client.text());
+}
+
+fn foot(client: &mut Client) -> String {
+    let said = "[...document.querySelectorAll('[aria-live] *')].map((at) => at.textContent).find((says) => says.startsWith('Changed since')) ?? ''";
+    client.eval(said).as_str().expect("a text").to_owned()
+}
+
+const IN_VIEW: &str = "(says) => {
+    const at = [...document.querySelectorAll('main *')].findLast((at) => at.textContent.includes(says));
+    const { top, bottom } = at.getBoundingClientRect();
+    return top < innerHeight && bottom > 0;
+}";
+
+#[track_caller]
+fn is_in_view(client: &mut Client, words: &str) {
+    client.until(&format!("({IN_VIEW})({words:?})"));
+}
+
+const OPENS_WHAT_IT_SAID: &str = "[...document.querySelectorAll('details:not([open]) > summary')].forEach((at) => at.click())";
+
+#[track_caller]
+fn marks(client: &mut Client, of: [&[&str]; 4], places: &str) {
+    for (says, want) in [CHANGED, ADDED, REMOVED, "New"].into_iter().zip(of) {
+        assert_eq!(blocks(client, says), want, "{says}");
+    }
+    assert_eq!(foot(client), format!("{SINCE} {places}"));
+}
+
+#[track_caller]
+fn step_done(client: &mut Client, next: &str) {
+    client.choose("button", "Step done");
+    sets_next(client, next);
+}
+
+#[track_caller]
+fn sets_next(client: &mut Client, next: &str) {
+    client.fill(NEXT, next);
+    client.press("Enter");
+    client.shows(STEP_DONE);
+}
+
 #[test]
-fn ac146l_both_screens_read_in_light_wide_and_in_dark_at_760_pixels() {
-    let s = store_of(&[(PAT, person("")), (ROUTE, route()), (HARBOUR, harbour())]);
+fn ac146a_ac146d_ac146f_a_page_is_seen_once_it_is_left_in_its_window_and_the_list_draws_and_marks_the_rest() {
+    let s = store();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let route = ["Route planner", "Risks changed", UNCOMMITTED];
+
+    step(client, "the day, with nothing new", |client| {
+        opens_the_day(client, &web);
+        counts(client, 0);
+        let entries = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
+        assert_eq!(client.eval(entries), "/ /lists/changed /lists/inbox /lists/goals");
+    });
+    step(client, "a page is seen once another screen is opened from it", |client| {
+        edit(&s, ROUTE, "Few of them.", "Fog.");
+        counts(client, 1);
+        shows_page(client, "Route planner", "Fog.");
+        today(client);
+        counts(client, 0);
+    });
+    step(client, "and once the window goes back", |client| {
+        edit(&s, ROUTE, "Fog.", "Fog and ice.");
+        counts(client, 1);
+        shows_page(client, "Route planner", "Fog and ice.");
+        client.back();
+        client.shows(TODAY);
+        counts(client, 0);
+    });
+    step(client, "of two pages each as it is left, for a page and for a list", |client| {
+        edit(&s, HARBOUR, "Nine metres.", "Nine metres, by [[route]].");
+        edit(&s, ROUTE, "Fog and ice.", "Ice.");
+        counts(client, 2);
+        shows_page(client, "The harbour", "Nine metres, by");
+        shows_page(client, "Route planner", "Ice.");
+        counts(client, 1);
+        client.follow("Projects 3");
+        client.shows("Active");
+        counts(client, 0);
+    });
+    step(client, "a reload, an address typed and a window closed leave it unseen", |client| {
+        today(client);
+        edit(&s, ROUTE, "Ice.", "Fog.");
+        counts(client, 1);
+        shows_page(client, "Route planner", "Fog.");
+        client.reload();
+        client.shows("Fog.");
+        counts(client, 1);
+        client.goto(web.origin());
+        client.shows(TODAY);
+        counts(client, 1);
+        let mut closed = s.client();
+        closed.open_let_in_as(client, &format!("{}/{ROUTE}", web.origin()));
+        closed.shows("Fog.");
+        drop(closed);
+        edit(&s, HARBOUR, "Nine metres, by", "Ten metres, by");
+        counts(client, 2);
+    });
+    step(client, "the list draws each with its icon, its words and when", |client| {
+        client.follow(&format!("{NEWS} 2"));
+        is_on_the_list(client);
+        unseen(client, &[&route, &["The harbour", "Depth changed", UNCOMMITTED]]);
+        let icons = "[...document.querySelectorAll('main li')].filter((at) => at.checkVisibility()).every((at) => at.querySelector('svg'))";
+        assert_eq!(client.eval(icons), true, "each has its icon");
+    });
+    step(client, "a commit alone changes when, on the list that is open", |client| {
+        committed(&s, LAST_NIGHT);
+        let when = "yesterday, 18:20";
+        unseen(client, &[&["Route planner", "Risks changed", when], &["The harbour", "Depth changed", when]]);
+    });
+    step(client, "a page opened from the list is off it once the window is back", |client| {
+        shows_page(client, "The harbour", "Ten metres, by");
+        client.back();
+        counts(client, 1);
+        unseen(client, &[&["Route planner", "Risks changed", "yesterday, 18:20"]]);
+    });
+    step(client, "marked all as seen, what landed since the list was drawn stays new", |client| {
+        edit(&s, HARBOUR, "Ten metres, by", "Nine metres, by");
+        counts(client, 2);
+        client.hold_answers("/api/changes?since=*");
+        client.reload();
+        unseen(client, &[&["The harbour", "Depth changed", UNCOMMITTED], &["Route planner", "Risks changed", "yesterday, 18:20"]]);
+        edit(&s, HARBOUR, "\n## Depth", "\nBy the sea.\n\n## Depth");
+        client.choose("button", ALL_SEEN);
+        unseen(client, &[&["The harbour", "The introduction changed", "Depth changed", UNCOMMITTED]]);
+        counts(client, 1);
+        client.let_answers_come();
+        client.choose("button", ALL_SEEN);
+        unseen(client, &[]);
+        counts(client, 0);
+        assert!(!client.text().contains(ALL_SEEN), "nothing is left to mark: {}", client.text());
+    });
+    step(client, "what was worked on lately is folded away, with its date", |client| {
+        client.shows("The last two weeks, your own changes too");
+        let folded = client.leaves();
+        assert!(!folded.contains(&"yesterday".to_owned()), "it is folded: {folded:?}");
+        client.click(SEEN);
+        client.shows("yesterday");
+        let row = ["Route planner", "yesterday"].map(str::to_owned).to_vec();
+        assert!(client.items(SEEN).contains(&row), "{:?}", client.items(SEEN));
+    });
+}
+
+#[test]
+fn ac146a_a_store_locked_or_lost_while_a_page_is_open_leaves_it_unseen() {
+    let s = store();
+    let key = s.export_key_at(&s.store(), "store").display().to_string();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "a page with news is open", |client| {
+        edit(&s, ROUTE, "Few of them.", "Fog.");
+        committed(&s, THIS_MORNING);
+        opens_the_day(client, &web);
+        counts(client, 1);
+        shows_page(client, "Route planner", "Fog.");
+        counts(client, 1);
+    });
+    step(client, "the store is locked, another screen is opened, and nothing is counted", |client| {
+        s.pinax(&["encrypt", "--lock"]).ok();
+        client.shows("Your store is locked");
+        client.follow("Today");
+        client.shows("Your store is locked");
+        client.until(&format!("{ENTRY} === {NEWS:?}"));
+    });
+    step(client, "unlocked, it is news still", |client| {
+        s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+        client.shows(TODAY);
+        counts(client, 1);
+    });
+    step(client, "and so it is once the store is lost and found while it is open", |client| {
+        shows_page(client, "Route planner", "Fog.");
+        let aside = s.root().join("aside");
+        fs::rename(s.store(), &aside).expect("the store set aside");
+        clicks(client, &link("/"));
+        client.shows("There is no store here");
+        fs::rename(&aside, s.store()).expect("the store put back");
+        assert_eq!(s.serve(&[]).asked_by(&s).news(), [["Route planner", "Risks changed"]]);
+    });
+}
+
+#[test]
+fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_left() {
+    let far = (1..=60).map(|n| format!("Paragraph {n}.\n\n")).collect::<String>();
+    let long = route().replace("Opening words.\n", &format!("Opening words.\n\n{far}"));
+    let old = BODY.replace("It holds.\n", "It holds.\n\nBy a hand long gone.\n\nIt is old.\n");
+    let s = store_of(&[
+        (ROUTE, long),
+        (HARBOUR, harbour().replace("## Depth", "Depth\n-----")),
+        (PLANS, project("Old plans", &[("due", "2026-12-29")]) + &old),
+    ]);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let child = |fields: &[(&str, &str)]| project("Child", &[&[("parent", "[[route]]")], fields].concat());
+
+    step(client, "the day, with two pages of news", |client| {
+        opens_the_day(client, &web);
+        edit(&s, ROUTE, "due: 2026-12-20", "due: 2026-12-29");
+        edit(&s, ROUTE, "It holds.", "It leaks.");
+        edit(&s, ROUTE, "Few of them.", "Few of them.\n\nAnd the ice.");
+        s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", BEGUN]));
+        s.write(CHILD, &child(&[]));
+        counts(client, 2);
+    });
+    step(client, "each block that changed is marked, and the line at the foot names where", |client| {
+        shows_page(client, "Route planner", "It leaks.");
+        let changed = ["Due 29 December", "Drawn by hand. It leaks."];
+        let places = "its details, Current state, Risks and History";
+        marks(client, [&changed, &["And the ice."], &[], &["9 December sailed"]], places);
+        assert_eq!(highlighted(client), json!(["Due 29 December", "It leaks."]));
+        let text = client.text();
+        assert!(!text.contains("Mark as read") && !text.contains("just now"), "a page has its own words: {text}");
+    });
+    step(client, "what a block said before opens in its place", |client| {
+        assert!(!client.text().contains("Drawn by hand. It holds."), "{}", client.text());
+        client.eval(OPENS_WHAT_IT_SAID);
+        client.shows("Drawn by hand. It holds.");
+    });
+    step(client, "the line goes to the first", |client| {
+        client.eval("scrollTo(0, document.documentElement.scrollHeight)");
+        client.choose("button", SHOW_ME);
+        is_in_view(client, "Due 29 December");
+    });
+    step(client, "what changes while it is open is marked too", |client| {
+        s.write(CHILD, &child(&[("next", "Walk")]));
+        s.write("projects/other.md", &(project("Another", &[]) + "\nBy way of [[route]].\n"));
+        client.shows("By way of Route planner.");
+        assert!(blocks(client, ADDED).iter().any(|block| block.contains("Another")), "{}", client.text());
+        edit(&s, ROUTE, "\n## Current state\n\nDrawn by hand. It leaks.\n", "\n## Current state\n");
+        shows_a_block(client, REMOVED);
+        edit(&s, ROUTE, "And the ice.", "And the ice. And fog.");
+        client.shows("And fog.");
+        assert_eq!(blocks(client, ADDED).iter().filter(|block| block.contains("And the ice. And fog.")).count(), 1);
+    });
+    step(client, "its cross hides the line alone", |client| {
+        client.choose("button", CROSS);
+        client.gone(SINCE);
+        assert!(!blocks(client, REMOVED).is_empty(), "the marks stay");
+    });
+    step(client, "left and opened again it has no mark", |client| {
+        today(client);
+        client.back();
+        client.shows("And fog.");
+        has_no_mark(client);
+    });
+    step(client, "what was taken away is said, and opens in its place", |client| {
+        today(client);
+        edit(&s, PLANS, "\nBy a hand long gone.\n", "");
+        edit(&s, PLANS, "due: 2026-12-29\n", "");
+        counts(client, 3);
+        shows_page(client, "Old plans", "Few of them.");
+        assert_eq!(blocks(client, REMOVED).len(), 2, "{}", client.text());
+        assert_eq!(blocks(client, CHANGED), Vec::<String>::new());
+        assert_eq!(foot(client), format!("{SINCE} its details and Current state"));
+        assert!(!client.text().contains("long gone") && !client.text().contains("Due 29 December"), "{}", client.text());
+        client.eval(OPENS_WHAT_IT_SAID);
+        client.shows("By a hand long gone.");
+        client.shows("Due 29 December");
+    });
+    step(client, "a page never seen has no mark, but what changes while it is open", |client| {
+        s.write("projects/new.md", &(project("Just made", &[]) + "\n## Plan\n\nTo go.\n"));
+        today(client);
+        shows_page(client, "Just made", "To go.");
+        has_no_mark(client);
+        edit(&s, "projects/new.md", "To go.", "To stay.");
+        client.shows("To stay.");
+        assert_eq!(blocks(client, CHANGED), ["To stay."]);
+    });
+    step(client, "a page with nothing that is news has none", |client| {
+        today(client);
+        edit(&s, HARBOUR, "verified: 2026-12-01", "verified: 2026-12-08");
+        edit(&s, HARBOUR, "Nine metres.", "Nine\nmetres.");
+        client.follow("Projects 6");
+        client.follow("The harbour");
+        client.shows("8 December");
+        has_no_mark(client);
+    });
+    step(client, "a section has one name in the list and on the page, however its heading is written", |client| {
+        edit(&s, HARBOUR, "Nine\nmetres.", "Ten metres.");
+        follow_the_list(client);
+        let new = |title| [title, "A new page", UNCOMMITTED];
+        unseen(client, &[&new("Another"), &new("Child"), &["The harbour", "Depth changed", UNCOMMITTED]]);
+        shows_page(client, "The harbour", "Ten metres.");
+        assert_eq!(foot(client), format!("{SINCE} Depth"));
+    });
+}
+
+#[test]
+fn ac146g_ac146h_what_others_changed_stays_marked_beside_the_app_s_own_and_a_person_a_review_and_a_meeting_mark_it_too() {
+    let s = store_of(&[
+        (ROUTE, route().replace("Opening words.", "Opening words.\n\n**Next:** Call the bank")),
+        (HARBOUR, project("The harbour", &FIELDS) + BODY),
+        ("areas/example-area.md", page("The sea", "area", "active", "2026-10-01", &[])),
+        (PAT, person("")),
+        (JUDGED, review(Some("pat-doe"), "\n## Assessment\n\nDoes it well.\n")),
+        ("resources/weekly.md", series_page("Weekly", &["pat-doe"], "")),
+        (MET, meeting_page("weekly", "2026-12-08") + "\n## Notes\n\nWe sat down.\n"),
+    ]);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "a page an agent changed", |client| {
+        opens_the_day(client, &web);
+        edit(&s, ROUTE, "It holds.", "It leaks.");
+        edit(&s, ROUTE, "Few of them.", "Few of them.\n\nAnd the ice.");
+        edit(&s, ROUTE, "status: active", "status: blocked");
+        counts(client, 1);
+        shows_page(client, "Route planner", "It leaks.");
+    });
+    step(client, "a status chosen after the agent's leaves every other mark", |client| {
+        client.choose("button", "Blocked");
+        client.choose("menuitemradio", "Active");
+        client.gone("Blocked");
+        let changed = ["Drawn by hand. It leaks."];
+        marks(client, [&changed, &["And the ice."], &[], &[]], "Current state and Risks");
+    });
+    step(client, "and so does a step done, which is marked beside them", |client| {
+        step_done(client, "Rest");
+        client.shows("Next: Rest");
+        let changed = ["Rest", "Next: Rest", "Drawn by hand. It leaks."];
+        let places = "its details, its introduction, Current state, Risks and History";
+        marks(client, [&changed, &["And the ice."], &[], &["9 December done: Call the bank"]], places);
+    });
+    step(client, "a fact that is never news is not marked on an open page", |client| {
+        today(client);
+        shows_page(client, "The harbour", "Started");
+        edit(&s, HARBOUR, "started: 2026-12-01\n", "");
+        edit(&s, HARBOUR, "tags: [sea]", "tags: [ice]");
+        client.until("!document.body.innerText.includes('Started')");
+        client.shows("ice");
+        marks(client, [&["ice"], &[], &[], &[]], "its details");
+    });
+    step(client, "what the agent changed there stays marked after a step done", |client| {
+        step_done(client, "Rest");
+        client.shows("Rest");
+        marks(client, [&["Rest", "ice"], &[], &[], &["9 December done: Call the bank"]], "its details and History");
+    });
+    for (name, path, from, to) in [
+        ("a person's page marks what is new", PAT, "Likes tea.", "Likes coffee."),
+        ("a review's page marks what is new", JUDGED, "Does it well.", "Does it very well."),
+        ("a meeting's page marks what is new", MET, "We sat down.", "We stood up."),
+    ] {
+        step(client, name, |client| {
+            edit(&s, path, from, to);
+            follow_the_list(client);
+            clicks(client, &link(&format!("/{path}")));
+            client.shows(to);
+            assert_eq!(blocks(client, CHANGED), [to]);
+            assert_eq!(highlighted(client), json!([to]));
+            client.click(BEFORE);
+            client.shows(from);
+            assert!(foot(client).starts_with(SINCE));
+        });
+    }
+}
+
+#[test]
+fn ac146h_ac162d_a_change_made_in_the_app_is_no_news_but_beside_another_s_until_the_page_is_left() {
+    let dated = route().replace("due: 2026-12-20", "due: 2026-12-08").replace("Call the bank", "Call [[harbour]]");
+    let s = store_of(&[(ROUTE, dated), (HARBOUR, harbour())]);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let harbour = ["The harbour", "Depth changed", UNCOMMITTED];
+    let agents = ["Route planner", "Risks changed", UNCOMMITTED];
+
+    step(client, "a date moved from its row on the day", |client| {
+        opens_the_day(client, &web);
+        client.open_menu_of("Route planner");
+        client.choose("menuitem", "Move the date…");
+        client.click("In a week");
+        client.shows("Moved to 16 December");
+        counts(client, 0);
+    });
+    step(client, "a step done on its page, with its entry, marks nothing", |client| {
+        shows_page(client, "Route planner", "Few of them.");
+        step_done(client, "Rest");
+        has_no_mark(client);
+        follow_the_list(client);
+        unseen(client, &[]);
+    });
+    step(client, "nor is its undo news", |client| {
+        client.choose("button", "Undo");
+        client.shows("Undone");
+        counts(client, 0);
+        unseen(client, &[]);
+    });
+    step(client, "what another changes since is, of its own page and of that one", |client| {
+        edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+        unseen(client, &[&harbour]);
+        edit(&s, ROUTE, "due: 2026-12-16", "due: 2026-12-08");
+        unseen(client, &[&["Route planner", "The date moved to 8 December", UNCOMMITTED], &harbour]);
+        committed(&s, THIS_MORNING);
+        let when = "today, 07:55";
+        unseen(client, &[&["Route planner", "The date moved to 8 December", when], &["The harbour", "Depth changed", when]]);
+        client.choose("button", ALL_SEEN);
+        unseen(client, &[]);
+    });
+    step(client, "a step done from its row on a page with news shows beside the rest", |client| {
+        edit(&s, ROUTE, "Few of them.", "Fog.");
+        unseen(client, &[&agents]);
+        today(client);
+        client.open_menu_of("Route planner");
+        client.choose("menuitem", "Step done, what next…");
+        sets_next(client, "Rest");
+        follow_the_list(client);
+        let entry = "History has a new line: done: Call The harbour";
+        unseen(client, &[&["Route planner", "The next step changed", "Risks changed", entry, UNCOMMITTED]]);
+    });
+    step(client, "undone, the rest alone is news", |client| {
+        client.choose("button", "Undo");
+        client.shows("Undone");
+        assert!(s.read(ROUTE).contains("[[harbour]]") && !s.read(LOG).contains("harbour"), "{}", s.read(LOG));
+        unseen(client, &[&agents]);
+    });
+    step(client, "on its page both are marked", |client| {
+        shows_page(client, "Route planner", "Fog.");
+        step_done(client, "Rest");
+        marks(client, [&["Rest", "Fog."], &[], &[], &["9 December done: Call The harbour"]], "its details, Risks and History");
+    });
+    step(client, "and left, all of it is seen", |client| {
+        follow_the_list(client);
+        unseen(client, &[]);
+    });
+}
+
+#[test]
+fn ac146h_what_an_agent_writes_in_a_session_beside_the_page_is_news() {
+    let s = store().with_hc();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "a session beside a page", |client| {
+        opens_the_day(client, &web);
+        client.follow("Route planner");
+        client.choose("button", "Start a session");
+        client.shows("ready");
+    });
+    step(client, "what its agent writes on the page is marked", |client| {
+        let both = format!("sed -i 's/Few of them/Fog/' {ROUTE}; sed -i 's/Nine metres/Ten metres/' {HARBOUR}");
+        s.has_agent_write(&both);
+        client.keys("write");
+        client.press("Enter");
+        client.shows("did write");
+        client.shows("Fog.");
+        assert_eq!(blocks(client, CHANGED), ["Fog."]);
+    });
+    step(client, "and is news in the list, the page left seen", |client| {
+        client.choose("button", "Side bar");
+        counts(client, 2);
+        follow_the_list(client);
+        unseen(client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
+    });
+}
+
+const ASKED_BUT_THE_WAIT_FOR_CHANGES: &str = "asked.filter((at) => !at.startsWith('/api/changes'))";
+
+#[track_caller]
+fn asks_first(client: &mut Client, at: &str, first: &str, shows: impl FnOnce(&mut Client)) {
+    client.eval("void (asked.length = 0)");
+    client.hold_answers("/api/seen");
+    clicks(client, at);
+    shows(client);
+    let asked = client.eval(ASKED_BUT_THE_WAIT_FOR_CHANGES);
+    assert_eq!(asked[0], first, "what was clicked is asked for first: {asked}");
+    client.let_answers_come();
+}
+
+#[test]
+fn ac161d_a_click_asks_for_its_page_first_and_the_page_left_is_still_seen_and_said_to_be() {
+    let s = store();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "a page with news is open", |client| {
+        opens_the_day(client, &web);
+        edit(&s, ROUTE, "Few of them.", "Few of them, and the ice.");
+        edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+        counts(client, 2);
+        shows_page(client, "Route planner", "and the ice.");
+        client.eval(LISTS_WHAT_IS_ASKED);
+    });
+    step(client, "another page is clicked", |client| {
+        let first = format!("/api/page?path={HARBOUR}");
+        asks_first(client, &link(&format!("/{HARBOUR}")), &first, |client| client.shows("Ten metres."));
+        counts(client, 1);
+    });
+    step(client, "the day is clicked", |client| {
+        asks_first(client, &link("/"), "/api/day", |client| client.shows(TODAY));
+        counts(client, 0);
+    });
+    step(client, "the list is clicked", |client| {
+        edit(&s, HARBOUR, "Ten metres.", "Eleven metres.");
+        counts(client, 1);
+        shows_page(client, "The harbour", "Eleven metres.");
+        asks_first(client, THE_LIST, "/api/list?of=changed", |client| client.offers("heading", NEWS));
+        counts(client, 0);
+        unseen(client, &[]);
+    });
+    step(client, "the list left before it was told so does not show it once it is back", |client| {
+        edit(&s, HARBOUR, "Eleven metres.", "Twelve metres.");
+        counts(client, 1);
+        shows_page(client, "The harbour", "Twelve metres.");
+        client.hold_answers("/api/seen");
+        follow_the_list(client);
+        clicks(client, &link("/"));
+        client.shows(TODAY);
+        client.let_answers_come();
+        counts(client, 0);
+        client.back();
+        client.offers("heading", NEWS);
+        unseen(client, &[]);
+    });
+}
+
+#[test]
+fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_version_lost_marks_nothing() {
+    let s = store();
+    let (web, beside) = (s.serve(&[]), s.serve(&[]));
+    let (one, mut two, mut third) = (&mut s.client(), s.client(), s.client());
+
+    step(one, "two windows of one run and one of another, each on a page of its own", |one| {
+        opens_the_day(one, &web);
+        opens_the_day(&mut two, &beside);
+        third.open_let_in_as(one, web.origin());
+        third.resize(1440, 900);
+        third.shows(TODAY);
+        edit(&s, ROUTE, "Few of them.", "Fog.");
+        edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
+        edit(&s, YARD, "status: active", "status: blocked");
+        for (client, title, shows) in
+            [(&mut *one, "Route planner", "Fog."), (&mut two, "The harbour", "Ten metres."), (&mut third, "The yard", "Blocked")]
+        {
+            counts(client, 3);
+            shows_page(client, title, shows);
+        }
+    });
+    step(one, "all three are left at once, and all are seen", |one| {
+        let leave = format!("{}.click()", link("/"));
+        for client in [&mut *one, &mut two, &mut third] {
+            client.eval(&leave);
+        }
+        for client in [&mut *one, &mut two, &mut third] {
+            client.shows(TODAY);
+        }
+        counts(one, 0);
+        counts(&mut third, 0);
+    });
+    drop((web, two, third));
+    beside.interrupt().ok();
+    let again = s.serve(&[]);
+    assert_eq!(again.asked_by(&s).news(), NONE, "a run that ends keeps what was seen");
+    drop(again);
+    committed(&s, "2026-12-08T12:00:00+00:00");
+    edit(&s, ROUTE, "Opening words.", "Closing words.");
+    committed(&s, LAST_NIGHT);
+    lose_what_was_seen(&s);
+    let web = s.serve(&[]);
+    step(one, "a version that cannot be read any more says so in the list", |one| {
+        opens_the_day(one, &web);
+        counts(one, 1);
+        follow_the_list(one);
+        unseen(one, &[&["Route planner", NO_COMPARING, "yesterday, 18:20"]]);
+    });
+    step(one, "and on its page, where nothing is marked", |one| {
+        edit(&s, ROUTE, "Closing words.", "Last words.");
+        shows_page(one, "Route planner", "Last words.");
+        one.shows(NO_COMPARING);
+        has_no_mark(one);
+    });
+    step(one, "left, the page is seen", |one| {
+        today(one);
+        counts(one, 0);
+    });
+}
+
+#[test]
+fn ac146b_ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone_and_read_in_light_wide_and_in_dark_at_760_pixels() {
+    let s = store_of_a_person();
     edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
     committed(&s, "2026-12-08T12:00:00+00:00");
     drop(s.serve(&[]));
@@ -1411,70 +1434,66 @@ fn ac146l_both_screens_read_in_light_wide_and_in_dark_at_760_pixels() {
     edit(&s, ROUTE, "tags: [sea]", "tags: [sea, land]");
     edit(&s, ROUTE, "It holds.", "It leaks by [[harbour]] and `a name`.");
     edit(&s, ROUTE, "Few of them.", "- One\n- Two");
-    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", "- 2026-10-02 — [[route]]: begun"]));
-    s.write("resources/n-abc201.md", &review(Some("pat-doe"), "\n"));
-    let mut client = s.client();
-    for (scheme, width) in SHAPES {
-        let web = s.serve(&[]);
+    s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: sailed", BEGUN]));
+    edit(&s, JUDGED, "Secret words.", "More secret words.");
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let focused = |says: &str| format!("document.activeElement.textContent.trim() === {says:?}");
+    let route = ["Route planner", "The date moved to 29 December", "Current state changed", "Risks changed", "and 2 more", UNCOMMITTED];
+
+    step(client, "by its keys the list is opened", |client| {
+        opens_the_day(client, &web);
+        counts(client, 2);
+        tab_to(client, "document.activeElement.pathname === '/lists/changed'");
+        client.press("Enter");
+        is_on_the_list(client);
+        unseen(client, &[&["A review", "It changed", UNCOMMITTED], &route]);
+    });
+    step(client, "the keyboard comes to what marks all, to a page and to what is folded, which it opens", |client| {
+        tab_to(client, &focused(ALL_SEEN));
+        tab_to(client, "document.activeElement.pathname === '/projects/route.md' && !!document.activeElement.closest('main')");
+        tab_to(client, &format!("document.activeElement.textContent.includes({SEEN:?})"));
+        client.press("Enter");
+        client.shows("yesterday");
+        reads_well(client, "what changed", SHAPES[0]);
+    });
+    step(client, "back by a key, a page is opened", |client| {
+        client.press("Shift+Tab");
+        client.press("Enter");
+        client.shows("It leaks by");
+    });
+    step(client, "what a block said before is opened by a key", |client| {
+        assert!(!client.text().contains("Due 20 December"), "{}", client.text());
+        tab_to(client, &focused(BEFORE));
+        client.press("Enter");
+        client.shows("Due 20 December");
+        client.eval(OPENS_WHAT_IT_SAID);
+        reads_well(client, "a page marked", SHAPES[0]);
+    });
+    step(client, "the line at the foot goes to the first, and leaves, by a key", |client| {
+        tab_to(client, &focused(SHOW_ME));
+        client.press("Enter");
+        is_in_view(client, "Due 29 December");
+        let named = "(document.activeElement.ariaLabelledByElements?.[0]?.textContent ?? document.activeElement.ariaLabel)";
+        tab_to(client, &format!("{named} === {CROSS:?}"));
+        client.press("Enter");
+        client.gone(SINCE);
+        client.until("document.activeElement !== document.body");
+    });
+    let web = s.serve(&[]);
+    step(client, "the list, dark and narrow", |client| {
+        let (scheme, width) = SHAPES[1];
         client.open_as(web.address(), scheme, (width, 900));
         client.shows(TODAY);
         client.goto(&format!("{}/lists/changed", web.origin()));
         client.shows("and 2 more");
         client.click(SEEN);
         client.shows("yesterday");
-        reads_well(&mut client, "what changed", (scheme, width));
-        client.goto(&format!("{}/{ROUTE}", web.origin()));
-        client.shows("It leaks by");
-        client.eval("[...document.querySelectorAll('details:not([open]) > summary')].forEach((at) => at.click())");
-        reads_well(&mut client, "a page marked", (scheme, width));
-        client.goto(&format!("{}/lists/projects", web.origin()));
-        client.shows("Active");
-    }
-}
-
-#[track_caller]
-fn tab_to(client: &mut Client, js: &str) {
-    for _ in 0..80 {
-        if client.eval(js) == true {
-            return;
-        }
-        client.press("Tab");
-    }
-    panic!("the keyboard does not come to {js}");
-}
-
-#[test]
-fn ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone() {
-    let s = store();
-    edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
-    committed(&s, "2026-12-08T12:00:00+00:00");
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    edit(&s, ROUTE, "Few of them.", "Fog.");
-    counts(&mut client, 1);
-    tab_to(&mut client, "document.activeElement.pathname === '/lists/changed'");
-    client.press("Enter");
-    client.shows("Risks changed");
-    tab_to(&mut client, &format!("document.activeElement.textContent.trim() === {ALL_SEEN:?}"));
-    tab_to(
-        &mut client,
-        "document.activeElement.pathname === '/projects/route.md' && !!document.activeElement.closest('main')",
-    );
-    tab_to(&mut client, &format!("document.activeElement.textContent.includes({SEEN:?})"));
-    client.press("Enter");
-    client.shows("yesterday");
-    client.press("Shift+Tab");
-    client.press("Enter");
-    client.shows("Fog.");
-    tab_to(&mut client, &format!("document.activeElement.textContent.trim() === {BEFORE:?}"));
-    client.press("Enter");
-    client.shows("Few of them.");
-    tab_to(&mut client, &format!("document.activeElement.textContent.trim() === {SHOW_ME:?}"));
-    client.press("Enter");
-    client.until(&format!("({IN_VIEW})('Few of them.')"));
-    let named = "(document.activeElement.ariaLabelledByElements?.[0]?.textContent ?? document.activeElement.ariaLabel)";
-    tab_to(&mut client, &format!("{named} === {CROSS:?}"));
-    client.press("Enter");
-    client.gone(SINCE);
-    client.until("document.activeElement !== document.body");
+        reads_well(client, "what changed", SHAPES[1]);
+    });
+    step(client, "a page marked, dark and narrow", |client| {
+        shows_page(client, "Route planner", "It leaks by");
+        client.eval(OPENS_WHAT_IT_SAID);
+        reads_well(client, "a page marked", SHAPES[1]);
+    });
 }

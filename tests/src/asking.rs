@@ -111,16 +111,26 @@ impl Asking {
     }
 
     #[track_caller]
-    pub fn news(&mut self) -> Vec<Vec<String>> {
+    fn unseen(&mut self, ends: &[&str]) -> Vec<Vec<String>> {
         let list = self.get("/api/list?of=changed");
         let rows = list["changed"]["unseen"]["rows"].as_array().cloned();
         let rows = rows.unwrap_or_else(|| panic!("no list of what changed: {list}"));
         let text = |at: &Value| at.as_str().map(str::to_owned);
         let row = |row: &Value| {
             let words = row["words"].as_array().into_iter().flatten().filter_map(text);
-            text(&row["title"]).into_iter().chain(words).chain(text(&row["more"])).collect()
+            text(&row["title"]).into_iter().chain(words).chain(ends.iter().filter_map(|end| text(&row[*end]))).collect()
         };
         rows.iter().map(row).collect()
+    }
+
+    #[track_caller]
+    pub fn news(&mut self) -> Vec<Vec<String>> {
+        self.unseen(&["more"])
+    }
+
+    #[track_caller]
+    pub fn news_and_when(&mut self) -> Vec<Vec<String>> {
+        self.unseen(&["more", "when"])
     }
 
     #[track_caller]
