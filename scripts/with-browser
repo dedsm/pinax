@@ -20,8 +20,12 @@ at=$(mktemp -d "${TMPDIR:-/tmp}/pinax-browser.XXXXXX") || exit
 # this script may have been killed by then.
 served() {
     local TIMEFORMAT='%3U %3S' began=${EPOCHREALTIME/,/.} times status=0 cpu
+    # A process whose parent ended first goes to the nearest one that takes such in and waits for it: tini, as a
+    # subreaper, so none is left out of what `time` counts (D-058). macOS has no such thing.
+    local -a takes_in=()
+    [[ $(uname -s) != Linux ]] || takes_in=(tini -s --)
     times=$(mktemp)
-    { time "$here/tests/driver/node" "$here/scripts/run-browser.mjs" "$at" 2>&3 || status=$?; } 3>&2 2>"$times"
+    { time ${takes_in[@]+"${takes_in[@]}"} "$here/tests/driver/node" "$here/scripts/run-browser.mjs" "$at" 2>&3 || status=$?; } 3>&2 2>"$times"
     cpu=$(awk '{ gsub(/,/, "."); printf "%.3f", $1 + $2 }' "$times")
     rm -f "$times"
     [[ $status != 0 || -z ${CHECK_TESTS:-} ]] ||

@@ -7,11 +7,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, lines, plantDriver } from './harness-check.mjs'
+import { envOf, FAKE_TINI, lines, plantDriver } from './harness-check.mjs'
 
 // Each logs its call. The sandbox runs what follows its own options, as bwrap does; cargo's build makes the drawing
 // program, which lists a picture and fails when $D/fails is there.
 const FAKES = {
+  tini: FAKE_TINI,
   bwrap: `#!/usr/bin/env bash
 echo bwrap >> "$D/calls"
 while (($#)) && [[ $1 != */scripts/dev ]]; do shift; done

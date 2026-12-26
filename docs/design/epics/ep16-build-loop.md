@@ -3013,7 +3013,7 @@ Two trials of 2026-12-26 led here. Held to four cores, the Inbox's browser tests
 - **Design**: none: no screen changes.
 - **Size**: S: the walks are written but for the split of one; the rest is one wait and one count. The three come together since the count is what the walks are measured by and the wait is what they and every other test look through.
 - **Risk**: medium: tests are replaced, and a wait that ends too soon lets the failure back in.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST156, ST168
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_lists.rs tests/tests/asks_inbox.rs tests/tests/web_walk_inbox.rs tests/tests/browser.rs .claude/skills/pinax/test` passes, then `scripts/dev check`

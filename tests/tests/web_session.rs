@@ -1137,11 +1137,8 @@ fn ac141e_a_session_that_cannot_start_says_why_at_its_button_and_leaves_the_one_
     assert!(!client.text().contains("cannot be run"), "{}", client.text());
 }
 
-const STILL: &str = "document.getAnimations().every((at) => at.playState !== 'running' || at.effect.getComputedTiming().endTime === Infinity)";
-
 #[track_caller]
 fn reads_well(client: &mut Client, state: &str) {
-    client.until(STILL);
     assert_eq!(client.violations_but_in_a_session(), json!([]), "{state}");
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
     assert_eq!(client.eval(overflow), 0, "{state}");

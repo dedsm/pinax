@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, lines } from './harness-check.mjs'
+import { envOf, FAKE_TINI, lines } from './harness-check.mjs'
 
 // A program that runs tests: each of $D/asking's (a line a test) asks for the browser of the run, and notes what it is
 // told; it fails when $D/fails is there. Then it notes what it was run with.
@@ -109,6 +109,7 @@ const planted = (name) => {
   write('bin/tests', TESTS, 0o755)
   write('bin/together.mjs', TOGETHER)
   write('bin/bwrap', BWRAP, 0o755)
+  write('bin/tini', FAKE_TINI, 0o755)
   write('bin/uname', '#!/bin/sh\necho Linux\n', 0o755)
   write('target/debug/pinax-schemas', '#!/usr/bin/env bash\necho {}\n', 0o755)
   write('tests/Cargo.toml', '[package]\nname = "pinax-spec"\n\n[[test]]\nname = "spec"\npath = "spec.rs"\n')

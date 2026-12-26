@@ -48,6 +48,14 @@ impl Asking {
     }
 
     #[track_caller]
+    pub fn answer_sent_with(&mut self, (name, value): (&str, &str), at: &str, body: &str) -> Heard {
+        let mut sent: Vec<_> = self.let_in.iter().filter(|(held, _)| held != name).cloned().collect();
+        sent.push((name.to_owned(), value.to_owned()));
+        let url = format!("{}{at}", self.origin);
+        self.client.request_with("POST", &url, &sent, body).set_up(at)
+    }
+
+    #[track_caller]
     fn read(&mut self, method: &str, at: &str, body: &str) -> Value {
         let answer = self.answer(method, at, body);
         assert!(answer.status < 300, "{method} {at}: {} {}", answer.status, answer.body);

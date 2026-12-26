@@ -626,6 +626,7 @@ fn ac134h_no_wcag_violation_in_light_or_dark() {
             assert_eq!(client.complaints(), Vec::<String>::new());
         }
         client.resize(760, 900);
+        client.until(&format!("!({BESIDE_THE_PAGE})"));
         toggle(&mut client);
         client.until(OVER_THE_PAGE);
         assert_eq!(client.violations(), json!([]), "the side bar over the page in {scheme}");

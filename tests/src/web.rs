@@ -489,6 +489,11 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn stands_still(&mut self) {
+        self.ask("still", self.window().stands_still());
+    }
+
+    #[track_caller]
     pub fn audit(&mut self) -> Value {
         self.ask("audit", self.window().audit(false))
     }

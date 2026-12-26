@@ -113,8 +113,6 @@ pub const SHAPES: [(&str, u32); 2] = [("light", 1440), ("dark", 760)];
 
 #[track_caller]
 pub fn reads_well(client: &mut Client, what: &str, (scheme, width): (&str, u32)) {
-    client.until("document.getAnimations().every((at) => at.playState !== 'running' || !(at.timeline instanceof DocumentTimeline)
-        || at.effect.getComputedTiming().endTime === Infinity || !at.effect.target.checkVisibility({ visibilityProperty: true }))");
     let audit = client.audit();
     assert_eq!(undecided(&audit), json!([]), "{what}, in {scheme} at {width}");
     assert_eq!(broken(&audit), json!([]), "{what}, in {scheme} at {width}");
