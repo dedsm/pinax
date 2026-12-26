@@ -1191,6 +1191,8 @@
       "paths": [
         "docs/**",
         "README.md",
+        "CHANGELOG.md",
+        "changelog.d/**",
         "LICENSE",
         "AGENTS.md",
         "CLAUDE.md",

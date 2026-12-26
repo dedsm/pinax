@@ -134,7 +134,8 @@ the file that one leaves in git's folder for the worktree (`pinax-build`).
 `drive/start` made whose session is live, the session's state and how long it has run (herdr's), how full its context is
 (its last request's tokens in its transcript, which `drive/start` names by the session id it gives, against the config's
 `models.window`), its last four steps (`events.jsonl`) and what it changed since it left `origin/main`; then the builds
-paused or whose worktree stayed, the open pull requests with their checks, and the last run of the `ci` workflow on `main`.
+paused or whose worktree stayed, the open pull requests with their checks, the last run of the `ci` workflow on `main`, and how
+the last run on `main` ended of each workflow nothing waits for (the config's `ci.afterMerge`).
 `drive/watch` ends with the same line of `main`'s, after the report's line and what is due, which it takes from `health`.
 
 `drive/pause <story>` closes a build's session without losing what it knows: it asks the session to let a running review
@@ -354,7 +355,9 @@ rebase, then the gate. It keeps the story's commits
   where it was, never an unsigned commit in its place), pushes it to `story/<id>` and opens the pull request into
   `main`. The pull request is a draft until it lands. HEAD is then the squash, the tree the gate read. The pull request and the squashed commit
   have the story's own title as a Conventional Commit (`feat(<scope>): <the story's title>`; `fix`, `refactor`, `docs`
-  or `test` by what the story is; its scope the one its code commits name most; a change to the specs alone titled by
+  or `test` by what the story is; `build` in place of `feat` or `fix` when it changes nothing a release holds, so that it
+  raises no version, a manifest, a lock file or the flake counting only with a note for who uses Pinax (the config's
+  `release`, D-077); `!` when a commit of it is marked so; its scope the one its code commits name most; a change to the specs alone titled by
   its first commit) and a body that says what was done: the story's outcome and its criteria, what changed by area (its
   commits grouped by scope), the reviews' findings and their answers, its size and risk, and its own commits last; the
   squashed commit's trailers follow (`Story:` and each `Fixes-story:` once). A later push squashes it again and
@@ -468,7 +471,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
   docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
-  paths; `loopText`: those of them no loop test reads (the loop's epic; a test holds it), so a change that touches no
+  paths; `release`: what a release holds, which decides a story's title and whether `scripts/check.d/notes` asks for a
+  note (D-077); `loopText`: those of them no loop test reads (the loop's epic; a test holds it), so a change that touches no
   other loop path runs none of the loop's tests; `documents`: the files whose change no build, test, flake or loop test reads (the specs' epics, the decision
   records, the architecture notes, the web app's pictures and guide, the README), save any of the loop's paths, which a document never is
   (`lib.mjs` `isDocument`): a change of documents alone runs, in the check and in CI, only the checks that read them,
@@ -478,7 +482,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   from elsewhere (`lib.mjs` `isLoopOwn`): a change of these alone runs, in the check, the loop's tests (but for
   the epic alone, `loopText`) and the checks that read documents and no Rust phase, and in CI no check job's step but prose, and the class never takes a file a
   Rust phase or a test reads (a test holds each); the proposals list is no loop path, so a change of it alone, a
-  decision on a proposal, runs prose and archcheck and none of the loop's tests; `refactor`: what a refactor keeps
+  decision on a proposal, runs prose, archcheck and commits and none of the loop's tests; `refactor`: what a refactor keeps
   (`kept`, a pattern of the black-box tests and the goldens), which the gate
   refuses its change to delete or edit when it did not add them, judged on the net change from the base, save lines
   added to a test file (`grows`, a pattern of those that may gain lines and lose none: a test of the fix the swap
@@ -890,9 +894,9 @@ many files run at once as there are cores, and one fewer beside the check's othe
 A change's checks scale with what it touches. `scripts/dev check` asks `loop/touches.mjs --class` the change's class
 (`lib.mjs` `classOf`, from where HEAD left `origin/main` with the working tree's changes, or the range since `<rev>`
 with `--since`, as CI asks). Two classes run no Rust phase: a change of documents alone (the config's `documents`) runs
-only the conformance checks whose header says `# check.d: reads documents` (prose, archcheck), and a change of the
+only the conformance checks whose header says `# check.d: reads documents` (prose, archcheck, commits), and a change of the
 loop's own files alone (the config's `loopOwn`, the proposals list among them, so a spec change that records a retro's
-decision runs no Rust phase) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, the
+decision runs no Rust phase) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, commits, the
 loop's tests, which run only when the change touches a loop path but its epic); either builds archcheck alone for its own, leaves out
 formatting, clippy, the build, the tests, the doctests and every other conformance check, and says which and why. The
 gate takes that as the change's check, and sets its phases only against a base's check of the same class (every

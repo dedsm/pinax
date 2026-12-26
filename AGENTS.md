@@ -16,6 +16,8 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `xtask/` | The epic reader |
 | `web/` | The web app's browser side (D-043): TypeScript and React on Primer, xterm.js for a session's screen, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts`, `web/src/storage.ts`, `web/src/clock.ts` and `web/src/history.ts` (the page's address and its history) alone reach theirs, `web/src/shared/shortcuts.ts` alone reads which key is pressed and declares each shortcut, and `web/src/generated.ts` is Pinax's own types. Each thing a person does has a folder, `web/src/features/<name>/`, and what several use is in `web/src/shared/` (D-075; see "A new screen, change or box of the web app") |
 | `site/` | Pinax's site, https://dedsm.github.io/pinax (D-074): Starlight in Primer's colours, with packages and a lock file of its own, importing nothing of the web app. `site/src/content/docs/` has the front page and the four parts (`tutorials`, `guides`, `reference`, `explanation`); `reference/` is generated and never edited; `site/unnamed.yaml` lists the commands and screens no page names yet, with why. Its pictures are drawn when it is built, its videos recorded when it is published, and neither is ever committed. A block of commands is `console`, each line that is typed after `$ ` and what it prints under it, which `tests/tests/site.rs` runs in the page's order, or `sh unrun="<reason>"`. `.github/workflows/site.yml` publishes it after a merge, and nothing waits for it |
+| `changelog.d/`, `CHANGELOG.md` | The notes of the changes who uses Pinax meets, one file a change (its `README.md` says how one is written), and the changelog the next release's pull request gathers them into (D-077; see "Commits") |
+| `.github/` | CI's workflows: `ci.yml`, `mac-package.yml` and `site.yml`; `title.yml`, which reads a pull request's title, and `release-pull-request.yml`, which keeps the next release's pull request open after each merge (D-077); and the settings of the three tools these two and the checks run: `committed.toml`, `towncrier.toml` and release-please's two files |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `compile`, `draw`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
@@ -153,11 +155,11 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   macOS). A change of documents alone (the loop config's `documents`: the specs' epics but the loop's, the decision
   records the loop does not read, the architecture notes, the web app's pictures and guide, the README; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
-  (prose and archcheck, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
+  (prose, archcheck and commits, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
   and why; the gate takes that as the change's check. A change of the loop's own files alone (the loop config's
   `loopOwn`: `.claude/`, AGENTS.md, the epics' index, the loop's epic, the proposals list and the decision records the
   loop reads, none of which a Rust phase reads) runs no Rust phase either: only the checks whose header says
-  `# check.d: reads the loop's own files` (prose, archcheck, the loop's tests, which run only when a loop path but its epic changed),
+  `# check.d: reads the loop's own files` (prose, archcheck, commits, the loop's tests, which run only when a loop path but its epic changed),
   saying what it left out and why, and the gate takes that as its check too. Any other change, or one of both
   classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
   compile cache's key is new), the black-box tests alone among it, as every share but the first builds them, which
@@ -289,6 +291,8 @@ there is one. The checks are the source of their own rules: read the script, not
 | tests | a failing test | `scripts/dev test <path>…` | the code |
 | `archcheck` | a break of the declaration, a generated file stale or missing, a decision-record number taken twice | `scripts/dev cargo run -q -p archcheck` | `scripts/dev cargo run -q -p archcheck -- --write` |
 | `prose` | a comment in Rust code but the two kinds rule 11 allows; story, criterion and proposal ids and a person's name in what those hold and in the living documents | `scripts/check.d/prose`, once archcheck is built (`scripts/dev cargo build -p archcheck`); `--documents` reads the living documents alone, with nothing built | remove them (rule 11) |
+| `commits` | a commit since `origin/main`, or the `--since` given, that is no Conventional Commit of a type this repository uses; a merge commit is let through | `scripts/dev conform commits` | its message |
+| `notes` | a change of what a release holds (`crates/`, `web/`, `skills/`, `nix/`) with no note of it committed since `origin/main`, and a note of no kind or not named by a story | `scripts/dev conform notes` | write `changelog.d/<story>.<kind>.md` (`changelog.d/README.md`) |
 | `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
 | `web` | in `web/`: what Primer's lint of components and of styles refuses, a plain control, an inline style, a value outside the design system's tokens, a deprecated component, an experimental one not under the number of a decision record that names it, the design system imported outside `web/src/ui/`, the clock, storage, the network, the page's address or the key a person presses (tinykeys, which matches it, too) outside its one file, a shortcut told in words of its own (`aria-keyshortcuts`), a comment but a decision record's number; a feature that uses one its row does not let it, or another's file past its `index.ts`, the shared place using a feature, files that import each other in a circle outside `web/src/shared/text/` (`web/dependency-cruiser.config.js`); a type error; TypeScript prettier would change | `scripts/dev conform web` | the code; its formatting with `scripts/dev conform web --write` |
 | `web-types` | `web/src/generated.ts` out of step with Pinax's own types | `scripts/dev conform web-types`, once `scripts/dev cargo build -p pinax-web` ran | `scripts/dev conform web-types --write` |
@@ -311,9 +315,20 @@ loop's tally counts it as a defect against the build that landed the code. No at
 paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`; the loop's one forced push is
 `push` replacing a story's own `story/<id>` branch with a lease).
 
+A commit's type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `style` and `test`
+(`.github/committed.toml`), which the next release's version follows from. A commit whose change breaks a command, a file
+or a contract carries `!` before the colon (`fix(gate)!: <what>`), and `send` titles its story so.
+
+A story that changes what a release holds (`crates/`, `web/`, `skills/`, `nix/`) writes its note in the same change:
+`changelog.d/<story>.<kind>.md`, one line in the words of who uses Pinax, its kind `new`, `changed`, `fixed` or `removed`,
+or `internal` when nobody who uses Pinax meets the change. A story that changes only the root's manifest, lock file or flake
+writes one when who uses Pinax meets it, as a fault mended by a newer library. Never edit `CHANGELOG.md`: the pull request
+of the next release gathers the notes into it, and a person merges that one, never the loop (D-077).
+
 A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `loop.mjs send`
 squashes the story onto `origin/main`'s tip as one signed commit (titled with the story's own title as a Conventional
-Commit, its body what the story did and its commits last, its `Story:` and `Fixes-story:` trailers: D-028), pushes it
+Commit, `build` where it would be `feat` or `fix` and it changed nothing a release holds, a change of the root's manifest, lock file or flake counting only with a note for who uses Pinax,
+its body what the story did and its commits last, its `Story:` and `Fixes-story:` trailers: D-028), pushes it
 to `story/<id>`, opens the pull request as a draft with the same title and body, and merges it once its reviewers have
 nothing open and its checks passed on its exact head (D-069). A red run of a draft is ordinary news, fixed with what the
 reviewers found. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to

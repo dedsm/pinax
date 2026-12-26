@@ -90,13 +90,14 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
 Every 20 minutes, look once: with the first build, start a schedule of this session (a recurring job of its own, such as
 `/loop 20m` or CronCreate makes) that runs `drive/pulse`, and end it when the look says `nothing builds`. Each look is
 that one command and one or two sentences to the owner. Look closer only at a build with nothing new for 40 minutes (no
-step, commit or changed file since the looks before), at a red CI run, or at a session idle with no report: read its
+step, commit or changed file since the looks before), at a red CI run, at a red run of a workflow nothing waits for, or at a session idle with no report: read its
 screen (`hc read <name>`), its records or the run's log then, and nothing else of it otherwise. A session idle while a
 review runs waits for it, and `drive/pulse` says that one runs.
 
 `drive/pulse` prints each build with a session (its state, how long it has run, how full its context is, its last steps
 and how long ago each was, whether a review runs, what it changed), each build paused or whose worktree stayed, each open pull request with its
-checks, and `main`'s last CI run.
+checks, `main`'s last CI run, and how the last run on `main` ended of each workflow nothing waits for: the site's, the Mac
+package's and the next release's pull request's.
 
 ### Pausing a build
 
@@ -147,6 +148,9 @@ Every pull request and every merge to `main` runs CI. A red run on `main` is fix
 - A job GitHub never gave a runner ("not acquired by Runner", macOS capacity) is no failure of the change: rerun it
   (`gh run rerun <run> --failed`). The loop reruns a pull request's starved job once; a merge's run on `main` is the
   driver's to rerun, the `mac package` workflow's apart, which is never rerun by hand: the next hour's run asks again.
+- A red run of a workflow nothing waits for (the site's, the Mac package's, the release pull request's), which
+  `drive/pulse` tells, is looked at as a red CI run is, while builds go on: read its log, run again a job that got no
+  runner, the Mac package's apart, and fix any other as below. Nobody else is told of it.
 - Any other red job: read its log (`gh run view <run> --log-failed`), and fix it through a story or a fix commit with
   `Fixes-story:` naming the story that landed the code.
 - CI time is a measure like dollars and minutes: when a run or a job grows, find out why before the next build.

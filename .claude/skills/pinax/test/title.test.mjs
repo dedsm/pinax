@@ -90,6 +90,90 @@ test('the title says what the story is: a refactor, tests alone, docs alone; a s
   assert.equal(titleOf(cfg, 'spec-abc', { story: {} }, [c('docs(build): ST33 says what', 'docs/design/epics/ep14.md'), c('docs(build): more', 'docs/x.md')]), 'docs(build): ST33 says what')
 })
 
+const CONFIG = JSON.parse(fs.readFileSync(new URL('../loop/config.json', import.meta.url), 'utf8'))
+// The title of a story of these commits, each its subject and the files it changed (`-<file>` for one it deleted).
+const titled = (...commits) => titledAs({}, ...commits)
+const titledAs = (story, ...commits) =>
+  titleOf(
+    CONFIG,
+    'ST01',
+    { story: { title: 'A thing', ...story }, epic_path: 'docs/design/epics/ep01-a.md' },
+    commits.map(([subject, ...files]) => ({ subject, files: files.map((f) => (f.startsWith('-') ? { path: f.slice(1), status: 'D' } : { path: f, status: 'A' })) })),
+  )
+
+test('ac192h: a story that changes nothing a release holds is sent as build, by its scope and its own title', () => {
+  const w = world('ac192h-sent', { at: 'tested' })
+  w.commit({ 'site/index.md': 'a page\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(site): the thing')
+  const gated = w.loop('gate')
+  assert.equal(gated.status, 0, gated.out + gated.err)
+  reviewBy(w, w.records, 'general', 'a1')
+  reviewBy(w, w.records, 'closing', 'c1')
+  const pushed = w.loop('push')
+  assert.equal(pushed.status, 0, pushed.out + pushed.err)
+  assert.match(gh(w), /^pr create --base main --head story\/ST01 --title build\(site\): A thing --body-file - --draft$/m)
+  assert.equal(w.sh(['git', 'log', '-1', '--format=%s', remoteHead(w)]), 'build(site): A thing', 'the commit a version follows from')
+})
+
+test('ac192h: each folder a release holds keeps the type of the story that changes it, and what it does not hold keeps none', () => {
+  for (const held of ['crates/pinax-kernel/src/lib.rs', 'web/src/app.tsx', 'skills/pinax/SKILL.md', 'nix/module.nix', 'nix/hooks/session-start.sh', 'web/package-lock.json', 'crates/pinax-cli/Cargo.toml']) {
+    assert.equal(titled(['feat(a): x', held]), 'feat(a): A thing', held)
+    assert.equal(titled(['fix(a): x', 'AGENTS.md'], ['fix(a): y', held, 'site/a.md']), 'fix(a): A thing', `${held} among others`)
+    assert.equal(titled(['feat(a): x', `-${held}`]), 'feat(a): A thing', `${held} deleted`)
+  }
+  for (const other of ['AGENTS.md', 'site/web/a.md', '.claude/skills/pinax/loop/gate.mjs', 'scripts/dev', 'tests/src/lib.rs', '.github/workflows/ci.yml', 'tools/archcheck/src/main.rs', 'xtask/src/main.rs', 'docs/a.md', 'web.md']) {
+    assert.equal(titled(['feat(a): x', other]), 'build(a): A thing', other)
+    assert.equal(titled(['fix(a): x', other]), 'build(a): A thing', other)
+    assert.equal(titled(['feat(a): x', other, 'changelog.d/ST01.new.md']), 'build(a): A thing', `${other}, whatever note it wrote`)
+  }
+})
+
+test('ac192h: a story that changes a manifest, a lock file or the flake alone keeps its type when it wrote a note for who uses Pinax', () => {
+  for (const built of ['Cargo.toml', 'Cargo.lock', 'flake.nix', 'flake.lock']) {
+    for (const kind of ['new', 'changed', 'fixed', 'removed']) assert.equal(titled(['fix(a): x', built, 'AGENTS.md', `changelog.d/ST01.${kind}.md`]), 'fix(a): A thing', `${built}, ${kind}`)
+    assert.equal(titled(['feat(a): x', built, 'changelog.d/ST01.changed.md']), 'feat(a): A thing', built)
+    assert.equal(titled(['fix(a): x', built]), 'build(a): A thing', `${built}, no note`)
+    assert.equal(titled(['fix(a): x', built, 'changelog.d/ST01.internal.md']), 'build(a): A thing', `${built}, a note that nobody who uses Pinax meets it`)
+    assert.equal(titled(['fix(a): x', built, 'changelog.d/ST02.fixed.md']), 'build(a): A thing', `${built}, another story's note`)
+    assert.equal(titled(['fix(a): x', built, 'changelog.d/ST01.fixed.md'], ['fix(a): y', '-changelog.d/ST01.fixed.md']), 'build(a): A thing', `${built}, a note taken back`)
+  }
+  // The root's own alone: the tests' manifest or the site's lock file is built into nothing.
+  for (const other of ['tests/Cargo.toml', 'site/package-lock.json']) assert.equal(titled(['fix(a): x', other, 'changelog.d/ST01.fixed.md']), 'build(a): A thing', other)
+})
+
+test('ac192h: what is titled feat for want of one type is build too when nothing a release holds changed', () => {
+  assert.equal(titled(['feat(a): x', 'scripts/dev'], ['docs(a): y', 'docs/a.md']), 'build(a): A thing')
+  assert.equal(titled(['fix(a): x', 'scripts/dev'], ['docs(a): y', 'docs/a.md']), 'build(a): A thing')
+  assert.equal(titled(['ci(a): x', '.github/workflows/ci.yml']), 'build(a): A thing')
+})
+
+test('ac192h: a type that raises no version stays as it is', () => {
+  assert.equal(titledAs({ refactor: 'its output' }, ['refactor(a): x', 'scripts/dev']), 'refactor(a): A thing')
+  assert.equal(titled(['docs(a): x', 'AGENTS.md']), 'docs(a): A thing')
+  assert.equal(titled(['test(a): x', 'tests/tests/a.rs'], ['test(a): y', 'tests/tests/b.rs', 'docs/design/epics/ep01-a.md']), 'test(a): A thing')
+})
+
+test('ac192i: a story with a commit marked ! is titled with !, wherever the mark is, and one with none is not', () => {
+  assert.equal(titled(['test(gate): x', 'tests/tests/a.rs'], ['fix(gate)!: y', 'crates/a.rs'], ['fix(gate): z', 'crates/b.rs']), 'fix(gate)!: A thing')
+  assert.equal(titled(['feat(gate): y', 'crates/a.rs'], ['fix(gate)!: z', 'crates/b.rs']), 'feat(gate)!: A thing')
+  assert.equal(titled(['feat!: y', 'crates/a.rs']), 'feat!: A thing')
+  assert.equal(titled(['test(gate)!: x', 'tests/tests/a.rs'], ['fix(gate): y', 'crates/a.rs']), 'fix(gate)!: A thing', 'on the tests alone')
+  assert.equal(titled(['docs(gate)!: x', 'docs/a.md']), 'docs(gate)!: A thing')
+  assert.equal(titledAs({ refactor: 'its output' }, ['refactor(gate)!: x', 'crates/a.rs']), 'refactor(gate)!: A thing')
+  assert.equal(titled(['fix(gate)!: y', 'scripts/dev']), 'build(gate)!: A thing')
+  assert.equal(titled(['fix(gate): stop! now: y', 'crates/a.rs']), 'fix(gate): A thing')
+})
+
+test('ac192i: the mark reaches the pull request and the commit that is sent', () => {
+  const w = world('ac192i-sent', { at: 'tested' })
+  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'fix(gate)!: the thing')
+  assert.equal(w.loop('gate').status, 0)
+  reviewBy(w, w.records, 'general', 'a1')
+  reviewBy(w, w.records, 'closing', 'c1')
+  assert.equal(w.loop('push').status, 0)
+  assert.match(gh(w), /--title fix\(gate\)!: A thing --body-file/)
+  assert.equal(w.sh(['git', 'log', '-1', '--format=%s', remoteHead(w)]), 'fix(gate)!: A thing')
+})
+
 test('land merges a push recorded before D-028, with no description, with its subject and trailers alone', () => {
   const w = world('land-no-description', { at: 'pushed', config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const file = path.join(w.records, 'push.json')

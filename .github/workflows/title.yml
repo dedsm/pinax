@@ -1,0 +1,31 @@
+name: title
+
+# A pull request's title is a Conventional Commit, which its merge carries and the next version follows from (D-077): the
+# linter and the settings of scripts/check.d/commits, at the version the flake pins. A workflow of its own, so that a title
+# that is edited is read again and no other job is.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: title-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: "title: a Conventional Commit"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = false
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: nix shell --inputs-from . nixpkgs#committed -c committed --config .github/committed.toml --commit-file - <<<"$TITLE"

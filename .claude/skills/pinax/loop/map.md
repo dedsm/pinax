@@ -51,17 +51,17 @@ a screen looked at before it lands (D-047).
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
 
-- `gate` 69–244
-- `ranAtGate` 301–310
-- `dependenciesAdded` 370–381
-- `lastGated` 517–536
-- `ready` 706–715
-- `push` 730–859
-- `roundsOf` 865–865
-- `titleOf` 910–929
-- `describe` 968–995
-- `land` 1020–1112
-- `ci` 1234–1475
+- `gate` 70–245
+- `ranAtGate` 302–311
+- `dependenciesAdded` 371–382
+- `lastGated` 518–537
+- `ready` 707–716
+- `push` 731–860
+- `roundsOf` 866–866
+- `titleOf` 923–944
+- `describe` 983–1010
+- `land` 1035–1127
+- `ci` 1249–1490
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# check.d: beside the build
+# A change of what a release holds (the loop config's release.holds, D-077) has a note for the changelog, committed since
+# origin/main: towncrier looks for it, by .github/towncrier.toml, and refuses a note of no kind or not named by a story. A
+# change of the notes alone is read for their names too.
+# Usage: scripts/check.d/notes   (since CHECK_SINCE when it is set: scripts/dev check --since <rev>, as CI asks). Run by
+# `scripts/dev check`; alone, scripts/dev conform notes.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+since=${CHECK_SINCE:-origin/main}
+release=$(node -p 'const r = JSON.parse(require("fs").readFileSync(".claude/skills/pinax/loop/config.json", "utf8")).release; [r.notes, ...r.holds].join("\n")')
+mapfile -t holds <<<"$release"
+notes=${holds[0]}
+holds=("${holds[@]:1}")
+changed=$(git diff --name-only "$since...HEAD" -- "${holds[@]}")
+written=$(git diff --name-only --diff-filter=d "$since...HEAD" -- "$notes" ":!$notes/README.md")
+[[ -n $changed$written ]] || exit 0
+said=$(towncrier check --config .github/towncrier.toml --dir . --compare-with "$since" 2>&1) || {
+    echo "$said" >&2
+    [[ -z $changed ]] || printf 'notes: what a release holds changed since %s:\n%s\n' "$since" "$changed" >&2
+    echo "notes: write $notes/<story>.<kind>.md, one line in the words of who uses Pinax, its kind new, changed, fixed" \
+        "or removed, or internal when nobody who uses Pinax meets the change ($notes/README.md), and commit it" >&2
+    exit 1
+}
