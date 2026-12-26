@@ -3707,7 +3707,7 @@ ST171 to ST174 rewrote tests alone, so what they found and how long the new test
 - **Design**: none: no screen changes.
 - **Size**: XS
 - **Risk**: medium: `scripts/` is CI's; of it the times alone change, which place tests in CI's shares and decide nothing else.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST171, ST172, ST173, ST174
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-shares.test.mjs` passes, then `scripts/dev check`

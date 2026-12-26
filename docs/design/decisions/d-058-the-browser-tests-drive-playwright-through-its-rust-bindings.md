@@ -134,7 +134,7 @@ found. macOS has nothing a process can be handed to in this way, so its figure m
 **A look at a screen waits until it stands still.** `Window::audit` first waits until nothing drawn moves, at three looks with a drawn frame between each two, so a movement that another's end sets off is waited for too; what never ends moving is left out. The frame is told by an
 `IntersectionObserver`: `requestAnimationFrame` is one of the things a test's stopped clock stops.
 
-**Screens are tested in walks: the Inbox and new screens now, the others as their files are written again, but for a file where walks save less than a quarter of the CPU.** A walk is one test that goes through a screen in named steps, on one store and in one window, and a table asks the server, with no browser, what the server decides. Two trials of 2026-12-26, and what landed, each held to four cores and in turns with the tests it replaces:
+**Screens are tested in walks, those there were and each new one, but for a file where walks save less than a quarter of the CPU.** A walk is one test that goes through a screen in named steps, on one store and in one window, and a table asks the server, with no browser, what the server decides. Two trials of 2026-12-26, and what landed, each held to four cores and in turns with the tests it replaces:
 
 | | CPU of the Inbox's tests that were | Planted faults caught, of ten | Runs that failed, of ten |
 |---|---|---|---|
@@ -142,7 +142,28 @@ found. macOS has nothing a process can be handed to in this way, so its figure m
 | The trial: three walks, one of 26 steps, and a table | 52% | 10 | 0 |
 | What landed: five walks of at most 9 steps, and a table | 52% (23.4 s where they took 45.0, medians of five) | 10 | 0 |
 
-A walk of 26 steps hides all that come after the one that fails, so it was split; each more walk costs a store, a server and a window. Split, they took 61% on `main` as it was by then, and 52% once the store they all start from was built once a run, as the harness's other starting stores are, which the tests that were did not do. The tests of the other screens were to be written again only had the walks taken under 35% of the CPU; on 2026-12-26 it was asked for all the same, half the CPU being worth it, file by file, each file keeping its tests where walks take more than 75%. What came of it for each file is written here by ST175, once ST171 to ST174, which do it, have landed. New screens are tested in walks (AGENTS.md, rule 9).
+A walk of 26 steps hides all that come after the one that fails, so it was split; each more walk costs a store, a server and a window. Split, they took 61% on `main` as it was by then, and 52% once the store they all start from was built once a run, as the harness's other starting stores are, which the tests that were did not do. The tests of the other screens were to be written again only had the walks taken under 35% of the CPU; on 2026-12-26 it was asked for all the same, half the CPU being worth it, file by file, each file keeping its tests where walks take more than 75%. New screens are tested in walks (AGENTS.md, rule 9).
+
+What came of the other twelve files, on the same day: none kept its old tests, and 376 tests became 197. Old and new ran in turns on the same four cores, three times each or more, beside other builds, the browser's processes counted. The CPU is the middle of the runs, in seconds, and the share is of those (by the means of their three runs, which their story gives, `web_change` took 56% and `web_changed` 55%); five faults were planted in each file's part of the app, one at a time.
+
+| File | Tests, old and new | CPU s, old and new | New of old | Faults caught of five, old and new |
+|---|---|---|---|---|
+| `web_change` | 56, 32 | 179, 95 | 53% | 3, 5 |
+| `web_changed` | 42, 24 | 74, 42 | 57% | 4, 5 |
+| `web_page` | 35, 21 | 195.9, 125.3 | 64% | 5, 5 |
+| `web_person` | 27, 20 | 123.2, 54.5 | 44% | 5, 5 |
+| `web_lists` | 26, 11 | 129.3, 76.8 | 59% | 5, 5 |
+| `web_meeting` | 28, 17 | 96.5, 48.3 | 50% | 5, 5 |
+| `web_reviews` | 23, 20 | 54.6, 21.7 | 40% | 5, 5 |
+| `web_session` | 35, 14 | 102.3, 57.3 | 56% | 5, 5 |
+| `web_live` | 33, 9 | 105.1, 58.4 | 56% | 4, 5 |
+| `web_day` | 30, 11 | 63.5, 21.6 | 34% | 4, 5 |
+| `web_find` | 16, 8 | 46.5, 30.7 | 66% | 3, 5 |
+| `web` | 25, 10 | 101.4, 62.0 | 61% | 3, 5 |
+
+The new tests caught all sixty faults and the old 51, none of which the new missed in the end: three got past the new tests at first, two of `web_change` and `web_changed` and one of `web_live`, and those tests were mended. Each file's new tests then passed five runs of five.
+The machine was busy, so single turns vary: one of `web_lists` (79%), one of `web_find` (92%) and two of `web` (100% and 83%) were past 75% by themselves, and `web` was given five turns more after the first of its two. `web_live` was first measured with ten walks, past 75% in two turns of four (126% and 81%); two of its walks were then made one, and its figures above are of that.
+Two things were met on the way and left as they are. A commit made by another program while a screen is drawn can leave the app holding a page's new text as that of the version before it. And Back, after a reload, to a page left lower down is tested by nothing.
 
 The other trial had CI compile the tests once for its four Linux shares. A run took 95 s longer, since the shares wait for the one job that compiles. The compiler's shorter debug lines, tried beside it, took 7.5 s off the longest job. Neither is taken: CI compiles in each share.
 
