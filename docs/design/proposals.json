@@ -6192,7 +6192,9 @@
         "why": "It changes David's rule of what makes one story, and brief.mjs enforces review, the done check and the risk floor; the exception (when a part must stay in) needs his words."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "it rests on one build of twenty, saves no dollars, and parts of one feature often change the same files: smaller builds are expected of the two reorganisations by feature, and it is looked at again if the next large ones still fill their context",
+      "decided": "2026-12-26T22:47:19.356Z"
     },
     {
       "id": "P101",
@@ -6311,7 +6313,9 @@
         "why": "It loosens the review guarantee (every finding answered before landing) for one severity of one reviewer, so D-062 has to say it and where the noted findings are looked at again."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST201",
+      "decided": "2026-12-26T22:47:19.418Z"
     },
     {
       "id": "P102",
@@ -6354,7 +6358,10 @@
         "why": "Planting several faults in one tree is obvious. Walking the keyboard on five pages narrows AC185h, a criterion of a done story, which says that the site's pages are reached with the keyboard: David decides that."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST201",
+      "decided": "2026-12-26T22:47:19.480Z",
+      "accepted_as": "Several faults planted in one tree. The keyboard still goes through every page of the site."
     },
     {
       "id": "P103",
@@ -6420,7 +6427,9 @@
         "why": "It drops part of two criteria David accepted (AC185i and AC188d), and only he can confirm that the repository's `github-pages` environment is limited to main, which I could not read; that comes first."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST201",
+      "decided": "2026-12-26T22:47:19.542Z"
     },
     {
       "id": "P104",
@@ -6480,7 +6489,9 @@
         "why": "Both files enforce the judge, and a baseline is David's decision; the code is small once he agrees to the five builds and to S medium's new figures."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST201",
+      "decided": "2026-12-26T22:47:19.605Z"
     }
   ]
 }

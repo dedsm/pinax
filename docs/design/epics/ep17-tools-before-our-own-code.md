@@ -403,3 +403,27 @@ The web app's tests reach their browser by a maintained library in place of a pr
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_session.rs tests/tests/web_pictures.rs && scripts/dev check`
 - **Contexts**: Build and verification
 - **Refactor**: every test keeps its text and what it proves; it deletes our own link to Playwright, the program and the messages it is sent.
+
+### ST200: Tools first IX: a test of the web app waits for what it checks, by the library's own checks
+
+A build is no longer held up by a test that looked at the page a moment too soon, and a test written so again fails the check, here and in CI.
+
+At least seven tests of the browser failed now and then on 2026-12-26, most on a busy machine, and each cost builds another round. None waits on time, which is refused already. They do not wait at all: on that day the web app's tests read the page at one instant in 636 places, about 300 of them straight into an assertion, and pressed keys in 345, sent to whatever had the focus. The library that drives the browser has checks that look again until they hold or a limit passes, for the text, the value, the count, the focus and the address, and none is used.
+
+- **AC200a** `check`: what a test says of the page, its text, a list's items, a value, a count, the focus, the title, the address, is said by a check that waits, made of the library's where it has one. A failure says what was wanted and what the page had last.
+- **AC200b** `check`: a key and typed text name the field, the box or the part of the page they are for, and are sent once it has the focus.
+- **AC200c** `test`: a test that reads the page at one instant, or sends a key that names nothing, fails `scripts/dev check`, which CI runs, by the same generated bans that refuse a sleep, with the reason and what to write instead. A tree with one of each is refused, and the harness's own tests pass.
+- **AC200d** `doc`: where one instant is what is meant, the place says why, in the lint's own way of allowing it once, never for a file as a whole. That something did not happen is said after a sign that it would have by then, which the test waits for. That something is so at once keeps its instant, so that no wait hides a fault. The reviewers judge these places, listed in the change.
+- **AC200e** `check`: no test is deleted, and none proves less than it did.
+- **AC200f** `test`: `scripts/dev test --repeat <n> <path>…` runs each test n times and says of each that failed how often it did. It fails when one did. AGENTS.md's line for the command has it.
+- **AC200g** `doc`: every test that opens a browser, those of the site and its videos among them, passes 50 times of 50 with every core of the machine at work. What fails is put right at its cause: in the test, in the harness, or in the app when the fault is the app's, with a test that shows it. The change's description says that the 50 runs were made on its last version, how long they took, and each test put right with its cause.
+- **AC200h** `doc`: AGENTS.md's rule 9 says that a test waits for what it checks, and how one is written that may not.
+
+- **Design**: none: nothing a person sees changes, but where the app is found at fault
+- **Size**: M: one edit of one kind in the fifteen or so files of the browser's tests, which the bans find one by one. The bans cannot come first, since they refuse every place that is left, nor last, since tests written meanwhile would be left out.
+- **Risk**: medium: it changes how every test of the web app checks, where a slip makes one prove less, and the generated bans. The product changes only where a fault is found.
+- **Status**: open
+- **Depends on**: ST197, ST198
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-check.test.mjs tests/tests/archcheck.rs tests/tests/browser.rs tests/tests/web.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_day.rs tests/tests/web_design.rs tests/tests/web_find.rs tests/tests/web_lists.rs tests/tests/web_live.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_pictures.rs tests/tests/web_privacy.rs tests/tests/web_reviews.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_walk_inbox.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
