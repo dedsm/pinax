@@ -1197,9 +1197,9 @@ sent with another page's sheet.
 - `History`: the lines `pinax log --for P` prints, the date in words, a link to the page itself that opens one and is
   followed by `:` or `—` left out, five, then `Show <n> more`.
 - A goal has `The work under it`, after its milestones, else before its first section; an area has `Open work`, before its
-  first section, each with its count. They are the open goals, initiatives and projects anywhere under the page that no
+  first section, each with the count of all the open goals, initiatives and projects anywhere under the page, the `<n> open` of the list `Areas` (below). Its rows are the open goals, initiatives and projects anywhere under the page that no
   other open goal or initiative under it holds, late first, then by due date, then by title, each as in its list (below),
-  a blocked one saying `Blocked` before its line, and none that it is `Under` this page. Eight, then `Show <n> more`; an area then has `Show <n> finished`, the
+  a blocked one saying `Blocked` before its line, and none that it is `Under` this page. Eight, then `Show <n> more`; then, when a row's page holds some that are counted and so are no rows, `1 more is under the work above.` or `<n> more are under the work above.`; an area then has `Show <n> finished`, the
   `done` and `archived` ones anywhere under it, the last finished first, each `Done <date>`, `Done` or `Set aside`.
 - An open project, initiative, goal or area has `Tasks`, with its count, after the work under it, where that would stand when there is none: the open
   tasks tied to that very page, the oldest first, all of them, each as on the list of tasks (The tasks, below) without the page's name. With none, or when they cannot be read or are off, it is not there.
@@ -1505,7 +1505,7 @@ After an `Undo` the line says `Undone`. Beside what stops any change, `Nothing w
 - `“<topic>” is no longer a topic of this meeting.`, or, when no commit holds it, `“<topic>” was never saved. Run pinax commit <path> first, then try again.`
 - What `pinax meet` says of a topic, or `a decision cannot contain an HTML comment marker`, with a full stop; of the committed page, after `Of this page as it was last saved: ` and before `Put that right, then try again.`
 - `<path> is gone, or is no meeting that takes this any more. Open it from where it is now.`
-- `The notes were changed since you opened them.`, then `Save again to put your words in place of what is there now.`, or, of a meeting closed with nothing typed, `Read what is there now, then close the meeting again.`
+- `The notes were changed since you opened them.`, then `Your words are still here: you can put them in place of what is there now.`, or, of a meeting closed with nothing typed, `Read what is there now, then close the meeting again.`
 - `“<line>” would end the notes and start another part of the page. Begin it with ### instead.`, of a heading of the first or second level, or `“<line>” is never closed, so it would take in the rest of the page. Close it, then save again.`, of a code block or a comment.
 - `The next meeting is planned already, for <date>. Open this one again to close it.`; `The next meeting has to be on a day after today.`; `<date> already has a meeting's page. Choose another day.`; `This regular meeting is not active any more, so no other is made. Open this one again to close it.`
 

@@ -1563,6 +1563,110 @@ fn ac138f_which_work_is_under_a_page_and_what_its_rows_say_is_told_by_the_server
     }
 }
 
+const ONE_HELD: &str = "1 more is under the work above.";
+
+const SIX_HELD: &str = "6 more are under the work above.";
+
+fn holding() -> Sandbox {
+    let s = store();
+    for (top, path, kind) in [("sail", "goals/sail.md", "goal"), ("sea", "areas/sea.md", "area")] {
+        s.write(path, &page(&format!("The {top}"), kind, "active", "2026-12-01", &[]));
+        let [over, fleet, old, squad, wreck] =
+            ["", "-fleet", "-old", "-squad", "-wreck"].map(|under| format!("[[{top}{under}]]"));
+        for (slug, title, kind, status, over) in [
+            ("fleet", "The fleet", "initiative", "planned", &over),
+            ("boat", "A boat", "project", "active", &fleet),
+            ("crew", "A crew", "project", "blocked", &fleet),
+            ("whim", "A whim", "project", "idea", &fleet),
+            ("squad", "A squadron", "initiative", "active", &fleet),
+            ("dory", "A dory", "project", "active", &squad),
+            ("wreck", "A wreck", "project", "done", &fleet),
+            ("keel", "A keel", "project", "active", &wreck),
+            ("old", "The old fleet", "initiative", "done", &over),
+            ("raft", "A raft", "project", "active", &old),
+        ] {
+            s.write(&format!("projects/{top}-{slug}.md"), &page(title, kind, status, "2026-12-01", &[parent(over)]));
+        }
+        for n in 10..=17 {
+            s.write(&format!("projects/{top}-{n}.md"), &project(&format!("Errand {n}"), &[parent(&over)]));
+        }
+    }
+    for (path, kind) in [("goals/calm.md", "goal"), ("areas/bay.md", "area")] {
+        s.write(path, &page("Calm water", kind, "active", "2026-12-01", &[]));
+        let top = if kind == "goal" { "[[calm]]" } else { "[[bay]]" };
+        s.write(&format!("projects/{kind}-flat.md"), &project("Flat", &[parent(top)]));
+    }
+    for (path, kind) in [("goals/lone.md", "goal"), ("areas/pond.md", "area")] {
+        s.write(path, &page("One held", kind, "active", "2026-12-01", &[]));
+        let (top, held_by) = if kind == "goal" { ("[[lone]]", "[[near-goal]]") } else { ("[[pond]]", "[[near-area]]") };
+        s.write(&format!("goals/near-{kind}.md"), &page("Near", "goal", "active", "2026-12-01", &[parent(top)]));
+        s.write(&format!("projects/{kind}-held.md"), &project("Held", &[parent(held_by)]));
+    }
+    s.write("areas/dry.md", &page("Dry land", "area", "active", "2026-12-01", &[]));
+    s.write("projects/dug.md", &page("A well", "project", "done", "2026-12-01", &[parent("[[dry]]")]));
+    s
+}
+
+#[test]
+fn ac202a_the_work_under_a_page_is_counted_whole_as_the_list_of_areas_counts_it_and_says_how_many_it_does_not_list() {
+    let s = holding();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for (path, count, listed, held) in [
+        ("goals/sail.md", 16, 10, json!(SIX_HELD)),
+        ("areas/sea.md", 16, 10, json!(SIX_HELD)),
+        ("goals/lone.md", 2, 1, json!(ONE_HELD)),
+        ("areas/pond.md", 2, 1, json!(ONE_HELD)),
+        ("goals/calm.md", 1, 1, Value::Null),
+        ("areas/bay.md", 1, 1, Value::Null),
+        ("areas/dry.md", 0, 0, Value::Null),
+    ] {
+        let work = &app.sheet(path)["work"];
+        assert_eq!((&work["count"], &work["held"]), (&json!(count), &held), "{path}");
+        assert_eq!(under_it(work, "rows").len(), listed, "{path}: the rows stay as they are");
+    }
+    let areas = app.get("/api/list?of=areas");
+    let said: Vec<Vec<String>> = rows_of(&areas["list"]["groups"][0]["rows"]).iter().map(|of| row(&json!({"row": of}))).collect();
+    assert_eq!(said, [["Calm water", "1 open"], ["Dry land", "0 open"], ["One held", "2 open"], ["The sea", "16 open"]]);
+}
+
+#[test]
+fn ac202a_the_count_stands_beside_the_name_and_the_work_not_listed_is_told_between_the_open_rows_and_the_finished() {
+    let s = holding();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "the day", |client| the_day(client, &web));
+    step(client, "an area's count is the one its list gave", |client| {
+        at(client, &web, "lists/areas", "16 open");
+        client.eval("[...document.querySelectorAll('main a')].find((at) => at.pathname === '/areas/sea.md').click()");
+        client.shows(OPEN);
+        in_order(client, &[OPEN, "16", "A raft", "Errand 16", "Show 2 more", SIX_HELD, "Show 2 finished"]);
+    });
+    step(client, "it stays between the open rows and the finished when these show", |client| {
+        client.click("Show 2 finished");
+        client.shows("A wreck");
+        in_order(client, &[OPEN, "16", "Errand 16", "Show 2 more", SIX_HELD, "A wreck", "The old fleet"]);
+        client.click("Show 2 more");
+        client.shows("Errand 17");
+        in_order(client, &[OPEN, "16", "Errand 17", "The fleet", SIX_HELD, "A wreck", "The old fleet"]);
+    });
+    step(client, "work written since is counted with no reload", |client| {
+        s.write("projects/sea-dinghy.md", &project("A dinghy", &[parent("[[sea-fleet]]")]));
+        client.shows("7 more are under the work above.");
+        in_order(client, &[OPEN, "17"]);
+    });
+    step(client, "a goal says it after its rows", |client| {
+        at(client, &web, "goals/lone.md", WORK);
+        in_order(client, &[WORK, "2", "Near", ONE_HELD]);
+    });
+    step(client, "and nothing when every one is listed", |client| {
+        at(client, &web, "goals/calm.md", WORK);
+        in_order(client, &[WORK, "1", "Flat"]);
+        assert!(!client.text().contains("under the work above"), "{}", client.text());
+    });
+}
+
 #[test]
 fn ac138h_a_template_s_comment_is_not_told_and_any_other_is_told_as_text() {
     let s = store();

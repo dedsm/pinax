@@ -980,7 +980,7 @@ The list of areas counts all the open work anywhere under an area, and the area'
 - **Design**: none: a number, a line of text and a sentence change
 - **Size**: S: two small faults of the web app, each too small to be built alone.
 - **Risk**: low: what the page says changes, and nothing it writes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST198
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_lists.rs tests/tests/web_meeting.rs tests/tests/web_tasks.rs` passes, then `scripts/dev check`

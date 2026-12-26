@@ -78,7 +78,9 @@ pub struct WorkUnder {
     pub at: usize,
     pub first: bool,
     pub name: String,
+    pub count: usize,
     pub rows: Vec<WorkRow>,
+    pub held: Option<String>,
     pub finished: Vec<WorkRow>,
 }
 
@@ -177,7 +179,9 @@ impl Sheet {
                 at: stands(under.first),
                 first: under.first,
                 name: under.name,
+                count: under.count,
                 rows: rows(under.rows),
+                held: under.held,
                 finished: rows(under.finished),
             }),
             tasks: of.tasks,
@@ -327,7 +331,9 @@ fn work(was: Option<&WorkUnder>, now: Option<&WorkUnder>, stands: impl Fn(bool) 
         at: stands(shown.first),
         first: shown.first,
         name: shown.name.clone(),
+        count: now.map_or(0, |now| now.count),
         rows: rows(|under| &under.rows),
+        held: now.and_then(|now| now.held.clone()),
         finished: rows(|under| &under.finished),
     })
 }
@@ -540,7 +546,8 @@ mod tests {
         let with = |body: &str, first: bool, rows: &[WorkRow]| {
             let sheet = sheet(body);
             let at = work_stands(&sheet.body, first);
-            let work = WorkUnder { at, first, name: "W".to_owned(), rows: rows.to_vec(), finished: Vec::new() };
+            let (name, count) = ("W".to_owned(), rows.len());
+            let work = WorkUnder { at, first, name, count, rows: rows.to_vec(), held: None, finished: Vec::new() };
             Sheet { work: Some(work), ..sheet }
         };
         let was = with("a\n\n## Milestones\n\n- [ ] m\n\n## B\n\nb\n", false, &[row("p", "x"), row("q", "y")]);
@@ -553,6 +560,7 @@ mod tests {
         assert_eq!(with("a\n\nb\n", false, &[]).work.expect("work").at, 2);
         let left = sheet("a\n").since(&was).work.expect("the rows that left");
         assert!(left.rows.iter().all(|row| how(row.mark.as_ref()) == "gone"));
+        assert_eq!(left.count, 0, "work that left is not counted");
     }
 
     #[test]
