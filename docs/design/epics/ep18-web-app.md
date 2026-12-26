@@ -901,3 +901,24 @@ What is private is left out by Pinax before it answers, never hidden by the page
 - **Done when**: `scripts/dev test tests/tests/web_privacy.rs tests/tests/web_day.rs tests/tests/web_lists.rs tests/tests/web_page.rs tests/tests/web_changed.rs tests/tests/web_find.rs tests/tests/web_live.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_meeting.rs tests/tests/manual.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); Command line (composition root)
 - **Commands**: `pinax web`
+
+### ST197: Small faults of the web app, and a promise can be written down in a new store
+
+Three things a person meets are put right, and a test that fails now and then stops doing so.
+
+- **AC197a** `test`: a page's section links that fit in their bar all stand in it, with no `More`, also after the window went from 1440 to 760 px wide. Where they do not fit, the rest are in `More`, as today.
+- **AC197b** `test`: under `Details`, a goal's `horizon` reads `Time frame`, and a page's `verified` reads `Last checked`: `Time frame  Year`, `Last checked  1 December`. The fields, the commands and what the commands print keep their names.
+- **AC197c** `test`: in a store whose `pinax.toml` names no tag for them, `pinax task add "send the draft" --owed --with <person>` works and puts `owed`, and `--waiting` puts `waiting`: `tasks.owed_tag` and `tasks.waiting_tag` have these values unless the store sets others. An empty value still turns one off.
+- **AC197f** `test`: what reads the two tags does so in such a store as in one that sets them. `pinax meet` writes `I owe:` and `They owe:` into the meeting's page, `pinax task list --owed` answers, a person's page has its two sides, and `pinax health` says when the tasks cannot be read. With both set empty each says what it says today with no tag.
+- **AC197d** `test`: with a session open beside a page, Enter pressed in Find a page right after the last letter opens the first page found, however late the answer comes. The walk in `web_session.rs` that does this failed in two builds on 2026-12-26, and its cause is not known: it is found first, and put right where it is, in the app or in the walk, which is not made looser. 50 runs of it one after another pass, and the pull request says what the cause was.
+- **AC197e** `doc`: the glossary has the two values, what each command says with them, and the two names that `Details` gives in other words than the field's. The site's guide on tasks no longer has a person set the tags first.
+
+- **Design**: none: two words change, and the bar is as its approved pictures show it
+- **Size**: S: four small changes that share no code, each too small to be built alone.
+- **Risk**: medium: the default of two settings that the day, health, meetings, reviews, tasks and the web app read, and what a meeting's page is given in a store that sets neither.
+- **Status**: open
+- **Depends on**: ST190, ST186
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_session.rs tests/tests/task.rs tests/tests/config.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Configuration; Tasks; Attention (day, health, review); Meetings and reviews; Views; Web app (the browser's side); Site
+- **Commands**: `pinax task add`, `pinax task list`, `pinax meet`, `pinax health`, `pinax config`, `pinax web`
