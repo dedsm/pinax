@@ -3735,9 +3735,9 @@ Each of CI's Linux shares compiles every crate's unit tests, which take ten seco
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
-### ST177: Loop LXIII: a test's page costs a third less to load
+### ST177: Loop LXIII: the browser keeps the app's own files, and a test's page costs less to load
 
-Every page a browser test opens fetches the app's script and stylesheet again, 1.9 MB, since the app tells the browser to keep nothing, and the harness then copies both out of the browser though almost no test reads them. The same tests at the same commit, measured on 2026-12-26 with and without what is below, took 33% fewer instructions over all 413 browser tests (one round), and by file, five rounds each, 41% fewer in `web_page`, 39% in `web_person` and 25% in the tests that save changes.
+Every page a browser test opens fetches the app's script and stylesheet again, 1.9 MB, since the app tells the browser to keep nothing, and the harness then copies both out of the browser though almost no test reads them. The 299 browser tests of `main` at c37a66cc, measured on 2026-12-26 with and without what is below, three pairs of runs in turns, took 27% fewer instructions, 28% less CPU and 23% less time.
 
 - **AC177a** `test`: the app's script and stylesheet, whose names change with their bytes, are answered as kept for good. Every other answer, the page itself and all that holds a store's text among them, is still answered `no-store`, one refused and one not found too.
 - **AC177b** `test`: a page opened again in a window asks for neither file again.
@@ -3745,14 +3745,16 @@ Every page a browser test opens fetches the app's script and stylesheet again, 1
 - **AC177d** `doc`: D-058 says that the tests' browser runs scripts without V8's optimising compilers, which a page that lives a second or two pays for and does not use (6% of `web_page`'s CPU over five rounds), as `tests/driver/browser.json` has it.
 - **AC177e** `test`: the test of the browsers' CPU (ST169) compares its two figures at the coarser one's precision: it failed on GitHub with 3.09 s against 3.091 s, one counted in hundredths, in a run whose change had nothing to do with it.
 - **AC177f** `doc`: D-056 says that every answer that holds a store's text is `no-store`, where it says every answer is, and that the app's two built files are the exception.
+- **AC177g** `test`: while the store is locked, what changed in it is told with no page named, to a page opened after the lock too. Slow loads hid this: with the files kept, `web::ac120d_a_locked_store_says_so…`, as it was at 24d8e9d0, was told the path of a page in 9 runs of 30.
+- **AC177h** `test`: a test that interrupts the server itself takes `ERR_EMPTY_RESPONSE` for what it takes `ERR_CONNECTION…` for, that nobody answers any more, and only from then on. With the files kept the browser opens fewer connections, and says it so in most runs of three tests (`web::ac120a_ac120c_…`, `web_live::ac122d_ac142b_…`, `web::ac120d_ac133b_ac142e_…`). So it holds of every test that interrupts it and hears what the browser complains of, `web_find.rs`'s too, which takes `ERR_CONNECTION_REFUSED` alone. The pull request says how often each of them passed of 20 runs.
 
-The commits `2559b8f2` and `12e1d634` on the branch `trial/cheap-loads` of this clone are the start of the build. Its third, a shorter wait between two looks for a text, measured nothing and is left out.
+The commits `46f2240a`, `8d368ec2` and `c49ca0fa` on the branch `trial/cheap-loads-now` of this clone are the start of the build. A shorter wait between two looks for a text was measured too, saved nothing and is left out.
 
 - **Design**: none: no screen changes.
 - **Size**: S
-- **Risk**: medium: a store's text the browser keeps would outlive the session; AC177a names the two files that may be kept and holds every other answer to `no-store`.
+- **Risk**: medium: a store's text the browser keeps would outlive the session; AC177a names the two files that may be kept and holds every other answer to `no-store`, and AC177g keeps a page's name from a locked store's answers.
 - **Status**: open
 - **Depends on**: ST169
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/browser.rs` passes, then `scripts/dev check`
-- **Contexts**: Web; Web server adapter; Build and verification
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_find.rs tests/tests/browser.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Web server adapter; Command line (composition root); Build and verification
