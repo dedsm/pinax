@@ -17,8 +17,6 @@ The glossary (the commands and the environment), D-077, which says how a release
 
 ## Stories
 
-The command that connects an agent and starts the reminders without Nix, `pinax setup`, is written after ST194, when what is installed is there to build on.
-
 ### ST193: Without Nix, Pinax says which program is missing, and everyone's git-crypt is the released one
 
 A person whose machine has git, gpg and git-crypt needs nothing more, and who lacks one is told how to get it. Pinax with Nix has the same git-crypt as they do.
@@ -55,3 +53,52 @@ A person on Linux or on a Mac runs the line the site gives and has `pinax`, and 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/install.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Build and verification; Site
+
+### ST195: `pinax setup` connects an agent to the store
+
+A person runs `pinax setup`, reads what it would write, and says yes: a new session of their agent then knows the store, whether Pinax came with Nix or without. The way it is done, and what was tried first, is D-078.
+
+What a session is told at its start is made today by a script that needs `jq`, and for Claude Code the person puts an entry in their own settings. Both go: `pinax session-start <agent>` says it, and the agent loads it with the skill, from one folder.
+
+- **AC195a** `test`: `pinax setup` prints each folder it would write, then asks. Anything but yes changes nothing and says so. `--yes` does not ask. With no terminal to ask on and no `--yes` it changes nothing, names `--yes` and exits 2. It exits 0 when all that was agreed to is in place, a no included, and 1 when a part was left out, which it names.
+- **AC195b** `test`: for Claude Code it writes `~/.claude/skills/pinax/`: the skill, the templates beside it, the plugin's manifest and its hook. For Antigravity it writes `~/.gemini/config/plugins/pinax/`, where `~/.gemini` is there. No other file of the person's is changed, their settings among them.
+- **AC195c** `test`: `pinax session-start claude-code` and `pinax session-start antigravity`, given the agent's input, print what the script prints today for each case the glossary's session protocol names, silent under `SKIP_PINAX_HOOK`, and always exit 0. The hook that `setup` writes runs it by its full path, on a machine with neither `jq` nor Pinax on the PATH.
+- **AC195d** `person`: on Linux and on a Mac, neither with Nix, a new session of Claude Code is told the store's lines once, and `/pinax` starts the skill.
+- **AC195e** `test`: run again it changes nothing, and says so. Where what it wrote is of an older Pinax it writes the new one, and says so. `pinax setup --remove` takes away what `setup` wrote and nothing else: it prints what it would take away and asks, with `--yes`, a missing terminal and the exits as in AC195a. With nothing of its own there it says so and exits 0.
+- **AC195f** `test`: a folder at that place which `setup` did not write, Home Manager's among them, is left as it is and named with why, by `setup` and by `--remove`. The rest is still done, and the exit is 1.
+- **AC195g** `check`: Home Manager installs the same files for both agents, with its own Pinax in the hook and its own mark in the manifest. The script, its place in `~/.local/bin` and the option `claudeCode.sessionStart` are gone.
+- **AC195h** `doc`: the glossary has both commands, the flags, what is written and where, and the session protocol as it is then. The README's Install section, the site's page on connecting an agent and `Your first store` give `pinax setup`, say that it is run again after an update, and ask nobody to edit their settings. This story's note says that who had put the entry in their settings takes it out.
+- **AC195i** `doc`: the skill, and the manual every store holds, say how Pinax is brought up to date with Nix and without: a rebuild, or the install line, then `pinax setup` and `pinax hooks --install`. Neither calls managed by Nix what is not.
+
+- **Design**: none: two commands of the terminal
+- **Size**: M: one folder of files, written by a new command and by Home Manager, and what its hook runs. The hook cannot come later: the script needs a program the machine may lack, and with two forms of it a person would have the lines twice.
+- **Risk**: medium: it writes into the folders of other programs, and changes what every session of an agent is told at its start. What it did not write it leaves, and the tests of the session protocol are there.
+- **Status**: open
+- **Depends on**: ST194
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/session_hooks.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); File system adapter; Command line (composition root); Build and verification; Site
+- **Commands**: `pinax setup`, `pinax session-start`
+
+### ST196: `pinax setup` starts the reminders without Nix
+
+A person who says yes to them is reminded when their store needs them, as one with Home Manager is.
+
+Today a script shows a reminder, and Home Manager starts it. `pinax notify --show` does the script's work with a library, and Home Manager's timer runs it too.
+
+- **AC196a** `test`: `pinax notify --show` claims the slot, and shows what the script shows today in each case the glossary names, as a notification of the desktop. A command given after `--` is used in its place, with the message as its last argument. Where no slot is due it shows nothing and exits 0. Where the message cannot be shown it says why on stderr and exits 1.
+- **AC196b** `test`: `pinax setup` offers the reminders apart from the agents, each with a yes of its own, and says what it would write and start; `--yes` takes both. Its exits are those of ST195.
+- **AC196c** `test`: on Linux it writes a service and a timer of the person's own systemd, every 15 minutes, a slot missed while the machine slept shown on waking, and starts the timer. Run again it changes nothing, and says so. `--remove` says so among what it would take away, stops the timer and takes both away. A unit of that name it did not write is left as it is and named, and the exit is 1. Where the person's systemd does not answer it writes nothing for the reminders, says so, and exits 1.
+- **AC196d** `person`: on Linux and on a Mac, neither with Nix, a reminder is shown when it is due, and none after `--remove`. On a Mac launchd starts it.
+- **AC196e** `check`: Home Manager's timer, and its agent on a Mac, run `pinax notify --show`, with `notify.sender`, when it is set, as what follows `--`; it is unset unless the person sets it. The script is gone. When the timer runs is said in one place, which Home Manager and `setup` both read.
+- **AC196f** `doc`: the glossary, the README and the site's page on looking after the store say how the reminders are started, shown and stopped.
+
+- **Design**: none: a command of the terminal
+- **Size**: M: against it stand two new outside programs, systemd and launchd, and a new library. They stay together since each does one small thing, a machine has one of the two, and a timer with nothing to show, or a reminder that nothing starts, is of no use without Nix.
+- **Risk**: medium: it starts something that runs by itself, and changes what shows the reminders of who has them today.
+- **Status**: open
+- **Depends on**: ST195
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notify.rs tests/tests/session_hooks.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); File system adapter; process toolkit; Command line (composition root); Build and verification; Site
+- **Commands**: `pinax setup`, `pinax notify`
