@@ -208,7 +208,7 @@ restore names it warm, partial or cold), never predicted (`tmp/loop/<story>/ci.j
 flags a run past its CI baseline by the threshold, a warm job past its own median (its last `last` warm runs) by the
 threshold, and a loop share longer than every other job (`health.ci`), printing the ceiling as a target with the longest
 job's gap to it, and a run with a cold job named and left out of the baseline; and the closing reviewer
-asks, by CI's first run of it, whether a change adds time, and the general one whether it adds a dependency, a job or a step, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
+asks, by CI's first run of it, as far as that run had come when the fixes were pushed (a job that had not ended is health's to judge once the story lands), whether a change adds time, and the general one whether it adds a dependency, a job or a step, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
 The test suites' speed is a measure every change answers to too, and every retro asks for it: the check records
 the CPU (its processes' included) and wall of each test and loop test file it ran, at a build's gate those that open no
 browser, the machine it ran on with a

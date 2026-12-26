@@ -63,13 +63,16 @@ step needs: a loop step its summary, a test or a check its result and its failur
    tests and those that failed last. The whole suites run in CI alone. Failed: fix, commit, gate again.
 7. **Send**: `loop.mjs send`, in the background, and end the turn until it finishes: one command that opens the pull
    request as a draft, starts every reviewer the change calls (each as the pinax-reader agent through Claude Code's
-   non-interactive mode, D-035) beside CI, says each result as it comes, calls the closing reviewer once the rest have
-   answered, and merges the change once nothing is owed. Never `sleep`, poll or read its output file in rounds, and never
+   non-interactive mode, D-035) beside CI, says each result as it comes, calls the closing reviewer once nothing the rest
+   found is open, and merges the change once nothing is owed. Never `sleep`, poll or read its output file in rounds, and never
    relay a reviewer's messages. It ends 0 with the change merged, or, at 50 minutes, naming what has not
-   answered: run it again, which takes the round up where it is. It ends 1 with one list of what came back.
+   answered: run it again, which takes the round up where it is. It ends 1 with one list of what came back: once every
+   reviewer has answered when a finding is open, while CI still runs, so mend at once; else once CI has answered too.
 8. **Fix**: answer that whole list in one go: each finding `--fixed <commit>` or `--reject "<why>"`, each failed job by a
    commit with the `Story:` trailer. A rejected critical or high finding stops the build for the owner: say so with the
-   finding and your reason, and go no further. Then gate and send again: CI and the closing reviewer, on Sonnet, which reads
+   finding and your reason, and go no further. Then gate and send again. `send` first says any job that
+   failed since in the older head's run and that your gate has not run again, and pushes nothing (it ends 1): answer it as the rest, in
+   the same round, or send again as it is. A run still going is ended by the push. CI and the closing reviewer, on Sonnet, which reads
    the fixes and your own trail (what you said, ran and wrote) against the records, run at once on that commit. A later commit that touches the declaration, its check or a decision record and that the closing
    reviewer is not given calls the architecture reviewer again. Each time
    you send is a round, and costs a CI run: never send with an answer still to give.

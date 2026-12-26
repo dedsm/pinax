@@ -42,6 +42,8 @@ while [[ -z $merged ]]; do
   at=$(git rev-parse HEAD)
   next=$("$spec" next --json 2>/dev/null) || stop next "$("$spec" next 2>&1 | head -1)"
   name=$(jq -r .step <<<"$next") why=$(jq -r .why <<<"$next")
+  # A job send named in place of pushing, in a run before this one: asked again, it pushes HEAD as it is.
+  [[ -n $refused || $(jq -r '.taken_up // false' <<<"$next") != true ]] || name=push
   case $name in
     gate)
       out=$("$spec" gate 2>&1) && status=0 || status=$?

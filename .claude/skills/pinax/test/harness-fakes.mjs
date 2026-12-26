@@ -53,7 +53,8 @@ case $1 in
     { for f in crates/*/src/*.rs; do echo "source $f"; done; for f in "$@"; do echo "== $f"; cat "\${f%%::*}" 2>/dev/null; done; } > "$FAKE_DIR/tested"
     exit "$(code test)" ;;
   # What of the flake's checks CI does not run: a line of $FAKE_DIR/mac-paths-at for each run, the tree it ran in.
-  mac-paths) git rev-parse 'HEAD^{tree}' >> "$FAKE_DIR/mac-paths-at"; exit "$(code mac-paths)" ;;
+  # Each run that began is a line of mac-paths-began, and is held until the test's file hold-mac-paths is gone, 20 s at most.
+  mac-paths) echo "$PWD" >> "$FAKE_DIR/mac-paths-began"; for ((i = 0; i < 400; i++)); do [[ -f $FAKE_DIR/hold-mac-paths ]] || break; sleep 0.05; done; git rev-parse 'HEAD^{tree}' >> "$FAKE_DIR/mac-paths-at"; exit "$(code mac-paths)" ;;
   check)
     # Given --junit <dir> (in any position, as scripts/dev takes it), the check's JUnit reports and its phases' times:
     # the files in $FAKE_DIR/check-junit/, as its run wrote them.

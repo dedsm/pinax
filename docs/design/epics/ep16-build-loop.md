@@ -326,7 +326,7 @@ thing is, tried on a few M builds and judged against the builds before it.
   the doctests, each conformance check), and names the phases that grew past the config's threshold against the same
   phase in the base's last gated build, so a slow test shows in the build that added it.
 - **AC75** `check`: (ST69) The closing reviewer's brief asks whether the change adds time, giving, from CI's first run of
-  it, the wall of the tests it adds and each job's against its median (AC159i), and the unit costs the config records as ST68 measured them, each with the platform it was
+  it, as far as that run had come when the fixes were pushed, the wall of the tests it adds and each job's against its median (AC159i, AC179d), and the unit costs the config records as ST68 measured them, each with the platform it was
   measured on (a loop step about 130 ms and a test world about 175 ms of CPU, on Linux, the test world measured again
   by ST71 at about 25 ms, each unit dated; a black-box test that starts the binary about twice as costly on macOS as on
   Linux); added time is a finding like any other, answered before a
@@ -2918,7 +2918,7 @@ answer. A pull request is now opened as soon as the code is ready, CI runs the w
 
 - **AC159j** `test`: once red is proved, the code is written while the tests reviewer reads. Its findings are answered before the change is sent (AC159a), and a critical or high one that is rejected still stops for the person, before it is sent. A test changed for a critical or high finding is proved red again, on the tree red was proved on, which holds none of the code; any other test corrected once the code has begun, for a lesser finding or by the builder's own eye, stays as AC160d has it.
 - **AC159a** `test`: once the story's own tests, every test of the workspace that opens no browser (some 2,000, about 30 s here by an estimate the pull request replaces; five of the six faults that only whole checks had found were in them), formatting, clippy and the conformance checks pass here, one command sends the change to its pull request, as a draft, and starts every reviewer the change calls; the design reviewer alone waits for the screens to be drawn, and a screen that cannot be drawn stops no other. A test among those that open no browser fails when it asks for one. The whole suite runs in CI alone; no step of a build asks for it here: a done check's `scripts/dev check` is proven by CI's whole run on the exact head, and of `--nix` only what CI does not run runs here, beside the reviewers.
-- **AC159b** `test`: that command says each result as it comes, a job that failed with the tests that failed in it, a reviewer with its findings, and ends when all have answered, what of `--nix` runs here among them, or after 50 minutes, naming what still has not and taken up again by the same command: this replaces the bound of 240 s in AC7 and in this epic's outcome, which kept a cache that lived five minutes and now lives an hour. The round is over only then, and what came back is one list to answer.
+- **AC159b** `test`: that command says each result as it comes, a job that failed with the tests that failed in it, a reviewer with its findings, and ends once every reviewer has answered with a finding open, whatever still runs (AC179a; when all had answered until ST179), or with none open when all have answered, what of `--nix` runs here among them, or after 50 minutes, naming what still has not and taken up again by the same command: this replaces the bound of 240 s in AC7 and in this epic's outcome, which kept a cache that lived five minutes and now lives an hour. The round is over then, and what came back is one list to answer.
 - **AC159c** `test`: the fixes pass the same quick checks and those tests of CI's that failed, then the same command sends them, and CI and the closing reviewer run at once on that commit.
 - **AC159d** `test`: a change lands when CI, and what of `--nix` runs here, passed whole on its exact head and no read is owed and no finding is open, whichever ends last; the command that waited merges it, with no request of the builder's between. A failure or a finding goes back to AC159c. Nothing merges a draft, or a head CI has not passed.
 - **AC159e** `test`: a change of documents alone, of the loop's own files alone, or to the specs alone goes the same way, with the checks each has today.
@@ -3791,7 +3791,7 @@ The loop's 84 test files take some 760 s one after another. CI runs them three a
 - **Design**: none: no screen changes.
 - **Size**: S
 - **Risk**: medium: it changes when the loop's one sending command ends; what lets a change land stays as it is, held by AC179c.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST159
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
