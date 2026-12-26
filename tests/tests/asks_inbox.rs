@@ -396,6 +396,32 @@ fn ac147a_ac147c_ac147d_what_no_page_of_the_app_would_ask_is_refused_and_changes
 }
 
 #[test]
+fn ac180e_the_name_offered_for_a_project_ends_in_no_mark_that_leads_to_more() {
+    let s = store();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for (nth, (words, name)) in [
+        (WORDS, "Ask the harbour"),
+        ("Buy rope,\nand tar", "Buy rope"),
+        ("Buy rope ;", "Buy rope"),
+        ("Buy rope -", "Buy rope"),
+        ("Buy rope –", "Buy rope"),
+        ("Buy rope — :", "Buy rope"),
+        ("Buy rope ―", "Buy rope"),
+        ("Tar: buy it, soon - or not?", "Tar: buy it, soon - or not?"),
+        ("Call the A-team.", "Call the A-team."),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let note = captured(&s, &format!("2026-01-05T08:{nth:02}"), &[words]);
+        let held = notes(&mut app);
+        let row = held.iter().find(|row| row["path"] == note.as_str()).expect("the note");
+        assert_eq!((&row["name"], &row["text"]), (&json!(name), &json!(words.trim_end())), "{words:?}");
+    }
+}
+
+#[test]
 fn ac147d_the_page_of_a_project_is_named_after_what_was_typed_and_never_as_one_that_is_taken() {
     let long = "The harbour master of Östersund wants a berth for every ship that waits longer than a day";
     let s = store_of(&[(ROUTE, work("Route planner", "project")), ("areas/the-pier.md", work("A pier", "area"))]);

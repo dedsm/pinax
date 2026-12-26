@@ -85,7 +85,7 @@ function onKeyToCapture(capture: () => void) {
 function pageIn(visit: Visit | undefined): PageNamed | null {
   const now = visit?.now
   if (!visit || typeof now !== 'object' || now === null || !('page' in now) || !now.page.takes_notes) return null
-  return { path: pathAt(visit.address), title: now.page.title }
+  return { path: pathAt(visit.address), title: now.page.picked }
 }
 
 interface FrameProps {

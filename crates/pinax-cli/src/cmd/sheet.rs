@@ -99,24 +99,27 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     let entries = entries_for(path, listed, cx.files);
     let log: Vec<_> = entries.iter().map(|line| read_line(line)).collect();
     let told = read.told(log.clone());
+    let quiet: BTreeMap<RelPath, i64> = store.briefing.rollup.quiet.iter().cloned().collect();
+    let work = Work::new(&store.listed, today, &quiet).under(path);
     let sheet = SheetOf {
         kind,
         people: people.into_iter().map(|person| neighbour(person, read)).collect(),
-        mentions: mentions(backlinks(path, listed, cx.files), &shown, |page| read.mention(page.body(), path))
-            .into_iter()
-            .map(|Mention { from, said }| Neighbour {
-                page: titled(&from.path, from.page.as_ref()),
-                kind: kind_of(&from.path, from.page.as_ref()).unwrap_or(PageKind::Page),
-                said,
-                mark: None,
-            })
-            .collect(),
+        mentions: mentions(backlinks(path, listed, cx.files), &shown, work.as_ref(), |page| {
+            read.mention(page.body(), path)
+        })
+        .into_iter()
+        .map(|Mention { from, said }| Neighbour {
+            page: titled(&from.path, from.page.as_ref()),
+            kind: kind_of(&from.path, from.page.as_ref()).unwrap_or(PageKind::Page),
+            said,
+            mark: None,
+        })
+        .collect(),
         ..sheet
     };
     let (Some(page), Some(node), Some(kind)) = (of.page, node.as_ref(), kind) else {
         return Some(Sheet::new(SheetOf { log: told, ..sheet }, read).into());
     };
-    let quiet: BTreeMap<RelPath, i64> = store.briefing.rollup.quiet.iter().cloned().collect();
     let worked = store.activity.as_ref().and_then(|dates| effective(node, dates, pages));
     let on_told: Vec<_> = told.iter().map(|(on, _)| *on).collect();
     let worked = worked.and_then(|worked| {
@@ -125,6 +128,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     });
     let tags = Tags::of(&store.resolved);
     let next_on = met.next.as_ref().map(|next| next.on);
+    let as_it_is = page;
     let written = |of: &Named<'_>, page: &Page, above: &[&Node], log, around: SheetOf<'_>| {
         let meeting = MeetingPage::of(&(path.clone(), page.clone()), pages, &index, today);
         let of_a_meeting = meeting.is_some();
@@ -141,7 +145,11 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
             next: next_step(page),
             summary: summary(page),
             checked: dates.verified(page),
-            details: if meeting.is_some() { Vec::new() } else { dates.details(page, &extra, !above.is_empty()) },
+            details: if meeting.is_some() {
+                Vec::new()
+            } else {
+                dates.details(page, as_it_is, &extra, !above.is_empty())
+            },
             meeting,
             above: if of_a_meeting { crumbs_of_a_meeting(above) } else { crumbs(above) },
             log,
@@ -165,7 +173,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
         },
         met,
         change: Changeable::of(path, page, &index, today, quiet.contains_key(path)),
-        work: Work::new(&store.listed, today, &quiet).under(path),
+        work,
         performance: is_owed
             .then(|| Performance::of(path, pages, &index, &cycles(pages, &index, &store.resolved, today), dates))
             .flatten(),

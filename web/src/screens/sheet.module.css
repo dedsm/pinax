@@ -2,7 +2,6 @@
   box-sizing: border-box;
   max-width: var(--breakpoint-xlarge);
   margin: 0 auto;
-  padding: var(--base-size-24);
   overflow-wrap: anywhere;
 }
 
@@ -104,6 +103,10 @@
   --prose-width: 80ch;
 
   padding: var(--base-size-24);
+}
+
+.Text:empty:not(:first-child) {
+  display: none;
 }
 
 .Summary {

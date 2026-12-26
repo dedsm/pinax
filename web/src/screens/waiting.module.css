@@ -4,20 +4,10 @@
   margin: var(--base-size-8) 0;
 }
 
-.Named {
-  display: flex;
-  gap: var(--base-size-8);
-  margin: var(--base-size-4) 0 var(--base-size-8);
-}
-
 .Kind {
   flex: none;
   width: var(--base-size-48);
   height: var(--base-size-48);
-}
-
-.Text {
-  padding: var(--base-size-24);
 }
 
 .Group {

@@ -33,7 +33,7 @@ use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, Among, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
 use pinax_views::inbox::takes_notes;
-use pinax_views::page::{fields, heading, is_plain, named, unsaid};
+use pinax_views::page::{fields, heading, is_plain, named, named_in_words, unsaid};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::change::Undos;
 use pinax_web::changes::{News, Reading, Wrote};
@@ -331,12 +331,13 @@ fn find(cx: &Context<'_>, words: &str, among: Among) -> FoundWords {
             }
             let pages = store_pages(&cx.universe.files(), cx.files);
             if !find::is_blank(words) || among == Among::Projects {
-                return find::find(&pages, words, among);
+                return find::find(&pages, words, among, cx.clock.today());
             }
             let dating: Vec<Dating<'_>> = pages.iter().map(|(path, page)| (path, Some(page))).collect();
             let config = cx.config().unwrap_or_else(|_| Resolved::defaults());
             let dates = activity(cx, budget(&config), &dating).dates;
-            find::lately(&pages, &dates.into_iter().map(|(path, dated)| (path, dated.date)).collect())
+            let dates = dates.into_iter().map(|(path, dated)| (path, dated.date)).collect();
+            find::lately(&pages, &dates, cx.clock.today())
         },
     )
 }
@@ -433,6 +434,11 @@ fn shown(cx: &Context<'_>, eyes: &Shown, path: &RelPath, text: &str, listed: &[R
     let headed = |page: &Page| heading(&(path.clone(), page.clone()), &index);
     let version = on_page.as_ref().map(|on_page| on_page.version.clone());
     let now = PageScreen {
+        picked: match node {
+            Some(node) if takes_notes(&node.1) => named_in_words(node, &index, cx.clock.today()),
+            Some((_, page)) => headed(page),
+            None => title.clone(),
+        },
         tab,
         list,
         title: node.map_or(title, |(_, page)| headed(page)),

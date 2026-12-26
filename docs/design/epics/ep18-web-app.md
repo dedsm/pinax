@@ -768,7 +768,7 @@ Small faults of the screens, seen by the design reviewers of four stories, each 
 - **Design**: project-light-wide.png, project-light-narrow.png, goal-light-wide.png, find-light-wide.png, loading-light-wide.png, approved 2026-12-24
 - **Size**: S
 - **Risk**: low: what is shown changes, and nothing is written.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST144
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_find.rs tests/tests/web_walk_inbox.rs tests/tests/web_live.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`

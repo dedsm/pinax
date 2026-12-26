@@ -7,7 +7,7 @@ use pinax_spec::reading::{SHAPES, blocks, reads_well, shows_a_block};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
-    Asking, Client, Sandbox, Serving, evidence_page, fm, meeting_page, on_path, review_page, series_page,
+    Asking, Client, Sandbox, Serving, evidence_page, fm, meeting_page, on_path, review_page, series_page, words,
 };
 use serde_json::{Value, json};
 
@@ -270,6 +270,42 @@ fn ac146b_ac146d_each_thing_that_changed_is_news_in_its_words_and_a_page_never_s
     s.write(HARBOUR, &harbour());
     s.write(LOG, &logged(&["- 2026-12-09 — [[harbour]]: dug", BEGUN]));
     assert_eq!(app.news_and_when(), [["The harbour", "A new page", UNCOMMITTED]], "a page never seen");
+}
+
+fn marked_details(app: &mut Asking) -> Vec<Value> {
+    let page = app.get(&format!("/api/page?path={ROUTE}"));
+    let details = page["marked"]["page"]["laid"]["sheet"]["details"].as_array().expect("its details").clone();
+    details.into_iter().filter(|field| !field["mark"].is_null()).collect()
+}
+
+#[test]
+fn ac180b_an_owner_that_is_me_is_no_news_and_any_other_is_marked_against_what_it_was() {
+    let owned = |by: &str| route().replace("owner: me\n", by);
+    let s = store();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    edit(&s, ROUTE, "owner: me\n", "");
+    assert_eq!(app.news_and_when(), NONE, "taken away");
+    is_not_marked(&mut app, ROUTE);
+    s.write(ROUTE, &owned("owner: you\n"));
+    assert_eq!(app.news_and_when(), [["Route planner", "Owner changed", UNCOMMITTED]]);
+    let marked = marked_details(&mut app);
+    let [owner] = &marked[..] else { panic!("one alone: {marked:?}") };
+    assert_eq!((&owner["name"], words(&owner["mark"]["was"])), (&json!("Owner"), vec!["me".to_owned()]));
+
+    for was in ["owner: you\n", ""] {
+        let s = store_of(&[(ROUTE, owned(was))]);
+        let web = s.serve(&[]);
+        let mut app = web.asked_by(&s);
+        assert_eq!(app.news_and_when(), NONE);
+        s.write(ROUTE, &route());
+        assert_eq!(app.news_and_when(), NONE, "it was {was:?}");
+        is_not_marked(&mut app, ROUTE);
+        edit(&s, ROUTE, "tags: [sea]", "tags: [sea, land]");
+        assert_eq!(app.news_and_when(), [["Route planner", "Tags changed", UNCOMMITTED]], "it was {was:?}");
+        let marked = marked_details(&mut app);
+        assert_eq!(marked.iter().map(|field| &field["name"]).collect::<Vec<_>>(), ["Tags"], "it was {was:?}");
+    }
 }
 
 #[test]
@@ -1060,6 +1096,8 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         let changed = ["Due 29 December", "Drawn by hand. It leaks."];
         let places = "its details, Current state, Risks and History";
         marks(client, [&changed, &["And the ice."], &[], &["9 December sailed"]], places);
+        let under = "innerHeight - document.querySelector('[data-since] [aria-live]').getBoundingClientRect().bottom";
+        assert_eq!(client.eval(under), 24, "the line floats over the window's edge");
         assert_eq!(highlighted(client), json!(["Due 29 December", "It leaks."]));
         let text = client.text();
         assert!(!text.contains("Mark as read") && !text.contains("just now"), "a page has its own words: {text}");

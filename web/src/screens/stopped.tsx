@@ -1,5 +1,6 @@
 import type { Lost } from '../opening'
-import { Banner, PageLayout } from '../ui'
+import { Banner, PageLayout, Stack } from '../ui'
+import { EDGE } from './edge'
 import { Words } from './said'
 import styles from './stopped.module.css'
 
@@ -19,9 +20,14 @@ const SAID: Record<Lost, { title: string; since: (at: string) => string }> = {
 }
 
 export const Stopped = ({ why, at, isNarrowed }: { why: Lost | null; at: string; isNarrowed: boolean }) => (
-  <div aria-live="polite" data-sticks className={why ? styles.Over : undefined}>
+  <Stack
+    aria-live="polite"
+    data-sticks
+    className={why ? styles.Over : undefined}
+    paddingInline={isNarrowed ? 'none' : EDGE}
+  >
     {why && (
-      <PageLayout containerWidth="full" rowGap="none" className={`${styles.Room} ${isNarrowed ? '' : styles.Inset}`}>
+      <PageLayout containerWidth="full" rowGap="none" padding={isNarrowed ? 'normal' : 'none'} className={styles.Room}>
         <PageLayout.Header>
           <div className={styles.Line}>
             <Banner variant="warning" title={SAID[why].title} description={<Words text={SAID[why].since(at)} />} />
@@ -29,5 +35,5 @@ export const Stopped = ({ why, at, isNarrowed }: { why: Lost | null; at: string;
         </PageLayout.Header>
       </PageLayout>
     )}
-  </div>
+  </Stack>
 )

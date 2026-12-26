@@ -11,8 +11,7 @@
   flex: 1;
   min-width: 0;
   max-width: var(--breakpoint-xlarge);
-  margin: 0 auto;
-  padding: 0 var(--base-size-24) var(--base-size-24);
+  margin: 0 auto var(--base-size-24);
 }
 
 .Ground {

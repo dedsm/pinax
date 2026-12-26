@@ -1,14 +1,13 @@
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::is_review_or_evidence;
-use pinax_meetings::meet::title;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::Kind;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::page::kind_of;
+use crate::page::{kind_of, named_in_words};
 use crate::words::ago;
 
 type Node = (RelPath, Page);
@@ -68,8 +67,8 @@ pub fn holds_projects(page: &Page) -> bool {
 }
 
 impl PageNamed {
-    pub fn of((path, page): &Node) -> PageNamed {
-        PageNamed { path: path.to_string(), title: title(path, page).to_owned() }
+    pub fn of(node: &Node, index: &RefIndex<'_>, today: Date) -> PageNamed {
+        PageNamed { path: node.0.to_string(), title: named_in_words(node, index, today) }
     }
 }
 
@@ -94,7 +93,7 @@ impl NoteWords {
             mark: Some(read.mark),
             text: read.text.to_owned(),
             when,
-            about: about.map(PageNamed::of),
+            about: about.map(|page| PageNamed::of(page, index, today)),
             name: read.name,
         }
     }

@@ -33,6 +33,7 @@ import {
   PageLayout,
   PersonIcon,
   PulseIcon,
+  Stack,
   BlockedIcon,
   TelescopeIcon,
   Text,
@@ -41,6 +42,7 @@ import { CloseButton } from './closing'
 import { DateFact, FocusFact, StatusFact, StepButton } from './change'
 import { More, Within, isMarkedItself, useCut } from './cut'
 import { DecisionButton } from './decision'
+import { EDGE } from './edge'
 import { History } from './known'
 import { Lead } from './lead'
 import { Row } from './list'
@@ -426,7 +428,7 @@ export function SheetPage(props: SheetPageProps) {
     return {}
   }
   return (
-    <main className={styles.Page}>
+    <Stack as="main" gap="none" padding={EDGE} className={styles.Page}>
       <Header {...props} />
       <Bar stops={stops} />
       <div className={styles.Laid}>
@@ -493,6 +495,6 @@ export function SheetPage(props: SheetPageProps) {
           )}
         </PageLayout>
       </div>
-    </main>
+    </Stack>
   )
 }

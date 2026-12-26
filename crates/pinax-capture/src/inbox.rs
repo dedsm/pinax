@@ -4,9 +4,12 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::strip;
+use unicode_general_category::{GeneralCategory, get_general_category};
 
 use crate::capture::INBOX_DIR;
 use crate::findings::{Name, is_wrong_within};
+
+const LEADS_ON: [char; 3] = [':', ',', ';'];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
@@ -47,9 +50,14 @@ impl Note {
     }
 
     pub fn names(&self) -> String {
+        let leads_on = |letter: char| {
+            letter.is_whitespace()
+                || LEADS_ON.contains(&letter)
+                || get_general_category(letter) == GeneralCategory::DashPunctuation
+        };
         let says = |line: &&str| line.contains(char::is_alphanumeric);
         let line = self.text.lines().find(says).or_else(|| self.text.lines().next()).unwrap_or_default();
-        line.split_whitespace().collect::<Vec<_>>().join(" ")
+        line.split_whitespace().collect::<Vec<_>>().join(" ").trim_end_matches(leads_on).to_owned()
     }
 
     pub fn in_the_history_of(&self, page: &str) -> String {

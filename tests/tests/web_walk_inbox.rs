@@ -1,10 +1,10 @@
 use std::fs;
 
 use pinax_spec::changing::{FOCUSED, SAID, UNDO, commits, done, press_in, said, state, stopped, tab_to};
-use pinax_spec::inbox::{LOG, ROUTE, captured, is_there, of_today, saved, store, work};
+use pinax_spec::inbox::{LOG, ROUTE, captured, is_there, of_today, saved, store, store_of, work};
 use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::walking::step;
-use pinax_spec::{Client, Sandbox, Serving};
+use pinax_spec::{Client, Sandbox, Serving, meeting_page, series_page};
 use serde_json::Value;
 
 const TODAY: &str = "Monday 5 January";
@@ -448,6 +448,69 @@ fn ac147b_ac147c_ac147d_ac147e_notes_are_shown_and_each_is_filed_by_mouse_and_un
         client.offers("heading", "The fleet");
         client.shows("History");
         client.shows("Ask the sweep");
+    });
+}
+
+#[test]
+fn ac180a_ac180e_a_meeting_is_named_with_its_date_in_words_and_a_project_as_it_is_typed() {
+    let meeting = |date: &str| meeting_page("weekly", date).replace("Sync", "Harbour weekly");
+    let s = store_of(&[
+        (ROUTE, work(PLANNER, "project")),
+        ("resources/weekly.md", series_page("Harbour weekly", &[], "")),
+        ("resources/weekly/2025-12-29-weekly.md", meeting("2025-12-29")),
+        ("resources/weekly/2026-01-02-weekly.md", meeting("2026-01-02")),
+    ]);
+    captured(&s, "2026-01-05T08:43", &["--about", "2026-01-02-weekly", "Bring the chart"]);
+    captured(&s, "2026-01-05T08:40", &[HARBOUR]);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let (this_year, last_year) = ("Harbour weekly, 2 January", "Harbour weekly, 29 December 2025");
+
+    step(client, "a capture from a meeting's page is about it, by that name", |client| {
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows(TODAY);
+        at(client, &web, "resources/weekly/2026-01-02-weekly.md");
+        capturing(client, this_year);
+        escaped(client);
+    });
+    step(client, "a note in the Inbox names the meeting it is about", |client| {
+        client.follow(&format!("{NOTES} 2"));
+        client.shows("Bring the chart");
+        client.lists(
+            NOTES,
+            &[
+                &["Bring the chart", "Captured today, 08:43", this_year, ADD, ELSE],
+                &["Ask the harbour:\n\n  - which pier?", "Captured today, 08:40", WHERE, ADD, ELSE],
+            ],
+        );
+    });
+    step(client, "its button is read out by that name too", |client| {
+        client.offers("button", &format!("It belongs to {this_year}"));
+    });
+    step(client, "another is found by the date in its title, picked, and named the same way", |client| {
+        press_on(client, "Bring the chart", this_year);
+        looks_for(client, "2025-12-29");
+        is_offered(client, &[last_year]);
+        let offered = "[...document.querySelectorAll('[role=option]')].find((at) => at.checkVisibility()).innerText.trim()";
+        assert_eq!(client.eval(offered), last_year, "its series is not said again");
+        takes(client, last_year);
+        press_on(client, "Bring the chart", last_year);
+        client.press("Escape");
+        client.until("document.querySelector('[role=listbox]') === null");
+    });
+    step(client, "it goes into the history of that meeting, said by the same name", |client| {
+        press_on(client, "Bring the chart", ADD);
+        done(client, &format!("Added to the history of “{last_year}”"));
+        assert_eq!(of_today(&s.read(LOG)), ["- 2026-01-05 — [[resources/weekly/2025-12-29-weekly]]: Bring the chart"]);
+    });
+    step(client, "a project is offered a name with no colon at its end, and keeps the one that is typed", |client| {
+        starting(client, "Ask the harbour");
+        assert_eq!(client.eval("document.activeElement.value"), "Ask the harbour");
+        client.fill(CALLED, "Ask the harbour -");
+        assert_eq!(client.eval("document.activeElement.value"), "Ask the harbour -", "what is typed stays");
+        client.press("Enter");
+        done(client, "“Ask the harbour -” is started");
+        client.offers("heading", "Ask the harbour -");
     });
 }
 

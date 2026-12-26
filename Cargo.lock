@@ -1635,6 +1635,7 @@ dependencies = [
  "regex",
  "sha1_smol",
  "shlex",
+ "unicode-general-category",
 ]
 
 [[package]]
