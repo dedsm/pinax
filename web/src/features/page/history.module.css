@@ -1,0 +1,11 @@
+.Entry {
+  display: grid;
+  gap: 0 var(--base-size-16);
+  grid-template-columns: var(--base-size-112) 1fr;
+}
+
+.Line {
+  color: var(--fgColor-default);
+  min-width: 0;
+  max-width: 80ch;
+}

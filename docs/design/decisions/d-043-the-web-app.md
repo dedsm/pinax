@@ -65,7 +65,7 @@ The declaration gains each context, port and read in the story that first needs 
 9. xterm.js draws a session's screen: the bytes are the terminal's, and nothing in Pinax reads them but
    the hc adapter, which looks for the end of the opening alone (D-042). It styles its rows with
    `<style>` elements and `style` attributes, which the content policy refuses, so the app gives it both through the
-   style sheet's own interface (`web/src/policy.ts`, D-031) and the policy stays as it is.
+   style sheet's own interface (`web/src/features/sessions/policy.ts`, D-031) and the policy stays as it is.
 10. D-041 holds for the TypeScript too.
 11. A body's markdown is read by pulldown-cmark in Web, into pieces the app lays out with its own components; no HTML is
     made of it on either side. Links says which wikilinks a text holds (its verbatim spans are not CommonMark's, D-031), so
@@ -123,7 +123,7 @@ The declaration gains each context, port and read in the story that first needs 
 - **A router (React Router, TanStack Router, Wouter).** Each takes a screen it leaves off the page and restores at most the
   scroll. Back must find the day as it was left, its groups open and the keyboard where it stood, with nothing
   read again unless the store changed, so each screen left stays mounted in React's own `Activity`; what a router would add is a table of two addresses.
-  The history is reached in one file, `web/src/opening.ts`. A third kind of address, or one with parameters, is when to
+  The history is reached in one file, `web/src/history.ts`. A third kind of address, or one with parameters, is when to
   look again.
 - **The server runs `pinax` and parses its output.** One source of behaviour, at a process a click and a second parser of
   Pinax's own text.

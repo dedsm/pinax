@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use pinax_spec::{Run, Sandbox, checkout};
 
 fn judged() -> Run {
@@ -8,7 +10,7 @@ fn judged() -> Run {
     s.tool_in(&script, &s.store(), &[s.store().to_str().expect("UTF-8")])
 }
 
-const PLANTED: [(&str, &[usize]); 15] = [
+const PLANTED: [(&str, &[usize]); 17] = [
     ("screens/plain-control.tsx", &[3, 4, 5, 6]),
     ("screens/inline-style.tsx", &[3]),
     ("screens/values.module.css", &[2, 3, 4, 5, 6]),
@@ -20,15 +22,24 @@ const PLANTED: [(&str, &[usize]); 15] = [
     ("screens/clock.ts", &[1, 2, 3, 4, 5]),
     ("screens/storage.ts", &[1, 2, 3, 4]),
     ("screens/network.ts", &[1, 2, 3, 4, 5]),
+    ("screens/address.ts", &[1, 2, 3, 4, 5, 6]),
+    ("network.ts", &[1]),
     ("screens/comment.tsx", &[1, 4, 8, 9]),
     ("screens/switched-off.tsx", &[1, 2]),
     ("screens/switched-off.module.css", &[1, 3]),
     ("screens/markup.tsx", &[1]),
 ];
 
-#[test]
-fn ac120f_each_planted_break_is_refused_at_its_file_and_line_and_nothing_else_is() {
-    let run = judged().code(1);
+const ROWS: [&[&str]; 6] = [
+    &["day", "changed"],
+    &["page"],
+    &["meetings", "reviews", "lists", "inbox"],
+    &["tasks"],
+    &["work"],
+    &["sessions", "find"],
+];
+
+fn refused(run: &Run) -> Vec<(String, usize)> {
     let said = format!("{}{}", run.stdout, run.stderr);
     let mut found: Vec<(String, usize)> = said
         .lines()
@@ -37,8 +48,112 @@ fn ac120f_each_planted_break_is_refused_at_its_file_and_line_and_nothing_else_is
         .collect();
     found.sort();
     found.dedup();
+    found
+}
+
+fn uses(from: &str, name: &str) -> String {
+    format!("import {{ {name} }} from '{from}'\n\nexport const used = [{name}]\n")
+}
+
+fn features() -> Sandbox {
+    let s = Sandbox::new();
+    let app = |file: &str, text: &str| s.write(&format!("web/src/{file}"), text);
+    let names: Vec<&str> = ROWS.concat();
+    for name in &names {
+        app(&format!("features/{name}/index.ts"), &format!("export {{ {name} }} from './own'\n"));
+        app(&format!("features/{name}/own.ts"), &format!("export const {name} = '{name}'\n"));
+    }
+    for (row, used, name) in pairs() {
+        if used > row {
+            app(&format!("features/{}/uses-{}.ts", name.0, name.1), &uses(&format!("../{}", name.1), name.1));
+        }
+    }
+    let every: String = names.iter().map(|name| format!("import {{ {name} }} from './features/{name}'\n")).collect();
+    app("app.tsx", &format!("{every}\nexport const all = [{}]\n", names.join(", ")));
+    app("features/day/draws.ts", &uses("../../shared/text/piece", "piece"));
+    app("shared/text/piece.ts", "import { mark } from './mark'\n\nexport const piece = (): unknown => mark\n");
+    app("shared/text/mark.ts", "import { piece } from './piece'\n\nexport const mark = (): unknown => piece\n");
+    app("shared/text/piece.module.css", ".Piece {\n  margin: 0;\n}\n");
+    s
+}
+
+fn pairs() -> Vec<(usize, usize, (&'static str, &'static str))> {
+    let placed: Vec<(usize, &str)> =
+        ROWS.iter().enumerate().flat_map(|(at, row)| row.iter().map(move |name| (at, *name))).collect();
+    let every = placed.iter().flat_map(|(row, user)| placed.iter().map(move |(at, used)| (*row, *at, (*user, *used))));
+    every.filter(|(_, _, (user, used))| user != used).collect()
+}
+
+fn lints(s: &Sandbox) -> Run {
+    s.tool_in(&checkout().join("scripts/check.d/web"), &s.store(), &[s.store().to_str().expect("UTF-8")])
+}
+
+fn crossings(run: &Run) -> BTreeSet<BTreeSet<String>> {
+    let mut named: Vec<BTreeSet<String>> = Vec::new();
+    for line in format!("{}{}", run.stdout, run.stderr).lines() {
+        if line.trim_start().starts_with("error ") {
+            named.push(BTreeSet::new());
+        }
+        if let Some(last) = named.last_mut() {
+            last.extend(line.split_whitespace().filter_map(|word| word.strip_prefix("src/")).map(str::to_owned));
+        }
+    }
+    named.into_iter().collect()
+}
+
+#[test]
+fn ac189b_each_import_that_crosses_the_features_fails_the_check_with_its_files_and_no_other_does() {
+    let s = features();
+    let sound = lints(&s);
+    assert_eq!(sound.code, 0, "{}{}", sound.stdout, sound.stderr);
+    let mut planted: BTreeSet<BTreeSet<String>> = BTreeSet::new();
+    let mut plant = |files: &[(&str, String)], named: &[&str]| {
+        for (file, text) in files {
+            s.write(&format!("web/src/{file}"), text);
+        }
+        planted.insert(named.iter().map(|file| (*file).to_owned()).collect());
+    };
+    for (row, used, name) in pairs() {
+        if used <= row {
+            let file = format!("features/{}/uses-{}.ts", name.0, name.1);
+            let text = uses(&format!("../{}", name.1), name.1);
+            plant(&[(&file, text)], &[&file, &format!("features/{}/index.ts", name.1)]);
+        }
+    }
+    let of_a_type = "import type { day } from '../day'\n\nexport type Day = typeof day\n";
+    plant(&[("features/find/types.ts", of_a_type.to_owned())], &["features/find/types.ts", "features/day/index.ts"]);
+    plant(&[("features/day/within.ts", uses("../work/own", "work"))], &["features/day/within.ts", "features/work/own.ts"]);
+    plant(&[("app.tsx", uses("./features/work/own", "work"))], &["app.tsx", "features/work/own.ts"]);
+    plant(&[("shared/feature.ts", uses("../features/find", "find"))], &["shared/feature.ts", "features/find/index.ts"]);
+    plant(&[("start.ts", uses("./features/find", "find"))], &["start.ts", "features/find/index.ts"]);
+    plant(
+        &[
+            ("features/harbour/index.ts", "export const harbour = 'harbour'\n".to_owned()),
+            ("features/day/harbour.ts", uses("../harbour", "harbour")),
+        ],
+        &["features/day/harbour.ts", "features/harbour/index.ts"],
+    );
+    let round = |to: &str, named: &str, made: &str| format!("import type {{ {named} }} from '{to}'\n\nexport type {made} = {named} | null\n");
+    for (one, other, to, back) in [
+        ("features/day/one.ts", "features/day/other.ts", "./other", "./one"),
+        ("shared/one.ts", "shared/other.ts", "./other", "./one"),
+        ("shared/text/one.ts", "shared/round.ts", "../round", "./text/one"),
+    ] {
+        plant(&[(one, round(to, "Other", "One")), (other, round(back, "One", "Other"))], &[one, other]);
+    }
+    let run = lints(&s);
+    assert_eq!(run.code, 1, "{}{}", run.stdout, run.stderr);
+    assert_eq!(crossings(&run), planted, "{}{}", run.stdout, run.stderr);
+}
+
+#[test]
+fn ac120f_ac189d_each_planted_break_is_refused_at_its_file_and_line_and_nothing_else_is() {
+    let run = judged().code(1);
+    let found = refused(&run);
     let mut planted: Vec<(String, usize)> =
         PLANTED.iter().flat_map(|(file, lines)| lines.iter().map(|line| ((*file).to_owned(), *line))).collect();
     planted.sort();
-    assert_eq!(found, planted, "{said}");
+    assert_eq!(found, planted, "{}{}", run.stdout, run.stderr);
+    let said = format!("{}{}", run.stdout, run.stderr);
+    assert!(said.contains("web/src/history.ts"), "expected the one file that may reach the address, named: {said}");
 }

@@ -171,7 +171,7 @@ struct Asked {
 }
 
 fn asked() -> Option<Asked> {
-    let (mut screens, mut listing, mut rest) = (checkout().join("web/src/screens"), false, Vec::new());
+    let (mut screens, mut listing, mut rest) = (checkout().join("web/src"), false, Vec::new());
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -191,25 +191,30 @@ fn exports_a_screen(source: &str) -> bool {
     source.lines().any(|line| line.starts_with("export ") && names(line))
 }
 
-fn screens_in(folder: &Path) -> std::io::Result<Vec<String>> {
+fn screens_in(folder: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
     let mut screens = Vec::new();
-    for entry in fs::read_dir(folder)? {
-        let path = entry?.path();
+    for entry in walkdir::WalkDir::new(folder) {
+        let path = entry?.into_path();
         if path.extension().is_some_and(|kind| kind == "tsx") && exports_a_screen(&fs::read_to_string(&path)?) {
-            screens.extend(path.file_stem().map(|name| name.to_string_lossy().into_owned()));
+            screens.extend(path.file_stem().map(|name| (name.to_string_lossy().into_owned(), path.clone())));
         }
     }
     screens.sort();
     Ok(screens)
 }
 
-fn unmatched(app: &[String]) -> Vec<String> {
+fn unmatched(app: &[(String, PathBuf)]) -> Vec<String> {
     let declared = |name: &str| SCREENS.iter().any(|(screen, states)| *screen == name && !states.is_empty());
-    let undeclared = app.iter().filter(|screen| !declared(screen));
-    let gone = SCREENS.iter().filter(|(screen, _)| !app.iter().any(|held| held == screen));
+    let undeclared = app.iter().filter(|(screen, _)| !declared(screen));
+    let gone = SCREENS.iter().filter(|(screen, _)| !app.iter().any(|(held, _)| held == screen));
+    let twice = app.windows(2).filter(|pair| pair[0].0 == pair[1].0);
     undeclared
-        .map(|screen| format!("the screen {screen} declares no state: give it one in tests/pictures/main.rs"))
+        .map(|(screen, _)| format!("the screen {screen} declares no state: give it one in tests/pictures/main.rs"))
         .chain(gone.map(|(screen, _)| format!("the app has no screen {screen}, whose states are declared")))
+        .chain(twice.map(|pair| {
+            let [(screen, one), (_, other)] = [&pair[0], &pair[1]];
+            format!("two files hold a screen {screen}, {} and {}: name one otherwise", one.display(), other.display())
+        }))
         .collect()
 }
 
@@ -237,6 +242,7 @@ fn main() -> ExitCode {
     if !wrong.is_empty() {
         return failed(&wrong, FAILED);
     }
+    let app: Vec<String> = app.into_iter().map(|(screen, _)| screen).collect();
     let unknown = asked.named.iter().filter(|name| !app.contains(name));
     let unknown: Vec<String> = unknown.map(|name| format!("no screen {name}: one of {}", app.join(", "))).collect();
     if !unknown.is_empty() {

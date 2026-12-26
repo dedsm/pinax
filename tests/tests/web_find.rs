@@ -733,3 +733,32 @@ fn ac135e_a_session_gets_both_keys() {
         is_open(client);
     });
 }
+
+const ENTER_AS_IT_IS_ANSWERED: &str = "(() => {
+    const read = Response.prototype.text;
+    Response.prototype.text = async function () {
+        const said = await read.call(this);
+        if (this.url.endsWith('/api/find') && document.querySelector('[role=combobox]')?.value === 'Pat Doe') {
+            (async () => {
+                for (let turn = 0; turn < 50; turn += 1) await null;
+                const field = document.querySelector('[role=combobox]');
+                field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            })();
+        }
+        return said;
+    };
+    return true;
+})()";
+
+#[test]
+fn ac135f_enter_opens_the_first_row_when_it_comes_with_the_answer() {
+    let s = store();
+    of_pat(&s);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    client.open_as(web.address(), SHAPES[0].0, (SHAPES[0].1, 900));
+    open(client);
+    client.eval(ENTER_AS_IT_IS_ANSWERED);
+    client.fill("Title or name", "Pat Doe");
+    comes_to(client, "/resources/pat.md");
+}

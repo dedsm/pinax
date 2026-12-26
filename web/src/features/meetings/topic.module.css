@@ -1,0 +1,25 @@
+.Muted {
+  color: var(--fgColor-muted);
+}
+
+.When {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--base-size-8);
+  min-width: 0;
+}
+
+.Box {
+  margin-top: var(--base-size-12);
+}
+
+.Asks {
+  display: flex;
+  gap: var(--base-size-8);
+}
+
+.Asks > :first-child {
+  flex: 1;
+  min-width: 0;
+}

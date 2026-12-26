@@ -28,8 +28,8 @@
 #       The web app's screens, drawn in the sandbox from the binary built now, over invented stores, into <dir> (inside
 #       the checkout): a picture for each state a screen declares (tests/pictures), light and dark, 1440 and 760 px
 #       wide, named <screen>-<state>-<light|dark>-<wide|narrow>.png and listed on stdout. --list lists them and draws
-#       none; a screen named draws it alone; --screens reads the app's screens from another folder than web/src/screens.
-#       Exit 1 names a screen that declares no state, and one that could not be drawn.
+#       none; a screen named draws it alone; --screens reads the app's screens from another folder than web/src, in it and its folders.
+#       Exit 1 names a screen that declares no state, two files that hold a screen of one name, and one that could not be drawn.
 #   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--for-cache] [--no-browser] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every

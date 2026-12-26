@@ -1,0 +1,5 @@
+.Kind {
+  flex: none;
+  width: var(--base-size-48);
+  height: var(--base-size-48);
+}
