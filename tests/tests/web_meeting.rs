@@ -2093,6 +2093,31 @@ fn asks_before_it_closes(client: &mut Client) -> bool {
     client.eval(closes) == true
 }
 
+const REPLACE: &str = "Replace what is there with my words";
+
+const CHANGED_SINCE: &str = "The notes were changed since you opened them. Your words are still here: you can put them in place of what is there now.";
+
+#[test]
+fn ac202b_notes_changed_since_say_what_can_be_done_with_the_words_typed_on_saving_and_on_closing() {
+    let path = path_of_meeting(ONE, TODAY);
+    let s = saved_with(&[(&path, meeting(TODAY, "planned", &noted(EMPTY, "First.")))]);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    s.write(&path, &s.read(&path).replace("First.", "First, by an agent."));
+    let closes_typed = json!({"closes": {"was": "First.", "to": "Mine.", "next": AHEAD}});
+    let read_first = "The notes were changed since you opened them. Read what is there now, then close the meeting again.";
+    for (change, says) in [
+        (notes("First.", "Mine."), CHANGED_SINCE),
+        (closes_typed, CHANGED_SINCE),
+        (closes("First.", Some(AHEAD)), read_first),
+    ] {
+        let before = state(&s);
+        let answer = app.post("/api/meeting", &asks_to(&path, &change));
+        assert_eq!(answer["stopped"]["said"], says, "{change}");
+        assert_eq!(state(&s), before, "{change}: nothing is written");
+    }
+}
+
 #[track_caller]
 fn asks_to_close(client: &mut Client) -> String {
     client.choose("button", CLOSE);
@@ -2204,7 +2229,8 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
         let before = state(&s);
         client.press("Control+Enter");
         client.let_answers_come();
-        beside_the_notes(client, "changed since you opened them");
+        beside_the_notes(client, CHANGED_SINCE);
+        client.offers("button", REPLACE);
         assert_eq!(tint(client, "changed since you opened them"), "red");
         client.shows("An agent wrote this.");
         assert_eq!(client.eval(&is_above("An agent wrote this.")), true);
@@ -2381,15 +2407,17 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         asks_to_close(client);
         press_in(client, "[role=dialog]", CLOSE_IT);
         no_dialog(client);
-        beside_the_notes(client, "changed since you opened them");
+        beside_the_notes(client, CHANGED_SINCE);
         client.shows("An agent wrote this.");
         the_notes_hold(client, "My words");
         assert_eq!(state(&s), before);
+        client.offers("button", REPLACE);
     });
     step(client, "with one planned already its date is told, and the open topics go on its page", |client| {
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Control+Enter");
+        client.choose("button", REPLACE);
         beside_the_notes(client, "Saved");
+        let kept = committed(&s, &format!("HEAD:{path}"));
+        assert!(kept.contains("My words") && !kept.contains("An agent wrote this."), "{kept}");
         write(&s, AHEAD, "planned", &with(&["The mast"], &[]));
         s.pinax(&["commit", &ahead]).ok();
         at(client, &web, "", THE_DAY);

@@ -1,5 +1,13 @@
 import { useId, useMemo, useState } from 'react'
-import type { FieldShown, MeetingShown, Neighbour, PageScreen as PageShown, Sheet, WorkUnder } from '../../generated'
+import type {
+  FieldShown,
+  MeetingShown,
+  Neighbour,
+  PageScreen as PageShown,
+  Sheet,
+  WorkRow,
+  WorkUnder,
+} from '../../generated'
 import { addressOf } from '../../shared/address'
 import { KindIcon } from '../../shared/kind'
 import { Row } from '../../shared/list/row'
@@ -41,17 +49,22 @@ export const HISTORY = 'History'
 export const PEOPLE = 'People'
 export const MENTIONED = 'Mentioned in'
 
-function Work({ rows, finished, name, id, isOverTasks }: WorkUnder & { id: string; isOverTasks: boolean }) {
+function Work({
+  count,
+  rows,
+  held,
+  finished,
+  name,
+  id,
+  isOverTasks,
+}: WorkUnder & { id: string; isOverTasks: boolean }) {
   const [all, setAll] = useState(false)
   const { shown, ...more } = useCut(rows, ROWS, isMarkedItself)
   const isOpened = all || finished.some(isMarkedItself)
-  return (
-    <section className={styles.Section}>
-      <Titled id={id} name={name}>
-        <CounterLabel>{rows.filter(({ mark }) => mark?.how !== 'gone').length}</CounterLabel>
-      </Titled>
+  const listed = (of: WorkRow[]) =>
+    of.length > 0 && (
       <ul aria-labelledby={id} className={styles.Rows}>
-        {[...shown, ...(isOpened ? finished : [])].map(({ row, mark }) => (
+        {of.map(({ row, mark }) => (
           <li key={row.path} className={isOverTasks ? `${styles.Row} ${styles.OverTasks}` : styles.Row}>
             <Marked mark={mark} page={row.path ?? undefined}>
               <Row {...row} />
@@ -59,7 +72,20 @@ function Work({ rows, finished, name, id, isOverTasks }: WorkUnder & { id: strin
           </li>
         ))}
       </ul>
+    )
+  return (
+    <section className={styles.Section}>
+      <Titled id={id} name={name}>
+        <CounterLabel>{count}</CounterLabel>
+      </Titled>
+      {listed(shown)}
       <More {...more} />
+      {held !== null && (
+        <Text as="p" size="medium" className={styles.More}>
+          {held}
+        </Text>
+      )}
+      {isOpened && listed(finished)}
       {!isOpened && finished.length > 0 && (
         <Button variant="invisible" onClick={() => setAll(true)}>{`Show ${finished.length} finished`}</Button>
       )}

@@ -322,7 +322,7 @@ const CHANGED_SINCE: &str = "The notes were changed since you opened them.";
 
 pub fn notes_changed(are_typed: bool) -> String {
     let then = match are_typed {
-        true => "Save again to put your words in place of what is there now.",
+        true => "Your words are still here: you can put them in place of what is there now.",
         false => "Read what is there now, then close the meeting again.",
     };
     format!("{CHANGED_SINCE} {then}")

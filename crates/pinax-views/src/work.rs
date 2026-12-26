@@ -243,12 +243,15 @@ pub struct ListRow {
 }
 
 /// The work under a goal or an area: the open rows, then the finished. An area's stand before its sections, a goal's
-/// after its milestones.
+/// after its milestones. `count` is of all the open work anywhere under it, and `held` says how much of that is under
+/// the rows and so is none of them.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Under {
     pub name: String,
     pub first: bool,
+    pub count: usize,
     pub rows: Vec<ListRow>,
+    pub held: Option<String>,
     pub finished: Vec<ListRow>,
 }
 
@@ -330,6 +333,15 @@ fn is_tree_work(page: &Page) -> bool {
 
 pub(crate) fn holds_tasks(page: &Page) -> bool {
     !is_finished(page) && !is_review_or_evidence(page) && work_kind(page).is_some()
+}
+
+fn count_open<'a>(under: impl IntoIterator<Item = &'a Node>) -> usize {
+    under.into_iter().filter(|(_, page)| is_tree_work(page)).count()
+}
+
+fn held_under(held: usize) -> Option<String> {
+    let are = if held == 1 { "is" } else { "are" };
+    (held > 0).then(|| format!("{held} more {are} under the work above."))
 }
 
 fn work_kind(page: &Page) -> Option<WorkKind> {
@@ -556,8 +568,16 @@ impl<'a> Work<'a> {
             let said = format!("{status}{on}");
             Some(row(&listed.path, placed, work_kind(&listed.page)?.into(), None, Some(AtRight::plain(said))))
         });
-        Some(Under { name: name.to_owned(), first: is_area, rows: rows.collect(), finished: finished.collect() })
-            .filter(|under| !under.rows.is_empty() || !under.finished.is_empty())
+        let count = count_open(below.values().copied());
+        Some(Under {
+            name: name.to_owned(),
+            first: is_area,
+            count,
+            rows: rows.collect(),
+            held: held_under(count - open.len()),
+            finished: finished.collect(),
+        })
+        .filter(|under| !under.rows.is_empty() || !under.finished.is_empty())
     }
 
     fn areas(&self) -> Vec<(&'static str, Vec<ListRow>)> {
@@ -565,7 +585,7 @@ impl<'a> Work<'a> {
         areas.sort_by_key(|(listed, placed)| (placed.title.to_lowercase(), listed.path.clone()));
         let rows = areas.iter().map(|(listed, placed)| {
             let node = (listed.path.clone(), listed.page.clone());
-            let open = descendants(&node, &self.nodes).into_iter().filter(|(_, page)| is_tree_work(page)).count();
+            let open = count_open(descendants(&node, &self.nodes));
             row(
                 &listed.path,
                 placed,

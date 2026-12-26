@@ -173,6 +173,16 @@
   padding: 0;
 }
 
+.Rows + .Rows {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.More {
+  margin: var(--base-size-12) 0;
+  padding-inline: var(--control-medium-paddingInline-normal);
+  color: var(--fgColor-muted);
+}
+
 .OverTasks {
   padding-right: var(--base-size-36);
 }

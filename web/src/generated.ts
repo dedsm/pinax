@@ -1098,8 +1098,10 @@ export interface MeetingUnplanned {
 }
 export interface WorkUnder {
   at: number;
+  count: number;
   finished: WorkRow[];
   first: boolean;
+  held: string | null;
   name: string;
   rows: WorkRow[];
 }
