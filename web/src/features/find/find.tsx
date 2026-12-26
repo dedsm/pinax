@@ -5,6 +5,7 @@ import { addressOf } from '../../shared/address'
 import { KindIcon } from '../../shared/kind'
 import { go } from '../../shared/opening/opening'
 import { WHY } from '../../shared/opening/shut'
+import { isPressed } from '../../shared/shortcuts'
 import { ActionList, Button, Dialog, SearchIcon, Text, TextInput } from '../../ui'
 import styles from './find.module.css'
 import { type Found, foundFor } from './found'
@@ -79,10 +80,9 @@ export function FindScreen({ store, close, capture }: FindProps) {
     else if (at !== null && rows[at]) open(rows[at].path)
   }
   const pressed = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return
-    if (event.key === 'ArrowDown') choose(1)
-    else if (event.key === 'ArrowUp') choose(-1)
-    else if (event.key === 'Enter') enter()
+    if (isPressed('next', event.nativeEvent)) choose(1)
+    else if (isPressed('previous', event.nativeEvent)) choose(-1)
+    else if (isPressed('open', event.nativeEvent)) enter()
     else return
     event.preventDefault()
   }

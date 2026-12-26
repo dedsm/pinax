@@ -22,7 +22,7 @@ Each page is in one part, by what its reader wants. Do not mix them: link to the
 |---|---|---|
 | `tutorials/` | is new, and learns by doing | One path from an empty start to something that works, in one store. Every step is there, the install included, and shows what it prints. No choices, and why only in a sentence. It ends with where to go next |
 | `guides/` | knows Pinax a little, and wants one thing done | The title is the thing: `Empty the Inbox`. First when a person needs it and what they need before. Then numbered steps in the app with their video, the commands that do the same, and last `Have your agent do it`, with what to tell the agent, in a quote |
-| `reference/` | looks one thing up | Never written by hand: `scripts/dev conform site-reference --write` makes it from what Pinax declares. A wrong sentence there is mended where the command, the field or the setting is declared |
+| `reference/` | looks one thing up | Never written by hand: `scripts/dev conform site-reference --write` makes it from what Pinax declares. A wrong sentence there is mended where the command, the field, the setting or the web app's shortcut (`web/src/shared/shortcuts.ts`) is declared |
 | `explanation/` | wants to know why | What is gained, what it costs and what it does not do. No steps and no commands to follow |
 
 In all of them:

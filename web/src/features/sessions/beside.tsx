@@ -2,6 +2,7 @@ import { type ReactNode, useLayoutEffect, useState, useSyncExternalStore } from 
 import type { Session } from '../../generated'
 import { pathAt } from '../../shared/address'
 import { To } from '../../shared/opening/to'
+import { signFor } from '../../shared/shortcuts'
 import { Said, Words } from '../../shared/text/said'
 import { onSize, widthNow } from '../../shared/window'
 import {
@@ -340,7 +341,7 @@ function Opened({ shown, stopped, isAlone, beside }: OpenedProps) {
             Same session in a terminal: <code>{session.attach}</code>
           </span>
           <span>
-            <kbd>Ctrl+Shift+L</kbd> leaves its screen
+            <kbd>{signFor('leave')}</kbd> leaves its screen
           </span>
           {session.outside !== null && <span>{session.outside}</span>}
         </Text>

@@ -95,7 +95,7 @@ fn sources(root: &Path) -> impl Iterator<Item = walkdir::DirEntry> {
 #[track_caller]
 pub fn planted(s: &Sandbox, edit: impl FnOnce(&Path)) -> PathBuf {
     let root = s.root().join("tree");
-    for part in ["site", ".github"] {
+    for part in ["site", ".github", "web/src/shared"] {
         assert!(checkout().join(part).is_dir(), "expected {part}/ in the checkout");
         for file in sources(&checkout().join(part)) {
             let to = root.join(file.path().strip_prefix(checkout()).set_up("a path of the checkout"));
@@ -103,8 +103,9 @@ pub fn planted(s: &Sandbox, edit: impl FnOnce(&Path)) -> PathBuf {
             fs::copy(file.path(), to).set_up("a file of the planted tree");
         }
     }
-    std::os::unix::fs::symlink(checkout().join("site/node_modules"), root.join("site/node_modules"))
-        .set_up("the site's packages");
+    for packages in ["site/node_modules", "web/node_modules"] {
+        std::os::unix::fs::symlink(checkout().join(packages), root.join(packages)).set_up("the packages");
+    }
     edit(&root);
     root
 }

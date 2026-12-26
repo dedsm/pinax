@@ -3,6 +3,7 @@ import type { ClosingShown, MeetsNext, Piece } from '../../generated'
 import { keysOf } from '../../shared/keys'
 import { Refused } from '../../shared/saving/asked'
 import { leave, placeOf } from '../../shared/saving/saving'
+import { isPressed } from '../../shared/shortcuts'
 import { textOf } from '../../shared/text/pieces'
 import { Button, Dialog, FormControl, Text, TextInput } from '../../ui'
 import { LAST_DAY } from '../work'
@@ -96,7 +97,7 @@ function Chosen({ title, closes, on, from, said }: ChosenProps) {
     else setWrong(badInput ? 'Write the day, the month and the year.' : 'Choose a day after today.')
   }
   const pressed = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter') return
+    if (!isPressed('keepTheLine', event.nativeEvent)) return
     event.preventDefault()
     save()
   }

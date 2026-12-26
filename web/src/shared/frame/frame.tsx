@@ -25,6 +25,7 @@ import { ofKind } from '../opening/offers'
 import { follow } from '../opening/to'
 import type { Visit } from '../opening/visit'
 import { BesideASession } from '../sheet/sheet'
+import { isPressed, signFor, toldOf } from '../shortcuts'
 import { isTyped } from '../typed'
 import { isWide, onSize } from '../window'
 import { type Listed, SideBar, showSide } from './bar'
@@ -51,15 +52,9 @@ function holdsSheets(visit: Visit | undefined) {
 
 const isShut = (visit: Visit | undefined) => typeof visit?.now === 'object' && visit.now !== null && 'shut' in visit.now
 
-function isToFind(event: KeyboardEvent) {
-  const { key, ctrlKey, altKey, metaKey, shiftKey } = event
-  if (altKey || metaKey || event.isComposing || isTyped(event)) return false
-  return ctrlKey ? key.toLowerCase() === 'k' && !shiftKey : key === '/'
-}
-
 function onKeyToFind(find: () => void) {
   const pressed = (event: KeyboardEvent) => {
-    if (!isToFind(event)) return
+    if (!isPressed('find', event) || isTyped(event)) return
     event.preventDefault()
     find()
   }
@@ -69,11 +64,8 @@ function onKeyToFind(find: () => void) {
 
 const TAKES_KEYS = '[role=dialog], [role=menu]'
 
-function isToCapture(event: KeyboardEvent) {
-  const { key, ctrlKey, altKey, metaKey, isComposing } = event
-  if (key !== 'n' || ctrlKey || altKey || metaKey || isComposing || isTyped(event)) return false
-  return document.querySelector(TAKES_KEYS) === null
-}
+const isToCapture = (event: KeyboardEvent) =>
+  isPressed('capture', event) && !isTyped(event) && document.querySelector(TAKES_KEYS) === null
 
 function onKeyToCapture(capture: () => void) {
   const pressed = (event: KeyboardEvent) => {
@@ -184,8 +176,8 @@ export function Frame({ visit, turns, isAlone, privacy, sessions, finds: Finds, 
           {words && (
             <Button
               leadingVisual={SearchIcon}
-              aria-keyshortcuts="/ Control+K"
-              trailingVisual={<kbd className={styles.Key}>/</kbd>}
+              aria-keyshortcuts={toldOf('find')}
+              trailingVisual={<kbd className={styles.Key}>{signFor('find')}</kbd>}
               alignContent="start"
               labelWrap={false}
               className={styles.Find}
@@ -197,7 +189,7 @@ export function Frame({ visit, turns, isAlone, privacy, sessions, finds: Finds, 
           <div className={styles.Last}>
             {sessions}
             {words && (
-              <Button leadingVisual={PlusIcon} aria-keyshortcuts="n" onClick={() => capture('')}>
+              <Button leadingVisual={PlusIcon} aria-keyshortcuts={toldOf('capture')} onClick={() => capture('')}>
                 Capture
               </Button>
             )}

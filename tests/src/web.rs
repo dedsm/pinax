@@ -355,6 +355,16 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn holds(&mut self, key: &str) {
+        self.ask("holds", self.window().page().keyboard().down(key));
+    }
+
+    #[track_caller]
+    pub fn lets_go(&mut self, key: &str) {
+        self.ask("lets go", self.window().page().keyboard().up(key));
+    }
+
+    #[track_caller]
     pub fn click(&mut self, text: &str) {
         self.ask("click", self.window().text(text, true).click(None));
     }

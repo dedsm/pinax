@@ -54,6 +54,12 @@ Two rules no lint has. `comment` refuses every comment but a line that is only a
 experimental be imported right under the number of a record that names it: Primer's lint and `no-restricted-imports` refuse
 one or allow one, and read no record. Every other rule of the app is Primer's, ESLint's or Stylelint's, configured.
 
+### a shortcut on another alphabet (`web/src/shared/shortcuts.ts`, `isOnAnotherAlphabet`)
+The app's shortcuts are matched by tinykeys. It takes a letter by what the key writes or by where the key is, never by the second only when
+the first is no letter of ours. With the first alone, Ctrl+Shift+L does nothing on a Cyrillic keyboard, and nobody could leave a session's screen; with
+both, the key at the place of L leaves it on a layout where that key is another letter. So where a key writes none of ours, its place is asked of
+tinykeys as a second key. `@github/hotkey` compares the exact keys held and has no key that may be held or not, as Shift for the `/` of many layouts.
+
 ### The styles xterm.js and Primer bring with them (`web/src/features/sessions/policy.ts`)
 The app's content policy refuses inline styles, and xterm.js has no setting to do without them (its
 `documentOverride` does not reach every element it makes). So `document.createElement('style')`

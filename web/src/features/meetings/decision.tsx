@@ -2,6 +2,7 @@ import { type KeyboardEvent, useRef, useState } from 'react'
 import { Refused, onALine } from '../../shared/saving/asked'
 import styles from '../../shared/saving/asked.module.css'
 import { leave, placeOf } from '../../shared/saving/saving'
+import { isPressed } from '../../shared/shortcuts'
 import { Button, Dialog, FormControl, PlusIcon, TextInput, Textarea } from '../../ui'
 import { askToDecide, decide } from './changes'
 
@@ -28,8 +29,8 @@ export function DecisionDialog({ title }: { title: string }) {
   const field = useRef<HTMLInputElement>(null)
   const isEmpty = what.trim() === ''
   const save = () => decide(what, why)
-  const pressed = (event: KeyboardEvent, isMeant: boolean) => {
-    if (event.key !== 'Enter' || !isMeant || event.nativeEvent.isComposing) return
+  const pressed = (event: KeyboardEvent, keeps: 'keep' | 'keepTheLine') => {
+    if (!isPressed(keeps, event.nativeEvent)) return
     event.preventDefault()
     if (!isEmpty) save()
   }
@@ -53,7 +54,7 @@ export function DecisionDialog({ title }: { title: string }) {
             block
             value={what}
             onChange={(event) => setWhat(onALine(event.target.value))}
-            onKeyDown={(event) => pressed(event, true)}
+            onKeyDown={(event) => pressed(event, 'keepTheLine')}
           />
         </FormControl>
         <FormControl>
@@ -64,7 +65,7 @@ export function DecisionDialog({ title }: { title: string }) {
             resize="vertical"
             value={why}
             onChange={(event) => setWhy(event.target.value)}
-            onKeyDown={(event) => pressed(event, event.ctrlKey || event.metaKey)}
+            onKeyDown={(event) => pressed(event, 'keep')}
           />
           <FormControl.Caption>In half a year this is the part you will look for.</FormControl.Caption>
         </FormControl>

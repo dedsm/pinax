@@ -4,11 +4,13 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
+use pinax_spec::changing::answers;
 use pinax_spec::filmed::{DAY, WALKS, store, walk};
 use pinax_spec::inbox::is_there;
 use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::site::{BASE, REFERENCE, SITE, Site, address, page, pages, planted, published, published_with, site_check, steps_of, videos_of, yaml_edited, yaml_read};
-use pinax_spec::{Client, Sandbox, checkout};
+use pinax_spec::walking::step;
+use pinax_spec::{Client, Sandbox, checkout, path_of_meeting};
 use serde_json::{Value, json};
 
 const NOW: &str = "2027-01-11T09:00:00Z";
@@ -939,4 +941,266 @@ fn ac188d_the_site_s_workflow_alone_records_and_what_fails_there_is_never_publis
     edited("goes on when", "build['continue-on-error'] = true");
     let ci = ".github/workflows/ci.yml";
     changed(ci, "records videos", "Object.values(held.jobs)[0].steps.push({ run: 'scripts/dev site --videos tmp/site' })");
+}
+
+const SHORTCUTS: &str = "reference/keyboard-shortcuts.md";
+
+const ANYWHERE: &str = "Anywhere";
+
+const IN_ONE_PLACE: &str = "In one place";
+
+const NOT_WHILE_TYPING: &str = "not while you type in a box or use a session's screen";
+
+const KEYS_SHOWN: &str = "(() => {
+    let part = '';
+    const rows = [];
+    for (const at of document.querySelectorAll('main h2, main table')) {
+        if (at.matches('h2')) part = at.innerText.trim();
+        else for (const row of at.tBodies[0].rows) {
+            const [keys, does, where] = row.cells;
+            rows.push([part, [...keys.querySelectorAll('kbd')].map((key) => key.innerText).join(' or '), does.innerText, where.innerText.replaceAll('’', \"'\")]);
+        }
+    }
+    return rows;
+})()";
+
+const WITH_CMD: &str = "(() => {
+    const said = [...document.querySelectorAll('main p')].filter((at) => at.innerText.includes('Cmd'));
+    const isAbove = (at) => at.compareDocumentPosition(document.querySelector('main h2')) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return said.filter(isAbove).map((at) => [...at.querySelectorAll('kbd')].map((key) => key.innerText).filter((key) => key.includes('+')).join(' '));
+})()";
+
+const TOLD: &str = "[...document.querySelectorAll('[aria-keyshortcuts]')].map((at) => at.getAttribute('aria-keyshortcuts'))";
+
+const NO_BOX: &str = "document.querySelector('[role=dialog]') === null";
+
+const FINDING: &str = "document.activeElement.matches('[role=dialog] input[role=combobox]')";
+
+const CHOSEN_ROW: &str = "document.querySelector('[role=dialog] [role=option][aria-selected=true]')?.innerText.split('\\n')[0].trim()";
+
+const IN_THE_SESSION: &str = "document.activeElement.matches('[aria-label=\"Agent sessions\"] textarea')";
+
+struct Shortcuts(Vec<[String; 4]>);
+
+impl Shortcuts {
+    #[track_caller]
+    fn of(&self, part: &str, does: &str, place: &str) -> Vec<String> {
+        let is_it = |row: &&[String; 4]| row[0] == part && row[2].contains(does) && row[3].contains(place);
+        let found: Vec<_> = self.0.iter().filter(is_it).collect();
+        assert_eq!(found.len(), 1, "one row of {part} that does {does:?} where it says {place:?}: {:?}", self.0);
+        found[0][1].split(" or ").map(as_pressed).collect()
+    }
+}
+
+fn as_pressed(key: &str) -> String {
+    key.replace("Ctrl", "Control").replace("Down arrow", "ArrowDown").replace("Up arrow", "ArrowUp")
+}
+
+#[track_caller]
+fn of_the_page(client: &mut Client) -> Shortcuts {
+    Site::built().opened(client, &address(SHORTCUTS), "light", (1440, 900));
+    client.offers("heading", "Keyboard shortcuts");
+    let part = "document.querySelector('nav[aria-label=Main] a[aria-current=page]').closest('details').querySelector('summary').innerText.trim()";
+    assert_eq!(client.eval(part), "Reference");
+    let rows: Vec<[String; 4]> = serde_json::from_value(client.eval(KEYS_SHOWN)).expect("the keys of the page");
+    let shown: Vec<(&str, &str)> = rows.iter().map(|row| (row[0].as_str(), row[1].as_str())).collect();
+    let anywhere = ["/ or Ctrl+K", "n", "Ctrl+Z", "Ctrl+Shift+H"].map(|keys| (ANYWHERE, keys));
+    let in_one_place = ["Ctrl+Enter", "Enter", "Down arrow", "Up arrow", "Enter", "Enter or Space", "Ctrl+Shift+L"].map(|keys| (IN_ONE_PLACE, keys));
+    assert_eq!(shown, [&anywhere[..], &in_one_place].concat(), "each key, once in its place");
+    assert_eq!(client.eval(WITH_CMD), json!(["Ctrl+Z Ctrl+Enter"]), "where Cmd does what Ctrl does, once, above both parts");
+    assert_eq!(client.text().matches("Cmd").count(), 1);
+    assert_eq!(client.complaints(), Vec::<String>::new());
+    Shortcuts(rows)
+}
+
+#[test]
+fn ac187a_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_says() {
+    let s = store();
+    let web = s.serve(&[]);
+    let page = of_the_page(&mut s.client());
+    let find = page.of(ANYWHERE, "Find a page", NOT_WHILE_TYPING);
+    let capture = page.of(ANYWHERE, "Capture", &format!("{NOT_WHILE_TYPING}, nor with a box or a menu open"));
+    let undo = page.of(ANYWHERE, "Undo", NOT_WHILE_TYPING);
+    let hide = page.of(ANYWHERE, "Hide what is private", "while you type and in a session's screen too");
+    let keep = page.of(IN_ONE_PLACE, "Keep what is written", "several lines");
+    let keep_the_line = page.of(IN_ONE_PLACE, "Keep what is written", "one line");
+    let next = page.of(IN_ONE_PLACE, "next page", "Find a page");
+    let previous = page.of(IN_ONE_PLACE, "page before", "Find a page");
+    let open = page.of(IN_ONE_PLACE, "Open the page", "Find a page");
+    let finish = page.of(IN_ONE_PLACE, "Finish the task", "button");
+    let leave = page.of(IN_ONE_PLACE, "Leave", "session's screen");
+    let with_cmd = |keys: &[String]| keys[0].replace("Control", "Meta");
+    let client = &mut s.client();
+    client.open_as(web.address(), "light", (1440, 900));
+    client.shows(DAY);
+
+    let hides_and_shows = |client: &mut Client| {
+        client.press(&hide[0]);
+        client.shows("Someone runs the January planning");
+        client.offers("button", "Privacy, on");
+        client.press(&hide[0]);
+        client.shows("Bo runs the January planning");
+        client.offers("button", "Privacy");
+    };
+    step(client, "a control tells a screen reader the keys the page has", |client| {
+        assert_eq!(client.eval(TOLD), json!([find.join(" "), capture.join(" "), hide.join(" ")]));
+    });
+    step(client, "a page is found, chosen and opened", |client| {
+        for key in &find {
+            client.press(key);
+            client.until(FINDING);
+            client.press("Escape");
+            client.until(NO_BOX);
+        }
+        client.press(&find[0]);
+        client.until(FINDING);
+        client.keys("plan");
+        client.until("document.querySelectorAll('[role=dialog] [role=option]').length > 2");
+        let first = client.until(CHOSEN_ROW);
+        client.press(&next[0]);
+        client.until(&format!("{CHOSEN_ROW} !== {first}"));
+        client.press(&previous[0]);
+        client.until(&format!("{CHOSEN_ROW} === {first}"));
+        client.press(&open[0]);
+        client.until(NO_BOX);
+        client.offers("heading", first.as_str().expect("a title"));
+    });
+    step(client, "what is written in a box of several lines is kept, and undone", |client| {
+        for (keeps, undoes) in [(keep[0].clone(), undo[0].clone()), (with_cmd(&keep), with_cmd(&undo))] {
+            client.press(&capture[0]);
+            client.until("document.activeElement.matches('[role=dialog] textarea')");
+            client.keys("Mend the sail");
+            client.press("Enter");
+            client.keys("and the mast");
+            client.until("document.activeElement.value === 'Mend the sail\\nand the mast'");
+            client.press(&keeps);
+            answers(client, "Captured");
+            client.until(NO_BOX);
+            let kept = s.tree().into_keys().filter(|path| path.starts_with("raw/inbox/")).map(|path| s.read(&path));
+            let is_whole = |text: &String| text.contains("Mend the sail") && text.contains("and the mast");
+            assert_eq!(kept.filter(is_whole).count(), 1, "both lines, in one note");
+            client.eval("void document.activeElement.blur()");
+            client.press(&undoes);
+            answers(client, "Undone");
+        }
+    });
+    step(client, "so it is in a meeting's notes and in why something was decided", |client| {
+        client.follow("Pinax");
+        client.opens("1:1 with Ines");
+        client.fill("Notes", "Bo takes the first week.");
+        client.press(&keep[0]);
+        client.shows("Saved");
+        for (what, key) in [("Bo covers the nights", &keep[0]), ("Ravi covers the days", &with_cmd(&keep))] {
+            client.choose("button", "Add a decision");
+            client.fill("What was decided?", what);
+            client.fill("Why?", "It is quiet then");
+            client.press("Enter");
+            client.keys("and the tide is low");
+            client.press(key);
+            client.until(NO_BOX);
+            client.shows(what);
+            let held = s.read(&path_of_meeting("n-2cb487", "2026-12-24"));
+            assert!(held.contains(what) && held.contains("and the tide is low"), "{held}");
+        }
+    });
+    step(client, "what is written in a box of one line is kept", |client| {
+        client.choose("button", "Add a decision");
+        client.fill("What was decided?", "The crane is seen in May");
+        client.press(&keep_the_line[0]);
+        client.until(NO_BOX);
+        client.shows("The crane is seen in May");
+        client.choose("button", "Close the meeting");
+        client.fill("You meet again on", "2027-01-05");
+        client.press(&keep_the_line[0]);
+        client.shows("Meeting closed");
+        client.until(NO_BOX);
+        assert!(is_there(&s, &path_of_meeting("n-2cb487", "2027-01-05")), "the day that was chosen");
+        client.goto(&format!("{}/lists/tasks", web.origin()));
+        for (text, field) in [("Order the gloves", "What is to be done?"), ("Order the boots", "Due")] {
+            client.choose("button", "New task");
+            client.fill("What is to be done?", text);
+            client.fill("Due", "2027-02-01");
+            client.fill(field, if field == "Due" { "2027-02-02" } else { text });
+            client.press(&keep_the_line[0]);
+            client.shows(&format!("Task added: {text}"));
+            client.until(NO_BOX);
+        }
+    });
+    step(client, "a task is finished once by a key held down on its button", |client| {
+        let done = || fs::read_dir(s.tasks_folder().join("done")).map_or(0, Iterator::count);
+        for (n, key) in finish.iter().enumerate() {
+            assert_eq!(done(), n);
+            let first = client.eval("(() => {
+                const at = [...document.querySelectorAll('main [data-row]')].find((row) => row.innerText.includes('Order the')).querySelector('[data-settles]');
+                at.focus();
+                return at.dataset.settles;
+            })()");
+            client.holds(key);
+            if key == "Enter" {
+                client.until(&format!("document.activeElement.dataset.settles && document.activeElement.dataset.settles !== {first}"));
+            }
+            for _ in 0..3 {
+                client.holds(key);
+            }
+            client.lets_go(key);
+            client.until(&format!("document.querySelector(`[data-settles='${{{first}}}']`) === null"));
+            client.stands_still();
+            assert_eq!(done(), n + 1, "{key} finishes one");
+        }
+    });
+    step(client, "a session's screen is left, and has the other keys while it is in front", |client| {
+        client.goto(&format!("{}/projects/route.md", web.origin()));
+        client.choose("button", "Start a session");
+        client.until(IN_THE_SESSION);
+        for key in find.iter().chain(&capture).chain(&undo) {
+            client.press(key);
+        }
+        assert_eq!(client.eval(&format!("{NO_BOX} && {IN_THE_SESSION}")), true, "they go to the session");
+        hides_and_shows(client);
+        client.choose("button", "Show the session");
+        client.until(IN_THE_SESSION);
+        client.press(&leave[0]);
+        client.until(&format!("!{IN_THE_SESSION}"));
+        client.press(&find[0]);
+        client.until(FINDING);
+    });
+    step(client, "what is private is hidden and shown while typing, when no other key of the app's is read", |client| {
+        for key in [&find[0], &capture[0]] {
+            client.press(key);
+        }
+        client.until("document.activeElement.value === '/n'");
+        hides_and_shows(client);
+    });
+}
+
+#[test]
+fn ac187b_the_page_of_shortcuts_is_made_and_a_stale_one_is_refused() {
+    let kept = page(SHORTCUTS);
+    let s = sandbox();
+    let root = planted(&s, |root| {
+        let file = root.join("web/src/shared/shortcuts.ts");
+        let declared = fs::read_to_string(&file).expect("the app's one list of shortcuts");
+        let another = declared.replace("Leave the session's screen", "Go away from the session's screen");
+        assert_ne!(another, declared);
+        fs::write(&file, another).expect("another list");
+    });
+    assert_eq!(site_check("site-reference", &[], &root).0, Some(1), "the app declares other words than the page has");
+    assert_eq!(site_check("site-reference", &["--write"], &root).0, Some(0));
+    let made = fs::read_to_string(root.join("site/src/content/docs").join(SHORTCUTS)).expect("the page, made again");
+    assert_eq!(made, kept.replace("Leave the session's screen", "Go away from the session's screen"));
+
+    for edit in [|text: String| text.replace("Ctrl+Shift+L", "Ctrl+Shift+Q"), |_| String::new()] {
+        let s = sandbox();
+        let root = planted(&s, |root| {
+            let stale = edit(kept.clone());
+            assert_ne!(stale, kept);
+            fs::write(root.join("site/src/content/docs").join(SHORTCUTS), stale).expect("a stale page");
+        });
+        let (code, said) = site_check("site-reference", &[], &root);
+        assert_eq!(code, Some(1), "{said}");
+        assert!(said.contains(SHORTCUTS) && said.contains("scripts/dev conform site-reference --write"), "{said}");
+        assert_eq!(site_check("site-reference", &["--write"], &root).0, Some(0));
+        let made = fs::read_to_string(root.join("site/src/content/docs").join(SHORTCUTS)).expect("the page, made again");
+        assert_eq!(made, kept);
+    }
 }

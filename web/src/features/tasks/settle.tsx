@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, useId } from 'react'
 import type { Settles } from '../../generated'
+import { isPressed } from '../../shared/shortcuts'
 import { Button, CheckIcon, IconButton } from '../../ui'
 import { finishTask } from './changes'
 import styles from './settle.module.css'
@@ -11,10 +12,8 @@ interface Props {
   tick?: boolean
 }
 
-const PRESSES = ['Enter', ' ']
-
 function pressed(event: KeyboardEvent) {
-  if (event.repeat && PRESSES.includes(event.key)) event.preventDefault()
+  if (event.repeat && isPressed('finish', event.nativeEvent)) event.preventDefault()
 }
 
 export function Settle({ settles: { task, name }, text, titled, tick }: Props) {

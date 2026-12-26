@@ -3,7 +3,7 @@
 # The web app's own checks (web/, D-043). Primer's lint of its components and of styles, with nothing switched off, and
 # in web/eslint.config.js and web/stylelint.config.js what the app adds to them: no plain control or inline style, no value
 # outside the design system's tokens, no deprecated component, an experimental one only under the decision record that
-# names it, the design system imported in web/src/ui/ alone, the clock, storage, the network and the page's address each used in its one file,
+# names it, the design system imported in web/src/ui/ alone, the clock, storage, the network, the page's address and the key a person presses each used in its one file,
 # and no comment but a decision record's number (AGENTS.md rule 11). A finding names its file and line, and nothing in a
 # file switches a rule off. dependency-cruiser holds the features' folders apart, by web/dependency-cruiser.config.js (D-075): a
 # finding names the files. Then the types (tsc) and the formatting (prettier).
