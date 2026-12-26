@@ -60,7 +60,7 @@ test('ac127a: the brief names each picture a story was approved by, and the guid
 })
 
 test('ac127c: the design reviewer is due on what the browser draws and the words it is given, and on nothing else', () => {
-  const others = ['web/src/generated.ts', 'web/package.json', 'crates/pinax-web-server/src/lib.rs', 'crates/pinax-web/src/door.rs', 'crates/pinax-cli/src/cmd/day.rs', 'crates/pinax-pages/src/page.rs']
+  const others = ['web/src/generated.ts', 'web/package.json', 'crates/pinax-web-server/src/lib.rs', 'crates/pinax-web/src/shared/door.rs', 'crates/pinax-cli/src/cmd/day.rs', 'crates/pinax-pages/src/page.rs']
   const kindsOf = (name, files) => {
     const w = world(name, { at: 'tested' })
     w.commit({ ...Object.fromEntries(files.map((f) => [f, 'changed\n'])), 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
@@ -71,8 +71,8 @@ test('ac127c: the design reviewer is due on what the browser draws and the words
     return kinds
   }
   // One world a path: a change once drawn stays the reviewer's.
-  const words = ['screen', 'page', 'body', 'marks'].map((part) => `crates/pinax-web/src/${part}.rs`)
-  const due = [DAY, 'web/src/ui/link.css', ...words, 'crates/pinax-cli/src/cmd/web.rs', 'crates/pinax-views/src/day_text/page.rs', 'crates/pinax-views/src/page.rs', 'crates/pinax-views/src/head.rs']
+  const words = ['app', 'page/screen', 'shared/body', 'shared/marks'].map((part) => `crates/pinax-web/src/${part}.rs`)
+  const due = [DAY, 'web/src/ui/link.css', ...words, 'crates/pinax-cli/src/cmd/web/mod.rs', 'crates/pinax-cli/src/cmd/web/page/sheet.rs', 'crates/pinax-views/src/day_text/page.rs', 'crates/pinax-views/src/page.rs', 'crates/pinax-views/src/head.rs']
   for (const [i, drawn] of due.entries()) {
     assert.ok(kindsOf(`ac127c-due-${i}`, [drawn, ...others]).includes('design'), drawn)
   }

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::Tool;
-use pinax_web::ports::{NoSpace, Spaces};
+use pinax_web::sessions::{NoSpace, Spaces};
 use serde::Deserialize;
 
 const ANSWERS_WITHIN: Duration = Duration::from_secs(3);

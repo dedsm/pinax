@@ -139,7 +139,7 @@ mod tests {
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
     use pinax_pages::ports::MemoryUniverse;
-    use pinax_web::ports::{HeldSessions, NoSpace, Sessions, Spaces};
+    use pinax_web::sessions::{HeldSessions, NoSpace, Sessions, Spaces};
 
     use super::*;
 

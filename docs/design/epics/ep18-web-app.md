@@ -941,7 +941,7 @@ The server has one file that says which request does what, and one that puts eve
 - **Size**: M: a move over the web app's server and what puts its screens together, and one untangling in it: today a page, a meeting, a review, a person's talks and privacy use each other in a circle, and what they share goes to the shared place. By feature it would leave two layouts side by side until the last.
 - **Risk**: medium: it moves what decides which request may change the store and what is hidden while a screen is shared. The tests of all of it are there and stay as they are.
 - **Refactor**: it keeps every request, answer and screen. It deletes the one file of every request and the one that puts every screen together, their content moved to the features.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST197
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests` passes, then `scripts/dev check`

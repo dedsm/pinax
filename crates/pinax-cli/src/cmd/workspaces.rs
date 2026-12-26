@@ -17,13 +17,13 @@ use pinax_pages::new::Store;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::store_pages;
 use pinax_pages::set::{EditError, add_item, read};
-use pinax_web::session::On;
+use pinax_web::sessions::On;
 use pinax_workspaces::claims::{self, FIELD, Track, Where, all};
 use pinax_workspaces::file::{File, WORKSPACES, switched_on, until};
 use pinax_workspaces::hook::{advice, other_store};
 use pinax_workspaces::identity::{Workspace, not_a_directory, workspace_of};
 
-use super::tasks_shown::known;
+use super::web::known;
 use super::{Context, Ran, apply, json, pages_set, state, unreadable, write};
 use crate::args::{PlaceArgs, SnoozeArgs, TrackArgs, WhereArgs};
 use crate::root::expand_user;

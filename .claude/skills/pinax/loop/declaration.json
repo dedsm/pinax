@@ -785,21 +785,36 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-web/src/door.rs",
-            "crates/pinax-web/src/screen.rs",
-            "crates/pinax-web/src/page.rs",
-            "crates/pinax-web/src/body.rs",
-            "crates/pinax-web/src/marks.rs",
-            "crates/pinax-web/src/changes.rs",
-            "crates/pinax-web/src/session.rs",
-            "crates/pinax-web/src/sheet.rs",
-            "crates/pinax-web/src/known.rs",
-            "crates/pinax-web/src/talks.rs",
-            "crates/pinax-web/src/change.rs",
-            "crates/pinax-web/src/task.rs",
-            "crates/pinax-web/src/meetings.rs",
-            "crates/pinax-web/src/reviews.rs",
-            "crates/pinax-web/src/privacy.rs"
+            "crates/pinax-web/src/app.rs",
+            "crates/pinax-web/src/changed/mod.rs",
+            "crates/pinax-web/src/day/mod.rs",
+            "crates/pinax-web/src/find/mod.rs",
+            "crates/pinax-web/src/inbox/asked.rs",
+            "crates/pinax-web/src/inbox/mod.rs",
+            "crates/pinax-web/src/meetings/asked.rs",
+            "crates/pinax-web/src/meetings/meeting.rs",
+            "crates/pinax-web/src/meetings/talks.rs",
+            "crates/pinax-web/src/page/alone.rs",
+            "crates/pinax-web/src/page/screen.rs",
+            "crates/pinax-web/src/page/sheet.rs",
+            "crates/pinax-web/src/privacy/mod.rs",
+            "crates/pinax-web/src/reviews/review.rs",
+            "crates/pinax-web/src/sessions/mod.rs",
+            "crates/pinax-web/src/sessions/store.rs",
+            "crates/pinax-web/src/shared/body.rs",
+            "crates/pinax-web/src/shared/changes.rs",
+            "crates/pinax-web/src/shared/closed.rs",
+            "crates/pinax-web/src/shared/curtain.rs",
+            "crates/pinax-web/src/shared/door.rs",
+            "crates/pinax-web/src/shared/following.rs",
+            "crates/pinax-web/src/shared/known.rs",
+            "crates/pinax-web/src/shared/marks.rs",
+            "crates/pinax-web/src/shared/reading.rs",
+            "crates/pinax-web/src/shared/saving.rs",
+            "crates/pinax-web/src/shared/sheet.rs",
+            "crates/pinax-web/src/tasks/asked.rs",
+            "crates/pinax-web/src/tasks/task.rs",
+            "crates/pinax-web/src/work/mod.rs"
           ]
         }
       ]
@@ -1110,7 +1125,7 @@
             "crates/pinax-cli/src/cmd/check.rs",
             "crates/pinax-cli/src/cmd/capture.rs",
             "crates/pinax-cli/src/cmd/config_page.rs",
-            "crates/pinax-cli/src/cmd/change.rs"
+            "crates/pinax-cli/src/cmd/web/shared/writing.rs"
           ]
         }
       ]

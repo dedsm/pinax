@@ -50,13 +50,13 @@
     "paths": [
       "web/src/**",
       "web/index.html",
-      "crates/pinax-cli/src/cmd/web.rs",
+      "crates/pinax-cli/src/cmd/web/**",
       "crates/pinax-views/src/day_text/page.rs",
       "crates/pinax-views/src/page.rs",
       "crates/pinax-views/src/head.rs"
     ],
     "published": ["web"],
-    "except": ["web/src/generated.ts", "crates/pinax-web/src/door.rs"],
+    "except": ["web/src/generated.ts", "crates/pinax-web/src/shared/door.rs"],
     "guide": "docs/design/web-app/guide.md",
     "checklist": "Checklist for a screenshot",
     "drawn": "tmp/drawn",

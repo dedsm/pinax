@@ -1,6 +1,6 @@
 use std::io::{self, Read, Write};
 
-use pinax_web::session::Size;
+use pinax_web::sessions::Size;
 
 pub const REQUESTS: u32 = 0;
 

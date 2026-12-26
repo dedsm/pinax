@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use pinax_exec::run::{Command, Heard};
 use pinax_exec::tool::Tool;
-use pinax_web::ports::{Drawn, Label, Line, Said, Sessions, Start};
-use pinax_web::session::{Doing, Held, Size};
+use pinax_web::sessions::{Doing, Drawn, Held, Label, Said, Sessions, Size, Start};
+use pinax_web::shared::stream::Line;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
