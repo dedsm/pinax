@@ -14,7 +14,23 @@ use pinax_workspaces::claims::claims_one;
 
 use super::hook::after_a_change_of_tasks;
 use super::{Context, Ran, Stop, apply, reindex, unreadable};
-use crate::args::MvArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct MvArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// Where it goes: <bucket>/<slug> (e.g. archive/foo); .md optional.
+    pub dest: Option<String>,
+    /// Adopt a note you wrote for yourself, mis-filed in raw/, as an event page.
+    #[arg(long)]
+    pub event: bool,
+    /// With --event: the page it serves.
+    #[arg(long, value_name = "P")]
+    pub parent: Option<String>,
+    /// Give a readable sensitive page (a series, its meetings, a review or evidence about a person) its neutral ID.
+    #[arg(long)]
+    pub neutral: bool,
+}
 
 fn refusal(e: RelocateError) -> Refusal {
     match e {

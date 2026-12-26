@@ -3,10 +3,36 @@ use std::io::{self, Write};
 use pinax_config::resolved::Resolved;
 use pinax_config::scaffold;
 use pinax_config::value::Value;
+use pinax_encryption::refusal::CommandClass;
 use serde::Serialize;
 
 use super::{Context, Ran, config_page, json};
-use crate::args::ConfigArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct ConfigArgs {
+    /// The resolution chain of one page's settings.
+    #[arg(long, value_name = "PAGE")]
+    pub page: Option<String>,
+    /// Validate pinax.toml and local.toml: every error on stderr, exit 1 on any.
+    #[arg(long)]
+    pub check: bool,
+    /// The settings in force as JSON.
+    #[arg(long)]
+    pub json: bool,
+    /// Print the scaffold: every store key and its default, commented out (a new store's pinax.toml).
+    #[arg(long)]
+    pub defaults: bool,
+}
+
+impl ConfigArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json
+    }
+
+    pub fn class(&self) -> CommandClass {
+        if self.defaults { CommandClass::Other } else { CommandClass::PageReader }
+    }
+}
 
 pub fn run(args: &ConfigArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.defaults {

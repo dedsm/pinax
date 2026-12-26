@@ -10,8 +10,17 @@ use pinax_gate::push::TasksBranch;
 use pinax_kernel::refusal::Refusal;
 use pinax_tasks::task::TASKS_BRANCH;
 
+use super::activity::ActivityArgs;
 use super::{Context, Ran, activity, check};
-use crate::args::{ActivityArgs, HookArgs};
+
+#[derive(Debug, clap::Args)]
+pub struct HookArgs {
+    /// pre-push.
+    pub name: String,
+    /// git's arguments to the hook: the remote and its URL.
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    pub rest: Vec<String>,
+}
 
 const WARM: &str = "hooks.warm";
 

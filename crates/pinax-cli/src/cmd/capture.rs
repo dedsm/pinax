@@ -8,7 +8,26 @@ use pinax_pages::resolve::store_pages;
 use pinax_tasks::read::project_page;
 
 use super::{Context, Ran, write};
-use crate::args::CaptureArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct CaptureArgs {
+    /// The capture, or '-' to read stdin.
+    pub text: Option<String>,
+    /// The capture as an option (for a caller that cannot use stdin).
+    #[arg(long = "text", id = "text_option", value_name = "TEXT")]
+    pub text_option: Option<String>,
+    /// Write raw/YYYY-MM-DD-SLUG.md instead of an inbox capture (a source file a digest may pin; --about is its only
+    /// other option).
+    #[arg(long, value_name = "SLUG")]
+    pub title: Option<String>,
+    /// The page the capture is about: written as `about: [[<page>]]`.
+    #[arg(long, value_name = "REF")]
+    pub about: Option<String>,
+    /// The item it is about (a path, task:<id>, …); a task's page is what it is about when --about
+    /// is not given.
+    #[arg(long, value_name = "ITEM")]
+    pub item: Option<String>,
+}
 
 pub fn run(args: &CaptureArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let capture = plan(args, cx).and_then(|c| c.taken(cx.files).map_or(Ok(c), Err))?;

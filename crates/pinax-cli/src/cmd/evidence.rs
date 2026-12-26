@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::io::Write;
 
+use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::{Request, listing, prepend};
@@ -10,7 +11,41 @@ use pinax_views::evidence::EvidenceList;
 
 use super::meet::head;
 use super::{Context, Ran, apply, json};
-use crate::args::EvidenceArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct EvidenceArgs {
+    /// [<person>] "<what happened, impact>": a first word naming a person page is the subject, else it is you.
+    pub words: Vec<String>,
+    /// A page the line points at.
+    #[arg(long, value_name = "REF")]
+    pub page: Option<String>,
+    /// The person it came from.
+    #[arg(long = "from", value_name = "PERSON")]
+    pub from_: Option<String>,
+    /// The line's date (default: today).
+    #[arg(long, value_name = "YYYY-MM-DD|today")]
+    pub date: Option<String>,
+    /// Read only: the subject's evidence lines, newest first.
+    #[arg(long)]
+    pub list: bool,
+    /// With --list: the document (pinax.evidence/1).
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl EvidenceArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json
+    }
+
+    pub fn class(&self) -> CommandClass {
+        match self.list {
+            true if self.json => CommandClass::ContractRead,
+            true => CommandClass::PageReader,
+            false => CommandClass::Writer,
+        }
+    }
+}
 
 fn usage(why: &str) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)

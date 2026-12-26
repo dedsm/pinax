@@ -14,7 +14,22 @@ use pinax_lifecycle::skew::{self, Skew};
 use super::check::{judged, stamps};
 use super::hook::after_a_commit;
 use super::{Context, Ran, generated_files};
-use crate::args::CommitArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct CommitArgs {
+    /// The commit message; without it one is generated from the staged paths (`projects: 2 files, log`), naming no
+    /// page.
+    #[arg(short = 'm', long = "message")]
+    pub message: Option<String>,
+    /// This session's log.md entry (dated from the clock), committed without anyone else's uncommitted entries.
+    #[arg(long, value_name = "ENTRY")]
+    pub log: Option<String>,
+    /// The files this session wrote or moved (both sides of a move).
+    pub paths: Vec<PathBuf>,
+    /// Read NUL-separated store paths from stdin and make one commit of them.
+    #[arg(long)]
+    pub paths_from_stdin: bool,
+}
 
 pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let recorded = committed(args, cx)?;

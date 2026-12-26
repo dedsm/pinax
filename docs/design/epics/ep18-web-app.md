@@ -961,7 +961,7 @@ Of 154 stories landed from 2026-12-12 to 2026-12-26, 59 changed the one file tha
 - **Size**: S: declarations move, a command at a time, and none is changed.
 - **Risk**: medium: it changes the declaration's published rows and AGENTS.md. The help, the refusals and the page of the commands are compared byte for byte by tests that are there.
 - **Refactor**: it keeps every command and option, with its help. It deletes from the one file what is of one command alone.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST196
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests` passes, then `scripts/dev check`

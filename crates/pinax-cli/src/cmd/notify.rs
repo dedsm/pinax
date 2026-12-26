@@ -1,5 +1,7 @@
+use std::ffi::OsString;
 use std::io::{self, Write};
 
+use clap::ArgGroup;
 use pinax_attention::notify::{FAILED, Schedule, claim, status_lines};
 use pinax_attention::ports::Notifier;
 use pinax_attention::session::Vitals;
@@ -9,7 +11,23 @@ use pinax_notifier::command::Sender;
 use pinax_notifier::desktop::Desktop;
 
 use super::{Context, Ran, health};
-use crate::args::NotifyArgs;
+
+#[derive(Debug, clap::Args)]
+#[command(group = ArgGroup::new("mode").required(true).multiple(false))]
+pub struct NotifyArgs {
+    /// Exit 0 and claim the slot when one is due, 3 when none is.
+    #[arg(long, group = "mode")]
+    pub claim: bool,
+    /// The schedule, the last claimed slot and the next one.
+    #[arg(long, group = "mode")]
+    pub status: bool,
+    /// Claim the slot when one is due, and show what the store needs as a notification of the desktop.
+    #[arg(long, group = "mode")]
+    pub show: bool,
+    /// With --show: the command that shows the message in the desktop's place, given it as its last argument.
+    #[arg(last = true, value_name = "COMMAND", requires = "show", conflicts_with_all = ["claim", "status"])]
+    pub sender: Vec<OsString>,
+}
 
 pub fn schedule(cx: &Context<'_>) -> (Schedule, Option<String>) {
     match cx.config() {

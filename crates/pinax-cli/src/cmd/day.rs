@@ -14,7 +14,19 @@ use pinax_views::head::Made;
 
 use super::state::{Ask, briefed};
 use super::{Context, Ran, json};
-use crate::args::DayArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct DayArgs {
+    /// The pinax.day/3 document.
+    #[arg(long)]
+    pub json: bool,
+    /// Every section, not just the pick list.
+    #[arg(long)]
+    pub full: bool,
+    /// Do not read the tasks.
+    #[arg(long)]
+    pub no_tasks: bool,
+}
 
 pub struct Read {
     pub doc: DayDoc,

@@ -1,10 +1,29 @@
 use std::io::Write;
 
 use pinax_capture::log::{self, Message};
+use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::store::{ReadError, log_path};
 
 use super::{Context, Ran, unreadable, write};
-use crate::args::LogArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct LogArgs {
+    /// The entry: `- <today> — MESSAGE`.
+    pub message: Option<String>,
+    /// List the entries of log.md and its archives that link to PAGE (a slug or a path) instead of writing one.
+    #[arg(long = "for", value_name = "PAGE")]
+    pub for_page: Option<String>,
+}
+
+impl LogArgs {
+    pub fn page(&self) -> Option<&str> {
+        self.for_page.as_deref().filter(|page| !page.is_empty())
+    }
+
+    pub fn class(&self) -> CommandClass {
+        if self.page().is_some() { CommandClass::PageReader } else { CommandClass::Writer }
+    }
+}
 
 pub fn run(args: &LogArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     match args.page() {

@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use pinax_config::resolved::Resolved;
+use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
@@ -21,7 +22,39 @@ use pinax_views::perf::{PerfView, ReviewsList};
 use super::edit::Links;
 use super::meet::head;
 use super::{Context, Ran, apply, json, pages_set, unreadable};
-use crate::args::PerfArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct PerfArgs {
+    /// The review page to gather for; with --new, the person it is for (none: you).
+    pub page: Option<String>,
+    /// Keep the generated Evidence region in the review page.
+    #[arg(long)]
+    pub write: bool,
+    /// The document (pinax.perf/2, or with --list pinax.reviews/2).
+    #[arg(long)]
+    pub json: bool,
+    /// Read every subject's reviews.
+    #[arg(long)]
+    pub list: bool,
+    /// Create the page the declared cycle calls for.
+    #[arg(long)]
+    pub new: bool,
+}
+
+impl PerfArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json
+    }
+
+    pub fn class(&self) -> CommandClass {
+        match self.list {
+            true if self.json => CommandClass::ContractRead,
+            true => CommandClass::PageReader,
+            false if self.new || self.write => CommandClass::Writer,
+            false => CommandClass::PageReader,
+        }
+    }
+}
 
 fn usage(why: &str) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)

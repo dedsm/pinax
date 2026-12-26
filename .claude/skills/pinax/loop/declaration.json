@@ -1163,7 +1163,10 @@
           "part": "exit-statuses",
           "what": "exit statuses",
           "paths": [
-            "crates/pinax-cli/src/main.rs"
+            "crates/pinax-cli/src/main.rs",
+            "crates/pinax-cli/src/lib.rs",
+            "crates/pinax-cli/src/root.rs",
+            "crates/pinax-cli/src/cmd/mod.rs"
           ]
         },
         {

@@ -7,7 +7,22 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
 
 use super::{Context, Ran, json};
-use crate::args::ActivityArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct ActivityArgs {
+    /// Build the activity cache in full (no time budget).
+    #[arg(long)]
+    pub warm: bool,
+    /// The clock's state and each page's date and evidence as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl ActivityArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json || self.warm
+    }
+}
 
 fn pages(cx: &Context<'_>) -> Vec<(RelPath, Option<Page>)> {
     discover::pages(&cx.universe.files())
