@@ -218,6 +218,12 @@ pub struct Under {
     pub finished: Vec<ListRow>,
 }
 
+impl Under {
+    pub(crate) fn lists(&self, path: &RelPath) -> bool {
+        self.rows.iter().chain(&self.finished).any(|row| row.path.as_deref() == Some(path.as_str()))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct AtRight {
     pub said: String,

@@ -1184,6 +1184,7 @@ sent with another page's sheet.
   has none. Then the `summary`, unless the body's first paragraph opens with the same words.
 - The body. A section is a heading of the first or second level and what follows it; one that holds nothing, no section of a
   lower level either, is not shown.
+  A page with nothing under its band, the blue part its sheet opens with, has the band alone.
   A comment that a template of this version put in a page, in the same words, white space aside, is not shown, nor the
   item, list, quote or section it leaves with nothing; any other is shown as text. A list shows twelve items, then `Show <n> more`.
 - Under `## Milestones`, `<n> of <n> reached` counts its milestones as `pinax q` and the list of goals do, and a bulleted
@@ -1205,8 +1206,8 @@ sent with another page's sheet.
 - Beside the sheet, or under it when the window is narrow or a session is open, each left out when empty, six of each,
   then `Show <n> more`, the note of sessions being off last (Sessions). `Details`: the fields that hold a value and are not said above, a kind, a status and a `due` that
   cannot be read among them, in the order the plain page has them, by their names in words (`Quiet days`), a date in
-  words; a finished page shows its `due` nowhere. `People`: the person pages that a field or the body links to, by title, with their summaries. `Mentioned in`: the pages `pinax links --to P --json` gives, but reviews and
-  evidence, each with `Sits under this page` when its `parent` is this one, else the first sentence of its body that holds
+  words; a finished page shows its `due` nowhere, and `updated`, `created` where there is a `started`, and an `owner` that is `me` are left out. `People`: the person pages that a field or the body links to, by title, with their summaries. `Mentioned in`: the pages `pinax links --to P --json` gives, but reviews and
+  evidence, and those that `The work under it`, `Open work` or the finished under an area list on this page, each with `Sits under this page` when its `parent` is this one, else the first sentence of its body that holds
   the link, else its title alone.
 
 *A page of a person or of a series* is a sheet too (D-054), its icon `Person` or `Meeting`, with these differences.
@@ -1329,7 +1330,7 @@ page when it was seen and the page as it is now, committed or not, whoever wrote
   date moved to 29 January`, `Due 29 January` when it had none, `The date was taken away`; `The next step changed`; `Put in focus`, `Taken out of focus`; `The introduction changed`, the text above
   the first section; then, in the page's order, `<section> was added`, `<section> changed`, `<section> was removed`; `History has a new line: <the
   line>`, or `History has <n> new lines`, of those `pinax log --for` gives; `<its name in Details> changed` for any other field.
-- Never news: `updated`, `created`, `started`, `finished`, `verified`, whitespace, a generated region, a line of the log
+- Never news: `updated`, `created`, `started`, `finished`, `verified`, an `owner` that is `me` now, or was and is gone, whitespace, a generated region, a line of the log
   moved to its archive, and a link whose old target is no page any more while the new one is. A page moved with no
   other edit but its `updated` keeps what was seen of it, followed through each commit that moved it; one moved and edited in one commit is a new page, and one removed is not listed. A change made in the app, its entry in the log and its
   `Undo` are no news on a page that had none; on a page that had news they show beside the rest, until the page is left.
@@ -1376,7 +1377,8 @@ hold every word typed between them, letter case and accents aside; a review and 
 it is about too. Open pages come first, then those whose title starts with what is typed, then by title; twenty at most,
 then `And <n> more`; none is `No page has these words in its title or name.`, with `Capture these words`. With nothing typed, `Worked on lately`: the
 six pages whose own activity date is the latest, finished ones too, but no review and no evidence page. A row has the
-title, then the title of the page above it, else its summary; a review's and an evidence page's `About <person>`, or
+title, then the title of the page above it, else its summary; a meeting of a series has its date in words in place of the ` — <date>`
+its title ends in, `Harbour weekly, 9 December`, with the year when it is not this one, and no second line when its title already holds the words of the one above; a review's and an evidence page's `About <person>`, or
 `About you`, whatever `contexts.meetings` says. The arrow keys choose, Enter opens, Escape closes. What is typed goes to
 Pinax's server alone, in a request's body, and is kept by neither side (D-049). Of a store that cannot be read it says
 `Nothing is found: the store cannot be read now.`, and once the run ended the title of the screen that says so
@@ -1491,11 +1493,11 @@ green line says `Captured`, with `Show the Inbox` but on it. `Capture these word
 `Inbox` says `What you captured, waiting for a place.`, then each markdown file directly in raw/inbox/, the latest first, those that do not say when last, or `Nothing is waiting` alone. A row has the
 capture's text, its line breaks kept, `Captured today, <HH:MM>`, `Captured yesterday, <HH:MM>` or `Captured <n> days ago`, and the title of the page it is about. One about a review or an evidence page, or about no
 single page, shows `Where does it belong?` in its place. A file whose keys or values are no capture's (Capture) shows its whole text, about nothing, and when its name says, else `It does not say when`. One that cannot be read shows its path and `It cannot be read (<why>)`, and nothing can be
-done with it. The page is a button that opens a box of the pages found as `Find a page` finds them, but reviews and evidence: `Which page?`, or `What is it about?` of a new capture; with nothing typed, those worked on last, or `No page can be picked.` when there is none. The button is read out as `It belongs to <title>`.
+done with it. A meeting is named here, in the box, on the button and in what is said of filing, as `Find a page` names it. The page is a button that opens a box of the pages found as `Find a page` finds them, but reviews and evidence: `Which page?`, or `What is it about?` of a new capture; with nothing typed, those worked on last, or `No page can be picked.` when there is none. The button is read out as `It belongs to <title>`.
 
 - `Add to its history`, faded with no page, puts `- <today> — [[<page>]]: <the text, each run of whitespace one space>`, then ` (<item>)` when it has one, into log.md and removes the capture:
   `Added to the history of “<title>”`.
-- `Something else`, `Start a project from it`, opens `A new project`: `What is it called?`, the first line that holds a letter or a digit filled in, `Under`, a goal, an initiative, an area or `Nothing`, found the same way (`What is it under?`) and all of them, twenty at
+- `Something else`, `Start a project from it`, opens `A new project`: `What is it called?`, the first line that holds a letter or a digit filled in, without the colons, commas, semicolons, dashes and spaces it ends in, `Under`, a goal, an initiative, an area or `Nothing`, found the same way (`What is it under?`) and all of them, twenty at
   most, with nothing typed, and `First step`, with `Cancel` and `Start it`, faded with no name. It makes the page `pinax new project <name> --title … --status active [--parent …] [--next …]` makes, puts
   `- <today> — [[<page>]]: started from: <the text, the same way>` into log.md, removes the capture and opens the page: `“<title>” is started`. The name is the title in lower case, its Latin letters without accents (`ø` is `o`, `ß` is `ss`), every run of other characters one `-`, none at the ends,
   cut at the last whole word within 60 characters; `project` when nothing is left; then `-2`, `-3`… while `pinax new` would refuse it as taken.
@@ -1608,7 +1610,7 @@ does, the note on standard error, and is read again, with no reload, when the un
 locked store's screen says `Another command has not finished unlocking it. Let it finish. Then reload this page.`
 
 **Screens with no page.** A screen not there within 300 ms shows its shape, grey boxes where its title, rows and text
-will be, until it is. One that cannot show its page is a title, what is so and what to do, a command only when it must
+will be, until it is; at every width a page's icon, title and sheet are where they then come, lower only by what the shape cannot know of: the pages above it, the bar of its sections, and a title or facts that take a second line. One that cannot show its page is a title, what is so and what to do, a command only when it must
 be typed:
 
 - `There is no page here`: `Nothing in your store is at <path>. It may have been renamed or removed.`, and the button

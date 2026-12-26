@@ -5,6 +5,7 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::{Subject, about};
 use pinax_meetings::meet::title;
+use pinax_meetings::state::meeting_of;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::query::is_finished;
 use pinax_pages::resolve::RefIndex;
@@ -14,6 +15,7 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::inbox::{holds_projects, takes_notes};
+use crate::page::named_in_words;
 use crate::work::{PageKind, above, said_of};
 
 type Node = (RelPath, Page);
@@ -78,21 +80,41 @@ enum Whom {
     Person(String),
 }
 
-fn row(node: &Node, index: &RefIndex<'_>) -> FoundRow {
+fn says(text: &str, words: &str) -> bool {
+    let spaced = |text: &str| {
+        let folded = folded(text);
+        let words = folded.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
+        format!(" {} ", words.collect::<Vec<_>>().join(" "))
+    };
+    spaced(text).contains(&spaced(words))
+}
+
+fn row(node: &Node, index: &RefIndex<'_>, today: Date) -> FoundRow {
     let (path, page) = node;
     let line = match whom(page, index) {
         Some(Whom::You) => Some("About you".to_owned()),
         Some(Whom::Person(name)) => Some(format!("About {name}")),
-        None => above(page, index).map(str::to_owned).or_else(|| said_of(page, "summary")),
+        None => match above(page, index) {
+            Some(above) => {
+                let is_said = meeting_of(node, index).is_some() && says(title(path, page), above);
+                (!is_said).then(|| above.to_owned())
+            }
+            None => said_of(page, "summary"),
+        },
     };
-    FoundRow { title: title(path, page).to_owned(), path: path.to_string(), kind: PageKind::of(node, index), line }
+    FoundRow {
+        title: named_in_words(node, index, today),
+        path: path.to_string(),
+        kind: PageKind::of(node, index),
+        line,
+    }
 }
 
 pub fn is_blank(words: &str) -> bool {
     words.trim().is_empty()
 }
 
-pub fn find(nodes: &[Node], words: &str, among: Among) -> FoundWords {
+pub fn find(nodes: &[Node], words: &str, among: Among, today: Date) -> FoundWords {
     let index = RefIndex::of(nodes);
     let typed = folded(words);
     let typed: Vec<&str> = typed.split_whitespace().collect();
@@ -117,7 +139,7 @@ pub fn find(nodes: &[Node], words: &str, among: Among) -> FoundWords {
     FoundWords {
         none: found.is_empty(),
         heading: None,
-        rows: found.iter().take(SHOWN).map(|(.., node)| row(node, &index)).collect(),
+        rows: found.iter().take(SHOWN).map(|(.., node)| row(node, &index, today)).collect(),
         note: match more {
             _ if found.is_empty() => Some("No page has these words in its title or name.".to_owned()),
             0 => None,
@@ -126,7 +148,7 @@ pub fn find(nodes: &[Node], words: &str, among: Among) -> FoundWords {
     }
 }
 
-pub fn lately(nodes: &[Node], worked_on: &BTreeMap<RelPath, Date>) -> FoundWords {
+pub fn lately(nodes: &[Node], worked_on: &BTreeMap<RelPath, Date>, today: Date) -> FoundWords {
     let index = RefIndex::of(nodes);
     let mut dated: Vec<(Date, &Node)> = nodes
         .iter()
@@ -134,7 +156,7 @@ pub fn lately(nodes: &[Node], worked_on: &BTreeMap<RelPath, Date>) -> FoundWords
         .filter_map(|node| Some((*worked_on.get(&node.0)?, node)))
         .collect();
     dated.sort_by_cached_key(|(date, (path, page))| (Reverse(*date), folded(title(path, page)), path.clone()));
-    let rows: Vec<FoundRow> = dated.into_iter().take(LATELY).map(|(_, node)| row(node, &index)).collect();
+    let rows: Vec<FoundRow> = dated.into_iter().take(LATELY).map(|(_, node)| row(node, &index, today)).collect();
     FoundWords { heading: (!rows.is_empty()).then(|| "Worked on lately".to_owned()), rows, note: None, none: false }
 }
 

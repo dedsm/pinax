@@ -614,7 +614,7 @@ fn ac122c_ac122d_ac137h_ac142b_on_the_day_a_row_new_or_read_differently_is_marke
         );
         offers_no_earlier_text(client);
         client.follow("Sweep the yard");
-        client.shows("owner");
+        client.offers("heading", "Sweep the yard");
         assert_eq!(client.eval("location.pathname"), "/projects/b2.md");
         client.back();
         client.shows("Sign the form");
@@ -661,7 +661,7 @@ fn ac122c_ac122d_ac137h_ac142b_on_the_day_a_row_new_or_read_differently_is_marke
         client.reload();
         client.shows("Next: Sign");
         client.follow("Renew the lease");
-        client.shows("owner");
+        client.offers("heading", "Renew the lease");
         client.clock_says("2026-12-09T14:36:00");
         s.write(ROUTE, &route("Opening words. Even more of them.\n"));
         client.shows(ROUTE);
@@ -1357,4 +1357,52 @@ fn ac156h_a_store_s_first_task_one_after_a_lock_and_one_changed_elsewhere_show_o
             assert_eq!(client.complaints(), Vec::<String>::new());
         }
     });
+}
+
+const LIES_AT: &str = "((within) => {
+    const all = [...document.querySelectorAll(`${within} *`)].filter((at) => at.checkVisibility());
+    const boxed = (at) => {
+        const { left, top, width, height } = at.getBoundingClientRect();
+        return [left, top, width, height].map(Math.round);
+    };
+    const icon = all.find((at) => boxed(at).slice(2).every((side) => side === 48));
+    const title = [...icon.parentElement.children].find((at) => at !== icon);
+    const sheet = all.find((at) => boxed(at)[2] > 300 && getComputedStyle(at).borderWidth === '1px');
+    const [left, top, width] = boxed(sheet);
+    const [begins, over, , tall] = boxed(title);
+    return { icon: boxed(icon), title: [begins, over + tall / 2].map(Math.round), sheet: [left, top, width] };
+})";
+
+#[test]
+fn ac180f_the_shape_of_a_page_has_its_icon_title_and_sheet_where_the_page_has_them_in_wide_and_in_narrow() {
+    let s = Sandbox::new().at(NOW);
+    of_two_pages(&s);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "the day", |client| {
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows(TODAY);
+    });
+    for (name, link, shows, width, from) in [
+        ("a page awaited in wide", "Route planner", "Opening words.", 1440, 296),
+        ("a page awaited in narrow", "The quay", OFF, 760, 16),
+    ] {
+        step(client, name, |client| {
+            client.follow("Projects 2");
+            client.shows("Active");
+            hold_the_next_answer(client, "GET");
+            client.follow(link);
+            client.eval("asked");
+            client.resize(width, 900);
+            client.until(&format!("{SHAPE}.length > 0"));
+            let shape = client.eval(&format!("{LIES_AT}('[aria-busy=\"true\"]')"));
+            client.eval("release()");
+            client.shows(shows);
+            client.until(&format!("{SHAPE}.length === 0"));
+            let page = client.eval(&format!("{LIES_AT}('main')"));
+            assert_eq!(page["icon"][0], from, "{link}: how far from the edge it begins");
+            assert_eq!(shape, page, "{link} at {width} pixels: its shape, then itself");
+        });
+    }
 }

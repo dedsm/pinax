@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::talks::{AddsTopic, Past, past};
-use super::{Fact, FactOf};
+use super::{Dates, Fact, FactOf};
 use crate::words::{dated, days_to, on_a_line};
 use crate::work::others::{how_often, pressing};
 use crate::work::{AtRight, Node};
@@ -240,6 +240,12 @@ pub(super) fn dateless(title: &str, on: Date) -> &str {
 pub(super) fn heading_of<'n>(node: &'n Node, index: &RefIndex<'n>) -> &'n str {
     let titled = title(&node.0, &node.1);
     meeting_of(node, index).map_or(titled, |(meeting, _)| dateless(titled, meeting.date))
+}
+
+pub fn named_in_words(node: &Node, index: &RefIndex<'_>, today: Date) -> String {
+    let titled = title(&node.0, &node.1);
+    let closing = meeting_of(node, index).and_then(|_| Dates::new(today).closing(titled));
+    closing.map_or_else(|| titled.to_owned(), |(day, end)| format!("{}, {}", &titled[..end], day.said))
 }
 
 impl MeetingPage {

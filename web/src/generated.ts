@@ -597,13 +597,14 @@ export interface DayMark {
   new: boolean;
 }
 /**
- * A markdown file of the store as its screen shows it: `tab` is all the browser keeps of it beside its address, the
+ * A markdown file of the store as its screen shows it, `picked` being what names it where a page is picked: `tab` is all the browser keeps of it beside its address, the
  * app's name when there is none. `version` is what the browser names to say that it was seen, when that is kept.
  */
 export interface PageScreen {
   is_page: boolean;
   laid: Laid;
   list: ListName | null;
+  picked: string;
   retitled: Mark | null;
   tab: string | null;
   takes_notes: boolean;

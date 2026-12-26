@@ -5,7 +5,6 @@ use pinax_commits::apart::{self as commits, Differs, LogEdit, OnFile, commit_who
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::ReadError;
 use pinax_links::lint::backlinks;
-use pinax_meetings::meet::title;
 use pinax_pages::new::{NewError, Request, Store, new_named_after_its_title};
 use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, link_ref, shared_stems, store_pages};
@@ -15,6 +14,7 @@ use pinax_views::inbox::{
     another_note, holds_projects, in_the_way, is_linked_to, no_note, no_parent, no_place, started, takes_notes,
     unsaved_words,
 };
+use pinax_views::page::named_in_words;
 use pinax_web::change::{CaptureAsked, Filed, NoteAsked, Outcome, ProjectAsked, Undo, Undone};
 use pinax_web::screen::Screen;
 
@@ -196,7 +196,7 @@ impl Filing<'_> {
             Filed::Off => self.off(),
             Filed::History(page) => {
                 let node = named(&pages, page, takes_notes).ok_or_else(|| Ends::Gone(no_place(page)))?;
-                self.in_the_history_of(node)
+                self.in_the_history_of(node, &pages)
             }
             Filed::Project(project) => self.starts(project, &pages),
         }
@@ -213,8 +213,8 @@ impl Filing<'_> {
         Ok(Made { said: TAKEN_OFF.to_owned(), left, path: None, back: Back::TakenOff(filed) })
     }
 
-    fn in_the_history_of(self, (path, page): &Node) -> Result<Made, Ends> {
-        let (cx, eyes) = (self.cx, self.eyes);
+    fn in_the_history_of(self, node: &Node, pages: &[Node]) -> Result<Made, Ends> {
+        let (cx, eyes, path) = (self.cx, self.eyes, &node.0);
         let says = self.note.in_the_history_of(link_ref(path.as_str(), &shared_stems(self.listed)));
         let entry = entry(cx.clock.today(), &Message::new(&says)?);
         let filed = self.whole();
@@ -224,7 +224,7 @@ impl Filing<'_> {
             gives_an_entry(cx, eyes, path, logged);
             Ok(kept)
         })?;
-        let said = added_to(title(path, page));
+        let said = added_to(&named_in_words(node, &RefIndex::of(pages), cx.clock.today()));
         let back = Back::Added { note: filed, page: path.clone(), entry };
         Ok(Made { said, left, path: None, back })
     }

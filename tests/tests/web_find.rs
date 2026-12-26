@@ -1,7 +1,7 @@
 use pinax_spec::reading::SHAPES;
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains};
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Asking, Client, Heard, Sandbox, evidence_page, meeting_with, review_page, series_page};
+use pinax_spec::{Asking, Client, Heard, Sandbox, evidence_page, meeting_page, meeting_with, review_page, series_page};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -280,7 +280,7 @@ fn ac135h_a_row_has_the_title_and_the_page_above_or_the_summary_and_a_review_onl
         ("review", &[&["Review", "About you"], &["Review", "About Pat Doe"], &["Review", "About ghost"]]),
         ("evidence", &[&["Evidence", "About you"], &["Evidence", "About Pat Doe"]]),
         ("doe pat", &[&["1:1 with Pat Doe"], OF_PAT[0], OF_PAT[1], OF_PAT[2]]),
-        ("2026-12-09", &[&["1:1 with Pat — 2026-12-09", "1:1 with Pat Doe"]]),
+        ("2026-12-09", &[&["1:1 with Pat, 9 December", "1:1 with Pat Doe"]]),
         ("review pat", &[&["Review", "About Pat Doe"]]),
         ("doe evid", &[&["Evidence", "About Pat Doe"]]),
         ("zeppelin", &[]),
@@ -304,6 +304,52 @@ fn ac135h_a_row_has_the_title_and_the_page_above_or_the_summary_and_a_review_onl
             assert!(!told.contains(held), "{held:?} is told: {told}");
         }
     }
+}
+
+#[test]
+fn ac180a_a_meeting_of_a_series_is_told_with_its_date_in_words_and_found_by_the_one_in_its_title_or_file_name() {
+    let s = store();
+    let held = |date: &str, title: &str| meeting_page("weekly", date).replace(&format!("Sync — {date}"), title);
+    s.write("resources/weekly.md", &series_page("Harbour weekly", &[], ""));
+    for (name, title) in [
+        ("2026-12-09", "Harbour weekly — 2026-12-09"),
+        ("2025-12-30", "Harbour weekly — 2025-12-30"),
+        ("2026-12-08", "The Harbour weekly, moved — 2026-12-08"),
+        ("2026-12-07", "Weekly of the harbour — 2026-12-07"),
+        ("2026-12-06", "The day of the storm"),
+        ("2026-12-05", "Harbour weekly, put off — 2026-12-04"),
+    ] {
+        s.write(&format!("resources/weekly/{name}-weekly.md"), &held(name, title));
+    }
+    s.write("projects/dig.md", &project("Dig — 2026-12-05", &[]));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let all: [(&str, &[&[&str]]); 9] = [
+        ("harbour weekly 2026-12-09", &[&["Harbour weekly, 9 December"]]),
+        ("Harbour weekly — 2026-12-09", &[&["Harbour weekly, 9 December"]]),
+        ("2026-12-04", &[&["Harbour weekly, put off, 4 December"]]),
+        ("2025-12-30", &[&["Harbour weekly, 30 December 2025"]]),
+        ("moved", &[&["The Harbour weekly, moved, 8 December"]]),
+        ("2026-12-07", &[&["Weekly of the harbour, 7 December", "Harbour weekly"]]),
+        ("2026-12-06", &[&["The day of the storm", "Harbour weekly"]]),
+        ("dig", &[&["Dig — 2026-12-05"]]),
+        ("harbour weekly", &[
+            &["Harbour weekly"],
+            &["Harbour weekly, 30 December 2025"],
+            &["Harbour weekly, 9 December"],
+            &["Harbour weekly, put off, 4 December"],
+            &["The Harbour weekly, moved, 8 December"],
+            &["Weekly of the harbour, 7 December", "Harbour weekly"],
+        ]),
+    ];
+    for (words, rows) in all {
+        for among in ["all", "notes"] {
+            let found = app.post("/api/find", &json!({"words": words, "among": among}));
+            assert_eq!(told(&found), rows, "{words:?} among {among}");
+        }
+    }
+    let lately = sought(&mut app, "");
+    assert!(told(&lately).contains(&vec!["Harbour weekly, 9 December"]), "{lately}");
 }
 
 #[test]

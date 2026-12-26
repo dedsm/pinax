@@ -14,7 +14,7 @@ use pinax_pages::schema::ShapeTag;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::page::{is_in_focus, status_of};
+use crate::page::{is_in_focus, is_left_out, status_of};
 use crate::words::{capital, dated, on_a_line};
 use crate::work::PageKind;
 
@@ -391,8 +391,11 @@ impl AsSeen {
         };
         let keys: Vec<String> = page.order().iter().chain(now.order()).cloned().collect();
         for key in keys {
-            let is_same =
-                is_never_news(&key) || values(page.get(&key)) == values(now.get(&key)) || is_moved(&key, &page);
+            let is_untold = is_left_out(&key, &now) || now.get(&key).is_none() && is_left_out(&key, &page);
+            let is_same = is_untold
+                || is_never_news(&key)
+                || values(page.get(&key)) == values(now.get(&key))
+                || is_moved(&key, &page);
             match now.get(&key) {
                 Some(value) if is_same => page.set(&key, value.clone()),
                 None if is_same => {

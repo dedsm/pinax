@@ -333,6 +333,8 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
         ("tags", "[sea, boats]"),
         ("mood", "sunny"),
         ("crew", "[[pat-doe]] and me"),
+        ("port", "North"),
+        ("flag", "Red"),
         ("progress", ""),
         ("summary", "The way there"),
         ("quiet_days", "9"),
@@ -341,7 +343,7 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
         ("attention", "tracking"),
         ("parent", "[[sail]]"),
     ];
-    s.write("pinax.toml", "[schema]\nextra_fields = [\"crew\", \"port\"]\n");
+    s.write("pinax.toml", "[schema]\nextra_fields = [\"crew\", \"port\", \"flag\"]\n");
     s.write("resources/pat-doe.md", &fm("Pat Doe", "resource", "active", &["person"], "summary: Harbour master\n"));
     s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], ""));
     let body = "\nWith [[sam-roe]], [[pat-doe|Pat]] and [[pier]]; itself: [[ship]].\n";
@@ -413,18 +415,17 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
         at(client, &web, "projects/ship.md", WORKED);
         let held = [
             ["Attention", "Tracking"],
-            ["Owner", "me"],
-            ["Created", "1 December"],
-            ["Updated", "1 December"],
             ["Verified", "1 December"],
             ["Started", "1 December"],
             ["Quiet days", "9"],
             ["Tags", "sea, boats"],
             ["Crew", "Pat Doe and me"],
+            ["Port", "North"],
+            ["Flag", "Red"],
         ];
         assert_eq!(fields(client), json!(held[..6]));
-        client.click("Show 3 more");
-        client.gone("Show 3 more");
+        client.click("Show 2 more");
+        client.gone("Show 2 more");
         assert_eq!(fields(client), json!(held));
         assert_eq!(client.items(PEOPLE), [vec!["Pat Doe", "Harbour master"], vec!["Sam Roe"]]);
         let mentions = [
@@ -1517,7 +1518,7 @@ fn ac138h_a_template_s_comment_is_not_told_and_any_other_is_told_as_text() {
     for path in work.iter().chain(&made).chain(&maps) {
         let answer = app.page(path);
         let (sheet, told) = (&answer["page"]["laid"]["sheet"], answer.to_string());
-        assert!(named(&sheet["details"]).iter().any(|field| field[0] == "Owner"), "{path}: {told}");
+        assert!(sheet["body"].is_array(), "{path}: {told}");
         assert!(!told.contains("<!--") && !told.contains("-->"), "{path}: {told}");
         let empty = [
             "Why this exists", "Why this goal", "Current state", "Decisions", "Milestones", "Pages", "Takeaway", "Before",
@@ -1802,4 +1803,104 @@ fn ac162b_what_another_program_does_shows_in_the_next_answer_and_a_locked_store_
         let answer = heard.body;
         assert!(!["First.", "Page 1", "Page 2"].iter().any(|word| answer.contains(word)), "{at}, locked: {answer}");
     }
+}
+
+#[test]
+fn ac180b_details_leave_out_what_is_said_above_them_and_an_owner_that_is_me() {
+    let s = clean_store(NOW);
+    let begun = "created: 2026-11-01\nupdated: 2026-12-01\n";
+    let of = |kind: &str, fields: &str| format!("---\ntitle: One\nkind: {kind}\nstatus: active\n{fields}---\n\nIts text.\n");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let rows: [(&str, &str, &[[&str; 2]]); 6] = [
+        ("project", "owner: me\n", &[["Created", "1 November"]]),
+        ("project", "owner: me\nstarted: 2026-11-08\n", &[["Started", "8 November"]]),
+        ("project", "owner: you\nstarted: 2026-11-08\n", &[["Owner", "you"], ["Started", "8 November"]]),
+        ("area", "owner: me\n", &[["Status", "Active"], ["Created", "1 November"]]),
+        ("project", "started:\n", &[["Created", "1 November"]]),
+        ("project", "tags: [sea]\nverified: 2026-12-02\nstarted: 2026-11-08\n", &[["Verified", "2 December"], ["Started", "8 November"], ["Tags", "sea"]]),
+    ];
+    for (kind, fields, details) in rows {
+        s.write("projects/one.md", &of(kind, &format!("{begun}{fields}")));
+        assert_eq!(named(&app.sheet("projects/one.md")["details"]), details, "{kind}: {fields}");
+    }
+    s.write("projects/one.md", &of("project", "owner: me\nupdated: 2026-12-01\n"));
+    s.commit_on("2026-12-02", "one");
+    let sheet = app.sheet("projects/one.md");
+    assert_eq!(named(&sheet["details"]), Vec::<[String; 2]>::new());
+    let facts: Vec<_> = rows_of(&sheet["facts"]).iter().map(|fact| said_of(&fact["said"])).collect();
+    assert_eq!(facts, ["Active", "Worked on 7 days ago"], "what `updated` would say");
+}
+
+#[test]
+fn ac180c_a_page_that_the_lists_of_work_show_is_not_among_those_that_mention_it() {
+    let s = store();
+    let says = |title: &str, fields: &[(&str, &str)], top: &str| project(title, fields) + &format!("\nPart of [[{top}]].\n");
+    for (path, kind, top) in [("goals/sail.md", "goal", "sail"), ("areas/sea.md", "area", "sea")] {
+        s.write(path, &page("The top", kind, "active", "2026-12-01", &[]));
+        let link = format!("[[{top}]]");
+        s.write(&format!("projects/{top}-a.md"), &says("Shown", &[("parent", &link)], top));
+        s.write(&format!("projects/{top}-b.md"), &project("Shown and silent", &[("parent", &link)]));
+        s.write(&format!("projects/{top}-c.md"), &says("Held by the shown", &[("parent", &format!("[[{top}-d]]"))], top));
+        s.write(&format!("projects/{top}-d.md"), &page("The fleet", "initiative", "active", "2026-12-01", &[("parent", &link)]));
+        let done = page("Finished", "project", "done", "2026-12-01", &[("parent", &link)]);
+        s.write(&format!("projects/{top}-e.md"), &(done + &format!("\nPart of [[{top}]].\n")));
+        s.write(&format!("projects/{top}-f.md"), &says("Elsewhere", &[], top));
+        s.write(&format!("resources/{top}-g.md"), &page("A chart", "resource", "active", "2026-12-01", &[("parent", &link)]));
+    }
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let part = "Part of The top.";
+    let [chart, elsewhere, held] = [["A chart", "Sits under this page"], ["Elsewhere", part], ["Held by the shown", part]];
+    for (path, mentions) in [
+        ("areas/sea.md", &[chart, elsewhere, held][..]),
+        ("goals/sail.md", &[chart, elsewhere, ["Finished", "Sits under this page"], held]),
+    ] {
+        let sheet = app.sheet(path);
+        assert_eq!(under_it(&sheet["work"], "rows").len(), 3, "{path}");
+        let mut told = near(&sheet["mentions"]);
+        told.sort();
+        assert_eq!(told, mentions, "{path}");
+    }
+}
+
+const BAND_AND_SHEET: &str = "((says) => {
+    const all = [...document.querySelectorAll('main *')].filter((at) => at.checkVisibility());
+    let at = all.findLast((at) => at.textContent.trim() === says);
+    const grounds = [];
+    for (; grounds.length < 2; at = at.parentElement)
+        if (getComputedStyle(at).backgroundColor !== 'rgba(0, 0, 0, 0)') grounds.push(at.getBoundingClientRect());
+    const [band, sheet] = grounds;
+    return [band.top - sheet.top, sheet.bottom - band.bottom].map(Math.round);
+})";
+
+#[test]
+fn ac180d_a_sheet_with_nothing_but_its_band_ends_where_the_band_does() {
+    let s = store();
+    s.write("projects/bare.md", &project("Bare", &[]));
+    s.write("projects/empty.md", &(project("Empty", &[("next", "Call the bank")]) + "\n## Why this exists\n"));
+    s.write("resources/weekly.md", &series_page("Harbour weekly", &[], ""));
+    s.write("resources/weekly/2026-12-20-weekly.md", &meeting_with("weekly", "2026-12-20", "planned", &[], &[]));
+    s.write("projects/full.md", &(project("Full", &[("next", "Call the port")]) + "\nIts text.\n"));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "the day", |client| the_day(client, &web));
+    step(client, "nothing but that it has no next step", |client| {
+        at(client, &web, "projects/bare.md", "No next step is set");
+        assert_eq!(client.eval(&format!("{BAND_AND_SHEET}('No next step is set')")), json!([1, 1]), "its border alone");
+    });
+    step(client, "nothing but its next step, over a section with nothing in it", |client| {
+        at(client, &web, "projects/empty.md", "Call the bank");
+        assert_eq!(client.eval(&format!("{BAND_AND_SHEET}('Call the bank')")), json!([1, 1]), "its border alone");
+    });
+    step(client, "nothing but the next one of a regular meeting", |client| {
+        at(client, &web, "resources/weekly.md", "Next meeting, in 11 days");
+        assert_eq!(client.eval(&format!("{BAND_AND_SHEET}('Next meeting, in 11 days')")), json!([1, 1]), "its border alone");
+    });
+    step(client, "with a text the sheet goes on under the band", |client| {
+        at(client, &web, "projects/full.md", "Its text.");
+        let lies = client.eval(&format!("{BAND_AND_SHEET}('Call the port')"));
+        assert!(lies[0] == 1 && lies[1].as_i64() > Some(48), "{lies}");
+    });
 }

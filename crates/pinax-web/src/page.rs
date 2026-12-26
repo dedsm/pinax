@@ -14,11 +14,12 @@ use crate::sheet::Sheet;
 pub use crate::body::Templates;
 use crate::body::headings;
 
-/// A markdown file of the store as its screen shows it: `tab` is all the browser keeps of it beside its address, the
+/// A markdown file of the store as its screen shows it, `picked` being what names it where a page is picked: `tab` is all the browser keeps of it beside its address, the
 /// app's name when there is none. `version` is what the browser names to say that it was seen, when that is kept.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PageScreen {
     pub title: String,
+    pub picked: String,
     pub retitled: Option<Mark>,
     pub tab: Option<String>,
     pub list: Option<ListName>,
@@ -241,6 +242,7 @@ impl PageScreen {
         let retitled = Mark::Changed { was: vec![Piece::Text { text: was.title.clone() }] };
         PageScreen {
             title: self.title.clone(),
+            picked: self.picked.clone(),
             retitled: (self.title != was.title).then_some(retitled),
             tab: self.tab.clone(),
             list: self.list,
@@ -361,6 +363,7 @@ mod tests {
         let logged = |line: &str| Logged { line: text(line), mark: None };
         let screen = |title: &str, plain: &Plain| PageScreen {
             title: title.to_owned(),
+            picked: title.to_owned(),
             retitled: None,
             tab: None,
             list: None,

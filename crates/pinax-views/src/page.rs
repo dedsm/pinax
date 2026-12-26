@@ -22,8 +22,8 @@ use serde::{Deserialize, Serialize};
 
 pub use self::meetings::{
     ALL_MEETINGS, Again, BECAUSE, DECISION_ADDED, MEETING_CLOSED, MeetingPage, MeetingPart, MeetsNext, NOTES_SAVED,
-    NOTHING_DECIDED, Stage, TopicWritten, UNDONE, carried_over, ends_the_notes, held_there, is_open, no_meeting,
-    no_topic, not_the_next, notes_changed, takes_a_topic, ticked, topic_added, unsaved_topic,
+    NOTHING_DECIDED, Stage, TopicWritten, UNDONE, carried_over, ends_the_notes, held_there, is_open, named_in_words,
+    no_meeting, no_topic, not_the_next, notes_changed, takes_a_topic, ticked, topic_added, unsaved_topic,
 };
 pub use self::reviews::{
     Counted, Due, Entry, Goes, Group, GroupOf, OtherReview, Part, Performance, Review, ReviewToCome, Saved, Stands,
@@ -34,7 +34,7 @@ pub use self::talks::{
 };
 use crate::words::{ago, capital, dated, due};
 use crate::work::others::{how_often, next_on};
-use crate::work::{PageKind, said_of};
+use crate::work::{PageKind, Under, said_of};
 
 pub const MILESTONES: &str = milestones::SECTION;
 
@@ -172,11 +172,13 @@ pub struct Mention {
 pub fn mentions(
     linking: Vec<Backlink>,
     shown: &BTreeSet<RelPath>,
+    work: Option<&Under>,
     sentence: impl Fn(&Page) -> Option<String>,
 ) -> Vec<Mention> {
     let is_told = |from: &Backlink| {
         let is_shown = from.lines.is_empty() && shown.contains(&from.path);
-        !(is_shown || from.page.as_ref().is_some_and(is_review_or_evidence))
+        let is_listed = work.is_some_and(|work| work.lists(&from.path));
+        !(is_shown || is_listed || from.page.as_ref().is_some_and(is_review_or_evidence))
     };
     let told = linking.into_iter().filter(is_told);
     told.map(|from| {
@@ -197,6 +199,15 @@ impl Reached {
 
     pub fn is_next(&self, day: &Day) -> bool {
         self.next.as_ref().is_some_and(|(date, _)| date.to_string() == day.on)
+    }
+}
+
+pub(crate) fn is_left_out(field: &str, page: &Page) -> bool {
+    match field {
+        "updated" => true,
+        "created" => page.get("started").is_some_and(|started| !started.is_falsy()),
+        "owner" => page.text("owner") == Some("me"),
+        _ => false,
     }
 }
 
@@ -285,11 +296,12 @@ impl Dates {
         facts
     }
 
-    pub fn details(self, page: &Page, added: &BTreeSet<String>, is_parent_above: bool) -> Vec<Detail> {
+    pub fn details(self, page: &Page, now: &Page, added: &BTreeSet<String>, is_parent_above: bool) -> Vec<Detail> {
         if is_talked_with(page) {
             return Vec::new();
         }
         let is_shown = |name: &str| match name {
+            _ if is_left_out(name, now) => false,
             "next" | "summary" => false,
             "kind" => kind_of(page).is_none(),
             "status" => !is_work(page) || status_of(page).is_none(),
@@ -455,21 +467,15 @@ mod tests {
     #[test]
     fn what_is_said_elsewhere_is_not_a_detail() {
         let told = |fields: &str, is_parent_above: bool| -> Vec<(String, String)> {
-            let details = dates().details(&page(fields), &BTreeSet::new(), is_parent_above);
+            let details = dates().details(&page(fields), &page(fields), &BTreeSet::new(), is_parent_above);
             details.into_iter().map(|detail| (detail.name, detail.values.join("+"))).collect()
         };
         let pair = |name: &str, value: &str| (name.to_owned(), value.to_owned());
         let held = "status: active\nattention: focus\nnext: a\ndue: 2026-12-20\nparent: \"[[b]]\"\nupdated: 2025-12-01";
-        assert_eq!(told(&format!("kind: project\n{held}"), true), [pair("Updated", "1 December 2025")]);
+        assert_eq!(told(&format!("kind: project\n{held}"), true), []);
         assert_eq!(
             told(&format!("kind: area\n{held}"), false),
-            [
-                pair("Status", "Active"),
-                pair("Attention", "Focus"),
-                pair("Updated", "1 December 2025"),
-                pair("Due", "20 December"),
-                pair("Parent", "[[b]]"),
-            ]
+            [pair("Status", "Active"), pair("Attention", "Focus"), pair("Due", "20 December"), pair("Parent", "[[b]]"),]
         );
         assert_eq!(
             told("kind: project\nstatus: strange\ndue: soon", false),
@@ -501,7 +507,7 @@ mod tests {
         };
         let linking =
             vec![from(&review, &[]), from(&plain, &["parent"]), from(&evidence, &["parent"]), from(&plain, &["org"])];
-        let told = mentions(linking, &BTreeSet::new(), |_| Some("Said.".to_owned()));
+        let told = mentions(linking, &BTreeSet::new(), None, |_| Some("Said.".to_owned()));
         let said: Vec<_> = told.iter().map(|mention| mention.said.as_deref()).collect();
         assert_eq!(said, [Some("Sits under this page"), Some("Said.")]);
     }

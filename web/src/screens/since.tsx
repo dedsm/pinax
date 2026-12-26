@@ -4,8 +4,9 @@ import { areMet, notesSeen, onNotes } from '../notes'
 import { type Visit, hideSince } from '../opening'
 import { showTheFirst } from '../place'
 import { onSessions, sessionsSeen } from '../sessions'
-import { Button, IconButton, InfoIcon, PageLayout, Text, XIcon } from '../ui'
+import { Button, IconButton, InfoIcon, PageLayout, Stack, Text, XIcon } from '../ui'
 import { isMarkedItself } from './cut'
+import { EDGE } from './edge'
 import { ABOVE, LINKED, LOG, hasPane } from './page'
 import { isMarked, textOf } from './pieces'
 import { headingOf } from './sections'
@@ -113,7 +114,7 @@ export function Since({ visit }: { visit: Visit }) {
   return (
     <div className={isThere ? styles.Shown : undefined} data-since={isThere || undefined}>
       {isThere && <div className={styles.Side} />}
-      <div className={isThere ? styles.Page : undefined}>
+      <Stack className={isThere ? styles.Page : undefined} paddingInline={isThere ? EDGE : 'none'}>
         <PageLayout containerWidth="full" padding="none" columnGap="normal" rowGap="none">
           <PageLayout.Content as="div" padding="none">
             <div className={isThere ? `${styles.Ground} ${hasAPane ? '' : styles.Alone}` : undefined}>
@@ -149,7 +150,7 @@ export function Since({ visit }: { visit: Visit }) {
             </PageLayout.Pane>
           )}
         </PageLayout>
-      </div>
+      </Stack>
     </div>
   )
 }
