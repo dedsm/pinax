@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, RECIPIENTS, Sandbox, git_crypt};
+use pinax_spec::{GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, RECIPIENTS, Sandbox, git_crypt, not_here, on_path};
 
 const NOT_EMPTY: &str = "exists and is not empty — init only creates a new store";
 const NO_KEY: &str =
@@ -232,4 +232,69 @@ fn without_git_crypt_init_refuses_and_makes_nothing() {
     let run = s.pinax_env(&[("PINAX_GITCRYPT", path(&missing))], &["init", "--no-gpg"]).code(1);
     assert!(run.stderr.contains(&format!("pinax: git-crypt not found ({})", missing.display())), "{}", run.stderr);
     assert!(!s.store().exists());
+}
+
+#[test]
+fn ac193a_init_and_clone_name_the_package_of_the_program_that_is_missing_and_make_nothing() {
+    let s = Sandbox::new();
+    let origin = s.root().join("origin");
+    s.crypt_store_at(&origin);
+    let fpr = s.gpg_key("main");
+    let encrypting = format!("encrypting to {fpr}");
+    for (program, package, args, before) in [
+        ("git", "git", &["init", "--no-gpg"][..], None),
+        ("git", "git", &["clone", path(&origin)], None),
+        ("git-crypt", "git-crypt", &["init", "--no-gpg"], None),
+        ("gpg", "gnupg", &["init", "--gpg-key", &fpr], Some(encrypting.as_str())),
+    ] {
+        let run = s.pinax_env(&[("PATH", &s.path_without(program))], args).code(1);
+        let refusal = not_here(program, package);
+        let want: Vec<&str> = before.into_iter().chain([refusal.as_str()]).collect();
+        assert_eq!((run.stdout.as_str(), run.said()), ("", want), "{args:?}");
+        assert!(!s.store().exists(), "{args:?} without {program}");
+    }
+    let gpg = on_path("gpg");
+    let named = [("PATH", s.path_without("gpg")), ("PINAX_GPG", path(&gpg).to_owned())];
+    let named = named.each_ref().map(|(key, value)| (*key, value.as_str()));
+    let run = s.pinax_env(&named, &["init", "--gpg-key", &fpr]).code(1);
+    let said = "pinax: git-crypt add-gpg-user failed: gpg: No such file or directory";
+    assert_eq!(run.said()[..2], [encrypting.as_str(), said], "a gpg is on this machine, where git-crypt does not look");
+    let run = s.pinax_env(&[("PATH", &s.path_without("nothing"))], &["init", "--gpg-key", &fpr]).ok();
+    assert!(run.stdout.starts_with("initialised "), "{}", run.stdout);
+    let elsewhere = s.root().join("elsewhere");
+    let run = s.pinax_env(&[("PATH", &s.path_without("gpg"))], &["init", path(&elsewhere), "--no-gpg"]).ok();
+    assert!(run.stdout.starts_with("initialised "), "a store with no GPG key needs no gpg: {}", run.stdout);
+}
+
+#[test]
+fn ac193a_a_clone_whose_unlock_finds_no_git_crypt_stays_with_its_hooks() {
+    let s = Sandbox::new();
+    let origin = s.root().join("origin");
+    s.crypt_store_at(&origin);
+    let key = s.origin_key();
+    let without = s.path_without("git-crypt");
+    let run = s.pinax_env(&[("PATH", &without)], &["clone", path(&origin), "--key-file", path(&key)]).code(1);
+    assert_eq!((run.stdout.as_str(), run.said()), ("", vec![not_here("git-crypt", "git-crypt").as_str()]));
+    assert!(!s.installed_key(&s.store()).exists());
+    assert_eq!(s.pinax(&["hooks", "--check"]).ok().stdout, "hooks: installed\n");
+}
+
+#[test]
+fn ac193a_a_git_or_a_gpg_named_by_a_variable_keeps_its_words() {
+    let s = Sandbox::new();
+    let run = s.pinax_env(&[("PINAX_GIT", "/nonexistent/git")], &["init", "--no-gpg"]).code(1);
+    assert_eq!(run.said(), ["pinax: git init failed: /nonexistent/git: not found"]);
+    let fpr = s.gpg_locked_clone();
+    let dest = s.root().join("elsewhere");
+    let origin = s.root().join("origin");
+    let run = s.pinax_env(&[("PINAX_GIT", "/nonexistent/git")], &["clone", path(&origin), path(&dest)]).code(1);
+    assert_eq!(run.said(), ["pinax: git clone failed: /nonexistent/git: not found"]);
+    let run = s.pinax_env(&[("PINAX_GPG", "/nonexistent/gpg")], &["encrypt", "--unlock"]).code(1);
+    let why = format!("{fpr}.gpg: /nonexistent/gpg: not found");
+    assert_eq!(
+        run.said(),
+        [format!(
+            "pinax: gpg could not decrypt the store key with any key here ({why}) — is your GPG key available?"
+        )]
+    );
 }

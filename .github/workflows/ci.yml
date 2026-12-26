@@ -22,7 +22,7 @@ concurrency:
 
 # CI's Nix binary cache, the Cachix cache dedsm-pinax, which a machine that installs Pinax may read too, by its own Nix
 # settings: the flake names no cache (every Nix job sets accept-flake-config = false). It holds what the package jobs built on
-# main: the patched git-crypt, the crates' dependencies (a derivation of their own, nix/package.nix) and the package.
+# main: git-crypt, the crates' dependencies (a derivation of their own, nix/package.nix) and the package.
 # Every Nix job reads it, trusting only this public key (CACHIX_KEY, pinned here, never fetched): Nix takes no path
 # from it that the key did not sign. Only the package jobs, here and in mac-package.yml, write it, and only on a run on main, never a pull request's: here
 # after a merge, there after a merge or at the hour, a Mac asked for only when the cache does not hold its package or
@@ -310,13 +310,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/bin/git-crypt
-          key: git-crypt-macos-${{ env.GIT_CRYPT }}-${{ hashFiles('nix/git-crypt-short-files.patch') }}
-      - name: git-crypt, patched as nix/git-crypt.nix patches it
+          key: git-crypt-macos-${{ env.GIT_CRYPT }}
+      - name: git-crypt, as it was released
         if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents' && steps.gitcrypt.outputs.cache-hit != 'true'
         run: |
           src=$RUNNER_TEMP/git-crypt
           git clone -q --depth 1 --branch "$GIT_CRYPT" https://github.com/AGWA/git-crypt "$src"
-          patch -d "$src" -p1 < nix/git-crypt-short-files.patch
           ssl=$(brew --prefix openssl@3)
           make -C "$src" -j"$(sysctl -n hw.ncpu)" ENABLE_MAN=no \
             CXXFLAGS="-Wall -pedantic -Wno-long-long -O2 -std=c++11 -I$ssl/include" \

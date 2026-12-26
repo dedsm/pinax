@@ -46,10 +46,16 @@ impl Step {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotAdded {
+    NoGpg(String),
+    Refused(String),
+}
+
 pub struct Owners<'a> {
     pub git_crypt: &'a dyn Fn() -> Result<(), Refusal>,
     pub crypt_init: &'a dyn Fn() -> Result<(), String>,
-    pub add_gpg_user: &'a dyn Fn(&str) -> Result<(), String>,
+    pub add_gpg_user: &'a dyn Fn(&str) -> Result<(), NotAdded>,
     pub filter: &'a dyn Fn() -> Result<(), Refusal>,
     pub normalize: &'a dyn Fn() -> Result<(), Refusal>,
     pub hooks: &'a dyn Fn() -> Result<Vec<String>, Refusal>,
@@ -68,6 +74,9 @@ pub fn make(
     let place = setup.place();
     if place == Place::Taken {
         return Err(taken(dest));
+    }
+    if let Some(why) = setup.without_git() {
+        return Err(Refusal::new(Step::GitInit.code(), why));
     }
     (owners.git_crypt)()?;
     let files =
@@ -99,7 +108,10 @@ fn steps(
     (owners.crypt_init)().map_err(|why| failed(Step::GitCryptInit, &why))?;
     if let Some(key) = key {
         let _ = writeln!(notes, "{}", encrypting_to(&key));
-        (owners.add_gpg_user)(&key).map_err(|why| failed(Step::AddGpgUser, &why))?;
+        (owners.add_gpg_user)(&key).map_err(|why| match why {
+            NotAdded::NoGpg(why) => Refusal::new(Step::AddGpgUser.code(), why),
+            NotAdded::Refused(why) => failed(Step::AddGpgUser, &why),
+        })?;
     }
     (owners.filter)()?;
     (owners.normalize)()?;
@@ -216,6 +228,9 @@ mod tests {
         fn place(&self) -> Place {
             self.place
         }
+        fn without_git(&self) -> Option<String> {
+            None
+        }
         fn create(&self, _place: Place) -> Result<(), String> {
             self.did("create");
             self.create.clone()
@@ -258,7 +273,7 @@ mod tests {
             add_gpg_user: &|key| {
                 ground.did(format!("add-gpg-user {key}"));
                 match failing == "add-gpg-user" {
-                    true => Err("gpg: error\n".to_owned()),
+                    true => Err(NotAdded::Refused("gpg: error\n".to_owned())),
                     false => Ok(()),
                 }
             },

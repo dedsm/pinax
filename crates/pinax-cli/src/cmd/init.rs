@@ -3,8 +3,9 @@ use std::io::Write;
 use pinax_commits::hooks::problems;
 use pinax_config::registry::KeysTable;
 use pinax_encryption::filters::set_filter;
+use pinax_encryption::ports::GpgError;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_lifecycle::init::{Key, Owners, initialised, make, unwritten};
+use pinax_lifecycle::init::{Key, NotAdded, Owners, initialised, make, unwritten};
 use pinax_pages::normalize::{Target, normalize};
 
 use super::{Context, Ran, install_hooks, unreadable};
@@ -20,7 +21,12 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
     let owners = Owners {
         git_crypt: &|| found().map(drop),
         crypt_init: &|| cx.gitcrypt.init(),
-        add_gpg_user: &|key| cx.gitcrypt.add_gpg_user(key),
+        add_gpg_user: &|key| {
+            cx.gitcrypt.add_gpg_user(key).map_err(|why| match why {
+                GpgError::NotHere(why) => NotAdded::NoGpg(why),
+                GpgError::Failed(why) => NotAdded::Refused(why),
+            })
+        },
         filter: &|| set_filter(cx.repo, &found()?),
         normalize: &|| {
             let set = normalize(&Target::Store, cx.universe, cx.files, cx.clock.today())

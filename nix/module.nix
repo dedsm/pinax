@@ -1,5 +1,4 @@
-# The Home Manager module. It installs the CLI and the patched git-crypt it
-# bakes in, refreshes the store's commit hooks and
+# The Home Manager module. It installs the CLI and the git-crypt it bakes in, refreshes the store's commit hooks and
 # git-crypt filter on every switch, runs the health notifier on a timer, and gives Claude Code and Antigravity the
 # skill and the SessionStart hook. The store itself is never seeded here (`pinax
 # init` and `pinax clone` make one), and its content is never managed.

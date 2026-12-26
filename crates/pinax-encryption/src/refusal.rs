@@ -1,7 +1,8 @@
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 
-use crate::state::{CryptState, Remedy};
+use crate::ports::{Checkout, RepoProbe};
+use crate::state::{Cause, CryptState, Locked, Remedy};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandClass {
@@ -18,6 +19,15 @@ pub fn refusal(class: CommandClass, state: &CryptState) -> Option<Refusal> {
             | (CommandClass::PageReader, CryptState::Locked(_))
     );
     refused.then(|| state_refusal(state)).flatten()
+}
+
+pub fn without_git(repo: &dyn RepoProbe) -> Option<Refusal> {
+    match repo.checkout() {
+        Checkout::NoGit(no_git) => {
+            state_refusal(&CryptState::Locked(Locked { cause: Cause::NoGit(no_git), hooks: true }))
+        }
+        _ => None,
+    }
 }
 
 pub fn still_ciphertext(path: &RelPath) -> Refusal {
@@ -40,7 +50,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::state::{Cause, FilterProblem, Locked};
+    use crate::ports::{MemoryRepo, NoGit};
+    use crate::state::FilterProblem;
 
     fn locked(cause: Cause, hooks: bool) -> CryptState {
         CryptState::Locked(Locked { cause, hooks })
@@ -114,6 +125,17 @@ mod tests {
                 "cannot tell whether the store is locked (git does not run (/x/git: not found)): set PINAX_GIT".into()
             ))
         );
+    }
+
+    #[test]
+    fn a_git_that_is_not_there_is_all_that_is_said() {
+        let no_git = NoGit { detail: "no git".into(), remedy: "get git".into(), refusal: "no git: get git".into() };
+        let want = Some((RefusalCode::StoreLocked, "no git: get git".into()));
+        let state = locked(Cause::NoGit(no_git.clone()), true);
+        assert_eq!(said(CommandClass::Writer, &state), want);
+        let refused = without_git(&MemoryRepo::new(Checkout::NoGit(no_git)));
+        assert_eq!(refused.map(|r| (r.code(), r.message().to_owned())), want);
+        assert_eq!(without_git(&MemoryRepo::new(Checkout::NoGitDir)), None);
     }
 
     #[test]

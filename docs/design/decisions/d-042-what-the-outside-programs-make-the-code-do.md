@@ -107,6 +107,9 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   unlocked.
 - git-crypt runs git, so it gets git's directory first on `PATH` and none of the variables that name a repository. It
   changes what git answers, so the kept answers go.
+- git-crypt looks for gpg itself, by git's `gpg.program` and else `gpg` on `PATH`, and the one Nix builds brings its own.
+  So whether gpg is there for `add-gpg-user` is known only by the line it prints when it is not, `gpg: No such file or
+  directory`; what Pinax finds on `PATH` alone does not say it.
 - git-crypt encrypts what a file holds, never its name or its folders'. A page about a person is therefore judged by its
   whole path, not by its stem alone.
 - The same text at the same path gives the same ciphertext, so whether HEAD holds a given text there is asked by blob id,

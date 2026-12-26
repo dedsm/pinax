@@ -7,6 +7,9 @@ const MARKERS: &str = "<<<<<<< ours\nmine\n=======\ntheirs\n>>>>>>> theirs\n";
 
 const NOT_REGULAR: &str = "not a regular file (symlinks and submodules are not stored)";
 
+const EMPTY: &str = "empty — an encrypted empty file looks changed to git forever (and breaks `git merge`): give it a \
+                     line (`pinax normalize` fills an empty `.gitkeep`)";
+
 const G6: &str = "error: commit messages are generated: run `pinax commit` without -m; the narrative goes in --log";
 
 const KEY: &str = ".git-crypt/keys/default/0/0123456789abcdef0123456789abcdef01234567.gpg";
@@ -33,7 +36,7 @@ fn ac162f_a_commit_is_refused_for_what_git_cannot_store_and_never_for_the_encryp
     s.write(".git/info/attributes", "resources/** !filter !diff\n");
     s.write("resources/2026-12-09-b.md", &fm("B", "resource", "active", &[], ""));
     s.git(&["add", "resources/2026-12-09-b.md"]).ok();
-    s.stage_raw("raw/.gitattributes", b"* !filter !diff\n", "100644");
+    s.stage_raw("raw/.gitattributes", b"* !filter !diff !merge\n", "100644");
     s.write("sub/.GitAttributes", "* !filter\n");
     let tree = s.git(&["rev-parse", "HEAD^{tree}"]).ok().stdout.trim().to_owned();
     s.git(&["config", "attr.tree", &tree]).ok();
@@ -49,18 +52,42 @@ fn ac162f_a_commit_is_refused_for_what_git_cannot_store_and_never_for_the_encryp
     s.git(&["add", "projects/empty.md", "projects/.gitkeep"]).ok();
     let index = fs::read(s.store().join(".git/index")).expect("the index");
     let run = gate(&s).code(1);
-    let empty = "empty — an encrypted empty file looks changed to git forever (and breaks `git merge`): give it a line \
-                 (`pinax normalize` fills an empty `.gitkeep`)";
     let want = [
         format!("error: projects/link.md: {NOT_REGULAR}"),
         format!("error: vendor: {NOT_REGULAR}"),
-        format!("error: projects/.gitkeep: {empty}"),
-        format!("error: projects/empty.md: {empty}"),
+        format!("error: projects/.gitkeep: {EMPTY}"),
+        format!("error: projects/empty.md: {EMPTY}"),
         "pinax check: 4 error(s)".to_owned(),
     ];
     assert_eq!(run.said(), want);
     assert_eq!(s.git(&["rev-parse", "HEAD"]).ok().stdout.trim(), head, "the refusal committed nothing");
     assert_eq!(fs::read(s.store().join(".git/index")).expect("the index"), index, "nor touched the index");
+}
+
+#[test]
+fn ac193d_a_short_file_in_the_clear_is_refused_as_empty_and_a_longer_one_by_the_push() {
+    let s = Sandbox::new();
+    s.hooked_store();
+    s.bare_remote();
+    s.gate_on_every_commit();
+    let head = || s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned();
+    let before = head();
+    s.stage_raw("raw/short.txt", b"sixteen bytes, \n", "100644");
+    let run = gate(&s).code(1);
+    assert_eq!(run.said(), [format!("error: raw/short.txt: {EMPTY}").as_str(), "pinax check: 1 error(s)"]);
+    let run = s.git(&["commit", "-q", "-m", "store: 1 file"]).code(1);
+    assert_eq!(run.errors(), [format!("raw/short.txt: {EMPTY}")]);
+    assert_eq!(head(), before, "nothing was committed");
+
+    s.git(&["rm", "-q", "--cached", "raw/short.txt"]).ok();
+    s.stage_raw("raw/longer.txt", b"twenty-three bytes, ok\n", "100644");
+    assert_eq!(gate(&s).ok().said(), Vec::<&str>::new());
+    s.git(&["commit", "-q", "-m", "store: 1 file"]).ok();
+    let brought = head();
+    assert_ne!(brought, before, "the commit was let through");
+    let run = s.git(&["push", "-q", "origin", "main"]).code(1);
+    let refused = format!("pinax-gate: {brought} raw/longer.txt: not ciphertext");
+    assert!(run.said().contains(&refused.as_str()), "{}", run.stderr);
 }
 
 #[test]

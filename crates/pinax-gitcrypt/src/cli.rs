@@ -3,15 +3,20 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use pinax_encryption::ports::{Busy, GitCrypt, Held, LetGo, StagedKey};
+use pinax_encryption::ports::{Busy, GitCrypt, GpgError, Held, LetGo, StagedKey};
 use pinax_exec::run::{Command, RunOutcome};
 use pinax_exec::tool::Tool;
 
 use crate::lock;
 
+pub struct Programs {
+    pub git_crypt: Tool,
+    pub git: Tool,
+    pub gpg: Tool,
+}
+
 pub struct GitCryptCli<'a> {
-    tool: Tool,
-    git: Tool,
+    programs: Programs,
     store: PathBuf,
     path: Option<OsString>,
     cwd: PathBuf,
@@ -21,18 +26,20 @@ pub struct GitCryptCli<'a> {
 
 const STAGED_KEY: &str = ".pinax-key-";
 
+// D-042
+const NO_GPG: &str = "gpg: No such file or directory";
+
 impl<'a> GitCryptCli<'a> {
     // D-042
     pub fn new(
-        tool: Tool,
-        git: Tool,
+        programs: Programs,
         store: PathBuf,
         path: Option<OsString>,
         cwd: PathBuf,
         local_vars: Box<dyn Fn() -> Vec<OsString> + 'a>,
         moved: Box<dyn Fn() + 'a>,
     ) -> GitCryptCli<'a> {
-        GitCryptCli { tool, git, store, path, cwd, local_vars, moved }
+        GitCryptCli { programs, store, path, cwd, local_vars, moved }
     }
 
     fn verb(&self, args: &[&str]) -> Result<(), String> {
@@ -48,7 +55,7 @@ impl<'a> GitCryptCli<'a> {
     }
 
     fn run(&self, program: &Path, args: &[OsString], input: &[u8]) -> RunOutcome {
-        let dirs = [Some(program.to_path_buf()), self.git.locate(self.path.as_deref(), &self.cwd)]
+        let dirs = [Some(program.to_path_buf()), self.programs.git.locate(self.path.as_deref(), &self.cwd)]
             .into_iter()
             .flatten()
             .filter_map(|p| p.parent().map(Path::to_path_buf));
@@ -68,12 +75,16 @@ impl<'a> GitCryptCli<'a> {
 
 impl GitCrypt for GitCryptCli<'_> {
     fn program(&self) -> Result<PathBuf, String> {
-        self.tool.locate(self.path.as_deref(), &self.cwd).ok_or_else(|| {
+        let tool = &self.programs.git_crypt;
+        if let Some(missing) = tool.missing(self.path.as_deref()) {
+            return Err(missing.to_string());
+        }
+        tool.locate(self.path.as_deref(), &self.cwd).ok_or_else(|| {
             format!(
                 "{name} not found ({}) — {}",
-                Path::new(self.tool.program()).display(),
-                self.tool.remedy(),
-                name = self.tool.name()
+                Path::new(tool.program()).display(),
+                tool.remedy(),
+                name = tool.name()
             )
         })
     }
@@ -108,8 +119,14 @@ impl GitCrypt for GitCryptCli<'_> {
         self.verb(&["init"])
     }
 
-    fn add_gpg_user(&self, key: &str) -> Result<(), String> {
-        self.verb(&["add-gpg-user", "--no-commit", key])
+    fn add_gpg_user(&self, key: &str) -> Result<(), GpgError> {
+        self.verb(&["add-gpg-user", "--no-commit", key]).map_err(|why| {
+            let found_none = why.lines().any(|line| line == NO_GPG);
+            match self.programs.gpg.missing(self.path.as_deref()).filter(|_| found_none) {
+                Some(missing) => GpgError::NotHere(missing.to_string()),
+                None => GpgError::Failed(why),
+            }
+        })
     }
 
     fn stage_key(&self, dir: &Path, data: &[u8]) -> Result<Box<dyn StagedKey>, String> {
@@ -150,11 +167,22 @@ mod tests {
 
     use super::*;
 
+    fn programs(git_crypt: Tool) -> Programs {
+        let git = Tool::find("git", "PINAX_GIT", None, None);
+        Programs { git_crypt, git, gpg: Tool::find("gpg", "PINAX_GPG", None, None) }
+    }
+
     fn gitcrypt(dir: &Path) -> GitCryptCli<'static> {
         let tool =
             Tool::find("git-crypt", "PINAX_GITCRYPT", Some(std::ffi::OsStr::new("/nonexistent/git-crypt")), None);
-        let git = Tool::find("git", "PINAX_GIT", None, None);
-        GitCryptCli::new(tool, git, dir.to_path_buf(), None, dir.to_path_buf(), Box::new(Vec::new), Box::new(|| ()))
+        GitCryptCli::new(
+            programs(tool),
+            dir.to_path_buf(),
+            None,
+            dir.to_path_buf(),
+            Box::new(Vec::new),
+            Box::new(|| ()),
+        )
     }
 
     #[test]
@@ -193,11 +221,9 @@ mod tests {
         std::fs::write(&program, "#!/bin/sh\nexit 0\n").expect("written");
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("executable");
         let tool = Tool::find("git-crypt", "PINAX_GITCRYPT", Some(program.as_os_str()), None);
-        let git = Tool::find("git", "PINAX_GIT", None, None);
         let at = dir.path().to_path_buf();
         let gc = GitCryptCli::new(
-            tool,
-            git,
+            programs(tool),
             at.clone(),
             None,
             at,

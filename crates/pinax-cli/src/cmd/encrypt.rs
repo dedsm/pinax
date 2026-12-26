@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use pinax_encryption::keys::verify_key;
 use pinax_encryption::lock::lock;
+use pinax_encryption::refusal::without_git;
 use pinax_encryption::repoint::repoint;
 use pinax_encryption::state::CryptState;
 use pinax_gate::deep::deep;
@@ -29,6 +30,10 @@ const UNLOCKED: &str = "unlocked";
 const CLEAN: &str = "deep: every blob is ciphertext that decrypts or a fixed file, every message is generated";
 
 pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
+    let reports = !(args.unlock || args.lock || args.verify_key || args.repoint);
+    if !reports && let Some(refusal) = without_git(cx.repo) {
+        return Err(refusal.into());
+    }
     if args.unlock {
         unlocked(args.key_file.as_deref(), cx, out, err)?;
         return Ok(0);

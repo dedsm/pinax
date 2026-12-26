@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use pinax_encryption::ports::{Checkout, Entry, FileMode, ObjectId, RepoProbe};
+use pinax_encryption::ports::{Checkout, Entry, FileMode, NoGit, ObjectId, RepoProbe};
 use pinax_exec::run::RunOutcome;
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
@@ -25,6 +25,7 @@ pub struct Repo {
     pub(crate) own_index: OnceLock<Option<PathBuf>>,
     pub(crate) remote_env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
     pub(crate) draft: Option<Draft>,
+    pub(crate) path: Option<std::ffi::OsString>,
 }
 
 pub(crate) const HEAD_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "HEAD"];
@@ -71,7 +72,12 @@ impl Repo {
             own_index: OnceLock::new(),
             remote_env: Vec::new(),
             draft: None,
+            path: None,
         }
+    }
+
+    pub fn with_path(self, path: Option<std::ffi::OsString>) -> Repo {
+        Repo { path, ..self }
     }
 
     pub fn local_vars(&self) -> Vec<std::ffi::OsString> {
@@ -91,6 +97,7 @@ impl Repo {
             git_dir: OnceLock::new(),
             own_index: OnceLock::new(),
             remote_env: self.remote_env.clone(),
+            path: self.path.clone(),
             draft: None,
         }
     }
@@ -116,6 +123,7 @@ impl Repo {
         Repo {
             git: self.git.at_folder(folder),
             remote_env: self.remote_env.clone(),
+            path: self.path.clone(),
             ..Repo::new(self.git.tool().clone(), PathBuf::new())
         }
     }
@@ -228,6 +236,13 @@ impl RepoProbe for Repo {
         match self.git_directory() {
             Ok(dir) => Checkout::Repository { has_key: dir.join(KEY).is_file() },
             Err(out) if out.did_not_run() => {
+                if let Some(missing) = self.missing_git() {
+                    return Checkout::NoGit(NoGit {
+                        detail: missing.detail(),
+                        remedy: missing.remedy(),
+                        refusal: missing.to_string(),
+                    });
+                }
                 let detail = out.detail().unwrap_or_default().to_owned();
                 Checkout::GitDoesNotRun { detail, remedy: self.git.tool().remedy() }
             }

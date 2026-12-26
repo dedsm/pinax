@@ -1,10 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{PAGE, Run, Sandbox, fm};
+use pinax_spec::{PAGE, Run, Sandbox, fm, not_here};
 
 const Q: &str = "projects/q.md";
 
 const UNLOCKING: &str = "pinax: store is locked: unlocking it first (`pinax encrypt --unlock`; gpg asks for your PIN)";
+
+const LOCKED: &str = "pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs your GPG key)";
 
 fn at_the_desk() -> Sandbox {
     Sandbox::new().without("SSH_CONNECTION").with_env("DISPLAY", ":0")
@@ -183,4 +185,14 @@ fn a_store_encrypted_to_a_gpg_key_unlocks_with_gpg_first() {
     assert_eq!(run.said(), [UNLOCKING, "pinax: unlocked (2 files decrypted); carrying on"]);
     assert_eq!(state(&s, &s.store()), "unlocked");
     assert_eq!(s.read(PAGE), "# p\n");
+}
+
+#[test]
+fn ac193a_an_unlock_a_reader_starts_names_the_package_of_the_program_that_is_missing() {
+    let s = at_the_desk();
+    s.gpg_locked_clone();
+    for (program, package) in [("gpg", "gnupg"), ("git-crypt", "git-crypt")] {
+        let run = s.pinax_env(&[("PATH", &s.path_without(program))], &["q"]).code(1);
+        assert_eq!((run.stdout.as_str(), run.said()), ("", vec![UNLOCKING, &not_here(program, package), LOCKED]));
+    }
 }

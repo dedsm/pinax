@@ -702,7 +702,7 @@ published = [
   { part = "output", paths = ["crates/pinax-gitcrypt/src/cli.rs"] },
 ]
 reads = [{ context = "encryption", surface = ["ports"] }, { context = "exec", surface = ["run", "tool"] }]
-uses = ["git-crypt (patched for files under 22 bytes)", "processes", "flock (.git/pinax/unlock.lock)",
+uses = ["git-crypt", "processes", "flock (.git/pinax/unlock.lock)",
         "file system (the key file --key-file names, and the key an unlock stages and installs as git-crypt/keys/default in a git directory, D-017)"]
 
 [[context]]
@@ -738,7 +738,10 @@ pattern = "adapter toolkit (shared by the program adapters; not a port)"
 crate = "crates/pinax-exec"
 paths = ["crates/pinax-exec/**"]
 surface = ["run", "tool"]
-published = [{ part = "environment", paths = ["crates/pinax-exec/src/tool.rs"] }]
+published = [
+  { part = "environment", paths = ["crates/pinax-exec/src/tool.rs"] },
+  { part = "output", paths = ["crates/pinax-exec/src/tool.rs"] },
+]
 reads = []
 uses = ["processes", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017)"]
 

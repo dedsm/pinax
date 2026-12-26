@@ -1,4 +1,4 @@
-use pinax_spec::{RECIPIENTS, Sandbox};
+use pinax_spec::{RECIPIENTS, Sandbox, not_here};
 
 fn gpg_store(s: &Sandbox) -> String {
     s.gpg_store_at(&s.store())
@@ -102,4 +102,23 @@ fn a_checkout_without_its_key_has_nothing_to_compare_with() {
     s.gpg_locked_clone();
     let run = s.pinax(&["encrypt", "--verify-key"]).code(1);
     assert_eq!(run.said(), ["pinax: no local key to compare with: run `pinax encrypt --unlock` first"]);
+}
+
+#[test]
+fn ac193a_without_gpg_the_key_is_neither_verified_nor_opened_and_its_package_is_named() {
+    let want = not_here("gpg", "gnupg");
+    let s = Sandbox::new();
+    gpg_store(&s);
+    let run = s.pinax_env(&[("PATH", &s.path_without("gpg"))], &["encrypt", "--verify-key"]).code(1);
+    assert_eq!((run.stdout.as_str(), run.said()), ("", vec![want.as_str()]));
+
+    let s = Sandbox::new();
+    s.gpg_locked_clone();
+    let run = s.pinax_env(&[("PATH", &s.path_without("gpg"))], &["encrypt", "--unlock"]).code(1);
+    assert_eq!((run.stdout.as_str(), run.said()), ("", vec![want.as_str()]));
+    assert!(!s.installed_key(&s.store()).exists());
+    let key = s.origin_key();
+    let key = key.to_str().expect("UTF-8");
+    s.pinax_env(&[("PATH", &s.path_without("gpg"))], &["encrypt", "--unlock", "--key-file", key]).ok();
+    s.pinax_env(&[("PATH", &s.path_without("gpg"))], &["encrypt", "--lock"]).ok();
 }

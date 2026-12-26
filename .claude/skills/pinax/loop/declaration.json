@@ -1008,6 +1008,13 @@
           "paths": [
             "crates/pinax-exec/src/tool.rs"
           ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-exec/src/tool.rs"
+          ]
         }
       ]
     },
