@@ -157,7 +157,7 @@ What a person or an agent reads and writes about tasks says task, agents are tol
 
 ### ST182: The import of dstask's tasks and the old field's name are deleted
 
-`pinax task import` and the renaming of `dstask_tag` serve one move, made once in each store. Once every store has made it, nothing needs them, and each change of the sync, the check, the gate, the tasks and the declaration would go on carrying them. This story takes the place of P95 (P99).
+`pinax task import` and the renaming of `dstask_tag` serve one move, made once in each store. Once every store has made it, nothing needs them, and each change of the sync, the check, the gate, the tasks and the declaration would go on carrying them. This story takes the place of P95 (P99). Every machine has run `pinax sync` and then `pinax task import` (said on 2026-12-26).
 
 One fix rides with it, in a commit of its own (`Fixes-story: ST135`) and with no criterion: the walk of `Find a page` over a store locked while its box is open failed a CI run with nothing it reads changed, since it goes on at a line an earlier letter's answer shows already. It rides because this is the next build, and any build may meet it.
 
@@ -172,7 +172,7 @@ One fix rides with it, in a commit of its own (`Fixes-story: ST135`) and with no
 - **Risk**: high: it works in the sync, the check and the gate, and a store that has not made the move would have its tags refused.
 - **Status**: open
 - **Depends on**: ST131
-- **Open decisions**: none (every machine has run `pinax sync` and then `pinax task import`: said on 2026-12-26)
+- **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/dstask.rs tests/tests/sync.rs tests/tests/check.rs tests/tests/set.rs tests/tests/day_tasks.rs tests/tests/meet.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/archcheck.rs tests/tests/web_find.rs tests/tests/web_meeting.rs tests/tests/web_reviews.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Gate; Tasks; Store lifecycle (manual and versions); dstask adapter; Command line (composition root); Build and verification
 - **Commands**: `pinax task`, `pinax sync`, `pinax check`
