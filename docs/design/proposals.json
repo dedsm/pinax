@@ -5161,7 +5161,9 @@
         "why": "It changes what the judge counts and reopens a trial that its declared rule ended, so both need a decision. A story lands as one squash, so the kind of a fix made inside one must come from its own commits at report time, and that of a fix with no story from the commit on main, and a test repair that hid a product fault must still count as a defect."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "The trial is over and Opus stays the builder (decided 2026-12-26, recorded by ST181)",
+      "decided": "2026-12-26T12:22:34.375Z"
     },
     {
       "id": "P87",
