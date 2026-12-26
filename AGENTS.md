@@ -111,6 +111,9 @@ The simplest thing that does what was asked, and nothing more.
    Pinax") or the one there is would cross a
    boundary rule, and say why in a decision record, its number cited
    on a line of its own (D-003, D-031).
+   A tool, a library or a feature of either is not turned down for a rare case on the builder's word: such an exception
+   stands only with a person's answer, dated and naming the case, quoted in the decision record. A record written with
+   the change is not that answer, and without one the exception is a high finding.
    A crate is taken with its default features. Turning them off, or leaving out a feature a crate offers, is a choice
    with its reason in a comment beside the dependency: what the project gives up and why it does not need it. A
    crate's performance features (`perf` and the like) are never dropped for binary size or build time alone, and a

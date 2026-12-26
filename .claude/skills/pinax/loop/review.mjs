@@ -8,6 +8,7 @@ import path from 'node:path'
 import { briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
 import {
   LEVELS,
+  OWN_FIELDS,
   READER_RUNS,
   SEVERE,
   SEVERITIES,
@@ -24,6 +25,7 @@ import {
   now,
   offOf,
   options,
+  ownText,
   patchOf,
   projectDir,
   readBrief,
@@ -58,6 +60,15 @@ const reratingIn = (given) => {
   const out = { size, size_reason: text(given.size_reason), risk, risk_reason: text(given.risk_reason) }
   const sized = size && (SIZES.includes(size) || size === `past ${SIZES[SIZES.length - 1]}`)
   return sized && LEVELS.includes(risk) && out.size_reason && out.risk_reason ? out : null
+}
+
+// What the general reviewer says the change adds of our own for a job a tool does, as it gave it: an empty list its word
+// that there is none; null when it says neither, or leaves out what a thing is, its tool or the reason.
+const ownIn = (given) => {
+  const text = (x) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : '')
+  if (!Array.isArray(given.own)) return null
+  const own = given.own.map((o) => Object.fromEntries(OWN_FIELDS.map((k) => [k, text(o?.[k])])))
+  return own.every((o) => OWN_FIELDS.every((k) => o[k])) ? own : null
 }
 
 // Whether every finding of a record is answered and none waits for David.
@@ -118,6 +129,9 @@ const findingsRefused = (kind, data, pictures = []) => {
   if (kind === 'general' && !reratingIn(data)) {
     return `its review is not recorded: it ended with no re-rating of the size and the risk, each with its reason ("size": "${SIZES.join('|')}|past ${SIZES[SIZES.length - 1]}", "size_reason", "risk": "${LEVELS.join('|')}", "risk_reason", flat beside its findings)`
   }
+  if (kind === 'general' && !ownIn(data)) {
+    return `its review is not recorded: it does not name what the change adds of our own where a tool does the job, each with ${OWN_FIELDS.map((k) => `"${k}"`).join(', ')} ("own", an empty list when there is none)`
+  }
   return null
 }
 
@@ -155,6 +169,7 @@ const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, ru
   const refused = findingsRefused(kind, data, briefed.pictures)
   if (refused) return { status: 1, text: `the ${kind} reviewer ${agent.id}: ${refused}: start it again with review run ${kind}, which the loop runs itself`, story }
   const rerating = kind === 'general' ? reratingIn(data) : null
+  const own = kind === 'general' ? ownIn(data) : null
   // The reviewer's requests by model and effort, as its transcript shows them, beside the effort its agent sets.
   const effort = readerEffort(root)
   // The findings are the commit's the reviewer was briefed on, not whatever HEAD is now.
@@ -189,13 +204,14 @@ const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, ru
   // The commits its brief was made of, and those a later brief gave it alone: what no reviewer read is asked of these.
   out.reviews = [
     ...(out.reviews || []).filter((v) => v.agent !== agent.id),
-    { kind, agent: agent.id, model, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}), ...(briefed.commits ? { commits: briefed.commits } : {}), ...(briefed.read ? { read: briefed.read } : {}), ...(run || {}) },
+    { kind, agent: agent.id, model, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}), ...(own ? { own } : {}), ...(briefed.commits ? { commits: briefed.commits } : {}), ...(briefed.read ? { read: briefed.read } : {}), ...(run || {}) },
   ]
   writeJson(file, settle(out))
   const lines = findings.length
     ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}${f.picture ? `, seen in ${f.picture}` : ''}: ${f.why}`)
     : [`the ${kind} reviewer found nothing`]
   if (offOf(ran, { effort }).effort) lines.push(`the ${kind} reviewer ${agent.id} ran off its effort (${effort}): ${splitText(ran)}`)
+  for (const o of own || []) lines.push(`of our own: ${ownText(o)}`)
   if (rerating) {
     // The risk the reviewers now follow: the highest re-rating, held at its floors.
     const said = readBrief(dir, {})
@@ -211,7 +227,7 @@ const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, ru
     )
   }
   return {
-    data: { story, head: tip, kind, agent: agent.id, findings, ...(rerating ? { rerating } : {}) },
+    data: { story, head: tip, kind, agent: agent.id, findings, ...(rerating ? { rerating } : {}), ...(own ? { own } : {}) },
     text: lines.join('\n'),
     story,
     fields: { findings: findings.length },

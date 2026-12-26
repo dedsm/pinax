@@ -148,8 +148,8 @@ Every pull request and every merge to `main` runs CI. A red run on `main` is fix
 
 ## Retros
 
-`node .claude/skills/pinax/loop/loop.mjs health` runs after each landing and says when a retro is due: every few
-landed stories, at once when a measure crosses its threshold, and at the end of every epic. Then, in the `specs`
+`node .claude/skills/pinax/loop/loop.mjs health` runs after each landing and says when a retro is due: every ten
+landed builds, at once when a measure crosses its threshold, and at the end of every epic. Then, in the `specs`
 checkout (`drive/spec reset` first):
 
 1. `drive/spec tally` and `drive/spec retro brief`; `drive/spec retro run` starts the proposer and records its

@@ -11,8 +11,8 @@ never reviews, retells or re-judges anything itself. The scripts are the build l
 (`.claude/skills/pinax/loop/loop.mjs`, run with `node`, as `origin/main` has them).
 
 Which reviewers: the general one always (correctness, each criterion's clauses mapped to an assertion, architecture,
-docs, and a re-rating of the size and the risk from the code, each with a reason, without which its review is not
-recorded); the docs one when the change touches the docs; the security one when the risk is high (the
+docs, a re-rating of the size and the risk from the code, each with a reason, and what the change adds of our own where
+a tool does the job, or that there is none, without which its review is not recorded); the docs one when the change touches the docs; the security one when the risk is high (the
 highest re-rating, never below what the story declares, what the diff triggers or a spec's `Risk: high.`): beside the
 general one when it is high before any re-rating, after it when the re-rating alone makes it high, on the paths that
 raised it, or on the whole diff by the reason its brief gives; the design one (Opus) when the change touches what the

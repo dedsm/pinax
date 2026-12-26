@@ -3034,7 +3034,7 @@ An exception written with the change it excuses let an own version of a known to
 - **Design**: none: the loop has no screen.
 - **Size**: S
 - **Risk**: medium: it changes what two reviewers are asked, and takes no question away.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST159
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

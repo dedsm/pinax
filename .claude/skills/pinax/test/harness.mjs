@@ -34,8 +34,9 @@ What the thing does.
 - **Done when**: \`scripts/dev test tests/tests/a.rs && scripts/dev check\`
 - **Contexts**: Kernel
 `
-// A general reviewer's re-rating of the size and the risk from the code, each with its reason.
-export const RERATING = { size: 'S', size_reason: 'one function in one crate, as predicted', risk: 'low', risk_reason: 'nothing it changes is relied on yet' }
+// What a general reviewer's answer always holds beside its findings: its re-rating of the size and the risk from the
+// code, each with its reason, and its word that the change adds nothing of our own a tool does.
+export const RERATING = { size: 'S', size_reason: 'one function in one crate, as predicted', risk: 'low', risk_reason: 'nothing it changes is relied on yet', own: [] }
 export const epicJson = (status = 'open') => ({
   path: 'docs/design/epics/ep01-a.md',
   epic: 'EP1',
