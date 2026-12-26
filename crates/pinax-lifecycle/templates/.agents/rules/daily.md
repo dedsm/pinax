@@ -8,10 +8,10 @@ description: "pinax day, the daily view: the pick list and how it is ranked, its
 `pinax day` is the answer to "what now". It reads the store, its tasks and git in one pass,
 **never writes and never fetches** (it reports when the store last fetched), and exits 0
 whenever it ran. Without a store it says so. `--full` adds every section and the tokens,
-`--json` prints the `pinax.day/2` document, `--no-dstask` leaves the tasks out. `pinax review` is
+`--json` prints the `pinax.day/3` document, `--no-tasks` leaves the tasks out. `pinax review` is
 the long briefing; reach for it for "the state of things", `day` for "what next".
 
-- **Header and limits line:** the date, store version, source states (the tasks, as `dstask`, git, the activity
+- **Header and limits line:** the date, store version, source states (the tasks, git, the activity
   clock, encryption, the remote), then each configured limit as `name used/max` with a warning
   mark when over. The numbers are the store's; never quote a limit you have not just read.
 - **The pick list** has `day.pick_max` places. Each item appears once, at its best reason, in
@@ -32,7 +32,7 @@ the long briefing; reach for it for "the state of things", `day` for "what next"
   read: the reason names it and the command that puts it back; it is never "no tasks"), `off`
   (`local.toml`) or `skipped`. Tasks with the `tasks.owed_tag` are **owed**, with the
   `tasks.waiting_tag` **waiting**; a task's people are the person pages whose tag it carries,
-  and its `context` is what the store says of it: the pages that name it (`dstask:<uuid>`), its
+  and its `context` is what the store says of it: the pages that name it (`task:<id>`), its
   project page (`pinax task add --page`) and its creation date. What to write in a task,
   and where: `meetings-and-reviews.md`.
 
@@ -55,7 +55,7 @@ A **locked** store has nothing to read: `day` and `health` print one line (`pina
 
 ## Contracts
 
-`pinax day --json` is `pinax.day/2` and `pinax health --json` is `pinax.health/1`. Their JSON
+`pinax day --json` is `pinax.day/3` and `pinax health --json` is `pinax.health/2`. Their JSON
 Schemas are derived from the CLI's own types. Every key is always present (`null` or `[]` when empty), dates
 are `YYYY-MM-DD`, consumers ignore unknown keys, and `summary.line` is printed without counting
 anything again. A day item has a `type` (`page`, `milestone`,

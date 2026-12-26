@@ -11,12 +11,12 @@ use pinax_links::graph::Node;
 use pinax_meetings::sensitive::set as sensitive_set;
 use pinax_pages::page::stem;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_promises::change::{Change, ImportCounts, Keeper, Outcome, TaskError};
-use pinax_promises::edit::{Edit, Mark, Wanted, modification, new_task, person_tag, project_name};
-use pinax_promises::list::{Filter, Store};
-use pinax_promises::people::{People, Tags};
-use pinax_promises::ports::TasksElsewhere;
-use pinax_promises::task::Task;
+use pinax_tasks::change::{Change, ImportCounts, Keeper, Outcome, TaskError};
+use pinax_tasks::edit::{Edit, Mark, Wanted, modification, new_task, person_tag, project_name};
+use pinax_tasks::list::{Filter, Store};
+use pinax_tasks::people::{People, Tags};
+use pinax_tasks::ports::TasksElsewhere;
+use pinax_tasks::task::Task;
 use pinax_views::tasks::{TaskList, TaskShown};
 
 use super::hook::after_a_change_of_tasks;

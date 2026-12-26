@@ -242,7 +242,7 @@ fn owing(
     waits: bool,
     is_theirs: &dyn Fn(&Item) -> bool,
 ) -> Vec<Owing> {
-    if day.sources.dstask.state != SourceState::Ok {
+    if day.sources.tasks.state != SourceState::Ok {
         return Vec::new();
     }
     let first = with.map(|(path, page)| {

@@ -8,7 +8,7 @@ use pinax_meetings::meet::{Meet, World, plan, title};
 use pinax_meetings::state::{Meeting, Node, SeriesState, is_series, meeting_of};
 use pinax_pages::frontmatter::parse;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_promises::task::TaskRead;
+use pinax_tasks::task::TaskRead;
 use pinax_views::inbox::{in_the_way, is_linked_to};
 use pinax_views::page::{
     DECISION_ADDED, UNDONE, no_meeting, no_topic, takes_a_tick, takes_a_topic, ticked, topic_added, unsaved_topic,

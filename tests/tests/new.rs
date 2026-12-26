@@ -558,7 +558,7 @@ tags: [event]
 
 ## Follow-ups
 
-<!-- Actions → dstask; decisions → the parent's ## Decisions. Delete each line once it has moved. -->
+<!-- Actions → `pinax task`; decisions → the parent's ## Decisions. Delete each line once it has moved. -->
 "###);
 }
 

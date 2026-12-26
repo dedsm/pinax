@@ -91,7 +91,7 @@ fn sources_line(doc: &DayDoc) -> Option<String> {
             _ => true,
         })
         .map(|(name, state, detail)| match detail.filter(|d| !d.is_empty()) {
-            Some(why) if name == SourceName::Dstask && state == SourceState::Unavailable => {
+            Some(why) if name == SourceName::Tasks && state == SourceState::Unavailable => {
                 format!("tasks unavailable: {why}")
             }
             Some(d) => format!("{} {} ({d})", name.name(), state.name()),
@@ -140,7 +140,7 @@ pub fn text(doc: &DayDoc, full: bool, window: i64) -> String {
         None => "unstamped".to_owned(),
     };
     let mut head =
-        format!("pinax day — {weekday} {} · store {shown} · dstask {}", doc.date, doc.sources.dstask.state.0.name());
+        format!("pinax day — {weekday} {} · store {shown} · tasks {}", doc.date, doc.sources.tasks.state.0.name());
     if let Some(fetched) = doc.sources.remote.fetched_at.as_deref().and_then(|f| f.get(11..16)) {
         head.push_str(&format!(" · fetched {fetched}"));
     }

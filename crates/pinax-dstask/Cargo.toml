@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-pinax-promises = { path = "../pinax-promises" }
+pinax-tasks = { path = "../pinax-tasks" }
 serde.workspace = true
 serde-saphyr = "3.2.0"
 serde_json.workspace = true

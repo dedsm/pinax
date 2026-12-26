@@ -220,7 +220,7 @@ fn the_fields_table_has_a_row_per_field_beyond_the_block(s: &Sandbox) {
         "cadence",
         "grace_days",
         "subject",
-        "dstask_tag",
+        "task_tag",
         "review_cycle",
         "review_anchor",
     ] {
@@ -446,4 +446,45 @@ fn nothing_shipped_names_a_placeholder_leak(s: &Sandbox) {
         }
     }
     assert_eq!(hits, Vec::<String>::new());
+}
+
+#[track_caller]
+fn names_the_old_program_only_to_bring_its_tasks_in(at: &str, text: &str) {
+    let text = joined(text);
+    for (place, _) in text.to_lowercase().match_indices("dstask") {
+        let around: String = text.chars().skip(text[..place].chars().count().saturating_sub(120)).take(240).collect();
+        assert!(around.contains("pinax task import"), "{at}: {around}");
+    }
+}
+
+#[test]
+fn ac131f_what_a_store_is_given_names_the_old_program_only_where_its_tasks_are_brought_in() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    for (path, bytes) in s.tree() {
+        names_the_old_program_only_to_bring_its_tasks_in(&path, &String::from_utf8_lossy(&bytes));
+    }
+    let manual = joined(&whole_manual(&s));
+    assert!(manual.contains("pinax task import"), "where they are brought in");
+    for words in ["`task:<id>`", "`--no-tasks`", "`task_tag`"] {
+        assert!(manual.contains(words), "{words:?}");
+    }
+    for args in [&["config"][..], &["config", "--json"]] {
+        names_the_old_program_only_to_bring_its_tasks_in(&args.join(" "), &s.pinax(args).ok().stdout);
+    }
+    let kinds: [&[&str]; 7] = [
+        &["project", "p1"],
+        &["area", "a1"],
+        &["goal", "g1", "--horizon", "year", "--due", "2026-12-30", "--parent", "a1"],
+        &["resource", "pat-doe", "--person"],
+        &["resource", "example-org", "--org"],
+        &["resource", "standup", "--event"],
+        &["resource", "--series", "--with", "pat-doe"],
+    ];
+    for args in kinds {
+        s.pinax(&[&["new"], args].concat()).ok();
+    }
+    for (path, bytes) in s.tree() {
+        names_the_old_program_only_to_bring_its_tasks_in(&path, &String::from_utf8_lossy(&bytes));
+    }
 }

@@ -50,15 +50,17 @@ the hook, workflows, guardrails, or the skill's behavior:
    (the `pinax-template` comment at the top of this file) is the CLI's own.
 2. Rebuild each machine — the new build carries the updated template + CLI.
 3. On each machine, run **`pinax sync`** — the CLI refreshes the store mechanically (this
-   manual, missing buckets/scaffold, `pinax.toml` cleared of the settings Pinax no longer has,
-   normalize, reindex, untrack) in one commit. It never writes the stamp: a store that has none
+   manual, missing buckets/scaffold, fields that have a new name, `pinax.toml` cleared of the
+   settings Pinax no longer has, normalize, reindex, untrack) in one commit, or in two when a
+   person page has a field to rename: those pages go first, in their own. It never writes the stamp: a store that has none
    is checked with `pinax check`, then stamped with `pinax version --stamp`. (The rebuild in
    step 2 — not sync — refreshes the hooks.) A store that was never encrypted (`plain`) is not
    synced. Sync runs in place: never copy, move or back up the store around it (git history and
    the auto-push are the backup, a revert the rollback).
 
 `pinax check` prints a note whenever the store's `.pinax-version` is behind the CLI, so a machine
-that has rebuilt but not synced says so on every commit. A sync that is interrupted or refused puts the store back as it was.
+that has rebuilt but not synced says so on every commit. A sync that is interrupted or refused puts the store back as it was,
+but for the person pages' commit when that one was made: it says so, and `pinax sync` again does the rest.
 
 Nothing creates a missing store for you: `pinax init <dir>` makes an encrypted one and
 `pinax clone <url> <dir>` copies one. Neither updates an existing store's content — `pinax sync`

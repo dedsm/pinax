@@ -7,7 +7,7 @@ use crate::edit::{Modification, NewTask};
 use crate::file::{Kept, Stamp};
 use crate::ports::{FileEdit, Finishing, Folder, Imported, Place, RecordError, Tasks, Unread};
 use crate::read::{Settings, kept};
-use crate::task::{Progress, ReadState, Task, TaskRead, reference, unreferenced};
+use crate::task::{Progress, ReadState, Task, TaskRead, is_named, reference, referenced};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TaskError {
@@ -147,8 +147,8 @@ impl Keeper<'_> {
     }
 
     fn given(&self, given: &str) -> Result<Kept, TaskError> {
-        let start = unreferenced(given).to_ascii_lowercase();
-        let mut found = self.meant(|id| start.len() >= 8 && id.to_ascii_lowercase().starts_with(&start))?;
+        let named = referenced(given).unwrap_or(given);
+        let mut found = self.meant(|id| is_named(id, named))?;
         match (found.pop(), found.is_empty()) {
             (None, _) => Err(TaskError::NoTask(given.to_owned())),
             (Some(one), true) => Ok(one),

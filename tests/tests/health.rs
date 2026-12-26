@@ -61,7 +61,7 @@ fn a_clean_store_prints_nothing_and_exits_0() {
     let run = health(&s, &["--no-fetch", "--hook"]).ok();
     assert_eq!(run.stdout, format!("{}\n", named(&s)));
     let d = doc(&s, &[]);
-    assert_eq!(d["schema"], "pinax.health/1");
+    assert_eq!(d["schema"], "pinax.health/2");
     assert_eq!(d["date"], DAY);
     assert_eq!((&d["ok"], &d["tokens"], &d["issues"], &d["hook"]), (&json!(true), &json!([]), &json!([]), &json!("")));
 }
@@ -197,7 +197,7 @@ fn the_no_store_documents() {
         assert_eq!(day["store"], Value::Null);
         assert_eq!(day["config"], json!({"ok": true, "errors": []}));
         assert_eq!(day["summary"]["line"], "no pinax store");
-        for name in ["dstask", "git", "encryption"] {
+        for name in ["tasks", "git", "encryption"] {
             assert_eq!(day["sources"][name], off, "{name}");
         }
         assert_eq!(day["sources"]["clock"], json!({"state": "off", "kind": null, "detail": "no store"}));
@@ -213,7 +213,7 @@ fn the_no_store_documents() {
         let h = health(&s, &["--json"]).ok().json();
         assert_eq!(
             h,
-            json!({"schema": "pinax.health/1", "date": DAY, "ok": true, "tokens": [], "issues": [],
+            json!({"schema": "pinax.health/2", "date": DAY, "ok": true, "tokens": [], "issues": [],
                    "sources": day["sources"], "hook": ""})
         );
     }
@@ -227,7 +227,7 @@ fn the_locked_documents() {
     let path = s.store().display().to_string();
     assert_eq!(day["store"], json!({"path": path, "version": null, "cli_version": 23}));
     assert_eq!(day["config"], json!({"ok": null, "errors": []}));
-    assert_eq!(day["sources"]["dstask"], json!({"state": "skipped", "detail": "store locked"}));
+    assert_eq!(day["sources"]["tasks"], json!({"state": "skipped", "detail": "store locked"}));
     assert_eq!(day["sources"]["git"], json!({"state": "ok", "detail": null}));
     assert_eq!(day["sources"]["clock"], json!({"state": "off", "kind": null, "detail": "store locked"}));
     assert_eq!(day["sources"]["encryption"]["state"], "locked");
@@ -587,15 +587,15 @@ fn ac156a_tasks_unreadable_while_tagged_are_a_token() {
     let s = clean();
     s.write("pinax.toml", OWED);
     let d = doc(&s, &[]);
-    assert_eq!(token(&d, "dstask"), None, "a store that never had a task has none");
-    assert_eq!(d["sources"]["dstask"], json!({"state": "ok", "detail": null}));
+    assert_eq!(token(&d, "tasks"), None, "a store that never had a task has none");
+    assert_eq!(d["sources"]["tasks"], json!({"state": "ok", "detail": null}));
     s.unreadable_task();
-    let t = token(&doc(&s, &[]), "dstask").expect("the tasks' token");
+    let t = token(&doc(&s, &[]), "tasks").expect("the tasks' token");
     assert!(t["detail"].as_str().expect("a detail").starts_with("tasks unavailable: open/broken.toml: "), "{t}");
     let folder = s.tasks_folder().canonicalize().expect("the folder");
     assert_eq!(t["remedy"], json!(format!("git -C {} checkout -- open/broken.toml", folder.display())));
     s.write("pinax.toml", "");
-    assert_eq!(token(&doc(&s, &[]), "dstask"), None, "no tag says whose a task is");
+    assert_eq!(token(&doc(&s, &[]), "tasks"), None, "no tag says whose a task is");
 }
 
 #[test]
@@ -607,10 +607,10 @@ fn an_open_task_of_no_person_is_a_token() {
     let other = task("u4", 4, &["unrelated"], "");
     s.tasks(&json!([t, other]));
     let d = doc(&s, &[]);
-    let t = token(&d, "dstask_unmatched").expect("the token");
+    let t = token(&d, "tasks_unmatched").expect("the token");
     assert_eq!(
         t,
-        json!({"key": "dstask_unmatched", "class": "store", "count": 1,
+        json!({"key": "tasks_unmatched", "class": "store", "count": 1,
                "detail": "1 open task(s) carry no person tag: follow up",
                "remedy": "pinax task set <id> --untag <old> --tag <new>"})
     );

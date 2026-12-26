@@ -101,7 +101,6 @@
                 git
                 (gitCryptFor pkgs)
                 gnupg
-                dstask
                 nodejs
                 shellcheck
                 jq

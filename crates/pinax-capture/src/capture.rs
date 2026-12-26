@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn an_item_is_one_line_trimmed_at_both_ends_of_at_most_300_characters() {
-        for ok in ["x", "dstask:u-1", "projects/a b.md", &"é".repeat(300)] {
+        for ok in ["x", "task:u-1", "projects/a b.md", &"é".repeat(300)] {
             assert_eq!(Item::new(ok).map(|i| i.as_str().to_owned()), Ok(ok.to_owned()), "{ok:?}");
         }
         for bad in ["", " x", "x ", "\u{1c}x", "x\u{1f}", "a\nb", "a\rb", &"x".repeat(301)] {

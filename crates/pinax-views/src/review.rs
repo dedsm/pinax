@@ -162,8 +162,8 @@ pub struct ReviewDoc {
     pub unreadable: Vec<String>,
     pub undigested: Vec<UndigestedJson>,
     pub digest_drift: Vec<PageJson>,
-    pub dstask_open: usize,
-    pub dstask: StateJson,
+    pub tasks_open: usize,
+    pub tasks: StateJson,
     pub inbox_pending: usize,
 }
 
@@ -216,8 +216,8 @@ impl ReviewDoc {
                 .map(|u| UndigestedJson { path: u.path.to_string(), kib: u.kib, age_days: u.age_days })
                 .collect(),
             digest_drift: pages(&view.digest_drift),
-            dstask_open: view.tasks.len(),
-            dstask: StateJson::of(&view.dstask),
+            tasks_open: view.tasks.len(),
+            tasks: StateJson::of(&view.tasks_source),
             inbox_pending: view.inbox_pending,
         }
     }
@@ -389,10 +389,10 @@ pub fn text(view: &ReviewView) -> String {
         out.extend([String::new(), warning.clone()]);
     }
     section(&mut out, format!("Log (last {})", view.log.len()), view.log.clone(), false);
-    if !matches!(view.dstask.state, SourceState::Ok | SourceState::Off) {
-        let detail = view.dstask.detail.as_deref().filter(|d| !d.is_empty());
+    if !matches!(view.tasks_source.state, SourceState::Ok | SourceState::Off) {
+        let detail = view.tasks_source.detail.as_deref().filter(|d| !d.is_empty());
         let detail = detail.map(|d| format!(": {d}")).unwrap_or_default();
-        out.extend([String::new(), format!("tasks {}{detail}", view.dstask.state.name())]);
+        out.extend([String::new(), format!("tasks {}{detail}", view.tasks_source.state.name())]);
     }
     let mut tasks: Vec<String> = view
         .tasks
@@ -403,7 +403,7 @@ pub fn text(view: &ReviewView) -> String {
     if view.tasks.len() > TASKS_SHOWN {
         tasks.push(format!("… {} more", view.tasks.len() - TASKS_SHOWN));
     }
-    section(&mut out, format!("dstask ({} open)", view.tasks.len()), tasks, false);
+    section(&mut out, format!("tasks ({} open)", view.tasks.len()), tasks, false);
     if view.inbox_pending > 0 {
         out.extend([String::new(), format!("Inbox: {} pending — process with /pinax", view.inbox_pending)]);
     }

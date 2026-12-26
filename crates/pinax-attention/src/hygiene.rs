@@ -5,7 +5,7 @@ use pinax_encryption::state::{CryptState, UNLOCK_COMMAND};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::version::CLI_VERSION;
-use pinax_promises::task::TASKS_BRANCH;
+use pinax_tasks::task::TASKS_BRANCH;
 
 use crate::token::{Key, Token};
 

@@ -10,7 +10,7 @@ last and next meeting and whether a series is overdue are computed from its meet
 
 | Shape | Tag | Fields |
 |---|---|---|
-| a **series**: a recurring 1:1 or group meeting | `series` | `with` (person pages, required), `cadence` (`1w`, `2w`, `1m`), `grace_days`, `dstask_tag` |
+| a **series**: a recurring 1:1 or group meeting | `series` | `with` (person pages, required), `cadence` (`1w`, `2w`, `1m`), `grace_days`, `task_tag` |
 | a **meeting page** of a series | `event` | `parent` is the series |
 | a **perf review**: one occasion, one `due` date | `perf-review` | `subject` (a person; absent = yours), `due` (required) |
 | **evidence**: one page per subject | `evidence` | `subject` |
@@ -62,14 +62,14 @@ promises, the last decisions); `--list` shows the meetings. A page has `## Topic
 
 What you owe someone and what you wait on is a task, so it has an age and an owner:
 `pinax task add "<what, in plain words>" --owed --with <person>`, or `--waiting` (the tags they put are `tasks.owed_tag`
-and `tasks.waiting_tag` in `pinax config`; the person tag is their `dstask_tag`, else their
+and `tasks.waiting_tag` in `pinax config`; the person tag is their `task_tag`, else their
 stem). Tasks are encrypted and travel with the store. **Write what, never a judgment**, nor
 a sensitive page's name: the day, a notification and the app show the text ("send the draft"). The
 rest goes in the task's notes (`--note`), which `pinax task show <id>` alone prints. An owed task alerts when it is older than its threshold (`owed_alert_days`).
 
 **The pages say where a task came from.** When you add one, write a line
 on the page where it arose (the meeting's notes, the project page) that says what was asked and
-names the task: `- Pat asked for the options audit by Friday (dstask:<id>)`, `<id>` the eight
+names the task: `- Pat asked for the options audit by Friday (task:<id>)`, `<id>` the eight
 characters `pinax task list` prints after `task:`. Tie the task to the page it belongs to with
 `--page <page>`. `pinax day` shows both on the task (its `context`): the pages
 that mention it, with their dates and that line, and its project page. A meeting's generated

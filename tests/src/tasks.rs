@@ -178,27 +178,6 @@ impl Sandbox {
     }
 }
 
-const RUN: &str = "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/ran\"\nexit 1\n";
-
-impl Sandbox {
-    #[track_caller]
-    pub fn with_a_dstask_that_fails(self) -> Sandbox {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = self.real().join("dstask-program");
-        fs::create_dir_all(&dir).set_up("the program's folder");
-        let program = dir.join("dstask");
-        fs::write(&program, RUN).set_up("the program");
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).set_up("the program's mode");
-        let rest = std::env::var("PATH").set_up("a PATH");
-        let program = program.to_str().set_up("the program's path is UTF-8").to_owned();
-        self.with_env("PATH", &format!("{}:{rest}", dir.display())).with_env("PINAX_DSTASK", &program)
-    }
-
-    pub fn dstask_ran(&self) -> bool {
-        self.real().join("dstask-program").join("ran").exists()
-    }
-}
-
 impl Sandbox {
     #[track_caller]
     pub fn git_crypt_lock(&self) {

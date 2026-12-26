@@ -3,7 +3,7 @@ source: tests/tests/perf.rs
 expression: doc
 ---
 {
-  "schema": "pinax.perf/1",
+  "schema": "pinax.perf/2",
   "review": "resources/review-example.md",
   "subject": "me",
   "window": {

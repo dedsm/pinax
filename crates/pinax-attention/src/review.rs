@@ -6,7 +6,7 @@ use pinax_links::graph::parent_name;
 use pinax_pages::page::{Page, reference};
 use pinax_pages::query::Listed;
 use pinax_pages::schema::{Horizon, is_live_work};
-use pinax_promises::task::Task;
+use pinax_tasks::task::Task;
 
 use crate::briefing::{Briefing, Reading, Source, unverified};
 use crate::hygiene::{DIGEST_MIN_BYTES, now_warning};
@@ -88,7 +88,7 @@ pub struct ReviewView {
     pub digest_drift: Vec<Line>,
     pub now_warning: Option<String>,
     pub log: Vec<String>,
-    pub dstask: Source,
+    pub tasks_source: Source,
     pub tasks: Vec<Task>,
     pub inbox_pending: usize,
 }
@@ -211,7 +211,7 @@ pub fn review(reading: &Reading<'_>, briefing: &Briefing, reads: &ReviewReads<'_
         digest_drift: upkeep.drifted.iter().filter_map(line_at).collect(),
         now_warning: upkeep.now.as_ref().and_then(|now| now_warning(now, newest)),
         log: log_text.lines().filter_map(|l| l.strip_prefix("- ")).take(reads.log).map(str::to_owned).collect(),
-        dstask: briefing.sources.dstask.clone(),
+        tasks_source: briefing.sources.tasks.clone(),
         tasks: reading.tasks.tasks().to_vec(),
         inbox_pending: captures(&upkeep.files).len(),
     }

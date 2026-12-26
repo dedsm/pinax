@@ -46,7 +46,7 @@ Which pages each field goes on, and its values: the fields table in `schema.md`.
 | `quiet_days` | `quiet.<attention>`; inherited by descendants **without** an `attention` only, so an area's long threshold cannot loosen focus work. 0 = never quiet |
 | `lead_days` | `due.lead_days`; on a page with `due` or dated milestones, or an ancestor |
 | `owed_alert_days` | `tasks.owed_alert_days` |
-| `dstask_tag` | the page's stem as its tag |
+| `task_tag` | the page's stem as its tag |
 | `grace_days` | `meetings.grace_days` |
 | `review_cycle`, `review_anchor` | `reviews.cycle`, `reviews.anchor` |
 | `horizon` | (quarter, half or year; not a threshold) |

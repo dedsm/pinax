@@ -1,7 +1,7 @@
-use pinax_promises::change::{Finished, Keeper, Outcome as Reopened, TaskError};
-use pinax_promises::people::Tags;
-use pinax_promises::ports::Finishing;
-use pinax_promises::task::Task;
+use pinax_tasks::change::{Finished, Keeper, Outcome as Reopened, TaskError};
+use pinax_tasks::people::Tags;
+use pinax_tasks::ports::Finishing;
+use pinax_tasks::task::Task;
 use pinax_views::change::{settled, settled_as, unsettled};
 use pinax_web::change::{Outcome, Undo, Undone};
 use pinax_web::screen::Screen;

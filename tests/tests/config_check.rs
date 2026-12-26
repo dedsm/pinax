@@ -168,7 +168,7 @@ fn a_float_is_not_an_integer() {
 fn an_integer_out_of_its_range_is_refused() {
     refused_value("[quiet]\nfocus = -1\n", "quiet.focus", "must be between 0 and 365, got -1");
     refused_value("[quiet]\ngoal_stall = 0\n", "quiet.goal_stall", "must be between 1 and 365, got 0");
-    refused_value("[tasks]\ntimeout_seconds = 11\n", "tasks.timeout_seconds", "must be between 1 and 10, got 11");
+    refused_value("[tasks]\nowed_alert_days = 91\n", "tasks.owed_alert_days", "must be between 0 and 90, got 91");
 }
 
 #[test]
@@ -332,7 +332,7 @@ const BUILT_IN_FIELDS: [&str; 31] = [
     "cadence",
     "grace_days",
     "subject",
-    "dstask_tag",
+    "task_tag",
     "review_cycle",
     "review_anchor",
     "summary",
@@ -524,4 +524,35 @@ fn the_real_store_guard_refuses_config_on_the_default_store() {
     assert_eq!(run.stdout, "");
     let said = format!("pinax: refusing `config` on the default store {}", s.default_store().display());
     assert!(run.stderr.contains(&said), "expected {said:?} on stderr:\n{}", run.stderr);
+}
+
+#[test]
+fn ac131i_the_tasks_timeout_is_no_setting_and_refuses_nothing() {
+    for (text, warned) in [("[tasks]\ntimeout_seconds = 3\n", true), ("[tasks]\ntimeout_seconds = \"99\"\n", true), ("", false)] {
+        let run = check(text).ok();
+        assert_eq!(run.stdout, "config ok\n");
+        let warning = "warning: pinax.toml: tasks.timeout_seconds: no setting, ignored — `pinax sync` removes it";
+        assert_eq!(run.said(), if warned { vec![warning] } else { vec![] }, "{text}");
+    }
+    let s = Sandbox::new();
+    s.committed_store();
+    s.write(CONFIG, "[tasks]\nowed_tag = \"owed\"\ntimeout_seconds = 99\n");
+    s.write("projects/p.md", &pinax_spec::fm("P", "project", "active", &[], ""));
+    s.pinax(&["commit", CONFIG, "projects/p.md"]).ok();
+    let said = s.pinax(&["config"]).ok().stdout;
+    assert!(said.contains("owed") && !said.contains("timeout_seconds"), "{said}");
+}
+
+#[test]
+fn ac131i_the_variables_that_named_the_old_program_change_nothing() {
+    let s = Sandbox::new();
+    s.clean_store();
+    s.keeps_task("a task", &["owed"], "2026-12-01");
+    let nowhere = s.root().join("nowhere").display().to_string();
+    let env = [("DSTASK_GIT_REPO", nowhere.as_str()), ("PINAX_DSTASK", &nowhere), ("PINAX_TASK_SYNC_TIMEOUT", "none")];
+    for args in [&["task", "list"][..], &["day"], &["review"], &["config"]] {
+        let (without, with) = (s.pinax(args).ok(), s.pinax_env(&env, args).ok());
+        assert_eq!((with.stdout, with.stderr), (without.stdout, without.stderr), "{args:?}");
+    }
+    assert!(!s.root().join("nowhere").exists());
 }

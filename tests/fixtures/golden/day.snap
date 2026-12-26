@@ -3,7 +3,7 @@ source: tests/tests/health.rs
 expression: actual
 ---
 {
-  "schema": "pinax.day/2",
+  "schema": "pinax.day/3",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {
@@ -16,7 +16,7 @@ expression: actual
     "errors": []
   },
   "sources": {
-    "dstask": {
+    "tasks": {
       "state": "ok",
       "detail": null
     },
@@ -129,7 +129,7 @@ expression: actual
       "reason": "owed_alert",
       "item": {
         "type": "task",
-        "id": "dstask:u1",
+        "id": "task:u1",
         "path": null,
         "title": "port guarantees",
         "kind": null,
@@ -147,8 +147,7 @@ expression: actual
         "threshold_source": null,
         "next_milestone": null,
         "task": {
-          "uuid": "u1",
-          "id": null,
+          "id": "u1",
           "tags": [
             "owed",
             "pat-doe"
@@ -206,7 +205,7 @@ expression: actual
       "reason": "owed",
       "item": {
         "type": "task",
-        "id": "dstask:u3",
+        "id": "task:u3",
         "path": null,
         "title": "follow up",
         "kind": null,
@@ -222,8 +221,7 @@ expression: actual
         "threshold_source": null,
         "next_milestone": null,
         "task": {
-          "uuid": "u3",
-          "id": null,
+          "id": "u3",
           "tags": [
             "owed"
           ],
@@ -307,7 +305,7 @@ expression: actual
     "owed": [
       {
         "type": "task",
-        "id": "dstask:u1",
+        "id": "task:u1",
         "path": null,
         "title": "port guarantees",
         "kind": null,
@@ -325,8 +323,7 @@ expression: actual
         "threshold_source": null,
         "next_milestone": null,
         "task": {
-          "uuid": "u1",
-          "id": null,
+          "id": "u1",
           "tags": [
             "owed",
             "pat-doe"
@@ -348,7 +345,7 @@ expression: actual
       },
       {
         "type": "task",
-        "id": "dstask:u3",
+        "id": "task:u3",
         "path": null,
         "title": "follow up",
         "kind": null,
@@ -364,8 +361,7 @@ expression: actual
         "threshold_source": null,
         "next_milestone": null,
         "task": {
-          "uuid": "u3",
-          "id": null,
+          "id": "u3",
           "tags": [
             "owed"
           ],
@@ -554,7 +550,7 @@ expression: actual
     "waiting": [
       {
         "type": "task",
-        "id": "dstask:u2",
+        "id": "task:u2",
         "path": null,
         "title": "estimate",
         "kind": null,
@@ -572,8 +568,7 @@ expression: actual
         "threshold_source": null,
         "next_milestone": null,
         "task": {
-          "uuid": "u2",
-          "id": null,
+          "id": "u2",
           "tags": [
             "waiting",
             "pat-doe"
@@ -722,7 +717,7 @@ expression: actual
       "remedy": "park one: pinax set <page> status planned"
     },
     {
-      "key": "dstask_unmatched",
+      "key": "tasks_unmatched",
       "class": "store",
       "count": 1,
       "detail": "1 open task(s) carry no person tag: follow up",

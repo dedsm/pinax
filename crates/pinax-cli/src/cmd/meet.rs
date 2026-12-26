@@ -11,7 +11,7 @@ use pinax_meetings::meet::{World, plan, series_named};
 use pinax_meetings::sensitive::set;
 use pinax_meetings::state::Node;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_promises::task::TaskRead;
+use pinax_tasks::task::TaskRead;
 use pinax_views::head::{Made, Store, StoreHead};
 use pinax_views::meet::{MeetingList, PrepView, SeriesList};
 

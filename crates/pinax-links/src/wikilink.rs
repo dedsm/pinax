@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn schemes_and_anchors_are_external() {
-        for t in ["https://x", "mailto:a@b", "dstask:6", "#h", "a+b.c-d:x"] {
+        for t in ["https://x", "mailto:a@b", "task:6", "#h", "a+b.c-d:x"] {
             assert!(is_external(t), "{t}");
         }
         for t in ["x.md", "../x.md", "1a:b", "./a:b"] {

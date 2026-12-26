@@ -77,7 +77,7 @@ fn a_series_is_created_at_a_neutral_path_and_prints_it() {
 fn a_group_series_names_several_people_and_the_optional_fields() {
     let s = store();
     let path = printed(
-        &new(&s, &["--series", "--with", "pat-doe,sam-roe", "--grace-days", "2", "--dstask-tag", "leads"]).ok(),
+        &new(&s, &["--series", "--with", "pat-doe,sam-roe", "--grace-days", "2", "--task-tag", "leads"]).ok(),
     );
     assert!(neutral_path(&path), "{path}");
     let text = s.read(&path);
@@ -86,7 +86,7 @@ fn a_group_series_names_several_people_and_the_optional_fields() {
         "status: active",
         "with:\n  - \"[[pat-doe]]\"\n  - \"[[sam-roe]]\"",
         "grace_days: 2",
-        "dstask_tag: leads",
+        "task_tag: leads",
         "# Meeting series\n",
     ] {
         assert!(text.contains(line), "{line:?} in\n{text}");
@@ -143,7 +143,7 @@ fn refusals_write_nothing() {
         (&["x1", "--with", "pat-doe"], "pinax: --with applies to --series"),
         (&["x1", "--cadence", "1w"], "pinax: --cadence applies to --series"),
         (&["x1", "--grace-days", "2"], "pinax: --grace-days applies to --series"),
-        (&["x1", "--dstask-tag", "leads"], "pinax: --dstask-tag applies to --series"),
+        (&["x1", "--task-tag", "leads"], "pinax: --task-tag applies to --series"),
         (
             &["--series", "--with", "pat-doe", "--cadence", "weekly"],
             r"pinax: cadence 'weekly' does not match [1-9]\d*[dwm]",

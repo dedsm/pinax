@@ -20,8 +20,8 @@ use pinax_pages::milestones::scan;
 use pinax_pages::new::skeletons;
 use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_promises::people::Tags;
-use pinax_promises::task::TaskRead;
+use pinax_tasks::people::Tags;
+use pinax_tasks::task::TaskRead;
 use pinax_views::change::Changeable;
 use pinax_views::page::{
     ALL_MEETINGS, Dated, Dates, Held, MeetingPage, Mention, Met, Owing, Performance, Reached, Review, Saved, asked_for,
@@ -64,7 +64,7 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     }
     let is_owed = of.page.is_some_and(is_owed);
     let may_owe = is_owed || of.is_page && meeting_date(of.path).is_some();
-    let store = briefed(cx, Ask { no_dstask: !may_owe, no_remote: true, ..Ask::default() });
+    let store = briefed(cx, Ask { no_tasks: !may_owe, no_remote: true, ..Ask::default() });
     if store.locked {
         return None;
     }

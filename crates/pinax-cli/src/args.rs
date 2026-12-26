@@ -16,7 +16,7 @@ use pinax_meetings::series::Flags;
 use pinax_pages::new::Request;
 use pinax_pages::schema::{Attention, Horizon, Kind, Status};
 use pinax_pages::shapes::{DigestOf, Event, Org, Person, ShapeCreator};
-use pinax_promises::edit::Mark;
+use pinax_tasks::edit::Mark;
 use pinax_workspaces::file::SNOOZE_DAYS;
 
 /// A local-first second brain that coding agents keep.
@@ -41,7 +41,8 @@ pub enum Command {
     /// --stamp, writes the stamp.
     Version(VersionArgs),
     /// Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's
-    /// templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit.
+    /// templates, fields that have a new name renamed, the pages normalized, newly ignored files untracked and the index
+    /// rebuilt, in one mechanical commit, or two when person pages have a field to rename: theirs goes first.
     /// --dry-run prints the plan.
     Sync(SyncArgs),
     /// The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from.
@@ -309,7 +310,7 @@ pub struct MeetArgs {
     /// Read only: every series, with where each stands.
     #[arg(long, group = "meet_read")]
     pub series: bool,
-    /// With --series, --prep or --list: the document (pinax.series/2, pinax.prep/2, pinax.meetings/1).
+    /// With --series, --prep or --list: the document (pinax.series/2, pinax.prep/3, pinax.meetings/1).
     #[arg(long)]
     pub json: bool,
 }
@@ -510,7 +511,7 @@ pub struct PerfArgs {
     /// Keep the generated Evidence region in the review page.
     #[arg(long)]
     pub write: bool,
-    /// The document (pinax.perf/1, or with --list pinax.reviews/2).
+    /// The document (pinax.perf/2, or with --list pinax.reviews/2).
     #[arg(long)]
     pub json: bool,
     /// Read every subject's reviews.
@@ -604,7 +605,7 @@ pub struct CaptureArgs {
     /// The page the capture is about: written as `about: [[<page>]]`.
     #[arg(long, value_name = "REF")]
     pub about: Option<String>,
-    /// The item it is about (a path, dstask:<uuid>, …); a task's page is what it is about when --about
+    /// The item it is about (a path, task:<id>, …); a task's page is what it is about when --about
     /// is not given.
     #[arg(long, value_name = "ITEM")]
     pub item: Option<String>,
@@ -831,7 +832,7 @@ pub struct WebArgs {
 
 #[derive(Debug, clap::Args)]
 pub struct DayArgs {
-    /// The pinax.day/2 document.
+    /// The pinax.day/3 document.
     #[arg(long)]
     pub json: bool,
     /// Every section, not just the pick list.
@@ -839,7 +840,7 @@ pub struct DayArgs {
     pub full: bool,
     /// Do not read the tasks.
     #[arg(long)]
-    pub no_dstask: bool,
+    pub no_tasks: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -852,7 +853,7 @@ pub struct HealthArgs {
     /// Skip the remote ahead/behind check's fetch.
     #[arg(long)]
     pub no_fetch: bool,
-    /// The pinax.health/1 document.
+    /// The pinax.health/2 document.
     #[arg(long)]
     pub json: bool,
     /// Only tokens of this class.
@@ -949,7 +950,7 @@ pub struct NewArgs {
     pub grace_days: Option<String>,
     /// With --series: the tag of the tasks that belong to it.
     #[arg(long, value_name = "TAG")]
-    pub dstask_tag: Option<String>,
+    pub task_tag: Option<String>,
     /// The dated lines collected about you, or with --subject a person (resource + tags:[evidence]; a neutral ID for
     /// a person's).
     #[arg(long, group = "shape")]
@@ -986,7 +987,7 @@ impl NewArgs {
             with: self.with_.as_deref(),
             cadence: self.cadence.as_deref(),
             grace_days: self.grace_days.as_deref(),
-            dstask_tag: self.dstask_tag.as_deref(),
+            task_tag: self.task_tag.as_deref(),
         }
     }
 

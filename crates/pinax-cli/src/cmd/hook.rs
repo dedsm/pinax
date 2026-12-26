@@ -8,7 +8,7 @@ use pinax_config::value::Value;
 use pinax_exec::run::Command;
 use pinax_gate::push::TasksBranch;
 use pinax_kernel::refusal::Refusal;
-use pinax_promises::task::TASKS_BRANCH;
+use pinax_tasks::task::TASKS_BRANCH;
 
 use super::{Context, Ran, activity, check};
 use crate::args::{ActivityArgs, HookArgs};

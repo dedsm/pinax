@@ -64,7 +64,7 @@ pub fn carries(tags: &[String], tag: &str) -> bool {
 }
 
 pub fn own_tag(page: &Page) -> Option<String> {
-    truthy(page, "dstask_tag").map(|tag| tag.to_lowercase())
+    truthy(page, "task_tag").map(|tag| tag.to_lowercase())
 }
 
 pub fn tag_of(path: &str, page: &Page) -> String {

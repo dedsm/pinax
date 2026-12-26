@@ -86,7 +86,7 @@ pub struct RemoteJson {
 
 #[derive(Clone, Debug)]
 pub struct SourcesJson {
-    pub dstask: SourceJson,
+    pub tasks: SourceJson,
     pub git: SourceJson,
     pub clock: ClockJson,
     pub encryption: SourceJson,
@@ -96,7 +96,7 @@ pub struct SourcesJson {
 impl SourcesJson {
     pub fn of(src: &Sources) -> SourcesJson {
         SourcesJson {
-            dstask: SourceJson::of(&src.dstask),
+            tasks: SourceJson::of(&src.tasks),
             git: SourceJson::of(&src.git),
             clock: ClockJson {
                 state: Named(src.clock.state),
@@ -116,7 +116,7 @@ impl SourcesJson {
 
     pub fn get(&self, name: SourceName) -> (SourceState, Option<&str>) {
         let SourceJson { state, detail } = match name {
-            SourceName::Dstask => &self.dstask,
+            SourceName::Tasks => &self.tasks,
             SourceName::Git => &self.git,
             SourceName::Clock => return (self.clock.state.0, self.clock.detail.as_deref()),
             SourceName::Encryption => &self.encryption,
@@ -131,7 +131,7 @@ impl Serialize for SourcesJson {
         let mut map = serializer.serialize_map(Some(SourceName::VARIANTS.len()))?;
         for &name in SourceName::VARIANTS {
             match name {
-                SourceName::Dstask => map.serialize_entry(name.name(), &self.dstask)?,
+                SourceName::Tasks => map.serialize_entry(name.name(), &self.tasks)?,
                 SourceName::Git => map.serialize_entry(name.name(), &self.git)?,
                 SourceName::Clock => map.serialize_entry(name.name(), &self.clock)?,
                 SourceName::Encryption => map.serialize_entry(name.name(), &self.encryption)?,
@@ -152,7 +152,7 @@ impl JsonSchema for SourcesJson {
             .iter()
             .map(|&name| {
                 let schema = match name {
-                    SourceName::Dstask | SourceName::Git | SourceName::Encryption => {
+                    SourceName::Tasks | SourceName::Git | SourceName::Encryption => {
                         generator.subschema_for::<SourceJson>()
                     }
                     SourceName::Clock => generator.subschema_for::<ClockJson>(),
@@ -305,12 +305,10 @@ pub struct ItemJson {
     pub context: Option<ContextJson>,
 }
 
-/// A task item's own parts: its permanent id, an id that is always null, since a task has no number of its own, its
-/// tags, its project and its priority.
+/// A task item's own parts: its permanent id, its tags, its project and its priority.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TaskJson {
-    pub uuid: String,
-    pub id: serde_json::Value,
+    pub id: String,
     pub tags: Vec<String>,
     pub project: String,
     pub priority: String,
@@ -359,8 +357,7 @@ impl ItemJson {
                 .as_ref()
                 .map(|m| NextMilestoneJson { date: m.date.to_string(), text: m.text.clone() }),
             task: item.task.as_ref().map(|t| TaskJson {
-                uuid: t.uuid.clone(),
-                id: serde_json::Value::Null,
+                id: t.uuid.clone(),
                 tags: t.tags.clone(),
                 project: t.project.clone(),
                 priority: t.priority().to_owned(),
@@ -453,7 +450,7 @@ impl TokenJson {
     }
 }
 
-/// pinax.day/2: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown
+/// pinax.day/3: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown
 /// enum values.
 #[derive(Serialize, JsonSchema)]
 pub struct DayDoc {
@@ -472,7 +469,7 @@ pub struct DayDoc {
 
 impl Contract for DayDoc {
     const NAME: &'static str = "pinax.day";
-    const MAJOR: u32 = 2;
+    const MAJOR: u32 = 3;
 }
 
 impl DayDoc {

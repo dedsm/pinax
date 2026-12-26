@@ -63,7 +63,7 @@ mod tests {
             Token::new(Key::VersionDrift, 1, "store v22 < cli v23 — run pinax sync".into()),
             Token::new(Key::Overdue, 1, "1 overdue".into()),
             Token::new(Key::Quiet, 2, "2 gone quiet".into()).with_line("2 quiet".into()),
-            Token::new(Key::Dstask, 1, "tasks unavailable: no".into()),
+            Token::new(Key::Tasks, 1, "tasks unavailable: no".into()),
         ]
     }
 

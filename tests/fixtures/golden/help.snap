@@ -9,7 +9,7 @@ Usage: pinax [OPTIONS] <COMMAND>
 Commands:
   today       Today's date (YYYY-MM-DD) on the clock this run uses: the authoritative "now", never inferred from the store
   version     The CLI's store format and the store's stamp (.pinax-version): exits 0 only when they are equal; with --stamp, writes the stamp
-  sync        Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit. --dry-run prints the plan
+  sync        Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, fields that have a new name renamed, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit, or two when person pages have a field to rename: theirs goes first. --dry-run prints the plan
   config      The settings in force (pinax.toml, then this machine's local.toml): each value and where it came from
   encrypt     The store's encryption: its state (off, plain, locked or unlocked), why, and the remedy
   normalize   Repair-on-drift in place: rewrite pages' frontmatter canonically (synonyms, sorted tags, owner, references, scaffold dates) and fill empty .gitkeep files
@@ -77,7 +77,7 @@ Options:
   -h, --help   Print help
 
 === sync ===
-Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit. --dry-run prints the plan
+Mechanical template refresh: the fixed files, the manual and the missing scaffold brought up to this CLI's templates, fields that have a new name renamed, the pages normalized, newly ignored files untracked and the index rebuilt, in one mechanical commit, or two when person pages have a field to rename: theirs goes first. --dry-run prints the plan
 
 Usage: pinax sync [OPTIONS]
 
@@ -192,7 +192,7 @@ Options:
       --text <TEXT>   The capture as an option (for a caller that cannot use stdin)
       --title <SLUG>  Write raw/YYYY-MM-DD-SLUG.md instead of an inbox capture (a source file a digest may pin; --about is its only other option)
       --about <REF>   The page the capture is about: written as `about: [[<page>]]`
-      --item <ITEM>   The item it is about (a path, dstask:<uuid>, …); a task's page is what it is about when --about is not given
+      --item <ITEM>   The item it is about (a path, task:<id>, …); a task's page is what it is about when --about is not given
   -h, --help          Print help
 
 === log ===
@@ -245,7 +245,7 @@ Options:
       --with <P>               With --series: the person, or a comma list of people, it is with
       --cadence <CADENCE>      With --series: how often it meets, Nd, Nw or Nm
       --grace-days <N>         With --series: days it may run past its next meeting before it is overdue
-      --dstask-tag <TAG>       With --series: the tag of the tasks that belong to it
+      --task-tag <TAG>         With --series: the tag of the tasks that belong to it
       --evidence               The dated lines collected about you, or with --subject a person (resource + tags:[evidence]; a neutral ID for a person's)
       --subject <P>            With --evidence or --perf-review: who it is about, a person page or me (the default)
       --perf-review            A performance review (resource + tags:[perf-review], one per review date: needs --due; a neutral ID for a person's, with --subject)
@@ -344,10 +344,10 @@ The daily view: what to pick up, and what is due, quiet or over its limit (read-
 Usage: pinax day [OPTIONS]
 
 Options:
-      --json       The pinax.day/2 document
-      --full       Every section, not just the pick list
-      --no-dstask  Do not read the tasks
-  -h, --help       Print help
+      --json      The pinax.day/3 document
+      --full      Every section, not just the pick list
+      --no-tasks  Do not read the tasks
+  -h, --help      Print help
 
 === web ===
 Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task finished, on the tasks' own branch; a page can also start an agent (web.agent) in hc, which works in the store as you do
@@ -366,7 +366,7 @@ Usage: pinax health [OPTIONS]
 Options:
       --stale <DAYS>   Gone-quiet threshold for every page, overriding pinax.toml and the pages' own `quiet_days` (default: each page's own)
       --no-fetch       Skip the remote ahead/behind check's fetch
-      --json           The pinax.health/1 document
+      --json           The pinax.health/2 document
       --class <CLASS>  Only tokens of this class [possible values: store, workload]
       --hook           The SessionStart text: store lines, one Workload line, the PERSONAL.md pointer
       --notify         Every token, workload first, for a notification (with notify.repeat = change: only when a token or a count changed, new ones marked `new:`)
@@ -503,7 +503,7 @@ Options:
       --prep                     Read only: last and next, open topics, promises, last decisions
       --list                     Read only: the series' meetings, newest first
       --series                   Read only: every series, with where each stands
-      --json                     With --series, --prep or --list: the document (pinax.series/2, pinax.prep/2, pinax.meetings/1)
+      --json                     With --series, --prep or --list: the document (pinax.series/2, pinax.prep/3, pinax.meetings/1)
   -h, --help                     Print help
 
 === evidence ===
@@ -532,7 +532,7 @@ Arguments:
 
 Options:
       --write  Keep the generated Evidence region in the review page
-      --json   The document (pinax.perf/1, or with --list pinax.reviews/2)
+      --json   The document (pinax.perf/2, or with --list pinax.reviews/2)
       --list   Read every subject's reviews
       --new    Create the page the declared cycle calls for
   -h, --help   Print help

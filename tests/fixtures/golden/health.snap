@@ -3,7 +3,7 @@ source: tests/tests/health.rs
 expression: actual
 ---
 {
-  "schema": "pinax.health/1",
+  "schema": "pinax.health/2",
   "date": "2026-12-09",
   "ok": false,
   "tokens": [
@@ -50,7 +50,7 @@ expression: actual
       "remedy": "park one: pinax set <page> status planned"
     },
     {
-      "key": "dstask_unmatched",
+      "key": "tasks_unmatched",
       "class": "store",
       "count": 1,
       "detail": "1 open task(s) carry no person tag: follow up",
@@ -83,12 +83,12 @@ expression: actual
       "detail": "active 3>1"
     },
     {
-      "key": "dstask_unmatched",
+      "key": "tasks_unmatched",
       "detail": "1 open task(s) carry no person tag: follow up"
     }
   ],
   "sources": {
-    "dstask": {
+    "tasks": {
       "state": "ok",
       "detail": null
     },

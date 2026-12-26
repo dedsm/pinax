@@ -79,6 +79,7 @@ owns = [
   "the name of a page's file made from its title, and the next one that is free (D-063)",
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
+  "the old name of a field, read as the new one, and the renaming of a page's old fields (D-068)",
   "frontmatter codec (the store format's bytes)",
   "page discovery (among the store's files, which no ignore rule names; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
   "reference resolution: a field's reference (parent included) to the one page it names, as a link resolves (RefIndex)",
@@ -295,7 +296,7 @@ reads = [
   { context = "commits", surface = ["hooks", "remote"] },
   { context = "lifecycle", surface = ["version", "skew"] },
   { context = "capture", surface = ["inbox", "log"] },
-  { context = "promises", surface = ["task", "read", "people", "context"] },
+  { context = "tasks", surface = ["task", "read", "people", "context"] },
 ]
 uses = []
 ports = ["NotifyLedger"]
@@ -355,17 +356,17 @@ reads = [
 uses = []
 
 [[context]]
-id = "promises"
-name = "Promises"
+id = "tasks"
+name = "Tasks"
 kind = "supporting"
 pattern = "hexagon"
-crate = "crates/pinax-promises"
-paths = ["crates/pinax-promises/**"]
+crate = "crates/pinax-tasks"
+paths = ["crates/pinax-tasks/**"]
 surface = ["task", "read", "people", "context", "retag", "ports", "change", "edit", "list", "file"]
 owns = [
   "a task's file, its format and its names on the tasks' branch, and that branch's name (D-060)",
   "the task read: Ok/Unavailable/Off/Skipped; task dates and age",
-  "owed and waiting classification; person tags (dstask_tag); owed alert thresholds",
+  "owed and waiting classification; person tags (task_tag); owed alert thresholds",
   "task mentions and context; the tasks a renamed page's tag moves to; a capture item's project page",
   "the task's id as a person names it; adding, changing, finishing, reopening and importing one; the open tasks filtered and ordered",
 ]
@@ -376,11 +377,11 @@ reads = [
   { context = "config", surface = ["resolved"] },
 ]
 published = [
-  { part = "output", paths = ["crates/pinax-promises/src/retag.rs", "crates/pinax-promises/src/change.rs",
-                              "crates/pinax-promises/src/edit.rs", "crates/pinax-promises/src/read.rs"] },
-  { part = "contracts", paths = ["crates/pinax-promises/src/task.rs", "crates/pinax-promises/src/people.rs",
-                                 "crates/pinax-promises/src/context.rs", "crates/pinax-promises/src/list.rs"] },
-  { part = "files", paths = ["crates/pinax-promises/src/file.rs", "crates/pinax-promises/src/ports.rs", "crates/pinax-promises/src/task.rs"] },
+  { part = "output", paths = ["crates/pinax-tasks/src/retag.rs", "crates/pinax-tasks/src/change.rs",
+                              "crates/pinax-tasks/src/edit.rs", "crates/pinax-tasks/src/read.rs"] },
+  { part = "contracts", paths = ["crates/pinax-tasks/src/task.rs", "crates/pinax-tasks/src/people.rs",
+                                 "crates/pinax-tasks/src/context.rs", "crates/pinax-tasks/src/list.rs"] },
+  { part = "files", paths = ["crates/pinax-tasks/src/file.rs", "crates/pinax-tasks/src/ports.rs", "crates/pinax-tasks/src/task.rs"] },
 ]
 uses = []
 ports = ["Tasks", "TasksElsewhere"]
@@ -480,7 +481,7 @@ reads = [
   { context = "pages", surface = ["page", "schema", "fields", "new", "shapes", "plan", "resolve", "frontmatter"] },
   { context = "links", surface = ["graph", "generated", "relocate", "hooks", "region", "blanking", "inherit"] },
   { context = "config", surface = ["resolved", "switches"] },
-  { context = "promises", surface = ["people", "read", "task"] },
+  { context = "tasks", surface = ["people", "read", "task"] },
   { context = "attention", surface = ["item", "token"] },
 ]
 uses = []
@@ -496,7 +497,7 @@ paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
            "work", "find", "change", "changed", "inbox"]
 owns = [
-  "contract names/versions pinax.day/2 health/1 links/1 series/2 prep/2 meetings/1 evidence/1 perf/1 reviews/2 tasks/1 task/1",
+  "contract names/versions pinax.day/3 health/2 links/1 series/2 prep/3 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
   "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it; and which pages of reviews and evidence are left out, on which pages, and the day such a page changed without them (D-054)",
@@ -532,7 +533,7 @@ reads = [
   { context = "links", surface = ["graph", "lint", "region", "resolved"] },
   { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
   { context = "meetings", surface = ["series", "state", "topics", "meet", "evidence", "perf", "cycles"] },
-  { context = "promises", surface = ["task", "context", "list"] },
+  { context = "tasks", surface = ["task", "context", "list"] },
 ]
 uses = []
 
@@ -639,7 +640,7 @@ surface = ["repo", "snapshot", "staged", "diff", "index", "objects", "history", 
 implements = ["kernel::Revisions", "encryption::RepoProbe", "gate::StagedTree",
               "gate::PushRange", "gate::History", "commits::Index", "commits::HoldIndex", "commits::HeldIndex", "commits::SeenNote", "commits::HooksDir", "commits::Remote",
               "activity::History", "activity::ActivityCache", "activity::Landings", "activity::OneByOne", "workspaces::DirProbe", "lifecycle::RepoSetup",
-              "lifecycle::SyncRepo", "encryption::CheckoutsBeside", "promises::Tasks"]
+              "lifecycle::SyncRepo", "encryption::CheckoutsBeside", "tasks::Tasks"]
 published = [
   { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs", "crates/pinax-git/src/seen.rs", "crates/pinax-git/src/tasks.rs"] },
   { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/history.rs",
@@ -649,7 +650,7 @@ published = [
 reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
-         { context = "promises", surface = ["ports", "task"] },
+         { context = "tasks", surface = ["ports", "task"] },
          { context = "exec", surface = ["run", "tool"] }]
 uses = ["git", "processes", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch is checked out in, .git/pinax/tasks, its files read, written and put back, D-060)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
 
@@ -690,9 +691,9 @@ pattern = "adapter"
 crate = "crates/pinax-dstask"
 paths = ["crates/pinax-dstask/**"]
 surface = ["parse"]
-implements = ["promises::TasksElsewhere"]
+implements = ["tasks::TasksElsewhere"]
 published = [{ part = "output", paths = ["crates/pinax-dstask/src/parse.rs"] }]
-reads = [{ context = "promises", surface = ["ports", "task", "file"] }]
+reads = [{ context = "tasks", surface = ["ports", "task", "file"] }]
 uses = ["file system (the files of the dstask repository a person names for the import, D-060)"]
 
 [[context]]
@@ -900,11 +901,11 @@ defined_in = "attention"
 adapters = ["fs (XDG_STATE_HOME/pinax/notify.json + notify.lock)"]
 [[port]]
 name = "Tasks"
-defined_in = "promises"
+defined_in = "tasks"
 adapters = ["git (the branch pinax-tasks, checked out in .git/pinax/tasks)"]
 [[port]]
 name = "TasksElsewhere"
-defined_in = "promises"
+defined_in = "tasks"
 adapters = ["dstask"]
 [[port]]
 name = "CheckoutsBeside"

@@ -3,12 +3,12 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, StoreFiles};
 
 use crate::discover;
-use crate::frontmatter::{parse, serialize};
+use crate::frontmatter::{parse, renamed, serialize};
 use crate::page::{Page, PageRef, Value};
 use crate::plan::{Unreadable, Write, WriteSet};
 use crate::ports::PageUniverse;
 use crate::py;
-use crate::schema::{GITKEEP, SCAFFOLD_DATE, kind_synonym, status_synonym};
+use crate::schema::{GITKEEP, SCAFFOLD_DATE, ShapeTag, kind_synonym, status_synonym};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
@@ -54,6 +54,25 @@ pub fn normalize(
         }
     }
     Ok(set)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Renamed {
+    pub write: Write,
+    pub was: &'static str,
+    pub now: &'static str,
+    pub is_person: bool,
+}
+
+pub fn renames(paths: &[RelPath], files: &dyn StoreFiles) -> Vec<Renamed> {
+    let of_page = |path: RelPath| {
+        let text = files.read_text(&path).ok()?;
+        let page = parse(&text)?;
+        let old = page.old_names().first()?;
+        let is_person = ShapeTag::Person.on(&page);
+        Some(Renamed { was: old.was, now: old.now, write: Write { path, text: renamed(&text, &page) }, is_person })
+    };
+    discover::pages(paths).into_iter().filter_map(of_page).collect()
 }
 
 fn as_text(value: Option<&Value>) -> String {

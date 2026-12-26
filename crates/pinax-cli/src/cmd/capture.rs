@@ -5,7 +5,7 @@ use pinax_capture::inbox::pending;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_pages::page::PageRef;
 use pinax_pages::resolve::store_pages;
-use pinax_promises::read::project_page;
+use pinax_tasks::read::project_page;
 
 use super::{Context, Ran, write};
 use crate::args::CaptureArgs;

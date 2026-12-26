@@ -35,16 +35,16 @@ use pinax_pages::query::Listed;
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::PERSONAL_FILE;
 use pinax_pages::validate::{Store, digests, named_date};
-use pinax_promises::context;
-use pinax_promises::read::{Settings, read as read_tasks};
-use pinax_promises::task::{TASKS_BRANCH, Task};
+use pinax_tasks::context;
+use pinax_tasks::read::{Settings, read as read_tasks};
+use pinax_tasks::task::{TASKS_BRANCH, Task};
 use pinax_views::day::{DayConfig, DayStore};
 
 use super::Context;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Ask {
-    pub no_dstask: bool,
+    pub no_tasks: bool,
     pub no_remote: bool,
     pub fetch: Option<Duration>,
     pub stale: Option<i64>,
@@ -169,7 +169,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let Paged { pages, bodies, lines, unreadable } = paged(cx, &listed);
     let dating: Vec<Dating<'_>> = pages.iter().map(|l| (&l.path, Some(&l.page))).collect();
     let activity = activity(cx, if ask.unbounded { None } else { budget(&config) }, &dating);
-    let tasks = read_tasks(Settings::of(&config), ask.no_dstask, cx.tasks);
+    let tasks = read_tasks(Settings::of(&config), ask.no_tasks, cx.tasks);
     let nodes: Vec<(RelPath, Page)> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
     let mentions = if tasks.tasks().is_empty() {
         Vec::new()

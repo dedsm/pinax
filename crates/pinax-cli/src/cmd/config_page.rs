@@ -87,11 +87,11 @@ impl View {
             }
         }
         if ShapeTag::Person.on(&self.node.1) || ShapeTag::Series.on(&self.node.1) {
-            let (tag, from) = match self.field("dstask_tag") {
+            let (tag, from) = match self.field("task_tag") {
                 Some(own) => (own.to_python_str(), "page"),
                 None => (stem(self.node.0.as_str()).to_owned(), "filename stem"),
             };
-            lines.push(format!("{:<NAME$} {tag:<VALUE$} {from}", "dstask_tag"));
+            lines.push(format!("{:<NAME$} {tag:<VALUE$} {from}", "task_tag"));
         }
         lines.iter().map(|l| format!("{l}\n")).collect()
     }

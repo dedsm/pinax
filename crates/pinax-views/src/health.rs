@@ -14,7 +14,7 @@ pub struct IssueJson {
     pub detail: String,
 }
 
-/// pinax.health/1: the store's vitals and the workload's tokens.
+/// pinax.health/2: the store's vitals and the workload's tokens.
 #[derive(Serialize, JsonSchema)]
 pub struct HealthDoc {
     pub schema: SchemaName<HealthDoc>,
@@ -28,7 +28,7 @@ pub struct HealthDoc {
 
 impl Contract for HealthDoc {
     const NAME: &'static str = "pinax.health";
-    const MAJOR: u32 = 1;
+    const MAJOR: u32 = 2;
 }
 
 impl HealthDoc {

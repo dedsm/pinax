@@ -32,18 +32,32 @@ pub fn text() -> String {
     out.join("\n") + "\n"
 }
 
-pub fn cleared(text: &str) -> Option<String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Cleared {
+    pub text: String,
+    pub names: Vec<&'static str>,
+}
+
+pub fn cleared(text: &str) -> Option<Cleared> {
     validate::parse(STORE_NAME, text).ok()?;
+    let mut kept = text.to_owned();
+    let without = |name: &&&str| without(&kept, name).map(|text| kept = text).is_some();
+    let names: Vec<&str> = registry::CLEARED_OF_STORE.iter().filter(without).copied().collect();
+    (!names.is_empty()).then_some(Cleared { text: kept, names })
+}
+
+fn without(text: &str, name: &str) -> Option<String> {
     let document = Document::parse(text).ok()?;
+    let (table, key) = name.rsplit_once('.').map_or((None, name), |(table, key)| (Some(table), key));
+    let holder = table.map_or(Some(document.as_item()), |table| document.get(table))?;
+    let item = holder.get(key)?;
+    if holder.is_inline_table() {
+        let mut document = document.clone().into_mut();
+        document.get_mut(table?)?.as_inline_table_mut()?.remove(key)?;
+        return Some(document.to_string());
+    }
     let mut gone = Vec::new();
-    for name in registry::CLEARED_OF_STORE {
-        if let Some(item) = document.as_table().get(name) {
-            lines_of(text, item, &mut gone);
-        }
-    }
-    if gone.is_empty() {
-        return None;
-    }
+    lines_of(text, item, &mut gone);
     gone.sort_by_key(|range| range.start);
     let (mut kept, mut from) = (String::new(), 0);
     for range in gone {
@@ -143,9 +157,19 @@ mod tests {
             ("[ui]\n\n\n[quiet]\n", "[quiet]\n"),
             ("[ui.a]\nx = 1\n\n[quiet]\n[ui]\ny = 2\n", "[quiet]\n"),
         ] {
-            assert_eq!(cleared(held).as_deref(), Some(left), "{held:?}");
+            assert_eq!(cleared(held).map(|c| (c.text, c.names)), Some((left.to_owned(), vec!["ui"])), "{held:?}");
         }
-        for untouched in ["", "[quiet]\nui = 1\n", "[ui]\nbroken = [\n"] {
+        for (held, left) in [
+            ("[tasks]\n# a\ntimeout_seconds = 3 # b\nowed_tag = \"o\"\n", "[tasks]\n# a\nowed_tag = \"o\"\n"),
+            ("tasks.timeout_seconds = 3\n[quiet]\n", "[quiet]\n"),
+            ("tasks = { timeout_seconds = 3, owed_tag = \"o\" } # c\n", "tasks = { owed_tag = \"o\" } # c\n"),
+        ] {
+            let names = vec!["tasks.timeout_seconds"];
+            assert_eq!(cleared(held).map(|c| (c.text, c.names)), Some((left.to_owned(), names)), "{held:?}");
+        }
+        let both = cleared("[ui]\n[tasks]\ntimeout_seconds = 3\n").expect("both held");
+        assert_eq!((both.text.as_str(), both.names), ("[tasks]\n", vec!["ui", "tasks.timeout_seconds"]));
+        for untouched in ["", "[quiet]\nui = 1\n", "[ui]\nbroken = [\n", "timeout_seconds = 3\n", "tasks = 1\n"] {
             assert_eq!(cleared(untouched), None, "{untouched:?}");
         }
     }

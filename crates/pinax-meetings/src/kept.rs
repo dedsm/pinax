@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use pinax_kernel::date::Date;
 use pinax_pages::resolve::ref_target;
-use pinax_promises::task::ReadState;
+use pinax_tasks::task::ReadState;
 use regex::Regex;
 
 use crate::evidence::{Line, parse};

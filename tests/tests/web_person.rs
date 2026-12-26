@@ -153,7 +153,7 @@ fn ac139b_between_you_has_what_each_owes_the_other_and_for_how_long() {
     let s = store();
     s.write("pinax.toml", TAGS);
     s.write("resources/ada.md", &person("Ada Lind", "owed_alert_days: 1\n"));
-    s.write(&format!("resources/{GROUP}.md"), &series_page("Harbour weekly", &["pat-doe", "sam-roe"], "dstask_tag: harbour\n"));
+    s.write(&format!("resources/{GROUP}.md"), &series_page("Harbour weekly", &["pat-doe", "sam-roe"], "task_tag: harbour\n"));
     s.tasks(&json!([
         owed(1, "Send the notes", &["they-wait", "pat-doe"], "2026-12-04"),
         owed(2, "Ask for a room", &["they-wait", "Pat-Doe"], "2026-12-03"),

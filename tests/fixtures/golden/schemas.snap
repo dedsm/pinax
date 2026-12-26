@@ -3,7 +3,7 @@ source: tests/src/contract.rs
 expression: actual
 ---
 {
-  "pinax.day/2": {
+  "pinax.day/3": {
     "$defs": {
       "BalanceJson": {
         "properties": {
@@ -718,9 +718,6 @@ expression: actual
           "clock": {
             "$ref": "#/$defs/ClockJson"
           },
-          "dstask": {
-            "$ref": "#/$defs/SourceJson"
-          },
           "encryption": {
             "$ref": "#/$defs/SourceJson"
           },
@@ -729,10 +726,13 @@ expression: actual
           },
           "remote": {
             "$ref": "#/$defs/RemoteJson"
+          },
+          "tasks": {
+            "$ref": "#/$defs/SourceJson"
           }
         },
         "required": [
-          "dstask",
+          "tasks",
           "git",
           "clock",
           "encryption",
@@ -845,9 +845,11 @@ expression: actual
         "type": "object"
       },
       "TaskJson": {
-        "description": "A task item's own parts: its permanent id, an id that is always null, since a task has no number of its own, its\ntags, its project and its priority.",
+        "description": "A task item's own parts: its permanent id, its tags, its project and its priority.",
         "properties": {
-          "id": true,
+          "id": {
+            "type": "string"
+          },
           "priority": {
             "type": "string"
           },
@@ -859,13 +861,9 @@ expression: actual
               "type": "string"
             },
             "type": "array"
-          },
-          "uuid": {
-            "type": "string"
           }
         },
         "required": [
-          "uuid",
           "id",
           "tags",
           "project",
@@ -909,7 +907,7 @@ expression: actual
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "pinax.day/2: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown\nenum values.",
+    "description": "pinax.day/3: the day's briefing. Every key is always present; consumers ignore unknown keys and tolerate unknown\nenum values.",
     "properties": {
       "config": {
         "$ref": "#/$defs/DayConfig"
@@ -934,7 +932,7 @@ expression: actual
       },
       "schema": {
         "enum": [
-          "pinax.day/2"
+          "pinax.day/3"
         ],
         "type": "string"
       },
@@ -977,7 +975,7 @@ expression: actual
       "tokens",
       "store"
     ],
-    "title": "pinax.day/2",
+    "title": "pinax.day/3",
     "type": "object"
   },
   "pinax.evidence/1": {
@@ -1159,7 +1157,7 @@ expression: actual
     "title": "pinax.evidence/1",
     "type": "object"
   },
-  "pinax.health/1": {
+  "pinax.health/2": {
     "$defs": {
       "ClockJson": {
         "properties": {
@@ -1305,9 +1303,6 @@ expression: actual
           "clock": {
             "$ref": "#/$defs/ClockJson"
           },
-          "dstask": {
-            "$ref": "#/$defs/SourceJson"
-          },
           "encryption": {
             "$ref": "#/$defs/SourceJson"
           },
@@ -1316,10 +1311,13 @@ expression: actual
           },
           "remote": {
             "$ref": "#/$defs/RemoteJson"
+          },
+          "tasks": {
+            "$ref": "#/$defs/SourceJson"
           }
         },
         "required": [
-          "dstask",
+          "tasks",
           "git",
           "clock",
           "encryption",
@@ -1363,7 +1361,7 @@ expression: actual
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "pinax.health/1: the store's vitals and the workload's tokens.",
+    "description": "pinax.health/2: the store's vitals and the workload's tokens.",
     "properties": {
       "date": {
         "type": "string"
@@ -1382,7 +1380,7 @@ expression: actual
       },
       "schema": {
         "enum": [
-          "pinax.health/1"
+          "pinax.health/2"
         ],
         "type": "string"
       },
@@ -1405,7 +1403,7 @@ expression: actual
       "sources",
       "hook"
     ],
-    "title": "pinax.health/1",
+    "title": "pinax.health/2",
     "type": "object"
   },
   "pinax.links/1": {
@@ -1685,7 +1683,7 @@ expression: actual
     "title": "pinax.meetings/1",
     "type": "object"
   },
-  "pinax.perf/1": {
+  "pinax.perf/2": {
     "$defs": {
       "EvidenceLine": {
         "description": "An evidence line in the window.",
@@ -1808,7 +1806,8 @@ expression: actual
         "description": "A task as the review lists it.",
         "properties": {
           "id": {
-            "description": "Null: a task has no number of its own."
+            "description": "Its permanent id.",
+            "type": "string"
           },
           "resolved": {
             "type": [
@@ -1824,13 +1823,9 @@ expression: actual
           },
           "summary": {
             "type": "string"
-          },
-          "uuid": {
-            "type": "string"
           }
         },
         "required": [
-          "uuid",
           "id",
           "summary",
           "resolved",
@@ -1916,7 +1911,7 @@ expression: actual
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "pinax.perf/1: what a review's evidence region is assembled from. Every key is always present; consumers ignore\nunknown keys.",
+    "description": "pinax.perf/2: what a review's evidence region is assembled from. Every key is always present; consumers ignore\nunknown keys.",
     "properties": {
       "evidence": {
         "items": {
@@ -1947,7 +1942,7 @@ expression: actual
       },
       "schema": {
         "enum": [
-          "pinax.perf/1"
+          "pinax.perf/2"
         ],
         "type": "string"
       },
@@ -1973,10 +1968,10 @@ expression: actual
       "meetings",
       "tasks"
     ],
-    "title": "pinax.perf/1",
+    "title": "pinax.perf/2",
     "type": "object"
   },
-  "pinax.prep/2": {
+  "pinax.prep/3": {
     "$defs": {
       "DecisionsJson": {
         "description": "The decisions of a series' latest held meeting.",
@@ -2069,7 +2064,7 @@ expression: actual
         "type": "object"
       },
       "SeriesJson": {
-        "description": "A series where it stands, as pinax.series/2 and pinax.prep/2 list it.",
+        "description": "A series where it stands, as pinax.series/2 and pinax.prep/3 list it.",
         "properties": {
           "cadence": {
             "type": [
@@ -2160,7 +2155,7 @@ expression: actual
             "type": "string"
           },
           "tasks_state": {
-            "description": "How reading the tasks went, as Promises' task read names it.",
+            "description": "How reading the tasks went, as Tasks' task read names it.",
             "type": "string"
           },
           "title": {
@@ -2250,7 +2245,8 @@ expression: actual
             ]
           },
           "id": {
-            "description": "Null: a task has no number of its own."
+            "description": "Its permanent id.",
+            "type": "string"
           },
           "people": {
             "description": "The people it is with, sorted.",
@@ -2280,13 +2276,9 @@ expression: actual
               "type": "string"
             },
             "type": "array"
-          },
-          "uuid": {
-            "type": "string"
           }
         },
         "required": [
-          "uuid",
           "id",
           "summary",
           "tags",
@@ -2299,7 +2291,7 @@ expression: actual
         "type": "object"
       },
       "TopicJson": {
-        "description": "A topic still open, as pinax.prep/2 lists it.",
+        "description": "A topic still open, as pinax.prep/3 lists it.",
         "properties": {
           "carried": {
             "description": "Whether the latest held page already carried it from an earlier one.",
@@ -2327,7 +2319,7 @@ expression: actual
       }
     },
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "pinax.prep/2: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.",
+    "description": "pinax.prep/3: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.",
     "properties": {
       "date": {
         "type": "string"
@@ -2356,7 +2348,7 @@ expression: actual
       },
       "schema": {
         "enum": [
-          "pinax.prep/2"
+          "pinax.prep/3"
         ],
         "type": "string"
       },
@@ -2391,7 +2383,7 @@ expression: actual
       "last_decisions",
       "series"
     ],
-    "title": "pinax.prep/2",
+    "title": "pinax.prep/3",
     "type": "object"
   },
   "pinax.reviews/2": {
@@ -2793,7 +2785,7 @@ expression: actual
         "type": "object"
       },
       "SeriesJson": {
-        "description": "A series where it stands, as pinax.series/2 and pinax.prep/2 list it.",
+        "description": "A series where it stands, as pinax.series/2 and pinax.prep/3 list it.",
         "properties": {
           "cadence": {
             "type": [
@@ -2884,7 +2876,7 @@ expression: actual
             "type": "string"
           },
           "tasks_state": {
-            "description": "How reading the tasks went, as Promises' task read names it.",
+            "description": "How reading the tasks went, as Tasks' task read names it.",
             "type": "string"
           },
           "title": {

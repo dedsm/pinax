@@ -1,7 +1,6 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use pinax_config::registry;
 use pinax_config::scaffold::{self, STORE_FILE};
 use pinax_encryption::fixed::{GITATTRIBUTES, GITIGNORE};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -59,6 +58,7 @@ pub fn gap(version: &StoreVersion) -> Result<Gap, Refusal> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    Rename,
     Fixed,
     Exclude,
     Mkdir,
@@ -71,6 +71,7 @@ pub enum Action {
 impl Action {
     pub fn name(self) -> &'static str {
         match self {
+            Action::Rename => "rename",
             Action::Fixed => "fixed",
             Action::Exclude => "exclude",
             Action::Mkdir => "mkdir",
@@ -89,10 +90,20 @@ pub struct Step {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rename {
+    pub path: RelPath,
+    pub was: &'static str,
+    pub now: &'static str,
+    pub text: String,
+    pub is_person: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plan {
     pub gap: Gap,
     pub steps: Vec<Step>,
     template: Vec<(RelPath, Vec<u8>)>,
+    renames: Vec<Rename>,
 }
 
 fn is_manual(path: &str) -> bool {
@@ -123,9 +134,12 @@ impl Plan {
         files: &dyn StoreFiles,
         present: &[RelPath],
         is_dir: &dyn Fn(&RelPath) -> bool,
+        mut renames: Vec<Rename>,
     ) -> Plan {
-        let mut steps = Vec::new();
         let step = |action, target: &str| Step { action, target: target.to_owned() };
+        renames.sort_by_key(|rename| !rename.is_person);
+        let mut steps: Vec<Step> =
+            renames.iter().map(|r| step(Action::Rename, &format!("{} → {} in {}", r.was, r.now, r.path))).collect();
         for (path, want) in fixed() {
             if files.read_raw(&path).ok().as_deref() != Some(want.as_bytes()) {
                 steps.push(step(Action::Fixed, path.as_str()));
@@ -167,11 +181,21 @@ impl Plan {
         retired.sort_by(|a, b| parts(a.as_str()).cmp(&parts(b.as_str())));
         retired.dedup();
         steps.extend(retired.into_iter().map(|path| step(Action::Remove, path.as_str())));
-        if files.read_text(&STORE_FILE).is_ok_and(|text| scaffold::cleared(&text).is_some()) {
-            let names = registry::CLEARED_OF_STORE.join(", ");
+        if let Some(cleared) = files.read_text(&STORE_FILE).ok().and_then(|text| scaffold::cleared(&text)) {
+            let names = cleared.names.join(", ");
             steps.push(step(Action::Clear, &format!("{STORE_FILE} ({names}, no setting)")));
         }
-        Plan { gap, steps, template }
+        Plan { gap, steps, template, renames }
+    }
+
+    pub(crate) fn fixes(&self) -> impl Iterator<Item = (RelPath, &'static [u8])> {
+        let planned =
+            |path: &RelPath| self.steps.iter().any(|step| step.action == Action::Fixed && step.target == path.as_str());
+        fixed().into_iter().filter(move |(path, _)| planned(path)).map(|(path, text)| (path, text.as_bytes()))
+    }
+
+    pub(crate) fn renames(&self, of_persons: bool) -> impl Iterator<Item = &Rename> {
+        self.renames.iter().filter(move |rename| rename.is_person == of_persons)
     }
 
     pub fn template(&self, path: &str) -> Option<&[u8]> {
@@ -288,7 +312,7 @@ mod tests {
     #[test]
     fn a_current_store_plans_nothing() {
         let (store, present) = current();
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present), Vec::new());
         assert_eq!(said(&plan), Vec::<String>::new());
         assert!(plan.dry_run().contains("\n  noop     template files all present and current\n"));
     }
@@ -305,7 +329,7 @@ mod tests {
         store.remove(&path("goals/.gitkeep")).expect("removed");
         present.retain(|p| !["CLAUDE.md", "goals/.gitkeep"].contains(&p.as_str()));
         present.push(path(".agents/rules/old.md"));
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present), Vec::new());
         assert_eq!(
             said(&plan),
             [
@@ -341,7 +365,7 @@ mod tests {
         store.remove(&path("PERSONAL.md")).expect("removed");
         store.remove(&path("pinax.toml")).expect("removed");
         present.retain(|p| !["PERSONAL.md", "pinax.toml"].contains(&p.as_str()));
-        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present));
+        let plan = Plan::make(Gap { from: Some(23) }, template(), &store, &present, &on_disk(&present), Vec::new());
         let stub_in_head = |p: &RelPath, bytes: &[u8]| p.as_str() == "PERSONAL.md" && bytes == b"personal\n";
         let status = [change(" M", ".gitignore"), change("D ", "PERSONAL.md")];
         assert_eq!(plan.check_clean(&status, &stub_in_head), Ok(()));

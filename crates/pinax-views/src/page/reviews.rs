@@ -10,7 +10,7 @@ use pinax_meetings::perf::{
 use pinax_pages::new::{ASSESSMENT, EVIDENCE, JUDGED, OUTCOME};
 use pinax_pages::page::Page;
 use pinax_pages::resolve::RefIndex;
-use pinax_promises::task::ReadState;
+use pinax_tasks::task::ReadState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

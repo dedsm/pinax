@@ -12,8 +12,8 @@ use pinax_pages::page::{Page, Value, stem, strip};
 use pinax_pages::resolve::{RefIndex, ref_target};
 use pinax_pages::schema::{Kind, ShapeTag, Status, is_work};
 use pinax_pages::shapes::ShapeCreator;
-use pinax_promises::people::{People, Tags, carries, tag_of};
-use pinax_promises::task::{ReadState, Task, TaskRead};
+use pinax_tasks::people::{People, Tags, carries, tag_of};
+use pinax_tasks::task::{ReadState, Task, TaskRead};
 use regex::{NoExpand, Regex};
 
 use crate::cycles::{Cycle, due_of};

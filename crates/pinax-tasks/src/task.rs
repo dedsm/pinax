@@ -23,7 +23,9 @@ pub const TASKS_BRANCH: &str = "pinax-tasks";
 
 const PRIORITY: &str = "priority";
 
-const PREFIX: &str = "task:";
+pub(crate) const PREFIX: &str = "task:";
+pub(crate) const OLD_PREFIX: &str = "dstask:";
+pub(crate) const START: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "lowercase")]
@@ -63,11 +65,20 @@ pub enum State {
 }
 
 pub fn reference(uuid: &str) -> String {
-    format!("{PREFIX}{}", uuid.get(..8).unwrap_or(uuid))
+    format!("{PREFIX}{}", uuid.get(..START).unwrap_or(uuid))
 }
 
-pub fn unreferenced(given: &str) -> &str {
-    given.strip_prefix(PREFIX).unwrap_or(given)
+pub fn whole_reference(uuid: &str) -> String {
+    format!("{PREFIX}{uuid}")
+}
+
+pub(crate) fn referenced(given: &str) -> Option<&str> {
+    [PREFIX, OLD_PREFIX].into_iter().find_map(|prefix| given.strip_prefix(prefix))
+}
+
+pub(crate) fn is_named(uuid: &str, given: &str) -> bool {
+    let (uuid, given) = (uuid.to_ascii_lowercase(), given.to_ascii_lowercase());
+    uuid == given || (given.len() >= START && uuid.starts_with(&given))
 }
 
 impl Task {
@@ -166,7 +177,7 @@ impl TaskRead {
             TaskRead::Ok(_) => None,
             TaskRead::Unavailable(unread) => Some(unread.to_string()),
             TaskRead::Off => Some("local.toml".to_owned()),
-            TaskRead::Skipped => Some("--no-dstask".to_owned()),
+            TaskRead::Skipped => Some("--no-tasks".to_owned()),
         }
     }
 

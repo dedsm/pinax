@@ -8,10 +8,11 @@ use pinax_pages::page::{Page, Value, stem};
 use pinax_pages::resolve::RefIndex;
 use regex::Regex;
 
-use crate::task::Task;
+use crate::task::{OLD_PREFIX, PREFIX, START, Task};
 
-static MENTION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"dstask:([0-9a-fA-F]{8}[0-9a-fA-F-]*)").expect("a valid pattern"));
+static MENTION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(r"\b(?:{PREFIX}|{OLD_PREFIX})([0-9a-fA-F]{{{START}}}[0-9a-fA-F-]*)")).expect("a valid pattern")
+});
 static MARKER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?").expect("a valid pattern"));
 static EMPTY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[(\[]\s*[)\]]").expect("a valid pattern"));
@@ -149,7 +150,7 @@ mod tests {
     #[test]
     fn a_mention_s_line_keeps_its_words() {
         assert_eq!(
-            words("- [ ] Pat asked for the options audit by Friday (dstask:4f2a9c1e)").as_deref(),
+            words("- [ ] Pat asked for the options audit by Friday (task:4f2a9c1e)").as_deref(),
             Some("Pat asked for the options audit by Friday")
         );
         assert_eq!(
@@ -157,7 +158,7 @@ mod tests {
             Some("The audit feeds the decision")
         );
         assert_eq!(words("1. dstask:4f2a9c1e"), None);
-        let long = format!("{} dstask:4f2a9c1e", "x".repeat(250));
+        let long = format!("{} task:4f2a9c1e", "x".repeat(250));
         let kept = words(&long).expect("words");
         assert_eq!((kept.chars().count(), kept.ends_with('…')), (200, true));
     }

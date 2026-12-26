@@ -74,7 +74,7 @@ fn the_entry_counts_the_series_promises() {
     let owe = &prep["promises"]["owe"];
     assert_eq!(
         owe,
-        &json!([{"uuid": "u1", "id": null, "summary": "a task", "tags": ["owed", "pat-doe"], "project": "",
+        &json!([{"id": "u1", "summary": "a task", "tags": ["owed", "pat-doe"], "project": "",
                  "priority": "P2", "since": "2026-12-04", "due": null, "people": ["pat-doe"]}])
     );
     assert_eq!(prep["promises"]["owed"].as_array().map(Vec::len), Some(2));
@@ -88,7 +88,11 @@ fn a_locked_store_answers_with_the_head_alone_and_the_text_forms_refuse() {
         let mut argv = vec!["meet"];
         argv.extend_from_slice(args);
         let doc = s.pinax(&[argv.clone(), vec!["--json"]].concat()).ok().json();
-        let version = if name == "meetings" { 1 } else { 2 };
+        let version = match name {
+            "meetings" => 1,
+            "series" => 2,
+            _ => 3,
+        };
         assert_eq!(doc["schema"], format!("pinax.{name}/{version}"));
         assert_eq!((&doc["store"]["state"], &doc["store"]["version"]), (&json!("locked"), &Value::Null), "{name}");
         assert_eq!(doc["store"]["remedy"], "pinax encrypt --unlock (needs your GPG key)");
@@ -138,11 +142,11 @@ fn no_store_is_state_off() {
 }
 
 #[test]
-fn ac118b_series_and_prep_are_version_2_with_no_actions() {
+fn ac118b_series_is_version_2_and_prep_3_with_no_actions() {
     let s = seeded();
-    for (name, args) in [("series", &["--series"][..]), ("prep", &["pat-doe", "--prep"][..])] {
+    for (schema, args) in [("series/2", &["--series"][..]), ("prep/3", &["pat-doe", "--prep"][..])] {
         let doc = normalised(&s, args);
-        assert!(doc.contains(&format!("\"schema\": \"pinax.{name}/2\"")), "{doc}");
+        assert!(doc.contains(&format!("\"schema\": \"pinax.{schema}\"")), "{doc}");
         assert!(!doc.contains("\"actions\""), "{doc}");
     }
     assert!(normalised(&s, &["pat-doe", "--list"]).contains("\"schema\": \"pinax.meetings/1\""));

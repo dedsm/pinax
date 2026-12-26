@@ -9,7 +9,7 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::plan::Store;
 use pinax_pages::resolve::store_pages;
-use pinax_promises::retag::Retag;
+use pinax_tasks::retag::Retag;
 use pinax_workspaces::claims::claims_one;
 
 use super::hook::after_a_change_of_tasks;

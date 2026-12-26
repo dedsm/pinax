@@ -43,8 +43,8 @@ pub enum Key {
     Meetings,
     ReviewMissing,
     Limit,
-    Dstask,
-    DstaskUnmatched,
+    Tasks,
+    TasksUnmatched,
     Clock,
     Hooks,
     Locked,
@@ -80,8 +80,8 @@ impl Key {
             Key::Meetings => (Workload, "hold or re-plan it: pinax meet <person>"),
             Key::ReviewMissing => (Workload, "create the page: pinax perf --new [<person>]"),
             Key::Limit => (Workload, "park one: pinax set <page> status planned"),
-            Key::Dstask => (Store, "pinax task list"),
-            Key::DstaskUnmatched => (Store, "pinax task set <id> --untag <old> --tag <new>"),
+            Key::Tasks => (Store, "pinax task list"),
+            Key::TasksUnmatched => (Store, "pinax task set <id> --untag <old> --tag <new>"),
             Key::Clock => (Store, pinax_activity::clock::REMEDY),
             Key::Hooks => (Store, "run `pinax hooks --install`"),
             Key::Locked => (Store, "pinax encrypt --unlock (needs your GPG key)"),
@@ -91,7 +91,7 @@ impl Key {
 
     pub fn source(self) -> Option<SourceName> {
         match self {
-            Key::Dstask | Key::DstaskUnmatched => Some(SourceName::Dstask),
+            Key::Tasks | Key::TasksUnmatched => Some(SourceName::Tasks),
             Key::Hooks => Some(SourceName::Git),
             Key::Behind | Key::Ahead => Some(SourceName::Remote),
             Key::Locked | Key::Encryption => Some(SourceName::Encryption),
@@ -160,7 +160,7 @@ mod tests {
         let names: Vec<&str> = Key::VARIANTS.iter().map(|k| k.name()).collect();
         assert_eq!(names[..4], ["version_drift", "overdue", "quiet", "goals"]);
         assert_eq!(names.last(), Some(&"encryption"));
-        assert_eq!(Key::DstaskUnmatched.name(), "dstask_unmatched");
+        assert_eq!(Key::TasksUnmatched.name(), "tasks_unmatched");
         assert_eq!(names.len(), 27);
     }
 

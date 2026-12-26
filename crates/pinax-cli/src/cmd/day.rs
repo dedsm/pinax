@@ -7,7 +7,7 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::Page;
 use pinax_pages::query::Listed;
-use pinax_promises::task::Task;
+use pinax_tasks::task::Task;
 use pinax_views::day::{DayDoc, ItemJson};
 use pinax_views::day_text::text;
 use pinax_views::head::Made;
@@ -30,8 +30,8 @@ pub struct Read {
     pub locked: bool,
 }
 
-pub fn read(cx: &Context<'_>, no_dstask: bool) -> Read {
-    let read = briefed(cx, Ask { no_dstask, ..Ask::default() });
+pub fn read(cx: &Context<'_>, no_tasks: bool) -> Read {
+    let read = briefed(cx, Ask { no_tasks, ..Ask::default() });
     let now = cx.clock.now();
     let doc = DayDoc::new(Made::at(now, cx.clock.utc_offset(now)), read.store, read.config, &read.briefing);
     Read {
@@ -50,7 +50,7 @@ pub fn read(cx: &Context<'_>, no_dstask: bool) -> Read {
 }
 
 pub fn run(args: &DayArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
-    let Read { doc, window, .. } = read(cx, args.no_dstask);
+    let Read { doc, window, .. } = read(cx, args.no_tasks);
     if args.json {
         writeln!(out, "{}", json::dumps(&doc))?;
     } else {

@@ -187,13 +187,25 @@ impl SyncRepo for Repo {
         Ok(Commit::Refused(if recorded.stderr.trim().is_empty() { stdout.into_owned() } else { recorded.stderr }))
     }
 
+    fn head_id(&self) -> Result<String, String> {
+        let id = self.index_output(["rev-parse", "--short", "HEAD"]).map_err(said)?;
+        Ok(String::from_utf8_lossy(id.trim_ascii()).into_owned())
+    }
+
+    fn newest_subject(&self, openings: &[String]) -> Result<String, String> {
+        let openings = openings.iter().map(|opening| format!("--grep=^{opening}"));
+        let args = ["log", "-1", "--format=%s"].map(str::to_owned).into_iter().chain(openings);
+        let subject = self.index_output(args).map_err(said)?;
+        Ok(String::from_utf8_lossy(subject.trim_ascii()).into_owned())
+    }
+
     fn index_tree(&self) -> Result<String, String> {
         let out = self.index_output(["write-tree"]).map_err(said)?;
         Ok(String::from_utf8_lossy(&out).trim().to_owned())
     }
 
     fn reset_index(&self, tree: &str) -> Result<(), String> {
-        self.staging(["read-tree", tree], Vec::new()).map_err(said)
+        self.staging(["read-tree", "--reset", tree], Vec::new()).map_err(said)
     }
 }
 

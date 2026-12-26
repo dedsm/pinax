@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use pinax_kernel::date::Date;
 use pinax_pages::page::stem;
-use pinax_promises::context::PageLink;
-use pinax_promises::list::{Listed, Placed};
-use pinax_promises::task::{Progress, State};
+use pinax_tasks::context::PageLink;
+use pinax_tasks::list::{Listed, Placed};
+use pinax_tasks::task::{Progress, State};
 use schemars::JsonSchema;
 use serde::Serialize;
 

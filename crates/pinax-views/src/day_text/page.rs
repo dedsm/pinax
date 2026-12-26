@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_attention::briefing::{GroupKey, Reason, Section};
+use pinax_attention::item::milestone_id;
 use pinax_attention::item::{Flag, ItemType};
-use pinax_attention::item::{milestone_id, task_id};
 use pinax_attention::token::Token;
 use pinax_kernel::date::{Date, in_words};
 use pinax_kernel::relpath::RelPath;
@@ -15,7 +15,7 @@ use pinax_pages::page::Page;
 use pinax_pages::query::{Listed, dated_milestones, is_finished};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::Kind;
-use pinax_promises::task::Task;
+use pinax_tasks::task::{Task, whole_reference};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::VariantArray;
@@ -413,8 +413,8 @@ impl<'a> Teller<'a, '_> {
     }
 
     fn task(&self, held: &Held<'_>) -> Option<&Task> {
-        let uuid = &held.item.task.as_ref()?.uuid;
-        self.around.tasks.iter().find(|task| &task.uuid == uuid)
+        let id = &held.item.task.as_ref()?.id;
+        self.around.tasks.iter().find(|task| &task.uuid == id)
     }
 
     fn due(&self, held: &Held<'_>) -> Option<Date> {
@@ -469,7 +469,7 @@ impl<'a> Teller<'a, '_> {
             at: self.at(held, reason, soon),
             change: self.change(index, held),
             settles: held.item.task.as_ref().map(|task| Settles {
-                task: task.uuid.clone(),
+                task: task.id.clone(),
                 name: settled_as(held.is_in(Section::Owed), held.is_in(Section::Waiting)).to_owned(),
             }),
         }
@@ -681,7 +681,7 @@ impl<'a> Teller<'a, '_> {
         }
         for task in self.around.tasks {
             if let Some(date) = task.due {
-                let id = task_id(&task.uuid);
+                let id = whole_reference(&task.uuid);
                 due.push((date, entry(id, DayKind::Task, &task.summary, None, "Task")));
             }
         }

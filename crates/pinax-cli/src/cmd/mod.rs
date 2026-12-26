@@ -69,10 +69,10 @@ use pinax_meetings::generated::MeetingsMoc;
 use pinax_pages::fields;
 use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::resolve;
-use pinax_promises::change::Keeper;
-use pinax_promises::file::Stamp;
-use pinax_promises::read::{Settings, read};
-use pinax_promises::task::TaskRead;
+use pinax_tasks::change::Keeper;
+use pinax_tasks::file::Stamp;
+use pinax_tasks::read::{Settings, read};
+use pinax_tasks::task::TaskRead;
 use pinax_web::ports::Sessions;
 
 use crate::args::Command;
