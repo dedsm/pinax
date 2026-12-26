@@ -13,8 +13,8 @@ use pinax_pages::frontmatter::{parse, serialize};
 use pinax_pages::page::{Page, Value, stem};
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::ShapeTag;
-use pinax_promises::people::{People, Tags, carries, own_tag, tag_of};
-use pinax_promises::task::{Task, TaskRead};
+use pinax_tasks::people::{People, Tags, carries, own_tag, tag_of};
+use pinax_tasks::task::{Task, TaskRead};
 use regex::{NoExpand, Regex};
 
 use crate::sensitive::meeting_path;
@@ -128,7 +128,7 @@ impl<'a> World<'a> {
     }
 
     pub fn promises_region(&self, series: &SeriesState<'a>) -> String {
-        let begin = format!("{REGION_OPENS} — open dstask tasks for this series on {} -->", self.today);
+        let begin = format!("{REGION_OPENS} — open tasks for this series on {} -->", self.today);
         let body = match self.promises(series) {
             Promises::Unread(detail) => vec![format!("tasks unavailable ({detail}) on {}", self.today)],
             Promises::NoTags => {
@@ -175,8 +175,7 @@ fn promise_lines(tasks: &[&Task]) -> Vec<String> {
         .map(|t| {
             let summary = collapsed(&t.summary.replace("-->", "→"));
             let since = t.created.map(|d| format!(" (since {d})")).unwrap_or_default();
-            let short: String = t.uuid.chars().take(8).collect();
-            format!("- {summary}{since} — dstask:{short}")
+            format!("- {summary}{since} — {}", t.reference())
         })
         .collect()
 }

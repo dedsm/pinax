@@ -147,7 +147,7 @@ in
   package-contents = pkgs.runCommand "pinax-package-contents" { nativeBuildInputs = [ pkgs.jq ]; } ''
     fail() { echo "package: $*" >&2; exit 1; }
     schemas=${pinax}/share/pinax/schemas
-    [ -f "$schemas/pinax.day.v2.json" ] || fail "no pinax.day.v2.json under share/pinax/schemas"
+    [ -f "$schemas/pinax.day.v3.json" ] || fail "no pinax.day.v3.json under share/pinax/schemas"
     for f in "$schemas"/*.json; do
       jq -e '."$schema" and .title' "$f" >/dev/null || fail "$f is no JSON schema"
     done
@@ -156,7 +156,6 @@ in
       grep -qF "$tool" ${pinax}/bin/.pinax-wrapped 2>/dev/null && fail "the binary is wrapped"
       grep -qF "$tool" ${pinax}/bin/pinax || fail "$tool is not compiled into the binary"
     done
-    ! grep -qE '/nix/store/[a-z0-9]+-dstask' ${pinax}/bin/pinax || fail "the binary holds a path of dstask"
     ! grep -i neovim ${
       pkgs.closureInfo { rootPaths = [ pinax ]; }
     }/store-paths || fail "the package carries Neovim"
@@ -291,7 +290,7 @@ in
     let
       recorder = pkgs.writeShellScriptBin "pinax" ''printf '%s %s\n' "$*" "$PINAX_DIR" >> "$CALLS"'';
       recording = recorder // {
-        inherit (pinax) git-crypt dstask;
+        inherit (pinax) git-crypt;
       };
       step = (home { package = recording; }).home.activation.pinax.data;
     in

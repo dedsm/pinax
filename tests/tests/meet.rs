@@ -59,7 +59,7 @@ fn a_meeting_page_by_person_and_by_series() {
             "---\ntitle: \"1:1 with Pat — 2026-12-09\"\nkind: resource\nstatus: planned\nowner: me\ncreated: \
              2026-12-09\nupdated: 2026-12-09\nparent: \"[[{SID}]]\"\ntags: [event]\n---\n\n# 1:1 with Pat — \
              2026-12-09\n\n## Topics\n{TOPICS_COMMENT}\n\n## Promises\n<!-- BEGIN generated: pinax meet — open \
-             dstask tasks for this series on 2026-12-09 -->\nno task tags configured (tasks.owed_tag, \
+             tasks for this series on 2026-12-09 -->\nno task tags configured (tasks.owed_tag, \
              tasks.waiting_tag in pinax.toml)\n<!-- END generated -->\n\n## Notes\n\n## Decisions\n<!-- APPEND. `- \
              <what was decided>`. A decision that outlives the meeting also goes to the parent page's ## \
              Decisions. -->\n"
@@ -245,7 +245,7 @@ fn the_promises_region_lists_both_directions_for_the_series_people() {
     let s = store();
     s.write("pinax.toml", OWED);
     s.person("sam-roe");
-    s.write("resources/n-0000a3.md", &pinax_spec::series_page("Leads", &["sam-roe"], "dstask_tag: leads\n"));
+    s.write("resources/n-0000a3.md", &pinax_spec::series_page("Leads", &["sam-roe"], "task_tag: leads\n"));
     s.tasks(&json!([
         told("3f2a1c9e-0000-4000-8000-000000000001", &["owed", "pat-doe"], "2026-12-04", "port guarantees"),
         told("9b0e44d1-0000-4000-8000-000000000002", &["waiting", "pat-doe"], "2026-12-07", "phase-2 estimate"),
@@ -258,16 +258,16 @@ fn the_promises_region_lists_both_directions_for_the_series_people() {
     let text = s.read(&path("2026-12-16"));
     assert!(
         text.contains(
-            "## Promises\n<!-- BEGIN generated: pinax meet — open dstask tasks for this series on 2026-12-09 -->\nI \
-             owe:\n- port guarantees (since 2026-12-04) — dstask:3f2a1c9e\n- merged #12 (since 2026-12-05) — \
-             dstask:u5\nThey owe:\n- phase-2 estimate (since 2026-12-07) — dstask:9b0e44d1\n<!-- END generated \
+            "## Promises\n<!-- BEGIN generated: pinax meet — open tasks for this series on 2026-12-09 -->\nI \
+             owe:\n- port guarantees (since 2026-12-04) — task:3f2a1c9e\n- merged #12 (since 2026-12-05) — \
+             task:u5\nThey owe:\n- phase-2 estimate (since 2026-12-07) — task:9b0e44d1\n<!-- END generated \
              -->\n"
         ),
         "{text}"
     );
     assert!(!text.contains("for sam only") && !text.contains("for the group"), "{text}");
     let group = s.read("resources/n-0000a3/2026-12-16-n-0000a3.md");
-    assert!(group.contains("I owe:\n- for the group (since 2026-12-04) — dstask:u4\nThey owe:\n- none\n"), "{group}");
+    assert!(group.contains("I owe:\n- for the group (since 2026-12-04) — task:u4\nThey owe:\n- none\n"), "{group}");
     assert!(!group.contains("for sam only"), "a series' own tag stands for its people: {group}");
     let run = s.pinax(&["check"]).ok();
     assert!(!run.stderr.contains("state reading"), "a summary with a state word passes the state lint: {}", run.stderr);
@@ -281,7 +281,7 @@ fn an_empty_promises_region_says_why() {
     meet(&s, &["pat-doe", "--date", "2026-12-23"]).ok();
     let text = s.read(&path("2026-12-23"));
     assert!(
-        text.contains("open dstask tasks for this series on 2026-12-09 -->\ntasks unavailable (open/broken.toml: "),
+        text.contains("open tasks for this series on 2026-12-09 -->\ntasks unavailable (open/broken.toml: "),
         "that they are unavailable is said, never an empty list: {text}"
     );
     assert!(text.contains(") on 2026-12-09\n<!-- END generated -->"), "{text}");
@@ -353,7 +353,7 @@ fn prep_is_read_only_and_lists_state_topics_promises_and_decisions() {
         format!(
             "1:1 with Pat — prep (2026-12-09)\nlast 2026-12-05 · next 2026-12-12\n\nOpen topics (1)\n  - ↩ \
              2026-12-02#6096e0 — open one\n\nPromises\n  I owe:\n  - port guarantees (since 2026-12-04) — \
-             dstask:u1\n  They owe:\n  - none\n\nLast decisions (2026-12-05)\n  - use the new API\n\nno ## Topics \
+             task:u1\n  They owe:\n  - none\n\nLast decisions (2026-12-05)\n  - use the new API\n\nno ## Topics \
              section on {latest}\n"
         )
     );
@@ -506,4 +506,17 @@ fn a_refresh_replaces_a_promises_region_written_on_another_day() {
     assert!(!text.contains("an old line") && !text.contains("on 2026-12-01"), "{text}");
     assert_eq!(text.matches("<!-- BEGIN generated: pinax meet").count(), 1, "replaced in place: {text}");
     assert!(text.contains("for this series on 2026-12-09 -->\nI owe:\n- none\n"), "{text}");
+}
+
+#[test]
+fn ac131c_a_series_lists_the_tasks_of_its_tag_under_the_old_field() {
+    let s = store();
+    s.write("pinax.toml", OWED);
+    s.write("resources/n-0000a3.md", &pinax_spec::series_page("Leads", &["pat-doe"], "dstask_tag: leads\n"));
+    s.tasks(&json!([
+        told("u1", &["owed", "pat-doe"], "2026-12-04", "for pat only"),
+        told("u4", &["owed", "leads"], "2026-12-04", "for the group"),
+    ]));
+    let prep = meet(&s, &["n-0000a3", "--prep"]).ok().stdout;
+    assert!(prep.contains("for the group") && !prep.contains("for pat only"), "{prep}");
 }

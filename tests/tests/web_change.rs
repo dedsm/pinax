@@ -1877,7 +1877,7 @@ fn ac144f_a_step_is_done_and_undone_and_the_whole_finished_by_keyboard_alone() {
 
 const PAT: &str = "resources/pat-doe.md";
 
-const PROMISES: &str = "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 5\ntimeout_seconds = 2\n\
+const PROMISES: &str = "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 5\n\
                         [day]\npick_max = 2\nfocus_reserve = 0\n";
 
 const MINE: [&str; 2] = ["they-wait", "pat-doe"];

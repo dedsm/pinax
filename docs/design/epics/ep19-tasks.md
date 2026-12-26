@@ -148,10 +148,10 @@ What a person or an agent reads and writes about tasks says task, agents are tol
 - **Size**: M: one purpose, no trace left of the program that kept the tasks: its name in what people and agents read, what installs and runs it, and the old name of the context. Many contexts are named, but
   each changes by a word or a deletion, and only the sync and the check gain behaviour.
 - **Risk**: high: it renames a field in every store and a key in the contracts agents read, gives the sync a second commit, and works in the gate.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST156
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/sync.rs tests/tests/check.rs tests/tests/day_tasks.rs tests/tests/new.rs tests/tests/set.rs tests/tests/health.rs tests/tests/review.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/capture.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/config_page.rs tests/tests/series_shape.rs tests/tests/day_state.rs tests/tests/init.rs tests/tests/config_check.rs tests/tests/fields.rs tests/tests/channel.rs tests/tests/archcheck.rs` passes, then `scripts/dev check --nix`
-- **Contexts**: Kernel; Pages; Links; Gate; Attention (day, health, review); Configuration; Capture; Promises; Store lifecycle (manual and versions); Meetings and reviews; Views; git adapter; dstask adapter; Command line (composition root); Build and verification
+- **Contexts**: Kernel; Pages; Links; Gate; Attention (day, health, review); Configuration; Capture; Tasks; Store lifecycle (manual and versions); Meetings and reviews; Views; git adapter; dstask adapter; Command line (composition root); Build and verification
 - **Commands**: `pinax sync`, `pinax check`, `pinax day`, `pinax health`, `pinax review`, `pinax meet`, `pinax perf`, `pinax new`, `pinax set`, `pinax capture`, `pinax config`, `pinax init`
 

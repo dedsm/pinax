@@ -108,13 +108,13 @@ mod tests {
     #[test]
     fn a_capture_is_read_into_its_words_and_what_is_none_is_kept_whole() {
         let content =
-            "---\ncaptured: 2026-12-01 10:00\nabout: \"[[p]]\"\nitem: dstask:1\n---\n***\nBuy  rope\n\n\tnine m\n";
+            "---\ncaptured: 2026-12-01 10:00\nabout: \"[[p]]\"\nitem: task:1\n---\n***\nBuy  rope\n\n\tnine m\n";
         let id = crate::capture::EntryId::of(content);
         let note = Note::of(path(&format!("raw/inbox/2026-12-01-1000-{id}.md")), content.to_owned());
         assert_eq!(note.text, "***\nBuy  rope\n\n\tnine m");
         assert_eq!((note.about.as_deref(), note.names().as_str()), (Some("[[p]]"), "Buy rope"));
         assert_eq!(note.captured, Some(("2026-12-01".parse().expect("a date"), "10:00".to_owned())));
-        assert_eq!(note.in_the_history_of("a/p"), "[[a/p]]: *** Buy rope nine m (dstask:1)");
+        assert_eq!(note.in_the_history_of("a/p"), "[[a/p]]: *** Buy rope nine m (task:1)");
         assert_eq!(note.starts("p"), "[[p]]: started from: *** Buy rope nine m");
         assert_eq!(Note::of(path("raw/inbox/by-hand.md"), content.to_owned()).captured, note.captured);
         let odd = content.replace("item", "colour");

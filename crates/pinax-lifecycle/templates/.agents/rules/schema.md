@@ -50,7 +50,7 @@ The YAML block itself is in `AGENTS.md`; this is what each field means and how i
     which rewrites references — never by hand, which breaks them. Filename stems are
     **store-unique**: `new` and `mv` both refuse to mint a second page with an existing stem, so
     a bare `[[slug]]` can never silently change meaning.
-  - **External** links carry a scheme (`https://…`, `dstask:<id>`, `mailto:`) — plain full URLs.
+  - **External** links carry a scheme (`https://…`, `task:<id>`, `mailto:`) — plain full URLs.
     Never checked, never rewritten.
   - A **relative markdown path** (`[text](../repo/doc.md)`) is neither and always **warns**: it
     breaks silently when either side moves. Make it a `[[wikilink]]` (if it's a store page) or an

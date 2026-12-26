@@ -85,6 +85,10 @@ pub trait SyncRepo {
 
     fn commit(&self, message: &str) -> Result<Commit, String>;
 
+    fn head_id(&self) -> Result<String, String>;
+
+    fn newest_subject(&self, openings: &[String]) -> Result<String, String>;
+
     fn index_tree(&self) -> Result<String, String>;
 
     fn reset_index(&self, tree: &str) -> Result<(), String>;

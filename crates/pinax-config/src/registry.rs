@@ -139,7 +139,7 @@ const QUIET_OVER: &str = "page or ancestor `quiet_days`";
 const LOCAL: &str = "local.toml";
 const TAG_NOTE: &str = "letters, digits, _ . -";
 
-pub const CLEARED_OF_STORE: &[&str] = &["ui"];
+pub const CLEARED_OF_STORE: &[&str] = &["ui", "tasks.timeout_seconds"];
 pub const CLEARED_OF_MACHINE: &[&str] = &["ui", "session"];
 
 fn list(items: &[&str]) -> Value {
@@ -293,7 +293,6 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             "days an owed task may age before it alerts; 0 = never alert",
         ),
         text("tasks.waiting_tag", TAG, true, "", "", "the tag of a task you wait on; empty = off").noted(TAG_NOTE),
-        int("tasks.timeout_seconds", 3, 1, 10, "", "read by nothing: the tasks are in the store"),
         int(
             "verify.grace_days",
             0,

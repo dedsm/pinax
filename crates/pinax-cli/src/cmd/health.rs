@@ -15,7 +15,7 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     let fetch = (!args.no_fetch).then_some(cx.fetch_timeout);
     let read = briefed(
         cx,
-        Ask { no_dstask: false, no_remote: false, fetch, stale: args.stale, unbounded: args.notify, review: None },
+        Ask { no_tasks: false, no_remote: false, fetch, stale: args.stale, unbounded: args.notify, review: None },
     );
     let now = cx.clock.now();
     let made = Made::at(now, cx.clock.utc_offset(now));

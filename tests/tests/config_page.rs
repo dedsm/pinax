@@ -217,7 +217,7 @@ fn a_page_with_a_due_date_takes_lead_days_from_its_ancestors() {
 }
 
 #[test]
-fn a_person_shows_its_alert_its_review_cycle_and_its_dstask_tag() {
+fn a_person_shows_its_alert_its_review_cycle_and_its_task_tag() {
     let s = store();
     s.write("pinax.toml", &format!("{QUIET}[reviews]\ncycle = \"6m\"\nanchor = 2026-01-05\n"));
     let pat = "tags: [person]\nowed_alert_days: 5\n";
@@ -232,11 +232,11 @@ fn a_person_shows_its_alert_its_review_cycle_and_its_dstask_tag() {
     let shown = text(&s, "pat-doe");
     let rows: Vec<&str> =
         shown.lines().filter_map(|l| l.split_whitespace().next()).filter(|w| w.contains('_')).collect();
-    assert_eq!(rows, ["owed_alert_days", "review_cycle", "review_anchor", "dstask_tag"], "the registry's order");
+    assert_eq!(rows, ["owed_alert_days", "review_cycle", "review_anchor", "task_tag"], "the registry's order");
     assert!(shown.contains("\nowed_alert_days  5            page\n"), "{shown}");
-    assert!(shown.ends_with("\ndstask_tag       pat-doe      filename stem\n"), "{shown}");
+    assert!(shown.ends_with("\ntask_tag         pat-doe      filename stem\n"), "{shown}");
 
-    let own = "tags: [person]\ndstask_tag: pat\nreview_cycle: 3m\n";
+    let own = "tags: [person]\ntask_tag: pat\nreview_cycle: 3m\n";
     s.write("resources/pat-doe.md", &page("Pat Doe", "resource", "active", own));
     s.write("pinax.toml", QUIET);
     let doc = document(&s, "pat-doe");
@@ -244,11 +244,11 @@ fn a_person_shows_its_alert_its_review_cycle_and_its_dstask_tag() {
     assert_eq!(doc["settings"]["review_anchor"]["value"], Value::Null);
     let shown = text(&s, "pat-doe");
     assert!(shown.contains("\nreview_anchor    (unset)      default reviews.anchor\n"), "{shown}");
-    assert!(shown.ends_with("\ndstask_tag       pat          page\n"), "{shown}");
+    assert!(shown.ends_with("\ntask_tag         pat          page\n"), "{shown}");
 }
 
 #[test]
-fn a_series_shows_its_grace_days_and_its_dstask_tag() {
+fn a_series_shows_its_grace_days_and_its_task_tag() {
     let s = store();
     s.write("areas/example-area.md", &page("Area", "area", "active", "grace_days: 4\n"));
     let extra = "parent: \"[[example-area]]\"\ntags: [series]\nwith: [\"[[pat-doe]]\"]\n";
@@ -256,7 +256,7 @@ fn a_series_shows_its_grace_days_and_its_dstask_tag() {
     let doc = document(&s, "weekly");
     let grace = &doc["settings"]["grace_days"];
     assert_eq!((&grace["value"], &grace["source"]), (&json!(0), &json!("default meetings.grace_days")));
-    assert!(text(&s, "weekly").ends_with("\ndstask_tag       weekly       filename stem\n"));
+    assert!(text(&s, "weekly").ends_with("\ntask_tag         weekly       filename stem\n"));
     s.write("resources/weekly.md", &page("Weekly", "resource", "active", &format!("{extra}grace_days: 2\n")));
     let grace = &document(&s, "weekly")["settings"]["grace_days"];
     assert_eq!((&grace["value"], &grace["source"]), (&json!(2), &json!("page")));

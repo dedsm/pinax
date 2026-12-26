@@ -70,9 +70,8 @@ pub struct HeldJson {
 /// A task as the review lists it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TaskJson {
-    pub uuid: String,
-    /// Null: a task has no number of its own.
-    pub id: serde_json::Value,
+    /// Its permanent id.
+    pub id: String,
     pub summary: String,
     pub since: Option<String>,
     pub resolved: Option<String>,
@@ -80,13 +79,7 @@ pub struct TaskJson {
 
 impl TaskJson {
     fn of(t: &TaskLine) -> TaskJson {
-        TaskJson {
-            uuid: t.uuid.clone(),
-            id: serde_json::Value::Null,
-            summary: t.summary.clone(),
-            since: day(t.since),
-            resolved: day(t.resolved),
-        }
+        TaskJson { id: t.uuid.clone(), summary: t.summary.clone(), since: day(t.since), resolved: day(t.resolved) }
     }
 }
 
@@ -101,7 +94,7 @@ pub struct PromisesJson {
     pub late: Vec<TaskJson>,
 }
 
-/// pinax.perf/1: what a review's evidence region is assembled from. Every key is always present; consumers ignore
+/// pinax.perf/2: what a review's evidence region is assembled from. Every key is always present; consumers ignore
 /// unknown keys.
 #[derive(Serialize, JsonSchema)]
 pub struct PerfDoc {
@@ -119,7 +112,7 @@ pub struct PerfDoc {
 
 impl Contract for PerfDoc {
     const NAME: &'static str = "pinax.perf";
-    const MAJOR: u32 = 1;
+    const MAJOR: u32 = 2;
 }
 
 pub struct PerfView<'a> {

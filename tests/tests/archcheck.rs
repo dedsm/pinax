@@ -834,3 +834,20 @@ fn the_checkouts_generated_files_ban_what_the_story_names() {
         assert!(!root.join(rel).exists(), "expected no {rel}: adapters and tooling crates get none");
     }
 }
+
+#[test]
+fn ac131k_the_declaration_holds_tasks_and_no_promises_and_the_old_program_only_for_its_import() {
+    let file = checkout().join("docs/design/architecture/architecture.toml");
+    let text = std::fs::read_to_string(&file).expect("the declaration reads");
+    let contexts: Vec<&str> = text.split("\n[[").filter(|part| part.starts_with("context]]")).collect();
+    let named = |id: &str| contexts.iter().find(|part| part.contains(&format!("\nid = \"{id}\"\n"))).copied();
+    assert!(!text.to_lowercase().contains("\"promises"), "no context Promises");
+    assert!(named("tasks").is_some_and(|tasks| tasks.contains("\nname = \"Tasks\"\n")), "the context Tasks");
+    let import = named("dstask").expect("what reads the old program's files");
+    let elsewhere: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains("dstask") && !import.contains(*line))
+        .filter(|line| *line != "adapters = [\"dstask\"]")
+        .collect();
+    assert!(elsewhere.is_empty(), "{elsewhere:?}");
+}

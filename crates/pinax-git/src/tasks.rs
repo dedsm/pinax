@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use pinax_commits::ports::IndexError;
 use pinax_encryption::ports::{CheckoutsBeside, RepoProbe};
 use pinax_exec::run::RunOutcome;
-use pinax_promises::ports::{FileEdit, Finishing, Folder, Place, RecordError, SUFFIX, Tasks, Unread};
-use pinax_promises::task::TASKS_BRANCH;
+use pinax_tasks::ports::{FileEdit, Finishing, Folder, Place, RecordError, SUFFIX, Tasks, Unread};
+use pinax_tasks::task::TASKS_BRANCH;
 
 use crate::index::why;
 use crate::repo::Repo;

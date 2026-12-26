@@ -11,7 +11,7 @@ fn prepare(s: &Sandbox) {
     s.opted_in_store();
     s.write("pinax.toml", TAGS);
     person(s, "pat-doe", "");
-    person(s, "sam-roe", "dstask_tag: sr\n");
+    person(s, "sam-roe", "task_tag: sr\n");
     s.write("projects/atlas.md", &fm("Atlas", "project", "active", &[], ""));
 }
 
@@ -490,7 +490,7 @@ fn ac129b_a_tag_filter_reads_capitals_as_the_tag_was_put() {
 #[test]
 fn ac129a_a_tag_with_capitals_is_one_tag_to_every_reader() {
     let s = store();
-    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "dstask_tag: SR\n"));
+    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "task_tag: SR\n"));
     s.write("resources/sync-sam.md", &series_page("Sync Sam", &["sam-roe"], ""));
     s.tasks(&json!([stub_task("aaaaaaaa-0000-4000-8000-000000000001", 1, "promised", &["sr", "owed"], "2026-12-01", &[])]));
     let prep = s.pinax(&["meet", "sync-sam", "--prep"]).ok().stdout;
@@ -500,7 +500,7 @@ fn ac129a_a_tag_with_capitals_is_one_tag_to_every_reader() {
 #[test]
 fn ac129a_a_tag_held_in_capitals_is_read_by_meet() {
     let s = store();
-    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "dstask_tag: SR\n"));
+    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "task_tag: SR\n"));
     s.write("resources/sync-sam.md", &series_page("Sync Sam", &["sam-roe"], ""));
     s.tasks(&json!([stub_task("aaaaaaaa-0000-4000-8000-000000000001", 1, "promised", &["SR", "owed"], "2026-12-01", &[])]));
     let prep = s.pinax(&["meet", "sync-sam", "--prep"]).ok().stdout;
@@ -780,4 +780,16 @@ fn ac156j_sync_is_no_command() {
     let s = store();
     let gone = run(&s, &["sync"]).code(2);
     assert_eq!(gone.stderr.replace("sync", "nonesuch"), run(&s, &["nonesuch"]).code(2).stderr);
+}
+
+#[test]
+fn ac131d_an_old_reference_names_its_task_to_every_task_command() {
+    let s = Sandbox::new();
+    s.clean_store();
+    let id = s.keeps_task("send the audit", &[], "2026-12-01");
+    let (old, new) = (format!("dstask:{}", &id[..8]), format!("task:{}", &id[..8]));
+    for args in [&["show"][..], &["start"], &["stop"], &["set", "--tag", "x"], &["done"], &["reopen"]] {
+        let run = s.pinax(&[&["task", args[0], &old], &args[1..]].concat()).ok();
+        assert!(run.stdout.contains(&format!("{new} ")) && !run.stdout.contains(&old), "{args:?}: {}", run.stdout);
+    }
 }

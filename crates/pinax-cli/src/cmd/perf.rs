@@ -15,7 +15,7 @@ use pinax_meetings::state::Node;
 use pinax_pages::milestones::scan;
 use pinax_pages::new::{NewError, Store, new};
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_promises::read::{Settings, read_resolved};
+use pinax_tasks::read::{Settings, read_resolved};
 use pinax_views::perf::{PerfView, ReviewsList};
 
 use super::edit::Links;

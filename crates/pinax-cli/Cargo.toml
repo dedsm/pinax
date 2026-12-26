@@ -33,7 +33,7 @@ pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
 pinax-meetings = { path = "../pinax-meetings" }
 pinax-pages = { path = "../pinax-pages" }
-pinax-promises = { path = "../pinax-promises" }
+pinax-tasks = { path = "../pinax-tasks" }
 pinax-views = { path = "../pinax-views" }
 pinax-web = { path = "../pinax-web" }
 pinax-web-server = { path = "../pinax-web-server" }

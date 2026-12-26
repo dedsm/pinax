@@ -65,8 +65,6 @@
 # owed_alert_days = 3
 # the tag of a task you wait on; empty = off (letters, digits, _ . -)
 # waiting_tag = ""
-# read by nothing: the tasks are in the store (1–10)
-# timeout_seconds = 3
 
 # [verify]
 # days after `created` before live work never verified is flagged; 0 = at once (0–90)

@@ -27,8 +27,8 @@ use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::resolve::{RefIndex, store_pages};
-use pinax_promises::people::persons;
-use pinax_promises::task::TASKS_BRANCH;
+use pinax_tasks::people::persons;
+use pinax_tasks::task::TASKS_BRANCH;
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, Among, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
@@ -308,7 +308,7 @@ fn list(cx: &Context<'_>, name: ListName) -> Screen {
             if let Some(shut) = shut_store(cx) {
                 return shut;
             }
-            let read = briefed(cx, Ask { no_dstask: true, no_remote: true, ..Ask::default() });
+            let read = briefed(cx, Ask { no_tasks: true, no_remote: true, ..Ask::default() });
             if read.locked {
                 return list(cx, name);
             }

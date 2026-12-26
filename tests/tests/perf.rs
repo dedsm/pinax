@@ -348,7 +348,7 @@ fn created(mut t: Value, created: &str) -> Value {
 }
 
 #[test]
-fn ac5b_kept_and_late_promises_come_from_both_dstask_commands() {
+fn ac5b_kept_and_late_promises_come_from_the_open_and_the_finished_tasks() {
     let s = store();
     s.write(REVIEW, &review_page("2027-01-08", "planned", None, "2026-12-03", BODY));
     s.tasks(&json!([
@@ -377,7 +377,7 @@ fn ac5b_kept_and_late_promises_come_from_both_dstask_commands() {
     assert!(summaries("waiting").is_empty());
     assert_eq!(
         d["tasks"]["kept"][0],
-        json!({"uuid": "u3", "id": null, "summary": "kept promise", "since": "2026-12-04", "resolved": "2026-12-22"})
+        json!({"id": "u3", "summary": "kept promise", "since": "2026-12-04", "resolved": "2026-12-22"})
     );
     let text = perf(&s, &["review-example"]).ok().stdout;
     assert!(

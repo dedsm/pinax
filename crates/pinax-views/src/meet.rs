@@ -38,7 +38,7 @@ fn standing(st: &SeriesState<'_>, overdue: bool) -> String {
     format!("last {} · next {}{}", dash(st.last), dash(st.next), if overdue { " · overdue" } else { "" })
 }
 
-/// A series where it stands, as pinax.series/2 and pinax.prep/2 list it.
+/// A series where it stands, as pinax.series/2 and pinax.prep/3 list it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct SeriesJson {
     pub path: String,
@@ -65,7 +65,7 @@ pub struct SeriesJson {
     /// How many tasks I owe the series' people, and how many they owe me.
     pub owe: usize,
     pub owed: usize,
-    /// How reading the tasks went, as Promises' task read names it.
+    /// How reading the tasks went, as Tasks' task read names it.
     pub tasks_state: String,
 }
 
@@ -152,7 +152,7 @@ impl SeriesList<'_> {
     }
 }
 
-/// A topic still open, as pinax.prep/2 lists it.
+/// A topic still open, as pinax.prep/3 lists it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TopicJson {
     /// `<origin>#<hash>`.
@@ -167,9 +167,8 @@ pub struct TopicJson {
 /// A task as the contracts list it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TaskJson {
-    pub uuid: String,
-    /// Null: a task has no number of its own.
-    pub id: serde_json::Value,
+    /// Its permanent id.
+    pub id: String,
     pub summary: String,
     pub tags: Vec<String>,
     pub project: String,
@@ -184,8 +183,7 @@ pub struct TaskJson {
 impl TaskJson {
     fn of(task: &Promised) -> TaskJson {
         TaskJson {
-            uuid: task.uuid.clone(),
-            id: serde_json::Value::Null,
+            id: task.uuid.clone(),
             summary: task.summary.clone(),
             tags: task.tags.clone(),
             project: task.project.clone(),
@@ -214,7 +212,7 @@ pub struct DecisionsJson {
     pub lines: Vec<String>,
 }
 
-/// pinax.prep/2: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.
+/// pinax.prep/3: what to bring to a series' next meeting. Every key is always present; consumers ignore unknown keys.
 #[derive(Serialize, JsonSchema)]
 pub struct PrepDoc {
     pub schema: SchemaName<PrepDoc>,
@@ -230,7 +228,7 @@ pub struct PrepDoc {
 
 impl Contract for PrepDoc {
     const NAME: &'static str = "pinax.prep";
-    const MAJOR: u32 = 2;
+    const MAJOR: u32 = 3;
 }
 
 pub struct PrepView<'a> {

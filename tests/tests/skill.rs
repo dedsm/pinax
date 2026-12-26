@@ -56,3 +56,11 @@ fn ac156k_the_skill_says_where_tasks_are_and_runs_no_other_program_for_them() {
         assert!(!text.contains(never), "the skill must not say {never:?}");
     }
 }
+
+#[test]
+fn ac131f_the_skill_names_the_old_program_only_where_its_tasks_are_brought_in() {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let lines: Vec<&str> = skill.lines().filter(|line| line.to_lowercase().contains("dstask")).collect();
+    assert!(!lines.is_empty() && lines.iter().all(|line| line.contains("pinax task import")), "{lines:?}");
+    assert!(skill.contains("`task:<id>`"), "the reference a page holds");
+}

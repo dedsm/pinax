@@ -148,7 +148,7 @@ pub const FIELDS: &[Field] = &[
     Field {
         shapes: &[ShapeTag::Person, ShapeTag::Series],
         pattern: Some(r"[A-Za-z0-9_.-]+"),
-        ..Field::shaped("dstask_tag", FieldType::Pattern, "the tag whose tasks belong to this page")
+        ..Field::shaped("task_tag", FieldType::Pattern, "the tag whose tasks belong to this page")
     },
     Field {
         shapes: &[ShapeTag::Person],
@@ -171,6 +171,8 @@ pub const FIELDS: &[Field] = &[
     Field::core("tags", FieldType::List, false),
     Field::core("links", FieldType::List, false),
 ];
+
+pub(crate) const OLD_NAMES: [(&str, &str); 1] = [("dstask_tag", "task_tag")];
 
 pub fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, Refusal> {
     let value = strip(value);

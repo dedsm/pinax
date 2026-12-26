@@ -51,7 +51,6 @@ fn the_shape_fields_and_what_is_settable() {
         shaped,
         [
             "cadence",
-            "dstask_tag",
             "grace_days",
             "horizon",
             "lead_days",
@@ -60,6 +59,7 @@ fn the_shape_fields_and_what_is_settable() {
             "review_anchor",
             "review_cycle",
             "subject",
+            "task_tag",
             "with"
         ]
     );

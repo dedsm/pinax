@@ -221,7 +221,7 @@ fn ac156g_a_lock_takes_the_tasks_away_and_an_unlock_gives_them_back() {
         assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED, "lock {n}");
         assert!(!folder.exists() && !of_the_folder.exists(), "lock {n}: the folder and its key are gone");
         let day = s.day(&[]);
-        assert_eq!(day["sources"]["dstask"], json!({"state": "skipped", "detail": "store locked"}), "lock {n}");
+        assert_eq!(day["sources"]["tasks"], json!({"state": "skipped", "detail": "store locked"}), "lock {n}");
         let said = [
             s.pinax(&["day"]).stdout,
             s.pinax(&["day", "--json"]).stdout,

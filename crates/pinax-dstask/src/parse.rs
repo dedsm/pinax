@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pinax_promises::file::{Stamp, TaskFile};
-use pinax_promises::ports::{Imported, TasksElsewhere};
-use pinax_promises::task::Progress;
+use pinax_tasks::file::{Stamp, TaskFile};
+use pinax_tasks::ports::{Imported, TasksElsewhere};
+use pinax_tasks::task::Progress;
 use serde::Deserialize;
 use serde_json::Value;
 

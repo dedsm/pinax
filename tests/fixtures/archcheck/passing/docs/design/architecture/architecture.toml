@@ -97,7 +97,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "dstask stub", "temp dirs"]
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "temp dirs"]
 
 [[context]]
 id = "docs"

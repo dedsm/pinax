@@ -3,7 +3,7 @@ source: tests/tests/meet_contracts.rs
 expression: doc
 ---
 {
-  "schema": "pinax.prep/2",
+  "schema": "pinax.prep/3",
   "date": "2026-12-09",
   "generated_at": "<generated_at>",
   "store": {

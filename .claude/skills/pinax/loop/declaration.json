@@ -534,20 +534,20 @@
       ]
     },
     {
-      "id": "promises",
-      "name": "Promises",
-      "crate": "crates/pinax-promises",
+      "id": "tasks",
+      "name": "Tasks",
+      "crate": "crates/pinax-tasks",
       "paths": [
-        "crates/pinax-promises/**"
+        "crates/pinax-tasks/**"
       ],
       "ports": [
         {
           "name": "Tasks",
-          "defined_in": "promises"
+          "defined_in": "tasks"
         },
         {
           "name": "TasksElsewhere",
-          "defined_in": "promises"
+          "defined_in": "tasks"
         }
       ],
       "published": [
@@ -555,29 +555,29 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-promises/src/retag.rs",
-            "crates/pinax-promises/src/change.rs",
-            "crates/pinax-promises/src/edit.rs",
-            "crates/pinax-promises/src/read.rs"
+            "crates/pinax-tasks/src/retag.rs",
+            "crates/pinax-tasks/src/change.rs",
+            "crates/pinax-tasks/src/edit.rs",
+            "crates/pinax-tasks/src/read.rs"
           ]
         },
         {
           "part": "contracts",
           "what": "contracts",
           "paths": [
-            "crates/pinax-promises/src/task.rs",
-            "crates/pinax-promises/src/people.rs",
-            "crates/pinax-promises/src/context.rs",
-            "crates/pinax-promises/src/list.rs"
+            "crates/pinax-tasks/src/task.rs",
+            "crates/pinax-tasks/src/people.rs",
+            "crates/pinax-tasks/src/context.rs",
+            "crates/pinax-tasks/src/list.rs"
           ]
         },
         {
           "part": "files",
           "what": "store and machine files and their format",
           "paths": [
-            "crates/pinax-promises/src/file.rs",
-            "crates/pinax-promises/src/ports.rs",
-            "crates/pinax-promises/src/task.rs"
+            "crates/pinax-tasks/src/file.rs",
+            "crates/pinax-tasks/src/ports.rs",
+            "crates/pinax-tasks/src/task.rs"
           ]
         }
       ]

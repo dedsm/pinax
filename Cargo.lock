@@ -1619,7 +1619,7 @@ dependencies = [
  "pinax-lifecycle",
  "pinax-links",
  "pinax-pages",
- "pinax-promises",
+ "pinax-tasks",
  "sha1_smol",
  "sha2 0.10.9",
  "strum 0.27.2",
@@ -1663,7 +1663,7 @@ dependencies = [
  "pinax-links",
  "pinax-meetings",
  "pinax-pages",
- "pinax-promises",
+ "pinax-tasks",
  "pinax-views",
  "pinax-web",
  "pinax-web-server",
@@ -1714,7 +1714,7 @@ dependencies = [
 name = "pinax-dstask"
 version = "0.1.0"
 dependencies = [
- "pinax-promises",
+ "pinax-tasks",
  "serde",
  "serde-saphyr",
  "serde_json",
@@ -1775,7 +1775,7 @@ dependencies = [
  "pinax-gate",
  "pinax-kernel",
  "pinax-lifecycle",
- "pinax-promises",
+ "pinax-tasks",
  "pinax-workspaces",
  "shlex",
  "tempfile",
@@ -1856,7 +1856,7 @@ dependencies = [
  "pinax-kernel",
  "pinax-links",
  "pinax-pages",
- "pinax-promises",
+ "pinax-tasks",
  "regex",
  "sha1_smol",
  "sha2 0.10.9",
@@ -1874,22 +1874,6 @@ dependencies = [
  "serde",
  "sha2 0.10.9",
  "strum 0.27.2",
-]
-
-[[package]]
-name = "pinax-promises"
-version = "0.1.0"
-dependencies = [
- "pinax-config",
- "pinax-kernel",
- "pinax-links",
- "pinax-pages",
- "proptest",
- "regex",
- "serde",
- "strum 0.27.2",
- "toml",
- "uuid",
 ]
 
 [[package]]
@@ -1911,6 +1895,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pinax-tasks"
+version = "0.1.0"
+dependencies = [
+ "pinax-config",
+ "pinax-kernel",
+ "pinax-links",
+ "pinax-pages",
+ "proptest",
+ "regex",
+ "serde",
+ "strum 0.27.2",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "pinax-views"
 version = "0.1.0"
 dependencies = [
@@ -1921,7 +1921,7 @@ dependencies = [
  "pinax-links",
  "pinax-meetings",
  "pinax-pages",
- "pinax-promises",
+ "pinax-tasks",
  "schemars",
  "serde",
  "serde_json",

@@ -6,8 +6,8 @@ use pinax_kernel::relpath::RelPath;
 use pinax_links::inherit::{Setting, Source};
 use pinax_pages::page::{Page, Value, stem};
 use pinax_pages::schema::ShapeTag;
-use pinax_promises::context::Context;
-use pinax_promises::task::Task;
+use pinax_tasks::context::Context;
+use pinax_tasks::task::{Task, whole_reference};
 use strum::{IntoStaticStr, VariantArray};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
@@ -136,10 +136,6 @@ pub fn milestone_id(path: &RelPath, date: Date, text: &str) -> String {
     format!("{path}#m-{date}-{}", &digest[..8])
 }
 
-pub fn task_id(uuid: &str) -> String {
-    format!("dstask:{uuid}")
-}
-
 impl Item {
     pub fn page(path: &RelPath, page: &Page) -> Item {
         let slug = stem(path.as_str()).to_owned();
@@ -182,7 +178,7 @@ impl Item {
     pub fn task(task: &Task, people: Vec<String>, context: Context, today: Date) -> Item {
         Item {
             kind_of: ItemType::Task,
-            id: task_id(&task.uuid),
+            id: whole_reference(&task.uuid),
             path: None,
             title: task.summary.clone(),
             kind: None,

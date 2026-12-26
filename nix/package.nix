@@ -7,7 +7,6 @@
   git,
   git-crypt,
   gnupg,
-  dstask,
 }:
 
 # Built with crane in two derivations: the crates' dependencies alone (deps), from a source crane reduces to the
@@ -77,7 +76,7 @@ craneLib.buildPackage (
       PINAX_BAKED_GPG = "${gnupg}/bin/gpg";
     };
 
-    # Each contract's JSON schema, one file per contract (pinax.day/2 as pinax.day.v2.json), printed from the types by
+    # Each contract's JSON schema, one file per contract (pinax.day/3 as pinax.day.v3.json), printed from the types by
     # pinax-schemas, which is no program of the package.
     postInstall = ''
       schemas=$out/share/pinax/schemas
@@ -94,7 +93,6 @@ craneLib.buildPackage (
         app
         deps
         git-crypt
-        dstask
         ;
     };
 

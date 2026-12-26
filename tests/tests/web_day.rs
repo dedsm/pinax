@@ -590,12 +590,12 @@ fn ac137g_about_your_store_is_there_only_for_a_source_s_token_with_what_to_type(
     s.unreadable_task();
     client.reload();
     client.shows(ABOUT);
-    mentions(&mut client, &s.day(&[]), "dstask");
+    mentions(&mut client, &s.day(&[]), "tasks");
     s.readable_again();
     s.tasks(&json!([owed(1, "Send the notes", &["they-wait"], "2026-12-07")]));
     client.reload();
     client.shows("Send the notes");
-    mentions(&mut client, &s.day(&[]), "dstask_unmatched");
+    mentions(&mut client, &s.day(&[]), "tasks_unmatched");
 
     let s = quiet();
     s.git_init();

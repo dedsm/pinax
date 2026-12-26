@@ -440,7 +440,7 @@ fn ac148c_between_you_has_the_tasks_pinax_meet_lists_for_the_series_read_now() {
     let s = read_alone();
     s.write("pinax.toml", TAGS);
     let group = format!("resources/{GROUP}.md");
-    s.write(&group, &series_page("Harbour weekly", &["pat-doe", "sam-roe"], "dstask_tag: harbour\n"));
+    s.write(&group, &series_page("Harbour weekly", &["pat-doe", "sam-roe"], "task_tag: harbour\n"));
     s.tasks(&json!([
         owed(1, "Send the notes", &["they-wait", "pat-doe"], "2026-12-02"),
         owed(2, "Two names", &["i-wait", "Pat-Doe"], "2026-12-08"),
@@ -470,7 +470,7 @@ fn ac148c_between_you_has_the_tasks_pinax_meet_lists_for_the_series_read_now() {
     assert_eq!(said(&mut client, "You owe them"), ["Of the harbour 1 day Sent"], "its own tag, as pinax meet reads it");
     assert_eq!(said(&mut client, "They owe you"), Vec::<String>::new());
     s.write(&group, &series_page("Harbour weekly", &["pat-doe", "sam-roe"], ""));
-    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "dstask_tag: sam\n"));
+    s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "task_tag: sam\n"));
     s.tasks(&json!([
         owed(1, "Send the notes", &["they-wait", "pat-doe"], "2026-12-08"),
         owed(2, "By the tag Sam has", &["they-wait", "sam"], "2026-12-08"),

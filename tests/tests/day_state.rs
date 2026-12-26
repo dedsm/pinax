@@ -37,7 +37,7 @@ fn the_sources_of_a_store_that_is_no_repository() {
     assert_eq!(
         doc["sources"],
         json!({
-            "dstask": {"state": "ok", "detail": null},
+            "tasks": {"state": "ok", "detail": null},
             "git": {"state": "off", "detail": "not a git repository"},
             "clock": {"state": "degraded", "kind": "activity", "detail": "not a git repository"},
             "encryption": {"state": "off", "detail": "not a git repository"},
@@ -60,23 +60,23 @@ fn the_sources_of_a_repository() {
 }
 
 #[test]
-fn the_dstask_read_as_the_day_names_it() {
+fn the_tasks_read_as_the_day_names_it() {
     let s = store();
-    assert_eq!(s.day(&["--no-dstask"])["sources"]["dstask"], json!({"state": "skipped", "detail": "--no-dstask"}));
-    let skipped = text(&s, &["--no-dstask"]);
-    assert!(skipped.lines().next().is_some_and(|l| l.ends_with(" · dstask skipped")), "{skipped}");
-    assert!(skipped.contains("\ndstask skipped (--no-dstask) · git off"), "{skipped}");
+    assert_eq!(s.day(&["--no-tasks"])["sources"]["tasks"], json!({"state": "skipped", "detail": "--no-tasks"}));
+    let skipped = text(&s, &["--no-tasks"]);
+    assert!(skipped.lines().next().is_some_and(|l| l.ends_with(" · tasks skipped")), "{skipped}");
+    assert!(skipped.contains("\ntasks skipped (--no-tasks) · git off"), "{skipped}");
     s.unreadable_task();
-    let dstask = &s.day(&[])["sources"]["dstask"];
-    assert_eq!(dstask["state"], "unavailable");
-    assert!(dstask["detail"].as_str().is_some_and(|d| d.starts_with("open/broken.toml: ")), "{dstask}");
+    let tasks = &s.day(&[])["sources"]["tasks"];
+    assert_eq!(tasks["state"], "unavailable");
+    assert!(tasks["detail"].as_str().is_some_and(|d| d.starts_with("open/broken.toml: ")), "{tasks}");
     let day = text(&s, &[]);
-    assert!(day.lines().next().is_some_and(|l| l.ends_with(" · dstask unavailable")), "{day}");
+    assert!(day.lines().next().is_some_and(|l| l.ends_with(" · tasks unavailable")), "{day}");
     let said = day.lines().find(|l| l.contains("tasks unavailable: open/broken.toml: ")).unwrap_or_else(|| panic!("{day}"));
     assert!(said.contains(" checkout -- open/broken.toml"), "how to put it back: {said}");
     s.readable_again();
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
-    assert_eq!(s.day(&[])["sources"]["dstask"], json!({"state": "off", "detail": "local.toml"}));
+    assert_eq!(s.day(&[])["sources"]["tasks"], json!({"state": "off", "detail": "local.toml"}));
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn object_at_value<'a>(root: &'a Value, schema: &'a Value) -> &'a Value {
 
 #[test]
 fn every_enum_of_the_contract_is_in_the_schema() {
-    let schema = pinax_spec::schema("pinax.day/2");
+    let schema = pinax_spec::schema("pinax.day/3");
     let pick = object_at(&schema, "/properties/pick");
     let item = object_at_value(&schema, &pick["properties"]["item"]);
     let reason = enum_of(&schema, &pick["properties"]["reason"]);
@@ -221,7 +221,7 @@ fn every_enum_of_the_contract_is_in_the_schema() {
         ])
     );
     let sources = object_at(&schema, "/properties/sources");
-    for source in ["dstask", "git", "clock", "encryption", "remote"] {
+    for source in ["tasks", "git", "clock", "encryption", "remote"] {
         let s = object_at_value(&schema, &sources["properties"][source]);
         assert_eq!(
             sorted(&enum_of(&schema, &s["properties"]["state"])),

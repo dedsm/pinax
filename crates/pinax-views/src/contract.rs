@@ -204,13 +204,13 @@ mod tests {
         assert_eq!(
             all.keys().collect::<Vec<_>>(),
             [
-                "pinax.day/2",
+                "pinax.day/3",
                 "pinax.evidence/1",
-                "pinax.health/1",
+                "pinax.health/2",
                 "pinax.links/1",
                 "pinax.meetings/1",
-                "pinax.perf/1",
-                "pinax.prep/2",
+                "pinax.perf/2",
+                "pinax.prep/3",
                 "pinax.reviews/2",
                 "pinax.series/2",
                 "pinax.task/1",

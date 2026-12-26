@@ -285,7 +285,7 @@ const EVENT: &str = r#"
 
 ## Follow-ups
 
-<!-- Actions → dstask; decisions → the parent's ## Decisions. Delete each line once it has moved. -->
+<!-- Actions → `pinax task`; decisions → the parent's ## Decisions. Delete each line once it has moved. -->
 "#;
 
 const DIGEST: &str = r#"

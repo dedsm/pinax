@@ -14,7 +14,7 @@ pub struct Flags<'a> {
     pub with: Option<&'a str>,
     pub cadence: Option<&'a str>,
     pub grace_days: Option<&'a str>,
-    pub dstask_tag: Option<&'a str>,
+    pub task_tag: Option<&'a str>,
 }
 
 fn bad(why: impl Into<String>) -> Refusal {
@@ -28,7 +28,7 @@ pub fn asked(kind: Kind, flags: &Flags<'_>, at: LocalDateTime, today: Date) -> R
     let optional = [
         ("cadence", "--cadence", flags.cadence),
         ("grace_days", "--grace-days", flags.grace_days),
-        ("dstask_tag", "--dstask-tag", flags.dstask_tag),
+        ("task_tag", "--task-tag", flags.task_tag),
     ];
     if !flags.series {
         if let Some(flag) = std::iter::once(("with", "--with", flags.with))

@@ -14,7 +14,7 @@ pinax-exec = { path = "../pinax-exec" }
 pinax-gate = { path = "../pinax-gate" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
-pinax-promises = { path = "../pinax-promises" }
+pinax-tasks = { path = "../pinax-tasks" }
 pinax-workspaces = { path = "../pinax-workspaces" }
 shlex.workspace = true
 tempfile.workspace = true

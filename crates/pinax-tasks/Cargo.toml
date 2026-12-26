@@ -1,6 +1,6 @@
 [package]
-name = "pinax-promises"
-description = "Pinax's promises: the tasks it keeps, and what the store makes of them"
+name = "pinax-tasks"
+description = "Pinax's tasks: how it keeps them, and what the store makes of them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

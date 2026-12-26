@@ -422,7 +422,7 @@ fn the_day_document() {
     let before = s.tree();
     let printed = s.pinax(&["day", "--json"]).ok();
     let doc = printed.json();
-    assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.day/2"), &json!(DAY)));
+    assert_eq!((&doc["schema"], &doc["date"]), (&json!("pinax.day/3"), &json!(DAY)));
     assert_eq!(doc["generated_at"], "2026-12-09T09:00:00+00:00");
     assert_eq!(doc["store"], json!({"path": s.store().display().to_string(), "version": 23, "cli_version": 23}));
     assert_eq!(doc["config"], json!({"ok": true, "errors": []}));
@@ -506,7 +506,7 @@ fn the_text_view_is_short_by_default_and_full_on_request() {
     assert_eq!(
         short.lines().collect::<Vec<_>>(),
         [
-            "pinax day — Wed 2026-12-09 · store v23 · dstask ok",
+            "pinax day — Wed 2026-12-09 · store v23 · tasks ok",
             "",
             "Pick",
             "  1. overdue     O1 · due 2026-12-05 (4d ago) → x",
@@ -520,8 +520,8 @@ fn the_text_view_is_short_by_default_and_full_on_request() {
             "pinax day --full for everything",
         ]
     );
-    let skipped = text(&s, &["--no-dstask"]);
-    assert_eq!(skipped.lines().next(), Some("pinax day — Wed 2026-12-09 · store v23 · dstask skipped"));
+    let skipped = text(&s, &["--no-tasks"]);
+    assert_eq!(skipped.lines().next(), Some("pinax day — Wed 2026-12-09 · store v23 · tasks skipped"));
     let full = text(&s, &["--full"]);
     for head in [
         "Overdue (1)",
@@ -547,7 +547,7 @@ fn an_empty_section_is_left_out_of_the_full_view_and_an_empty_pick_says_so() {
     assert_eq!(
         full.lines().collect::<Vec<_>>(),
         [
-            "pinax day — Wed 2026-12-09 · store v23 · dstask ok",
+            "pinax day — Wed 2026-12-09 · store v23 · tasks ok",
             "",
             "Pick",
             "  nothing to pick",
@@ -561,12 +561,32 @@ fn an_empty_section_is_left_out_of_the_full_view_and_an_empty_pick_says_so() {
 }
 
 #[test]
-fn ac118b_the_day_document_is_version_2_with_no_actions_and_no_badge() {
+fn ac118b_the_day_document_is_version_3_with_no_actions_and_no_badge() {
     let s = store();
     s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
     let doc = s.pinax(&["day", "--json"]).ok().json();
-    assert_eq!(doc["schema"], "pinax.day/2");
+    assert_eq!(doc["schema"], "pinax.day/3");
     assert!(doc["summary"].get("badge").is_none(), "{}", doc["summary"]);
     let text = doc.to_string();
     assert!(!text.contains("\"actions\""), "{text}");
+}
+
+#[test]
+fn ac131a_the_old_flags_are_unknown_ones() {
+    let s = Sandbox::new().at("2026-12-09T09:00:00Z");
+    s.clean_store();
+    s.person("pat-doe");
+    for args in [
+        &["day", "--no-dstask"][..],
+        &["new", "resource", "--series", "--with", "pat-doe", "--dstask-tag", "leads"],
+    ] {
+        let run = s.pinax(args).code(2);
+        assert!(run.stderr.contains("unexpected argument '--"), "{args:?}: {}", run.stderr);
+        assert!(run.stderr.contains("dstask"), "{args:?}: {}", run.stderr);
+    }
+    let run = s.pinax(&["set", "pat-doe", "dstask_tag", "leads"]).code(1);
+    assert!(run.stderr.contains("field 'dstask_tag' is not settable via `set`"), "{}", run.stderr);
+    s.pinax(&["day", "--no-tasks"]).ok();
+    s.pinax(&["set", "pat-doe", "task_tag", "leads"]).ok();
+    assert!(s.read("resources/pat-doe.md").contains("\ntask_tag: leads\n"));
 }

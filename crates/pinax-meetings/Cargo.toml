@@ -13,7 +13,7 @@ pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
-pinax-promises = { path = "../pinax-promises" }
+pinax-tasks = { path = "../pinax-tasks" }
 regex.workspace = true
 sha1_smol.workspace = true
 sha2.workspace = true

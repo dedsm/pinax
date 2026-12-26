@@ -128,7 +128,7 @@ pub(crate) fn flatten<'t>(
     let children = registry::children(prefix);
     for (name, value) in table {
         let path = if prefix.is_empty() { name.clone() } else { format!("{prefix}.{name}") };
-        if let Some(&name) = cleared.iter().find(|c| prefix.is_empty() && **c == name.as_str()) {
+        if let Some(&name) = cleared.iter().find(|c| **c == path) {
             warnings.push(ConfigWarning { place: place.clone(), name });
         } else if !children.contains(&name.as_str()) {
             let suggestion = difflib::close_matches(name, &children, 1, NEAR_MISS)

@@ -5,10 +5,9 @@ use pinax_pages::resolve::RefIndex;
 
 use crate::file::{Kept, TaskFile};
 use crate::ports::{Folder, Place, Tasks, Unread};
-use crate::task::{Task, TaskRead};
+use crate::task::{Task, TaskRead, is_named, referenced};
 
 const ENABLED: &str = "tasks.enabled";
-const ITEM_PREFIX: &str = "dstask:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
@@ -62,9 +61,10 @@ pub fn project_page(
     read: impl FnOnce() -> TaskRead,
     pages: impl FnOnce() -> Vec<(RelPath, Page)>,
 ) -> Option<RelPath> {
-    let uuid = item.strip_prefix(ITEM_PREFIX)?;
+    let given = referenced(item)?;
     let read = read();
-    let task = read.tasks().iter().find(|t| t.uuid == uuid)?;
+    let mut named = read.tasks().iter().filter(|t| is_named(&t.uuid, given));
+    let task = named.next().filter(|_| named.next().is_none())?;
     if task.project.is_empty() {
         return None;
     }

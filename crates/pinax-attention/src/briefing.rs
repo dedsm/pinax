@@ -10,9 +10,9 @@ use pinax_links::graph::Node;
 use pinax_links::inherit::{Inheritance, PerPage, Setting};
 use pinax_pages::query::{Listed, dated_milestones};
 use pinax_pages::schema::{Horizon, Kind, is_live_work, is_work};
-use pinax_promises::context::{Contexts, Mention};
-use pinax_promises::people::{People, Tags};
-use pinax_promises::task::{ReadState, Task, TaskRead};
+use pinax_tasks::context::{Contexts, Mention};
+use pinax_tasks::people::{People, Tags};
+use pinax_tasks::task::{ReadState, Task, TaskRead};
 use strum::{IntoStaticStr, VariantArray};
 
 use crate::hygiene::{self, Upkeep};
@@ -77,7 +77,7 @@ pub struct Picked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, IntoStaticStr, VariantArray)]
 #[strum(serialize_all = "lowercase")]
 pub enum SourceName {
-    Dstask,
+    Tasks,
     Git,
     Clock,
     Encryption,
@@ -168,7 +168,7 @@ pub enum ClockKind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sources {
-    pub dstask: Source,
+    pub tasks: Source,
     pub git: Source,
     pub clock: Source,
     pub clock_kind: Option<ClockKind>,
@@ -812,7 +812,7 @@ fn summary_line(s: &Summary, limits: &[Group], pick: &[Picked]) -> String {
 
 fn sources(reading: &Reading<'_>) -> Sources {
     use SourceState as S;
-    let dstask = Source::new(S::of_tasks(reading.tasks.state()), reading.tasks.detail());
+    let tasks = Source::new(S::of_tasks(reading.tasks.state()), reading.tasks.detail());
     let git = git_source(&reading.git);
     let clock = match &reading.activity.state {
         State::Ok => Source::new(S::Ok, None),
@@ -837,7 +837,7 @@ fn sources(reading: &Reading<'_>) -> Sources {
         },
         _ => Remote { source: Source::new(S::Off, None), fetched_at: None, behind: None, ahead: None },
     };
-    Sources { dstask, git, clock, clock_kind: Some(ClockKind::Activity), encryption, remote }
+    Sources { tasks, git, clock, clock_kind: Some(ClockKind::Activity), encryption, remote }
 }
 
 fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
@@ -849,7 +849,7 @@ fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     if Tags::of(reading.config).any()
         && let TaskRead::Unavailable(unread) = reading.tasks
     {
-        let mut token = Token::new(Key::Dstask, 1, format!("tasks unavailable: {}", unread.why));
+        let mut token = Token::new(Key::Tasks, 1, format!("tasks unavailable: {}", unread.why));
         if let Some(remedy) = &unread.remedy {
             token.remedy.clone_from(remedy);
         }
@@ -858,7 +858,7 @@ fn store_tokens(reading: &Reading<'_>, unmatched: &[String]) -> Vec<Token> {
     if !unmatched.is_empty() {
         let named: Vec<&str> = unmatched.iter().take(3).map(String::as_str).collect();
         let detail = format!("{} open task(s) carry no person tag: {}", unmatched.len(), named.join(", "));
-        tokens.push(Token::new(Key::DstaskUnmatched, unmatched.len(), detail));
+        tokens.push(Token::new(Key::TasksUnmatched, unmatched.len(), detail));
     }
     if let State::Degraded(why) = &reading.activity.state {
         tokens.push(Token::new(Key::Clock, 1, format!("activity clock degraded ({why})")));
@@ -918,7 +918,7 @@ pub fn empty() -> Briefing {
     use SourceState as S;
     let off = || Source::new(S::Off, Some("no store".to_owned()));
     let sources = Sources {
-        dstask: off(),
+        tasks: off(),
         git: off(),
         clock: off(),
         clock_kind: None,
@@ -948,7 +948,7 @@ pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
         _ => UNLOCK_COMMAND,
     };
     let sources = Sources {
-        dstask: Source::new(S::Skipped, Some("store locked".to_owned())),
+        tasks: Source::new(S::Skipped, Some("store locked".to_owned())),
         git: git_source(git),
         clock: Source::new(S::Off, Some("store locked".to_owned())),
         clock_kind: None,

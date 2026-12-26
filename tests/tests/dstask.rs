@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{Run, Sandbox, TASKS_BRANCH, fm, golden, review_page, series_page, task};
+use pinax_spec::{Run, Sandbox, TASKS_BRANCH, fm, golden, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T12:00:00Z";
@@ -85,7 +85,7 @@ fn ac130a_renaming_a_series_puts_its_new_tag_on_its_tasks() {
 #[test]
 fn ac130a_a_series_with_a_tag_of_its_own_keeps_it() {
     let s = store();
-    s.write("resources/sync-sam.md", &fm("Sync Sam", "resource", "active", &["series"], "dstask_tag: weekly\n"));
+    s.write("resources/sync-sam.md", &fm("Sync Sam", "resource", "active", &["series"], "task_tag: weekly\n"));
     s.write("resources/sync-kim.md", &fm("Sync Kim", "resource", "active", &["series"], ""));
     let kept = s.keeps_task("bring the numbers", &["sync-sam", "weekly"], "2026-12-01");
     s.keeps_task("bring the plan", &["sync-kim"], "2026-12-01");
@@ -110,13 +110,15 @@ fn ac130a_a_stem_with_capitals_is_its_tag_in_lower_case() {
 fn ac130a_a_person_with_no_open_task_or_a_tag_of_their_own_prints_nothing() {
     let s = store();
     person(&s, "pat-doe", "");
-    person(&s, "sam-roe", "dstask_tag: lead\n");
+    person(&s, "sam-roe", "task_tag: lead\n");
+    person(&s, "lee-moe", "dstask_tag: lead\n");
     person(&s, "kim-poe", "");
     s.write("projects/p1.md", &fm("P1", "project", "active", &[], ""));
-    let tagged = ["sam-roe", "kim-poe", "p1"].map(|tag| (tag, s.keeps_task(tag, &[tag], "2026-12-01")));
+    let tagged = ["sam-roe", "lee-moe", "kim-poe", "p1"].map(|tag| (tag, s.keeps_task(tag, &[tag], "2026-12-01")));
     says_nothing_of_tasks(&mv(&s, &["pat-doe", "resources/pat-poe"]), "no task carries it");
     for (args, why) in [
         (["sam-roe", "resources/sam-poe"], "a page with a tag of its own keeps it"),
+        (["lee-moe", "resources/lee-poe"], "one whose tag is under the old field"),
         (["kim-poe", "archive/kim-poe"], "a move that keeps the stem"),
         (["p1", "projects/p2"], "a page that is neither a person nor a series"),
     ] {
@@ -188,13 +190,13 @@ fn a_task_item_with_no_about_is_about_its_project_s_page() {
         task("u-4", 4, &[], "twin"),
     ]));
     assert_eq!(
-        captured(&s, &["--item", "dstask:u-1", "call them"]),
-        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: \"dstask:u-1\"\n---\ncall them\n"
+        captured(&s, &["--item", "task:u-1", "call them"]),
+        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: \"task:u-1\"\n---\ncall them\n"
     );
     for uuid in ["u-2", "u-3", "u-4", "gone"] {
         assert_eq!(
-            captured(&s, &["--item", &format!("dstask:{uuid}"), "call them"]),
-            format!("---\ncaptured: 2026-12-09 12:00\nitem: \"dstask:{uuid}\"\n---\ncall them\n"),
+            captured(&s, &["--item", &format!("task:{uuid}"), "call them"]),
+            format!("---\ncaptured: 2026-12-09 12:00\nitem: \"task:{uuid}\"\n---\ncall them\n"),
             "{uuid}: no page, no project, two pages of that name, no such task"
         );
     }
@@ -205,9 +207,22 @@ fn an_explicit_about_wins_over_the_task_s_project() {
     let s = capture_store();
     s.tasks(&json!([task("u-1", 1, &[], "project-x")]));
     assert_eq!(
-        captured(&s, &["--about", "project-y", "--item", "dstask:u-1", "call them"]),
-        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-y]]\"\nitem: \"dstask:u-1\"\n---\ncall them\n"
+        captured(&s, &["--about", "project-y", "--item", "task:u-1", "call them"]),
+        "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-y]]\"\nitem: \"task:u-1\"\n---\ncall them\n"
     );
+}
+
+#[test]
+fn ac131d_a_capture_s_item_names_its_task_by_either_reference_and_is_kept_as_given() {
+    let s = capture_store();
+    let uuid = "4f2a9c1e-0000-4000-8000-000000000001";
+    s.tasks(&json!([task(uuid, 1, &[], "project-x")]));
+    for item in [format!("task:{uuid}"), format!("dstask:{uuid}"), "task:4f2a9c1e".into(), "dstask:4f2a9c1e".into()] {
+        assert_eq!(
+            captured(&s, &["--item", &item, "call them"]),
+            format!("---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: \"{item}\"\n---\ncall them\n")
+        );
+    }
 }
 
 #[test]
@@ -215,8 +230,8 @@ fn unreadable_tasks_leave_the_capture_about_nothing() {
     let s = capture_store();
     s.unreadable_task();
     assert_eq!(
-        captured(&s, &["--item", "dstask:u-1", "call them"]),
-        "---\ncaptured: 2026-12-09 12:00\nitem: \"dstask:u-1\"\n---\ncall them\n"
+        captured(&s, &["--item", "task:u-1", "call them"]),
+        "---\ncaptured: 2026-12-09 12:00\nitem: \"task:u-1\"\n---\ncall them\n"
     );
 }
 
@@ -288,55 +303,6 @@ fn ac130b_tasks_off_or_a_store_that_never_had_one_say_nothing() {
     s.unreadable_task();
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
     says_nothing_of_tasks(&mv(&s, &["pat-poe", "resources/pat-roe"]), "off");
-}
-
-#[test]
-fn ac156a_no_command_runs_dstask() {
-    let s = Sandbox::new().at(NOW);
-    s.opted_in_store();
-    person(&s, "pat-doe", "");
-    s.write("projects/atlas.md", &fm("Atlas", "project", "active", &[], ""));
-    let s = s.with_a_dstask_that_fails();
-    s.write("resources/sync-pat.md", &series_page("Sync Pat", &["pat-doe"], ""));
-    s.write("resources/review-example.md", &review_page("2026-12-30", "planned", None, "2026-12-03", "\n## Notes\n"));
-    let id = s.keeps_task("send the audit", &["pat-doe", "owed"], "2026-12-01");
-    let planted = Repository::planted(&s);
-    let folder = planted.at.to_str().expect("UTF-8").to_owned();
-    for args in [
-        &["task", "add", "a"][..],
-        &["task", "list"],
-        &["task", "show", &id],
-        &["task", "start", &id],
-        &["task", "stop", &id],
-        &["task", "set", &id, "--tag", "x"],
-        &["task", "done", &id],
-        &["task", "reopen", &id],
-        &["task", "import", &folder],
-        &["day", "--json"],
-        &["health", "--json"],
-        &["review"],
-        &["capture", "--item", &format!("dstask:{id}"), "words"],
-        &["meet", "sync-pat", "--prep"],
-        &["perf", "review-example"],
-        &["mv", "pat-doe", "resources/pat-roe"],
-    ] {
-        let run = s.pinax(args);
-        assert!(run.code == 0 || (args[0] == "health" && run.code == 1), "{args:?}: {}", run.stderr);
-        assert!(!s.dstask_ran(), "{args:?} ran dstask");
-    }
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(&s);
-    for at in ["/api/day", "/api/side", "/api/page?path=resources/pat-roe.md"] {
-        app.get(at);
-        assert!(!s.dstask_ran(), "{at} ran dstask");
-    }
-    let was = s.kept_task(&id)["state"].clone();
-    let undo = app.makes("/api/task", &json!({"done": id}));
-    assert_eq!(s.kept_task(&id)["state"], "done");
-    let answer = app.post("/api/undo", &json!({ "undo": undo }));
-    assert!(answer["made"].is_object(), "{answer}");
-    assert_eq!(s.kept_task(&id)["state"], was);
-    assert!(!s.dstask_ran(), "a task finished in the app and taken back ran dstask");
 }
 
 struct Repository {

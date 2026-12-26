@@ -160,9 +160,9 @@ fn set_refuses_before_it_reads_the_page() {
     s.write("projects/bare.md", "# bare\n");
     assert_eq!(
         refused(&s, &["set", "project-x", "kind", "area"]),
-        "pinax: field 'kind' is not settable via `set` (settable: ['attention', 'cadence', 'dstask_tag', 'due', \
+        "pinax: field 'kind' is not settable via `set` (settable: ['attention', 'cadence', 'due', \
          'finished', 'grace_days', 'horizon', 'lead_days', 'next', 'owed_alert_days', 'owner', 'parent', 'progress', \
-         'quiet_days', 'review_anchor', 'review_cycle', 'started', 'status', 'subject', 'summary', 'title', \
+         'quiet_days', 'review_anchor', 'review_cycle', 'started', 'status', 'subject', 'summary', 'task_tag', 'title', \
          'verified', 'with'])"
     );
     assert_eq!(
@@ -184,7 +184,7 @@ fn set_and_unset_round_trip_every_plain_field() {
         ("projects/p1.md", "lead_days", "7"),
         ("goals/g1.md", "horizon", "year"),
         ("resources/pat-doe.md", "owed_alert_days", "0"),
-        ("resources/pat-doe.md", "dstask_tag", "leads"),
+        ("resources/pat-doe.md", "task_tag", "leads"),
         ("resources/pat-doe.md", "review_cycle", "6m"),
         ("resources/pat-doe.md", "review_anchor", "2026-01-05"),
     ];
@@ -249,7 +249,7 @@ fn a_series_through_the_verbs() {
     assert!(s.read("resources/n-0000a1.md").contains("\nwith:\n  - \"[[pat-doe]]\"\n"));
     wrote(&s, &["set", "n-0000a1", "cadence", "1w"], Some("resources/n-0000a1.md"));
     wrote(&s, &["set", "n-0000a1", "grace_days", "2"], Some("resources/n-0000a1.md"));
-    wrote(&s, &["set", "n-0000a1", "dstask_tag", "leads"], Some("resources/n-0000a1.md"));
+    wrote(&s, &["set", "n-0000a1", "task_tag", "leads"], Some("resources/n-0000a1.md"));
     s.pinax(&["check"]).ok();
     let before = s.read("resources/n-0000a1.md");
     s.pinax(&["normalize"]).ok();
@@ -532,4 +532,24 @@ fn the_guard_refuses_each_writer_on_the_default_store() {
         assert!(run.stderr.contains(&said), "{args:?}: {}", run.stderr);
         assert!(!default.exists(), "{args:?} made the default store");
     }
+}
+
+#[test]
+fn ac131c_a_page_with_the_old_field_is_set_and_unset_by_the_new_name_alone() {
+    let s = store();
+    let pat = "resources/pat-doe.md";
+    let old = || s.write(pat, &fm("Pat Doe", "resource", "active", &["person"], "dstask_tag: pat\n"));
+    let tags = || s.read(pat).lines().filter(|line| line.contains("task_tag")).map(str::to_owned).collect::<Vec<_>>();
+    old();
+    s.pinax(&["set", "pat-doe", "task_tag", "leads"]).ok();
+    assert_eq!(tags(), ["task_tag: leads"]);
+    old();
+    s.pinax(&["unset", "pat-doe", "task_tag"]).ok();
+    assert_eq!(tags(), Vec::<String>::new());
+    old();
+    s.pinax(&["set", "pat-doe", "summary", "leads the team"]).ok();
+    let kept = tags();
+    assert!(kept.len() == 1 && kept[0].ends_with("task_tag: pat"), "{kept:?}");
+    let shown = s.pinax(&["config", "--page", "pat-doe"]).ok().stdout;
+    assert!(shown.contains("\ntask_tag         pat          page\n"), "{shown}");
 }

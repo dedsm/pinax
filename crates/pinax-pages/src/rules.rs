@@ -5,6 +5,7 @@ pub const FIELD_SHAPE: Rule = Rule::new("pages.field-shape");
 pub const FIELD_VALUE: Rule = Rule::new("pages.field-value");
 pub const SHAPE_INCOMPLETE: Rule = Rule::new("pages.shape-incomplete");
 pub const NEAR_MISS: Rule = Rule::new("pages.near-miss");
+pub const OLD_FIELD: Rule = Rule::new("pages.old-field");
 pub const UNKNOWN_KEY: Rule = Rule::new("pages.unknown-key");
 pub const UNREADABLE_LINE: Rule = Rule::new("pages.unreadable-line");
 pub const REQUIRED_FIELD: Rule = Rule::new("pages.required-field");

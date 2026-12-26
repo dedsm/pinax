@@ -381,3 +381,41 @@ fn ac119a_a_store_stamped_by_brain_version_alone_is_checked_as_one_never_stamped
     assert_eq!((run.code, run.said(), &run.stdout), (never.code, never.said(), &never.stdout));
     assert!(run.stderr.contains("note: store is unstamped, CLI expects v23 — run `pinax sync`"), "{}", run.stderr);
 }
+
+fn old_field(path: &str) -> String {
+    format!("warning: {path}: 'dstask_tag' is 'task_tag' now — run `pinax sync`")
+}
+
+#[test]
+fn ac131c_an_old_field_is_read_as_the_new_one_and_named_with_the_sync() {
+    let pat = fm("Pat Doe", "resource", "active", &["person"], "dstask_tag: pat\n");
+    let s = store(&[("resources/pat-doe.md", &pat)]);
+    assert_eq!(check(&s, &[]).ok().said(), [old_field("resources/pat-doe.md")]);
+    let shown = s.pinax(&["config", "--page", "pat-doe"]).ok().stdout;
+    assert!(shown.contains("\ntask_tag         pat          page\n"), "{shown}");
+    let leads = pat.replace("dstask_tag: pat", "dstask_tag: two words");
+    s.write("resources/pat-doe.md", &leads);
+    let run = check(&s, &[]).code(1);
+    assert!(run.stderr.contains("task_tag 'two words' does not match"), "judged as the new one: {}", run.stderr);
+}
+
+#[test]
+fn ac131c_a_page_with_an_old_field_passes_the_gate_with_the_warning() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let pat = fm("Pat Doe", "resource", "active", &["person"], "dstask_tag: pat\n");
+    s.write("resources/pat-doe.md", &pat);
+    let run = s.pinax(&["commit", "resources/pat-doe.md"]).ok();
+    assert!(run.stderr.contains(&old_field("resources/pat-doe.md")), "{}", run.stderr);
+    assert_eq!(s.read("resources/pat-doe.md"), pat);
+}
+
+#[test]
+fn ac131c_a_page_with_both_fields_is_read_by_the_new_one_and_left_to_its_writer() {
+    let both = fm("Pat Doe", "resource", "active", &["person"], "task_tag: new\ndstask_tag: old\n");
+    let s = store(&[("resources/pat-doe.md", &both)]);
+    let run = check(&s, &[]).code(1);
+    assert!(run.stderr.contains("key 'dstask_tag' looks like the field 'task_tag'"), "{}", run.stderr);
+    let shown = s.pinax(&["config", "--page", "pat-doe"]).ok().stdout;
+    assert!(shown.contains("\ntask_tag         new          page\n"), "{shown}");
+}

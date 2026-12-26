@@ -88,8 +88,8 @@ fn the_document_s_keys_and_the_focus_pointer() {
             "unreadable",
             "undigested",
             "digest_drift",
-            "dstask_open",
-            "dstask",
+            "tasks_open",
+            "tasks",
             "inbox_pending",
         ]
     );
@@ -107,8 +107,8 @@ fn the_document_s_keys_and_the_focus_pointer() {
     assert_eq!(values(&d["blocked"], "ref"), [&json!("b1")]);
     assert_eq!(values(&d["working"], "ref"), [&json!("b1")]);
     assert_eq!(d["clock"], json!({"state": "degraded", "detail": "not a git repository"}));
-    assert_eq!(d["dstask"], json!({"state": "ok", "detail": null}));
-    assert_eq!((&d["dstask_open"], &d["inbox_pending"]), (&json!(0), &json!(0)));
+    assert_eq!(d["tasks"], json!({"state": "ok", "detail": null}));
+    assert_eq!((&d["tasks_open"], &d["inbox_pending"]), (&json!(0), &json!(0)));
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn review_and_day_keep_horizon_goals_out_of_the_rollup() {
     assert_eq!(y1["milestones"], json!({"done": 0, "total": 2}));
     let h1 = d["horizon"].as_array().expect("a list").iter().find(|g| g["ref"] == "h1").expect("h1");
     assert_eq!((&h1["next_milestone"], &h1["days_until"]), (&Value::Null, &Value::Null));
-    assert_eq!(d["dstask_open"], 0);
+    assert_eq!(d["tasks_open"], 0);
 }
 
 #[test]
@@ -175,12 +175,12 @@ fn the_review_briefing_counts_the_same_overdue() {
         shape,
         [(&json!("page"), &json!("p1")), (&json!("task"), &Value::Null), (&json!("milestone"), &json!("p2"))]
     );
-    assert_eq!(overdue[1]["id"], "dstask:u1");
+    assert_eq!(overdue[1]["id"], "task:u1");
     assert_eq!((&overdue[1]["title"], &overdue[1]["summary"]), (&json!("file taxes"), &json!("file taxes")));
-    assert_eq!(overdue[1]["task"]["id"], Value::Null);
+    assert_eq!(overdue[1]["task"]["id"], "u1");
     assert_eq!((&overdue[2]["title"], &overdue[2]["date"]), (&json!("ship beta"), &json!("2026-12-05")));
     assert_eq!((&overdue[0]["date"], &overdue[0]["days_until"]), (&json!("2026-12-01"), &json!(-8)));
-    assert_eq!(d["dstask_open"], 1);
+    assert_eq!(d["tasks_open"], 1);
     let health = s.pinax(&["health", "--no-fetch", "--json"]).json();
     let tokens = health["tokens"].as_array().expect("a list");
     let count = tokens.iter().find(|t| t["key"] == "overdue").expect("an overdue token")["count"].clone();
@@ -189,7 +189,7 @@ fn the_review_briefing_counts_the_same_overdue() {
     assert!(out.contains("Overdue (3)"), "{out}");
     assert!(out.contains("ship beta (milestone of projects/p2.md)"), "{out}");
     assert!(out.contains("file taxes"), "{out}");
-    assert!(out.contains("dstask (1 open)\n  task:u1  +                file taxes\n"), "{out}");
+    assert!(out.contains("tasks (1 open)\n  task:u1  +                file taxes\n"), "{out}");
 }
 
 #[test]
@@ -197,8 +197,8 @@ fn the_review_reports_unavailable_tasks() {
     let s = store();
     s.unreadable_task();
     let d = doc(&s, &[]);
-    assert_eq!(d["dstask"]["state"], "unavailable");
-    assert_eq!(d["dstask_open"], 0);
+    assert_eq!(d["tasks"]["state"], "unavailable");
+    assert_eq!(d["tasks_open"], 0);
     assert!(text(&s, &[]).lines().any(|l| l.starts_with("tasks unavailable: open/broken.toml: ") && l.contains(" checkout -- open/broken.toml")));
 }
 
@@ -396,6 +396,6 @@ fn the_long_lists_are_cut() {
     s.tasks(&json!((1..=12).map(|i| task(&format!("u{i}"), i, &["x"], "")).collect::<Vec<_>>()));
     let out = text(&s, &[]);
     assert!(out.contains("\nNever verified (10)\n  u00, u01, u02, u03, u04, u05, u06, u07, … 2 more\n"), "{out}");
-    assert!(out.contains("\ndstask (12 open)\n  task:u1  +x               a task\n"), "{out}");
+    assert!(out.contains("\ntasks (12 open)\n  task:u1  +x               a task\n"), "{out}");
     assert!(out.contains("\n  task:u7  +x               a task\n  … 2 more\n"), "{out}");
 }
