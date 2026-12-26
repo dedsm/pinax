@@ -348,6 +348,27 @@ fn created(mut t: Value, created: &str) -> Value {
 }
 
 #[test]
+fn ac197f_a_review_gathers_the_promises_of_a_store_that_sets_no_tag() {
+    let s = store();
+    s.write(REVIEW, &review_page("2027-01-08", "planned", Some("pat-doe"), "2026-12-03", BODY));
+    s.tasks(&json!([
+        created(with_summary(task("u1", 1, &["owed", "pat-doe"], ""), "still open"), "2026-12-01T10:00:00+01:00"),
+        created(with_summary(task("u2", 2, &["waiting", "pat-doe"], ""), "the numbers"), "2027-01-04T10:00:00+01:00"),
+    ]));
+    let mut kept = with_summary(task("u3", 3, &["owed", "pat-doe"], ""), "kept promise");
+    kept["status"] = json!("resolved");
+    kept["resolved"] = json!("2026-12-22T10:00:00+01:00");
+    s.resolved(&json!([kept]));
+    let set = doc(&s, "review-example")["tasks"].clone();
+    s.write("pinax.toml", "");
+    let unset = doc(&s, "review-example")["tasks"].clone();
+    for (key, summary) in [("owed", "still open"), ("waiting", "the numbers"), ("kept", "kept promise")] {
+        assert_eq!(unset[key][0]["summary"], summary, "{key}: {unset}");
+    }
+    assert_eq!(unset, set, "as where they are set");
+}
+
+#[test]
 fn ac5b_kept_and_late_promises_come_from_the_open_and_the_finished_tasks() {
     let s = store();
     s.write(REVIEW, &review_page("2027-01-08", "planned", None, "2026-12-03", BODY));

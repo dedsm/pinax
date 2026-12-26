@@ -216,6 +216,8 @@ const GIVEN: (&str, &str) = ("projects/given.md", "In focus, no date");
 
 const WAITING: (&str, &str) = ("projects/waiting.md", "Not begun");
 
+const AIM: (&str, &str) = ("goals/aim.md", "A calm harbour");
+
 const fn row(of: (&'static str, &'static str), from: &'static str, to: &'static str, says: &'static str) -> Row {
     Row { of, from, to, says }
 }
@@ -244,11 +246,12 @@ const WORDS: [Row; 20] = [
 ];
 
 #[test]
-fn ac146b_ac146d_each_thing_that_changed_is_news_in_its_words_and_a_page_never_seen_says_that_alone() {
+fn ac146b_ac146d_ac197b_each_thing_that_changed_is_news_in_its_words_and_a_page_never_seen_says_that_alone() {
     let s = store_of(&[
         (ROUTE, route()),
         (GIVEN.0, project(GIVEN.1, &[("attention", "focus")])),
         (WAITING.0, page(WAITING.1, "project", "planned", "2026-12-01", &[])),
+        (AIM.0, page(AIM.1, "goal", "active", "2026-12-01", &[("horizon", "half")])),
     ]);
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
@@ -259,6 +262,10 @@ fn ac146b_ac146d_each_thing_that_changed_is_news_in_its_words_and_a_page_never_s
         assert_eq!(app.news_and_when(), [[title, says, UNCOMMITTED]], "{from:?} is {to:?} in {path}");
         s.write(path, &was);
     }
+    let was = s.read(AIM.0);
+    edit(&s, AIM.0, "horizon: half", "horizon: year");
+    assert_eq!(app.news_and_when(), [[AIM.1, "Time frame changed", UNCOMMITTED]], "by its name in Details");
+    s.write(AIM.0, &was);
     let entry = "- 2026-12-09 — [[route]]: the permit is signed";
     for (lines, says) in [
         (&[entry, BEGUN][..], "History has a new line: the permit is signed"),
@@ -1167,6 +1174,7 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         has_no_mark(client);
     });
     step(client, "a section has one name in the list and on the page, however its heading is written", |client| {
+        today(client);
         edit(&s, HARBOUR, "Nine\nmetres.", "Ten metres.");
         follow_the_list(client);
         let new = |title| [title, "A new page", UNCOMMITTED];

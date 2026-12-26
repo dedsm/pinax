@@ -403,7 +403,7 @@ fn of_many_pages() -> Sandbox {
 }
 
 #[test]
-fn ac135e_ac135f_ac135g_ac147a_the_box_opens_over_each_screen_chooses_opens_and_captures_what_it_does_not_find() {
+fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_opens_and_captures_what_it_does_not_find() {
     let s = of_many_pages();
     let web = s.serve(&[]);
     let shape = SHAPES[0];
@@ -418,12 +418,12 @@ fn ac135e_ac135f_ac135g_ac147a_the_box_opens_over_each_screen_chooses_opens_and_
         escaped(client);
         client.until("document.activeElement.tagName === 'BUTTON' && document.activeElement.textContent.includes('Find a page')");
     });
-    step(client, "either key opens it over each screen, and Escape gives the focus back", |client| {
+    step(client, "each key opens it over each screen, and Escape gives the focus back", |client| {
         for path in ["", "projects/none.md", "projects/route.md", "lists/projects"] {
             client.goto(&format!("{}/{path}", web.origin()));
             client.shows("Find a page");
             client.shows("Your work");
-            for key in ["/", "Control+k"] {
+            for key in ["/", "Control+k", "Meta+k"] {
                 client.eval(&format!("{HOME}.focus()"));
                 client.press(key);
                 is_open(client);
@@ -433,11 +433,12 @@ fn ac135e_ac135f_ac135g_ac147a_the_box_opens_over_each_screen_chooses_opens_and_
             }
         }
     });
-    step(client, "neither key opens it while something is typed in a field", |client| {
+    step(client, "no key opens it while something is typed in a field", |client| {
         client.shows("Berth a/b");
         client.eval(&format!("{NARROW}.focus()"));
         client.keys("a/b");
         client.press("Control+k");
+        client.press("Meta+k");
         client.until(&format!("{NARROW}.value === 'a/b'"));
         assert_eq!(client.eval("document.querySelector('[role=\"dialog\"]') === null"), true);
         client.eval(&format!("{NARROW}.blur()"));

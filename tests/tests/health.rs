@@ -583,6 +583,17 @@ fn a_now_page_too_long_or_behind_the_log_is_a_token() {
 }
 
 #[test]
+fn ac197f_a_store_that_sets_no_tag_is_told_when_its_tasks_cannot_be_read() {
+    let s = clean();
+    assert_eq!(token(&doc(&s, &[]), "tasks"), None, "a store that never had a task has none");
+    s.unreadable_task();
+    let unset = token(&doc(&s, &[]), "tasks").expect("the tasks' token");
+    assert!(unset["detail"].as_str().expect("a detail").starts_with("tasks unavailable: open/broken.toml: "), "{unset}");
+    s.write("pinax.toml", OWED);
+    assert_eq!(token(&doc(&s, &[]), "tasks"), Some(unset), "as where they are set");
+}
+
+#[test]
 fn ac156a_tasks_unreadable_while_tagged_are_a_token() {
     let s = clean();
     s.write("pinax.toml", OWED);
@@ -594,7 +605,7 @@ fn ac156a_tasks_unreadable_while_tagged_are_a_token() {
     assert!(t["detail"].as_str().expect("a detail").starts_with("tasks unavailable: open/broken.toml: "), "{t}");
     let folder = s.tasks_folder().canonicalize().expect("the folder");
     assert_eq!(t["remedy"], json!(format!("git -C {} checkout -- open/broken.toml", folder.display())));
-    s.write("pinax.toml", "");
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n");
     assert_eq!(token(&doc(&s, &[]), "tasks"), None, "no tag says whose a task is");
 }
 

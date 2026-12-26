@@ -238,6 +238,14 @@ pub(crate) fn is_left_out(field: &str, page: &Page) -> bool {
     }
 }
 
+pub(crate) fn in_details(field: &str) -> String {
+    match field {
+        "horizon" => "Time frame".to_owned(),
+        "verified" => "Last checked".to_owned(),
+        _ => capital(&field.replace('_', " ")),
+    }
+}
+
 pub(crate) fn status_of(page: &Page) -> Option<(FactOf, &'static str)> {
     page.text("status")?.parse().ok().map(status_said)
 }
@@ -340,7 +348,7 @@ impl Dates {
         let held = fields(page, added).into_iter().filter(|field| is_shown(&field.name));
         held.map(|Held { name, values }| Detail {
             values: values.iter().map(|value| self.worded(&name, value, page)).collect(),
-            name: capital(&name.replace('_', " ")),
+            name: in_details(&name),
             key: name,
         })
         .collect()

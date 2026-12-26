@@ -1273,12 +1273,6 @@ const KEYS_SHOWN: &str = "(() => {
     return rows;
 })()";
 
-const WITH_CMD: &str = "(() => {
-    const said = [...document.querySelectorAll('main p')].filter((at) => at.innerText.includes('Cmd'));
-    const isAbove = (at) => at.compareDocumentPosition(document.querySelector('main h2')) & Node.DOCUMENT_POSITION_FOLLOWING;
-    return said.filter(isAbove).map((at) => [...at.querySelectorAll('kbd')].map((key) => key.innerText).filter((key) => key.includes('+')).join(' '));
-})()";
-
 const TOLD: &str = "[...document.querySelectorAll('[aria-keyshortcuts]')].map((at) => at.getAttribute('aria-keyshortcuts'))";
 
 const NO_BOX: &str = "document.querySelector('[role=dialog]') === null";
@@ -1309,7 +1303,7 @@ impl Shortcuts {
 }
 
 fn as_pressed(key: &str) -> String {
-    key.replace("Ctrl", "Control").replace("Down arrow", "ArrowDown").replace("Up arrow", "ArrowUp")
+    key.replace("Ctrl", "Control").replace("Cmd", "Meta").replace("Down arrow", "ArrowDown").replace("Up arrow", "ArrowUp")
 }
 
 #[track_caller]
@@ -1320,17 +1314,15 @@ fn of_the_page(client: &mut Client) -> Shortcuts {
     assert_eq!(client.eval(part), "Reference");
     let rows: Vec<[String; 4]> = serde_json::from_value(client.eval(KEYS_SHOWN)).expect("the keys of the page");
     let shown: Vec<(&str, &str)> = rows.iter().map(|row| (row[0].as_str(), row[1].as_str())).collect();
-    let anywhere = ["/ or Ctrl+K", "n", "Ctrl+Z", "Ctrl+Shift+H"].map(|keys| (ANYWHERE, keys));
-    let in_one_place = ["Ctrl+Enter", "Enter", "Down arrow", "Up arrow", "Enter", "Enter or Space", "Ctrl+Shift+L"].map(|keys| (IN_ONE_PLACE, keys));
+    let anywhere = ["/ or Ctrl+K or Cmd+K", "n", "Ctrl+Z or Cmd+Z", "Ctrl+Shift+H"].map(|keys| (ANYWHERE, keys));
+    let in_one_place = ["Ctrl+Enter or Cmd+Enter", "Enter", "Down arrow", "Up arrow", "Enter", "Enter or Space", "Ctrl+Shift+L"].map(|keys| (IN_ONE_PLACE, keys));
     assert_eq!(shown, [&anywhere[..], &in_one_place].concat(), "each key, once in its place");
-    assert_eq!(client.eval(WITH_CMD), json!(["Ctrl+Z Ctrl+Enter"]), "where Cmd does what Ctrl does, once, above both parts");
-    assert_eq!(client.text().matches("Cmd").count(), 1);
     assert_eq!(client.complaints(), Vec::<String>::new());
     Shortcuts(rows)
 }
 
 #[test]
-fn ac187a_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_says() {
+fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_says() {
     let s = store();
     let web = s.serve(&[]);
     let page = of_the_page(&mut s.client());
@@ -1345,7 +1337,6 @@ fn ac187a_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_say
     let open = page.of(IN_ONE_PLACE, "Open the page", "Find a page");
     let finish = page.of(IN_ONE_PLACE, "Finish the task", "button");
     let leave = page.of(IN_ONE_PLACE, "Leave", "session's screen");
-    let with_cmd = |keys: &[String]| keys[0].replace("Control", "Meta");
     let client = &mut s.client();
     client.open_as(web.address(), "light", (1440, 900));
     client.shows(DAY);
@@ -1382,21 +1373,21 @@ fn ac187a_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_say
         client.offers("heading", first.as_str().expect("a title"));
     });
     step(client, "what is written in a box of several lines is kept, and undone", |client| {
-        for (keeps, undoes) in [(keep[0].clone(), undo[0].clone()), (with_cmd(&keep), with_cmd(&undo))] {
+        for (keeps, undoes) in keep.iter().zip(&undo) {
             client.press(&capture[0]);
             client.until("document.activeElement.matches('[role=dialog] textarea')");
             client.keys("Mend the sail");
             client.press("Enter");
             client.keys("and the mast");
             client.until("document.activeElement.value === 'Mend the sail\\nand the mast'");
-            client.press(&keeps);
+            client.press(keeps);
             answers(client, "Captured");
             client.until(NO_BOX);
             let kept = s.tree().into_keys().filter(|path| path.starts_with("raw/inbox/")).map(|path| s.read(&path));
             let is_whole = |text: &String| text.contains("Mend the sail") && text.contains("and the mast");
             assert_eq!(kept.filter(is_whole).count(), 1, "both lines, in one note");
             client.eval("void document.activeElement.blur()");
-            client.press(&undoes);
+            client.press(undoes);
             answers(client, "Undone");
         }
     });
@@ -1406,7 +1397,7 @@ fn ac187a_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_say
         client.fill("Notes", "Bo takes the first week.");
         client.press(&keep[0]);
         client.shows("Saved");
-        for (what, key) in [("Bo covers the nights", &keep[0]), ("Ravi covers the days", &with_cmd(&keep))] {
+        for (what, key) in [("Bo covers the nights", &keep[0]), ("Ravi covers the days", &keep[1])] {
             client.choose("button", "Add a decision");
             client.fill("What was decided?", what);
             client.fill("Why?", "It is quiet then");

@@ -60,11 +60,11 @@
 
 # [tasks]
 # the tag of a task you owe someone; empty = off (letters, digits, _ . -)
-# owed_tag = ""
+# owed_tag = "owed"
 # days an owed task may age before it alerts; 0 = never alert (0–90)
 # owed_alert_days = 3
 # the tag of a task you wait on; empty = off (letters, digits, _ . -)
-# waiting_tag = ""
+# waiting_tag = "waiting"
 
 # [verify]
 # days after `created` before live work never verified is flagged; 0 = at once (0–90)

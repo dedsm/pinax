@@ -36,16 +36,7 @@ that you owe someone, or that someone owes you, says for how long.
 A promise is a task with a person. It shows on the page of the person, and on that of your next 1:1 with them. Add it
 from a terminal, or ask your agent: the app adds tasks with no person.
 
-Once for each store, say by which tags promises are known. They can be any two words:
-
-```console
-$ printf '[tasks]\nowed_tag = "owed"\nwaiting_tag = "waiting"\n' >> ~/pinax/pinax.toml
-$ pinax commit pinax.toml
-...
- 1 file changed, 0 insertions(+), 0 deletions(-)
-```
-
-Then, for a person who has a page:
+For a person who has a page:
 
 ```console
 $ pinax new resource ines-carvalho --person --title "Ines Carvalho"

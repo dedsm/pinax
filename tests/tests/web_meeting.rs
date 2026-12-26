@@ -2292,7 +2292,7 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
 }
 
 #[test]
-fn ac149c_ac149d_ac149e_closing_saves_the_notes_and_makes_the_next_page_and_is_undone() {
+fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_and_is_undone() {
     let (path, last) = (path_of_meeting(ONE, TODAY), path_of_meeting(ONE, LAST));
     let ahead = path_of_meeting(ONE, AHEAD);
     let body = with(&["The rota", "The bell", "The ferry"], &["Go by sea"]).replace("- [ ] The rota", "- [x] The rota");
@@ -2321,6 +2321,7 @@ fn ac149c_ac149d_ac149e_closing_saves_the_notes_and_makes_the_next_page_and_is_u
         }
         assert!(!text.contains("The rota"), "it was talked about: {text}");
         assert_eq!(next_day(client), AHEAD);
+        client.until(&format!("{DIALOG}.contains(document.activeElement) && document.activeElement.matches('input[type=date]')"));
         assert_eq!(commits(&s), count, "the words are saved with the closing");
     });
     step(client, "left, nothing is closed and the words are saved", |client| {
@@ -2502,6 +2503,7 @@ fn ac149c_with_no_date_to_offer_the_dialog_says_that_no_page_is_made() {
         let text = asks_to_close(client);
         assert!(text.contains("no page is made") && text.contains("The bell"), "{text}");
         assert_eq!(next_day(client), "");
+        client.until(&format!("{DIALOG}.contains(document.activeElement) && document.activeElement.matches('input[type=date]')"));
         client.fill(AGAIN_ON, AHEAD);
         client.until(&format!("!{DIALOG}.innerText.includes('no page is made')"));
         client.press("Escape");
