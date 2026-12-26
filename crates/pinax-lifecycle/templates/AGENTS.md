@@ -169,7 +169,7 @@ pinax config [--page P | --check]  # every setting and where it came from
 pinax day [--full] [--json]        # READ-ONLY: what to pick up now, owed, due, over a limit
 pinax task add|list|set|done       # your tasks (start, stop, reopen too)
 pinax web [--port N]               # the day and every page in the user's browser, a session beside one, until interrupted
-                                   # the user changes dates, status, focus, next steps, raw/inbox/, a meeting's topics and decisions there,
+                                   # the user changes dates, status, focus, next steps, raw/inbox/ and meetings there,
                                    # each a commit: your other uncommitted work stays yours; rerun git if it hits .git/index.lock
 pinax review [--since DAYS] [--stale DAYS] [--log N] [--json]   # READ-ONLY briefing
 pinax q [--status S | --kind K | --tag T | --attention A | --overdue | --due-before D

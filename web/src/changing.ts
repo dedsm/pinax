@@ -3,9 +3,11 @@ import { INBOX } from './address'
 import type {
   Answers,
   Changeable,
+  ClosingShown,
   Filed,
   MeetingAsked,
   NoteWords,
+  NotesAsked,
   OpenWork,
   PageNamed,
   ProjectAsked,
@@ -14,7 +16,8 @@ import type {
 } from './generated'
 import { theCapture, theChange, theMeeting, theNote, theTask, theUndo } from './network'
 import { type Left, focusNear, headingOf, leftBy } from './settling'
-import { addressNow, addressOf, isWriting, visitsSeen, written } from './opening'
+import { areSaved, isHeldBack, isUnsaved, meet as meetTheirs, notesToSave, putDown } from './notes'
+import { addressNow, addressOf, isWriting, notesHeld, visitsSeen, written } from './opening'
 
 const ON_ITS_WAY = 300
 
@@ -30,6 +33,7 @@ export interface Line {
   task: string | null
   inInbox: boolean
   started: string | null
+  notes: string | null
   title: string | null
   said: string
   undo: string | null
@@ -48,6 +52,7 @@ type Asked = { shuts: number } & (
   | { of: 'capture'; text: string; about: PageNamed | null }
   | { of: 'project'; note: Note }
   | { of: 'decision'; path: string; title: string }
+  | { of: 'closing'; path: string; title: string; closes: ClosingShown }
 )
 
 interface Beside {
@@ -63,24 +68,28 @@ interface How {
   started?: string | null
   asked?: Asked | null
   box?: string
+  notes?: NotesAsked & { path: string }
   goesTo?: (path: string | null) => string | null
 }
 
 interface Seen {
   line: Line | null
   saving: boolean
+  keeping: boolean
   asked: Asked | null
   refused: string | null
   beside: Beside | null
   settled: number
 }
 
-let seen: Seen = { line: null, saving: false, asked: null, refused: null, beside: null, settled: 0 }
+let seen: Seen = { line: null, saving: false, keeping: false, asked: null, refused: null, beside: null, settled: 0 }
 let changed = () => {}
 let from: string | null = null
 let meets: string | null = null
 let left: Left | null = null
 let isLeft = false
+let underWay: Promise<unknown> = Promise.resolve()
+let notesUnderWay: Promise<void> | null = null
 
 function see(next: Partial<Seen>) {
   seen = { ...seen, ...next }
@@ -116,12 +125,16 @@ export function isStill(line: Line, { opened, shuts }: Pick<Line, 'opened' | 'sh
 
 const nameOf = (task: string | null, isShown: boolean) => (task !== null && isShown ? `: ${task}` : '')
 
+const notKept = (isUnsure: boolean) => `Your notes ${isUnsure ? 'may not be' : 'are not'} saved`
+
+const NOT_CLOSED = 'The meeting is not closed'
+
 const titled = (isUnsure: boolean, name: string) =>
   `${isUnsure ? 'This may not have been done' : 'Nothing was changed'}${name}`
 
 function say({ said, undo, ...how }: Omit<Line, 'opened' | 'shuts'>) {
   const { opened, shuts } = visitsSeen()
-  isLeft = true
+  isLeft = how.notes === null
   see({ line: { ...how, said, undo, opened, shuts } })
 }
 
@@ -134,32 +147,59 @@ function stays(how: How, title: string, { said, undo }: { said: string; undo: st
   if (box !== undefined && undo === null && placesShown().some((at) => at.dataset.changes === box))
     see({ beside: { place: box, title, said, shuts } })
   else if (asked && seen.asked === asked && isAsked(asked, shuts)) see({ refused: said })
-  else say({ made: false, task, inInbox: false, started, title, said, undo })
+  else say({ made: false, task, inInbox: false, started, notes: null, title, said, undo })
 }
 
 function shut({ asked }: How) {
   if (asked && seen.asked === asked) see({ asked: null, refused: null })
 }
 
+const isBusy = () => isWriting() && notesUnderWay === null
+
 async function make(write: Parameters<typeof written>[0], how: How): Promise<boolean> {
-  const { task = null, inInbox = false, goesTo = () => null } = how
+  while (notesUnderWay) await notesUnderWay
   if (isWriting()) return false
+  const made = makes(write, how)
+  underWay = made
+  return made
+}
+
+const NOTES = 'notes'
+
+export const notesPlace = (path: string) => placeOf(path, NOTES)
+
+const isOfNotes = (beside: Beside | null) => beside?.place.startsWith(NOTES + PLACE_ENDS) ?? false
+
+const isBeingWritten = (path: string) =>
+  placesShown().some((at) => at === document.activeElement && at.dataset.changes === notesPlace(path))
+
+async function makes(write: Parameters<typeof written>[0], how: How): Promise<boolean> {
+  const { task = null, inInbox = false, goesTo = () => null, notes } = how
   const { shuts } = visitsSeen()
-  see({ refused: null, beside: null })
-  const soon = after(ON_ITS_WAY, () => see({ saving: true }))
+  const isKept = notes !== undefined && how.asked === undefined
+  see({ refused: null, beside: notes === undefined && isOfNotes(seen.beside) ? seen.beside : null })
+  const soon = after(ON_ITS_WAY, () => see(isKept ? { keeping: true } : { saving: true }))
   const answered = await written(write, task !== null, goesTo).catch(() => 'refused' as const)
   soon()
-  see({ saving: false })
+  see({ saving: false, keeping: false })
   const isShown = shuts === visitsSeen().shuts
   const name = nameOf(task, isShown)
   if (answered === 'refused') {
-    stays(how, titled(task !== null, name), UNHEARD)
+    stays(how, isKept ? notKept(true) : titled(task !== null, name), UNHEARD)
     return false
   }
   if (answered !== 'already' && 'stopped' in answered) {
-    stays(how, titled(false, name), answered.stopped)
+    const { stopped } = answered
+    const title = isKept ? notKept(false) : titled(false, name)
+    if (notes === undefined || stopped.notes === null) stays(how, title, stopped)
+    else {
+      meetTheirs(notes.path, stopped.notes, notesHeld(notes.path))
+      shut(how)
+      stays({ box: notesPlace(notes.path) }, isKept ? title : NOT_CLOSED, stopped)
+    }
     return false
   }
+  if (notes) areSaved(notes.path, notes.to, isBeingWritten(notes.path))
   shut(how)
   if (answered === 'already' || !isShown) {
     settle()
@@ -167,7 +207,7 @@ async function make(write: Parameters<typeof written>[0], how: How): Promise<boo
   }
   const { said, undo, path } = answered.made
   const started = goesTo(path) === null ? null : path
-  say({ made: true, task, inInbox, started, title: null, said, undo })
+  say({ made: true, task, inInbox, started, notes: isKept ? notes.path : null, title: null, said, undo })
   return true
 }
 
@@ -177,7 +217,7 @@ function settle() {
 }
 
 export function finishTask(row: Element | null, id: string, text: string) {
-  if (isWriting()) return
+  if (isBusy()) return
   left = leftBy(addressNow(), row)
   void make((token) => theTask(token, { done: id }), { task: text })
 }
@@ -218,10 +258,55 @@ export function askToDecide(place: string, path: string, title: string) {
   see({ asked: { of: 'decision', path, title, shuts: visitsSeen().shuts }, refused: null })
 }
 
+async function keepNotes(path: string) {
+  await underWay
+  if (!isUnsaved(path)) return
+  const notes = notesToSave(path, '')
+  const asked: MeetingAsked = { path, change: { notes } }
+  await makes((token) => theMeeting(token, asked), { box: notesPlace(path), notes: { ...notes, path } })
+}
+
+export function saveNotes(path: string) {
+  const before = notesUnderWay ?? Promise.resolve()
+  const mine = before
+    .then(() => keepNotes(path))
+    .finally(() => {
+      if (notesUnderWay === mine) notesUnderWay = null
+    })
+  notesUnderWay = mine
+}
+
+export function leaveNotes(path: string) {
+  const isClosing = seen.asked?.of === 'closing' && isAsked(seen.asked, visitsSeen().shuts)
+  if (isClosing || isHeldBack(path)) return
+  if (isUnsaved(path)) saveNotes(path)
+  else putDown(path)
+}
+
+export function askToClose(place: string, path: string, title: string, closes: ClosingShown) {
+  from = place
+  meets = null
+  left = null
+  see({ asked: { of: 'closing', path, title, closes, shuts: visitsSeen().shuts }, refused: null })
+}
+
+export function close(next: string | null) {
+  const { asked } = seen
+  if (asked?.of !== 'closing' || from === null) return
+  const { path } = asked
+  const notes = notesToSave(path, notesHeld(path) ?? '')
+  void meet(from, { path, change: { closes: { ...notes, next } } }, { asked, notes: { ...notes, path } })
+}
+
 export function undo() {
   const { line } = seen
   if (!line?.undo || !isStill(line, visitsSeen())) return
-  const { undo, task, started } = line
+  const { undo, task, started, notes } = line
+  if (notes !== null) {
+    if (isUnsaved(notes)) return
+    from = notesPlace(notes)
+    left = null
+  }
   const goesTo = () => (started !== null && addressNow() === addressOf(started) ? INBOX : null)
   void make((token) => theUndo(token, { undo }), { task: task ?? undefined, started, goesTo })
 }
@@ -254,7 +339,7 @@ function file({ path, mark }: Note, filed: Filed, how: How) {
 }
 
 export function fileNote(row: Element | null, note: Note, filed: Filed) {
-  if (isWriting()) return
+  if (isBusy()) return
   left = leftBy(addressNow(), row)
   file(note, filed, {})
 }
@@ -281,8 +366,10 @@ export const stepTo = (next: string | null) => answer(({ step }) => ({ step: { w
 export const finish = () => answer(({ standing, step }) => ({ finish: { was: standing, step } }))
 
 export function leave() {
+  const { asked } = seen
   isLeft = true
   see({ asked: null, refused: null })
+  if (asked?.of === 'closing') leaveNotes(asked.path)
 }
 
 export const changingSeen = () => seen

@@ -44,6 +44,7 @@ pub fn no_change_half_written() -> MutexGuard<'static, ()> {
 pub(super) enum Halt {
     Refused(Refusal),
     Says(String),
+    NotesChanged { said: String, now: String },
     Already,
     ChangedSince,
     Differs(Differs),
@@ -95,7 +96,11 @@ impl Write<'_, '_> {
         edit(&Store { files: &files, listed: self.listed, extra: &self.cx.extra_fields() })
     }
 
-    fn sides<T>(&self, texts: &Sides<&str>, edit: impl Fn(&Store<'_>, bool) -> Edited<T>) -> Result<Sides<T>, Refusal> {
+    pub(super) fn sides<T>(
+        &self,
+        texts: &Sides<&str>,
+        edit: impl Fn(&Store<'_>, bool) -> Edited<T>,
+    ) -> Result<Sides<T>, Refusal> {
         let file = self.on(texts.file, |store| edit(store, false)).map_err(refusal)?;
         let committed =
             self.on(texts.committed, |store| edit(store, true)).map_err(|error| of_what_is_saved(&refusal(error)))?;
@@ -244,7 +249,7 @@ pub(super) fn undone_or_not(undone: Result<String, Halt>) -> Undone {
     match undone {
         Ok(said) => Undone::Made(said),
         Err(Halt::Refused(refusal)) => Undone::Stopped(refusal.message().to_owned()),
-        Err(Halt::Says(said)) => Undone::Stopped(said),
+        Err(Halt::Says(said) | Halt::NotesChanged { said, .. }) => Undone::Stopped(said),
         Err(Halt::ChangedSince | Halt::Differs(_) | Halt::Already) => {
             Undone::ChangedSince("What this would put back was changed since, so nothing is undone.".to_owned())
         }
@@ -286,7 +291,7 @@ pub fn change<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, chosen: Cho
                 Outcome::Made { said, path: Some(named.to_owned()), undo: Some(undo(cx, eyes, path, made)) }
             }
             Err(Halt::Already) => Outcome::Already,
-            Err(Halt::Says(said)) => Outcome::Stopped(said),
+            Err(Halt::Says(said) | Halt::NotesChanged { said, .. }) => Outcome::Stopped(said),
             Err(Halt::Refused(refusal)) => Outcome::Stopped(refusal.message().to_owned()),
             Err(Halt::ChangedSince | Halt::Differs(_)) => no_work(),
         }

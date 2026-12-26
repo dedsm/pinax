@@ -1,5 +1,6 @@
 use pinax_views::page::{
-    AddsTopic, Again, MeetingPage, MeetingPart, NOTHING_DECIDED, Past, Stage, TopicWritten, carried_over, held_there,
+    AddsTopic, Again, MeetingPage, MeetingPart, MeetsNext, NOTHING_DECIDED, Past, Stage, TopicWritten, carried_over,
+    held_there,
 };
 use pinax_views::work::AtRight;
 use schemars::JsonSchema;
@@ -47,9 +48,26 @@ pub struct EarlierMeeting {
     pub mark: Option<Mark>,
 }
 
+/// A meeting's notes as they are written here: `text` is their markdown, `at` the place of their heading in the body.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct NotesShown {
+    pub at: Option<usize>,
+    pub text: String,
+    pub mark: Option<Mark>,
+}
+
+/// What closing a meeting does: how many of its topics were talked about, which come `along` to the next, and when
+/// that is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ClosingShown {
+    pub talked: String,
+    pub along: Vec<Vec<Piece>>,
+    pub next: MeetsNext,
+}
+
 /// What a meeting's page shows beside its text. Its topics and its decisions stand under the headings `topics` and
 /// `decided`, places of the body; `counted` is how many topics, `stage` how it stands, `ticks` whether they are
-/// ticked here, and `adds` where another goes.
+/// ticked here, and `adds` where another goes. `notes` and `closes` are there while it is held.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MeetingShown {
     pub path: String,
@@ -59,7 +77,9 @@ pub struct MeetingShown {
     pub stage: Stage,
     pub ticks: bool,
     pub adds: Option<TopicBox>,
+    pub notes: Option<NotesShown>,
     pub decided: Option<usize>,
+    pub closes: Option<ClosingShown>,
     pub earlier: Vec<EarlierMeeting>,
 }
 
@@ -116,7 +136,12 @@ impl Reading<'_> {
             if part == MeetingPart::Decided && holds.is_empty() {
                 holds.push(Piece::Yet { text: NOTHING_DECIDED.to_owned() });
             }
-            if !holds.is_empty() || part == MeetingPart::Topics && of.adds.is_some() {
+            let is_written_here = match part {
+                MeetingPart::Topics => of.adds.is_some(),
+                MeetingPart::Notes => of.writes.is_some(),
+                MeetingPart::Decided | MeetingPart::Between => false,
+            };
+            if is_written_here || !holds.is_empty() {
                 body.push(head(of.stage.named(part), part));
                 body.extend(holds);
             }
@@ -171,9 +196,15 @@ impl Reading<'_> {
             topics: None,
             counted: of.counts(),
             stage: of.stage,
-            ticks: of.stage.takes_ticks(),
+            ticks: of.stage.is_open(),
             adds: of.adds.clone().map(TopicBox::from),
+            notes: of.writes.clone().map(|text| NotesShown { at: None, text, mark: None }),
             decided: None,
+            closes: of.closing.as_ref().map(|closing| ClosingShown {
+                talked: closing.talked.clone(),
+                along: closing.along.iter().map(|topic| inline(topic, self)).collect(),
+                next: closing.next.clone(),
+            }),
             earlier: of.earlier.iter().map(|past| self.earlier(past)).collect(),
         };
         shown.standing_in(body)
@@ -186,31 +217,52 @@ pub(crate) fn between_stands(stage: Stage, body: &[Piece]) -> usize {
     body.iter().position(|piece| opened(piece).is_some_and(is_after)).unwrap_or(body.len())
 }
 
+const HEADED_ALWAYS: [MeetingPart; 2] = [MeetingPart::Topics, MeetingPart::Notes];
+
 pub(crate) fn moved(was: &[Piece], now: &[Piece]) -> Vec<Piece> {
-    let is_it = |piece: &Piece| opened(piece) == Some(Some(MeetingPart::Topics));
-    let topics_now = now.iter().find(|piece| is_it(piece));
-    let mut found = Vec::with_capacity(was.len());
-    for (at, piece) in was.iter().enumerate() {
-        let is_empty = !matches!(was.get(at + 1), Some(Piece::Topics { .. }));
-        match topics_now {
-            Some(head) if is_it(piece) => found.push(head.clone()),
-            None if is_it(piece) && is_empty => {}
-            _ => found.push(piece.clone()),
+    let is_empty = |body: &[Piece], at: usize| body.get(at + 1).is_none_or(|next| opened(next).is_some());
+    let mut found = was.to_vec();
+    for part in HEADED_ALWAYS {
+        let of_now = place(now, part).map(|at| (now[at].clone(), is_empty(now, at)));
+        match (place(&found, part), of_now) {
+            (Some(at), Some((head, _))) => found[at] = head,
+            (Some(at), None) if is_empty(&found, at) => drop(found.remove(at)),
+            (None, Some((head, true))) => found.push(head),
+            _ => {}
         }
     }
     rearranged(&found, now)
 }
 
+fn under(body: &[Piece], part: MeetingPart) -> Vec<Piece> {
+    let from = place(body, part).map_or(body.len(), |at| at + 1);
+    body[from..].iter().take_while(|piece| opened(piece).is_none()).cloned().collect()
+}
+
+impl NotesShown {
+    fn since(self, was: Option<&NotesShown>, body: &[Piece]) -> NotesShown {
+        let mark = was.filter(|was| was.text != self.text).map(|was| match was.text.is_empty() {
+            true => Mark::New,
+            false => Mark::Changed { was: under(body, MeetingPart::Notes) },
+        });
+        NotesShown { mark, ..self }
+    }
+}
+
 impl MeetingShown {
     fn standing_in(self, body: &[Piece]) -> MeetingShown {
         let (topics, decided) = (place(body, MeetingPart::Topics), place(body, MeetingPart::Decided));
-        MeetingShown { topics, decided, ..self }
+        let at = place(body, MeetingPart::Notes);
+        let notes = self.notes.map(|notes| NotesShown { at, ..notes });
+        MeetingShown { topics, notes, decided, ..self }
     }
 
-    pub(crate) fn since(&self, was: Option<&MeetingShown>, body: &[Piece]) -> MeetingShown {
+    pub(crate) fn since(&self, was: Option<&MeetingShown>, was_body: &[Piece], body: &[Piece]) -> MeetingShown {
         let earlier = was.map_or(self.earlier.clone(), |was| compared(&was.earlier, &self.earlier));
         let lead = lead_since(was.and_then(|was| was.lead.as_ref()), self.lead.as_ref());
-        MeetingShown { lead, earlier, ..self.clone() }.standing_in(body)
+        let notes_were = was.and_then(|was| was.notes.as_ref());
+        let notes = self.notes.clone().map(|notes| notes.since(notes_were, was_body));
+        MeetingShown { lead, earlier, notes, ..self.clone() }.standing_in(body)
     }
 
     pub(crate) fn among_what_is_around(self, now: Option<&MeetingShown>) -> MeetingShown {
@@ -219,6 +271,7 @@ impl MeetingShown {
                 stage: self.stage,
                 ticks: self.ticks,
                 topics: self.topics,
+                notes: self.notes,
                 decided: self.decided,
                 ..now.clone()
             },

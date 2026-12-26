@@ -68,7 +68,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - **Goal** (`goal`): milestones on a `Timeline` with a bar, then the work under it as rows. **Area** (`area`): open work first, then the line held.
 - **Person** (`person`): all of them on one page, below.
 - **Regular meeting** (`series`): the band is the next one. Under it every one held: the date, what was decided, the topics; twelve, then `Show n more`.
-- **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics, each with a circle and no box, and a field to add one, then what you owe each other and what you decided; no notes and no green button yet.
+- **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field, `Saved` and its `Undo` beside it; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics, each with a circle and no box, and a field to add one, then what you owe each other and what you decided; no notes and no green button yet.
 - **No page yet**: the band of the person and of the regular meeting says when you meet, with the same field.
 - **Meeting held** (`meeting-held`): the band is when you meet again. Then what was decided, what was talked about, the notes.
 - **Any other page** (`plain`) is plain text on the same sheet. That must look good too.

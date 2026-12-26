@@ -51,7 +51,7 @@ pub fn heading_range(clean: &[&str], name: &str) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
-fn is_section_break(line: &str) -> bool {
+pub(crate) fn is_section_break(line: &str) -> bool {
     let hashes = line.bytes().take_while(|&b| b == b'#').count();
     (hashes == 1 || hashes == 2) && line[hashes..].starts_with(|c: char| c.is_whitespace())
 }

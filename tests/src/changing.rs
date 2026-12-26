@@ -62,11 +62,8 @@ pub const LISTS_WHAT_IS_ASKED: &str = "void (() => {
     };
 })()";
 
-const TINT: &str = "((words) => {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const found = [];
-    while (walker.nextNode()) if (walker.currentNode.textContent.includes(words)) found.push(walker.currentNode.parentElement);
-    let at = found.at(-1);
+const TINT_OF: &str = "((of) => {
+    let at = of;
     while (getComputedStyle(at).backgroundColor === 'rgba(0, 0, 0, 0)') at = at.parentElement;
     const pen = new OffscreenCanvas(1, 1).getContext('2d');
     pen.fillStyle = getComputedStyle(at).backgroundColor;
@@ -75,8 +72,23 @@ const TINT: &str = "((words) => {
     return red > green && red > blue ? 'red' : green > red && green > blue ? 'green' : [red, green, blue].join(' ');
 })";
 
+const LAST_THAT_SAYS: &str = "((words) => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walker.nextNode()) if (walker.currentNode.textContent.includes(words)) found.push(walker.currentNode.parentElement);
+    return found.at(-1);
+})";
+
 pub fn tint(client: &mut Client, words: &str) -> Value {
-    client.eval(&format!("{TINT}({words:?})"))
+    client.eval(&format!("{TINT_OF}({LAST_THAT_SAYS}({words:?}))"))
+}
+
+pub fn green_buttons(client: &mut Client) -> Vec<String> {
+    let green = client.eval(&format!(
+        "[...document.querySelectorAll('button')].filter((at) => at.checkVisibility() && {TINT_OF}(at) === 'green')
+            .map((at) => at.textContent.trim())"
+    ));
+    green.as_array().expect("a list").iter().filter_map(|name| name.as_str()).map(str::to_owned).collect()
 }
 
 #[track_caller]

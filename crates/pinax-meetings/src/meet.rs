@@ -1,4 +1,6 @@
 pub mod change;
+pub mod closing;
+pub mod notes;
 
 use std::borrow::Cow;
 use std::sync::LazyLock;
@@ -180,12 +182,17 @@ fn promise_lines(tasks: &[&Task]) -> Vec<String> {
         .collect()
 }
 
+fn topic_carried(topic: &OpenTopic) -> String {
+    format!("- [ ] ↩ {} — {}", topic.id, topic.text)
+}
+
+fn over(text: &str, page: &Page, body: &str) -> String {
+    format!("{}{body}", &text[..text.len() - page.body().len()])
+}
+
 fn meeting_body(title: &str, carries: &[OpenTopic], region: &str) -> String {
-    let topics: Vec<String> = TOPICS_COMMENT
-        .iter()
-        .map(|l| (*l).to_owned())
-        .chain(carries.iter().map(|c| format!("- [ ] ↩ {} — {}", c.id, c.text)))
-        .collect();
+    let topics: Vec<String> =
+        TOPICS_COMMENT.iter().map(|l| (*l).to_owned()).chain(carries.iter().map(topic_carried)).collect();
     format!(
         "# {title}\n\n## Topics\n{}\n\n## Promises\n{region}\n\n## Notes\n\n## Decisions\n<!-- APPEND. `- <what was \
          decided>`. A decision that outlives the meeting also goes to the parent page's ## Decisions. -->\n",
@@ -217,8 +224,7 @@ fn with_topics_heading(body: String) -> String {
 fn refresh(body: &str, date: &str, missing: &[OpenTopic], region: &str) -> String {
     let mut text = with_topics_heading(body.to_owned());
     let present: Vec<String> = topics_of(&text, date).into_iter().map(|t| t.id).collect();
-    let add: Vec<String> =
-        missing.iter().filter(|m| !present.contains(&m.id)).map(|m| format!("- [ ] ↩ {} — {}", m.id, m.text)).collect();
+    let add: Vec<String> = missing.iter().filter(|m| !present.contains(&m.id)).map(topic_carried).collect();
     if !add.is_empty() {
         let (mut lines, clean) = split(&text);
         let clean: Vec<&str> = clean.iter().map(String::as_str).collect();

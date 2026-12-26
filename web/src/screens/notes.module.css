@@ -1,0 +1,33 @@
+.Under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--base-size-16);
+  min-height: var(--control-medium-size);
+}
+
+.Kept {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--base-size-4);
+}
+
+.Good {
+  color: var(--fgColor-success);
+}
+
+.Muted {
+  color: var(--fgColor-muted);
+}
+
+.Theirs {
+  margin-bottom: var(--base-size-12);
+  padding-left: var(--base-size-12);
+  border-left: var(--borderWidth-thick) solid var(--borderColor-default);
+}
+
+.Held {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

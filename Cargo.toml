@@ -47,7 +47,8 @@ path-clean = "1"
 # OpenSSL and a tool to find it: it gives TLS to a driver or a browser reached over the network, and the tests start both
 # themselves and speak to them over a pipe.
 playwright-rs = { version = "0.22", default-features = false, features = ["macros", "ring", "route-service"] }
-# pinax-web: a page's body read as markdown (CommonMark, with GitHub's tables, task lists and strikethrough).
+# pinax-web: a page's body read as markdown (CommonMark, with GitHub's tables, task lists and strikethrough);
+# pinax-meetings: the headings a meeting's notes would hold.
 pulldown-cmark = "0.13"
 # pinax-web: what a request's query names.
 form_urlencoded = "1"

@@ -9,7 +9,6 @@ import type {
   MeetingShown,
   Neighbour,
   PageScreen as PageShown,
-  Piece,
   Sheet,
   WorkUnder,
 } from '../generated'
@@ -38,6 +37,7 @@ import {
   TelescopeIcon,
   Text,
 } from '../ui'
+import { CloseButton } from './closing'
 import { DateFact, FocusFact, StatusFact, StepButton } from './change'
 import { More, Within, isMarkedItself, useCut } from './cut'
 import { DecisionButton } from './decision'
@@ -45,9 +45,10 @@ import { History } from './known'
 import { Lead } from './lead'
 import { Row } from './list'
 import { Marked } from './mark'
+import { NotesBox, NotesNotSaved } from './notes'
 import { Pieces, designed } from './pieces'
 import { Due, Everything, Gathered, Others, Performance } from './reviews'
-import { type Around, Bar, ITEMS, Sections, type Stop, Titled, partsOf } from './sections'
+import { type Around, Bar, ITEMS, type Part, Sections, type Stop, Titled, partsOf } from './sections'
 import { NotStarted, PageSessions, SessionsOff, useWhyOff } from './sessions'
 import styles from './sheet.module.css'
 import { KindIcon } from './side'
@@ -328,7 +329,7 @@ function OtherReviews({ of }: { of: Neighbour[] }) {
 }
 
 function Header({ address, title, retitled, sheet }: SheetPageProps) {
-  const { above, change, facts, kind, named, review } = sheet
+  const { above, change, facts, kind, meeting, named, review } = sheet
   const others = facts.filter(({ of }) => !changedBy(change).includes(of))
   const keys = keysOf(others)
   return (
@@ -356,6 +357,7 @@ function Header({ address, title, retitled, sheet }: SheetPageProps) {
           </Marked>
         </div>
         <div className={styles.Session}>
+          {meeting?.closes && <CloseButton path={meeting.path} title={title} closes={meeting.closes} />}
           <PageSessions address={address} isFinished={review?.finished} />
         </div>
       </div>
@@ -415,9 +417,11 @@ export function SheetPage(props: SheetPageProps) {
   const { off, isThere } = paneOf(sheet, missing)
   const pane = isThere && <Pane {...sheet} off={off} />
   const at = (place?: number | null) => (typeof place === 'number' ? body[place] : undefined)
-  const around = (head: Piece): Around => {
+  const around = ({ head }: Part): Around => {
     if (review && head === at(review.at)) return { before: <Gathered {...review} /> }
     if (meeting && head === at(meeting.topics)) return topicsOf(meeting, address)
+    if (meeting?.notes && head === at(meeting.notes.at))
+      return { holds: [], after: <NotesBox {...meeting.notes} path={meeting.path} /> }
     if (meeting && head === at(meeting.decided)) return decidedAt(meeting, title)
     return {}
   }
@@ -462,10 +466,16 @@ export function SheetPage(props: SheetPageProps) {
                     </Within>
                   </div>
                 )}
-                <Sections of={before} ids={ids} around={around} />
-                {work && <Work {...work} id={ids[before.length] ?? ''} />}
-                {talking && <Talked {...talking} ids={ids.slice(before.length, stands)} />}
-                <Sections of={after} ids={ids.slice(stands)} around={around} />
+                {meeting && meeting.notes === null && <NotesNotSaved path={meeting.path} />}
+                <Sections
+                  before={before}
+                  after={after}
+                  ids={[...ids.slice(0, before.length), ...ids.slice(stands)]}
+                  around={around}
+                >
+                  {work && <Work {...work} id={ids[before.length] ?? ''} />}
+                  {talking && <Talked {...talking} ids={ids.slice(before.length, stands)} />}
+                </Sections>
                 {history.length > 0 && (
                   <section className={styles.Section}>
                     <Titled id={ids.at(-1) ?? ''} name={HISTORY} />

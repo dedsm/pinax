@@ -2,6 +2,7 @@ import { WHAT_CHANGED, listAt, pathAt } from './address'
 import { timeOfDay } from './clock'
 import type { Answers } from './generated'
 import { exchange, theChanges, theChangesSince, theScreen, theScreenSince, theSeen, theUnlock } from './network'
+import { forgetNotes } from './notes'
 import { type Kept, type Line, goTo, inView, linesOf, toTheTitle } from './place'
 import { followSessions, forgetTitles, leavePage, readTitles } from './sessions'
 import { emptySide, readSide } from './side'
@@ -136,6 +137,7 @@ function readAround() {
 function emptyAround() {
   emptySide()
   forgetTitles()
+  forgetNotes()
 }
 
 function show(at: number, next: () => Visit) {
@@ -217,6 +219,7 @@ function leave() {
   const left = current()
   if (!left) return null
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  if (focused instanceof HTMLTextAreaElement) focused.blur()
   const version = versionShown(left)
   revise(left.id, {
     top: scrollY,
@@ -324,6 +327,11 @@ async function follow(told: Pages | Own | null): Promise<void> {
 }
 
 export const isWriting = () => writing
+
+export function notesHeld(path: string) {
+  const page = current()?.address === addressOf(path) ? isPage(current()?.now ?? null) : null
+  return page && 'sheet' in page.laid ? (page.laid.sheet.meeting?.notes?.text ?? null) : null
+}
 
 type Made = Extract<Answers['answered'], { made: unknown }>['made']
 

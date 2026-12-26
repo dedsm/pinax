@@ -1,0 +1,18 @@
+.Form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-16);
+  overflow-wrap: anywhere;
+}
+
+.Said {
+  margin: 0;
+}
+
+.Along {
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-size-4);
+  margin: 0;
+  padding-left: var(--base-size-24);
+}

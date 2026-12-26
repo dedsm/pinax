@@ -17,11 +17,24 @@ export const Field = ({ id, label, children }: { id: string; label: string; chil
   </div>
 )
 
-export const Told = ({ title, said, saving = false }: { title?: string; said: string | null; saving?: boolean }) => (
+interface ToldProps {
+  title?: string
+  said: string | null
+  saving?: boolean
+  action?: ReactNode
+}
+
+export const Told = ({ title, said, saving = false, action }: ToldProps) => (
   <div aria-live="polite" className={saving || said !== null ? styles.Refused : undefined}>
     {saving && <Banner layout="compact" title="Saving…" />}
     {!saving && said !== null && (
-      <Banner variant="critical" layout="compact" title={title} description={<Words text={said} />} />
+      <Banner
+        variant="critical"
+        layout="compact"
+        title={title}
+        description={<Words text={said} />}
+        primaryAction={action}
+      />
     )}
   </div>
 )

@@ -1,6 +1,8 @@
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_meetings::evidence::is_review_or_evidence;
+use pinax_meetings::meet::closing::{Next, NotNext, first_day};
+use pinax_meetings::meet::notes::{Ends, notes_of};
 use pinax_meetings::meet::title;
 use pinax_meetings::state::{Meeting, SeriesState, is_active, meeting_of};
 use pinax_meetings::topics::Listed;
@@ -74,6 +76,23 @@ pub struct Again {
     pub path: Option<RelPath>,
 }
 
+/// When a series meets again after a meeting that is being closed: on the day a meeting is `planned` for, on one
+/// `chosen` from the day after today, the first its cadence gives if it has one, or never, a series that is `over`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum MeetsNext {
+    Planned { on: String, said: String },
+    Chosen { on: Option<String>, from: String, said: String },
+    Over,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Closing {
+    pub talked: String,
+    pub along: Vec<String>,
+    pub next: MeetsNext,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MeetingPage {
     pub path: RelPath,
@@ -88,6 +107,8 @@ pub struct MeetingPage {
     pub again: Option<Again>,
     pub earlier: Vec<Past>,
     pub adds: Option<AddsTopic>,
+    pub writes: Option<String>,
+    pub closing: Option<Closing>,
 }
 
 impl Stage {
@@ -100,7 +121,7 @@ impl Stage {
         }
     }
 
-    pub fn takes_ticks(self) -> bool {
+    pub fn is_open(self) -> bool {
         self == Stage::Open
     }
 
@@ -139,17 +160,71 @@ pub fn takes_a_topic(meeting: &Meeting<'_>, series: &Page) -> bool {
     meeting.planned() && is_active(series)
 }
 
-pub fn takes_a_tick(meeting: &Meeting<'_>, today: Date) -> bool {
-    Stage::of(meeting, today).takes_ticks()
+pub fn is_open(meeting: &Meeting<'_>, today: Date) -> bool {
+    Stage::of(meeting, today).is_open()
 }
 
-fn again(series: &SeriesState<'_>, today: Date) -> Option<Again> {
+impl Closing {
+    fn of(meeting: &Meeting<'_>, series: &SeriesState<'_>, topics: &[TopicWritten], today: Date) -> Closing {
+        let next = Next::after(meeting, series, today);
+        let along = next.comes_along(meeting, series).into_iter().map(|topic| topic.text).collect();
+        let talked = topics.iter().filter(|topic| !topic.struck);
+        let (ticked, all) = (talked.clone().filter(|topic| topic.ticked).count(), talked.count());
+        let talked = match all {
+            0 => "There were no topics.".to_owned(),
+            1 => format!("You talked about {ticked} of 1 topic."),
+            all => format!("You talked about {ticked} of {all} topics."),
+        };
+        let next = match next {
+            Next::Planned(next) => {
+                let on = dated(next.date, Some(today.year()));
+                let said = match next.date.days_since(today) {
+                    0 => "You meet again today".to_owned(),
+                    late if late < 0 => format!("The next one is {}: {on}", days_to(late)),
+                    _ => format!("You meet again on {on}"),
+                };
+                MeetsNext::Planned { on: next.date.to_string(), said }
+            }
+            Next::Chosen(on) => MeetsNext::Chosen {
+                on: on.map(|on| on.to_string()),
+                from: first_day(today).to_string(),
+                said: match on {
+                    Some(on) => {
+                        let every = how_often(series.page).unwrap_or_default();
+                        let day = format!("{} {}", on.weekday_name(), dated(on, Some(today.year())));
+                        format!("{every} makes it {day}. Choose another day, or leave it empty if you do not know yet.")
+                    }
+                    None => "Leave it empty if you do not know yet.".to_owned(),
+                },
+            },
+            Next::Over => MeetsNext::Over,
+        };
+        Closing { talked, along, next }
+    }
+}
+
+pub fn not_the_next(why: NotNext, today: Date) -> String {
+    let said = |on: Date| dated(on, Some(today.year()));
+    match why {
+        NotNext::Planned(on) => {
+            format!("The next meeting is planned already, for {}. Open this one again to close it.", said(on))
+        }
+        NotNext::Over => {
+            "This regular meeting is not active any more, so no other is made. Open this one again to close it.".into()
+        }
+        NotNext::TooEarly => "The next meeting has to be on a day after today.".into(),
+        NotNext::HasAPage(on) => format!("{} already has a meeting's page. Choose another day.", said(on)),
+    }
+}
+
+fn again(meeting: &Meeting<'_>, series: &SeriesState<'_>, today: Date) -> Option<Again> {
     if !is_active(series.page) {
         return None;
     }
     let label = "You meet again";
     let said = |on: Date| if on == today { "Today".to_owned() } else { dated(on, Some(today.year())) };
-    let planned = series.next_planned().map(|next| Again {
+    let later = series.planned().find(|next| next.date > meeting.date);
+    let planned = later.or_else(|| series.next_planned()).map(|next| Again {
         label,
         at: pressing(next.date, today).filter(|_| next.date != today),
         said: said(next.date),
@@ -178,17 +253,21 @@ impl MeetingPage {
         let often = how_often(series.page).map(|said| Fact { of: FactOf::Often, said });
         let written = meeting.written();
         let last = earlier.first().filter(|_| stage == Stage::Open).cloned();
+        let topics: Vec<TopicWritten> = written.topics.into_iter().map(TopicWritten::from).collect();
+        let closing = stage.is_open().then(|| Closing::of(&meeting, &series, &topics, today));
         Some(MeetingPage {
             path: meeting.path.clone(),
             stage,
+            closing,
+            writes: stage.is_open().then(|| notes_of(node.1.body())),
             facts: facts.into_iter().chain(often).collect(),
-            topics: written.topics.into_iter().map(TopicWritten::from).collect(),
+            topics,
             beside_the_topics: written.beside_the_topics,
             notes: written.notes,
             decisions: written.decisions,
             rest: written.rest,
             last: last.map(|last| (format!("Decided last time, {}", dated(last.on, Some(today.year()))), last)),
-            again: if stage == Stage::Held { again(&series, today) } else { None },
+            again: if stage == Stage::Held { again(&meeting, &series, today) } else { None },
             earlier,
             adds: takes_a_topic(&meeting, series.page)
                 .then(|| AddsTopic { path: meeting.path.clone(), on: meeting.date }),
@@ -225,6 +304,31 @@ pub fn ticked(topic: &str, to: bool) -> String {
 }
 
 pub const DECISION_ADDED: &str = "Decision added";
+
+pub const NOTES_SAVED: &str = "Notes saved";
+
+pub const MEETING_CLOSED: &str = "Meeting closed";
+
+const CHANGED_SINCE: &str = "The notes were changed since you opened them.";
+
+pub fn notes_changed(are_typed: bool) -> String {
+    let then = match are_typed {
+        true => "Save again to put your words in place of what is there now.",
+        false => "Read what is there now, then close the meeting again.",
+    };
+    format!("{CHANGED_SINCE} {then}")
+}
+
+pub fn ends_the_notes(ends: &Ends) -> String {
+    match ends {
+        Ends::Heading(line) => {
+            format!("“{line}” would end the notes and start another part of the page. Begin it with ### instead.")
+        }
+        Ends::NeverClosed(line) => {
+            format!("“{line}” is never closed, so it would take in the rest of the page. Close it, then save again.")
+        }
+    }
+}
 
 pub const UNDONE: &str = "Undone";
 

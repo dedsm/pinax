@@ -121,7 +121,7 @@ fn makes<'c>(
             Err(Ends::Gone(said)) => Outcome::Gone(said),
             Err(Ends::Halted(halt)) => match halt {
                 Halt::Refused(refusal) => Outcome::Stopped(refusal.message().to_owned()),
-                Halt::Says(said) => Outcome::Stopped(said),
+                Halt::Says(said) | Halt::NotesChanged { said, .. } => Outcome::Stopped(said),
                 Halt::Differs(Differs::InTheFile(path) | Differs::InTheCommit(path)) => {
                     Outcome::Stopped(in_the_way(path.as_str()))
                 }

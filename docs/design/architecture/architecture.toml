@@ -211,6 +211,7 @@ owns = [
   "the commit write-set: only own paths, foreign staged paths refused, --log on staged and working log",
   "a change committed apart from what others wrote or staged, with its log entry written or taken back: each side of the page and of log.md its own text, checked once before a file is written, the index held meanwhile, its push owed until the index follows (D-055, D-067)",
   "whole files added and removed in one commit of theirs, by the same rules, what nobody committed saved first by itself (D-063)",
+  "several pages changed apart, and whole files with them, in one commit, by the same rules (D-070)",
   "what is noted of each page last seen in the web app on this computer: the version git had of it, a digest of its text and how many lines of the log named it, in one file of the repository's own folder that holds no word of a page, replaced whole (D-067)",
   "generated files list; staged reindex",
   "hook protocol: shim text, installed/missing problems, what each of the two says, what follows a commit",
@@ -458,7 +459,8 @@ surface = ["neutral", "sensitive", "series", "topics", "state", "meet", "items",
 owns = [
   "neutral ids (derived, n-xxxxxx), the sensitive set and the name of a page that may leave the store",
   "series (with, cadence, grace), meetings, topics (date#sha1[:6]; carried/struck/ticked), meet procedures, meetings.md",
-  "the parts a meeting's page is written in, and what a topic added, one ticked and a decision change in its text, and what takes each back (D-064)",
+  "the parts a meeting's page is written in, and what a topic added, one ticked, a decision, its notes and the topics carried to it change in its text, and what takes each back (D-064, D-070)",
+  "when a series meets again after a meeting that is closed, and what comes along (D-070)",
   "N1/N2 rules and the findings of a moved sensitive page; evidence lines (prepend-only successors); perf reviews (window, collect, region)",
   "review cycles; meeting and review dated items; review_missing token",
 ]
@@ -466,7 +468,7 @@ published = [
   { part = "files", paths = ["crates/pinax-meetings/src/generated.rs", "crates/pinax-meetings/src/topics.rs",
                              "crates/pinax-meetings/src/evidence.rs", "crates/pinax-meetings/src/perf.rs",
                              "crates/pinax-meetings/src/kept.rs", "crates/pinax-meetings/src/meet/change.rs",
-                             "crates/pinax-meetings/src/neutral.rs", "crates/pinax-meetings/src/sensitive.rs"] },
+                             "crates/pinax-meetings/src/meet/notes.rs", "crates/pinax-meetings/src/neutral.rs", "crates/pinax-meetings/src/sensitive.rs"] },
   { part = "output", paths = ["crates/pinax-meetings/src/rules.rs", "crates/pinax-meetings/src/relocate.rs",
                               "crates/pinax-meetings/src/sensitive.rs", "crates/pinax-meetings/src/series.rs",
                               "crates/pinax-meetings/src/meet.rs", "crates/pinax-meetings/src/meet/change.rs",
@@ -607,6 +609,7 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/inbox.tsx", "web/src/screens/capture.tsx",
                                                     "web/src/screens/project.tsx", "web/src/screens/asked.tsx",
                                                     "web/src/screens/topic.tsx", "web/src/screens/decision.tsx",
+                                                    "web/src/screens/notes.tsx", "web/src/screens/closing.tsx",
                                                     "web/src/screens/pick.tsx"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",

@@ -14,6 +14,7 @@ pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-tasks = { path = "../pinax-tasks" }
+pulldown-cmark.workspace = true
 regex.workspace = true
 sha1_smol.workspace = true
 sha2.workspace = true
