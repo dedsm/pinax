@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[package.metadata.dist]
+dist = true
+
 [[bin]]
 name = "pinax"
 path = "src/main.rs"

@@ -116,6 +116,9 @@ for (const [kind, key] of [['command', 'commands'], ['screen', 'screens']]) {
 const workflows = '.github/workflows'
 const site = `${workflows}/site.yml`
 const ci = `${workflows}/ci.yml`
+// It attests what it publishes (D-077), which GitHub asks the same leave for; the site needs pages: write besides.
+const release = `${workflows}/release.yml`
+const attests = (file, held) => file === release && held === 'id-token: write'
 const publishes = ({ permissions }) =>
   typeof permissions === 'string' ? (permissions === 'write-all' ? [permissions] : []) : ['pages', 'id-token'].filter((name) => permissions?.[name] === 'write').map((name) => `${name}: write`)
 const stepsOf = (workflow) => Object.values(workflow.jobs).flatMap((job) => job.steps || [])
@@ -127,7 +130,7 @@ for (const file of readdirSync(join(root, workflows)).filter((name) => /\.ya?ml$
   if (!('permissions' in workflow)) fault(file, "says no permissions, so it has whatever the repository's settings give")
   if (file === site) continue
   if (stepsOf(workflow).some((step) => records(step.run))) fault(file, `records videos, which ${site} alone does, after a merge`)
-  for (const holder of [workflow, ...Object.values(workflow.jobs)]) for (const held of publishes(holder)) fault(file, `holds ${held}, which ${site} alone may: it publishes the site`)
+  for (const holder of [workflow, ...Object.values(workflow.jobs)]) for (const held of publishes(holder)) if (!attests(file, held)) fault(file, `holds ${held}, which ${site} alone may: it publishes the site`)
 }
 const publisher = parse(read(site))
 const on = triggers(publisher)

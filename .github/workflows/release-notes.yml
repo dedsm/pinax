@@ -1,0 +1,32 @@
+name: release notes
+
+# What the page of a release says: the changelog's part for its version, and how it is installed, as cargo-dist words
+# them from CHANGELOG.md. A job of release.yml (dist-workspace.toml), which publishes nothing unless it passes, so it comes
+# before the release is seen. release-please's own words, which list commits' titles, are gone with it.
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    name: the changelog's part for this version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PLAN: ${{ inputs.plan }}
+        run: |
+          jq -e '.announcement_changelog // empty | length > 0' <<<"$PLAN" >/dev/null || {
+            echo "::error::CHANGELOG.md has no part for this version" >&2
+            exit 1
+          }
+          jq -r .announcement_github_body <<<"$PLAN" > "$RUNNER_TEMP/notes.md"
+          gh release edit "$(jq -r .announcement_tag <<<"$PLAN")" --notes-file "$RUNNER_TEMP/notes.md"

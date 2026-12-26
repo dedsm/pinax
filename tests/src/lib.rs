@@ -18,6 +18,7 @@ mod machine;
 mod pages;
 mod programs;
 pub mod reading;
+pub mod release;
 mod request;
 mod series;
 pub mod sheets;

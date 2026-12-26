@@ -25,6 +25,7 @@ let
   node = {
     version = "24.22.3";
     darwin-arm64 = "1d64136c8a43d648d1b3bad10797a4c995b1ca032d2bde8799de43b37f058fe5";
+    linux-arm64 = "6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c";
     linux-x64 = "4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb";
   };
   hc = {
@@ -52,5 +53,6 @@ in
   );
   HC_SHA256_DARWIN_ARM64 = hcSum "darwin-arm64";
   NODE_SHA256_DARWIN_ARM64 = nodeSum "darwin-arm64";
+  NODE_SHA256_LINUX_ARM64 = nodeSum "linux-arm64";
   NODE_SHA256_LINUX_X64 = nodeSum "linux-x64";
 }

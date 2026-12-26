@@ -3,7 +3,8 @@ name: release pull request
 # The pull request of the next release, which stands open and is renewed after each merge (D-077): release-please works out
 # the version from the commits' titles and writes it (.github/release-please-config.json), and towncrier gathers the notes
 # of changelog.d/ into CHANGELOG.md (.github/towncrier.toml). It opens none while no note
-# for who uses Pinax waits there. A person merges it, never this workflow or the loop, and it publishes nothing. A workflow
+# for who uses Pinax waits there. A person merges it, never this workflow or the loop; the run of that merge makes the version's
+# tag, with a draft of its release that nobody else sees, and the tag starts release.yml, which builds and publishes it. A workflow
 # of its own: nothing requires it or waits for it.
 on:
   push:
@@ -53,7 +54,8 @@ jobs:
           waiting=$(git ls-files "$notes/ST*" ":!$notes/*.$unseen.*")
           if [[ -n $waiting ]]; then echo "$waiting"; else echo "::notice::No note for who uses Pinax waits in $notes: no pull request is opened."; fi
           echo "none=$([[ -n $waiting ]] && echo false || echo true)" >> "$GITHUB_OUTPUT"
-      # Run whether a note waits or not: the merge of a release leaves none, and its tag is release-please's to make.
+      # Run whether a note waits or not: the merge of a release leaves none, and its tag is release-please's to make,
+      # by the App's token: GitHub starts no workflow on a tag its default token pushes.
       - id: release
         if: steps.key.outputs.stored == 'true'
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
@@ -62,7 +64,6 @@ jobs:
           target-branch: main
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json
-          skip-github-release: true
           skip-github-pull-request: ${{ steps.notes.outputs.none }}
       # The branch as release-please has just made it again from main, the notes in it.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

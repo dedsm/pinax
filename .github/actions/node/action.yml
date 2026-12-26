@@ -11,6 +11,7 @@ runs:
       run: |
         case $RUNNER_OS-$RUNNER_ARCH in
           macOS-ARM64) platform=darwin-arm64 sum=$NODE_SHA256_DARWIN_ARM64 ;;
+          Linux-ARM64) platform=linux-arm64 sum=$NODE_SHA256_LINUX_ARM64 ;;
           Linux-X64) platform=linux-x64 sum=$NODE_SHA256_LINUX_X64 ;;
           *) echo "node: no pinned sum for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
         esac

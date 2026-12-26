@@ -1,0 +1,179 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+
+use pinax_spec::release::{MACHINES, Release};
+use pinax_spec::site::{page, planted, site_check, yaml_edited, yaml_read};
+use pinax_spec::{Sandbox, checkout};
+use serde_json::Value;
+
+const BY_CURL: &str = "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/";
+
+const BY_NIX: &str = "nix --extra-experimental-features \"nix-command flakes\" profile install";
+
+const FRONT: &str = "index.mdx";
+
+const FIRST_STORE: &str = "tutorials/your-first-store.mdx";
+
+const SECOND_MACHINE: &str = "guides/use-a-second-machine.md";
+
+const BEFORE: &str = "the pinax there was before\n";
+
+#[track_caller]
+fn put_one_before(s: &Sandbox) {
+    let installed = s.installed();
+    fs::create_dir_all(installed.parent().expect("its folder")).expect("its folder");
+    let _ = fs::remove_file(&installed);
+    fs::write(&installed, format!("#!/bin/sh\necho {BEFORE}")).expect("a pinax there before");
+    fs::set_permissions(&installed, fs::Permissions::from_mode(0o755)).expect("a pinax that runs");
+}
+
+#[track_caller]
+fn answers(s: &Sandbox) {
+    let said = s.installed_pinax().run(&["--version"]).ok().stdout;
+    assert_eq!(said, s.pinax(&["--version"]).ok().stdout, "the pinax of the release");
+}
+
+#[track_caller]
+fn finds_pinax(s: &Sandbox, shell: &str, kind: &str) {
+    let found = s.runner(shell).run(&[kind, "-c", "command -v pinax"]).ok();
+    assert_eq!(found.stdout.trim(), s.installed().to_str().expect("UTF-8"), "{shell} {kind}:\n{}", found.stderr);
+}
+
+#[test]
+fn ac194a_a_release_is_pinax_for_three_machines_each_with_its_sum_and_the_install_script() {
+    let s = Sandbox::new();
+    let plan = Release::planned(&s).dist(&["plan", "--output-format=json"]).stdout;
+    let plan: Value = serde_json::from_str(&plan).expect("a plan");
+    let files: Vec<&String> = plan["artifacts"].as_object().expect("its files").keys().collect();
+    let mut expected = vec!["pinax-cli-installer.sh".to_owned(), "sha256.sum".to_owned()];
+    for machine in MACHINES {
+        let archive = format!("pinax-cli-{machine}.tar.gz");
+        let inside = plan["artifacts"][&archive]["assets"].as_array().expect("what it holds");
+        let programs: Vec<_> = inside.iter().filter(|one| one["kind"] == "executable").map(|one| &one["name"]).collect();
+        assert_eq!(programs, ["pinax"], "{archive} holds one program");
+        expected.extend([format!("{archive}.sha256"), archive]);
+    }
+    expected.sort();
+    assert_eq!(files, expected.iter().collect::<Vec<_>>());
+}
+
+#[test]
+fn ac194a_the_run_that_publishes_a_release_may_attest_it_and_no_other_may_and_it_never_publishes_the_site() {
+    let release = ".github/workflows/release.yml";
+    assert!(checkout().join(release).is_file(), "expected the run that publishes a release, {release}");
+    let host = yaml_read(release)["jobs"]["host"].clone();
+    let mut steps = host["steps"].as_array().expect("the steps of the job that publishes").iter();
+    let attests = |step: &&Value| step["uses"].as_str().is_some_and(|uses| uses.starts_with("actions/attest@"));
+    let attested = steps.find(attests).expect("a step that attests what is published");
+    assert_eq!(attested["with"]["subject-path"].as_str().map(str::trim), Some("artifacts/*"), "all of it");
+    assert!(steps.any(|step| step["run"].as_str().is_some_and(|run| run.contains("--draft=false"))), "before it is seen");
+    let checked = |file: &str, edit: &str| {
+        let s = Sandbox::new();
+        site_check("site", &[], &planted(&s, |root| yaml_edited(root, file, edit)))
+    };
+    let mac = ".github/workflows/mac-package.yml";
+    for (file, edit, says) in [
+        (release, "held.jobs.host.permissions.pages = 'write'", "pages: write"),
+        (release, "held.permissions = 'write-all'", "write-all"),
+        (mac, "held.permissions['id-token'] = 'write'", "id-token: write"),
+    ] {
+        let (code, said) = checked(file, edit);
+        assert_eq!(code, Some(1), "{file}: {edit}: {said}");
+        assert!(said.lines().any(|line| line.contains(file) && line.contains(says)), "{file}: {edit}: {said}");
+        assert!(!said.contains(&format!("{release}: holds id-token")), "it may attest: {said}");
+    }
+}
+
+#[test]
+fn ac194b_the_script_puts_pinax_in_the_home_and_a_new_shell_finds_it() {
+    let s = Sandbox::new();
+    let release = Release::built(&s);
+    let run = release.install().ok();
+    let said = format!("{}{}", run.stdout, run.stderr);
+    assert!(!said.contains("checksum"), "the sum is held and looked at:\n{said}");
+    let script = fs::read_to_string(release.installer()).expect("the script");
+    let sums = script.lines().filter_map(|line| line.trim().strip_prefix("_checksum_value=\"")).collect::<Vec<_>>();
+    assert_eq!(sums.iter().filter(|sum| sum.len() == 65).count(), MACHINES.len(), "a sum for each machine: {sums:?}");
+    answers(&s);
+    let beside = fs::read_dir(s.home().join(".local/bin")).expect("the folder").count();
+    assert_eq!(beside, 1, "pinax alone is put there: {:?}", s.files_of_home().keys());
+    finds_pinax(&s, "bash", "-l");
+    finds_pinax(&s, "zsh", "-i");
+
+    fs::remove_dir_all(s.home()).expect("the home taken away");
+    fs::create_dir_all(s.home()).expect("another home");
+    fs::write(s.home().join(".bashrc"), "alias ll='ls -l'").expect("a shell's settings");
+    fs::write(s.home().join(".bash_profile"), "export EDITOR=vi\n").expect("a shell's settings");
+    release.install().ok();
+    finds_pinax(&s, "bash", "-l");
+    finds_pinax(&s, "bash", "-i");
+    let settings = s.files_of_home();
+    release.install().ok();
+    assert_eq!(s.files_of_home(), settings, "an update adds nothing to a shell's settings");
+}
+
+#[test]
+fn ac194b_a_file_whose_sum_is_not_the_one_the_script_holds_is_refused_and_what_was_there_stays() {
+    let s = Sandbox::new();
+    let release = Release::built(&s);
+    put_one_before(&s);
+    let before = s.files_of_home();
+    let archive = release.archive();
+    let mut changed = fs::read(&archive).expect("the archive");
+    changed.push(b'\n');
+    fs::write(&archive, changed).expect("another archive");
+    let run = release.install().code(1);
+    assert!(run.stderr.contains("checksum mismatch"), "{}", run.stderr);
+    assert_eq!(s.files_of_home(), before);
+    assert_eq!(s.installed_pinax().run(&[]).ok().stdout, BEFORE);
+}
+
+#[test]
+fn ac194b_run_again_it_replaces_pinax_and_a_store_made_before_goes_on_with_its_hooks() {
+    let s = Sandbox::new();
+    let release = Release::built(&s);
+    release.install().ok();
+    s.installed_pinax().run(&["init", "--no-gpg"]).ok();
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    let all = s.git(&["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).ok().stdout;
+    s.installed_pinax().input(all.as_bytes()).run(&["commit", "--paths-from-stdin"]).ok();
+    s.bare_remote();
+
+    put_one_before(&s);
+    release.install().ok();
+    answers(&s);
+    s.installed_pinax().run(&["new", "goal", "half-marathon", "--title", "Run a half marathon"]).ok();
+    s.installed_pinax().run(&["commit", "goals/half-marathon.md"]).ok();
+    s.git(&["push", "-q", "origin", "main"]).ok();
+    assert_eq!(s.remote_head(), s.git(&["rev-parse", "HEAD"]).ok().stdout.trim());
+
+    fs::remove_file(s.installed()).expect("pinax taken away");
+    s.git(&["commit", "-q", "--no-verify", "--allow-empty", "-m", "store: nothing"]).ok();
+    let run = s.git(&["push", "-q", "origin", "main"]);
+    assert_ne!(run.code, 0, "the store's hook is the installed pinax's");
+}
+
+#[track_caller]
+fn says(of: &str, text: &str, all: &[&str]) {
+    for one in all {
+        assert!(text.contains(one), "{of} says {one:?}");
+    }
+}
+
+#[test]
+fn ac194d_the_pages_and_the_readme_give_the_line_what_it_needs_and_nix_as_the_other_way() {
+    let readme = fs::read_to_string(checkout().join("README.md")).expect("the README");
+    let (front, first) = (page(FRONT), page(FIRST_STORE));
+    let line = format!("{BY_CURL}pinax-cli-installer.sh | sh\n");
+    for (of, text) in [("the front page", &front), ("the first store", &first), ("the README", &readme)] {
+        says(of, text, &[&line, BY_NIX, "xattr -d com.apple.quarantine", "in a browser"]);
+        let (before, after) = text.split_once(&line).expect("the line");
+        let before = &before[before.rfind("\n## ").expect("a part that installs")..];
+        for program in ["git", "git-crypt", "curl"] {
+            let named = |word: &str| word.trim_matches(['`', ',', '.', ';', ':', '(', ')']) == program;
+            assert!(before.split_whitespace().any(named), "{of} says before the line that it needs {program}");
+        }
+        assert!(after.contains(BY_NIX), "{of} gives the line first and Nix as the other way");
+    }
+    says("the second machine", &page(SECOND_MACHINE), &[&line]);
+}

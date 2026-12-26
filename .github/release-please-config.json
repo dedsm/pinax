@@ -8,12 +8,14 @@
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
       "skip-changelog": true,
+      "draft": true,
+      "force-tag-creation": true,
       "extra-files": [
         { "type": "toml", "path": "Cargo.toml", "jsonpath": "$.workspace.package.version" },
         { "type": "toml", "path": "Cargo.lock", "jsonpath": "$.package[?(!@.source)].version" },
         { "type": "generic", "path": "site/src/content/docs/tutorials/your-first-store.mdx" }
       ],
-      "pull-request-footer": "What changed for who uses Pinax is in this pull request's `CHANGELOG.md`. It waits: a person merges it, and not before a release can be installed (D-077)."
+      "pull-request-footer": "What changed for who uses Pinax is in this pull request's `CHANGELOG.md`. It waits for a person: merging it makes the tag, which builds the release and publishes it (D-077)."
     }
   }
 }

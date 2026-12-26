@@ -42,11 +42,13 @@ Carry `pinax.key` to the other computer by a way you trust: a USB stick, or a pa
 
 ## On the second machine
 
-Install Pinax, as on the first one:
+Install Pinax, as on the first one. With git, git-crypt and curl there, that is:
 
 ```sh unrun="it installs programs from the network"
-nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh
 ```
+
+[Your first store](/pinax/tutorials/your-first-store/#install-pinax) says how to get what is missing, and how to do it with Nix.
 
 Give git your name and your address, and a way to reach the remote, as for any repository. Then bring the store, with the key you carried:
 

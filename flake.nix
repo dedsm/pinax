@@ -104,6 +104,10 @@
                 shellcheck
                 committed
                 python3Packages.towncrier
+                # The files of a release and what installs it (dist-workspace.toml, D-077).
+                cargo-dist
+                curl
+                zsh
                 jq
               ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
