@@ -307,11 +307,12 @@ fn ac139b_the_limit_the_tags_and_the_tasks_there_are_say_what_stands_between_you
     s.tasks(&notes(&THEIRS, "2026-12-08"));
     let sides = [("You owe Pat", NOTHING_SAID), ("Pat owes you", &["Send the notes 1 day Got it"])];
     is_between(&mut app, &sides, "a side with nothing is there");
-    s.write("pinax.toml", "[tasks]\nowed_tag = \"they-wait\"\n");
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"\"\n");
     s.tasks(&notes(&MINE, "2026-12-08"));
     let one = [("You owe Pat", &["Send the notes 1 day Sent"][..])];
-    is_between(&mut app, &one, "a side whose tag is not set is not");
-    for (config, when) in [("", "with no tag set"), ("[tasks]\nenabled = false\nowed_tag = \"they-wait\"\n", "with tasks off")] {
+    is_between(&mut app, &one, "a side whose tag is empty is not");
+    let off = "[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n";
+    for (config, when) in [(off, "with both tags empty"), ("[tasks]\nenabled = false\nowed_tag = \"they-wait\"\n", "with tasks off")] {
         s.write("pinax.toml", config);
         owes_nothing(&mut app, when);
     }
@@ -322,6 +323,20 @@ fn ac139b_the_limit_the_tags_and_the_tasks_there_are_say_what_stands_between_you
     s.readable_again();
     s.tasks(&json!([]));
     owes_nothing(&mut app, "with no task");
+}
+
+#[test]
+fn ac197f_a_person_s_page_has_its_two_sides_in_a_store_that_sets_no_tag() {
+    let s = store();
+    s.write("pinax.toml", "");
+    s.tasks(&json!([
+        owed(1, "Send the notes", &["owed", "pat-doe"], "2026-12-08"),
+        owed(2, "Read the chart", &["waiting", "pat-doe"], "2026-12-08"),
+    ]));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let sides = [("You owe Pat", &["Send the notes 1 day Sent"][..]), ("Pat owes you", &["Read the chart 1 day Got it"])];
+    is_between(&mut app, &sides, "with no tag set");
 }
 
 #[track_caller]

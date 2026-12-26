@@ -151,6 +151,12 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 - A screen just opened has not yet heard whether the program asked for marks, so a paste made before its opening is
   drawn whole waits for it, and what is typed after that paste waits behind it.
 
+### Primer: a bar of links
+
+- `UnderlineNav` puts what does not fit in `More`, and `More` takes room in the bar. Once it is there, however briefly, as while
+  the window is resized, links that would fit without it but not beside it stay in it. Drawn anew it decides right, so the bar
+  of a page's sections is drawn anew when its links fit and `More` is there. The link that had the focus gets it back.
+
 ### Files and processes
 
 - A writer reaches only its store's files (D-006): no link, of a folder on the way or of the file, carries a write or a

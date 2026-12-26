@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, type RefObject, useRef, useState } from 'react'
 import type { ClosingShown, MeetsNext, Piece } from '../../generated'
 import { keysOf } from '../../shared/keys'
 import { Refused } from '../../shared/saving/asked'
@@ -51,10 +51,11 @@ interface AsksProps extends Pick<ClosingShown, 'talked' | 'along'> {
   says: string
   what: string
   field?: ReactNode
+  first?: RefObject<HTMLInputElement | null>
   save: () => void
 }
 
-function Asks({ title, talked, along, says, what, field, save }: AsksProps) {
+function Asks({ title, talked, along, says, what, field, first, save }: AsksProps) {
   const isAny = along.length > 0
   const said = isAny ? `${says}${what}` : says && `${says}.`
   return (
@@ -62,6 +63,7 @@ function Asks({ title, talked, along, says, what, field, save }: AsksProps) {
       title="Close this meeting"
       subtitle={title}
       width="large"
+      initialFocusRef={first}
       onClose={leave}
       footerButtons={[
         { content: 'Cancel', onClick: leave },
@@ -126,6 +128,7 @@ function Chosen({ title, closes, on, from, said }: ChosenProps) {
       {...closes}
       title={title}
       field={asks}
+      first={field}
       says={day ? '' : 'With no date no page is made for the next meeting yet'}
       what={day ? 'These come along:' : ', and these stay open:'}
       save={save}

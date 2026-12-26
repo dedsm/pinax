@@ -980,7 +980,7 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
     });
     step_that_adds_none(client, "no key opens what is not there", |client| {
         client.eval("void document.activeElement.blur()");
-        for key in ["/", "Control+K", "n", "Control+Shift+L"] {
+        for key in ["/", "Control+K", "Meta+K", "n", "Control+Shift+L"] {
             client.press(key);
             client.stands_still();
             assert_eq!(client.eval("document.querySelector('[role=dialog]') === null"), true, "{key}: {}", client.text());

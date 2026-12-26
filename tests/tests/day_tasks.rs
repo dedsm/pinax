@@ -212,8 +212,26 @@ fn owed_and_waiting_sections() {
 }
 
 #[test]
+fn ac197f_a_store_that_sets_no_tag_has_its_promises_on_the_day() {
+    let s = store();
+    config(&s, "");
+    person(&s, "pat-doe", "");
+    s.tasks(&json!([
+        made("u1", &["owed", "pat-doe"], "2026-12-01T10:00:00+01:00"),
+        made("u2", &["waiting", "pat-doe"], "2026-12-08T10:00:00+01:00"),
+    ]));
+    let unset = s.day(&[]);
+    assert_eq!((section(&unset, "owed").len(), section(&unset, "waiting").len()), (1, 1));
+    assert_eq!(token(&unset, "owed").expect("the token of what is owed")["count"], 1);
+    config(&s, OWED);
+    let set = s.day(&[]);
+    assert_eq!((&unset["sections"], &unset["tokens"]), (&set["sections"], &set["tokens"]), "as where they are set");
+}
+
+#[test]
 fn no_tags_and_no_tasks_read_show_no_tasks() {
     let s = store();
+    config(&s, "[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n");
     person(&s, "pat-doe", "");
     s.tasks(&json!([made("u1", &["owed", "pat-doe"], "2026-12-01T10:00:00+01:00")]));
     let doc = s.day(&[]);

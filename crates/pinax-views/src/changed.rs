@@ -14,8 +14,8 @@ use pinax_pages::schema::ShapeTag;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::page::{is_in_focus, is_left_out, status_of};
-use crate::words::{capital, dated, on_a_line};
+use crate::page::{in_details, is_in_focus, is_left_out, status_of};
+use crate::words::{dated, on_a_line};
 use crate::work::PageKind;
 
 pub const TITLE: &str = "What changed";
@@ -417,7 +417,7 @@ impl AsSeen {
     fn news(&self, now: &Page, reads: &Reads<'_>) -> Vec<News> {
         let field = |name: &str| (values(self.page.get(name)) != values(now.get(name))).then(|| name.to_owned());
         let said = |name: String, said: String| News { part: Part::Field(name), said };
-        let changed = |name: &str| format!("{} changed", capital(&name.replace('_', " ")));
+        let changed = |name: &str| format!("{} changed", in_details(name));
         let first = [
             field("status").map(|name| {
                 let words = status_of(now).map(|(_, words)| format!("Now {}", words.to_lowercase()));

@@ -674,7 +674,7 @@ unless it says otherwise. What follows a change is said under Hook protocol.
 
 `add TEXT` prints `added task:<id> <text>` and keeps the text as given. `--owed` and `--waiting` (one of them) put `tasks.owed_tag` or `tasks.waiting_tag` and need `--with`
 (`<flag> needs --with <person>`, MissingArgument); an empty setting is `<key> is not set in pinax.toml: name the tag it
-puts` (BadValue), in `list` and `set` too. `--with PERSON` puts the person page's `task_tag`, else its stem, in lower
+puts` (BadValue), in `list` and `set` too. The two are `owed` and `waiting` unless the store sets others, an empty one is off, and the same tag for both is an error of `pinax config --check`. `--with PERSON` puts the person page's `task_tag`, else its stem, in lower
 case (another page: `<path> is not a person page (tag person)`). `--page P` ties the task to the page by its stem, or its
 path without `.md` when the stem is not one page's (`<path>: a task cannot be tied to a page whose name has capitals`).
 `--due` takes `YYYY-MM-DD` or `today` (`'<x>' is not YYYY-MM-DD (or 'today')`); `--tag` one word not starting `project:`,
@@ -744,7 +744,7 @@ this series on <today> -->`, then `I owe:` and the open tasks tagged `tasks.owed
 `tasks.waiting_tag`, each `- <summary, whitespace collapsed, `-->` made `→`> (since <created date>) — task:<its id's
 first 8>` by created date then uuid, or `- none`; the tasks being those carrying one of the series' task tags (its
 `task_tag`, else each person's `task_tag`, else their stem); `tasks unavailable (<why>) on <today>` when they
-cannot be read, `no task tags configured (tasks.owed_tag, tasks.waiting_tag in pinax.toml)` with neither tag set; then `<!--
+cannot be read, `no task tags configured (tasks.owed_tag, tasks.waiting_tag in pinax.toml)` with both set empty; then `<!--
 END generated -->`. On stderr, for each other planned meeting, `note: <path> is still planned — delete it if the meeting
 moved, or `pinax done` it if it was held`, then `unchanged <path>` when nothing changed; on stdout the page's path when
 it was written; exit 0.
@@ -1205,7 +1205,7 @@ sent with another page's sheet.
   tasks tied to that very page, the oldest first, all of them, each as on the list of tasks (The tasks, below) without the page's name. With none, or when they cannot be read or are off, it is not there.
 - Beside the sheet, or under it when the window is narrow or a session is open, each left out when empty, six of each,
   then `Show <n> more`, the note of sessions being off last (Sessions). `Details`: the fields that hold a value and are not said above, a kind, a status and a `due` that
-  cannot be read among them, in the order the plain page has them, by their names in words (`Quiet days`), a date in
+  cannot be read among them, in the order the plain page has them, by their names in words (`Quiet days`; `horizon` is `Time frame` and `verified` is `Last checked`), a date in
   words; a finished page shows its `due` nowhere, and `updated`, `created` where there is a `started`, and an `owner` that is `me` are left out. `People`: the person pages that a field or the body links to, by title, with their summaries. `Mentioned in`: the pages `pinax links --to P --json` gives, but reviews and
   evidence, and those that `The work under it`, `Open work` or the finished under an area list on this page, each with `Sits under this page` when its `parent` is this one, else the first sentence of its body that holds
   the link, else its title alone.
@@ -1220,7 +1220,7 @@ sent with another page's sheet.
   either kind is the band, by its date. The title of its series is said on a person's page when others are in it, or when two open series are `with` them alone.
 - After the summary and the text before the first section, `Between you`, of a person: `You owe <first name>` and `<first
   name> owes you`, the day's `owed` and `waiting` tasks that name them, but one that links to a review or evidence, the oldest first, each a link to its screen with its button (Settling a promise) and `<n> days` or `Today`, and `<n> days, too long`
-  when the day flags it `owed_alert`. A side whose tag is not set is not there; one with no task says `Nothing`; with no
+  when the day flags it `owed_alert`. A side whose tag is set empty is not there; one with no task says `Nothing`; with no
   task on either, or when the tasks cannot be read or are off, there is no block.
 - Then `1:1s`, of a person: the last three meetings held (`done`) of the series that are `with` them alone, ended ones
   too, the latest first: its date, which opens it, each item under its `## Decisions` with all it holds but comments, then its topics but those
@@ -1393,7 +1393,7 @@ within a moment; on a list nothing is marked and no line is said.
 - Refused, under `Nothing was changed: <text>`: `“<text>” is due on <date>|is without a date now.` when its date is not the one the screen showed; `“<text>” is with a person or under a page now.`; ``A task cannot be put under `<path>`: it is no open project, initiative, goal or area.``; a finished one as `pinax task set` says; and what stops any change of a task (Settling a promise, below).
 - *A review or an evidence page* is never named here nor offered under `Under`. A task tied to one, or that one mentions, has no page in its row and on its screen, and is not among the other open tasks of a person. A link to such a page in its notes, whatever words the link has, is `a private page`, which opens nothing.
 
-**Finding a page.** `Find a page` in the top bar, `/` or Ctrl+K opens a box over the screen, `Title or name`; while a field
+**Finding a page.** `Find a page` in the top bar, `/`, Ctrl+K or Cmd+K opens a box over the screen, `Title or name`; while a field
 or a session has the focus the key is its own. It finds the pages whose title or file name (its stem, without `.md`)
 hold every word typed between them, letter case and accents aside; a review and an evidence page by the name of the person
 it is about too. Open pages come first, then those whose title starts with what is typed, then by title; twenty at most,
@@ -1496,7 +1496,7 @@ The screen, its groups and the side bar show the change with the line, not marke
   section it makes at the page's end when there is none. `Saved` and its `Undo` stand beside the box, until more is typed, and on another page the line at the foot says `Notes saved`. What stops it is said under the box, titled `Your notes are not saved`, or `Your notes may not be saved` when Pinax did not answer; the box keeps the words, on whatever screen the person goes to and back, until they are saved or the store is locked; the
   browser asks before the window closes on them. When what is under `Notes` changed since the box was opened, nothing is written: it is shown above the box, as markdown, as `What is there now`, `Nothing` when it is empty, and followed while it changes further, the line at the foot naming no `Notes` meanwhile, and `Replace what is there with my words`, or Ctrl and Enter, or leaving the box once more was typed, writes the words over it. While the meeting is no longer to be held, words not saved stay in a box under `Your notes, not saved`.
 - `Close the meeting`, from its day until it is held, opens `Close this meeting`: `You talked about <n> of <n> topics.`, or `There were no topics.`, those struck not counted; when they meet again; and the topics left open, this meeting's and those of the ones held before the next, but those ticked or struck on the next one's page. With a meeting planned after this one: `You meet again on <date>`,
-  `You meet again today` or `The next one is <n> days late: <date>`, `, and these come along:`. With none, `You meet again on`, a date, any after today or none, filled in with the first the `cadence` gives after today, counted from the last one held, this one among them, that has no meeting's page; under it `Every week makes it <weekday> <date>. Choose another day, or leave it empty if you do not know yet.`, the cadence in words, or `Leave it empty if you do not know yet.` with no such day; then `These come along:`, or, with none, `With no date no page is made for the next meeting yet, and these stay open:`. Of a series not active: `These meetings have ended, so no page is made`.
+  `You meet again today` or `The next one is <n> days late: <date>`, `, and these come along:`. With none, `You meet again on`, a date, where the cursor is, any after today or none, filled in with the first the `cadence` gives after today, counted from the last one held, this one among them, that has no meeting's page; under it `Every week makes it <weekday> <date>. Choose another day, or leave it empty if you do not know yet.`, the cadence in words, or `Leave it empty if you do not know yet.` with no such day; then `These come along:`, or, with none, `With no date no page is made for the next meeting yet, and these stay open:`. Of a series not active: `These meetings have ended, so no page is made`.
   `Close it` saves the notes, writes what `pinax done <meeting>` writes and, with a date, what `pinax meet <series> --date <date>` writes, in one commit: `Meeting closed`. A date not after today, or not written whole, is refused in the box: `Choose a day after today.`, `Write the day, the month and the year.` Notes changed since close the box and are told as above, titled `The meeting is not closed`; anything else that stops it is said in it. `Cancel` saves the notes by themselves.
   Its `Undo`, one commit too, takes back `status`, `finished` and `updated`, and the page it made, or, of one that was there, the topics it carried there and `updated`; the notes stay, and so do the tasks `pinax meet` listed there, when that page was changed since. It is refused when the first two, a page it made or a topic it carried changed since, when the page it carried them to is gone, and when anything links to a page it made.
 
@@ -1726,7 +1726,7 @@ commit(s) behind remote — git -C <store> pull --rebase before writing`, its re
 commit(s)`, remedy `push: git -C <store> push` (`<store>` the store's path, links resolved, quoted for a shell; both
 counted against `origin/<branch>` in one `git rev-list --left-right --count`), and `<n> unpushed task change(s)`, the commits of `pinax-tasks` that `origin` was not sent, remedy `git -C <store> push origin pinax-tasks`; with both, the details are joined by `, `, the
 remedies by ` && `, and the count is their sum · tasks `tasks unavailable: <file>:
-<why>` (when a task tag is set) · tasks_unmatched `<n> open task(s) carry no person tag: <first 3 summaries>` · clock
+<why>` (unless both task tags are set empty) · tasks_unmatched `<n> open task(s) carry no person tag: <first 3 summaries>` · clock
 `activity clock degraded (<why>)`. The remote source: off with no repository or no `origin`, no branch or no
 `origin/<branch>` (`fetched_at`, `behind`, `ahead` null); else `behind` and `ahead`, and `fetched_at` the fetch head's
 modification time as local ISO seconds with its offset, the fetch head found through git (`git rev-parse --git-path

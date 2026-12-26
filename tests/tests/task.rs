@@ -7,6 +7,8 @@ const NOW: &str = "2026-12-09T12:00:00Z";
 
 const TAGS: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
+const NO_TAGS: &str = "[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n";
+
 fn prepare(s: &Sandbox) {
     s.opted_in_store();
     s.write("pinax.toml", TAGS);
@@ -172,9 +174,39 @@ fn ac129a_a_flag_that_cannot_be_put_is_refused_and_adds_nothing() {
 }
 
 #[test]
+fn ac197c_with_no_tag_set_a_promise_is_put_with_owed_or_waiting_and_listed() {
+    for config in ["", "[quiet]\nfocus = 5\n"] {
+        let s = store();
+        s.write("pinax.toml", config);
+        let owed = add(&s, "send the draft", &["--owed", "--with", "pat-doe"]);
+        assert_eq!(held(&s, &owed)["tags"], json!(["owed", "pat-doe"]));
+        let waiting = add(&s, "get the numbers", &["--waiting", "--with", "sam-roe"]);
+        assert_eq!(held(&s, &waiting)["tags"], json!(["sr", "waiting"]));
+        assert_eq!(texts(&listed(&s, &["--owed"])), ["send the draft"]);
+        assert_eq!(texts(&listed(&s, &["--waiting"])), ["get the numbers"]);
+        run(&s, &["set", &waiting, "--owed"]).ok();
+        assert_eq!(held(&s, &waiting)["tags"], json!(["owed", "sr"]));
+    }
+}
+
+#[test]
+fn ac197c_a_tag_the_store_sets_stands_beside_the_other_s_own_value() {
+    let s = store();
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"they-wait\"\n");
+    let owed = add(&s, "send the draft", &["--owed", "--with", "pat-doe"]);
+    assert_eq!(held(&s, &owed)["tags"], json!(["pat-doe", "they-wait"]));
+    let waiting = add(&s, "get the numbers", &["--waiting", "--with", "pat-doe"]);
+    assert_eq!(held(&s, &waiting)["tags"], json!(["pat-doe", "waiting"]));
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"\"\n");
+    let refusal = "pinax: tasks.owed_tag is not set in pinax.toml: name the tag it puts";
+    assert_eq!(refuses(&s, &["add", "x", "--owed", "--with", "pat-doe"]), refusal);
+    assert_eq!(texts(&listed(&s, &["--waiting"])), ["get the numbers"]);
+}
+
+#[test]
 fn ac129a_an_empty_tag_setting_is_refused_in_add_list_and_set() {
     let s = store();
-    s.write("pinax.toml", "");
+    s.write("pinax.toml", NO_TAGS);
     let id = add(&s, "a task", &[]);
     for (flag, key) in [("--owed", "tasks.owed_tag"), ("--waiting", "tasks.waiting_tag")] {
         let refusal = format!("pinax: {key} is not set in pinax.toml: name the tag it puts");

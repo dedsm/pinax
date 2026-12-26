@@ -31,9 +31,9 @@ They are in `pinax.toml`, in the store. One marked `local.toml` can be, or is on
 | `quiet.goal_stall` | `14` | days a goal and all its live children may sit still before the goal is stalled |
 | `due.window_days` | `14` | how far ahead the dated-items window looks |
 | `due.lead_days` | `0` | days before a due date that a page counts as due soon; 0 = off |
-| `tasks.owed_tag` | `""` | the tag of a task you owe someone; empty = off |
+| `tasks.owed_tag` | `"owed"` | the tag of a task you owe someone; empty = off |
 | `tasks.owed_alert_days` | `3` | days an owed task may age before it alerts; 0 = never alert |
-| `tasks.waiting_tag` | `""` | the tag of a task you wait on; empty = off |
+| `tasks.waiting_tag` | `"waiting"` | the tag of a task you wait on; empty = off |
 | `verify.grace_days` | `0` | days after `created` before live work never verified is flagged; 0 = at once |
 | `notify.enabled` | `true` | send the periodic desktop notification (also local.toml) |
 | `notify.days` | `["mon"]` | weekdays the notification may fire (also local.toml) |

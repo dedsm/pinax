@@ -15,6 +15,7 @@ const WHILE_TYPING = "while you type in a box or use a session's screen"
 const ANYWHERE = {
   find: {
     keys: ['[Shift]+/', 'Control+k'],
+    orCmd: true,
     does: 'Find a page',
     where: `On every screen, but not ${WHILE_TYPING}, nor in a meeting shown alone`,
   },
@@ -82,10 +83,12 @@ const SHORTCUTS: Record<keyof typeof ANYWHERE | keyof typeof IN_ONE_PLACE, Short
 
 type Name = keyof typeof SHORTCUTS
 
-const pressesOf = ({ keys, orCmd }: Shortcut) =>
-  [...keys, ...(orCmd ? keys.map((key) => key.replace('Control', 'Meta')) : [])].flatMap(parseKeybinding)
+const withCmd = ({ keys, orCmd }: Shortcut) =>
+  keys.flatMap((key) => (orCmd && key.includes('Control') ? [key, key.replace('Control', 'Meta')] : [key]))
 
-const PRESSES = new Map(Object.entries(SHORTCUTS).map(([name, shortcut]) => [name, pressesOf(shortcut)]))
+const PRESSES = new Map(
+  Object.entries(SHORTCUTS).map(([name, shortcut]) => [name, withCmd(shortcut).flatMap(parseKeybinding)]),
+)
 
 // D-031
 function isOnAnotherAlphabet(event: KeyboardEvent, [held, optional, key]: KeybindingPress) {
@@ -99,7 +102,7 @@ export function isPressed(name: Name, event: KeyboardEvent) {
   return presses.some((press) => matchKeybindingPress(event, press) || isOnAnotherAlphabet(event, press))
 }
 
-const SIGNS: Record<string, string> = { Control: 'Ctrl', ArrowDown: 'Down arrow', ArrowUp: 'Up arrow' }
+const SIGNS: Record<string, string> = { Control: 'Ctrl', Meta: 'Cmd', ArrowDown: 'Down arrow', ArrowUp: 'Up arrow' }
 
 function signOf(binding: string) {
   const [[held, , key] = [[], [], '']] = parseKeybinding(binding)
@@ -107,8 +110,9 @@ function signOf(binding: string) {
   return [...held, letter].map((part) => SIGNS[part] ?? part).join('+')
 }
 
-export const signsOf = ({ keys }: Shortcut) => keys.map(signOf)
+export const signsOf = (shortcut: Shortcut) => withCmd(shortcut).map(signOf)
 
 export const signFor = (name: Name) => signOf(SHORTCUTS[name].keys[0])
 
-export const toldOf = (name: Name) => signsOf(SHORTCUTS[name]).join(' ').replaceAll('Ctrl', 'Control')
+export const toldOf = (name: Name) =>
+  signsOf(SHORTCUTS[name]).join(' ').replaceAll('Ctrl', 'Control').replaceAll('Cmd', 'Meta')

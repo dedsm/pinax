@@ -166,6 +166,6 @@ Short, plain, said as to a colleague. It says task or promise, never the name of
 ## Not visible in a picture
 
 - Tab order is the reading order; the focused row is outlined whole; the tree is one tab stop, moved in with the arrow keys.
-- `/` or Ctrl+K finds, `n` captures, Ctrl+Z undoes. None works while typing; all go to the terminal when it has the focus. Ctrl+Shift+H hides what is private from everywhere, the terminal too.
+- `/`, Ctrl+K or Cmd+K finds, `n` captures, Ctrl+Z undoes. None works while typing; all go to the terminal when it has the focus. Ctrl+Shift+H hides what is private from everywhere, the terminal too.
 - A dialog opens with its field focused. Enter saves; in `Capture`, Ctrl+Enter. Every change has an `Undo` that works. A session keeps running when hidden.
 - Remembered between visits: the side bar shown or hidden, and what is unfolded, by neutral id. Never a title.

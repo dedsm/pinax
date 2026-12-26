@@ -1,4 +1,13 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { Caption, Piece } from '../../generated'
 import { keysOf } from '../../shared/keys'
 import { ITEMS } from '../../shared/sheet/sheet'
@@ -156,10 +165,44 @@ function readAt(stops: Stop[], edge: number) {
   return (isAtEnd ? tops : tops.filter(({ top }) => top <= edge)).at(-1)?.id ?? null
 }
 
-export function Bar({ stops }: { stops: Stop[] }) {
+// D-042
+function isCutForNothing(bar: HTMLElement) {
+  const list = bar.querySelector('ul')
+  if (!list || list.clientWidth === bar.clientWidth) return false
+  const widths = [...list.children].map((at) => at.getBoundingClientRect().width)
+  const gaps = parseFloat(getComputedStyle(list).columnGap) * (list.querySelectorAll('a').length - 1)
+  return widths.reduce((all, width) => all + width, gaps) <= bar.getBoundingClientRect().width
+}
+
+function useDrawnWhole(bar: RefObject<HTMLElement | null>, stops: Stop[]) {
+  const [drawn, setDrawn] = useState(0)
+  const focused = useRef<string | null>(null)
+  const look = useCallback(() => {
+    if (!bar.current || !isCutForNothing(bar.current)) return
+    const at = document.activeElement
+    focused.current = bar.current.contains(at) ? (at?.getAttribute('href') ?? null) : null
+    setDrawn((times) => times + 1)
+  }, [bar])
+  useLayoutEffect(look, [look, stops])
+  useEffect(() => {
+    if (!bar.current) return undefined
+    const sized = new ResizeObserver(look)
+    sized.observe(bar.current)
+    return () => sized.disconnect()
+  }, [bar, look])
+  useLayoutEffect(() => {
+    const links = [...(bar.current?.querySelectorAll('a') ?? [])]
+    links.find((link) => link.getAttribute('href') === focused.current)?.focus({ preventScroll: true })
+    focused.current = null
+  }, [bar, drawn])
+  return drawn
+}
+
+function Links({ stops }: { stops: Stop[] }) {
   const [read, setRead] = useState<string | null>(null)
   const bar = useRef<HTMLDivElement>(null)
   const jumped = useRef<number | null>(null)
+  const drawn = useDrawnWhole(bar, stops)
   useEffect(() => {
     const look = () => {
       if (jumped.current === scrollY) return
@@ -169,7 +212,6 @@ export function Bar({ stops }: { stops: Stop[] }) {
     addEventListener('scroll', look, { passive: true })
     return () => removeEventListener('scroll', look)
   }, [stops])
-  if (stops.length < 2) return null
   const at = stops.some(({ id }) => id === read) ? read : stops[0]?.id
   const goTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView()
@@ -178,7 +220,7 @@ export function Bar({ stops }: { stops: Stop[] }) {
   }
   return (
     <div className={styles.Bar} ref={bar} data-sticks>
-      <UnderlineNav aria-label="Sections" variant="flush">
+      <UnderlineNav key={drawn} aria-label="Sections" variant="flush">
         {stops.map(({ id, name }) => (
           <UnderlineNav.Item
             {...(short(name) !== name && { title: name, 'aria-label': name })}
@@ -197,3 +239,5 @@ export function Bar({ stops }: { stops: Stop[] }) {
     </div>
   )
 }
+
+export const Bar = ({ stops }: { stops: Stop[] }) => stops.length > 1 && <Links stops={stops} />

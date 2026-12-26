@@ -21,7 +21,6 @@ const keysOf = (shortcut) => signsOf(shortcut).map((sign) => `<kbd>${sign}</kbd>
 const tableOf = (shortcuts) =>
   ['| Key | What it does | Where it works |', '|---|---|---|', ...shortcuts.map((one) => `| ${keysOf(one).join(' or ')} | ${one.does} | ${one.where} |`)].join('\n')
 const parts = Object.entries(PARTS).map(([name, shortcuts]) => [name, Object.values(shortcuts)])
-const withCmd = parts.flatMap(([, shortcuts]) => shortcuts.filter(({ orCmd }) => orCmd).flatMap(keysOf))
 const shortcuts = `---
 title: Keyboard shortcuts
 description: Every key the web app takes, what it does and where it works.
@@ -29,7 +28,7 @@ description: Every key the web app takes, what it does and where it works.
 
 <!-- Made by scripts/dev conform site-reference --write from what the web app declares; checked by scripts/dev check. Never edit. -->
 
-These work in the web app. <kbd>Cmd</kbd> does what <kbd>Ctrl</kbd> does in ${withCmd.join(' and ')} alone.
+These work in the web app.
 
 ${parts.map(([name, shortcuts]) => `## ${name}\n\n${tableOf(shortcuts)}\n`).join('\n')}`
 const pages = {

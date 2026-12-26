@@ -49,7 +49,7 @@ fn told(uuid: &str, tags: &[&str], created: &str, summary: &str) -> serde_json::
 }
 
 #[test]
-fn a_meeting_page_by_person_and_by_series() {
+fn ac197f_a_meeting_page_by_person_and_by_series_in_a_store_that_sets_no_tag() {
     let s = store();
     let run = meet(&s, &["pat-doe"]).ok();
     assert_eq!(run.stdout, format!("{}\n", path(DAY)), "the page's path, alone");
@@ -59,8 +59,7 @@ fn a_meeting_page_by_person_and_by_series() {
             "---\ntitle: \"1:1 with Pat — 2026-12-09\"\nkind: resource\nstatus: planned\nowner: me\ncreated: \
              2026-12-09\nupdated: 2026-12-09\nparent: \"[[{SID}]]\"\ntags: [event]\n---\n\n# 1:1 with Pat — \
              2026-12-09\n\n## Topics\n{TOPICS_COMMENT}\n\n## Promises\n<!-- BEGIN generated: pinax meet — open \
-             tasks for this series on 2026-12-09 -->\nno task tags configured (tasks.owed_tag, \
-             tasks.waiting_tag in pinax.toml)\n<!-- END generated -->\n\n## Notes\n\n## Decisions\n<!-- APPEND. `- \
+             tasks for this series on 2026-12-09 -->\nI owe:\n- none\nThey owe:\n- none\n<!-- END generated -->\n\n## Notes\n\n## Decisions\n<!-- APPEND. `- \
              <what was decided>`. A decision that outlives the meeting also goes to the parent page's ## \
              Decisions. -->\n"
         )
@@ -271,6 +270,25 @@ fn the_promises_region_lists_both_directions_for_the_series_people() {
     assert!(!group.contains("for sam only"), "a series' own tag stands for its people: {group}");
     let run = s.pinax(&["check"]).ok();
     assert!(!run.stderr.contains("state reading"), "a summary with a state word passes the state lint: {}", run.stderr);
+}
+
+#[test]
+fn ac197f_a_store_that_sets_no_tag_has_its_promises_in_the_meeting_and_one_with_both_empty_says_so() {
+    let s = store();
+    s.tasks(&json!([
+        told("3f2a1c9e-0000-4000-8000-000000000001", &["owed", "pat-doe"], "2026-12-04", "port guarantees"),
+        told("9b0e44d1-0000-4000-8000-000000000002", &["waiting", "pat-doe"], "2026-12-07", "phase-2 estimate"),
+    ]));
+    meet(&s, &["pat-doe", "--date", "2026-12-16"]).ok();
+    let listed = "open tasks for this series on 2026-12-09 -->\nI owe:\n- port guarantees (since 2026-12-04) — \
+                  task:3f2a1c9e\nThey owe:\n- phase-2 estimate (since 2026-12-07) — task:9b0e44d1\n<!-- END generated -->\n";
+    let text = s.read(&path("2026-12-16"));
+    assert!(text.contains(listed), "{text}");
+    s.write("pinax.toml", "[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n");
+    meet(&s, &["pat-doe", "--date", "2026-12-23"]).ok();
+    let off = "on 2026-12-09 -->\nno task tags configured (tasks.owed_tag, tasks.waiting_tag in pinax.toml)\n<!-- END generated -->\n";
+    let text = s.read(&path("2026-12-23"));
+    assert!(text.contains(off), "{text}");
 }
 
 #[test]

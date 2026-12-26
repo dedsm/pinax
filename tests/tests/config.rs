@@ -544,11 +544,22 @@ fn the_table_shows_every_key_with_its_value_and_source() {
         Some("limits.focus.kinds [\"goal\", \"initiative\", \"project\"] default")
     );
     assert_eq!(words("reviews.anchor").as_deref(), Some("reviews.anchor (unset) default"));
-    assert_eq!(words("tasks.owed_tag").as_deref(), Some("tasks.owed_tag \"\" default"));
+    assert_eq!(words("reviews.cycle").as_deref(), Some("reviews.cycle \"\" default"));
     assert_eq!(words("notify.at").as_deref(), Some("notify.at 10:00 default"));
     assert_eq!(words("notify.enabled").as_deref(), Some("notify.enabled true default"));
     let first = run.stdout.lines().next().expect("a line");
     assert!(first.starts_with("limits.focus.max  "), "{first:?}");
+}
+
+#[test]
+fn ac197c_the_two_tags_have_values_of_their_own_and_an_empty_one_is_kept() {
+    let said = |config: Option<&str>| -> Vec<String> {
+        let run = sandbox(config, None).pinax(&["config"]).ok();
+        let tags = run.stdout.lines().filter(|line| line.starts_with("tasks.") && line.contains("_tag "));
+        tags.map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect()
+    };
+    assert_eq!(said(None), ["tasks.owed_tag owed default", "tasks.waiting_tag waiting default"]);
+    assert_eq!(said(Some("[tasks]\nowed_tag = \"\"\n")), ["tasks.owed_tag \"\" pinax.toml", "tasks.waiting_tag waiting default"]);
 }
 
 #[test]

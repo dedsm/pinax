@@ -2070,3 +2070,82 @@ fn ac184i_a_task_that_cannot_be_read_has_its_short_id_for_a_name_and_none_of_its
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
     assert_eq!(named(&mut app), "task:0000000b", "with the tasks off");
 }
+
+const ENTER_COMES_WITH_THE_ANSWER: &str = "(() => {
+    const read = Response.prototype.text;
+    const next = () => new Promise((come) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => { port1.close(); come(); };
+        port2.postMessage(null);
+    });
+    globalThis.enterAfter = null;
+    globalThis.isHeld = false;
+    globalThis.freed = () => {};
+    Response.prototype.text = async function () {
+        const said = await read.call(this);
+        if (!this.url.endsWith('/api/find') || document.querySelector('[role=combobox]')?.value !== 'Pat Doe') return said;
+        if (globalThis.isHeld) await new Promise((free) => { globalThis.freed = free; });
+        if (globalThis.enterAfter) (async ([turns, tasks]) => {
+            for (let task = 0; task < tasks; task += 1) await next();
+            for (let turn = 0; turn < turns; turn += 1) await null;
+            const how = { key: 'Enter', bubbles: true, cancelable: true };
+            document.querySelector('[role=combobox]')?.dispatchEvent(new KeyboardEvent('keydown', how));
+        })(globalThis.enterAfter);
+        return said;
+    };
+})()";
+
+#[test]
+fn ac197d_ac197g_beside_a_session_cmd_k_finds_and_enter_opens_the_first_page_whenever_the_answer_comes() {
+    let s = store();
+    s.write("resources/pat.md", &fm("Pat Doe", "resource", "active", &["person"], ""));
+    s.write("resources/notes.md", &fm("What Pat Doe said", "resource", "active", &["reference"], ""));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    let finds = |client: &mut Client, how: &str| {
+        client.eval(&format!("void ({how})"));
+        client.eval("document.activeElement.blur()");
+        client.press("Control+k");
+        client.until("document.activeElement.matches('[role=dialog] [role=combobox]')");
+        client.fill("Title or name", "Pat Doe");
+    };
+    let is_opened = |client: &mut Client| {
+        client.until("location.pathname === '/resources/pat.md' && document.querySelector('[role=dialog]') === null");
+        client.offers("heading", "Pat Doe");
+        client.back();
+        client.until("location.pathname === '/projects/x.md'");
+        client.offers("heading", PLANNER);
+    };
+
+    step(&mut client, "a session is open beside a page", |client| {
+        client.open_as(&address_of(&web, "projects/x.md"), SHAPES[0].0, (SHAPES[0].1, 900));
+        start(client);
+        client.shows("ready");
+        client.eval(ENTER_COMES_WITH_THE_ANSWER);
+    });
+    step(&mut client, "Enter comes long before the answer", |client| {
+        finds(client, "globalThis.isHeld = true");
+        client.press("Enter");
+        client.stands_still();
+        assert_eq!(client.eval("location.pathname"), "/projects/x.md", "nothing is found yet");
+        client.eval("(globalThis.isHeld = false, globalThis.freed(), true)");
+        is_opened(client);
+    });
+    step(&mut client, "Enter comes as the answer does, and as soon as it is drawn", |client| {
+        for (turns, tasks) in [(0, 0), (4, 0), (12, 0), (50, 0), (0, 1), (0, 2), (0, 8)] {
+            finds(client, &format!("globalThis.enterAfter = [{turns}, {tasks}]"));
+            is_opened(client);
+        }
+    });
+    step(&mut client, "Enter comes once it is shown", |client| {
+        finds(client, "globalThis.enterAfter = null");
+        client.until("document.querySelector('[role=option][aria-selected=true]')?.textContent.includes('Pat Doe')");
+        client.press("Enter");
+        is_opened(client);
+    });
+    step(&mut client, "Cmd+K opens the box as Ctrl+K does", |client| {
+        client.eval("document.activeElement.blur()");
+        client.press("Meta+k");
+        client.until("document.activeElement.matches('[role=dialog] [role=combobox]')");
+    });
+}

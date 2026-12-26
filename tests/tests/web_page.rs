@@ -415,7 +415,7 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
         at(client, &web, "projects/ship.md", WORKED);
         let held = [
             ["Attention", "Tracking"],
-            ["Verified", "1 December"],
+            ["Last checked", "1 December"],
             ["Started", "1 December"],
             ["Quiet days", "9"],
             ["Tags", "sea, boats"],
@@ -1076,6 +1076,87 @@ fn ac138b_ac138i_a_bar_goes_to_each_section_and_marks_the_one_being_read_and_bac
     });
 }
 
+const NAMED: &str = "nav[aria-label=\"Sections\"]";
+
+const STANDING: &str = "[...document.querySelectorAll('nav[aria-label=\"Sections\"] a')].filter((at) => {
+    if (!at.checkVisibility({ visibilityProperty: true })) return false;
+    const [link, bar] = [at, at.closest('nav')].map((one) => one.getBoundingClientRect());
+    return link.left >= bar.left - 1 && link.right <= bar.right + 1 && link.top >= bar.top && link.bottom <= bar.bottom;
+})";
+
+const ROOM_LEFT: &str = "(() => {
+    const bar = document.querySelector('nav[aria-label=\"Sections\"]');
+    const box = (at) => at.getBoundingClientRect();
+    const links = [...bar.querySelectorAll('a')];
+    const standing = links.filter((at) => at.checkVisibility({ visibilityProperty: true }));
+    const next = links[standing.length];
+    return box(bar.querySelector('button')).left - box(standing.at(-1)).right - box(next).width;
+})()";
+
+fn in_the_bar(client: &mut Client) -> Vec<String> {
+    let names = client.eval(&format!("({STANDING}).map((at) => at.textContent)"));
+    serde_json::from_value(names).expect("the names in the bar")
+}
+
+#[track_caller]
+fn all_stand_in_the_bar(client: &mut Client, names: &[&str], when: &str) {
+    client.stands_still();
+    assert_eq!(in_the_bar(client), names, "{when}");
+    assert_eq!(client.eval(&format!("[...document.querySelectorAll('{NAMED} button')].some((at) => at.checkVisibility())")), false, "{when}: no More");
+}
+
+#[track_caller]
+fn the_rest_are_in_more(client: &mut Client, names: &[&str], when: &str) {
+    client.stands_still();
+    let stand = in_the_bar(client);
+    assert!(!stand.is_empty() && stand.len() < names.len(), "{when}: {stand:?}");
+    let left = client.eval(ROOM_LEFT).as_f64().expect("the room beside the last link");
+    assert!(left < 24.0, "{when}: the first link in More would fit, with {left} px to spare");
+    client.eval(&format!("document.querySelector('{NAMED} button').click()"));
+    client.until("document.querySelector('[role=menu]') !== null");
+    let rest = client.eval("[...document.querySelectorAll('[role=menu] [role=menuitem]')].map((at) => at.textContent.trim())");
+    assert_eq!(json!([json!(stand).as_array().expect("names").clone(), rest.as_array().expect("names").clone()].concat()), json!(names), "{when}");
+    client.press("Escape");
+    client.until("document.querySelector('[role=menu]') === null");
+}
+
+#[test]
+fn ac197a_section_links_that_fit_all_stand_in_their_bar_and_the_rest_are_in_more() {
+    let s = store();
+    let names = ["Why it is", "How it goes", "What is left", "Milestones", "Decisions", "Current state", "Costs"];
+    let more = [&names[..], &["What the harbour asked"]].concat();
+    s.write("projects/route.md", &(project("Route planner", &[]) + &chapters(&names)));
+    s.write("projects/long.md", &(project("Long planner", &[]) + &chapters(&more)));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "wide, they all stand in it", |client| {
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows(TODAY);
+        at(client, &web, "projects/route.md", WORKED);
+        all_stand_in_the_bar(client, &names, "at 1440");
+    });
+    step(client, "and once the window went to 760 px, where they fit", |client| {
+        client.resize(760, 900);
+        all_stand_in_the_bar(client, &names, "from 1440 to 760");
+    });
+    step(client, "narrower they do not fit, and the rest are in More until they do", |client| {
+        client.resize(560, 900);
+        the_rest_are_in_more(client, &names, "at 560");
+        client.eval(&format!("document.querySelector('{NAMED} a').focus()"));
+        client.resize(760, 900);
+        all_stand_in_the_bar(client, &names, "from 560 to 760");
+        assert_eq!(client.eval("document.activeElement.textContent"), names[0], "the link keeps the focus");
+    });
+    step(client, "with one that does not fit at 760 px the rest are in More, until it is taken out", |client| {
+        at(client, &web, "projects/long.md", WORKED);
+        the_rest_are_in_more(client, &more, "one too many");
+        s.write("projects/long.md", &(project("Long planner", &[]) + &chapters(&names)));
+        client.until(&format!("document.querySelectorAll('{NAMED} a').length === {}", names.len()));
+        all_stand_in_the_bar(client, &names, "with one fewer");
+    });
+}
+
 const STEPS: &str = "(() => {
     const named = (list) => document.getElementById(list.getAttribute('aria-labelledby'))?.textContent;
     const list = [...document.querySelectorAll('main ol')].find((at) => named(at) === 'Milestones');
@@ -1228,7 +1309,7 @@ fn ac138d_ac138e_milestones_decisions_long_lists_and_the_history_are_drawn_a_few
         assert_eq!((items(&state, "Item"), items(&state, "Turn")), (12, 12));
         let whole = under(client, "Whole");
         assert_eq!((items(&whole, "Item"), items(&whole, "Show")), (12, 0));
-        assert!(!fields(client).to_string().contains("Verified"), "it is said once");
+        assert!(!fields(client).to_string().contains("Last checked"), "it is said once");
         client.click("Show 1 more");
         client.shows("Item 13");
         client.click("Show 2 more");
@@ -1300,7 +1381,7 @@ fn ac138d_ac138e_what_is_not_the_usual_in_decisions_steps_fields_and_the_log_is_
     let none = app.sheet("projects/none.md");
     assert_eq!(sections(&none["body"]), ["Why"]);
     assert!(!none.to_string().contains("Checked"), "{none}");
-    assert!(named(&none["details"]).contains(&["Verified".to_owned(), "2 December".to_owned()]));
+    assert!(named(&none["details"]).contains(&["Last checked".to_owned(), "2 December".to_owned()]));
     let sail = app.sheet("goals/sail.md");
     assert_eq!(under_it(&sail["work"], "rows"), [["Route", "1 of 3 milestones reached. Next: nested"]], "the same count");
     let bare = app.sheet("projects/bare.md");
@@ -1806,19 +1887,20 @@ fn ac162b_what_another_program_does_shows_in_the_next_answer_and_a_locked_store_
 }
 
 #[test]
-fn ac180b_details_leave_out_what_is_said_above_them_and_an_owner_that_is_me() {
+fn ac180b_ac197b_details_have_their_names_in_words_and_leave_out_what_is_said_above_them_and_an_owner_that_is_me() {
     let s = clean_store(NOW);
     let begun = "created: 2026-11-01\nupdated: 2026-12-01\n";
     let of = |kind: &str, fields: &str| format!("---\ntitle: One\nkind: {kind}\nstatus: active\n{fields}---\n\nIts text.\n");
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
-    let rows: [(&str, &str, &[[&str; 2]]); 6] = [
+    let rows: [(&str, &str, &[[&str; 2]]); 7] = [
         ("project", "owner: me\n", &[["Created", "1 November"]]),
         ("project", "owner: me\nstarted: 2026-11-08\n", &[["Started", "8 November"]]),
         ("project", "owner: you\nstarted: 2026-11-08\n", &[["Owner", "you"], ["Started", "8 November"]]),
         ("area", "owner: me\n", &[["Status", "Active"], ["Created", "1 November"]]),
         ("project", "started:\n", &[["Created", "1 November"]]),
-        ("project", "tags: [sea]\nverified: 2026-12-02\nstarted: 2026-11-08\n", &[["Verified", "2 December"], ["Started", "8 November"], ["Tags", "sea"]]),
+        ("project", "tags: [sea]\nverified: 2026-12-02\nstarted: 2026-11-08\n", &[["Last checked", "2 December"], ["Started", "8 November"], ["Tags", "sea"]]),
+        ("goal", "verified: 2026-12-01\nhorizon: year\n", &[["Created", "1 November"], ["Last checked", "1 December"], ["Time frame", "Year"]]),
     ];
     for (kind, fields, details) in rows {
         s.write("projects/one.md", &of(kind, &format!("{begun}{fields}")));

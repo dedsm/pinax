@@ -904,7 +904,7 @@ What is private is left out by Pinax before it answers, never hidden by the page
 
 ### ST197: Small faults of the web app, and a promise can be written down in a new store
 
-Five things a person meets are put right, and a test that fails now and then stops doing so.
+Five things a person meets are put right, and a test that fails now and then stops doing so. The test's cause, found on 2026-12-26: Find a page counted itself answered before the row it had chosen was drawn, so an Enter pressed between the two was dropped. CI's failure shows it, the box open with its answer and no page opened. ST189 had put it right minutes after that run (4c59fc35), drawing the two at once, so nothing of the app changes for it here: a new test has Enter come as the answer does, which fails with ST189's change undone and passes with it. The other failure, in a build of ST184 before that change, kept no message, so that its cause was the same is inferred. The walk is as it was, and 50 runs of it one after another passed.
 
 - **AC197a** `test`: a page's section links that fit in their bar all stand in it, with no `More`, also after the window went from 1440 to 760 px wide. Where they do not fit, the rest are in `More`, as today.
 - **AC197b** `test`: under `Details`, a goal's `horizon` reads `Time frame`, and a page's `verified` reads `Last checked`: `Time frame  Year`, `Last checked  1 December`. The fields, the commands and what the commands print keep their names.
@@ -918,7 +918,7 @@ Five things a person meets are put right, and a test that fails now and then sto
 - **Design**: none: two words change, and the bar is as its approved pictures show it
 - **Size**: S: six small changes that share no code, each too small to be built alone.
 - **Risk**: medium: the default of two settings that the day, health, meetings, reviews, tasks and the web app read, and what a meeting's page is given in a store that sets neither.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST187, ST190, ST186
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_find.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_session.rs tests/tests/task.rs tests/tests/config.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/site.rs` passes, then `scripts/dev check`

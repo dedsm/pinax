@@ -412,6 +412,16 @@ fn the_owed_and_waiting_tags_must_differ() {
     );
     passed(check("[tasks]\nowed_tag = \"x\"\nwaiting_tag = \"y\"\n"));
     passed(check("[tasks]\nowed_tag = \"x\"\n"));
+    passed(check("[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n"));
+}
+
+#[test]
+fn ac197c_one_tag_set_to_the_other_s_own_value_is_refused_unless_the_other_is_off() {
+    let refusal = |tag: &str| format!("pinax.toml: tasks.owed_tag: must differ from tasks.waiting_tag (both are \"{tag}\")");
+    for (set, tag) in [("owed_tag", "waiting"), ("waiting_tag", "owed")] {
+        refused(&format!("[tasks]\n{set} = \"{tag}\"\n"), &[&refusal(tag)]);
+    }
+    passed(check("[tasks]\nowed_tag = \"waiting\"\nwaiting_tag = \"\"\n"));
 }
 
 #[test]
