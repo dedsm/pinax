@@ -1,0 +1,1253 @@
+{
+  "story": "spec-d5f324a743c1",
+  "kind": "specs",
+  "epic": null,
+  "status": "landed",
+  "head": "5150ff05261690156c010086e3c0e750de2a9983",
+  "pull_request": {
+    "number": 179,
+    "url": "https://github.com/dedsm/pinax/pull/179",
+    "branch": "story/spec-d5f324a743c1",
+    "head": "3c2d1df4196a86387bb7486f6837d8a87dead96a",
+    "squash": "13ac70fc6d2510b20351a93143e7bd28f376ab1a",
+    "merge": "5150ff05261690156c010086e3c0e750de2a9983",
+    "merged_by": "the loop",
+    "commits": [
+      {
+        "sha": "4d23286c1628c5190ec42e38672f9808fd270bf9",
+        "subject": "docs(web): a session is to start from the day too, and to open in herdr's space Brain"
+      },
+      {
+        "sha": "5e2982e187faf77d9cf3e05761eb332aac2e82da",
+        "subject": "docs(web): a session can be ended in the app, and one that ended leaves it"
+      },
+      {
+        "sha": "f8bd6805c853a217071c0323d96eb594b80602a2",
+        "subject": "docs(web): the sessions' story says what is not drawn, each case of herdr's, and the record it amends"
+      },
+      {
+        "sha": "0ee4e18e98b4d7ea67bc84c177940835fec2f7d0",
+        "subject": "docs(web): how a session is ended is worded, and one can be asked about the page now open"
+      },
+      {
+        "sha": "14fc0e9d740f35180c463f1c230365f6958f931e",
+        "subject": "docs(web): one story for the sessions, which move to another page when the person says so"
+      },
+      {
+        "sha": "3c2d1df4196a86387bb7486f6837d8a87dead96a",
+        "subject": "docs(web): a session that moved is told its page again when its context is cleared"
+      }
+    ]
+  },
+  "size": {
+    "declared": null,
+    "lines": 0,
+    "code": 0,
+    "tests": 0,
+    "deleted": 0,
+    "skipped": 30,
+    "tests_only": false
+  },
+  "spec": null,
+  "contexts": [],
+  "models": null,
+  "risk": null,
+  "forecast": null,
+  "ran_on": "dc66aff84e473f06c65b443099cb1772988ed341",
+  "rounds": [
+    {
+      "causes": []
+    },
+    {
+      "causes": [
+        "a finding",
+        "a new commit"
+      ]
+    },
+    {
+      "causes": [
+        "a finding"
+      ]
+    },
+    {
+      "causes": [
+        "a finding"
+      ]
+    },
+    {
+      "causes": [
+        "a finding"
+      ]
+    }
+  ],
+  "gates": {
+    "runs": 6,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0,
+    "red_heads": [],
+    "class": "documents",
+    "head": "13ac70fc6d2510b20351a93143e7bd28f376ab1a",
+    "cold": false,
+    "runs": [
+      {
+        "name": "ci",
+        "conclusion": "success",
+        "wall_seconds": 76,
+        "jobs": [
+          {
+            "name": "loop tests (linux, 2/2)",
+            "wall_seconds": 5,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 6/6)",
+            "wall_seconds": 5,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 3/6)",
+            "wall_seconds": 12,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "package (linux, nix)",
+            "wall_seconds": 25,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "loop tests (linux, 1/2)",
+            "wall_seconds": 9,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 5/6)",
+            "wall_seconds": 5,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 2/6)",
+            "wall_seconds": 5,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, 1/6)",
+            "wall_seconds": 62,
+            "cache": "warm",
+            "cold": false,
+            "compiled": 20,
+            "tests": [],
+            "runner": "linux x64, 4 cores",
+            "machine": {
+              "id": "machine-082baadd4bbefb2d",
+              "os": "linux",
+              "arch": "x64",
+              "cores": 4,
+              "kind": "linux x64, 4 cores",
+              "load": 2.12,
+              "speed": {
+                "seconds": 0.037,
+                "reference": 0.1,
+                "factor": 0.37
+              }
+            }
+          },
+          {
+            "name": "check (linux, 4/6)",
+            "wall_seconds": 7,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (macos, ${{ matrix.share }})",
+            "wall_seconds": 0,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "loop tests (linux, 1/1)",
+            "wall_seconds": 3,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          },
+          {
+            "name": "check (linux, nix)",
+            "wall_seconds": 2,
+            "cache": null,
+            "cold": null,
+            "compiled": null,
+            "tests": null,
+            "runner": null,
+            "machine": null
+          }
+        ]
+      }
+    ]
+  },
+  "suite": [
+    {
+      "commit": "4d23286c1628c5190ec42e38672f9808fd270bf9",
+      "wall_seconds": 8.411,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 2.43,
+            "end": 2.43
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 3,
+          "cpu": 3,
+          "load": {
+            "start": 2.43,
+            "end": 2.43
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 3,
+          "cpu": 3,
+          "load": {
+            "start": 2.43,
+            "end": 2.4
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "spec-840a3282914d",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 2.43,
+        "speed": {
+          "seconds": 0.065,
+          "reference": 0.1,
+          "factor": 0.65
+        }
+      },
+      "noisy": false
+    },
+    {
+      "commit": "5e2982e187faf77d9cf3e05761eb332aac2e82da",
+      "wall_seconds": 5.868,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 1.61,
+            "end": 1.61
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 2.1,
+          "cpu": 2.1,
+          "load": {
+            "start": 1.61,
+            "end": 1.56
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 2.2,
+          "cpu": 2.2,
+          "load": {
+            "start": 1.56,
+            "end": 1.56
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "spec-840a3282914d",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 1.61,
+        "speed": {
+          "seconds": 0.04,
+          "reference": 0.1,
+          "factor": 0.4
+        }
+      },
+      "noisy": false
+    },
+    {
+      "commit": "f8bd6805c853a217071c0323d96eb594b80602a2",
+      "wall_seconds": 6.218,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 1.68,
+            "end": 1.68
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 2.5,
+          "cpu": 2.5,
+          "load": {
+            "start": 1.68,
+            "end": 1.87
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 2.2,
+          "cpu": 2.1,
+          "load": {
+            "start": 1.87,
+            "end": 1.87
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "spec-840a3282914d",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 1.68,
+        "speed": {
+          "seconds": 0.048,
+          "reference": 0.1,
+          "factor": 0.48
+        }
+      },
+      "noisy": false
+    },
+    {
+      "commit": "0ee4e18e98b4d7ea67bc84c177940835fec2f7d0",
+      "wall_seconds": 6.056,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 1.33,
+            "end": 1.33
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 2.4,
+          "cpu": 2.4,
+          "load": {
+            "start": 1.33,
+            "end": 1.38
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 2.1,
+          "cpu": 2.1,
+          "load": {
+            "start": 1.38,
+            "end": 1.38
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "spec-840a3282914d",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 1.33,
+        "speed": {
+          "seconds": 0.041,
+          "reference": 0.1,
+          "factor": 0.41
+        }
+      },
+      "noisy": false
+    },
+    {
+      "commit": "14fc0e9d740f35180c463f1c230365f6958f931e",
+      "wall_seconds": 5.86,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 1.31,
+            "end": 1.31
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 2.1,
+          "cpu": 2.1,
+          "load": {
+            "start": 1.31,
+            "end": 1.31
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 2.2,
+          "cpu": 2.1,
+          "load": {
+            "start": 1.31,
+            "end": 1.37
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "spec-840a3282914d",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 1.31,
+        "speed": {
+          "seconds": 0.04,
+          "reference": 0.1,
+          "factor": 0.4
+        }
+      },
+      "noisy": false
+    },
+    {
+      "commit": "3c2d1df4196a86387bb7486f6837d8a87dead96a",
+      "wall_seconds": 7.714,
+      "phases": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0.1,
+          "cpu": 0.1,
+          "load": {
+            "start": 1.72,
+            "end": 1.72
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 3,
+          "cpu": 3,
+          "load": {
+            "start": 1.72,
+            "end": 1.74
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 3,
+          "cpu": 3,
+          "load": {
+            "start": 1.74,
+            "end": 1.76
+          }
+        }
+      ],
+      "checkout": "checkout-81f3d565d2061c63",
+      "warm": true,
+      "rust": false,
+      "compiled": {
+        "build (archcheck)": 0
+      },
+      "crates": {
+        "build (archcheck)": 0
+      },
+      "against": "spec-840a3282914d",
+      "before": [
+        {
+          "name": "build (archcheck)",
+          "seconds": 0,
+          "cpu": 0,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/archcheck",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        },
+        {
+          "name": "scripts/check.d/prose",
+          "seconds": 1.7,
+          "cpu": 1.7,
+          "load": {
+            "start": 0.97,
+            "end": 0.97
+          }
+        }
+      ],
+      "grew": [],
+      "apart": [],
+      "machine": {
+        "id": "machine-a84dafd2649ac852",
+        "os": "linux",
+        "arch": "x64",
+        "cores": 24,
+        "kind": "linux x64, 24 cores",
+        "load": 1.72,
+        "speed": {
+          "seconds": 0.039,
+          "reference": 0.1,
+          "factor": 0.39
+        }
+      },
+      "noisy": false
+    }
+  ],
+  "review": {
+    "findings": 19,
+    "fixed": 19,
+    "rejected": 0,
+    "severities": {
+      "medium": 10,
+      "low": 9
+    },
+    "by_kind": {
+      "spec": {
+        "findings": 19,
+        "severities": {
+          "low": 9,
+          "medium": 10
+        }
+      }
+    },
+    "reads": [
+      {
+        "kind": "spec",
+        "read": 1,
+        "dollars": 0.7248,
+        "severities": {
+          "medium": 3,
+          "low": 3
+        }
+      },
+      {
+        "kind": "spec",
+        "read": 2,
+        "dollars": 0.5829,
+        "severities": {
+          "medium": 1,
+          "low": 1
+        }
+      },
+      {
+        "kind": "spec",
+        "read": 3,
+        "dollars": 0.7472,
+        "severities": {
+          "medium": 5,
+          "low": 4
+        }
+      },
+      {
+        "kind": "spec",
+        "read": 4,
+        "dollars": 0.7293,
+        "severities": {
+          "medium": 1,
+          "low": 1
+        }
+      }
+    ],
+    "own": null
+  },
+  "pictures": null,
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-6",
+        "effort": "medium",
+        "requests": 30,
+        "tokens": {
+          "input": 80,
+          "output": 21107,
+          "cache_read": 6636379,
+          "cache_write": 51072
+        },
+        "first_request": 195649,
+        "dollars": 2.1583,
+        "by_kind": {
+          "input": 0.00032,
+          "output": 0.42214,
+          "cache_read": 1.327276,
+          "cache_write": 0.408576
+        },
+        "tools": {
+          "Bash": 25,
+          "Read": 1,
+          "ToolSearch": 2,
+          "CronCreate": 1
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 8259,
+          "cache_read": 294592,
+          "cache_write": 100133
+        },
+        "first_request": 5740,
+        "dollars": 0.7248,
+        "by_kind": {
+          "input": 0.000056,
+          "output": 0.16518,
+          "cache_read": 0.058918,
+          "cache_write": 0.500665
+        },
+        "tools": {
+          "Read": 13,
+          "Bash": 6,
+          "Grep": 10,
+          "Glob": 2,
+          "StructuredOutput": 1
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 8001,
+          "cache_read": 206762,
+          "cache_write": 76304
+        },
+        "first_request": 5740,
+        "dollars": 0.5829,
+        "by_kind": {
+          "input": 0.000056,
+          "output": 0.16002,
+          "cache_read": 0.041352,
+          "cache_write": 0.38152
+        },
+        "tools": {
+          "Read": 6,
+          "Bash": 17,
+          "Grep": 4,
+          "StructuredOutput": 1
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 7,
+        "tokens": {
+          "input": 14,
+          "output": 10933,
+          "cache_read": 258667,
+          "cache_write": 95349
+        },
+        "first_request": 5741,
+        "dollars": 0.7472,
+        "by_kind": {
+          "input": 0.000056,
+          "output": 0.21866,
+          "cache_read": 0.051733,
+          "cache_write": 0.476745
+        },
+        "tools": {
+          "Read": 15,
+          "Bash": 11,
+          "Grep": 8,
+          "StructuredOutput": 1
+        }
+      },
+      {
+        "label": "reviewer:spec",
+        "role": "reviewer:spec",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 8,
+        "tokens": {
+          "input": 16,
+          "output": 9827,
+          "cache_read": 355257,
+          "cache_write": 92325
+        },
+        "first_request": 5741,
+        "dollars": 0.7293,
+        "by_kind": {
+          "input": 0.000064,
+          "output": 0.19654,
+          "cache_read": 0.071051,
+          "cache_write": 0.461625
+        },
+        "tools": {
+          "Read": 6,
+          "Bash": 17,
+          "Glob": 2,
+          "Grep": 6,
+          "StructuredOutput": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-6",
+        "effort": "medium",
+        "tokens": {
+          "input": 80,
+          "output": 21107,
+          "cache_read": 6636379,
+          "cache_write": 51072
+        },
+        "dollars": 2.1583,
+        "by_kind": {
+          "input": 0.0003,
+          "output": 0.4221,
+          "cache_read": 1.3273,
+          "cache_write": 0.4086
+        },
+        "requests": 30,
+        "tools": {
+          "Bash": 25,
+          "Read": 1,
+          "ToolSearch": 2,
+          "CronCreate": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-6",
+            "effort": "medium",
+            "requests": 30
+          }
+        ]
+      },
+      "reviewer:spec": {
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "tokens": {
+          "input": 58,
+          "output": 37020,
+          "cache_read": 1115278,
+          "cache_write": 364111
+        },
+        "dollars": 2.7842,
+        "by_kind": {
+          "input": 0.0002,
+          "output": 0.7404,
+          "cache_read": 0.2231,
+          "cache_write": 1.8206
+        },
+        "requests": 29,
+        "tools": {
+          "Read": 40,
+          "Bash": 51,
+          "Grep": 28,
+          "Glob": 4,
+          "StructuredOutput": 4
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-6",
+            "effort": "high",
+            "requests": 29
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 138,
+      "output": 58127,
+      "cache_read": 7751657,
+      "cache_write": 415183
+    },
+    "dollars": 4.94,
+    "prices": "2026-12-21",
+    "unpriced": [],
+    "minutes": 12.5,
+    "ci_wait_minutes": 1.4,
+    "build_minutes": 11.1
+  },
+  "carry": {
+    "tokens": 27218,
+    "carried": 473547,
+    "dollars": 0.3125,
+    "by_tool": {
+      "Bash": {
+        "calls": 25,
+        "tokens": 26888,
+        "carried": 471762,
+        "dollars": 0.3095
+      },
+      "CronCreate": {
+        "calls": 1,
+        "tokens": 247,
+        "carried": 247,
+        "dollars": 0.002
+      },
+      "Read": {
+        "calls": 1,
+        "tokens": 52,
+        "carried": 1248,
+        "dollars": 0.0007
+      },
+      "ToolSearch": {
+        "calls": 2,
+        "tokens": 31,
+        "carried": 290,
+        "dollars": 0.0003
+      }
+    },
+    "by_step": {
+      "review run": {
+        "calls": 13,
+        "tokens": 16850,
+        "carried": 372629,
+        "dollars": 0.2093
+      },
+      "gate": {
+        "calls": 7,
+        "tokens": 5879,
+        "carried": 72770,
+        "dollars": 0.0616
+      },
+      "ci": {
+        "calls": 6,
+        "tokens": 3900,
+        "carried": 27559,
+        "dollars": 0.0367
+      },
+      "push": {
+        "calls": 3,
+        "tokens": 589,
+        "carried": 589,
+        "dollars": 0.0048
+      }
+    }
+  },
+  "steps": {
+    "before the brief": {
+      "requests": 1,
+      "dollars": 0.0529,
+      "by_kind": {
+        "input": 0.000008,
+        "output": 0.00896,
+        "cache_read": 0.039006,
+        "cache_write": 0.004944
+      },
+      "context_mean": 195649,
+      "findings": 0
+    },
+    "review run": {
+      "requests": 15,
+      "dollars": 1.0331,
+      "by_kind": {
+        "input": 0.000172,
+        "output": 0.20212,
+        "cache_read": 0.641229,
+        "cache_write": 0.18956
+      },
+      "context_mean": 215326,
+      "findings": 0
+    },
+    "gate": {
+      "requests": 3,
+      "dollars": 0.2473,
+      "by_kind": {
+        "input": 0.000032,
+        "output": 0.0619,
+        "cache_read": 0.130405,
+        "cache_write": 0.054944
+      },
+      "context_mean": 219634,
+      "findings": 0
+    },
+    "review answer": {
+      "requests": 5,
+      "dollars": 0.3477,
+      "by_kind": {
+        "input": 0.000036,
+        "output": 0.03982,
+        "cache_read": 0.231456,
+        "cache_write": 0.076344
+      },
+      "context_mean": 233367,
+      "findings": 19
+    },
+    "ci": {
+      "requests": 4,
+      "dollars": 0.3214,
+      "by_kind": {
+        "input": 0.000048,
+        "output": 0.09214,
+        "cache_read": 0.187798,
+        "cache_write": 0.041368
+      },
+      "context_mean": 236043,
+      "findings": 0
+    },
+    "push": {
+      "requests": 2,
+      "dollars": 0.156,
+      "by_kind": {
+        "input": 0.000024,
+        "output": 0.0172,
+        "cache_read": 0.097381,
+        "cache_write": 0.041416
+      },
+      "context_mean": 246045,
+      "findings": 0
+    }
+  },
+  "compactions": [],
+  "trials": [],
+  "loop": {
+    "source": "origin/main",
+    "commit": "5150ff05261690156c010086e3c0e750de2a9983",
+    "digest": "afd5b3fca2fe1a52675526c8095b2e3a0f81264754c39ae1f9d660c1dc7dcde8",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "specs spec-d5f324a743c1 landed: $4.94, 8,225,105 tokens, 12.5 min, 4 agents, 6 gates, loop: clean (loop origin/main 5150ff052616 afd5b3fca2fe)",
+  "measures": {
+    "loop": "5150ff05261690156c010086e3c0e750de2a9983",
+    "lines": {
+      "health": [
+        "loop health over the last 0 runs: no runs; crossed: none",
+        "baseline M: $6.70, $12.21 at the prices of 2026-12-13 and 38.5 min, recorded 2026-12-19 by the tally at f4676d2335fa, set by ST66, from ST03, ST04, ST05, ST48, ST49, ST57, ST54, ST41, ST58, ST59, ST08, ST09, ST10, ST63, ST64, ST65, ST15, ST12",
+        "baseline M medium: $10.39 and 32.8 min, recorded 2026-12-21 by the tally at 6a3ad79d68d3, set by P67, from ST72, ST74, ST78, ST81, ST79, ST82, ST80, ST86, ST97, ST98",
+        "baseline S: $5.24, $9.46 at the prices of 2026-12-13 and 33.8 min, provisional, recorded 2026-12-19 by the tally at f4676d2335fa, from ST60, ST43, ST62",
+        "baseline XS: $2.24, $3.95 at the prices of 2026-12-13 and 12.3 min, provisional, recorded 2026-12-19 by the tally at f4676d2335fa, from ST61",
+        "retro not due: 0 landed since the last retro, one every 10"
+      ],
+      "ci": [
+        "CI: no landed build records its CI yet",
+        "CI baseline: none until 5 warm runs of it: 0 of 5 warm runs so far"
+      ],
+      "phases": [],
+      "speed": [
+        "test speed: no landed build measured its tests yet"
+      ],
+      "passed_over": [],
+      "roles": [],
+      "shell": [],
+      "models": [],
+      "apart": [],
+      "forecast": [
+        "misses: none that repeat"
+      ],
+      "judge": [
+        "defects found in landed code: ST143 (fixed by 38075f6ae97f in ST144), ST137 (fixed by da6175312c98 in ST147), ST147 (fixed by 99c078fb0b6d in ST154), ST137 (fixed by 99c078fb0b6d in ST154), ST153 (fixed by 99c078fb0b6d in ST154), ST154 (fixed by 6f74de527147 in ST158), ST150 (fixed by 32f914de3c05 in ST167), ST162 (fixed by 6d856d15a540 in ST161), ST143 (fixed by fd58b952d2a7 in ST156), ST161 (fixed by fd58b952d2a7 in ST156)"
+      ],
+      "fit": [
+        "dollars against lines: fewer than three counted builds measured their lines"
+      ],
+      "model_trials": [
+        "model trial sonnet-5-6-beside-opus-5-6 (builder, claude-sonnet-5-6 tried against claude-opus-5-6 at medium effort, low and medium risk): not started",
+        "model trial sonnet-5-6-beside-opus-5-6, claude-sonnet-5-6: 0 of 8 builds, 8 still asked; 0 of 3 the product's, 3 still asked",
+        "model trial sonnet-5-6-beside-opus-5-6, claude-opus-5-6: 0 of 8 builds, 8 still asked; 0 of 3 the product's, 3 still asked",
+        "model trial sonnet-builder (builder on sonnet at medium for low, high for medium, low and medium risk): 0 builds: inconclusive, by the decision of 2026-12-22"
+      ],
+      "spec_runs": [
+        "changes to the specs alone, apart from the builds: 1 runs, $4.94 and 12.5 min in all, a median $4.94 and 12.5 min; by role: builder $2.16, reviewer:spec $2.78",
+        "specs spec-d5f324a743c1 landed: $4.94, 12.5 min (builder $2.16, reviewer:spec $2.78)"
+      ],
+      "compactions": [
+        "compactions: no counted build recorded one"
+      ],
+      "carry": [
+        "carry: no build recorded it yet"
+      ],
+      "steps": [
+        "steps: no build recorded them yet"
+      ],
+      "rounds": [
+        "rounds: no build recorded them yet"
+      ],
+      "reads": [
+        "checks: no build recorded their minutes yet"
+      ],
+      "proposals": [
+        "proposals: 15 open, 73 accepted, 11 dropped (docs/design/proposals.json)"
+      ]
+    }
+  },
+  "cleaned": true,
+  "at": "2026-12-26T11:31:10.563Z",
+  "landed_at": "2026-12-26T12:31:01+01:00",
+  "run": "run-07e43d1075cfbb0e"
+}
