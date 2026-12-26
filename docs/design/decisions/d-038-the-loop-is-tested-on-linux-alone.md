@@ -48,10 +48,10 @@ together, four shares as they were against six with the three changes: the whole
 faster in every pair by 82 to 137 s, the same tests run once each. More shares cost little once each but the first
 compiles the black-box tests alone (28 s, from 75).
 
-What share 1 alone does (`first` for Linux in `scripts/test-times.json`) is what `scripts/test-times` works out of those
-five pairs' six-share runs and the one that ran before them (51900216173, 51900850232, 51901495540, 51902093973,
-51902754814 and 51903433248). The tests' own times stay from the refresh before: the trial's tree held older tests, and
-its runs measured neither macOS nor a desk, whose times a whole rewrite from them would drop.
+The times in `scripts/test-times.json`, Linux's tests and what share 1 alone does (`first`), are what `scripts/test-times` works out of CI's
+runs 51918541017 and 51917499835 of 2026-12-26, once the browser tests were walks, less the one test that failed in the second, whose time was its wait's
+limit. A desk's are one full check's of the same tests. No job runs on macOS, so its times are those of the refresh before,
+put back by hand: `scripts/test-times` writes the whole file from the reports it is given, and drops the times of a platform it is given none of.
 
 ## Rejected
 
