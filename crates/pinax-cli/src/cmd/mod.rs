@@ -75,6 +75,7 @@ use pinax_tasks::change::Keeper;
 use pinax_tasks::file::Stamp;
 use pinax_tasks::read::{Settings, read};
 use pinax_tasks::task::TaskRead;
+use pinax_views::privacy::Veil;
 use pinax_web::ports::{Sessions, Spaces};
 use pinax_web::session::{On, StoreSessions};
 
@@ -93,6 +94,7 @@ pub struct Context<'a> {
     pub files: &'a dyn StoreFiles,
     pub writer: &'a dyn StoreWriter,
     pub universe: &'a dyn PageUniverse,
+    pub veil: Option<&'a Veil<'a>>,
     pub machine: &'a dyn MachineConfig,
     pub ledger: &'a dyn NotifyLedger,
     pub repo: &'a dyn RepoProbe,
@@ -116,6 +118,14 @@ pub struct Context<'a> {
 }
 
 impl Context<'_> {
+    // D-076
+    pub fn whole(&self) -> Context<'_> {
+        match self.veil {
+            Some(veil) => Context { files: veil.files, universe: veil.universe, veil: None, ..*self },
+            None => Context { ..*self },
+        }
+    }
+
     pub fn store_sessions(&self) -> StoreSessions {
         let store = store_key(self.store).to_string_lossy().into_owned();
         StoreSessions::new(store, self.sessions.clone(), self.spaces.clone())
@@ -161,9 +171,25 @@ impl Context<'_> {
         Ok(())
     }
 
+    pub fn is_shared(&self) -> bool {
+        self.veil.is_some_and(|veil| !veil.is_alone())
+    }
+
     pub fn task_read(&self) -> TaskRead {
-        let config = self.config().unwrap_or_else(|_| Resolved::defaults());
-        read(Settings::of(&config), false, self.tasks)
+        self.tasks_unless(false, &self.config().unwrap_or_else(|_| Resolved::defaults()))
+    }
+
+    // D-076
+    pub fn tasks_unless(&self, are_left: bool, config: &Resolved) -> TaskRead {
+        read(Settings::of(config), are_left || self.is_shared(), self.tasks)
+    }
+
+    // D-076
+    pub fn as_it_was(&self, path: &RelPath, text: Vec<u8>) -> Option<Vec<u8>> {
+        match self.veil {
+            Some(veil) => veil.as_it_was(path, &text).map(String::into_bytes),
+            None => Some(text),
+        }
     }
 
     pub fn keeper(&self, config: &Resolved) -> Keeper<'_> {
@@ -184,7 +210,7 @@ impl Context<'_> {
             store: self.store,
             repo: self.repo,
             revisions: self.revisions,
-            files: self.files,
+            files: self.whole_files(),
             writer: self.writer,
             gitcrypt: self.gitcrypt,
             keyring: self.keyring,
@@ -192,7 +218,11 @@ impl Context<'_> {
     }
 
     pub fn crypt_state_without_hooks(&self) -> CryptState {
-        crypt_state(self.store, self.repo, self.revisions, self.files)
+        crypt_state(self.store, self.repo, self.revisions, self.whole_files())
+    }
+
+    fn whole_files(&self) -> &dyn StoreFiles {
+        self.veil.map_or(self.files, |veil| veil.files)
     }
 }
 

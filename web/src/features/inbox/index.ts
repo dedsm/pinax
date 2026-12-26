@@ -1,2 +1,2 @@
-export { askToCapture } from './changes'
+export { askToCapture, follower } from './changes'
 export { boxes, kinds } from './offers'

@@ -16,12 +16,13 @@ use pinax_encryption::refusal::{CommandClass, refusal};
 use pinax_encryption::state::UNLOCK_COMMAND;
 use pinax_fs::store::{has_store, store_key};
 use pinax_fs::watch::DiskChanges;
+use pinax_kernel::date::Date;
 use pinax_kernel::relpath::{RelPath, RelPathError};
 use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WriteError};
 use pinax_links::graph::ancestors;
 use pinax_links::lint::backlinks;
 use pinax_links::resolved::Files;
-use pinax_meetings::cycles::cycles;
+use pinax_meetings::cycles::{Cycle, cycles};
 use pinax_meetings::meet::{self, title};
 use pinax_meetings::sensitive::{Outward, outward, set};
 use pinax_pages::discover;
@@ -35,12 +36,14 @@ use pinax_views::find::{self, Among, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
 use pinax_views::inbox::takes_notes;
 use pinax_views::page::{fields, heading, is_plain, named, named_in_words, unsaid};
+use pinax_views::privacy::{NamesKept, Veil};
 use pinax_views::work::{self, ListName, SideWords, Work};
 use pinax_web::change::Undos;
 use pinax_web::changes::{News, Reading, Wrote};
 use pinax_web::door::Door;
 use pinax_web::page::{Above, Beside, FieldShown, Laid, Linked, Logged, PageScreen, Plain, Templates, Titled, body};
 use pinax_web::ports::StoreChanges;
+use pinax_web::privacy::{AloneShown, Curtain, Sight};
 use pinax_web::screen::{Drawn, Screen, port_taken};
 use pinax_web::session::{Agent, On, Titles};
 use pinax_web::sheet::Lines;
@@ -84,18 +87,53 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let sessions = cx.store_sessions();
     let tidied = sessions.clone();
     std::thread::spawn(move || tidied.tidy());
+    let names = NamesKept::default();
     let mut site = Site {
+        curtain: Curtain::default(),
+        turned: listening.told_of_changes(),
+        is_meeting: &|path| {
+            let is_one =
+                |cx: &Context<'_>| shut_store(cx).is_none() && veiled(cx, &names, |veil| veil.is_a_meeting(path));
+            read_unless_unlocking(cx, |_| false, is_one)
+        },
+        is_shown: &|path| {
+            let is_told = |veil: &Veil<'_>| RelPath::new(path).is_ok_and(|path| veil.shows(&path));
+            read_unless_unlocking(cx, |_| false, |cx| shut_store(cx).is_none() && veiled(cx, &names, is_told))
+        },
+        shown_of: &|mut pages| {
+            veiled(cx, &names, |veil| {
+                pages.retain(|page| RelPath::new(&page.path).is_ok_and(|path| veil.shows(&path)));
+                pages
+            })
+        },
+        in_words: &|sight, said| {
+            behind(cx, &names, sight, |veil| veil.map_or(said.to_owned(), |veil| veil.reworded(said)))
+        },
+        alone: &|path, shows| {
+            let drawn = seen(cx, &names, Sight::Alone(path), |cx| {
+                let is_one = read_unless_unlocking(
+                    cx,
+                    |_| true,
+                    |cx| {
+                        let is_shown = |veil: &Veil<'_>| RelPath::new(path).is_ok_and(|path| veil.shows(&path));
+                        shut_store(cx).is_some() || cx.veil.is_some_and(is_shown)
+                    },
+                );
+                is_one.then(|| page(cx, &eyes, path)).flatten()
+            });
+            AloneShown::of(drawn?, shows)
+        },
         door,
         file: &files::file,
         unlocking: &|| unlocking(cx),
-        day: &|| day(cx),
-        page: &|path| page(cx, &eyes, path),
-        side: &|| side(cx, &eyes),
-        list: &|name| list(cx, name),
-        changed: &|| changed(cx, &eyes),
-        sees: &|asked| sees_these(cx, &eyes, asked),
+        day: &|sight| seen(cx, &names, sight, day),
+        page: &|sight, path| seen(cx, &names, sight, |cx| page(cx, &eyes, path)),
+        side: &|sight| seen(cx, &names, sight, |cx| side(cx, &eyes)),
+        list: &|sight, name| seen(cx, &names, sight, |cx| list(cx, name)),
+        changed: &|sight| seen(cx, &names, sight, |cx| changed(cx, &eyes)),
+        sees: &|sight, asked| seen(cx, &names, sight, |cx| sees_these(cx, &eyes, asked)),
         inbox: &|| inbox(cx),
-        find: &|words, among| find(cx, words, among),
+        find: &|sight, words, among| seen(cx, &names, sight, |cx| find(cx, words, among)),
         titles: &|pages| titles(cx, pages),
         evidence: &|of| evidence(cx, of),
         read: &|| {
@@ -114,12 +152,12 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
             }
             wrote
         },
-        change: &|path, chosen| change(cx, &eyes, path, chosen),
-        capture: &|asked| capture(cx, &eyes, asked),
+        change: &|sight, path, chosen| behind(cx, &names, sight, |veil| change(cx, &eyes, veil, path, chosen)),
+        capture: &|sight, asked| behind(cx, &names, sight, |veil| capture(cx, &eyes, veil, asked)),
         file_note: &|asked| file(cx, &eyes, asked),
         task: &|uuid| tasks_shown::task(cx, uuid),
         change_task: &|asked| change_task(cx, asked),
-        meeting: &|path, asked| meeting(cx, &eyes, path, asked),
+        meeting: &|sight, path, asked| behind(cx, &names, sight, |veil| meeting(cx, &eyes, veil, path, asked)),
         undos: Undos::default(),
         secrets: &SystemSecrets,
         sessions,
@@ -132,6 +170,26 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     };
     let why = listening.serve(&mut site, interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
+}
+
+fn behind<T>(cx: &Context<'_>, names: &NamesKept, sight: Sight<'_>, look: impl FnOnce(Option<&Veil<'_>>) -> T) -> T {
+    let alone = match sight {
+        Sight::Whole => return look(None),
+        Sight::Shared => None,
+        Sight::Alone(path) => Some(path),
+    };
+    look(Some(&Veil::over(cx.files, cx.universe, alone, names)))
+}
+
+fn veiled<T>(cx: &Context<'_>, names: &NamesKept, look: impl FnOnce(&Veil<'_>) -> T) -> T {
+    look(&Veil::over(cx.files, cx.universe, None, names))
+}
+
+fn seen<T>(cx: &Context<'_>, names: &NamesKept, sight: Sight<'_>, look: impl FnOnce(&Context<'_>) -> T) -> T {
+    behind(cx, names, sight, |veil| match veil {
+        Some(veil) => look(&Context { files: veil, universe: veil, veil: Some(veil), ..*cx }),
+        None => look(cx),
+    })
 }
 
 struct Noting<'a> {
@@ -240,15 +298,28 @@ fn configured(cx: &Context<'_>, on: &On, config: &Resolved) -> Result<Agent, Str
     })
 }
 
-fn words(read: &Read) -> PageWords {
+fn cycles_told<'c>(cx: &Context<'_>, pages: &'c [(RelPath, Page)], config: &Resolved, today: Date) -> Vec<Cycle<'c>> {
+    if cx.veil.is_some() { Vec::new() } else { cycles(pages, &RefIndex::of(pages), config, today) }
+}
+
+fn words(cx: &Context<'_>, read: &Read) -> PageWords {
     let Read { doc, tokens, pages, listed, tasks, today, meetings_on, resolved, unpicked, .. } = read;
-    let cycles = cycles(pages, &RefIndex::of(pages), resolved, *today);
+    let cycles = cycles_told(cx, pages, resolved, *today);
+    let held_to_a_step = &cx.veil.map(Veil::steps_that_stay).unwrap_or_default();
     let people: BTreeMap<String, String> = persons(pages)
         .into_iter()
         .map(|(slug, (path, page))| (slug.to_owned(), title(path, page).to_owned()))
         .collect();
-    let around =
-        Around { today: *today, listed, tasks, cycles: &cycles, meetings: *meetings_on, people: &people, unpicked };
+    let around = Around {
+        today: *today,
+        listed,
+        tasks,
+        cycles: &cycles,
+        meetings: *meetings_on,
+        people: &people,
+        unpicked,
+        held_to_a_step,
+    };
     PageWords::of(doc, tokens, around)
 }
 
@@ -267,7 +338,7 @@ pub(super) fn read_unless_unlocking<T>(
     if cx.unlock().in_progress().is_some() {
         return shut(Screen::unlocking());
     }
-    cx.git.as_it_stands(&cx.universe.files());
+    cx.git.as_it_stands(&cx.whole().universe.files());
     read(cx)
 }
 
@@ -283,7 +354,7 @@ fn day(cx: &Context<'_>) -> Screen {
             match locked(cx) {
                 Some(shut) => shut,
                 None if read.locked => day(cx),
-                None => Screen::day(words(&read)),
+                None => Screen::day(words(cx, &read)),
             }
         },
     )
@@ -303,7 +374,8 @@ pub(super) fn shut_store(cx: &Context<'_>) -> Option<Screen> {
 }
 
 fn side(cx: &Context<'_>, eyes: &Shown) -> SideWords {
-    let shut = || SideWords { changed: uncounted(cx, eyes), ..SideWords::shut() };
+    let told = |side: SideWords| if cx.veil.is_some() { side.while_shared() } else { side };
+    let shut = || told(SideWords { changed: uncounted(cx, eyes), ..SideWords::shut() });
     read_unless_unlocking(
         cx,
         |_| shut(),
@@ -314,10 +386,14 @@ fn side(cx: &Context<'_>, eyes: &Shown) -> SideWords {
             let pages = store_pages(&cx.universe.files(), cx.files);
             let today = cx.clock.today();
             let config = config(cx);
-            let cycles = cycles(&pages, &RefIndex::of(&pages), &config, today);
-            let inbox = waiting(cx);
+            let cycles = cycles_told(cx, &pages, &config, today);
+            let changed = counted(cx, eyes);
+            if cx.veil.is_some() {
+                return told(SideWords { changed, ..work::side(&pages, &cycles, None, today, &kept_id) });
+            }
+            let inbox = Some(waiting(cx));
             let tasks = tasks_shown::count(cx, &config);
-            SideWords { changed: counted(cx, eyes), inbox, ..work::side(&pages, &cycles, tasks, today, &kept_id) }
+            SideWords { changed, inbox, ..work::side(&pages, &cycles, tasks, today, &kept_id) }
         },
     )
 }
@@ -339,8 +415,10 @@ fn list(cx: &Context<'_>, name: ListName) -> Screen {
             }
             let quiet = read.briefing.rollup.quiet.iter().cloned().collect();
             let (today, pages) = (cx.clock.today(), &read.pages);
-            let cycles = cycles(pages, &RefIndex::of(pages), &read.resolved, today);
+            let cycles = cycles_told(cx, pages, &read.resolved, today);
+            let held_to_a_step = cx.veil.map(Veil::steps_that_stay).unwrap_or_default();
             Work::new(&read.listed, today, &quiet)
+                .holding_to_a_step(&held_to_a_step)
                 .list(name, &cycles)
                 .map_or_else(|| tasks_shown::tasks(cx), Screen::list)
         },

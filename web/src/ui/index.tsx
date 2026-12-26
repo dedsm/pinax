@@ -54,6 +54,8 @@ export {
   CommentDiscussionIcon,
   DatabaseIcon,
   DotFillIcon,
+  EyeClosedIcon,
+  EyeIcon,
   FileIcon,
   GitCommitIcon,
   GoalIcon,

@@ -270,9 +270,14 @@ impl Block for Piece {
     fn gone(self) -> Piece {
         let shell = match &self {
             Piece::Item { .. } | Piece::Row { .. } => self.holding(Vec::new()),
-            Piece::Topic { .. } => {
-                Piece::Topic { topic: String::new(), ticked: false, struck: false, carried: None, holds: Vec::new() }
-            }
+            Piece::Topic { .. } => Piece::Topic {
+                topic: String::new(),
+                ticked: false,
+                struck: false,
+                stays: false,
+                carried: None,
+                holds: Vec::new(),
+            },
             Piece::Step { .. } => Piece::Step { reached: None, next: false, at: None, holds: Vec::new() },
             _ => return Piece::Marked { mark: Mark::Gone { was: vec![self] }, holds: Vec::new() },
         };

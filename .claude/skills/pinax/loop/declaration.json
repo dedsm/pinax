@@ -749,7 +749,8 @@
             "crates/pinax-views/src/words.rs",
             "crates/pinax-views/src/change.rs",
             "crates/pinax-views/src/changed.rs",
-            "crates/pinax-views/src/inbox.rs"
+            "crates/pinax-views/src/inbox.rs",
+            "crates/pinax-views/src/privacy.rs"
           ]
         }
       ]
@@ -797,7 +798,8 @@
             "crates/pinax-web/src/change.rs",
             "crates/pinax-web/src/task.rs",
             "crates/pinax-web/src/meetings.rs",
-            "crates/pinax-web/src/reviews.rs"
+            "crates/pinax-web/src/reviews.rs",
+            "crates/pinax-web/src/privacy.rs"
           ]
         }
       ]
@@ -847,6 +849,7 @@
             "web/src/features/sessions/beside.tsx",
             "web/src/features/sessions/sessions.ts",
             "web/src/features/sessions/terminal.tsx",
+            "web/src/features/privacy/eye.tsx",
             "web/src/features/find/find.tsx",
             "web/src/features/find/pick.tsx",
             "web/src/shared/address.ts",
@@ -870,6 +873,7 @@
             "web/src/shared/text/known.tsx",
             "web/src/shared/text/topics.tsx",
             "web/src/shared/text/cut.tsx",
+            "web/src/shared/text/kept.tsx",
             "web/src/app.tsx",
             "web/src/clock.ts"
           ]

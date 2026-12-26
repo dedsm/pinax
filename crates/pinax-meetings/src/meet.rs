@@ -21,7 +21,9 @@ use regex::{NoExpand, Regex};
 
 use crate::sensitive::meeting_path;
 use crate::state::{Meeting, Node, OpenTopic, SeriesState, grace, is_active, is_series, open_topics};
-use crate::topics::{TOPICS_COMMENT, clean, collapsed, decisions_of, heading_range, topic_problem, topics_of};
+use crate::topics::{
+    self, NOTES, TOPICS, TOPICS_COMMENT, clean, collapsed, decisions_of, heading_range, topic_problem, topics_of,
+};
 
 #[derive(Clone, Copy)]
 pub struct World<'a> {
@@ -214,7 +216,7 @@ fn split(body: &str) -> (Vec<String>, Vec<String>) {
 fn with_topics_heading(body: String) -> String {
     let (mut lines, clean) = split(&body);
     let clean: Vec<&str> = clean.iter().map(String::as_str).collect();
-    if heading_range(&clean, "Topics").is_some() {
+    if heading_range(&clean, TOPICS).is_some() {
         return body;
     }
     insert_topics_heading(&mut lines, &clean);
@@ -228,7 +230,7 @@ fn refresh(body: &str, date: &str, missing: &[OpenTopic], region: &str) -> Strin
     if !add.is_empty() {
         let (mut lines, clean) = split(&text);
         let clean: Vec<&str> = clean.iter().map(String::as_str).collect();
-        let (start, end) = heading_range(&clean, "Topics").expect("the heading was just made sure of");
+        let (start, end) = heading_range(&clean, TOPICS).expect("the heading was just made sure of");
         let mut j = start + 1;
         if j < end && lines[j].trim_start().starts_with("<!--") {
             while j < end && !lines[j].contains("-->") {
@@ -245,12 +247,12 @@ fn refresh(body: &str, date: &str, missing: &[OpenTopic], region: &str) -> Strin
     let (mut lines, clean) = split(&text);
     let clean: Vec<&str> = clean.iter().map(String::as_str).collect();
     let region: Vec<String> = region.split('\n').map(str::to_owned).collect();
-    if let Some((start, _)) = heading_range(&clean, "Promises") {
+    if let Some((start, _)) = heading_range(&clean, topics::PROMISES) {
         lines.splice(start + 1..start + 1, region);
         return lines.join("\n");
     }
     let block: Vec<String> = std::iter::once("## Promises".to_owned()).chain(region).collect();
-    match heading_range(&clean, "Notes") {
+    match heading_range(&clean, NOTES) {
         Some((notes, _)) => {
             lines.splice(notes..notes, block.into_iter().chain(std::iter::once(String::new())));
         }
@@ -274,7 +276,7 @@ fn add_topic(body: &str, date: &str, topic: &str) -> Result<String, Refusal> {
     }
     let (mut lines, clean) = split(&text);
     let clean: Vec<&str> = clean.iter().map(String::as_str).collect();
-    let (start, end) = heading_range(&clean, "Topics").expect("the heading was just made sure of");
+    let (start, end) = heading_range(&clean, TOPICS).expect("the heading was just made sure of");
     let mut k = end;
     while k > start + 1 && lines[k - 1].trim().is_empty() {
         k -= 1;
@@ -512,7 +514,7 @@ fn prep_notes(st: &SeriesState<'_>) -> Vec<String> {
         .filter(|m| {
             let cleaned = clean(m.page.body());
             let lines: Vec<&str> = cleaned.split('\n').collect();
-            heading_range(&lines, "Topics").is_none()
+            heading_range(&lines, TOPICS).is_none()
         })
         .map(|m| format!("no ## Topics section on {}", m.path))
         .collect()

@@ -109,6 +109,8 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   [Views]
 - **web app** — the store in the browser, served by `pinax web` to the person who ran it: the app in `web/`, built into
   the binary, and what serves it. [Web, Web app, Web server adapter]
+- **what is private** — in the web app, what speaks of people, or may, and is left out of every answer while it is hidden
+  (D-076; Hiding what is private). Clash: not the sensitive set, which is what the neutral ids and the gate look at. [Views, Web]
 - **session** — an agent running in an hc terminal the web app started for this store; it outlives the app. Clash: not
   the agent's own session, which `--session` names. [Web, hc adapter]
 - **fixed clock** — FixedClock chosen at the composition root when PINAX_NOW is set; the only test seam. [Clock
@@ -1298,7 +1300,7 @@ marks gone, read again only when the store changed meanwhile.
 
 **The side bar.** Every screen of a served store has it, beside the screen from 1280 px; under that, and beside an open
 session, it is tucked away. A top bar holds the button `Side bar`, which hides or shows it, or opens it over the page,
-`Pinax`, which goes to the day, `Find a page`, the sessions, when there is one (Sessions), and `Capture`. Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, `Inbox` (`/lists/inbox`, Capturing, and the Inbox, below) with how many captures wait and nothing beside it at none, then `Goals`, `Projects`, `Tasks`, `Areas`, `People`,
+`Pinax`, which goes to the day, `Find a page`, the sessions, when there is one (Sessions), `Capture`, and the eye (Hiding what is private, below). Its entries are `Today` (the day, `/`), `What changed` (`/lists/changed`, What changed since you last looked, below) with the number of pages that have news and nothing beside it at none, `Inbox` (`/lists/inbox`, Capturing, and the Inbox, below) with how many captures wait and nothing beside it at none, then `Goals`, `Projects`, `Tasks`, `Areas`, `People`,
 `Meetings`, `Reviews` and `Other pages` (`/lists/goals`, `/lists/projects`, `/lists/tasks`, `/lists/areas`, `/lists/people`, `/lists/meetings`,
 `/lists/reviews`, `/lists/other`, the lists), each with how many rows its list holds, `Meetings` and `Reviews` with those coming alone, `Tasks` with the open ones and no count while they cannot be read or are off, then `Your work`. A markdown file of the store
 under a folder `lists/` keeps its path; any other address that starts `/lists/` is `There is no page here`.
@@ -1645,12 +1647,27 @@ itself once it is unlocked.`, with no command; the app itself is served meanwhil
 does, the note on standard error, and is read again, with no reload, when the unlock ends; past the bound the
 locked store's screen says `Another command has not finished unlocking it. Let it finish. Then reload this page.`
 
+**Hiding what is private.** For a shared screen, or someone beside the person (D-076). The eye at the right end of the top bar is the button `Privacy`, whose menu has `Hide what is private`, `People, meetings, reviews, tasks, the Inbox and sessions`; Ctrl+Shift+H does it
+from anywhere, a box, a field or a session's screen too, and does it back. While it is on the eye is crossed out, the button is `Privacy, on` for a screen reader, and its menu has `Show everything`. Nothing else says that it is on. When Pinax does not hear that it is to hide, the screen is `Pinax has stopped` and the eye is open. It holds for every window at once, and until it is turned off or `pinax web` ends.
+
+- Private are the pages of people, of regular meetings and their meetings, of reviews and evidence, any page under one of these at any depth, `mocs/people.md` and `mocs/meetings.md`, `log.md` and what is told from it, everything in `raw/`, any file that is no page, a page whose
+  frontmatter cannot be read or whose `parent` names no one page, every task, the Inbox and the sessions.
+- No answer the server gives the browser then holds a word of it. Counts count what is shown; a group, a section or an entry of the side bar with nothing left is not there, `What changed` with no news among them. No page has `History`, and what changed on it quotes no line of the log; a page seen then is seen, but its lines of the log not seen before are news again once it is off.
+- A link to a private page is plain text, `someone` for a person, `a private page` for any other. The title of a person's page, and its first word alone, are `someone` wherever they stand as whole words in the same capitals, in a title, a step or a text, `Someone` where they begin a sentence; the title and the
+  path of another private page are `a private page`, but a title that a shown page has too or that is a heading Pinax writes, as `Notes`. A person whose page is half written, its frontmatter not to be read, is `someone` still. A first name that is a word too, as Will, hides that word where it has a capital.
+- Words in which a name was so hidden are read alone: a step has no `Step done` and no box, a topic no tick, `Notes` no box. A change of them asked for all the same is refused with `This cannot be changed now.`. What a change the gate refuses is told is `The store cannot take this as it stands. Run pinax check to read why.`, since the gate names other pages.
+- Turned on over a private screen, the app goes to the day. A private page opened by its address, and one that is missing, then both say `There is no page here` and `It may have been renamed or removed.`, with no path. A change asked for of a private page, a task or a capture is refused as one of a page that is not there.
+- `Capture` keeps what is typed and says `Captured` alone, with no `Undo` and no way to the Inbox. Notes and the words of a capture that were not kept yet are not drawn, and are back when it is turned off; what was typed in any other box is lost. An open session is hidden and goes on; none is started or shown until it is off.
+- On a meeting's page the menu has `Show only this page` too, and while it is on, over the address of a meeting, `Show this page`. The meeting is then alone in that window: no side bar, no search, no `Capture`, nothing above it, no meeting before or after it and no `Close the meeting`. Those it is with are named, there alone. `Between you` (before its day and on it) and
+  `Notes` have a button, `Show`, and what they hold is asked for when it is pressed; once shown, `Between you` is read alone, and says `Nothing is open between you.` when it holds nothing. The tab says `Pinax`. Another page opened, or a reload, ends it.
+- It cannot hide a name of someone with no page, a last name alone, what a person wrote about someone without naming them, a name in the path of a page that is shown, the browser's own history and suggestions, which hold the titles of pages opened before, and the address bar, which holds the path of a private page the person opens while it is on.
+
 **Screens with no page.** A screen not there within 300 ms shows its shape, grey boxes where its title, rows and text
 will be, until it is; at every width a page's icon, title and sheet are where they then come, lower only by what the shape cannot know of: the pages above it, the bar of its sections, and a title or facts that take a second line. One that cannot show its page is a title, what is so and what to do, a command only when it must
 be typed:
 
-- `There is no page here`: `Nothing in your store is at <path>. It may have been renamed or removed.`, and the button
-  `Find a page`.
+- `There is no page here`: `Nothing in your store is at <path>. It may have been renamed or removed.`, the second sentence
+  alone while what is private is hidden, and the button `Find a page`.
 - `Your store is locked`: `Run <command> in a terminal. This page opens by itself once it is unlocked.`, the command
   the remedy's (`pinax encrypt --unlock` or `--repoint`), after `pinax hooks --install, then ` when the hooks come first.
   A page still ciphertext in an unlocked store says the same as `This page is still locked`.

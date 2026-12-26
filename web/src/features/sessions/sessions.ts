@@ -43,7 +43,7 @@ export interface Sessions {
   width: number | null
 }
 
-let seen: Sessions = {
+const NONE: Sessions = {
   held: null,
   titles: new Map(),
   unread: new Set(),
@@ -56,6 +56,10 @@ let seen: Sessions = {
   failure: null,
   width: null,
 }
+
+let seen = NONE
+let following: Line | null = null
+let forgotten = 0
 let made = 0
 let namings = 0
 let heard: Session[] | null = null
@@ -143,11 +147,27 @@ export const forgetTitles = () => void (heard && name(heard, true))
 export function followSessions() {
   const token = keptToken()
   if (!token) return
-  theSessions(
+  const mine = forgotten
+  following = theSessions(
     token,
-    (said) => ('missing' in said ? now({ missing: said.missing }) : void name(said.sessions)),
+    (said) => {
+      if (mine !== forgotten) return
+      if ('missing' in said) now({ missing: said.missing })
+      else void name(said.sessions)
+    },
     () => now({ lost: seen.missing === null }),
   )
+}
+
+export function forgetSessions() {
+  forgotten++
+  namings++
+  following?.end()
+  following = null
+  heard = null
+  instead = null
+  isLeft = false
+  now({ ...NONE, width: seen.width })
 }
 
 const opening = (from: string | null, address: string | null): Shown => ({
@@ -205,8 +225,10 @@ export const failureOf = ({ shown, failure }: Sessions) =>
 async function settle(act: Act, ask: (token: string, address: string) => Promise<Settled>) {
   const address = seen.shown?.address
   if (!address || seen.underway.has(named(act, address))) return false
+  const mine = forgotten
   now({ underway: new Set(seen.underway).add(named(act, address)), failure: null })
   const why = whyNot(act, await ask(keptToken() ?? '', address).catch(() => 'silent' as const))
+  if (mine !== forgotten) return false
   const underway = new Set(seen.underway)
   underway.delete(named(act, address))
   now({ underway, failure: why === null ? seen.failure : { address, act, why } })

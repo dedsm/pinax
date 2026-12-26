@@ -8,6 +8,7 @@ mod marks;
 mod meetings;
 pub mod page;
 pub mod ports;
+pub mod privacy;
 mod reviews;
 pub mod screen;
 pub mod session;

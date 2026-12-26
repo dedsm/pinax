@@ -54,11 +54,13 @@ playwright-rs = { version = "0.22", default-features = false, features = ["macro
 pulldown-cmark = "0.13"
 # pinax-web: what a request's query names.
 form_urlencoded = "1"
+# pinax-views: a markdown link's destination, read as the path it names.
+percent-encoding = "2"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
 # pinax-links: wikilinks and markdown links; pinax-config: the registry's
 # value patterns, shown in its messages as written; pinax-pages: the field registry's value
-# patterns and the tracker links. `perf` keeps the crate's fast engines and literal search: without
+# patterns and the tracker links; pinax-views: the names a shared screen hides. `perf` keeps the crate's fast engines and literal search: without
 # them every pattern runs on its slowest engine, and the commands that read every page's links cost ten times the
 # instructions. Of Unicode, only \w, \d, \s, \b (unicode-perl) and (?i) (unicode-case) are used: no pattern names a
 # general category, script, age, boolean property or segment.
@@ -105,7 +107,7 @@ walkdir = "2"
 # pinax-fs (D-067): the store's files as git's own ignore rules say, with no git started.
 ignore = "0.4"
 
-# pinax-web: a block's text cut into sentences, as Unicode says (UAX 29).
+# pinax-web: a block's text cut into sentences, as Unicode says (UAX 29); pinax-views: whether a name begins one.
 unicode-segmentation = "1"
 # pinax-pages (D-063): the plain letters of a title's own, which the name of its page is written in.
 deunicode = "1.6"

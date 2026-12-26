@@ -22,6 +22,7 @@ use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, link_ref, shared_stems, store_pages};
 use pinax_pages::set::{EditError, read};
 use pinax_views::change::{Chosen, Meets, can_change, no_work};
+use pinax_views::privacy::{CANNOT_CHANGE, Veil};
 use pinax_web::change::{Outcome, Undo, Undone};
 use pinax_web::screen::Screen;
 
@@ -248,7 +249,7 @@ fn gone(path: &RelPath) -> Halt {
 pub(super) fn undone_or_not(undone: Result<String, Halt>) -> Undone {
     match undone {
         Ok(said) => Undone::Made(said),
-        Err(Halt::Refused(refusal)) => Undone::Stopped(refusal.message().to_owned()),
+        Err(Halt::Refused(refusal)) => Undone::Refused(refusal),
         Err(Halt::Says(said) | Halt::NotesChanged { said, .. }) => Undone::Stopped(said),
         Err(Halt::ChangedSince | Halt::Differs(_) | Halt::Already) => {
             Undone::ChangedSince("What this would put back was changed since, so nothing is undone.".to_owned())
@@ -263,7 +264,13 @@ fn page_of(path: &RelPath, files: &dyn StoreFiles) -> Result<Page, Halt> {
     })
 }
 
-pub fn change<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, chosen: Chosen) -> Outcome<'c> {
+pub fn change<'c>(
+    cx: &'c Context<'_>,
+    eyes: &'c Shown,
+    veil: Option<&Veil<'_>>,
+    named: &str,
+    chosen: Chosen,
+) -> Outcome<'c> {
     let shut = |shut: Screen| Outcome::Stopped(shut.in_a_line());
     let no_work = || Outcome::Gone(no_work(named));
     read_unless_unlocking(cx, shut, |now| {
@@ -271,20 +278,22 @@ pub fn change<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, chosen: Cho
             return shut(screen);
         }
         let listed = now.universe.files();
-        let Some(path) = discover::pages(&listed).into_iter().find(|path| path.as_str() == named) else {
+        let is_there = |path: &RelPath| path.as_str() == named && veil.is_none_or(|veil| veil.shows(path));
+        let Some(path) = discover::pages(&listed).into_iter().find(is_there) else {
             return no_work();
         };
         let pages = store_pages(&listed, now.files);
         let Some((_, page)) = pages.iter().find(|(at, _)| *at == path) else {
             return match page_of(&path, now.files) {
-                Err(Halt::Refused(refusal)) if refusal.code() != RefusalCode::NotFound => {
-                    Outcome::Stopped(refusal.message().to_owned())
-                }
+                Err(Halt::Refused(refusal)) if refusal.code() != RefusalCode::NotFound => Outcome::Refused(refusal),
                 _ => no_work(),
             };
         };
         if !can_change(page, &RefIndex::of(&pages)) || !chosen.is_of(page) {
             return no_work();
+        }
+        if chosen.changes_the_step() && veil.is_some_and(|veil| !veil.keeps_the_step(&path)) {
+            return Outcome::Stopped(CANNOT_CHANGE.to_owned());
         }
         match changed(now, eyes, &path, &listed, page, chosen) {
             Ok((said, made)) => {
@@ -292,7 +301,7 @@ pub fn change<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, chosen: Cho
             }
             Err(Halt::Already) => Outcome::Already,
             Err(Halt::Says(said) | Halt::NotesChanged { said, .. }) => Outcome::Stopped(said),
-            Err(Halt::Refused(refusal)) => Outcome::Stopped(refusal.message().to_owned()),
+            Err(Halt::Refused(refusal)) => Outcome::Refused(refusal),
             Err(Halt::ChangedSince | Halt::Differs(_)) => no_work(),
         }
     })

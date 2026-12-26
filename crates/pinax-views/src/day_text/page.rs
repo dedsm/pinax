@@ -20,7 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::VariantArray;
 
-use crate::change::{Changeable, Settles, settled_as};
+use crate::change::{Changeable, Is, Settles, settled_as};
 use crate::day::{DayDoc, ItemJson, LimitJson};
 use crate::links::PageRef;
 use crate::task_text::{came_from, task_path};
@@ -47,6 +47,7 @@ pub struct Around<'a, 'c> {
     pub meetings: bool,
     pub people: &'a BTreeMap<String, String>,
     pub unpicked: &'a [(Reason, ItemJson)],
+    pub held_to_a_step: &'a BTreeSet<RelPath>,
 }
 
 /// What a row is of, which its icon says.
@@ -479,7 +480,8 @@ impl<'a> Teller<'a, '_> {
     fn change(&self, index: &RefIndex<'_>, held: &Held<'_>) -> Option<Changeable> {
         let path = held.item.path.as_deref().filter(|_| held.kind() == ItemType::Page)?;
         let (path, page) = self.node(path)?;
-        Changeable::of(path, page, index, self.today, held.has(Flag::OverThreshold))
+        let held_to_its_step = self.around.held_to_a_step.contains(path);
+        Changeable::of(path, page, index, self.today, Is { quiet: held.has(Flag::OverThreshold), held_to_its_step })
     }
 
     fn at(&self, held: &Held<'_>, reason: Option<Reason>, soon: bool) -> Option<AtRight> {

@@ -34,9 +34,8 @@ use pinax_pages::page::Page;
 use pinax_pages::query::Listed;
 use pinax_pages::resolve::RefIndex;
 use pinax_pages::schema::PERSONAL_FILE;
-use pinax_pages::validate::{Store, digests, named_date};
+use pinax_pages::validate::{Digests, Store, digests, named_date};
 use pinax_tasks::context;
-use pinax_tasks::read::{Settings, read as read_tasks};
 use pinax_tasks::task::{TASKS_BRANCH, Task};
 use pinax_views::day::{DayConfig, DayStore};
 
@@ -169,7 +168,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let Paged { pages, bodies, lines, unreadable } = paged(cx, &listed);
     let dating: Vec<Dating<'_>> = pages.iter().map(|l| (&l.path, Some(&l.page))).collect();
     let activity = activity(cx, if ask.unbounded { None } else { budget(&config) }, &dating);
-    let tasks = read_tasks(Settings::of(&config), ask.no_tasks, cx.tasks);
+    let tasks = cx.tasks_unless(ask.no_tasks, &config);
     let nodes: Vec<(RelPath, Page)> = pages.iter().map(|l| (l.path.clone(), l.page.clone())).collect();
     let mentions = if tasks.tasks().is_empty() {
         Vec::new()
@@ -180,7 +179,8 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         cx,
         UpkeepOf { crypt: &crypt, git: &git, config: read_as.clone(), listed, nodes: &nodes, unreadable, ask },
     );
-    let meetings_on = pinax_meetings::sensitive::switched_on(config.switch(ContextSwitch::Meetings)).is_ok();
+    let meetings_on =
+        !cx.is_shared() && pinax_meetings::sensitive::switched_on(config.switch(ContextSwitch::Meetings)).is_ok();
     let sensitive: BTreeSet<RelPath> =
         if meetings_on { pinax_meetings::sensitive::set(&nodes).into_keys().collect() } else { BTreeSet::new() };
     let index = RefIndex::of(&nodes);
@@ -204,7 +204,8 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         upkeep: &upkeep,
         stale: ask.stale,
     };
-    let version = match store_version(cx.files) {
+    let whole = cx.whole();
+    let version = match store_version(whole.files) {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
@@ -275,8 +276,8 @@ struct UpkeepOf<'a> {
 }
 
 fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
-    let files = cx.files;
-    let version = match store_version(files) {
+    let (files, whole) = (cx.files, cx.whole());
+    let version = match store_version(whole.files) {
         StoreVersion::Stamped(stamp) => stamp.to_i64(),
         StoreVersion::Unstamped | StoreVersion::Locked => None,
     };
@@ -289,11 +290,14 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
     } else {
         Vec::new()
     };
-    let fixed_moved = if unlocked { moved(files) } else { Vec::new() };
+    let fixed_moved = if unlocked { moved(whole.files) } else { Vec::new() };
     let ciphertext = if unlocked { still_ciphertext(&of.listed, files) } else { Vec::new() };
     let repository = *of.git == Git::Repository;
     let log = files.read_text(&log_path()).ok();
-    let found = digests(of.nodes.iter().map(|(p, page)| (p, page)), Store { files, listed: &of.listed });
+    let found = match cx.veil {
+        Some(_) => Digests { undigested: Vec::new(), drifted: Vec::new() },
+        None => digests(of.nodes.iter().map(|(p, page)| (p, page)), Store { files, listed: &of.listed }),
+    };
     let undigested = found
         .undigested
         .into_iter()
@@ -303,7 +307,10 @@ fn upkeep(cx: &Context<'_>, of: UpkeepOf<'_>) -> Upkeep {
             Some((p, size, named))
         })
         .collect();
-    let broken_links = lint(&of.listed, files).map(|report| report.errors.len()).unwrap_or(0);
+    let is_told = |path: &RelPath| cx.veil.is_none_or(|veil| veil.shows(path));
+    let broken_links = lint(&whole.universe.files(), whole.files)
+        .map(|report| report.errors.iter().filter(|error| is_told(&error.path)).count())
+        .unwrap_or(0);
     let now = files.read_text(&NOW_PAGE).ok().map(|text| {
         let entry = Entry::new(NOW_PAGE, text);
         let updated = entry.page.as_ref().and_then(|p| p.text("updated")).and_then(|d| d.parse().ok());

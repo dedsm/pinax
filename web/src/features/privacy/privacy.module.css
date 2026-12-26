@@ -1,0 +1,12 @@
+.Says {
+  color: var(--fgColor-muted);
+}
+
+.Keys {
+  padding: 0 var(--base-size-6);
+  color: var(--fgColor-muted);
+  font: var(--text-caption-shorthand);
+  background: var(--card-bgColor);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-small);
+}

@@ -15,6 +15,7 @@ use pinax_views::page::{
     DECISION_ADDED, NOTES_SAVED, UNDONE, ends_the_notes, is_open, no_meeting, no_topic, notes_changed, takes_a_topic,
     ticked, topic_added, unsaved_topic,
 };
+use pinax_views::privacy::{CANNOT_CHANGE, Veil};
 use pinax_web::change::{NotesAsked, OfAMeeting, Outcome, Undo, Undone};
 use pinax_web::screen::Screen;
 
@@ -84,7 +85,22 @@ impl What {
     }
 }
 
-pub fn meeting<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, asked: &OfAMeeting) -> Outcome<'c> {
+fn changes_what_stays(asked: &OfAMeeting, path: &RelPath, veil: &Veil<'_>) -> bool {
+    match asked {
+        OfAMeeting::Topic { .. } | OfAMeeting::Decision { .. } => false,
+        OfAMeeting::Closing { .. } => true,
+        OfAMeeting::Notes(_) => !veil.keeps_the_notes(path),
+        OfAMeeting::Tick { topic, .. } => !veil.keeps_the_topic(path, topic),
+    }
+}
+
+pub fn meeting<'c>(
+    cx: &'c Context<'_>,
+    eyes: &'c Shown,
+    veil: Option<&Veil<'_>>,
+    named: &str,
+    asked: &OfAMeeting,
+) -> Outcome<'c> {
     let shut = |shut: Screen| Outcome::Stopped(shut.in_a_line());
     let gone = || Outcome::Gone(no_meeting(named));
     read_unless_unlocking(cx, shut, |now| {
@@ -95,9 +111,13 @@ pub fn meeting<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, asked: &Of
         let pages = store_pages(&listed, now.files);
         let index = RefIndex::of(&pages);
         let node = pages.iter().find(|(path, page)| path.as_str() == named && !is_review_or_evidence(page));
+        let node = node.filter(|(path, _)| veil.is_none_or(|veil| veil.shows(path)));
         let Some(node) = node else { return gone() };
         let asking = Asking { cx: now, eyes, listed: &listed, pages: &pages, index: &index };
         let made = match (meeting_of(node, &index), asked) {
+            (Some(_), _) if veil.is_some_and(|veil| changes_what_stays(asked, &node.0, veil)) => {
+                return Outcome::Stopped(CANNOT_CHANGE.to_owned());
+            }
             (Some((meeting, series)), _) if asking.is_taken(&meeting, series, asked) => match asked {
                 OfAMeeting::Closing { notes, next } => asking.closes(&meeting, series, notes, *next),
                 asked => asking.changes(node, series, asked),
@@ -121,7 +141,7 @@ pub fn meeting<'c>(cx: &'c Context<'_>, eyes: &'c Shown, named: &str, asked: &Of
             Err(Halt::Says(said)) => Outcome::Stopped(said),
             Err(Halt::NotesChanged { said, now }) => Outcome::NotesChanged { said, now },
             Err(Halt::Refused(refusal)) if refusal.code() == RefusalCode::NotFound => gone(),
-            Err(Halt::Refused(refusal)) => Outcome::Stopped(refusal.message().to_owned()),
+            Err(Halt::Refused(refusal)) => Outcome::Refused(refusal),
             Err(Halt::Differs(Differs::InTheFile(path) | Differs::InTheCommit(path))) => {
                 Outcome::Stopped(in_the_way(path.as_str()))
             }

@@ -8,16 +8,18 @@ use pinax_views::change::Chosen;
 use pinax_views::find::{Among, FoundWords};
 use pinax_views::task_text::TASKS_AT;
 use pinax_views::work::{ListName, SideWords};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::answer::{Answer, App, File, Reply, Request, Status};
 use crate::change::{
-    Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, OfAMeeting, OfATask, Outcome, TaskAsked, UndoAsked,
-    Undos, Written,
+    Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, Of, OfAMeeting, OfATask, Outcome, TaskAsked,
+    UndoAsked, Undos, Written,
 };
-use crate::changes::{Changes, News, OwnStep, Reading, Wrote};
+use crate::changes::{Changes, News, OwnStep, PageChanged, Reading, Wrote};
 use crate::door::Door;
-use crate::ports::Secrets;
+use crate::ports::{Secrets, Tell};
+use crate::privacy::{AloneShown, Curtain, Privacy, PrivacyAsked, Shareable, Shows, Sight};
 use crate::screen::{Drawn, Followed, Screen, SeenAsked, SeenKept, Since, Sought, Token};
 use crate::session::{Agent, On, Size, StoreSessions, Titles, TitlesAsked};
 use crate::sheet::Lines;
@@ -45,26 +47,33 @@ pub struct Site<'a> {
     pub door: Door,
     pub file: &'a dyn Fn(&str) -> Option<File>,
     pub unlocking: &'a dyn Fn() -> Option<UnlockEnds>,
-    pub day: &'a dyn Fn() -> Screen,
-    pub page: &'a dyn Fn(&str) -> Option<Drawn>,
-    pub side: &'a dyn Fn() -> SideWords,
-    pub list: &'a dyn Fn(ListName) -> Screen,
-    pub changed: &'a dyn Fn() -> Option<Screen>,
-    pub sees: &'a dyn Fn(&SeenAsked),
+    pub curtain: Curtain,
+    pub turned: Tell,
+    pub is_meeting: &'a dyn Fn(&str) -> bool,
+    pub shown_of: &'a dyn Fn(Vec<PageChanged>) -> Vec<PageChanged>,
+    pub is_shown: &'a dyn Fn(&str) -> bool,
+    pub in_words: &'a dyn Fn(Sight<'_>, &str) -> String,
+    pub alone: &'a dyn Fn(&str, Shows) -> Option<AloneShown>,
+    pub day: &'a dyn Fn(Sight<'_>) -> Screen,
+    pub page: &'a dyn Fn(Sight<'_>, &str) -> Option<Drawn>,
+    pub side: &'a dyn Fn(Sight<'_>) -> SideWords,
+    pub list: &'a dyn Fn(Sight<'_>, ListName) -> Screen,
+    pub changed: &'a dyn Fn(Sight<'_>) -> Option<Screen>,
+    pub sees: &'a dyn Fn(Sight<'_>, &SeenAsked),
     pub inbox: &'a dyn Fn() -> Screen,
-    pub find: &'a dyn Fn(&str, Among) -> FoundWords,
+    pub find: &'a dyn Fn(Sight<'_>, &str, Among) -> FoundWords,
     pub titles: &'a dyn Fn(&BTreeSet<String>) -> Titles,
     pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: News,
     pub is_shut: &'a dyn Fn() -> bool,
     pub wrote: &'a dyn Fn() -> Wrote,
-    pub change: &'a dyn Fn(&str, Chosen) -> Outcome<'a>,
-    pub capture: &'a dyn Fn(&CaptureAsked) -> Outcome<'a>,
+    pub change: &'a dyn Fn(Sight<'_>, &str, Chosen) -> Outcome<'a>,
+    pub capture: &'a dyn Fn(Sight<'_>, &CaptureAsked) -> Outcome<'a>,
     pub file_note: &'a dyn Fn(&NoteAsked) -> Outcome<'a>,
     pub task: &'a dyn Fn(&PermanentId) -> Option<Screen>,
     pub change_task: &'a dyn Fn(&OfATask) -> Outcome<'a>,
-    pub meeting: &'a dyn Fn(&str, &OfAMeeting) -> Outcome<'a>,
+    pub meeting: &'a dyn Fn(Sight<'_>, &str, &OfAMeeting) -> Outcome<'a>,
     pub undos: Undos<'a>,
     pub secrets: &'a dyn Secrets,
     pub sessions: StoreSessions,
@@ -74,6 +83,9 @@ pub struct Site<'a> {
 
 enum Asked<'r> {
     Token,
+    Privacy(Option<String>),
+    Hide,
+    Alone(Option<String>, Shows),
     Day,
     Page(Option<String>),
     Side,
@@ -100,6 +112,12 @@ impl Asked<'_> {
     fn of(request: &Request) -> Asked<'_> {
         match request.path.as_str() {
             "/api/token" => Asked::Token,
+            "/api/privacy" if request.method == "POST" => Asked::Hide,
+            "/api/privacy" => Asked::Privacy(given(request, "page")),
+            "/api/alone" => {
+                let shows = Shows { notes: is_asked(request, "notes"), between: is_asked(request, "between") };
+                Asked::Alone(given(request, "path"), shows)
+            }
             "/api/day" => Asked::Day,
             "/api/page" => Asked::Page(given(request, "path")),
             "/api/side" => Asked::Side,
@@ -131,6 +149,7 @@ impl Asked<'_> {
     fn is_asked_by(&self, method: &str) -> bool {
         match self {
             Asked::Token
+            | Asked::Hide
             | Asked::Found
             | Asked::Titles
             | Asked::Change
@@ -141,7 +160,9 @@ impl Asked<'_> {
             | Asked::Undo
             | Asked::Seen => method == "POST",
             Asked::Day | Asked::Page(_) => ["GET", "POST"].contains(&method),
-            Asked::Side
+            Asked::Privacy(_)
+            | Asked::Alone(..)
+            | Asked::Side
             | Asked::List(_)
             | Asked::WhatChanged
             | Asked::Inbox
@@ -150,6 +171,33 @@ impl Asked<'_> {
             | Asked::Changes(_)
             | Asked::Unlocked
             | Asked::File(_) => method == "GET",
+        }
+    }
+
+    // D-076
+    fn is_private(&self) -> bool {
+        match self {
+            Asked::Inbox | Asked::Titles | Asked::Note | Asked::Task(_) | Asked::ChangeTask | Asked::Evidence(_) => {
+                true
+            }
+            Asked::List(list) => list.is_some_and(|list| !list.may_be_shown()),
+            Asked::Token
+            | Asked::Privacy(_)
+            | Asked::Hide
+            | Asked::Alone(..)
+            | Asked::Day
+            | Asked::Page(_)
+            | Asked::Side
+            | Asked::WhatChanged
+            | Asked::Seen
+            | Asked::Found
+            | Asked::Change
+            | Asked::Capture
+            | Asked::Meeting
+            | Asked::Undo
+            | Asked::Changes(_)
+            | Asked::Unlocked
+            | Asked::File(_) => false,
         }
     }
 }
@@ -161,6 +209,10 @@ fn is_a_screen(path: &str) -> bool {
 fn given(request: &Request, name: &str) -> Option<String> {
     let query = request.query.as_deref()?;
     parse(query.as_bytes()).find(|(given, _)| given == name).map(|(_, value)| value.into_owned())
+}
+
+fn is_asked(request: &Request, name: &str) -> bool {
+    given(request, name).as_deref() == Some("true")
 }
 
 fn size(request: &Request) -> Option<Size> {
@@ -176,12 +228,13 @@ fn asked_since(request: &Request) -> Result<Option<Since>, Status> {
     is_given.then(|| serde_json::from_slice(&request.body)).transpose().map_err(|_| Status::Unreadable)
 }
 
-fn shown(request: &Request, was: Option<Since>, drawn: Option<Drawn>) -> Answer {
+fn shown(request: &Request, was: Option<Since>, drawn: Option<Drawn>, is_hidden: bool) -> Answer {
+    let is_followed = request.method == "POST" || matches!(Asked::of(request), Asked::Page(_));
     match (was, drawn) {
         (_, None) => Answer::no(Status::NotFound),
-        (None, Some(drawn)) if matches!(Asked::of(request), Asked::Page(_)) => Answer::json(&Followed::opened(drawn)),
-        (None, Some(drawn)) => Answer::json(&drawn.now),
-        (Some(was), Some(drawn)) => Answer::json(&Followed::since(was, drawn.now)),
+        (None, Some(drawn)) if is_followed => Answer::json(&Followed::opened(drawn), is_hidden),
+        (None, Some(drawn)) => Answer::json(&drawn.now, is_hidden),
+        (Some(was), Some(drawn)) => Answer::json(&Followed::since(was, drawn.now), is_hidden),
     }
 }
 
@@ -191,6 +244,7 @@ impl App for Site<'_> {
             && matches!(
                 Asked::of(head),
                 Asked::Day
+                    | Asked::Hide
                     | Asked::Page(_)
                     | Asked::Found
                     | Asked::Titles
@@ -234,6 +288,10 @@ impl Site<'_> {
         if !self.door.admits(request) {
             return Err(Status::Refused);
         }
+        if self.curtain.is_drawn() {
+            return Err(Status::NotFound);
+        }
+        let (before, hidden) = (self.curtain.now(), self.curtain.clone());
         let asked = |name: &str| given(request, name).ok_or(Status::NotFound);
         let settle = match request.path.as_str() {
             END => self.sessions.end(asked("at")?),
@@ -245,14 +303,20 @@ impl Site<'_> {
             _ => return self.start(request, &On::named(&asked("from")?)),
         };
         Ok(Reply::Later(Box::new(move || {
-            Reply::Answer(settle().map_or_else(|| Answer::no(Status::NotFound), |settled| Answer::json(&settled)))
+            let settled = settle().filter(|_| before.still_holds());
+            let told = |settled| Answer::json(&settled, hidden.is_drawn());
+            Reply::Answer(settled.map_or_else(|| Answer::no(Status::NotFound), told))
         })))
     }
 
     fn start(&self, request: &Request, on: &On) -> Result<Reply, Status> {
         let size = size(request).ok_or(Status::NotFound)?;
         let start = self.sessions.start((self.agent)(on).ok_or(Status::NotFound)?, on, size);
-        Ok(Reply::Later(Box::new(move || Reply::Answer(Answer::json(&start())))))
+        let hidden = self.curtain.clone();
+        Ok(Reply::Later(Box::new(move || {
+            let started = start();
+            Reply::Answer(Answer::json(&started, hidden.is_drawn()))
+        })))
     }
 
     fn stream(&self, request: &Request, protocols: &str) -> Result<Reply, Status> {
@@ -267,13 +331,18 @@ impl Site<'_> {
         if !self.door.admits_stream(protocols) {
             return Err(Status::Refused);
         }
+        if self.curtain.is_drawn() {
+            return Err(Status::NotFound);
+        }
+        let before = self.curtain.now();
         if followed {
-            return Ok(Reply::Stream(self.sessions.follow()));
+            return Ok(Reply::Stream(before.carries(self.sessions.follow())));
         }
         let (address, size) = given(request, "at").zip(size(request)).ok_or(Status::NotFound)?;
         let open = self.sessions.open(address, size);
         Ok(Reply::Later(Box::new(move || {
-            open().map_or_else(|| Reply::Answer(Answer::no(Status::NotFound)), Reply::Stream)
+            let opened = open().map(|open| before.carries(open));
+            opened.map_or_else(|| Reply::Answer(Answer::no(Status::NotFound)), Reply::Stream)
         })))
     }
 
@@ -288,64 +357,94 @@ impl Site<'_> {
         if !matches!(asked, Asked::Token | Asked::File(_)) && !self.door.admits(request) {
             return Err(Status::Refused);
         }
+        let is_hidden = self.curtain.is_drawn();
+        if is_hidden && asked.is_private() {
+            return Err(Status::NotFound);
+        }
+        let sight = if is_hidden { Sight::Shared } else { Sight::Whole };
+        let is_alone = is_hidden && is_asked(request, "alone");
         Ok(Reply::Answer(match asked {
-            Asked::Token => Answer::json(&Token { token: self.door.exchange(request).ok_or(Status::Refused)? }),
-            Asked::Day => self.shows(request, |site| Some((site.day)().into()))?,
-            Asked::Page(path) => self.shows(request, |site| path.and_then(|path| (site.page)(&path)))?,
-            Asked::Side => Answer::json(&(self.side)()),
-            Asked::List(list) => self.shows(request, |site| list.map(|list| (site.list)(list).into()))?,
-            Asked::WhatChanged => self.shows(request, |site| (site.changed)().map(Drawn::from))?,
+            Asked::Token => {
+                let token = self.door.exchange(request).ok_or(Status::Refused)?;
+                Answer::json(&Token { token }, is_hidden)
+            }
+            Asked::Privacy(page) => {
+                let meeting = page.is_some_and(|page| (self.is_meeting)(&page));
+                Answer::json(&Privacy { hidden: is_hidden, meeting }, is_hidden)
+            }
+            Asked::Hide => match serde_json::from_slice(&request.body) {
+                Ok(PrivacyAsked { hidden }) => {
+                    self.hides(hidden);
+                    Answer::json(&Privacy { hidden, meeting: false }, hidden)
+                }
+                Err(_) => Answer::no(Status::Unreadable),
+            },
+            Asked::Alone(path, shows) => {
+                let alone = path.filter(|_| is_hidden).and_then(|path| (self.alone)(&path, shows));
+                self.says(&alone.ok_or(Status::NotFound)?)
+            }
+            Asked::Day => self.shows(request, |site| Some((site.day)(sight).into()))?,
+            Asked::Page(path) => self.shows(request, |site| path.and_then(|path| (site.page)(sight, &path)))?,
+            Asked::Side => self.says(&(self.side)(sight)),
+            Asked::List(list) => self.shows(request, |site| list.map(|list| (site.list)(sight, list).into()))?,
+            Asked::WhatChanged => self.shows(request, |site| (site.changed)(sight).map(Drawn::from))?,
             Asked::Inbox => self.shows(request, |site| Some((site.inbox)().into()))?,
             Asked::Seen => match serde_json::from_slice(&request.body) {
                 Ok(asked) => {
-                    (self.sees)(&asked);
-                    Answer::json(&SeenKept { step: self.made() })
+                    (self.sees)(sight, &asked);
+                    let step = self.made();
+                    self.says(&SeenKept { step })
                 }
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Found => match serde_json::from_slice(&request.body) {
-                Ok(Sought { words, among }) => Answer::json(&(self.find)(&words, among)),
+                Ok(Sought { words, among }) => self.says(&(self.find)(sight, &words, among)),
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Titles => match serde_json::from_slice(&request.body) {
-                Ok(TitlesAsked { pages }) => Answer::json(&(self.titles)(&pages)),
+                Ok(TitlesAsked { pages }) => self.says(&(self.titles)(&pages)),
                 Err(_) => Answer::no(Status::Unreadable),
             },
             Asked::Change => {
                 let asked = serde_json::from_slice::<ChangeAsked>(&request.body).ok();
                 let asked = asked.and_then(|asked| Some((asked.path, asked.change.chosen()?)));
                 let change = self.change;
-                self.makes(asked, |(path, chosen)| change(&path, chosen))
+                self.makes(Of::Page, sight, asked, |(path, chosen)| change(sight, &path, chosen))
             }
             Asked::Capture => {
                 let capture = self.capture;
-                self.makes(CaptureAsked::read(&request.body), |asked| capture(&asked))
+                self.makes(Of::Private, sight, CaptureAsked::read(&request.body), |asked| capture(sight, &asked))
             }
             Asked::Note => {
                 let file_note = self.file_note;
-                self.makes(NoteAsked::read(&request.body), |asked| file_note(&asked))
+                self.makes(Of::Private, sight, NoteAsked::read(&request.body), |asked| file_note(&asked))
             }
             Asked::Task(id) => self.shows(request, |site| id.and_then(|id| (site.task)(&id)).map(Drawn::from))?,
             Asked::ChangeTask => {
                 let change_task = self.change_task;
-                self.makes(TaskAsked::read(&request.body), |asked| change_task(&asked))
+                self.makes(Of::Private, sight, TaskAsked::read(&request.body), |asked| change_task(&asked))
             }
             Asked::Meeting => {
                 let meeting = self.meeting;
-                self.makes(MeetingAsked::read(&request.body), |(path, change)| meeting(&path, &change))
+                let asked = MeetingAsked::read(&request.body);
+                let path = asked.as_ref().map(|(path, _)| path.clone()).unwrap_or_default();
+                let sight = if is_alone { Sight::Alone(&path) } else { sight };
+                self.makes(Of::Meeting, sight, asked, |(path, change)| meeting(sight, &path, &change))
             }
             Asked::Undo => match serde_json::from_slice(&request.body) {
-                Ok(UndoAsked { undo }) => self.writes(|site| site.undos.undone(&undo)),
+                Ok(UndoAsked { undo }) => self.takes_back(&undo, is_alone),
                 Err(_) => Answer::no(Status::Unreadable),
             },
-            Asked::Evidence(of) => Answer::json(&of.and_then(|of| (self.evidence)(&of)).ok_or(Status::NotFound)?),
+            Asked::Evidence(of) => self.says(&of.and_then(|of| (self.evidence)(&of)).ok_or(Status::NotFound)?),
             Asked::Changes(heard) => match self.news.since(heard) {
-                Some(changes) => Answer::json(&self.told(changes)),
+                Some(changes) => self.says(&self.told(changes)),
                 None => return Ok(Reply::Held),
             },
             Asked::Unlocked => match (self.unlocking)() {
-                Some(ends) => return Ok(Reply::Later(Box::new(move || Reply::Answer(unlocked(ends()))))),
-                None => unlocked(None),
+                Some(ends) => {
+                    return Ok(Reply::Later(Box::new(move || Reply::Answer(unlocked(ends(), is_hidden)))));
+                }
+                None => unlocked(None, is_hidden),
             },
             Asked::File(path) => Answer::file((self.file)(path).ok_or(Status::NotFound)?, path),
         }))
@@ -353,24 +452,53 @@ impl Site<'_> {
 }
 
 impl<'a> Site<'a> {
+    fn says<T: Serialize + Shareable>(&self, value: &T) -> Answer {
+        Answer::json(value, self.curtain.is_drawn())
+    }
+
+    fn hides(&mut self, is_hidden: bool) {
+        if self.curtain.turns(is_hidden) {
+            self.news.turns();
+            (self.turned)();
+        }
+    }
+
+    fn takes_back(&mut self, undo: &str, is_alone: bool) -> Answer {
+        let is_hidden = self.curtain.is_drawn();
+        let made = self.undos.of(undo).filter(|_| is_hidden).map(|(of, path)| (of, path.to_owned()));
+        let sight = match &made {
+            _ if !is_hidden => Sight::Whole,
+            Some((Of::Page, path)) if !is_alone && (self.is_shown)(path) => Sight::Shared,
+            Some((Of::Meeting, path)) if is_alone && (self.is_meeting)(path) => Sight::Alone(path),
+            _ => return self.writes(Sight::Shared, |_| Written::spent()),
+        };
+        self.writes(sight, |site| site.undos.undone(undo))
+    }
+
     fn shows(&mut self, request: &Request, draw: impl FnOnce(&Self) -> Option<Drawn>) -> Result<Answer, Status> {
-        let mut since = asked_since(request)?;
+        let is_hidden = self.curtain.is_drawn();
+        let mut since = asked_since(request)?.filter(|_| is_asked(request, "hidden") == is_hidden);
         let drawn = draw(self);
         if let Some(Since { own: own @ Some(_), .. }) = &mut since {
             self.changed();
             own.take_if(|own| own.at != self.news.now());
         }
-        Ok(shown(request, since, drawn))
+        Ok(shown(request, since, drawn, is_hidden))
     }
 
-    fn makes<T>(&mut self, asked: Option<T>, make: impl FnOnce(T) -> Outcome<'a>) -> Answer {
+    fn makes<T>(&mut self, of: Of, sight: Sight<'_>, asked: Option<T>, make: impl FnOnce(T) -> Outcome<'a>) -> Answer {
         let Some(asked) = asked else { return Answer::no(Status::Unreadable) };
-        self.writes(|site| site.undos.made(site.secrets, || make(asked)))
+        self.writes(sight, |site| site.undos.made(of, site.secrets, || make(asked)))
     }
 
     fn told(&self, changes: Changes) -> Changes {
-        let is_nameless = !changes.pages.is_empty() && (self.is_shut)();
-        if is_nameless { Changes { pages: Vec::new(), ..changes } } else { changes }
+        let hidden = self.curtain.is_drawn();
+        let pages = match changes.pages {
+            pages if pages.is_empty() || (self.is_shut)() => Vec::new(),
+            pages if hidden => (self.shown_of)(pages),
+            pages => pages,
+        };
+        Changes { pages, hidden, ..changes }
     }
 
     fn made(&mut self) -> Option<OwnStep> {
@@ -382,17 +510,21 @@ impl<'a> Site<'a> {
         }
     }
 
-    fn writes(&mut self, write: impl FnOnce(&mut Self) -> Written) -> Answer {
+    fn writes(&mut self, sight: Sight<'_>, write: impl FnOnce(&mut Self) -> Written) -> Answer {
         let written = write(self);
+        let written = match sight {
+            Sight::Whole => written,
+            sight => written.in_words(&|said| (self.in_words)(sight, said)),
+        };
         let step = self.made();
         let is_gone = matches!(written, Written::Gone(_));
-        let answer = Answer::json(&Answered::of(written, step));
+        let answer = self.says(&Answered::of(written, step));
         if is_gone { Answer { status: Status::NotFound, ..answer } } else { answer }
     }
 }
 
-fn unlocked(instead: Option<Screen>) -> Answer {
-    instead.map_or_else(Answer::nothing_yet, |screen| Answer::json(&screen))
+fn unlocked(instead: Option<Screen>, is_hidden: bool) -> Answer {
+    instead.map_or_else(Answer::nothing_yet, |screen| Answer::json(&screen, is_hidden))
 }
 
 #[cfg(test)]
@@ -483,7 +615,7 @@ mod tests {
         Outcome::Made { said: "made".to_owned(), path, undo: Some(undo) }
     }
 
-    fn change<'a>(page: &str, _: Chosen) -> Outcome<'a> {
+    fn change<'a>(_: Sight<'_>, page: &str, _: Chosen) -> Outcome<'a> {
         if page == "projects/a.md" { made(Some(page.to_owned())) } else { Outcome::Gone(format!("{page} is gone")) }
     }
 
@@ -507,14 +639,14 @@ mod tests {
 
     fn with_site(check: impl FnOnce(&mut Asking<'_>, &str, &Cell<usize>)) {
         let read = Cell::new(0);
-        let day = || {
+        let day = |_: Sight<'_>| {
             read.set(read.get() + 1);
             Screen::locked(&["unlock"])
         };
         let door = Door::at(4000, &CountedSecrets::default()).expect("a door");
         let address = door.address();
         let key = address.strip_prefix("http://127.0.0.1:4000/#").expect("the served address");
-        let page = |path: &str| {
+        let page = |_: Sight<'_>, path: &str| {
             read.set(read.get() + 1);
             (path == "raw/a & b.md").then(|| Screen::absent(path, "make", "bring").into())
         };
@@ -525,11 +657,18 @@ mod tests {
         };
         let news = News::from(Reading::default());
         let sessions = of(held());
-        let side = SideWords::shut;
-        let list = |_| Screen::absent("list", "make", "bring");
+        let side = |_: Sight<'_>| SideWords::shut();
+        let list = |_: Sight<'_>, _| Screen::absent("list", "make", "bring");
         let (day, page) = (&day, &page);
         check(
             &mut Asking(Site {
+                curtain: Curtain::default(),
+                turned: Box::new(|| ()),
+                is_meeting: &|_| false,
+                shown_of: &|_| Vec::new(),
+                is_shown: &|path| path == "projects/a.md",
+                in_words: &|_, said| said.replace("made", "told"),
+                alone: &|_, _| None,
                 door,
                 file: &index,
                 unlocking: &unlocking,
@@ -537,22 +676,22 @@ mod tests {
                 page,
                 side: &side,
                 list: &list,
-                changed: &|| None,
-                sees: &|_| (),
+                changed: &|_| None,
+                sees: &|_, _| (),
                 evidence: &|_| None,
                 titles: &titles,
-                find: &|words, _| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
+                find: &|_, words, _| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
                 read: &store,
                 news,
                 is_shut: &|| false,
                 wrote: &Wrote::default,
                 change: &change,
-                capture: &|_| made(None),
+                capture: &|_, _| made(None),
                 file_note: &|_| made(None),
                 inbox: &|| Screen::inbox(InboxWords::of(Vec::new())),
                 task: &|_| None,
                 change_task: &|_| Outcome::Already,
-                meeting: &|_, _| Outcome::Already,
+                meeting: &|_, _, _| Outcome::Already,
                 undos: Undos::default(),
                 secrets: &CountedSecrets::default(),
                 sessions,
@@ -666,16 +805,23 @@ mod tests {
         let door = Door::at(80, &CountedSecrets::default()).expect("a door");
         assert!(door.address().starts_with("http://127.0.0.1:80/#"));
         let mut site = Asking(Site {
-            changed: &|| None,
-            sees: &|_| (),
+            curtain: Curtain::default(),
+            turned: Box::new(|| ()),
+            is_meeting: &|_| false,
+            shown_of: &|_| Vec::new(),
+            is_shown: &|path| path == "projects/a.md",
+            in_words: &|_, said| said.replace("made", "told"),
+            alone: &|_, _| None,
+            changed: &|_| None,
+            sees: &|_, _| (),
             door,
             file: &index,
             unlocking: &unlocking,
-            day: &|| Screen::absent("", "make", "bring"),
-            page: &|_| None,
-            side: &SideWords::shut,
-            list: &|_| Screen::absent("", "make", "bring"),
-            find: &|_, _| FoundWords::shut(),
+            day: &|_| Screen::absent("", "make", "bring"),
+            page: &|_, _| None,
+            side: &|_| SideWords::shut(),
+            list: &|_, _| Screen::absent("", "make", "bring"),
+            find: &|_, _, _| FoundWords::shut(),
             evidence: &|_| None,
             titles: &titles,
             read: &Reading::default,
@@ -683,12 +829,12 @@ mod tests {
             is_shut: &|| false,
             wrote: &Wrote::default,
             change: &change,
-            capture: &|_| Outcome::Already,
+            capture: &|_, _| Outcome::Already,
             file_note: &|_| Outcome::Already,
             inbox: &|| Screen::absent("", "make", "bring"),
             task: &|_| None,
             change_task: &|_| Outcome::Already,
-            meeting: &|_, _| Outcome::Already,
+            meeting: &|_, _, _| Outcome::Already,
             undos: Undos::default(),
             secrets: &CountedSecrets::default(),
             sessions: of(held()),
@@ -716,10 +862,8 @@ mod tests {
             };
             let token = token(&asking.answer(&request("POST", "/api/token", Some(key))));
             let first = asking.answer(&since(None, Some(&token)));
-            assert_eq!(
-                first.body.as_ref(),
-                Answer::json(&serde_json::json!({"at": 0, "followed": true, "pages": []})).body.as_ref()
-            );
+            let nothing = Changes { at: 0, followed: true, hidden: false, pages: Vec::new() };
+            assert_eq!(first.body, Answer::json(&nothing, false).body);
             assert!(matches!(asking.0.answer(&since(Some("since=0"), Some(&token))), Reply::Held));
             for wrong in [None, Some(key)] {
                 assert_eq!(asking.answer(&since(Some("since=0"), wrong)).status, Status::Refused);
@@ -733,14 +877,14 @@ mod tests {
             let said: serde_json::Value = serde_json::from_slice(&told.body).expect("JSON");
             assert_eq!(
                 said,
-                serde_json::json!({"at": 1, "followed": true, "pages": [{"path": "projects/a.md", "gone": false, "at": 1}]})
+                serde_json::json!({"at": 1, "followed": true, "hidden": false, "pages": [{"path": "projects/a.md", "gone": false, "at": 1}]})
             );
             assert!(matches!(asking.0.answer(&since(Some("since=1"), Some(&token))), Reply::Held));
             asking.0.news = News::of_none_followed();
             asking.0.changed();
             let not_followed = asking.answer(&since(None, Some(&token)));
             let said: serde_json::Value = serde_json::from_slice(&not_followed.body).expect("JSON");
-            assert_eq!(said, serde_json::json!({"at": 0, "followed": false, "pages": []}));
+            assert_eq!(said, serde_json::json!({"at": 0, "followed": false, "hidden": false, "pages": []}));
             assert!(matches!(asking.0.answer(&since(Some("since=0"), Some(&token))), Reply::Held));
         });
     }
@@ -1020,6 +1164,41 @@ mod tests {
             assert_eq!(site.answer(&request("GET", "/x.js", None)).status, Status::NotFound);
             assert_eq!(site.answer(&request("POST", "/", None)).status, Status::WrongMethod);
             assert_eq!(site.answer(&request("GET", "/api/token", None)).status, Status::WrongMethod);
+        });
+    }
+
+    #[test]
+    fn while_it_is_hidden_what_is_private_is_not_answered_even_when_a_view_would_give_it() {
+        with_site(|site, key, _| {
+            let mut asked = |method: &str, path: &str, query: Option<&str>, body: &str| {
+                let query = query.map(str::to_owned);
+                let request = Request { query, body: body.as_bytes().to_vec(), ..request(method, path, Some(key)) };
+                site.answer(&request)
+            };
+            let token = asked("POST", "/api/token", None, "").body;
+            let token: serde_json::Value = serde_json::from_slice(&token).expect("a token");
+            let token = token["token"].as_str().expect("a token").to_owned();
+            let mut asked = |method: &str, path: &str, query: Option<&str>, body: &str| {
+                let query = query.map(str::to_owned);
+                let request = Request { query, body: body.as_bytes().to_vec(), ..request(method, path, Some(&token)) };
+                site.answer(&request)
+            };
+            let private = [
+                ("GET", "/api/list", Some("of=inbox"), ""),
+                ("GET", "/api/side", None, ""),
+                ("POST", "/api/titles", None, r#"{"pages":["projects/a.md"]}"#),
+            ];
+            for (method, path, query, body) in private {
+                let answer = asked(method, path, query, body);
+                assert_ne!(answer.status, Status::NotFound, "{path} is answered while nothing is hidden");
+            }
+            assert_eq!(asked("POST", "/api/privacy", None, r#"{"hidden":true}"#).status, Status::Ok);
+            for (method, path, query, body) in private {
+                assert_eq!(asked(method, path, query, body), Answer::no(Status::NotFound), "{path}");
+            }
+            let change = r#"{"path":"projects/a.md","change":{"focus":{"was":false,"to":true}}}"#;
+            let made = asked("POST", "/api/change", None, change);
+            assert!(String::from_utf8_lossy(&made.body).contains("\"said\": \"told\""), "what is said is read again");
         });
     }
 }

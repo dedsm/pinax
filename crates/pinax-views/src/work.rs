@@ -2,7 +2,7 @@ pub(crate) mod others;
 pub(crate) mod reviews;
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
@@ -19,7 +19,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::{IntoStaticStr, VariantArray};
 
-use crate::change::Changeable;
+use crate::change::{Changeable, Is};
 use crate::changed::ChangedEntry;
 use crate::inbox::InboxEntry;
 use crate::page::{FactOf, Reached, is_in_focus, kind_of, status_of, summary};
@@ -71,6 +71,14 @@ impl ListName {
             | PageKind::Map
             | PageKind::Page => Some(ListName::Other),
             PageKind::Review => Some(ListName::Reviews),
+        }
+    }
+
+    // D-076
+    pub fn may_be_shown(self) -> bool {
+        match self {
+            ListName::Goals | ListName::Projects | ListName::Areas | ListName::Other => true,
+            ListName::Tasks | ListName::People | ListName::Meetings | ListName::Reviews => false,
         }
     }
 
@@ -168,8 +176,27 @@ impl PageKind {
             Some(kind) => kind.into(),
             None if ShapeTag::Org.on(page) => PageKind::Organisation,
             None if ShapeTag::Event.on(page) => PageKind::Event,
-            None if kind_of(page) == Some(Kind::Moc) => PageKind::Map,
-            None => PageKind::Page,
+            None => match kind_of(page) {
+                Some(Kind::Moc) => PageKind::Map,
+                Some(Kind::Goal | Kind::Initiative | Kind::Project | Kind::Area | Kind::Resource) | None => {
+                    PageKind::Page
+                }
+            },
+        }
+    }
+
+    // D-076
+    pub fn may_be_shown(self) -> bool {
+        match self {
+            PageKind::Goal
+            | PageKind::Initiative
+            | PageKind::Project
+            | PageKind::Area
+            | PageKind::Organisation
+            | PageKind::Event
+            | PageKind::Map
+            | PageKind::Page => true,
+            PageKind::Person | PageKind::Meeting | PageKind::Review => false,
         }
     }
 
@@ -190,12 +217,13 @@ impl PageKind {
     }
 }
 
-/// The side bar: today, the lists with their counts, then the open work as a tree.
+/// The side bar: today, the lists with their counts, then the open work as a tree. There is no Inbox, and no list of what
+/// is private or empty, while what is private is hidden.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SideWords {
     pub today: String,
     pub changed: Option<ChangedEntry>,
-    pub inbox: InboxEntry,
+    pub inbox: Option<InboxEntry>,
     pub lists: Vec<Entry>,
     pub heading: String,
     pub work: Vec<Branch>,
@@ -277,7 +305,10 @@ pub struct Work<'a> {
     nodes: Vec<Node>,
     today: Date,
     quiet: &'a BTreeMap<RelPath, i64>,
+    held_to_a_step: &'a BTreeSet<RelPath>,
 }
+
+static NONE_HELD: BTreeSet<RelPath> = BTreeSet::new();
 
 struct Placed {
     due: Option<Date>,
@@ -371,7 +402,11 @@ pub fn side(
 impl<'a> Work<'a> {
     pub fn new(pages: &'a [Listed], today: Date, quiet: &'a BTreeMap<RelPath, i64>) -> Work<'a> {
         let nodes = pages.iter().map(|listed| (listed.path.clone(), listed.page.clone())).collect();
-        Work { pages, nodes, today, quiet }
+        Work { pages, nodes, today, quiet, held_to_a_step: &NONE_HELD }
+    }
+
+    pub fn holding_to_a_step(self, held: &'a BTreeSet<RelPath>) -> Work<'a> {
+        Work { held_to_a_step: held, ..self }
     }
 
     fn when(&self, placed: &Placed) -> Option<AtRight> {
@@ -417,7 +452,8 @@ impl<'a> Work<'a> {
     }
 
     fn change(&self, Listed { path, page, .. }: &Listed, index: &RefIndex<'_>) -> Option<Changeable> {
-        Changeable::of(path, page, index, self.today, self.quiet.contains_key(path))
+        let is = Is { quiet: self.quiet.contains_key(path), held_to_its_step: self.held_to_a_step.contains(path) };
+        Changeable::of(path, page, index, self.today, is)
     }
 
     fn goals(&self) -> Vec<(&'static str, Vec<ListRow>)> {
@@ -640,13 +676,23 @@ impl SideWords {
         SideWords {
             today: "Today".to_owned(),
             changed: None,
-            inbox: InboxEntry::of(None),
+            inbox: Some(InboxEntry::of(None)),
             lists: counts
                 .into_iter()
                 .map(|(list, count)| Entry { list, name: list.title().to_owned(), count })
                 .collect(),
             heading: "Your work".to_owned(),
             work: Vec::new(),
+        }
+    }
+
+    // D-076
+    pub fn while_shared(self) -> SideWords {
+        SideWords {
+            changed: self.changed.filter(|changed| changed.count != Some(0)),
+            inbox: None,
+            lists: self.lists.into_iter().filter(|entry| entry.list.may_be_shown() && entry.count != Some(0)).collect(),
+            ..self
         }
     }
 

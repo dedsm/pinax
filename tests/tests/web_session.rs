@@ -84,7 +84,7 @@ const AMBER: &str = "(says) => {
     return red > green && green > blue && red - blue > 100;
 }";
 
-const BAR_MENU: &str = "document.querySelector('header:not(main *) button[aria-haspopup]') !== null";
+const BAR_MENU: &str = "document.querySelector('header:not(main *) button[aria-haspopup]:not([aria-keyshortcuts])') !== null";
 
 const NO_ANSWER_TO_TITLES: &str = "(() => {
     const asks = globalThis.fetch;

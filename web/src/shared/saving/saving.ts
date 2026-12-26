@@ -2,7 +2,8 @@ import { after } from '../../clock'
 import type { Answers } from '../../generated'
 import { write } from '../../network'
 import { addressOf } from '../address'
-import { addressNow, isWriting, visitsSeen, written } from '../opening/opening'
+import type { Follower } from '../opening/offers'
+import { addressNow, isShownAlone, isWriting, visitsSeen, written } from '../opening/opening'
 import { type Left, focusNear, headingOf, leftBy } from './settling'
 
 const ON_ITS_WAY = 300
@@ -179,14 +180,22 @@ function shut({ asked }: How) {
 const isBusy = () => isWriting() && draftsUnderWay === null
 
 async function make(write: Write, how: How): Promise<boolean> {
+  const { turns } = visitsSeen()
   while (draftsUnderWay) await draftsUnderWay
   if (isWriting()) return false
-  const made = makes(write, how)
+  const made = makes(write, how, turns)
   underWay = made
   return made
 }
 
-async function makes(write: Write, how: How): Promise<boolean> {
+function settleUnsaid(answered: Awaited<ReturnType<typeof written>>, draft: Draft | undefined) {
+  const isMade = answered === 'already' || (answered !== 'refused' && 'made' in answered)
+  if (isMade) draft?.saved()
+  else if (answered !== 'refused' && answered.stopped.notes !== null) draft?.met(answered.stopped.notes)
+  return isMade
+}
+
+async function makes(write: Write, how: How, turns: number): Promise<boolean> {
   const { task = null, shows = null, backTo, draft } = how
   const goesTo = how.goesTo ?? ((path: string | null) => (backTo !== undefined && path ? addressOf(path) : null))
   const { shuts } = visitsSeen()
@@ -196,6 +205,7 @@ async function makes(write: Write, how: How): Promise<boolean> {
   const answered = await written(write, task !== null, goesTo).catch(() => 'refused' as const)
   soon()
   see({ saving: false, keeping: false })
+  if (turns !== visitsSeen().turns) return settleUnsaid(answered, draft)
   const isShown = shuts === visitsSeen().shuts
   const name = nameOf(task, isShown)
   if (answered === 'refused') {
@@ -250,12 +260,13 @@ export function saveOfARow(row: Element | null, write: Write, how: How = {}) {
 }
 
 export function saveDraft(drafted: () => { write: Write; draft: Draft } | null) {
+  const { turns } = visitsSeen()
   const before = draftsUnderWay ?? Promise.resolve()
   const mine = before
     .then(async () => {
       await underWay
       const saving = drafted()
-      if (saving) await makes(saving.write, { box: saving.draft.place, draft: saving.draft })
+      if (saving) await makes(saving.write, { box: saving.draft.place, draft: saving.draft }, turns)
     })
     .finally(() => {
       if (draftsUnderWay === mine) draftsUnderWay = null
@@ -285,7 +296,9 @@ export function askOfARow<Of extends keyof Boxes>(row: Element | null, asked: As
   asks(null, asked)
 }
 
-const theUndo = (token: string, undo: Answers['undo']) => write('/api/undo', token, undo)
+export const inTheMeetingAlone = (path: string) => (isShownAlone() ? `${path}?alone=true` : path)
+
+const theUndo = (token: string, undo: Answers['undo']) => write(inTheMeetingAlone('/api/undo'), token, undo)
 
 export function undo() {
   const { line } = seen
@@ -311,6 +324,17 @@ export function leave() {
   see({ asked: null, refused: null })
   asked?.left?.()
 }
+
+function forget() {
+  from = null
+  instead = null
+  meets = null
+  left = null
+  isLeft = false
+  see({ line: null, asked: null, refused: null, beside: null })
+}
+
+export const follower: Follower = { hides: forget, shows: forget }
 
 export const savingSeen = () => seen
 

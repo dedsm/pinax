@@ -39,13 +39,20 @@ export const Above = ({ pages }: { pages: PageNamed[] }) =>
     </Breadcrumbs>
   )
 
-export function Laid({ pane, beside, children }: { pane: ReactNode; beside: string; children: ReactNode }) {
+interface LaidProps {
+  pane: ReactNode
+  beside: string
+  isWide?: boolean
+  children: ReactNode
+}
+
+export function Laid({ pane, beside, isWide = false, children }: LaidProps) {
   const isNarrowed = useContext(BesideASession)
   return (
     <div className={styles.Laid}>
       <PageLayout containerWidth="full" padding="none" columnGap="normal" rowGap="normal">
         <PageLayout.Content as="div" padding="none">
-          <div className={`${styles.Sheet} ${pane ? '' : styles.Alone}`}>{children}</div>
+          <div className={`${styles.Sheet} ${pane || isWide ? '' : styles.Alone}`}>{children}</div>
           {isNarrowed && pane && <div className={styles.Laid}>{pane}</div>}
         </PageLayout.Content>
         {!isNarrowed && pane && (

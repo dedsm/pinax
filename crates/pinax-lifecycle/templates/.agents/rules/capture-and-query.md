@@ -63,3 +63,16 @@ synthesis that vanishes into chat history is compounding lost. Trivia doesn't qu
 **`pinax set <page> status <value>`** (or `pinax done <page>`) — it bumps `updated` and stamps
 `started`/`finished` as the status crosses `active`/`done`. Edit the body for narrative, record it
 with **`pinax log "…"`**, `pinax check`, commit.
+
+## When the user shares their screen
+
+In `pinax web`, the eye at the top right has **Hide what is private**, and `Ctrl+Shift+H` does the same from anywhere,
+then does it back. People, their meetings, reviews, tasks, `log.md`, `raw/`, the inbox and the sessions, yours included, are
+gone from every window until it is turned off or `pinax web` ends; your session goes on unseen. A person's
+name reads `someone`. A meeting's page can be shown alone, to who it is with. The files are as they were: say what you
+read in them, never `someone`.
+
+It knows a person by their page, so it cannot hide everything. It leaves a name of someone with no page, a last name alone,
+what was written about someone without naming them, a name in the path of a page that is shown, the browser's own history and
+suggestions (the titles of pages opened before), and the address bar, when a private page is opened while it is on.
+So give a person who is written about a page (`pinax new resource <slug> --person`), and keep names out of a project's slug.

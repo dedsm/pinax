@@ -16,7 +16,7 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 
 ## The frame
 
-- **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, `Capture`. With no session their menu is absent; a waiting one is amber.
+- **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, `Capture`, the eye (A shared screen, below). With no session their menu is absent; a waiting one is amber.
 - **Side bar**, 272 px, scrolls by itself: Today, What changed, Inbox; the seven kinds and, after Projects, Tasks, with a count (beside Reviews, those to come; beside Tasks, the open ones); then **Your work**.
 - Kinds are a `NavList`. Your work is a `TreeView` of goals, initiatives and projects, open work only, so it stays short in a store of 300 pages. Goals that hold something in focus, and the way to the current page, are unfolded. Current page: marked in the tree. A person, a meeting, a review or another page marks its kind; evidence marks Reviews; a task, Tasks. A title cut short in the tree is shown whole in a `Tooltip` while the pointer or the focus is on its row.
 - From 1280 px the side bar stands beside the page. Under that, and beside an open session at any width, it is tucked away and opens over the page (`Dialog`, left).
@@ -118,6 +118,15 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - States: none (`Start a session` on the title), working (`Spinner`), waiting for you (amber, reply icon), ended badly (grey, struck circle), hidden (`Show the session` on the title).
 - Under 768 px a `SegmentedControl` switches Page and Session, and says when the session waits. No `hc`: no button. A quiet note last in the pane says sessions are off and that all else works.
 
+## A shared screen (`share-menu`, `share-on`, `share-day`, `share-hidden`, `share-meeting`)
+
+- The eye is the last thing in the top bar, an `IconButton` with no tooltip, open while nothing is hidden and crossed out while what is private is. Its menu says what it hides, with the keys at the right. Ctrl+Shift+H does it from anywhere.
+- It hides the pages of people, their regular meetings, reviews and evidence and every page kept under one of these, `log.md` and each `History`, everything in `raw/` and any file that is no page, every task, the Inbox and the sessions.
+- Nothing else says that it is on: no colour, no bar, no words. What is private is not greyed or struck: it is not there, and neither is a group, a section or an entry of the side bar with nothing left. A name reads `someone`, a link to a private page is plain text.
+- What cannot be changed because a name in it is hidden has no control at all, rather than one that is faded.
+- **A meeting alone** (`share-meeting`): the top bar has `Pinax` and the eye alone. The meeting is one sheet with no band and nothing beside it: `To talk about`, `Between you`, `Notes`, `What you decided`. `Between you` and `Notes` have a small `Show` until it is pressed, then what they hold.
+- It cannot hide a name of someone with no page, a last name alone, what you wrote about someone without naming them, a name in the path of a page that is shown, the browser's own history and suggestions, or the address bar over a private page you open while it is on.
+
 ## Something changed (`changed`, `project-changed`)
 
 - **What changed**: `Not seen yet`, then `Already seen`, folded, two weeks. Opening a page counts as seeing it: it stays marked while open and is seen once left. What you change in the app is never new. No row says who made a change, since nothing records it: where a picture says `By an agent session`, it is left out. A section is `changed`, not rewritten or added to by a count. `Already seen` says when and not what.
@@ -148,7 +157,7 @@ Short, plain, said as to a colleague. It says task or promise, never the name of
 5. Is there a box inside a box, or more than one label on a row?
 6. Is any word a field's or a program's, or a command nobody has to type?
 7. Do dates line up at the right edge?
-8. Is the place I am in marked, and are the side bar or its button, `Find a page` and `Capture` there?
+8. Is the place I am in marked, and are the side bar or its button, `Find a page`, `Capture` and the eye there? (Of a meeting shown alone, the eye.)
 9. Is anything cut off or overlapping at this width, or any grey text hard to read in this mode?
 10. If the screen has no items, very many, a title of 90 characters or only plain text: does it still look meant?
 11. Beside its picture here: is anything missing, added, or less cared for?
@@ -157,6 +166,6 @@ Short, plain, said as to a colleague. It says task or promise, never the name of
 ## Not visible in a picture
 
 - Tab order is the reading order; the focused row is outlined whole; the tree is one tab stop, moved in with the arrow keys.
-- `/` or Ctrl+K finds, `n` captures, Ctrl+Z undoes. None works while typing; all go to the terminal when it has the focus.
+- `/` or Ctrl+K finds, `n` captures, Ctrl+Z undoes. None works while typing; all go to the terminal when it has the focus. Ctrl+Shift+H hides what is private from everywhere, the terminal too.
 - A dialog opens with its field focused. Enter saves; in `Capture`, Ctrl+Enter. Every change has an `Undo` that works. A session keeps running when hidden.
 - Remembered between visits: the side bar shown or hidden, and what is unfolded, by neutral id. Never a title.

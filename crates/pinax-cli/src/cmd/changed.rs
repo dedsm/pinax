@@ -14,18 +14,20 @@ use pinax_encryption::ports::Checkout;
 use pinax_gate::ports::StagedTree;
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE, ObjectId, is_ciphertext, is_log};
+use pinax_kernel::store::{LOG_ARCHIVE_DIR, LOG_FILE, ObjectId, StoreFiles, is_ciphertext, is_log};
 use pinax_links::resolved::Files;
 use pinax_meetings::meet::title;
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
 use pinax_pages::page::Page;
+use pinax_pages::ports::PageUniverse;
 use pinax_pages::resolve::RefIndex;
 use pinax_views::changed::{
     Apart, AsSeen, Before, ChangedEntry, ChangedWords, Committed, Compared, Current, Named, Reads, Row, Told, When,
     has_history_told, is_told_apart, is_uncommitted,
 };
 use pinax_views::page::{Dates, titles};
+use pinax_views::privacy::Veil;
 use pinax_web::page::{Templates, parts};
 use pinax_web::screen::{Screen, SeenAsked, VersionShown};
 use pinax_web::sheet::Reading;
@@ -45,8 +47,9 @@ pub struct Shown {
     is_said: Cell<bool>,
 }
 
-fn id(noted: &Noted, lines_told: usize) -> String {
-    digest(format!("{} {lines_told}", noted.digest).as_bytes())
+fn id(noted: &Noted, lines_told: Option<usize>) -> String {
+    let told = lines_told.map_or_else(|| "none".to_owned(), |told| told.to_string());
+    digest(format!("{} {told}", noted.digest).as_bytes())
 }
 
 impl Shown {
@@ -55,7 +58,7 @@ impl Shown {
         self.waiting.borrow_mut().clear();
     }
 
-    fn shows(&self, path: &RelPath, noted: &Noted, lines_told: usize) -> String {
+    fn shows(&self, path: &RelPath, noted: &Noted, lines_told: Option<usize>) -> String {
         let id = id(noted, lines_told);
         let mut versions = self.versions.borrow_mut();
         let of_it = versions.entry(path.clone()).or_default();
@@ -107,6 +110,7 @@ struct Now {
     pages: Vec<(RelPath, Page)>,
     files: Files,
     heads: BTreeMap<RelPath, ObjectId>,
+    tells_lines: bool,
 }
 
 fn heads(cx: &Context<'_>) -> BTreeMap<RelPath, ObjectId> {
@@ -134,7 +138,24 @@ impl Now {
             (path, Held { bytes, page, lines, noted })
         };
         let held = read.into_iter().map(hold).collect();
-        Now { listed, pages_listed, held, pages, files, heads }
+        Now { listed, pages_listed, held, pages, files, heads, tells_lines: true }
+    }
+
+    fn behind(self, veil: &Veil<'_>, seen: &Seen) -> Now {
+        let listed = PageUniverse::files(veil);
+        let hold = |(path, held): (RelPath, Held)| {
+            let bytes = veil.read_raw(&path).ok()?;
+            let page = std::str::from_utf8(&bytes).ok().and_then(parse);
+            let lines = seen.of(&path).map_or(0, |seen| seen.lines);
+            Some((path, Held { bytes, page, lines: Vec::new(), noted: Noted { lines, ..held.noted } }))
+        };
+        let held: BTreeMap<RelPath, Held> =
+            self.held.into_iter().filter(|(path, _)| veil.shows(path)).filter_map(hold).collect();
+        let pages: Vec<(RelPath, Page)> =
+            held.iter().filter_map(|(path, held)| Some((path.clone(), held.page.clone()?))).collect();
+        let files = Files::of(&listed).titled(titles(&pages));
+        let pages_listed = held.keys().cloned().collect();
+        Now { listed, pages_listed, held, pages, files, heads: self.heads, tells_lines: false }
     }
 }
 
@@ -169,6 +190,35 @@ fn follows(seen: &mut Seen, now: &Now, history: &dyn Landings) -> bool {
 }
 
 impl Looked {
+    fn of(cx: &Context<'_>, shown: &Shown) -> Option<Looked> {
+        let looked = Looked::at(&cx.whole(), shown)?;
+        Some(match cx.veil {
+            Some(veil) => looked.behind(veil),
+            None => looked,
+        })
+    }
+
+    // D-076
+    fn behind(self, veil: &Veil<'_>) -> Looked {
+        let Looked { now, mut seen, texts } = self;
+        let now = now.behind(veil, &seen);
+        let as_it_was = |(path, text): (RelPath, Vec<u8>)| {
+            let was = now.held.contains_key(&path).then(|| veil.as_it_was(&path, &text)).flatten()?;
+            Some((path, was.into_bytes()))
+        };
+        let was_private: Vec<RelPath> = texts.keys().cloned().collect();
+        let texts: BTreeMap<RelPath, Vec<u8>> = texts.into_iter().filter_map(as_it_was).collect();
+        let was_private = was_private.into_iter().filter(|path| !texts.contains_key(path));
+        was_private.for_each(|path| seen.forgets(&path));
+        for path in seen.paths() {
+            match seen.of(&path).filter(|_| now.held.contains_key(&path)).cloned() {
+                Some(noted) => seen.sees(&path, Noted { lines: 0, ..noted }),
+                None => seen.forgets(&path),
+            }
+        }
+        Looked { now, seen, texts }
+    }
+
     fn at(cx: &Context<'_>, shown: &Shown) -> Option<Looked> {
         if !is_a_repository(cx) {
             return None;
@@ -243,7 +293,8 @@ impl Looked {
 
     fn shows(&self, shown: &Shown, path: &RelPath, held: &Held, apart: &Apart) -> String {
         let is_told = |line: &&String| !apart.is_named(line, &self.now.files);
-        shown.shows(path, &held.noted, held.lines.iter().filter(is_told).count())
+        let told = self.now.tells_lines.then(|| held.lines.iter().filter(is_told).count());
+        shown.shows(path, &held.noted, told)
     }
 }
 
@@ -265,7 +316,7 @@ pub fn first_seen(cx: &Context<'_>, shown: &Shown) {
 }
 
 pub fn counted(cx: &Context<'_>, shown: &Shown) -> Option<ChangedEntry> {
-    let looked = Looked::at(cx, shown)?;
+    let looked = Looked::of(cx, shown)?;
     Some(ChangedEntry::of(Some(looked.all(&looked.apart(), cx.clock.today()).len())))
 }
 
@@ -289,7 +340,7 @@ impl OnPage {
 }
 
 pub fn on_page(cx: &Context<'_>, shown: &Shown, path: &RelPath) -> Option<OnPage> {
-    let looked = Looked::at(cx, shown)?;
+    let looked = Looked::of(cx, shown)?;
     let held = looked.now.held.get(path)?;
     let apart = looked.apart();
     let compared = looked.compared(path, held, &apart, cx.clock.today());
@@ -315,6 +366,7 @@ impl LastCommit {
         let mut texts = cx.git.one_by_one();
         let mut read = |change: Change| {
             let text = change.old.as_ref().and_then(|id| texts.read(id, &change.path));
+            let text = text.and_then(|text| cx.as_it_was(&change.path, text));
             (change.path, text)
         };
         let dirty: BTreeMap<RelPath, Option<Vec<u8>>> = changes.into_iter().map(&mut read).collect();
@@ -343,7 +395,7 @@ pub fn changed(cx: &Context<'_>, shown: &Shown) -> Option<Screen> {
             shown.forgets();
             return Some(shut);
         }
-        let looked = Looked::at(cx, shown)?;
+        let looked = Looked::of(cx, shown)?;
         let today = cx.clock.today();
         let Now { listed, held, pages, files, .. } = &looked.now;
         let apart = looked.apart();
@@ -369,7 +421,8 @@ pub fn changed(cx: &Context<'_>, shown: &Shown) -> Option<Screen> {
             Reading { files, templates: &Templates::default(), dates: Dates::new(today), unsaid: &BTreeSet::new() };
         let dating: Vec<Dating<'_>> = pages.iter().map(|(path, page)| (path, Some(page))).collect();
         let dates = activity(cx, budget(&config(cx)), &dating).dates;
-        let lately = dates.into_iter().map(|(path, dated)| {
+        let is_told = |path: &RelPath| cx.veil.is_none_or(|veil| veil.shows(path));
+        let lately = dates.into_iter().filter(|(path, _)| is_told(path)).map(|(path, dated)| {
             let named = Named::of(node(&path), None, false, &index);
             (path, named, dated.date)
         });
@@ -393,25 +446,30 @@ pub fn changed(cx: &Context<'_>, shown: &Shown) -> Option<Screen> {
             }
         });
         let rows = rows.collect();
+        if cx.veil.is_some() {
+            return Some(Screen::changed(ChangedWords::of(rows, lately, today)));
+        }
         *shown.gone.borrow_mut() = looked.seen.paths().into_iter().filter(|path| !held.contains_key(path)).collect();
         Some(Screen::changed(ChangedWords::of(rows, lately, today)))
     })
 }
 
 pub fn sees_these(cx: &Context<'_>, shown: &Shown, asked: &SeenAsked) {
+    let is_told = |path: &RelPath| cx.veil.is_none_or(|veil| veil.shows(path));
+    let all = asked.all && cx.veil.is_none();
     let nothing = |_| ();
     read_unless_unlocking(cx, nothing, |cx| {
         if shut_store(cx).is_some() || !is_a_repository(cx) {
             return shown.forgets();
         }
         let version = |of: &VersionShown| {
-            let path = RelPath::new(&of.path).ok()?;
+            let path = RelPath::new(&of.path).ok().filter(is_told)?;
             let version = shown.version(&path, &of.version)?;
             Some((path, version))
         };
         let versions: BTreeMap<RelPath, Noted> = asked.pages.iter().filter_map(version).collect();
-        let listed: BTreeSet<RelPath> = cx.universe.files().into_iter().collect();
-        let gone = if asked.all { shown.gone.take() } else { BTreeSet::new() };
+        let listed: BTreeSet<RelPath> = cx.whole().universe.files().into_iter().collect();
+        let gone = if all { shown.gone.take() } else { BTreeSet::new() };
         let kept = keeps(cx, |seen| {
             versions.iter().for_each(|(path, noted)| seen.sees(path, noted.clone()));
             gone.difference(&listed).for_each(|path| seen.forgets(path));

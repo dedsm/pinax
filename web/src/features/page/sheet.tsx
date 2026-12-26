@@ -3,6 +3,7 @@ import type { FieldShown, MeetingShown, Neighbour, PageScreen as PageShown, Shee
 import { addressOf } from '../../shared/address'
 import { KindIcon } from '../../shared/kind'
 import { Row } from '../../shared/list/row'
+import { isShownAlone } from '../../shared/opening/opening'
 import { follow } from '../../shared/opening/to'
 import { EDGE } from '../../shared/sheet/edge'
 import { Lead } from '../../shared/sheet/lead'
@@ -244,15 +245,15 @@ export function SheetPage(props: SheetPageProps) {
     return {}
   }
   return (
-    <Stack as="main" gap="none" padding={EDGE} className={styles.Page}>
+    <Stack as="main" gap="none" padding={EDGE} className={`${styles.Page} ${isShownAlone() ? styles.Broad : ''}`}>
       <Header {...props} />
       <Bar stops={stops} />
-      <Laid pane={pane} beside="Beside the page">
+      <Laid pane={pane} beside="Beside the page" isWide={isShownAlone()}>
         {next && (
           <Lead
             label={next.is_set ? 'Next step' : null}
             isOneLine={!next.is_set && next.mark === null}
-            action={isOpen(change) && <StepButton change={change} />}
+            action={isOpen(change) && !change.open.stays && <StepButton change={change} />}
           >
             <Marked mark={next.mark}>
               <Text weight="semibold">

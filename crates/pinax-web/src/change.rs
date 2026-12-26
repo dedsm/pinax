@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use data_encoding::BASE64URL_NOPAD;
 use pinax_kernel::date::Date;
+use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_tasks::task::PermanentId;
 use pinax_views::change::{FromTo, Wanted, a_line};
 use schemars::JsonSchema;
@@ -259,6 +260,7 @@ pub(crate) enum Written {
     Already,
     Made { said: String, path: Option<String>, undo: Option<String> },
     Stopped { said: String, detail: Option<String>, notes: Option<String>, undo: Option<String> },
+    Checked { said: String, undo: Option<String> },
     Gone(String),
 }
 
@@ -268,6 +270,7 @@ pub enum Outcome<'a> {
     Already,
     Made { said: String, path: Option<String>, undo: Option<Undo<'a>> },
     Stopped(String),
+    Refused(Refusal),
     NotSaved { said: String, detail: String },
     NotesChanged { said: String, now: String },
     Gone(String),
@@ -277,11 +280,20 @@ pub enum Outcome<'a> {
 pub enum Undone {
     Made(String),
     Stopped(String),
+    Refused(Refusal),
     NotSaved { said: String, detail: String },
     ChangedSince(String),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Of {
+    Page,
+    Meeting,
+    Private,
+}
+
 struct Made<'a> {
+    of: Of,
     path: Option<String>,
     undo: Undo<'a>,
 }
@@ -291,8 +303,15 @@ pub struct Undos<'a>(BTreeMap<String, Made<'a>>);
 
 const SPENT: &str = "This change was undone already, or another run of `pinax web` made it.";
 
+const NOT_AS_IT_STANDS: &str = "The store cannot take this as it stands. Run `pinax check` to read why.";
+
 fn stopped(said: String, undo: Option<String>) -> Written {
     Written::Stopped { said, detail: None, notes: None, undo }
+}
+
+fn refused(refusal: &Refusal, undo: Option<String>) -> Written {
+    let said = refusal.message().to_owned();
+    if refusal.code() == RefusalCode::GateFailed { Written::Checked { said, undo } } else { stopped(said, undo) }
 }
 
 fn not_saved(said: String, detail: String, undo: Option<String>) -> Written {
@@ -300,7 +319,7 @@ fn not_saved(said: String, detail: String, undo: Option<String>) -> Written {
 }
 
 impl<'a> Undos<'a> {
-    pub(crate) fn made(&mut self, secrets: &dyn Secrets, change: impl FnOnce() -> Outcome<'a>) -> Written {
+    pub(crate) fn made(&mut self, of: Of, secrets: &dyn Secrets, change: impl FnOnce() -> Outcome<'a>) -> Written {
         let id = match secrets.unguessable() {
             Ok(bytes) => BASE64URL_NOPAD.encode(&bytes),
             Err(said) => return stopped(said, None),
@@ -308,6 +327,7 @@ impl<'a> Undos<'a> {
         match change() {
             Outcome::Already => Written::Already,
             Outcome::Stopped(said) => stopped(said, None),
+            Outcome::Refused(refusal) => refused(&refusal, None),
             Outcome::NotSaved { said, detail } => not_saved(said, detail, None),
             Outcome::NotesChanged { said, now } => {
                 Written::Stopped { said, detail: None, notes: Some(now), undo: None }
@@ -315,7 +335,7 @@ impl<'a> Undos<'a> {
             Outcome::Gone(said) => Written::Gone(said),
             Outcome::Made { said, path, undo } => {
                 let undo = undo.map(|undo| {
-                    self.0.insert(id.clone(), Made { path: path.clone(), undo });
+                    self.0.insert(id.clone(), Made { of, path: path.clone(), undo });
                     id
                 });
                 Written::Made { said, path, undo }
@@ -323,10 +343,16 @@ impl<'a> Undos<'a> {
         }
     }
 
+    pub(crate) fn of(&self, id: &str) -> Option<(Of, &str)> {
+        let made = self.0.get(id)?;
+        Some((made.of, made.path.as_deref()?))
+    }
+
     pub(crate) fn undone(&mut self, id: &str) -> Written {
         let Some(made) = self.0.get(id) else { return stopped(SPENT.to_owned(), None) };
         let answered = match (made.undo)() {
             Undone::Stopped(said) => return stopped(said, Some(id.to_owned())),
+            Undone::Refused(refusal) => return refused(&refusal, Some(id.to_owned())),
             Undone::NotSaved { said, detail } => return not_saved(said, detail, Some(id.to_owned())),
             Undone::Made(said) => Written::Made { said, path: made.path.clone(), undo: None },
             Undone::ChangedSince(said) => stopped(said, None),
@@ -336,12 +362,33 @@ impl<'a> Undos<'a> {
     }
 }
 
+impl Written {
+    pub(crate) fn spent() -> Written {
+        stopped(SPENT.to_owned(), None)
+    }
+
+    pub(crate) fn in_words(self, told: &dyn Fn(&str) -> String) -> Written {
+        match self {
+            Written::Made { said, path, undo } => Written::Made { said: told(&said), path, undo },
+            Written::Stopped { said, detail, notes, undo } => Written::Stopped {
+                said: told(&said),
+                detail: detail.map(|detail| told(&detail)),
+                notes: notes.map(|notes| told(&notes)),
+                undo,
+            },
+            Written::Checked { undo, .. } => stopped(NOT_AS_IT_STANDS.to_owned(), undo),
+            Written::Already | Written::Gone(_) => self,
+        }
+    }
+}
+
 impl Answered {
     pub(crate) fn of(written: Written, step: Option<OwnStep>) -> Answered {
         match written {
             Written::Already => Answered::Already,
             Written::Made { said, path, undo } => Answered::Made { said, path, step, undo },
             Written::Stopped { said, detail, notes, undo } => Answered::Stopped { said, detail, notes, undo },
+            Written::Checked { said, undo } => Answered::Stopped { said, detail: None, notes: None, undo },
             Written::Gone(said) => Answered::Stopped { said, detail: None, notes: None, undo: None },
         }
     }
@@ -353,6 +400,21 @@ mod tests {
 
     use super::*;
     use crate::ports::CountedSecrets;
+
+    #[test]
+    fn what_the_store_s_own_check_said_is_not_told_in_other_words_but_left_out() {
+        let mut undos = Undos::default();
+        for (code, told) in [(RefusalCode::GateFailed, NOT_AS_IT_STANDS), (RefusalCode::NotFound, "NO TOPIC")] {
+            let refusal = Refusal::new(code, "no topic");
+            let written = undos.made(Of::Page, &CountedSecrets::default(), || Outcome::Refused(refusal.clone()));
+            let said = |written: Written| match Answered::of(written, None) {
+                Answered::Stopped { said, .. } => said,
+                answered => panic!("{answered:?}"),
+            };
+            assert_eq!(said(written.clone()), "no topic");
+            assert_eq!(said(written.in_words(&str::to_uppercase)), told);
+        }
+    }
 
     #[test]
     fn a_change_is_undone_once_and_again_only_while_what_stopped_it_may_pass() {
@@ -368,7 +430,7 @@ mod tests {
             let next = || ends.borrow_mut().pop().expect("an end");
             let path = Some("a.md".to_owned());
             let change = || Outcome::Made { said: "made".to_owned(), path, undo: Some(Box::new(next)) };
-            match undos.made(&secrets, change) {
+            match undos.made(Of::Page, &secrets, change) {
                 Written::Made { undo: Some(id), path, .. } if path.as_deref() == Some("a.md") => id,
                 other => panic!("made, not {other:?}"),
             }
@@ -390,10 +452,10 @@ mod tests {
         let mut undos = Undos::default();
         let secrets = CountedSecrets::default();
         let gone = || Outcome::Gone("gone".to_owned());
-        assert_eq!(undos.made(&secrets, gone), Written::Gone("gone".to_owned()));
-        assert_eq!(undos.made(&secrets, || Outcome::Already), Written::Already);
+        assert_eq!(undos.made(Of::Page, &secrets, gone), Written::Gone("gone".to_owned()));
+        assert_eq!(undos.made(Of::Page, &secrets, || Outcome::Already), Written::Already);
         let no_way_back = || Outcome::Made { said: "made".to_owned(), path: None, undo: None };
-        let made = undos.made(&secrets, no_way_back);
+        let made = undos.made(Of::Page, &secrets, no_way_back);
         assert_eq!(made, Written::Made { said: "made".to_owned(), path: None, undo: None });
         assert!(undos.0.is_empty());
     }

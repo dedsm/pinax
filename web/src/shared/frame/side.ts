@@ -43,6 +43,12 @@ export function emptySide() {
   else void readSide()
 }
 
+export function hideSide() {
+  asks++
+  const { words } = current()
+  if (words) see({ words: { ...words, work: [], lists: [], changed: null, inbox: null } })
+}
+
 export function keep(next: Partial<KeptSide>) {
   const kept = { ...current().kept, ...next }
   keepSide(kept)

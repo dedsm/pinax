@@ -1,5 +1,5 @@
 import type { Follower } from '../../shared/opening/offers'
-import { followSessions, forgetTitles, leavePage, readTitles } from './sessions'
+import { followSessions, forgetSessions, forgetTitles, leavePage, readTitles } from './sessions'
 
 export {
   NotStarted,
@@ -19,4 +19,6 @@ export const follower: Follower = {
   read: readTitles,
   emptied: forgetTitles,
   left: leavePage,
+  hides: forgetSessions,
+  shows: followSessions,
 }

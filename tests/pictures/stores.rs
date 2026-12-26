@@ -527,6 +527,80 @@ pub fn meeting_today(draw: Draw<'_>) {
     draw(&mut on_page(&s, &web, MET_TODAY, "Decided last time, 2 December"));
 }
 
+const PRIVACY: &str = "Privacy";
+
+const PRIVACY_ON: &str = "Privacy, on";
+
+const HIDES: &str = "Control+Shift+H";
+
+pub fn meeting_with_the_menu_of_the_eye(draw: Draw<'_>) {
+    let s = meets_today();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, MET_TODAY, "Decided last time, 2 December");
+    client.choose("button", PRIVACY);
+    client.shows("Show only this page");
+    draw(&mut client);
+}
+
+fn alone(draw: Draw<'_>, then: fn(&mut Client)) {
+    let s = meets_today();
+    let web = s.serve(&[]);
+    let mut client = on_page(&s, &web, MET_TODAY, "Decided last time, 2 December");
+    client.choose("button", PRIVACY);
+    client.pick("Show only this page");
+    client.offers("button", PRIVACY_ON);
+    client.shows("Show");
+    then(&mut client);
+    draw(&mut client);
+}
+
+pub fn meeting_alone(draw: Draw<'_>) {
+    alone(draw, |_| {});
+}
+
+pub fn meeting_alone_with_all_it_holds(draw: Draw<'_>) {
+    alone(draw, |client| {
+        client.eval("[...document.querySelectorAll('main button')].filter((at) => at.textContent === 'Show').forEach((at) => at.click())");
+        client.shows("The room is found: the hall by the quay, until four.");
+        client.until("[...document.querySelectorAll('main button')].every((at) => at.textContent !== 'Show')");
+    });
+}
+
+pub fn hidden_meeting(draw: Draw<'_>) {
+    let s = meets_today();
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.press(HIDES);
+    client.offers("button", PRIVACY_ON);
+    client.goto(&format!("{}/{MET_TODAY}", web.origin()));
+    client.shows("There is no page here");
+    client.choose("button", PRIVACY_ON);
+    client.shows("Show this page");
+    draw(&mut client);
+}
+
+fn hidden(draw: Draw<'_>, then: fn(&mut Client)) {
+    let s = busy();
+    s.write("projects/keys.md", &project("Return the keys to Sam", &[("due", "2026-12-08"), ("next", "ask Sam when")]));
+    let web = s.serve(&[]);
+    let mut client = at(&s, web.address(), TODAY);
+    client.press(HIDES);
+    client.shows("Return the keys to someone");
+    then(&mut client);
+    draw(&mut client);
+}
+
+pub fn hidden_day(draw: Draw<'_>) {
+    hidden(draw, |_| {});
+}
+
+pub fn hidden_day_menu(draw: Draw<'_>) {
+    hidden(draw, |client| {
+        client.choose("button", PRIVACY_ON);
+        client.shows("Show everything");
+    });
+}
+
 pub fn topic_refused(draw: Draw<'_>) {
     let s = meets_today();
     let web = s.serve(&[]);

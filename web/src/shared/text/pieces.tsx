@@ -4,6 +4,7 @@ import { keysOf } from '../keys'
 import { Checkbox, Heading, Link, Text } from '../../ui'
 import { To } from '../opening/to'
 import { More, Within, useCut } from './cut'
+import { Kept } from './kept'
 import { Decisions, Steps } from './known'
 import markStyles from './mark.module.css'
 import { Marked } from './mark'
@@ -94,6 +95,8 @@ function Shown(piece: Piece) {
       return <Steps {...piece} />
     case 'topics':
       return <Topics {...piece} />
+    case 'kept':
+      return <Kept {...piece} />
     case 'step':
     case 'topic':
       return <Pieces of={piece.holds} />

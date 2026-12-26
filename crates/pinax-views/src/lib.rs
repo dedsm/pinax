@@ -12,6 +12,7 @@ pub mod links;
 pub mod meet;
 pub mod page;
 pub mod perf;
+pub mod privacy;
 pub mod review;
 pub mod task_text;
 pub mod tasks;

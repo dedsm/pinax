@@ -5,7 +5,7 @@ import styles from '../../shared/saving/asked.module.css'
 import { leave } from '../../shared/saving/saving'
 import { Dialog, FormControl, Textarea } from '../../ui'
 import { PagePicker } from '../find'
-import { capture } from './changes'
+import { capture, type } from './changes'
 
 interface CaptureProps {
   text: string
@@ -47,7 +47,10 @@ export function CaptureDialog({ text, about, shuts, now }: CaptureProps) {
             rows={4}
             resize="vertical"
             value={words}
-            onChange={(event) => setWords(event.target.value)}
+            onChange={({ target }) => {
+              setWords(target.value)
+              type({ text: target.value, about: page })
+            }}
             onKeyDown={pressed}
           />
           <FormControl.Caption>
@@ -63,7 +66,10 @@ export function CaptureDialog({ text, about, shuts, now }: CaptureProps) {
             picked={page}
             unpicked="Nothing in particular"
             offersNone
-            pick={(next) => setPicked({ page: next, shuts: now })}
+            pick={(next) => {
+              setPicked({ page: next, shuts: now })
+              type({ text: words, about: next })
+            }}
           />
         </Field>
       </div>
