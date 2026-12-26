@@ -924,3 +924,45 @@ Five things a person meets are put right, and a test that fails now and then sto
 - **Done when**: `scripts/dev test tests/tests/web_find.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_session.rs tests/tests/task.rs tests/tests/config.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Configuration; Tasks; Attention (day, health, review); Meetings and reviews; Views; Web app (the browser's side); Site
 - **Commands**: `pinax task add`, `pinax task list`, `pinax meet`, `pinax health`, `pinax config`, `pinax web`
+
+### ST198: The web app's server is in a folder for each thing a person does
+
+A story that gives the web app something new changes the files of that thing and few others, on the server as in the browser since ST189, so it is built faster and beside another.
+
+The server has one file that says which request does what, and one that puts every screen together. They grow with each story: on 2026-12-26 alone the first went from 1,002 lines to 1,204, and the second from 509 to 620. The reorganisation was asked for on 2026-12-26, with the domains staying as they are. D-079 has the layout.
+
+- **AC198a** `doc`: what the server does for each thing a person does, its requests, its answers and how its screens are put together, is in a folder named as the browser's is. What several use is in one shared place that uses no feature, one file alone names them all, and where a feature uses another it is one way: no two use each other, straight or through a third. AGENTS.md says where a new one goes. The general reviewer judges it against the diff, since no check can.
+- **AC198b** `check`: a folder offers the others what its root names and keeps the rest private, so that reaching past it does not compile.
+- **AC198c** `check`: every black-box test passes as it is, with no test and no golden changed: the requests, the answers and the generated types of the browser are the same.
+- **AC198d** `check`: the declaration follows the files: the web server's surface, the names of its parts in the `reads` of who uses them, and the published rows. No context gains or loses a read, a use or a port.
+- **AC198e** `doc`: the build loop's list of the paths that call the design reviewer follows the files, so that a change to how any screen is put together still calls it, and one to the door alone does not. The loop's tests that name those paths follow too.
+
+- **Design**: none: files move, and no screen changes
+- **Size**: M: a move over the web app's server and what puts its screens together, and one untangling in it: today a page, a meeting, a review, a person's talks and privacy use each other in a circle, and what they share goes to the shared place. By feature it would leave two layouts side by side until the last.
+- **Risk**: medium: it moves what decides which request may change the store and what is hidden while a screen is shared. The tests of all of it are there and stay as they are.
+- **Refactor**: it keeps every request, answer and screen. It deletes the one file of every request and the one that puts every screen together, their content moved to the features.
+- **Status**: open
+- **Depends on**: ST197
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests` passes, then `scripts/dev check`
+- **Contexts**: Web; Command line (composition root); Build and verification
+
+### ST199: Each command's options are declared beside what the command does
+
+A story that changes one command changes that command's file, not the one that every other story changes too.
+
+Of 154 stories landed from 2026-12-12 to 2026-12-26, 59 changed the one file that holds the options of every command, 1,128 lines by then. It keeps the list of the commands and the options that all of them take, and nothing of one command. D-079 says so.
+
+- **AC199a** `doc`: the options of each command are in the file of that command, and AGENTS.md says that a new one's go there. The general reviewer judges it against the diff.
+- **AC199b** `check`: every black-box test passes as it is, with no test and no golden changed: the commands, their options, their help, their refusals and the site's page of them are the same.
+- **AC199c** `check`: the declaration's published rows name the files that now hold what they name.
+
+- **Design**: none: nothing a person sees changes
+- **Size**: S: declarations move, a command at a time, and none is changed.
+- **Risk**: medium: it changes the declaration's published rows and AGENTS.md. The help, the refusals and the page of the commands are compared byte for byte by tests that are there.
+- **Refactor**: it keeps every command and option, with its help. It deletes from the one file what is of one command alone.
+- **Status**: open
+- **Depends on**: ST196
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests` passes, then `scripts/dev check`
+- **Contexts**: Command line (composition root)

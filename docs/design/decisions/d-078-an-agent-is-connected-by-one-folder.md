@@ -1,0 +1,43 @@
+---
+status: accepted
+date: 2026-12-26
+---
+
+# D-078: An agent is connected by one folder, and Pinax itself says and shows what the scripts did
+
+Amends D-077, on what is installed without Nix, and D-001 (item 8), on what sends a reminder.
+
+## Context
+
+Home Manager gives Claude Code the skill as a loose folder and a script in `~/.local/bin`, and the person adds the script to `~/.claude/settings.json`. The script needs `jq`. Another script shows the reminders, started by a
+timer. Without Nix none of it is there, and neither `jq` nor the entry can be asked of a person who follows one page.
+
+Claude Code loads a folder under `~/.claude/skills/` that holds `.claude-plugin/plugin.json` as a plugin, its hooks included, with nothing in the settings. Tried on 2026-12-26 with 2.1.358, the folder holding a `SKILL.md` at its
+root and `hooks/hooks.json`: copied, linked whole, and with each file linked as Home Manager does. In all three the plugin loaded, its SessionStart hook ran and the skill was still `/pinax`.
+
+## Decision
+
+1. **One folder for each agent**, with the skill and its hook together: `~/.claude/skills/pinax/` for Claude Code and `~/.gemini/config/plugins/pinax/` for Antigravity. Removing the folder undoes it. No settings file of the
+   person's is written.
+2. **`pinax setup` writes it, and Home Manager installs the same files**, made from one source. Two things differ: the path of Pinax in the hook, and the writer's mark in the manifest, by which `setup` knows its own. The files and
+   the two marks are Store lifecycle's, and Home Manager reads them from there.
+3. **`pinax session-start <agent>` is the hook**, in place of the script. It needs no program but Pinax's own.
+4. **`pinax notify --show` shows a reminder**, in place of the other script, by the crate `notify-rust`, which does it on Linux and on a Mac from a program with no bundle of its own. So no program has to be installed for it. This
+   takes back item 8 of D-001, by which the binary did not send them. The port `Notifier` is then defined in Attention.
+5. **The declaration follows.** `skills/**` goes from Build and verification to Store lifecycle, whose crate embeds it beside the templates; the files stay where they are. Store lifecycle owns what an agent's folder holds, what the reminders'
+   timer holds and when it runs, in one file that Home Manager reads too, and the ports that write and start them. The file system adapter writes both. Attention owns the frame of what a session is told at its start and each
+   agent's form of it; the text of the workspace stays that of Workspaces, handed over by the composition root.
+6. **Two adapters are new.** One shows a message by the crate, or by the command the person gave in its place, which it starts through the process toolkit: both are `Notifier`. The other starts and stops a timer, by systemd or by launchd: AGENTS.md's rule 3 asks for one adapter for each outside program, and here a machine has one of the two and never both, for one port.
+
+## What was not taken
+
+- **An entry in `~/.claude/settings.json`**: a file the person has made their own, or that Nix writes.
+- **A marketplace for the plugin**: it asks a person for two more commands, and has a version of its own to keep in step with Pinax's.
+- **The crate `service-manager`** for the timer: it writes services, for systemd and launchd among others, and no timer. So the unit's few lines are our own.
+- **`notify-send` and `osascript`**: the first is one more program to install, under another name on each system, and the crate does what both do.
+- **Asking for `jq`**: a fourth program to install, for what Pinax can print itself.
+
+## Consequences
+
+- A person who had put the entry in their settings takes it out when they update, or its command is not found.
+- After an update without Nix, `pinax setup` is run again for the new skill.
