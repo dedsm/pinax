@@ -1,0 +1,41 @@
+.Place {
+  position: relative;
+  flex: none;
+  width: var(--control-small-size);
+  margin-right: calc(-1 * var(--base-size-8));
+  opacity: 0;
+}
+
+:hover > .Place,
+.Place:has(:focus-visible),
+.Place:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .Place {
+    opacity: 1;
+  }
+}
+
+.Days {
+  margin-bottom: var(--base-size-16);
+}
+
+.Days [type='button'] {
+  font-family: inherit;
+}
+
+.Fact {
+  margin-inline: calc(-1 * var(--control-small-paddingInline-condensed));
+}
+
+.Struck {
+  margin: 0 0 var(--base-size-16);
+  color: var(--fgColor-muted);
+  overflow-wrap: anywhere;
+}
+
+.Struck::first-letter {
+  text-transform: uppercase;
+}

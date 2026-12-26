@@ -1,13 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App } from './app'
-import { open } from './opening'
+import { App, start } from './app'
 import { Ground } from './ui'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html holds no root')
 
-open()
+start()
 
 createRoot(root).render(
   <StrictMode>

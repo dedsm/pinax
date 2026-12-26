@@ -14,7 +14,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `crates/` | One crate per context (domain core, ports), adapter crates, and `crates/pinax-cli` (the `pinax` binary: the composition root, nothing else) |
 | `tests/` | `pinax-spec`: the black-box specification. `tests/src/lib.rs` is the harness, `tests/tests/<name>.rs` the tests (one test binary, `tests/spec.rs`, each file a module of it), each starting store the harness offers built once a run and copied into each test (`tests/src/starting.rs`), `tests/src/browser.rs` the headless browser the web app's tests drive through the harness (`pinax_spec::Client`), one or several for the whole run and a private window in one of them for each test (see "The browsers of a run"), reached by `playwright-rs` (D-058), which downloads nothing: `scripts/dev` points it at the browser the flake pins (PINAX_BROWSERS) and, through `tests/driver/`, at the driver `web/package-lock.json` pins (`playwright-core`), which is given only the variables it reads, and no home; `tests/src/hearing.rs` holds what the page asked and was answered, `tests/src/request.rs` the requests a test makes with no browser, `tests/pictures/` the states of the web app's screens and the invented stores `scripts/dev draw` draws them over, `tests/src/hc.rs` the hc the sessions run in (the dev shell's, PINAX_SPEC_HC, never the person's) and the agents they start, `tests/src/herdr.rs` the program that stands in for herdr's (D-071), `tests/fixtures/` the trees they plant (`archcheck/`: one planted crossing each) |
 | `xtask/` | The epic reader |
-| `web/` | The web app's browser side (D-043): TypeScript and React on Primer, xterm.js for a session's screen, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts` and `web/src/storage.ts` alone reach theirs, and `web/src/generated.ts` is Pinax's own types |
+| `web/` | The web app's browser side (D-043): TypeScript and React on Primer, xterm.js for a session's screen, built by vite into `web/dist`, which `pinax-web-server` builds into the binary. `web/src/ui/` alone imports the design system, `web/src/network.ts`, `web/src/storage.ts`, `web/src/clock.ts` and `web/src/history.ts` (the page's address and its history) alone reach theirs, and `web/src/generated.ts` is Pinax's own types. Each thing a person does has a folder, `web/src/features/<name>/`, and what several use is in `web/src/shared/` (D-075; see "A new screen, change or box of the web app") |
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `compile`, `draw`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
@@ -187,7 +187,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 - `scripts/dev draw [--screens <dir>] (--list | <dir>) [<screen>…]`: the web app's screens drawn from the built binary over
   invented stores, in the sandbox, into a folder of the checkout: a picture for each state a screen declares
   (`tests/pictures/`), light and dark, 1440 and 760 px wide, listed on stdout. Look at them when you change a screen, beside
-  the guide and its pictures (`docs/design/web-app/`). A new screen declares its states there, or the command fails naming
+  the guide and its pictures (`docs/design/web-app/`). A new screen declares its states there, under a file name no other screen has, or the command fails naming
   it. The full check draws one screen, to prove the command; the design reviewer's run draws them all, at the change
   and at its base (D-047).
 - `scripts/dev cargo <args>…`: any cargo command (build, test, clippy, fmt, add…), in the sandbox, `web/dist` built
@@ -232,6 +232,18 @@ Run every command directly, never through `bash -c`/`sh -c` and never after `cd 
 desk for approval, and the build runs unattended. Put anything longer in a script under `tmp/scratch/` and run it.
 Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
 
+### A new screen, change or box of the web app
+
+It goes in the folder of the thing a person does with it, `web/src/features/<name>/`, with what it asks of the server: a
+screen in a file of its own name, a change in `changes.ts`. A new thing a person does is a new folder, a row for it in
+`web/dependency-cruiser.config.js`, which says what each feature may use, and its line in `web/src/app.tsx`, the root, which
+alone imports every feature. The feature's `index.ts` is all another may use of it: the screens it opens (`kinds`), the
+addresses it answers for (`place`), its boxes (`boxes`), what it does when the store is read, shut or left (`follower`), and the
+pieces a feature in a row above draws. A piece that is one feature's stays there and is offered so, as the picker of a page is by
+`find`; what is no one feature's, or is needed by two the rows keep apart, goes to `web/src/shared/`, which imports no feature: `opening/`
+(following a screen), `saving/` (a change, its undo, the box asked), `frame/`, `list/`, `sheet/` and `text/`. Moving a feature
+to another row is a decision record (D-075).
+
 ### The shapes a screen is looked at in
 
 A test that looks at a screen's contrast and its fit in both schemes and at both widths does it in two shapes, light at 1440 px wide
@@ -264,7 +276,7 @@ there is one. The checks are the source of their own rules: read the script, not
 | `archcheck` | a break of the declaration, a generated file stale or missing, a decision-record number taken twice | `scripts/dev cargo run -q -p archcheck` | `scripts/dev cargo run -q -p archcheck -- --write` |
 | `prose` | a comment in Rust code but the two kinds rule 11 allows; story, criterion and proposal ids and a person's name in what those hold and in the living documents | `scripts/check.d/prose`, once archcheck is built (`scripts/dev cargo build -p archcheck`); `--documents` reads the living documents alone, with nothing built | remove them (rule 11) |
 | `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
-| `web` | in `web/`: what Primer's lint of components and of styles refuses, a plain control, an inline style, a value outside the design system's tokens, a deprecated component, an experimental one not under the number of a decision record that names it, the design system imported outside `web/src/ui/`, the clock, storage or the network outside its one file, a comment but a decision record's number; a type error; TypeScript prettier would change | `scripts/dev conform web` | the code; its formatting with `scripts/dev conform web --write` |
+| `web` | in `web/`: what Primer's lint of components and of styles refuses, a plain control, an inline style, a value outside the design system's tokens, a deprecated component, an experimental one not under the number of a decision record that names it, the design system imported outside `web/src/ui/`, the clock, storage, the network or the page's address outside its one file, a comment but a decision record's number; a feature that uses one its row does not let it, or another's file past its `index.ts`, the shared place using a feature, files that import each other in a circle outside `web/src/shared/text/` (`web/dependency-cruiser.config.js`); a type error; TypeScript prettier would change | `scripts/dev conform web` | the code; its formatting with `scripts/dev conform web --write` |
 | `web-types` | `web/src/generated.ts` out of step with Pinax's own types | `scripts/dev conform web-types`, once `scripts/dev cargo build -p pinax-web` ran | `scripts/dev conform web-types --write` |
 | `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths, more of them than its epic | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
 

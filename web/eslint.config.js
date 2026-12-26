@@ -36,7 +36,7 @@ const OUTSIDE_UI = {
   message: 'The design system is imported in web/src/ui/ alone, which passes its components on.',
 }
 
-// Each reached in one file of the app (D-043).
+// Each reached in one file of the app (D-043, D-075).
 const REACHES = {
   'src/clock.ts': {
     what: 'The clock',
@@ -52,6 +52,11 @@ const REACHES = {
     what: 'The network',
     globals: ['fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource'],
     properties: [['navigator', 'sendBeacon']],
+  },
+  'src/history.ts': {
+    what: 'The page’s address, with its history,',
+    globals: ['location', 'history', 'navigation'],
+    properties: ['location', 'URL', 'documentURI'].map((name) => ['document', name]),
   },
 }
 const GLOBAL_OBJECTS = ['window', 'globalThis', 'self', 'top', 'parent', 'frames']

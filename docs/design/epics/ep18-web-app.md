@@ -865,7 +865,7 @@ Nothing a person sees or does changes, and no request, answer or address. It has
 - **Design**: none: files move, and no screen changes
 - **Size**: M: one change of one context, wide but of one kind. Splitting it by feature would leave two layouts side by side, and the rule could not hold until the last.
 - **Risk**: medium: it moves what saves and undoes a person's changes and what keeps unsaved notes, where a slip loses one, and it adds a rule to the checks. The tests of all of it are there.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST184
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_day.rs tests/tests/web_design.rs tests/tests/web_find.rs tests/tests/web_lists.rs tests/tests/web_live.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_pictures.rs tests/tests/web_reviews.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_walk_inbox.rs` passes, then `scripts/dev check`

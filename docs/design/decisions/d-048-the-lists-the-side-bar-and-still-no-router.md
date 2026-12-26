@@ -14,9 +14,9 @@ D-043 named as the time to weigh a router again. The lists and the tree also nee
 
 1. **Still no router.** The third kind of address takes one name from a fixed set and no other parameter. It needs what
    the other two need: a screen left stays mounted in React's `Activity`, is read again only when the store changed, and
-   restores scroll and focus. A router would add a table of three addresses, parsed today in
-   `web/src/address.ts` and by one branch in the server, and would take the history out of `web/src/opening.ts`, which would still
-   have to hold the screens. Weigh it again when an address takes parameters or a screen has addresses of its own.
+   restores scroll and focus. A router would add a table of three addresses, each read today by the
+   feature that opens it (its `place`, D-075) and by one branch in the server, and would take over `web/src/history.ts`, while
+   `web/src/shared/opening/opening.ts` would still have to hold the screens. Weigh it again when an address takes parameters or a screen has addresses of its own.
 2. **Views** gains `work`: the lists of each kind of work and the side bar's tree, their groups, order and words, from
    the store's pages, the days Pinax calls them quiet and today. It reads Pages' `schema`, `resolve` and, in its tests, `frontmatter`
    besides what it read, and Web reads `work`. The composition root hands Views the quiet pages of the day's briefing,
