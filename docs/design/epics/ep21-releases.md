@@ -86,15 +86,19 @@ A person who says yes to them is reminded when their store needs them, as one wi
 
 Today a script shows a reminder, and Home Manager starts it. `pinax notify --show` does the script's work with a library, and Home Manager's timer runs it too.
 
+It also mends ST195, which took an option of the module out at once, so that a configuration in use would stop building. What is in use is deprecated first, as NixOS does: decided on 2026-12-26.
+
 - **AC196a** `test`: `pinax notify --show` claims the slot, and shows what the script shows today in each case the glossary names, as a notification of the desktop. A command given after `--` is used in its place, with the message as its last argument. Where no slot is due it shows nothing and exits 0. Where the message cannot be shown it says why on stderr and exits 1.
 - **AC196b** `test`: `pinax setup` offers the reminders apart from the agents, each with a yes of its own, and says what it would write and start; `--yes` takes both. Its exits are those of ST195.
 - **AC196c** `test`: on Linux it writes a service and a timer of the person's own systemd, every 15 minutes, a slot missed while the machine slept shown on waking, and starts the timer. Run again it changes nothing, and says so. `--remove` says so among what it would take away, stops the timer and takes both away. A unit of that name it did not write is left as it is and named, and the exit is 1. Where the person's systemd does not answer it writes nothing for the reminders, says so, and exits 1.
 - **AC196d** `person`: on Linux and on a Mac, neither with Nix, a reminder is shown when it is due, and none after `--remove`. On a Mac launchd starts it.
-- **AC196e** `check`: Home Manager's timer, and its agent on a Mac, run `pinax notify --show`, with `notify.sender`, when it is set, as what follows `--`; it is unset unless the person sets it. The script is gone. When the timer runs is said in one place, which Home Manager and `setup` both read.
+- **AC196e** `check`: Home Manager's timer, and its agent on a Mac, run `pinax notify --show`, with `notify.sender`, when it is not empty, as what follows `--`; it is an empty list unless the person sets it. The script is gone. When the timer runs is said in one place, which Home Manager and `setup` both read.
+- **AC196g** `check`: a configuration written for the module as it was before ST195 updates by a rebuild alone. `programs.pinax.claudeCode.sessionStart` is back as deprecated, with the entry it gave, and the script that entry names is back in its place and says nothing, so that a session is told the store's lines once. Who reads the option is warned that the hook now comes with the folder and that the option and the script go in a later release; who does not is not warned. `notify.sender` stays a list, empty by default, as in AC196e.
+- **AC196h** `doc`: AGENTS.md no longer says that Pinax has no users. It says that Pinax is in use, installed by its Home Manager module, where an update is a rebuild and asks for no step by hand: an option, a file or a command a configuration may name is deprecated first, still working, with a warning that names what replaces it, by what nixpkgs has for that, and goes in a later release. The glossary lists the option as deprecated, and ST195's note says so.
 - **AC196f** `doc`: the glossary, the README and the site's page on looking after the store say how the reminders are started, shown and stopped.
 
 - **Design**: none: a command of the terminal
-- **Size**: M: against it stand two new outside programs, systemd and launchd, and a new library. They stay together since each does one small thing, a machine has one of the two, and a timer with nothing to show, or a reminder that nothing starts, is of no use without Nix.
+- **Size**: M: against it stand two new outside programs, systemd and launchd, and a new library. They stay together since each does one small thing, a machine has one of the two, and a timer with nothing to show, or a reminder that nothing starts, is of no use without Nix. The mending of ST195 is a few lines of the module that this story changes anyway.
 - **Risk**: medium: it starts something that runs by itself, and changes what shows the reminders of who has them today.
 - **Status**: open
 - **Depends on**: ST195

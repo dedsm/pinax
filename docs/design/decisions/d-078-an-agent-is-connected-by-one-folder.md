@@ -44,5 +44,7 @@ root and `hooks/hooks.json`: copied, linked whole, and with each file linked as 
 
 ## Consequences
 
-- A person who had put the entry in their settings takes it out when they update, or its command is not found.
+- A person who had put the entry in their settings by hand may take it out: until the script goes it says nothing.
+- The module's option `claudeCode.sessionStart` and the script it names are deprecated, not removed: the option gives its entry and warns who reads it, the script says nothing, and both go in a later release. Decided on 2026-12-26: Pinax is
+  in use, installed with Nix so that an update asks for no step by hand, and what a configuration may name is deprecated before it goes, as NixOS does. This ends what AGENTS.md said until then, that nothing landed is owed compatibility.
 - After an update without Nix, `pinax setup` is run again for the new skill.
