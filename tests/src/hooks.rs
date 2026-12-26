@@ -35,6 +35,12 @@ impl Sandbox {
     }
 
     #[track_caller]
+    pub fn gate_on_every_commit(&self) {
+        let hook = format!("#!/bin/sh\nexec '{}' check --staged\n", crate::bin().display());
+        crate::hc::script(&self.store().join(".git/hooks/pre-commit"), &hook);
+    }
+
+    #[track_caller]
     pub fn bare_remote(&self) -> PathBuf {
         let remote = self.root().join("remote.git");
         let path = remote.to_str().expect("UTF-8");

@@ -1,7 +1,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use pinax_spec::{PAGE, Run, STAMP, Sandbox, bin, fm};
+use pinax_spec::{PAGE, Run, STAMP, Sandbox, fm};
 
 const FIXED_CLOCK: &str = "pinax: test clock set: refusing to commit (PINAX_NOW set; unset it — only a test store opts \
                            in, with `git config pinax.fixedClockCommits true`)";
@@ -445,20 +445,12 @@ fn ac162f_an_attribute_line_that_switches_the_diff_off_hides_nothing_from_the_ga
     assert_eq!(gate(&s).code(1).errors(), [format!("{PAGE}: broken link [[nope]] — no such page")]);
 }
 
-fn hook(s: &Sandbox) {
-    let hooks = s.store().join(".git/hooks");
-    fs::create_dir_all(&hooks).expect("the hooks directory");
-    let path = hooks.join("pre-commit");
-    fs::write(&path, format!("#!/bin/sh\nexec '{}' check --staged\n", bin().display())).expect("the hook");
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("its mode");
-}
-
 #[test]
 fn the_hook_judges_the_index_git_commits() {
     let s = store();
     s.write(PAGE, &project("P", "\nfirst\n"));
     s.commit_all("projects: 1 file");
-    hook(&s);
+    s.gate_on_every_commit();
     let head = s.git(&["rev-parse", "HEAD"]).ok().stdout;
     s.write(PAGE, &project("P", "\nsee [[nope]]\n"));
     for args in

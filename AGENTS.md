@@ -19,7 +19,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `tools/archcheck/` | The declaration's check (see "Checks") and the generator of every non-adapter crate's `clippy.toml` and of the loop's table of the declaration (`.claude/skills/pinax/loop/declaration.json`, D-005) |
 | `scripts/dev` | Every command the build loop runs: `epic`, `test`, `compile`, `draw`, `check` (whose conformance checks `scripts/conformance` runs) |
 | `scripts/check.d/` | The conformance checks `scripts/dev check` runs after the Rust phases (see "Checks"); a check whose header holds `# check.d: beside the build` needs nothing the check builds and starts with them, its output printed in its turn, and a failure anywhere ends every part still running |
-| `nix/`, `flake.nix` | The package, the patched git-crypt, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
+| `nix/`, `flake.nix` | The package, the dev shell, the sums of what CI downloads in place of Nix (`nix/ci-downloads.nix`), and the Home Manager module (`nix/module.nix`) with the agents' SessionStart hook and the notifier it installs (`nix/hooks/`) and the flake's checks of them (`nix/checks.nix`) |
 | `skills/pinax/` | The skill the module installs for Claude Code and Antigravity (`SKILL.md`), beside the store manual the CLI embeds |
 | `scripts/with-browser`, `scripts/run-browser.mjs` | What `scripts/dev` runs the tests beside: the browsers they share (see "The browsers of a run") |
 | `scripts/sandbox-grant` | What lets the sandbox start on CI's Linux machines, granted to its program alone, and the proof of both |
@@ -167,7 +167,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   what a story's gate runs, whose whole suites are CI's (D-069).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files) and
   `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package the same store path, one
-  that differs by a crate's source, `flake.lock` or git-crypt's patch another).
+  that differs by a crate's source or `flake.lock` another).
 - `scripts/dev mac-paths`: `scripts/mac-paths` alone, what of a done check's `--nix` CI does not run, which `send` runs beside
   the reviewers.
 - `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that
@@ -329,7 +329,7 @@ prose on Linux, ending in seconds while the loop jobs run its tests (none for th
 in the first share only when its compile cache's key is new, so the cache it saves holds what pull requests restore;
 and the loop's tests in two jobs of their own on Linux alone (D-038), `loop tests (linux, 1/2)` and `(linux, 2/2)`, which run them only when the pull request or the push touches the loop's paths (`loopPaths`), more of them than the loop's epic (`loopText`), and is no merge whose tree is its pull request head's, and otherwise end in seconds, saying so, and the flake's checks in a package job per
 platform); a red run is fixed before the story merges. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
-which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
+which holds what the package jobs built on `main` (git-crypt, the crates' dependencies, the package) and
 which a machine that installs Pinax may read too. Nix trusts only the public key the workflow pins; only a run on `main`
 writes it, after a merge or at the hour, never a pull request's run (the package jobs and the Mac's job, naming the
 environment `cachix`, which only `main` may deploy to), and a cache that is down or cold costs a build, never a failed

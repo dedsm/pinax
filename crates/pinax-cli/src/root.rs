@@ -19,7 +19,7 @@ use pinax_fs::machine::DiskMachine;
 use pinax_fs::store::{DiskStore, is_dir, store_key};
 use pinax_git::repo::{FIXED_CLOCK_COMMITS, Repo, toplevel};
 use pinax_git::tasks::TaskBranch;
-use pinax_gitcrypt::cli::GitCryptCli;
+use pinax_gitcrypt::cli::{GitCryptCli, Programs};
 use pinax_gpg::cli::GpgCli;
 use pinax_hc::herdr::Herdr;
 use pinax_hc::sessions::Hc;
@@ -220,19 +220,19 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let bare = choose_store(None, env).ok();
 
     let repo = Repo::new(git, store.path.clone())
+        .with_path(env.path_var.clone())
         .with_hook_index(hook_index)
         .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()))
         .with_remote_env(remote_env(env));
     let gitcrypt = GitCryptCli::new(
-        gitcrypt_tool(env),
-        git_tool(env),
+        Programs { git_crypt: gitcrypt_tool(env), git: git_tool(env), gpg: gpg_tool(env) },
         store.path.clone(),
         env.path_var.clone(),
         env.cwd.clone(),
         Box::new(|| repo.local_vars()),
         Box::new(|| repo.forget()),
     );
-    let gpg = GpgCli::new(Tool::find("gpg", GPG_VAR, env.gpg_var.as_deref(), BAKED_GPG));
+    let gpg = GpgCli::new(gpg_tool(env), env.path_var.clone());
     let tasks = TaskBranch::new(&repo, GITATTRIBUTES, Box::new(|git_dir| give_key(&repo, &gitcrypt, git_dir)));
     let hc = Tool::find("hc", HC_VAR, env.hc_var.as_deref(), None);
     let sessions: Arc<dyn Sessions> = Arc::new(Hc::new(hc, env.path_var.clone(), env.cwd.clone()));
@@ -359,6 +359,10 @@ fn remote_env(env: &Environment) -> Vec<(OsString, OsString)> {
 
 fn gitcrypt_tool(env: &Environment) -> Tool {
     Tool::find("git-crypt", GITCRYPT_VAR, env.gitcrypt_var.as_deref(), BAKED_GITCRYPT)
+}
+
+fn gpg_tool(env: &Environment) -> Tool {
+    Tool::find("gpg", GPG_VAR, env.gpg_var.as_deref(), BAKED_GPG)
 }
 
 fn git_tool(env: &Environment) -> Tool {

@@ -927,7 +927,7 @@ is restored while Nix installs and the dev shell is fetched). Only share 1 of a 
 first what every other share builds (`--for-cache`, or `--no-run`), so the cache holds what each needs. A check job may
 take 15 minutes, every other 10. CI's Nix jobs read a binary cache of
 their own, the Cachix cache `dedsm-pinax`, which a machine that installs Pinax may read too (the flake names no
-cache): it holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, built in a
+cache): it holds what the package jobs built on `main` (git-crypt, the crates' dependencies, built in a
 derivation of their own by crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the
 public key the workflow pins; only the package jobs write it, on a run on `main` alone, after a merge or at the hour,
 never a pull request's, naming the environment `cachix` that only `main` may deploy to, the token given to their push

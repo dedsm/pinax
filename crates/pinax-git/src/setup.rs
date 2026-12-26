@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use pinax_exec::run::RunOutcome;
+use pinax_exec::tool::Missing;
 use pinax_lifecycle::ports::{Place, RepoSetup};
 
 use crate::repo::Repo;
@@ -15,6 +16,10 @@ impl RepoSetup for Repo {
             Ok(meta) if meta.is_dir() && empty(dest) => Place::Empty,
             _ => Place::Taken,
         }
+    }
+
+    fn without_git(&self) -> Option<String> {
+        self.missing_git().map(|missing| missing.to_string())
     }
 
     // D-042
@@ -55,6 +60,10 @@ impl RepoSetup for Repo {
 }
 
 impl Repo {
+    pub(crate) fn missing_git(&self) -> Option<Missing> {
+        self.git.tool().missing(self.path.as_deref())
+    }
+
     fn made_in(&self, place: Place, args: &[&str]) -> Result<(), String> {
         let dest = self.git.store();
         let unmade = |e: std::io::Error| format!("{}: {e}", dest.display());

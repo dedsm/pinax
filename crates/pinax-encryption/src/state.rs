@@ -6,7 +6,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{CRYPT_HEADER, Revision, Revisions, StoreFiles, is_ciphertext};
 
 use crate::fixed::{CRYPT_DIR, is_plaintext_path};
-use crate::ports::{Checkout, RepoProbe};
+use crate::ports::{Checkout, NoGit, RepoProbe};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CryptState {
@@ -28,6 +28,7 @@ pub enum Cause {
     Filter(FilterProblem),
     NoGitDir { store: PathBuf },
     GitDoesNotRun { detail: String, remedy: String },
+    NoGit(NoGit),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,6 +65,7 @@ pub fn crypt_state(
     let has_key = match probe.checkout() {
         Checkout::NotARepository => return CryptState::Off,
         Checkout::GitDoesNotRun { detail, remedy } => return locked(Cause::GitDoesNotRun { detail, remedy }),
+        Checkout::NoGit(no_git) => return locked(Cause::NoGit(no_git)),
         Checkout::NoGitDir => return locked(Cause::NoGitDir { store: store.to_path_buf() }),
         Checkout::Repository { has_key } => has_key,
     };
@@ -146,6 +148,7 @@ impl CryptState {
                 Cause::Filter(problem) => format!("the git-crypt filter cannot run ({problem})"),
                 Cause::NoGitDir { .. } => "git cannot say where the repository is".to_owned(),
                 Cause::GitDoesNotRun { detail, .. } => format!("git does not run ({detail})"),
+                Cause::NoGit(no_git) => no_git.detail.clone(),
             },
         }
     }
@@ -158,7 +161,7 @@ impl CryptState {
                 Cause::NoKey => Remedy::Unlock { hooks_first: !l.hooks },
                 Cause::Filter(_) => Remedy::Repoint { hooks_first: !l.hooks },
                 Cause::NoGitDir { store } => Remedy::CheckRepository { store: store.clone() },
-                Cause::GitDoesNotRun { remedy, .. } => Remedy::Git(remedy.clone()),
+                Cause::GitDoesNotRun { remedy, .. } | Cause::NoGit(NoGit { remedy, .. }) => Remedy::Git(remedy.clone()),
             }),
         }
     }
@@ -172,6 +175,7 @@ impl CryptState {
                 (Cause::NoGitDir { .. } | Cause::GitDoesNotRun { .. }, None) => {
                     format!("cannot tell whether the store is locked ({}): {remedy}", self.detail())
                 }
+                (Cause::NoGit(no_git), None) => no_git.refusal.clone(),
                 (_, None) => format!("store is locked (git-crypt): {remedy}"),
             }),
             CryptState::Off | CryptState::Unlocked => None,

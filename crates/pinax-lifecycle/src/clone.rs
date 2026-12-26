@@ -10,6 +10,9 @@ pub fn clone(dest: &Path, url: &str, from: &Path, setup: &dyn RepoSetup) -> Resu
     if place == Place::Taken {
         return Err(Refusal::new(RefusalCode::BadValue, format!("{} exists and is not empty", dest.display())));
     }
+    if let Some(why) = setup.without_git() {
+        return Err(Refusal::new(RefusalCode::NotARepository, why));
+    }
     setup
         .clone(url, from, place)
         .map_err(|why| Refusal::new(RefusalCode::NotARepository, format!("git clone failed: {}", why.trim())))
@@ -38,6 +41,9 @@ mod tests {
     impl RepoSetup for Ground {
         fn place(&self) -> Place {
             self.place
+        }
+        fn without_git(&self) -> Option<String> {
+            None
         }
         fn create(&self, _place: Place) -> Result<(), String> {
             unreachable!("clone never inits")

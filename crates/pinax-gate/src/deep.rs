@@ -1,4 +1,4 @@
-use pinax_encryption::state::CryptState;
+use pinax_encryption::state::{Cause, CryptState, Locked};
 
 use crate::crypt_rules::attribute_sources;
 use crate::ports::{AttributeSources, PushRange, Range};
@@ -12,6 +12,9 @@ pub fn deep(
     attr_source_set: bool,
 ) -> Vec<String> {
     match state {
+        CryptState::Locked(Locked { cause: Cause::NoGit(no_git), .. }) => {
+            return vec![format!("{MARK} {}", no_git.refusal)];
+        }
         CryptState::Locked(_) => {
             return vec![format!("{MARK} store is locked (git-crypt): the history cannot be decrypted here")];
         }
@@ -51,7 +54,6 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::BTreeMap;
 
-    use pinax_encryption::state::{Cause, Locked};
     use pinax_kernel::relpath::RelPath;
 
     use super::*;

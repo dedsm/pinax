@@ -9,6 +9,7 @@ use pinax_kernel::relpath::RelPath;
 pub enum Checkout {
     NotARepository,
     GitDoesNotRun { detail: String, remedy: String },
+    NoGit(NoGit),
     NoGitDir,
     Repository { has_key: bool },
 }
@@ -92,7 +93,7 @@ pub trait GitCrypt {
 
     fn init(&self) -> Result<(), String>;
 
-    fn add_gpg_user(&self, key: &str) -> Result<(), String>;
+    fn add_gpg_user(&self, key: &str) -> Result<(), GpgError>;
 
     fn stage_key(&self, dir: &Path, data: &[u8]) -> Result<Box<dyn StagedKey>, String>;
 
@@ -103,8 +104,21 @@ pub trait GitCrypt {
 
 pub type LetGo = Box<dyn FnOnce(Duration) -> Result<(), Busy> + Send>;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoGit {
+    pub detail: String,
+    pub remedy: String,
+    pub refusal: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GpgError {
+    NotHere(String),
+    Failed(String),
+}
+
 pub trait Keyring {
-    fn decrypt(&self, ciphertext: &[u8], batch: bool) -> Result<Vec<u8>, String>;
+    fn decrypt(&self, ciphertext: &[u8], batch: bool) -> Result<Vec<u8>, GpgError>;
 }
 
 pub trait StagedKey {
@@ -138,7 +152,7 @@ mod memory {
 
     use pinax_kernel::relpath::RelPath;
 
-    use super::{Busy, Checkout, Entry, GitCrypt, Held, Keyring, LetGo, ObjectId, RepoProbe, StagedKey};
+    use super::{Busy, Checkout, Entry, GitCrypt, GpgError, Held, Keyring, LetGo, ObjectId, RepoProbe, StagedKey};
 
     #[derive(Clone, Debug)]
     pub struct MemoryRepo {
@@ -274,8 +288,8 @@ mod memory {
             Err("no git-crypt".to_owned())
         }
 
-        fn add_gpg_user(&self, _key: &str) -> Result<(), String> {
-            Err("no git-crypt".to_owned())
+        fn add_gpg_user(&self, _key: &str) -> Result<(), GpgError> {
+            Err(GpgError::Failed("no git-crypt".to_owned()))
         }
 
         fn stage_key(&self, _dir: &Path, _data: &[u8]) -> Result<Box<dyn StagedKey>, String> {
@@ -304,8 +318,9 @@ mod memory {
     }
 
     impl Keyring for MemoryKeyring {
-        fn decrypt(&self, ciphertext: &[u8], _batch: bool) -> Result<Vec<u8>, String> {
-            self.opens.get(ciphertext).cloned().ok_or_else(|| "gpg: decryption failed: No secret key".to_owned())
+        fn decrypt(&self, ciphertext: &[u8], _batch: bool) -> Result<Vec<u8>, GpgError> {
+            let no_key = || GpgError::Failed("gpg: decryption failed: No secret key".to_owned());
+            self.opens.get(ciphertext).cloned().ok_or_else(no_key)
         }
     }
 }

@@ -33,6 +33,18 @@ pub fn git_crypt() -> PathBuf {
     on_path("git-crypt")
 }
 
+#[track_caller]
+fn git_crypt_alone() -> PathBuf {
+    let found = git_crypt();
+    let real = found.canonicalize().set_up("git-crypt's own path");
+    let wrapped = real.with_file_name(".git-crypt-wrapped");
+    if wrapped.is_file() { wrapped } else { found }
+}
+
+pub fn not_here(program: &str, package: &str) -> String {
+    format!("pinax: {program} is not on this machine: install the package {package}")
+}
+
 // D-031
 #[track_caller]
 pub fn on_path(name: &str) -> PathBuf {
@@ -44,6 +56,19 @@ pub fn on_path(name: &str) -> PathBuf {
 }
 
 impl Sandbox {
+    #[track_caller]
+    pub fn path_without(&self, program: &str) -> String {
+        let dir = self.root().join(format!("without-{program}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).set_up("the machine's programs");
+        let others = ["sh", "git", "git-crypt", "gpg"].into_iter().filter(|name| *name != program);
+        for name in others {
+            let from = if name == "git-crypt" { git_crypt_alone() } else { on_path(name) };
+            std::os::unix::fs::symlink(from, dir.join(name)).set_up("a program of the machine");
+        }
+        dir.into_os_string().into_string().ok().set_up("a PATH in UTF-8")
+    }
+
     #[track_caller]
     pub fn clone_unlocked(&self, pages: &[(&str, &str)]) -> String {
         let origin = self.root().join("origin");

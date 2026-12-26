@@ -6,7 +6,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{StoreFiles, is_ciphertext};
 
 use crate::fixed::is_plaintext_path;
-use crate::ports::{Entry, GitCrypt, Keyring, ObjectId, RepoProbe};
+use crate::ports::{Entry, GitCrypt, GpgError, Keyring, ObjectId, RepoProbe};
 
 pub const KEY_MAGIC: &[u8] = b"\0GITCRYPTKEY";
 
@@ -60,10 +60,11 @@ fn key_unavailable(message: String) -> Refusal {
 
 const RECIPIENT_MAX: usize = 64 * 1024;
 
-fn decrypt(files: &dyn StoreFiles, keyring: &dyn Keyring, path: &RelPath, batch: bool) -> Result<Vec<u8>, String> {
-    let bytes = files.read_prefix(path, RECIPIENT_MAX + 1).map_err(|e| format!("cannot be read ({e})"))?;
+fn decrypt(files: &dyn StoreFiles, keyring: &dyn Keyring, path: &RelPath, batch: bool) -> Result<Vec<u8>, GpgError> {
+    let bytes =
+        files.read_prefix(path, RECIPIENT_MAX + 1).map_err(|e| GpgError::Failed(format!("cannot be read ({e})")))?;
     if bytes.len() > RECIPIENT_MAX {
-        return Err(format!("larger than {} KiB: no recipient file", RECIPIENT_MAX / 1024));
+        return Err(GpgError::Failed(format!("larger than {} KiB: no recipient file", RECIPIENT_MAX / 1024)));
     }
     keyring.decrypt(&bytes, batch)
 }
@@ -79,7 +80,8 @@ pub fn recipient_key(repo: &dyn RepoProbe, files: &dyn StoreFiles, keyring: &dyn
     for (path, name) in &recipients {
         match decrypt(files, keyring, path, true) {
             Ok(key) => return Ok(key),
-            Err(why) => last = format!("{name}: {why}"),
+            Err(GpgError::NotHere(why)) => return Err(key_unavailable(why)),
+            Err(GpgError::Failed(why)) => last = format!("{name}: {why}"),
         }
     }
     Err(key_unavailable(format!(
@@ -114,8 +116,12 @@ pub fn verify_key(
         key_unavailable("no local key to compare with: run `pinax encrypt --unlock` first".to_owned())
     })?;
     for (path, name) in recipients {
-        let key = decrypt(files, keyring, &path, false)
-            .map_err(|why| key_unavailable(format!("{name}: gpg could not decrypt it: {why}")))?;
+        let key = decrypt(files, keyring, &path, false).map_err(|why| {
+            key_unavailable(match why {
+                GpgError::NotHere(why) => why,
+                GpgError::Failed(why) => format!("{name}: gpg could not decrypt it: {why}"),
+            })
+        })?;
         if key != want {
             return Err(key_unavailable(format!("{name}: decrypts to a different key than this checkout's")));
         }

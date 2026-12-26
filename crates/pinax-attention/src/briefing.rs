@@ -947,8 +947,9 @@ pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
     let mut token = Token::new(Key::Locked, 1, detail);
     token.remedy.clone_from(&remedy);
     tokens.push(token);
-    let command = match fix {
+    let mends = match &fix {
         Some(Remedy::Repoint { .. }) => REPOINT_COMMAND,
+        Some(Remedy::Git(how)) => how,
         _ => UNLOCK_COMMAND,
     };
     let sources = Sources {
@@ -959,7 +960,7 @@ pub fn locked(crypt: &CryptState, git: &Git) -> Briefing {
         encryption: Source::new(S::Locked, Some(format!("{} — {remedy}", crypt.detail()))),
         remote: Remote { source: Source::new(S::Off, None), fetched_at: None, behind: None, ahead: None },
     };
-    of_nothing(sources, tokens, format!("store locked — {command}"))
+    of_nothing(sources, tokens, format!("store locked — {mends}"))
 }
 
 fn git_source(git: &Git) -> Source {

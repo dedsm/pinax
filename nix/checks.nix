@@ -70,9 +70,8 @@ let
     in
     {
       "home.packages holds pinax" = builtins.elem pinax cfg.home.packages;
-      "home.packages holds the patched git-crypt" =
-        builtins.elem pinax.git-crypt cfg.home.packages
-        && lib.any (p: lib.hasSuffix "git-crypt-short-files.patch" (toString p)) pinax.git-crypt.patches;
+      "home.packages holds git-crypt as it was released" =
+        builtins.elem pinax.git-crypt cfg.home.packages && (pinax.git-crypt.patches or [ ]) == [ ];
       "an activation step runs after the files are written" =
         lib.elem "writeBoundary" cfg.home.activation.pinax.after;
       "the Claude Code skill and its templates" =
@@ -186,24 +185,6 @@ in
     wait $served || fail "it exited $? when interrupted"
     touch $out
   '';
-
-  # The patch: a plaintext file shorter than git-crypt's header comes out of smudge as it went in.
-  git-crypt-short-files =
-    pkgs.runCommand "pinax-git-crypt-short-files"
-      {
-        nativeBuildInputs = [
-          pkgs.git
-          pinax.git-crypt
-        ];
-      }
-      ''
-        export HOME=$PWD GIT_CONFIG_NOSYSTEM=1
-        git init -q repo && cd repo
-        git-crypt init >/dev/null
-        got=$(printf 23 | git-crypt smudge 2>/dev/null)
-        [ "$got" = 23 ] || { echo "git-crypt smudge gave '$got' for a short plaintext file" >&2; exit 1; }
-        touch $out
-      '';
 
   # Both SessionStart hooks against a pinax whose health crashes (exit 2), exits 1 with no text, or is clean: a
   # broken run reaches the session as the failure line, never as silence; and SKIP_PINAX_HOOK silences them.

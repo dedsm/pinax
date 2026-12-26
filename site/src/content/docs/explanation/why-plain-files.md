@@ -43,6 +43,11 @@ your pages. Encrypt your disk.
 the paths of meetings, reviews and what you wrote about someone, and refuses a commit that ties the two together. The
 rest of your file names can be read by whoever holds the remote.
 
+**A very short file can be shown empty.** git-crypt writes out an unencrypted file of up to 22 bytes as if it held
+nothing. In a store no text is lost by it: Pinax encrypts what it keeps, and the push refuses what is not encrypted. You
+can meet it in two places. If a history once had such a file unencrypted, its old version is shown empty. And `git diff`
+and `git show` print no lines for a file that short, though the file itself is whole.
+
 **You keep a key.** Lose it, and every copy but the unlocked one is lost with it.
 
 **It is for one person.** Two people cannot share a store, and it has no phone app.

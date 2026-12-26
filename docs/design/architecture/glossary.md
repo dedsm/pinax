@@ -270,13 +270,13 @@ maps, `index.md`, `workspaces.md`, PERSONAL.md, README.md, a log.md whose first 
 `pinax init [DIR] [--gpg-key K|--no-gpg]` makes a new store at DIR (`~` expanded, read from the working directory;
 without DIR, the store the run names: `--store`, PINAX_DIR, `~/pinax`). Refused before anything is made, exit 1: a place
 that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty — init only creates a
-new store` (BadValue); git-crypt not found, as the unlock says it (StorePlain). Then, in order: the directory and `git
+new store` (BadValue); git that is missing (Tools, NotARepository); git-crypt that is missing or not found, as the unlock says it (StorePlain). Then, in order: the directory and `git
 init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey`
 as the new repository reads it, none with `--no-gpg` (none: `pinax: no GPG key: pass --gpg-key, or --no-gpg for a
 symmetric key you export yourself (git-crypt export-key)`, MissingArgument; `--gpg-key` with `--no-gpg` is a usage
 error, exit 2); the scaffold and the manual written; `git-crypt init`; with a key, `encrypting to <K>` on stderr and
 `git-crypt add-gpg-user --no-commit <K>` (Pinax resolves and checks no key: a key git-crypt refuses is `pinax: git-crypt
-add-gpg-user failed: <what git-crypt said>`, KeyUnavailable); the filter as the unlock sets it (absolute, required);
+add-gpg-user failed: <what git-crypt said>`, and where git-crypt itself finds no gpg on PATH and no variable or build names one, the refusal of a missing gpg (Tools); KeyUnavailable both); the filter as the unlock sets it (absolute, required);
 normalize and the stamp, silently; the hooks, installed and checked (`pinax: the hooks do not verify: <problem>; …`,
 GateFailed); the store unlocked (`pinax: the new store is <state> (<detail>), not unlocked`, StoreLocked). A step that
 fails (`pinax: git init failed: …`, NotARepository; `pinax: git-crypt init failed: …`, StorePlain; a file that cannot be
@@ -290,7 +290,7 @@ else `PINAX_DIR=<dest> pinax`. Its class is none the table refuses, and it waits
 store the run names). URL is git's: a URL or an scp-like address as given, a path (no `:`, or a `/` before the first
 one) read from the working directory. Refused before anything is made, exit 1: a place that holds anything but an empty
 directory, or is a link, `pinax: <dest> exists and is not empty` (BadValue). Then `git clone -q` into it; a clone git
-refuses is `pinax: git clone failed: <what git said>` (NotARepository), whatever it made removed as init removes it.
+refuses is `pinax: git clone failed: <what git said>` (NotARepository; git that is missing is refused as init refuses it), whatever it made removed as init removes it.
 Then the hooks, installed (as `pinax hooks --install`). With `--key-file F`, the unlock, as `pinax encrypt --unlock
 --key-file F` runs it under the unlock lock, its lines and refusals its own (a key that does not decrypt the store is
 never installed; the clone stays, locked, its hooks installed). Without it, on stdout, exit 0: `cloned <dest> (hooks
@@ -361,14 +361,14 @@ and `remedy: <remedy>` when there is one; `--json` prints `{"state", "detail", "
 and unlocked). It exits 0 whatever the state. States: `off` (`not a git repository`), `plain` (remedy: create an
 encrypted store with `pinax init` and copy its content in), `locked` (`no key on this checkout` → `pinax encrypt
 --unlock (needs your GPG key)`; `the git-crypt filter cannot run (<problem>)` → `pinax encrypt --repoint`; `git cannot
-say where the repository is` → `check the repository: git -C <store> status`; `git does not run (<why>)` → how to get a
-git that runs), `unlocked`. A locked store whose hooks check fails (the hook protocol's) says `pinax hooks --install
+say where the repository is` → `check the repository: git -C <store> status`; `git is not on this machine` → `install the
+package git` (Tools); `git does not run (<why>)` → how to get a git that runs), `unlocked`. A locked store whose hooks check fails (the hook protocol's) says `pinax hooks --install
 first, then …` in its remedy and `run `pinax hooks --install` first, then …` in every refusal, and `hooks` is false in
 its `--json` (true in every other state). `encrypt` with no mode is a usage error (exit 2). `pinax encrypt --unlock
 [--key-file F]` takes the unlock lock, then refuses a plain store (`pinax: this store is not encrypted: nothing to
 unlock`, StorePlain) and a directory that is no repository (`pinax: <store> is not a git repository`, NotARepository),
 finds git-crypt (PINAX_GITCRYPT > baked > PATH, named by its absolute path: `pinax: git-crypt not found (<program>) —
-<its remedy>`), installs the hooks silently (git that cannot name the repository's directory: `pinax: git cannot say
+<its remedy>` for one a variable names or the build baked in, else the refusal of a missing one, Tools; StoreLocked), installs the hooks silently (git that cannot name the repository's directory: `pinax: git cannot say
 where the repository is`, StoreLocked), and installs the key: F's (`~` expanded, read from the working directory;
 `pinax: <F>: cannot be read (<why>)`, BadValue; `pinax: that is not a git-crypt key file`), else the one in the
 checkout's git directory (`git-crypt/keys/default`), else a linked worktree's main checkout's (`using the key of <main
@@ -376,7 +376,7 @@ checkout>` on stdout), else the store's key decrypted by gpg (`gpg --quiet --bat
 PIN asked by the person's pinentry) from the first of its GPG recipients that opens, the tracked
 `.git-crypt/keys/default/0/*.gpg` in name order (none: `pinax: no GPG recipient in this store
 (.git-crypt/keys/default/0/ is empty): unlock with --key-file`; none opens: `pinax: gpg could not decrypt the store key
-with any key here (<last file>: <gpg's reason>) — is your GPG key available?`; KeyUnavailable). Each key is tried on one
+with any key here (<last file>: <gpg's reason>) — is your GPG key available?`; gpg missing: its refusal, Tools; KeyUnavailable). Each key is tried on one
 of the store's encrypted blobs before it is installed (staged beside it, 0600, renamed over it): `pinax: that key does
 not decrypt this store (it belongs to another store, or the file is damaged) — nothing was installed; the checkout stays
 locked`, `pinax: <key> holds a key that does not decrypt this store — remove it (`rm <key>`) and run `pinax encrypt
@@ -425,7 +425,7 @@ it does nothing and prints nothing; exit 0 (git-crypt not found, or a key git wi
 with gpg (`gpg --quiet --decrypt`) and compares it with the key the checkout holds, printing `<file>: decrypts to this
 checkout's key` for each, exit 0; refused, exit 1, KeyUnavailable: `pinax: no GPG recipient in this store
 (.git-crypt/keys/default/0/ is empty) — it was made with --no-gpg`, `pinax: no local key to compare with: run `pinax
-encrypt --unlock` first`, `pinax: <file>: gpg could not decrypt it: <gpg's reason>`, `pinax: <file>: decrypts to a
+encrypt --unlock` first`, `pinax: <file>: gpg could not decrypt it: <gpg's reason>`, a missing gpg's refusal (Tools), `pinax: <file>: decrypts to a
 different key than this checkout's`, each stopping it at the first. `pinax encrypt --deep [--json]` prints the state as
 `--status` does, then the gate's deep findings over history, each a line `pinax-gate: <ref>: <finding>` on stderr, or
 `deep: every blob is ciphertext that decrypts or a fixed file, every message is generated` on stdout when there is none;
@@ -436,7 +436,7 @@ one that brought the blob, else the ref), its message check over the branches an
 commit message is not generated`); a ref that cannot be read is `pinax-gate: <ref>: cannot be read: <why>` (a blob a ref
 names directly, which no tree holds, among them: it cannot be judged), refs that cannot be listed `pinax-gate: cannot
 list the refs: <why>`; then G5's findings, `pinax-gate: <finding>`. A store whose history cannot be checked is a finding
-of its own, never a clean check: `pinax-gate: store is locked (git-crypt): the history cannot be decrypted here`,
+of its own, never a clean check: `pinax-gate: store is locked (git-crypt): the history cannot be decrypted here`, a missing git's refusal (Tools) after `pinax-gate: `,
 `pinax-gate: <store> is not a git repository: there is no history to check`. `--json` prints `--status`'s document with
 `findings`, the list of those lines (none on stderr). The modes exclude each other (two is a usage error, exit 2);
 `--json` with any but `--status` and `--deep` is `pinax: --json goes with --status or --deep` (BadValue), exit 1, and
@@ -451,7 +451,9 @@ contract read (`links --to P --json`; `meet --prep`, `--list` and `--series` wit
 from the root, before the verb reads anything: `pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs
 your GPG key)` (or `--repoint`; StoreLocked), `pinax: this store is not encrypted: create an encrypted store with `pinax
 init` and copy its content in` (StorePlain), `pinax: cannot tell whether the store is locked (<detail>): <remedy>` when
-git cannot place the repository or does not run (StoreLocked); exit 1.
+git cannot place the repository or does not run, and the refusal of a missing git (Tools) when it is not on this machine
+(StoreLocked); exit 1. `encrypt --unlock`, `--lock`, `--repoint` and `--verify-key`, and `hooks`, are refused so too in a
+store with a repository.
 
 ### Normalize
 `pinax normalize [paths]` (a writer) rewrites each page's frontmatter as the store format writes one (comments and
@@ -1744,7 +1746,7 @@ ok, tokens, issues, sources, hook}`, `ok` true with no token, `tokens` as day's,
 `{path, version: null, cli_version: 23}`, `config` `{ok: null, errors: []}`, tasks skipped (`store locked`), the clock
 off (`store locked`, `kind` null), encryption locked (`<detail> — <remedy>`), the remote off; the tokens hooks (when
 missing) and locked (`store is locked (git-crypt): pages are ciphertext here — run <the crypt message's command>`); the
-summary's line `store locked — pinax encrypt --unlock` (or `--repoint` when that is the remedy). No store (the directory
+summary's line `store locked — pinax encrypt --unlock` (or `--repoint` when that is the remedy, or how to get a git that runs when none does). No store (the directory
 missing or empty): day's `store` null, `config` `{ok: true, errors: []}`, every source off (`no store`), nothing else,
 its line and text `no pinax store`; health prints nothing and exits 0, its `--json` `{schema, date, ok: true, tokens:
 [], issues: [], sources, hook: ""}`. `pinax notify --claim|--status` (one, alone: usage error, exit 2; no command class)
@@ -1919,7 +1921,7 @@ finding an error, each entry in path order: G2, `<path>: not a regular file (sym
 G3, for each encrypted entry whose blob is not HEAD's, `<path>: does not decrypt (tampered, or written by a locked
 checkout)`, `<path>: encrypted twice — run `pinax encrypt --unlock`, then add it again`, `<path>: empty — an encrypted
 empty file looks changed to git forever (and breaks `git merge`): give it a line (`pinax normalize` fills an empty
-`.gitkeep`)`; a read they need that fails is an error of its own (`cannot read the index: …`, `cannot read HEAD: …`).
+`.gitkeep`)`, which an unencrypted file of up to 22 bytes put in the index by hand gets too, since git-crypt writes it out empty; a read they need that fails is an error of its own (`cannot read the index: …`, `cannot read HEAD: …`).
 Whether an entry is encrypted is not looked at here (P1, before a push), nor are the fixed files, nor G5, which `pinax
 check`, `pinax encrypt --status` and `--deep` give, every finding an error: `<path>: an attribute file besides the root
 .gitattributes (in the index|in the working tree) — it can switch encryption off; remove it` (a `.gitattributes`
@@ -2067,8 +2069,11 @@ the pages the commit writes and, on the store's pass, the claims the index holds
 ### Tools
 Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_GITCRYPT, PINAX_GPG, PINAX_HC, PINAX_HERDR for `herdr-app`; empty
 means unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_GITCRYPT`,
-`PINAX_BAKED_GPG`… read at compile time; none in a dev build; the Nix package compiles in its git, patched
-git-crypt and gpg; never hc nor herdr's, which must be the person's own, that their terminals and their window reach) > PATH. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
+`PINAX_BAKED_GPG`… read at compile time; none in a dev build; the Nix package compiles in its git,
+git-crypt and gpg, each as nixpkgs has it; never hc nor herdr's, which must be the person's own, that their terminals and their window reach) > PATH. git, git-crypt or gpg looked for on PATH and not there is missing, and what
+needs it is refused, exit 1, by `pinax: <program> is not on this machine: install the package <package>`, the package being
+`git`, `git-crypt` or `gnupg`, as the system's package manager names it; `check` gives it as its error. One a variable names or
+the build baked in keeps the words of the command that ran it. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
 objects as the repository holds them, as a push sends them: a replace ref can hide a plaintext commit or blob from the
 gate), without the variables `git rev-parse --local-env-vars` lists (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE…), so a
 caller's repository never moves the store; the index a hook on the store is given (GIT_INDEX_FILE) is kept for the gate's staged reads when the directory pinax runs in is in the

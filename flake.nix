@@ -24,7 +24,6 @@
         "aarch64-darwin"
       ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-      gitCryptFor = pkgs: pkgs.callPackage ./nix/git-crypt.nix { };
       # The browser the black-box tests open the web app in (tests/src/browser.rs), headless; web/package.json
       # pins playwright-core, whose driver runs it, at this version. The ffmpeg it records the site's videos with is
       # Playwright's own, an encoder of theirs and little else (D-074).
@@ -60,7 +59,6 @@
         pkgs:
         pkgs.callPackage ./nix/package.nix {
           craneLib = crane.mkLib pkgs;
-          git-crypt = gitCryptFor pkgs;
         };
     in
     {
@@ -100,7 +98,7 @@
                 rustfmt
                 rust-analyzer
                 git
-                (gitCryptFor pkgs)
+                git-crypt
                 gnupg
                 nodejs
                 shellcheck

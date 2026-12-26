@@ -1,4 +1,5 @@
 use std::ffi::{OsStr, OsString};
+use std::fmt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -16,6 +17,28 @@ pub enum Source {
     Variable,
     Baked,
     Path,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Missing {
+    name: &'static str,
+}
+
+impl Missing {
+    pub fn detail(&self) -> String {
+        format!("{} is not on this machine", self.name)
+    }
+
+    pub fn remedy(&self) -> String {
+        let package = if self.name == "gpg" { "gnupg" } else { self.name };
+        format!("install the package {package}")
+    }
+}
+
+impl fmt::Display for Missing {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.detail(), self.remedy())
+    }
 }
 
 impl Tool {
@@ -51,6 +74,11 @@ impl Tool {
             .filter(|dir| dir.is_absolute())
             .map(|dir| dir.join(program))
             .find(|candidate| is_executable(candidate))
+    }
+
+    pub fn missing(&self, path: Option<&OsStr>) -> Option<Missing> {
+        let looked_for_on_path = self.source == Source::Path;
+        (looked_for_on_path && self.locate(path, Path::new("/")).is_none()).then_some(Missing { name: self.name })
     }
 
     pub fn variable(&self) -> &'static str {
@@ -117,6 +145,24 @@ mod tests {
         assert_eq!(gc(Some(exe.as_os_str())).locate(None, Path::new("/")), Some(exe.clone()));
         assert_eq!(gc(Some(OsStr::new("./git-crypt"))).locate(None, dir.path()), Some(dir.path().join("./git-crypt")));
         assert_eq!(gc(Some(OsStr::new("/nonexistent/git-crypt"))).locate(Some(&path), Path::new("/")), None);
+    }
+
+    #[test]
+    fn only_a_program_looked_for_on_path_is_missing_from_the_machine() {
+        let nowhere = Some(OsStr::new("/nonexistent"));
+        assert_eq!(git(Some("/o/git"), None).missing(nowhere), None);
+        assert_eq!(git(None, Some("/b/git")).missing(nowhere), None);
+        let said = |tool: Tool| tool.missing(nowhere).map(|missing| missing.to_string());
+        assert_eq!(said(git(None, None)).as_deref(), Some("git is not on this machine: install the package git"));
+        assert_eq!(
+            said(Tool::find("gpg", "PINAX_GPG", None, None)).as_deref(),
+            Some("gpg is not on this machine: install the package gnupg")
+        );
+        let dir = tempfile::tempdir().expect("a directory");
+        let exe = dir.path().join("git");
+        std::fs::write(&exe, "#!/bin/sh\n").expect("written");
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).expect("its mode");
+        assert_eq!(git(None, None).missing(Some(dir.path().as_os_str())), None);
     }
 
     #[test]

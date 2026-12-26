@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, git_crypt, task};
+use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, git_crypt, not_here, task};
 use serde_json::json;
 
 const LOCKED: &str = "locked: the working tree is ciphertext and the key is gone from this checkout\n";
@@ -179,6 +179,71 @@ fn repoint_without_a_git_crypt_says_where_it_looked() {
         )]
     );
     assert_eq!(config(&s, "filter.git-crypt.clean"), before);
+}
+
+#[test]
+fn ac193a_without_git_what_needs_it_names_the_package_to_install() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let key = s.export_key_at(&s.store(), "store");
+    let path_var = s.path_without("git");
+    let without = [("PATH", path_var.as_str())];
+    let before = s.tree();
+    for args in [
+        &["encrypt", "--unlock", "--key-file", path(&key)][..],
+        &["encrypt", "--lock"],
+        &["encrypt", "--repoint"],
+        &["encrypt", "--verify-key"],
+        &["hooks", "--install"],
+        &["hooks", "--check"],
+        &["normalize"],
+        &["reindex"],
+        &["sync", "--dry-run"],
+        &["q"],
+    ] {
+        let run = s.pinax_env(&without, args).code(1);
+        assert_eq!((run.stdout.as_str(), run.said()), ("", vec![not_here("git", "git").as_str()]), "{args:?}");
+    }
+    assert_eq!(s.tree(), before);
+    let run = s.pinax_env(&without, &["check"]).code(1);
+    assert_eq!(run.errors(), ["git is not on this machine: install the package git"]);
+    let run = s.pinax_env(&without, &["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, "state: locked (git is not on this machine)\nremedy: install the package git\n");
+    let json = s.pinax_env(&without, &["encrypt", "--status", "--json"]).ok().json();
+    let want = json!({
+        "state": "locked",
+        "detail": "git is not on this machine",
+        "remedy": "install the package git",
+        "hooks": false,
+    });
+    assert_eq!(json, want);
+    let run = s.pinax_env(&without, &["encrypt", "--deep"]).code(1);
+    assert_eq!(run.said(), ["pinax-gate: git is not on this machine: install the package git"]);
+    s.pinax_env(&without, &["today"]).ok();
+    let day = s.pinax_env(&without, &["day", "--json"]).ok().json();
+    assert_eq!(day["summary"]["line"], "store locked — install the package git");
+}
+
+#[test]
+fn ac193a_without_git_crypt_what_needs_it_names_the_package_to_install() {
+    let s = Sandbox::new();
+    s.crypt_store();
+    let key = s.export_key_at(&s.store(), "store");
+    let path_var = s.path_without("git-crypt");
+    let filter = config(&s, "filter.git-crypt.clean");
+    for args in [
+        &["encrypt", "--unlock", "--key-file", path(&key)][..],
+        &["encrypt", "--lock"],
+        &["encrypt", "--repoint"],
+    ] {
+        let run = s.pinax_env(&[("PATH", &path_var)], args).code(1);
+        let want = not_here("git-crypt", "git-crypt");
+        assert_eq!((run.stdout.as_str(), run.said()), ("", vec![want.as_str()]), "{args:?}");
+    }
+    assert_eq!(state(&s).0, "unlocked", "nothing was locked");
+    assert_eq!(config(&s, "filter.git-crypt.clean"), filter);
+    let run = s.pinax_env(&[("PATH", &path_var)], &["encrypt", "--status"]).ok();
+    assert_eq!(run.stdout, "state: unlocked\n", "what does not need git-crypt runs without it");
 }
 
 #[test]

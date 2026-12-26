@@ -1221,7 +1221,10 @@ fn ac188c_a_recording_shows_the_pointer_go_to_what_is_pressed_a_mark_there_and_n
         let has_come = before[..marked].iter().any(|frame| is_at(frame, place));
         assert!(has_come, "the pointer comes to {what} before the mark: {frames:?}");
         assert!(before.iter().filter(|frame| is_marked(frame)).all(|frame| is_at(frame, place)), "{what} alone is marked: {frames:?}");
-        let to_the_press = before.len() - before.iter().rposition(is_marked).expect("a mark");
+        let last_marked = frames.iter().rposition(|frame| frame[5] == pressed as f64 && is_marked(&frame)).expect("a mark");
+        let shows_the_press = |frame: &[f64; 6]| frame[5] > pressed as f64;
+        let to_the_press = frames[last_marked..].iter().position(shows_the_press);
+        let to_the_press = to_the_press.unwrap_or_else(|| panic!("{what} is pressed after its mark: {frames:?}"));
         assert!(to_the_press <= 8, "{what} is marked as it is pressed, not {to_the_press} frames before: {frames:?}");
         let is_away = |frame: &&&[f64; 6]| places.iter().all(|(_, place)| !is_at(frame, *place));
         assert!(before.iter().filter(is_away).count() > 0, "the pointer is seen on its way to {what}: {frames:?}");
@@ -1283,6 +1286,13 @@ const NO_BOX: &str = "document.querySelector('[role=dialog]') === null";
 const FINDING: &str = "document.activeElement.matches('[role=dialog] input[role=combobox]')";
 
 const CHOSEN_ROW: &str = "document.querySelector('[role=dialog] [role=option][aria-selected=true]')?.innerText.split('\\n')[0].trim()";
+
+const FOUND_FOR_PLAN: &str = "(() => {
+    const rows = [...document.querySelectorAll('[role=dialog] [role=option]')];
+    return rows.length > 2 && rows.every((row) => row.innerText.includes('plan'));
+})()";
+
+const ITS_AGENT_WAITS: &str = "document.querySelector('[aria-label=\"Agent sessions\"] .xterm-rows')?.innerText.includes('>')";
 
 const IN_THE_SESSION: &str = "document.activeElement.matches('[aria-label=\"Agent sessions\"] textarea')";
 
@@ -1361,7 +1371,7 @@ fn ac187a_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_say
         client.press(&find[0]);
         client.until(FINDING);
         client.keys("plan");
-        client.until("document.querySelectorAll('[role=dialog] [role=option]').length > 2");
+        client.until(FOUND_FOR_PLAN);
         let first = client.until(CHOSEN_ROW);
         client.press(&next[0]);
         client.until(&format!("{CHOSEN_ROW} !== {first}"));
@@ -1457,6 +1467,7 @@ fn ac187a_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_say
     step(client, "a session's screen is left, and has the other keys while it is in front", |client| {
         client.goto(&format!("{}/projects/route.md", web.origin()));
         client.choose("button", "Start a session");
+        client.until(ITS_AGENT_WAITS);
         client.until(IN_THE_SESSION);
         for key in find.iter().chain(&capture).chain(&undo) {
             client.press(key);

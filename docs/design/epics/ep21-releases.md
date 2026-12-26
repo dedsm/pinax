@@ -31,7 +31,7 @@ A person whose machine has git, gpg and git-crypt needs nothing more, and who la
 - **Design**: none: words in a terminal
 - **Size**: S: the refusal of three programs in one form, where each is found missing, and a patch that goes.
 - **Risk**: high: it changes the program that encrypts a store, though to the one everyone else runs. Tried on 2026-12-26, 1,247 of the 1,248 tests that open no browser passed with it; the other puts such a file in the index past the filter and expects it let through.
-- **Status**: open
+- **Status**: done
 - **Depends on**: none
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/encrypt.rs tests/tests/encryption_rules.rs tests/tests/init.rs tests/tests/push_rules.rs tests/tests/unlock.rs tests/tests/verify_key.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`

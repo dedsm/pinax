@@ -2,6 +2,7 @@ use std::io::Write;
 
 use pinax_commits::hooks::{NOT_INSTALLED, install, problems};
 use pinax_commits::ports::HooksDir;
+use pinax_encryption::refusal::without_git;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use super::{Context, Ran, Stop};
@@ -25,6 +26,9 @@ pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
 
 fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<(), Stop> {
     cx.repository()?;
+    if let Some(refusal) = without_git(cx.repo) {
+        return Err(refusal.into());
+    }
     if !args.install {
         return Ok(());
     }

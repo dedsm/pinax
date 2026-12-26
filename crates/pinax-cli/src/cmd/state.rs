@@ -13,7 +13,7 @@ use pinax_commits::remote::state as remote_state;
 use pinax_config::resolved::Resolved;
 use pinax_config::switches::ContextSwitch;
 use pinax_encryption::fixed::{moved, still_ciphertext};
-use pinax_encryption::ports::Checkout;
+use pinax_encryption::ports::{Checkout, NoGit};
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::{has_store, store_key};
 use pinax_gate::crypt_rules::attribute_sources;
@@ -73,7 +73,7 @@ pub(super) fn git(cx: &Context<'_>) -> Git {
     match cx.repo.checkout() {
         Checkout::Repository { .. } => Git::Repository,
         Checkout::NotARepository => Git::NotARepository,
-        Checkout::GitDoesNotRun { detail, .. } => Git::Failed(detail),
+        Checkout::GitDoesNotRun { detail, .. } | Checkout::NoGit(NoGit { detail, .. }) => Git::Failed(detail),
         Checkout::NoGitDir => Git::Failed("git cannot say where the repository is".to_owned()),
     }
 }

@@ -324,6 +324,8 @@ fn a_git_that_does_not_run_gives_its_remedy() {
     assert_eq!(state, "locked");
     assert!(detail.starts_with("git does not run") && detail.contains("/nonexistent/git"), "{detail}");
     assert_eq!(remedy.as_deref(), Some("set PINAX_GIT to a git that runs, or unset it for the git on PATH"));
+    let line = s.pinax(&["day", "--json"]).ok().json()["summary"]["line"].clone();
+    assert_eq!(line, "store locked — set PINAX_GIT to a git that runs, or unset it for the git on PATH");
     let run = s.pinax(&["config"]).code(1);
     let said = run.said().join("\n");
     assert!(said.contains("git does not run") && said.contains("PINAX_GIT"), "{said}");

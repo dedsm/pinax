@@ -100,6 +100,8 @@ pub enum Place {
 pub trait RepoSetup {
     fn place(&self) -> Place;
 
+    fn without_git(&self) -> Option<String>;
+
     fn create(&self, place: Place) -> Result<(), String>;
 
     fn clone(&self, url: &str, from: &Path, place: Place) -> Result<(), String>;
