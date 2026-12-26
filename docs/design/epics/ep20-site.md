@@ -23,7 +23,7 @@ The glossary (the commands, the page fields, the settings), the guide of the web
 A person who opens the site learns what Pinax is, makes a first store by following a page, and looks up any command, field or setting.
 
 The site has four parts, those of Diátaxis, chosen on 2026-12-26: `Tutorials`, `How-to guides`, `Reference` and `Explanation`, in that order. This story fills the first and the third, with one
-guide, `Hold a 1:1`, and one explanation, `Why plain files`, so that each part has a page; ST186 writes the rest. The layout and the colours are those of three pictures of a trial, under `docs/design/web-app/`: site-home-light-wide.png, site-guide-light-wide.png and site-guide-dark-wide.png. Their words are placeholders.
+guide, `Hold a 1:1`, and one explanation, `Why plain files`, so that each part has a page; ST186 and ST191 write the rest. The layout and the colours are those of three pictures of a trial, under `docs/design/web-app/`: site-home-light-wide.png, site-guide-light-wide.png and site-guide-dark-wide.png. Their words are placeholders.
 
 Where the pictures have a video, this story has a picture: of the day on the front page, of the 1:1's screen in the guide. The videos are ST188's.
 
@@ -44,7 +44,7 @@ Publishing is a job of its own after a merge, which nothing waits for. GitHub Pa
 - **AC185j** `doc`: the README is short: what Pinax is, a picture of the day in light and in dark that leads to the site, both shown from the published site so they are never older than it, what it does in a line each, how to install it, and where the site is. What it said beyond that is on the site or in AGENTS.md, and nothing is lost.
 
 - **Design**: site-home-light-wide.png, site-guide-light-wide.png, site-guide-dark-wide.png, approved 2026-12-26
-- **Size**: M: one new thing a person uses, the site. It brings a site generator with packages of its own and a crate that runs commands in pages, beside a workflow and three checks. They stay together since each serves the same few pages and none can be seen without them, and no context of Pinax's own changes its rules. The videos are ST188's, the guides, with the skill they are written by, are ST186's, and the app's shortcuts are ST187's.
+- **Size**: M: one new thing a person uses, the site. It brings a site generator with packages of its own and a crate that runs commands in pages, beside a workflow and three checks. They stay together since each serves the same few pages and none can be seen without them, and no context of Pinax's own changes its rules. The videos are ST188's, the guides, with the skill they are written by, are ST186's and ST191's, and the app's shortcuts are ST187's.
 - **Risk**: medium: it adds a workflow that may publish to the public, a tool and its packages to the build, and a context to the architecture's declaration. It changes nothing a store holds.
 - **Status**: done
 - **Depends on**: ST184
@@ -74,22 +74,39 @@ broken without making one; one short recording is made there, to prove that reco
 - **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Build and verification
 
-### ST186: The site has a guide for each thing a person does, and says why Pinax is as it is
+### ST186: The site has a guide for what a person does in the app each day, and pages stay true as Pinax changes
 
-A person finds the page for what they want to do, with its video, and can read why Pinax works the way it does.
+A person finds the page for what they want to do, with its video, and a story that changes a screen changes its page too.
 
-- **AC186a** `test`: `How-to guides` has, beside `Hold a 1:1`, a page for each of: prepare a performance review; keep evidence as it happens; empty the Inbox; add, date and finish tasks; work with an agent on a page or a task; see what changed; plan the quarter's goals; use Pinax on a second machine; and connect an agent. Each done in the web app has its video, by ST188's rules, and each says what to tell the agent to have it done instead.
-- **AC186b** `test`: `Tutorials` has a second page, `Your first week`: a day begun, something captured, a 1:1 held, and the week looked back on, with its video.
-- **AC186c** `doc`: `Explanation` has, beside `Why plain files`, pages that say how the encryption works and what it does not hide, why an agent does the writing and what stops it from breaking a store, and how the day chooses what it shows.
-- **AC186d** `check`: the list of commands and screens with no page holds none that waits for a story.
+- **AC186a** `test`: `How-to guides` has, beside `Hold a 1:1`, a page for each of: empty the Inbox; add, date and finish tasks; work with an agent on a page or a task; and find a page and see what changed. Each has its video, by ST188's rules, and says what to tell the agent to have it done instead.
+- **AC186d** `check`: the list of commands and screens with no page names no screen that waits for a story, and neither `pinax capture` nor any command of `pinax task`. What still waits names ST191.
 - **AC186g** `doc`: a skill of this repository says how a page of each of the four parts is written, how a video is made, and what to do when a check here fails. AGENTS.md has the rule: a change of what a person sees or runs changes its page in the same story. The builder's instructions name the skill, and the general reviewer is asked whether a page now says something untrue, which no check can see.
 - **AC186e** `person`: the guides are read once, and each says what is really done.
 
 - **Design**: none: pages of the kinds ST185 makes, with no new part
-- **Size**: M: pages of one kind, each with a walk; long to write and simple to judge. It holds a second thing, the skill with its rule and the loop's two instructions, in files of its own: it stays because it says how such pages are written, these pages are the first written by it, and a reviewer judges each by the other.
+- **Size**: S: four pages of one kind, each with a walk, and the skill that says how they are written, which a reviewer judges by them.
 - **Risk**: medium: it changes the loop's instructions and AGENTS.md; the rest is pages and videos.
 - **Status**: open
 - **Depends on**: ST188
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST191: The site has the guides for what is done now and then, a first week to follow, and why Pinax is as it is
+
+A person who prepares a review, plans a quarter or sets up a second machine has a page to follow, each command they may run themselves is in one, and who has made a store goes on to a week of using it.
+
+- **AC191a** `test`: `How-to guides` has a page for each of: keep evidence and prepare a performance review; plan the quarter's goals; use Pinax on a second machine; connect an agent, and say which folders it tracks; find and change pages from the command line; and look after the store, with its settings and its reminders. A review's has its video, by ST188's rules; the others show commands, which run as the site's do. Each says what to tell the agent to have it done instead, but the second machine and the connecting itself, which come before there is one; the folders are told to the agent, which asks.
+- **AC191b** `test`: `Tutorials` has a second page, `Your first week`: a day begun, something captured, a 1:1 held, and the week looked back on, with its video.
+- **AC191c** `doc`: `Explanation` has, beside `Why plain files`, pages that say how the encryption works and what it does not hide, why an agent does the writing and what stops it from breaking a store, and how the day chooses what it shows.
+- **AC191d** `check`: the list of commands and screens with no page holds none that waits for a story.
+- **AC191e** `person`: the week is followed once from its page alone, and the rest is read once: each page says what is really done.
+
+- **Design**: none: pages of the kinds ST185 makes, with no new part
+- **Size**: M: ten pages of kinds that are there, two of them with a walk. They stay apart from ST186, whose skill says how they are written and is judged on four pages first.
+- **Risk**: low: pages, their commands and two videos.
+- **Status**: open
+- **Depends on**: ST186
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
