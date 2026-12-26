@@ -243,6 +243,15 @@ Run every command directly, never through `bash -c`/`sh -c` and never after `cd 
 desk for approval, and the build runs unattended. Put anything longer in a script under `tmp/scratch/` and run it.
 Scratch files go in the checkout's `tmp/` (ignored), never `/tmp`.
 
+### A new command, or an option of one
+
+A command's options, with their help and what depends on them (whether it writes, whether it may ask), are declared in the
+file of the command, `crates/pinax-cli/src/cmd/<name>.rs`, above what it does (D-079). `crates/pinax-cli/src/args.rs` keeps the
+list of the commands, each with its line of help and its class, the options all of them take, and what the options of several
+use. So a new option goes in its command's file alone, but for the first of a command by which it writes, never asks or
+commits: `class`, `never_asks` or `commits` in `args.rs` then asks that command's own. A new command is a file, its `pub mod` and its line of `run` in
+`crates/pinax-cli/src/cmd/mod.rs`, and its place in the list.
+
 ### A new screen, change or box of the web app
 
 It goes in the folder of the thing a person does with it, `web/src/features/<name>/`, with what it asks of the server: a

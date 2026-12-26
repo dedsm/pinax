@@ -844,7 +844,8 @@ owns = [
 published = [
   { part = "commands", paths = ["crates/pinax-cli/src/args.rs", "crates/pinax-cli/src/cmd/**"] },
   { part = "files", paths = ["crates/pinax-cli/src/args.rs"] },
-  { part = "exit-statuses", paths = ["crates/pinax-cli/src/main.rs"] },
+  { part = "exit-statuses", paths = ["crates/pinax-cli/src/main.rs", "crates/pinax-cli/src/lib.rs",
+                                     "crates/pinax-cli/src/root.rs", "crates/pinax-cli/src/cmd/mod.rs"] },
   { part = "test-seam", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "hook-protocol", paths = ["crates/pinax-cli/src/cmd/session.rs", "crates/pinax-cli/src/cmd/notify.rs"] },
   { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },

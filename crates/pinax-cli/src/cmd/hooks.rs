@@ -6,7 +6,16 @@ use pinax_encryption::refusal::without_git;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use super::{Context, Ran, Stop};
-use crate::args::HooksArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct HooksArgs {
+    /// Write each hook's shim and pin this store's core.hooksPath to the hooks directory, then check them.
+    #[arg(long)]
+    pub install: bool,
+    /// Say whether git runs the hooks, naming every problem; repair nothing.
+    #[arg(long)]
+    pub check: bool,
+}
 
 pub fn run(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     installed(args, cx, out)?;

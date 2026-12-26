@@ -1,5 +1,5 @@
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pinax_capture::findings as inbox;
 use pinax_commits::ports::Judged;
@@ -32,8 +32,25 @@ use pinax_workspaces::claims::{claimed_twice, findings as claim_findings};
 use pinax_workspaces::file::switched_on;
 
 use super::{Context, Ran, Stop, meetings_in};
-use crate::args::CheckArgs;
 use crate::root::fixed_clock_commit;
+
+#[derive(Debug, clap::Args)]
+pub struct CheckArgs {
+    /// The pages to check, from the working directory; none: every page, then the store's links and PERSONAL.md.
+    pub paths: Vec<PathBuf>,
+    /// Judge the staged tree, what the commit records: the commit gate.
+    #[arg(long)]
+    pub staged: bool,
+    /// Warnings fail the check too.
+    #[arg(long)]
+    pub strict: bool,
+    /// G6 only: the commit message in FILE is a generated one.
+    #[arg(long, value_name = "FILE")]
+    pub commit_msg: Option<PathBuf>,
+    /// P1: what git's pre-push lines on stdin would send to REMOTE (the pre-push hook).
+    #[arg(long, num_args = 2, value_names = ["REMOTE", "URL"])]
+    pub pre_push: Option<Vec<String>>,
+}
 
 pub fn run(args: &CheckArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     if let Some(file) = &args.commit_msg {

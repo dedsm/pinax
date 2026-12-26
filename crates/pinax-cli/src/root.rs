@@ -28,7 +28,9 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_lifecycle::reminders::Service;
 use pinax_web::sessions::{On, Sessions, Spaces};
 
-use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
+use crate::args::{Cli, Command, Invocation};
+use crate::cmd::clone::CloneArgs;
+use crate::cmd::init::InitArgs;
 use crate::cmd::{self, Context};
 
 pub(crate) const STORE_VAR: &str = "PINAX_DIR";

@@ -1,5 +1,6 @@
 use std::io::Write;
 
+use pinax_encryption::refusal::CommandClass;
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_fs::store::{has_store, store_key};
 use pinax_kernel::refusal::Refusal;
@@ -13,7 +14,33 @@ use pinax_views::links::Backlinks;
 use serde::Serialize;
 
 use super::{Context, Ran, Stop, json};
-use crate::args::LinksArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct LinksArgs {
+    /// List the pages linking to PAGE (a slug or a path) instead of linting.
+    #[arg(long, value_name = "PAGE")]
+    pub to: Option<String>,
+    /// Relative markdown links (warnings) fail the lint too.
+    #[arg(long)]
+    pub strict: bool,
+    /// The lint's errors and warnings as JSON; with --to, the pinax.links/1 document.
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl LinksArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json
+    }
+
+    pub fn page(&self) -> Option<&str> {
+        self.to.as_deref().filter(|to| !to.is_empty())
+    }
+
+    pub fn class(&self) -> CommandClass {
+        if self.page().is_some() && self.json { CommandClass::ContractRead } else { CommandClass::PageReader }
+    }
+}
 
 #[derive(Serialize)]
 struct Lint {

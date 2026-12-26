@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::io::Write;
 
 use pinax_config::resolved::Resolved;
+use pinax_encryption::refusal::CommandClass;
 use pinax_fs::store::{has_store, store_key};
 use pinax_kernel::date::Date;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -16,7 +17,53 @@ use pinax_views::head::{Made, Store, StoreHead};
 use pinax_views::meet::{MeetingList, PrepView, SeriesList};
 
 use super::{Context, Ran, apply, json};
-use crate::args::MeetArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct MeetArgs {
+    /// A series ID, or the person a 1:1 series is with.
+    pub reference: Option<String>,
+    /// The meeting's date (default: today; with --topic, the next meeting).
+    #[arg(long, value_name = "YYYY-MM-DD|today")]
+    pub date: Option<String>,
+    /// Add a topic to the series' next meeting (the earliest planned page, else the date its cadence gives; created
+    /// when it does not exist).
+    #[arg(long, value_name = "TEXT", allow_hyphen_values = true)]
+    pub topic: Option<String>,
+    /// Read only: last and next, open topics, promises, last decisions.
+    #[arg(long, group = "meet_read")]
+    pub prep: bool,
+    /// Read only: the series' meetings, newest first.
+    #[arg(long, group = "meet_read")]
+    pub list: bool,
+    /// Read only: every series, with where each stands.
+    #[arg(long, group = "meet_read")]
+    pub series: bool,
+    /// With --series, --prep or --list: the document (pinax.series/2, pinax.prep/3, pinax.meetings/1).
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl MeetArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json
+    }
+
+    pub fn reads(&self) -> bool {
+        self.prep || self.list || self.series
+    }
+
+    pub fn named(&self) -> Option<&str> {
+        self.reference.as_deref().filter(|r| !r.is_empty())
+    }
+
+    pub fn class(&self) -> CommandClass {
+        match self.reads() {
+            true if self.json => CommandClass::ContractRead,
+            true => CommandClass::PageReader,
+            false => CommandClass::Writer,
+        }
+    }
+}
 
 fn usage(why: &str) -> Refusal {
     Refusal::new(RefusalCode::BadValue, why)

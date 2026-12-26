@@ -6,6 +6,7 @@ use pinax_commits::writeset;
 use pinax_config::registry::KeysTable;
 use pinax_config::resolved::Resolved;
 use pinax_config::validate::BuiltinFields;
+use pinax_encryption::refusal::CommandClass;
 use pinax_fs::machine::local_toml;
 use pinax_fs::store::{is_dir, read_named};
 use pinax_kernel::refusal::{Refusal, RefusalCode};
@@ -20,7 +21,24 @@ use pinax_pages::ports::PageUniverse;
 use super::check::judged;
 use super::hook::sends;
 use super::{Context, Ran, Stop, activity, generated_files, unreadable};
-use crate::args::{SyncArgs, VerbsTable};
+use crate::args::VerbsTable;
+
+#[derive(Debug, clap::Args)]
+pub struct SyncArgs {
+    /// Print the plan, change nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+impl SyncArgs {
+    pub fn commits(&self) -> bool {
+        !self.dry_run
+    }
+
+    pub fn class(&self) -> CommandClass {
+        if self.dry_run { CommandClass::PageReader } else { CommandClass::Writer }
+    }
+}
 
 struct Listed(Vec<RelPath>);
 

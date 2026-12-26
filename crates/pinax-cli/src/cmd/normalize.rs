@@ -1,12 +1,17 @@
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use path_clean::PathClean;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_pages::normalize::{Target, normalize};
 
 use super::{Context, Ran, unreadable, write};
-use crate::args::NormalizeArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct NormalizeArgs {
+    /// The files to normalize, from the working directory; none: every page, and every empty .gitkeep.
+    pub paths: Vec<PathBuf>,
+}
 
 fn outside(path: &Path, store: &Path) -> Refusal {
     Refusal::new(RefusalCode::BadValue, format!("{} is not in the store {}", path.display(), store.display()))

@@ -1,10 +1,5 @@
-#[path = "../args.rs"]
-#[allow(dead_code)]
-mod args;
-
 use std::collections::BTreeMap;
 
-use clap::CommandFactory;
 use clap_markdown::{MarkdownOptions, help_markdown_command_custom};
 use pinax_config::registry::KeysTable;
 use pinax_kernel::manual_table::ManualTable;
@@ -28,7 +23,7 @@ fn as_a_line(line: &str) -> String {
 
 fn commands() -> String {
     let options = MarkdownOptions::new().show_footer(false).show_table_of_contents(false);
-    let said = help_markdown_command_custom(&args::Cli::command(), &options);
+    let said = help_markdown_command_custom(&pinax_cli::command_line(), &options);
     let commands = said.lines().skip_while(|line| !line.starts_with("## "));
     commands.map(as_a_line).collect::<Vec<_>>().join("\n")
 }

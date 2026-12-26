@@ -7,6 +7,7 @@ use pinax_attention::hygiene::plain_token;
 use pinax_config::resolved::Resolved;
 use pinax_config::switches::{ContextSwitch, Switch};
 use pinax_config::validate::Unavailable;
+use pinax_encryption::refusal::CommandClass;
 use pinax_encryption::state::CryptState;
 use pinax_fs::store::{enclosing, is_dir, store_key};
 use pinax_kernel::refusal::Refusal;
@@ -19,14 +20,69 @@ use pinax_pages::resolve::store_pages;
 use pinax_pages::set::{EditError, add_item, read};
 use pinax_web::sessions::On;
 use pinax_workspaces::claims::{self, FIELD, Track, Where, all};
-use pinax_workspaces::file::{File, WORKSPACES, switched_on, until};
+use pinax_workspaces::file::{File, SNOOZE_DAYS, WORKSPACES, switched_on, until};
 use pinax_workspaces::hook::{advice, other_store};
 use pinax_workspaces::identity::{Workspace, not_a_directory, workspace_of};
 
 use super::web::known;
 use super::{Context, Ran, apply, json, pages_set, state, unreadable, write};
-use crate::args::{PlaceArgs, SnoozeArgs, TrackArgs, WhereArgs};
 use crate::root::expand_user;
+
+#[derive(Debug, clap::Args)]
+pub struct WhereArgs {
+    /// The folder to resolve (default: the working directory).
+    #[arg(long, value_name = "D")]
+    pub dir: Option<PathBuf>,
+    /// The workspace and its state as JSON.
+    #[arg(long)]
+    pub json: bool,
+    /// What a session here should be told, or nothing (for a harness's session-start wrapper; never fails).
+    #[arg(long)]
+    pub hook: bool,
+    /// With --hook: the session's reference, for filing it later.
+    #[arg(long, value_name = "HARNESS:ID")]
+    pub session: Option<String>,
+    /// Every tracked, ignored and snoozed workspace.
+    #[arg(long)]
+    pub all: bool,
+}
+
+impl WhereArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json || self.hook
+    }
+
+    pub fn class(&self) -> CommandClass {
+        if self.hook { CommandClass::Other } else { CommandClass::PageReader }
+    }
+}
+
+#[derive(Debug, clap::Args)]
+pub struct TrackArgs {
+    /// The page that claims the workspace.
+    pub page: String,
+    #[command(flatten)]
+    pub place: PlaceArgs,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct PlaceArgs {
+    /// The folder (default: the working directory).
+    #[arg(long, value_name = "D")]
+    pub dir: Option<PathBuf>,
+    /// Only this subfolder of the repository (repo//path).
+    #[arg(long)]
+    pub subdir: bool,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct SnoozeArgs {
+    #[command(flatten)]
+    pub place: PlaceArgs,
+    /// How many days until a session asks again.
+    #[arg(long, value_name = "N", default_value_t = SNOOZE_DAYS, allow_negative_numbers = true)]
+    pub days: i64,
+}
 
 fn on_now(cx: &Context<'_>) -> Option<On> {
     let started = cx.started_on?;

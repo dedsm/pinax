@@ -1,6 +1,7 @@
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use clap::ArgGroup;
 use pinax_encryption::keys::verify_key;
 use pinax_encryption::lock::lock;
 use pinax_encryption::refusal::without_git;
@@ -12,8 +13,45 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 use serde::Serialize;
 
 use super::{Context, Ran, Stop, install_hooks, json};
-use crate::args::EncryptArgs;
 use crate::root::expand_user;
+
+#[derive(Debug, clap::Args)]
+#[command(group(
+    ArgGroup::new("mode").required(true).args(["status", "unlock", "lock", "verify_key", "repoint", "deep"])
+))]
+pub struct EncryptArgs {
+    /// Unlocked, locked or plain, why, and the remedy.
+    #[arg(long)]
+    pub status: bool,
+    /// Install the key (from --key-file, the one here, a linked worktree's main checkout, or the store's GPG
+    /// recipients through gpg) and decrypt the working files.
+    #[arg(long)]
+    pub unlock: bool,
+    /// Make the working tree ciphertext again and remove the key from this checkout.
+    #[arg(long)]
+    pub lock: bool,
+    /// Check that each GPG recipient of the store decrypts to this checkout's key.
+    #[arg(long)]
+    pub verify_key: bool,
+    /// Point the git-crypt filter at git-crypt by its absolute path again, and require it.
+    #[arg(long)]
+    pub repoint: bool,
+    /// The state, then the gate's findings over every ref's history (P1) and the attribute sources (G5).
+    #[arg(long)]
+    pub deep: bool,
+    /// With --status or --deep: as JSON.
+    #[arg(long)]
+    pub json: bool,
+    /// With --unlock: the git-crypt key file to unlock with.
+    #[arg(long, value_name = "F")]
+    pub key_file: Option<PathBuf>,
+}
+
+impl EncryptArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json
+    }
+}
 
 #[derive(Serialize)]
 struct Status {

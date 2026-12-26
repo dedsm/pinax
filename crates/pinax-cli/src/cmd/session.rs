@@ -1,12 +1,25 @@
 use std::io::{self, IsTerminal, Read, Write};
 use std::path::PathBuf;
 
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use pinax_attention::session::{PLACE_FAILED, Vitals, heard, silence, told};
 use pinax_lifecycle::agents::Agent;
 use serde_json::Value;
 
+use super::workspaces::WhereArgs;
 use super::{Context, Ran, health, workspaces};
-use crate::args::{SessionStartArgs, WhereArgs};
+
+#[derive(Debug, clap::Args)]
+pub struct SessionStartArgs {
+    /// The agent whose hook this is.
+    #[arg(value_parser = agent())]
+    pub agent: Agent,
+}
+
+fn agent() -> impl TypedValueParser<Value = Agent> {
+    PossibleValuesParser::new(Agent::ALL.map(Agent::id))
+        .map(|id| Agent::ALL.into_iter().find(|agent| agent.id() == id).expect("an agent the list has"))
+}
 
 pub fn start(args: &SessionStartArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let heard = heard(args.agent, &given());

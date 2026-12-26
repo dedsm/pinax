@@ -45,7 +45,15 @@ use self::shared::writing::no_change_half_written;
 use self::shared::{Served, read_unless_unlocking, shut_store};
 pub use self::tasks::known;
 use super::{Context, Ran, Stop};
-use crate::args::WebArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct WebArgs {
+    /// The port to serve at, from 1 to 65535 (default: a free one each run). On a computer other people use too, keep
+    /// the default: one of them can serve a fixed port first and leave a page in your browser that takes the next
+    /// run's key.
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..))]
+    pub port: Option<u16>,
+}
 
 pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let listening = listen(args.port).map_err(|why| match args.port {

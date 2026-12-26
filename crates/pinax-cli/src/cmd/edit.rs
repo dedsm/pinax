@@ -12,7 +12,40 @@ use pinax_pages::set::{EditError, Setting, StoreLinks, Unsetting, set as plan_se
 use pinax_pages::tag::tag as plan_tag;
 
 use super::{Context, Ran, apply, pages_set, unreadable};
-use crate::args::{PageArgs, SetArgs, TagArgs, UnsetArgs};
+
+#[derive(Debug, clap::Args)]
+pub struct SetArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// A settable field of the registry.
+    pub field: String,
+    /// Its value (it may start with a dash); `today` for a date field.
+    #[arg(allow_hyphen_values = true)]
+    pub value: String,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct UnsetArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// The field to remove: any but a required one.
+    pub field: String,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct PageArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct TagArgs {
+    /// The page: a slug, or a path from the store's root.
+    pub page: String,
+    /// The changes: +tag to add, -tag to remove.
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    pub changes: Vec<String>,
+}
 
 pub(super) struct Links<'a>(pub(super) &'a [RelPath]);
 

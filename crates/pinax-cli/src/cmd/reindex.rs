@@ -1,12 +1,29 @@
 use std::io::{self, Write};
 
+use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::refusal::Refusal;
 use pinax_links::generated::{Catalog, INDEX, Reindex, Unreadable, reindex};
 
 use pinax_commits::reindex_staged::reindex_staged;
 
 use super::{Context, Ran, Stop, generated_files, unreadable};
-use crate::args::ReindexArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct ReindexArgs {
+    /// Write nothing: exit 1, naming the stale files, when reindex would change any.
+    #[arg(long)]
+    pub check: bool,
+    /// Regenerate from the staged tree and stage the result, as every commit of Pinax's does: other sessions' unsaved
+    /// pages stay out.
+    #[arg(long)]
+    pub staged: bool,
+}
+
+impl ReindexArgs {
+    pub fn class(&self) -> CommandClass {
+        if self.check && !self.staged { CommandClass::PageReader } else { CommandClass::Writer }
+    }
+}
 
 pub fn run(args: &ReindexArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if args.staged {

@@ -7,7 +7,28 @@ use pinax_views::review::{ReviewDoc, WindowDoc, text, window_text};
 
 use super::state::{Ask, briefed, paged};
 use super::{Context, Ran, Stop, json};
-use crate::args::ReviewArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct ReviewArgs {
+    /// Window mode: what moved in the last DAYS (at most a century).
+    #[arg(long, value_name = "DAYS", value_parser = clap::value_parser!(i64).range(0..=36_500))]
+    pub since: Option<i64>,
+    /// Gone-quiet threshold for every page, overriding pinax.toml and the pages' own `quiet_days` (default: each
+    /// page's own).
+    #[arg(long, value_name = "DAYS")]
+    pub stale: Option<i64>,
+    /// How many log entries to show.
+    #[arg(long, value_name = "N", default_value_t = 5)]
+    pub log: usize,
+    #[arg(long)]
+    pub json: bool,
+}
+
+impl ReviewArgs {
+    pub fn never_asks(&self) -> bool {
+        self.json
+    }
+}
 
 pub fn run(args: &ReviewArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     if let Some(days) = args.since {

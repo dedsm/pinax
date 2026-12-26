@@ -1,10 +1,23 @@
 use std::io::Write;
 
+use pinax_encryption::refusal::CommandClass;
 use pinax_lifecycle::stamp;
 use pinax_lifecycle::version::{STAMP, VersionReport};
 
 use super::{Context, Ran, Stop};
-use crate::args::VersionArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct VersionArgs {
+    /// Write the stamp: .pinax-version, at the format this CLI writes.
+    #[arg(long)]
+    pub stamp: bool,
+}
+
+impl VersionArgs {
+    pub fn class(&self) -> CommandClass {
+        if self.stamp { CommandClass::Writer } else { CommandClass::Other }
+    }
+}
 
 pub fn run(args: &VersionArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     if args.stamp {

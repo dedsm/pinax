@@ -1,4 +1,5 @@
 use std::io::Write;
+use std::path::PathBuf;
 
 use pinax_commits::hooks::problems;
 use pinax_config::registry::KeysTable;
@@ -9,7 +10,20 @@ use pinax_lifecycle::init::{Key, NotAdded, Owners, initialised, make, unwritten}
 use pinax_pages::normalize::{Target, normalize};
 
 use super::{Context, Ran, install_hooks, unreadable};
-use crate::args::{InitArgs, VerbsTable};
+use crate::args::VerbsTable;
+
+#[derive(Debug, clap::Args)]
+pub struct InitArgs {
+    /// Where to make the store (absent: the store this run names); nothing may be there but an empty directory.
+    pub dir: Option<PathBuf>,
+    /// The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it,
+    /// git's user.signingkey.
+    #[arg(long, value_name = "K", conflicts_with = "no_gpg")]
+    pub gpg_key: Option<String>,
+    /// No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key).
+    #[arg(long)]
+    pub no_gpg: bool,
+}
 
 pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let key = match (&args.gpg_key, args.no_gpg) {

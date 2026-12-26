@@ -1,10 +1,12 @@
 use std::io::Write;
 
+use clap::ArgGroup;
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use pinax_attention::health::{hook_text, of_class, pointer, status, store_lines};
 use pinax_attention::notify::{Repeat, notification};
 use pinax_attention::ports::LedgerError;
 use pinax_attention::session::Vitals;
-use pinax_attention::token::Token;
+use pinax_attention::token::{Class, Token};
 use pinax_fs::store::store_key;
 use pinax_views::head::Made;
 use pinax_views::health::HealthDoc;
@@ -12,7 +14,36 @@ use pinax_views::health::HealthDoc;
 use super::notify::{ledger_key, schedule};
 use super::state::{Ask, Briefed, briefed};
 use super::{Context, Ran, json};
-use crate::args::HealthArgs;
+
+#[derive(Debug, clap::Args)]
+#[command(group = ArgGroup::new("out_mode").multiple(false))]
+pub struct HealthArgs {
+    /// Gone-quiet threshold for every page, overriding pinax.toml and the pages' own `quiet_days` (default: each
+    /// page's own).
+    #[arg(long, value_name = "DAYS")]
+    pub stale: Option<i64>,
+    /// Skip the remote ahead/behind check's fetch.
+    #[arg(long)]
+    pub no_fetch: bool,
+    /// The pinax.health/2 document.
+    #[arg(long)]
+    pub json: bool,
+    /// Only tokens of this class.
+    #[arg(long, value_parser = token_class())]
+    pub class: Option<Class>,
+    /// The SessionStart text: store lines, one Workload line, the PERSONAL.md pointer.
+    #[arg(long, group = "out_mode")]
+    pub hook: bool,
+    /// Every token, workload first, for a notification (with notify.repeat = change: only when a token or a count
+    /// changed, new ones marked `new:`).
+    #[arg(long, group = "out_mode")]
+    pub notify: bool,
+}
+
+fn token_class() -> impl TypedValueParser<Value = Class> {
+    PossibleValuesParser::new(Class::all().iter().map(|c| c.name()))
+        .map(|name| Class::all().iter().copied().find(|c| c.name() == name).expect("a name the classes list"))
+}
 
 pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let fetch = (!args.no_fetch).then_some(cx.fetch_timeout);

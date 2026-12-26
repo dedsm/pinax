@@ -10,7 +10,16 @@ use pinax_timer::systemd::Systemd;
 
 use super::hooks::program;
 use super::{Context, Ran, Stop};
-use crate::args::SetupArgs;
+
+#[derive(Debug, clap::Args)]
+pub struct SetupArgs {
+    /// Take away what `pinax setup` wrote, and nothing else.
+    #[arg(long)]
+    pub remove: bool,
+    /// Do it without asking.
+    #[arg(long)]
+    pub yes: bool,
+}
 
 pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let home =
