@@ -1,0 +1,38 @@
+{
+  "landed": 164,
+  "crossed": [
+    "S medium dollars",
+    "S medium minutes",
+    "M high dollars",
+    "M high minutes",
+    "S low dollars",
+    "S low minutes",
+    "M medium minutes",
+    "S high dollars",
+    "S high minutes",
+    "M low dollars",
+    "M low minutes"
+  ],
+  "proposals": [
+    "P100",
+    "P101",
+    "P102",
+    "P103",
+    "P104"
+  ],
+  "test_speed": {
+    "proposal": "P102"
+  },
+  "dollars": {
+    "proposal": "P100"
+  },
+  "minutes": {
+    "proposal": "P101"
+  },
+  "product": {
+    "proposal": "P103"
+  },
+  "cleaned": true,
+  "at": "2026-12-26T20:31:51.722Z",
+  "run": "run-67b24ee3b1aed03b"
+}
