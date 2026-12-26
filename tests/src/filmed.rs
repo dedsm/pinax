@@ -7,7 +7,7 @@ use crate::hc::script;
 use crate::site::steps_of;
 use crate::walking::Named;
 use crate::workload::{build_clean_store, page};
-use crate::{Client, Sandbox, meeting_with, path_of_meeting, review_page, series_page, task};
+use crate::{Client, Sandbox, evidence_page, meeting_with, path_of_meeting, review_page, series_page, task};
 
 const NOW: &str = "2026-12-24T09:00:00Z";
 
@@ -33,6 +33,14 @@ const OF_THE_DRILLS: &str = "History has a new line: moved past the holidays";
 
 const TOLD_OF: &str = "You mean: Agree the two weeks with Halmsund";
 
+const BO: &str = "n-3fd203";
+
+const BO_S_REVIEW: &str = "n-3fd205";
+
+pub const JUDGED: &str = "Bo is ready to lead the planners";
+
+pub const CAPTURED: &str = "Halmsund has the ice reports of ten winters";
+
 const AGENT: &str = r#"#!/bin/sh
 waits() { printf '\n> \033]7501;state=idle\033\\'; }
 waits
@@ -44,6 +52,11 @@ while IFS= read -r said; do
             pinax set "$page" next "test it at Halmsund for two weeks in January" > /dev/null 2>&1
             pinax commit "$page" > /dev/null 2>&1
             printf '\nThe page has it now, and it is committed.\n' ;;
+        *"my assessment"*)
+            page=$(pinax where --hook 2> /dev/null | sed -n "s/^this session was started in the web app from '\(.*\)' .*/\1/p")
+            sed -i 's/^## Assessment$/&\n\nBo is ready to lead the planners. The January planning went well from the first day./' "$page"
+            pinax commit "$page" > /dev/null 2>&1
+            printf '\nYour assessment is in the page, and it is committed.\n' ;;
         *"this task"*)
             task=$(printf '%s' "$said" | sed -n 's/.*I am now on \(task:[0-9a-f]*\):.*/\1/p')
             title=$(pinax task show "$task" --json 2> /dev/null | sed -n 's/.*"text": "\([^"]*\)".*/\1/p')
@@ -78,7 +91,7 @@ pub struct Walk {
     does: &'static [Does],
 }
 
-pub const WALKS: [Walk; 6] = [
+pub const WALKS: [Walk; 8] = [
     Walk {
         name: "add-date-and-finish-tasks",
         does: &[
@@ -168,6 +181,26 @@ pub const WALKS: [Walk; 6] = [
         ],
     },
     Walk {
+        name: "prepare-a-performance-review",
+        does: &[
+            Opens,
+            Opens,
+            Sees,
+            Sees,
+            Opens,
+            Opens,
+            Opens,
+            Presses("button"),
+            IsShown("Two ships asked for one berth, and Bo settled it in a morning"),
+            Opens,
+            Presses("button"),
+            Tells("Write my assessment: Bo is ready to lead the planners."),
+            IsShown("Your assessment is in the page"),
+            IsShown(JUDGED),
+            Sees,
+        ],
+    },
+    Walk {
         name: "tour",
         does: &[
             Sees,
@@ -206,6 +239,35 @@ pub const WALKS: [Walk; 6] = [
             Presses("button"),
             Presses("button"),
             Presses("button"),
+        ],
+    },
+    Walk {
+        name: "your-first-week",
+        does: &[
+            Opens,
+            Opens,
+            Presses("button"),
+            Writes("time both on a day of ice"),
+            Presses("button"),
+            IsShown("time both on a day of ice"),
+            Presses("button"),
+            Writes(CAPTURED),
+            Presses("button"),
+            IsShown("Captured"),
+            Opens,
+            Opens,
+            Presses("checkbox"),
+            IsShown("Undo"),
+            Presses("button"),
+            Presses("button"),
+            IsShown("Meeting closed"),
+            Opens,
+            Presses("button"),
+            IsShown("Added to the history of"),
+            Opens,
+            Opens,
+            Sees,
+            IsShown(CAPTURED),
         ],
     },
 ];
@@ -420,14 +482,20 @@ fn build(s: &Sandbox) {
     );
     let all = ["ines-carvalho", "ravi-menon", "bo-dahl"];
     meets(s, "n-3fd202", "Port managers", &all, "1w", &[("2026-12-30", "planned", &[], &[])]);
-    meets(
-        s,
-        "n-3fd203",
-        "1:1 with Bo",
-        &["bo-dahl"],
-        "2w",
-        &[("2026-12-31", "planned", &["January, day by day"], &[])],
-    );
+    let with_bo: [(&str, &str, &[&str], &[&str]); 2] = [
+        ("2026-12-31", "planned", &["January, day by day"], &[]),
+        ("2026-12-17", "done", &["Who plans January"], &["Bo plans January alone"]),
+    ];
+    meets(s, BO, "1:1 with Bo", &["bo-dahl"], "2w", &with_bo);
+    let saved = [
+        "- 2026-12-18 — Planned the first week of January alone, and no ship waited — [[handover]]",
+        "- 2026-12-09 — Two ships asked for one berth, and Bo settled it in a morning (from [[ines-carvalho]])",
+    ];
+    s.write("resources/n-3fd206.md", &evidence_page(Some("bo-dahl"), &saved));
+    let judged = "\n## What is judged\n\n- Plans a month without help.\n- Says early when a plan will not hold.\n\n\
+                  ## Assessment\n\n## Evidence\n\n## Outcome\n";
+    let of_bo = review_page("2027-01-20", "planned", Some("bo-dahl"), "2026-12-14", judged);
+    s.write(&format!("resources/{BO_S_REVIEW}.md"), &of_bo);
     meets(s, "n-3fd204", "1:1 with Noor", &["noor-haddad"], "2w", &[("2027-01-05", "planned", &[], &[])]);
     s.tasks(&tasks());
     s.pinax(&["hooks", "--install"]).ok();

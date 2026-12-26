@@ -105,7 +105,7 @@ A person who prepares a review, plans a quarter or sets up a second machine has 
 - **Design**: none: pages of the kinds ST185 makes, with no new part
 - **Size**: M: ten pages of kinds that are there, two of them with a walk. They stay apart from ST186, whose skill says how they are written and is judged on four pages first.
 - **Risk**: low: pages, their commands and two videos.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST186
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`

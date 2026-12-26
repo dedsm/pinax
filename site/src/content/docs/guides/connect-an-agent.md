@@ -1,0 +1,104 @@
+---
+title: Connect an agent
+description: Have your coding agent know your store wherever it starts, and say which folder is whose work.
+---
+
+In the folder of [your store](/pinax/tutorials/your-first-store/), an agent that reads `AGENTS.md` knows what to do: the store
+brings its own manual. Connect it once, and it knows in every other folder too. You can say "note that" while you work
+on something else, and it knows which of your projects a folder belongs to.
+
+## With Home Manager
+
+If you keep your programs with [Home Manager](https://github.com/nix-community/home-manager), Pinax's module does it for Claude Code and Antigravity:
+
+```nix
+{
+  inputs.pinax.url = "github:dedsm/pinax";
+
+  # in your Home Manager configuration:
+  imports = [ inputs.pinax.homeManagerModules.default ];
+  programs.pinax.enable = true;
+}
+```
+
+It installs Pinax, gives the agents a skill that says how your store is used, and a hook that tells them two things as a
+session starts: what the store needs, and which page the folder belongs to. It also sends you
+[reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you).
+
+One thing is left to you for Claude Code. Its hook has to be in `~/.claude/settings.json`, under `SessionStart`, and the module does not write
+that file. The entries are in `config.programs.pinax.claudeCode.sessionStart`, for the part of your configuration that writes it.
+
+The module looks after the store in `~/pinax`.
+
+## Without it
+
+Give Claude Code the skill by hand:
+
+```sh unrun="it brings a file over the network"
+mkdir -p ~/.claude/skills/pinax
+curl -fsSL https://raw.githubusercontent.com/dedsm/pinax/main/skills/pinax/SKILL.md -o ~/.claude/skills/pinax/SKILL.md
+```
+
+There is no hook then. The skill tells the agent to ask Pinax itself which page a folder belongs to. Bring the file again when you
+install a newer Pinax.
+
+Start the agent in any folder and ask it something only your store knows, such as "What should I pick up today?". If it
+answers from your pages, it is connected.
+
+## Say which folders it tracks
+
+The first time an agent starts in a folder Pinax does not know, it does what you asked, and then asks you once which page
+the folder belongs to. Tell it:
+
+> Track this under the berth data feed.
+
+or
+
+> Never ask about this folder again.
+
+or
+
+> Ask me again in two weeks.
+
+From then on, an agent that starts in a tracked folder knows the page and its next step. After a commit or a decision it
+offers to write a line there, and writes it when you say yes. A repository is known by its remote, so another copy of
+it, or the same one on another computer, belongs to the same page. A folder with no git is known by where it is.
+
+You can say the same yourself. These are a repository and two folders, made up for this page:
+
+```console
+$ git init -q ~/code/berth-feed
+$ git -C ~/code/berth-feed remote add origin git@github.com:ana/berth-feed.git
+$ mkdir -p ~/code/trial ~/notes/taxes
+$ pinax new project berth-feed --title "Berth data feed" --status active --next "ask the port for test credentials"
+projects/berth-feed.md
+```
+
+`--dir` names the folder. Without it, it is the one you are in:
+
+```console
+$ pinax where --dir ~/code/berth-feed
+workspace  github.com/ana/berth-feed
+undecided  — pinax track <page> | pinax ignore | pinax snooze
+likely     berth-feed
+$ pinax track berth-feed --dir ~/code/berth-feed
+projects/berth-feed.md: repos += github.com/ana/berth-feed
+$ pinax ignore --dir ~/code/trial
+workspaces.md: ignoring ~/code/trial
+$ pinax snooze --dir ~/notes/taxes --days 14
+workspaces.md: ~/notes/taxes snoozed until 2027-01-25
+$ pinax commit projects workspaces.md
+...
+ create mode 100644 projects/berth-feed.md
+```
+
+This lists what you said of each:
+
+```console
+$ pinax where --all
+tracked   github.com/ana/berth-feed  → berth-feed
+ignored   ~/code/trial  (since 2027-01-11)
+snoozed   ~/notes/taxes  until 2027-01-25
+```
+
+A page that is finished or in the archive lets go of its folders, and the agent asks again.

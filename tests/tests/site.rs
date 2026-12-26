@@ -5,12 +5,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
 use pinax_spec::changing::answers;
-use pinax_spec::filmed::{DAY, WALKS, store, walk};
+use pinax_spec::filmed::{CAPTURED, DAY, JUDGED, WALKS, store, walk};
 use pinax_spec::inbox::is_there;
 use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::site::{BASE, REFERENCE, SITE, Site, address, page, pages, planted, published, published_with, site_check, steps_of, videos_of, yaml_edited, yaml_read};
 use pinax_spec::walking::step;
-use pinax_spec::{Client, Sandbox, checkout, path_of_meeting};
+use pinax_spec::{Client, Sandbox, bin, checkout, path_of_meeting};
 use serde_json::{Value, json};
 
 const NOW: &str = "2027-01-11T09:00:00Z";
@@ -141,14 +141,24 @@ fn ac185c_each_command_a_page_shows_does_and_prints_what_the_page_says() {
 
 const NOT_RUN: &str = "```sh unrun=\"";
 
-fn not_run(page: &str) -> Vec<(String, String)> {
-    let mut held = Vec::new();
-    for block in page.split(NOT_RUN).skip(1) {
-        let (reason, rest) = block.split_once("\"\n").expect("a reason, and its commands");
-        let commands = rest.split("\n```").next().expect("the commands");
-        held.extend(commands.lines().map(|command| (command.to_owned(), reason.to_owned())));
+fn commands_of(part: &str) -> Vec<(String, Option<String>)> {
+    let mut reason = None;
+    let mut commands = Vec::new();
+    for line in part.lines() {
+        if line.starts_with("```") {
+            let named = line.strip_prefix(NOT_RUN);
+            reason = named.map(|named| named.strip_suffix('"').expect("a reason, and its commands").to_owned());
+        } else if let Some(command) = line.strip_prefix("$ ") {
+            commands.push((command.to_owned(), None));
+        } else if reason.is_some() {
+            commands.push((line.to_owned(), reason.clone()));
+        }
     }
-    held
+    commands
+}
+
+fn not_run(page: &str) -> Vec<(String, String)> {
+    commands_of(page).into_iter().filter_map(|(command, reason)| Some((command, reason?))).collect()
 }
 
 #[test]
@@ -342,10 +352,10 @@ fn ac185f_a_command_or_a_screen_no_page_names_is_on_the_list_and_one_with_a_page
     let (code, said) = site_check("site", &[], &checkout());
     assert_eq!(code, Some(0), "{said}");
     on_the_list("the command pinax hook is named by no page", "delete held.commands['pinax hook']");
-    on_the_list("the command pinax log is named by no page", "delete held.commands['pinax log']");
+    on_the_list("the command pinax rotate-log is named by no page", "delete held.commands['pinax rotate-log']");
     on_the_list("the screen shut is named by no page", "delete held.screens.shut");
     on_the_list(&format!("the command pinax meet has a page, {ONE_TO_ONE}"), "held.commands['pinax meet'] = 'ST191'");
-    on_the_list("the screen page has a page, index.mdx", "held.screens.page = 'ST191'");
+    on_the_list("the screen page has a page, ", "held.screens.page = 'ST191'");
     on_the_list("no command pinax juggle", "held.commands['pinax juggle'] = 'ST191'");
     on_the_list("no screen juggling", "held.screens.juggling = 'ST191'");
     on_the_list("the screen terminal has a page, index.mdx", "held.screens.terminal = 'ST191'");
@@ -519,6 +529,7 @@ fn ac185h_everything_on_a_page_is_reached_with_the_keyboard() {
     walked_with_tab(client, "the menu on a phone");
     site.opened(client, &address(ONE_TO_ONE), "light", (1440, 900));
     client.stands_still();
+    client.until("document.querySelector('site-search input')");
     client.press("Control+k");
     client.until("document.querySelector('dialog[open] input') === document.activeElement");
     client.keys("half marathon");
@@ -754,6 +765,42 @@ fn ac186a_an_agent_works_on_a_page_then_on_a_task_as_the_guide_says() {
     assert!(s.terminals().is_empty(), "its session is ended");
 }
 
+const ITS_AGENT: &str = "Have your agent do it";
+
+const TO_THE_AGENT: &str = "(under) => {
+    const headings = [...document.querySelectorAll('main h2')];
+    const heading = headings.find((at) => at.innerText.trim() === under);
+    const above = (at) => headings.findLast((one) => one.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return [...document.querySelectorAll('main blockquote')]
+        .filter((at) => heading && above(at) === heading)
+        .map((at) => at.innerText.trim());
+}";
+
+#[track_caller]
+fn told_under(client: &mut Client, heading: &str) -> Vec<String> {
+    strings(&client.eval(&format!("({TO_THE_AGENT})({heading:?})")))
+}
+
+const PART: &str = "document.querySelector('nav[aria-label=Main] a[aria-current=page]')?.closest('details').querySelector('summary').innerText.trim()";
+
+#[track_caller]
+fn is_in_its_part(site: &Site, client: &mut Client, name: &str, part: &str) {
+    site.opened(client, &address(name), "light", (1440, 900));
+    client.offers("heading", &title(name));
+    assert_eq!(client.eval(PART), part, "{name}");
+}
+
+#[track_caller]
+fn is_a_guide(site: &Site, client: &mut Client, guide: &str) {
+    is_in_its_part(site, client, guide, "How-to guides");
+}
+
+#[track_caller]
+fn shows_the_video(client: &mut Client, name: &str) {
+    let shown = films(client);
+    assert!(shown.len() == 1 && shown[0].src == format!("/pinax/videos/{name}.webm"), "{name}: {shown:?}");
+}
+
 #[test]
 fn ac186a_each_day_s_guide_has_its_video_and_says_what_to_tell_the_agent_instead() {
     let s = sandbox();
@@ -761,40 +808,299 @@ fn ac186a_each_day_s_guide_has_its_video_and_says_what_to_tell_the_agent_instead
     let client = &mut s.client();
     for (name, asked) in EACH_DAY {
         let guide = format!("guides/{name}.mdx");
-        site.opened(client, &address(&guide), "light", (1440, 900));
-        client.offers("heading", &title(&guide));
-        let listed = "document.querySelector('nav[aria-label=Main] a[aria-current=page]')?.closest('details').querySelector('summary').innerText.trim()";
-        assert_eq!(client.eval(listed), "How-to guides", "{guide} is beside `Hold a 1:1`");
-        let shown = films(client);
-        assert!(shown.len() == 1 && shown[0].src == format!("/pinax/videos/{name}.webm"), "{guide}: {shown:?}");
-        let asks = client.eval(
-            "(() => {
-                const heading = [...document.querySelectorAll('main h2')].find((at) => at.innerText.trim() === 'Have your agent do it');
-                return [...document.querySelectorAll('main blockquote')]
-                    .filter((at) => [...document.querySelectorAll('main h2')].findLast((one) => one.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING) === heading)
-                    .map((at) => at.innerText.trim());
-            })()",
-        );
-        assert!(strings(&asks).iter().any(|said| said.contains(asked)), "{guide}: what to tell the agent, {asked:?}: {asks}");
+        is_a_guide(&site, client, &guide);
+        shows_the_video(client, name);
+        let asks = told_under(client, ITS_AGENT);
+        assert!(asks.iter().any(|said| said.contains(asked)), "{guide}: what to tell the agent, {asked:?}: {asks:?}");
         assert_eq!(client.complaints(), Vec::<String>::new(), "{guide}");
     }
 }
 
-#[test]
-fn ac186d_no_screen_waits_for_its_page_nor_capture_nor_a_command_of_tasks_and_the_rest_wait_for_one_story() {
+fn waiting(group: &str) -> BTreeMap<String, String> {
     let list = yaml_read(WAITING);
-    let of = |group: &str| {
-        let named = list[group].as_object().expect("a name and why, each").iter();
-        let named = named.map(|(name, why)| (name.clone(), why.as_str().expect("why").to_owned()));
-        named.collect::<BTreeMap<String, String>>()
-    };
-    let (commands, screens) = (of("commands"), of("screens"));
-    let waits = |(_, why): &(&String, &String)| why.split("ST").skip(1).any(|rest| rest.starts_with(|next: char| next.is_ascii_digit()));
-    assert_eq!(screens.iter().filter(waits).collect::<Vec<_>>(), [], "each screen has a page or needs none");
+    let named = list[group].as_object().expect("a name and why, each").iter();
+    named.map(|(name, why)| (name.clone(), why.as_str().expect("why").to_owned())).collect()
+}
+
+fn names_a_story(why: &str) -> bool {
+    why.split("ST").skip(1).any(|rest| rest.starts_with(|next: char| next.is_ascii_digit()))
+}
+
+#[test]
+fn ac186d_ac191d_nothing_waits_for_its_page_and_capture_and_the_commands_of_tasks_have_theirs() {
+    let (commands, screens) = (waiting("commands"), waiting("screens"));
+    let waits: Vec<_> = commands.iter().chain(&screens).filter(|(_, why)| names_a_story(why)).collect();
+    assert_eq!(waits, [], "each has a page, or says why it needs none");
+    assert!(names_a_story("ST191") && !names_a_story("for agents"));
     let has_a_page = |name: &&String| *name == "pinax capture" || name.starts_with("pinax task");
     assert_eq!(commands.keys().filter(has_a_page).collect::<Vec<_>>(), Vec::<&String>::new());
-    let waiting: Vec<_> = commands.iter().filter(waits).collect();
-    assert!(!waiting.is_empty() && waiting.iter().all(|(_, why)| *why == "ST191"), "{waiting:?}");
+}
+
+const REVIEW: &str = "guides/prepare-a-performance-review.mdx";
+
+const QUARTER: &str = "guides/plan-the-quarter.md";
+
+const SECOND: &str = "guides/use-a-second-machine.md";
+
+const CONNECT: &str = "guides/connect-an-agent.md";
+
+const BY_HAND: &str = "guides/find-and-change-pages-from-the-command-line.md";
+
+const LOOK_AFTER: &str = "guides/look-after-the-store.md";
+
+const FIRST_WEEK: &str = "tutorials/your-first-week.mdx";
+
+#[test]
+fn ac191a_each_guide_for_now_and_then_is_there_and_says_what_to_tell_the_agent_but_before_there_is_one() {
+    let s = sandbox();
+    let site = Site::built();
+    let client = &mut s.client();
+    for (guide, heading, asked) in [
+        (REVIEW, ITS_AGENT, &["Keep this for Bo", "tell me what I have"][..]),
+        (QUARTER, ITS_AGENT, &["plan the quarter"]),
+        (CONNECT, "Say which folders it tracks", &["Track this", "Never ask about this folder", "Ask me again"]),
+        (BY_HAND, ITS_AGENT, &["The second gate is open. Finish it"]),
+        (LOOK_AFTER, ITS_AGENT, &["what my store needs", "Remind me on"]),
+    ] {
+        is_a_guide(&site, client, guide);
+        let asks = told_under(client, heading);
+        for asked in asked {
+            assert!(asks.iter().any(|said| said.contains(asked)), "{guide}: to tell the agent, {asked:?}: {asks:?}");
+        }
+        assert_eq!(client.complaints(), Vec::<String>::new(), "{guide}");
+    }
+    is_a_guide(&site, client, SECOND);
+    assert_eq!(client.eval("document.querySelectorAll('main blockquote').length"), 0, "{SECOND} comes before an agent");
+    for guide in [SECOND, CONNECT] {
+        assert!(!page(guide).contains(ITS_AGENT), "{guide} comes before there is an agent");
+    }
+    let connects = page(CONNECT);
+    let before = connects.split("## Say which folders it tracks").next().expect("how it is connected");
+    assert!(!before.lines().any(|line| line.starts_with('>')), "the connecting itself is told to no agent");
+    site.opened(client, &address(REVIEW), "light", (1440, 900));
+    shows_the_video(client, "prepare-a-performance-review");
+    for guide in [QUARTER, SECOND, CONNECT, BY_HAND, LOOK_AFTER] {
+        assert!(page(guide).lines().any(|line| line.starts_with("$ pinax ")), "{guide} shows its commands");
+    }
+}
+
+#[track_caller]
+fn followed(name: &str) -> Sandbox {
+    let s = sandbox();
+    s.follows(name, &page(name));
+    s
+}
+
+#[track_caller]
+fn is_all_committed(s: &Sandbox) {
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "all of it is committed");
+}
+
+#[test]
+fn ac191a_evidence_is_kept_and_a_review_prepared_by_the_guide_s_commands_and_in_the_app() {
+    let s = followed(REVIEW);
+    is_all_committed(&s);
+    assert!(!s.pinax(&["evidence", "bo-dahl", "--list"]).ok().stdout.contains("no evidence"));
+    assert!(s.pinax(&["perf", "--list"]).ok().stdout.contains("Bo Dahl: next review 2027-"));
+
+    let s = store();
+    walked(&s, "prepare-a-performance-review");
+    let review = s.read("resources/n-3fd205.md");
+    let assessed = review.split_once("## Assessment\n").and_then(|(_, rest)| rest.split("\n## ").next());
+    assert!(assessed.is_some_and(|assessed| assessed.contains(JUDGED)), "in its place: {review}");
+    assert_eq!(s.git(&["status", "--porcelain", "--", "resources"]).ok().stdout, "", "and committed");
+}
+
+#[test]
+fn ac191a_the_quarter_is_planned_by_the_guide_s_commands() {
+    let s = followed(QUARTER);
+    is_all_committed(&s);
+    let goals = s.pinax(&["q", "--kind", "goal", "--json"]).ok().json();
+    let of = |status: &str| goals.as_array().expect("the goals").iter().filter(|goal| goal["status"] == status).count();
+    assert!(of("active") >= 2, "the goals of the quarter: {goals}");
+    let mut active = goals.as_array().expect("the goals").iter().filter(|goal| goal["status"] == "active");
+    assert!(active.all(|goal| goal["due"].as_str() >= Some("2027-03-31")), "each to its new day: {goals}");
+    assert_eq!(of("idea"), 0, "each idea is judged: {goals}");
+    let ideas = page(QUARTER);
+    let idea = ideas.lines().find_map(|line| line.strip_prefix("idea ")).expect("an idea that waited is shown");
+    let slug = idea.split_whitespace().next().expect("its name");
+    assert!(s.read(&format!("goals/{slug}.md")).contains("status: active"), "and one is begun: {slug}");
+    assert!(s.tree().keys().any(|path| path.starts_with("archive/") && path.ends_with(".md")), "one is put away");
+    let settings = s.pinax(&["config", "--json"]).ok().json();
+    let limit = settings["keys"].as_array().expect("the settings").iter().find(|one| one["key"] == "limits.focus.max");
+    assert_ne!(limit.expect("the limit of focus")["value"], json!(0), "how much may be in focus is said");
+}
+
+fn of_the_checkout(path: &str) -> String {
+    fs::read_to_string(checkout().join(path)).expect("a file of the checkout")
+}
+
+#[test]
+fn ac191a_an_agent_is_connected_by_what_pinax_has_for_it() {
+    let guide = page(CONNECT);
+    let (flake, module) = (of_the_checkout("flake.nix"), of_the_checkout("nix/module.nix"));
+    for (named, declared, said) in [
+        ("inputs.pinax.homeManagerModules.default", "homeManagerModules.default", &flake),
+        ("programs.pinax.enable = true", "options.programs.pinax", &module),
+        ("config.programs.pinax.claudeCode.sessionStart", "sessionStart = lib.mkOption", &module),
+    ] {
+        assert!(guide.contains(named), "{named}: with Home Manager");
+        assert!(said.contains(declared), "{declared}");
+    }
+    let skill = "skills/pinax/SKILL.md";
+    let brought = guide.lines().find(|line| line.starts_with("curl ")).expect("the skill is brought by hand");
+    assert!(brought.contains(&format!("dedsm/pinax/main/{skill} ")), "{brought}");
+    assert!(brought.ends_with(&format!("~/.claude/{skill}")), "where Claude Code reads it: {brought}");
+    assert!(checkout().join(skill).is_file());
+}
+
+#[test]
+fn ac191a_the_folders_an_agent_tracks_are_said_by_the_guide_s_commands() {
+    let s = followed(CONNECT);
+    is_all_committed(&s);
+    let all = s.pinax(&["where", "--all"]).ok().stdout;
+    let starts = |word: &str| all.lines().any(|line| line.starts_with(word));
+    assert!(starts("tracked") && starts("ignored") && starts("snoozed"), "each of the three: {all}");
+}
+
+#[test]
+fn ac191a_a_page_is_found_changed_finished_and_put_away_by_the_guide_s_commands() {
+    let s = followed(BY_HAND);
+    is_all_committed(&s);
+    let gate = s.read("archive/gate.md");
+    assert!(gate.contains("status: done") && s.read("log.md").contains("[[gate]]"), "{gate}");
+    for command in ["q", "set", "unset", "tag", "done", "mv", "log", "review"] {
+        assert!(page(BY_HAND).contains(&format!("\n$ pinax {command}")), "{command}");
+    }
+}
+
+#[test]
+fn ac191a_the_store_is_looked_after_with_its_settings_and_its_reminders_by_the_guide_s_commands() {
+    let s = followed(LOOK_AFTER);
+    is_all_committed(&s);
+    let said = s.pinax(&["notify", "--status"]).ok().stdout;
+    let plain = sandbox();
+    plain.committed_store();
+    let schedule = |said: &str| said.lines().find(|line| line.starts_with("schedule:")).expect("the schedule").to_owned();
+    let before = plain.pinax(&["notify", "--status"]).ok().stdout;
+    assert_ne!(schedule(&said), schedule(&before), "the reminders are when the page sets them");
+    let settings = |s: &Sandbox| {
+        let all = s.pinax(&["config", "--json"]).ok().json()["keys"].clone();
+        let others = all.as_array().expect("the settings").iter();
+        let others = others.filter(|one| !one["key"].as_str().expect("its name").starts_with("notify."));
+        others.map(|one| (one["key"].to_string(), one["value"].clone())).collect::<Vec<_>>()
+    };
+    assert_ne!(settings(&s), settings(&plain), "and a setting of another kind is what the page says");
+    for command in ["health", "check", "config", "notify", "hooks", "sync", "encrypt --lock", "encrypt --unlock"] {
+        assert!(page(LOOK_AFTER).contains(&format!("\n$ pinax {command}")), "{command}");
+    }
+    assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.contains("unlocked"), "locked by the page, and opened again");
+}
+
+const OF_ANA: &str = "git@github.com:ana/pinax.git";
+
+#[test]
+fn ac191a_a_second_machine_has_the_store_and_a_clash_is_settled_by_the_guide_s_commands() {
+    let s = followed(FIRST_STORE);
+    s.pinax(&["task", "add", "Order the winter gloves"]).ok();
+    let guide = page(SECOND);
+    let (remote, second) = (s.root().join("remote.git"), s.root().join("second"));
+    s.git_in(s.root(), &["init", "-q", "--bare", "-b", "main", &remote.to_string_lossy()]).ok();
+    let types = |on: &Path, command: &str| {
+        let at = command.replace(OF_ANA, &remote.to_string_lossy()).replace("~/pinax.key", "~/KEY");
+        let at = at.replace("~/pinax", &on.to_string_lossy()).replace("~/KEY", "~/pinax.key");
+        let programs = bin().parent().expect("pinax's folder").display().to_string();
+        let path = format!("{programs}:{}", std::env::var("PATH").expect("PATH"));
+        let new = s.root().join("template").display().to_string();
+        let there = [("PINAX_DIR", &*on.to_string_lossy()), ("PATH", &path), ("GIT_TEMPLATE_DIR", &new)];
+        s.runner("bash").env(&there).run(&["-ec", &at]).ok().stdout
+    };
+    let follows = |on: &Path, heading: &str| {
+        let commands = commands_of(section(&guide, heading));
+        assert!(!commands.is_empty(), "{heading}: it has commands");
+        let typed = commands.iter().filter(|(command, _)| !command.starts_with("nix "));
+        typed.map(|(command, _)| types(on, command)).collect::<String>()
+    };
+    follows(&s.store(), "On the first machine");
+    follows(&second, "On the second machine");
+    assert!(types(&second, "pinax task list").contains("Order the winter gloves"), "the tasks are there too");
+    assert!(types(&second, "pinax encrypt --status").contains("unlocked"));
+
+    let adds = |on: &Path, slug: &str| types(on, &format!("pinax new project {slug} --title 'Of {slug}' && pinax commit ~/pinax/projects"));
+    adds(&second, "drills");
+    follows(&s.store(), "When you change machines");
+    assert!(is_there(&s, "projects/drills.md"), "what the other wrote has come");
+    adds(&second, "gate");
+    adds(&s.store(), "berth-feed");
+    adds(&s.store(), "cranes");
+    let behind = s.git(&["rev-list", "--count", "HEAD..origin/main"]).ok().stdout;
+    assert_eq!(behind.trim(), "1", "the two have gone apart");
+    let listed = follows(&s.store(), "When both wrote at once");
+    for of_mine in ["projects/berth-feed.md", "projects/cranes.md"] {
+        assert!(listed.lines().any(|line| line == of_mine), "each page written here is listed, {of_mine}: {listed}");
+        assert!(is_there(&s, of_mine), "and brought back: {of_mine}");
+    }
+    assert!(is_there(&s, "projects/gate.md"), "and the other's is kept");
+    let apart = s.git(&["rev-list", "--count", "HEAD...origin/main"]).ok().stdout;
+    assert_eq!(apart.trim(), "0", "and both are sent");
+    is_all_committed(&s);
+
+    let steps = |on: &Path, next: &str| types(on, &format!("pinax set berth-feed next '{next}' && pinax commit ~/pinax/projects"));
+    follows(&second, "When you change machines");
+    steps(&second, "wait for the port");
+    types(&s.store(), "pinax set cranes next 'grease the third'");
+    steps(&s.store(), "ask the port again");
+    let shown = follows(&s.store(), "When both wrote at once");
+    let differs = |sign: &str, next: &str| shown.lines().any(|line| line == format!("{sign}next: {next}"));
+    assert!(differs("-", "wait for the port") && differs("+", "ask the port again"), "what each wrote is seen: {shown}");
+    assert!(s.read("projects/berth-feed.md").contains("next: ask the port again"), "the page is as this one had it");
+    assert!(s.read("projects/cranes.md").contains("next: grease the third"), "so is one the clash did not name");
+    let theirs = s.git(&["show", "--textconv", "HEAD~1:projects/berth-feed.md"]).ok().stdout;
+    assert!(theirs.contains("next: wait for the port"), "and what the other wrote stays in what came before: {theirs}");
+    let apart = s.git(&["rev-list", "--count", "HEAD...origin/main"]).ok().stdout;
+    assert_eq!(apart.trim(), "0", "and it is sent");
+    is_all_committed(&s);
+}
+
+#[test]
+fn ac191b_the_first_week_is_done_as_its_page_says_from_its_first_command_to_looking_back() {
+    let film = walk("your-first-week");
+    let week = page(FIRST_WEEK);
+    let s = followed(FIRST_STORE);
+    let beside = |line: &str| if line.starts_with("Started (") { "...".to_owned() } else { line.to_owned() };
+    s.follows(FIRST_WEEK, &week.lines().map(beside).collect::<Vec<_>>().join("\n"));
+    is_all_committed(&s);
+    let web = s.serve(&[]);
+    let mut client = film.begins(&s, web.address(), THE_DAY);
+    film.is_walked(&mut client, FIRST_WEEK, &week);
+    let seen = client.eval("document.body.innerText").to_string();
+    let did = "time the new solver on a calm day";
+    assert!(seen.contains(did) && seen.contains(CAPTURED), "the page's history has the week: {seen}");
+    let held = s.pinax(&["meet", "ines-carvalho", "--list"]).ok().stdout;
+    assert!(held.contains("2027-01-18  planned") && held.contains("2027-01-11  held"), "{held}");
+    let notes = s.tree().into_keys().filter(|path| path.starts_with("raw/inbox/") && path.ends_with(".md")).count();
+    assert_eq!(notes, 0, "what was captured has its place");
+    assert!(week.contains("\n$ pinax review --since 7\n"), "the week is looked back on");
+    let back = s.pinax(&["review", "--since", "7"]).ok().stdout;
+    assert!(back.contains("route-planner") && back.contains("Log entries  2"), "the step and the thought: {back}");
+
+    let s = store();
+    let web = s.serve(&[]);
+    film.is_walked(&mut film.begins(&s, web.address(), DAY), FIRST_WEEK, &week);
+}
+
+#[test]
+fn ac191b_the_first_week_is_the_second_tutorial_has_its_video_and_the_first_one_leads_to_it() {
+    let s = sandbox();
+    let site = Site::built();
+    let client = &mut s.client();
+    is_in_its_part(&site, client, FIRST_WEEK, "Tutorials");
+    assert_eq!(title(FIRST_WEEK), "Your first week");
+    shows_the_video(client, "your-first-week");
+    let tutorials = "[...document.querySelector('nav[aria-label=Main] a[aria-current=page]').closest('details').querySelectorAll('a')].map((at) => at.innerText.trim())";
+    assert_eq!(client.eval(tutorials), json!(["Your first store", "Your first week"]));
+    assert!(page(FIRST_STORE).contains(&address(FIRST_WEEK)), "the first tutorial leads to it");
+    assert_eq!(client.complaints(), Vec::<String>::new());
 }
 
 #[test]
