@@ -1,5 +1,5 @@
 use include_dir::{Dir, include_dir};
-use pinax_web::answer::File;
+use pinax_web::shared::answer::File;
 
 static APP: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../web/dist");
 

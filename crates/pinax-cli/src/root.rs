@@ -25,8 +25,7 @@ use pinax_hc::herdr::Herdr;
 use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_web::ports::{Sessions, Spaces};
-use pinax_web::session::On;
+use pinax_web::sessions::{On, Sessions, Spaces};
 
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
 use crate::cmd::{self, Context};

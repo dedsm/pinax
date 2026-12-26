@@ -253,6 +253,15 @@ pieces a feature in a row above draws. A piece that is one feature's stays there
 (following a screen), `saving/` (a change, its undo, the box asked), `frame/`, `list/`, `sheet/` and `text/`. Moving a feature
 to another row is a decision record (D-075).
 
+What the server does for that thing is in folders of the same name (D-079). `crates/pinax-web/src/<name>/` has its requests and
+what they are answered with: its `Asks` says what it needs read or written, and `offers` which requests are its own, each a read,
+a screen that is followed or a change, and `.private()` when it is refused while what is private is hidden.
+`crates/pinax-cli/src/cmd/web/<name>.rs`, a folder when it is several files, reads the store and puts its screens together, and its `asks` fills
+those `Asks`. A new thing is a folder in each and its line where they are all named: `crates/pinax-web/src/lib.rs` (its `pub mod`) and
+`app.rs` beside it, and `crates/pinax-cli/src/cmd/web/mod.rs`. An answer says in its own folder of `pinax-web`, beside its type, whether it
+may be shown while what is private is hidden (`shareable!`). A folder offers what its root names and keeps the rest private; one feature may use another one way, never in a circle,
+straight or through a third; what several use goes to `shared/` in either crate, which uses no feature.
+
 ### A page of the site
 
 A change of what a person sees or runs changes its page in the same story: the steps that name it, the video that shows it, the

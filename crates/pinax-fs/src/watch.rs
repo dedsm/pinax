@@ -3,7 +3,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
-use pinax_web::ports::{StoreChanges, Tell};
+use pinax_web::shared::ports::{StoreChanges, Tell};
 
 use crate::store::store_key;
 

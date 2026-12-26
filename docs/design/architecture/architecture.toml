@@ -550,7 +550,8 @@ kind = "interface"
 pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
-surface = ["answer", "change", "changes", "door", "page", "ports", "privacy", "screen", "session", "sheet", "site", "task"]
+surface = ["app", "changed", "day", "find", "inbox", "lists", "meetings", "page", "privacy", "reviews", "sessions", "shared",
+           "tasks", "work"]
 owns = [
   "Sessions port: the terminals that carry a label, started, followed, opened, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
   "Spaces port: the space of a name in the window over the terminals, found or made, or why there is none (D-071)",
@@ -567,15 +568,38 @@ owns = [
   "whether what is private is hidden, for every window at once and until the run ends; that every answer says whether it may be shown while it is, and what a meeting shown alone has (D-076)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
-published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates/pinax-web/src/screen.rs",
-                                                    "crates/pinax-web/src/page.rs", "crates/pinax-web/src/body.rs",
-                                                    "crates/pinax-web/src/marks.rs", "crates/pinax-web/src/changes.rs",
-                                                    "crates/pinax-web/src/session.rs", "crates/pinax-web/src/sheet.rs",
-                                                    "crates/pinax-web/src/known.rs", "crates/pinax-web/src/talks.rs",
-                                                    "crates/pinax-web/src/change.rs", "crates/pinax-web/src/task.rs",
-                                                    "crates/pinax-web/src/meetings.rs",
-                                                    "crates/pinax-web/src/reviews.rs",
-                                                    "crates/pinax-web/src/privacy.rs"] }]
+published = [
+  { part = "output", paths = ["crates/pinax-web/src/app.rs",
+                              "crates/pinax-web/src/changed/mod.rs",
+                              "crates/pinax-web/src/day/mod.rs",
+                              "crates/pinax-web/src/find/mod.rs",
+                              "crates/pinax-web/src/inbox/asked.rs",
+                              "crates/pinax-web/src/inbox/mod.rs",
+                              "crates/pinax-web/src/meetings/asked.rs",
+                              "crates/pinax-web/src/meetings/meeting.rs",
+                              "crates/pinax-web/src/meetings/talks.rs",
+                              "crates/pinax-web/src/page/alone.rs",
+                              "crates/pinax-web/src/page/screen.rs",
+                              "crates/pinax-web/src/page/sheet.rs",
+                              "crates/pinax-web/src/privacy/mod.rs",
+                              "crates/pinax-web/src/reviews/review.rs",
+                              "crates/pinax-web/src/sessions/mod.rs",
+                              "crates/pinax-web/src/sessions/store.rs",
+                              "crates/pinax-web/src/shared/body.rs",
+                              "crates/pinax-web/src/shared/changes.rs",
+                              "crates/pinax-web/src/shared/closed.rs",
+                              "crates/pinax-web/src/shared/curtain.rs",
+                              "crates/pinax-web/src/shared/door.rs",
+                              "crates/pinax-web/src/shared/following.rs",
+                              "crates/pinax-web/src/shared/known.rs",
+                              "crates/pinax-web/src/shared/marks.rs",
+                              "crates/pinax-web/src/shared/reading.rs",
+                              "crates/pinax-web/src/shared/saving.rs",
+                              "crates/pinax-web/src/shared/sheet.rs",
+                              "crates/pinax-web/src/tasks/asked.rs",
+                              "crates/pinax-web/src/tasks/task.rs",
+                              "crates/pinax-web/src/work/mod.rs"] },
+]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
   { context = "links", surface = ["resolved", "wikilink"] },
@@ -642,7 +666,7 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/shared/text/topics.tsx", "web/src/shared/text/cut.tsx",
                                                     "web/src/shared/text/kept.tsx",
                                                     "web/src/app.tsx", "web/src/clock.ts"] }]
-reads = [{ context = "web", surface = ["screen", "session"] }]
+reads = [{ context = "web", surface = ["app"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address, with its history (web/src/history.ts)", "the browser's clock (web/src/clock.ts)"]
 
@@ -659,7 +683,7 @@ implements = ["kernel::StoreFiles", "kernel::StoreWriter", "pages::PageUniverse"
               "web::StoreChanges"]
 published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/ledger.rs"] }]
 reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pages", surface = ["ports"] },
-         { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["ports"] }]
+         { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] }]
 uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
 
 [[context]]
@@ -755,7 +779,7 @@ paths = ["crates/pinax-web-server/**"]
 surface = ["files", "secrets", "server"]
 implements = ["web::Secrets"]
 published = [{ part = "output", paths = ["crates/pinax-web-server/src/secrets.rs"] }]
-reads = [{ context = "web", surface = ["answer", "door", "ports", "session"] }, { context = "webapp", surface = ["dist"] }]
+reads = [{ context = "web", surface = ["shared"] }, { context = "webapp", surface = ["dist"] }]
 uses = ["loopback socket", "asynchronous runtime", "random source", "signals (the interrupt that ends the run)"]
 
 [[context]]
@@ -768,7 +792,7 @@ paths = ["crates/pinax-hc/**"]
 surface = ["herdr", "sessions"]
 implements = ["web::Sessions", "web::Spaces"]
 published = [{ part = "output", paths = ["crates/pinax-hc/src/sessions.rs"] }]
-reads = [{ context = "web", surface = ["ports", "session"] }, { context = "exec", surface = ["run", "tool"] }]
+reads = [{ context = "web", surface = ["sessions", "shared"] }, { context = "exec", surface = ["run", "tool"] }]
 uses = ["hc (its protocol, generation 1, through `hc connect`)", "herdr (`herdr-app`, to find or make one space: D-071)", "processes"]
 
 # ---------------------------------------------------------------- composition root
@@ -794,7 +818,8 @@ published = [
   { part = "output", paths = ["crates/pinax-cli/src/cmd/config.rs", "crates/pinax-cli/src/cmd/encrypt.rs",
                               "crates/pinax-cli/src/cmd/version.rs", "crates/pinax-cli/src/cmd/json.rs",
                               "crates/pinax-cli/src/cmd/check.rs", "crates/pinax-cli/src/cmd/capture.rs",
-                              "crates/pinax-cli/src/cmd/config_page.rs", "crates/pinax-cli/src/cmd/change.rs"] },
+                              "crates/pinax-cli/src/cmd/config_page.rs",
+                              "crates/pinax-cli/src/cmd/web/shared/writing.rs"] },
 ]
 reads = "all contexts and adapters"
 uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017)", "stdout/stderr", "exit status", "current_exe"]

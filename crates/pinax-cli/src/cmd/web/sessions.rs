@@ -1,0 +1,109 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use pinax_attention::health::{now_on, now_on_task};
+use pinax_config::registry::label;
+use pinax_config::resolved::Resolved;
+use pinax_fs::store::has_store;
+use pinax_kernel::relpath::RelPath;
+use pinax_meetings::sensitive::{Outward, outward};
+use pinax_pages::discover;
+use pinax_pages::frontmatter::parse;
+use pinax_pages::page::stem;
+use pinax_tasks::task::reference;
+use pinax_views::page::named;
+use pinax_web::sessions::{Agent, Asks, On, StoreSessions, Titles};
+
+use super::shared::{Served, read_unless_unlocking, shut_store, store_text};
+use super::tasks::known;
+use crate::cmd::Context;
+use crate::root::{PAGE_VAR, STORE_VAR, TASK_VAR};
+
+pub fn asks(served: Served<'_>, sessions: StoreSessions) -> Asks<'_> {
+    let cx = served.cx;
+    Asks {
+        sessions,
+        titles: Box::new(|pages| titles(cx, pages)),
+        agent: Box::new(|on| agent(cx, on)),
+        now_on: Box::new(|on| match on {
+            On::Day => None,
+            On::Page(page) => there(cx, page).then(|| now_on(page)).flatten(),
+            On::Task(id) => known(cx, id).map(|_| now_on_task(id)),
+        }),
+    }
+}
+
+fn there(cx: &Context<'_>, page: &str) -> bool {
+    discover::markdown(&cx.universe.files()).any(|path| path.as_str() == page)
+}
+
+fn agent(cx: &Context<'_>, on: &On) -> Option<Result<Agent, String>> {
+    let is_there = match on {
+        On::Day => has_store(cx.store),
+        On::Page(page) => there(cx, page),
+        On::Task(id) => known(cx, id).is_some(),
+    };
+    is_there.then_some(())?;
+    Some(cx.config().map_err(|why| why.to_string()).and_then(|config| configured(cx, on, &config)))
+}
+
+fn configured(cx: &Context<'_>, on: &On, config: &Resolved) -> Result<Agent, String> {
+    if let Some(problem) = config.local_problem_that_may_concern_this_store() {
+        return Err(problem.to_string());
+    }
+    let labels = config.value("web.labels").as_list().unwrap_or_default();
+    Ok(Agent {
+        program: config.value("web.agent").as_str().unwrap_or_default().to_owned(),
+        labels: labels
+            .iter()
+            .filter_map(|text| label(text))
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect(),
+        environment: [(STORE_VAR, store_text(cx).as_str()), (PAGE_VAR, on.page()), (TASK_VAR, on.task())]
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .into(),
+    })
+}
+
+fn unread(asked: &BTreeSet<String>) -> BTreeMap<String, String> {
+    let named = asked.iter().filter_map(|asked| match outward(&RelPath::new(asked).ok()?, &BTreeMap::new()) {
+        Outward::Neutral(id) => Some((asked.clone(), id.to_owned())),
+        Outward::Title | Outward::Nameless => None,
+    });
+    named.collect()
+}
+
+fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
+    let (mut tasks, mut pages) = (Vec::new(), BTreeSet::new());
+    for path in asked.iter().cloned() {
+        match On::named(&path) {
+            On::Task(id) => {
+                tasks.push((path, known(cx, &id).map_or_else(|| reference(id.as_str()), |task| task.summary)));
+            }
+            On::Page(_) | On::Day => drop(pages.insert(path)),
+        }
+    }
+    let mut titles = page_titles(cx, &pages);
+    titles.titles.extend(tasks);
+    titles
+}
+
+fn page_titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
+    let read = |cx: &Context<'_>| {
+        if shut_store(cx).is_some() {
+            return BTreeMap::new();
+        }
+        let listed = cx.universe.files();
+        let there = discover::markdown(&listed).filter(|path| asked.contains(path.as_str()));
+        let titled = there.filter_map(|path| {
+            let held = parse(&cx.files.read_text(path).ok()?);
+            let title = held.as_ref().map_or_else(|| stem(path.as_str()), |page| named(path, page));
+            Some((path.as_str().to_owned(), title.to_owned()))
+        });
+        titled.collect()
+    };
+    let read: BTreeMap<String, String> = read_unless_unlocking(cx, |_| BTreeMap::new(), read);
+    let missed = asked.iter().filter(|page| !read.contains_key(*page)).cloned().collect();
+    let mut titles = unread(&missed);
+    titles.extend(read);
+    Titles { titles, unread: missed }
+}

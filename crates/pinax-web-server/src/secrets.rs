@@ -1,4 +1,4 @@
-use pinax_web::ports::Secrets;
+use pinax_web::shared::ports::Secrets;
 
 pub struct SystemSecrets;
 

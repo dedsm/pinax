@@ -3,8 +3,8 @@ use std::net::{Ipv4Addr, TcpStream};
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
-use pinax_web::answer::{Answer, App, Reply, Request};
-use pinax_web::ports::Tell;
+use pinax_web::shared::answer::{Answer, App, Reply, Request};
+use pinax_web::shared::ports::Tell;
 use pinax_web_server::server::listen;
 
 const WAIT: Duration = Duration::from_secs(20);
