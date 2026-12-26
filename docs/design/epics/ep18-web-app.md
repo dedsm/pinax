@@ -846,3 +846,27 @@ Changing a task's text, its notes or whom it is with is left to an agent or `pin
 - **Done when**: `scripts/dev test tests/tests/web_tasks.rs tests/tests/web_lists.rs tests/tests/web_day.rs tests/tests/web_change.rs tests/tests/web_person.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_session.rs tests/tests/where.rs tests/tests/session_hooks.rs tests/tests/skill.rs tests/tests/manual.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Tasks; Store lifecycle (manual and versions); Workspaces; Views; Web; Web app (the browser's side); Web server adapter; hc adapter; Command line (composition root)
 - **Commands**: `pinax web`, `pinax where`
+
+### ST189: The web app's code is in a folder for each thing a person does
+
+A story that gives the app something new adds a folder and changes little else, so it is built faster and beside another.
+
+The app's files are grouped by what they are, not by what they are for. One holds every kind of change, with the state of every box; one opens every kind of screen; one lists every request; and the app's root knows each screen's
+kind. Between 2026-12-20 and 2026-12-26 sixteen landed stories changed the one that opens a screen and sixteen the one with the requests. ST184 had changed 18 files of the app that were there before it. Reorganising it before the next feature was asked for on 2026-12-26.
+
+Nothing a person sees or does changes, and no request, answer or address. It has no Refactor field, since the tests of the pictures read the folder the screens are in and change with it. The design system's one place, and the one place each for the network, the storage, the clock and the page's address, stay.
+
+- **AC189a** `doc`: each thing a person does has a folder with its screens, its boxes, its changes and what it asks of the server, as the decision record lists them, and what several use is in one shared place. AGENTS.md says where a new one goes. No file holds every feature's part of one thing any more; the general reviewer judges it against the diff, since no check can.
+- **AC189b** `test`: `scripts/dev check` fails, naming the files, when a feature uses one its row does not let it, or reaches into another's files past what it offers, when the shared place uses a feature, and when files import each other in a circle outside the drawing of a page's text. A tree with one break of each kind is refused for each, and the app's own passes.
+- **AC189c** `test`: every test of the web app passes as it is, but those of the pictures: they and `scripts/dev draw` find the screens in the features' folders, each still drawn in every state it declares, and a screen that declares none still fails, named.
+- **AC189d** `check`: one file alone reaches the page's address and its history, as one does the network, the storage and the clock; a second fails the lint, named.
+- **AC189e** `doc`: the declaration follows the files: its published rows, and the file it names for the page's address.
+
+- **Design**: none: files move, and no screen changes
+- **Size**: M: one change of one context, wide but of one kind. Splitting it by feature would leave two layouts side by side, and the rule could not hold until the last.
+- **Risk**: medium: it moves what saves and undoes a person's changes and what keeps unsaved notes, where a slip loses one, and it adds a rule to the checks. The tests of all of it are there.
+- **Status**: open
+- **Depends on**: ST184
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_day.rs tests/tests/web_design.rs tests/tests/web_find.rs tests/tests/web_lists.rs tests/tests/web_live.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_pictures.rs tests/tests/web_reviews.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_walk_inbox.rs` passes, then `scripts/dev check`
+- **Contexts**: Web app (the browser's side); Build and verification
