@@ -5437,6 +5437,290 @@
       },
       "prices": "2026-12-21",
       "state": "open"
+    },
+    {
+      "id": "P92",
+      "retro": "2026-12-26T02:01:59.453Z",
+      "kind": "check",
+      "title": "CI's four shares are balanced by fresh test times: the times are refreshed from the last landed run, and health says when they are stale",
+      "why": "scripts/shares.mjs splits the tests by scripts/test-times.json, last refreshed by hand in ST147. Since then ST148 and ST162 added tests, and ST154 and ST168 made many cheaper or removed them. A test with no recorded time is dealt out by count, so the shares no longer weigh the same and every build waits for the heaviest. The change has three parts. First, `scripts/test-times --landed` reads each test's wall from the last landed report on `loop-records`, which already holds it, so nothing is downloaded by hand; what share 1 runs besides the tests is not in the report, so that figure stays as recorded. Second, the times are refreshed once now. Third, health names the times as stale when the longest check share passes the mean of the shares by 15%. The file stays committed, so all four shares of a run split by the same times and no test falls between two. It should come before ST159's trials, which measure CI's longest job and would otherwise measure this imbalance.",
+      "arithmetic": "ST168's CI run: the plan gave the four shares 484, 484, 484 and 346 test-seconds (plus 138 for what share 1 runs besides). The same tests really took 368, 279, 406 and 207. Another 124 tests had no recorded time and took 308 s, dealt 59, 80, 106 and 63. In all the shares held 427, 358, 512 and 270 test-seconds, with walls of 306, 256, 359 and 269 s. The longest share against the mean of the four: ST160 390 against 318, ST158 379 against 334, ST162 368 against 336, ST161 334 against 326, ST168 359 against 297, ST156 312 against 288. That is 40 s on average and 8 to 72 s by run. Part of it is the runners' own noise, so I expect about 30 s off CI's longest job on linux x64 with 4 cores, about 8% of ST168's 376 s run. No test is removed and no CPU is saved. Health counts the CI wait apart from build minutes, so the expectation in the tally's units is 0. It adds no agent and no cache write.",
+      "files": [
+        "scripts/test-times",
+        "scripts/test-times.json",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/test/dev-shares.test.mjs",
+        ".claude/skills/pinax/test/ci-health.test.mjs",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/test-times",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "scripts/test-times.json",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/dev-shares.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/ci-health.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "Every test still runs in exactly one share, and the planner does not change. It touches tally.mjs and config.json (the judge) only to add one line to health. The refresh alone is worth doing even if the health line is not taken."
+      },
+      "prices": "2026-12-21",
+      "state": "dropped",
+      "reason": "Measured on 2026-12-26 over nine runs of CI: fresh times take about 3 s off the heaviest share, since the spread of the four is mostly the runners' speed. ST169 refreshes them once.",
+      "decided": "2026-12-26T02:02:46.334Z"
+    },
+    {
+      "id": "P93",
+      "retro": "2026-12-26T02:01:59.453Z",
+      "kind": "reviewer",
+      "title": "In a story's build, a decision record alone no longer calls the architecture reviewer; the declaration, its check and the generated bans still do",
+      "why": "Architecture is the costliest reviewer: $44.38 over the 20 counted builds, called in 19 of them. Its risk row lists the declaration, archcheck, every clippy.toml and all of docs/design/decisions/. Nearly every story adds or amends a record, so it is called even when the map did not move. Its brief asks about contexts, reads, ports and generated files, and a build that changes only records has none of those to judge. The general and docs reviewers already read the records in every build: the general one judges rule 10 and the record it cites, and docs/** calls the docs one. A change to the map still changes architecture.toml, so rule 1's second reviewer stays. A change to the specs alone keeps the call, since records are settled there with no general reviewer. After the closing read, a commit that touches a record alone would call nobody, as D-062 has it for any other document. The rise past health's threshold is mostly not the reviewers'. It is the builder's reading: before its tests commit the builder read a median of about 95,000 tokens in the 11 reports I read from ST35 to ST110 (Opus 5.5), and about 299,000 in the 24 I read from ST115 to ST156 (Opus 5.6). It makes no more requests, but each shell command returns about 3,000 tokens where it returned about 900. The rise came with the model and holds at equal story size.",
+      "arithmetic": "In the last ten counted builds (ST147 to ST168) architecture cost $12.01 over 13 reads. Four of those builds changed records but neither the declaration, archcheck nor a clippy.toml: ST150 ($1.11 and $0.68, 2 low), ST160 ($0.54, none), ST161 ($0.61, none) and ST168 ($0.92, 1 low). That is $3.85, 32% of the role, for 3 low findings. The remaining $8.16 raised 9 medium and 12 low. Per build: $3.32 over the eight M builds is $0.41 on average, $0.54 over the two S builds is $0.27, and $0.92 over the two M medium builds (ST158, ST168) is $0.46. The saving falls on some builds only, so the medians move less: I set -$0.3, -$0.2 and -$0.3. It removes an agent and its cache writes, about 87,000 to 137,000 tokens on ST160, ST161 and ST168. On the builder's reading: the brief step's tool results cost $71.32 for 6.25M tokens, $11.4 per million. The extra 204,000 tokens are therefore about $2.3 a build. I priced a bound on shell output: a quarter less reading saves about $0.86, less about $0.44 if it costs ten more requests at 218,000 tokens of context. That is too little and too uncertain to propose, given that earlier changes to reading (P19, P37, P43, P51) showed no saving.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+        ".claude/skills/pinax/test/review-architecture.test.mjs",
+        ".claude/skills/pinax/test/paths.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-architecture.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/paths.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.3
+        },
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": -0.3
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.2
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It takes a read away from the review guarantee, so it is David's call. Settle how the risk row tells a story from a specs-only change, and whether the records keep raising the risk to medium. It overlaps open P76 and P82, which only make the same reviewer's later reads cheaper."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P94",
+      "retro": "2026-12-26T02:01:59.453Z",
+      "kind": "rule",
+      "title": "A retro is due every ten landed builds, not every five",
+      "why": "Retros propose faster than proposals are decided or can be judged. The judge compares up to ten builds on each side of a change and needs five in one window of size and risk before it gives a verdict. After five landings no window has that, so each retro prices its proposals before the last ones can be read. ST150, the largest loop change of this window, has three M high builds after it and is still too early to judge. Proposals also go stale while they wait: P85 asks for three CI shares and ST160 has since made it four. One number changes in the config. A measure that newly crosses its threshold still makes a retro due at once, and David can run one whenever he wants.",
+      "arithmetic": "The last five retros made 21 proposals (P71 to P91): 8 accepted, 2 dropped, 11 still open. With P42, P50 and P62 that is 14 open. The retros came at 98, 106, 112, 117 and 123 landed builds, 5 to 8 apart, and this one 11 after the last. Of 212 judged loop changes, 211 are marked recent, and the 28 latest but the last share their window with 27 to 114 others, so more frequent retros do not give sharper verdicts. The loop's own stories are what proposals turn into: in the last 20 counted builds, eight (ST150, ST152, ST153, ST154, ST158, ST160, ST167, ST168) cost $142.75 of $553.34 (26%) and 760.6 of 2,281.5 build minutes (33%). I do not claim that fewer retros would cut that share, since most of those stories did not come from a proposal alone. The tally keeps no cost for a retro run, so I cannot price the runs saved; a build's own figures do not move, so I expect 0. It halves how often the proposer runs and adds no agent.",
+      "files": [
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/test/retro.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/retro.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "One value in config.json. That file holds the judge's settings, but none of its thresholds or verdicts change. What is given up: a slow drift that crosses no new threshold is looked at up to five builds later."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "decided": "2026-12-26T02:04:33.659Z",
+      "story": "ST170"
+    },
+    {
+      "id": "P95",
+      "retro": "2026-12-26T02:01:59.453Z",
+      "kind": "epic rule",
+      "title": "ST131 renames the task field with no migration kept in Pinax: the one store is renamed once, and neither the sync's second commit nor the reading of the old field is built",
+      "why": "ST131 is open and can start now that ST156 has landed. By its own Size line only the sync and the check gain behaviour; the rest is a word changed or a deletion. That behaviour is a migration: `pinax sync` renames `dstask_tag` in every page, in two commits because the gate refuses a person page beside a page about them, with a way to finish when the second is refused (AC131b), and the old field is read as the new one, with a warning, until then (AC131c). AGENTS.md says Pinax has no users yet, so nothing it has landed is owed compatibility or a migration. The code would run once, on one store, and then be kept, tested and read at every later change of the sync, the check and the gate. Instead the field is renamed in that store once, with a text replacement and two `pinax commit` runs, by David or an agent he asks. AC131d stays: `dstask:<id>` is written in history and in page text, which cannot all be rewritten. A pass on 2026-12-25 cut the pending task stories to what one person's store needs and left these two in, so David may have a reason to keep them.",
+      "arithmetic": "The tally cannot measure a story not yet built. Its line of dollars on lines gives $0.0083 a line. If the two criteria are 300 to 500 lines of code and tests, which is my assumption, that is $2.5 to $4.1 off this one build, against an M high median of $32.23. It also removes what the story's Risk line names as one of its reasons for high, the sync's second commit. What it saves later is not priced. The expectations are medians per build and one story moves none, so I set 0. It adds no agent and no cache write.",
+      "files": [
+        "docs/design/epics/ep19-tasks.md"
+      ],
+      "facts": [
+        {
+          "path": "docs/design/epics/ep19-tasks.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It touches no guarantee of the loop, but it drops two criteria already settled in the specs. David should say whether his store is renamed by hand and what `pinax check` says of an old field left behind. It must be decided before ST131 starts."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
