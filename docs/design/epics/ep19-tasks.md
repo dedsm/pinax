@@ -155,3 +155,22 @@ What a person or an agent reads and writes about tasks says task, agents are tol
 - **Contexts**: Kernel; Pages; Links; Gate; Attention (day, health, review); Configuration; Capture; Tasks; Store lifecycle (manual and versions); Meetings and reviews; Views; git adapter; dstask adapter; Command line (composition root); Build and verification
 - **Commands**: `pinax sync`, `pinax check`, `pinax day`, `pinax health`, `pinax review`, `pinax meet`, `pinax perf`, `pinax new`, `pinax set`, `pinax capture`, `pinax config`, `pinax init`
 
+### ST182: The import of dstask's tasks and the old field's name are deleted
+
+`pinax task import` and the renaming of `dstask_tag` serve one move, made once in each store. Once every store has made it, nothing needs them, and each change of the sync, the check, the gate, the tasks and the declaration would go on carrying them. This story takes the place of P95 (P99).
+
+- **AC182a** `test`: `pinax task import` is no command, and the manual, the skill, the help and the README do not speak of it.
+- **AC182b** `test`: `dstask_tag` is a key like any other that is no field: it is not read as `task_tag`, `pinax check` and the gate say of it what they say of any near miss, `did you mean 'task_tag'`, and `pinax sync` renames nothing and makes one commit.
+- **AC182c** `test`: what a store's history and pages already hold is read as today. A push whose commits hold `pinax sync: the person pages' task tag (v<a> → v<b>)` is not refused for it. `dstask:<id>` names its task wherever one is read. The old lines in a meeting's and an evidence page's generated blocks are still told from a person's own.
+- **AC182d** `check`: the declaration holds nothing of dstask, and no code reads a dstask repository.
+- **AC182e** `doc`: a decision record says so and amends D-042, D-045, D-060 and D-068 where they keep the import and the old name; the glossary and this epic's own "When it is done" and AC2 follow.
+
+- **Design**: none: no screen changes.
+- **Size**: S: deletions, and the one commit the sync goes back to.
+- **Risk**: high: it works in the sync, the check and the gate, and a store that has not made the move would have its tags refused.
+- **Status**: open
+- **Depends on**: ST131
+- **Open decisions**: whether every machine has run `pinax sync` and then `pinax task import`: it may not start before (asked on 2026-12-26)
+- **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/dstask.rs tests/tests/sync.rs tests/tests/check.rs tests/tests/set.rs tests/tests/day_tasks.rs tests/tests/meet.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/archcheck.rs tests/tests/web_meeting.rs tests/tests/web_reviews.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Gate; Tasks; Store lifecycle (manual and versions); dstask adapter; Command line (composition root); Build and verification
+- **Commands**: `pinax task`, `pinax sync`, `pinax check`

@@ -3796,3 +3796,25 @@ The loop's 84 test files take some 760 s one after another. CI runs them three a
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST181: Loop LXVI: test CPU is compared as measured, and the loop rests for ten stories
+
+Health and the retro read each test's CPU divided by a speed factor: how long a small hashing job took just before the check. The factor was to even out power settings. With several builds on one machine it adds noise instead. The last gates of ST171, ST173, ST174, ST176 and ST177 ran the same 2,041 tests within 13% of each other as measured, and 93% apart once divided, where growth of 25% raises a flag.
+
+The rest is what was decided with it on 2026-12-26 (P96 and P98): the loop's own stories pause, and the trial of two builder models is over. The limit of three builds at once goes too: it was set by hand while each build still ran the whole suites here, which none does now (D-069), and four built side by side that day.
+
+- **AC181a** `test`: the gate, the report, health and the tally give and compare the CPU of tests and suites as measured, and nothing divides it. The speed factor and the job that times it are gone from the check, the records it writes from now on and the texts. A record written before is still read, by the CPU it holds as measured. The desk's times that the check's shares are dealt by are as measured too: `scripts/test-times` divides none, and those already in its file are measured again by the story.
+- **AC181b** `test`: a run is set only against runs of the same machine in the same power state, and a run whose state is not known against none. A published record tells the state apart by an identity made as the machine's own is, and never names it.
+- **AC181c** `test`: the trial of Sonnet 5.6 beside Opus 5.6 is recorded as ended on 2026-12-26, with the builds it read and why: a later defect in ST137, and no second change of what is measured while the loop's own is new. Every story is briefed to the configured builder, Opus, and health asks for no decision on the trial.
+- **AC181d** `doc`: the drive skill says that no story whose Contexts name Build and verification alone starts until ten stories that name another context have landed after this one, but for a fault that stops a build or has the loop judge one wrongly.
+- **AC181e** `doc`: the drive skill says that as many stories build at once as change different files, in place of three, while the machine's load stays under its cores: past that a run is noisy and is judged by nothing. Each landing also has the others brought up to date and run in CI again.
+- **AC181f** `doc`: D-037 names what a record now keeps of a machine: the identity of its power state, in place of the speed factor, and why that identity, made with the clone's own secret, tells nobody the state.
+
+- **Design**: none: no screen changes.
+- **Size**: S
+- **Risk**: medium: it changes what health flags, and what is published of a machine, which cannot be taken back; no check, reviewer or rule of landing changes.
+- **Status**: open
+- **Depends on**: ST179
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
