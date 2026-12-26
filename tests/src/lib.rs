@@ -5,6 +5,7 @@ pub mod closed;
 mod contract;
 mod crypt;
 mod env;
+mod figures;
 mod git;
 mod gpg;
 mod hc;
@@ -33,6 +34,7 @@ pub use crypt::{
     BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt,
     on_path,
 };
+pub use figures::is_as_much_as;
 pub use gpg::RECIPIENTS;
 pub use hooks::HOOKS;
 pub use pages::{BRAIN_PERSONAL, GITKEEP, PERSONAL, STAMP, bucket, fm};

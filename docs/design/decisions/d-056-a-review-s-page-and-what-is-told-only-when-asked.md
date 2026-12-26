@@ -21,7 +21,9 @@ person it is about may be looking at the screen.
    it (`kept.rs`), the names of its lists declared once for both. What cannot be read stays as written, since nothing of a
    review may be lost silently. It is never gathered again: a promise closed since would change what was judged.
 3. **A person's page is sent dates and counts, and no word.** `Show evidence` is a second request, for the lines counted
-   alone, behind the same token and `no-store` as every answer. Hiding words that were already sent would leave them in the
+   alone, behind the same token as every answer that holds a store's text, and `no-store` as each of them is (all the app
+   answers is, but its own two built files, the script and the stylesheet, which hold nothing of a store and are named by
+   their bytes: the browser keeps them for good). Hiding words that were already sent would leave them in the
    browser for whoever looks. The lines live in the open block's own state, dropped when the page is hidden, so Back,
    which shows a page as it was left, does not bring them.
 4. **A review says whose it is, never its page's title**, in the list and on its own page: a title is free text, and may say

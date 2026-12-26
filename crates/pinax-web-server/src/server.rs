@@ -12,7 +12,7 @@ use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{self, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderMap, HeaderName, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use pinax_web::answer::{Answer, App, HEADERS, Reply, Request};
+use pinax_web::answer::{Answer, App, Reply, Request, headers as headers_of};
 use pinax_web::door::STREAM;
 use pinax_web::ports::{Line, Tell};
 use pinax_web::session::{Message, Opening};
@@ -156,8 +156,9 @@ async fn ask(
     while let Some(Reply::Later(later)) = reply {
         reply = tokio::task::spawn_blocking(later).await.ok();
     }
+    let given = headers_of(reply.as_ref());
     let mut response = match reply {
-        Some(Reply::Answer(Answer { status, kind, body })) => {
+        Some(Reply::Answer(Answer { status, kind, body, .. })) => {
             let status = StatusCode::from_u16(status.code()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
             (status, [(header::CONTENT_TYPE, kind.into_owned())], body.into_owned()).into_response()
         }
@@ -167,7 +168,7 @@ async fn ask(
         },
         Some(Reply::Held | Reply::Later(_)) | None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    for (name, value) in HEADERS {
+    for (name, value) in given {
         response.headers_mut().insert(HeaderName::from_static(name), header::HeaderValue::from_static(value));
     }
     response

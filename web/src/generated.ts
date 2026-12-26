@@ -486,9 +486,9 @@ export interface Reopening {
   was: ClosedAs;
 }
 /**
- * What changed in the store since the browser last heard, by name alone: every page that did, `at` the time to ask
- * from next, and whether the store is followed: when it is not, nothing is ever told, and an answer says only that the
- * run goes on.
+ * What changed in the store since the browser last heard, by name alone: every page that did, or none while the store
+ * is locked, `at` the time to ask from next, and whether the store is followed: when it is not, nothing is ever told,
+ * and an answer says only that the run goes on.
  */
 export interface Changes {
   at: number;

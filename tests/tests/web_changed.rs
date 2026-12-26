@@ -567,8 +567,10 @@ fn ac146a_a_version_shown_is_forgotten_when_the_store_is_locked_though_no_window
     let version = app.page(ROUTE)["page"]["version"].clone();
     assert!(version.is_string(), "a version");
     s.pinax(&["encrypt", "--lock"]).ok();
+    let at = app.get("/api/changes")["at"].as_u64().expect("a count");
     s.write("projects/last.md", "Written once it was locked.");
-    app.is_told_of("projects/last.md");
+    let told = app.get(&format!("/api/changes?since={at}"));
+    assert!(told["at"].as_u64().is_some_and(|now| now > at), "the store is read again once it is locked: {told}");
     fs::remove_file(s.store().join("projects/last.md")).expect("removed");
     s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
     app.post("/api/seen", &json!({"pages": [{"path": ROUTE, "version": version}], "all": false}));

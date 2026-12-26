@@ -1561,7 +1561,7 @@ session again.`, or `Pinax has stopped: run pinax web again and open the address
 
 An open screen follows the store: a change to a file's bytes, whoever makes it and committed or not, and a commit or a change of a task, shows within a
 moment, with no reload; what changes no byte of the store and is no commit (the hour) shows with the next one or
-on a load. What is sent first names the pages that changed or went and holds no text. On a page a block (a paragraph, a
+on a load. What is sent first names the pages that changed or went, none while the store is locked or being unlocked, and holds no text. On a page a block (a paragraph, a
 heading, a list item, a table row, a field, the title, a milestone, a decision, the next step, what stands under or
 above the title, the band, a promise, a meeting held, a row of evidence, a row of the work under the page, an entry beside the body) that differs says `Changed`, and `What it said
 before` opens to the whole block as it was; a new one says `Just added`, and a new line of `History` says `New`. It is marked so against the version last seen (above), and again when it changes while the page is open; what the

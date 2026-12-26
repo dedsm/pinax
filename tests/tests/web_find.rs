@@ -1,5 +1,5 @@
 use pinax_spec::reading::SHAPES;
-use pinax_spec::walking::{step, step_that_complains};
+use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Asking, Client, Heard, Sandbox, evidence_page, meeting_with, review_page, series_page};
 use serde_json::{Value, json};
@@ -607,8 +607,8 @@ fn ac135e_ac135i_ac142b_what_is_typed_goes_in_the_body_with_the_token_and_is_kep
         client.resize(shape.1, 900);
     });
     let mut run = None;
-    step_that_complains(client, "once the run ended the box says so", &["ERR_CONNECTION_REFUSED"], |client| {
-        run = Some(web.interrupt().ok());
+    step_that_complains(client, "once the run ended the box says so", NOBODY_ANSWERS, |client| {
+        run = Some(interrupted(client, web));
         client.shows("This is the page as it was at");
         open(client);
         client.keys("route");

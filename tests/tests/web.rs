@@ -1,8 +1,8 @@
 
 use pinax_spec::closed::{PAGE, SECRET, an_origin_with_a_page, cloned, locked_with_a_page, page, unlocked_with_a_page};
 use pinax_spec::reading::{SHAPES, reads_well};
-use pinax_spec::walking::{step, step_that_complains, step_to_nothing};
-use pinax_spec::{Client, Heard, Sandbox, Serving};
+use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains, step_to_nothing};
+use pinax_spec::{Asking, Client, Heard, Sandbox, Serving};
 use serde_json::json;
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -307,8 +307,6 @@ fn ac142c_what_keeps_a_store_or_a_page_locked_says_what_to_type() {
 
 const TOLD_NOTHING: &str = "403";
 
-const NOBODY_ANSWERS: &str = "ERR_CONNECTION";
-
 #[test]
 fn ac120a_ac120c_ac120d_ac120h_ac142c_ac142d_an_address_opens_pinax_once_for_its_run_alone() {
     let s = store();
@@ -409,10 +407,10 @@ fn ac120a_ac120c_ac120d_ac120h_ac142c_ac142d_an_address_opens_pinax_once_for_its
         client.press("Enter");
         client.until("location.pathname === '/projects/archive-move.md'");
     });
-    step_that_complains(client, "a page asked of a run that has ended says so", &[NOBODY_ANSWERS], |client| {
+    step_that_complains(client, "a page asked of a run that has ended says so", NOBODY_ANSWERS, |client| {
         client.goto(&origin);
         client.shows(SECRET);
-        web.interrupt().ok();
+        interrupted(client, web);
         client.shows("This is the page as it was at");
         client.follow(SECRET);
         let silent = "It does not answer. Run pinax web again and open the address it prints.";
@@ -570,12 +568,12 @@ fn ac120d_ac133b_ac142e_an_unlock_that_opens_nothing_leaves_the_locked_page_and_
         drop(lock.take());
         client.shows(SECRET);
     });
-    step_that_complains(client, "an interrupt waits for neither", &[NOBODY_ANSWERS], |client| {
+    step_that_complains(client, "an interrupt waits for neither", NOBODY_ANSWERS, |client| {
         s.git(&["config", "--local", "--unset", "filter.git-crypt.smudge"]).ok();
         lock = Some(s.hold_unlock_lock(&s.store()));
         client.reload();
         web.notes(WAITING);
-        web.interrupt().ok();
+        interrupted(client, web);
     });
 }
 
@@ -701,4 +699,147 @@ fn ac120d_ac133a_ac142c_while_a_screen_waits_for_an_unlock_the_app_opens_and_ref
         is_absent(client, &none);
         reads_well(client, ABSENT, SHAPES[0]);
     });
+}
+
+fn files_named_by(app: &Heard) -> Vec<String> {
+    let named = app.body.split('"').filter(|text| text.starts_with("/assets/"));
+    named.map(str::to_owned).collect()
+}
+
+#[test]
+fn ac177a_the_app_s_script_and_stylesheet_are_kept_for_good_and_no_other_answer_is() {
+    let s = store();
+    s.git_init();
+    s.commit_on("2026-12-01", "the store");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let files = files_named_by(&app.answer("GET", "/", ""));
+    let kinds: Vec<&str> = files.iter().filter_map(|file| file.rsplit('.').next()).collect();
+    assert_eq!(kinds, ["js", "css"], "the app names its script and its stylesheet: {files:?}");
+    for file in &files {
+        let of_its_bytes = file.strip_prefix("/assets/index-").and_then(|name| name.split('.').next());
+        assert_eq!(of_its_bytes.map(str::len), Some(8), "named by its bytes, so a new build's is another: {file}");
+    }
+    let client = &mut s.client();
+    for file in &files {
+        let had = client.request("GET", &format!("{}{file}", web.origin()), &[]).expect("an answer");
+        assert_eq!((had.status, had.header("cache-control")), (200, Some("max-age=31536000, immutable")), "{file}");
+        keeps_to_its_origin(&had);
+    }
+
+    let page = format!("/{PAGE}");
+    let of_the_page = format!("/api/page?path={PAGE}");
+    let since = json!({"was": app.get("/api/day"), "own": null}).to_string();
+    let since_the_page = json!({"was": app.page(PAGE), "own": null}).to_string();
+    let change = json!({"path": PAGE, "change": {"standing": {"was": "active", "to": "blocked"}}}).to_string();
+    let (script, sheet) = (files[0].as_str(), files[1].as_str());
+    let answered = [
+        ("GET", "/", "", 200),
+        ("GET", "/index.html", "", 200),
+        ("GET", page.as_str(), "", 200),
+        ("GET", "/lists/changed", "", 200),
+        ("GET", "/api/day", "", 200),
+        ("POST", "/api/day", since.as_str(), 200),
+        ("GET", of_the_page.as_str(), "", 200),
+        ("POST", of_the_page.as_str(), since_the_page.as_str(), 200),
+        ("GET", "/api/side", "", 200),
+        ("GET", "/api/list?of=changed", "", 200),
+        ("GET", "/api/list?of=inbox", "", 200),
+        ("GET", "/api/changes", "", 200),
+        ("POST", "/api/find", r#"{"words":"archive","among":"all"}"#, 200),
+        ("POST", "/api/titles", r#"{"pages":["projects/archive-move.md"]}"#, 200),
+        ("POST", "/api/seen", r#"{"pages":[],"all":false}"#, 200),
+        ("POST", "/api/capture", r#"{"text":"Ask the harbour","about":"projects/archive-move.md"}"#, 200),
+        ("POST", "/api/change", change.as_str(), 200),
+        ("POST", "/api/undo", r#"{"undo":"none"}"#, 200),
+        ("GET", "/api/unlocked", "", 204),
+        ("POST", "/api/find", "not JSON", 400),
+        ("POST", "/api/token", "", 403),
+        ("GET", "/assets/none.js", "", 404),
+        ("GET", "/assets/", "", 404),
+        ("GET", "/nothing-here", "", 404),
+        ("GET", "/api/page?path=projects/none.md", "", 404),
+        ("POST", script, "", 405),
+        ("DELETE", sheet, "", 405),
+        ("POST", "/", "", 405),
+    ];
+    for (method, at, body, status) in answered {
+        let said = app.answer(method, at, body);
+        assert_eq!((said.status, said.header("cache-control")), (status, Some("no-store")), "{method} {at}: {}", said.body);
+    }
+    let another = s.serve(&[]);
+    let key = another.address().rsplit('#').next().expect("the key");
+    let bearing = [("authorization".to_owned(), format!("Bearer {key}"))];
+    let token = client.request("POST", &format!("{}/api/token", another.origin()), &bearing).expect("an answer");
+    assert_eq!((token.status, token.header("cache-control")), (200, Some("no-store")), "the token");
+    let elsewhere = [("host".to_owned(), "evil.example".to_owned())];
+    for (at, sent) in [(script, elsewhere.as_slice()), (sheet, &elsewhere), ("/", &elsewhere), ("/api/day", &[])] {
+        let refused = client.request("GET", &format!("{}{at}", web.origin()), sent).expect("an answer");
+        assert_eq!((refused.status, refused.header("cache-control")), (403, Some("no-store")), "{at} refused");
+    }
+}
+
+const FILES_SENT: &str = "performance.getEntriesByType('resource')
+    .filter((at) => new URL(at.name).pathname.startsWith('/assets/') && at.decodedBodySize > 0)
+    .map((at) => [at.name.split('.').pop(), at.transferSize > 0]).sort()";
+
+#[test]
+fn ac177b_a_page_opened_again_in_a_window_asks_for_neither_file_again() {
+    let s = store();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let kept = json!([["css", false], ["js", false]]);
+
+    step(client, "a window that opens the app is sent both files", |client| {
+        opens(client, &web, SHAPES[0]);
+        client.shows(SECRET);
+        assert_eq!(client.eval(FILES_SENT), json!([["css", true], ["js", true]]));
+    });
+    step(client, "loaded again, it is sent neither", |client| {
+        client.reload();
+        client.shows(SECRET);
+        assert_eq!(client.eval(FILES_SENT), kept);
+    });
+    step(client, "nor is another page opened in it", |client| {
+        client.goto(&format!("{}/{PAGE}", web.origin()));
+        client.shows(SECRET);
+        assert_eq!(client.eval(FILES_SENT), kept);
+    });
+}
+
+#[test]
+fn ac177g_what_changed_while_the_store_is_locked_is_told_with_no_page_named() {
+    let (s, key) = locked_with_a_page();
+    let unlocks = || s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    unlocks();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    changes(&s, "Call the harbour");
+    app.is_told_of(PAGE);
+    s.git(&["checkout", "--", PAGE]).ok();
+    app.is_told();
+    s.pinax(&["encrypt", "--lock"]).ok();
+    let is_told_no_name = |app: &mut Asking, since: u64, when: &str| {
+        let told = app.get(&format!("/api/changes?since={since}"));
+        assert!(told["at"].as_u64().is_some_and(|at| at > since), "{when}, that something changed is told: {told}");
+        assert_eq!((&told["pages"], &told["followed"]), (&json!([]), &json!(true)), "{when}");
+        told["at"].as_u64().expect("a count")
+    };
+    is_told_no_name(&mut app, 0, "to a page opened before the lock");
+
+    let opened = app.get("/api/changes");
+    assert_eq!(opened["pages"], json!([]), "a page opened after it is told of nothing yet");
+    let at = opened["at"].as_u64().expect("a count");
+    s.write("projects/while-locked.md", &page(&[]));
+    let at = is_told_no_name(&mut app, at, "to a page opened after the lock");
+
+    let lock = s.hold_unlock_lock(&s.store());
+    installs(&s, &key);
+    s.filter_at(&s.store());
+    decrypts(&s, &[PAGE]);
+    is_told_no_name(&mut app, at, "while the store is being unlocked");
+    decrypts(&s, &["projects/p.md", ".pinax-version"]);
+    drop(lock);
+    let told = app.get("/api/changes?since=0").to_string();
+    assert!(told.contains(PAGE), "unlocked, the pages that changed are named again: {told}");
 }

@@ -73,7 +73,7 @@ The declaration gains each context, port and read in the story that first needs 
 12. Whether an address names a page is told only to a request with the token: a page's address itself
     answers the app, whatever it names.
 13. An open screen hears of a change by a request the server holds until there is one, answered with the changed pages'
-    paths. The app then sends the screen as it showed it and is answered with the screen now and the same one marked, so
+    paths, or with none while the store is locked or being unlocked. The app then sends the screen as it showed it and is answered with the screen now and the same one marked, so
     Web alone compares, and the server keeps no screen. A change is one of bytes: Web compares digests of the store's
     files, so an event that changed nothing is not told. D-067 has the last commit and what was seen, which are told as well.
     However much is written while the store is being read, one more reading follows.

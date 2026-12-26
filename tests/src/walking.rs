@@ -1,4 +1,6 @@
-use crate::Client;
+use crate::{Client, Run, Serving};
+
+pub const NOBODY_ANSWERS: &[&str] = &["ERR_CONNECTION", "ERR_EMPTY_RESPONSE"];
 
 struct Named(&'static str);
 
@@ -49,6 +51,12 @@ pub fn step_that_complains(client: &mut Client, name: &'static str, of: &[&str],
     let mut others = stands(client, walks);
     others.retain(|said| !of.iter().any(|known| said.contains(known)));
     assert_eq!(others, Vec::<String>::new(), "after it");
+}
+
+#[track_caller]
+pub fn interrupted(client: &mut Client, web: Serving<'_>) -> Run {
+    assert_eq!(client.complaints(), Vec::<String>::new(), "before the run was interrupted");
+    web.interrupt().ok()
 }
 
 #[track_caller]

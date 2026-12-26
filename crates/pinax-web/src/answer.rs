@@ -64,9 +64,14 @@ pub struct Answer {
     pub status: Status,
     pub kind: Cow<'static, str>,
     pub body: Cow<'static, [u8]>,
+    pub(crate) is_named_by_its_bytes: bool,
 }
 
-pub const HEADERS: [(&str, &str); 6] = [
+const NAMED_BY_THEIR_BYTES: &str = "assets/";
+
+const KEPT_FOR_GOOD: (&str, &str) = ("cache-control", "max-age=31536000, immutable");
+
+const HEADERS: [(&str, &str); 6] = [
     (
         "content-security-policy",
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src \
@@ -79,14 +84,20 @@ pub const HEADERS: [(&str, &str); 6] = [
     ("x-content-type-options", "nosniff"),
 ];
 
+pub fn headers(reply: Option<&Reply>) -> [(&'static str, &'static str); 6] {
+    let is_kept = matches!(reply, Some(Reply::Answer(answer)) if answer.is_named_by_its_bytes);
+    HEADERS.map(|header| if is_kept && header.0 == KEPT_FOR_GOOD.0 { KEPT_FOR_GOOD } else { header })
+}
+
 impl Answer {
-    pub(crate) fn file(file: File) -> Answer {
-        Answer { status: Status::Ok, kind: file.kind.into(), body: file.bytes.into() }
+    pub(crate) fn file(file: File, path: &str) -> Answer {
+        let is_named_by_its_bytes = path.starts_with(NAMED_BY_THEIR_BYTES);
+        Answer { status: Status::Ok, kind: file.kind.into(), body: file.bytes.into(), is_named_by_its_bytes }
     }
 
     pub(crate) fn json<T: Serialize>(value: &T) -> Answer {
         let body = dumps(value, NonAscii::Keep).into_bytes().into();
-        Answer { status: Status::Ok, kind: "application/json".into(), body }
+        Answer { status: Status::Ok, kind: "application/json".into(), body, is_named_by_its_bytes: false }
     }
 
     pub fn nothing_yet() -> Answer {
@@ -101,6 +112,6 @@ impl Answer {
             Status::NotFound => b"nothing here\n",
             Status::WrongMethod => b"not asked that way\n",
         };
-        Answer { status, kind: "text/plain; charset=utf-8".into(), body: said.into() }
+        Answer { status, kind: "text/plain; charset=utf-8".into(), body: said.into(), is_named_by_its_bytes: false }
     }
 }

@@ -7,7 +7,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use pinax_spec::{Client, Sandbox, checkout};
+use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step_that_complains};
+use pinax_spec::{Client, Sandbox, checkout, is_as_much_as};
 use serde_json::{Value, json};
 
 const NOON: &str = "2026-12-09T12:00:00";
@@ -570,7 +571,7 @@ fn ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_kil
         run.end();
         let of_the_run = waited_for() - before;
         let counted: f64 = run.recorded()[0][3].parse().expect("its seconds");
-        let is_whole = (spent..spent + ENDING_TAKES).contains(&counted) && of_the_run >= counted;
+        let is_whole = (spent..spent + ENDING_TAKES).contains(&counted) && is_as_much_as(of_the_run, counted);
         told.push((is_whole, format!("one killed: {is_one_killed}, spent {spent}, counted {counted}, by who waits for the run {of_the_run}")));
         other.kill().expect("it is killed");
         other.wait().expect("it ends");
@@ -610,3 +611,114 @@ fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
     run.left_no_browser();
 }
 
+
+#[test]
+fn ac177e_what_the_kernel_counts_in_hundredths_is_as_much_as_the_same_in_thousandths() {
+    assert!(is_as_much_as(3.09, 3.091), "one counted in hundredths leaves out the thousandths");
+    assert!(is_as_much_as(3.09, 3.09) && is_as_much_as(3.2, 3.091));
+    assert!(is_as_much_as(3.08, 3.091), "and it adds two figures, the user's time and the system's, each cut to its hundredth");
+    assert!(!is_as_much_as(3.07, 3.091), "which lose less than two hundredths between them");
+}
+
+const SCRIPT: &str = "/assets/app.js";
+
+const STYLESHEET: &str = "/assets/app.css";
+
+const ANOTHER_SCRIPT: &str = "/another.js";
+
+const ANOTHER_STYLESHEET: &str = "/another.css";
+
+const SILENT: &str = "/silent";
+
+fn long_file() -> String {
+    format!("/* {} */", "a word of it, ".repeat(20_000))
+}
+
+fn serve_a_file(listener: TcpListener) {
+    for stream in listener.incoming().map_while(Result::ok) {
+        let path = asked(&stream);
+        let (kind, body) = match path.as_str() {
+            SILENT => continue,
+            SCRIPT | ANOTHER_SCRIPT => ("text/javascript", long_file()),
+            STYLESHEET | ANOTHER_STYLESHEET => ("text/css", long_file()),
+            path => {
+                let file = path.strip_prefix("/?").unwrap_or_default();
+                let named = match file.rsplit('.').next() {
+                    Some("js") => format!("<script src=\"{file}\"></script>"),
+                    Some("css") => format!("<link rel=\"stylesheet\" href=\"{file}\">"),
+                    _ => String::new(),
+                };
+                ("text/html", format!("<!doctype html>{named}<p>{path}</p>"))
+            }
+        };
+        let head = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nConnection: close");
+        let _ = write!(&stream, "{head}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+    }
+}
+
+fn an_origin_with_a_file() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let origin = format!("http://{}", listener.local_addr().expect("its address"));
+    std::thread::spawn(move || serve_a_file(listener));
+    origin
+}
+
+#[test]
+fn ac177c_a_file_of_the_app_is_read_when_a_test_asks_for_it_and_every_other_answer_as_it_comes() {
+    const TURNS_TO_READ_AN_ANSWER: usize = 10;
+    let origin = an_origin_with_a_file();
+    let s = Sandbox::new();
+    let client = &mut s.client();
+    let is_had_whole = |client: &mut Client, file: &str| {
+        let heard = client.traffic();
+        let had = heard.iter().find(|heard| heard.url == format!("{origin}{file}")).expect("its answer");
+        assert_eq!(had.status, 200, "{file}");
+        assert!(had.body == long_file(), "{file} is had whole: {} bytes", had.body.len());
+    };
+    let opens_and_leaves = |client: &mut Client, file: &str| {
+        client.open(&format!("{origin}/?{file}"));
+        for _ in 0..TURNS_TO_READ_AN_ANSWER {
+            client.eval("null");
+        }
+        client.eval("void (location.href = '/left')");
+        client.shows("/left");
+    };
+
+    for file in [ANOTHER_SCRIPT, ANOTHER_STYLESHEET] {
+        opens_and_leaves(client, file);
+        is_had_whole(client, file);
+    }
+    for file in [SCRIPT, STYLESHEET] {
+        client.open(&format!("{origin}/?{file}"));
+        is_had_whole(client, file);
+        opens_and_leaves(client, file);
+        let said = fails(|| drop(client.traffic()));
+        assert!(said.contains(&format!("GET {origin}{file}: ")), "nobody had asked for it while it was held: {said}");
+    }
+}
+
+const ASKS_WHO_IS_SILENT: &str = "fetch('/silent').then(() => 'an answer', () => 'none')";
+
+#[test]
+fn ac177h_a_server_that_answers_nothing_is_one_that_ended_only_once_the_test_interrupted_it() {
+    let origin = an_origin_with_a_file();
+    let s = store();
+    let client = &mut s.client();
+    let web = s.serve(&[]);
+    client.open(&format!("{origin}/one"));
+    step_that_complains(client, "nobody answers once it was interrupted", NOBODY_ANSWERS, |client| {
+        interrupted(client, web);
+        assert_eq!(client.eval(ASKS_WHO_IS_SILENT), "none");
+        assert!(client.complaints().concat().contains("ERR_EMPTY_RESPONSE"), "{:?}", client.complaints());
+    });
+
+    let web = s.serve(&[]);
+    client.goto(&format!("{origin}/two"));
+    let said = fails(|| {
+        step_that_complains(client, "nobody answers before it is", NOBODY_ANSWERS, |client| {
+            assert_eq!(client.eval(ASKS_WHO_IS_SILENT), "none");
+            interrupted(client, web);
+        });
+    });
+    assert!(said.contains("ERR_EMPTY_RESPONSE"), "{said}");
+}

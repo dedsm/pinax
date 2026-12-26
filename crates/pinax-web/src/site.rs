@@ -13,7 +13,7 @@ use crate::change::{
     Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, OfAMeeting, Outcome, TaskAsked, UndoAsked, Undos,
     Written,
 };
-use crate::changes::{News, OwnStep, Reading, Wrote};
+use crate::changes::{Changes, News, OwnStep, Reading, Wrote};
 use crate::door::Door;
 use crate::ports::Secrets;
 use crate::screen::{Drawn, Followed, Screen, SeenAsked, SeenKept, Since, Sought, Token};
@@ -51,6 +51,7 @@ pub struct Site<'a> {
     pub evidence: &'a dyn Fn(&str) -> Option<Lines>,
     pub read: &'a dyn Fn() -> Reading,
     pub news: News,
+    pub is_shut: &'a dyn Fn() -> bool,
     pub wrote: &'a dyn Fn() -> Wrote,
     pub change: &'a dyn Fn(&str, Chosen) -> Outcome<'a>,
     pub capture: &'a dyn Fn(&CaptureAsked) -> Outcome<'a>,
@@ -308,14 +309,14 @@ impl Site<'_> {
             },
             Asked::Evidence(of) => Answer::json(&of.and_then(|of| (self.evidence)(&of)).ok_or(Status::NotFound)?),
             Asked::Changes(heard) => match self.news.since(heard) {
-                Some(changes) => Answer::json(&changes),
+                Some(changes) => Answer::json(&self.told(changes)),
                 None => return Ok(Reply::Held),
             },
             Asked::Unlocked => match (self.unlocking)() {
                 Some(ends) => return Ok(Reply::Later(Box::new(move || Reply::Answer(unlocked(ends()))))),
                 None => unlocked(None),
             },
-            Asked::File(path) => Answer::file((self.file)(path).ok_or(Status::NotFound)?),
+            Asked::File(path) => Answer::file((self.file)(path).ok_or(Status::NotFound)?, path),
         }))
     }
 }
@@ -334,6 +335,11 @@ impl<'a> Site<'a> {
     fn makes<T>(&mut self, asked: Option<T>, make: impl FnOnce(T) -> Outcome<'a>) -> Answer {
         let Some(asked) = asked else { return Answer::no(Status::Unreadable) };
         self.writes(|site| site.undos.made(site.secrets, || make(asked)))
+    }
+
+    fn told(&self, changes: Changes) -> Changes {
+        let is_nameless = !changes.pages.is_empty() && (self.is_shut)();
+        if is_nameless { Changes { pages: Vec::new(), ..changes } } else { changes }
     }
 
     fn made(&mut self) -> Option<OwnStep> {
@@ -496,6 +502,7 @@ mod tests {
                 find: &|words, _| FoundWords { note: Some(words.to_owned()), ..FoundWords::shut() },
                 read: &store,
                 news,
+                is_shut: &|| false,
                 wrote: &Wrote::default,
                 change: &change,
                 capture: &|_| made(None),
@@ -629,6 +636,7 @@ mod tests {
             titles: &titles,
             read: &Reading::default,
             news: News::of_none_followed(),
+            is_shut: &|| false,
             wrote: &Wrote::default,
             change: &change,
             capture: &|_| Outcome::Already,
