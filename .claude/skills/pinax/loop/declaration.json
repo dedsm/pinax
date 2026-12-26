@@ -413,6 +413,10 @@
         {
           "name": "NotifyLedger",
           "defined_in": "attention"
+        },
+        {
+          "name": "Notifier",
+          "defined_in": "attention"
         }
       ],
       "published": [
@@ -600,6 +604,10 @@
         {
           "name": "PersonHome",
           "defined_in": "lifecycle"
+        },
+        {
+          "name": "Timer",
+          "defined_in": "lifecycle"
         }
       ],
       "published": [
@@ -616,6 +624,8 @@
           "what": "the hook protocol",
           "paths": [
             "skills/agents.json",
+            "skills/reminders.json",
+            "crates/pinax-lifecycle/src/reminders.rs",
             "skills/claude-code/**",
             "skills/antigravity/**"
           ]
@@ -625,6 +635,8 @@
           "what": "text and --json output outside the contracts",
           "paths": [
             "crates/pinax-lifecycle/src/agents.rs",
+            "crates/pinax-lifecycle/src/reminders.rs",
+            "crates/pinax-lifecycle/src/setup.rs",
             "crates/pinax-lifecycle/src/version.rs",
             "crates/pinax-lifecycle/src/skew.rs",
             "crates/pinax-lifecycle/src/init.rs",
@@ -1087,6 +1099,43 @@
       ]
     },
     {
+      "id": "notifier",
+      "name": "Notifier adapter",
+      "crate": "crates/pinax-notifier",
+      "paths": [
+        "crates/pinax-notifier/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-notifier/src/desktop.rs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "timer",
+      "name": "Timer adapter",
+      "crate": "crates/pinax-timer",
+      "paths": [
+        "crates/pinax-timer/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-timer/src/systemd.rs",
+            "crates/pinax-timer/src/launchd.rs"
+          ]
+        }
+      ]
+    },
+    {
       "id": "cli",
       "name": "Command line (composition root)",
       "crate": "crates/pinax-cli",
@@ -1128,7 +1177,8 @@
           "part": "hook-protocol",
           "what": "the hook protocol",
           "paths": [
-            "crates/pinax-cli/src/cmd/session.rs"
+            "crates/pinax-cli/src/cmd/session.rs",
+            "crates/pinax-cli/src/cmd/notify.rs"
           ]
         },
         {
@@ -1180,7 +1230,6 @@
           "part": "hook-protocol",
           "what": "the hook protocol",
           "paths": [
-            "nix/hooks/health-notify.sh",
             "nix/module.nix",
             "flake.nix"
           ]

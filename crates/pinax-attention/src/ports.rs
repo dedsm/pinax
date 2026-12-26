@@ -62,3 +62,7 @@ pub trait NotifyLedger {
 
     fn update(&self, change: &mut dyn FnMut(&mut Ledger) -> bool) -> Result<(), LedgerError>;
 }
+
+pub trait Notifier {
+    fn show(&self, message: &str) -> Result<(), String>;
+}

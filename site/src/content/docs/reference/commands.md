@@ -37,13 +37,13 @@ A local-first second brain that coding agents keep
 * `day` — The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches)
 * `web` — Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task added, finished, opened again, dated or put under a page, on the tasks' own branch; the day, a page or a task can also start an agent (web.agent) in hc, which works in the store as you do
 * `health` — Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error)
-* `notify` — The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
+* `notify` — Reminders of what the store needs: --show shows one when it is due, which a timer runs (`pinax setup` starts it); --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
 * `review` — The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
 * `hooks` — The commit gate's git hooks: with --install, write them and pin this store's core.hooksPath; otherwise (or with --check) say whether git runs them, repairing nothing
 * `hook` — What the pre-push hook's shim runs, on the repository git runs it in
 * `init` — Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
 * `clone` — Clone a store, install its hooks, then unlock it (--key-file) or say how
-* `setup` — Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). Says which folders it would write and asks; with --remove, takes away what it wrote. Run it again after an update
+* `setup` — Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. Says what it would write and asks, for each of the two; with --remove, takes away what it wrote. Run it again after an update
 * `session-start` — What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
 * `where` — Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home) and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a session starting there is told
 * `track` — Claim this repository or folder for a page: its workspace added to the page's repos
@@ -470,14 +470,19 @@ Store vitals and workload tokens; exit 1 when something needs attention (2 on an
 
 ## `pinax notify`
 
-The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
+Reminders of what the store needs: --show shows one when it is due, which a timer runs (`pinax setup` starts it); --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
 
-**Usage:** `pinax notify <--claim|--status>`
+**Usage:** `pinax notify <--claim|--status|--show> [-- <COMMAND>...]`
+
+**Arguments:**
+
+* `<COMMAND>` — With --show: the command that shows the message in the desktop's place, given it as its last argument
 
 **Options:**
 
 * `--claim` — Exit 0 and claim the slot when one is due, 3 when none is
 * `--status` — The schedule, the last claimed slot and the next one
+* `--show` — Claim the slot when one is due, and show what the store needs as a notification of the desktop
 
 
 
@@ -560,7 +565,7 @@ Clone a store, install its hooks, then unlock it (--key-file) or say how
 
 ## `pinax setup`
 
-Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). Says which folders it would write and asks; with --remove, takes away what it wrote. Run it again after an update
+Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one is due. Says what it would write and asks, for each of the two; with --remove, takes away what it wrote. Run it again after an update
 
 **Usage:** `pinax setup [OPTIONS]`
 

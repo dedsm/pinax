@@ -3,6 +3,8 @@ pub mod clone;
 pub mod init;
 pub mod manual;
 pub mod ports;
+pub mod reminders;
+pub mod setup;
 pub mod skew;
 pub mod stamp;
 pub mod sync_apply;

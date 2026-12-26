@@ -2,7 +2,9 @@ use std::io::Write;
 
 use pinax_attention::health::{hook_text, of_class, pointer, status, store_lines};
 use pinax_attention::notify::{Repeat, notification};
+use pinax_attention::ports::LedgerError;
 use pinax_attention::session::Vitals;
+use pinax_attention::token::Token;
 use pinax_fs::store::store_key;
 use pinax_views::head::Made;
 use pinax_views::health::HealthDoc;
@@ -33,15 +35,14 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     let text = if args.json {
         json::dumps(&HealthDoc::new(made, &tokens, &read.briefing.sources, hook))
     } else if args.notify {
-        let repeat = if read.locked { Repeat::Change } else { schedule(cx).0.repeat };
-        return match notification(cx.ledger, &ledger_key(cx), &tokens, repeat) {
+        return match sent(cx, &read, &tokens) {
             Ok(lines) if lines.is_empty() => Ok(0),
             Ok(lines) => {
                 writeln!(out, "{}", lines.join("\n"))?;
                 Ok(1)
             }
             Err(e) => {
-                writeln!(err, "pinax health: internal error: {e}")?;
+                writeln!(err, "{}", broken(&e))?;
                 Ok(2)
             }
         };
@@ -66,6 +67,22 @@ pub fn vitals(cx: &Context<'_>) -> Vitals {
     let tokens = &read.briefing.tokens;
     let text = hooked(cx, hook_text(tokens, pointed(cx, &read).as_deref()));
     Vitals { text, news: hook_text(tokens, None) }
+}
+
+fn sent(cx: &Context<'_>, read: &Briefed, tokens: &[Token]) -> Result<Vec<String>, LedgerError> {
+    let repeat = if read.locked { Repeat::Change } else { schedule(cx).0.repeat };
+    notification(cx.ledger, &ledger_key(cx), tokens, repeat)
+}
+
+pub fn broken(why: &LedgerError) -> String {
+    format!("pinax health: internal error: {why}")
+}
+
+pub fn news(cx: &Context<'_>) -> Result<Vec<String>, LedgerError> {
+    let fetch = Some(cx.fetch_timeout);
+    let read =
+        briefed(cx, Ask { no_tasks: false, no_remote: false, fetch, stale: None, unbounded: true, review: None });
+    if read.store.is_none() { Ok(Vec::new()) } else { sent(cx, &read, &read.briefing.tokens) }
 }
 
 fn pointed(cx: &Context<'_>, read: &Briefed) -> Option<String> {

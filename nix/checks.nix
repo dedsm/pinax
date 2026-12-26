@@ -1,6 +1,6 @@
-# The checks of what the flake builds beyond the binary's own tests: the package's contents, the notifier against a
-# fake pinax for each exit status, the Home Manager module's evaluation and activation step, and the agents' folders it
-# installs against those `pinax setup` writes.
+# The checks of what the flake builds beyond the binary's own tests: the package's contents, the Home Manager module's
+# evaluation and activation step, and the agents' folders and the reminders' timer it installs against those `pinax setup`
+# writes.
 {
   pkgs,
   lib,
@@ -10,22 +10,6 @@
 }:
 let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-
-  # A `pinax` whose commands exit as the case says: `health` runs HEALTH, `notify` exits CLAIM, the rest exit 0.
-  fake =
-    name:
-    {
-      health ? "exit 0",
-      claim ? 0,
-    }:
-    pkgs.writeShellScriptBin "pinax" ''
-      # fake-${name}
-      case "$1" in
-        health) ${health} ;;
-        notify) exit ${toString claim} ;;
-      esac
-    '';
-  hooksWith = p: pkgs.callPackage ./hooks.nix { pinax = p; };
 
   # The module evaluated for a home with `settings` beside it.
   home =
@@ -53,9 +37,25 @@ let
   facts =
     let
       cfg = home { };
-      hooks = hooksWith pinax;
       files = cfg.home.file;
-      notify = "${hooks.healthNotify}/bin/pinax-health-notify";
+      shows = [
+        "${pinax}/bin/pinax"
+        "notify"
+        "--show"
+      ];
+      # What the timer starts, as words.
+      started =
+        of:
+        if isDarwin then
+          of.launchd.agents.pinax-health.config.ProgramArguments
+        else
+          lib.splitString " " (toString (lib.toList of.systemd.user.services.pinax-health.Service.ExecStart));
+      mine = home {
+        notify.sender = [
+          "/bin/mine"
+          "--loud"
+        ];
+      };
       off = home {
         claudeCode.enable = false;
         antigravity.enable = false;
@@ -68,12 +68,35 @@ let
         builtins.elem pinax.git-crypt cfg.home.packages && (pinax.git-crypt.patches or [ ]) == [ ];
       "an activation step runs after the files are written" =
         lib.elem "writeBoundary" cfg.home.activation.pinax.after;
-      "each agent's folder, and nothing in ~/.local/bin" =
-        lib.all (folder: lib.any (lib.hasPrefix folder) (lib.attrNames files)) [
-          ".claude/skills/pinax/"
-          ".gemini/config/plugins/pinax/"
+      "each agent's folder" = lib.all (folder: lib.any (lib.hasPrefix folder) (lib.attrNames files)) [
+        ".claude/skills/pinax/"
+        ".gemini/config/plugins/pinax/"
+      ];
+      "the deprecated sessionStart gives the entry it gave, and nothing without Claude Code" =
+        cfg.programs.pinax.claudeCode.sessionStart == [
+          {
+            matcher = "startup|resume|clear";
+            hooks = [
+              {
+                type = "command";
+                command = "~/.local/bin/claude-pinax-health.sh";
+              }
+            ];
+          }
         ]
-        && !(lib.any (lib.hasPrefix ".local/bin") (lib.attrNames files));
+        && files ? ".local/bin/claude-pinax-health.sh"
+        && off.programs.pinax.claudeCode.sessionStart == [ ]
+        && !(off.home.file ? ".local/bin/claude-pinax-health.sh");
+      "notify.sender is an empty list until the person sets it" = cfg.programs.pinax.notify.sender == [ ];
+      "the timer runs pinax notify --show, with the sender the person set after --" =
+        started cfg == shows
+        &&
+          started mine == shows
+          ++ [
+            "--"
+            "/bin/mine"
+            "--loud"
+          ];
       "no herdr mod" = !(lib.any (lib.hasInfix "herdr") (lib.attrNames files));
       "each agent's part and the notifier switch off" =
         !(lib.any (f: lib.hasPrefix ".claude" f || lib.hasPrefix ".gemini" f) (lib.attrNames off.home.file))
@@ -83,7 +106,7 @@ let
     // (
       if isDarwin then
         {
-          "a launchd agent at 0, 15, 30 and 45 runs the notifier" =
+          "a launchd agent at 0, 15, 30 and 45, of setup's own label" =
             # Home Manager fills each entry's other fields with null (any).
             map (lib.filterAttrs (_: v: v != null)) cfg.launchd.agents.pinax-health.config.StartCalendarInterval
             == [
@@ -92,7 +115,7 @@ let
               { Minute = 30; }
               { Minute = 45; }
             ]
-            && lib.head cfg.launchd.agents.pinax-health.config.ProgramArguments == notify;
+            && cfg.launchd.agents.pinax-health.config.Label == "pinax-health";
         }
       else
         {
@@ -101,10 +124,6 @@ let
               OnCalendar = "*:0/15";
               Persistent = true;
             };
-          "its service runs the notifier through notify-send" =
-            lib.hasPrefix "${notify} ${pkgs.libnotify}/bin/notify-send" (
-              toString (lib.toList cfg.systemd.user.services.pinax-health.Service.ExecStart)
-            );
         }
     );
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) facts);
@@ -155,16 +174,30 @@ in
   '';
 
   # The folders Home Manager installs are the ones this pinax's own `setup` writes, but for the mark of who wrote them and setup's list of its files;
-  # and `setup` leaves them as they are, naming Home Manager.
+  # and `setup` leaves them as they are, naming Home Manager, the reminders' timer among them. The person's systemd or launchd
+  # is stood in for by a program that says yes to all it is asked.
   agents-folders =
     let
-      files =
-        lib.filterAttrs (path: _: lib.hasPrefix ".claude/" path || lib.hasPrefix ".gemini/" path)
-          (home { }).home.file;
+      cfg = home { };
+      files = lib.filterAttrs (
+        path: _: lib.hasPrefix ".claude/" path || lib.hasPrefix ".gemini/" path
+      ) cfg.home.file;
+      units =
+        if isDarwin then
+          {
+            "Library/LaunchAgents/pinax-health.plist" = pkgs.writeText "pinax-health.plist" (
+              lib.generators.toPlist { escape = true; } cfg.launchd.agents.pinax-health.config
+            );
+          }
+        else
+          lib.mapAttrs' (path: file: lib.nameValuePair ".config/${path}" file.source) (
+            lib.filterAttrs (path: _: lib.hasPrefix "systemd/user/pinax-health." path) cfg.xdg.configFile
+          );
     in
     pkgs.runCommand "pinax-agents-folders" { nativeBuildInputs = [ pinax ]; } ''
       export HOME=$PWD/by-setup
       mkdir -p "$HOME/.gemini" by-home-manager/.gemini
+      export PINAX_SYSTEMCTL=${pkgs.coreutils}/bin/true PINAX_LAUNCHCTL=${pkgs.coreutils}/bin/true
       pinax setup --yes
       ${lib.concatStrings (
         lib.mapAttrsToList (path: file: ''
@@ -177,40 +210,20 @@ in
       grep -rl '"installedBy": "Home Manager"' compared | xargs sed -i 's/"installedBy": "Home Manager"/"installedBy": "pinax setup"/'
       cp -r by-setup expected
       find expected compared -name plugin.json -exec sed -i 's/"files": \[.*\]/"files": []/' {} +
-      diff -r expected compared
+      diff -r expected/.claude compared/.claude
+      diff -r expected/.gemini compared/.gemini
+      ${lib.concatStrings (
+        lib.mapAttrsToList (path: source: ''
+          [ -e "by-setup/"${lib.escapeShellArg path} ] || { echo "setup writes no ${path}" >&2; exit 1; }
+          mkdir -p "by-home-manager/$(dirname ${lib.escapeShellArg path})"
+          ln -s ${source} by-home-manager/${lib.escapeShellArg path}
+        '') units
+      )}
       export HOME=$PWD/by-home-manager
       if pinax setup --yes 2>said; then echo "setup took Home Manager's folders for its own" >&2; exit 1; fi
-      [ "$(grep -c 'Home Manager wrote it' said)" = 2 ] || { cat said >&2; exit 1; }
-      touch $out
-    '';
-
-  # The notifier against a pinax whose claim and health exit as each case says, and a sender that records its message:
-  # every failure reaches the sender, a quiet run sends nothing.
-  health-notify =
-    let
-      notifier =
-        name: claim: health:
-        "${(hooksWith (fake name { inherit claim health; })).healthNotify}/bin/pinax-health-notify";
-      recorder = pkgs.writeShellScript "record" ''printf '%s\n' "$1" >> "$SENT"'';
-    in
-    pkgs.runCommand "pinax-health-notify" { } ''
-      export SENT=$PWD/sent
-      # case_ NAME NOTIFIER WANT: the notifier exits 0 and sent exactly WANT (empty: nothing).
-      case_() {
-        : > "$SENT"
-        "$2" ${recorder} || { echo "$1: the notifier exited non-zero"; exit 1; }
-        got=$(cat "$SENT")
-        [ "$got" = "$3" ] || { echo "$1: sent '$got', wanted '$3'"; exit 1; }
-      }
-      case_ not-due ${notifier "notdue" 3 "echo unused; exit 1"} ""
-      case_ claim-error ${notifier "claimerr" 1 "exit 0"} "pinax notify failed — run: pinax notify --status"
-      case_ claim-unexpected ${notifier "claimodd" 2 "exit 0"} "pinax notify failed — run: pinax notify --status"
-      case_ clean ${notifier "clean" 0 "exit 0"} ""
-      case_ tokens ${notifier "tokens" 0 "echo '1 overdue'; exit 1"} "1 overdue"
-      case_ health-crash ${
-        notifier "crash" 0 "echo boom >&2; exit 2"
-      } "pinax health failed — run: pinax health"
-      case_ health-tokenless ${notifier "tokenless" 0 "exit 1"} "pinax health failed — run: pinax health"
+      [ "$(grep -c 'Home Manager wrote it' said)" = ${
+        toString (2 + lib.length (lib.attrNames units))
+      } ] || { cat said >&2; exit 1; }
       touch $out
     '';
 

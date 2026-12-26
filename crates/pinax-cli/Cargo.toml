@@ -35,8 +35,10 @@ pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
 pinax-meetings = { path = "../pinax-meetings" }
+pinax-notifier = { path = "../pinax-notifier" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-tasks = { path = "../pinax-tasks" }
+pinax-timer = { path = "../pinax-timer" }
 pinax-views = { path = "../pinax-views" }
 pinax-web = { path = "../pinax-web" }
 pinax-web-server = { path = "../pinax-web-server" }

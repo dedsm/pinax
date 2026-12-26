@@ -25,6 +25,7 @@ use pinax_hc::herdr::Herdr;
 use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_lifecycle::reminders::Service;
 use pinax_web::sessions::{On, Sessions, Spaces};
 
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
@@ -46,6 +47,8 @@ const DEFAULT_STORE: &str = "pinax";
 const GIT_VAR: &str = "PINAX_GIT";
 const HC_VAR: &str = "PINAX_HC";
 const HERDR_VAR: &str = "PINAX_HERDR";
+const SYSTEMCTL_VAR: &str = "PINAX_SYSTEMCTL";
+const LAUNCHCTL_VAR: &str = "PINAX_LAUNCHCTL";
 
 // D-042
 const TERMINAL_VAR: &str = "HC_TERMINAL_ID";
@@ -82,6 +85,8 @@ struct Environment {
     gpg_var: Option<OsString>,
     hc_var: Option<OsString>,
     herdr_var: Option<OsString>,
+    systemctl_var: Option<OsString>,
+    launchctl_var: Option<OsString>,
     terminal: Option<String>,
     started_on: Option<On>,
     path_var: Option<OsString>,
@@ -177,6 +182,7 @@ fn refused(command: &Command, refusal: &Refusal) -> ExitCode {
     eprintln!("pinax: {refusal}");
     match command {
         Command::SessionStart(args) => ended(cmd::broken(args.agent, &mut io::stdout()).map(|()| 0)),
+        Command::Notify(args) if args.show => ended(cmd::unclaimed(args, &mut io::stderr())),
         _ => ExitCode::from(refusal.exit_status()),
     }
 }
@@ -258,6 +264,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let sessions: Arc<dyn Sessions> = Arc::new(Hc::new(hc, env.path_var.clone(), env.cwd.clone()));
     let herdr = Tool::find("herdr-app", HERDR_VAR, env.herdr_var.as_deref(), None);
     let spaces: Arc<dyn Spaces> = Arc::new(Herdr::new(herdr, env.path_var.clone(), env.cwd.clone()));
+    let (service, timers) = timers(env);
     let cx = Context {
         clock,
         store: &store.path,
@@ -281,6 +288,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         started_on: env.started_on.as_ref(),
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
+        timers: (service, &timers),
         stdin_tty: env.pinentry.stdin_tty,
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
@@ -341,6 +349,8 @@ impl Environment {
             gpg_var: nonempty(GPG_VAR),
             hc_var: nonempty(HC_VAR),
             herdr_var: nonempty(HERDR_VAR),
+            systemctl_var: nonempty(SYSTEMCTL_VAR),
+            launchctl_var: nonempty(LAUNCHCTL_VAR),
             terminal: nonempty(TERMINAL_VAR).and_then(|terminal| terminal.into_string().ok()),
             started_on: On::started(std::env::var(PAGE_VAR).ok(), std::env::var(TASK_VAR).ok()),
             path_var: nonempty("PATH"),
@@ -371,6 +381,14 @@ impl Environment {
 fn remote_env(env: &Environment) -> Vec<(OsString, OsString)> {
     let ssh = env.ssh_command.clone().unwrap_or_else(|| BATCH_SSH.into());
     vec![(SSH_VAR.into(), ssh)]
+}
+
+fn timers(env: &Environment) -> (Service, Tool) {
+    if cfg!(target_os = "macos") {
+        (Service::Launchd, Tool::find("launchctl", LAUNCHCTL_VAR, env.launchctl_var.as_deref(), None))
+    } else {
+        (Service::Systemd, Tool::find("systemctl", SYSTEMCTL_VAR, env.systemctl_var.as_deref(), None))
+    }
 }
 
 fn gitcrypt_tool(env: &Environment) -> Tool {
@@ -442,6 +460,8 @@ mod tests {
             gpg_var: None,
             hc_var: None,
             herdr_var: None,
+            systemctl_var: None,
+            launchctl_var: None,
             terminal: None,
             started_on: None,
             path_var: None,

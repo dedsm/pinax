@@ -100,7 +100,7 @@ It also mends ST195, which took an option of the module out at once, so that a c
 - **Design**: none: a command of the terminal
 - **Size**: M: against it stand two new outside programs, systemd and launchd, and a new library. They stay together since each does one small thing, a machine has one of the two, and a timer with nothing to show, or a reminder that nothing starts, is of no use without Nix. The mending of ST195 is a few lines of the module that this story changes anyway.
 - **Risk**: medium: it starts something that runs by itself, and changes what shows the reminders of who has them today.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST195
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notify.rs tests/tests/session_hooks.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`

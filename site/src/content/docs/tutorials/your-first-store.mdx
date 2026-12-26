@@ -158,7 +158,7 @@ With more in it, a day looks like this:
 ## Let your agent keep it
 
 From here on, you talk and your agent writes. If it is Claude Code or Antigravity, connect it, so that it knows your store in any
-folder. This says which folders it would write, and asks. If Home Manager installed your Pinax, that is done already:
+folder. This says which folders it would write, and asks. Then it asks whether to remind you when the store needs you, which you can leave for later. If Home Manager installed your Pinax, that is done already:
 
 ```sh unrun="it asks before it writes"
 pinax setup
@@ -184,5 +184,5 @@ It finds the project, writes what happened, sets the next step and commits.
 - If you use GPG, `pinax init --gpg-key` and your key's ID, in place of `--no-gpg`, encrypts the store's key to it. Then
   there is no key file, and it is the GPG key you must not lose.
 - To keep the store in another folder, name it to `pinax init`, and tell the other commands with `PINAX_DIR` or
-  [`--store`](/pinax/reference/commands/#pinax).
+  [`--store`](/pinax/reference/commands/#pinax). The reminders look after `~/pinax` alone.
 - [Connect an agent](/pinax/guides/connect-an-agent/): what `pinax setup` wrote, and which folder is whose work.

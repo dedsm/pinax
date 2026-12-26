@@ -126,3 +126,60 @@ pub trait PersonHome {
 
     fn remove_empty(&self, folder: &RelPath) -> Result<(), String>;
 }
+
+pub trait Timer {
+    fn is_running(&self) -> Result<bool, String>;
+
+    fn start(&self) -> Result<(), String>;
+
+    fn stop(&self) -> Result<(), String>;
+}
+
+#[cfg(test)]
+pub(crate) mod memory {
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    #[derive(Default)]
+    pub struct MemoryHome(pub RefCell<BTreeMap<RelPath, Vec<u8>>>);
+
+    impl MemoryHome {
+        fn is_under(&self, folder: &RelPath) -> bool {
+            self.0.borrow().keys().any(|path| Path::new(path.as_str()).starts_with(folder.as_str()))
+        }
+    }
+
+    impl PersonHome for MemoryHome {
+        fn shown(&self, path: &RelPath) -> PathBuf {
+            Path::new("/home/mara").join(path.as_str())
+        }
+
+        fn holds(&self, path: &RelPath) -> bool {
+            self.is_under(path)
+        }
+
+        fn is_free(&self, folder: &RelPath) -> bool {
+            !self.is_under(folder)
+        }
+
+        fn read(&self, path: &RelPath) -> Result<Option<Vec<u8>>, String> {
+            Ok(self.0.borrow().get(path).cloned())
+        }
+
+        fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), String> {
+            self.0.borrow_mut().insert(path.clone(), bytes.to_vec());
+            Ok(())
+        }
+
+        fn remove(&self, path: &RelPath) -> Result<(), String> {
+            self.0.borrow_mut().remove(path);
+            Ok(())
+        }
+
+        fn remove_empty(&self, _: &RelPath) -> Result<(), String> {
+            Ok(())
+        }
+    }
+}

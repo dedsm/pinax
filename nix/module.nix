@@ -1,6 +1,7 @@
 # The Home Manager module. It installs the CLI and the git-crypt it bakes in, refreshes the store's commit hooks and
-# git-crypt filter on every switch, runs the health notifier on a timer, and gives Claude Code and Antigravity
-# the folder `pinax setup` writes without Nix: the skill and the SessionStart hook. The store itself is never seeded here (`pinax
+# git-crypt filter on every switch, runs `pinax notify --show` on a timer, and gives Claude Code and Antigravity
+# the folder `pinax setup` writes without Nix: the skill and the SessionStart hook. An option is never removed at once:
+# it is deprecated first, still working, and removed in a later release (D-078). The store itself is never seeded here (`pinax
 # init` and `pinax clone` make one), and its content is never managed.
 { packages }:
 {
@@ -14,11 +15,25 @@ let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   flakePinax = packages.${pkgs.stdenv.hostPlatform.system}.pinax;
   pinax = cfg.package;
-  hooks = pkgs.callPackage ./hooks.nix { inherit pinax; };
 
   # What an agent's folder holds and where, and who wrote it: the files the CLI embeds, for `pinax setup` to write.
   shipped = ../skills;
   declared = lib.importJSON (shipped + "/agents.json");
+  # What the reminders' timer is called and when it runs, which `pinax setup` reads too.
+  timer = lib.importJSON (shipped + "/reminders.json");
+  shows = [
+    "${pinax}/bin/pinax"
+    "notify"
+    "--show"
+  ]
+  ++ lib.optionals (cfg.notify.sender != [ ]) ([ "--" ] ++ cfg.notify.sender);
+  unit = {
+    Description = timer.description;
+    # How `pinax setup` knows who wrote a unit; systemd reads no key that begins so.
+    X-InstalledBy = declared.installedBy.homeManager;
+  };
+  # Where the entry of the deprecated claudeCode.sessionStart finds its script.
+  oldHook = ".local/bin/claude-pinax-health.sh";
   fill =
     builtins.replaceStrings
       [ "{{version}}" "{{installed_by}}" "{{pinax}}" "\"{{files}}\"" ]
@@ -48,12 +63,6 @@ let
         path = ../crates/pinax-lifecycle/templates;
       };
     };
-
-  # The macOS notifier: Notification Center through osascript, the message passed as an argument, never as script text.
-  macosNotify = pkgs.writeShellScript "pinax-notify-macos" ''
-    exec /usr/bin/osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "pinax"' \
-      -e 'end run' "$1"
-  '';
 in
 {
   options.programs.pinax = {
@@ -70,28 +79,52 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Run the health notifier every 15 minutes; the store's schedule decides whether a slot is due.";
+        description = "Look every ${toString timer.everyMinutes} minutes whether a reminder is due, which the store's schedule decides, and show it.";
       };
       sender = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default =
-          if isDarwin then
-            [ "${macosNotify}" ]
-          else
-            [
-              "${pkgs.libnotify}/bin/notify-send"
-              "--app-name=pinax"
-              "pinax"
-            ];
-        defaultText = lib.literalMD "notify-send on Linux, Notification Center (osascript) on macOS";
-        description = "The command that shows a notification, given the message as one more argument.";
+        default = [ ];
+        example = [
+          "/run/current-system/sw/bin/notify-send"
+          "--urgency=low"
+          "pinax"
+        ];
+        description = ''
+          The command that shows a reminder in place of a notification of the desktop, which Pinax shows itself when this
+          is empty. It is given the message as one more argument.
+        '';
       };
     };
 
-    claudeCode.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Install the pinax skill and its SessionStart hook for Claude Code.";
+    claudeCode = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Install the pinax skill and its SessionStart hook for Claude Code.";
+      };
+      sessionStart = lib.mkOption {
+        type = lib.types.listOf lib.types.attrs;
+        readOnly = true;
+        default =
+          lib.warn
+            "programs.pinax.claudeCode.sessionStart is deprecated and will be removed in a later release: Pinax's own folder in ~/.claude/skills has the hook, so take what reads this option out of your configuration."
+            (
+              lib.optional (cfg.enable && cfg.claudeCode.enable) {
+                matcher = "startup|resume|clear";
+                hooks = [
+                  {
+                    type = "command";
+                    command = "~/${oldHook}";
+                  }
+                ];
+              }
+            );
+        defaultText = lib.literalMD "the entry whose script does nothing any more";
+        description = ''
+          Deprecated, and removed in a later release: the SessionStart entries for ~/.claude/settings.json, whose script says
+          nothing any more. The hook in Pinax's own folder does its work, with nothing in the settings.
+        '';
+      };
     };
 
     antigravity.enable = lib.mkOption {
@@ -128,40 +161,43 @@ in
       # attribute names independent of pkgs.
       (lib.mkIf cfg.notify.enable {
         systemd.user = lib.mkIf (!isDarwin) {
-          services.pinax-health = {
-            Unit.Description = "pinax store health notification";
+          services.${timer.name} = {
+            Unit = unit;
             Service = {
               Type = "oneshot";
-              ExecStart = lib.escapeShellArgs (
-                [ "${hooks.healthNotify}/bin/pinax-health-notify" ] ++ cfg.notify.sender
-              );
+              ExecStart = lib.escapeShellArgs shows;
             };
           };
-          timers.pinax-health = {
-            Unit.Description = "pinax store health notification (every 15 minutes; the store decides)";
+          timers.${timer.name} = {
+            Unit = unit;
             Timer = {
-              OnCalendar = "*:0/15";
+              OnCalendar = "*:0/${toString timer.everyMinutes}";
               # A laptop asleep at a slot fires on waking.
               Persistent = true;
             };
             Install.WantedBy = [ "timers.target" ];
           };
         };
-        launchd.agents.pinax-health = lib.mkIf isDarwin {
+        launchd.agents.${timer.name} = lib.mkIf isDarwin {
           enable = true;
           config = {
-            ProgramArguments = [ "${hooks.healthNotify}/bin/pinax-health-notify" ] ++ cfg.notify.sender;
-            StartCalendarInterval = map (m: { Minute = m; }) [
-              0
-              15
-              30
-              45
-            ];
+            # The label `pinax setup` gives its own, so each finds the other's file and there is one timer.
+            Label = timer.name;
+            InstalledBy = declared.installedBy.homeManager;
+            ProgramArguments = shows;
+            StartCalendarInterval = lib.genList (n: { Minute = n * timer.everyMinutes; }) (
+              60 / timer.everyMinutes
+            );
           };
         };
       })
 
-      (lib.mkIf cfg.claudeCode.enable { home.file = folderOf "claude-code"; })
+      (lib.mkIf cfg.claudeCode.enable {
+        home.file = folderOf "claude-code" // {
+          # Silent, so nobody whose settings still name it hears the lines twice.
+          ${oldHook}.source = pkgs.writeShellScript "claude-pinax-health.sh" "exit 0";
+        };
+      })
       (lib.mkIf cfg.antigravity.enable { home.file = folderOf "antigravity"; })
     ]
   );

@@ -13,6 +13,7 @@ pinax-config = { path = "../pinax-config" }
 pinax-encryption = { path = "../pinax-encryption" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-pages = { path = "../pinax-pages" }
+plist.workspace = true
 # The stamp's grammar (a whole number in base 10), one pattern.
 regex.workspace = true
 serde.workspace = true
