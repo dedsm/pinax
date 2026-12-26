@@ -509,7 +509,23 @@ fn a_refresh_replaces_a_promises_region_written_on_another_day() {
 }
 
 #[test]
-fn ac131c_a_series_lists_the_tasks_of_its_tag_under_the_old_field() {
+fn ac182c_a_refresh_replaces_a_promises_region_that_names_the_old_program() {
+    let s = store();
+    s.write("pinax.toml", OWED);
+    meet(&s, &["pat-doe", "--date", "2026-12-23"]).ok();
+    let fresh = s.read(&path("2026-12-23"));
+    let old = fresh
+        .replace("— open tasks for this series on 2026-12-09", "— open dstask tasks for this series on 2026-12-01")
+        .replacen("I owe:\n- none", "I owe:\n- An old promise — dstask:00000001", 1)
+        .replace("<!-- END generated -->", "<!-- END generated -->\n\nMine to keep.");
+    assert!(old.contains("open dstask tasks") && old.contains("- An old promise"), "{old}");
+    s.write(&path("2026-12-23"), &old);
+    meet(&s, &["pat-doe", "--date", "2026-12-23"]).ok();
+    assert_eq!(s.read(&path("2026-12-23")), old.replace("open dstask tasks", "open tasks").replace("2026-12-01", "2026-12-09").replace("An old promise — dstask:00000001", "none"));
+}
+
+#[test]
+fn ac182b_a_series_lists_no_task_by_what_its_dstask_tag_says() {
     let s = store();
     s.write("pinax.toml", OWED);
     s.write("resources/n-0000a3.md", &pinax_spec::series_page("Leads", &["pat-doe"], "dstask_tag: leads\n"));
@@ -518,5 +534,5 @@ fn ac131c_a_series_lists_the_tasks_of_its_tag_under_the_old_field() {
         told("u4", &["owed", "leads"], "2026-12-04", "for the group"),
     ]));
     let prep = meet(&s, &["n-0000a3", "--prep"]).ok().stdout;
-    assert!(prep.contains("for the group") && !prep.contains("for pat only"), "{prep}");
+    assert!(prep.contains("for pat only") && !prep.contains("for the group"), "{prep}");
 }

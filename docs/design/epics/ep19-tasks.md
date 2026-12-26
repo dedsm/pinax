@@ -3,12 +3,13 @@
 ## When it is done
 
 A person or an agent adds, finds, changes and finishes tasks through `pinax` alone, and Pinax keeps them itself, in the store
-(D-045, D-060). Only what says how to bring in the tasks of dstask names it.
+(D-045, D-060). Nothing names another task program, but what is still read of before: the old reference `dstask:<id>`, and the old
+lines Pinax generated in a meeting and a review (D-072).
 
 ## Acceptance criteria
 
 - **AC1** `test`: every task an agent needs to add, find, change, finish or reopen is reached through `pinax task`.
-- **AC2** `test`: the manual, the skill, the help, the page fields, the settings and the contracts name no task program, but where they say how to bring in the tasks one kept (`pinax task import`).
+- **AC2** `test`: the manual, the skill, the help, the page fields, the settings and the contracts name no task program.
 
 ## Stories
 
@@ -170,7 +171,7 @@ One fix rides with it, in a commit of its own (`Fixes-story: ST135`) and with no
 - **Design**: none: no screen changes.
 - **Size**: S: deletions, and the one commit the sync goes back to.
 - **Risk**: high: it works in the sync, the check and the gate, and a store that has not made the move would have its tags refused.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST131
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/dstask.rs tests/tests/sync.rs tests/tests/check.rs tests/tests/set.rs tests/tests/day_tasks.rs tests/tests/meet.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/archcheck.rs tests/tests/web_find.rs tests/tests/web_meeting.rs tests/tests/web_reviews.rs` passes, then `scripts/dev check`

@@ -365,6 +365,7 @@ fn a_mechanical_message_carries_the_trailer() {
         "pinax sync: stamp v23",
         "pinax sync: mechanical refresh (v22 → v23)",
         "brain sync: mechanical refresh (v? → v22)",
+        "pinax sync: the person pages' task tag (v23 → v23)",
     ]
     .iter()
     .enumerate()

@@ -535,21 +535,20 @@ fn the_guard_refuses_each_writer_on_the_default_store() {
 }
 
 #[test]
-fn ac131c_a_page_with_the_old_field_is_set_and_unset_by_the_new_name_alone() {
+fn ac182b_a_page_with_dstask_tag_is_written_by_no_set_as_with_any_near_miss() {
     let s = store();
     let pat = "resources/pat-doe.md";
-    let old = || s.write(pat, &fm("Pat Doe", "resource", "active", &["person"], "dstask_tag: pat\n"));
-    let tags = || s.read(pat).lines().filter(|line| line.contains("task_tag")).map(str::to_owned).collect::<Vec<_>>();
-    old();
-    s.pinax(&["set", "pat-doe", "task_tag", "leads"]).ok();
-    assert_eq!(tags(), ["task_tag: leads"]);
-    old();
-    s.pinax(&["unset", "pat-doe", "task_tag"]).ok();
-    assert_eq!(tags(), Vec::<String>::new());
-    old();
-    s.pinax(&["set", "pat-doe", "summary", "leads the team"]).ok();
-    let kept = tags();
-    assert!(kept.len() == 1 && kept[0].ends_with("task_tag: pat"), "{kept:?}");
-    let shown = s.pinax(&["config", "--page", "pat-doe"]).ok().stdout;
-    assert!(shown.contains("\ntask_tag         pat          page\n"), "{shown}");
+    for key in ["mtask_tag", "dstask_tag"] {
+        let page = fm("Pat Doe", "resource", "active", &["person"], &format!("{key}: pat\n"));
+        s.write(pat, &page);
+        for args in [["set", "pat-doe", "task_tag", "leads"], ["set", "pat-doe", "summary", "leads the team"]] {
+            let run = s.pinax(&args).code(1);
+            let said = format!("key '{key}' looks like the field 'task_tag' — did you mean 'task_tag'?");
+            assert!(run.stderr.contains(&said), "{args:?}: {}", run.stderr);
+            assert_eq!(s.read(pat), page);
+        }
+        let shown = s.pinax(&["config", "--page", "pat-doe"]).ok().stdout;
+        let tag = shown.lines().find(|line| line.starts_with("task_tag ")).expect("the row of its tag");
+        assert!(!tag.ends_with(" page"), "{key}: {tag}");
+    }
 }

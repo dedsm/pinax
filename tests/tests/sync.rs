@@ -773,140 +773,6 @@ fn ac162e_what_a_sync_commits_is_sent() {
     assert_eq!(run.said(), Vec::<&str>::new(), "a push that goes through says nothing");
 }
 
-const RENAME: &str = "dstask_tag → task_tag in";
-
-const PAT: &str = "---\n# mine\ntitle: Pat Doe\nkind: resource\nstatus: active\ncreated: 2026-12-01\nupdated: 2026-12-01\n\
-                   dstask_tag:  pat\nowner: me\ntags: [person]\n---\nIn a page's words, dstask_tag: stays.\ndstask_tag: x\n\n\
-                   See dstask:4f2a9c1e.\n";
-
-const LEADS: &str = "resources/n-0000a1.md";
-
-fn with_old_fields(pages: &[(&str, &str)]) -> Sandbox {
-    let s = Sandbox::new();
-    s.committed_store();
-    for (path, text) in pages {
-        s.write(path, text);
-    }
-    s.commit_all_past_the_gate("store: pages of before");
-    s
-}
-
-fn leads() -> String {
-    series_page("Leads", &["pat-doe"], "dstask_tag: leads\n")
-}
-
-fn renamed(text: &str) -> String {
-    text.replacen("\ndstask_tag:", "\ntask_tag:", 1)
-}
-
-fn of_the_commit(s: &Sandbox, rev: &str) -> (String, Vec<String>) {
-    let message = s.git(&["log", "-1", "--format=%B", rev]).ok().stdout.trim_end().to_owned();
-    let files = s.git(&["show", "--format=", "--name-only", rev]).ok().stdout;
-    (message, files.lines().map(str::to_owned).collect())
-}
-
-#[test]
-fn ac131b_a_person_and_their_series_are_synced_in_two_commits_through_the_gate() {
-    let s = with_old_fields(&[
-        ("resources/pat-doe.md", PAT),
-        (LEADS, &leads()),
-        ("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "")),
-    ]);
-    let before = whole(&s);
-    let plan = sync(&s, &["--dry-run"]).ok().stdout;
-    let (person, series) =
-        (format!("  rename   {RENAME} resources/pat-doe.md\n"), format!("  rename   {RENAME} {LEADS}\n"));
-    assert!(plan.contains(&format!("{person}{series}")), "the person first: {plan}");
-    assert_eq!(plan.matches("  rename ").count(), 2, "{plan}");
-    assert_eq!(whole(&s), before);
-
-    let (count_before, log) = (count(&s), s.read("log.md"));
-    let run = sync(&s, &[]).ok();
-    assert!(run.stdout.starts_with("committed 1 person page(s)\ncommitted mechanical refresh: "), "{}", run.stdout);
-    assert_eq!(count(&s), count_before + 2);
-    let (message, files) = of_the_commit(&s, "HEAD~1");
-    assert_eq!(message, format!("pinax sync: the person pages' task tag (v23 → v23){TRAILER}"));
-    assert_eq!(files, ["resources/pat-doe.md"]);
-    let (message, files) = of_the_commit(&s, "HEAD");
-    assert_eq!(message, format!("pinax sync: mechanical refresh (v23 → v23){TRAILER}"));
-    assert_eq!(files, ["log.md", LEADS]);
-    assert_eq!(s.read("resources/pat-doe.md"), renamed(PAT), "every other byte kept");
-    assert_eq!(s.read(LEADS), renamed(&leads()), "every other byte kept");
-    assert_eq!(s.read("log.md").lines().count(), log.lines().count() + 1, "one entry");
-    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
-    assert_eq!(s.pinax(&["check"]).ok().said(), Vec::<&str>::new());
-
-    assert!(sync(&s, &[]).ok().stdout.contains("nothing to do"));
-    assert_eq!(count(&s), count_before + 2);
-}
-
-#[test]
-fn ac131b_with_no_person_page_to_rename_there_is_one_commit() {
-    let pat = fm("Pat Doe", "resource", "active", &["person"], "");
-    let s = with_old_fields(&[("resources/pat-doe.md", &pat), (LEADS, &leads())]);
-    let before = count(&s);
-    let run = sync(&s, &[]).ok();
-    assert!(run.stdout.starts_with("committed mechanical refresh: "), "{}", run.stdout);
-    assert_eq!(count(&s), before + 1);
-    assert_eq!(s.read(LEADS), renamed(&leads()));
-}
-
-#[test]
-fn ac131b_a_page_no_commit_holds_yet_is_left_to_its_writer() {
-    let s = with_old_fields(&[]);
-    s.write("resources/pat-doe.md", PAT);
-    let run = sync(&s, &[]).ok();
-    assert!(run.stdout.contains("nothing to do"), "{}", run.stdout);
-    assert_eq!(s.read("resources/pat-doe.md"), PAT);
-}
-
-#[test]
-fn ac131b_when_the_second_commit_is_refused_the_first_stands_and_the_next_sync_finishes() {
-    let s = with_old_fields(&[("resources/pat-doe.md", PAT), (LEADS, &leads())]);
-    s.bare_remote();
-    let (before, log) = (count(&s), s.read("log.md"));
-    let once = s.root().join("once");
-    let first = format!("if [ ! -e '{0}' ]; then : > '{0}'; exec git \"$@\"; fi\n", once.display());
-    let git = refusing_git(&s, &first);
-    let run = s.pinax_with_env(&["sync"], "PINAX_GIT", &git).code(1);
-    assert_eq!(run.stdout, "committed 1 person page(s)\n");
-    let id = s.git(&["rev-parse", "--short", "HEAD"]).ok().stdout.trim().to_owned();
-    assert_eq!(
-        run.said().first().copied(),
-        Some(
-            format!(
-                "pinax: mechanical commit failed (pre-commit gate?), and the store is as it was but for the person \
-                 pages' commit {id}; fix what it names, then run `pinax sync` again:"
-            )
-            .as_str()
-        ),
-        "{}",
-        run.stderr
-    );
-    assert!(run.stderr.contains("refused by the gate"), "{}", run.stderr);
-    assert_eq!(count(&s), before + 1);
-    assert_eq!(s.remote_head(), s.git(&["rev-parse", "HEAD"]).ok().stdout.trim(), "what stands is sent");
-    assert_eq!((s.read("resources/pat-doe.md"), s.read(LEADS)), (renamed(PAT), leads()));
-    assert_eq!(s.read("log.md"), log);
-    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
-
-    let run = sync(&s, &[]).ok();
-    assert!(run.stdout.starts_with("committed mechanical refresh: "), "{}", run.stdout);
-    assert_eq!(count(&s), before + 2);
-    assert_eq!(s.read(LEADS), renamed(&leads()));
-}
-
-#[test]
-fn ac131b_when_the_first_commit_is_refused_the_store_is_as_it_was() {
-    let s = with_old_fields(&[("resources/pat-doe.md", PAT), (LEADS, &leads())]);
-    let before = whole(&s);
-    let git = refusing_git(&s, "");
-    let run = s.pinax_with_env(&["sync"], "PINAX_GIT", &git).code(1);
-    assert!(run.stderr.contains(", and the store is as it was; fix what it names"), "{}", run.stderr);
-    assert_eq!(run.stdout, "");
-    assert_eq!(whole(&s), before);
-}
-
 #[test]
 fn ac131i_sync_removes_the_tasks_timeout_and_nothing_else() {
     let s = with_config("[tasks]\nowed_tag = \"owed\"\n# mine\ntimeout_seconds = 3 # x\n# more\nwaiting_tag = \"wait\"\n");
@@ -921,98 +787,47 @@ fn ac131i_sync_removes_the_tasks_timeout_and_nothing_else() {
     assert!(left.contains("owed_tag = \"owed\"") && !left.contains("timeout_seconds"), "{left}");
 }
 
+
+fn message(s: &Sandbox, rev: &str) -> String {
+    s.git(&["log", "-1", "--format=%B", rev]).ok().stdout.trim_end().to_owned()
+}
+
 #[test]
-fn ac131b_person_pages_alone_go_in_one_commit_and_the_log_s_entry_in_the_sync_s() {
-    let kim = PAT.replace("Pat Doe", "Kim Poe").replace(":  pat\n", ": kim\n");
-    let s = with_old_fields(&[("resources/kim-poe.md", &kim), ("resources/pat-doe.md", PAT)]);
+fn ac182b_sync_renames_no_field_and_makes_one_commit() {
+    let s = Sandbox::new();
+    older_manual_store(&s);
+    let person = fm("Pat Doe", "resource", "active", &["person"], "dstask_tag: pat\n");
+    let series = series_page("Leads", &["pat-doe"], "dstask_tag: leads\n");
+    s.write("resources/pat-doe.md", &person);
+    s.write("resources/n-0000a1.md", &series);
+    s.commit_all_past_the_gate("resources: 2 files");
+    let plan = sync(&s, &["--dry-run"]).ok().stdout;
+    assert!(plan.contains("  replace  AGENTS.md\n") && !plan.contains("rename"), "{plan}");
     let before = count(&s);
     let run = sync(&s, &[]).ok();
-    assert!(run.stdout.starts_with("committed 2 person page(s)\ncommitted mechanical refresh: "), "{}", run.stdout);
-    assert_eq!(count(&s), before + 2);
-    assert_eq!(of_the_commit(&s, "HEAD~1").1, ["resources/kim-poe.md", "resources/pat-doe.md"]);
-    assert_eq!(of_the_commit(&s, "HEAD").1, ["log.md"]);
-    assert_eq!((s.read("resources/kim-poe.md"), s.read("resources/pat-doe.md")), (renamed(&kim), renamed(PAT)));
+    assert!(run.stdout.starts_with("committed mechanical refresh: 1 template action(s), "), "{}", run.stdout);
+    assert_eq!(count(&s), before + 1);
+    assert_eq!(message(&s, "HEAD"), format!("pinax sync: mechanical refresh (v23 → v23){TRAILER}"));
+    let files = s.git(&["show", "--format=", "--name-only", "HEAD"]).ok().stdout;
+    assert_eq!(files.lines().collect::<Vec<_>>(), ["AGENTS.md", "log.md"]);
+    assert_eq!((s.read("resources/pat-doe.md"), s.read("resources/n-0000a1.md")), (person, series));
 }
 
 #[test]
-fn ac131b_the_person_pages_commit_of_a_store_never_stamped_says_so() {
-    let s = with_old_fields(&[("resources/pat-doe.md", PAT)]);
-    s.git(&["rm", "-q", ".pinax-version"]).set_up();
-    s.commit_past_hooks("store: 1 file");
-    sync(&s, &[]).code(1);
-    assert_eq!(of_the_commit(&s, "HEAD~1").0, format!("pinax sync: the person pages' task tag (v? → v23){TRAILER}"));
-}
-
-#[test]
-fn ac131b_a_person_page_the_gate_refuses_stops_the_sync_with_the_store_as_it_was() {
-    let wrong = PAT.replace("owner: me\n", "owner: me\nowed_alert_days: 999\n");
-    let s = with_old_fields(&[("resources/pat-doe.md", &wrong), (LEADS, &leads())]);
-    let before = whole(&s);
-    let run = sync(&s, &[]).code(1);
-    assert!(run.stderr.contains(", and the store is as it was; fix what it names"), "{}", run.stderr);
-    assert!(run.stderr.contains("resources/pat-doe.md: owed_alert_days '999' is not an integer 0–90"), "{}", run.stderr);
-    assert_eq!(whole(&s), before);
-}
-
-#[test]
-fn ac131b_a_page_with_both_fields_is_not_renamed() {
-    let both = PAT.replace("owner: me\n", "owner: me\ntask_tag: new\n");
-    let s = with_old_fields(&[("resources/pat-doe.md", &both)]);
-    let plan = sync(&s, &["--dry-run"]).ok().stdout;
-    assert!(!plan.contains("rename"), "{plan}");
-    sync(&s, &[]).ok();
-    assert_eq!(s.read("resources/pat-doe.md"), both);
-}
-
-#[test]
-fn ac131b_the_log_s_entry_is_written_by_the_next_sync_when_only_person_pages_were_renamed() {
-    let s = with_old_fields(&[("resources/pat-doe.md", PAT)]);
-    let (before, log) = (count(&s), s.read("log.md"));
-    let once = s.root().join("once");
-    let first = format!("if [ ! -e '{0}' ]; then : > '{0}'; exec git \"$@\"; fi\n", once.display());
-    let run = s.pinax_with_env(&["sync"], "PINAX_GIT", &refusing_git(&s, &first)).code(1);
-    assert!(run.stderr.contains("but for the person pages' commit"), "{}", run.stderr);
-    assert_eq!(s.read("log.md"), log);
-    s.commit_past_hooks("store: what was in the way");
-    let run = sync(&s, &[]).ok();
-    assert!(run.stdout.starts_with("committed mechanical refresh: "), "{}", run.stdout);
-    assert_eq!(of_the_commit(&s, "HEAD").1, ["log.md"]);
-    assert_eq!(s.read("log.md").lines().count(), log.lines().count() + 1, "one entry");
-    assert_eq!(count(&s), before + 3);
-    assert!(sync(&s, &[]).ok().stdout.contains("nothing to do"));
-}
-
-#[test]
-fn ac131b_what_the_sync_puts_right_itself_is_never_in_the_person_pages_commit() {
-    let s = with_old_fields(&[("resources/pat-doe.md", PAT), (LEADS, &leads())]);
+fn ac182c_the_person_pages_commit_of_a_store_s_history_is_sent_and_leaves_the_sync_nothing_to_do() {
+    let s = Sandbox::new();
+    s.committed_store();
     s.bare_remote();
-    let off = format!("{GITATTRIBUTES}projects/** !filter !diff\n");
-    s.write(".gitattributes", &off);
-    s.git(&["add", ".gitattributes"]).set_up();
-    s.git(&["rm", "-q", "PERSONAL.md"]).set_up();
-    let once = s.root().join("once");
-    let first = format!("if [ ! -e '{0}' ]; then : > '{0}'; exec git \"$@\"; fi\n", once.display());
-    s.pinax_with_env(&["sync"], "PINAX_GIT", &refusing_git(&s, &first)).code(1);
-    assert_eq!(of_the_commit(&s, "HEAD").1, ["resources/pat-doe.md"]);
-    assert_eq!(s.remote_head(), s.git(&["rev-parse", "HEAD"]).ok().stdout.trim());
-    assert_eq!(s.read(".gitattributes"), off, "the file is as it was");
-    sync(&s, &[]).ok();
-    assert_eq!(s.read(".gitattributes"), GITATTRIBUTES);
-    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
-}
-
-#[test]
-fn ac131b_a_person_page_is_encrypted_though_the_store_s_attributes_were_lost() {
-    let s = with_old_fields(&[("resources/pat-doe.md", PAT)]);
-    for page in ["index.md", "resources/pat-doe.md"] {
-        let file = fs::File::options().write(true).open(s.store().join(page)).expect("a page");
-        file.set_modified(std::time::UNIX_EPOCH).expect("a page git has no reason to read again");
+    for versions in ["v23 → v23", "v? → v23"] {
+        for trailer in [TRAILER, ""] {
+            s.commit_past_hooks(&format!("pinax sync: the person pages' task tag ({versions}){trailer}"));
+        }
     }
-    s.git(&["update-index", "-q", "--refresh"]).set_up();
-    s.write(".gitattributes", "");
-    sync(&s, &[]).ok();
-    let blob = s.git(&["cat-file", "-p", "HEAD~1:resources/pat-doe.md"]).ok().stdout;
-    assert!(!blob.contains("Pat Doe"), "{blob}");
-    assert_eq!(s.read(".gitattributes"), GITATTRIBUTES);
-    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+    let (sent, head) = (s.remote_head(), s.git(&["rev-parse", "HEAD"]).ok().stdout.trim().to_owned());
+    let line = format!("refs/heads/main {head} refs/heads/main {sent}\n");
+    let remote = s.root().join("remote.git").display().to_string();
+    let run = s.pinax_with_input(&["check", "--pre-push", "origin", &remote], &line).ok();
+    assert_eq!(run.said(), Vec::<&str>::new());
+    let run = sync(&s, &[]).ok();
+    assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
 }

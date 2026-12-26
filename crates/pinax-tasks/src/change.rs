@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::edit::{Modification, NewTask};
 use crate::file::{Kept, Stamp};
-use crate::ports::{FileEdit, Finishing, Folder, Imported, Place, RecordError, Tasks, Unread};
+use crate::ports::{FileEdit, Finishing, Folder, Place, RecordError, Tasks, Unread};
 use crate::read::{Settings, kept};
 use crate::task::{Progress, ReadState, Task, TaskRead, is_named, reference, referenced};
 
@@ -89,12 +89,6 @@ pub enum Outcome {
 pub struct Finished {
     pub task: Task,
     pub finishing: Option<Finishing>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImportCounts {
-    pub imported: usize,
-    pub here: usize,
 }
 
 fn refused_or_already(change: &Change, task: &Task) -> Result<Option<&'static str>, TaskError> {
@@ -262,22 +256,6 @@ impl Keeper<'_> {
         self.record(&self.written(Some(&target.place), &open)?, 1)?;
         Ok(Outcome::Done(open.task()))
     }
-
-    pub fn import(&self, tasks: Vec<Imported>) -> Result<ImportCounts, TaskError> {
-        self.on()?;
-        let here = self.all_ids()?;
-        let all = tasks.len();
-        let mut edits = Vec::new();
-        for Imported { id, is_done, file } in tasks.into_iter().filter(|task| !here.contains(&task.id)) {
-            let folder = if is_done { Folder::Done } else { Folder::Open };
-            edits.extend(self.written(None, &Kept { place: Place { folder, id }, file })?);
-        }
-        let imported = edits.len();
-        if imported > 0 {
-            self.record(&edits, imported)?;
-        }
-        Ok(ImportCounts { imported, here: all - imported })
-    }
 }
 
 #[cfg(test)]
@@ -285,10 +263,11 @@ mod tests {
     use super::*;
     use crate::ports::memory::MemoryTasks;
 
-    const NOW: &str = "2026-12-09T12:00:00+00:00";
+    const TODAY: &str = "2026-12-09";
 
     fn keeper(tasks: &MemoryTasks) -> Keeper<'_> {
-        Keeper { settings: Settings { enabled: true }, tasks, now: NOW.parse().expect("a time") }
+        let now = Stamp::on(TODAY.parse().expect("a date")).expect("a stamp");
+        Keeper { settings: Settings { enabled: true }, tasks, now }
     }
 
     fn new(text: &str) -> NewTask {

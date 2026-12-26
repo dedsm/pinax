@@ -139,6 +139,15 @@ impl Sandbox {
     }
 
     #[track_caller]
+    pub fn keeps_task_file(&self, rel: &str, text: &str) {
+        let folder = self.keeps_tasks_at(&self.store());
+        let file = folder.join(rel);
+        fs::create_dir_all(file.parent().set_up("a parent")).set_up("the task's folder");
+        fs::write(file, text).set_up("a task's file");
+        self.commits_tasks_at(&folder);
+    }
+
+    #[track_caller]
     pub fn kept_task(&self, uuid: &str) -> Value {
         self.pinax(&["task", "show", uuid, "--json"]).ok().json()["task"].clone()
     }

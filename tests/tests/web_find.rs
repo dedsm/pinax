@@ -691,10 +691,12 @@ fn ac135i_a_store_locked_while_the_box_is_open_takes_what_was_found_away_and_fin
     step(client, "loaded again, the box says that nothing is found, and nothing is told", |client| {
         client.reload();
         client.shows("Your store is locked");
+        client.hold_answers("/api/find");
         open(client);
         client.keys("secret");
-        client.shows("Nothing is found: the store cannot be read now.");
         client.until(&format!("{FIELD}.value === 'secret'"));
+        client.let_answers_come();
+        client.shows("Nothing is found: the store cannot be read now.");
         assert_eq!(client.eval(ROWS), json!([]));
         let told = client.traffic();
         assert!(told.iter().any(|heard| heard.posted.contains("\"secret\"")), "the locked store was not asked");

@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::fmt;
-use std::str::FromStr;
 
 use pinax_kernel::date::{Date, LocalDateTime, UtcOffset};
 use serde::{Deserialize, Serialize};
@@ -13,30 +12,13 @@ use crate::task::{Progress, Status, Task};
 #[serde(transparent)]
 pub struct Stamp(Datetime);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NotADate(String);
-
-impl fmt::Display for NotADate {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "'{}' is no date", self.0)
-    }
-}
-
-impl FromStr for Stamp {
-    type Err = NotADate;
-
-    fn from_str(text: &str) -> Result<Stamp, NotADate> {
-        text.parse().map(Stamp).ok().filter(|stamp| stamp.date().is_some()).ok_or_else(|| NotADate(text.to_owned()))
-    }
-}
-
 impl Stamp {
     pub fn at(now: LocalDateTime, offset: UtcOffset) -> Stamp {
-        format!("{now}{offset}").parse().expect("a clock's time is a date")
+        Stamp(format!("{now}{offset}").parse().expect("a clock's time is a date"))
     }
 
     pub fn on(date: Date) -> Option<Stamp> {
-        date.to_string().parse().ok()
+        date.to_string().parse().ok().map(Stamp)
     }
 
     pub fn date(&self) -> Option<Date> {
@@ -130,7 +112,7 @@ mod tests {
     fn stamp() -> impl Strategy<Value = Stamp> {
         (1900..2200i64, 1..13u8, 1..29u8, any::<bool>()).prop_map(|(year, month, day, whole)| {
             let time = if whole { "" } else { "T07:08:09.5+01:00" };
-            format!("{year}-{month:02}-{day:02}{time}").parse().expect("a stamp")
+            Stamp(format!("{year}-{month:02}-{day:02}{time}").parse().expect("a stamp"))
         })
     }
 

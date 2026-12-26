@@ -576,11 +576,13 @@ fn ac92b_the_text_is_unchanged_by_the_flag() {
 }
 
 #[test]
-fn ac131c_a_task_belongs_to_the_page_whose_old_field_names_its_tag() {
+fn ac182b_a_task_belongs_to_no_page_by_what_its_dstask_tag_says() {
     let s = tagged();
     person(&s, "sam-roe", "dstask_tag: lead\n");
-    s.tasks(&json!([task("x1", 1, &["owed", "lead"], "")]));
-    assert_eq!(item(&s.day(&[]), "owed", "task:x1")["people"], json!(["sam-roe"]));
+    s.tasks(&json!([task("x1", 1, &["owed", "lead"], ""), task("x2", 2, &["owed", "sam-roe"], "")]));
+    let day = s.day(&[]);
+    assert_eq!(item(&day, "owed", "task:x1")["people"], json!([]));
+    assert_eq!(item(&day, "owed", "task:x2")["people"], json!(["sam-roe"]), "by the name of the page");
 }
 
 #[test]

@@ -286,7 +286,6 @@ fn what_each_file_says(s: &Sandbox) {
                 "`--log`",
                 "never `--no-verify`",
                 "`pinax task` alone changes them",
-                "`pinax task import <folder>`",
                 "encrypted, on a branch of their own",
                 "never a judgment, nor a sensitive page's name",
                 "`pinax task show`",
@@ -385,16 +384,11 @@ fn ac130d_the_manual_says_that_mv_carries_the_tasks_over() {
 }
 
 #[test]
-fn ac156k_the_manual_runs_no_dstask_and_names_nowhere_it_keeps_its_tasks() {
+fn ac156k_the_manual_says_how_a_task_is_read_whole_and_of_no_sync_of_its_own() {
     let s = Sandbox::new();
     s.initialised_store().ok();
     let manual = joined(&whole_manual(&s));
-    for never in ["DSTASK_GIT_REPO", "~/.dstask", "`dstask ", "pinax task sync"] {
-        assert!(!manual.contains(never), "{never:?}");
-    }
-    for words in ["pinax task import <folder>", "pinax task show <id>"] {
-        assert!(manual.contains(words), "{words:?}");
-    }
+    assert!(manual.contains("pinax task show <id>") && !manual.contains("pinax task sync"));
 }
 
 fn claude_md_imports_the_manual_then_personal_md(s: &Sandbox) {
@@ -449,28 +443,37 @@ fn nothing_shipped_names_a_placeholder_leak(s: &Sandbox) {
 }
 
 #[track_caller]
-fn names_the_old_program_only_to_bring_its_tasks_in(at: &str, text: &str) {
-    let text = joined(text);
-    for (place, _) in text.to_lowercase().match_indices("dstask") {
-        let around: String = text.chars().skip(text[..place].chars().count().saturating_sub(120)).take(240).collect();
-        assert!(around.contains("pinax task import"), "{at}: {around}");
+fn names_no_old_program_and_no_import_of_its_tasks(at: &str, text: &str) {
+    let text = joined(text).to_lowercase();
+    for never in ["dstask", "task import", "or import"] {
+        assert!(!text.contains(never), "{at} says {never:?}");
     }
 }
 
 #[test]
-fn ac131f_what_a_store_is_given_names_the_old_program_only_where_its_tasks_are_brought_in() {
+fn ac182b_the_manual_says_that_a_sync_is_one_commit_and_of_no_field_to_rename() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let rules = joined(&read(&s, ".agents/rules/maintaining.md"));
+    assert!(rules.contains("in one commit"), "{rules}");
+    for never in ["has a new name", "have a new name", "field to rename", "in two when", "person pages' commit"] {
+        assert!(!joined(&whole_manual(&s)).contains(never), "the manual says {never:?}");
+    }
+}
+
+#[test]
+fn ac182a_what_a_store_is_given_names_no_old_program_and_no_import_of_its_tasks() {
     let s = Sandbox::new();
     s.initialised_store().ok();
     for (path, bytes) in s.tree() {
-        names_the_old_program_only_to_bring_its_tasks_in(&path, &String::from_utf8_lossy(&bytes));
+        names_no_old_program_and_no_import_of_its_tasks(&path, &String::from_utf8_lossy(&bytes));
     }
     let manual = joined(&whole_manual(&s));
-    assert!(manual.contains("pinax task import"), "where they are brought in");
     for words in ["`task:<id>`", "`--no-tasks`", "`task_tag`"] {
         assert!(manual.contains(words), "{words:?}");
     }
     for args in [&["config"][..], &["config", "--json"]] {
-        names_the_old_program_only_to_bring_its_tasks_in(&args.join(" "), &s.pinax(args).ok().stdout);
+        names_no_old_program_and_no_import_of_its_tasks(&args.join(" "), &s.pinax(args).ok().stdout);
     }
     let kinds: [&[&str]; 7] = [
         &["project", "p1"],
@@ -485,6 +488,6 @@ fn ac131f_what_a_store_is_given_names_the_old_program_only_where_its_tasks_are_b
         s.pinax(&[&["new"], args].concat()).ok();
     }
     for (path, bytes) in s.tree() {
-        names_the_old_program_only_to_bring_its_tasks_in(&path, &String::from_utf8_lossy(&bytes));
+        names_no_old_program_and_no_import_of_its_tasks(&path, &String::from_utf8_lossy(&bytes));
     }
 }

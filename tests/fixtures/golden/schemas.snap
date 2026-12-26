@@ -3104,7 +3104,7 @@ expression: actual
             "additionalProperties": {
               "type": "string"
             },
-            "description": "What an import brought that a task of Pinax has no place for, by the name it had.",
+            "description": "What the task's file holds that Pinax has no key for, by its name.",
             "type": "object"
           },
           "id": {

@@ -66,7 +66,7 @@ pub struct WholeTask {
     pub age_days: Option<i64>,
     /// The day it was finished.
     pub done: Option<String>,
-    /// What an import brought that a task of Pinax has no place for, by the name it had.
+    /// What the task's file holds that Pinax has no key for, by its name.
     pub fields: BTreeMap<String, String>,
     pub notes: Option<String>,
 }

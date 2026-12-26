@@ -18,7 +18,7 @@ The name is Greek πίναξ, a tablet, and the *Pinakes* of Callimachus, the fi
 - **Knows where you are.** A repository can be tied to a page, so an agent that starts there knows which work it is.
 
 It links to your issue tracker instead of copying it, and keeps your personal tasks beside
-its pages, encrypted as they are. Tasks kept in [dstask](https://github.com/naggie/dstask) can be brought in once.
+its pages, encrypted as they are.
 
 ## How it keeps your data
 

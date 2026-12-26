@@ -89,9 +89,6 @@ One line per term that crosses contexts or clashes. Owner in brackets.
   (`tasks.owed_tag`, `tasks.waiting_tag`, `task_tag`, a page's stem), tags being kept in lower case. A task's **permanent id** is its UUID; its **reference**, in all
   Pinax writes, is `task:` and the id or its first eight characters. `dstask:<id>`, the old reference, names the same task wherever one is read: a
   page's text or `links`, an evidence line, a capture's `item`, `--item`, a task command's ID; none is rewritten. [Tasks]
-- **old field** — a frontmatter key that has a new name: `dstask_tag`, now `task_tag`. On a page without the new key it is read as the new one, `pinax check` and
-  the gate warn `<path>: 'dstask_tag' is 'task_tag' now — run `pinax sync``, and `pinax sync` renames it; what else writes the page's frontmatter writes the
-  new name. Beside the new key it is a near-miss key, an error. [Pages]
 - **workspace / claim / snooze** — a directory identity; a page claiming it; a suppressed suggestion. Clash: `track`
   (claim) vs attention value tracking. [Workspaces]
 - **series / meeting / topic** — recurring meeting, one occurrence, an agenda line (carried/struck/ticked). [Meetings]
@@ -137,7 +134,7 @@ config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --
 [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version
 [--stamp] · task add TEXT [--owed|--waiting] [--with PERSON] [--page P] [--due DATE] [--tag T] [--note TEXT] · task list [--owed
 --waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags,
---text TEXT, --untag T] · task show ID [--json] · task import FOLDER ·
+--text TEXT, --untag T] · task show ID [--json] ·
 today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
 [args] · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
 [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
@@ -232,7 +229,7 @@ done = 2026-12-09T12:00:00+00:00          # a finished one alone
 notes = """
 Any number of lines."""
 
-[fields]                                  # what an import brought that Pinax has no key for, each a text
+[fields]                                  # what the file holds that Pinax has no key for, each a text
 priority = "P1"
 ```
 
@@ -249,6 +246,10 @@ history cannot be rewritten, so what it holds stays recognised, for good, and no
   before `.playwright-mcp/` was added (blob bb16f8af), released blobs like Pinax's own.
 - **PERSONAL.md** (Lifecycle): brain's template, which an adoption left in place. One still untouched, known by the
   SHA-1 of its bytes, says nothing of the owner's and gives no owner's-instructions line.
+
+A store of Pinax's own may hold a message nothing writes any more too: `pinax sync: the person pages' task tag (v<a> → v<b>)`
+(`v?` for a store then unstamped), from when a field took its present name (D-072). It is a generated message and mechanical,
+as the sync's others are.
 
 ### The manual
 The manual (`AGENTS.md`, `CLAUDE.md`, `.agents/rules/*.md`) describes the whole of v23. Its tests check that it names
@@ -310,8 +311,7 @@ reader). Without `--dry-run` the fixed clock (FixedClockCommit) and the table (a
 as they refuse any writer. Then, in either form, exit 1 and nothing written: `pinax: <store> is not a git repository`
 (NotARepository); a stamp above 23, `pinax: store is v<N>, ahead of cli v23 — rebuild this machine first` (VersionSkew);
 a stamp below 23, before anything is planned, `pinax: store is v<N>, and pinax sync starts at v23` (VersionSkew): no
-format older than this CLI's is brought up to it. The plan, in order: `rename   dstask_tag → task_tag in <path>` for each page git tracks that has the old field, person pages first,
-every other byte kept; `fixed` for `.gitattributes` and `.gitignore` when
+format older than this CLI's is brought up to it. The plan, in order: `fixed` for `.gitattributes` and `.gitignore` when
 their bytes are not the CLI's; `exclude <line>` for each non-blank line of the store's `.gitignore` the CLI's lacks;
 then the template's folders and files by path, part by part: `mkdir <dir>` for a folder not on disk, `create <path>` for
 a file not there, and `replace <path>` for a manual file (AGENTS.md, CLAUDE.md, `.agents/rules/**`) whose bytes differ;
@@ -338,9 +338,8 @@ the sync, `<path>: cannot be written (…)`), a new one written (an excluded lin
 rules now cover is untracked and left on disk as it is; the pages among what the index then holds and what sync created
 outside `.agents/` are normalized and their empty `.gitkeep`s filled (found as `pinax normalize` finds a whole store's:
 none under `tmp/` or a hidden folder); what changed is staged and the generated files rebuilt from the staged tree (as
-`pinax reindex --staged`). The person pages to rename go first, in a commit of their own, since the gate refuses a person page beside a page about
-them: `pinax sync: the person pages' task tag (v<a> → v23)` with the mechanical trailer, then `committed <n> person page(s)`; no such page, no such
-commit. That commit holds nothing else, whatever was staged in a file the sync puts right itself, and is made under the CLI's own `.gitattributes`. A rename is counted among no template action. When anything changed, a person page's rename too, the entry `- <today> — pinax sync: mechanical refresh, v<a> → v23`
+`pinax reindex --staged`).
+When anything changed, the entry `- <today> — pinax sync: mechanical refresh, v<a> → v23`
 goes into log.md and one commit is made, `pinax sync: mechanical refresh (v<a> → v23)` with the mechanical trailer, checked
 before it is made and sent after (Hook protocol): `committed mechanical refresh: <n> template action(s), <n> file(s), <n> untracked`, the files counted once
 each; else `mechanical phase: nothing to do`. Once the phase has begun, anything that stops it puts back what it
@@ -348,8 +347,7 @@ changed: the index as it was before it, and each file it wrote or removed as it 
 folders made for it; one there before, tracked or not, its bytes back), an edit to anything else left; the line appended
 to `info/exclude` stays. A commit git does not record is `pinax: mechanical commit failed (pre-commit gate?), and the
 store is as it was; fix what it names, then run `pinax sync` again:` and what git said (GateFailed); any other failure
-is `pinax: sync stopped, and the store is as it was: <why>` under its own code; once the person pages' commit is made, it stands,
-is sent and is named, `the store is as it was but for the person pages' commit <short id>`, and running `pinax sync` again does the rest, the log's entry at least; either `putting the store back failed
+is `pinax: sync stopped, and the store is as it was: <why>` under its own code; either `putting the store back failed
 too (<why>)` in place of `the store is as it was` when the put-back fails; exit 1. Then the stamp, last: `store already
 stamped v23`; a store never stamped is left so, `NOT stamped — check the store with `pinax check`, then stamp it with
 `pinax version --stamp`:` and `the store has never been stamped — its schema state is unknown` on stderr, exit 1. Last,
@@ -698,10 +696,6 @@ it was with, `--owed` and `--waiting` each other (neither needs `--with`), `--un
 
 `show ID` prints a task whole, open or finished: the line `list` prints for one; `open`, `started`, `stopped` or `done <date>`; `created <date>`; `<name>: <value>` for each of its `[fields]`, by name; then an empty line and its notes, when it has any. `--json` is pinax.task/1: the head and `task`, the keys
 pinax.tasks/1 gives of one (`state` `done` too), then `done` (a date or null), `fields` (an object of texts) and `notes` (null when it has none). No other output or contract says a task has notes.
-
-`import FOLDER` brings in every task of the dstask repository at FOLDER by reading its files (`<status>/<permanent id>.yml`), changes nothing there and runs no dstask. It is one commit and prints `imported <n> task(s), <m> already here`: a task whose permanent id the store has is left as it is, and with none new
-there is no commit. `pending` is open, `active` started, `paused` stopped, `resolved` finished; any other status is open, with `state` among its fields. The id, text, tags, project, creation, due and finishing dates and notes are kept; whatever else dstask holds is a field of its name, a text as it is and any other value as JSON, one that is empty left out. A file it cannot read is `<path>:
-<why>`, and so is one whose name is no permanent id, whose text is not one line, whose tags are no tags, or whose task another status holds too (`the same task is in <path> too: keep one of them`); a folder with no folder of tasks `<path>: no dstask repository: it has no folder of tasks (<their names>)`; nothing is imported then.
 
 ### Meet
 `pinax meet REF [--date YYYY-MM-DD|today] [--topic TEXT]` (a writer) creates or refreshes the meeting page of a series
@@ -1072,7 +1066,7 @@ person's path>@<date>`, `type` `review`, `title` `Performance review to schedule
 `date`, `days_until`, `path` and `stem` null, and for a person's `people` their stem and `sensitive` true. The day's
 text names it `<title> · due <date> (in Nd)` under `To prepare`. A task item is `type` task, its `id` `task:<its whole id>`,
 its `title` the summary, its `status` `pending`, `active` (started) or `paused` (stopped), `path` and `stem` null, with `task` (`{id, tags, project,
-priority}`, `id` its whole permanent id, `priority` the field an import brought, else empty) and `context` (`{project, sources, created}`:
+priority}`, `id` its whole permanent id, `priority` the field of that name, else empty) and `context` (`{project, sources, created}`:
 `project` the PageRef of the one page its `project` names, else null; `sources` each page that mentions it as
 `task:<id or a prefix of 8 hex digits or more>` (or the old reference) in its body outside generated regions or in its `links`, one entry
 per page, `{page, date, line}`, `date` the page's `date` field or its dated file name's, `line` the first mentioning
@@ -1811,7 +1805,7 @@ paths named (from the working directory; one missing, outside the store or outsi
 of the store. A page directly in a required bucket must have frontmatter (`<path>: missing YAML frontmatter block`); one
 in `resources/` or nested deeper is judged only when it has some. A page's findings: a registry field off its shape
 (`'<field>' is allowed only on <shapes or kinds> pages`) or with a bad value (`<field> <why>`), `series without 'with' —
-…`, `perf-review without 'due' — …`, an old field (a warning), a near-miss key (an error: `key '<k>' looks like the field '<f>' — did you mean
+…`, `perf-review without 'due' — …`, a near-miss key (an error: `key '<k>' looks like the field '<f>' — did you mean
 '<f>'? …`; its hyphen form, or a registry name whose likeness, twice the matched characters over both lengths, is at
 least 0.8), an unknown key (a warning naming `[schema] extra_fields in pinax.toml`), a frontmatter line nothing could
 read (a warning, `<path>:<line>: frontmatter line not understood: <the line, quoted> (…)`), `missing required field

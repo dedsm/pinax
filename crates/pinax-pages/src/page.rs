@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::fields::OLD_NAMES;
 use crate::py;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,47 +62,18 @@ pub struct Reject {
     pub text: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OldName {
-    pub line: usize,
-    pub was: &'static str,
-    pub now: &'static str,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page {
     fields: BTreeMap<String, Value>,
     order: Vec<String>,
     key_lines: BTreeMap<String, usize>,
-    old_names: Vec<OldName>,
     rejects: Vec<Reject>,
     body: String,
 }
 
-fn under_new_names(read: &mut [(String, Value, usize)]) -> Vec<OldName> {
-    let mut found = Vec::new();
-    for (was, now) in OLD_NAMES {
-        if read.iter().any(|(key, ..)| key == now) {
-            continue;
-        }
-        for (key, _, line) in read.iter_mut().filter(|(key, ..)| key == was) {
-            now.clone_into(key);
-            found.push(OldName { line: *line, was, now });
-        }
-    }
-    found
-}
-
 impl Page {
-    pub(crate) fn new(mut read: Vec<(String, Value, usize)>, rejects: Vec<Reject>, body: String) -> Page {
-        let mut page = Page {
-            fields: BTreeMap::new(),
-            order: Vec::new(),
-            key_lines: BTreeMap::new(),
-            old_names: under_new_names(&mut read),
-            rejects,
-            body,
-        };
+    pub(crate) fn new(read: Vec<(String, Value, usize)>, rejects: Vec<Reject>, body: String) -> Page {
+        let mut page = Page { fields: BTreeMap::new(), order: Vec::new(), key_lines: BTreeMap::new(), rejects, body };
         for (key, value, line) in read {
             page.key_lines.entry(key.clone()).or_insert(line);
             page.order.push(key.clone());
@@ -141,10 +111,6 @@ impl Page {
 
     pub fn key_line(&self, key: &str) -> Option<usize> {
         self.key_lines.get(key).copied()
-    }
-
-    pub fn old_names(&self) -> &[OldName] {
-        &self.old_names
     }
 
     pub fn rejects(&self) -> &[Reject] {

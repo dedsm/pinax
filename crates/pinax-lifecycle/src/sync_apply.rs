@@ -11,7 +11,7 @@ use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, log_path};
 
 use crate::init::cannot_be;
 use crate::ports::{Commit, SyncRepo};
-use crate::sync_plan::{Action, Plan, Rename};
+use crate::sync_plan::{Action, Plan};
 use crate::version::CLI_VERSION;
 
 pub struct Owners<'a> {
@@ -81,12 +81,7 @@ pub fn sync(
     }
     (owners.hooks)()?;
     plan.check_clean(&repo.changes().map_err(git)?, &|path, bytes| repo.head_holds(path, bytes))?;
-    let people = rename_people(plan, store, repo, owners, out)?;
-    let refreshed = refresh(plan, store, repo, owners, people.as_deref(), out);
-    if refreshed.is_err() && people.is_some() {
-        (owners.sends)(notes);
-    }
-    let has_committed = refreshed?;
+    let has_committed = refresh(plan, store, repo, owners, out)?;
     let synced = stamped(plan, out, notes)?;
     if has_committed {
         (owners.sends)(notes);
@@ -205,7 +200,6 @@ impl From<io::Error> for Failed {
 fn guarded(
     store: &Store<'_>,
     repo: &dyn SyncRepo,
-    people: Option<&str>,
     run: impl FnOnce(&mut Journal<'_>) -> Result<bool, Failed>,
 ) -> Result<bool, Stopped> {
     let tree = repo.index_tree().map_err(git)?;
@@ -215,10 +209,7 @@ fn guarded(
         Err(failed) => failed,
     };
     let put_back = match journal.put_back().and_then(|()| repo.reset_index(&tree).map_err(git)) {
-        Ok(()) => {
-            let but_for = people.map(|id| format!(" but for the person pages' commit {id}")).unwrap_or_default();
-            format!("the store is as it was{but_for}")
-        }
+        Ok(()) => "the store is as it was".to_owned(),
         Err(why) => format!("putting the store back failed too ({})", why.message()),
     };
     Err(match failed {
@@ -243,67 +234,9 @@ fn refresh(
     store: &Store<'_>,
     repo: &dyn SyncRepo,
     owners: &Owners<'_>,
-    people: Option<&str>,
     out: &mut dyn Write,
 ) -> Result<bool, Stopped> {
-    guarded(store, repo, people, |journal| apply(plan, store, repo, owners, journal, out))
-}
-
-fn rename_people(
-    plan: &Plan,
-    store: &Store<'_>,
-    repo: &dyn SyncRepo,
-    owners: &Owners<'_>,
-    out: &mut dyn Write,
-) -> Result<Option<String>, Stopped> {
-    if plan.renames(true).next().is_none() {
-        return Ok(None);
-    }
-    let mut fixes = Journal::new(store);
-    let committed = plan
-        .fixes()
-        .try_for_each(|(path, text)| fixes.put(&path, text).map_err(Stopped::from))
-        .and_then(|()| commit_people(plan, store, repo, owners, out));
-    fixes.put_back()?;
-    committed.map(Some)
-}
-
-fn commit_people(
-    plan: &Plan,
-    store: &Store<'_>,
-    repo: &dyn SyncRepo,
-    owners: &Owners<'_>,
-    out: &mut dyn Write,
-) -> Result<String, Stopped> {
-    guarded(store, repo, None, |journal| {
-        if repo.has_staged().map_err(git)? {
-            repo.reset_index("HEAD").map_err(git)?;
-        }
-        let renamed = rename(plan.renames(true), journal)?;
-        repo.stage(&renamed).map_err(git)?;
-        commit(Mechanical::PersonTag { old: plan.gap.from, new: CLI_VERSION }, repo, owners)?;
-        writeln!(out, "committed {} person page(s)", renamed.len())?;
-        Ok(true)
-    })?;
-    Ok(repo.head_id().map_err(git)?)
-}
-
-fn lacks_its_second_commit(repo: &dyn SyncRepo) -> Result<bool, Refusal> {
-    let people = Mechanical::PersonTag { old: None, new: CLI_VERSION }.opening();
-    let refresh = Mechanical::SyncRefresh { old: None, new: CLI_VERSION }.opening();
-    Ok(repo.newest_subject(&[people.clone(), refresh]).map_err(git)?.starts_with(&people))
-}
-
-fn rename<'p>(renames: impl Iterator<Item = &'p Rename>, journal: &mut Journal<'_>) -> Result<Vec<RelPath>, Refusal> {
-    renames.map(|rename| journal.put(&rename.path, rename.text.as_bytes()).map(|()| rename.path.clone())).collect()
-}
-
-fn commit(subject: Mechanical, repo: &dyn SyncRepo, owners: &Owners<'_>) -> Result<(), Failed> {
-    (owners.judge)().map_err(Failed::Commit)?;
-    match repo.commit(&mechanical(&subject.to_string())).map_err(git)? {
-        Commit::Recorded => Ok(()),
-        Commit::Refused(said) => Err(Failed::Commit(said)),
-    }
+    guarded(store, repo, |journal| apply(plan, store, repo, owners, journal, out))
 }
 
 // D-042
@@ -315,10 +248,10 @@ fn apply(
     journal: &mut Journal<'_>,
     out: &mut dyn Write,
 ) -> Result<bool, Failed> {
-    let mut changed = rename(plan.renames(false), journal)?;
+    let mut changed = Vec::new();
     for step in &plan.steps {
         match step.action {
-            Action::Mkdir | Action::Rename => {}
+            Action::Mkdir => {}
             Action::Clear => {
                 let text = store.files.read_text(&STORE_FILE).map_err(|why| cannot_be(&STORE_FILE, "read", &why))?;
                 if let Some(cleared) = scaffold::cleared(&text) {
@@ -366,12 +299,7 @@ fn apply(
         journal.note(path)?;
     }
     (owners.reindex)()?;
-    if plan.steps.is_empty()
-        && changed.is_empty()
-        && untracked == 0
-        && !repo.has_staged().map_err(git)?
-        && !lacks_its_second_commit(repo)?
-    {
+    if plan.steps.is_empty() && changed.is_empty() && untracked == 0 && !repo.has_staged().map_err(git)? {
         writeln!(out, "mechanical phase: nothing to do")?;
         return Ok(false);
     }
@@ -385,12 +313,16 @@ fn apply(
     };
     journal.put(&log_path, log::insert(text.as_deref(), &entry).as_bytes())?;
     repo.stage(std::slice::from_ref(&log_path)).map_err(git)?;
-    commit(Mechanical::SyncRefresh { old: plan.gap.from, new: CLI_VERSION }, repo, owners)?;
+    (owners.judge)().map_err(Failed::Commit)?;
+    let subject = Mechanical::SyncRefresh { old: plan.gap.from, new: CLI_VERSION };
+    if let Commit::Refused(said) = repo.commit(&mechanical(&subject.to_string())).map_err(git)? {
+        return Err(Failed::Commit(said));
+    }
     let files = changed.len();
     writeln!(
         out,
         "committed mechanical refresh: {} template action(s), {files} file(s), {untracked} untracked",
-        plan.steps.iter().filter(|step| step.action != Action::Rename).count()
+        plan.steps.len()
     )?;
     Ok(true)
 }
@@ -483,14 +415,6 @@ mod tests {
             }
         }
 
-        fn head_id(&self) -> Result<String, String> {
-            Ok("0000a1".to_owned())
-        }
-
-        fn newest_subject(&self, _: &[String]) -> Result<String, String> {
-            Ok(String::new())
-        }
-
         fn index_tree(&self) -> Result<String, String> {
             Ok(self.staged.borrow().join("\0"))
         }
@@ -528,7 +452,7 @@ mod tests {
     fn plan(from: Option<i64>, steps: &[(Action, &str)]) -> Plan {
         let template =
             vec![(path("goals/.gitkeep"), GITKEEP.as_bytes().to_vec()), (path("AGENTS.md"), b"a\n".to_vec())];
-        let mut plan = Plan::make(Gap { from }, template, &MemoryStore::new(), &[], &|_| false, Vec::new());
+        let mut plan = Plan::make(Gap { from }, template, &MemoryStore::new(), &[], &|_| false);
         plan.steps =
             steps.iter().map(|(action, target)| Step { action: *action, target: (*target).to_owned() }).collect();
         plan

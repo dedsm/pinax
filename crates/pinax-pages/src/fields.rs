@@ -172,8 +172,6 @@ pub const FIELDS: &[Field] = &[
     Field::core("links", FieldType::List, false),
 ];
 
-pub(crate) const OLD_NAMES: [(&str, &str); 1] = [("dstask_tag", "task_tag")];
-
 pub fn coerce(f: &Field, value: &str, today: Date) -> Result<Value, Refusal> {
     let value = strip(value);
     let text = |v: &str| Value::Text(v.to_owned());
