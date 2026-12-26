@@ -394,6 +394,12 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn point_at_branch(&mut self, title: &str) {
+        let pointed = self.is_done("point", self.window().branch(title).hover(None));
+        assert!(pointed, "expected {title:?} in the tree of the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
     pub fn point_away(&mut self) {
         self.ask("point", self.window().page().mouse().move_to(0.0, 0.0, None));
     }

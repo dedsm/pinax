@@ -840,7 +840,7 @@ Changing a task's text, its notes or whom it is with is left to an agent or `pin
 - **Design**: tasks-light-wide.png, tasks-finished-light-wide.png, tasks-dark-wide.png, tasks-light-narrow.png, task-light-wide.png, task-dark-wide.png, task-light-narrow.png, task-for-light-wide.png, task-page-light-wide.png, task-page-dark-wide.png, task-page-light-narrow.png, task-plain-light-wide.png, goal-tasks-light-wide.png, new-task-dialog-light-wide.png, approved 2026-12-26
 - **Size**: M: one part of the app, the tasks, read by one new view that its list, its screen and a page share, with changes `pinax task` makes already but one, taking a task away again. A session on a task stays in, though it could be used apart: it is what the screen was asked for, its button is on that screen, and it is ST183's session with another name for what it works on.
 - **Risk**: high: it shows notes that may speak of a person, where agents were told no screen would; it changes the person's tasks on a request from a browser, each change one that is undone, and a task's words must reach neither hc nor a commit's message.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST183, ST182
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_tasks.rs tests/tests/web_lists.rs tests/tests/web_day.rs tests/tests/web_change.rs tests/tests/web_person.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_session.rs tests/tests/where.rs tests/tests/session_hooks.rs tests/tests/skill.rs tests/tests/manual.rs` passes, then `scripts/dev check`

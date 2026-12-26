@@ -1,6 +1,7 @@
 mod activity;
 mod capture;
 mod change;
+mod change_task;
 mod changed;
 mod check;
 mod clone;
@@ -31,11 +32,11 @@ mod q;
 mod reindex;
 mod review;
 mod rotate_log;
-mod settle;
 mod sheet;
 mod state;
 mod sync;
 mod task;
+mod tasks_shown;
 mod today;
 mod version;
 mod web;
@@ -75,7 +76,7 @@ use pinax_tasks::file::Stamp;
 use pinax_tasks::read::{Settings, read};
 use pinax_tasks::task::TaskRead;
 use pinax_web::ports::{Sessions, Spaces};
-use pinax_web::session::StoreSessions;
+use pinax_web::session::{On, StoreSessions};
 
 use crate::args::Command;
 
@@ -103,7 +104,7 @@ pub struct Context<'a> {
     pub sessions: &'a Arc<dyn Sessions>,
     pub spaces: &'a Arc<dyn Spaces>,
     pub terminal: Option<&'a str>,
-    pub page_from: Option<&'a str>,
+    pub started_on: Option<&'a On>,
     pub home: Option<&'a Path>,
     pub config_home: Option<&'a Path>,
     pub fixed_clock: bool,

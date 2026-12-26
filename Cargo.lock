@@ -1834,6 +1834,7 @@ dependencies = [
 name = "pinax-tasks"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "pinax-config",
  "pinax-kernel",
  "pinax-links",
@@ -1873,6 +1874,7 @@ dependencies = [
  "form_urlencoded",
  "pinax-kernel",
  "pinax-links",
+ "pinax-tasks",
  "pinax-views",
  "pulldown-cmark",
  "schemars",

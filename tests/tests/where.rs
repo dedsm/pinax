@@ -465,3 +465,87 @@ fn ac183m_the_hook_names_the_page_a_session_of_the_app_is_on_now_and_asks_hc_onl
     let gone = ("PINAX_HC", "/nonexistent/hc");
     assert_eq!(hears(&s, &[from, gone, ("HC_TERMINAL_ID", &moved)]), [on("projects/x.md")], "there is no hc");
 }
+
+const ROPE: &str = "0000000b-1111-4111-8111-111111111111";
+
+const ON_ROPE: &str = "this session was started in the web app from the task task:0000000b 'Buy the rope' — \"this task\" means \
+                       that one: `pinax task show task:0000000b` reads it whole";
+
+fn roped(text: &str) -> serde_json::Value {
+    let mut task = pinax_spec::task(ROPE, 1, &[], "");
+    task["summary"] = text.into();
+    serde_json::json!([task])
+}
+
+#[test]
+fn ac184i_the_hook_names_the_task_a_session_is_on_by_its_id_and_text_and_says_what_reads_it_whole() {
+    let s = Sandbox::new().at(DAY);
+    s.clean_store();
+    s.tasks(&roped("Buy the rope"));
+    let said = |task: &str| {
+        let run = s.pinax_env(&[("PINAX_PAGE", ""), ("PINAX_TASK", task)], &["where", "--hook"]).ok();
+        run.stdout.lines().skip(1).map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(said(ROPE), [ON_ROPE]);
+    s.pinax(&["task", "done", ROPE]).ok();
+    assert_eq!(said(ROPE), [ON_ROPE], "a finished one is still the session's");
+    let bare = "this session was started in the web app from the task task:0000000c — \"this task\" means that one: \
+                `pinax task show task:0000000c` reads it whole";
+    assert_eq!(said(&ROPE.replace("0b-", "0c-")), [bare], "one that is gone has no text");
+    s.tasks(&roped("Buy it\u{202e}\u{1b}[2J"));
+    let hidden = said(ROPE);
+    assert!(hidden.len() == 1 && !hidden[0].contains(['\u{202e}', '\u{1b}']), "{hidden:?}");
+    let none = Vec::<String>::new();
+    for bad in ["", "task:0000000b", "0000000b", "0000000b\n-x", "../../log.md", "two words"] {
+        assert_eq!(said(bad), none, "{bad:?} is no permanent id");
+    }
+    let page = s.pinax_env(&[("PINAX_PAGE", "projects/x.md"), ("PINAX_TASK", "")], &["where", "--hook"]).ok();
+    assert!(page.stdout.contains("from 'projects/x.md'"), "{}", page.stdout);
+}
+
+#[test]
+fn ac184i_the_hook_names_a_task_it_cannot_read_by_its_id_alone() {
+    let bare = "this session was started in the web app from the task task:0000000b — \"this task\" means that one: \
+                `pinax task show task:0000000b` reads it whole";
+    let s = Sandbox::new().at(DAY);
+    s.clone_unlocked(&[("projects/x.md", "# x\n")]);
+    s.tasks(&roped("Buy the rope"));
+    let said = || {
+        let run = s.pinax_env(&[("PINAX_PAGE", ""), ("PINAX_TASK", ROPE)], &["where", "--hook"]).ok();
+        run.stdout.lines().skip(1).map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(said(), [ON_ROPE]);
+    let file = s.tasks_folder().join(format!("open/{ROPE}.toml"));
+    let kept = std::fs::read(&file).expect("the task's file");
+    std::fs::write(&file, "text = \n").expect("the file, broken");
+    assert_eq!(said(), [bare], "broken");
+    std::fs::write(&file, kept).expect("the file, as it was");
+    s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
+    assert_eq!(said(), [bare], "with the tasks off");
+    s.write_local("");
+    s.pinax(&["encrypt", "--lock"]).ok();
+    let locked = said();
+    assert_eq!((locked[0].as_str(), locked.len()), (bare, 2), "locked: {locked:?}");
+    assert!(locked[1].starts_with("store is locked"), "{locked:?}");
+}
+
+#[test]
+fn ac184i_the_hook_follows_a_session_between_a_page_a_task_and_the_day_by_its_label() {
+    let s = Sandbox::new().at(DAY).with_hc();
+    s.clean_store();
+    s.tasks(&roped("Buy the rope"));
+    let on_the_task = s.session_on(Some(("pinax.task", ROPE)), &["cat"]);
+    let on_a_page = s.session(Some("resources/pat.md"), &["cat"]);
+    let of_the_day = s.session(None, &["cat"]);
+    let page = "this session was started in the web app from 'resources/pat.md' — \"this page\" means that one";
+    for started in [("projects/x.md", ""), ("", ROPE), ("", "")] {
+        let said = |terminal: &str| {
+            let env = [("PINAX_PAGE", started.0), ("PINAX_TASK", started.1), ("HC_TERMINAL_ID", terminal)];
+            let run = s.pinax_env(&env, &["where", "--hook"]).ok();
+            run.stdout.lines().skip(1).map(str::to_owned).collect::<Vec<_>>()
+        };
+        assert_eq!(said(&on_the_task), [ON_ROPE], "{started:?}");
+        assert_eq!(said(&on_a_page), [page], "{started:?}");
+        assert_eq!(said(&of_the_day), Vec::<String>::new(), "{started:?}");
+    }
+}

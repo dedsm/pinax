@@ -2,7 +2,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use pinax_attention::briefing::locked;
-use pinax_attention::health::{started_from, store_line, store_lines};
+use pinax_attention::health::{started_from, started_from_task, store_line, store_lines};
 use pinax_attention::hygiene::plain_token;
 use pinax_config::resolved::Resolved;
 use pinax_config::switches::{ContextSwitch, Switch};
@@ -23,14 +23,23 @@ use pinax_workspaces::file::{File, WORKSPACES, switched_on, until};
 use pinax_workspaces::hook::{advice, other_store};
 use pinax_workspaces::identity::{Workspace, not_a_directory, workspace_of};
 
+use super::tasks_shown::known;
 use super::{Context, Ran, apply, json, pages_set, state, unreadable, write};
 use crate::args::{PlaceArgs, SnoozeArgs, TrackArgs, WhereArgs};
 use crate::root::expand_user;
 
-fn page_now(cx: &Context<'_>) -> Option<On> {
-    let started = cx.page_from?;
-    let now = cx.terminal.and_then(|terminal| cx.store_sessions().page_of(terminal));
-    Some(now.unwrap_or_else(|| On::named(started)))
+fn on_now(cx: &Context<'_>) -> Option<On> {
+    let started = cx.started_on?;
+    let now = cx.terminal.and_then(|terminal| cx.store_sessions().on(terminal));
+    Some(now.unwrap_or_else(|| started.clone()))
+}
+
+fn told_on(cx: &Context<'_>) -> Option<String> {
+    match on_now(cx)? {
+        On::Day => None,
+        On::Page(page) => started_from(&page),
+        On::Task(id) => Some(started_from_task(&id, known(cx, &id).map(|task| task.summary).as_deref())),
+    }
 }
 
 pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
@@ -38,7 +47,7 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let store = store_key(cx.store);
     let mut lines = if args.hook { store_lines(cx.default_store, &store) } else { Vec::new() };
     if args.hook {
-        lines.extend(page_now(cx).as_ref().and_then(On::path).and_then(started_from));
+        lines.extend(told_on(cx));
         lines.extend(other_store(enclosing(&named, STAMP.as_str()).as_deref(), &store));
     }
     if !is_dir(cx.store) {

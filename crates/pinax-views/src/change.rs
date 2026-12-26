@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::page::{is_in_focus, is_kept_with_a_meeting, kind_of, status_of, status_said};
-use crate::words::{ago, counted, dated};
+use crate::words::{ago, counted, dated, month};
 use crate::work::said_of;
 
 const WEEK: i64 = 7;
@@ -244,7 +244,7 @@ impl Changeable {
     }
 }
 
-fn said(due: Date, today: Date) -> String {
+pub(crate) fn said(due: Date, today: Date) -> String {
     let on = dated(due, Some(today.year()));
     match due.days_since(today) {
         0 => format!("It is due today, {on}."),
@@ -253,14 +253,14 @@ fn said(due: Date, today: Date) -> String {
     }
 }
 
-fn days(due: Option<Date>, today: Date) -> Vec<DayOffered> {
+pub(crate) fn days(due: Option<Date>, today: Date) -> Vec<DayOffered> {
     let ahead = due.filter(|due| *due > today);
     let from = ahead.unwrap_or(today);
     let [week, weeks] =
         if ahead.is_some() { ["A week later", "Two weeks later"] } else { ["In a week", "In two weeks"] };
     let first = |months| Date::new(from.year(), from.month(), 1).ok()?.add_months(months);
     let end = first(2).and_then(|next| next.add_days(-1));
-    let month = end.map(|end| format!("End of {}", end.worded().split_once(' ').map_or("", |(_, month)| month)));
+    let month = end.map(|end| format!("End of {}", month(end)));
     [(Some(week.to_owned()), from.add_days(WEEK)), (Some(weeks.to_owned()), from.add_days(2 * WEEK)), (month, end)]
         .into_iter()
         .filter_map(|(name, on)| {
@@ -279,11 +279,9 @@ pub fn a_line(step: &str) -> Option<Option<String>> {
 
 impl Wanted {
     pub fn chosen(&self) -> Option<Chosen> {
-        let day =
-            |on: &Option<String>| on.as_ref().map(|on| on.parse::<Date>().ok()).map_or(Some(None), |on| on.map(Some));
         Some(match self {
             Wanted::Standing(wanted) => Chosen::Standing(*wanted),
-            Wanted::Due(FromTo { was, to }) => Chosen::Due(FromTo { was: day(was)?, to: day(to)? }),
+            Wanted::Due(FromTo { was, to }) => Chosen::Due(FromTo::of(was.as_deref(), to.as_deref())?),
             Wanted::Focus(wanted) => Chosen::Focus(*wanted),
             Wanted::Step(FromTo { was, to }) => {
                 let next = a_line(to.as_deref().unwrap_or_default())?;
@@ -323,6 +321,38 @@ impl<T: PartialEq> FromTo<T> {
     fn meets(&self, held: &T) -> Option<Meets> {
         (*held == self.was).then(|| if *held == self.to { Meets::Already } else { Meets::Free })
     }
+}
+
+impl FromTo<Option<Date>> {
+    pub fn of(was: Option<&str>, to: Option<&str>) -> Option<FromTo<Option<Date>>> {
+        let day = |on: Option<&str>| on.map(str::parse::<Date>).transpose().ok();
+        Some(FromTo { was: day(was)?, to: day(to)? })
+    }
+
+    pub fn meets_a_task(&self, text: &str, due: Option<Date>, today: Date) -> Meets {
+        self.meets(&due).unwrap_or_else(|| Meets::Another(another(text, &due_said(due, today))))
+    }
+
+    pub fn made(&self, today: Date) -> String {
+        let day = |due| dated(due, Some(today.year()));
+        match self {
+            FromTo { was: Some(_), to: Some(due) } => format!("Moved to {}", day(*due)),
+            FromTo { was: None, to: Some(due) } => format!("Due on {}", day(*due)),
+            FromTo { to: None, .. } => "It has no date any more".to_owned(),
+        }
+    }
+
+    pub fn undone(&self, text: &str, today: Date) -> String {
+        again(text, &due_said(self.was, today))
+    }
+}
+
+fn another(title: &str, holds: &str) -> String {
+    format!("“{title}” {holds} now.")
+}
+
+fn again(title: &str, holds: &str) -> String {
+    format!("Undone: “{title}” {holds} again")
 }
 
 impl Chosen {
@@ -367,7 +397,7 @@ impl Chosen {
 
     pub fn meets(&self, title: &str, page: &Page, today: Date) -> Meets {
         let step = step_of(page);
-        let another = |holds: String| Meets::Another(format!("“{title}” {holds} now."));
+        let another = |holds: String| Meets::Another(another(title, &holds));
         let meets = match self {
             Chosen::Standing(chosen) => Standing::of(page).and_then(|held| chosen.meets(&held)),
             Chosen::Due(chosen) => chosen.meets(&due_of(page)),
@@ -387,11 +417,8 @@ impl Chosen {
     }
 
     pub fn made(&self, title: &str, today: Date) -> String {
-        let day = |due| dated(due, Some(today.year()));
         match self {
-            Chosen::Due(FromTo { was: Some(_), to: Some(due) }) => format!("Moved to {}", day(*due)),
-            Chosen::Due(FromTo { was: None, to: Some(due) }) => format!("Due on {}", day(*due)),
-            Chosen::Due(FromTo { to: None, .. }) => "It has no date any more".to_owned(),
+            Chosen::Due(chosen) => chosen.made(today),
             Chosen::Focus(FromTo { to: true, .. }) => format!("“{title}” is now in focus"),
             Chosen::Focus(FromTo { to: false, .. }) => format!("“{title}” is no longer in focus"),
             Chosen::Standing(FromTo { to, .. }) => format!("“{title}” is now {}", to.name().to_lowercase()),
@@ -400,12 +427,12 @@ impl Chosen {
             Chosen::StepDone { next: None, .. } => "Step done".to_owned(),
             Chosen::Finish(_) => format!("“{title}” is done"),
             Chosen::Aside(_) => format!("“{title}” is set aside"),
-            Chosen::Reopen(_) => format!("“{title}” is open again"),
+            Chosen::Reopen(_) => opened_again(title),
         }
     }
 
     pub fn undone(&self, title: &str, page: &Page, today: Date) -> String {
-        format!("Undone: “{title}” {} again", self.holds(page, today))
+        again(title, &self.holds(page, today))
     }
 }
 
@@ -429,7 +456,63 @@ pub fn settled(name: &str, text: &str) -> String {
 }
 
 pub fn unsettled(text: &str) -> String {
-    format!("Undone: “{text}” is open again")
+    again(text, "is open")
+}
+
+pub fn opened_again(text: &str) -> String {
+    format!("“{text}” is open again")
+}
+
+pub fn done_again(text: &str) -> String {
+    again(text, "is done")
+}
+
+pub fn put_under(text: &str, page: &str) -> String {
+    format!("“{text}” is now under “{page}”")
+}
+
+pub fn under_nothing_again(text: &str) -> String {
+    again(text, "is under no page")
+}
+
+pub fn has_its_place(text: &str) -> String {
+    another(text, "is with a person or under a page")
+}
+
+pub fn holds_no_task(path: &str) -> String {
+    format!("A task cannot be put under `{path}`: it is no open project, initiative, goal or area.")
+}
+
+pub fn added(text: &str) -> String {
+    format!("Task added: {text}")
+}
+
+pub fn taken_away_again(text: &str) -> String {
+    again(text, "is taken away")
+}
+
+pub enum NotSaved {
+    Git(String),
+    Taken(String),
+    Unread(String),
+}
+
+impl NotSaved {
+    pub fn said(&self) -> String {
+        let to_do = match self {
+            NotSaved::Git(_) => "Put right what git says below, then try again.",
+            NotSaved::Taken(_) => "Another program is using git: let it finish, then try again.",
+            NotSaved::Unread(_) => "They cannot be read: put right what is said below, then try again.",
+        };
+        format!("Your tasks could not be saved. {to_do}")
+    }
+
+    pub fn detail(self) -> String {
+        match self {
+            NotSaved::Git(why) | NotSaved::Unread(why) => why,
+            NotSaved::Taken(lock) => format!("It holds `{lock}`. If no program is running, remove that file."),
+        }
+    }
 }
 
 #[cfg(test)]

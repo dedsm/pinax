@@ -99,10 +99,12 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      one nobody committed, yours included, is committed first. On a meeting's page they add topics,
      tick them and add decisions. It leaves your other uncommitted
      edits and what you staged alone, and refuses to change a page you have staged, or to write
-     such a line, or take it back, while you have log.md staged. They finish tasks there too, which
-     commits on the branch of the tasks alone. A git command of yours that
+     such a line, or take it back, while you have log.md staged. They add, finish, reopen and date tasks there
+     too, and put them under a page, which commits on the branch of the tasks alone: read a task
+     again before you change it. A git command of yours that
      finds `.git/index.lock` meanwhile is run again. A session
-     started there is told its page: "this page" is that one. The limits and thresholds are the store's
+     started there is told its page or its task: "this page" or "this task" is that one, until it
+     is told another. The limits and thresholds are the store's
      **configured limits** (`pinax config`, `.agents/rules/config.md`): never quote a number from
      memory. A `Workload:` line in the session text is information: mention it only if asked.
    - **1:1s, meetings, reviews** (`.agents/rules/meetings-and-reviews.md`) → `pinax meet
@@ -110,7 +112,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      adds a dated line the moment something happens, `pinax perf <review>` assembles a review's
      evidence. **Promises are tasks**
      (`pinax task add "<what>" --owed|--waiting --with <person>`): write what, **never a judgment**,
-     nor a sensitive page's name (the day, a notification and the app show the text). A series, its meetings and a review or evidence
+     nor a sensitive page's name, in its text or its notes (the day, a notification and the app show them). A series, its meetings and a review or evidence
      page about another person have neutral `n-` file names: commit the person page before them,
      and never rename one (`pinax mv <stem> --neutral` only for a readable stem).
    - **Query** → `pinax review` answers "what's going on" as a whole;
@@ -176,11 +178,13 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      generated, and you `[[link]]` it where it appears. Event and digest pages are also out of
      `index.md`; they are reached from their `parent`.
 3. **Personal tasks** (`pinax task`): kept in the store, encrypted, on a branch of their own, and
-   sent with it; `pinax task` alone changes them.
+   sent with it; only `pinax task` and the app change them.
    - `pinax task add "<what>" [--with <person>] [--page <page>] [--due <date>]` · `list` ·
      `start|stop|done|reopen <id>` · `set <id> [--text …]`.
-   - The text says what, never a judgment nor a sensitive page's name; the rest goes in the task's
-     notes (`--note`), which `pinax task show <id>` alone prints.
+   - The text says what; the rest goes in the task's notes (`--note`), which
+     `pinax task show <id>` and its screen in the app alone show. A judgment of a person belongs in
+     evidence (`pinax evidence`), and a review or evidence page's name nowhere in a task: neither in
+     its text nor in its notes.
    - Cross-link: put `task:<id>` in the page's `links`; tie the task to its page with `--page`.
    - **Routing rule:** discrete personal next-action → a task. Overall initiative state/narrative →
      a `<store>` page (frontmatter + body). Work that belongs in an external/team tracker → that
@@ -262,7 +266,7 @@ content work for the REVIEW/LINT passes, not for sync.
 - `pinax commit` pushes to the remote when one exists, auto-reconciling a moved remote
   (`pull --rebase` + retry). Never force-push, disable the hooks or `--no-verify`.
 - **The store is encrypted**: commit with `pinax commit` and no `-m`; never name a sensitive
-  page in a task's text, nor any page outside the store; paths are not hidden, so a file name says nothing
+  page in a task's text or notes, nor any page outside the store; paths are not hidden, so a file name says nothing
   confidential; a locked store is read-only until `pinax encrypt --unlock` (which a writer or
   page read runs first by itself when the user's PIN prompt can appear).
 - **Dates come from the system clock, never inferred from the corpus.** The writers and

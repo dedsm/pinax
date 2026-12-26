@@ -29,6 +29,10 @@ pub(crate) type Node = (RelPath, Page);
 
 type Groups = Vec<(&'static str, Vec<ListRow>)>;
 
+pub(crate) const NARROW: &str = "Narrow down";
+
+pub(crate) const NONE_HOLDS: &str = "No title here holds those words.";
+
 const NO_GOAL: &str = "none";
 
 /// A list of the side bar, by the word of its address.
@@ -38,6 +42,7 @@ const NO_GOAL: &str = "none";
 pub enum ListName {
     Goals,
     Projects,
+    Tasks,
     Areas,
     People,
     Meetings,
@@ -73,6 +78,7 @@ impl ListName {
         match self {
             ListName::Goals => "Goals",
             ListName::Projects => "Projects",
+            ListName::Tasks => "Tasks",
             ListName::Areas => "Areas",
             ListName::People => "People",
             ListName::Meetings => "Meetings",
@@ -291,6 +297,10 @@ fn is_tree_work(page: &Page) -> bool {
         && matches!(kind_of(page), Some(Kind::Goal | Kind::Initiative | Kind::Project))
 }
 
+pub(crate) fn holds_tasks(page: &Page) -> bool {
+    !is_finished(page) && !is_review_or_evidence(page) && work_kind(page).is_some()
+}
+
 fn work_kind(page: &Page) -> Option<WorkKind> {
     match kind_of(page)? {
         Kind::Goal => Some(WorkKind::Goal),
@@ -344,12 +354,16 @@ fn is_counted(list: ListName, node: &Node, index: &RefIndex<'_>) -> bool {
 pub fn side(
     nodes: &[(RelPath, Page)],
     cycles: &[Cycle<'_>],
+    tasks: Option<usize>,
     today: Date,
     id: &dyn Fn(&RelPath) -> String,
 ) -> SideWords {
     let index = RefIndex::of(nodes);
     let missing = |list| cycles.iter().filter(|cycle| list == ListName::Reviews && cycle.missing).count();
-    let count = |list| Some(nodes.iter().filter(|node| is_counted(list, node, &index)).count() + missing(list));
+    let count = |list| match list {
+        ListName::Tasks => tasks,
+        list => Some(nodes.iter().filter(|node| is_counted(list, node, &index)).count() + missing(list)),
+    };
     let counts = ListName::VARIANTS.iter().map(|&list| (list, count(list))).collect();
     SideWords { work: Tree { nodes, today }.branches(id), ..SideWords::unread(counts) }
 }
@@ -378,27 +392,28 @@ impl<'a> Work<'a> {
         found
     }
 
-    pub fn list(&self, list: ListName, cycles: &[Cycle<'_>]) -> ListWords {
+    pub fn list(&self, list: ListName, cycles: &[Cycle<'_>]) -> Option<ListWords> {
         let groups = match list {
             ListName::Goals => self.goals(),
             ListName::Projects => self.projects(),
+            ListName::Tasks => return None,
             ListName::Areas => self.areas(),
             ListName::People => self.people(),
             ListName::Meetings => self.meetings(),
             ListName::Reviews => self.reviews(cycles),
             ListName::Other => self.other(),
         };
-        ListWords {
+        Some(ListWords {
             list,
             title: list.title().to_owned(),
-            narrow: "Narrow down".to_owned(),
-            none: "No title here holds those words.".to_owned(),
+            narrow: NARROW.to_owned(),
+            none: NONE_HOLDS.to_owned(),
             groups: groups
                 .into_iter()
                 .filter(|(_, rows)| !rows.is_empty())
                 .map(|(name, rows)| ListGroup { name: name.to_owned(), rows })
                 .collect(),
-        }
+        })
     }
 
     fn change(&self, Listed { path, page, .. }: &Listed, index: &RefIndex<'_>) -> Option<Changeable> {
@@ -708,7 +723,7 @@ mod tests {
         let line = |rows: &[ListRow]| rows[0].line.clone();
         let goal = work_of.under(&RelPath::new("goals/g.md").expect("a path")).expect("work");
         assert_eq!((goal.rows.len(), line(&goal.rows)), (1, None), "a review is not named above a page");
-        assert_eq!(line(&work_of.list(ListName::Projects, &[]).groups[0].rows), None);
+        assert_eq!(line(&work_of.list(ListName::Projects, &[]).expect("a list of pages").groups[0].rows), None);
         let titles = |rows: &[ListRow]| rows.iter().filter_map(|row| row.path.clone()).collect::<Vec<_>>();
         let goal = under("goals/g.md").expect("work");
         assert_eq!(

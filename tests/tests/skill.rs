@@ -49,7 +49,7 @@ fn ac162h_the_skill_makes_every_commit_with_pinax_commit_and_leaves_a_page_chang
 fn ac156k_the_skill_says_where_tasks_are_and_runs_no_other_program_for_them() {
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
-    for words in ["encrypted, on a branch of their own", "`pinax task` alone changes them"] {
+    for words in ["encrypted, on a branch of their own", "only `pinax task` and the app change them"] {
         assert!(text.contains(words), "the skill says {words:?}");
     }
 }
@@ -72,4 +72,14 @@ fn ac182b_the_skill_says_that_a_sync_is_one_commit_and_of_no_field_to_rename() {
     for never in ["has a new name", "have a new name", "person pages first", "person pages had one"] {
         assert!(!text.contains(never), "the skill says {never:?}");
     }
+}
+
+#[test]
+fn ac184n_the_skill_says_that_a_task_s_notes_are_on_its_screen_and_what_never_goes_in_one() {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
+    for words in ["`pinax task show <id>` and its screen in the app alone show", "belongs in evidence", "neither in its text nor in its notes"] {
+        assert!(text.contains(words), "the skill says {words:?}");
+    }
+    assert!(!text.contains("alone prints"), "its screen shows them too");
 }

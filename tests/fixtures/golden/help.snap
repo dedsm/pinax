@@ -29,7 +29,7 @@ Commands:
   commit      Commit only the given paths (and the --log entry), with a message that names no page
   activity    The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an uncommitted change, else its created date) and its evidence
   day         The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches)
-  web         Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task finished, on the tasks' own branch; the day or a page can also start an agent (web.agent) in hc, which works in the store as you do
+  web         Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task added, finished, opened again, dated or put under a page, on the tasks' own branch; the day, a page or a task can also start an agent (web.agent) in hc, which works in the store as you do
   health      Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error)
   notify      The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
   review      The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
@@ -350,7 +350,7 @@ Options:
   -h, --help      Print help
 
 === web ===
-Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task finished, on the tasks' own branch; the day or a page can also start an agent (web.agent) in hc, which works in the store as you do
+Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task added, finished, opened again, dated or put under a page, on the tasks' own branch; the day, a page or a task can also start an agent (web.agent) in hc, which works in the store as you do
 
 Usage: pinax web [OPTIONS]
 

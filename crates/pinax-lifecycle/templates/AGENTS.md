@@ -28,9 +28,9 @@ frontmatter is deterministic — see **Tooling** and `.agents/rules/tooling.md`.
   Which tracker, and how to reference it, follows the **active workspace's own rules** (e.g. a
   repo's `.claude/` rules) — not this file. Link to those issues here; never copy them in.
 - **Tasks** — **personal** next-actions, in this store, encrypted, on a branch of their own, sent
-  with it; `pinax task` alone changes them. A task's text says what, never a judgment, nor a
-  sensitive page's name; the rest goes in its notes (`pinax task show`). Link
-  tasks to pages here.
+  with it; only `pinax task` and the app change them. A task's text says what, never a judgment, nor a
+  sensitive page's name, which goes neither in its text nor in its notes. The rest goes in its
+  notes (`pinax task show`, its screen in the app). Link tasks to pages here.
 - **This store** — the narrative and overall status neither of the above captures: why an
   initiative exists, its rollout state, decisions, and cross-cutting maps.
 

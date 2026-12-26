@@ -10,7 +10,7 @@ type Draw<'d> = &'d mut dyn FnMut(&mut Client);
 
 type State = (&'static str, fn(Draw<'_>));
 
-const SCREENS: [(&str, &[State]); 10] = [
+const SCREENS: [(&str, &[State]); 12] = [
     ("changed", &[("unseen", stores::what_changed), ("none", stores::nothing_changed)]),
     (
         "closed",
@@ -80,6 +80,7 @@ const SCREENS: [(&str, &[State]); 10] = [
             ("long", stores::long_page),
             ("plain", stores::plain_page),
             ("goal", stores::goal_page),
+            ("goal-tasks", stores::goal_with_tasks),
             ("area", stores::area_page),
             ("person", stores::person_page),
             ("person-settled", stores::settled_person),
@@ -109,6 +110,28 @@ const SCREENS: [(&str, &[State]); 10] = [
     ),
     ("shut", &[("used", stores::used_address), ("no-key", stores::no_key)]),
     (
+        "task",
+        &[
+            ("owed", stores::task_owed),
+            ("of-nobody", stores::task_of_nobody),
+            ("for-a-page", stores::task_for_a_page),
+            ("finished", stores::task_finished),
+            ("moving", stores::task_dated),
+            ("putting", stores::task_under),
+        ],
+    ),
+    (
+        "tasks",
+        &[
+            ("open", stores::tasks_open),
+            ("finished", stores::tasks_finished),
+            ("none", stores::tasks_none),
+            ("new", stores::new_task_dialog),
+            ("not-added", stores::new_task_refused),
+            ("added", stores::task_added),
+        ],
+    ),
+    (
         "terminal",
         &[
             ("session", stores::session_open),
@@ -116,6 +139,7 @@ const SCREENS: [(&str, &[State]); 10] = [
             ("waiting", stores::session_waiting),
             ("menu", stores::session_menu),
             ("day", stores::session_of_the_day),
+            ("task", stores::session_on_a_task),
             ("to-move", stores::session_to_move),
             ("not-told", stores::session_not_told),
             ("to-end", stores::session_to_end),

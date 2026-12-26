@@ -13,6 +13,7 @@ const AGENT: &str = r#"#!/bin/sh
     echo "ran ${0##*/} with $#"
     echo "in $(pwd -P)"
     echo "page ${PINAX_PAGE-none}"
+    [ -z "$PINAX_TASK" ] || echo "task $PINAX_TASK"
     echo "skip ${SKIP_PINAX_HOOK-unset}"
     pinax where --hook
 } > "$HOME/agent-saw" 2>/dev/null
@@ -234,9 +235,14 @@ impl Sandbox {
 
     #[track_caller]
     pub fn session(&self, page: Option<&str>, program: &[&str]) -> String {
+        self.session_on(page.map(|page| ("pinax.page", page)), program)
+    }
+
+    #[track_caller]
+    pub fn session_on(&self, on: Option<(&str, &str)>, program: &[&str]) -> String {
         let store = format!("pinax.store={}", resolved(&self.store()));
-        let page = page.map(|page| format!("pinax.page={page}"));
-        let labels = [Some(&store), page.as_ref()].into_iter().flatten().flat_map(|label| ["--label", label]);
+        let on = on.map(|(label, value)| format!("{label}={value}"));
+        let labels = [Some(&store), on.as_ref()].into_iter().flatten().flat_map(|label| ["--label", label]);
         let args: Vec<&str> = ["run", "--bg"].into_iter().chain(labels).chain(program.iter().copied()).collect();
         let ran: Value = serde_json::from_str(&self.hc(&[], &args).set_up().stdout).set_up("hc's JSON");
         ran["address"].as_str().set_up("an address").to_owned()

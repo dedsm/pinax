@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::fmt;
 
 use pinax_kernel::message::of_tasks;
@@ -5,9 +6,11 @@ use uuid::Uuid;
 
 use crate::edit::{Modification, NewTask};
 use crate::file::{Kept, Stamp};
-use crate::ports::{FileEdit, Finishing, Folder, Place, RecordError, Tasks, Unread};
+use crate::ports::{FileEdit, Folder, LastChange, Place, RecordError, Tasks};
 use crate::read::{Settings, kept};
-use crate::task::{Progress, ReadState, Task, TaskRead, is_named, reference, referenced};
+use crate::task::{PermanentId, Progress, ReadState, Task, TaskRead, Unread, is_named, reference, referenced};
+
+const OPEN_ALREADY: &str = "is open already";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TaskError {
@@ -18,7 +21,8 @@ pub enum TaskError {
     NoTask(String),
     Ambiguous { given: String, all: Vec<String> },
     Finished(String),
-    ChangedSince(String),
+    ChangedSince { id: String, what: &'static str },
+    OpenAlready(String),
     NeedsWith(&'static str),
     NotSet(&'static str),
     NotOneLine,
@@ -34,7 +38,7 @@ impl fmt::Display for TaskError {
                 write!(f, "tasks {}: {}", ReadState::Off.name(), TaskRead::Off.detail().unwrap_or_default())
             }
             TaskError::Unread(unread) => write!(f, "tasks {}: {}", ReadState::Unavailable.name(), unread.why),
-            TaskError::NotChanged(why) => write!(f, "tasks not changed: {why}"),
+            TaskError::NotChanged(why) => write!(f, "tasks not changed: {why}. Put that right, then try again."),
             TaskError::Taken(lock) => write!(
                 f,
                 "tasks not changed: another program is using git in this store: it holds `{lock}`. Let it finish, then \
@@ -43,7 +47,8 @@ impl fmt::Display for TaskError {
             TaskError::NoTask(given) => write!(f, "no task {given}"),
             TaskError::Ambiguous { given, all } => write!(f, "ambiguous task {given}: {}", all.join(", ")),
             TaskError::Finished(id) => write!(f, "{id} is done: reopen it first"),
-            TaskError::ChangedSince(id) => write!(f, "{id} changed since it was finished"),
+            TaskError::ChangedSince { id, what } => write!(f, "{id} changed since it was {what}"),
+            TaskError::OpenAlready(id) => write!(f, "{id} {OPEN_ALREADY}"),
             TaskError::NeedsWith(flag) => write!(f, "{flag} needs --with <person>"),
             TaskError::NotSet(key) => write!(f, "{key} is not set in pinax.toml: name the tag it puts"),
             TaskError::NotOneLine => f.write_str("a task's text is one line, and not empty"),
@@ -86,9 +91,17 @@ pub enum Outcome {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Finished {
+pub struct Made {
     pub task: Task,
-    pub finishing: Option<Finishing>,
+    pub undo: Option<Undoing>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Undoing {
+    was: Option<Kept>,
+    now: Kept,
+    by: LastChange,
+    what: &'static str,
 }
 
 fn refused_or_already(change: &Change, task: &Task) -> Result<Option<&'static str>, TaskError> {
@@ -111,6 +124,15 @@ fn next_id(now: Stamp, taken: &[String]) -> String {
         }
         name.push('+');
     }
+}
+
+fn reopened(target: &Kept) -> Option<Kept> {
+    target.is_done().then(|| {
+        let mut open = target.clone();
+        open.place.folder = Folder::Open;
+        open.file.done = None;
+        open
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -180,12 +202,56 @@ impl Keeper<'_> {
         Ok(ids)
     }
 
-    pub fn add(&self, new: &NewTask) -> Result<Task, TaskError> {
+    fn start(&self, new: &NewTask) -> Result<Kept, TaskError> {
         self.on()?;
         let place = Place { folder: Folder::Open, id: next_id(self.now, &self.all_ids()?) };
-        let kept = Kept { place, file: new.file(self.now) };
+        Ok(Kept { place, file: new.file(self.now) })
+    }
+
+    pub fn add(&self, new: &NewTask) -> Result<Task, TaskError> {
+        let kept = self.start(new)?;
         self.record(&self.written(None, &kept)?, 1)?;
         Ok(kept.task())
+    }
+
+    pub fn known(&self, id: &PermanentId) -> Result<Task, TaskError> {
+        self.named(id.as_str()).map(|kept| kept.task())
+    }
+
+    fn unfinished(&self, id: &PermanentId) -> Result<Kept, TaskError> {
+        let kept = self.named(id.as_str())?;
+        if kept.is_done() { Err(TaskError::Finished(reference(id.as_str()))) } else { Ok(kept) }
+    }
+
+    pub fn known_open(&self, id: &PermanentId) -> Result<Task, TaskError> {
+        self.unfinished(id).map(|kept| kept.task())
+    }
+
+    pub fn done(&self) -> Result<Vec<Task>, TaskError> {
+        let mut done = self.kept(Folder::Done, |_| true)?;
+        done.sort_by_cached_key(|kept| {
+            let on = kept.file.done;
+            Reverse((on.and_then(|on| on.date()), on.and_then(|on| on.moment()), kept.place.id.clone()))
+        });
+        Ok(done.iter().map(Kept::task).collect())
+    }
+
+    fn made(&self, was: Option<Kept>, now: &Kept, what: &'static str) -> Result<Made, TaskError> {
+        self.record(&self.written(was.as_ref().map(|was| &was.place), now)?, 1)?;
+        let by = self.tasks.last_change(&now.place).ok();
+        let undo = by.map(|by| Undoing { was, now: now.clone(), by, what });
+        Ok(Made { task: now.task(), undo })
+    }
+
+    pub fn adds(&self, new: &NewTask) -> Result<Made, TaskError> {
+        self.made(None, &self.start(new)?, "added")
+    }
+
+    pub fn modify(&self, id: &PermanentId, modification: &Modification) -> Result<Made, TaskError> {
+        let target = self.unfinished(id)?;
+        let mut changed = target.clone();
+        modification.apply(&mut changed.file);
+        self.made(Some(target), &changed, "changed")
     }
 
     pub fn change(&self, given: &str, change: &Change) -> Result<Outcome, TaskError> {
@@ -223,44 +289,51 @@ impl Keeper<'_> {
         kept.file.done = Some(self.now);
     }
 
-    pub fn finish(&self, uuid: &str) -> Result<Option<Finished>, TaskError> {
-        let target = self.named(uuid)?;
+    pub fn finish(&self, id: &PermanentId) -> Result<Option<Made>, TaskError> {
+        let target = self.named(id.as_str())?;
         if target.is_done() {
             return Ok(None);
         }
         let mut finished = target.clone();
         self.is_finished(&mut finished);
-        self.record(&self.written(Some(&target.place), &finished)?, 1)?;
-        Ok(Some(Finished { task: target.task(), finishing: self.tasks.last_change(&finished.place).ok() }))
+        self.made(Some(target), &finished, "finished").map(Some)
     }
 
     pub fn reopen(&self, given: &str) -> Result<Outcome, TaskError> {
-        self.reopened(self.given(given)?)
-    }
-
-    pub fn take_back(&self, uuid: &str, finishing: &Finishing) -> Result<Outcome, TaskError> {
-        let target = self.named(uuid)?;
-        if target.is_done() && self.tasks.last_change(&target.place)? != *finishing {
-            return Err(TaskError::ChangedSince(reference(uuid)));
-        }
-        self.reopened(target)
-    }
-
-    fn reopened(&self, target: Kept) -> Result<Outcome, TaskError> {
-        if !target.is_done() {
-            return Ok(Outcome::Already(target.task(), "is open already"));
-        }
-        let mut open = target.clone();
-        open.place.folder = Folder::Open;
-        open.file.done = None;
+        let target = self.given(given)?;
+        let Some(open) = reopened(&target) else { return Ok(Outcome::Already(target.task(), OPEN_ALREADY)) };
         self.record(&self.written(Some(&target.place), &open)?, 1)?;
         Ok(Outcome::Done(open.task()))
+    }
+
+    pub fn open_again(&self, id: &PermanentId) -> Result<Option<Made>, TaskError> {
+        let target = self.named(id.as_str())?;
+        let Some(open) = reopened(&target) else { return Ok(None) };
+        self.made(Some(target), &open, "opened again").map(Some)
+    }
+
+    pub fn take_back(&self, undoing: &Undoing) -> Result<(), TaskError> {
+        let Undoing { was, now, by, what } = undoing;
+        let place = &now.place;
+        let target = self.named(&place.id)?;
+        if place.folder == Folder::Done && !target.is_done() {
+            return Err(TaskError::OpenAlready(reference(&place.id)));
+        }
+        if target != *now || self.tasks.last_change(place)? != *by {
+            return Err(TaskError::ChangedSince { id: reference(&place.id), what });
+        }
+        let edits = match was {
+            Some(was) => self.written(Some(place), was)?,
+            None => vec![FileEdit { place: place.clone(), text: None }],
+        };
+        self.record(&edits, 1)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::edit::Edit;
     use crate::ports::memory::MemoryTasks;
 
     const TODAY: &str = "2026-12-09";
@@ -286,35 +359,88 @@ mod tests {
     #[test]
     fn a_change_that_changes_nothing_is_no_commit() {
         let tasks = MemoryTasks::default();
-        let id = keeper(&tasks).add(&new("a")).expect("a task").uuid;
+        let id = keeper(&tasks).add(&new("a")).expect("a task").uuid.parse::<PermanentId>().expect("an id");
         let same = Change::Modify(Modification { text: Some("a".to_owned()), ..Modification::default() });
-        assert!(matches!(keeper(&tasks).change(&id, &same), Ok(Outcome::Done(_))));
-        assert!(matches!(keeper(&tasks).change(&id, &Change::Stop), Ok(Outcome::Already(_, "is not started"))));
+        assert!(matches!(keeper(&tasks).change(id.as_str(), &same), Ok(Outcome::Done(_))));
+        assert!(matches!(keeper(&tasks).change(id.as_str(), &Change::Stop), Ok(Outcome::Already(_, "is not started"))));
         assert_eq!(tasks.messages.borrow().len(), 1);
     }
 
     #[test]
     fn a_finishing_is_taken_back_only_while_nothing_changed_the_task_since() {
         let tasks = MemoryTasks::default();
-        let id = keeper(&tasks).add(&new("a")).expect("a task").uuid;
-        let Finished { finishing, .. } = keeper(&tasks).finish(&id).expect("it finishes").expect("it was open");
-        let finishing = finishing.expect("what it did is known");
+        let id = keeper(&tasks).add(&new("a")).expect("a task").uuid.parse::<PermanentId>().expect("an id");
+        let undo = keeper(&tasks).finish(&id).expect("it finishes").expect("it was open").undo;
+        let undo = undo.expect("what it did is known");
         assert_eq!(keeper(&tasks).finish(&id), Ok(None));
-        let since = Finishing(9);
-        assert!(matches!(keeper(&tasks).take_back(&id, &since), Err(TaskError::ChangedSince(_))));
-        assert!(matches!(keeper(&tasks).take_back(&id, &finishing), Ok(Outcome::Done(_))));
+        let since = Undoing { by: LastChange(9), ..undo.clone() };
+        assert!(matches!(keeper(&tasks).take_back(&since), Err(TaskError::ChangedSince { what: "finished", .. })));
+        assert_eq!(keeper(&tasks).take_back(&undo), Ok(()));
         assert_eq!(keeper(&tasks).open().expect("the open tasks").len(), 1);
+        assert!(matches!(keeper(&tasks).take_back(&undo), Err(TaskError::OpenAlready(_))));
+    }
+
+    #[test]
+    fn a_finishing_is_not_taken_back_over_words_that_came_with_no_commit() {
+        let tasks = MemoryTasks::default();
+        let id: PermanentId = keeper(&tasks).add(&new("a")).expect("a task").uuid.parse().expect("an id");
+        let undo = keeper(&tasks).finish(&id).expect("it finishes").expect("it was open").undo.expect("known");
+        let place = Place { folder: Folder::Done, id: id.as_str().to_owned() };
+        if let Some((text, _)) = tasks.files.borrow_mut().get_mut(&place) {
+            *text = text.replace("text = \"a\"", "text = \"another\"");
+        }
+        assert!(matches!(keeper(&tasks).take_back(&undo), Err(TaskError::ChangedSince { what: "finished", .. })));
+    }
+
+    #[test]
+    fn the_finished_ones_are_given_the_latest_first_by_the_moment_and_not_by_when_they_were_added() {
+        let tasks = MemoryTasks::default();
+        for (id, done) in [
+            ("1", "2026-12-08T09:00:00Z"),
+            ("2", "2026-12-08T18:30:00+02:00"),
+            ("3", "2026-12-08"),
+            ("4", "2026-12-08T17:00:00Z"),
+            ("5", "2026-12-09"),
+        ] {
+            tasks.holds(Folder::Done, id, &format!("text = \"{id}\"\nstate = \"open\"\ndone = {done}\n"));
+        }
+        let done = keeper(&tasks).done().expect("the finished tasks");
+        assert_eq!(done.iter().map(|task| task.summary.as_str()).collect::<Vec<_>>(), ["5", "4", "2", "1", "3"]);
+    }
+
+    #[test]
+    fn what_a_change_did_is_put_back_and_one_added_is_there_no_more() {
+        let tasks = MemoryTasks::default();
+        let Made { task, undo } = keeper(&tasks).adds(&new("a")).expect("a task");
+        let id: PermanentId = task.uuid.parse().expect("an id");
+        let dated = Modification { due: Edit::To(TODAY.parse().expect("a date")), ..Modification::default() };
+        let changed = keeper(&tasks).modify(&id, &dated).expect("a change");
+        assert_eq!(changed.task.due.map(|due| due.to_string()).as_deref(), Some(TODAY));
+        let added = undo.expect("what it did is known");
+        assert!(matches!(keeper(&tasks).take_back(&added), Err(TaskError::ChangedSince { what: "added", .. })));
+        assert_eq!(keeper(&tasks).take_back(&changed.undo.expect("known")), Ok(()));
+        assert_eq!(keeper(&tasks).known(&id), Ok(task));
+        assert_eq!(id.as_str()[..8].parse::<PermanentId>(), Err(()));
+        let undo = keeper(&tasks).adds(&new("b")).expect("a task").undo.expect("known");
+        assert_eq!(keeper(&tasks).take_back(&undo), Ok(()));
+        assert_eq!(keeper(&tasks).open().expect("the open tasks").len(), 1);
+        keeper(&tasks).finish(&id).expect("it finishes");
+        assert!(matches!(keeper(&tasks).modify(&id, &dated), Err(TaskError::Finished(_))));
+        assert_eq!(keeper(&tasks).done().expect("the finished tasks").len(), 1);
+        assert_eq!(keeper(&tasks).open_again(&id).map(|made| made.is_some()), Ok(true));
+        assert_eq!(keeper(&tasks).open_again(&id), Ok(None));
     }
 
     #[test]
     fn a_finishing_that_is_not_known_is_none_and_one_that_cannot_be_compared_is_not_taken_back() {
         let tasks = MemoryTasks::default();
-        let [first, second] = ["a", "b"].map(|text| keeper(&tasks).add(&new(text)).expect("a task").uuid);
-        let known = keeper(&tasks).finish(&first).expect("it finishes").expect("it was open").finishing.expect("known");
+        let [first, second] = ["a", "b"]
+            .map(|text| keeper(&tasks).add(&new(text)).expect("a task").uuid.parse::<PermanentId>().expect("an id"));
+        let known = keeper(&tasks).finish(&first).expect("it finishes").expect("it was open").undo.expect("known");
         tasks.forgets.set(true);
         let finished = keeper(&tasks).finish(&second).expect("it finishes").expect("it was open");
-        assert_eq!(finished.finishing, None);
-        assert!(matches!(keeper(&tasks).take_back(&first, &known), Err(TaskError::Unread(_))));
+        assert_eq!(finished.undo, None);
+        assert!(matches!(keeper(&tasks).take_back(&known), Err(TaskError::Unread(_))));
         assert_eq!(keeper(&tasks).open().expect("the open tasks").len(), 0);
     }
 
@@ -336,6 +462,6 @@ mod tests {
     fn a_commit_that_fails_says_no_task_changed() {
         let tasks = MemoryTasks { refuses: Some(RecordError::Failed("no key".into())), ..MemoryTasks::default() };
         let said = keeper(&tasks).add(&new("a")).expect_err("refused").to_string();
-        assert_eq!(said, "tasks not changed: no key");
+        assert_eq!(said, "tasks not changed: no key. Put that right, then try again.");
     }
 }

@@ -26,6 +26,7 @@ use pinax_hc::sessions::Hc;
 use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_web::ports::{Sessions, Spaces};
+use pinax_web::session::On;
 
 use crate::args::{Cli, CloneArgs, Command, InitArgs, Invocation};
 use crate::cmd::{self, Context};
@@ -35,6 +36,8 @@ pub(crate) const STORE_VAR: &str = "PINAX_DIR";
 const NOW_VAR: &str = "PINAX_NOW";
 
 pub(crate) const PAGE_VAR: &str = "PINAX_PAGE";
+
+pub(crate) const TASK_VAR: &str = "PINAX_TASK";
 
 const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
 const STATE_HOME_VAR: &str = "XDG_STATE_HOME";
@@ -79,7 +82,7 @@ struct Environment {
     hc_var: Option<OsString>,
     herdr_var: Option<OsString>,
     terminal: Option<String>,
-    page_from: Option<String>,
+    started_on: Option<On>,
     path_var: Option<OsString>,
     under_git: bool,
     pinentry: Pinentry,
@@ -254,7 +257,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         sessions: &sessions,
         spaces: &spaces,
         terminal: env.terminal.as_deref(),
-        page_from: env.page_from.as_deref(),
+        started_on: env.started_on.as_ref(),
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
         fixed_clock: fixed,
@@ -323,7 +326,7 @@ impl Environment {
             hc_var: nonempty(HC_VAR),
             herdr_var: nonempty(HERDR_VAR),
             terminal: nonempty(TERMINAL_VAR).and_then(|terminal| terminal.into_string().ok()),
-            page_from: std::env::var(PAGE_VAR).ok(),
+            started_on: On::started(std::env::var(PAGE_VAR).ok(), std::env::var(TASK_VAR).ok()),
             path_var: nonempty("PATH"),
             under_git: nonempty(GIT_EXEC_PATH_VAR).is_some(),
             pinentry: Pinentry {
@@ -419,7 +422,7 @@ mod tests {
             hc_var: None,
             herdr_var: None,
             terminal: None,
-            page_from: None,
+            started_on: None,
             path_var: None,
             under_git: false,
             pinentry: Pinentry::default(),

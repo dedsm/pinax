@@ -334,9 +334,9 @@ fn ac137a_ac137b_ac137d_each_item_is_under_one_name_in_order_with_its_words_and_
                         "Send the notes | To Ines Carvalho | Owed for 7 days",
                     ],
                 ),
-                Rows(SOON, 0, &["Book the train | Due tomorrow", "Order the shelves | Due in 7 days"]),
-                Rows(FOCUS, 0, &["Write the talk | Next: the outline", "Tune the piano"]),
-                Rows(TIME, 0, &["Lend the drill | To Ines Carvalho | Owed for 2 days"]),
+                Rows(SOON, 1, &["Book the train | Due tomorrow", "Order the shelves | Due in 7 days"]),
+                Rows(FOCUS, 1, &["Write the talk | Next: the outline", "Tune the piano"]),
+                Rows(TIME, 1, &["Lend the drill | To Ines Carvalho | Owed for 2 days"]),
                 Rows(ALSO, 2, &["Learn to sail | Quiet for 24 days", "Fix the roof | Due 17 December"]),
             ],
         ),
@@ -407,7 +407,7 @@ fn ac137a_ac137b_ac137d_each_item_is_under_one_name_in_order_with_its_words_and_
                 let fields = [("attention", "focus"), ("next", "walk it")];
                 s.write("areas/yard.md", &page("The yard", "area", "active", "2026-12-08", &fields));
             },
-            &[Rows(FOCUS, 0, &["The yard | Next: walk it"])],
+            &[Rows(FOCUS, 1, &["The yard | Next: walk it"])],
         ),
         (
             "quiet work due beyond what counts as soon",
@@ -417,7 +417,7 @@ fn ac137a_ac137b_ac137d_each_item_is_under_one_name_in_order_with_its_words_and_
             },
             &[Rows(TIME, 1, &["Alpha | Quiet for 69 days"]), Under(NOT_DUE)],
         ),
-        ("no pick", no_pick, &[Nothing, Rows(FOCUS, 0, &["Alpha"]), Never("is below")]),
+        ("no pick", no_pick, &[Nothing, Rows(FOCUS, 1, &["Alpha"]), Never("is below")]),
         (
             "what the sheet does not hold",
             outside,
@@ -461,6 +461,18 @@ fn ac137a_ac137b_ac137d_each_item_is_under_one_name_in_order_with_its_words_and_
             ],
         ),
     ]);
+}
+
+#[test]
+fn ac184l_a_group_with_no_pick_shows_its_first_item_and_never_a_button_alone() {
+    let s = quiet();
+    grouped(&s);
+    let day = asked(&s);
+    let shown: Vec<(&str, u64)> = list(&day["groups"])
+        .iter()
+        .map(|group| (group["name"].as_str().expect("a name"), group["shown"].as_u64().expect("a count")))
+        .collect();
+    assert_eq!(shown, [(LATE, 2), (SOON, 1), (FOCUS, 1), (TIME, 1)]);
 }
 
 fn an_older_meeting(s: &Sandbox) {
@@ -909,11 +921,12 @@ fn ac137c_ac137h_ac137i_the_day_is_told_apart_opened_and_reached_by_keyboard_in_
         assert!(backdrop > 200.0, "light: {backdrop}");
     });
     step(client, "what is late, soon and neither has its colour", colours);
-    step(client, "the whole row opens its page, and one with no page opens nothing", |client| {
+    step(client, "the whole row opens its page, and a task its screen", |client| {
         for says in ["Customs pilot", "Next: sign the agreement", "5 days late"] {
             assert_eq!(client.eval(&format!("({OPENS})({says:?})")), "/projects/o1.md", "{says}");
         }
-        assert_eq!(client.eval(&format!("({OPENS})('Owed for 2 days')")), Value::Null);
+        let of_a_task = client.eval(&format!("({OPENS})('Owed for 2 days')"));
+        assert!(of_a_task.as_str().is_some_and(|at| at.starts_with("/tasks/")), "{of_a_task}");
     });
     step(client, "each row has its title, one second line and one time", |client| {
         client.eval(SHOWS_ALL);
@@ -1052,8 +1065,12 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
             counted(client, name, count);
         }
         assert_eq!(rows(client, LATE), ["Renew the lease | 4 days late", "Return the keys | 3 days late"]);
-        for hidden in [SOON, FOCUS, TIME] {
-            assert_eq!(rows(client, hidden), Vec::<String>::new(), "{hidden} holds no pick");
+        for (name, first) in [
+            (SOON, "Book the train | Due tomorrow"),
+            (FOCUS, "Write the talk | Next: the outline"),
+            (TIME, "Lend the drill | To Ines Carvalho | Owed for 2 days"),
+        ] {
+            assert_eq!(rows(client, name), [first], "{name} holds no pick, and shows its first");
         }
         let leaves = client.leaves();
         let at =
@@ -1061,9 +1078,9 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
         assert!(GROUPS.windows(2).all(|pair| at(pair[0]) < at(pair[1])), "{leaves:?}");
     });
     step(client, "the rest of each group is behind its Show more", |client| {
-        let buttons = "[...document.querySelectorAll('main button:not([aria-haspopup])')].map((at) => at.textContent)";
-        assert_eq!(client.eval(buttons), json!(["Show 2 more", "Show 2 more", "Show 2 more", "Show 1 more"]));
-        client.eval("document.querySelectorAll('main button:not([aria-haspopup])').forEach((at) => at.click())");
+        let buttons = "[...document.querySelectorAll('main button')].filter((at) => at.textContent.startsWith('Show '))";
+        assert_eq!(client.eval(&format!("{buttons}.map((at) => at.textContent)")), json!(["Show 2 more", "Show 1 more", "Show 1 more"]));
+        client.eval(&format!("{buttons}.forEach((at) => at.click())"));
         assert_eq!(
             rows(client, LATE),
             [

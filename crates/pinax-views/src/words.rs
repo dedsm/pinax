@@ -53,6 +53,10 @@ pub(crate) fn ago(days: i64) -> String {
     }
 }
 
+pub(crate) fn month(date: Date) -> String {
+    date.worded().split_once(' ').map(|(_, month)| month.to_owned()).unwrap_or_default()
+}
+
 pub(crate) fn dated(date: Date, this_year: Option<i32>) -> String {
     let said = date.worded();
     if this_year == Some(date.year()) { said } else { format!("{said} {}", date.year()) }

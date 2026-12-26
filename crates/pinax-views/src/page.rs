@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use pinax_links::lint::Backlink;
+use pinax_links::resolved::{Files, Link, To};
 use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::meet::title;
 use pinax_meetings::state::{is_series, is_under_a_series, meeting_of};
@@ -132,7 +133,32 @@ pub fn unsaid(page: &Page, pages: &[(RelPath, Page)], index: &RefIndex<'_>) -> B
     if !(is_talked_with(page) || is_under_a_series(page, index)) {
         return BTreeSet::new();
     }
+    private_pages(pages)
+}
+
+pub fn private_pages(pages: &[(RelPath, Page)]) -> BTreeSet<RelPath> {
     pages.iter().filter(|(_, page)| is_review_or_evidence(page)).map(|(path, _)| path.clone()).collect()
+}
+
+pub fn names_one_of(pages: &BTreeSet<RelPath>, words: &str, files: &Files) -> bool {
+    files.in_text(words).iter().any(|link| leads_to_one_of(pages, link, words))
+}
+
+pub fn leads_to_one_of(pages: &BTreeSet<RelPath>, link: &Link, words: &str) -> bool {
+    match &link.to {
+        To::File(path) => pages.contains(path),
+        To::None | To::Several => {
+            let written = words[link.at.clone()].trim_matches(['[', ']']);
+            let to = written.split('|').next().unwrap_or(written);
+            has_the_name_of_one_of(pages, to.trim_end_matches('\\'))
+        }
+    }
+}
+
+pub fn has_the_name_of_one_of(pages: &BTreeSet<RelPath>, to: &str) -> bool {
+    let file = to.split(['#', '?']).next().unwrap_or(to).trim();
+    let name = stem(file).to_lowercase();
+    pages.iter().any(|path| stem(path.as_str()).to_lowercase() == name)
 }
 
 pub fn named<'a>(path: &'a RelPath, page: &'a Page) -> &'a str {

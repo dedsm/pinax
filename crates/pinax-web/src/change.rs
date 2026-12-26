@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use data_encoding::BASE64URL_NOPAD;
 use pinax_kernel::date::Date;
-use pinax_views::change::{Wanted, a_line};
+use pinax_tasks::task::PermanentId;
+use pinax_views::change::{FromTo, Wanted, a_line};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -17,11 +18,70 @@ pub struct ChangeAsked {
     pub change: Wanted,
 }
 
-/// A task the browser asks to finish, by its permanent id.
+/// A change the browser asks of a task, by its permanent id: finished, opened again, given another date or put under a
+/// page; or a new one, added.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum TaskAsked {
     Done(String),
+    Reopened(String),
+    Due(DueAsked),
+    Under(UnderAsked),
+    Added(NewTaskAsked),
+}
+
+/// The date a task was shown with, and the one it is to have.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DueAsked {
+    pub task: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub was: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub to: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UnderAsked {
+    pub task: String,
+    pub page: String,
+}
+
+/// What a new task says, the page it is for and its date, if any.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewTaskAsked {
+    pub text: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub under: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub due: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OfATask {
+    Finish(PermanentId),
+    Reopen(PermanentId),
+    Due { task: PermanentId, chosen: FromTo<Option<Date>> },
+    Under { task: PermanentId, page: String },
+    Add { text: String, under: Option<String>, due: Option<Date> },
+}
+
+impl TaskAsked {
+    pub(crate) fn read(body: &[u8]) -> Option<OfATask> {
+        Some(match serde_json::from_slice(body).ok()? {
+            TaskAsked::Done(task) => OfATask::Finish(task.parse().ok()?),
+            TaskAsked::Reopened(task) => OfATask::Reopen(task.parse().ok()?),
+            TaskAsked::Due(DueAsked { task, was, to }) => {
+                OfATask::Due { task: task.parse().ok()?, chosen: FromTo::of(was.as_deref(), to.as_deref())? }
+            }
+            TaskAsked::Under(UnderAsked { task, page }) => OfATask::Under { task: task.parse().ok()?, page },
+            TaskAsked::Added(NewTaskAsked { text, under, due }) => {
+                OfATask::Add { text, under, due: due.map(|due| due.parse()).transpose().ok()? }
+            }
+        })
+    }
 }
 
 /// Words the browser asks to capture, and the page they are about, if any.
@@ -182,7 +242,8 @@ pub struct UndoAsked {
 }
 
 /// What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
-/// it, with the `notes` the page holds now when that is why. `undo` is what takes it back, while it can be, `path` the
+/// it, with the `notes` the page holds now when that is why, and what another program said of it as `detail`. `undo` is
+/// what takes it back, while it can be, `path` the
 /// page changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
 /// moment too.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -190,14 +251,14 @@ pub struct UndoAsked {
 pub enum Answered {
     Already,
     Made { said: String, path: Option<String>, step: Option<OwnStep>, undo: Option<String> },
-    Stopped { said: String, notes: Option<String>, undo: Option<String> },
+    Stopped { said: String, detail: Option<String>, notes: Option<String>, undo: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Written {
     Already,
     Made { said: String, path: Option<String>, undo: Option<String> },
-    Stopped { said: String, notes: Option<String>, undo: Option<String> },
+    Stopped { said: String, detail: Option<String>, notes: Option<String>, undo: Option<String> },
     Gone(String),
 }
 
@@ -207,6 +268,7 @@ pub enum Outcome<'a> {
     Already,
     Made { said: String, path: Option<String>, undo: Option<Undo<'a>> },
     Stopped(String),
+    NotSaved { said: String, detail: String },
     NotesChanged { said: String, now: String },
     Gone(String),
 }
@@ -215,6 +277,7 @@ pub enum Outcome<'a> {
 pub enum Undone {
     Made(String),
     Stopped(String),
+    NotSaved { said: String, detail: String },
     ChangedSince(String),
 }
 
@@ -229,7 +292,11 @@ pub struct Undos<'a>(BTreeMap<String, Made<'a>>);
 const SPENT: &str = "This change was undone already, or another run of `pinax web` made it.";
 
 fn stopped(said: String, undo: Option<String>) -> Written {
-    Written::Stopped { said, notes: None, undo }
+    Written::Stopped { said, detail: None, notes: None, undo }
+}
+
+fn not_saved(said: String, detail: String, undo: Option<String>) -> Written {
+    Written::Stopped { said, detail: Some(detail), notes: None, undo }
 }
 
 impl<'a> Undos<'a> {
@@ -241,7 +308,10 @@ impl<'a> Undos<'a> {
         match change() {
             Outcome::Already => Written::Already,
             Outcome::Stopped(said) => stopped(said, None),
-            Outcome::NotesChanged { said, now } => Written::Stopped { said, notes: Some(now), undo: None },
+            Outcome::NotSaved { said, detail } => not_saved(said, detail, None),
+            Outcome::NotesChanged { said, now } => {
+                Written::Stopped { said, detail: None, notes: Some(now), undo: None }
+            }
             Outcome::Gone(said) => Written::Gone(said),
             Outcome::Made { said, path, undo } => {
                 let undo = undo.map(|undo| {
@@ -257,6 +327,7 @@ impl<'a> Undos<'a> {
         let Some(made) = self.0.get(id) else { return stopped(SPENT.to_owned(), None) };
         let answered = match (made.undo)() {
             Undone::Stopped(said) => return stopped(said, Some(id.to_owned())),
+            Undone::NotSaved { said, detail } => return not_saved(said, detail, Some(id.to_owned())),
             Undone::Made(said) => Written::Made { said, path: made.path.clone(), undo: None },
             Undone::ChangedSince(said) => stopped(said, None),
         };
@@ -270,8 +341,8 @@ impl Answered {
         match written {
             Written::Already => Answered::Already,
             Written::Made { said, path, undo } => Answered::Made { said, path, step, undo },
-            Written::Stopped { said, notes, undo } => Answered::Stopped { said, notes, undo },
-            Written::Gone(said) => Answered::Stopped { said, notes: None, undo: None },
+            Written::Stopped { said, detail, notes, undo } => Answered::Stopped { said, detail, notes, undo },
+            Written::Gone(said) => Answered::Stopped { said, detail: None, notes: None, undo: None },
         }
     }
 }
@@ -287,6 +358,7 @@ mod tests {
     fn a_change_is_undone_once_and_again_only_while_what_stopped_it_may_pass() {
         let ends = RefCell::new(vec![
             Undone::Made("undone".to_owned()),
+            Undone::NotSaved { said: "not saved".to_owned(), detail: "git".to_owned() },
             Undone::Stopped("held".to_owned()),
             Undone::ChangedSince("since".to_owned()),
         ]);
@@ -307,6 +379,7 @@ mod tests {
         assert_eq!(undos.undone(&first), stopped("since", None));
         assert_eq!(undos.undone(&first), stopped(SPENT, None));
         assert_eq!(undos.undone(&second), stopped("held", Some(&second)));
+        assert_eq!(undos.undone(&second), not_saved("not saved".to_owned(), "git".to_owned(), Some(second.clone())));
         assert!(matches!(undos.undone(&second), Written::Made { undo: None, .. }));
         assert_eq!(undos.undone(&second), stopped(SPENT, None));
         assert_eq!(undos.undone("none"), stopped(SPENT, None));

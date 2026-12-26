@@ -2,6 +2,7 @@ use std::path::Path;
 
 use pinax_kernel::py;
 use pinax_kernel::relpath::RelPath;
+use pinax_tasks::task::{PermanentId, reference};
 use unicode_general_category::{GeneralCategory, get_general_category};
 
 use crate::token::{Class, Token};
@@ -62,6 +63,20 @@ pub fn started_from(page: &str) -> Option<String> {
     })
 }
 
+pub fn now_on_task(id: &PermanentId) -> String {
+    let task = reference(id.as_str());
+    format!("I am now on {task}: \"this task\" means that one from here on. pinax task show {task} reads it.")
+}
+
+pub fn started_from_task(id: &PermanentId, text: Option<&str>) -> String {
+    let task = reference(id.as_str());
+    let named = text.map(|text| format!(" {}", py::repr(text))).unwrap_or_default();
+    format!(
+        "this session was started in the web app from the task {task}{named} — \"this task\" means that one: \
+         `pinax task show {task}` reads it whole"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,6 +118,22 @@ mod tests {
         {
             assert_eq!((started_from(none), now_on(none)), (None, None), "{none:?}");
         }
+    }
+
+    #[test]
+    fn the_task_a_session_is_on_is_named_by_its_short_id() {
+        let id: PermanentId = "0a1b2c3d-1111-4111-8111-111111111111".parse().expect("an id");
+        let said = |named: &str| {
+            format!(
+                "this session was started in the web app from the task task:0a1b2c3d{named} — \"this task\" means that \
+                 one: `pinax task show task:0a1b2c3d` reads it whole"
+            )
+        };
+        assert_eq!(started_from_task(&id, Some("Buy\nthe rope")), said(" 'Buy\\nthe rope'"));
+        assert_eq!(started_from_task(&id, None), said(""));
+        let told = "I am now on task:0a1b2c3d: \"this task\" means that one from here on. pinax task show task:0a1b2c3d \
+                    reads it.";
+        assert_eq!(now_on_task(&id), told);
     }
 
     #[test]

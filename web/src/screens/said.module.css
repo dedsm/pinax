@@ -1,3 +1,9 @@
 .Said {
   overflow-wrap: anywhere;
 }
+
+.Detail {
+  margin-top: var(--base-size-4);
+  color: var(--fgColor-muted);
+  overflow-wrap: anywhere;
+}

@@ -2,7 +2,8 @@
 
 /**
  * What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
- * it, with the `notes` the page holds now when that is why. `undo` is what takes it back, while it can be, `path` the
+ * it, with the `notes` the page holds now when that is why, and what another program said of it as `detail`. `undo` is
+ * what takes it back, while it can be, `path` the
  * page changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
  * moment too.
  */
@@ -18,6 +19,7 @@ export type Answered =
     }
   | {
       stopped: {
+        detail: string | null;
         notes: string | null;
         said: string;
         undo: string | null;
@@ -315,9 +317,10 @@ export type GroupOf = "saved" | "talks" | "work" | "history" | "kept" | "late" |
 /**
  * A list of the side bar, by the word of its address.
  */
-export type ListName = "goals" | "projects" | "areas" | "people" | "meetings" | "reviews" | "other";
+export type ListName = "goals" | "projects" | "tasks" | "areas" | "people" | "meetings" | "reviews" | "other";
 /**
- * What `/api/day` and `/api/list` answer when first asked: the day, a list, what changed or the Inbox, or why it cannot be shown,
+ * What `/api/day`, `/api/list` and `/api/task` answer when first asked: the day, a list, the tasks, what changed, the
+ * Inbox or one task, or why it cannot be shown,
  * and what is `now` of a page: the store is locked, another command is unlocking it, there is none, or the page cannot be read.
  * `/api/unlocked` answers one too, when its wait for that command passes the bound: the store, locked.
  */
@@ -336,6 +339,12 @@ export type Screen =
     }
   | {
       inbox: InboxWords;
+    }
+  | {
+      tasks: TasksWords;
+    }
+  | {
+      task: TaskScreen;
     }
   | {
       locked: Closed;
@@ -415,7 +424,7 @@ export type Filed =
       project: ProjectAsked;
     };
 /**
- * What is answered to ending a session, or to moving it to another page: that it is done, or why it is not.
+ * What is answered to ending a session, or to moving it to another page or task: that it is done, or why it is not.
  */
 export type Settled =
   | "done"
@@ -427,9 +436,9 @@ export type Settled =
  */
 export type WorkKind = "goal" | "initiative" | "project" | "area";
 /**
- * Which pages are sought: any, those a capture can be about, or those a project can stand under.
+ * Which pages are sought: any, those a capture can be about, those a project can stand under, or those a task can.
  */
-export type Among = "all" | "notes" | "projects";
+export type Among = "all" | "notes" | "projects" | "work";
 /**
  * What a start answers: the new session's address, or why there is none.
  */
@@ -441,15 +450,29 @@ export type Started =
       failed: string;
     };
 /**
- * A task the browser asks to finish, by its permanent id.
+ * A change the browser asks of a task, by its permanent id: finished, opened again, given another date or put under a
+ * page; or a new one, added.
  */
-export type TaskAsked = {
-  done: string;
-};
+export type TaskAsked =
+  | {
+      done: string;
+    }
+  | {
+      reopened: string;
+    }
+  | {
+      due: DueAsked;
+    }
+  | {
+      under: UnderAsked;
+    }
+  | {
+      added: NewTaskAsked;
+    };
 
 /**
  * Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
- * capture, to empty the Inbox, to change a meeting and to name the pages of sessions.
+ * capture, to empty the Inbox, to change a meeting or a task and to name the pages of sessions.
  */
 export interface Answers {
   answered: Answered;
@@ -674,7 +697,8 @@ export interface FieldShown {
 }
 /**
  * A page read as designed: what to know of it, then its text, and beside it who and what touches it. `body` holds its
- * sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them.
+ * sections, a heading and what follows it, and the work under it, or what is `talking`, stands `at` a place among them,
+ * its open `tasks` after that work.
  * A page of evidence has the lines `saved`, before its body. Its facts are what `change` changes, when it has any.
  */
 export interface Sheet {
@@ -695,6 +719,7 @@ export interface Sheet {
   saved: EvidenceRow[] | null;
   summary: Summary | null;
   talking: Talking | null;
+  tasks: TasksOfPage | null;
   to_come: MeetingToCome | null;
   unplanned: MeetingUnplanned | null;
   work: WorkUnder | null;
@@ -919,6 +944,7 @@ export interface Side {
 export interface PromiseShown {
   id: string;
   mark: Mark | null;
+  path: string | null;
   said: string;
   settles: Settles | null;
   since: AtRight | null;
@@ -957,6 +983,24 @@ export interface HeldRow {
   mark: Mark | null;
   path: string;
   topics: Piece[][];
+}
+/**
+ * The open tasks tied to a page, on that page.
+ */
+export interface TasksOfPage {
+  name: string;
+  rows: TaskRow[];
+}
+/**
+ * A row that opens a task: whom it is with and the page it is for or came from, and its date or how long it has been.
+ * One that is finished has nothing that `settles` it.
+ */
+export interface TaskRow {
+  at: AtRight | null;
+  line: string | null;
+  path: string;
+  settles: Settles | null;
+  title: string;
 }
 /**
  * The meeting to come: when, whose when that is not plain, the first of what is to be talked about, and where another
@@ -1171,11 +1215,81 @@ export interface NoteWords {
   when: string;
 }
 /**
- * A page a capture can be about, or a project stand under.
+ * A page a capture can be about, a project stand under, or a task name.
  */
 export interface PageNamed {
   path: string;
   title: string;
+}
+/**
+ * The list of the tasks, or why they are `unread`; `none` is what it says when no title holds the words typed.
+ */
+export interface TasksWords {
+  finished: TaskSide;
+  narrow: string;
+  none: string;
+  open: TaskSide;
+  title: string;
+  unread: string | null;
+}
+/**
+ * The open tasks or the finished ones: how many, and by group, or that there is none.
+ */
+export interface TaskSide {
+  count: number;
+  groups: TaskGroup[];
+  name: string;
+  nothing: string | null;
+}
+export interface TaskGroup {
+  name: string;
+  rows: TaskRow[];
+}
+/**
+ * A task's screen: what is said of it, and its notes.
+ */
+export interface TaskScreen {
+  above: PageNamed[];
+  added: string | null;
+  also: OtherTasks | null;
+  at: AtRight | null;
+  change: DateOfTask | null;
+  due: string | null;
+  from: PageNamed | null;
+  id: string;
+  notes: Piece[];
+  settles: Settles | null;
+  title: string;
+  under: PageNamed | null;
+  unfiled: boolean;
+  with: WithWhom | null;
+}
+export interface OtherTasks {
+  name: string;
+  rows: OtherTask[];
+}
+/**
+ * Another open task with the same person, or for the same page, and how long it has been.
+ */
+export interface OtherTask {
+  path: string;
+  said: string;
+  title: string;
+}
+/**
+ * The date a task has, in words too, and the days it can be moved to.
+ */
+export interface DateOfTask {
+  days: DayOffered[];
+  due: string | null;
+  said: string | null;
+}
+/**
+ * Whom a task is with, after the words that say who owes it.
+ */
+export interface WithWhom {
+  people: PageNamed[];
+  says: string;
 }
 /**
  * A screen that cannot show its page: what is so and what to do, then what follows, said only while what it needs
@@ -1213,7 +1327,7 @@ export interface SeenKept {
   step: OwnStep | null;
 }
 /**
- * A session of this store's: its address in hc, the page it is on (none: the day), the title its program set, else the
+ * A session of this store's: its address in hc, the page or the task it is on (none: the day), the title its program set, else the
  * program's name, that name, what it does, the line that opens it in a terminal, and why it is not in herdr's window
  * when this run of the app started it and could not have it there.
  */
@@ -1277,7 +1391,7 @@ export interface ProjectAsked {
   under: string | null;
 }
 /**
- * The pages sessions are on, in the body of what asks for their titles.
+ * The pages and the tasks sessions are on, in the body of what asks for their titles.
  */
 export interface TitlesAsked {
   pages: string[];
@@ -1368,9 +1482,29 @@ export interface Sought {
   words: string;
 }
 /**
+ * The date a task was shown with, and the one it is to have.
+ */
+export interface DueAsked {
+  task: string;
+  to: string | null;
+  was: string | null;
+}
+export interface UnderAsked {
+  page: string;
+  task: string;
+}
+/**
+ * What a new task says, the page it is for and its date, if any.
+ */
+export interface NewTaskAsked {
+  due: string | null;
+  text: string;
+  under: string | null;
+}
+/**
  * The title of each of them there still is, by its path: a review's or an evidence page's is its file's name, which
  * is a neutral id for one about a person. One that is gone or cannot be read is among the unread, and has its neutral
- * id alone, if its path holds one.
+ * id alone, if its path holds one. A task's is its text, or its short id when it cannot be read, and is never unread.
  */
 export interface Titles {
   titles: {

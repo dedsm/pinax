@@ -34,7 +34,9 @@ function marked(visit: Visit, at: string, words: SideWords): Listed | null {
   const list = words.lists.find((entry) => entry.list === listAt(visit.address))
   if (list) return list.list
   const opened = visit.now
-  if (typeof opened !== 'object' || opened === null || !('page' in opened) || inTree(words.work, at)) return null
+  if (typeof opened !== 'object' || opened === null) return null
+  if ('task' in opened) return 'tasks'
+  if (!('page' in opened) || inTree(words.work, at)) return null
   return opened.page.list
 }
 

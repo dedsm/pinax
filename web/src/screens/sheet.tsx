@@ -8,6 +8,7 @@ import type {
   FieldShown,
   MeetingShown,
   Neighbour,
+  PageNamed,
   PageScreen as PageShown,
   Sheet,
   WorkUnder,
@@ -55,10 +56,11 @@ import { NotStarted, PageSessions, SessionsOff, useWhyOff } from './sessions'
 import styles from './sheet.module.css'
 import { KindIcon } from './side'
 import { Talked, ToCome, namesOf } from './talks'
+import { TasksUnder } from './tasks'
 import { follow } from './to'
 import { MeetingBand, TopicBox, Unplanned } from './topic'
 
-const LONG = 60
+export const LONG = 60
 const ROWS = 8
 const NEAR = 6
 export const HISTORY = 'History'
@@ -115,7 +117,7 @@ function Fact({ of, said }: FactShown) {
   )
 }
 
-function Work({ rows, finished, name, id }: WorkUnder & { id: string }) {
+function Work({ rows, finished, name, id, isOverTasks }: WorkUnder & { id: string; isOverTasks: boolean }) {
   const [all, setAll] = useState(false)
   const { shown, ...more } = useCut(rows, ROWS, isMarkedItself)
   const isOpened = all || finished.some(isMarkedItself)
@@ -126,7 +128,7 @@ function Work({ rows, finished, name, id }: WorkUnder & { id: string }) {
       </Titled>
       <ul aria-labelledby={id} className={styles.Rows}>
         {[...shown, ...(isOpened ? finished : [])].map(({ row, mark }) => (
-          <li key={row.path} className={styles.Row}>
+          <li key={row.path} className={isOverTasks ? `${styles.Row} ${styles.OverTasks}` : styles.Row}>
             <Marked mark={mark} page={row.path ?? undefined}>
               <Row {...row} />
             </Marked>
@@ -141,7 +143,7 @@ function Work({ rows, finished, name, id }: WorkUnder & { id: string }) {
   )
 }
 
-const Beside = ({ id, name, children }: { id?: string; name: string; children: ReactNode }) => (
+export const Beside = ({ id, name, children }: { id?: string; name: string; children: ReactNode }) => (
   <section>
     <Heading as="h2" variant="small" id={id} className={styles.Beside}>
       {name}
@@ -330,6 +332,17 @@ function OtherReviews({ of }: { of: Neighbour[] }) {
   )
 }
 
+export const Above = ({ pages }: { pages: PageNamed[] }) =>
+  pages.length > 0 && (
+    <Breadcrumbs>
+      {pages.map(({ path, title }) => (
+        <Breadcrumbs.Item key={path} href={addressOf(path)} onClick={follow} className={styles.Crumb}>
+          {title}
+        </Breadcrumbs.Item>
+      ))}
+    </Breadcrumbs>
+  )
+
 function Header({ address, title, retitled, sheet }: SheetPageProps) {
   const { above, change, facts, kind, meeting, named, review } = sheet
   const others = facts.filter(({ of }) => !changedBy(change).includes(of))
@@ -337,15 +350,7 @@ function Header({ address, title, retitled, sheet }: SheetPageProps) {
   return (
     <header>
       <Marked mark={above.mark}>
-        {above.pages.length > 0 && (
-          <Breadcrumbs>
-            {above.pages.map(({ path, title }) => (
-              <Breadcrumbs.Item key={path} href={addressOf(path)} onClick={follow} className={styles.Crumb}>
-                {title}
-              </Breadcrumbs.Item>
-            ))}
-          </Breadcrumbs>
-        )}
+        <Above pages={above.pages} />
       </Marked>
       <div className={styles.Named}>
         <span className={styles.Tile}>
@@ -394,6 +399,25 @@ const decidedAt = ({ path }: MeetingShown, title: string): Around => ({
   ends: true,
 })
 
+export function Laid({ pane, beside, children }: { pane: ReactNode; beside: string; children: ReactNode }) {
+  const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
+  return (
+    <div className={styles.Laid}>
+      <PageLayout containerWidth="full" padding="none" columnGap="normal" rowGap="normal">
+        <PageLayout.Content as="div" padding="none">
+          <div className={`${styles.Sheet} ${pane ? '' : styles.Alone}`}>{children}</div>
+          {isNarrowed && pane && <div className={styles.Laid}>{pane}</div>}
+        </PageLayout.Content>
+        {!isNarrowed && pane && (
+          <PageLayout.Pane aria-label={beside} divider="none" padding="none">
+            {pane}
+          </PageLayout.Pane>
+        )}
+      </PageLayout>
+    </div>
+  )
+}
+
 export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
   address: string
   sheet: Sheet
@@ -401,19 +425,27 @@ export interface SheetPageProps extends Pick<PageShown, 'title' | 'retitled'> {
 
 export function SheetPage(props: SheetPageProps) {
   const { address, title, sheet } = props
-  const { body, change, history, meeting, next, review, saved, summary, talking, to_come, unplanned, work } = sheet
-  const isNarrowed = useSyncExternalStore(onSessions, sessionsSeen).shown !== null
+  const { body, change, history, meeting, next, review, saved, summary, talking, tasks, to_come } = sheet
+  const { unplanned, work } = sheet
   const base = useId()
-  const { opening, before, after, stops, stands } = useMemo(() => {
+  const { opening, before, after, stops, under, stands } = useMemo(() => {
     const at = work?.at ?? talking?.at ?? body.length
     const { opening, parts: before } = partsOf(body.slice(0, at))
     const { parts: after } = partsOf(body.slice(at))
-    const between = [...(work ? [work.name] : []), ...(talking ? namesOf(talking) : [])]
+    const under = [...(work ? [work.name] : []), ...(tasks ? [tasks.name] : [])]
+    const between = [...under, ...(talking ? namesOf(talking) : [])]
     const names = [...before.map(({ name }) => name), ...between, ...after.map(({ name }) => name)]
     const all = history.length > 0 ? [...names, HISTORY] : names
     const stops: Stop[] = all.map((name, nth) => ({ id: `${base}${nth}`, name }))
-    return { opening, before, after, stops, stands: before.length + between.length }
-  }, [base, body, history, talking, work])
+    return {
+      opening,
+      before,
+      after,
+      stops,
+      under: before.length + under.length,
+      stands: before.length + between.length,
+    }
+  }, [base, body, history, talking, tasks, work])
   const ids = stops.map(({ id }) => id)
   const missing = useWhyOff()
   const { off, isThere } = paneOf(sheet, missing)
@@ -431,70 +463,59 @@ export function SheetPage(props: SheetPageProps) {
     <Stack as="main" gap="none" padding={EDGE} className={styles.Page}>
       <Header {...props} />
       <Bar stops={stops} />
-      <div className={styles.Laid}>
-        <PageLayout containerWidth="full" padding="none" columnGap="normal" rowGap="normal">
-          <PageLayout.Content as="div" padding="none">
-            <div className={`${styles.Sheet} ${pane ? '' : styles.Alone}`}>
-              {next && (
-                <Lead
-                  label={next.is_set ? 'Next step' : null}
-                  isOneLine={!next.is_set && next.mark === null}
-                  action={isOpen(change) && <StepButton change={change} />}
-                >
-                  <Marked mark={next.mark}>
-                    <Text weight="semibold">
-                      <Pieces of={next.said} />
-                    </Text>
-                  </Marked>
-                </Lead>
-              )}
-              {to_come && <ToCome {...to_come} address={address} />}
-              {unplanned && <Unplanned {...unplanned} address={address} />}
-              {meeting?.lead && <MeetingBand {...meeting.lead} />}
-              {review?.due && <Due {...review.due} />}
-              <div className={`${styles.Text} ${designed}`}>
-                {summary && (
-                  <Marked mark={summary.mark}>
-                    <Text as="p" className={styles.Summary}>
-                      <Pieces of={summary.said} />
-                    </Text>
-                  </Marked>
-                )}
-                {saved && <Everything rows={saved} />}
-                {opening.length > 0 && (
-                  <div className={styles.Section}>
-                    <Within value={{ first: ITEMS }}>
-                      <Pieces of={opening} />
-                    </Within>
-                  </div>
-                )}
-                {meeting && meeting.notes === null && <NotesNotSaved path={meeting.path} />}
-                <Sections
-                  before={before}
-                  after={after}
-                  ids={[...ids.slice(0, before.length), ...ids.slice(stands)]}
-                  around={around}
-                >
-                  {work && <Work {...work} id={ids[before.length] ?? ''} />}
-                  {talking && <Talked {...talking} ids={ids.slice(before.length, stands)} />}
-                </Sections>
-                {history.length > 0 && (
-                  <section className={styles.Section}>
-                    <Titled id={ids.at(-1) ?? ''} name={HISTORY} />
-                    <History of={history} named={ids.at(-1) ?? ''} />
-                  </section>
-                )}
-              </div>
-            </div>
-            {isNarrowed && pane && <div className={styles.Laid}>{pane}</div>}
-          </PageLayout.Content>
-          {!isNarrowed && pane && (
-            <PageLayout.Pane aria-label="Beside the page" divider="none" padding="none">
-              {pane}
-            </PageLayout.Pane>
+      <Laid pane={pane} beside="Beside the page">
+        {next && (
+          <Lead
+            label={next.is_set ? 'Next step' : null}
+            isOneLine={!next.is_set && next.mark === null}
+            action={isOpen(change) && <StepButton change={change} />}
+          >
+            <Marked mark={next.mark}>
+              <Text weight="semibold">
+                <Pieces of={next.said} />
+              </Text>
+            </Marked>
+          </Lead>
+        )}
+        {to_come && <ToCome {...to_come} address={address} />}
+        {unplanned && <Unplanned {...unplanned} address={address} />}
+        {meeting?.lead && <MeetingBand {...meeting.lead} />}
+        {review?.due && <Due {...review.due} />}
+        <div className={`${styles.Text} ${designed}`}>
+          {summary && (
+            <Marked mark={summary.mark}>
+              <Text as="p" className={styles.Summary}>
+                <Pieces of={summary.said} />
+              </Text>
+            </Marked>
           )}
-        </PageLayout>
-      </div>
+          {saved && <Everything rows={saved} />}
+          {opening.length > 0 && (
+            <div className={styles.Section}>
+              <Within value={{ first: ITEMS }}>
+                <Pieces of={opening} />
+              </Within>
+            </div>
+          )}
+          {meeting && meeting.notes === null && <NotesNotSaved path={meeting.path} />}
+          <Sections
+            before={before}
+            after={after}
+            ids={[...ids.slice(0, before.length), ...ids.slice(stands)]}
+            around={around}
+          >
+            {work && <Work {...work} id={ids[before.length] ?? ''} isOverTasks={!!tasks} />}
+            {tasks && <TasksUnder {...tasks} id={ids[under - 1] ?? ''} />}
+            {talking && <Talked {...talking} ids={ids.slice(under, stands)} />}
+          </Sections>
+          {history.length > 0 && (
+            <section className={styles.Section}>
+              <Titled id={ids.at(-1) ?? ''} name={HISTORY} />
+              <History of={history} named={ids.at(-1) ?? ''} />
+            </section>
+          )}
+        </div>
+      </Laid>
     </Stack>
   )
 }

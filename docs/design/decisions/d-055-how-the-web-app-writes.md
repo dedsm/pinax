@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-060 (point 11) and D-067 (points 3, 7 and 9)
+status: accepted, amended by D-060 (point 11), D-067 (points 3, 7 and 9) and D-073 (point 11)
 date: 2026-12-25
 ---
 

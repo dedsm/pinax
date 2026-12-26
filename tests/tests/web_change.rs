@@ -1173,6 +1173,36 @@ fn takes_out_the_task(s: &Sandbox, file: &str) {
     s.git_in(&folder, &["-c", "core.hooksPath=/dev/null", "commit", "-qm", "tasks: 1 file"]).ok();
 }
 
+const NOT_SAVED: &str = "Your tasks could not be saved.";
+
+const AS_GIT_SAYS: &str = "Put right what git says below, then try again.";
+
+const ONCE_GIT_IS_FREE: &str = "Another program is using git: let it finish, then try again.";
+
+const ONCE_THEY_ARE_READ: &str = "They cannot be read: put right what is said below, then try again.";
+
+#[track_caller]
+fn is_not_saved(app: &mut Asking, (at, asked): (&str, &Value), to_do: &str, why: &[&str], what: &str) {
+    let answer = app.post(at, asked);
+    let part = |name: &str| answer["stopped"][name].as_str().unwrap_or_else(|| panic!("{what}: no {name}: {answer}")).to_owned();
+    let (said, detail) = (part("said"), part("detail"));
+    assert_eq!(said, format!("{NOT_SAVED} {to_do}"), "{what}");
+    for why in why {
+        assert!(detail.contains(why) && !said.contains(why), "{what}: {why:?} is its detail alone: {answer}");
+    }
+}
+
+#[track_caller]
+fn has_its_reason_under_it(client: &mut Client, why: &str) {
+    let below = client.eval(&format!(
+        "(() => {{
+            const at = (says) => [...document.querySelectorAll('[data-line] *')].findLast((one) => one.textContent.includes(says)).getBoundingClientRect();
+            return at({why:?}).top >= at({NOT_SAVED:?}).bottom - 1;
+        }})()"
+    ));
+    assert_eq!(below, true, "{why} stands under what is said: {}", client.text());
+}
+
 fn signs_with_nothing(s: &Sandbox, signs: bool) {
     s.git(&["config", "commit.gpgsign", if signs { "true" } else { "false" }]).ok();
     s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
@@ -1231,10 +1261,19 @@ fn ac145b_undo_takes_back_only_the_finishing_this_run_made_after_a_rebase_on_ano
     assert!(!s.task_is_open(&rebased));
     is_undone(&mut app, &undo, "rebased on another machine's");
     assert!(s.task_is_open(&rebased));
+
+    let undo = app.makes(TASK, &json!({"done": rebased}));
+    let file = folder.join(format!("done/{rebased}.toml"));
+    let by_hand = format!("{}notes = \"Said by hand\"\n", fs::read_to_string(&file).expect("the task's file"));
+    fs::write(&file, &by_hand).expect("a note written by hand");
+    let why = format!("{} changed since it was finished", short(&rebased));
+    app.is_not_undone(&s, &undo, "a note was written by hand", &why);
+    assert_eq!(fs::read_to_string(&file).expect("the task's file"), by_hand);
+    assert!(!s.task_is_open(&rebased));
 }
 
 #[test]
-fn ac145c_what_stops_a_finishing_is_said_as_pinax_task_says_it_and_leaves_the_task_as_it_was() {
+fn ac145c_ac184m_what_stops_a_finishing_is_said_and_why_under_it_and_leaves_the_task_as_it_was() {
     let s = promising(&[]);
     let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
     let web = s.serve(&[]);
@@ -1242,14 +1281,19 @@ fn ac145c_what_stops_a_finishing_is_said_as_pinax_task_says_it_and_leaves_the_ta
     let done = json!({ "done": rota });
     let history = task_history(&s);
     signs_with_nothing(&s, true);
-    is_stopped(&mut app, TASK, &done, &["tasks not changed: ", "/nonexistent/gpg"], "a commit that cannot be signed");
+    is_not_saved(&mut app, (TASK, &done), AS_GIT_SAYS, &["/nonexistent/gpg"], "a commit that cannot be signed");
     assert_eq!((s.task_is_open(&rota), task_history(&s)), (true, history.clone()));
     signs_with_nothing(&s, false);
+    let lock = s.git_in(&s.tasks_folder(), &["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]).ok();
+    let lock = lock.stdout.trim();
+    fs::write(lock, "").expect("git's lock");
+    is_not_saved(&mut app, (TASK, &done), ONCE_GIT_IS_FREE, &[lock], "git's lock, taken");
+    fs::remove_file(lock).expect("the lock gone");
     let file = s.tasks_folder().join(format!("open/{rota}.toml"));
     let kept = fs::read(&file).expect("the task's file");
     fs::write(&file, "text = \n").expect("the file, broken");
     let (named, way) = (format!("tasks unavailable: open/{rota}.toml: "), format!("checkout -- open/{rota}.toml"));
-    is_stopped(&mut app, TASK, &done, &[&named, &way], "a file that cannot be read");
+    is_not_saved(&mut app, (TASK, &done), ONCE_THEY_ARE_READ, &[&named, &way], "a file that cannot be read");
     fs::write(&file, kept).expect("the file, as it was");
     assert_eq!(task_history(&s), history);
 
@@ -1261,6 +1305,33 @@ fn ac145c_what_stops_a_finishing_is_said_as_pinax_task_says_it_and_leaves_the_ta
     let id = short(&rota);
     is_stopped(&mut app, TASK, &done, &[&format!("no task {id}")], "a task that is gone");
     assert!(s.pinax(&["task", "done", &id]).code(1).stderr.contains(&format!("no task {id}")));
+}
+
+#[test]
+fn ac184m_every_change_of_a_task_that_cannot_be_saved_says_so_and_what_to_do_and_its_undo_too() {
+    let s = promising(&[(KEEL, unsaved("project", "The keel", "active", &[]))]);
+    let [rota, notes, names] = [ROTA, NOTES, NAMES].map(|text| s.keeps_task(text, &[], "2025-12-20"));
+    finishes(&s, &names);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let finished = app.makes(TASK, &json!({ "done": notes }));
+    let dated = app.makes(TASK, &json!({"due": {"task": rota, "was": null, "to": "2026-01-20"}}));
+    let added = app.makes(TASK, &json!({"added": {"text": "Go", "under": null, "due": null}}));
+    let history = task_history(&s);
+    signs_with_nothing(&s, true);
+    for (at, asked, what) in [
+        (TASK, json!({ "done": rota }), "a finishing"),
+        (TASK, json!({ "reopened": names }), "one opened again"),
+        (TASK, json!({"due": {"task": rota, "was": "2026-01-20", "to": null}}), "a date"),
+        (TASK, json!({"under": {"task": rota, "page": KEEL}}), "a page"),
+        (TASK, json!({"added": {"text": "Come", "under": null, "due": null}}), "a new one"),
+        (UNDOES, json!({ "undo": finished }), "a finishing's undo"),
+        (UNDOES, json!({ "undo": dated }), "a date's undo"),
+        (UNDOES, json!({ "undo": added }), "a new one's undo"),
+    ] {
+        is_not_saved(&mut app, (at, &asked), AS_GIT_SAYS, &["/nonexistent/gpg"], what);
+    }
+    assert_eq!(task_history(&s), history);
 }
 
 #[track_caller]
@@ -2651,7 +2722,7 @@ fn presses(times: &str) -> String {
 }
 
 #[test]
-fn ac145c_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_one_and_what_stops_it_is_said_in_red() {
+fn ac145c_ac184m_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_one_and_what_stops_it_is_said_in_red() {
     let s = promising(&[]);
     let rota = s.keeps_task(ROTA, &MINE, "2025-12-20");
     let notes = s.keeps_task(NOTES, &MINE, "2025-12-22");
@@ -2699,8 +2770,9 @@ fn ac145c_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_one_and_
     step(client, "an undo that could not be kept says why, and can be asked again", |client| {
         signs_with_nothing(&s, true);
         client.choose("button", UNDO);
-        answers(client, "tasks not changed: ");
+        answers(client, NOT_SAVED);
         assert_eq!(tint(client, "/nonexistent/gpg"), "red");
+        has_its_reason_under_it(client, "/nonexistent/gpg");
         assert!(!s.task_is_open(&third));
         signs_with_nothing(&s, false);
         client.eval("document.activeElement.blur()");
@@ -2712,7 +2784,8 @@ fn ac145c_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_one_and_
     step(client, "a finishing that could not be kept says why, and its row stays", |client| {
         signs_with_nothing(&s, true);
         settle(client, "Got it", "Third");
-        stopped(client, &["tasks not changed: ", "/nonexistent/gpg", "Nothing was changed"]);
+        stopped(client, &[NOT_SAVED, "/nonexistent/gpg", "Nothing was changed"]);
+        has_its_reason_under_it(client, "/nonexistent/gpg");
         assert!(listed(client, WAITING).contains(&"Third".to_owned()), "{}", client.text());
         assert!(s.task_is_open(&third));
         signs_with_nothing(&s, false);
@@ -2792,9 +2865,7 @@ fn ac145e_by_keyboard_alone_the_focus_goes_to_the_next_row_the_one_before_or_the
         client.press("Enter");
         answers(client, "Got it: First");
         focus_is_on(client, "Second");
-        client.press("Tab");
-        focus_is_on(client, "Third");
-        client.press("Enter");
+        settle_by_key(client, "Third");
         answers(client, "Got it: Third");
         focus_is_on(client, "Second");
         client.press("Enter");
@@ -2817,9 +2888,7 @@ fn ac145e_by_keyboard_alone_the_focus_goes_to_the_next_row_the_one_before_or_the
         settle_by_key(client, "One");
         answers(client, "Sent: One");
         focus_is_on(client, NOTES);
-        client.press("Tab");
-        focus_is_on(client, "Three");
-        client.press("Enter");
+        settle_by_key(client, "Three");
         answers(client, "Sent: Three");
         focus_is_on(client, NOTES);
         client.press("Enter");

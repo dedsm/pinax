@@ -17,8 +17,8 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 ## The frame
 
 - **Top bar**, 48 px, sticks: a button that shows or hides the side bar, `Pinax`, `Find a page`, the sessions, `Capture`. With no session their menu is absent; a waiting one is amber.
-- **Side bar**, 272 px, scrolls by itself: Today, What changed, Inbox; the seven kinds with a count (beside Reviews, those to come); then **Your work**.
-- Kinds are a `NavList`. Your work is a `TreeView` of goals, initiatives and projects, open work only, so it stays short in a store of 300 pages. Goals that hold something in focus, and the way to the current page, are unfolded. Current page: marked in the tree. A person, a meeting, a review or another page marks its kind; evidence marks Reviews.
+- **Side bar**, 272 px, scrolls by itself: Today, What changed, Inbox; the seven kinds and, after Projects, Tasks, with a count (beside Reviews, those to come; beside Tasks, the open ones); then **Your work**.
+- Kinds are a `NavList`. Your work is a `TreeView` of goals, initiatives and projects, open work only, so it stays short in a store of 300 pages. Goals that hold something in focus, and the way to the current page, are unfolded. Current page: marked in the tree. A person, a meeting, a review or another page marks its kind; evidence marks Reviews; a task, Tasks. A title cut short in the tree is shown whole in a `Tooltip` while the pointer or the focus is on its row.
 - From 1280 px the side bar stands beside the page. Under that, and beside an open session at any width, it is tucked away and opens over the page (`Dialog`, left).
 - **Find** (`find`): titles and names only. Empty, it shows what was worked on lately. Open pages before finished ones. Nothing found: it says what it looked at, and offers to capture the words. Under 768 px the pane falls below the main column. There is never sideways scrolling.
 - Text sizes: page title 32 (24 past 60 characters), section 20, row title and body 16, secondary 14, captions 12. Prose stops at 80 characters.
@@ -29,13 +29,28 @@ Hold a screen against this. The pictures beside this file show each screen: `<sc
 
 Reviews: **Coming**, by date, yours among them as `Your review`; one with no page yet says so and leads to the person, where the page is made. Then **Past**, the latest first. A row says whose, the time it covers and the date, never what was judged.
 
+## Tasks (`tasks`, `tasks-finished`, `new-task-dialog`)
+
+- The title has `New task` at its right. Under it the box to narrow down and, at the right edge, a `SegmentedControl`: `Open` and `Finished`, each with how many.
+- Open ones are grouped by what they ask of you: **Late**, **With a date**, **You owe**, **You wait for**, **Everything else**. None is left out or behind a button, and each is there once. Finished ones are by month, the latest first, twenty, then `Show n more`.
+- A row is the day's: the text, whom it is with and the page it is for, how long or when at the right edge, and the tick. Only what is late is red. A finished one has its day and no tick.
+- `New task` is a `Dialog` with three fields: what is to be done, the page it is under, a day. Whom it is with is said to an agent, or with `pinax task`.
+
+## A task (`task`, `task-for`, `task-page`, `task-plain`)
+
+- It looks like a page: above the title the page it is for, else the person; the icon of a task, the text as title, and the one green button that finishes it, `Sent`, `Got it` or `Done`, beside `Start a session`.
+- Under the title, the facts: whom you owe it to or wait for, a link; how long, in red with `too long` when it is; its date, a button. With nobody and no page, `Put it under a page` too, which opens a small `Dialog` with one menu.
+- **Notes** on the sheet, as written, or `Nothing is noted yet.`. In the pane, **Details**, then the other open tasks with the same person, or for the same page.
+- Finished, it stays where it is: `Done` and the day in grey, and `Open it again`, a plain button.
+- Its text, its notes and its person are changed by an agent, or with `pinax task set`. A review or evidence is never named: a link to one in the notes reads `a private page`.
+
 ## Changing something
 
 - A fact is its own control: click the date to move it. A project's or a goal's row has a menu with the same actions, shown on hover or focus, its place always kept free (`day-menu`). That menu says `Step done, what next`, or `Set the next step` where there is none, never both. On active work Pinax calls quiet it adds `Set aside`.
 - A promise is settled where it stands: `Sent` for yours, `Got it` for theirs. On Today it is a tick at the row's end, always shown.
 - One field to fill opens a `Dialog`. A choice needs no dialog. A meeting's notes are written in place.
 - Every change answers at the bottom: a green `Banner` that names it, with `Undo` (`day-step-done`). It leaves by the cross, the next change, or the second page after it. Nothing asks "are you sure" but the end of a session, which no `Undo` brings back.
-- One green button at most on a screen: `Close the meeting`, or a dialog's own.
+- One green button at most on a screen: `Close the meeting`, the one that finishes a task on its screen, or a dialog's own.
 
 ## The day (`day`, `day-quiet`, `day-small`)
 
@@ -65,7 +80,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 | Pane | **Details**, **People**, **Mentioned in** with the sentence that names it | list, `ActionList` |
 
 - **Project** (`project`, `project-long`): the band is the next step, with `Step done`. With none it says so and offers to set one.
-- **Goal** (`goal`): milestones on a `Timeline` with a bar, then the work under it as rows. **Area** (`area`): open work first, then the line held.
+- **Goal** (`goal`): milestones on a `Timeline` with a bar, then the work under it as rows. **Area** (`area`): open work first, then the line held. An open project, goal, initiative or area has its own open **Tasks** after the work under it (`goal-tasks`), rows as on the list, with the tick.
 - **Person** (`person`): all of them on one page, below.
 - **Regular meeting** (`series`): the band is the next one. Under it every one held: the date, what was decided, the topics; twelve, then `Show n more`.
 - **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field, `Saved` and its `Undo` beside it; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics, each with a circle and no box, and a field to add one, then what you owe each other and what you decided; no notes and no green button yet.
@@ -98,6 +113,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 - It opens at the right of the page, 600 px, dragged wider or narrower, full height, and stays while the page scrolls. The pane's parts move below the text. Its bar: `Claude Code`, its state, `End the session`, a cross that hides it while it keeps running. Under them, always, what it works on: `Working on` and its page, a link, or `Working on your day`. At the foot, the line that opens it in a terminal, and why it is not in herdr's window when it could not be.
 - It starts from the day too, as `Your day` in the menu. Beside another page than its own it has `Work on this page`, at the end of the line that says what it works on: the agent is told, and the session is that page's from then on. Under 768 px, with the page out of view, the line before the button names it: `This page is Find a crew`.
+- It starts from a task as from a page (`Working on` and its text, a link to its screen), and `Work on this page` takes it to a task, or from one. A session goes on when its task is finished.
 - `End the session` asks first, in a `Dialog` whose `Keep it running` has the focus. One whose program ended well is gone by itself; one that ended badly stays as `Ended` until its cross closes it. What hc refuses is red text under the bar.
 - States: none (`Start a session` on the title), working (`Spinner`), waiting for you (amber, reply icon), ended badly (grey, struck circle), hidden (`Show the session` on the title).
 - Under 768 px a `SegmentedControl` switches Page and Session, and says when the session waits. No `hc`: no button. A quiet note last in the pane says sessions are off and that all else works.

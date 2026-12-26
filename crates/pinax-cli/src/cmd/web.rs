@@ -5,7 +5,7 @@ use std::io::{ErrorKind, Write};
 
 use pinax_activity::clock::Dating;
 use pinax_activity::ports::{History, Repository};
-use pinax_attention::health::now_on;
+use pinax_attention::health::{now_on, now_on_task};
 use pinax_capture::log::entries_for;
 use pinax_commits::ports::SeenNote;
 use pinax_commits::seen::digest;
@@ -29,7 +29,7 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_tasks::people::persons;
-use pinax_tasks::task::TASKS_BRANCH;
+use pinax_tasks::task::{TASKS_BRANCH, reference};
 use pinax_views::day_text::{Around, PageWords};
 use pinax_views::find::{self, Among, FoundWords};
 use pinax_views::head::{BRINGS_A_STORE, MAKES_A_STORE};
@@ -50,17 +50,18 @@ use pinax_web_server::secrets::SystemSecrets;
 use pinax_web_server::server::listen;
 
 use super::change::{change, no_change_half_written};
+use super::change_task::change_task;
 use super::changed::{Shown, changed, counted, first_seen, on_page, sees_these, uncounted};
 use super::day::{Read, read};
 use super::inbox::{capture, file, inbox, waiting};
 use super::meeting::meeting;
 use super::perf::config;
-use super::settle::finish;
 use super::sheet::{self, Named, sheet};
 use super::state::{Ask, activity, briefed, budget};
+use super::tasks_shown::{self, known};
 use super::{Context, Ran, Stop};
 use crate::args::WebArgs;
-use crate::root::{PAGE_VAR, STORE_VAR};
+use crate::root::{PAGE_VAR, STORE_VAR, TASK_VAR};
 
 pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let listening = listen(args.port).map_err(|why| match args.port {
@@ -116,13 +117,18 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         change: &|path, chosen| change(cx, &eyes, path, chosen),
         capture: &|asked| capture(cx, &eyes, asked),
         file_note: &|asked| file(cx, &eyes, asked),
-        finish: &|uuid| finish(cx, uuid),
+        task: &|uuid| tasks_shown::task(cx, uuid),
+        change_task: &|asked| change_task(cx, asked),
         meeting: &|path, asked| meeting(cx, &eyes, path, asked),
         undos: Undos::default(),
         secrets: &SystemSecrets,
         sessions,
         agent: &|on| agent(cx, on),
-        now_on: &|page| there(cx, page).then(|| now_on(page)).flatten(),
+        now_on: &|on| match on {
+            On::Day => None,
+            On::Page(page) => there(cx, page).then(|| now_on(page)).flatten(),
+            On::Task(id) => known(cx, id).map(|_| now_on_task(id)),
+        },
     };
     let why = listening.serve(&mut site, interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
@@ -207,7 +213,12 @@ fn there(cx: &Context<'_>, page: &str) -> bool {
 }
 
 fn agent(cx: &Context<'_>, on: &On) -> Option<Result<Agent, String>> {
-    on.path().map_or_else(|| has_store(cx.store), |page| there(cx, page)).then_some(())?;
+    let is_there = match on {
+        On::Day => has_store(cx.store),
+        On::Page(page) => there(cx, page),
+        On::Task(id) => known(cx, id).is_some(),
+    };
+    is_there.then_some(())?;
     Some(cx.config().map_err(|why| why.to_string()).and_then(|config| configured(cx, on, &config)))
 }
 
@@ -223,8 +234,8 @@ fn configured(cx: &Context<'_>, on: &On, config: &Resolved) -> Result<Agent, Str
             .filter_map(|text| label(text))
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect(),
-        environment: [(STORE_VAR, store_text(cx)), (PAGE_VAR, on.path().unwrap_or_default().to_owned())]
-            .map(|(name, value)| (name.to_owned(), value))
+        environment: [(STORE_VAR, store_text(cx).as_str()), (PAGE_VAR, on.page()), (TASK_VAR, on.task())]
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .into(),
     })
 }
@@ -302,14 +313,19 @@ fn side(cx: &Context<'_>, eyes: &Shown) -> SideWords {
             }
             let pages = store_pages(&cx.universe.files(), cx.files);
             let today = cx.clock.today();
-            let cycles = cycles(&pages, &RefIndex::of(&pages), &config(cx), today);
+            let config = config(cx);
+            let cycles = cycles(&pages, &RefIndex::of(&pages), &config, today);
             let inbox = waiting(cx);
-            SideWords { changed: counted(cx, eyes), inbox, ..work::side(&pages, &cycles, today, &kept_id) }
+            let tasks = tasks_shown::count(cx, &config);
+            SideWords { changed: counted(cx, eyes), inbox, ..work::side(&pages, &cycles, tasks, today, &kept_id) }
         },
     )
 }
 
 fn list(cx: &Context<'_>, name: ListName) -> Screen {
+    if name == ListName::Tasks {
+        return tasks_shown::tasks(cx);
+    }
     read_unless_unlocking(
         cx,
         |shut| shut,
@@ -324,7 +340,9 @@ fn list(cx: &Context<'_>, name: ListName) -> Screen {
             let quiet = read.briefing.rollup.quiet.iter().cloned().collect();
             let (today, pages) = (cx.clock.today(), &read.pages);
             let cycles = cycles(pages, &RefIndex::of(pages), &read.resolved, today);
-            Screen::list(Work::new(&read.listed, today, &quiet).list(name, &cycles))
+            Work::new(&read.listed, today, &quiet)
+                .list(name, &cycles)
+                .map_or_else(|| tasks_shown::tasks(cx), Screen::list)
         },
     )
 }
@@ -338,7 +356,7 @@ fn find(cx: &Context<'_>, words: &str, among: Among) -> FoundWords {
                 return FoundWords::shut();
             }
             let pages = store_pages(&cx.universe.files(), cx.files);
-            if !find::is_blank(words) || among == Among::Projects {
+            if !find::is_blank(words) || among.is_listed_whole() {
                 return find::find(&pages, words, among, cx.clock.today());
             }
             let dating: Vec<Dating<'_>> = pages.iter().map(|(path, page)| (path, Some(page))).collect();
@@ -359,6 +377,21 @@ fn unread(asked: &BTreeSet<String>) -> BTreeMap<String, String> {
 }
 
 fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
+    let (mut tasks, mut pages) = (Vec::new(), BTreeSet::new());
+    for path in asked.iter().cloned() {
+        match On::named(&path) {
+            On::Task(id) => {
+                tasks.push((path, known(cx, &id).map_or_else(|| reference(id.as_str()), |task| task.summary)));
+            }
+            On::Page(_) | On::Day => drop(pages.insert(path)),
+        }
+    }
+    let mut titles = page_titles(cx, &pages);
+    titles.titles.extend(tasks);
+    titles
+}
+
+fn page_titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
     let read = |cx: &Context<'_>| {
         if shut_store(cx).is_some() {
             return BTreeMap::new();

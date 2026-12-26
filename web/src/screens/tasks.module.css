@@ -1,0 +1,33 @@
+.Named,
+.Which {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--base-size-8) var(--base-size-16);
+}
+
+.None {
+  margin: var(--base-size-24) 0 0;
+}
+
+.Row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.Row:has(> .Tick) {
+  padding-right: var(--base-size-16);
+}
+
+.Row:hover {
+  background: var(--bgColor-muted);
+}
+
+.Row + .Row {
+  border-top: var(--borderWidth-thin) solid var(--borderColor-muted);
+}
+
+.Tick {
+  padding-top: var(--base-size-12);
+}

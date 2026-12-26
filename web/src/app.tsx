@@ -15,6 +15,8 @@ import { PageScreen } from './screens/page'
 import { ShutScreen } from './screens/shut'
 import { SessionBeside, SessionsLost, Switch, useReturnFromSession } from './screens/sessions'
 import { Stopped } from './screens/stopped'
+import { TaskScreen } from './screens/task'
+import { TasksScreen } from './screens/tasks'
 import { WaitingScreen } from './screens/waiting'
 import { onSessions, sessionsSeen } from './sessions'
 import { isNarrow, onSize } from './window'
@@ -27,6 +29,8 @@ function screenOf(opened: Opened, { address, marked }: Visit, lost: Lost | null)
   if ('page' in opened)
     return <PageScreen {...(marked && 'page' in marked ? marked.page : opened.page)} address={address} />
   if ('list' in opened) return <ListScreen {...opened.list} />
+  if ('tasks' in opened) return <TasksScreen {...opened.tasks} />
+  if ('task' in opened) return <TaskScreen {...opened.task} address={address} />
   if ('changed' in opened) return <ChangedScreen {...opened.changed} />
   if ('inbox' in opened) return <InboxScreen {...opened.inbox} />
   if ('locked' in opened) return <ClosedScreen why="locked" closed={opened.locked} lost={lost} />
@@ -46,6 +50,7 @@ const narrows = (opened: Opened) =>
   typeof opened === 'object' &&
   ('day' in opened ||
     'list' in opened ||
+    'tasks' in opened ||
     'changed' in opened ||
     'inbox' in opened ||
     ('page' in opened && 'plain' in opened.page.laid))
@@ -53,15 +58,20 @@ const narrows = (opened: Opened) =>
 function tabOf(opened: Opened) {
   if (typeof opened !== 'object') return APP
   if ('list' in opened) return opened.list.title
+  if ('tasks' in opened) return opened.tasks.title
+  if ('task' in opened) return opened.task.title
   if ('changed' in opened) return opened.changed.title
   if ('inbox' in opened) return opened.inbox.title
   return ('page' in opened && opened.page.tab) || APP
 }
 
 function pageToWorkOn({ address, now }: Visit) {
-  if (typeof now !== 'object' || now === null || !('page' in now)) return null
+  if (typeof now !== 'object' || now === null) return null
+  const path = pathAt(address)
+  if ('task' in now) return now.task.settles && { path, title: now.task.title }
+  if (!('page' in now)) return null
   const { laid, title } = now.page
-  return 'sheet' in laid && laid.sheet.review?.finished ? null : { path: pathAt(address), title }
+  return 'sheet' in laid && laid.sheet.review?.finished ? null : { path, title }
 }
 
 function Shown({ visit, opened, lost }: { visit: Visit; opened: Opened; lost: Lost | null }) {

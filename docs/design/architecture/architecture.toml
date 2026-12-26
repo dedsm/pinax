@@ -271,7 +271,7 @@ owns = [
   "quiet thresholds and quiet pages; limits and balance; dated items; pick and reasons; flags",
   "token table (keys, classes, remedies, order) and the briefing (one document for day, health, review)",
   "page hygiene for briefings: unverified, oversized, undigested raw, digest drift, unreadable, focus pointer, now_rot",
-  "health exit rules and hook text; the message that tells a session the page it is on now (D-071); review briefing; notify slots, repeat rules, token ids",
+  "health exit rules and hook text; the message that tells a session the page or the task it is on now (D-071, D-073); review briefing; notify slots, repeat rules, token ids",
   "contributor traits DatedSource and TokenSource (Meetings plugs in)",
 ]
 published = [
@@ -369,7 +369,7 @@ owns = [
   "the task read: Ok/Unavailable/Off/Skipped; task dates and age",
   "owed and waiting classification; person tags (task_tag); owed alert thresholds",
   "task mentions and context; the tasks a renamed page's tag moves to; a capture item's project page",
-  "the task's id as a person names it; adding, changing, finishing and reopening one; the open tasks filtered and ordered",
+  "the task's id as a person names it; adding, changing, finishing and reopening one, and taking back what one such change did while nothing changed the task since (D-073); the open tasks filtered and ordered, and the finished ones, the latest first",
 ]
 reads = [
   { context = "kernel", surface = ["date", "clock", "relpath", "message"] },
@@ -497,17 +497,18 @@ pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
-           "work", "find", "change", "changed", "inbox"]
+           "work", "find", "change", "changed", "inbox", "task_text"]
 owns = [
   "contract names/versions pinax.day/3 health/2 links/1 series/2 prep/3 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
   "which of a page's fields its screen shows, in what order and in what words, and what stands under its title; the pages that keep the plain screen; what another page says of a page that links to it, and the name it gives a review or evidence page (D-052)",
-  "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it; and which pages of reviews and evidence are left out, on which pages, and the day such a page changed without them (D-054)",
+  "what a person's page and a regular meeting's page gather: the meeting to come, what each owes the other, the meetings held, the persons beside it; and which pages of reviews and evidence are left out, on which pages, whether words name one, and so are not sent, and the day such a page changed without them (D-054)",
   "what a meeting's page shows before it, on its day and once held: its parts, their names and order, how it stands, what leads it and the meetings before it, and which changes a meeting takes as it stands; and the words of what is changed there (D-064)",
   "what a review's page, an evidence page and a person's performance show: the parts and their order, the groups of evidence, whose review it is, the time it covers, dates and counts, and which lines are told only when asked for (D-056)",
   "the lists of each kind of page, the side bar's tree and the work under a page: groups, order, dates and words (D-048, D-049, D-052)",
   "which pages the words typed find, those worked on last, their order and what a row says of them (D-049)",
   "the day's page: its groups, lists and Coming up, their order, dates and words (D-051)",
+  "what the list of tasks, a task's screen and a page's part of tasks show: their groups, order, dates and words, the pages a task can be put under, and which page of a task is left out (D-073)",
   "which facts the app changes, on which pages, the statuses and days it offers, what a change meets when the page holds another, and the words of each, its log entry included; what the button that finishes a task is called, and the words of its finishing and of taking it back (D-055)",
   "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
   "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067)",
@@ -521,7 +522,8 @@ published = [
                              "crates/pinax-views/src/page/talks.rs", "crates/pinax-views/src/page/reviews.rs",
                              "crates/pinax-views/src/page/meetings.rs",
                              "crates/pinax-views/src/work/reviews.rs",
-                             "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/work.rs",
+                             "crates/pinax-views/src/tasks.rs", "crates/pinax-views/src/task_text.rs",
+                             "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
                              "crates/pinax-views/src/words.rs", "crates/pinax-views/src/change.rs",
                              "crates/pinax-views/src/changed.rs", "crates/pinax-views/src/inbox.rs"] },
@@ -535,7 +537,7 @@ reads = [
   { context = "links", surface = ["graph", "lint", "region", "resolved"] },
   { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
   { context = "meetings", surface = ["series", "state", "topics", "meet", "evidence", "perf", "cycles"] },
-  { context = "tasks", surface = ["task", "context", "list"] },
+  { context = "tasks", surface = ["task", "people", "context", "list"] },
 ]
 uses = []
 
@@ -546,11 +548,11 @@ kind = "interface"
 pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
-surface = ["answer", "change", "changes", "door", "page", "ports", "screen", "session", "sheet", "site"]
+surface = ["answer", "change", "changes", "door", "page", "ports", "screen", "session", "sheet", "site", "task"]
 owns = [
   "Sessions port: the terminals that carry a label, started, followed, opened, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
   "Spaces port: the space of a name in the window over the terminals, found or made, or why there is none (D-071)",
-  "which sessions are the app's, and of which page: the labels `pinax.store` and `pinax.page`, the store and the page they name, what a session is called and the order they are listed in (D-057); the space they are put in, and that one that ended well is removed (D-071)",
+  "which sessions are the app's, and of which page or task: the labels `pinax.store`, `pinax.page` and `pinax.task`, the store and the page or the task they name (D-073), what a session is called and the order they are listed in (D-057); the space they are put in, and that one that ended well is removed (D-071)",
   "Secrets port: an unguessable value",
   "StoreChanges port: told when the store may have changed",
   "what changed since a browser last heard, by name alone, and what differs between two readings of a screen, block by block and sentence by sentence",
@@ -559,7 +561,6 @@ owns = [
   "which request is which view, and the headers of every answer, the content policy among them",
   "a body read as markdown, into pieces that are text and never markup",
   "what of a body is known for what it is: its sections, its steps, its decisions, a meeting's topics and a template's comments, and the sentence of another page that links to it (D-052)",
-  "whether words name a page that is left out, and so are not sent (D-054)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
@@ -568,13 +569,15 @@ published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates
                                                     "crates/pinax-web/src/marks.rs", "crates/pinax-web/src/changes.rs",
                                                     "crates/pinax-web/src/session.rs", "crates/pinax-web/src/sheet.rs",
                                                     "crates/pinax-web/src/known.rs", "crates/pinax-web/src/talks.rs",
-                                                    "crates/pinax-web/src/change.rs",
+                                                    "crates/pinax-web/src/change.rs", "crates/pinax-web/src/task.rs",
                                                     "crates/pinax-web/src/meetings.rs",
                                                     "crates/pinax-web/src/reviews.rs"] }]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
   { context = "links", surface = ["resolved"] },
-  { context = "views", surface = ["contract", "day", "day_text", "page", "work", "find", "change", "changed", "inbox"] },
+  { context = "tasks", surface = ["task"] },
+  { context = "views", surface = ["contract", "day", "day_text", "page", "work", "find", "change", "changed", "inbox",
+                                   "task_text"] },
 ]
 uses = []
 
@@ -611,7 +614,9 @@ published = [{ part = "output", paths = ["web/src/screens/day.tsx", "web/src/scr
                                                     "web/src/screens/project.tsx", "web/src/screens/asked.tsx",
                                                     "web/src/screens/topic.tsx", "web/src/screens/decision.tsx",
                                                     "web/src/screens/notes.tsx", "web/src/screens/closing.tsx",
-                                                    "web/src/screens/pick.tsx"] }]
+                                                    "web/src/screens/pick.tsx", "web/src/screens/tasks.tsx",
+                                                    "web/src/screens/task.tsx", "web/src/screens/tasking.tsx",
+                                                    "web/src/screens/dated.tsx"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",
         "the page's address (web/src/opening.ts)", "the browser's clock (web/src/clock.ts)"]

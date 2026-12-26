@@ -1928,3 +1928,145 @@ fn ac183h_ac183k_ac183l_ac183m_a_session_moves_to_the_page_beside_it_by_one_mess
         assert!(s.terminals().iter().all(|one| one["address"] != *of_the_review), "hc still holds it");
     });
 }
+
+fn roped(text: &str) -> Value {
+    let mut task = pinax_spec::task(ROPE, 1, &[], "");
+    task["summary"] = json!(text);
+    json!([task])
+}
+
+const ROPE: &str = "0000000b-1111-4111-8111-111111111111";
+
+const BUY: &str = "Buy the rope";
+
+const NOW_ON_ROPE: &str =
+    "I am now on task:0000000b: \"this task\" means that one from here on. pinax task show task:0000000b reads it.";
+
+#[test]
+fn ac184i_a_session_starts_on_a_task_moves_to_a_page_and_back_and_hc_is_told_its_id_alone() {
+    let s = store().with_hc_that_refuses_at_times();
+    s.hc(&[("PINAX_TASK", "elsewhere")], &["server", "start"]).set_up();
+    s.tasks(&roped(BUY));
+    let web = s.serve(&[]);
+    let mut client = s.client();
+    let of_the_task = format!("tasks/{ROPE}");
+    let link = format!("/{of_the_task}");
+    let store = resolved(&s.store());
+
+    step(&mut client, "from its screen, with its whole id and of no page", |client| {
+        client.open_as(&address_of(&web, &of_the_task), SHAPES[0].0, (SHAPES[0].1, 900));
+        client.offers("heading", BUY);
+        client.until(&format!("({AT_THE_TITLE_S_RIGHT})('{START}')"));
+        tabs_to(client, "Tab", &format!("page: {START}"));
+        client.press("Enter");
+        client.shows("ready");
+        works_on(client, "Working on Buy the rope", Some(&link));
+        offers_no_move(client);
+        assert_eq!(s.terminals()[0]["labels"], json!({ "pinax.store": store, "pinax.task": ROPE }));
+        let saw = s.agent_saw();
+        assert_eq!(saw[2..5], ["page ".to_owned(), format!("task {ROPE}"), "skip unset".to_owned()]);
+        assert!(saw[6].contains("task:0000000b 'Buy the rope'"), "{saw:?}");
+        reads_well(client, "a session on a task", SHAPES[0]);
+    });
+    step(&mut client, "hidden, its screen shows it, and the menu names it by its text", |client| {
+        hide(client);
+        client.shows(SHOW);
+        does_not_start(client);
+        listed(client, SESSIONS, &[&[BUY, "Running"]]);
+        s.pinax(&["task", "set", ROPE, "--text", "Buy the blue rope"]).ok();
+        client.offers("heading", "Buy the blue rope");
+        listed(client, SESSIONS, &[&["Buy the blue rope", "Running"]]);
+        s.pinax(&["task", "set", ROPE, "--text", BUY]).ok();
+        client.offers("heading", BUY);
+    });
+    step(&mut client, "moved to a page it is that page's alone", |client| {
+        page(client, &web, "projects/x.md", START);
+        opens(client, SESSIONS, BUY);
+        client.choose("button", MOVE);
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        assert_eq!(s.terminals()[0]["labels"], json!({ "pinax.store": store, "pinax.page": "projects/x.md" }));
+        hide(client);
+        page(client, &web, &of_the_task, START);
+    });
+    step(&mut client, "and back to the task, told by one message", |client| {
+        opens(client, SESSIONS, PLANNER);
+        client.choose("button", MOVE);
+        works_on(client, "Working on Buy the rope", Some(&link));
+        offers_no_move(client);
+        heard(&s, &["I am now on projects/x.md: \"this page\" means that one from here on.", NOW_ON_ROPE]);
+        assert_eq!(s.terminals()[0]["labels"], json!({ "pinax.store": store, "pinax.task": ROPE }));
+        s.tell("t1", "clear");
+        client.shows("did clear");
+        assert!(s.where_said()[1].contains("task:0000000b 'Buy the rope'"), "{:?}", s.where_said());
+    });
+    step(&mut client, "a finished task's session goes on", |client| {
+        client.choose("button", "Done");
+        client.shows("Done 9 December");
+        works_on(client, "Working on Buy the rope", Some(&link));
+        client.eval("document.querySelector('[aria-label=\"Agent sessions\"] textarea').focus()");
+        typed(client, "work");
+        hide(client);
+        client.shows(SHOW);
+        listed(client, SESSIONS, &[&[BUY, "Working"]]);
+    });
+    for asked in s.hc_was_asked().iter().chain(&s.terminals().iter().map(Value::to_string).collect::<Vec<_>>()) {
+        assert!(!asked.contains("rope") && !asked.contains("Buy"), "hc is told a word of the task: {asked}");
+    }
+}
+
+#[test]
+fn ac184i_a_session_starts_on_a_task_there_is_and_on_no_other() {
+    let s = store();
+    s.tasks(&roped(BUY));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let start = |app: &mut pinax_spec::Asking, of: &str| {
+        app.answer("POST", &format!("/api/session?from=tasks/{of}&cols=80&rows=24"), "").status
+    };
+    for of in [ROPE.replace("0b-", "0c-").as_str(), "task:0000000b", "0000000b", "..", ""] {
+        assert_eq!(start(&mut app, of), 404, "{of:?}");
+    }
+    assert!(s.terminals().is_empty());
+    assert_eq!(start(&mut app, ROPE), 200);
+    assert_eq!(s.terminals()[0]["labels"]["pinax.task"], ROPE);
+    let on_a_page = s.session(Some("projects/x.md"), &["cat"]);
+    let moves = |app: &mut pinax_spec::Asking, to: &str| {
+        app.answer("POST", &format!("/api/session/page?at={on_a_page}&to=tasks/{to}"), "").status
+    };
+    let labels = |s: &Sandbox| {
+        s.terminals().into_iter().find(|one| one["address"] == *on_a_page).expect("the session")["labels"].clone()
+    };
+    let was = labels(&s);
+    for to in [ROPE.replace("0b-", "0c-").as_str(), "task:0000000b", "0000000b", "..", ""] {
+        assert_eq!(moves(&mut app, to), 404, "{to:?}");
+    }
+    assert_eq!(labels(&s), was);
+    assert!(!s.hc(&[], &["read", &on_a_page]).ok().stdout.contains("I am now on"));
+    assert_eq!(moves(&mut app, ROPE), 200);
+    assert_eq!(labels(&s)["pinax.task"], ROPE);
+}
+
+#[test]
+fn ac184i_a_task_that_cannot_be_read_has_its_short_id_for_a_name_and_none_of_its_words() {
+    let s = Sandbox::new().at(NOW).with_hc();
+    let key = s.clone_unlocked(&[("projects/x.md", &project(PLANNER, &[]))]);
+    s.tasks(&roped(BUY));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let at = format!("tasks/{ROPE}");
+    let named = |app: &mut pinax_spec::Asking| {
+        app.post("/api/titles", &json!({ "pages": [at] }))["titles"][&at].as_str().expect("a name").to_owned()
+    };
+    assert_eq!(named(&mut app), BUY);
+    s.pinax(&["encrypt", "--lock"]).ok();
+    assert_eq!(named(&mut app), "task:0000000b", "locked");
+    s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
+    assert_eq!(named(&mut app), BUY);
+    let file = s.tasks_folder().join(format!("open/{ROPE}.toml"));
+    let kept = std::fs::read(&file).expect("the task's file");
+    std::fs::write(&file, "text = \n").expect("the file, broken");
+    assert_eq!(named(&mut app), "task:0000000b", "broken");
+    std::fs::write(&file, kept).expect("the file, as it was");
+    s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
+    assert_eq!(named(&mut app), "task:0000000b", "with the tasks off");
+}
