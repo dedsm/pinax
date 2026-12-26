@@ -1,6 +1,6 @@
 # Pinax — Personal Tracking Store
 
-<!-- pinax-template v{{cli_version}} — bump when conventions change, then rebuild + run `/pinax --sync` per machine -->
+<!-- pinax-template v{{cli_version}} — bump when conventions change, then update Pinax + run `/pinax --sync` per machine -->
 
 Operating manual for this store. **Read this before any operation here**, then `PERSONAL.md`:
 the owner's own standing instructions for any agent in this store (it may tighten this manual
@@ -193,7 +193,7 @@ pinax commit [--log "<entry>"] <paths…>
 pinax init [dir] [--gpg-key K | --no-gpg]   # a new encrypted store (never commits; Committing)
 pinax clone <url> [dir]            # copy a store and install its hooks (never plain git clone)
 pinax encrypt --status | --unlock | --lock   # the store's state; unlock needs your GPG key
-pinax hooks [--install | --check]  # the two git hooks (the rebuild installs them)
+pinax hooks [--install | --check]  # the two git hooks (after an update: `maintaining.md`)
 pinax where [--dir D] [--json | --all]   # which page this directory's project belongs to
 pinax track <page> [--dir D] [--subdir]  # claim this repo (or its subfolder) for <page>
 pinax ignore [--dir D] | pinax snooze [--dir D] [--days N]

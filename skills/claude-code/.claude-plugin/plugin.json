@@ -1,0 +1,7 @@
+{
+  "name": "pinax",
+  "version": "{{version}}",
+  "description": "The pinax store's skill and its session-start health and workspace lines",
+  "files": "{{files}}",
+  "installedBy": "{{installed_by}}"
+}

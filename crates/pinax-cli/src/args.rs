@@ -10,6 +10,7 @@ use pinax_attention::token::Class;
 use pinax_capture::rotate::{KEEP_ENTRIES, MAX_LINES};
 use pinax_encryption::refusal::CommandClass;
 use pinax_kernel::manual_table::{ManualTable, Table};
+use pinax_lifecycle::agents::Agent;
 use pinax_meetings::evidence::Flags as EvidenceFlags;
 use pinax_meetings::perf::Flags as PerfFlags;
 use pinax_meetings::series::Flags;
@@ -114,6 +115,13 @@ pub enum Command {
     Init(InitArgs),
     /// Clone a store, install its hooks, then unlock it (--key-file) or say how.
     Clone(CloneArgs),
+    /// Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude
+    /// Code's, and Antigravity's where it is on this machine). Says which folders it would write and asks; with
+    /// --remove, takes away what it wrote. Run it again after an update.
+    Setup(SetupArgs),
+    /// What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the
+    /// form that agent reads, from the hook's input on stdin; exit 0 whatever came of it.
+    SessionStart(SessionStartArgs),
     /// Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home)
     /// and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a
     /// session starting there is told.
@@ -171,6 +179,7 @@ impl Command {
             Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
             Command::Init(_) => CommandClass::Other,
             Command::Clone(_) => CommandClass::Other,
+            Command::Setup(_) | Command::SessionStart(_) => CommandClass::Other,
             Command::Where(args) if args.hook => CommandClass::Other,
             Command::Where(_) => CommandClass::PageReader,
             Command::Task(args) => match args.command {
@@ -676,6 +685,23 @@ pub struct CloneArgs {
 }
 
 #[derive(Debug, clap::Args)]
+pub struct SetupArgs {
+    /// Take away what `pinax setup` wrote, and nothing else.
+    #[arg(long)]
+    pub remove: bool,
+    /// Do it without asking.
+    #[arg(long)]
+    pub yes: bool,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct SessionStartArgs {
+    /// The agent whose hook this is.
+    #[arg(value_parser = agent())]
+    pub agent: Agent,
+}
+
+#[derive(Debug, clap::Args)]
 pub struct WhereArgs {
     /// The folder to resolve (default: the working directory).
     #[arg(long, value_name = "D")]
@@ -1016,6 +1042,11 @@ where
 fn token_class() -> impl TypedValueParser<Value = Class> {
     PossibleValuesParser::new(Class::all().iter().map(|c| c.name()))
         .map(|name| Class::all().iter().copied().find(|c| c.name() == name).expect("a name the classes list"))
+}
+
+fn agent() -> impl TypedValueParser<Value = Agent> {
+    PossibleValuesParser::new(Agent::ALL.map(Agent::id))
+        .map(|id| Agent::ALL.into_iter().find(|agent| agent.id() == id).expect("an agent the list has"))
 }
 
 fn days(text: &str) -> Result<u64, String> {

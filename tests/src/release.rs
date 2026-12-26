@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::ffi::OsStringExt as _;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
@@ -164,7 +165,13 @@ impl Sandbox {
         let named = |file: walkdir::DirEntry| {
             let name = file.path().strip_prefix(&home).set_up("a path of the home").to_string_lossy().into_owned();
             let mode = file.path().symlink_metadata().set_up("a file's mode").permissions().mode();
-            let held = if file.file_type().is_dir() { Vec::new() } else { fs::read(file.path()).set_up("a file read") };
+            let held = match file.file_type() {
+                kind if kind.is_dir() => Vec::new(),
+                kind if kind.is_symlink() => {
+                    fs::read_link(file.path()).set_up("a link read").into_os_string().into_vec()
+                }
+                _ => fs::read(file.path()).set_up("a file read"),
+            };
             (name, (mode, held))
         };
         files.map(named).collect()

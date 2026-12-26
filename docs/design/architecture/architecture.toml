@@ -266,16 +266,18 @@ kind = "core"
 pattern = "hexagon"
 crate = "crates/pinax-attention"
 paths = ["crates/pinax-attention/**"]
-surface = ["briefing", "item", "token", "quiet", "limits", "pick", "hygiene", "health", "review", "notify", "ports"]
+surface = ["briefing", "item", "token", "quiet", "limits", "pick", "hygiene", "health", "session", "review", "notify", "ports"]
 owns = [
   "quiet thresholds and quiet pages; limits and balance; dated items; pick and reasons; flags",
   "token table (keys, classes, remedies, order) and the briefing (one document for day, health, review)",
   "page hygiene for briefings: unverified, oversized, undigested raw, digest drift, unreadable, focus pointer, now_rot",
   "health exit rules and hook text; the message that tells a session the page or the task it is on now (D-071, D-073); review briefing; notify slots, repeat rules, token ids",
+  "the frame of what a session is told at its start, and each agent's form of it: what is read of its hook's input, what it answers (D-078)",
   "contributor traits DatedSource and TokenSource (Meetings plugs in)",
 ]
 published = [
-  { part = "hook-protocol", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/notify.rs"] },
+  { part = "hook-protocol", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/session.rs",
+                                     "crates/pinax-attention/src/notify.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-attention/src/health.rs", "crates/pinax-attention/src/notify.rs"] },
   { part = "files", paths = ["crates/pinax-attention/src/notify.rs", "crates/pinax-attention/src/ports.rs"] },
   { part = "output", paths = ["crates/pinax-attention/src/token.rs", "crates/pinax-attention/src/briefing.rs",
@@ -295,7 +297,7 @@ reads = [
   { context = "activity", surface = ["clock", "effective"] },
   { context = "encryption", surface = ["state"] },
   { context = "commits", surface = ["hooks", "remote"] },
-  { context = "lifecycle", surface = ["version", "skew"] },
+  { context = "lifecycle", surface = ["version", "skew", "agents"] },
   { context = "capture", surface = ["inbox", "log"] },
   { context = "tasks", surface = ["task", "read", "people", "context"] },
 ]
@@ -393,16 +395,18 @@ name = "Store lifecycle (manual and versions)"
 kind = "supporting"
 pattern = "hexagon"
 crate = "crates/pinax-lifecycle"
-paths = ["crates/pinax-lifecycle/**"]
-surface = ["version", "skew", "stamp", "manual", "init", "clone", "sync_plan", "sync_apply", "ports"]
+paths = ["crates/pinax-lifecycle/**", "skills/**"]
+surface = ["agents", "version", "skew", "stamp", "manual", "init", "clone", "sync_plan", "sync_apply", "ports"]
 owns = [
   "store format version (23), the .pinax-version stamp, skew and stamp-drop rules",
   "the shipped manual and templates (generated tables from ManualTable contributors)",
+  "the agents Pinax is connected to; what each one's folder holds and where, and the mark of who wrote it (skills/, which Home Manager reads too); when `pinax setup` writes one, leaves it or takes it away (D-078)",
   "init and clone procedures; sync plan/apply; recognition of brain's untouched PERSONAL.md",
 ]
 published = [
-  { part = "files", paths = ["crates/pinax-lifecycle/**"] },
-  { part = "output", paths = ["crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs",
+  { part = "files", paths = ["crates/pinax-lifecycle/**", "skills/**"] },
+  { part = "hook-protocol", paths = ["skills/agents.json", "skills/claude-code/**", "skills/antigravity/**"] },
+  { part = "output", paths = ["crates/pinax-lifecycle/src/agents.rs", "crates/pinax-lifecycle/src/version.rs", "crates/pinax-lifecycle/src/skew.rs",
                               "crates/pinax-lifecycle/src/init.rs", "crates/pinax-lifecycle/src/clone.rs",
                               "crates/pinax-lifecycle/src/sync_plan.rs", "crates/pinax-lifecycle/src/sync_apply.rs",
                               "crates/pinax-lifecycle/src/ports.rs"] },
@@ -416,7 +420,7 @@ reads = [
   { context = "capture", surface = ["log"] },
 ]
 uses = []
-ports = ["RepoSetup", "SyncRepo"]
+ports = ["RepoSetup", "SyncRepo", "PersonHome"]
 
 # ---------------------------------------------------------------- optional
 [[context]]
@@ -678,13 +682,14 @@ kind = "adapter"
 pattern = "adapter"
 crate = "crates/pinax-fs"
 paths = ["crates/pinax-fs/**"]
-surface = ["store", "universe", "machine", "ledger", "watch"]
+surface = ["store", "universe", "machine", "ledger", "watch", "home"]
 implements = ["kernel::StoreFiles", "kernel::StoreWriter", "pages::PageUniverse", "config::MachineConfig", "attention::NotifyLedger",
-              "web::StoreChanges"]
+              "web::StoreChanges", "lifecycle::PersonHome"]
 published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/ledger.rs"] }]
 reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pages", surface = ["ports"] },
-         { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] }]
-uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
+         { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
+         { context = "lifecycle", surface = ["ports"] }]
+uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067; the agents' folders in the person's home, D-078)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
 
 [[context]]
 id = "git"
@@ -814,6 +819,7 @@ published = [
   { part = "files", paths = ["crates/pinax-cli/src/args.rs"] },
   { part = "exit-statuses", paths = ["crates/pinax-cli/src/main.rs"] },
   { part = "test-seam", paths = ["crates/pinax-cli/src/root.rs"] },
+  { part = "hook-protocol", paths = ["crates/pinax-cli/src/cmd/session.rs"] },
   { part = "environment", paths = ["crates/pinax-cli/src/root.rs"] },
   { part = "output", paths = ["crates/pinax-cli/src/cmd/config.rs", "crates/pinax-cli/src/cmd/encrypt.rs",
                               "crates/pinax-cli/src/cmd/version.rs", "crates/pinax-cli/src/cmd/json.rs",
@@ -822,7 +828,7 @@ published = [
                               "crates/pinax-cli/src/cmd/web/shared/writing.rs"] },
 ]
 reads = "all contexts and adapters"
-uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017)", "stdout/stderr", "exit status", "current_exe"]
+uses = ["argv", "environment", "stdin (a verb's text given as `-`, commit's paths with --paths-from-stdin, and check --pre-push's lines, D-011; whether it is a terminal, which a PIN prompt could ask on, D-017, and setup's question, with its answer; what an agent gives its hook, D-078)", "stdout/stderr", "exit status", "current_exe"]
 
 # ---------------------------------------------------------------- non-runtime areas
 [[context]]
@@ -831,11 +837,10 @@ name = "Build and verification"
 kind = "tooling"
 pattern = "tooling"
 paths = ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock", "nix/**", "scripts/**", "tools/**", "xtask/**",
-         "rustfmt.toml", "dist-workspace.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
+         "rustfmt.toml", "dist-workspace.toml", ".gitignore", ".envrc", ".github/**", ".claude/**"]
 published = [
-  { part = "hook-protocol", paths = ["nix/hooks/session-start.sh", "nix/hooks/health-notify.sh", "nix/module.nix",
-                                     "flake.nix"] },
-  { part = "environment", paths = ["nix/hooks/session-start.sh", "nix/package.nix"] },
+  { part = "hook-protocol", paths = ["nix/hooks/health-notify.sh", "nix/module.nix", "flake.nix"] },
+  { part = "environment", paths = ["nix/package.nix"] },
   { part = "contracts", paths = ["nix/package.nix"] },
 ]
 reads = []
@@ -977,6 +982,10 @@ adapters = ["git"]
 name = "SyncRepo"
 defined_in = "lifecycle"
 adapters = ["git"]
+[[port]]
+name = "PersonHome"
+defined_in = "lifecycle"
+adapters = ["fs"]
 [[port]]
 name = "Secrets"
 defined_in = "web"

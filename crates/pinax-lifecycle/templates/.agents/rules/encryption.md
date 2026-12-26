@@ -38,7 +38,7 @@ is here but the filter is not (that is `--repoint`). When no prompt can appear, 
 cancels it, the command refuses as before: ask the user to run `pinax encrypt --unlock`, and do
 not retry it yourself.
 
-**A new machine**, in this order: rebuild it to the current version first (an older CLI with an
+**A new machine**, in this order: bring its Pinax to the current version first (`maintaining.md`; an older CLI with an
 unlocked clone stages plaintext and pushes it); then
 `pinax clone <url> <store>` and `pinax encrypt --unlock`.
 

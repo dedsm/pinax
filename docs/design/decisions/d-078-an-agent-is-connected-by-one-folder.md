@@ -29,6 +29,11 @@ root and `hooks/hooks.json`: copied, linked whole, and with each file linked as 
    agent's form of it; the text of the workspace stays that of Workspaces, handed over by the composition root.
 6. **Two adapters are new.** One shows a message by the crate, or by the command the person gave in its place, which it starts through the process toolkit: both are `Notifier`. The other starts and stops a timer, by systemd or by launchd: AGENTS.md's rule 3 asks for one adapter for each outside program, and here a machine has one of the two and never both, for one port.
 
+7. **The mark is the manifest's `installedBy`**, a field of Pinax's own. `claude plugin validate` (2.1.358) says of such a field that it is ignored at load. A folder with no such mark, or with Home Manager's, is never written to nor
+   taken away by `setup`. Beside it, `files` lists what `setup` wrote, so that a later Pinax, which may have dropped or renamed one, takes away that and never a
+   file of the person's.
+8. **What a hook is given is read leniently.** Antigravity does not document its hook's input: the likely fields are read, and the folder the hook runs in stands in for a missing one.
+
 ## What was not taken
 
 - **An entry in `~/.claude/settings.json`**: a file the person has made their own, or that Nix writes.

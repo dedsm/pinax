@@ -18,6 +18,7 @@ pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-tasks = { path = "../pinax-tasks" }
+serde_json.workspace = true
 sha1_smol.workspace = true
 sha2.workspace = true
 strum.workspace = true

@@ -1,0 +1,12 @@
+{
+  "pinax-health": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "{{pinax}} session-start antigravity",
+        "timeout": 15
+      }
+    ]
+  }
+}

@@ -29,7 +29,7 @@ working manual to follow for day-to-day operations: a short always-loaded core
 plus topic files in `<store>/.agents/rules/` (Antigravity's rules convention); the core's
 **Topic rules** table says which file to read before which kind of work — read it, whatever the
 harness. Frontmatter is written and validated by the
-Nix-managed **`pinax` CLI** (on `PATH`), which owns the schema; prefer it over hand-editing YAML.
+**`pinax` CLI** (on `PATH`), which owns the schema; prefer it over hand-editing YAML.
 The **canonical** copy of the manual and the store scaffold ship inside the CLI (and, to read,
 in `templates/` beside this file); `--sync` reconciles a store toward it. How to
 route work to an external/team tracker is defined by the **active workspace's own rules** (e.g. a
@@ -49,7 +49,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    - **Plain** (never encrypted: reading works, every writer refuses): create an encrypted store
      with `pinax init` and copy the content in, with the user's go-ahead; write nothing into the
      plain one.
-   - **A new machine**: rebuild it to the current version **first** (an older CLI with an unlocked
+   - **A new machine**: bring its Pinax to the current version **first** (Governance, below; an older CLI with an unlocked
      clone stages and pushes plaintext); then
      **`pinax clone <url> <store>`** and `pinax encrypt --unlock`, never plain `git clone` (no
      hooks, no filter).
@@ -211,16 +211,26 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    with `git -C <store> rebase --abort` first (`<store>/.agents/rules/encryption.md`). When the push
    is refused over a page in the clear, do what the refusal says. Never `--no-verify`.
 
-## Governance — the CLI, schema, and hooks are Nix-managed
+## Governance — the CLI, schema, and hooks are shipped, never edited here
 
 The `pinax` CLI, the schema it enforces and the store's git hooks are **canonical artifacts
-built from the pinax repository** and installed by its Nix Home Manager module; the on-machine
-copies are read-only Nix deployments. **If a check, the schema, or a hook needs to change** — a
+built from the pinax repository**; the copies on this machine are installed builds of it. **If a check, the schema, or a hook needs to change** — a
 new `status`/`kind` value, a new field, a relaxed rule, a different hook — **STOP and ask the
-owner to change pinax**, then rebuild + `/pinax --sync`. Never hand-edit the deployed CLI/hook,
+owner to change pinax**, then bring Pinax up to date + `/pinax --sync`. Never hand-edit the deployed CLI/hook,
 loosen a failing check locally, or commit past the gate with `--no-verify`. A failing gate
 means the page is wrong (fix it) or the schema should change (the owner's change to pinax) —
 never a local workaround.
+
+**How Pinax is brought up to date** depends on how it was installed, which `command -v pinax` shows (a path that leads into
+`/nix/store` is Nix's):
+
+- **With Nix:** the owner's rebuild (Home Manager), which also refreshes the hooks and what connects the agents. After
+  `nix profile upgrade`, which does neither, run the two commands below, then `pinax encrypt --repoint`.
+- **Without:** the install line again, `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh`,
+  then `pinax setup` (the skill and the session hook; it asks, so the owner runs it, or you with `--yes` on their word)
+  and `pinax hooks --install` (the store's git hooks).
+
+Either way, **`pinax sync`** then brings the store's manual up to date.
 
 The CLI has a test suite, but real usage is still the test, and you are the harness: if the CLI
 itself misbehaves (mangled frontmatter after a write, a wrong date, a corrupted index/log, an exit
@@ -231,7 +241,7 @@ hand-repair a writer's mistake without flagging it.
 ## Sync (`/pinax --sync`)
 
 Run when invoked with `--sync` (or `sync`) — brings this machine's existing store up to the
-latest conventions after a rebuild shipped a new CLI.
+latest conventions after an update brought a new CLI (Governance says how it is brought).
 
 1. **Run the verb.** `pinax sync --dry-run` to show the plan, then **`pinax sync`**. It runs in
    place on the store: never copy, move or back up the store before or after it (git history and
@@ -244,8 +254,8 @@ latest conventions after a rebuild shipped a new CLI.
    `reindex`, untrack newly-ignored files — as one mechanical commit. It never
    writes the stamp: a store with none is told to run `pinax check`, then `pinax version --stamp`. It
    refuses a dirty tree (commit first), a plain store, and a store below v23.
-2. **Check and report.** `pinax hooks --check` (the rebuild, `pinax init`, `pinax clone` and
-   `pinax encrypt --unlock` install them), then report a summary and append it to `log.md`. The
+2. **Check and report.** `pinax hooks --check` (Home Manager's rebuild, `pinax init`, `pinax clone`,
+   `pinax encrypt --unlock` and `pinax hooks --install` install them), then report a summary and append it to `log.md`. The
    store auto-pushes, so rollback of a bad step undoes its commit, never a force-push:
    `git -C <store> revert --no-commit <sha>`, then `pinax commit <the paths it changed>`. A plain
    `git revert` checks nothing and the push refuses it; the way out is in

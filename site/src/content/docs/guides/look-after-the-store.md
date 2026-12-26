@@ -45,6 +45,12 @@ $ pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
 hooks: installed
 ```
 
+If you connected your agents with `pinax setup`, they keep the skill of the older one, and with Nix their hook goes on running the older Pinax itself, until you do it again:
+
+```sh unrun="it asks before it writes"
+pinax setup
+```
+
 Whichever way, a newer Pinax may bring a newer manual for your agent. This writes it into the store and commits it. Commit your own changes first:
 
 ```console

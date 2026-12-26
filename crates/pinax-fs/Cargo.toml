@@ -13,6 +13,7 @@ path-clean.workspace = true
 pinax-attention = { path = "../pinax-attention" }
 pinax-config = { path = "../pinax-config" }
 pinax-kernel = { path = "../pinax-kernel" }
+pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-pages = { path = "../pinax-pages" }
 pinax-web = { path = "../pinax-web" }
 serde_json.workspace = true

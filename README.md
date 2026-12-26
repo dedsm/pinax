@@ -44,7 +44,15 @@ The other way is [Nix](https://nixos.org/download/), which brings git and git-cr
 nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#git github:dedsm/pinax github:dedsm/pinax#git-crypt
 ```
 
-To try it, run `nix run github:dedsm/pinax -- --help`. With [Home Manager](https://github.com/nix-community/home-manager):
+Either way, connect your agents then, Claude Code and Antigravity, so that a new session of theirs knows your store in any folder:
+
+```sh
+pinax setup
+```
+
+It says which folders it would write, and asks. Run it again after an update. `pinax setup --remove` takes them away. Home Manager does it for you.
+
+To try Pinax with Nix, run `nix run github:dedsm/pinax -- --help`. With [Home Manager](https://github.com/nix-community/home-manager):
 
 ```nix
 {
@@ -57,8 +65,7 @@ To try it, run `nix run github:dedsm/pinax -- --help`. With [Home Manager](https
 ```
 
 The module installs the command with the git-crypt it uses, a notifier (it looks every 15 minutes, and speaks only when
-your schedule says so), and the skill and session hook for Claude Code and Antigravity. Claude Code's hook also has to
-be added to `~/.claude/settings.json`: the entries are in `programs.pinax.claudeCode.sessionStart`. The options are in
+your schedule says so), and what `pinax setup` writes for Claude Code and Antigravity. The options are in
 [`nix/module.nix`](nix/module.nix).
 
 Pinax is young: its format and its commands may still change. It builds for Linux (x86-64 and

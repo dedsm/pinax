@@ -50,6 +50,8 @@ const HERDR_VAR: &str = "PINAX_HERDR";
 // D-042
 const TERMINAL_VAR: &str = "HC_TERMINAL_ID";
 
+const SKIP_VAR: &str = "SKIP_PINAX_HOOK";
+
 const GITCRYPT_VAR: &str = "PINAX_GITCRYPT";
 const GPG_VAR: &str = "PINAX_GPG";
 
@@ -90,6 +92,7 @@ struct Environment {
     ssh_command: Option<OsString>,
     hook_push: Option<String>,
     fetch_timeout: Option<String>,
+    is_hook_skipped: bool,
     exe: Result<PathBuf, String>,
 }
 
@@ -151,6 +154,11 @@ struct Store {
 
 pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     let env = Environment::read();
+    if let Command::SessionStart(args) = &cli.command
+        && env.is_hook_skipped
+    {
+        return ended(cmd::silent(args.agent, &mut io::stdout()).map(|()| 0));
+    }
     let hook_store = match &cli.command {
         Command::Hook(_) if is_dir(&env.cwd.join(".git")) => Some(env.cwd.clone()),
         Command::Hook(_) => toplevel(&git_tool(&env), &env.cwd),
@@ -161,13 +169,26 @@ pub fn run(Invocation { cli, verb: name }: Invocation) -> ExitCode {
     };
     match prepare(&cli, &name, &env, hook_store, &mut io::stderr()) {
         Ok((clock, store)) => verb(&cli.command, &clock, &store, &env),
-        Err(refusal) => refused(&refusal),
+        Err(refusal) => refused(&cli.command, &refusal),
     }
 }
 
-fn refused(refusal: &Refusal) -> ExitCode {
+fn refused(command: &Command, refusal: &Refusal) -> ExitCode {
     eprintln!("pinax: {refusal}");
-    ExitCode::from(refusal.exit_status())
+    match command {
+        Command::SessionStart(args) => ended(cmd::broken(args.agent, &mut io::stdout()).map(|()| 0)),
+        _ => ExitCode::from(refusal.exit_status()),
+    }
+}
+
+fn ended(ran: io::Result<u8>) -> ExitCode {
+    match ran {
+        Ok(status) => ExitCode::from(status),
+        Err(e) => {
+            eprintln!("pinax: writing the output: {e}");
+            ExitCode::from(2)
+        }
+    }
 }
 
 fn prepare(
@@ -260,6 +281,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         started_on: env.started_on.as_ref(),
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
+        stdin_tty: env.pinentry.stdin_tty,
         fixed_clock: fixed,
         attr_source_set: env.attr_source_set,
         exe: env.exe.as_deref().map_err(String::as_str),
@@ -275,25 +297,19 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         let ended = another.wait();
         repo.forget();
         if let Err(refusal) = ended {
-            return refused(&refusal);
+            return refused(command, &refusal);
         }
     }
     if command.commits() && fixed && !repo.fixed_clock_commits() {
-        return refused(&fixed_clock_commit());
+        return refused(command, &fixed_clock_commit());
     }
     let class = command.class();
     if class != CommandClass::Other
         && let Err(refusal) = admitted(command, class, &cx, env)
     {
-        return refused(&refusal);
+        return refused(command, &refusal);
     }
-    match cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr()) {
-        Ok(status) => ExitCode::from(status),
-        Err(e) => {
-            eprintln!("pinax: writing the output: {e}");
-            ExitCode::from(2)
-        }
-    }
+    ended(cmd::run(command, &cx, &mut io::stdout().lock(), &mut io::stderr()))
 }
 
 fn admitted(command: &Command, class: CommandClass, cx: &cmd::Context<'_>, env: &Environment) -> Result<(), Refusal> {
@@ -341,6 +357,7 @@ impl Environment {
             ssh_command: nonempty(SSH_VAR),
             hook_push: std::env::var_os(HOOK_PUSH_VAR).map(|v| v.to_string_lossy().into_owned()),
             fetch_timeout: std::env::var_os(FETCH_TIMEOUT_VAR).map(|v| v.to_string_lossy().into_owned()),
+            is_hook_skipped: std::env::var_os(SKIP_VAR).is_some(),
             exe: std::env::current_exe().map_err(|e| e.to_string()),
         }
     }
@@ -435,6 +452,7 @@ mod tests {
             ssh_command: None,
             hook_push: None,
             fetch_timeout: None,
+            is_hook_skipped: false,
             exe: Err("unknown".into()),
         }
     }

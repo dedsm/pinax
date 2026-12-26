@@ -43,6 +43,8 @@ A local-first second brain that coding agents keep
 * `hook` — What the pre-push hook's shim runs, on the repository git runs it in
 * `init` — Make a new encrypted store: its manual and files, a git repository on main, git-crypt's key (encrypted to a GPG key, or symmetric with --no-gpg), the filter, the stamp and the hooks; nothing is committed
 * `clone` — Clone a store, install its hooks, then unlock it (--key-file) or say how
+* `setup` — Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). Says which folders it would write and asks; with --remove, takes away what it wrote. Run it again after an update
+* `session-start` — What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
 * `where` — Which page this folder's work belongs to: its workspace (normalised remote, root commit or path from the home) and whether a page tracks it, workspaces.md ignores or snoozes it, or it is undecided; with --hook, what a session starting there is told
 * `track` — Claim this repository or folder for a page: its workspace added to the page's repos
 * `ignore` — Never ask about this repository or folder again (workspaces.md)
@@ -553,6 +555,34 @@ Clone a store, install its hooks, then unlock it (--key-file) or say how
 **Options:**
 
 * `--key-file <F>` — Unlock the clone with this exported git-crypt key; without it, the clone stays locked and the next step is printed
+
+
+
+## `pinax setup`
+
+Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude Code's, and Antigravity's where it is on this machine). Says which folders it would write and asks; with --remove, takes away what it wrote. Run it again after an update
+
+**Usage:** `pinax setup [OPTIONS]`
+
+**Options:**
+
+* `--remove` — Take away what `pinax setup` wrote, and nothing else
+* `--yes` — Do it without asking
+
+
+
+## `pinax session-start`
+
+What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the form that agent reads, from the hook's input on stdin; exit 0 whatever came of it
+
+**Usage:** `pinax session-start <AGENT>`
+
+**Arguments:**
+
+* `<AGENT>` — The agent whose hook this is
+
+  Possible values: `claude-code`, `antigravity`
+
 
 
 

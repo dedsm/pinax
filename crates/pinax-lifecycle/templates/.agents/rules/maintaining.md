@@ -10,7 +10,7 @@ from the pinax repository**. The copies on this machine are installed builds of 
 
 **If a check, the schema, or a hook needs to change** — a new `status`/`kind` value, a new field,
 a relaxed rule, a different hook — **STOP and ask the owner to change it in the pinax repository**, then
-rebuild and run `/pinax --sync`. Never:
+bring Pinax up to date (below) and run `/pinax --sync`. Never:
 
 - hand-edit the deployed `pinax` binary or the git hooks,
 - work around a failing `pinax check` by loosening/deleting the rule locally, or
@@ -38,7 +38,8 @@ version-controlled in the pinax repository:
   which refuses a commit made by hand, and pre-push, the look at what is sent) are written by
   `pinax hooks --install`; `pinax init`, `pinax clone` and `pinax encrypt --unlock` install them, so there
   is no other copy to drift.
-- **Skill (mechanism):** the `/pinax` skill.
+- **Skill (mechanism):** the `/pinax` skill and the hook that tells a session of the store, written by
+  `pinax setup`, or by Home Manager.
 
 The store's **content** (pages, `index.md`, `log.md`) is never templated — only the
 scaffold/manual/CLI.
@@ -48,14 +49,25 @@ the hook, workflows, guardrails, or the skill's behavior:
 
 1. Change the template, the CLI or the skill in the pinax repository; the store format version
    (the `pinax-template` comment at the top of this file) is the CLI's own.
-2. Rebuild each machine — the new build carries the updated template + CLI.
+2. Bring Pinax up to date on each machine (below) — the new build carries the updated template + CLI.
 3. On each machine, run **`pinax sync`** — the CLI refreshes the store mechanically (this
    manual, missing buckets/scaffold, `pinax.toml` cleared of the settings Pinax no longer has,
    normalize, reindex, untrack) in one commit. It never writes the stamp: a store that has none
-   is checked with `pinax check`, then stamped with `pinax version --stamp`. (The rebuild in
-   step 2 — not sync — refreshes the hooks.) A store that was never encrypted (`plain`) is not
+   is checked with `pinax check`, then stamped with `pinax version --stamp`. (Step 2 — not sync —
+   refreshes the hooks.) A store that was never encrypted (`plain`) is not
    synced. Sync runs in place: never copy, move or back up the store around it (git history and
    the auto-push are the backup, a revert the rollback).
+
+**How Pinax is brought up to date** depends on how it was installed, which `command -v pinax` shows (a path that leads into
+`/nix/store` is Nix's):
+
+- **With Nix:** the owner's rebuild (Home Manager), which also refreshes the hooks and what connects the agents. After
+  `nix profile upgrade`, which does neither, run the two commands below, then `pinax encrypt --repoint`.
+- **Without:** the install line again, `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/dedsm/pinax/releases/latest/download/pinax-cli-installer.sh | sh`,
+  then `pinax setup` (the skill and the session hook; it asks, so the owner runs it, or you with `--yes` on their word)
+  and `pinax hooks --install` (the store's git hooks).
+
+Either way, **`pinax sync`** then brings the store's manual up to date.
 
 `pinax check` prints a note whenever the store's `.pinax-version` is behind the CLI, so a machine
 that has rebuilt but not synced says so on every commit. A sync that is interrupted or refused puts the store back as it was.

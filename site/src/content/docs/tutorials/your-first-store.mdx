@@ -157,8 +157,15 @@ With more in it, a day looks like this:
 
 ## Let your agent keep it
 
-From here on, you talk and your agent writes. Open Claude Code, or another agent that reads `AGENTS.md`, in `~/pinax` and
-tell it something:
+From here on, you talk and your agent writes. If it is Claude Code or Antigravity, connect it, so that it knows your store in any
+folder. This says which folders it would write, and asks. If Home Manager installed your Pinax, that is done already:
+
+```sh unrun="it asks before it writes"
+pinax setup
+```
+
+You run it again after an update of Pinax. Now start a new session of your agent in `~/pinax` and tell it something. Another agent that
+reads `AGENTS.md` does it too:
 
 > I ran five kilometres today. Next is seven, by Sunday.
 
@@ -178,4 +185,4 @@ It finds the project, writes what happened, sets the next step and commits.
   there is no key file, and it is the GPG key you must not lose.
 - To keep the store in another folder, name it to `pinax init`, and tell the other commands with `PINAX_DIR` or
   [`--store`](/pinax/reference/commands/#pinax).
-- [Connect an agent](/pinax/guides/connect-an-agent/), so that it knows the store wherever it starts.
+- [Connect an agent](/pinax/guides/connect-an-agent/): what `pinax setup` wrote, and which folder is whose work.

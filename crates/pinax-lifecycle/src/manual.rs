@@ -42,6 +42,10 @@ pub fn templates() -> impl Iterator<Item = &'static str> {
     files().into_iter().filter_map(File::contents_utf8)
 }
 
+pub fn shipped() -> impl Iterator<Item = (String, &'static [u8])> {
+    files().into_iter().map(|file| (file.path().to_string_lossy().into_owned(), file.contents()))
+}
+
 const RELEASED_PERSONAL_SHA1: &str = "11d134622e9ed3e736ebec0c9c5660f552c0c477";
 
 pub fn untouched_personal(text: &str) -> bool {

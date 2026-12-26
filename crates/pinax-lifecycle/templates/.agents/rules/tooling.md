@@ -11,8 +11,8 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
 
 - **Writers** (`new`/`set`/`unset`/`tag`/`done`) are the reason frontmatter stays clean: they
   only ever emit legal enum values and ISO dates, and stamp `updated`/`started`/`finished` for
-  you. Reach for them instead of typing YAML — including `unset` to drop an optional field (it
-  refuses required ones), rather than hand-deleting a line. `meet`, `evidence` and `perf` write
+  you. Use them instead of typing YAML, `unset` too, which drops an optional field (never a
+  required one). `meet`, `evidence` and `perf` write
   the 1:1 and review shapes (`meetings-and-reviews.md`).
 - **Dates come from the clock, never from the corpus.** The writers and `pinax log` date
   everything from the system clock; `pinax today` is the authoritative "now". **Never read a date
@@ -22,8 +22,7 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
 - **`review` writes nothing.** It is the generated half of a "now" page — the goals rollup
   (children, milestones, orphaned/stalled), focus, work grouped by `attention`, blocked, overdue,
   what's gone quiet, oversized pages, recent log, open tasks, pending inbox. Start any session
-  on this store with it. Never hand-maintain a copy of that
-  picture: this one is always current.
+  on this store with it. Never keep a copy of it by hand.
 - **`capture` is the zero-friction path in.** One line from any terminal, no session, no schema —
   which matters because second brains die at capture, not at retrieval. Substantial material
   (`- --title <slug>`) lands as its own immutable `raw/` file instead of an inbox capture.
@@ -36,8 +35,7 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
   --staged` runs the same check by hand) before anything is written, so a malformed page is
   **rejected**, and another session's unsaved pages stay out of your catalog. Its message is
   generated. Two git hooks stand beside it, which `pinax hooks
-  --install` writes (the rebuild runs it on every switch; `pinax hooks --check` says whether git
-  will run them): **pre-commit** refuses a `git commit` made by hand and names `pinax commit`;
+  --install` writes (again after an update; `pinax hooks --check` says whether git will run them): **pre-commit** refuses a `git commit` made by hand and names `pinax commit`;
   **pre-push**, whoever pushes, refuses to send anything that is not ciphertext or has a free-text
   message. `pinax commit` and `pinax sync` refuse when the hooks are not installed. Run
   `pinax check` first for fast feedback.

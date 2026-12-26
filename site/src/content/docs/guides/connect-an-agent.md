@@ -7,9 +7,30 @@ In the folder of [your store](/pinax/tutorials/your-first-store/), an agent that
 brings its own manual. Connect it once, and it knows in every other folder too. You can say "note that" while you work
 on something else, and it knows which of your projects a folder belongs to.
 
+## Connect it
+
+This is for Claude Code and Antigravity, however you installed Pinax, unless Home Manager did:
+
+```sh unrun="it asks before it writes"
+pinax setup
+```
+
+It says which folders it would write, one for each agent, and asks. Answer `y`. Each folder has a skill, which says how your store is
+used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to. Your
+own settings stay as they are.
+
+A folder that is there already and that `pinax setup` did not write is left alone, and named. If you once put the skill there by hand,
+move that folder away and begin again.
+
+Run it again after you install a newer Pinax: it brings what it wrote up to date. This takes it away:
+
+```sh unrun="it asks before it takes anything away"
+pinax setup --remove
+```
+
 ## With Home Manager
 
-If you keep your programs with [Home Manager](https://github.com/nix-community/home-manager), Pinax's module does it for Claude Code and Antigravity:
+If you keep your programs with [Home Manager](https://github.com/nix-community/home-manager), Pinax's module does the same, and you do not need `pinax setup`:
 
 ```nix
 {
@@ -21,26 +42,10 @@ If you keep your programs with [Home Manager](https://github.com/nix-community/h
 }
 ```
 
-It installs Pinax, gives the agents a skill that says how your store is used, and a hook that tells them two things as a
-session starts: what the store needs, and which page the folder belongs to. It also sends you
-[reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you).
+It installs Pinax, connects both agents, and sends you [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you).
+It looks after the store in `~/pinax`.
 
-One thing is left to you for Claude Code. Its hook has to be in `~/.claude/settings.json`, under `SessionStart`, and the module does not write
-that file. The entries are in `config.programs.pinax.claudeCode.sessionStart`, for the part of your configuration that writes it.
-
-The module looks after the store in `~/pinax`.
-
-## Without it
-
-Give Claude Code the skill by hand:
-
-```sh unrun="it brings a file over the network"
-mkdir -p ~/.claude/skills/pinax
-curl -fsSL https://raw.githubusercontent.com/dedsm/pinax/main/skills/pinax/SKILL.md -o ~/.claude/skills/pinax/SKILL.md
-```
-
-There is no hook then. The skill tells the agent to ask Pinax itself which page a folder belongs to. Bring the file again when you
-install a newer Pinax.
+## See that it is
 
 Start the agent in any folder and ask it something only your store knows, such as "What should I pick up today?". If it
 answers from your pages, it is connected.

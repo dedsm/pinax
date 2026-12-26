@@ -83,3 +83,22 @@ fn ac184n_the_skill_says_that_a_task_s_notes_are_on_its_screen_and_what_never_go
     }
     assert!(!text.contains("alone prints"), "its screen shows them too");
 }
+
+#[test]
+fn ac195i_the_skill_and_the_manual_say_how_pinax_is_brought_up_to_date_with_nix_and_without() {
+    let read = |file: &str| std::fs::read_to_string(checkout().join(file)).expect("the document reads");
+    let templates = "crates/pinax-lifecycle/templates";
+    for file in ["skills/pinax/SKILL.md", &format!("{templates}/.agents/rules/maintaining.md")] {
+        let text = read(file);
+        let line = "releases/latest/download/pinax-cli-installer.sh | sh";
+        for words in ["rebuild", line, "`pinax setup`", "`pinax hooks --install`"] {
+            assert!(text.contains(words), "{file} says {words:?}");
+        }
+    }
+    for file in ["AGENTS.md", ".agents/rules/tooling.md", ".agents/rules/encryption.md"] {
+        let text = read(&format!("{templates}/{file}"));
+        assert!(!text.contains("(the rebuild") && !text.contains("rebuild it to"), "{file}: not every machine is rebuilt");
+    }
+    let skill = read("skills/pinax/SKILL.md");
+    assert!(!skill.contains("Nix-managed") && !skill.contains("read-only Nix"), "not every pinax is Nix's");
+}

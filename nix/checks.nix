@@ -1,6 +1,6 @@
-# The checks of what the flake builds beyond the binary's own tests: the package's contents, the hook programs against
-# a fake pinax for each exit status and the Home Manager module's evaluation
-# and activation step.
+# The checks of what the flake builds beyond the binary's own tests: the package's contents, the notifier against a
+# fake pinax for each exit status, the Home Manager module's evaluation and activation step, and the agents' folders it
+# installs against those `pinax setup` writes.
 {
   pkgs,
   lib,
@@ -17,14 +17,12 @@ let
     {
       health ? "exit 0",
       claim ? 0,
-      where ? 0,
     }:
     pkgs.writeShellScriptBin "pinax" ''
       # fake-${name}
       case "$1" in
         health) ${health} ;;
         notify) exit ${toString claim} ;;
-        where) exit ${toString where} ;;
       esac
     '';
   hooksWith = p: pkgs.callPackage ./hooks.nix { pinax = p; };
@@ -58,10 +56,6 @@ let
       hooks = hooksWith pinax;
       files = cfg.home.file;
       notify = "${hooks.healthNotify}/bin/pinax-health-notify";
-      # fromJSON refuses a string that names a store path; the comparison below needs none of its context.
-      antigravityHooks = builtins.fromJSON (
-        builtins.unsafeDiscardStringContext files.".gemini/config/plugins/pinax/hooks.json".text
-      );
       off = home {
         claudeCode.enable = false;
         antigravity.enable = false;
@@ -74,41 +68,15 @@ let
         builtins.elem pinax.git-crypt cfg.home.packages && (pinax.git-crypt.patches or [ ]) == [ ];
       "an activation step runs after the files are written" =
         lib.elem "writeBoundary" cfg.home.activation.pinax.after;
-      "the Claude Code skill and its templates" =
-        files.".claude/skills/pinax/SKILL.md".source != null
-        && files.".claude/skills/pinax/templates".source != null;
-      "the Claude Code hook at its stable path" =
-        files.".local/bin/claude-pinax-health.sh".source == hooks.claudeCode;
-      "the Claude Code SessionStart entry names it" =
-        cfg.programs.pinax.claudeCode.sessionStart == [
-          {
-            matcher = "startup|resume|clear";
-            hooks = [
-              {
-                type = "command";
-                command = "~/.local/bin/claude-pinax-health.sh";
-              }
-            ];
-          }
-        ];
-      "the Antigravity plugin" =
-        (builtins.fromJSON files.".gemini/config/plugins/pinax/plugin.json".text).name == "pinax"
-        && files.".gemini/config/plugins/pinax/skills/pinax/SKILL.md".source != null
-        && files.".gemini/config/plugins/pinax/skills/pinax/templates".source != null;
-      "the Antigravity SessionStart hook, timeout 15" =
-        antigravityHooks.pinax-health.SessionStart == [
-          {
-            type = "command";
-            command = "${hooks.antigravity}";
-            timeout = 15;
-          }
-        ];
+      "each agent's folder, and nothing in ~/.local/bin" =
+        lib.all (folder: lib.any (lib.hasPrefix folder) (lib.attrNames files)) [
+          ".claude/skills/pinax/"
+          ".gemini/config/plugins/pinax/"
+        ]
+        && !(lib.any (lib.hasPrefix ".local/bin") (lib.attrNames files));
       "no herdr mod" = !(lib.any (lib.hasInfix "herdr") (lib.attrNames files));
       "each agent's part and the notifier switch off" =
-        !(lib.any (
-          f: lib.hasPrefix ".claude" f || lib.hasPrefix ".gemini" f || lib.hasPrefix ".local/bin" f
-        ) (lib.attrNames off.home.file))
-        && off.programs.pinax.claudeCode.sessionStart == [ ]
+        !(lib.any (f: lib.hasPrefix ".claude" f || lib.hasPrefix ".gemini" f) (lib.attrNames off.home.file))
         && !(off.systemd.user.timers ? pinax-health)
         && !(off.launchd.agents ? pinax-health);
     }
@@ -186,47 +154,33 @@ in
     touch $out
   '';
 
-  # Both SessionStart hooks against a pinax whose health crashes (exit 2), exits 1 with no text, or is clean: a
-  # broken run reaches the session as the failure line, never as silence; and SKIP_PINAX_HOOK silences them.
-  session-hooks =
+  # The folders Home Manager installs are the ones this pinax's own `setup` writes, but for the mark of who wrote them and setup's list of its files;
+  # and `setup` leaves them as they are, naming Home Manager.
+  agents-folders =
     let
-      crash = hooksWith (fake "crash" { health = "echo boom >&2; exit 2"; });
-      tokenless = hooksWith (fake "tokenless" { health = "exit 1"; });
-      clean = hooksWith (fake "clean" { });
-      lost = hooksWith (fake "lost" { where = 2; });
+      files =
+        lib.filterAttrs (path: _: lib.hasPrefix ".claude/" path || lib.hasPrefix ".gemini/" path)
+          (home { }).home.file;
     in
-    pkgs.runCommand "pinax-session-hooks" { nativeBuildInputs = [ pkgs.jq ]; } ''
-      fail='pinax health failed — run: pinax health'
-      # failed NAME CLAUDE-HOOK ANTIGRAVITY-HOOK: both hooks exit 0 and carry the line.
-      failed() {
-        got=$(echo '{}' | "$2") || { echo "$1: claude hook exited non-zero"; exit 1; }
-        printf '%s' "$got" | jq -e --arg f "$fail" \
-          '(.systemMessage | contains($f)) and (.hookSpecificOutput.additionalContext | contains($f))' \
-          >/dev/null || { echo "$1: claude hook output: $got"; exit 1; }
-        got=$(echo '{}' | "$3") || { echo "$1: antigravity hook exited non-zero"; exit 1; }
-        printf '%s' "$got" | jq -e --arg f "$fail" \
-          '.injectSteps[0].systemMessage.systemMessage | contains($f)' \
-          >/dev/null || { echo "$1: antigravity hook output: $got"; exit 1; }
-      }
-      failed crash ${crash.claudeCode} ${crash.antigravity}
-      failed tokenless ${tokenless.claudeCode} ${tokenless.antigravity}
-      # clean, and where silent too: nothing for Claude Code, `{}` for Antigravity
-      got=$(echo '{}' | ${clean.claudeCode})
-      [ -z "$got" ] || { echo "clean: claude hook output: $got"; exit 1; }
-      got=$(echo '{}' | ${clean.antigravity})
-      [ "$got" = '{}' ] || { echo "clean: antigravity hook output: $got"; exit 1; }
-      # where broke: the agent is told, the person is not
-      got=$(echo '{}' | ${lost.claudeCode})
-      printf '%s' "$got" | jq -e '(has("systemMessage") | not)
-        and .hookSpecificOutput.additionalContext == "pinax where failed — run: pinax where --hook"' \
-        >/dev/null || { echo "where broke: claude hook output: $got"; exit 1; }
-      got=$(echo '{}' | ${lost.antigravity})
-      printf '%s' "$got" | jq -e '.injectSteps == [{systemMessage: {systemMessage: "pinax where failed — run: pinax where --hook"}}]' \
-        >/dev/null || { echo "where broke: antigravity hook output: $got"; exit 1; }
-      got=$(echo '{}' | SKIP_PINAX_HOOK= ${crash.claudeCode})
-      [ -z "$got" ] || { echo "skip: claude hook output: $got"; exit 1; }
-      got=$(echo '{}' | SKIP_PINAX_HOOK=1 ${crash.antigravity})
-      [ "$got" = '{}' ] || { echo "skip: antigravity hook output: $got"; exit 1; }
+    pkgs.runCommand "pinax-agents-folders" { nativeBuildInputs = [ pinax ]; } ''
+      export HOME=$PWD/by-setup
+      mkdir -p "$HOME/.gemini" by-home-manager/.gemini
+      pinax setup --yes
+      ${lib.concatStrings (
+        lib.mapAttrsToList (path: file: ''
+          mkdir -p "by-home-manager/$(dirname ${lib.escapeShellArg path})"
+          ln -s ${file.source} by-home-manager/${lib.escapeShellArg path}
+        '') files
+      )}
+      cp -rL by-home-manager compared
+      chmod -R u+w compared
+      grep -rl '"installedBy": "Home Manager"' compared | xargs sed -i 's/"installedBy": "Home Manager"/"installedBy": "pinax setup"/'
+      cp -r by-setup expected
+      find expected compared -name plugin.json -exec sed -i 's/"files": \[.*\]/"files": []/' {} +
+      diff -r expected compared
+      export HOME=$PWD/by-home-manager
+      if pinax setup --yes 2>said; then echo "setup took Home Manager's folders for its own" >&2; exit 1; fi
+      [ "$(grep -c 'Home Manager wrote it' said)" = 2 ] || { cat said >&2; exit 1; }
       touch $out
     '';
 

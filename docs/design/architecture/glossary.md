@@ -138,7 +138,7 @@ config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --
 --waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags,
 --text TEXT, --untag T] · task show ID [--json] ·
 today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
-[args] · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
+[args] · setup [--remove] [--yes] · session-start claude-code|antigravity · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
 [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
 [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global
 --store PATH.
@@ -2165,25 +2165,47 @@ by what git said, each line indented two spaces. What follows a change of the ta
 sent. A command that changed no task sends nothing. While the look is not installed nothing is sent either, and the line below says `commit gate not installed: run `pinax hooks --install`` for `<why>`. One that goes through says nothing; one the gate refuses says what a commit's does; any other that fails, on stderr, `pinax: the change of the tasks is kept but not sent (<why>): the next change of a task sends it too`, and the exit is the change's. A commit then warms the activity cache per `hooks.warm`:
 `detach` (the default) starts `pinax --store <store> activity --warm` in a process group of its own and returns,
 `inline` warms it before returning, `off` does nothing.
-Session protocol (Nix): `pinax where --hook --dir D --session <agent>:<id>`, `pinax health --hook`, `pinax notify
---claim` (0 due, 3 not due) then `pinax health --notify`. The flake's Home Manager module (`homeManagerModules.default`,
+Session protocol. An agent is connected by one folder in the person's home (D-078), its files named here from it:
+`~/.claude/skills/pinax/` for Claude Code (`.claude-plugin/plugin.json`, `hooks/hooks.json` with a SessionStart entry of
+matcher `startup|resume|clear`, never `compact`, `SKILL.md` and `templates/`) and `~/.gemini/config/plugins/pinax/` for
+Antigravity (`plugin.json`, `hooks.json` with `pinax-health`'s SessionStart, timeout 15, `skills/pinax/SKILL.md` and
+`skills/pinax/templates/`). The manifest, `plugin.json`, has the name `pinax`, Pinax's version, `installedBy`, the mark
+of who wrote the folder (`pinax setup` or `Home Manager`), and `files`, the other files `pinax setup` wrote, by their paths in the
+folder (`[]` from Home Manager, which keeps its own list). The hook runs `<pinax> session-start <agent>`, `<pinax>` the
+full path of the Pinax that wrote it, quoted for a POSIX shell.
+`pinax setup [--remove] [--yes]` (no command class; it reads no store) writes Claude Code's folder, and Antigravity's where
+`~/.gemini` is there, or with `--remove` takes away each file it wrote there and the folders that leaves empty. A file the manifest lists and this Pinax no longer has
+goes too, when the folder is brought up to date or taken away; one it does not list is never touched. Each
+line names an agent and its folder, `<agent>: <folder> — <what>`. First what needs nothing: `nothing to change` for a folder that
+holds what this Pinax writes, and on stderr, after `pinax: `, `left as it is: <why>` for one it did not write (anything
+there but an empty folder, with no manifest of its mark: `Home Manager wrote it`, `pinax setup did not write it`, or why the
+manifest cannot be read), which it never changes; without `--remove`, and but for Home Manager's, `. To have pinax setup write it, take it
+away first` follows. With nothing left to do it ends there, asking nothing (`--remove` says
+`nothing of pinax setup's is there`). Else it says each folder it would write, bring up to date (its own, of other
+files than this Pinax's) or take away, asks `Write this? [y/N] ` or `Take this away? [y/N] `, and takes `y` or `yes` in any case alone
+for a yes: anything else is `nothing was written` (`nothing was taken away`), exit 0, or 1 when a folder was left as it is. With no terminal on stdin it says that on stderr, naming
+`--yes`, exit 2. `--yes` does not ask. Then `written`, `brought up to date`, `taken away`, or `taken away, but for what
+pinax setup did not write` when a file of another's keeps the folder; on stderr `left out: <why>` for one that could
+not be. Exit 0 when all that was agreed to is in place, 1 when a folder was left as it is or left out.
+`pinax session-start claude-code|antigravity` (no command class; another agent: usage error, exit 2) is given the hook's input on stdin and
+reads the directory and the session from it (Claude Code: `cwd`, `session_id`; Antigravity, which does not document its
+own: the first of `cwd`, `workspaceRoot`, `workspace_root`, `workspacePath` and of `sessionId`, `session_id`, `conversationId`,
+`conversation_id` that is a text and not empty), or takes the directory it runs in. It says what `pinax health --hook` does, once, to the agent, and its tokens, that
+text without the store line and the owner's pointer, to the person as `pinax health: <text>`; and to the agent what
+`pinax where --hook --dir <directory> --session <agent>:<id>` does. A run that is refused before either (the clock, the
+store or an unlock) says `pinax health failed — run: pinax health` to both and `pinax where failed — run: pinax where --hook` to
+the agent. It always exits 0. Claude Code gets `{systemMessage?, hookSpecificOutput: {hookEventName: "SessionStart",
+additionalContext}}` (nothing when there is nothing to say), Antigravity `{injectSteps: [{systemMessage: {systemMessage}}…]}`
+(else `{}`). SKIP_PINAX_HOOK in the environment, any value, silences it.
+The timer runs `pinax notify --claim` (0 due, 3 not due) then `pinax health --notify`. The flake's Home Manager module (`homeManagerModules.default`,
 options under `programs.pinax`: `enable`, `package`, `notify.enable`, `notify.sender`, `claudeCode.enable`,
-`claudeCode.sessionStart` (read-only: the SessionStart entries for ~/.claude/settings.json, matcher
-`startup|resume|clear`, command `~/.local/bin/claude-pinax-health.sh`), `antigravity.enable`) installs the package
+`antigravity.enable`) installs the package
 (its schemas under `share/pinax/schemas`, `<id>.v<N>.json` for each contract `<id>/<N>`) and the git-crypt it bakes in; on every switch with `~/pinax/.git`, `pinax hooks --install` and `pinax encrypt --repoint` (otherwise, on stderr, no store at
 ~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); the notifier `pinax-health` (a systemd user timer `*:0/15`,
 Persistent, or a launchd agent at minutes 0, 15, 30, 45), which sends health's lines, `pinax notify failed — run: pinax
 notify --status` for a claim exiting other than 0 or 3, or `pinax health failed — run: pinax health` for health exiting
-2 or 1 with no text; and for Claude Code (`~/.claude/skills/pinax/`: SKILL.md, templates) and Antigravity (the plugin
-`~/.gemini/config/plugins/pinax/`: plugin.json, skills/pinax/, hooks.json's `pinax-health` SessionStart, timeout 15)
-the skill and the SessionStart hook. The hook reads the directory and session from its input (Claude Code: `cwd`,
-`session_id`), runs health once and acts on its exit status (0: its text to the agent; 1 with text: to the agent, and
-its tokens, that text without the store line and the owner's pointer, shown to the person as `pinax health: <text>`; 2, or 1 with no text:
-`pinax health failed — run: pinax health` to both), gives the agent where's text too (`pinax where failed — run: pinax
-where --hook` when where exits non-zero) and always exits 0;
-Claude Code gets `{systemMessage?, hookSpecificOutput: {hookEventName: "SessionStart", additionalContext}}` (nothing
-when there is nothing to say), Antigravity `{injectSteps: [{systemMessage: {systemMessage}}…]}` (else `{}`).
-SKIP_PINAX_HOOK in the environment, any value, silences it.
+2 or 1 with no text; and for each agent the folder `pinax setup` writes, the same files but for its own mark, and its own Pinax
+in the hook.
 
 ### Test seam
 PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without

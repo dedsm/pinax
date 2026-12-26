@@ -20,6 +20,8 @@ let
       ../Cargo.toml
       ../Cargo.lock
       ../crates
+      # What pinax setup writes for each agent, embedded in the binary (pinax-lifecycle).
+      ../skills
       ../tools
       ../xtask
       ../tests
