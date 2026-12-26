@@ -966,3 +966,23 @@ Of 154 stories landed from 2026-12-12 to 2026-12-26, 59 changed the one file tha
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests` passes, then `scripts/dev check`
 - **Contexts**: Command line (composition root)
+
+### ST202: The app says the same count of open work in both places, and names what a button does
+
+A person who opens an area finds the count the list gave it, and a person whose notes were changed elsewhere is told something the screen lets them do.
+
+The list of areas counts all the open work anywhere under an area, and the area's page only what no other open goal or initiative under it holds: 11 in one and 10 in the other, for one area. And when a meeting's notes were changed since they were opened, the app says `Save again`, beside a button that reads `Replace what is there with my words`. Both were found by the design's review on 2026-12-26.
+
+- **AC202a** `test`: beside `Open work` of an area, and beside `The work under it` of a goal, stands the count of all the open goals, initiatives and projects anywhere under the page, the one the list of areas gives. The rows stay as they are. When some are held by a row's page, and so are not listed, the part ends with how many: `1 more is under the work above.`, `3 more are under the work above.` It stands after the open rows and `Show <n> more`, whose rows it does not count, and before an area's `Show <n> finished`. With none it says nothing.
+- **AC202b** `test`: when the notes were changed since they were opened, and there are words to keep, the app says `The notes were changed since you opened them. Your words are still here: you can put them in place of what is there now.`, on saving them and on closing the meeting. The button stays, and does what it does today.
+- **AC202c** `doc`: the glossary has the count, the line and the words.
+
+- **Design**: none: a number, a line of text and a sentence change
+- **Size**: S: two small faults of the web app, each too small to be built alone.
+- **Risk**: low: what the page says changes, and nothing it writes.
+- **Status**: open
+- **Depends on**: ST198
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_lists.rs tests/tests/web_meeting.rs tests/tests/web_tasks.rs` passes, then `scripts/dev check`
+- **Contexts**: Views; Web; Web app (the browser's side)
+- **Commands**: `pinax web`

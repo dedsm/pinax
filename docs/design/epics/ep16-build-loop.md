@@ -3845,3 +3845,36 @@ The driver is told when such a job fails: the one this adds, and the two there a
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test/drive-pulse.test.mjs .claude/skills/pinax/test/title.test.mjs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST201: A build waits for what matters: a test that fails now and then is caught first, and GitHub's own failures are no fault of its
+
+A build is held up less, and only by what it did. On 2026-12-26 builds were sent another round by tests that fail now and then, none of them their own, and one by a job that GitHub gave up on while it was being set up.
+
+It takes P101, P103 and P104, and of P102 the grouping of the planted faults: the keyboard goes through every page of the site as before. P100 is dropped. Each was decided on 2026-12-26.
+
+A test that fails now and then:
+
+- **AC201a** `test`: once a story is sent, each test of the browser it adds or changes is run 20 times beside its reviewers, by `scripts/dev test --repeat`. One that fails once stops the landing, named with how often it failed. A story with none runs nothing, and the report says how long it took.
+- **AC201b** `test`: a test that failed and then passed on the same code, in a gate or in CI, is kept in the report by name as one that fails now and then. `tally` lists each with the builds it failed in, and the retro's brief asks for those not put right since. Nothing runs a failed test again by itself.
+
+GitHub's own failures:
+
+- **AC201c** `test`: a job that ended before a step of ours ran, with no runner, given up on or cancelled by GitHub, is no red run of the change. `send` asks for it again once and waits for the new answer. The second time it stops and says so, as it does today for a job no runner took. A run asked for again by hand is looked at again too.
+- **AC201d** `doc`: when `main` moved while a sent story's findings were being fixed, `send` asks for a rebase and a gate before it takes the fixes, and the builder's skill says that no rebase is made here once a story was sent. The skill says it as `send` does: a rebase here before fixes are sent, and none while a change that has passed waits to land, which GitHub brings up to date.
+
+Less that holds a build or is kept for little:
+
+- **AC201e** `test`: a low finding of the closing reviewer asks for no answer and holds nothing: the report and the pull request's text have it as noted. With a medium or a higher one in the same read it may be fixed in that round. The other reviewers' low findings stay as they are.
+- **AC201f** `check`: the tests of the site's check plant the faults that touch different things in one tree, and each is still named in words of its own. What each proved is proved.
+- **AC201g** `check`: the site's check no longer judges the workflows, and its two tests of that are gone. That `main` alone publishes is held by the `github-pages` environment, which on 2026-12-26 lets only `main` in. The criteria of the site's stories that said otherwise say so, and D-074.
+- **AC201i** `doc`: what says otherwise today is put right: D-062 and the loop's README on the answer each finding is owed and on fixes that land unread, D-062 saying too that the retro looks at the noted findings again, and AGENTS.md's row of the site's check.
+- **AC201h** `test`: `health` counts a measure as crossed only with five builds or more of its size and risk among those it looks at, and prints the others as too early to say. S medium is measured against its last eight builds, with their figures in the config.
+
+- **Design**: none: nothing on a screen
+- **Size**: M: small changes of the loop's scripts and of one check. Each alone would cost a build of its own, and most are in `send`, the report and the tally.
+- **Risk**: medium: it changes what may stop a landing, and what no longer does.
+- **Status**: open
+- **Depends on**: ST200
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification; Site
