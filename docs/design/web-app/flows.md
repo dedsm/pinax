@@ -23,6 +23,7 @@ These flows make the app usable. How each screen looks is in `guide.md`. "Exists
 | 17 | **Read a task.** Click it, anywhere it stands: whom it is with, how long, its date, its notes, what else is open there. | Its notes could be read in a terminal alone. | `pinax task show` exists. |
 | 18 | **Add a task, or give it a place.** `New task`, write it, Enter; on its screen `Give it a date`, `Put it under a page`. Undo takes it back. | A thing to do is thought of while looking at the others. | `pinax task add` and `set` exist. |
 | 19 | **Have an agent do it.** The task, `Start a session`: the agent is told which one, and reads its notes. | The notes are what it needs to begin. | The sessions beside a page. |
+| 20 | **Share your screen.** Ctrl+Shift+H, or the eye at the top right, `Hide what is private`: people, meetings, reviews, tasks, the Inbox and sessions are gone from every window, and names read `someone`. The same key brings them back. In a 1:1, `Show only this page` shows that meeting to who it is with, `Notes` and `Between you` closed until `Show`. | Someone looks at the screen, and a note about a person is one click away. | New: what is private is left out before Pinax answers (D-076). |
 
 ## What is left out, to keep it calm
 
@@ -36,4 +37,5 @@ These flows make the app usable. How each screen looks is in `guide.md`. "Exists
 - **Meeting**: nothing asks for a duration, a mood or a summary, and nothing mentions a review or evidence.
 - **Person**: no score, no level, no chart, not a word of an assessment.
 - **Review**: no editing, no reminder but its date, and not what they promised you and kept, for Pinax does not gather that.
+- **Hidden for a shared screen**: no bar, no colour and no word that says so, only the crossed eye.
 - **Nowhere**: a chat box, a settings screen, charts, badges to earn.

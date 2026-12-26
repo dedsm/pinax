@@ -15,8 +15,9 @@ use serde::{Deserialize, Serialize};
 use crate::body::{Piece, Templates, linked, names, text};
 use crate::known::{known, mention, opens_with, says_checked, work_stands};
 use crate::marks::{Block, Mark, compared, fresh, one};
-use crate::meetings::{MeetingShown, MeetingUnplanned, between_stands, moved};
+use crate::meetings::{MeetingShown, MeetingUnplanned, alone, between_stands, moved};
 use crate::page::{FieldShown, Titled, body, fields_since};
+use crate::privacy::Shows;
 use crate::reviews::rearranged;
 pub use crate::reviews::{DueShown, EvidenceGroup, EvidenceRow, Lines, ReviewShown};
 use crate::talks::{MeetingToCome, Talking, talking, to_come};
@@ -302,6 +303,60 @@ impl Sheet {
 }
 
 impl Sheet {
+    // D-076
+    pub fn alone(self, asked: Shows) -> Option<Sheet> {
+        let Sheet {
+            kind,
+            named,
+            above: _,
+            facts,
+            change: _,
+            next: _,
+            to_come: _,
+            unplanned: _,
+            meeting,
+            summary: _,
+            body,
+            work: _,
+            tasks: _,
+            talking,
+            review: _,
+            saved: _,
+            performance: _,
+            history: _,
+            details: _,
+            people: _,
+            mentions: _,
+            held: _,
+        } = self;
+        let between = talking.map(|talking| talking.between).unwrap_or_default();
+        let (body, between, at, meeting) = alone(meeting?, &body, between, asked);
+        Some(Sheet {
+            kind,
+            named,
+            above: Crumbs::default(),
+            facts,
+            change: None,
+            next: None,
+            to_come: None,
+            unplanned: None,
+            meeting: Some(meeting),
+            summary: None,
+            body,
+            work: None,
+            tasks: None,
+            talking: (!between.is_empty()).then(|| Talking { at, between, ..Talking::nothing() }),
+            review: None,
+            saved: None,
+            performance: None,
+            history: Vec::new(),
+            details: Vec::new(),
+            people: Vec::new(),
+            mentions: Vec::new(),
+            held: BTreeSet::new(),
+        })
+    }
+
     pub fn among_what_is_around(self, now: &Sheet) -> Sheet {
         Sheet {
             above: self.above,

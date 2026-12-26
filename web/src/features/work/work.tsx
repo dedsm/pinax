@@ -34,7 +34,7 @@ const Item = ({ icon, choose, children }: ItemProps) => (
 
 function Menu({ change, titled }: { change: Open; titled: string }) {
   const { path, open } = change
-  const { standing, step, due, focus, quiet } = open
+  const { standing, step, stays, due, focus, quiet } = open
   const says = useId()
   const place = placeOf(path, 'row')
   const isBlocked = standing === 'blocked'
@@ -55,12 +55,14 @@ function Menu({ change, titled }: { change: Open; titled: string }) {
         </ActionMenu.Anchor>
         <ActionMenu.Overlay align="end">
           <ActionList>
-            <Item
-              icon={step === null ? <ArrowRightIcon /> : <CheckCircleIcon />}
-              choose={() => askFor('step', place, change)}
-            >
-              {step === null ? 'Set the next step…' : 'Step done, what next…'}
-            </Item>
+            {!stays && (
+              <Item
+                icon={step === null ? <ArrowRightIcon /> : <CheckCircleIcon />}
+                choose={() => askFor('step', place, change)}
+              >
+                {step === null ? 'Set the next step…' : 'Step done, what next…'}
+              </Item>
+            )}
             <Item icon={<CalendarIcon />} choose={() => askFor('date', place, change)}>
               {due === null ? 'Give it a date…' : 'Move the date…'}
             </Item>

@@ -104,7 +104,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      again before you change it. A git command of yours that
      finds `.git/index.lock` meanwhile is run again. A session
      started there is told its page or its task: "this page" or "this task" is that one, until it
-     is told another. The limits and thresholds are the store's
+     is told another. For a shared screen, Ctrl+Shift+H there hides people, meetings, reviews, tasks,
+     the inbox and the sessions (`.agents/rules/capture-and-query.md`, with what it cannot hide). The limits and thresholds are the store's
      **configured limits** (`pinax config`, `.agents/rules/config.md`): never quote a number from
      memory. A `Workload:` line in the session text is information: mention it only if asked.
    - **1:1s, meetings, reviews** (`.agents/rules/meetings-and-reviews.md`) → `pinax meet

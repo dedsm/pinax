@@ -32,6 +32,8 @@ export interface Follower {
   read?: () => void
   emptied?: () => void
   left?: () => void
+  hides?: () => void
+  shows?: () => void
   saw?: (page: { path: string; version: string }) => void
 }
 

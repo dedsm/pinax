@@ -65,12 +65,13 @@ pub struct OwnStep {
 }
 
 /// What changed in the store since the browser last heard, by name alone: every page that did, or none while the store
-/// is locked, `at` the time to ask from next, and whether the store is followed: when it is not, nothing is ever told,
-/// and an answer says only that the run goes on.
+/// is locked, `at` the time to ask from next, whether what is private is `hidden`, and whether the store is followed: when it
+/// is not, nothing is ever told, and an answer says only that the run goes on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Changes {
     pub at: u64,
     pub followed: bool,
+    pub hidden: bool,
     pub pages: Vec<PageChanged>,
 }
 
@@ -113,6 +114,10 @@ impl News {
         is_own.then_some(OwnStep { from, to: self.at })
     }
 
+    pub(crate) fn turns(&mut self) {
+        self.at += 1;
+    }
+
     pub(crate) fn hears(&mut self, read: Reading) {
         if read == self.read {
             return;
@@ -135,7 +140,7 @@ impl News {
             gone: !self.read.pages.contains_key(path),
             at: *at,
         });
-        Some(Changes { at: self.at, followed: self.followed, pages: pages.collect() })
+        Some(Changes { at: self.at, followed: self.followed, hidden: false, pages: pages.collect() })
     }
 }
 

@@ -3,6 +3,7 @@ use std::ops::Range;
 use std::sync::LazyLock;
 
 use pinax_pages::page::{Page, Value, strip};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use regex::Regex;
 
 use crate::verbatim::lintable;
@@ -23,6 +24,7 @@ pub fn wikilink_targets(text: &str) -> impl Iterator<Item = &str> {
 pub(crate) struct Written {
     pub at: Range<usize>,
     pub target: String,
+    pub to: Range<usize>,
     pub named: Range<usize>,
     pub label: Range<usize>,
 }
@@ -38,13 +40,14 @@ impl Written {
 }
 
 pub(crate) fn written(text: &str) -> Vec<Written> {
-    let link = |at: Range<usize>, target: &str| {
+    let link = |at: Range<usize>, to: Range<usize>| {
         let inner = at.start + 2..at.end - 2;
         let bar = text[inner.clone()].find('|').map_or(inner.end, |bar| inner.start + bar);
-        Written { at, target: target.to_owned(), named: inner.start..bar, label: (bar + 1).min(inner.end)..inner.end }
+        let target = strip(&text[to.clone()]).to_owned();
+        Written { at, target, to, named: inner.start..bar, label: (bar + 1).min(inner.end)..inner.end }
     };
-    let found = WIKILINK.captures_iter(text).filter_map(|c| Some((c.get(0)?.range(), strip(c.get(1)?.as_str()))));
-    found.filter(|(_, target)| !target.is_empty()).map(|(at, target)| link(at, target)).collect()
+    let found = WIKILINK.captures_iter(text).filter_map(|c| Some((c.get(0)?.range(), c.get(1)?.range())));
+    found.map(|(at, to)| link(at, to)).filter(|link| !link.target.is_empty()).collect()
 }
 
 pub(crate) fn written_in_body(body: &str) -> Vec<Written> {
@@ -54,9 +57,10 @@ pub(crate) fn written_in_body(body: &str) -> Vec<Written> {
     let places: Vec<(usize, usize)> = starts.chain([ends]).collect();
     let place = |at: usize| places[places.partition_point(|(b, _)| *b < at)].1;
     let in_body = |at: Range<usize>| place(at.start)..place(at.end);
-    let placed = |Written { at, target, named, label }| Written {
+    let placed = |Written { at, target, to, named, label }| Written {
         at: in_body(at),
         target,
+        to: in_body(to),
         named: in_body(named),
         label: in_body(label),
     };
@@ -78,6 +82,38 @@ pub fn markdown_targets(text: &str) -> Vec<&str> {
         }
         at = whole.end;
     }
+    found
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MarkdownLink {
+    pub at: Range<usize>,
+    pub label: Range<usize>,
+    pub to: String,
+    pub title: String,
+}
+
+pub fn as_we_read() -> Options {
+    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS
+}
+
+pub fn markdown_links(text: &str) -> Vec<MarkdownLink> {
+    let (mut open, mut found): (Vec<MarkdownLink>, Vec<MarkdownLink>) = Default::default();
+    for (event, at) in Parser::new_ext(text, as_we_read()).into_offset_iter() {
+        if let Event::End(TagEnd::Link | TagEnd::Image) = event {
+            found.extend(open.pop());
+            continue;
+        }
+        for link in &mut open {
+            let is_first = link.label.is_empty();
+            link.label = if is_first { at.clone() } else { link.label.start..link.label.end.max(at.end) };
+        }
+        if let Event::Start(Tag::Link { dest_url, title, .. } | Tag::Image { dest_url, title, .. }) = event {
+            let (to, title) = (dest_url.into_string(), title.into_string());
+            open.push(MarkdownLink { label: at.start..at.start, at, to, title });
+        }
+    }
+    found.sort_by_key(|link| link.at.start);
     found
 }
 
@@ -170,6 +206,25 @@ mod tests {
     fn a_markdown_link_that_is_an_images_is_none() {
         assert_eq!(markdown_targets("[a](x.md) ![b](y.png) [c](<z.md>) [d](w.md \"T\")"), ["x.md", "z.md", "w.md"]);
         assert_eq!(markdown_targets("![a [b](c.md)"), ["c.md"]);
+    }
+
+    #[test]
+    fn a_markdown_link_or_image_is_told_where_it_and_its_parts_stand() {
+        let text =
+            "é ![a](x.png), [*b* c](<../y z.md> \"T\"), [![e](f.png)](g.md), [h][1], [](i.md) and [d]\n\n[1]: j.md\n";
+        let found = markdown_links(text);
+        let told: Vec<[&str; 3]> =
+            found.iter().map(|link| [&text[link.at.clone()], &text[link.label.clone()], &link.to]).collect();
+        let there = [
+            ["![a](x.png)", "a", "x.png"],
+            ["[*b* c](<../y z.md> \"T\")", "*b* c", "../y z.md"],
+            ["[![e](f.png)](g.md)", "![e](f.png)", "g.md"],
+            ["![e](f.png)", "e", "f.png"],
+            ["[h][1]", "h", "j.md"],
+            ["[](i.md)", "", "i.md"],
+        ];
+        assert_eq!(told, there);
+        assert_eq!(found[1].title, "T");
     }
 
     #[test]

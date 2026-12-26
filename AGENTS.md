@@ -244,7 +244,8 @@ It goes in the folder of the thing a person does with it, `web/src/features/<nam
 screen in a file of its own name, a change in `changes.ts`. A new thing a person does is a new folder, a row for it in
 `web/dependency-cruiser.config.js`, which says what each feature may use, and its line in `web/src/app.tsx`, the root, which
 alone imports every feature. The feature's `index.ts` is all another may use of it: the screens it opens (`kinds`), the
-addresses it answers for (`place`), its boxes (`boxes`), what it does when the store is read, shut or left (`follower`), and the
+addresses it answers for (`place`), its boxes (`boxes`), what it does when the store is read, shut or left, and when what is private is hidden or shown again (`follower`, whose `hides` drops every private word the
+feature holds or draws, putting aside what was typed and is kept nowhere else, and whose `shows` brings that back: D-076), and the
 pieces a feature in a row above draws. A piece that is one feature's stays there and is offered so, as the picker of a page is by
 `find`; what is no one feature's, or is needed by two the rows keep apart, goes to `web/src/shared/`, which imports no feature: `opening/`
 (following a screen), `saving/` (a change, its undo, the box asked), `frame/`, `list/`, `sheet/` and `text/`. Moving a feature

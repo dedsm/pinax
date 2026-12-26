@@ -1846,6 +1846,7 @@ dependencies = [
  "pinax-config",
  "pinax-kernel",
  "pinax-pages",
+ "pulldown-cmark",
  "regex",
  "strum 0.27.2",
 ]
@@ -1924,6 +1925,7 @@ dependencies = [
 name = "pinax-views"
 version = "0.1.0"
 dependencies = [
+ "percent-encoding",
  "pinax-attention",
  "pinax-encryption",
  "pinax-kernel",
@@ -1932,11 +1934,13 @@ dependencies = [
  "pinax-meetings",
  "pinax-pages",
  "pinax-tasks",
+ "regex",
  "schemars",
  "serde",
  "serde_json",
  "strum 0.27.2",
  "unicode-normalization",
+ "unicode-segmentation",
 ]
 
 [[package]]

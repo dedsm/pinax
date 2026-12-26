@@ -21,6 +21,13 @@ pub struct Link {
     pub to: To,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub at: Range<usize>,
+    pub target: Range<usize>,
+    pub to: To,
+}
+
 pub struct Files {
     universe: Universe,
     titles: BTreeMap<RelPath, String>,
@@ -41,6 +48,11 @@ impl Files {
 
     pub fn in_text(&self, text: &str) -> Vec<Link> {
         written(text).into_iter().map(|link| self.link(link, text)).collect()
+    }
+
+    pub fn places(&self, text: &str) -> Vec<Place> {
+        let place = |link: Written| Place { to: self.to(&link.target), target: link.to, at: link.at };
+        written(text).into_iter().map(place).collect()
     }
 
     pub fn in_field(&self, key: &str, value: &str) -> Vec<Link> {
@@ -100,6 +112,16 @@ mod tests {
         let body = "[[a]] [[a#part]] [[a|her]] [[a| ]] [[b#part]] [[c]]";
         assert_eq!(shown(files.in_body(body)), ["The boat", "The boat", "her", "The boat", "b#part", "c"]);
         assert_eq!(shown(files.in_field("parent", "a")), ["The boat"]);
+    }
+
+    #[test]
+    fn a_link_is_told_where_it_and_what_it_names_stand_in_code_too() {
+        let files = Files::of(&[path("projects/a.md")]);
+        let text = "é [[a#part|her]] `[[b]]`";
+        let told = files.places(text).into_iter().map(|of| (text[of.at].to_owned(), text[of.target].to_owned(), of.to));
+        let to = |at: &str, target: &str, to: To| (at.to_owned(), target.to_owned(), to);
+        let named = [to("[[a#part|her]]", "a", To::File(path("projects/a.md"))), to("[[b]]", "b", To::None)];
+        assert_eq!(told.collect::<Vec<_>>(), named);
     }
 
     #[test]

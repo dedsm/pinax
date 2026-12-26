@@ -1,7 +1,7 @@
 import type { Follower } from '../../shared/opening/offers'
 import { ClosingDialog } from './closing'
 import { DecisionDialog } from './decision'
-import { forgetNotes } from './drafts'
+import { forgetNotes, putAside, takeBack } from './drafts'
 
 export { ticksOf } from './changes'
 export { CloseButton } from './closing'
@@ -14,4 +14,4 @@ export { MeetingBand, TopicBox, Unplanned } from './topic'
 
 export const boxes = { decision: DecisionDialog, closing: ClosingDialog }
 
-export const follower: Follower = { emptied: forgetNotes }
+export const follower: Follower = { emptied: forgetNotes, hides: putAside, shows: takeBack }

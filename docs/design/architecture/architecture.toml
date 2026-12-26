@@ -497,7 +497,7 @@ pattern = "published language (contracts) + renderings"
 crate = "crates/pinax-views"
 paths = ["crates/pinax-views/**"]
 surface = ["contract", "head", "links", "page", "day", "day_text", "health", "review", "meet", "evidence", "perf", "tasks",
-           "work", "find", "change", "changed", "inbox", "task_text"]
+           "work", "find", "change", "changed", "inbox", "task_text", "privacy"]
 owns = [
   "contract names/versions pinax.day/3 health/2 links/1 series/2 prep/3 meetings/1 evidence/1 perf/2 reviews/2 tasks/1 task/1",
   "StoreHead; JSON shapes as Rust types (schemas derived from the types)",
@@ -512,6 +512,7 @@ owns = [
   "which facts the app changes, on which pages, the statuses and days it offers, what a change meets when the page holds another, and the words of each, its log entry included; what the button that finishes a task is called, and the words of its finishing and of taking it back (D-055)",
   "the Inbox's words: a capture's row, the pages it can go to and those a project can stand under, and what is said of capturing and filing (D-063)",
   "what is news between two versions of a page, its words and their order, and what of it is never told; the list of what changed (D-067)",
+  "what is private while a screen is shared, and what stands for it: the store's files read through a veil that has no private page or file, no capture and no line of the log, and reads a person's name as someone; the one meeting that can be shown alone; which kinds and shapes of page and which lists may be shown, and which steps, topics and notes stay as they are (D-076)",
   "text renderings of the same computed views (day, health, review, meet, evidence, perf, tasks)",
 ]
 published = [
@@ -526,15 +527,16 @@ published = [
                              "crates/pinax-views/src/work.rs",
                              "crates/pinax-views/src/work/others.rs", "crates/pinax-views/src/find.rs",
                              "crates/pinax-views/src/words.rs", "crates/pinax-views/src/change.rs",
-                             "crates/pinax-views/src/changed.rs", "crates/pinax-views/src/inbox.rs"] },
+                             "crates/pinax-views/src/changed.rs", "crates/pinax-views/src/inbox.rs",
+                             "crates/pinax-views/src/privacy.rs"] },
 ]
 reads = [
-  { context = "kernel", surface = ["date", "clock", "relpath", "difflib"] },
+  { context = "kernel", surface = ["date", "clock", "relpath", "difflib", "store"] },
   { context = "encryption", surface = ["state"] },
   { context = "lifecycle", surface = ["version"] },
   { context = "pages", surface = ["page", "query", "fields", "schema", "resolve", "frontmatter", "milestones", "new",
-                                   "change"] },
-  { context = "links", surface = ["graph", "lint", "region", "resolved"] },
+                                   "change", "discover", "ports"] },
+  { context = "links", surface = ["graph", "lint", "region", "resolved", "wikilink", "directory", "generated"] },
   { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
   { context = "meetings", surface = ["series", "state", "topics", "meet", "evidence", "perf", "cycles"] },
   { context = "tasks", surface = ["task", "people", "context", "list"] },
@@ -548,7 +550,7 @@ kind = "interface"
 pattern = "pure core of the web app's server (D-043)"
 crate = "crates/pinax-web"
 paths = ["crates/pinax-web/**"]
-surface = ["answer", "change", "changes", "door", "page", "ports", "screen", "session", "sheet", "site", "task"]
+surface = ["answer", "change", "changes", "door", "page", "ports", "privacy", "screen", "session", "sheet", "site", "task"]
 owns = [
   "Sessions port: the terminals that carry a label, started, followed, opened, told, labelled, ended and removed, their bytes both ways unread, when an opening screen is whole, and why one of these failed, the reason alone",
   "Spaces port: the space of a name in the window over the terminals, found or made, or why there is none (D-071)",
@@ -562,6 +564,7 @@ owns = [
   "a body read as markdown, into pieces that are text and never markup",
   "what of a body is known for what it is: its sections, its steps, its decisions, a meeting's topics and a template's comments, and the sentence of another page that links to it (D-052)",
   "the app's own answers, for what no contract holds (its addresses and these types are not published language)",
+  "whether what is private is hidden, for every window at once and until the run ends; that every answer says whether it may be shown while it is, and what a meeting shown alone has (D-076)",
   "the name a browser may keep a branch of the side bar's tree by: a digest of its path (D-048)",
 ]
 published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates/pinax-web/src/screen.rs",
@@ -571,10 +574,11 @@ published = [{ part = "output", paths = ["crates/pinax-web/src/door.rs", "crates
                                                     "crates/pinax-web/src/known.rs", "crates/pinax-web/src/talks.rs",
                                                     "crates/pinax-web/src/change.rs", "crates/pinax-web/src/task.rs",
                                                     "crates/pinax-web/src/meetings.rs",
-                                                    "crates/pinax-web/src/reviews.rs"] }]
+                                                    "crates/pinax-web/src/reviews.rs",
+                                                    "crates/pinax-web/src/privacy.rs"] }]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
-  { context = "links", surface = ["resolved"] },
+  { context = "links", surface = ["resolved", "wikilink"] },
   { context = "tasks", surface = ["task"] },
   { context = "views", surface = ["contract", "day", "day_text", "page", "work", "find", "change", "changed", "inbox",
                                    "task_text"] },
@@ -621,6 +625,7 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/features/sessions/beside.tsx",
                                                     "web/src/features/sessions/sessions.ts",
                                                     "web/src/features/sessions/terminal.tsx",
+                                                    "web/src/features/privacy/eye.tsx",
                                                     "web/src/features/find/find.tsx", "web/src/features/find/pick.tsx",
                                                     "web/src/shared/address.ts", "web/src/shared/opening/closed.tsx",
                                                     "web/src/shared/opening/shut.tsx",
@@ -634,6 +639,7 @@ published = [{ part = "output", paths = ["web/src/features/day/day.tsx", "web/sr
                                                     "web/src/shared/sheet/lead.tsx", "web/src/shared/text/pieces.tsx",
                                                     "web/src/shared/text/mark.tsx", "web/src/shared/text/known.tsx",
                                                     "web/src/shared/text/topics.tsx", "web/src/shared/text/cut.tsx",
+                                                    "web/src/shared/text/kept.tsx",
                                                     "web/src/app.tsx", "web/src/clock.ts"] }]
 reads = [{ context = "web", surface = ["screen", "session"] }]
 uses = ["the browser's network (web/src/network.ts)", "the browser's storage (web/src/storage.ts)",

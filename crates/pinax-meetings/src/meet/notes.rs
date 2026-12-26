@@ -1,7 +1,7 @@
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 
 use super::{over, split};
-use crate::topics::{clean, heading_range, is_section_break};
+use crate::topics::{NOTES, clean, heading_range, is_section_break};
 use pinax_pages::frontmatter::parse;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,7 +17,7 @@ pub fn trimmed(text: &str) -> &str {
 }
 
 fn section(clean: &[String]) -> Option<(usize, usize)> {
-    heading_range(&clean.iter().map(String::as_str).collect::<Vec<_>>(), "Notes").map(|(from, end)| (from + 1, end))
+    heading_range(&clean.iter().map(String::as_str).collect::<Vec<_>>(), NOTES).map(|(from, end)| (from + 1, end))
 }
 
 pub fn notes_of(body: &str) -> String {

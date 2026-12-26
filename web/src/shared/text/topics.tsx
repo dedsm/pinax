@@ -9,10 +9,10 @@ import styles from './topics.module.css'
 
 type Topic = Extract<Piece, { is: 'topic' }>
 
-function Stands({ topic, ticked, struck, titled }: Topic & { titled: string }) {
+function Stands({ topic, ticked, struck, stays, titled }: Topic & { titled: string }) {
   const { ticks } = useContext(Within)
   if (struck) return <XIcon className={styles.Muted} />
-  if (ticks !== undefined)
+  if (ticks !== undefined && !stays)
     return (
       <Checkbox
         checked={ticked}

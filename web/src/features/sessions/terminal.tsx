@@ -1,6 +1,7 @@
 import '@xterm/xterm/css/xterm.css'
 import { type ITheme, Terminal } from '@xterm/xterm'
 import { useEffect, useRef } from 'react'
+import { isLetter } from '../../shared/typed'
 import { styleWithinThePolicy } from './policy'
 import { type Shown, join, sessionsSeen } from './sessions'
 import styles from './terminal.module.css'
@@ -45,11 +46,9 @@ function sizeIn(place: HTMLElement, font: string) {
 // D-042
 const asPasted = (text: string) => text.replace(/\r\n?|\n/g, '\r').replace(/(?![\t\r])\p{Cc}/gu, '')
 
-const isL = ({ key, code }: KeyboardEvent) => (/^[a-z]$/i.test(key) ? key.toLowerCase() === 'l' : code === 'KeyL')
-
 const isToLeave = (event: KeyboardEvent) => {
   const { ctrlKey, shiftKey, altKey, metaKey } = event
-  return isL(event) && ctrlKey && shiftKey && !altKey && !metaKey
+  return isLetter(event, 'l') && ctrlKey && shiftKey && !altKey && !metaKey
 }
 
 function drawnIn(place: HTMLElement, shown: Shown, leave: () => void) {

@@ -6,7 +6,7 @@ const ROWS = [
   ['meetings', 'reviews', 'lists', 'inbox'],
   ['tasks'],
   ['work'],
-  ['sessions', 'find'],
+  ['sessions', 'find', 'privacy'],
 ]
 
 const FEATURES = '^src/features/'

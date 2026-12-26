@@ -169,6 +169,12 @@ impl ShapeTag {
     pub fn on(self, page: &Page) -> bool {
         matches!(page.get("tags"), Some(Value::List(tags)) if tags.iter().any(|t| t == self.name()))
     }
+
+    pub fn is_said_of(self, page: &Page) -> bool {
+        let is_one = |word: &str| word == self.name();
+        let words = |tags: &str| tags.split(|c: char| !(c.is_alphanumeric() || c == '-')).any(is_one);
+        self.on(page) || page.text("tags").is_some_and(words)
+    }
 }
 
 pub const SCAFFOLD_DATE: &str = "1970-01-01";

@@ -246,6 +246,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         files: &files,
         writer: &files,
         universe: &files,
+        veil: None,
         machine: &machine,
         ledger: &ledger,
         repo: &repo,

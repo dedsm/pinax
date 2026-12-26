@@ -15,6 +15,7 @@ use pinax_views::inbox::{
     unsaved_words,
 };
 use pinax_views::page::named_in_words;
+use pinax_views::privacy::Veil;
 use pinax_web::change::{CaptureAsked, Filed, NoteAsked, Outcome, ProjectAsked, Undo, Undone};
 use pinax_web::screen::Screen;
 
@@ -120,7 +121,7 @@ fn makes<'c>(
             }
             Err(Ends::Gone(said)) => Outcome::Gone(said),
             Err(Ends::Halted(halt)) => match halt {
-                Halt::Refused(refusal) => Outcome::Stopped(refusal.message().to_owned()),
+                Halt::Refused(refusal) => Outcome::Refused(refusal),
                 Halt::Says(said) | Halt::NotesChanged { said, .. } => Outcome::Stopped(said),
                 Halt::Differs(Differs::InTheFile(path) | Differs::InTheCommit(path)) => {
                     Outcome::Stopped(in_the_way(path.as_str()))
@@ -135,12 +136,16 @@ fn named<'a>(pages: &'a [Node], path: &str, can_be: fn(&Page) -> bool) -> Option
     pages.iter().find(|(at, page)| at.as_str() == path && can_be(page))
 }
 
-pub fn capture<'c>(cx: &'c Context<'_>, eyes: &'c Shown, asked: &CaptureAsked) -> Outcome<'c> {
-    makes(cx, eyes, |cx| {
+pub fn capture<'c>(cx: &'c Context<'_>, eyes: &'c Shown, veil: Option<&Veil<'_>>, asked: &CaptureAsked) -> Outcome<'c> {
+    let made = makes(cx, eyes, |cx| {
         let listed = cx.universe.files();
         let pages = store_pages(&listed, cx.files);
         let about = match &asked.about {
-            Some(path) => Some(named(&pages, path, takes_notes).ok_or_else(|| Ends::Gone(no_place(path)))?),
+            Some(path) => {
+                let node = named(&pages, path, takes_notes);
+                let node = node.filter(|(path, _)| veil.is_none_or(|veil| veil.shows(path)));
+                Some(node.ok_or_else(|| Ends::Gone(no_place(path)))?)
+            }
             None => None,
         };
         let about = about.map(|(path, _)| capture::about(path, &listed));
@@ -152,7 +157,11 @@ pub fn capture<'c>(cx: &'c Context<'_>, eyes: &'c Shown, asked: &CaptureAsked) -
         let captured = Whole { path, text };
         let left = written(cx, |store| commit_whole(&[captured.added()], None, store, cx.git))?;
         Ok(Made { said: CAPTURED.to_owned(), left, path: None, back: Back::Captured(captured) })
-    })
+    });
+    match made {
+        Outcome::Made { .. } if veil.is_some() => Outcome::Made { said: CAPTURED.to_owned(), path: None, undo: None },
+        made => made,
+    }
 }
 
 pub fn file<'c>(cx: &'c Context<'_>, eyes: &'c Shown, asked: &NoteAsked) -> Outcome<'c> {

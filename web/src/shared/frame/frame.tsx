@@ -99,15 +99,19 @@ interface FindsProps {
 
 interface FrameProps {
   visit: Visit | undefined
+  turns: number
+  isAlone: boolean
+  privacy: ReactNode
   sessions: ReactNode
   finds: ComponentType<FindsProps>
   captures: (text: string, about: PageNamed | null) => void
   children: ReactNode
 }
 
-export function Frame({ visit, sessions, finds: Finds, captures, children }: FrameProps) {
+export function Frame({ visit, turns, isAlone, privacy, sessions, finds: Finds, captures, children }: FrameProps) {
   const besideSession = useContext(BesideASession)
-  const { words, kept } = useSyncExternalStore(onSide, sideSeen)
+  const { words: held, kept } = useSyncExternalStore(onSide, sideSeen)
+  const words = isAlone ? null : held
   const wide = useSyncExternalStore(onSize, isWide)
   const [open, setOpen] = useState(false)
   const address = visit?.address ?? ''
@@ -131,6 +135,12 @@ export function Frame({ visit, sessions, finds: Finds, captures, children }: Fra
   if (openedAt !== address) {
     setOpenedAt(address)
     setOpen(false)
+  }
+  const [turnedAt, setTurnedAt] = useState(turns)
+  if (turnedAt !== turns) {
+    setTurnedAt(turns)
+    setOpen(false)
+    setFinding(false)
   }
   const at = pathAt(address)
   const tucked = !wide || besideSession
@@ -191,6 +201,7 @@ export function Frame({ visit, sessions, finds: Finds, captures, children }: Fra
                 Capture
               </Button>
             )}
+            {privacy}
           </div>
         </header>
       )}

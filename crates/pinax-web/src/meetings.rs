@@ -1,6 +1,6 @@
 use pinax_views::page::{
-    AddsTopic, Again, MeetingPage, MeetingPart, MeetsNext, NOTHING_DECIDED, Past, Stage, TopicWritten, carried_over,
-    held_there,
+    AddsTopic, Again, MeetingPage, MeetingPart, MeetsNext, NOTHING_DECIDED, NOTHING_OWED, Past, Stage, TopicWritten,
+    carried_over, held_there,
 };
 use pinax_views::work::AtRight;
 use schemars::JsonSchema;
@@ -10,8 +10,10 @@ use crate::body::{Piece, SECTION, text};
 use crate::known::{decided_there, inline, through, words};
 use crate::marks::{Block, Mark, compared, one};
 use crate::page::Titled;
+use crate::privacy::Shows;
 use crate::reviews::rearranged;
 use crate::sheet::{Reading, paragraphs};
+use crate::talks::Side;
 
 /// Where a topic typed goes: the meeting's page, or the regular meeting's when the one on that day has none yet.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
@@ -89,6 +91,36 @@ impl From<AddsTopic> for TopicBox {
     }
 }
 
+pub(crate) fn alone(
+    of: MeetingShown,
+    body: &[Piece],
+    between: Vec<Side>,
+    asked: Shows,
+) -> (Vec<Piece>, Vec<Side>, usize, MeetingShown) {
+    let (mut told, mut at, mut sides) = (Vec::new(), 0, Vec::new());
+    for part in of.stage.parts() {
+        let heading = head(of.stage.named(part), part);
+        let is_told = place(body, part).is_some();
+        match part {
+            MeetingPart::Between if !matches!(of.stage, Stage::Ahead | Stage::Open) => {}
+            MeetingPart::Between if !asked.between => told.extend([heading, Piece::Kept { part }]),
+            MeetingPart::Between if between.is_empty() => {
+                told.extend([heading, Piece::Yet { text: NOTHING_OWED.to_owned() }]);
+            }
+            MeetingPart::Between => (at, sides) = (told.len(), between.clone()),
+            MeetingPart::Notes if is_told && !asked.notes => told.extend([heading, Piece::Kept { part }]),
+            MeetingPart::Notes | MeetingPart::Topics | MeetingPart::Decided if is_told => {
+                told.push(heading);
+                told.extend(under(body, part));
+            }
+            MeetingPart::Notes | MeetingPart::Topics | MeetingPart::Decided => {}
+        }
+    }
+    let notes = of.notes.clone().filter(|_| asked.notes);
+    let shown = MeetingShown { lead: None, closes: None, earlier: Vec::new(), notes, ..of }.standing_in(&told);
+    (told, sides, at, shown)
+}
+
 fn head(name: &str, part: MeetingPart) -> Piece {
     Piece::Heading { level: SECTION, part: Some(part), caption: None, holds: vec![text(name)] }
 }
@@ -113,6 +145,7 @@ impl Reading<'_> {
                 topic: of.words.clone(),
                 ticked: of.ticked,
                 struck: of.struck,
+                stays: of.stays,
                 carried: of.since.map(|since| carried_over(&self.dates.day(since).said)),
                 holds: std::iter::once(line).chain(self.uncommented(&of.under)).collect(),
             }

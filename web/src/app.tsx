@@ -6,7 +6,8 @@ import * as find from './features/find'
 import * as inbox from './features/inbox'
 import * as lists from './features/lists'
 import * as meetings from './features/meetings'
-import * as page from './features/page'
+import * as pages from './features/page'
+import * as privacy from './features/privacy'
 import * as sessions from './features/sessions'
 import * as tasks from './features/tasks'
 import * as work from './features/work'
@@ -22,6 +23,7 @@ import { Stopped } from './shared/opening/stopped'
 import type { Lost, Opened, Visit } from './shared/opening/visit'
 import { WaitingScreen } from './shared/opening/waiting'
 import { AskedBox, type Drawn } from './shared/saving/box'
+import { follower as saving } from './shared/saving/saving'
 import { BesideASession } from './shared/sheet/sheet'
 import { isNarrow, onSize } from './shared/window'
 
@@ -31,7 +33,7 @@ const KINDS: Kinds = {
   ...closedKinds,
   ...day.kinds,
   ...changed.kinds,
-  ...page.kinds,
+  ...pages.kinds,
   ...lists.kinds,
   ...inbox.kinds,
   ...tasks.kinds,
@@ -42,8 +44,8 @@ const BOXES: Drawn = { ...meetings.boxes, ...inbox.boxes, ...tasks.boxes, ...wor
 export const start = () =>
   open({
     kinds: KINDS,
-    places: [day.place, lists.place, tasks.place, page.place],
-    followers: [sessions.follower, meetings.follower, changed.follower],
+    places: [day.place, lists.place, tasks.place, pages.place],
+    followers: [sessions.follower, meetings.follower, changed.follower, saving, inbox.follower],
   })
 
 function lineOver(opened: Opened, lost: Lost | null) {
@@ -55,15 +57,23 @@ function pageToWorkOn({ address, now }: Visit) {
   return title === null ? null : { path: pathAt(address), title }
 }
 
-function Shown({ visit, opened, lost }: { visit: Visit; opened: Opened; lost: Lost | null }) {
+interface ShownProps {
+  visit: Visit
+  opened: Opened
+  lost: Lost | null
+  isHidden: boolean
+  isAlone: boolean
+}
+
+function Shown({ visit, opened, lost, isHidden, isAlone }: ShownProps) {
   const { id, top, focused, kept, told, address, asOf } = visit
   useLayoutEffect(() => {
     scrollTo(0, top)
     focused?.focus({ preventScroll: true })
   }, [id, top, focused])
   useLayoutEffect(() => {
-    document.title = ofKind(opened, ({ tab }, words) => tab?.(words)) || APP
-  }, [opened])
+    document.title = (!isAlone && ofKind(opened, ({ tab }, words) => tab?.(words))) || APP
+  }, [opened, isAlone])
   useLayoutEffect(() => {
     if (kept) stayInPlace(kept)
   }, [kept])
@@ -78,7 +88,7 @@ function Shown({ visit, opened, lost }: { visit: Visit; opened: Opened; lost: Lo
         isNarrowed={ofKind(opened, (kind, words) => kind.isNarrow?.(words)) ?? false}
       />
       {opened === 'missing' ? (
-        <MissingScreen address={address} />
+        <MissingScreen address={address} isHidden={isHidden} />
       ) : (
         ofKind(opened, ({ draw }, words) => draw(words, visit, lost))
       )}
@@ -87,15 +97,36 @@ function Shown({ visit, opened, lost }: { visit: Visit; opened: Opened; lost: Lo
 }
 
 export function App() {
-  const { visits, at, lost, opened, shuts } = useSyncExternalStore(onVisits, visitsSeen)
+  const { visits, at, lost, opened, shuts, isHidden, alone, turns } = useSyncExternalStore(onVisits, visitsSeen)
   const { shown, isInFront } = useSyncExternalStore(sessions.onSessions, sessions.sessionsSeen)
   const isAlone = useSyncExternalStore(onSize, isNarrow) && shown !== null
   const visit = visits.get(at)
   const isStopped = lost === 'ended'
+  const page = visit ? pageToWorkOn(visit) : null
   sessions.useReturnFromSession(shown)
+  useLayoutEffect(() => {
+    if (turns > 0) document.title = APP
+  }, [turns])
   return (
     <BesideASession value={shown !== null}>
-      <Frame visit={visit} sessions={<sessions.SessionsMenu />} finds={find.FindScreen} captures={inbox.askToCapture}>
+      <Frame
+        visit={visit}
+        turns={turns}
+        isAlone={alone !== null}
+        privacy={
+          isHidden !== null && (
+            <privacy.PrivacyMenu
+              isHidden={isHidden}
+              isAlone={alone !== null}
+              address={visit?.address ?? ''}
+              title={page?.title ?? null}
+            />
+          )
+        }
+        sessions={<sessions.SessionsMenu />}
+        finds={find.FindScreen}
+        captures={inbox.askToCapture}
+      >
         {isAlone && <sessions.Switch isInFront={isInFront} />}
         <div className={`${styles.Page} ${isAlone ? styles.Under : ''}`}>
           <div className={`${styles.Visits} ${isAlone && isInFront ? styles.Unseen : ''}`}>
@@ -106,21 +137,20 @@ export function App() {
                   {visit.now === null ? (
                     <WaitingScreen address={visit.address} />
                   ) : (
-                    <Shown visit={visit} opened={visit.now} lost={lost} />
+                    <Shown
+                      visit={visit}
+                      opened={visit.now}
+                      lost={lost}
+                      isHidden={isHidden === true}
+                      isAlone={alone !== null}
+                    />
                   )}
                 </Activity>
               ))}
             </div>
-            {visit && <Foot visit={visit} opened={opened} shuts={shuts} since={<page.Since visit={visit} />} />}
+            {visit && <Foot visit={visit} opened={opened} shuts={shuts} since={<pages.Since visit={visit} />} />}
           </div>
-          {shown && (
-            <sessions.SessionBeside
-              shown={shown}
-              stopped={isStopped}
-              isAlone={isAlone}
-              beside={visit ? pageToWorkOn(visit) : null}
-            />
-          )}
+          {shown && <sessions.SessionBeside shown={shown} stopped={isStopped} isAlone={isAlone} beside={page} />}
         </div>
       </Frame>
       <AskedBox boxes={BOXES} shuts={shuts} />

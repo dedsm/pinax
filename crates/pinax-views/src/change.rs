@@ -58,11 +58,13 @@ pub struct Changeable {
 }
 
 /// What the app changes of open work besides: what each fact holds, its date in words too, and what the date can
-/// become. A goal has no focus. `quiet` is active work nobody worked on for longer than it may rest.
+/// become. A goal has no focus. `quiet` is active work nobody worked on for longer than it may rest. A step `stays` when
+/// its words are not all shown, so that it cannot be changed.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct OpenWork {
     pub standing: Standing,
     pub step: Option<String>,
+    pub stays: bool,
     pub due: Option<String>,
     pub said: Option<String>,
     pub focus: Option<bool>,
@@ -124,6 +126,16 @@ pub enum Chosen {
     Finish(Finishing),
     Aside(Standing),
     Reopen(Reopening),
+}
+
+impl Chosen {
+    pub fn changes_the_step(&self) -> bool {
+        match self {
+            Chosen::FirstStep(_) | Chosen::StepDone { .. } => true,
+            Chosen::Finish(Finishing { step, .. }) => step.is_some(),
+            Chosen::Standing(_) | Chosen::Due(_) | Chosen::Focus(_) | Chosen::Aside(_) | Chosen::Reopen(_) => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -220,8 +232,14 @@ fn has_focus(page: &Page) -> bool {
     kind_of(page) != Some(Kind::Goal)
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Is {
+    pub quiet: bool,
+    pub held_to_its_step: bool,
+}
+
 impl Changeable {
-    pub fn of(path: &RelPath, page: &Page, index: &RefIndex<'_>, today: Date, quiet: bool) -> Option<Changeable> {
+    pub fn of(path: &RelPath, page: &Page, index: &RefIndex<'_>, today: Date, is: Is) -> Option<Changeable> {
         if !can_change(page, index) {
             return None;
         }
@@ -229,11 +247,12 @@ impl Changeable {
         let open = Standing::of(page).map(|standing| OpenWork {
             standing,
             step: step_of(page),
+            stays: is.held_to_its_step,
             due: due.map(|due| due.to_string()),
             said: due.map(|due| said(due, today)),
             focus: has_focus(page).then(|| is_in_focus(page)),
             days: days(due, today),
-            quiet: quiet && standing == Standing::Active,
+            quiet: is.quiet && standing == Standing::Active,
         });
         Some(Changeable {
             path: path.to_string(),
@@ -531,7 +550,7 @@ mod tests {
 
     fn changeable(fields: &str) -> Option<Changeable> {
         let path = RelPath::new("projects/a.md").expect("a path");
-        Changeable::of(&path, &page(fields), &RefIndex::of(&[]), today(), true)
+        Changeable::of(&path, &page(fields), &RefIndex::of(&[]), today(), Is { quiet: true, held_to_its_step: false })
     }
 
     fn chosen(wanted: &str) -> Option<Chosen> {

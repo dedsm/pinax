@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use pinax_views::contract::{NonAscii, dumps};
 use serde::Serialize;
 
+use crate::privacy::Shareable;
 use crate::session::Opening;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -95,7 +96,10 @@ impl Answer {
         Answer { status: Status::Ok, kind: file.kind.into(), body: file.bytes.into(), is_named_by_its_bytes }
     }
 
-    pub(crate) fn json<T: Serialize>(value: &T) -> Answer {
+    pub(crate) fn json<T: Serialize + Shareable>(value: &T, is_hidden: bool) -> Answer {
+        if is_hidden && !value.may_be_shown() {
+            return Answer::no(Status::NotFound);
+        }
         let body = dumps(value, NonAscii::Keep).into_bytes().into();
         Answer { status: Status::Ok, kind: "application/json".into(), body, is_named_by_its_bytes: false }
     }

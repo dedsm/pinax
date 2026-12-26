@@ -895,7 +895,7 @@ What is private is left out by Pinax before it answers, never hidden by the page
 - **Design**: share-day-light-wide.png, share-day-dark-wide.png, share-day-light-narrow.png, share-menu-light-wide.png, share-on-light-wide.png, share-meeting-light-wide.png, share-meeting-dark-wide.png, share-meeting-light-narrow.png, share-hidden-light-wide.png, approved 2026-12-26
 - **Size**: M: one behaviour, what is left out, asked of every answer the app has. Showing a meeting alone stays in: it is the same rule with one page let through, and without it a 1:1 cannot be shared.
 - **Risk**: high: a miss shows a note about a person to that person or to others, while the screen says nothing is amiss.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST189
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_privacy.rs tests/tests/web_day.rs tests/tests/web_lists.rs tests/tests/web_page.rs tests/tests/web_changed.rs tests/tests/web_find.rs tests/tests/web_live.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_meeting.rs tests/tests/manual.rs` passes, then `scripts/dev check`

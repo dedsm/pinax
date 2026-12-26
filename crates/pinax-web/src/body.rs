@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 
 use pinax_kernel::relpath::RelPath;
 use pinax_links::resolved::{Files, Link, To};
+use pinax_links::wikilink::as_we_read;
 use pinax_views::changed::Heading;
 use pinax_views::page::{Day, MeetingPart, has_the_name_of_one_of, leads_to_one_of, names_one_of};
-use pulldown_cmark::{CowStr, Event, LinkType, Options, Parser, Tag, TextMergeStream};
+use pulldown_cmark::{CowStr, Event, LinkType, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -60,7 +61,7 @@ pub enum Piece {
     Step { reached: Option<bool>, next: bool, at: Option<Day>, holds: Vec<Piece> },
     Decision { struck: bool, at: Option<Day>, holds: Vec<Piece> },
     Topics { holds: Vec<Piece> },
-    Topic { topic: String, ticked: bool, struck: bool, carried: Option<String>, holds: Vec<Piece> },
+    Topic { topic: String, ticked: bool, struck: bool, stays: bool, carried: Option<String>, holds: Vec<Piece> },
     Table { holds: Vec<Piece> },
     Row { holds: Vec<Piece> },
     Cell { head: bool, holds: Vec<Piece> },
@@ -71,6 +72,7 @@ pub enum Piece {
     Page { path: String, text: String },
     Nowhere { text: String, why: String },
     Yet { text: String },
+    Kept { part: MeetingPart },
     Marked { mark: Mark, holds: Vec<Piece> },
     Fresh { holds: Vec<Piece> },
 }
@@ -380,10 +382,6 @@ impl<'a> Builder<'a> {
         }
         self.add(holds);
     }
-}
-
-fn as_we_read() -> Options {
-    Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS
 }
 
 pub fn headings(body: &str) -> Vec<Heading> {

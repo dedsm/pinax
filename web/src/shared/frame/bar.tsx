@@ -156,15 +156,17 @@ export function SideBar({ words, at, list, unfolded, leave }: SideProps) {
             )}
           </NavList.Item>
         )}
-        <NavList.Item href={INBOX} onClick={open} aria-current={list === 'inbox' ? 'page' : undefined}>
-          <NavList.LeadingVisual>
-            <InboxIcon />
-          </NavList.LeadingVisual>
-          {words.inbox.name}
-          {Boolean(words.inbox.count) && (
-            <NavList.TrailingVisual className={styles.News}>{` ${words.inbox.count}`}</NavList.TrailingVisual>
-          )}
-        </NavList.Item>
+        {words.inbox && (
+          <NavList.Item href={INBOX} onClick={open} aria-current={list === 'inbox' ? 'page' : undefined}>
+            <NavList.LeadingVisual>
+              <InboxIcon />
+            </NavList.LeadingVisual>
+            {words.inbox.name}
+            {Boolean(words.inbox.count) && (
+              <NavList.TrailingVisual className={styles.News}>{` ${words.inbox.count}`}</NavList.TrailingVisual>
+            )}
+          </NavList.Item>
+        )}
         <NavList.Divider className={styles.Divider} />
         {words.lists.map((entry) => (
           <NavList.Item

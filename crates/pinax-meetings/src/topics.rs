@@ -6,6 +6,16 @@ use regex::Regex;
 
 use crate::meet::without_the_region;
 
+pub(crate) const TOPICS: &str = "Topics";
+
+pub(crate) const PROMISES: &str = "Promises";
+
+pub(crate) const NOTES: &str = "Notes";
+
+pub(crate) const DECISIONS: &str = "Decisions";
+
+pub const SECTIONS: [&str; 4] = [TOPICS, PROMISES, NOTES, DECISIONS];
+
 pub const TOPICS_COMMENT: [&str; 2] = [
     "<!-- Checkboxes: tick a topic once it has been talked through. `pinax meet` copies every still-open",
     "     topic of the series here, marked with an arrow. Drop one on purpose by striking it: - [ ] ~~text~~ -->",
@@ -60,7 +70,7 @@ pub fn topics_of(body: &str, date: &str) -> Vec<Topic> {
     let cleaned = clean(body);
     let raw: Vec<&str> = body.split('\n').collect();
     let clean: Vec<&str> = cleaned.split('\n').collect();
-    let Some((start, end)) = heading_range(&clean, "Topics") else { return Vec::new() };
+    let Some((start, end)) = heading_range(&clean, TOPICS) else { return Vec::new() };
     let mut out = Vec::new();
     for (i, line) in clean.iter().enumerate().take(end).skip(start + 1) {
         if !BOX.is_match(line) {
@@ -134,7 +144,7 @@ impl Written {
         let cleaned = clean(&body);
         let clean: Vec<&str> = cleaned.split('\n').collect();
         let lines: Vec<&str> = body.split('\n').collect();
-        let [topics, notes, decisions] = ["Topics", "Notes", "Decisions"].map(|name| heading_range(&clean, name));
+        let [topics, notes, decisions] = [TOPICS, NOTES, DECISIONS].map(|name| heading_range(&clean, name));
         let is_apart =
             |n: &usize| [topics, notes, decisions].iter().flatten().any(|(from, to)| (*from..*to).contains(n));
         let held =
@@ -166,7 +176,7 @@ pub(crate) fn mark_of(line: &str) -> Option<usize> {
 }
 
 pub(crate) fn decided_range(clean: &[impl AsRef<str>]) -> Option<(usize, usize)> {
-    heading_range(&clean.iter().map(AsRef::as_ref).collect::<Vec<_>>(), "Decisions")
+    heading_range(&clean.iter().map(AsRef::as_ref).collect::<Vec<_>>(), DECISIONS)
 }
 
 fn decided_lines(body: &str) -> impl Iterator<Item = (&str, bool)> {

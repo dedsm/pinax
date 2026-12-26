@@ -29,6 +29,8 @@ pub const DECIDED: &str = "What you decided";
 
 pub const NOTHING_DECIDED: &str = "Nothing decided yet.";
 
+pub const NOTHING_OWED: &str = "Nothing is open between you.";
+
 pub const ALL_MEETINGS: &str = "All meetings";
 
 pub const BECAUSE: &str = pinax_meetings::meet::change::BECAUSE;
@@ -60,11 +62,12 @@ pub struct TopicWritten {
     pub struck: bool,
     pub since: Option<Date>,
     pub under: String,
+    pub stays: bool,
 }
 
 impl From<Listed> for TopicWritten {
     fn from(Listed { topic, since, under }: Listed) -> TopicWritten {
-        TopicWritten { words: topic.text, ticked: topic.ticked, struck: topic.struck, since, under }
+        TopicWritten { words: topic.text, ticked: topic.ticked, struck: topic.struck, since, under, stays: false }
     }
 }
 

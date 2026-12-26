@@ -15,7 +15,7 @@ export function keyTaken() {
 
 export const standHere = () => history.state as Stand | null
 
-export const keepStand = (stand: Stand) => history.replaceState(stand, '')
+export const keepStand = (stand: Stand, address?: string) => history.replaceState(stand, '', address)
 
 export const enter = (address: string, stand: Stand) => history.pushState(stand, '', address)
 
@@ -23,6 +23,7 @@ export function onMoving(leaves: () => void, moved: (to: Stand | null) => void) 
   history.scrollRestoration = 'manual'
   addEventListener('hashchange', () => location.reload())
   addEventListener('pagehide', leaves)
+  addEventListener('pageshow', ({ persisted }) => persisted && location.reload())
   addEventListener('popstate', ({ state }) => {
     if (!location.hash) moved(state as Stand | null)
   })

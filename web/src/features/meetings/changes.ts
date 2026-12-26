@@ -7,6 +7,7 @@ import {
   type How,
   ask,
   askedNow,
+  inTheMeetingAlone,
   isAsked,
   isFocused,
   placeOf,
@@ -14,7 +15,16 @@ import {
   saveDraft,
 } from '../../shared/saving/saving'
 import type { Ticks } from '../../shared/text/cut'
-import { areSaved, isHeldBack, isUnsaved, meet as meetTheirs, notesToSave, putDown } from './drafts'
+import {
+  type Drafts,
+  areSaved,
+  draftsNow,
+  isHeldBack,
+  isUnsaved,
+  meet as meetTheirs,
+  notesToSave,
+  putDown,
+} from './drafts'
 
 declare module '../../shared/saving/saving' {
   interface Boxes {
@@ -23,10 +33,13 @@ declare module '../../shared/saving/saving' {
   }
 }
 
-const theMeeting = (token: string, meeting: Answers['meeting']) => write('/api/meeting', token, meeting)
+function theMeeting(meeting: Answers['meeting']) {
+  const at = inTheMeetingAlone('/api/meeting')
+  return (token: string) => write(at, token, meeting)
+}
 
 const meet = (place: string, asked: MeetingAsked, how: How) =>
-  save(place, (token) => theMeeting(token, asked), { ...how, meets: addressNow() })
+  save(place, theMeeting(asked), { ...how, meets: addressNow() })
 
 export const addTopic = (place: string, { path, on }: TopicBox, topic: string) =>
   meet(place, { path, change: { adds: { topic, on } } }, { box: place })
@@ -57,23 +70,25 @@ function notesHeld(path: string) {
   return now.page.laid.sheet.meeting?.notes?.text ?? null
 }
 
-const draftOf = (path: string, to: string, title: Draft['title']): Draft => ({
+const draftOf = (on: Drafts, path: string, to: string, title: Draft['title']): Draft => ({
   path,
   place: notesPlace(path),
   title,
-  saved: () => areSaved(path, to, isFocused(notesPlace(path))),
-  met: (theirs) => meetTheirs(path, theirs, notesHeld(path)),
-  isUnsaved: () => isUnsaved(path),
+  saved: () => areSaved(on, path, to, isFocused(notesPlace(path))),
+  met: (theirs) => meetTheirs(on, path, theirs, notesHeld(path)),
+  isUnsaved: () => isUnsaved(path, on),
 })
 
 const notKept = (isUnsure: boolean) => `Your notes ${isUnsure ? 'may not be' : 'are not'} saved`
 
 export function saveNotes(path: string) {
+  const on = draftsNow()
+  const at = inTheMeetingAlone('/api/meeting')
   saveDraft(() => {
-    if (!isUnsaved(path)) return null
-    const notes = notesToSave(path, '')
+    if (!isUnsaved(path, on)) return null
+    const notes = notesToSave(path, '', on)
     const asked: MeetingAsked = { path, change: { notes } }
-    return { write: (token) => theMeeting(token, asked), draft: draftOf(path, notes.to, notKept) }
+    return { write: (token) => write(at, token, asked), draft: draftOf(on, path, notes.to, notKept) }
   })
 }
 
@@ -92,6 +107,6 @@ export function close(next: string | null) {
   if (!asked || asked.place === null) return
   const { path } = asked.given
   const notes = notesToSave(path, notesHeld(path) ?? '')
-  const draft = draftOf(path, notes.to, () => 'The meeting is not closed')
+  const draft = draftOf(draftsNow(), path, notes.to, () => 'The meeting is not closed')
   void meet(asked.place, { path, change: { closes: { ...notes, next } } }, { asked, draft })
 }

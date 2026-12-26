@@ -8,7 +8,7 @@ use regex::Regex;
 use crate::generated::{Catalog, Entry, GeneratedFile, MEETINGS};
 use crate::wikilink::{page_targets, wikilink_targets};
 
-const PEOPLE: RelPath = RelPath::from_static("mocs/people.md");
+pub const PEOPLE: RelPath = RelPath::from_static("mocs/people.md");
 
 const ORGS: RelPath = RelPath::from_static("mocs/orgs.md");
 

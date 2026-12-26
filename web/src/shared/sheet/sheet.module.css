@@ -5,6 +5,10 @@
   overflow-wrap: anywhere;
 }
 
+.Broad {
+  max-width: calc(var(--breakpoint-xlarge) + 2 * var(--base-size-24));
+}
+
 .Crumb {
   max-width: 80ch;
   padding-block: var(--base-size-2);

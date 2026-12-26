@@ -183,6 +183,7 @@ mod tests {
             spaces: &spaces,
             terminal: None,
             started_on: None,
+            veil: None,
             home: None,
             config_home: None,
             fixed_clock: true,

@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::change::{Answered, CaptureAsked, ChangeAsked, MeetingAsked, NoteAsked, TaskAsked, UndoAsked};
 use crate::changes::{Changes, OwnStep};
-use crate::page::PageScreen;
+use crate::page::{Laid, PageScreen};
+use crate::privacy::{AloneShown, Privacy, PrivacyAsked, Shows};
 use crate::session::{Listed, Settled, Started, Titles, TitlesAsked};
 use crate::sheet::Lines;
 use crate::task::TaskScreen;
@@ -146,7 +147,7 @@ pub struct Sought {
 }
 
 /// Every answer the app reads, and what it sends to find a page, to follow a screen, to change a page, to
-/// capture, to empty the Inbox, to change a meeting or a task and to name the pages of sessions.
+/// hide what is private, to capture, to empty the Inbox, to change a meeting or a task and to name the pages of sessions.
 #[derive(Serialize, JsonSchema)]
 pub struct Answers<'a> {
     pub screen: Screen,
@@ -172,6 +173,9 @@ pub struct Answers<'a> {
     pub settled: Settled,
     pub pages: TitlesAsked,
     pub titles: Titles,
+    pub privacy: Privacy,
+    pub hides: PrivacyAsked,
+    pub alone: AloneShown,
 }
 
 impl Followed {
@@ -238,6 +242,37 @@ fn marked_rows(was: &PageWords, now: &PageWords) -> Vec<DayMark> {
         .filter(|row| shown.get(row.id.as_str()).is_none_or(|was| !was.reads_as(row)))
         .map(|row| DayMark { id: row.id.clone(), new: !shown.contains_key(row.id.as_str()) })
         .collect()
+}
+
+impl AloneShown {
+    pub fn of(drawn: Drawn, asked: Shows) -> Option<AloneShown> {
+        let screen = match drawn.now {
+            Screen::Page(page) => {
+                let PageScreen { title, laid, .. } = *page;
+                let Laid::Sheet(sheet) = laid else { return None };
+                Screen::page(PageScreen {
+                    picked: title.clone(),
+                    title,
+                    retitled: None,
+                    tab: None,
+                    list: None,
+                    is_page: true,
+                    takes_notes: false,
+                    version: None,
+                    laid: Laid::Sheet(Box::new(sheet.alone(asked)?)),
+                })
+            }
+            shut @ (Screen::Locked(_) | Screen::Unlocking(_) | Screen::Absent(_)) => shut,
+            Screen::Day(_)
+            | Screen::List(_)
+            | Screen::Changed(_)
+            | Screen::Inbox(_)
+            | Screen::Tasks(_)
+            | Screen::Task(_)
+            | Screen::Unreadable(_) => return None,
+        };
+        Some(AloneShown(screen))
+    }
 }
 
 impl Screen {

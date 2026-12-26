@@ -22,12 +22,13 @@ use pinax_pages::page::Page;
 use pinax_pages::resolve::{RefIndex, store_pages};
 use pinax_tasks::people::{People, Tags};
 use pinax_tasks::task::TaskRead;
-use pinax_views::change::Changeable;
+use pinax_views::change::{Changeable, Is};
 use pinax_views::find::Among;
 use pinax_views::page::{
     ALL_MEETINGS, Dated, Dates, Held, MeetingPage, Mention, Met, Owing, Performance, Reached, Review, Saved, asked_for,
     beside, between, between_those_of, fields, is_owed, mentions, named, next_step, person_of, summary, titles, unsaid,
 };
+use pinax_views::privacy::Veil;
 use pinax_views::task_text::{TasksAround, TasksOfPage};
 use pinax_views::work::{PageKind, Work};
 use pinax_web::page::{Templates, Titled};
@@ -103,7 +104,8 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     let log: Vec<_> = entries.iter().map(|line| read_line(line)).collect();
     let told = read.told(log.clone());
     let quiet: BTreeMap<RelPath, i64> = store.briefing.rollup.quiet.iter().cloned().collect();
-    let work = Work::new(&store.listed, today, &quiet).under(path);
+    let held_to_a_step = cx.veil.map(Veil::steps_that_stay).unwrap_or_default();
+    let work = Work::new(&store.listed, today, &quiet).holding_to_a_step(&held_to_a_step).under(path);
     let sheet = SheetOf {
         kind,
         people: people.into_iter().map(|person| neighbour(person, read)).collect(),
@@ -134,6 +136,10 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
     let as_it_is = page;
     let written = |of: &Named<'_>, page: &Page, above: &[&Node], log, around: SheetOf<'_>| {
         let meeting = MeetingPage::of(&(path.clone(), page.clone()), pages, &index, today);
+        let meeting = meeting.map(|meeting| match cx.veil {
+            Some(veil) => veil.meeting(meeting),
+            None => meeting,
+        });
         let of_a_meeting = meeting.is_some();
         let sheet = SheetOf {
             path: path.as_str(),
@@ -171,13 +177,22 @@ pub fn sheet(cx: &Context<'_>, of: &Named<'_>, listed: &[RelPath], seen: Option<
         people: sheet.people,
         mentions: sheet.mentions,
         between: match meeting_of(node, &index) {
-            Some((_, series)) => between_them(cx, &store, &index, series, &tags),
+            Some((_, series)) => {
+                let owing = between_them(cx, &store, &index, series, &tags);
+                cx.veil.map_or(owing.clone(), |veil| owing.into_iter().map(|side| veil.between(side)).collect())
+            }
             None => between(node, &store.briefing, tags.owed_tag().is_some(), tags.waiting_tag().is_some()),
         },
         met,
-        change: Changeable::of(path, page, &index, today, quiet.contains_key(path)),
+        change: Changeable::of(
+            path,
+            page,
+            &index,
+            today,
+            Is { quiet: quiet.contains_key(path), held_to_its_step: held_to_a_step.contains(path) },
+        ),
         work,
-        tasks: has_tasks.then(|| tasks_of(&store, node, &files, &tags)).flatten(),
+        tasks: (has_tasks && cx.veil.is_none()).then(|| tasks_of(&store, node, &files, &tags)).flatten(),
         performance: is_owed
             .then(|| Performance::of(path, pages, &index, &cycles(pages, &index, &store.resolved, today), dates))
             .flatten(),
