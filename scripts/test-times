@@ -8,8 +8,8 @@
 // the conformance checks that do not run beside the build, and what it builds its tests longer than the other shares, the
 // crates' unit tests being its own), as test seconds at the runner's cores, as many tests as nextest runs at once
 // (`first`).
-// --local: a full check's reports on a machine here (tmp/check/junit): each test's CPU divided by the run's speed
-// factor, the stand-in for a test CI has not timed. A test measured in more than one report takes their mean. Tests
+// --local: a full check's reports on a machine here (tmp/check/junit): each test's CPU as measured, the
+// stand-in for a test CI has not timed. A test measured in more than one report takes their mean. Tests
 // named as they were before the black-box tests were one binary (`pinax-spec::<file> <test>`) are named as now.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -70,8 +70,7 @@ for (const dir of dirs.ci) {
   ;(firsts[platform] = firsts[platform] || []).push(own * (machine.cores || 1))
 }
 for (const dir of dirs.local) {
-  const factor = JSON.parse(read(dir, 'machine.json')).speed?.factor || 1
-  for (const [suite, id, , cpu] of rows(dir, 'tests.tsv')) if (suite === 'cargo') add('local', named(id), Number(cpu) / factor)
+  for (const [suite, id, , cpu] of rows(dir, 'tests.tsv')) if (suite === 'cargo') add('local', named(id), Number(cpu))
 }
 
 const mean = (of) => of.reduce((a, b) => a + b, 0) / of.length

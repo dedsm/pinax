@@ -36,9 +36,9 @@ const tallyOf = (c) => {
   assert.equal(done.status, 0, done.err)
   return JSON.parse(done.out)
 }
-// What a tally says of the builds: which, their dollars and minutes, the retro's rhythm, and the speed of the suites
-// against the machine's own before.
-const countOf = (t) => ({ landed: t.landed, runs: t.runs, health: t.health, ci: t.ci.builds.map((b) => b.story), since: t.retro.landed_since, dollars: t.roles.map((r) => [r.role, r.dollars]), speed: t.speed.line.replace(/ on \S+:/, ':') })
+// What a tally says of the builds: which, their dollars and minutes, the retro's rhythm, and what the latest measured of
+// its suites: their tests' count and CPU.
+const countOf = (t) => ({ landed: t.landed, runs: t.runs, health: t.health, ci: t.ci.builds.map((b) => b.story), since: t.retro.landed_since, dollars: t.roles.map((r) => [r.role, r.dollars]), speed: [t.speed.latest, t.speed.counts, t.speed.costliest.local] })
 
 test("ac115e: one command shows what a clone's earlier records would publish, pushes them cleaned only when told to, and adds nothing run again", () => {
   const w = world('carry', { config: (c) => (c.models.trials = []) })
@@ -99,7 +99,7 @@ test("ac115e: one command shows what a clone's earlier records would publish, pu
   assert.deepEqual(countOf(tallyOf(w)), countOf(before))
 })
 
-test('ac115e: a carried check is of the machine and checkout a later one of the same clone is, so the two are still set against each other', () => {
+test('ac115e: a carried check is of the machine and checkout a later one of the same clone is', () => {
   const w = world('carry-identity')
   plant(w)
   assert.equal(w.loop('records', 'carry', '--push').status, 0)

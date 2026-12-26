@@ -119,6 +119,7 @@ export const editKept = (w, name, change) => {
 // An invented machine as a check records it, hardware and all: never a real one's, which this file would publish; and what of its hardware a text of the loop's could quote: its
 // processor's model, whole or in part, its power state and its clock.
 export const HARDWARE = { cpu: 'AMD Ryzen AI 9 HX 999 w/ Radeon 999M', power: { governor: 'schedutil', profile: 'cool' }, clock_mhz: 3210 }
+// `speed` as the records from before the factor went still hold it.
 export const machineOf = (id, more = {}) => ({ id, os: 'linux', arch: 'x64', cores: 12, kind: 'linux x64, 12 cores', load: 3.5, speed: { at: 1, seconds: 0.09, reference: 0.1, factor: 0.9 }, ...HARDWARE, ...more })
 export const HARDWARE_WORDS = /ryzen|radeon|xeon|6975P|epyc|7763|zarquon|HX 999|999M|7950x|\bM3 Pro|\bapple m\d|i7-12700H|neoverse|cortex|powersave|low-power|schedutil|ondemand|conservative|balanced|governor performance|low power|power saver|\d ?[kmg]hz|hz\W+\d/i
 export const HARDWARE_FIELDS = /"(?:cpu": ?["n]|power"|clock_mhz"|governor"|profile")/
@@ -127,7 +128,7 @@ export const HARDWARE_FIELDS = /"(?:cpu": ?["n]|power"|clock_mhz"|governor"|prof
 export const eventsOf = (w, story, { whys = [], suite = {} } = {}) => {
   const at = (s) => new Date(Date.now() + s * 1000).toISOString()
   const session = w.env.CLAUDE_CODE_SESSION_ID
-  const machine = { id: HOST, os: 'linux', arch: 'x64', cpu: 'A CPU', cores: 8, kind: 'linux x64, 8 cores', load: 1, speed: { factor: 1 } }
+  const machine = { id: HOST, os: 'linux', arch: 'x64', cpu: 'A CPU', cores: 8, kind: 'linux x64, 8 cores', load: 1, power: HARDWARE.power }
   const events = [
     { step: 'brief', at: at(-60), end: at(-59), exit: 0, session },
     ...whys.map((why, i) => ({ step: 'gate', at: at(-50 + i), end: at(-50 + i), exit: 3, why, session })),

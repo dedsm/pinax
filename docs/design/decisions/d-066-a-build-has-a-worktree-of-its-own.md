@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-037 (only in the same power state)
 date: 2026-12-25
 ---
 
@@ -28,7 +28,7 @@ for it alone would first compile everything: 3 minutes 12 seconds on the build m
   exception: it compiles again, or a test of the copy would read `main`'s fixtures and run `main`'s program.
 - **Where no such copy can be had, the worktree compiles from nothing**, at once and beside the session: a file system that
   shares no blocks, a `main` behind `origin/main`, changed or being compiled.
-- **A check's phases are set against the last landed build of the same machine**, not of the same checkout, which is gone.
+- **A check's phases are set against the last landed build of the same machine in the same power state** (D-037), not of the same checkout, which is gone.
 - **The base a design reviewer looks at starts with nothing built** in each worktree, and stays built for that build's later
   looks alone.
 

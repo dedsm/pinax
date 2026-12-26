@@ -201,7 +201,7 @@ CI and check time are measures every change answers to, as its dollars and minut
 check's wall and own CPU per phase (from `phases.tsv`, which the check writes beside its JUnit reports: each phase's
 user and system time from bash's `time`, so another build's work never counts, and the dependencies and the workspace's
 crates that clippy, the build and a share's build of its tests compiled) and flags a phase by its own CPU, grown past the loop config's `checkTime`
-threshold against the base's last gated build measured alike (on the same machine, whichever worktree made it, warm, compiling the workspace's
+threshold against the base's last gated build measured alike (on the same machine in the same power state, whichever worktree made it, warm, compiling the workspace's
 crates or none of them as this check did), a check measured cold set against nothing; the `ci` step records each run's
 and each job's wall and what each check job's compile cache restored, read from its cache (a step after rust-cache's
 restore names it warm, partial or cold), never predicted (`tmp/loop/<story>/ci.json`, kept in the report); health
@@ -211,10 +211,9 @@ job's gap to it, and a run with a cold job named and left out of the baseline; a
 asks, by CI's first run of it, as far as that run had come when the fixes were pushed (a job that had not ended is health's to judge once the story lands), whether a change adds time, and the general one whether it adds a dependency, a job or a step, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
 The test suites' speed is a measure every change answers to too, and every retro asks for it: the check records
 the CPU (its processes' included) and wall of each test and loop test file it ran, at a build's gate those that open no
-browser, the machine it ran on with a
-speed factor from a fixed workload, and the load at each phase's start and end; CI's jobs record each test's wall
-with their runner's kind. Locally it is measured by CPU divided by the speed factor, by counts and by shares, never by
-wall; on CI by each test's wall: seconds are set only against the same machine's (CI's against the same runner
+browser, the machine it ran on with its power state, and the load at each phase's start and end; CI's jobs record each test's wall
+with their runner's kind. Locally it is judged by CPU as measured, divided by nothing, by counts and by shares, never by
+wall; on CI by each test's wall: seconds are set only against the same machine's in the same power state, one whose state is not known against none (CI's against the same runner
 kind's), a run begun under a load past its cores is recorded as noisy and judged by nothing, and counts and shares are
 compared across machines.
 

@@ -8,7 +8,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { CHECKOUT, atBase, proposer, assessed, reportOf, request, toolResult, usage, world } from './harness.mjs'
 import { wholeGate } from './harness-next.mjs'
-import { HOST, cloneOf, editKept, HARDWARE_FIELDS, HARDWARE_WORDS, eventsOf, holdsName, keptIn, machineOf, onBranch, onMachine, person, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
+import { HARDWARE, HOST, cloneOf, editKept, HARDWARE_FIELDS, HARDWARE_WORDS, eventsOf, holdsName, keptIn, machineOf, onBranch, onMachine, person, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
 
 const HOME_PATH = /(?:^|[^\w.])(?:\/(?:[^\s/"]+\/)*(?:home|Users)\/|~[\w.-]*\/)/
 const clean = (text, what) => {
@@ -137,9 +137,10 @@ test('ac115a: a full check is set against a kept one of this machine, and never 
   const w = world('clean-compared', { at: 'gated' })
   // The check's phases as it writes them: warm, compiling a crate of the workspace.
   fs.writeFileSync(path.join(w.fake, 'check-junit', 'phases.tsv'), 'clippy\t1\t11\t20\t0\t1\ntests\t11\t30\t40\n')
+  fs.writeFileSync(path.join(w.fake, 'check-junit', 'machine.json'), JSON.stringify(machineOf(HOST)))
   // ST00 landed from this checkout as the machine the clone is on now measured it, its record kept in the clone alone.
-  const landed = () => {
-    reported(w, { suite: { phases: [{ name: 'clippy', seconds: 10, cpu: 20 }, { name: 'tests', seconds: 19, cpu: 40 }], crates: { clippy: 1 } } }, 'ST00')
+  const landed = (power = HARDWARE.power) => {
+    reported(w, { suite: { machine: machineOf(HOST, { power }), phases: [{ name: 'clippy', seconds: 10, cpu: 20 }, { name: 'tests', seconds: 19, cpu: 40 }], crates: { clippy: 1 } } }, 'ST00')
     editKept(w, 'ST00--session-1', (r) => Object.assign(r, { status: 'landed', head: w.sh(['git', 'rev-parse', 'origin/main']) }))
     fs.rmSync(path.join(w.work, 'tmp', 'loop', 'ST00'), { recursive: true })
     const { checkout } = suiteOf(keptIn(w, 'ST00--session-1'))
@@ -157,14 +158,17 @@ test('ac115a: a full check is set against a kept one of this machine, and never 
   landed()
   Object.assign(w.env, { HOME, XDG_STATE_HOME })
   assert.equal(against(), null, "another machine's check is set against nothing")
+  // ac181b: this machine's, in another power state, as the clone keeps it.
+  landed({ ...HARDWARE.power, governor: 'performance' })
+  assert.equal(against(), null, "another state's check is set against nothing")
   landed()
   assert.equal(against(), 'ST00', "this machine's own is")
 })
 
-test("ac116a: a report holds no processor model, power state or clock, as a field or in a sentence, and keeps the system, the cores, the load and the speed factor", () => {
+test("ac116a: a report holds no processor model, power state or clock, as a field or in a sentence, and keeps the system, the cores and the load", () => {
   const w = world('clean-hardware')
   const said = {
-    'measured on lane (AMD Ryzen AI 9 HX 999 w/ Radeon 999M, 12 cores), speed factor 0.9': /^measured on lane \(.*, 12 cores\), speed factor 0\.9$/,
+    'measured on lane (AMD Ryzen AI 9 HX 999 w/ Radeon 999M, 12 cores), 12 tests': /^measured on lane \(.*, 12 cores\), 12 tests$/,
     'on a Ryzen 7 5800X 8 cores, governor powersave, profile low-power, at 3210 MHz end': /^on a .* 8 cores, .*, .*, at .* end$/,
     'an Intel(R) Xeon(R) 6975P-C at 2.4GHz, a load of 3.5, its governor: performance, a balanced power profile end': /^an .* at .*, a load of 3\.5, .*, .* end$/,
     'the runner had an AMD EPYC 7763 64-Core Processor and schedutil end': /^the runner had an .* and .* end$/,
@@ -195,11 +199,70 @@ test("ac116a: a report holds no processor model, power state or clock, as a fiel
   for (const [what, text] of Object.entries({ 'the report in the records': fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'), 'the record on the branch': onBranch(w).text })) assert.doesNotMatch(text, HARDWARE_FIELDS, what)
   assert.doesNotMatch(kept, HARDWARE_WORDS)
   assert.doesNotMatch(kept, /\bquiet profile/)
-  const measured = ({ os, arch, cores, kind, load, speed }) => ({ os, arch, cores, kind, load, factor: speed?.factor })
-  const want = { os: 'linux', arch: 'x64', cores: 12, kind: 'linux x64, 12 cores', load: 3.5, factor: 0.9 }
+  const measured = ({ os, arch, cores, kind, load }) => ({ os, arch, cores, kind, load })
+  const want = { os: 'linux', arch: 'x64', cores: 12, kind: 'linux x64, 12 cores', load: 3.5 }
   assert.deepEqual(measured(suiteOf(r).machine), want)
   assert.deepEqual(measured(r.ci.runs[0].jobs[0].machine), { ...want, cores: 4 })
   assert.equal(reportsOn(w).length, 1, 'it is on the branch')
+})
+
+test('ac181b: a published record tells a power state apart by an identity of the machine that measured it, and never names it', () => {
+  const w = world('clean-state')
+  // What the published record adds to a machine whose state is not known, for a check run in this state.
+  const seen = (power) => {
+    reported(w, { suite: { machine: machineOf(HOST, { power, speed: undefined }) } })
+    const { text } = onBranch(w)
+    assert.doesNotMatch(text, HARDWARE_WORDS)
+    assert.doesNotMatch(text, HARDWARE_FIELDS)
+    const [record] = reportsOn(w)
+    assert.deepEqual(suiteOf(record).machine, suiteOf(keptIn(w, 'ST01--session-1')).machine, 'the clone keeps it as it is published')
+    return suiteOf(record).machine
+  }
+  const STATES = [{ governor: 'schedutil', profile: 'cool' }, { governor: 'powersave', profile: 'cool' }, { governor: 'schedutil', profile: 'balanced' }, { governor: 'schedutil', profile: null }, { governor: null, profile: 'schedutil' }]
+  const unread = seen({ governor: null, profile: null })
+  const identities = STATES.map((power) => {
+    const machine = seen(power)
+    const added = Object.keys(machine).filter((k) => !(k in unread))
+    assert.equal(added.length, 1, `one field more than a machine whose state is not known: ${added}`)
+    assert.deepEqual({ ...machine, [added[0]]: undefined }, { ...unread, [added[0]]: undefined })
+    return machine[added[0]]
+  })
+  assert.equal(new Set(identities).size, STATES.length, `each state has its own: ${identities}`)
+  for (const id of identities) assert.match(id, /[0-9a-f]{16}$/)
+  const field = Object.keys(seen(STATES[0])).find((k) => !(k in unread))
+  assert.equal(seen(STATES[0])[field], identities[0], 'the same from run to run')
+  // The same state on another machine is another identity: whoever knows one machine's state learns no other's.
+  onMachine(w, 'far')
+  assert.ok(!identities.includes(seen(STATES[0])[field]))
+})
+
+test("ac181b: a power state's identity cannot be made from what is published: the same published machine in the same state has another under another secret", () => {
+  const w = world('clean-state-secret')
+  // A machine its record already names by an identity, which is published as it stands whatever secret reads it.
+  const seen = () => {
+    reported(w, { suite: { machine: machineOf('machine-0123456789abcdef', { speed: undefined }) } })
+    return suiteOf(reportsOn(w)[0]).machine
+  }
+  const here = seen()
+  onMachine(w, 'far')
+  const far = seen()
+  assert.equal(here.id, far.id)
+  const field = Object.keys(here).find((k) => k !== 'id' && /[0-9a-f]{16}$/.test(here[k]))
+  assert.ok(field && far[field], JSON.stringify([here, far]))
+  assert.notEqual(here[field], far[field])
+})
+
+test("ac181b: two machines that keep one secret, in the same state, have an identity of it each", () => {
+  const w = world('clean-state-others')
+  const field = (machine) => {
+    reported(w, { suite: { machine } })
+    return suiteOf(keptIn(w, 'ST01--session-1')).machine
+  }
+  const [here, there] = [field(machineOf(HOST)), field(machineOf('another-host'))]
+  assert.notEqual(here.id, there.id)
+  const values = (m) => Object.values(m).filter((x) => typeof x === 'string' && /[0-9a-f]{16}$/.test(x))
+  assert.equal(values(here).length, 2, 'the machine and its state')
+  assert.deepEqual(values(here).filter((x) => values(there).includes(x)), [])
 })
 
 test("ac116a: a retro's entry holds none of them either", () => {

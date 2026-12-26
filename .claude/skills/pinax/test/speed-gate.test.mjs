@@ -11,7 +11,7 @@ import { CHECKOUT, world, builtToGate, pushStory } from './harness.mjs'
 import { wholeGate } from './harness-next.mjs'
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
-// The machine a check ran on, as it records it: 8 cores, its workload twice the reference (a factor of 2).
+// The machine a check ran on, as it records it.
 const MACHINE = {
   id: 'lane-host',
   os: 'linux',
@@ -22,7 +22,6 @@ const MACHINE = {
   power: { governor: 'powersave', profile: 'balanced' },
   load: 2,
   clock_mhz: 2400,
-  speed: { at: 999, seconds: 0.5, reference: 0.25, factor: 2 },
 }
 // The phases with the load at each one's start and end (the 7th and 8th fields).
 const phases = (load = [1.5, 2.5]) =>
@@ -72,12 +71,14 @@ test("ac104a: the gate keeps each test's and file's wall and CPU, the machine an
     loop.tests.map((t) => [t.name, t.seconds, t.cpu]),
     TESTS.filter((t) => t[0] === 'loop').map((t) => [t[1], t[2], t[3]]),
   )
-  // The report carries the gate's suite, the machine by an identity of its own in place of its host name, and with none
-  // of the hardware it is (ST116).
+  // The report carries the gate's suite, the machine by an identity of its own in place of its host name, its power
+  // state by another, and with none of the hardware it is (ST116).
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   const carried = (readJson(path.join(w.records, 'report.json')).suite || []).at(-1) || {}
   const { cpu: _cpu, power: _power, clock_mhz: _clock, ...measured } = MACHINE
-  assert.deepEqual({ ...carried.machine, id: MACHINE.id }, measured)
+  const { state, ...machine } = carried.machine
+  assert.deepEqual({ ...machine, id: MACHINE.id }, measured)
+  assert.equal(typeof state, 'string', 'its power state told apart')
   assert.deepEqual(carried.suites, suite.suites)
   assert.deepEqual(carried.phases, suite.phases)
 })
@@ -98,24 +99,21 @@ test('ac104a: a check begun under a load past the machine\'s cores is kept, mark
   assert.equal(gated(own).suite?.noisy, false)
 })
 
-test("ac104b: the gate keeps each test's and file's CPU both as measured and divided by the run's speed factor", () => {
-  const w = world('speed-gate-factor', { at: 'tested' })
-  plant(w)
+test("ac181a: the gate keeps and says each test's, file's and suite's CPU as measured, and divides none", () => {
+  const w = world('speed-gate-measured', { at: 'tested' })
+  // A check that still times its workload changes nothing: whatever factor it gives, none divides.
+  plant(w, { machine: { ...MACHINE, speed: { at: 999, seconds: 0.5, reference: 0.25, factor: 2 } } })
   builtToGate(w)
-  const { cargo, loop } = gated(w).suite?.suites || {}
+  const { suites } = gated(w).suite || {}
   assert.deepEqual(
-    [...cargo.tests, ...loop.tests].map((t) => [t.name, t.cpu, t.cpu_norm]),
-    TESTS.map((t) => [t[1], t[3], t[3] / 2]),
+    [...suites.cargo.tests, ...suites.loop.tests].map((t) => [t.name, t.cpu]),
+    TESTS.map((t) => [t[1], t[3]]),
   )
-  assert.equal(cargo.cpu, 20)
-  assert.equal(cargo.cpu_norm, 10)
-  assert.equal(loop.cpu_norm, 20)
-  // With no machine recorded the factor is unknown: no divided figure.
-  const bare = world('speed-gate-factor-none', { at: 'tested' })
-  plant(bare, { machine: null })
-  builtToGate(bare)
-  const none = gated(bare).suite?.suites?.cargo?.tests || []
-  assert.ok(none.length && none.every((t) => t.cpu_norm === null), JSON.stringify(none))
+  assert.deepEqual([suites.cargo.cpu, suites.loop.cpu], [20, 40])
+  assert.doesNotMatch(JSON.stringify(suites), /norm/, 'no other figure beside it')
+  const said = wholeGate(w)
+  assert.match(said.out, /cargo suite: 3 tests, 20 CPU s, critical path pinax-spec::a one/)
+  assert.doesNotMatch(said.out + said.err, /factor/)
 })
 
 test("ac104c: the gate keeps what no load or machine changes: each suite's test count, each test's share of its suite's CPU, and the loop steps each file ran", () => {
@@ -143,8 +141,8 @@ test("ac104c: the gate keeps what no load or machine changes: each suite's test 
     ],
   )
   // Each suite's critical path: the longest test of the workspace's, the longest file of the loop's, by CPU.
-  assert.deepEqual(cargo.critical, { name: 'pinax-spec::a one', cpu_norm: 5 })
-  assert.deepEqual(loop.critical, { name: 'gate.test.mjs', cpu_norm: 15 })
+  assert.deepEqual(cargo.critical, { name: 'pinax-spec::a one', cpu: 10 })
+  assert.deepEqual(loop.critical, { name: 'gate.test.mjs', cpu: 30 })
 })
 
 test('ac104c: each loop step a test runs is noted where LOOP_TEST_STEPS names', () => {
@@ -287,11 +285,11 @@ test("ac153f: the gate counts the browser of the run in its suite's CPU, tells i
   const { suites } = gated(w).suite || {}
   assert.deepEqual(Object.keys(suites).sort(), ['cargo', 'loop'], 'no suite of its own')
   const { cargo } = suites
-  assert.deepEqual(cargo.browser, { seconds: 60, cpu: 30, cpu_norm: 15, share: 0.6 })
-  assert.deepEqual([cargo.cpu, cargo.cpu_norm], [50, 25], "the suite's cost, the browser's in it")
+  assert.deepEqual(cargo.browser, { seconds: 60, cpu: 30, share: 0.6 })
+  assert.equal(cargo.cpu, 50, "the suite's cost, the browser's in it")
   assert.deepEqual([cargo.count, cargo.critical.name], [3, 'pinax-spec::a one'], 'neither counted nor the longest test')
   assert.deepEqual(cargo.tests.map((t) => [t.name, t.share]), [['pinax-spec::a one', 0.2], ['pinax-spec::a two', 0.12], ['pinax-spec::b three', 0.08]])
-  assert.match(wholeGate(w).out, /cargo suite: 3 tests, 50 CPU s \(25 at the factor\), the browser of the run 30 of them, critical path pinax-spec::a one/)
+  assert.match(wholeGate(w).out, /cargo suite: 3 tests, 50 CPU s, the browser of the run 30 of them, critical path pinax-spec::a one/)
   assert.equal(w.loop('report', '--status', 'stopped').status, 0)
   assert.deepEqual((readJson(path.join(w.records, 'report.json')).suite || []).at(-1)?.suites, suites, 'the report carries it')
 })

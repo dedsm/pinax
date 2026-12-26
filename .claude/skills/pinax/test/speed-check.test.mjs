@@ -1,5 +1,5 @@
 // The build loop's offline tests of what the full check records of the test suites' speed (ST104): each workspace
-// test's and each loop test file's wall and own CPU, the machine it ran on, a fixed workload's speed factor, the load at
+// test's and each loop test file's wall and own CPU, the machine it ran on, the load at
 // each phase's start and end, and the loop steps each loop test file ran. Driven with the checkout's scripts/dev, its
 // runner and its loop check in planted trees, a stand-in cargo running the planted tests as nextest runs them.
 // `scripts/dev test .claude/skills/pinax/test/speed-check.test.mjs`, and every file of the folder in scripts/check.d/loop.
@@ -167,15 +167,10 @@ test('ac104a: the full check records the machine it ran on and the load at each 
   if (os.loadavg()[0] > 0.05) assert.ok(phases.some((p) => Number(p[6]) > 0 || Number(p[7]) > 0), 'the loads are read, not written as 0')
 })
 
-test("ac104b: each check first times a fixed workload, this run's speed factor on this machine in this state", () => {
+test('ac181a: what the check records of the machine holds no time of a workload and no factor to divide by', () => {
   const { dir, done } = checked()
   assert.equal(done.status, 0, done.all)
-  const { speed } = machineOf(dir)
-  assert.ok(speed && speed.seconds > 0 && speed.factor > 0, `the workload's CPU and its factor: ${JSON.stringify(speed)}`)
-  assert.ok(speed.reference > 0, 'the reference the factor divides by')
-  assert.equal(Math.round((speed.seconds / speed.reference) * 1000) / 1000, Math.round(speed.factor * 1000) / 1000)
-  const first = Math.min(...rowsOf(dir, 'junit/phases.tsv').map((p) => Number(p[1])))
-  assert.ok(speed.at <= first, `timed before any phase started: ${speed.at} vs ${first}`)
+  assert.deepEqual(Object.keys(machineOf(dir)).sort(), ['arch', 'clock_mhz', 'cores', 'cpu', 'id', 'kind', 'load', 'os', 'power'])
 })
 
 test('ac104c: the check records the loop steps each loop test file ran', () => {
