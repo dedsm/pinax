@@ -333,9 +333,15 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   starts each reviewer the change calls as a `review run <kind>` of its own beside CI (`send-<kind>.log` keeps what each prints), and `mac-paths` when
   the done check names `--nix`: what CI does not run of it, kept by the head's tree. The design reviewer alone waits for the
   screens to be drawn. It says each result once, as it comes: a failed job with its failed tests before its run ends, a
-  reviewer with its findings. It ends when all have answered: with one list to answer (exit 1), or by starting the
-  closing reviewer and then landing the change. The closing reviewer's first read waits for CI's first run, whose times its
-  brief gives (`ci-first.json`). At its bound it names what has not answered (exit 0); a reviewer
+  reviewer with its findings. It ends with one list to answer (exit 1) once every reviewer it called has answered and a
+  finding is open, saying that CI still runs and listing the jobs that failed so far; with none open it goes on until CI has
+  answered and the closing reviewer has read, then lands the change. Before it pushes fixes over a head whose run gave no
+  verdict, it looks at that run once: a failed job not said yet (`said.json` keeps those that were), whose tests the gate at
+  HEAD did not run, by name or in its quick check, is said and nothing is pushed (exit 1); run again, it pushes, as `drive/spec-land` run again does. `mac-paths` still
+  going on the older head is left to end, the new head's running apart from it. The push ends
+  a run still going, which is no red run and no round. The closing reviewer starts beside the fixes' run and waits for none:
+  its brief gives what CI's first run had measured when the fixes replaced it (`ci-first.json`). Only where nothing was fixed
+  does its first read wait for that run's end. At its bound it names what has not answered (exit 0); a reviewer
   it started goes on, and `send` again takes the round up, starting none twice. Run it in the background. Each head sent is a
   round, kept in `rounds.json` with what caused it.
 - **Ready**: says whether anything but the checks is owed before HEAD may land: its gate passed, every read made, every finding
@@ -620,9 +626,10 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   kind, and names the tests each build added with their cost. The retro's brief asks for a proposal with its
   arithmetic from this measure, or the measure's reason none is needed, and `retro record` refuses a block that
   answers neither.
-- The closing reviewer's brief asks whether the change adds time, by CI's first run of it: the wall of the tests it adds, in
-  all and the slowest, each job's against its median, and the unit costs of `costs`; added time is a finding like any other,
-  answered before a landing. The general reviewer's asks it of what can be read: a dependency, a job or a step.
+- The closing reviewer's brief asks whether the change adds time, by CI's first run of it, as far as that run had come when
+  the fixes replaced it: the wall of the tests it adds, in all and the slowest, each job's against its median, and the unit
+  costs of `costs`; added time is a finding like any other, answered before a landing. It names the jobs that had not ended
+  and asks nothing of them: health sets each run against its baseline once the story lands (D-069). The general reviewer's asks it of what can be read: a dependency, a job or a step.
 
 ## declaration.json
 

@@ -1183,13 +1183,15 @@ export const baselineToday = (prices, b) => {
 
 // The minutes a build waited on CI (P22): from each push, and each land that had GitHub bring the pull request up to
 // date, to the next ci step that gave a verdict (passed or red), summed; what the run's minutes hold beside the build's
-// own work. Where send followed CI beside the reviewers, only what was waited on CI alone counts (`alone`, the event's own
+// own work. A push whose run the next push ended, with no verdict between them, waited on none. Where send followed CI beside the reviewers, only what was waited on CI alone counts (`alone`, the event's own
 // time). Its events, as events.jsonl keeps them; `inside`, a time's test, keeps those of one run's span.
 export const ciWaitOf = (events, inside = () => true) => {
   let wait = 0
+  const begins = (e) => e.exit === 0 && (e.step === 'push' || (e.step === 'land' && Boolean(e.updated)))
   events.forEach((e, i) => {
-    if (e.exit !== 0 || !(e.step === 'push' || (e.step === 'land' && e.updated)) || !inside(Date.parse(e.at))) return
-    const verdict = events.slice(i + 1).find((x) => x.step === 'ci' && (x.ok === true || x.ok === false || x.exit === 1))
+    if (!begins(e) || !inside(Date.parse(e.at))) return
+    const after = events.slice(i + 1).find((x) => begins(x) || (x.step === 'ci' && (x.ok === true || x.ok === false || x.exit === 1)))
+    const verdict = after?.step === 'ci' ? after : null
     const from = Math.max(Date.parse(e.end || e.at), verdict?.alone ? Date.parse(verdict.at) : -Infinity)
     const to = verdict ? Date.parse(verdict.end || verdict.at) : NaN
     if (Number.isFinite(from) && Number.isFinite(to) && to > from) wait += to - from

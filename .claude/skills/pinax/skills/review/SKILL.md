@@ -32,7 +32,7 @@ change once, beside CI, `send` starting each (D-069). The `closing` reviewer (So
 read, and the builder's own trail, which its brief gives from the builder's transcript, against the records:
 verification claimed but never run, a test changed after red, an answer whose fix does not do what it says, a check
 skipped or weakened; what a rebase made of a commit, against both sides; and whether the change adds time, by CI's first run
-of it. It is called again on the fix of a critical or high finding of its own and on a later commit of code
+of it as far as that had come when the fixes were pushed, since it waits for no run then (D-069). It is called again on the fix of a critical or high finding of its own and on a later commit of code
 or tests that answers none of its findings, that commit alone (D-062; the loop's README, "Closing review"). The spec
 reviewer of a change to the specs alone reads again a commit that goes past the findings it answers, that commit and the
 stories it touches alone. The general reviewer's brief lists the changed files of a context with

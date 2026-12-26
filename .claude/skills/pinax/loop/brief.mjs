@@ -763,16 +763,20 @@ export const ciAt = (dir, pushed) => {
   const ci = readJson(path.join(dir, 'ci.json'))
   return ci && ci.head === pushed.head && ci.checked === pushed.pr_head ? ci : null
 }
+// The jobs that failed in a CI record's runs, a run still going among them; none of a run whose jobs had no runner.
+export const failedJobs = (ci) => (ci?.runs || []).flatMap((r) => (r.starved ? [] : (r.jobs || []).filter((j) => j.failed)))
+// A failed job as a line says it: its name, and its failed tests.
+export const jobText = (j) => `${j.name} failed${j.failed?.length ? `: ${j.failed.join(', ')}` : ''}`
 // What of a done check's `--nix` CI does not run (the launcher's macPaths command), and its record at a head, kept by the
 // head's tree: null when the story asks none.
 export const macPathsDue = (cfg, said) => (said?.done_commands || []).includes(`${cfg.launcher} ${[...cfg.commands.check, ...cfg.commands.nix].join(' ')}`)
 export const MAC_PATHS = 'mac-paths'
 const macPathsAt = (root, dir, sha) => recordAt(dir, MAC_PATHS, root, sha)
 // What came back of the head that was sent, beside its reviewers' findings: a CI run that failed, and what of `--nix` runs
-// here; and which of the two has not answered.
+// here; the jobs that failed so far in a run that has not answered; and which of the two has not answered.
 export const answersAt = (root, cfg, dir, tip, said) => {
   const pushed = sentAt(dir, tip)
-  if (!pushed) return { failed: [], open: [] }
+  if (!pushed) return { failed: [], sofar: [], open: [] }
   const ci = cfg.ci ? ciAt(dir, pushed) : null
   const mac = macPathsDue(cfg, said) ? macPathsAt(root, dir, pushed.pr_head) : null
   const where = String(pushed.pr_head).slice(0, 12)
@@ -781,20 +785,22 @@ export const answersAt = (root, cfg, dir, tip, said) => {
       ...(ci?.ok === false ? [`CI failed at ${where}: ${(ci.why || []).join('; ')}`] : []),
       ...(mac && !mac.ok ? [`${cfg.launcher} ${cfg.commands.macPaths.join(' ')} failed at ${where}: ${mac.tail.at(-1) || `exit ${mac.exit}`}`] : []),
     ],
+    sofar: ci?.ok === null ? failedJobs(ci).map((j) => `CI at ${where}: ${jobText(j)}`) : [],
     open: [...(cfg.ci && (!ci || (ci.ok === null && !ci.update)) ? ['CI'] : []), ...(macPathsDue(cfg, said) && !mac ? [MAC_PATHS] : [])],
   }
 }
-// The step that mends what came back, one list: the open findings and what failed; null with nothing. Nothing is mended
-// before the round is over: while CI has not answered, send goes on.
+// The step that mends what came back, one list: the open findings and what failed; null with nothing. The round is over
+// once its reviewers have answered with a finding open, whatever CI still runs (D-069); with none open, send goes on until CI
+// has answered.
 const mend = (root, cfg, story, dir, tip, said, open) => {
-  const { failed, open: going } = answersAt(root, cfg, dir, tip, said)
+  const { failed, sofar, open: going } = answersAt(root, cfg, dir, tip, said)
   if (!open.length && !failed.length) return null
   const why = [
     ...(open.length ? [`findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`] : []),
-    ...failed.map((f) => `${f}: fix it in a commit of its own${isSpec(story) ? '' : ` with the Story: ${story} trailer`}`),
+    ...[...failed, ...(open.length ? sofar : [])].map((f) => `${f}: fix it in a commit of its own${isSpec(story) ? '' : ` with the Story: ${story} trailer`}`),
   ].join('; ')
-  if (going.length) return go('ci', `${going.join(' and ')} ${going.length > 1 ? 'have' : 'has'} not answered yet; so far, ${why}`, SEND)
-  return { ...go('fix', `${why}; then gate, and send`, open.length ? `${ENTRY} review answer <id>` : 'git commit'), ...(failed.length ? { failed } : {}) }
+  if (going.length && !open.length) return go('ci', `${going.join(' and ')} ${going.length > 1 ? 'have' : 'has'} not answered yet; so far, ${why}`, SEND)
+  return go('fix', `${why}; then gate, and send`, open.length ? `${ENTRY} review answer <id>` : 'git commit')
 }
 // A change not sent yet whose base moved is brought onto it before anyone reads it, so nobody reads it twice.
 const behind = (root, cfg, dir, tip) =>
@@ -1175,10 +1181,21 @@ const offBrief = (root, cfg, story, session) => {
   return split.length ? offText(briefed, split) : null
 }
 
+// The jobs of the older head's run that send named instead of pushing HEAD (D-069): mended before HEAD is sent, though send,
+// run again, pushes it as it is.
+export const TAKEN_UP = 'taken-up.json'
+const takenUp = (root, cfg, story, s) => {
+  const dir = recordsOf(root, cfg, story)
+  const { head: at, jobs } = readJson(path.join(dir, TAKEN_UP), {})
+  if (!['review', 'push'].includes(s.step) || at !== head(root) || sentAt(dir, at)) return s
+  const mended = go('fix', `${jobs.join('; ')}: fix each in a commit of its own${isSpec(story) ? '' : ` with the Story: ${story} trailer`}, then gate, and send; or send again, which pushes HEAD as it is`, 'git commit')
+  return { ...mended, taken_up: true }
+}
+
 // What `next` prints, and what each step ends with: the story, the step, why and the command, with the fixes the branch
 // holds and the note on a build off its brief.
 export const nextOf = (root, cfg, story, session = process.env.CLAUDE_CODE_SESSION_ID) => {
-  const s = state(root, cfg, story)
+  const s = takenUp(root, cfg, story, state(root, cfg, story))
   const off = isSpec(story) ? null : offBrief(root, cfg, story, session)
   const fixes = fixesNow(root, cfg, story)
   const said = fixes.map((f) => `${f.id} in ${f.commit ? f.commit.slice(0, 12) : 'none the branch holds'}${f.commit !== f.was ? ` (was ${f.was.slice(0, 12)})` : ''}`)
@@ -1281,28 +1298,30 @@ const TIME = [
   '',
   'Does the change add CI time that can be read in it: a dependency, a job or a step? A dependency is built again on every cold cache. Added time is a finding like any other, its severity by what it adds against what it buys. The time of its tests is no question of yours: the closing reviewer is given it, measured.',
 ]
-// What the closing reviewer is asked of it (AC75): the tests the change adds and each job, from CI's first run of it,
-// and the unit costs the config records, each with what measured it.
+// What the closing reviewer is asked of it (AC75): the tests the change adds and each job, from CI's first run of it, as
+// far as that run had come when the fixes replaced it (D-069), and the unit costs the config records, each with what measured it.
 export const CI_FIRST = 'ci-first.json'
 const timeLines = (root, cfg, dir, mine) => {
   const first = readJson(path.join(dir, CI_FIRST))
   const { tests, jobs } = first ? addedTimeOf(cfg, builds(root, cfg).landed, first, classAt(root, cfg, first.head, mine)) : { tests: null, jobs: [] }
   const total = Math.round((tests || []).reduce((n, t) => n + t.seconds, 0) * 1000) / 1000
   const SHOWN = 20
+  const left = (first?.runs || []).flatMap((r) => r.jobs || []).filter((j) => !Number.isFinite(j.wall_seconds) && j.conclusion !== 'skipped')
   return [
     '## The time it adds',
     '',
     'Say whether the change adds time to CI, by what its first run measured: the tests it adds, in all and the slowest, and each job against its median. Added time is a finding like any other, its severity by what it adds against what it buys.',
     '',
     ...(!first
-      ? ["- CI's first run of the change: not ended yet, so nothing is measured."]
+      ? ["- CI's first run of the change: no job of it is known, so nothing is measured, and the time of its jobs is no question of yours: health sets it against its baseline once the story lands."]
       : [
           !tests
             ? '- The tests it adds: not known: that run kept no test, or no landed build did to tell a new one from.'
             : `- The tests it adds: ${tests.length ? `${tests.length} ${tests.length === 1 ? 'test' : 'tests'}, ${total} s in all${tests.length > SHOWN ? `, the ${SHOWN} slowest` : ''}:` : 'none.'}`,
           ...(tests || []).slice(0, SHOWN).map((t) => `  - ${t.name}: ${t.seconds} s`),
-          '- Its jobs:',
+          `- Its jobs${left.length ? ' that had ended' : ''}:${jobs.length ? '' : ' none.'}`,
           ...jobs.map((j) => `  - ${j.name}: ${j.seconds} s${j.cache ? ` (cache ${j.cache})` : ''}${j.median === null ? ', no median yet' : `, its median over ${j.runs} warm ${j.runs === 1 ? 'run' : 'runs'} ${j.median} s`}`),
+          ...(left.length ? [`- Its jobs that had not ended when the fixes replaced it: ${left.map((j) => j.name).join(', ')}. The time they add, their tests' too, is no question of yours: health sets it against its baseline once the story lands.`] : []),
         ]),
     ...(cfg.costs?.units || []).map((u) => `- A unit cost: ${u.what}: ${u.cost} (measured on ${u.platform}, ${u.at || 'undated'}${u.from ? `, by ${u.from}` : ''})`),
   ]

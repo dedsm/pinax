@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { sameMachine } from './records.mjs'
-import { CI_FIRST, dueBriefs, findingsOf, fixBase, gapText, glossaryGap, reviewRecords, state, testsFindings } from './brief.mjs'
+import { CI_FIRST, dueBriefs, failedJobs, findingsOf, fixBase, gapText, glossaryGap, jobText, reviewRecords, state, testsFindings } from './brief.mjs'
 import {
   allRecords,
   blobAt,
@@ -269,17 +269,11 @@ const partFailed = (check, failed) => {
 
 // The folder of the workspace's package of a name, the folder being named for it.
 const crateOf = (root, name) => [`crates/${name}`, `tools/${name}`, name].find((p) => name && fs.existsSync(path.join(root, p, 'Cargo.toml'))) || null
-// The tests a run's reports hold, those that failed unless `all`, each as scripts/dev test takes it: a loop test's file, a
-// black-box test in its file, a crate's test file, or the crate.
-const failedTests = (root, dir, since = 0, { all = false } = {}) => {
-  let names = []
-  try {
-    names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml') && fs.statSync(path.join(dir, n)).mtimeMs + 1000 >= since)
-  } catch {
-    return []
-  }
+// A test of a JUnit report as scripts/dev test takes it: a loop test's file, a black-box test in its file, a crate's test
+// file, or the crate; null when the checkout holds none of it.
+const testPath = (root, c) => {
   const there = (p) => fs.existsSync(path.join(root, p))
-  const pathOf = (c) => {
+  const at = () => {
     if (c.file) return path.relative(root, path.resolve(root, c.file))
     const [pkg, target] = c.classname.split('::')
     const crate = crateOf(root, pkg)
@@ -287,8 +281,31 @@ const failedTests = (root, dir, since = 0, { all = false } = {}) => {
     const [file, ...rest] = c.name.replace(/^r#/, '').split('::')
     return rest.length ? `tests/tests/${file}.rs::${rest.join('::')}` : target ? `tests/tests/${target}.rs::${file}` : null
   }
+  const p = at()
+  return p && there(p.split('::')[0]) ? p : null
+}
+// The tests a run's reports hold, those that failed unless `all`, each by its path.
+const failedTests = (root, dir, since = 0, { all = false } = {}) => {
+  let names = []
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml') && fs.statSync(path.join(dir, n)).mtimeMs + 1000 >= since)
+  } catch {
+    return []
+  }
   const failed = names.flatMap((n) => junitCases(path.join(dir, n))).filter((c) => all || c.failed)
-  return [...new Set(failed.map(pathOf).filter((p) => p && there(p.split('::')[0])))].sort()
+  return [...new Set(failed.map((c) => testPath(root, c)).filter(Boolean))].sort()
+}
+// Whether the gate at a commit ran every test a CI job saw fail, by name or in its quick check: that failure is answered.
+// One that names no test is not known to be.
+export const ranAtGate = (root, dir, tip, job) => {
+  const gated = recordAt(dir, 'gate', root, tip)
+  if (!gated?.ok || !job.failed.length) return false
+  const quick = Object.entries(gated.suite?.suites || {})
+    .filter(([name]) => name !== 'loop')
+    .flatMap(([, x]) => x.tests.map((t) => t.name.split(' ')))
+    .map(([classname, ...name]) => testPath(root, { classname, name: name.join(' ') }))
+  const ran = new Set([...(gated.tests || []), ...quick])
+  return job.failed.every((p) => ran.has(p) || ran.has(p.split('::')[0]))
 }
 // The tests a done check names that are the story's own, by path; its commands that name a whole suite, which CI runs (the
 // check, and every loop test, by their folder); and those that CI has none of, which the gate runs as they are.
@@ -860,7 +877,7 @@ const roundBegins = (root, cfg, story, dir, sha, onto, { rebase = false } = {}) 
     const fixes = new Set(findingsOf(reviewRecords(root, cfg, story)).map((f) => fixNow(root, list, f.answer)).filter(Boolean))
     const ci = readJson(path.join(dir, 'ci.json'))
     if (added.some((c) => fixes.has(c.sha))) causes.push('a finding')
-    if (added.some((c) => !fixes.has(c.sha))) causes.push(ci?.checked === last.head && ci.ok === false ? 'a failed job' : 'a new commit')
+    if (added.some((c) => !fixes.has(c.sha))) causes.push(ci?.checked === last.head && (ci.ok === false || failedJobs(ci).length) ? 'a failed job' : 'a new commit')
     if (last.base !== onto) causes.push('a rebase')
     if (!causes.length) causes.push('a new commit')
   }
@@ -1208,14 +1225,17 @@ const resignOf = (root, pushed, rebased) => {
 // no answer until ci.appear seconds have passed since. A failed job's tests are read as soon as it ends, from the reports
 // it uploaded, while its run goes on. CI's first run of the change, once it ended, is kept past every later one
 // (CI_FIRST): the time the change adds is read from it.
-export const ci = async (_args = [], { since = null } = {}) => {
+//
+// `older`, given by send before it pushes over the head the pull request holds, looks at that head's runs, whatever HEAD
+// is: nothing is rerun there, and what its first run measured so far is kept, since the push ends it (D-069).
+export const ci = async (_args = [], { since = null, older = false } = {}) => {
   const root = top()
   const cfg = config()
   if (!cfg.ci) refuse('the config names no CI')
   const story = currentStory(root, cfg, null)
   const dir = recordsOf(root, cfg, story)
-  const at = head(root)
   const pushed = readJson(path.join(dir, 'push.json'))
+  const at = older ? pushed.head : head(root)
   const tip = (() => {
     if (pushed?.head === at && !pushed.pending) return at
     const from = base(root, cfg)
@@ -1283,8 +1303,10 @@ export const ci = async (_args = [], { since = null } = {}) => {
   }
   // A completed run's artifacts, downloaded once for each attempt into the story's records (each a folder named as its job uploaded it),
   // or null when it has none or gh cannot give them: each check and loop job uploads its JUnit reports and machine.
-  const artifactsOf = (id, attempt) => {
-    const into = path.join(dir, 'ci-artifacts', `${id}-${attempt || 1}`)
+  const artifactsOf = (id, attempt, ended) => {
+    const into = path.join(dir, 'ci-artifacts', `${id}-${attempt || 1}${ended ? '' : '-so-far'}`)
+    // What a run still going has uploaded grows, so it is asked again.
+    if (!ended) fs.rmSync(into, { recursive: true, force: true })
     if (!fs.existsSync(into)) {
       const got = gh(['run', 'download', String(id), '--dir', `${into}.part`], call * 1000)
       if (got.status !== 0) {
@@ -1319,7 +1341,7 @@ export const ci = async (_args = [], { since = null } = {}) => {
   while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
   for (const r of runs) {
     const jobs = jobsOf(r.databaseId)
-    const artifacts = r.status === 'completed' ? artifactsOf(r.databaseId, r.attempt) : null
+    const artifacts = r.status === 'completed' || (older && jobs?.some((j) => j.status === 'completed')) ? artifactsOf(r.databaseId, r.attempt, r.status === 'completed') : null
     r.jobs = (jobs || []).map((j) => {
       const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]
       const cache = cacheOf(cfg, j)
@@ -1356,7 +1378,7 @@ export const ci = async (_args = [], { since = null } = {}) => {
   // person, and one whose rerun has not shown yet (its attempt unchanged) is only waited for.
   const again = []
   const pending = []
-  for (const r of starved) {
+  for (const r of older ? [] : starved) {
     const prior = reran.find((x) => x.id === r.databaseId)
     if (prior) {
       if (Number.isFinite(r.attempt) && Number.isFinite(prior.attempt) && r.attempt > prior.attempt) again.push(r)
@@ -1368,7 +1390,7 @@ export const ci = async (_args = [], { since = null } = {}) => {
     else again.push(r)
   }
   // What failed, each job by its name with its failed tests, which the next gate runs.
-  const failedJobs = runs.flatMap((r) => (r.starved ? [] : r.jobs.filter((j) => j.failed)))
+  const broken = failedJobs({ runs })
   const why = failed.map((r) => {
     const jobs = r.jobs.filter((j) => j.failed).map(jobText)
     return `${r.name} ${r.conclusion} (${r.url})${jobs.length ? `: ${jobs.join('; ')}` : ''}`
@@ -1423,7 +1445,7 @@ export const ci = async (_args = [], { since = null } = {}) => {
     starved: noRunners,
     reran,
     why,
-    failed: [...new Set(failedJobs.flatMap((j) => j.failed))].sort(),
+    failed: [...new Set(broken.flatMap((j) => j.failed))].sort(),
     red,
     ...(inherited ? { inherited, passed_at: passedAt } : {}),
     ...(update ? { update } : {}),
@@ -1434,7 +1456,9 @@ export const ci = async (_args = [], { since = null } = {}) => {
   writeJson(path.join(dir, 'ci.json'), record)
   const first = readJson(path.join(dir, CI_FIRST))
   const measured = (rs) => rs.some((r) => r.jobs.some((j) => j.tests?.length))
-  if (!running.length && !starved.length && (!first || (!measured(first.runs) && measured(runs)))) writeJson(path.join(dir, CI_FIRST), { head: checked, runs, at: now() })
+  const better = !first || (older && first.head === checked) || (first.ended !== false && !measured(first.runs) && measured(runs))
+  const ended = !running.length && !starved.length
+  if ((ended || older) && better) writeJson(path.join(dir, CI_FIRST), { head: checked, ended, runs, at: now() })
   const verdict =
     ok === true ? `passed${passedAt ? ` at ${passedAt.slice(0, 12)}, the base's head, past ${inherited.by}'s red at ${inherited.head.slice(0, 12)}` : ''}` : ok === false ? 'failed' : open
   const text = [
@@ -1446,9 +1470,6 @@ export const ci = async (_args = [], { since = null } = {}) => {
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
 }
-
-// A failed job as a line says it: its name, and its failed tests.
-export const jobText = (j) => `${j.name} failed${j.failed?.length ? `: ${j.failed.join(', ')}` : ''}`
 
 // A CI job's tests as its artifact holds them: `junit-<its name>`, every run of characters but letters and
 // digits a `-`, as ci.yml names it. Each workspace test's wall from cargo.xml (its binary and name), each loop test

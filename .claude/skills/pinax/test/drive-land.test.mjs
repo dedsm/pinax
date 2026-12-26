@@ -23,8 +23,9 @@ if (step === 'next' && !fs.existsSync(file('next'))) {
   const lacks = (name) => done[name] !== at
   const said = lacks('gate') ? ['gate', 'no gate record for HEAD', 'gate']
     : fs.existsSync(file('findings')) && done.sent ? ['fix', 'findings open: ' + fs.readFileSync(file('findings'), 'utf8').trim() + ': fix each in a commit or answer it in writing', 'review answer <id>']
-      : ['review', 'no review yet by spec', 'send']
-  if (process.argv.includes('--json')) console.log(JSON.stringify({ story: 'spec-1', step: said[0], why: said[1], run: 'node loop.mjs ' + said[2] }))
+      : fs.existsSync(file('taken-up')) && done.sent ? ['fix', 'CI failed a job: fix it in a commit, or send again', 'git commit', true]
+        : ['review', 'no review yet by spec', 'send']
+  if (process.argv.includes('--json')) console.log(JSON.stringify({ story: 'spec-1', step: said[0], why: said[1], run: 'node loop.mjs ' + said[2], ...(said[3] ? { taken_up: true } : {}) }))
   else console.log('spec-1: ' + said[0] + ': ' + said[1])
   process.exit(0)
 }
@@ -170,6 +171,17 @@ test('ac167c: spec-land stops at a finding, saying which and how to go on, and n
   const again = t.run('spec-land')
   assert.equal(again.status, 0, again.out)
   assert.deepEqual(went(again), ['gate', 'send', 'send', 'report'], 'gated once')
+})
+
+test("AC179b: spec-land stops at a job the older head's run failed, nothing pushed, and run again asks send to push", () => {
+  const t = planted('ac179b-taken-up', { 'taken-up': '', send: `1 nothing is pushed: CI failed a job\n${WELL.send}` })
+  const done = t.run('spec-land')
+  assert.equal(done.status, 1, done.out)
+  assert.deepEqual(went(done), ['gate', 'send'])
+  assert.match(done.last, /^stopped at fix: CI failed a job/)
+  const again = t.run('spec-land')
+  assert.equal(again.status, 0, again.out)
+  assert.deepEqual(went(again), ['gate', 'send', 'send', 'report'])
 })
 
 test('ac167c: a reviewer that gives no answer ends spec-land there, saying so', () => {

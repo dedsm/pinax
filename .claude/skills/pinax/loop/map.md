@@ -22,17 +22,20 @@ the brief of a story, the one next step from the branch's state, and each review
 - `calledAgain` 574–584
 - `sentAt` 757–760
 - `ciAt` 762–765
-- `macPathsDue` 768–768
-- `MAC_PATHS` 769–769
-- `answersAt` 773–786
-- `fixBase` 829–833
-- `state` 1035–1163
-- `nextOf` 1180–1189
-- `next` 1191–1197
-- `CI_FIRST` 1286–1286
-- `briefLine` 1482–1490
-- `dueBriefs` 1494–1502
-- `reviewBrief` 1505–1619
+- `failedJobs` 767–767
+- `jobText` 769–769
+- `macPathsDue` 772–772
+- `MAC_PATHS` 773–773
+- `answersAt` 777–791
+- `fixBase` 835–839
+- `state` 1041–1169
+- `TAKEN_UP` 1186–1186
+- `nextOf` 1197–1206
+- `next` 1208–1214
+- `CI_FIRST` 1303–1303
+- `briefLine` 1501–1509
+- `dueBriefs` 1513–1521
+- `reviewBrief` 1524–1638
 
 ## design.mjs
 a screen looked at before it lands (D-047).
@@ -49,16 +52,16 @@ a screen looked at before it lands (D-047).
 the gate, once per commit, and what a pull request and a landing ask of it.
 
 - `gate` 69–243
-- `dependenciesAdded` 352–363
-- `lastGated` 499–518
-- `ready` 686–695
-- `push` 710–839
-- `roundsOf` 845–845
-- `titleOf` 890–909
-- `describe` 948–975
-- `land` 1000–1092
-- `ci` 1211–1448
-- `jobText` 1451–1451
+- `ranAtGate` 300–309
+- `dependenciesAdded` 369–380
+- `lastGated` 516–535
+- `ready` 703–712
+- `push` 727–856
+- `roundsOf` 862–862
+- `titleOf` 907–926
+- `describe` 965–992
+- `land` 1017–1109
+- `ci` 1231–1472
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -175,33 +178,33 @@ what the build loop's scripts share.
 - `reportToday` 1130–1136
 - `writtenToday` 1169–1172
 - `baselineToday` 1175–1182
-- `ciWaitOf` 1188–1198
-- `projectDir` 1204–1210
-- `sessionId` 1211–1215
-- `agentOf` 1218–1224
-- `briefedAgent` 1228–1235
-- `finalJson` 1247–1262
-- `options` 1265–1278
-- `treeOf` 1283–1288
-- `recordAt` 1291–1294
-- `recordFile` 1296–1296
-- `gatesOf` 1298–1304
-- `atCommit` 1307–1307
-- `unsquash` 1314–1330
-- `changeOf` 1332–1335
-- `keepCommits` 1338–1347
-- `SEVERITIES` 1351–1351
-- `SEVERE` 1352–1352
-- `TEXT` 1357–1357
-- `OWN_FIELDS` 1359–1359
-- `ownText` 1360–1360
-- `findingsSchema` 1361–1384
-- `readerAgent` 1389–1399
-- `readerTools` 1402–1402
-- `readerAllowed` 1416–1419
-- `READER_RUNS` 1421–1421
-- `readerRuns` 1513–1529
-- `readerEffort` 1534–1534
+- `ciWaitOf` 1188–1200
+- `projectDir` 1206–1212
+- `sessionId` 1213–1217
+- `agentOf` 1220–1226
+- `briefedAgent` 1230–1237
+- `finalJson` 1249–1264
+- `options` 1267–1280
+- `treeOf` 1285–1290
+- `recordAt` 1293–1296
+- `recordFile` 1298–1298
+- `gatesOf` 1300–1306
+- `atCommit` 1309–1309
+- `unsquash` 1316–1332
+- `changeOf` 1334–1337
+- `keepCommits` 1340–1349
+- `SEVERITIES` 1353–1353
+- `SEVERE` 1354–1354
+- `TEXT` 1359–1359
+- `OWN_FIELDS` 1361–1361
+- `ownText` 1362–1362
+- `findingsSchema` 1363–1386
+- `readerAgent` 1391–1401
+- `readerTools` 1404–1404
+- `readerAllowed` 1418–1421
+- `READER_RUNS` 1423–1423
+- `readerRuns` 1515–1531
+- `readerEffort` 1536–1536
 
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.
@@ -252,8 +255,8 @@ a reviewer's brief, its findings and their answers.
 ## send.mjs
 the one command that takes a gated change to main (D-069).
 
-- `macPaths` 44–65
-- `send` 70–238
+- `macPaths` 52–78
+- `send` 83–295
 
 ## span.mjs
 a run's span, and what the session and its agents spent in it (P32): the one reading the report writes, so a run is never counted two ways (EP16's AC48 to AC50).

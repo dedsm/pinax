@@ -29,9 +29,13 @@ still took as long for their size: what is left is the waiting.
    CI's run on the exact head that lands, and of `--nix` only what CI does not run runs here (`scripts/dev mac-paths`),
    beside the reviewers.
 3. **One command sends the change.** `send` pushes a gated change to its pull request as a draft, starts each reviewer it
-   calls as a process of its own, and follows CI meanwhile. It says each result as it comes and ends when all have
-   answered, with one list to answer, or after 50 minutes, naming what has not; the same command takes the round up
-   again. The fixes are gated and sent the same way, and CI and the closing reviewer run at once on them.
+   calls as a process of its own, and follows CI meanwhile. It says each result as it comes. It ends with one list to
+   answer once every reviewer has answered and a finding is open, naming the jobs that failed so far while CI goes on: the
+   fixes start a new run whatever that one says. With no finding open it ends when CI has answered too, or after 50
+   minutes, naming what has not; the same command takes the round up again. The fixes are gated and sent the same way.
+   Before it pushes them it looks once at the older head's run: a job that failed there, not yet said and whose failure the
+   gate of the fixes has not run again, is said once, in the same round, and nothing is pushed until the command is run
+   again. A run still going is not waited for: the push ends it. CI and the closing reviewer run at once on the fixes.
 4. **The command that waited lands it.** With no read owed, no finding open and CI passed on the exact head, it takes the
    pull request out of draft and merges it, whichever answer came last. A draft is never merged, and a branch behind
    `main` is rebased by GitHub and its new head followed by the same command.
@@ -42,9 +46,11 @@ still took as long for their size: what is left is the waiting.
 6. **A rebase calls no reader twice.** A commit whose patch a rebase changed keeps its red, its tests review and the
    answers that name it. The closing reviewer reads what the rebase made of it, against both sides, in its one read, or
    that commit alone where that read is over.
-7. **Added time is asked of CI's first run.** The closing brief gives the wall of the tests the change adds and each
-   job's against its median, so the closing reviewer's first read waits for that run. The general reviewer is asked of what
-   can be read: a dependency, a job, a step.
+7. **Added time is asked of CI's first run, as far as it came.** The closing brief gives the wall of the tests the change
+   adds and each job's against its median. Sent with fixes, the closing reviewer waits for no run: its brief gives the jobs
+   of the older run that had ended and names those that had not, whose added time it is not asked about; health sets
+   each run against its baseline once the story lands. Where nothing was fixed there is no older run, and its first read
+   waits for the one that goes on. The general reviewer is asked of what can be read: a dependency, a job, a step.
 8. **Rounds are counted by cause**: each head sent to CI, with what caused it (a finding, a failed job, a rebase, a new
    commit), in the report, and summed by the tally after the second. A build that keeps them has no `ci_red` signal.
 
@@ -57,6 +63,8 @@ still took as long for their size: what is left is the waiting.
   `Fixes-story:` trailer; a red run of a head `main` holds still does.
 - Code may be written against a test that then changes, and be written again.
 - A test changed by a rebase is not shown to fail again.
+- A failure only the run a push ended would have shown is met in the next run, a round later.
+- Added time in a job that had not ended when the fixes were pushed is seen by health, after the story landed.
 
 ## Rejected
 
