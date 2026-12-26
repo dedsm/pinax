@@ -1,5 +1,5 @@
 use pinax_spec::reading::{SHAPES, blocks, reads_well, shows_a_block};
-use pinax_spec::walking::{step, step_that_complains, step_to_nothing};
+use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains, step_to_nothing};
 use pinax_spec::workload::{page, project};
 use pinax_spec::{Client, Heard, Sandbox, Serving};
 use serde_json::{Value, json};
@@ -33,8 +33,6 @@ const ROUTE: &str = "projects/route.md";
 const SHUT: &str = "Your store is locked";
 
 const NO_TITLE: &str = "There is no page here";
-
-const IS_SILENT: &[&str] = &["ERR_CONNECTION"];
 
 fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW);
@@ -672,10 +670,10 @@ fn ac122c_ac122d_ac137h_ac142b_on_the_day_a_row_new_or_read_differently_is_marke
     step_that_complains(
         client,
         "a line over the screen says since when the run has ended, and the screen stays",
-        IS_SILENT,
+        NOBODY_ANSWERS,
         |client| {
             client.clock_says("2026-12-09T14:40:00");
-            web.interrupt().ok();
+            interrupted(client, web);
             stopped_since(client, "14:40", "Sign");
             client.clock_says("2026-12-09T14:50:00");
             client.back();
@@ -792,11 +790,11 @@ fn ac122d_ac142b_a_change_out_of_view_moves_nothing_read_and_no_line_covers_what
     step_that_complains(
         client,
         "the line that the run has ended stays in view, and moves nothing read",
-        IS_SILENT,
+        NOBODY_ANSWERS,
         |client| {
             at(client, &web, ROUTE, "Step 80 is here.");
             let before = scrolled_to(client, middle);
-            web.interrupt().ok();
+            interrupted(client, web);
             client.shows(STOPPED);
             client.until("[...document.querySelectorAll('h2')].some((at) => at.textContent === 'Pinax has stopped' && at.getBoundingClientRect().top >= 0 && at.getBoundingClientRect().bottom <= innerHeight)");
             assert_eq!(client.eval(&format!("({TOP})({middle:?})")), before, "the line moved what is read");
@@ -806,7 +804,7 @@ fn ac122d_ac142b_a_change_out_of_view_moves_nothing_read_and_no_line_covers_what
         ("far down a wide sheet it covers no part of the sections, and starts where the sheet does", 1440),
         ("and of a narrow one", 760),
     ] {
-        step_that_complains(client, name, IS_SILENT, |client| {
+        step_that_complains(client, name, NOBODY_ANSWERS, |client| {
             let place = |of: &str| format!("document.querySelector('{of}').getBoundingClientRect()");
             let (line, bar) = (place("[aria-live] section"), place("nav[aria-label=\"Sections\"]"));
             client.resize(width, 900);
@@ -853,11 +851,11 @@ fn ac122e_ac133b_ac142b_a_store_that_locks_takes_every_screen_away_and_its_unloc
     step_that_complains(
         client,
         "a run that ends over a screen of no store says so, and asks for no reload",
-        IS_SILENT,
+        NOBODY_ANSWERS,
         |client| {
             client.open(absent.address());
             client.shows("Then reload this page.");
-            absent.interrupt().ok();
+            interrupted(client, absent);
             client.shows(STOPPED);
             let text = client.text();
             assert!(text.contains("There is no store here") && !text.contains("reload this page"), "{text}");
@@ -936,9 +934,9 @@ fn ac122e_ac133b_ac142b_a_store_that_locks_takes_every_screen_away_and_its_unloc
     step_that_complains(
         client,
         "a locked store no longer followed does not say it opens by itself",
-        IS_SILENT,
+        NOBODY_ANSWERS,
         |client| {
-            web.interrupt().ok();
+            interrupted(client, web);
             client.shows(STOPPED);
             let text = client.text();
             assert!(text.contains(SHUT) && !text.contains("opens by itself"), "{text}");
@@ -1038,13 +1036,13 @@ fn each_shape_reads(client: &mut Client, shape: (&str, u32), session: &str) {
 
 #[track_caller]
 fn each_screen_reads_once_the_run_ended(client: &mut Client, web: Serving<'_>, shape: (&str, u32)) {
-    step_that_complains(client, "the day, once the run ended", IS_SILENT, |client| {
-        web.interrupt().ok();
+    step_that_complains(client, "the day, once the run ended", NOBODY_ANSWERS, |client| {
+        interrupted(client, web);
         client.shows(STOPPED);
         stands_stopped(client, "the day, stopped", shape);
     });
     for (name, shows) in [("a page, once the run ended", "Opening words."), ("a list, once the run ended", "Active")] {
-        step_that_complains(client, name, IS_SILENT, |client| {
+        step_that_complains(client, name, NOBODY_ANSWERS, |client| {
             client.back();
             client.shows(shows);
             stands_stopped(client, name, shape);

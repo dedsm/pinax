@@ -102,6 +102,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
             reading(cx)
         },
         news: if matches!(followed, Some(Ok(()))) { News::from(reading(cx)) } else { News::of_none_followed() },
+        is_shut: &|| read_unless_unlocking(cx, |_| true, |cx| shut_store(cx).is_some()),
         wrote: &|| {
             let mut wrote = noting.wrote.take();
             if let (Some(moved), Ok(branch)) = (cx.tasks.moved(), tasks_branch()) {

@@ -3753,7 +3753,7 @@ The commits `46f2240a`, `8d368ec2` and `c49ca0fa` on the branch `trial/cheap-loa
 - **Design**: none: no screen changes.
 - **Size**: S
 - **Risk**: medium: a store's text the browser keeps would outlive the session; AC177a names the two files that may be kept and holds every other answer to `no-store`, and AC177g keeps a page's name from a locked store's answers.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_find.rs tests/tests/browser.rs` passes, then `scripts/dev check`

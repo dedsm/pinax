@@ -1,1 +1,8 @@
-{ "args": ["--no-zygote", "--disable-smooth-scrolling"], "cores": 24 }
+{
+  "args": [
+    "--no-zygote",
+    "--disable-smooth-scrolling",
+    "--js-flags=--no-maglev --no-turbofan --no-enable-lazy-source-positions"
+  ],
+  "cores": 24
+}

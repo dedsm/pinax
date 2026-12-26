@@ -47,7 +47,7 @@ What the library makes the harness do, for a line that cites this record:
   `launch_persistent_context` takes one and gives a single context, where a test opens several on one browser, each with its scheme and its size. Setting the variable in
   our own process is `unsafe`, which the workspace forbids. The artifacts alone could go elsewhere (`artifacts_dir`), and stay beside the profile. The driver removes
   both when the browser closes, and when the test is killed.
-- It sends the harness every answer's body as JSON and base64, which a debug build reads slowly: 0.2 to 0.4 CPU s of a test. The crates that read it are
+- It sends the harness the body of an answer as JSON and base64 (every answer's but those of the app's script and stylesheet, which the harness asks for only when a test does), which a debug build reads slowly: 0.2 to 0.4 CPU s of a test. The crates that read it are
   built optimised in the `dev` profile, which halves that. A clean build of the tests compiles those four crates for 47 s in place of 29 s, and ends 10 s later (88 s, was 78 s, 24 cores).
 - It calls a text that turns out to be a function. A text to read is therefore handed to a function of ours as its argument, and that function evaluates it.
 - It tells of each event in a task of its own, and only while the harness asks something of it. Before what was heard is read, the page is asked
@@ -68,6 +68,8 @@ What a browser's CPU is measured by: Chromium's zygote starts the processes that
 kernel's count. The browser waits for a
 page's process when its window closes, but not always for those left when it ends itself: tini waits for these since 2026-12-26 (below). Neither figure holds the loop's own tests, which the check runs only on a change to the loop, about 1,000 to 1,200 CPU s more, and which use no browser.
 The same file turns Chromium's smooth scrolling off: a key pressed on a machine busy past its cores began a scroll whose animation was lost, about once in a few hundred, and the page stood still. Without it a key scrolls at once.
+And it has V8, which runs the pages' scripts, leave out its optimising compilers (`--no-maglev --no-turbofan`) and note where each piece of code stands as it compiles it, not by reading the whole script again when an error asks
+(`--no-enable-lazy-source-positions`). What they compile pays for itself in a page that stays open, and a test's lives a second or two: without them `web_page`'s tests took 6% less CPU over five rounds (2026-12-26). What a page does, shows and says is the same; how fast its scripts run once it has been open for long is not what these tests can tell.
 
 The shared browser is started and held by the tooling context (`scripts/run-browser.mjs`), not by the tests' part, so the declaration names node, headless Chromium and the loopback socket for it too.
 Its server is Playwright's driver as well, and runs on the same `node` of `tests/driver`, with the same few variables and no home.

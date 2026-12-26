@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::future::{Ready, ready};
 use std::sync::{Arc, Mutex};
 
+use hyper::Uri;
 use playwright_rs::protocol::{BrowserContext, ConsoleMessage, Frame, Page, Request, Response, ResponseObject};
 use playwright_rs::{Error, Result};
 use serde_json::Value;
@@ -12,6 +13,8 @@ use crate::Heard;
 use crate::browser::WAIT;
 
 const TEXT: u64 = 1;
+
+const FILES: &str = "/assets/";
 
 type Document = watch::Sender<()>;
 
@@ -31,6 +34,7 @@ pub(crate) struct Hearing {
 pub(crate) struct Answer {
     what: String,
     told: watch::Receiver<Told>,
+    unread: Option<(Request, Response)>,
 }
 
 #[derive(Default)]
@@ -97,11 +101,14 @@ impl Hearing {
         let (tell, told) = watch::channel(None);
         let Some((at, response)) = found else {
             tell.send_replace(Some(Err(format!("{}: an answer to no request", had.url()))));
-            return self.answers.push(Answer { what: had.url().to_owned(), told });
+            return self.answers.push(Answer { what: had.url().to_owned(), told, unread: None });
         };
         let request = self.asked.remove(at);
         let what = format!("{} {}", request.method(), request.url().split('#').next().unwrap_or_default());
-        self.answers.push(Answer { what, told });
+        if is_a_file_of_the_app(&request) {
+            return self.answers.push(Answer { what, told, unread: Some((request, response)) });
+        }
+        self.answers.push(Answer { what, told, unread: None });
         let opens = request.is_navigation_request() && request.frame().is_some_and(|frame| is_the_page(&frame));
         let document = if opens { self.coming.get_or_insert_default() } else { &self.shown };
         let mut left = document.subscribe();
@@ -146,7 +153,7 @@ impl Hearing {
             headers: headers(lower(&answer["headers"])),
             body: String::new(),
         })));
-        self.answers.push(Answer { what: format!("GET {}", stream.url), told: stream.tell.subscribe() });
+        self.answers.push(Answer { what: format!("GET {}", stream.url), told: stream.tell.subscribe(), unread: None });
     }
 
     fn stream_said(&mut self, event: Value) {
@@ -167,6 +174,11 @@ impl Hearing {
 impl Answer {
     pub(crate) async fn told(mut self) -> Result<Heard> {
         let what = self.what;
+        if let Some((request, response)) = self.unread {
+            let read = timeout(WAIT, read_now(&request, &response)).await;
+            let read = read.map_err(|_| Error::Timeout(format!("{what}: it was never read")))?;
+            return read.map_err(|e| Error::ProtocolError(format!("{what}: {e}")));
+        }
         let told = timeout(WAIT, self.told.wait_for(Option::is_some)).await;
         let told = told.map_err(|_| Error::Timeout(format!("{what}: its answer began and never ended")))?;
         let told = told.map_err(|e| Error::ProtocolError(format!("{what}: {e}")))?.clone();
@@ -175,10 +187,18 @@ impl Answer {
 }
 
 async fn whole(request: &Request, response: &Response) -> Result<Heard> {
-    let sent = request.all_headers().await?;
-    let received = response.all_headers().await?;
-    let body = response.body().await.map(|body| String::from_utf8_lossy(&body).into_owned());
-    Ok(heard(request, response, sent, received, body.unwrap_or_default()))
+    let (sent, received) = (request.all_headers().await?, response.all_headers().await?);
+    let body = text(response).await.unwrap_or_default();
+    Ok(heard(request, response, sent, received, body))
+}
+
+async fn read_now(request: &Request, response: &Response) -> Result<Heard> {
+    let (sent, received) = (request.all_headers().await?, response.all_headers().await?);
+    Ok(heard(request, response, sent, received, text(response).await?))
+}
+
+async fn text(response: &Response) -> Result<String> {
+    response.body().await.map(|body| String::from_utf8_lossy(&body).into_owned())
 }
 
 fn as_far_as_it_came(request: &Request, response: &Response) -> Heard {
@@ -214,6 +234,10 @@ fn lower(headers: &Value) -> BTreeMap<String, String> {
 
 fn id(event: &Value) -> String {
     event["requestId"].as_str().unwrap_or_default().to_owned()
+}
+
+fn is_a_file_of_the_app(request: &Request) -> bool {
+    request.url().parse::<Uri>().is_ok_and(|url| url.path().starts_with(FILES))
 }
 
 fn is_the_page(frame: &Frame) -> bool {
