@@ -1,10 +1,14 @@
-use std::io::Write;
+use std::io::{self, Write};
 
-use pinax_attention::notify::{Schedule, claim, status_lines};
+use pinax_attention::notify::{FAILED, Schedule, claim, status_lines};
+use pinax_attention::ports::Notifier;
+use pinax_attention::session::Vitals;
 use pinax_config::resolved::Resolved;
 use pinax_fs::store::store_key;
+use pinax_notifier::command::Sender;
+use pinax_notifier::desktop::Desktop;
 
-use super::{Context, Ran};
+use super::{Context, Ran, health};
 use crate::args::NotifyArgs;
 
 pub fn schedule(cx: &Context<'_>) -> (Schedule, Option<String>) {
@@ -18,10 +22,45 @@ pub fn ledger_key(cx: &Context<'_>) -> String {
     store_key(cx.store).display().to_string()
 }
 
+fn notifier(args: &NotifyArgs) -> Box<dyn Notifier> {
+    match args.sender.split_first() {
+        Some((program, rest)) => Box::new(Sender::new(program, rest)),
+        None => Box::new(Desktop),
+    }
+}
+
+fn shown(args: &NotifyArgs, message: &str, err: &mut dyn Write) -> io::Result<u8> {
+    if message.is_empty() {
+        return Ok(0);
+    }
+    match notifier(args).show(message) {
+        Ok(()) => Ok(0),
+        Err(why) => writeln!(err, "pinax notify: {why}").map(|()| 1),
+    }
+}
+
+pub fn unclaimed(args: &NotifyArgs, err: &mut dyn Write) -> io::Result<u8> {
+    shown(args, FAILED, err)
+}
+
 pub fn run(args: &NotifyArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
     let (schedule, why) = schedule(cx);
     let key = ledger_key(cx);
     let now = cx.clock.now();
+    if args.show {
+        let message = match claim(cx.ledger, &key, &schedule, now) {
+            Ok(false) => return Ok(0),
+            Ok(true) => health::news(cx).map_or_else(
+                |why| {
+                    writeln!(err, "{}", health::broken(&why))?;
+                    Ok(Vitals::failed().text)
+                },
+                |lines| Ok(lines.join("\n")),
+            ),
+            Err(why) => writeln!(err, "pinax notify: {why}").map(|()| FAILED.to_owned()),
+        };
+        return Ok(shown(args, &message?, err)?);
+    }
     if args.claim {
         return match claim(cx.ledger, &key, &schedule, now) {
             Ok(due) => Ok(if due { 0 } else { 3 }),

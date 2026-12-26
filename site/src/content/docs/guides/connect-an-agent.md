@@ -17,12 +17,12 @@ pinax setup
 
 It says which folders it would write, one for each agent, and asks. Answer `y`. Each folder has a skill, which says how your store is
 used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to. Your
-own settings stay as they are.
+own settings stay as they are. Then it asks whether to start the [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you), which are apart: a no to them leaves your agents connected.
 
 A folder that is there already and that `pinax setup` did not write is left alone, and named. If you once put the skill there by hand,
 move that folder away and begin again.
 
-Run it again after you install a newer Pinax: it brings what it wrote up to date. This takes it away:
+Run it again after you install a newer Pinax: it brings what it wrote up to date. This takes it away, and asks about the reminders apart:
 
 ```sh unrun="it asks before it takes anything away"
 pinax setup --remove

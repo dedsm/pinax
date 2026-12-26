@@ -52,6 +52,7 @@ use pinax_encryption::ports::{Checkout, GitCrypt, Keyring, RepoProbe};
 use pinax_encryption::refusal::still_ciphertext;
 use pinax_encryption::state::{CryptState, crypt_state};
 use pinax_encryption::unlock::Unlock;
+use pinax_exec::tool::Tool;
 use pinax_fs::store::store_key;
 use pinax_git::repo::Repo;
 use pinax_git::tasks::TaskBranch;
@@ -59,6 +60,7 @@ use pinax_kernel::clock::Clock;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, Revisions, StoreFiles, StoreWriter, WriteError};
+use pinax_lifecycle::reminders::Service;
 use pinax_links::directory::DIRECTORIES;
 use pinax_links::generated::GeneratedFile;
 use pinax_meetings::generated::MeetingsMoc;
@@ -102,6 +104,7 @@ pub struct Context<'a> {
     pub started_on: Option<&'a On>,
     pub home: Option<&'a Path>,
     pub config_home: Option<&'a Path>,
+    pub timers: (Service, &'a Tool),
     pub stdin_tty: bool,
     pub fixed_clock: bool,
     pub attr_source_set: bool,
@@ -239,6 +242,7 @@ fn unreadable(path: &RelPath, error: ReadError) -> Refusal {
 }
 
 pub use hooks::install_hooks;
+pub use notify::unclaimed;
 pub use session::{broken, silent};
 
 #[derive(Debug)]

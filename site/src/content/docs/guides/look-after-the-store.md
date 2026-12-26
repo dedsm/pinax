@@ -45,7 +45,7 @@ $ pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
 hooks: installed
 ```
 
-If you connected your agents with `pinax setup`, they keep the skill of the older one, and with Nix their hook goes on running the older Pinax itself, until you do it again:
+If you connected your agents with `pinax setup`, they keep the skill of the older one, and with Nix their hook and your reminders go on running the older Pinax itself, until you do it again:
 
 ```sh unrun="it asks before it writes"
 pinax setup
@@ -93,8 +93,17 @@ One page can have its own: `pinax set`, the page, `quiet_days` and a number. Whe
 
 ## When it reminds you
 
-Pinax can send a notification to your desktop when something is late, owed or quiet, or the store needs you. It comes with
-[Pinax's module for Home Manager](/pinax/guides/connect-an-agent/#with-home-manager), which looks every 15 minutes whether it is time. When that is, is yours to say. At first it is Monday at 10:00:
+Pinax can show a notification on your desktop when something is late, owed or quiet, or the store in `~/pinax` needs you. This starts it:
+
+```sh unrun="it asks before it writes"
+pinax setup
+```
+
+It asks about your agents first, and then about the reminders: answer `y` to that one. From then on your computer looks every 15 minutes whether it
+is time. If you use [Pinax's module for Home Manager](/pinax/guides/connect-an-agent/#with-home-manager), that is done already. Run it again after you
+install a newer Pinax.
+
+When it is time, is yours to say. At first it is Monday at 10:00:
 
 ```console
 $ printf '\n[notify]\ndays = ["mon", "thu"]\nat = "08:30"\nrepeat = "change"\n' >> ~/pinax/pinax.toml
@@ -117,6 +126,15 @@ there, with the full path of your store in place of this one:
 [stores."/home/ana/pinax".notify]
 enabled = false
 ```
+
+To stop them for good, take the timer away. This asks about your agents first, where you answer `n` to keep them connected:
+
+```sh unrun="it asks before it takes anything away"
+pinax setup --remove
+```
+
+With Home Manager, set `programs.pinax.notify.enable = false` in place of that. To have a program of your own show the reminder, give its command as
+`programs.pinax.notify.sender`: it gets the message as its last word.
 
 Commit what you changed in the store:
 

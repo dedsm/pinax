@@ -253,14 +253,19 @@ impl Sandbox {
     }
 
     #[track_caller]
-    pub fn pinax_at_a_terminal(&self, args: &[&str], answer: &str) -> Run {
+    pub fn pinax_at_a_terminal(&self, args: &[&str], answers: &[&str]) -> Run {
         let ended = self.home().join("ended");
         self.shell("mkfifo \"$HOME/ended\"", &[]).set_up();
         let typed = "\"$@\" >\"$HOME/said\" 2>\"$HOME/warned\"; echo $? >\"$HOME/ended\"";
         let pinax = bin();
         let program = [&["run", "--bg", "sh", "-c", typed, "sh", pinax.to_str().set_up("UTF-8")], args].concat();
         let ran: Value = serde_json::from_str(&self.hc(&[], &program).set_up().stdout).set_up("hc's JSON");
-        self.tell(ran["address"].as_str().set_up("an address"), answer);
+        let address = ran["address"].as_str().set_up("an address");
+        let (first, rest) = answers.split_first().set_up("an answer");
+        self.tell(address, first);
+        for answer in rest {
+            let _ = self.hc(&[], &["send", "--force", address, answer]);
+        }
         let code = fs::read_to_string(&ended).set_up("how it ended").trim().parse().set_up("an exit status");
         let read = |file: &str| {
             let at = self.home().join(file);

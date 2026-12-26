@@ -131,7 +131,7 @@ N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --
 --org --event --digest-of --series --with --cadence --grace-days --task-tag --perf-review --evidence --subject] · set
 P FIELD VALUE · unset P FIELD · done P · tag P (+t|-t)… · normalize [paths] · capture TEXT [--text --title --about
 --item] · log [MSG] [--for P] · rotate-log [--threshold --keep --force] · day [--json] [--full] [--no-tasks] ·
-health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--status · activity [--warm] [--json] ·
+health [--stale --no-fetch --json --class --hook --notify] · notify --claim|--status|--show [-- COMMAND…] · activity [--warm] [--json] ·
 config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --prep --list --series --json] · evidence
 [WORDS] [--page --from --date --list --json] · perf [REF] [--write --json --list --new] · sync [--dry-run] · version
 [--stamp] · task add TEXT [--owed|--waiting] [--with PERSON] [--page P] [--due DATE] [--tag T] [--note TEXT] · task list [--owed
@@ -1749,7 +1749,7 @@ missing) and locked (`store is locked (git-crypt): pages are ciphertext here —
 summary's line `store locked — pinax encrypt --unlock` (or `--repoint` when that is the remedy, or how to get a git that runs when none does). No store (the directory
 missing or empty): day's `store` null, `config` `{ok: true, errors: []}`, every source off (`no store`), nothing else,
 its line and text `no pinax store`; health prints nothing and exits 0, its `--json` `{schema, date, ok: true, tokens:
-[], issues: [], sources, hook: ""}`. `pinax notify --claim|--status` (one, alone: usage error, exit 2; no command class)
+[], issues: [], sources, hook: ""}`. `pinax notify --claim|--status|--show` (one, alone: usage error, exit 2; no command class)
 reads the store's schedule from the configuration in force (`notify.enabled`, `notify.days`, `notify.at`,
 `notify.repeat`; the built-in values where a file is invalid or cannot be read) and the notify ledger, keyed by the
 store's real path. A slot is each day in `notify.days` at `notify.at`, in local wall-clock time; `--claim` is due when
@@ -1761,6 +1761,12 @@ and claimed, 3 not due or notifications disabled, 1 an error (`pinax notify: <th
 at <HH:MM> (local time), repeat <always|change>`, `config:        <the first problem> — see `pinax config --check``
 (when there is one), `last claimed:  <slot|never>[ (claimed <claimed_at>)]`, then when enabled `due now:       yes|no`
 and `next slot:     <slot>`, then `state file:    <the ledger's path>`; exit 0, or 1 on the ledger's error.
+`--show [-- COMMAND…]` is what the reminders' timer runs: it claims the slot as `--claim` does and, when one was due, shows
+one message: the lines `pinax health --notify` prints then; `pinax health failed — run: pinax health` when that is an internal error (said on
+stderr too); or `pinax notify failed — run: pinax notify --status` when the claim, or what comes before it (the clock, the store or an unlock), failed, the error on stderr.
+It is a notification of the desktop of the application `pinax`, titled `pinax`; with a command after `--` (usage error, exit 2, but with `--show`),
+that command is run in its place with the message as its last argument. Exit 0 when the message was shown, no slot was due or there was nothing to say; 1
+when it could not be shown: `pinax notify: <why>` on stderr, the desktop's being `the desktop shows no notification (<why>)`.
 
 ### Review
 `pinax review [--stale N] [--log N] [--json]` (a page reader) computes the briefing day and health compute, the activity
@@ -2067,10 +2073,10 @@ can claim a repo several projects share; a project can claim a subfolder with //
 the pages the commit writes and, on the store's pass, the claims the index holds.
 
 ### Tools
-Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_GITCRYPT, PINAX_GPG, PINAX_HC, PINAX_HERDR for `herdr-app`; empty
+Each program Pinax runs is found as: its variable (PINAX_GIT, PINAX_GITCRYPT, PINAX_GPG, PINAX_HC, PINAX_HERDR for `herdr-app`, PINAX_SYSTEMCTL, PINAX_LAUNCHCTL; empty
 means unset) > the path the build baked in (`PINAX_BAKED_GIT`, `PINAX_BAKED_GITCRYPT`,
 `PINAX_BAKED_GPG`… read at compile time; none in a dev build; the Nix package compiles in its git,
-git-crypt and gpg, each as nixpkgs has it; never hc nor herdr's, which must be the person's own, that their terminals and their window reach) > PATH. git, git-crypt or gpg looked for on PATH and not there is missing, and what
+git-crypt and gpg, each as nixpkgs has it; never hc nor herdr's, which must be the person's own, that their terminals and their window reach, nor systemd's or launchd's, which are the system's) > PATH. git, git-crypt or gpg looked for on PATH and not there is missing, and what
 needs it is refused, exit 1, by `pinax: <program> is not on this machine: install the package <package>`, the package being
 `git`, `git-crypt` or `gnupg`, as the system's package manager names it; `check` gives it as its error. One a variable names or
 the build baked in keeps the words of the command that ran it. git runs on the store as `git --literal-pathspecs --no-replace-objects -C <store>` (the
@@ -2181,12 +2187,21 @@ holds what this Pinax writes, and on stderr, after `pinax: `, `left as it is: <w
 there but an empty folder, with no manifest of its mark: `Home Manager wrote it`, `pinax setup did not write it`, or why the
 manifest cannot be read), which it never changes; without `--remove`, and but for Home Manager's, `. To have pinax setup write it, take it
 away first` follows. With nothing left to do it ends there, asking nothing (`--remove` says
-`nothing of pinax setup's is there`). Else it says each folder it would write, bring up to date (its own, of other
+`nothing of pinax setup's is there`, once, when that holds for the reminders too, which it does not when a file of `setup`'s is there and kept, since systemd or launchd does not answer or the one beside it is another's). Else it says each folder it would write, bring up to date (its own, of other
 files than this Pinax's) or take away, asks `Write this? [y/N] ` or `Take this away? [y/N] `, and takes `y` or `yes` in any case alone
 for a yes: anything else is `nothing was written` (`nothing was taken away`), exit 0, or 1 when a folder was left as it is. With no terminal on stdin it says that on stderr, naming
 `--yes`, exit 2. `--yes` does not ask. Then `written`, `brought up to date`, `taken away`, or `taken away, but for what
 pinax setup did not write` when a file of another's keeps the folder; on stderr `left out: <why>` for one that could
-not be. Exit 0 when all that was agreed to is in place, 1 when a folder was left as it is or left out.
+not be. Exit 0 when all that was agreed to is in place, 1 when anything was left as it is or left out.
+The reminders are the second thing it offers, with a question of their own, asked once the first is answered and done (`Start the reminders? [y/N] ` or `Take the reminders away? [y/N] `; a no is
+`the reminders were not started`, `the reminders were not taken away`); `--yes` takes both, and with no terminal both are said and neither done. Their lines
+are `reminders: <each file, joined by ` and `> — <what>`. On Linux the files are `~/.config/systemd/user/pinax-health.timer` (`OnCalendar=*:0/15`, `Persistent=true`, wanted by `timers.target`)
+and `pinax-health.service`, which runs `<pinax> notify --show`; on a Mac `~/Library/LaunchAgents/pinax-health.plist`, of that label, at minutes 0, 15, 30 and 45. The name, the description and the
+minutes are `skills/reminders.json`'s, which Home Manager reads too. Who wrote each is `X-InstalledBy` in a unit's `[Unit]` and `InstalledBy` in the list, with the manifest's two marks. `setup` writes them and starts
+the timer (`systemctl --user`, or `launchctl` in the person's `gui` domain): `written, and the timer started`, `brought up to date, and the timer started again`, or `the timer started` when its files are right and it does not
+run, each followed by `: every 15 minutes it looks whether a reminder of the store in ~/pinax is due`: it runs with no `--store` and none of a shell's PINAX_DIR, so a store elsewhere has no reminders of it; `--remove` stops it, then takes the files away: `taken away, and the timer stopped`. Nothing is asked when it runs as this Pinax writes it (`nothing to change`). A file
+of that name with no mark of `setup`'s is named and `left as it is`, as a folder is, and then none of them is written, stopped or taken away. When
+systemd or launchd does not answer, nothing is written nor taken away: `left out: your systemd does not answer (<why>)` (`your launchd …`); one that answers and does not do it is `left out: the timer did not start (<why>)` (`did not stop`).
 `pinax session-start claude-code|antigravity` (no command class; another agent: usage error, exit 2) is given the hook's input on stdin and
 reads the directory and the session from it (Claude Code: `cwd`, `session_id`; Antigravity, which does not document its
 own: the first of `cwd`, `workspaceRoot`, `workspace_root`, `workspacePath` and of `sessionId`, `session_id`, `conversationId`,
@@ -2197,15 +2212,15 @@ store or an unlock) says `pinax health failed — run: pinax health` to both and
 the agent. It always exits 0. Claude Code gets `{systemMessage?, hookSpecificOutput: {hookEventName: "SessionStart",
 additionalContext}}` (nothing when there is nothing to say), Antigravity `{injectSteps: [{systemMessage: {systemMessage}}…]}`
 (else `{}`). SKIP_PINAX_HOOK in the environment, any value, silences it.
-The timer runs `pinax notify --claim` (0 due, 3 not due) then `pinax health --notify`. The flake's Home Manager module (`homeManagerModules.default`,
+The timer runs `pinax notify --show`. The flake's Home Manager module (`homeManagerModules.default`,
 options under `programs.pinax`: `enable`, `package`, `notify.enable`, `notify.sender`, `claudeCode.enable`,
-`antigravity.enable`) installs the package
+`antigravity.enable`; and, deprecated, `claudeCode.sessionStart`) installs the package
 (its schemas under `share/pinax/schemas`, `<id>.v<N>.json` for each contract `<id>/<N>`) and the git-crypt it bakes in; on every switch with `~/pinax/.git`, `pinax hooks --install` and `pinax encrypt --repoint` (otherwise, on stderr, no store at
-~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); the notifier `pinax-health` (a systemd user timer `*:0/15`,
-Persistent, or a launchd agent at minutes 0, 15, 30, 45), which sends health's lines, `pinax notify failed — run: pinax
-notify --status` for a claim exiting other than 0 or 3, or `pinax health failed — run: pinax health` for health exiting
-2 or 1 with no text; and for each agent the folder `pinax setup` writes, the same files but for its own mark, and its own Pinax
+~/pinax: run `pinax init ~/pinax`, or `pinax clone <url> ~/pinax`); the reminders' timer `pinax-health`, as `pinax setup` starts
+it but for its mark, its own Pinax and, when `notify.sender` (a list, empty by default) is not empty, `--` and that command after `notify --show`; and for each agent the folder `pinax setup` writes, the same files but for its own mark, and its own Pinax
 in the hook.
+An option of the module, or a file it links, is deprecated before it goes: it still works, and warns who reads it. `claudeCode.sessionStart` (since D-078) gives the SessionStart entry for `~/.claude/settings.json`
+it always gave (none with `claudeCode.enable` off), whose script, `~/.local/bin/claude-pinax-health.sh`, is linked, prints nothing and exits 0: the hook of the folder does its work.
 
 ### Test seam
 PINAX_NOW=YYYY-MM-DD[THH:MM[:SS][±HH:MM|Z]] picks the FixedClock (date alone means 12:00 local; a date and time without

@@ -99,8 +99,9 @@ pub enum Command {
     Web(WebArgs),
     /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
     Health(HealthArgs),
-    /// The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1
-    /// error); --status shows the schedule, the last claimed slot and the next one.
+    /// Reminders of what the store needs: --show shows one when it is due, which a timer runs (`pinax setup` starts it);
+    /// --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the
+    /// schedule, the last claimed slot and the next one.
     Notify(NotifyArgs),
     /// The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since,
     /// what moved in the last N days.
@@ -116,8 +117,9 @@ pub enum Command {
     /// Clone a store, install its hooks, then unlock it (--key-file) or say how.
     Clone(CloneArgs),
     /// Connect your agents to the store: the skill and the hook that tells a session of it, in one folder for each (Claude
-    /// Code's, and Antigravity's where it is on this machine). Says which folders it would write and asks; with
-    /// --remove, takes away what it wrote. Run it again after an update.
+    /// Code's, and Antigravity's where it is on this machine). And start the reminders: a timer that looks whether one
+    /// is due. Says what it would write and asks, for each of the two; with --remove, takes away what it wrote. Run it
+    /// again after an update.
     Setup(SetupArgs),
     /// What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the
     /// form that agent reads, from the hook's input on stdin; exit 0 whatever came of it.
@@ -893,6 +895,12 @@ pub struct NotifyArgs {
     /// The schedule, the last claimed slot and the next one.
     #[arg(long, group = "mode")]
     pub status: bool,
+    /// Claim the slot when one is due, and show what the store needs as a notification of the desktop.
+    #[arg(long, group = "mode")]
+    pub show: bool,
+    /// With --show: the command that shows the message in the desktop's place, given it as its last argument.
+    #[arg(last = true, value_name = "COMMAND", requires = "show", conflicts_with_all = ["claim", "status"])]
+    pub sender: Vec<OsString>,
 }
 
 #[derive(Debug, clap::Args)]

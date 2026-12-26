@@ -9,6 +9,8 @@ use strum::VariantArray;
 use crate::ports::{LedgerError, NotifyLedger, slot_text};
 use crate::token::{Class, Token};
 
+pub const FAILED: &str = "pinax notify failed — run: pinax notify --status";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, VariantArray)]
 pub enum Repeat {
     Always,

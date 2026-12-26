@@ -1,0 +1,5 @@
+{
+  "name": "pinax-health",
+  "description": "What your Pinax store needs, shown when it is due",
+  "everyMinutes": 15
+}

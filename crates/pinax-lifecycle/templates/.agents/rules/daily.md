@@ -63,8 +63,8 @@ anything again. A day item has a `type` (`page`, `milestone`,
 
 ## Notifications
 
-A fixed timer runs `pinax notify --claim` every 15 minutes; the **store** decides when a slot is
-due, from `notify.days` and `notify.at` (a machine's `local.toml` may override). A missed slot
-fires once. `pinax notify --status` prints the schedule and the next slot. The text is
-`pinax health --notify`: every token, workload first, and with `notify.repeat = "change"` only
-what changed, marked `new:`.
+A timer runs `pinax notify --show` every 15 minutes (`pinax setup` starts it, or Home Manager);
+the **store** decides when a slot is due, from `notify.days` and `notify.at` (a machine's
+`local.toml` may override). A missed slot fires once. `pinax notify --status` prints the
+schedule and the next slot. The text is `pinax health --notify`: every token, workload first,
+and with `notify.repeat = "change"` only what changed, marked `new:`.

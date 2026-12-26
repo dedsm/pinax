@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use crate::manual;
 use crate::ports::PersonHome;
+use crate::setup::{Act, Part, Said};
 
 static SHIPPED: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
@@ -46,9 +47,9 @@ impl Agent {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Marks {
-    setup: String,
-    home_manager: String,
+pub(crate) struct Marks {
+    pub(crate) setup: String,
+    pub(crate) home_manager: String,
 }
 
 #[derive(Deserialize)]
@@ -77,7 +78,11 @@ struct Manifest {
 static DECLARED: LazyLock<Declared> =
     LazyLock::new(|| serde_json::from_str(shipped("agents.json")).expect("what is declared of each agent's folder"));
 
-fn shipped(path: &str) -> &'static str {
+pub(crate) fn marks() -> &'static Marks {
+    &DECLARED.installed_by
+}
+
+pub(crate) fn shipped(path: &str) -> &'static str {
     let file = SHIPPED.get_file(path).and_then(|file| file.contents_utf8());
     file.unwrap_or_else(|| unreachable!("skills/ holds {path}"))
 }
@@ -184,18 +189,6 @@ pub enum Stand {
     Another(String),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Act {
-    Write,
-    Remove,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Said {
-    Out(String),
-    LeftOut(String),
-}
-
 pub struct Plan<'h> {
     act: Act,
     home: &'h dyn PersonHome,
@@ -222,12 +215,10 @@ impl<'h> Plan<'h> {
             Act::Remove => matches!(stand, Stand::Current | Stand::Older),
         })
     }
+}
 
-    pub fn has_changes(&self) -> bool {
-        self.changes().next().is_some()
-    }
-
-    pub fn stands(&self) -> Vec<Said> {
+impl Part for Plan<'_> {
+    fn stands(&self) -> Vec<Said> {
         let mut said = Vec::new();
         for (folder, stand) in &self.folders {
             match (self.act, stand) {
@@ -245,13 +236,10 @@ impl<'h> Plan<'h> {
                 _ => {}
             }
         }
-        if self.act == Act::Remove && !self.has_changes() {
-            said.push(Said::Out("nothing of pinax setup's is there".to_owned()));
-        }
         said
     }
 
-    pub fn proposed(&self) -> Vec<String> {
+    fn proposed(&self) -> Vec<String> {
         let what = |stand: &Stand| match (self.act, stand) {
             (Act::Remove, _) => "would be taken away",
             (Act::Write, Stand::Older) => "of another Pinax, would be brought up to date",
@@ -260,21 +248,18 @@ impl<'h> Plan<'h> {
         self.changes().map(|(folder, stand)| self.line(folder, what(stand))).collect()
     }
 
-    pub fn question(&self) -> &'static str {
+    fn question(&self) -> &'static str {
         match self.act {
             Act::Write => "Write this? [y/N] ",
             Act::Remove => "Take this away? [y/N] ",
         }
     }
 
-    pub fn refused(&self) -> &'static str {
-        match self.act {
-            Act::Write => "nothing was written",
-            Act::Remove => "nothing was taken away",
-        }
+    fn refused(&self) -> &'static str {
+        self.act.refused()
     }
 
-    pub fn carry_out(&self) -> Vec<Said> {
+    fn carry_out(&self) -> Vec<Said> {
         let done = |(folder, stand): &(Folder, Stand)| {
             let done = match self.act {
                 Act::Write => folder.write(self.home),
@@ -297,16 +282,10 @@ impl<'h> Plan<'h> {
     }
 }
 
-pub fn is_yes(answer: &str) -> bool {
-    ["y", "yes"].iter().any(|yes| answer.trim().eq_ignore_ascii_case(yes))
-}
-
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-    use std::path::PathBuf;
-
     use super::*;
+    use crate::ports::memory::MemoryHome;
 
     fn text(folder: &Folder, end: &str) -> String {
         let (_, bytes) = folder.all().find(|(path, _)| path.as_str().ends_with(end)).unwrap_or_else(|| panic!("{end}"));
@@ -334,47 +313,6 @@ mod tests {
             for file in ["plugin.json", "hooks.json"] {
                 assert!(!text(&folder, file).contains("{{"), "{agent:?} {file}");
             }
-        }
-    }
-
-    #[derive(Default)]
-    struct MemoryHome(RefCell<BTreeMap<RelPath, Vec<u8>>>);
-
-    impl MemoryHome {
-        fn is_under(&self, folder: &RelPath) -> bool {
-            self.0.borrow().keys().any(|path| Path::new(path.as_str()).starts_with(folder.as_str()))
-        }
-    }
-
-    impl PersonHome for MemoryHome {
-        fn shown(&self, path: &RelPath) -> PathBuf {
-            Path::new("/home/mara").join(path.as_str())
-        }
-
-        fn holds(&self, path: &RelPath) -> bool {
-            self.is_under(path)
-        }
-
-        fn is_free(&self, folder: &RelPath) -> bool {
-            !self.is_under(folder)
-        }
-
-        fn read(&self, path: &RelPath) -> Result<Option<Vec<u8>>, String> {
-            Ok(self.0.borrow().get(path).cloned())
-        }
-
-        fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), String> {
-            self.0.borrow_mut().insert(path.clone(), bytes.to_vec());
-            Ok(())
-        }
-
-        fn remove(&self, path: &RelPath) -> Result<(), String> {
-            self.0.borrow_mut().remove(path);
-            Ok(())
-        }
-
-        fn remove_empty(&self, _: &RelPath) -> Result<(), String> {
-            Ok(())
         }
     }
 
@@ -413,11 +351,5 @@ mod tests {
         assert!(!home.holds(&joined(&folder.path, "old.md")) && own.iter().all(|path| home.holds(path)));
         folder.remove(&home).expect("taken away");
         assert_eq!(home.0.borrow().keys().cloned().collect::<BTreeSet<_>>(), BTreeSet::from(own));
-    }
-
-    #[test]
-    fn only_yes_is_a_yes() {
-        assert!(["y", "Y", "yes", " Yes\n"].into_iter().all(is_yes));
-        assert!(!["", "\n", "n", "no", "yess", "ye", "ok"].into_iter().any(is_yes));
     }
 }

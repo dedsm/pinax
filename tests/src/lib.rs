@@ -4,6 +4,7 @@ pub mod changing;
 pub mod closed;
 mod contract;
 mod crypt;
+mod desktop;
 mod env;
 mod figures;
 pub mod filmed;
@@ -26,6 +27,7 @@ pub mod site;
 mod starting;
 mod store;
 mod tasks;
+mod timers;
 pub mod walking;
 mod watched;
 mod web;
@@ -38,6 +40,7 @@ pub use crypt::{
     BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt,
     not_here, on_path,
 };
+pub use desktop::{Desktop, Notified};
 pub use figures::is_as_much_as;
 pub use gpg::RECIPIENTS;
 pub use herdr::{HERDR_ON_PATH, Herdr};
@@ -48,6 +51,7 @@ pub use series::{
 };
 pub use store::ADOPTED_PAGES;
 pub use tasks::{TASKS_BRANCH, task};
+pub use timers::{Timers, reminders_files};
 pub use watched::WatchedGit;
 pub use web::{Client, Heard, Serving, broken, undecided};
 pub use workspace::{WORKSPACES, resolved};
@@ -314,6 +318,9 @@ impl Sandbox {
             .env("PINAX_DIR", root.join("store"))
             .env("PINAX_HC", root.join("no-hc"))
             .env("PINAX_HERDR", root.join("no-herdr"))
+            .env("PINAX_SYSTEMCTL", root.join("no-systemctl"))
+            .env("PINAX_LAUNCHCTL", root.join("no-launchctl"))
+            .env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}", root.join("no-desktop").display()))
             .env("PINAX_NOW", &self.now)
             .env("TZ", "UTC")
             .env("LANG", "C.UTF-8")

@@ -1,0 +1,18 @@
+[package]
+name = "pinax-timer"
+description = "Pinax's timer adapter: the reminders' timer started and stopped by the person's own systemd or launchd, behind the lifecycle context's Timer port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-exec = { path = "../pinax-exec" }
+pinax-lifecycle = { path = "../pinax-lifecycle" }
+rustix.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

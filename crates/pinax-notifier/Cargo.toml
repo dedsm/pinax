@@ -1,0 +1,15 @@
+[package]
+name = "pinax-notifier"
+description = "Pinax's notifier: a reminder shown as a notification of the desktop, or by the command given in its place, behind the attention context's Notifier port"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+notify-rust.workspace = true
+pinax-attention = { path = "../pinax-attention" }
+pinax-exec = { path = "../pinax-exec" }
+
+[lints]
+workspace = true

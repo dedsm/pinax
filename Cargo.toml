@@ -44,6 +44,8 @@ jsonschema = { version = "0.66", default-features = false }
 mime_guess = "2"
 # pinax-fs: the store watched for changes.
 notify = "8"
+# pinax-notifier (D-078): a reminder shown on the desktop, on Linux and on a Mac.
+notify-rust = "4"
 path-clean = "1"
 # The tests crate (D-058): the browser the web app's tests drive. Its default features but `native-tls`, which needs
 # OpenSSL and a tool to find it: it gives TLS to a driver or a browser reached over the network, and the tests start both
@@ -56,6 +58,8 @@ pulldown-cmark = "0.13"
 form_urlencoded = "1"
 # pinax-views: a markdown link's destination, read as the path it names.
 percent-encoding = "2"
+# pinax-lifecycle (D-078): the reminders' agent, as launchd reads it.
+plist = "1"
 # pinax-pages' tests: the frontmatter codec's round trips over generated pages.
 proptest = "1"
 # pinax-links: wikilinks and markdown links; pinax-config: the registry's
@@ -68,6 +72,8 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 # `~` expansion on paths (`path`), with the home directory passed in rather than looked up (no `tilde`, so no `dirs`).
 # pinax-views (D-003, D-001 §11): each contract's JSON schema derived from its type, never kept by hand.
 schemars = "1"
+# pinax-timer: whose session launchd is asked of.
+rustix = { version = "1", features = ["process"] }
 shellexpand = { version = "3", default-features = false, features = ["base-0", "path"] }
 # archcheck (D-041): a comment is what no token covers, so the scan needs each token's place (`span-locations`).
 proc-macro2 = { version = "1", features = ["span-locations"] }
@@ -95,6 +101,8 @@ subtle = "2"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
 toml = "1"
+# The tests crate: the desktop's notification service, stood in for on a bus of a test's own (D-078).
+zbus = { version = "6", features = ["p2p"] }
 # The tests crate (D-074): the commands the site's pages show, run as they are shown, and what they print.
 trycmd = "1"
 # What `pinax sync` clears from pinax.toml: the spans of each table and key, which say header from dotted. Its own

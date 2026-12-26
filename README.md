@@ -50,7 +50,8 @@ Either way, connect your agents then, Claude Code and Antigravity, so that a new
 pinax setup
 ```
 
-It says which folders it would write, and asks. Run it again after an update. `pinax setup --remove` takes them away. Home Manager does it for you.
+It says which folders it would write, and asks. Then it offers reminders, with a question of their own: a timer looks every 15 minutes whether one is due, and shows it on your desktop.
+Run it again after an update. `pinax setup --remove` stops the reminders and takes away what it wrote. Home Manager does it for you.
 
 To try Pinax with Nix, run `nix run github:dedsm/pinax -- --help`. With [Home Manager](https://github.com/nix-community/home-manager):
 
@@ -64,8 +65,8 @@ To try Pinax with Nix, run `nix run github:dedsm/pinax -- --help`. With [Home Ma
 }
 ```
 
-The module installs the command with the git-crypt it uses, a notifier (it looks every 15 minutes, and speaks only when
-your schedule says so), and what `pinax setup` writes for Claude Code and Antigravity. The options are in
+The module installs the command with the git-crypt it uses, and what `pinax setup` does: the folders of Claude Code and Antigravity, and the
+reminders, which come only when your schedule says so. The options are in
 [`nix/module.nix`](nix/module.nix).
 
 Pinax is young: its format and its commands may still change. It builds for Linux (x86-64 and

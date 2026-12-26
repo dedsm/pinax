@@ -138,6 +138,7 @@ mod tests {
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
+    use pinax_lifecycle::reminders::Service;
     use pinax_pages::ports::MemoryUniverse;
     use pinax_web::sessions::{HeldSessions, NoSpace, Sessions, Spaces};
 
@@ -186,6 +187,7 @@ mod tests {
             veil: None,
             home: None,
             config_home: None,
+            timers: (Service::Systemd, &Tool::find("systemctl", "PINAX_SYSTEMCTL", None, None)),
             stdin_tty: false,
             fixed_clock: true,
             attr_source_set: false,

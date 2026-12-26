@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
 use pinax_spec::workload::{clean_store, page, project};
@@ -351,4 +352,166 @@ fn a_locked_store_is_sent_once_per_change() {
         "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";
     assert_eq!(sent(&s, "2026-12-09T09:30"), (1, vec![format!("new: {locked}")]));
     assert_eq!(sent(&s, "2026-12-09T09:31"), (0, vec![]));
+}
+
+const DUE: &str = "2026-12-07T10:05";
+
+const HEALTH_FAILED: &str = "pinax health failed — run: pinax health";
+
+const CLAIM_FAILED: &str = "pinax notify failed — run: pinax notify --status";
+
+fn sender(s: &Sandbox, name: &str, does: &str) -> String {
+    let at = s.root().join(name);
+    fs::write(&at, format!("#!/bin/sh\n{does}\n")).expect("setting up the test: a sender");
+    fs::set_permissions(&at, fs::Permissions::from_mode(0o755)).expect("setting up the test: a sender's mode");
+    at.to_str().expect("UTF-8").to_owned()
+}
+
+fn show(s: &Sandbox, now: &str) -> (Run, Option<Vec<String>>) {
+    let given = s.root().join("given");
+    let _ = fs::remove_file(&given);
+    let sender = sender(s, "sender", &format!("printf '%s\\0' \"$@\" > '{}'", given.display()));
+    let run = s.pinax_with_env(&["notify", "--show", "--", &sender, "--title", "of mine"], "PINAX_NOW", now);
+    let given = fs::read_to_string(given).ok();
+    (run, given.map(|given| given.split_terminator('\0').map(str::to_owned).collect()))
+}
+
+#[track_caller]
+fn shows(s: &Sandbox, now: &str, message: Option<&str>) {
+    let (run, given) = show(s, now);
+    let want = message.map(|message| ["--title", "of mine", message].map(str::to_owned).to_vec());
+    assert_eq!((run.code, run.stdout.as_str(), given), (0, "", want), "at {now}: {}", run.stderr);
+}
+
+fn overdue(s: &Sandbox) {
+    s.write("projects/o1.md", &project("O1", &[("due", "2026-12-05")]));
+}
+
+#[test]
+fn ac196a_show_claims_a_due_slot_and_gives_the_command_its_message_last() {
+    let s = clean_store("2026-12-07T10:05:00Z");
+    overdue(&s);
+    shows(&s, "2026-12-07T09:59", None);
+    shows(&s, DUE, Some("1 overdue"));
+    claim(&s, DUE).code(3);
+    shows(&s, "2026-12-07T10:20", None);
+    capture(&s);
+    shows(&s, "2026-12-14T10:00", Some("1 overdue\ninbox 1 pending (oldest 13d)"));
+}
+
+#[test]
+fn ac196a_show_says_nothing_of_a_store_that_needs_nothing_yet_claims_its_slot() {
+    let s = clean_store("2026-12-07T10:05:00Z");
+    shows(&s, DUE, None);
+    claim(&s, DUE).code(3);
+    let none = bare();
+    shows(&none, DUE, None);
+    claim(&none, DUE).code(3);
+}
+
+#[test]
+fn ac196a_show_keeps_to_the_repeat_policy_and_to_what_is_switched_off() {
+    let s = clean_store("2026-12-07T10:05:00Z");
+    overdue(&s);
+    s.write("pinax.toml", "[notify]\nrepeat = \"change\"\n");
+    shows(&s, DUE, Some("new: 1 overdue"));
+    shows(&s, "2026-12-14T10:05", None);
+    claim(&s, "2026-12-14T10:05").code(3);
+    s.write("pinax.toml", "[notify]\nenabled = false\n");
+    shows(&s, "2026-12-21T10:05", None);
+}
+
+#[test]
+fn ac196a_show_says_that_the_claim_failed() {
+    let s = clean_store("2026-12-07T10:05:00Z");
+    overdue(&s);
+    plant_ledger(&s, "{");
+    shows(&s, DUE, Some(CLAIM_FAILED));
+    let (run, _) = show(&s, DUE);
+    assert!(said(&run).iter().any(|line| line.contains("not valid JSON")), "and why, on stderr: {}", run.stderr);
+    fs::remove_file(ledger(&s)).expect("the ledger");
+    shows(&s, "no day", Some(CLAIM_FAILED));
+}
+
+#[test]
+fn ac196a_show_says_that_the_health_failed_once_its_slot_was_claimed() {
+    let s = clean_store("2026-12-07T10:05:00Z");
+    overdue(&s);
+    s.write("pinax.toml", "[notify]\nrepeat = \"change\"\n");
+    s.bare_remote();
+    let spoils = format!("case \" $* \" in *' fetch '*) echo '{{' > '{}' ;; esac; exec git \"$@\"", ledger(&s).display());
+    let git = sender(&s, "git-that-spoils", &spoils);
+    let s = s.with_env("PINAX_GIT", &git);
+    shows(&s, DUE, Some(HEALTH_FAILED));
+    assert_eq!(fs::read_to_string(ledger(&s)).expect("the ledger"), "{\n", "claimed first, then spoiled");
+}
+
+#[test]
+fn ac196a_show_asks_the_remote_once_when_a_slot_is_due_and_never_when_none_is() {
+    let s = clean_store("2026-12-07T10:05:00Z").counting_programs();
+    s.bare_remote();
+    for (now, wanted) in [("2026-12-07T09:59", 0), (DUE, 1), (DUE, 0)] {
+        let _ = s.programs_started();
+        show(&s, now).0.ok();
+        let fetches = s.programs_started().into_iter().filter(|program| program.contains(" fetch ")).count();
+        assert_eq!(fetches, wanted, "at {now}");
+    }
+}
+
+#[test]
+fn ac196a_show_tells_of_a_locked_store_once() {
+    let s = Sandbox::new().at("2026-12-07T10:05:00Z");
+    s.locked_store();
+    let locked =
+        "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";
+    shows(&s, DUE, Some(&format!("new: {locked}")));
+    shows(&s, "2026-12-14T10:05", None);
+}
+
+#[test]
+fn ac196a_a_message_that_cannot_be_shown_is_said_and_exits_1() {
+    let fails = |s: &Sandbox| sender(s, "fails", "echo 'no screen to show it on' >&2; exit 3");
+    let missing = |s: &Sandbox| s.root().join("no-such-sender").to_str().expect("UTF-8").to_owned();
+    type Made<'a> = &'a dyn Fn(&Sandbox) -> String;
+    for (made, why) in [(&fails as Made<'_>, "no screen to show it on"), (&missing, "no-such-sender")] {
+        for now in [DUE, "no day"] {
+            let s = clean_store("2026-12-07T10:05:00Z");
+            overdue(&s);
+            let sender = made(&s);
+            let run = s.pinax_with_env(&["notify", "--show", "--", &sender], "PINAX_NOW", now).code(1);
+            assert!(run.stderr.contains(why), "{now}: {}", run.stderr);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn ac196a_with_no_command_the_message_is_a_notification_of_the_desktop() {
+    let (s, desktop) = clean_store("2026-12-07T10:05:00Z").with_a_desktop();
+    overdue(&s);
+    capture(&s);
+    s.pinax_with_env(&["notify", "--show"], "PINAX_NOW", "2026-12-07T09:00").ok();
+    assert_eq!(desktop.shown(), []);
+    s.pinax_with_env(&["notify", "--show"], "PINAX_NOW", DUE).ok();
+    let shown = desktop.shown();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!((shown[0].app.as_str(), shown[0].title.as_str()), ("pinax", "pinax"));
+    assert_eq!(shown[0].text, "1 overdue\ninbox 1 pending (oldest 6d)");
+
+    let s = clean_store("2026-12-07T10:05:00Z");
+    overdue(&s);
+    let run = s.pinax_with_env(&["notify", "--show"], "PINAX_NOW", DUE).code(1);
+    let lines = said(&run);
+    assert!(lines.len() == 1 && lines[0].contains("the desktop shows no notification ("), "and why: {lines:?}");
+}
+
+#[test]
+fn ac196a_show_goes_alone_and_a_command_goes_with_it() {
+    let s = clean_store("2026-12-07T10:05:00Z");
+    overdue(&s);
+    s.pinax(&["notify", "--show", "--claim"]).code(2);
+    s.pinax(&["notify", "--status", "--", "true"]).code(2);
+    s.pinax(&["notify", "--claim", "--", "true"]).code(2);
+    claim(&s, DUE).code(0);
+    s.pinax(&["notify", "--show"]).ok();
 }

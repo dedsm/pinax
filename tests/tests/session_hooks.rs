@@ -1,17 +1,12 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use pinax_spec::workload::{clean_store, project};
-use pinax_spec::{Run, Sandbox, WORKSPACES, bin, checkout};
+use pinax_spec::{Run, Sandbox, WORKSPACES, bin};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-07T10:05:00Z";
 
 const SESSION: &str = "5e731cf2";
-
-fn script(name: &str) -> PathBuf {
-    checkout().join("nix/hooks").join(name)
-}
 
 fn store() -> (Sandbox, PathBuf) {
     let s = clean_store(NOW);
@@ -103,37 +98,6 @@ fn ac3d_skip_pinax_hook_silences_both_hooks() {
         let run = hook(&s, "antigravity", &input, &[("SKIP_PINAX_HOOK", value)]).ok();
         assert_eq!(run.stdout.trim_end(), "{}", "SKIP_PINAX_HOOK={value:?}");
     }
-}
-
-fn notify(s: &Sandbox) -> String {
-    let sent = s.root().join("sent");
-    let recorder = s.root().join("record");
-    if !recorder.exists() {
-        fs::write(&recorder, "#!/bin/sh\nprintf '%s\\n' \"$1\" >> \"$SENT\"\n").expect("setting up the test: a sender");
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&recorder, fs::Permissions::from_mode(0o755)).expect("setting up the test: a sender");
-    }
-    let path = script("health-notify.sh");
-    s.shell(
-        r#"bash "$NOTIFY" "$SENDER""#,
-        &[("NOTIFY", utf8(&path)), ("SENDER", utf8(&recorder)), ("SENT", utf8(&sent))],
-    )
-    .ok();
-    fs::read_to_string(&sent).unwrap_or_default()
-}
-
-#[test]
-fn ac3c_a_due_slot_sends_the_tokens_once() {
-    let (s, _) = store();
-    assert_eq!(notify(&s), "1 overdue\n");
-    assert_eq!(notify(&s), "1 overdue\n");
-}
-
-#[test]
-fn ac3c_a_store_with_no_token_sends_nothing() {
-    let (s, _) = store();
-    s.write("projects/o1.md", &project("O1", &[]));
-    assert_eq!(notify(&s), "");
 }
 
 #[test]
