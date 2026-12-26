@@ -804,7 +804,7 @@ published = [
   { part = "contracts", paths = ["nix/package.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "loopback socket", "bubblewrap", "tini", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages"]
 
 [[context]]
 id = "acceptance"
@@ -813,7 +813,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "hc", "temp dirs", "node", "headless Chromium", "loopback socket", "asynchronous runtime"]
+uses = ["PINAX_BIN", "git", "git-crypt", "gpg", "hc", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
 
 [[context]]
 id = "site"

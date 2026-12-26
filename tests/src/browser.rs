@@ -6,9 +6,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use playwright_rs::protocol::{
-    Animations, AriaRole, BrowserContext, BrowserContextOptions, Caret, ClockInstallOptions, ColorScheme,
-    EmulateMediaOptions, FilterOptions, FulfillOptions, GetByRoleOptions, Locator, Page, Playwright, ReducedMotion,
-    Route, ScreenshotOptions, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
+    ActionCursor, Animations, AriaRole, BrowserContext, BrowserContextOptions, Caret, ClockInstallOptions, ColorScheme,
+    EmulateMediaOptions, FilterOptions, FulfillOptions, GetByRoleOptions, KeyboardOptions, Locator, Page, Playwright,
+    ReducedMotion, Route, ScreencastSize, ScreencastStartOptions, ScreenshotOptions, ShowActionsOptions,
+    ShowActionsStyle, UnrouteBehavior, Viewport, WaitForOptions, WaitForState,
 };
 use playwright_rs::server::connection::{Connection, ConnectionExt as _};
 use playwright_rs::server::transport::WebSocketTransport;
@@ -35,6 +36,12 @@ const FONTS: &str = "PINAX_FONTS";
 
 const ITS_SERVER: &str = "its server ended";
 
+const A_PRESS: f64 = 1100.0;
+
+// D-074
+const MARK: &str = "width: 36px; height: 36px; border-radius: 50%; background: rgb(9 105 218 / 45%); \
+                    border: 2px solid rgb(9 105 218); opacity: 0; animation: pw-fade-out 700ms ease-in 550ms";
+
 const RULES: [&str; 5] = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const WITH_MENU: &str = "[aria-haspopup=\"true\"]";
@@ -55,6 +62,8 @@ const LET_RUN: &str = "async (ms) => {
     await globalThis.__pwClock.controller.runFor(ms)
     return Date.now()
 }";
+
+const LINGER: &str = "(ms) => new Promise((resolve) => setTimeout(resolve, ms))";
 
 const CLIPBOARD: &str = "async (put) => {
     await navigator.clipboard.writeText(put)
@@ -268,6 +277,34 @@ impl Window {
         self.named(role, name).filter(seen())
     }
 
+    pub(crate) fn link_with(&self, text: &str) -> Locator {
+        let has = FilterOptions::default().has(self.page.get_by_text(text, true));
+        self.page.get_by_role(AriaRole::Link, None).filter(has).filter(seen()).first()
+    }
+
+    pub(crate) async fn presses(&self, role: &str, name: &str) -> Result<()> {
+        let dialog = self.page.get_by_role(AriaRole::Dialog, None).filter(seen());
+        let asked = GetByRoleOptions::default().name(name).exact(true);
+        let found = if dialog.count().await? > 0 {
+            dialog.last().get_by_role(aria(role), Some(asked))
+        } else {
+            self.page.get_by_role(aria(role), Some(asked))
+        };
+        found.filter(seen()).first().click(None).await
+    }
+
+    pub(crate) fn button_beside(&self, text: &str) -> Locator {
+        let has = FilterOptions::default().has(self.page.get_by_text(text, true));
+        let row = self.page.get_by_role(AriaRole::Listitem, None).filter(has).filter(seen());
+        row.get_by_role(AriaRole::Button, None).filter(seen()).first()
+    }
+
+    pub(crate) async fn writes(&self, label: &str, text: &str, a_letter: Option<Duration>) -> Result<()> {
+        self.page.get_by_label(label, true).click(None).await?;
+        let typed = a_letter.map(|time| KeyboardOptions::builder().delay(time.as_secs_f64() * 1000.0).build());
+        self.page.keyboard().type_text(text, typed).await
+    }
+
     fn named(&self, role: &str, name: &str) -> Locator {
         self.page.get_by_role(aria(role), Some(GetByRoleOptions::default().name(name).exact(true)))
     }
@@ -427,6 +464,31 @@ impl Window {
         let whole_page =
             ScreenshotOptions::builder().full_page(true).animations(Animations::Disabled).caret(Caret::Hide).build();
         self.page.screenshot_to_file(path, whole_page).await.map(drop)
+    }
+
+    pub(crate) async fn screen(&self, path: &Path) -> Result<()> {
+        self.page.screenshot_to_file(path, ScreenshotOptions::builder().caret(Caret::Hide).build()).await.map(drop)
+    }
+
+    pub(crate) async fn starts_recording(&self, to: &Path) -> Result<()> {
+        let Viewport { width, height } =
+            self.page.viewport_size().ok_or_else(|| Error::ProtocolError("a page of no size".into()))?;
+        let marked = ShowActionsStyle::default().title("display: none").point(MARK);
+        let shown = ShowActionsOptions::default().cursor(ActionCursor::Pointer).duration(A_PRESS).style(marked);
+        let film = self.page.screencast();
+        film.show_actions(shown).await?;
+        self.page.mouse().move_to(f64::from(width) / 2.0, f64::from(height) / 2.0, None).await?;
+        let size = ScreencastSize { width, height };
+        film.start(ScreencastStartOptions::default().size(size).path(to.to_owned())).await
+    }
+
+    // D-074
+    pub(crate) async fn lingers(&self, time: Duration) -> Result<()> {
+        self.page.evaluate::<Value>(LINGER, time.as_secs_f64() * 1000.0).await.map(drop)
+    }
+
+    pub(crate) async fn ends_recording(&self) -> Result<()> {
+        self.page.screencast().stop().await
     }
 
     async fn settled_height(&self) -> Result<u32> {

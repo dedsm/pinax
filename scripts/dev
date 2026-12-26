@@ -30,10 +30,10 @@
 #       wide, named <screen>-<state>-<light|dark>-<wide|narrow>.png and listed on stdout. --list lists them and draws
 #       none; a screen named draws it alone, and a state of one that state alone; --screens reads the app's screens from another folder than web/src, in it and its folders.
 #       Exit 1 names a screen that declares no state, two files that hold a screen of one name, and one that could not be drawn.
-#   scripts/dev site <dir>
+#   scripts/dev site [--videos] <dir>
 #       Pinax's site (site/), built in the sandbox into <dir> (inside the checkout) with the pictures its pages show, drawn
-#       from the binary built now (scripts/site): what the workflow that publishes it runs (D-074). To see it, serve
-#       <dir> as /pinax/ of any web server.
+#       from the binary built now (scripts/site). --videos records its videos first, as the workflow that publishes it
+#       does (D-074). To see it, serve <dir> as /pinax/ of any web server.
 #   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--for-cache] [--no-browser] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every
@@ -709,10 +709,12 @@ case $1 in
         ;;
     site)
         shift
+        videos=()
+        if [[ ${1-} == --videos ]]; then videos=(--videos); shift; fi
         (($# == 1)) || usage
         in_the_checkout site "$1"
         fetched
-        sandboxed site "$1"
+        sandboxed site ${videos[@]+"${videos[@]}"} "$1"
         ;;
     sandbox)
         if [[ $(uname -s) != Linux ]]; then echo "scripts/dev: no sandbox on this system" >&2; exit 1; fi

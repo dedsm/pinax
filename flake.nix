@@ -26,13 +26,14 @@
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       gitCryptFor = pkgs: pkgs.callPackage ./nix/git-crypt.nix { };
       # The browser the black-box tests open the web app in (tests/src/browser.rs), headless; web/package.json
-      # pins playwright-core, whose driver runs it, at this version.
+      # pins playwright-core, whose driver runs it, at this version. The ffmpeg it records the site's videos with is
+      # Playwright's own, an encoder of theirs and little else (D-074).
       browsersFor =
         pkgs:
         pkgs.playwright-driver.browsers.override {
           withChromium = false;
           withChromiumHeadlessShell = true;
-          withFfmpeg = false;
+          withFfmpeg = true;
           withFirefox = false;
           withWebkit = false;
         };

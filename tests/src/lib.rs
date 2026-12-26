@@ -6,6 +6,7 @@ mod contract;
 mod crypt;
 mod env;
 mod figures;
+pub mod filmed;
 mod git;
 mod gpg;
 mod hc;

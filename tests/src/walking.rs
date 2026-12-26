@@ -2,7 +2,7 @@ use crate::{Client, Run, Serving};
 
 pub const NOBODY_ANSWERS: &[&str] = &["ERR_CONNECTION", "ERR_EMPTY_RESPONSE"];
 
-struct Named(&'static str);
+pub(crate) struct Named(pub(crate) String);
 
 impl Drop for Named {
     fn drop(&mut self) {
@@ -47,7 +47,7 @@ pub fn step(client: &mut Client, name: &'static str, walks: impl FnOnce(&mut Cli
 
 #[track_caller]
 pub fn step_that_complains(client: &mut Client, name: &'static str, of: &[&str], walks: impl FnOnce(&mut Client)) {
-    let _named = Named(name);
+    let _named = Named(name.to_owned());
     let mut others = stands(client, walks);
     others.retain(|said| !of.iter().any(|known| said.contains(known)));
     assert_eq!(others, Vec::<String>::new(), "after it");
@@ -61,7 +61,7 @@ pub fn interrupted(client: &mut Client, web: Serving<'_>) -> Run {
 
 #[track_caller]
 pub fn step_to_nothing(client: &mut Client, name: &'static str, walks: impl FnOnce(&mut Client)) {
-    let _named = Named(name);
+    let _named = Named(name.to_owned());
     let complaints = stands(client, walks);
     let is_of_nothing_there = |said: &String| said.contains("404");
     assert!(!complaints.is_empty() && complaints.iter().all(is_of_nothing_there), "after it: {complaints:?}");

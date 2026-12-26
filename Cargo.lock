@@ -1893,6 +1893,7 @@ dependencies = [
  "jsonschema",
  "mime_guess",
  "playwright-rs",
+ "pulldown-cmark",
  "serde_json",
  "sha1_smol",
  "shlex 2.0.1",

@@ -1,3 +1,4 @@
+mod films;
 mod stores;
 
 use std::fs;
@@ -233,6 +234,14 @@ fn failed(whys: &[String], code: u8) -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some((way @ ("--begin" | "--record"), rest)) = args.split_first().map(|(way, rest)| (way.as_str(), rest)) {
+        return match films::films(rest, way == "--record") {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(films::Wrong::Misused(why)) => failed(&[why], MISUSED),
+            Err(films::Wrong::Failed(why)) => failed(&[why], FAILED),
+        };
+    }
     let Some(asked) = asked() else { return failed(&[USAGE.to_owned()], MISUSED) };
     let app = match screens_in(&asked.screens) {
         Ok(app) => app,

@@ -1,10 +1,13 @@
 use std::collections::BTreeSet;
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
+use pinax_spec::filmed::{DAY, WALKS, store, walk};
+use pinax_spec::inbox::is_there;
 use pinax_spec::reading::{SHAPES, reads_well};
-use pinax_spec::site::{BASE, REFERENCE, SITE, Site, address, page, pages, planted, site_check, yaml_edited};
+use pinax_spec::site::{BASE, REFERENCE, SITE, Site, address, page, pages, planted, published, published_with, site_check, steps_of, videos_of, yaml_edited};
 use pinax_spec::{Client, Sandbox, checkout};
 use serde_json::{Value, json};
 
@@ -50,7 +53,7 @@ fn pictures(client: &mut Client, within: &str) -> Vec<String> {
 }
 
 #[test]
-fn ac185a_the_front_page_says_what_pinax_is_shows_the_day_and_leads_to_what_it_does() {
+fn ac185a_the_front_page_says_what_pinax_is_and_leads_to_what_it_does() {
     let s = sandbox();
     let site = Site::built();
     let client = &mut s.client();
@@ -60,9 +63,6 @@ fn ac185a_the_front_page_says_what_pinax_is_shows_the_day_and_leads_to_what_it_d
     let said = said.as_str().expect("what Pinax is");
     let sentences = said.split_inclusive(['.', '?', '!']).filter(|sentence| !sentence.trim().is_empty()).count();
     assert_eq!((sentences, said.ends_with('.')), (2, true), "what Pinax is, in two sentences: {said:?}");
-
-    let day = pictures(client, "main img");
-    assert!(day.first().is_some_and(|day| day.contains("/day-")), "a picture of the day comes first: {day:?}");
 
     let does = client.eval(
         "[...document.querySelectorAll('main li')].filter((at) => at.querySelector('img'))
@@ -79,7 +79,7 @@ fn ac185a_the_front_page_says_what_pinax_is_shows_the_day_and_leads_to_what_it_d
     let leads: BTreeSet<_> = does.iter().map(|one| &one[1]).collect();
     let shown: BTreeSet<String> = pictures(client, "main li img").into_iter().collect();
     assert_eq!((leads.len(), shown.len()), (does.len(), does.len()), "each its own page and picture: {shown:?}");
-    assert!(shown.iter().chain(&day).all(|shown| shown.split_once(": ").is_some_and(|(_, says)| says.len() > 20)));
+    assert!(shown.iter().all(|shown| shown.split_once(": ").is_some_and(|(_, says)| says.len() > 20)));
     assert_eq!(client.complaints(), Vec::<String>::new());
     let canonical = format!("<link rel=\"canonical\" href=\"{SITE}{BASE}\"");
     assert!(site.file("index.html").contains(&canonical), "it is built for its own address");
@@ -299,48 +299,20 @@ fn ac185e_a_one_to_one_is_held_as_the_guide_says_from_opening_it_to_closing_it()
     let guide = page(ONE_TO_ONE);
     let is_made_up = |line: &str| line.starts_with("$ ") && (line.contains("n-2cb487") || line.contains("2027"));
     assert!(!guide.lines().any(is_made_up), "no reader has the name or the day of the test's own meeting to type");
-    let step = |line: &&str| line.split_once(". ").is_some_and(|(n, _)| n.parse::<u8>().is_ok());
-    let steps: Vec<&str> = guide.lines().filter(step).collect();
-    let pressed: Vec<&str> = steps.iter().flat_map(|step| step.split("**").skip(1).step_by(2)).collect();
     s.follows(ONE_TO_ONE, &guide);
 
     let web = s.serve(&[]);
-    let client = &mut s.client();
-    client.open(web.address());
-    client.shows(THE_DAY);
-    let mut used = Vec::new();
-    let mut says = |name: &'static str| used.push(name);
-    says("Today");
-    says("1:1 with Ines");
-    client.follow("1:1 with Ines");
-    says("To talk about");
-    client.offers("heading", "To talk about");
-    client.choose("checkbox", "Who covers the nights in January");
-    client.shows("Undo");
-    says("Notes");
-    client.fill("Notes", "Bo takes the first week.");
-    says("Add a decision");
-    client.choose("button", "Add a decision");
-    says("What was decided?");
-    client.fill("What was decided?", "Bo covers the nights until the 24th");
-    client.press("Control+Enter");
-    client.gone("What was decided?");
-    says("Close the meeting");
-    client.choose("button", "Close the meeting");
-    client.shows("You meet again on");
-    says("You meet again on");
-    says("Close it");
-    client.choose("button", "Close it");
-    client.shows("Meeting closed");
-    assert_eq!(used, pressed, "what was used is what the guide's steps name, in their order");
+    let film = walk("hold-a-one-to-one");
+    let client = &mut film.begins(&s, web.address(), THE_DAY);
+    film.is_walked(client, ONE_TO_ONE, &guide);
     let held = s.pinax(&["meet", "ines-carvalho", "--list"]).ok().stdout;
     assert!(held.contains("2027-01-18  planned") && held.contains("2027-01-11  held"), "the next one is ready: {held}");
 
     let site = Site::built();
     site.opened(client, &address(ONE_TO_ONE), "light", (1440, 900));
     client.offers("heading", "Hold a 1:1");
-    let shown = pictures(client, "main img");
-    assert!(shown.iter().any(|picture| picture.contains("meeting")), "a picture of its screen: {shown:?}");
+    let shown = films(client);
+    assert!(shown.len() == 1 && shown[0].src.ends_with("/hold-a-one-to-one.webm"), "its screen, at work: {shown:?}");
     let asks = client.eval("[...document.querySelectorAll('main blockquote')].map((at) => at.innerText.trim())");
     let asks = strings(&asks);
     assert!(asks.iter().any(|asked| asked.contains("Ines")), "what to tell the agent: {asks:?}");
@@ -371,7 +343,7 @@ fn ac185f_a_command_or_a_screen_no_page_names_is_on_the_list_and_one_with_a_page
     on_the_list("the command pinax task add is named by no page", "delete held.commands['pinax task add']");
     on_the_list("the screen inbox is named by no page", "delete held.screens.inbox");
     on_the_list(&format!("the command pinax meet has a page, {ONE_TO_ONE}"), "held.commands['pinax meet'] = 'ST186'");
-    on_the_list(&format!("the screen page has a page, {ONE_TO_ONE}"), "held.screens.page = 'ST186'");
+    on_the_list("the screen page has a page, index.mdx", "held.screens.page = 'ST186'");
     on_the_list("no command pinax juggle", "held.commands['pinax juggle'] = 'ST186'");
     on_the_list("no screen juggling", "held.screens.juggling = 'ST186'");
     on_the_list("the screen terminal has a page, index.mdx", "held.screens.terminal = 'ST186'");
@@ -587,4 +559,274 @@ fn ac185i_the_site_s_workflow_alone_may_publish_and_only_after_a_merge() {
     }
     changed(ci, "of no pull request", "delete held.on.pull_request");
     changed(ci, "of no pull request", &without("scripts/dev check"));
+}
+
+#[derive(Debug)]
+struct Film {
+    src: String,
+    poster: String,
+    says: String,
+}
+
+const FILMS: &str = "(async () => {
+    const all = [...document.querySelectorAll('main video')].filter((at) => at.checkVisibility());
+    const first = async (at) => {
+        const poster = new Image();
+        poster.src = at.poster;
+        await poster.decode().catch(() => {});
+        return poster.naturalWidth === at.width && poster.naturalHeight === at.height && at.width > 1000;
+    };
+    return Promise.all(all.map(async (at) => [
+        new URL(at.src).pathname, new URL(at.poster).pathname, at.ariaLabel ?? '',
+        `${at.controls} ${at.muted} ${at.autoplay} ${await first(at)}`,
+    ]));
+})()";
+
+#[track_caller]
+fn films(client: &mut Client) -> Vec<Film> {
+    let found: Vec<[String; 4]> = serde_json::from_value(client.eval(FILMS)).expect("the videos of the page");
+    let films = found.into_iter().map(|[src, poster, says, is]| {
+        assert_eq!(is, "true true false true", "{src}: played when asked, with no sound, its first screen drawn until then");
+        assert!(says.len() > 20, "{src} says what it shows: {says:?}");
+        Film { src, poster, says }
+    });
+    films.collect()
+}
+
+#[test]
+fn ac188a_the_front_page_has_the_tour_where_the_day_was_and_its_steps_closed_under_it() {
+    let s = sandbox();
+    let client = &mut s.client();
+    let site = Site::built();
+    site.opened(client, BASE, "light", (1440, 900));
+    let shown = films(client);
+    let is_recorded = WALKS.iter().any(|walk| site.has(&format!("videos/{}.webm", walk.name)));
+    assert!(site.has("videos/tour.png") && !is_recorded, "a build that is not published records none");
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!((shown[0].src.as_str(), shown[0].poster.as_str()), ("/pinax/videos/tour.webm", "/pinax/videos/tour.png"));
+    let first = client.eval("document.querySelector('main :is(img, video)').matches('video')");
+    assert_eq!(first, json!(true), "it comes before every picture");
+    let under = "document.querySelector('main video + details')";
+    let summary = client.eval(&format!("{under}?.querySelector('summary').innerText.trim()"));
+    assert_eq!(summary, "What the tour shows", "under it");
+    let steps = format!("[...{under}.querySelectorAll('ol > li')].filter((at) => at.checkVisibility()).map((at) => at.innerText)");
+    assert_eq!(client.eval(&steps), json!([]), "closed at first");
+    client.click("What the tour shows");
+    client.until(&format!("{under}.open"));
+    let steps = strings(&client.eval(&steps));
+    assert!((4..=9).contains(&steps.len()), "a short list: {steps:?}");
+    let mut from = 0;
+    for part in ["Today", "1:1", "Close the meeting", "New task", "tick", "Inbox"] {
+        let found = steps[from..].iter().position(|step| step.contains(part));
+        from += found.unwrap_or_else(|| panic!("no step with {part:?} after the {from} first: {steps:?}"));
+    }
+    assert_eq!(client.complaints(), Vec::<String>::new());
+}
+
+#[test]
+fn ac188a_ac188b_the_tour_holds_a_one_to_one_finishes_a_task_and_empties_the_inbox_by_its_steps() {
+    let s = store();
+    let notes = || s.tree().into_keys().filter(|path| path.starts_with("raw/inbox/") && path.ends_with(".md")).count();
+    assert!(notes() > 1, "there is something to empty");
+    let web = s.serve(&[]);
+    let film = walk("tour");
+    let client = &mut film.begins(&s, web.address(), DAY);
+    film.is_walked(client, "index.mdx", &page("index.mdx"));
+    client.shows("Nothing is waiting");
+    assert_eq!(notes(), 0, "the Inbox is empty");
+    let held = s.pinax(&["meet", "ines-carvalho", "--list"]).ok().stdout;
+    assert!(held.contains("2026-12-24  held") && held.contains("2026-12-31  planned"), "{held}");
+    let done = fs::read_dir(s.tasks_folder().join("done")).expect("the finished tasks").flatten();
+    let done: Vec<String> = done.map(|task| fs::read_to_string(task.path()).expect("a task")).collect();
+    assert!(done.len() == 1 && done[0].contains("Order the winter gloves"), "added, then finished: {done:?}");
+}
+
+#[test]
+fn ac188b_a_video_goes_by_the_steps_of_its_page_and_every_video_has_a_walk() {
+    let on_pages: BTreeSet<(String, String)> = pages()
+        .into_iter()
+        .flat_map(|name| videos_of(&page(&name)).into_iter().map(|video| (video.to_owned(), name.clone())).collect::<Vec<_>>())
+        .collect();
+    let walks = WALKS.map(|walk| walk.name);
+    assert_eq!(on_pages.iter().map(|(video, _)| video.as_str()).collect::<Vec<_>>(), walks, "each video is a walk, on one page");
+    assert!(on_pages.contains(&("hold-a-one-to-one".to_owned(), ONE_TO_ONE.to_owned())), "{on_pages:?}");
+
+    let wrapped = "1. Open **Today**, then\n**What\nchanged**.\n   - Not **Inbox**?\n2. Look.\n\n```\n3. **Code**\n```\n\n- **No step**\n";
+    let named = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    assert_eq!(steps_of(wrapped), [(1, named(&["Today", "What changed", "Inbox"])), (2, named(&[]))], "as a reader sees them");
+
+    let s = store();
+    let web = s.serve(&[]);
+    let film = walk("hold-a-one-to-one");
+    let guide = page(ONE_TO_ONE);
+    let client = &mut film.begins(&s, web.address(), DAY);
+    let last = guide.lines().rfind(|line| line.starts_with("6. ")).expect("the last step");
+    let unnamed = guide.replacen("5. Press **Close the meeting**.", "5. Close it.", 1);
+    let walked = catch_unwind(AssertUnwindSafe(|| film.is_walked(client, ONE_TO_ONE, &unnamed)));
+    let why = walked.expect_err("a step that names nothing").downcast::<String>().expect("why");
+    assert!(why.contains(ONE_TO_ONE) && why.contains("step 5 names nothing"), "{why}");
+    let one_more = guide.replacen(last, &format!("{last}\n7. Press **Juggle**."), 1);
+    let walked = catch_unwind(AssertUnwindSafe(|| film.is_walked(client, ONE_TO_ONE, &one_more)));
+    let why = walked.expect_err("a step the video does not take").downcast::<String>().expect("why");
+    assert!(why.contains(ONE_TO_ONE) && why.contains("step 7, “Juggle”"), "it was walked to the last step, and one was left: {why}");
+    let held = s.pinax(&["meet", "ines-carvalho", "--list"]).ok().stdout;
+    assert!(held.contains("2026-12-24  held") && held.contains("2026-12-31  planned"), "{held}");
+    assert!(is_there(&s, "resources/n-2cb487/2026-12-31-n-2cb487.md"));
+
+    Site::built().opened(client, &address(ONE_TO_ONE), "light", (1440, 900));
+    let shown = films(client);
+    assert_eq!(shown[0].poster, "/pinax/videos/hold-a-one-to-one.png", "{}", shown[0].says);
+    let around = client.eval(
+        "(() => {
+            const at = document.querySelector('main video');
+            const steps = [...document.querySelectorAll('main ol')].filter((list) => list.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING);
+            return [steps.at(-1).querySelectorAll('li').length, at.nextElementSibling.innerText.startsWith('The next meeting')];
+        })()",
+    );
+    assert_eq!(around, json!([6, true]), "where the picture was, under the steps");
+}
+
+#[test]
+fn ac188b_ac188d_a_walk_that_fails_says_its_page_and_step_and_leaves_no_site_to_publish() {
+    let s = sandbox();
+    let root = planted(&s, |root| {
+        let guide = root.join("site/src/content/docs").join(ONE_TO_ONE);
+        let text = fs::read_to_string(&guide).expect("the guide");
+        assert!(text.contains("**To talk about**"), "{text}");
+        fs::write(&guide, text.replacen("**To talk about**", "**To talk**", 1)).expect("a piece of a name on the screen");
+    });
+    let to = s.root().join("site");
+    let (code, said) = published(&root, &to);
+    assert!(code.is_some_and(|code| code != 0), "{said}");
+    assert!(said.contains(ONE_TO_ONE) && said.contains("step 2, “To talk”"), "{said}");
+    let made: Vec<_> = walkdir::WalkDir::new(&to).min_depth(1).into_iter().flatten().collect();
+    assert!(made.is_empty() && !said.contains("-light-wide.png"), "nothing is drawn or built after it: {made:?}\n{said}");
+}
+
+const RECORDER: &str = "#!/bin/sh
+[ \"$1\" = --record ] || exit 0
+mkdir -p \"$2\"
+for walk in $WALKS; do echo film >\"$2/$walk.webm\"; done
+";
+
+#[test]
+fn ac188d_what_is_published_holds_every_video_its_pages_show_or_is_no_site() {
+    let s = sandbox();
+    let all = WALKS.map(|walk| walk.name);
+    for (made, is_published) in [(&all[..], true), (&all[..1], false)] {
+        let recorder = s.root().join("recorder");
+        fs::write(&recorder, RECORDER.replace("$WALKS", &made.join(" "))).expect("what records");
+        fs::set_permissions(&recorder, fs::Permissions::from_mode(0o755)).expect("its mode");
+        let to = tempfile::tempdir_in(checkout().join("target")).expect("a folder beside the build's own");
+        let to = to.path();
+        let (code, said) = published_with(&recorder, &checkout(), to);
+        assert_eq!(code == Some(0), is_published, "{made:?}: {said}");
+        assert!(is_published || said.contains(all[1]), "it says which is missing: {said}");
+        assert!(made.iter().all(|walk| !is_published || to.join(format!("videos/{walk}.webm")).is_file()), "{said}");
+    }
+}
+
+const BLANK: &str = "<!doctype html><title>Blank</title><style>
+    html { background: rgb(255 255 255) }
+    body { margin: 0 }
+    button, input { position: absolute; width: 80px; height: 40px; padding: 0; border: 0; outline: 0; background: none; color: transparent; caret-color: transparent }
+</style>
+<button aria-label=\"First\" style=\"left: 60px; top: 60px\"></button>
+<button aria-label=\"Second\" style=\"left: 460px; top: 260px\"></button>
+<label><input aria-label=\"Words\" style=\"left: 60px; top: 260px\"></label>
+<script>
+    const pressed = [];
+    addEventListener('pointerdown', ({ target }) => {
+        pressed.push(target.ariaLabel);
+        document.documentElement.style.background = `rgb(255 255 ${255 - 15 * pressed.length})`;
+    });
+</script>";
+
+const SEEN: &str = "(async () => {
+    const film = document.createElement('video');
+    film.muted = true;
+    film.src = URL.createObjectURL(await (await fetch('film.webm')).blob());
+    await new Promise((ready, failed) => { film.oncanplaythrough = ready; film.onerror = () => failed(film.error.message); });
+    const [width, height] = [film.videoWidth, film.videoHeight];
+    const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
+    const frames = [];
+    for (let at = 0; at < film.duration; at += 0.04) {
+        film.currentTime = at;
+        await new Promise((there) => { film.onseeked = there; });
+        pen.drawImage(film, 0, 0);
+        const { data } = pen.getImageData(0, 0, width, height);
+        const box = [width, height, 0, 0];
+        let [ink, blue] = [0, 0];
+        for (let i = 0; i < data.length; i += 4) {
+            if (Math.min(data[i], data[i + 1], data[i + 2]) > 200) continue;
+            const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)];
+            ink++;
+            if (data[i + 2] - data[i] > 40) blue++;
+            box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y);
+        }
+        frames.push(ink ? [...box, blue, Math.round((255 - data[data.length - 2]) / 15)] : null);
+    }
+    return { size: [width, height], frames, sound: film.webkitAudioDecodedByteCount ?? 0 };
+})()";
+
+#[test]
+fn ac188c_a_recording_shows_the_pointer_go_to_what_is_pressed_a_mark_there_and_nothing_else() {
+    let s = sandbox();
+    let folder = s.root().join("blank");
+    fs::create_dir_all(&folder).expect("a folder");
+    fs::write(folder.join("index.html"), BLANK).expect("a page with nothing to see");
+    let client = &mut s.client();
+    client.open_as("about:blank", "light", (640, 400));
+    client.is_answered_from("https://blank.example", "/", &folder);
+    client.goto("https://blank.example/");
+    client.records(&folder.join("film.webm"), |client| {
+        client.presses("button", "First");
+        client.presses("button", "Second");
+        client.writes("Words", "typed", None);
+        assert_eq!(client.eval("[pressed.join(' '), document.querySelector('input').value]"), json!(["First Second Words", "typed"]));
+    });
+    let seen = client.eval(SEEN);
+    assert_eq!((&seen["size"], &seen["sound"]), (&json!([640, 400]), &json!(0)), "as large as the window, and with no sound");
+    let frames: Vec<Option<[f64; 6]>> = serde_json::from_value(seen["frames"].clone()).expect("the frames");
+    assert!(frames.len() > 60 && frames.iter().all(Option::is_some), "the pointer is there throughout: {frames:?}");
+    let frames: Vec<[f64; 6]> = frames.into_iter().flatten().collect();
+    for [left, top, right, bottom, ..] in &frames {
+        assert!(right - left < 60.0 && bottom - top < 60.0, "only the pointer, and the mark under it: {frames:?}");
+    }
+    let is_at = |frame: &[f64; 6], (x, y): (f64, f64)| {
+        frame[0] <= x + 6.0 && frame[2] >= x - 6.0 && frame[1] <= y + 6.0 && frame[3] >= y - 6.0
+    };
+    let is_marked = |frame: &&[f64; 6]| frame[4] > 40.0;
+    let places = [("First", (100.0, 80.0)), ("Second", (500.0, 280.0)), ("Words", (100.0, 280.0))];
+    for (pressed, (what, place)) in places.into_iter().enumerate() {
+        let before: Vec<&[f64; 6]> = frames.iter().filter(|frame| frame[5] == pressed as f64).collect();
+        let marked = before.iter().position(is_marked).unwrap_or_else(|| panic!("{what} is marked: {frames:?}"));
+        assert!(marked > 0 && is_at(before[marked - 1], place), "the pointer is at {what} before the mark: {frames:?}");
+        assert!(before.iter().filter(|frame| is_marked(frame)).all(|frame| is_at(frame, place)), "{what} alone is marked: {frames:?}");
+        let to_the_press = before.len() - before.iter().rposition(is_marked).expect("a mark");
+        assert!(to_the_press <= 8, "{what} is marked as it is pressed, not {to_the_press} frames before: {frames:?}");
+        let is_away = |frame: &&&[f64; 6]| places.iter().all(|(_, place)| !is_at(frame, *place));
+        assert!(before.iter().filter(is_away).count() > 0, "the pointer is seen on its way to {what}: {frames:?}");
+    }
+    assert!(!frames.iter().any(|frame| frame[5] == 3.0 && is_marked(&frame)), "nothing is marked once all is pressed: {frames:?}");
+}
+
+#[test]
+fn ac188d_the_site_s_workflow_alone_records_and_what_fails_there_is_never_published() {
+    let (code, said) = site_check("site", &[], &checkout());
+    assert_eq!(code, Some(0), "{said}");
+    let changed = |file: &'static str, says: &str, edit: &str| refused(&[file, says], |root| yaml_edited(root, file, edit));
+    let of_the_build = "const [id, build] = Object.entries(held.jobs).find(([, job]) => job.steps.some((step) => (step.run || '').includes('scripts/dev site')));
+        const [, publish] = Object.entries(held.jobs).find(([, job]) => job.steps.some((step) => (step.uses || '').includes('deploy-pages')));
+        const records = build.steps.find((step) => (step.run || '').includes('scripts/dev site'));";
+    let edited = |says: &str, edit: &str| changed(WORKFLOW, says, &format!("{of_the_build} {edit}"));
+    edited("records no videos", "records.run = 'scripts/dev site tmp/site'");
+    edited("does not wait", "delete publish.needs");
+    edited("whatever came of", "publish.if = 'always()'");
+    edited("goes on when", "records['continue-on-error'] = true");
+    edited("does more than", "records.run += ' || true'");
+    edited("does more than", "records.run = 'scripts/dev site --videos tmp/other || true\\nscripts/dev site tmp/site'");
+    edited("goes on when", "build['continue-on-error'] = true");
+    let ci = ".github/workflows/ci.yml";
+    changed(ci, "records videos", "Object.values(held.jobs)[0].steps.push({ run: 'scripts/dev site --videos tmp/site' })");
 }

@@ -37,6 +37,16 @@ sites were tried that day, each with the same pages and the same video, built wi
 - Building the site takes about 2 s. Its packages, fetched where the web app's are and beside them, take about 8 s with an empty cache. In CI each share of the check fetches them, since which share has the site's
   tests is known only once they are built and listed: accepted for now.
 - The publishing workflow reads the compile cache of CI's check and never writes it: its job has that job's name in the file, which is in the cache's key.
+- **The videos** need no program for editing and no overlay of ours: Playwright's screencast records the page, and its own marks of an action draw the pointer, moved to what is pressed, and a mark there.
+  The name it writes of each action is hidden by a style, as Playwright's own tools hide it. The encoder is the one Playwright packs, 5 MB.
+- A walk holds what is done and what is typed, never the names of what is pressed: it takes those from the page's numbered steps, in bold, in their order. So a page and its video cannot say two things, and
+  a test that walks the steps, with no pause and no recording, learns that either is wrong.
+- A recording pauses between two presses so that a person can follow it. The pause is a timer of the page it records, which only a recording asks for.
+- A video is 1280 by 800, with the layout of the approved pictures' 1440 by 900, so that its text and the pointer are larger where a page shows it at about half its size.
+- A build that records nothing draws the first screen of each video all the same, and its page asks for a video only when it is played. The tour takes 55 s and 4.8 MB, the guide's 39 s and 3.8 MB.
+- Build and verification's `uses` gains ffmpeg too: it starts and holds the browser the tests share (D-058), whose server runs the encoder.
+- The videos have an invented store of their own (`tests/src/filmed.rs`), of the same port as the pictures'. The pictures' stores are crowded and odd on purpose, to show what a screen does with a long name or a full list, and stand on
+  another day. A video needs one quiet day that a person can follow, with the 1:1 its guide is about held on it, and it changes the store as it goes.
 
 ## Rejected
 
