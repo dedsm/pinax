@@ -6134,6 +6134,353 @@
       "state": "accepted",
       "story": "ST182",
       "decided": "2026-12-26T10:35:03.082Z"
+    },
+    {
+      "id": "P100",
+      "retro": "2026-12-26T20:31:51.722Z",
+      "kind": "epic rule",
+      "title": "A story whose own Size reason names a part a person could use apart is cut there when it is written, and the spec reviewer is given the past stories that were re-rated past M",
+      "why": "The builder is 64% of the dollars, and two stories made a third of its cost. ST184 said in its Size reason that a session on a task stays in 'though it could be used apart'. ST190's said why its second part could not be left out, so this rule leaves ST190 whole. The general reviewer then re-rated both past M and named the part. ST183 was re-rated past M for the same sign, four capabilities a person could use apart. The tally now names ten declared M stories re-rated past M, so the written reason is not working as a brake. Large stories cost more than their lines explain because the context fills again and again: ST184 compacted 8 times and ST190 7 times, 3 and 4 of them before their tests were committed, and each time the builder reads its way back in. The brief's 96 KB of diff also cannot hold about 4,500 lines, so each reviewer probably saw less than half of it inlined (my estimate from line counts). The change: the README's 'What makes a story one or two' and the epics' index say that a part the reason itself calls usable apart is a story of its own, unless leaving it out makes the first one wrong. The spec reviewer's brief lists the stories re-rated past M with their reason, lines and dollars, and asks for the cut by name. No line count refuses a story, as David decided. The cost is that this goes against the README's rule that outcomes sharing files are built together.",
+      "arithmetic": "It saves no dollars that can be shown. ST184 (4,672 lines, high risk) cost $47.73. High-risk builds cost about 1.22 times health's line ($7.61 + $0.00573 a line; two builds), at which two halves of it would cost about $51. ST190 is left whole by the rule. M high stands at 182% of what its lines predict, so size does not explain its rise. What a cut gives is time and safety: ST184 took 99.6 minutes, and builds of about half its lines took 47.8 (ST183) and 61.4 (ST185), so its two parts would each land in about an hour, in two lanes where they change different files. It compacted 8 times, 4 of them before its tests were committed. The M median of minutes is expected to move little, since one build in the window is cut.",
+      "files": [
+        ".claude/skills/pinax/README.md",
+        "docs/design/epics/index.md",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/test/brief.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/index.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/brief.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes David's rule of what makes one story, and brief.mjs enforces review, the done check and the risk floor; the exception (when a part must stay in) needs his words."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P101",
+      "retro": "2026-12-26T20:31:51.722Z",
+      "kind": "rule",
+      "title": "A low finding of the closing reviewer is recorded and holds nothing: it is fixed before landing only when a medium or higher one of that read is",
+      "why": "The closing reviewer mostly raises low findings, and each must be answered before the story lands, usually by a commit. That costs another gate, push and CI run. Under D-062 the fix of such a finding is read by nobody, so the loop pays a round to land a commit no reviewer sees. The change: a low finding of the closing read is kept in the report and in the pull request's text as noted, and `next` asks no answer for it. When the same read raises a medium or higher finding, the low ones may be fixed in that round. The other reviewers' low findings stay as they are, since they are fixed beside medium ones in a round that is due anyway. This is not P97, which David dropped: the closing read still happens on every build, over the same commits. What is given up is that some small faults land and wait for a later story. The reports do not say what each low finding was, so I cannot tell how many would matter.",
+      "arithmetic": "First closing reads over 20 builds: 20 for $14.54, raising 36 low, 6 medium and 1 high. In 10 builds every closing finding was low (ST177, ST178, ST181, ST183, ST186, ST188, ST189, ST191, ST192, ST193). Eight of those ten sent three heads or more, while the four builds with no closing finding (ST175, ST180, ST182, ST197) sent exactly two. Medians of the eight against the four: CI wait 5.5 against 2.9 minutes, and the builder's gate, push, ci, send and land steps $1.39 against $0.63. Some of those later heads also had a rebase or a failed job among their causes, so I count half the $0.76: about $0.4 on 8 of 20 builds. That is about $0.15 a build on average, taken for both sizes, since the eight are not split by size. Build minutes: one gate less (108.4 minutes of checks over 20 builds at about five or six gates each, so about 1 minute) and the fix itself, spread over the builds it falls on: -1. The CI wait saved, about 2.6 minutes where it falls, is counted apart. The rise in minutes this answers for: S medium's baseline builds had 2 to 6 findings and 2 or 3 gates, against 7 to 20 findings and 2 to 6 gates now (22.6 to 47.1 minutes). M medium went from 32.8 to 49.75, with three to six heads a build. M low is ST191 alone (10 gates, 5 heads), S low is ST180 alone, and S high is ST182 (22.6) and ST193 (82.2, with 12 gates of which 4 failed). M high is mostly size, which the proposal on cutting stories takes. Gates are 10.3% of build minutes, and where the rest goes is still unmeasured (open P81). It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/review.mjs",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/send.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/skills/review/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+        ".claude/skills/pinax/test/closing.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/review.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/send.mjs",
+          "loop": true,
+          "guarantees": [
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/review/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/closing.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.15
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": -0.15
+        },
+        {
+          "size": "S",
+          "measure": "minutes",
+          "change": -1
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": -1
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It loosens the review guarantee (every finding answered before landing) for one severity of one reviewer, so D-062 has to say it and where the noted findings are looked at again."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P102",
+      "retro": "2026-12-26T20:31:51.722Z",
+      "kind": "check",
+      "title": "The site's tests plant several faults in one tree, and walk the keyboard on one page of each kind instead of all 22",
+      "why": "The site's tests came with ST185 to ST191 and are now the costliest file of the suites on CI: 38 tests that take nearly a third of all the check jobs' test time. Two habits make much of it, and one grows with every page written. First, a test that proves the site's check refuses something copies the tree and starts the check once for each fault, though the check lists every fault it finds in one run. Planting faults that do not touch the same key in one tree proves the same, each fault with words of its own so that each is still seen named. Second, the keyboard test presses Tab through all 22 pages, though they share Starlight's frame, side bar and search. One page of each kind (the front page, a tutorial, a guide with a video, the commands' reference, an explanation), with the phone's menu and the search as now, shows what the frame does. What is given up is that a control only one page has, and Tab cannot reach, would go unseen. The contrast tests in both shapes and the phone's width stay on every page, since those faults do come from a page's own content.",
+      "arithmetic": "CI's wall per test on the 4-core Linux runners, in two runs: ST197 and ST193. The site's file: 476 and 621 s of the check jobs' 1,561 and 1,996 s of test wall, 31% in both. The two tests this groups, ac185c (a command not run says why) and ac185f (the list of what no page names), start the check 26 times: 37.0 and 48.1 s. About six runs would do, two of them the passing ones that build the whole site and cost more than the others, so I count two thirds saved: 25 and 32 s. The keyboard test: 38.2 and 44.9 s for 22 pages; on five, with the menu and the search kept, about 12 and 14 s, saving 26 and 30 s. Together about 51 to 62 s of test wall a run, 3% of the check jobs' tests. The run's own wall gains little: spread over the five shares that run these tests on 4 cores it is about 3 s, and share 1, the longest job in the last two full runs with loop tests (304 and 268 s), is not made shorter. The larger gain is growth avoided, about 1.7 to 2 s of test wall for each page added later. No CPU figure is given, since no gate on the desk runs the browser tests. The other costliest are left. send.test.mjs (58 s) and send-fixes.test.mjs (51 s) run only for a loop change, in jobs of 112 to 144 s that are never the longest. The suite without a browser has not grown (283 CPU s against a median of 324, 2,082 tests, critical path 6.0 CPU s, nothing flagged). No agent, no cache write, and no change in a build's dollars or minutes.",
+      "files": [
+        "tests/tests/site.rs",
+        "tests/src/site.rs",
+        "docs/design/epics/ep20-site.md"
+      ],
+      "facts": [
+        {
+          "path": "tests/tests/site.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/site.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "Planting several faults in one tree is obvious. Walking the keyboard on five pages narrows AC185h, a criterion of a done story, which says that the site's pages are reached with the keyboard: David decides that."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P103",
+      "retro": "2026-12-26T20:31:51.722Z",
+      "kind": "removal",
+      "title": "The site's check stops judging the workflows: its rules on who may publish, on what event and in which steps go, with their two tests, and GitHub's own environment holds that main alone publishes",
+      "why": "About a third of scripts/check.d/site is a linter of our own for GitHub's workflows: permissions, triggers, branches, paths, job names, the steps of site.yml and how they fail. It guards one short file that changes rarely, and proving it takes 35 starts of the check in every full CI run. ST185's and ST188's general reviewers each named it as our own code for a job workflow linters do in part. The guarantee that matters is that nothing but main publishes. GitHub can hold it at the deployment: the publish job already names the environment `github-pages`, which can be limited to main, as this repository already does for `cachix`. The rest (a missing step, a lost path, a job that goes on after a failure) breaks the publication, not the product, and a change to .github is medium risk and read by the general reviewer. scripts/site still refuses to build a published site whose video is missing, and that test stays. I looked first where the brief says. The code citing D-042 is mostly one line per quirk of git, git-crypt or hc that any code would need. Primer's section bar costs about 30 lines for one resize case. D-043's 15 amendments follow the app's own growth. None costs as much to keep for as little.",
+      "arithmetic": "CI's test wall on the 4-core Linux runners, in ST197 and ST193: ac185i (the workflow alone may publish) 22.5 and 34.3 s for 26 starts of the check, and ac188d (the workflow alone records) 19.9 and 22.2 s for 9 starts. Together 42.4 and 56.5 s a run, 9% of the site's 476 and 621 s, and 3% of all the check jobs' test wall. With the proposal on planting several faults in one tree, which leaves these two tests out, the two save about 93 to 119 s of test wall, 6%. The run's wall falls by perhaps 2 to 3 s. It also removes about 40 dense lines of rules from the check and about 50 of tests that each change to CI must satisfy. A build's dollars and minutes do not move measurably: 0. It adds no agent and no cache write.",
+      "files": [
+        "scripts/check.d/site",
+        "tests/tests/site.rs",
+        ".github/workflows/site.yml",
+        "docs/design/decisions/d-074-the-site-is-starlights-in-primers-colours.md",
+        "docs/design/epics/ep20-site.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": "scripts/check.d/site",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/site.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".github/workflows/site.yml",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-074-the-site-is-starlights-in-primers-colours.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/ep20-site.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It drops part of two criteria David accepted (AC185i and AC188d), and only he can confirm that the repository's `github-pages` environment is limited to main, which I could not read; that comes first."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
+    },
+    {
+      "id": "P104",
+      "retro": "2026-12-26T20:31:51.722Z",
+      "kind": "config",
+      "title": "Health crosses a window only on five of its builds, as the judge does, and S medium's baseline is retaken from its last eight",
+      "why": "Eleven measures are flagged, and most say little. The judge calls a window of fewer than five builds too early to read, but health crosses one on a single build. S low is ST180 alone and M low is ST191 alone, and a window newly crossed makes a retro due whatever has landed since the last. Most baselines are also from another loop. S low's is of another kind: it holds the one build it flags, ST180. All others but M medium's are their window's first five builds, from before today's tests, design and closing reviewers were called as they are now. S medium's five builds had mostly the general and docs reviewers and 2 to 6 findings. Today's have three to five more roles and 7 to 20 findings. The alarm therefore repeats a rise David has already accepted decision by decision, and hides the next real one. The change: a window with fewer than five builds among the last twenty is printed with its figures and named too early, never crossed. S medium's baseline is recorded as a decision, as P67 did for M medium. The rise itself is not denied: this retro's other proposals answer for it.",
+      "arithmetic": "Builds in each flagged window of the last twenty: S medium 8, M medium 4, M high 3, S high 2, S low 1, M low 1. With five asked, nine of the eleven flags would read 'too early' and S medium's two would stay. S medium's medians are $10.63 and 47.1 minutes over eight builds, against $5.18 and 22.6. Taken as the baseline at 125%, it would next cross at 58.9 minutes, and in dollars when the median build costs more than about 1.16 times what its lines predict (it is at 0.93 now), since health compares dollars by lines. Six measures made this retro due as newly crossed (S low, S high and M low, dollars and minutes), from four builds in all. This one was due anyway, 19 builds having landed against the ten asked, so the gain is the retros a single build would call early, which the tally does not price. Risk: a window that rarely reaches five in twenty builds is not watched by its own baseline, only by the line of dollars on lines, which health prints for each. It saves nothing in a build: 0. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/test/tally.test.mjs",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/tally.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "Both files enforce the judge, and a baseline is David's decision; the code is small once he agrees to the five builds and to S medium's new figures."
+      },
+      "prices": "2026-12-21",
+      "state": "open"
     }
   ]
 }
