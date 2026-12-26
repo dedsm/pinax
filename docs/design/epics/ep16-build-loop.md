@@ -3037,3 +3037,83 @@ An exception written with the change it excuses let an own version of a known to
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST171: Loop LVII: saving a change and what changed are tested in walks
+
+The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten planted faults where they had caught seven (ST169). The rest are written so too, asked for on 2026-12-26 where D-058 had held it back. The 98 tests of `tests/tests/web_change.rs`, `tests/tests/web_changed.rs` took 352 of the browser tests' some 1,280 seconds in a CI run of that day. Four stories do this, since no reviewer holds what 376 tests claimed in one reading; each has files of its own, so none waits for another. What all four ask is said here once.
+
+- **AC171a** `check`: the browser tests of these files are walks, or steps of one, as AGENTS.md's rule 9 has them: at most some twelve steps each, each step named in its failure, each walk with a store and a window of its own, the store a copy of one built once a run where several start alike; what the server alone decides is a row asked of the server. The files keep their names, the rows in them too. Every claim the tests that went held is still held, and none is loosened: a list, in the change the reviewers read, says for each test that went which step or row holds what it held (AC171d says where).
+- **AC171b** `check`: for each file, the CPU of the new tests is set against the old, its browser's processes counted, held to the same four cores, in turns, three times each. A file whose new tests take more than 75% keeps its old ones.
+- **AC171c** `check`: for each file, five faults planted one at a time in the app, of the kinds its tests are there for, are each caught by the new tests. The new tests pass five times of five.
+- **AC171d** `check`: the story's own section here says, under a line `Found:`, for each file, the CPU, the faults the new tests caught and the old ones missed, and whether it kept its old tests and why; and it holds the list of AC171a too, which the squash of the story's commits would lose. The story changes test files and this epic alone, as the loop asks of a change to the tests alone.
+
+- **Design**: none: no screen changes.
+- **Size**: M: 98 tests in 2 files, one purpose; what a reviewer holds is the list of what went and what holds it now.
+- **Risk**: medium: a claim lost in the rewriting would leave a fault of the app unseen; no behaviour a person meets is to change.
+- **Status**: open
+- **Depends on**: ST169
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST172: Loop LVIII: the pages, the people and the lists are tested in walks
+
+The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten planted faults where they had caught seven (ST169). The rest are written so too, asked for on 2026-12-26 where D-058 had held it back. The 88 tests of `tests/tests/web_page.rs`, `tests/tests/web_person.rs`, `tests/tests/web_lists.rs` took 304 of the browser tests' some 1,280 seconds in a CI run of that day. It is one of the four stories ST171 tells of, which says what they ask.
+
+- **AC172a** `check`: what ST171 asks in AC171a, AC171b, AC171c and AC171d holds for these files.
+
+- **Design**: none: no screen changes.
+- **Size**: M: 88 tests in 3 files, one purpose; what a reviewer holds is the list of what went and what holds it now.
+- **Risk**: medium: a claim lost in the rewriting would leave a fault of the app unseen; no behaviour a person meets is to change.
+- **Status**: open
+- **Depends on**: ST169
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_lists.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST173: Loop LIX: meetings, reviews and sessions are tested in walks
+
+The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten planted faults where they had caught seven (ST169). The rest are written so too, asked for on 2026-12-26 where D-058 had held it back. The 86 tests of `tests/tests/web_meeting.rs`, `tests/tests/web_reviews.rs`, `tests/tests/web_session.rs` took 266 of the browser tests' some 1,280 seconds in a CI run of that day. It is one of the four stories ST171 tells of, which says what they ask.
+
+- **AC173a** `check`: what ST171 asks in AC171a, AC171b, AC171c and AC171d holds for these files.
+
+- **Design**: none: no screen changes.
+- **Size**: M: 86 tests in 3 files, one purpose; what a reviewer holds is the list of what went and what holds it now.
+- **Risk**: medium: a claim lost in the rewriting would leave a fault of the app unseen; no behaviour a person meets is to change.
+- **Status**: open
+- **Depends on**: ST169
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_meeting.rs tests/tests/web_reviews.rs tests/tests/web_session.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST174: Loop LX: today, finding a page, live updates and the frame are tested in walks
+
+The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten planted faults where they had caught seven (ST169). The rest are written so too, asked for on 2026-12-26 where D-058 had held it back. The 104 tests of `tests/tests/web_live.rs`, `tests/tests/web_day.rs`, `tests/tests/web_find.rs`, `tests/tests/web.rs` took 230 of the browser tests' some 1,280 seconds in a CI run of that day. It is one of the four stories ST171 tells of, which says what they ask.
+
+- **AC174a** `check`: what ST171 asks in AC171a, AC171b, AC171c and AC171d holds for these files.
+
+- **Design**: none: no screen changes.
+- **Size**: M: 104 tests in 4 files, one purpose; what a reviewer holds is the list of what went and what holds it now.
+- **Risk**: medium: a claim lost in the rewriting would leave a fault of the app unseen; no behaviour a person meets is to change.
+- **Status**: open
+- **Depends on**: ST169
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_day.rs tests/tests/web_find.rs tests/tests/web.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST175: Loop LXI: what the walks found is written down, and the shares know their times
+
+ST171 to ST174 rewrote tests alone, so what they found and how long the new tests take could not be written where they belong. It is done once, after the last of them. Until then CI's shares place the new tests by count, since they have no measured time, and long walks can fall together in one share.
+
+- **AC175a** `doc`: D-058 gives what each of the four found, from their sections here.
+- **AC175b** `check`: `scripts/test-times.json` holds a measured time for every browser test of the files the four wrote again, and none for a test that went. The pull request names the CI runs the times came from.
+
+- **Refactor**: every test and what it proves stays; the new tests' times are added, by `scripts/test-times`, and those of the tests that went are deleted.
+- **Design**: none: no screen changes.
+- **Size**: XS
+- **Risk**: medium: `scripts/` is CI's; of it the times alone change, which place tests in CI's shares and decide nothing else.
+- **Status**: open
+- **Depends on**: ST171, ST172, ST173, ST174
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-shares.test.mjs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
