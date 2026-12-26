@@ -34,6 +34,7 @@ import {
   git,
   head,
   isSpec,
+  matches,
   landedAs,
   landing,
   launch,
@@ -902,9 +903,21 @@ const signingOf = (root) => {
   return [key ? `-S${key}` : '-S']
 }
 
-const CONVENTIONAL = /^([a-z]+)(?:\(([^)]*)\))?!?: (.+)$/
+const CONVENTIONAL = /^([a-z]+)(?:\(([^)]*)\))?(!)?: (.+)$/
+// Whether a story changes what a release holds (D-077): a folder it is made of (the config's release.holds), or one of the
+// root's files it is built from too (release.built) with a note of the story's own for who uses Pinax, which one of
+// release.unseen's kind is not. A note its last commit deleted is none.
+const isReleased = (cfg, story, list) => {
+  const { holds, built, notes, unseen } = cfg.release
+  const left = new Map(list.flatMap((c) => c.files.map((f) => [f.path, f.status])))
+  const paths = [...left.keys()]
+  if (paths.some((p) => matches(holds, p))) return true
+  const kindOf = (p) => (p.startsWith(`${notes}/${story}.`) && left.get(p) !== 'D' ? p.slice(`${notes}/${story}.`.length).split('.')[0] : unseen)
+  return paths.some((p) => matches(built, p)) && paths.some((p) => kindOf(p) !== unseen)
+}
 // The story's title as a Conventional Commit (D-028): its type by what the story is (a refactor, a story that reshapes
-// the tests alone, a change whose code commits are all fixes or all docs, else a feature), its scope the one its code
+// the tests alone, a change whose code commits are all fixes or all docs, else a feature; a fix or a feature that changes
+// nothing a release holds is `build`, which raises no version), marked `!` when a commit of it is (D-077), its scope the one its code
 // commits name most (the first among equals), its words the story's title; a change to the specs alone is titled by its
 // first commit, which says what it changes.
 export const titleOf = (cfg, story, said, list) => {
@@ -913,7 +926,7 @@ export const titleOf = (cfg, story, said, list) => {
   const code = list.slice(leading?.tests || 0)
   const parts = (code.length ? code : list).map((c) => c.subject.match(CONVENTIONAL)).filter(Boolean)
   const types = parts.map((m) => m[1])
-  const type = said.story.refactor
+  const named = said.story.refactor
     ? 'refactor'
     : testsOnly(cfg, list, said.epic_path)
       ? 'test'
@@ -922,10 +935,12 @@ export const titleOf = (cfg, story, said, list) => {
         : types.length && types.every((t) => t === 'docs')
           ? 'docs'
           : 'feat'
+  const type = ['feat', 'fix'].includes(named) && !isReleased(cfg, story, list) ? 'build' : named
+  const breaks = list.some((c) => c.subject.match(CONVENTIONAL)?.[3])
   const counts = new Map()
   for (const m of parts) if (m[2]) counts.set(m[2], (counts.get(m[2]) || 0) + 1)
   const scope = [...counts].reduce((best, x) => (!best || x[1] > best[1] ? x : best), null)?.[0]
-  return `${type}${scope ? `(${scope})` : ''}: ${said.story.title}`
+  return `${type}${scope ? `(${scope})` : ''}${breaks ? '!' : ''}: ${said.story.title}`
 }
 
 // The story's outcome, from its section of its epic as HEAD holds it: the prose its heading opens with, up to its first
@@ -957,7 +972,7 @@ const areasOf = (list) => {
     const m = c.subject.match(CONVENTIONAL)
     const area = m?.[2] || 'other'
     if (!groups.has(area)) groups.set(area, [])
-    groups.get(area).push(m ? `${m[3]}${m[1] === 'test' ? ' (tests)' : ''}` : c.subject)
+    groups.get(area).push(m ? `${m[4]}${m[1] === 'test' ? ' (tests)' : ''}` : c.subject)
   }
   return [...groups].map(([area, said]) => `- ${area}: ${said.join('; ')}`)
 }

@@ -1,0 +1,93 @@
+name: release pull request
+
+# The pull request of the next release, which stands open and is renewed after each merge (D-077): release-please works out
+# the version from the commits' titles and writes it (.github/release-please-config.json), and towncrier gathers the notes
+# of changelog.d/ into CHANGELOG.md (.github/towncrier.toml). It opens none while no note
+# for who uses Pinax waits there. A person merges it, never this workflow or the loop, and it publishes nothing. A workflow
+# of its own: nothing requires it or waits for it.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One at a time, never cancelled half way; of those that wait GitHub keeps the last, which is the newest main.
+concurrency:
+  group: release-pull-request
+  cancel-in-progress: false
+
+jobs:
+  pull-request:
+    name: the next release's pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Its secret is the key of the GitHub App that opens the pull request, which only main may read: GitHub starts no check on
+    # one its default token opens. D-077 says how the App is made and its key stored.
+    environment: release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: key
+        env:
+          CLIENT_ID: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          KEY: ${{ secrets.RELEASE_APP_KEY }}
+        run: |
+          if [[ -n $CLIENT_ID && -n $KEY ]]; then
+            echo "stored=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No pull request is opened: this waits for the GitHub App's key, RELEASE_APP_CLIENT_ID and RELEASE_APP_KEY of the environment release (D-077)."
+          fi
+      - id: app
+        if: steps.key.outputs.stored == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # By the folder and the kind the changelog leaves out, as the loop's config names them.
+      - id: notes
+        name: whether a note for who uses Pinax waits
+        run: |
+          read -r notes unseen < <(jq -r '.release | "\(.notes) \(.unseen)"' .claude/skills/pinax/loop/config.json)
+          waiting=$(git ls-files "$notes/ST*" ":!$notes/*.$unseen.*")
+          if [[ -n $waiting ]]; then echo "$waiting"; else echo "::notice::No note for who uses Pinax waits in $notes: no pull request is opened."; fi
+          echo "none=$([[ -n $waiting ]] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+      # Run whether a note waits or not: the merge of a release leaves none, and its tag is release-please's to make.
+      - id: release
+        if: steps.key.outputs.stored == 'true'
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.app.outputs.token }}
+          target-branch: main
+          config-file: .github/release-please-config.json
+          manifest-file: .github/release-please-manifest.json
+          skip-github-release: true
+          skip-github-pull-request: ${{ steps.notes.outputs.none }}
+      # The branch as release-please has just made it again from main, the notes in it.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.release.outputs.pr
+        with:
+          ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+          token: ${{ steps.app.outputs.token }}
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        if: steps.release.outputs.pr
+        with:
+          extra_nix_config: |
+            accept-flake-config = false
+      - name: the notes gathered into CHANGELOG.md
+        if: steps.release.outputs.pr
+        env:
+          APP: ${{ steps.app.outputs.app-slug }}[bot]
+        run: |
+          version=$(jq -r '."."' .github/release-please-manifest.json)
+          git config user.name "$APP"
+          git config user.email "$APP@users.noreply.github.com"
+          # The notes the changelog leaves out, by the folder and the kind the loop's config names.
+          unseen=$(jq -r '.release | "\(.notes)/*.\(.unseen)"' .claude/skills/pinax/loop/config.json)
+          git rm -q --ignore-unmatch "$unseen.md" "$unseen.*.md"
+          nix shell --inputs-from . nixpkgs#python3Packages.towncrier -c \
+            towncrier build --yes --config .github/towncrier.toml --dir . --version "$version" --date "$(date -u +%F)"
+          git add CHANGELOG.md
+          git commit -q -m "chore(main): the changelog of $version"
+          git push -q origin HEAD

@@ -89,8 +89,8 @@ if [[ -f $D/size ]]; then
   echo "$(($(cat "$D/size") * 1024 * 1024 * unit))	target"
 else PATH=\${PATH#*:} exec du "$@"; fi
 `
-// GitHub's answers: the open pull requests of $D/prs and the runs of $D/runs, newest first, those of the workflow asked for
-// alone and as many as asked, none when they are not there; a caller that
+// GitHub's answers: the open pull requests of $D/prs and the runs of $D/runs, newest first, those of the workflow asked for,
+// by its name or its file's, alone, of the status asked for alone and as many as asked, none when they are not there; a caller that
 // has gh filter them (--jq) is given none.
 const GH = `#!/usr/bin/env bash
 if [[ " $* " == *" --jq "* ]]; then exit 0; fi
@@ -98,9 +98,9 @@ case "$1 $2" in
   "pr list") cat "$D/prs" 2>/dev/null || echo '[]' ;;
   "run list")
     echo "$*" >> "$D/gh"
-    workflow= limit=20
-    while (($#)); do case $1 in --workflow | -w) workflow=\${2%.yml}; shift 2 ;; --limit | -L) limit=$2; shift 2 ;; *) shift ;; esac; done
-    { cat "$D/runs" 2>/dev/null || echo '[]'; } | jq --arg w "$workflow" --argjson n "$limit" '[.[] | select($w == "" or .workflowName == $w)][:$n]' ;;
+    workflow= status= limit=20
+    while (($#)); do case $1 in --workflow | -w) workflow=\${2%.yml}; shift 2 ;; --limit | -L) limit=$2; shift 2 ;; --status | -s) status=$2; shift 2 ;; *) shift ;; esac; done
+    { cat "$D/runs" 2>/dev/null || echo '[]'; } | jq --arg w "$workflow" --arg s "$status" --argjson n "$limit" 'def plain: gsub("-"; " "); [.[] | select($w == "" or (.workflowName | plain) == ($w | plain)) | select($s == "" or .status == $s)][:$n]' ;;
 esac
 `
 // What a test that failed left waiting ends with its file.

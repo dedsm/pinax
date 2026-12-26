@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# check.d: beside the build
+# check.d: reads documents
+# check.d: reads the loop's own files
+# Each commit since origin/main is a Conventional Commit of a type this repository uses, which the next version follows
+# from (D-077): committed reads them, by .github/committed.toml, and names one that is not. A merge commit is let through.
+# Usage: scripts/check.d/commits   (since CHECK_SINCE when it is set: scripts/dev check --since <rev>, as CI asks). Run by
+# `scripts/dev check`; alone, scripts/dev conform commits.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+since=${CHECK_SINCE:-origin/main}
+# One at a time: committed reads the merges of a range too, and holds their titles to the same.
+commits=$(git rev-list --no-merges "$since..HEAD")
+failed=0
+for commit in $commits; do committed --config .github/committed.toml "$commit" || failed=1; done
+((failed == 0)) || {
+    echo "commits: a commit since $since is no Conventional Commit, \`<type>(<scope>): <what>\` (AGENTS.md, \"Commits\")" >&2
+    exit 1
+}

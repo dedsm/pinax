@@ -140,8 +140,8 @@ test('ac167a: then each build paused or whose worktree stayed, each open pull re
   assert.match(done.out.split('\n').find((l) => l.includes('#8')), /1 passed/)
   const ci = done.out.split('\n').find((l) => /^main\b/.test(l))
   for (const said of [/failure|failed/, /0123456789ab/, /https:\/\/ci\/1/]) assert.match(ci, said)
-  assert.match(m.asked('gh').join('\n'), /--branch main/)
-  assert.ok(m.asked('gh').every((l) => l.includes(`--workflow ${config.ci.workflow} `)), "the workflow the loop's config names")
+  assert.ok(m.asked('gh').every((l) => l.includes('--branch main')), "main's runs alone")
+  assert.ok(m.asked('gh').some((l) => l.includes(`--workflow ${config.ci.workflow} `)), "the workflow the loop's config names")
   const order = ['ST01', 'ST02', '#7', 'main'].map((x) => done.out.split('\n').findIndex((l) => l.includes(x) && (x !== 'main' || /^main\b/.test(l))))
   assert.deepEqual([...order].sort((a, b) => a - b), order, done.out)
 })
@@ -165,6 +165,47 @@ test('ac167a: with nothing building it says so in a line of its own, and a sessi
   const unknown = other.run('pulse')
   assert.match(about(unknown.out, 'ST01'), /herdr does not say/)
   assert.ok(!unknown.out.split('\n').includes('nothing builds'), unknown.out)
+})
+
+// The runs of main that nothing waits for, as GitHub lists them, newest first.
+const AFTER_MERGE = JSON.stringify([
+  { workflowName: 'release pull request', status: 'in_progress', conclusion: '', headSha: 'd'.repeat(40), createdAt: ago(1), url: 'https://ci/9' },
+  { workflowName: 'ci', status: 'completed', conclusion: 'success', headSha: 'e'.repeat(40), createdAt: ago(5), url: 'https://ci/8' },
+  { workflowName: 'release pull request', status: 'completed', conclusion: 'cancelled', headSha: 'c'.repeat(40), createdAt: ago(9), url: 'https://ci/7' },
+  { workflowName: 'site', status: 'completed', conclusion: 'failure', headSha: '1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d', createdAt: ago(12), url: 'https://ci/6' },
+  { workflowName: 'mac package', status: 'completed', conclusion: 'success', headSha: 'b'.repeat(40), createdAt: ago(40), url: 'https://ci/5' },
+  { workflowName: 'site', status: 'completed', conclusion: 'success', headSha: 'a'.repeat(40), createdAt: ago(90), url: 'https://ci/4' },
+])
+const lineOf = (out, name) => {
+  const found = out.split('\n').filter((l) => l.startsWith(`${name}: `))
+  assert.equal(found.length, 1, `one line of ${name} in ${out}`)
+  return found[0]
+}
+
+test('ac192f: drive/pulse tells how the last run of each workflow nothing waits for ended on main: the site, the Mac package and the release pull request', () => {
+  const m = machine('ac192f')
+  m.answer('runs', AFTER_MERGE)
+  const done = m.run('pulse')
+  assert.equal(done.status, 0, done.out)
+  assert.match(lineOf(done.out, 'site'), /^site: last run failure at 1a2b3c4d5e6f, begun 1[23] min ago: https:\/\/ci\/6$/)
+  assert.match(lineOf(done.out, 'mac package'), /^mac package: last run success at b{12}, begun 4[01] min ago: https:\/\/ci\/5$/)
+  assert.match(lineOf(done.out, 'release pull request'), /^release pull request: last run cancelled at c{12}, begun (9|10) min ago: https:\/\/ci\/7$/, 'the last that ended, not the one that runs')
+  assert.match(lineOf(done.out, 'main'), /last CI run success at e{12}, .*https:\/\/ci\/8$/)
+  assert.ok(m.asked('gh').every((l) => l.includes('--branch main')), "main's runs alone")
+  // Each asks of a workflow this repository has, by its file or its name, as gh takes either.
+  const folder = path.join(LOOP, '../../../../.github/workflows')
+  const has = fs.readdirSync(folder).flatMap((file) => [file, /^name: (.*)$/m.exec(fs.readFileSync(path.join(folder, file), 'utf8'))[1]])
+  for (const l of m.asked('gh')) assert.ok(has.some((name) => l.includes(`--workflow ${name} `)), l)
+})
+
+test('ac192f: a workflow with no run on main yet is said so, and the others are told all the same', () => {
+  const m = machine('ac192f-none')
+  m.answer('runs', JSON.stringify(JSON.parse(AFTER_MERGE).filter((r) => r.workflowName !== 'release pull request')))
+  const done = m.run('pulse')
+  assert.equal(done.status, 0, done.out)
+  assert.match(lineOf(done.out, 'release pull request'), /no run/)
+  assert.match(lineOf(done.out, 'site'), /last run failure/)
+  assert.match(lineOf(done.out, 'mac package'), /last run success/)
 })
 
 const HEALTH = (retro, trial) => JSON.stringify({ retro: { due: retro, why: '7 landed since the last retro' }, model_trials: [{ name: 'a-trial', verdict: trial, ended: { why: 'a later defect' }, decided: null }, { name: 'an-old-trial', verdict: 'ended', decided: '2026-12-22' }] })

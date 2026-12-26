@@ -3840,7 +3840,7 @@ The driver is told when such a job fails: the one this adds, and the two there a
 - **Design**: none: nothing on a screen
 - **Size**: M: the pull request of a release, the titles its number follows from, and the driver told of the jobs that run after a merge. It takes three programs of others, the most a story here has: each is configured and none is written, and without the linter, the notes or the titles the pull request's number or its text is wrong. The driver's look stays in: it is a line for each such job, and the one this adds would fail with nobody told.
 - **Risk**: medium: it changes CI, the loop's instructions and how `send` titles every later story, which decides the version, and gives a program of others leave to write to a branch of this repository.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST186
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test/drive-pulse.test.mjs .claude/skills/pinax/test/title.test.mjs` passes, then `scripts/dev check`

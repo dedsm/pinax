@@ -128,6 +128,13 @@
     "docs/design/decisions/d-010-contexts-declared-read-list-computed.md",
     "docs/design/decisions/d-030-records-by-tree-an-ordinary-squash-and-an-audit.md"
   ],
+  "release": {
+    "about": "What a release holds (D-077): `holds`, the folders it is made of, a change of which needs a note (scripts/check.d/notes) and keeps its story's type; `built`, the root's files it is built from as the tests' and the site's tools are, which keep the type only with a note for who uses Pinax; `notes`, the folder of the notes; and `unseen`, the kind of a note of what nobody who uses Pinax meets (.github/towncrier.toml).",
+    "holds": ["crates/**", "web/**", "skills/**", "nix/**"],
+    "built": ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock"],
+    "notes": "changelog.d",
+    "unseen": "internal"
+  },
   "loopText": ["docs/design/epics/ep16-build-loop.md"],
   "refactor": { "kept": "^tests/tests/[^/]+\\.rs$|^tests/fixtures/golden/", "grows": "^tests/tests/[^/]+\\.rs$" },
   "models": {
@@ -269,7 +276,8 @@
     "update": 120,
     "cacheStep": "^compile cache: (warm|partial|cold)$",
     "loopJob": "^loop tests\\b",
-    "workflow": "ci.yml"
+    "workflow": "ci.yml",
+    "afterMerge": ["site.yml", "mac-package.yml", "release-pull-request.yml"]
   },
   "testSteps": {
     "about": "The ceiling of the steps the loop's tests run, summed over the suite when scripts/check.d/loop runs it whole, the steps that build each snapshot it starts at counted once whether they ran in this run or an earlier one: 2,124 before ST105 (measured on origin/main at 7c60f98; 1,599 when the story was written), 1,626 after it, which set it more than 350 below the count before.",

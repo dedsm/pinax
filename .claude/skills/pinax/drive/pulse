@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // drive/pulse: one look at everything that builds. For each build with a session: its story, the session's state, how
 // long it has run, how full its context is, its last steps and how long ago each was, what it changed; then each build
-// paused or whose worktree stayed, each open pull request with its checks, and main's last CI run. `nothing builds` is a
-// line of its own. A build is a worktree drive/start made (its pinax-build file). drive/pulse --main prints the last alone,
-// for drive/watch; --reviewing <a story's records> prints yes or no, whether a review runs, for drive/pause.
+// paused or whose worktree stayed, each open pull request with its checks, main's last CI run, and how the last run ended of each workflow that
+// runs after a merge with nothing waiting for it (the config's ci.afterMerge). `nothing builds` is a line of its own. A build is a worktree drive/start made (its pinax-build file). drive/pulse --main prints main's CI run
+// alone, for drive/watch; --reviewing <a story's records> prints yes or no, whether a review runs, for drive/pause.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,13 +29,16 @@ const askedOfGitHub = (args) => {
   } catch {}
   return { why: done.err.split('\n')[0] || 'its answer is no JSON' }
 }
-const mainLine = () => {
-  const { list, why } = askedOfGitHub(['run', 'list', '--branch', 'main', '--workflow', config().ci.workflow, '--limit', '1', '--json', 'status,conclusion,headSha,createdAt,url'])
-  if (!list) return `main: GitHub does not say how its last CI run is: ${why}`
+const lastRun = (name, what, workflow, ...only) => {
+  const { list, why } = askedOfGitHub(['run', 'list', '--branch', 'main', '--workflow', workflow, ...only, '--limit', '1', '--json', 'status,conclusion,headSha,createdAt,url'])
+  if (!list) return `${name}: GitHub does not say how its last ${what} is: ${why}`
   const [run] = list
-  if (!run) return 'main: no CI run'
-  return `main: last CI run ${run.status === 'completed' ? run.conclusion : run.status} at ${run.headSha.slice(0, 12)}, begun ${minutesSince(Date.parse(run.createdAt))} min ago: ${run.url}`
+  if (!run) return `${name}: no ${what}`
+  return `${name}: last ${what} ${run.status === 'completed' ? run.conclusion : run.status} at ${run.headSha.slice(0, 12)}, begun ${minutesSince(Date.parse(run.createdAt))} min ago: ${run.url}`
 }
+const mainLine = () => lastRun('main', 'CI run', config().ci.workflow)
+// The last run that ended: one still going, or that waits for a runner, hides none that failed.
+const afterMergeLines = () => config().ci.afterMerge.map((file) => lastRun(file.replace(/\.yml$/, '').replaceAll('-', ' '), 'run', file, '--status', 'completed'))
 // A check run says its end in `conclusion`, a commit status in `state`.
 const checksOf = (checks) => {
   const said = checks.map((c) => ({ name: c.name || c.context, how: c.conclusion || (c.state === 'PENDING' ? '' : c.state) || '' }))
@@ -106,7 +109,7 @@ const stayedLines = (b) => {
 const look = () => {
   const all = builds()
   const building = all.filter((b) => b.unknown || b.session?.state === 'live')
-  return [...(building.length ? building.flatMap(buildLines) : ['nothing builds']), ...all.filter((b) => !building.includes(b)).flatMap(stayedLines), ...pullLines(), mainLine()]
+  return [...(building.length ? building.flatMap(buildLines) : ['nothing builds']), ...all.filter((b) => !building.includes(b)).flatMap(stayedLines), ...pullLines(), mainLine(), ...afterMergeLines()]
 }
 const [asked, records] = process.argv.slice(2)
 console.log((asked === '--main' ? [mainLine()] : asked === '--reviewing' ? [reviewRuns(records) ? 'yes' : 'no'] : look()).join('\n'))

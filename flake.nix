@@ -102,6 +102,8 @@
                 gnupg
                 nodejs
                 shellcheck
+                committed
+                python3Packages.towncrier
                 jq
               ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [

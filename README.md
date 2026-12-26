@@ -44,7 +44,7 @@ your schedule says so), and the skill and session hook for Claude Code and Antig
 be added to `~/.claude/settings.json`: the entries are in `programs.pinax.claudeCode.sessionStart`. The options are in
 [`nix/module.nix`](nix/module.nix).
 
-Pinax is at 0.1.0, before its first release: its format and its commands may still change. It builds for Linux (x86-64 and
+Pinax is before its first release: its format and its commands may still change. It builds for Linux (x86-64 and
 ARM) and for macOS on Apple silicon. CI tests Linux alone for now.
 
 ## Develop

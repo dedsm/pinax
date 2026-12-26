@@ -212,7 +212,8 @@ impl Sandbox {
         let status: Value = serde_json::from_str(&status.stdout).set_up("hc's JSON");
         let holders = status["holders"].as_array().set_up("what holds its terminals").iter();
         for one in holders.chain([&status]) {
-            self.shell(&format!("kill -9 {}", one["pid"]), &[]).set_up();
+            let pid = &one["pid"];
+            self.shell(&format!("kill -9 {pid} && while kill -0 {pid} 2>/dev/null; do :; done"), &[]).set_up();
         }
     }
 

@@ -60,6 +60,8 @@ step needs: a loop step its summary, a test or a check its result and its failur
    failing before its code.
    A change of what a person sees or runs changes its page of the site in this story: `/pinax:site` says how a page and its
    video are written, and what to do when a check of the site fails.
+   A change of what a release holds writes its note, `changelog.d/<story>.<kind>.md` (AGENTS.md, "Commits"; the check `notes`
+   refuses the change without it), and a commit that breaks a command, a file or a contract is marked `!`: `fix(gate)!: <what>`.
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
 6. **Gate**: `loop.mjs gate`, in the foreground: the quick check, every test that opens no browser in it, your story's
    tests and those that failed last. The whole suites run in CI alone. Failed: fix, commit, gate again.

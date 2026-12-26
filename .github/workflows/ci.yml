@@ -46,7 +46,7 @@ env:
 # main requires, passes when all six Linux shares did. What a check job runs follows what the push touches, as its first
 # step decides and says, before anything is installed: a pull request of documents alone (the loop config's
 # `documents`: the specs' epics but the loop's, the decision records the loop does not read, the architecture notes,
-# the web app's pictures and guide, the README) runs only the checks that read them (prose and archcheck, archcheck built alone) in share 1, and skips
+# the web app's pictures and guide, the README) runs only the checks that read them (prose, archcheck and commits, archcheck built alone) in share 1, and skips
 # every other step, the other shares all of them, each job still a success for the ruleset; a pull request of the loop's own
 # files alone (the loop config's `loopOwn`: .claude/, AGENTS.md, the epics' index, the loop's epic and the decision
 # records the loop reads, none of which a Rust phase reads) skips every step of every share but prose on Linux's share
@@ -100,7 +100,7 @@ jobs:
       # What this share checks, decided before anything is installed, with the runner's node and git, and said in the
       # step's log: `all`; `documents`, a pull request of documents alone (the loop config's documents, as
       # .claude/skills/pinax/loop/touches.mjs --class answers for the range since its base, fetched here), whose
-      # checks (prose, archcheck) run in share 1, the steps the Rust phases need skipped; `loop`, a pull request of the
+      # checks (prose, archcheck, commits) run in share 1, the steps the Rust phases need skipped; `loop`, a pull request of the
       # loop's own files alone (the loop config's loopOwn), which no Rust phase reads, every step skipped but prose on
       # Linux's share 1, the loop's tests running in the loop job; or `merge`, a push to main
       # whose tree is its second parent's, the pull request head whose run passed on that same tree, which runs no
@@ -126,9 +126,9 @@ jobs:
           fi
           run=true
           case $what/${SHARE%/*} in
-            documents/1) echo "Documents alone: this share runs the checks that read them (prose, archcheck); formatting, clippy, the build, the tests and the doctests are left out, and the steps only they need are skipped." ;;
+            documents/1) echo "Documents alone: this share runs the checks that read them (prose, archcheck, commits); formatting, clippy, the build, the tests and the doctests are left out, and the steps only they need are skipped." ;;
             documents/*) run=false; echo "Documents alone: their checks run in share 1; this share's other steps are skipped." ;;
-            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests, when it touches more than the loop's epic, run in the loop jobs, prose in the Linux check's share 1, and archcheck, which needs a build, in the gate's check." ;;
+            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests, when it touches more than the loop's epic, run in the loop jobs, prose in the Linux check's share 1, and archcheck, which needs a build, and commits in the gate's check." ;;
             merge/1) echo "A merge whose tree is its pull request head's, which passed: no tests run; clippy, the build and the tests' build run only when the compile cache's key is new, so the cache saved holds what pull requests restore." ;;
             merge/*) run=false; echo "A merge whose tree is its pull request head's, which passed: no tests run, and share 1 keeps the compile cache; this share's other steps are skipped." ;;
           esac
@@ -201,6 +201,13 @@ jobs:
       - name: "the sandbox: granted to bwrap alone, and proved"
         if: steps.what.outputs.run == 'true' && (steps.what.outputs.what != 'merge' || steps.cache.outputs.cache-hit != 'true')
         run: nix develop -c scripts/sandbox-grant
+      # The pull request's own commits, which the commits' check reads in share 1: the checkout holds the merge alone.
+      - name: the pull request's commits
+        if: github.event_name == 'pull_request' && steps.what.outputs.run == 'true'
+        env:
+          COMMITS: ${{ github.event.pull_request.commits }}
+          SHARE: ${{ matrix.share }}
+        run: if [[ $SHARE == 1/* ]]; then git fetch -q --no-tags --depth=$((COMMITS + 2)) origin "$GITHUB_SHA"; fi
       # The check of this share: of a pull request (its range since its base, which scripts/dev check reads to tell a
       # change of documents alone) or another push, every check of the share, share 1 of a push building first what the
       # others build, for the cache it saves (--for-cache); of a merge whose compile cache's key is
@@ -273,7 +280,7 @@ jobs:
 
   macos:
     name: check (macos, ${{ matrix.share }})
-    # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks, and give the tests the browser that only the dev shell names (PINAX_BROWSERS).
+    # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks, give the tests the browser that only the dev shell names (PINAX_BROWSERS), and leave out the checks whose tools this job does not install (--without commits --without notes), which Linux runs.
     if: false
     runs-on: macos-latest
     timeout-minutes: 15

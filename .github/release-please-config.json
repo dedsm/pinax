@@ -1,0 +1,19 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "4c5c0aef12d4ad2dfacf4b2fd04bd837c95f5b6b",
+  "always-update": true,
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "include-component-in-tag": false,
+      "bump-minor-pre-major": true,
+      "skip-changelog": true,
+      "extra-files": [
+        { "type": "toml", "path": "Cargo.toml", "jsonpath": "$.workspace.package.version" },
+        { "type": "toml", "path": "Cargo.lock", "jsonpath": "$.package[?(!@.source)].version" },
+        { "type": "generic", "path": "site/src/content/docs/tutorials/your-first-store.mdx" }
+      ],
+      "pull-request-footer": "What changed for who uses Pinax is in this pull request's `CHANGELOG.md`. It waits: a person merges it, and not before a release can be installed (D-077)."
+    }
+  }
+}

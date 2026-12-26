@@ -43,8 +43,8 @@
 #       A change no Rust phase reads runs none, as .claude/skills/pinax/loop/touches.mjs --class answers (from where
 #       HEAD left origin/main with the working tree's changes, or the range since <rev> with --since, as CI asks):
 #       one of documents alone (the loop config's `documents`) runs only the conformance checks whose header says
-#       `# check.d: reads documents` (prose, archcheck), and one of the loop's own files alone (the loop config's
-#       `loopOwn`) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, the
+#       `# check.d: reads documents` (prose, archcheck, commits), and one of the loop's own files alone (the loop config's
+#       `loopOwn`) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, commits, the
 #       loop's tests); archcheck built alone for its own, and it says what it left out and why. Any other change,
 #       one of no file, or one it cannot tell runs every check.
 #       --junit writes the JUnit reports of the tests it runs into <dir> (inside the checkout), as test --junit
@@ -103,7 +103,7 @@ cd "$here"
 # and gnupg from the flake and never from the caller's profile. A shell that carries an older dev shell's PATH
 # (pinned before the flake gained a tool) lacks that tool: every one this script runs is checked, not cargo alone.
 if [[ -z ${PINAX_DEV_SHELL:-} ]]; then
-    for tool in cargo cargo-nextest git-crypt gpg node; do
+    for tool in cargo cargo-nextest git-crypt gpg node committed towncrier; do
         if ! command -v "$tool" >/dev/null; then
             enter=1
         fi
@@ -385,6 +385,8 @@ inside_check() {
     else
         unset CHECK_JUNIT CHECK_TIMES CHECK_TESTS
     fi
+    # What the checks of a change's commits and notes read it since.
+    if ((${#since[@]})); then export CHECK_SINCE=${since[1]}; else unset CHECK_SINCE; fi
     binaries
     "$here/scripts/conformance" "${without[@]}" -- "${phases[@]}"
 }
