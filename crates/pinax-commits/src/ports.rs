@@ -159,6 +159,8 @@ pub trait Remote {
 
     fn counts(&self, branch: &str) -> Option<(u64, u64)>;
 
+    fn unsent(&self, branch: &str) -> u64;
+
     fn fetched(&self) -> Option<i64>;
 }
 

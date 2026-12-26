@@ -1,0 +1,58 @@
+---
+source: tests/tests/task.rs
+expression: actual
+---
+{
+  "schema": "pinax.task/1",
+  "date": "2026-12-09",
+  "generated_at": "<generated_at>",
+  "store": {
+    "path": "<store>",
+    "version": 23,
+    "cli_version": 23,
+    "state": "unlocked",
+    "interrupted": false,
+    "remedy": null
+  },
+  "task": {
+    "id": "aaaaaaaa-0000-4000-8000-000000000001",
+    "text": "first",
+    "state": "started",
+    "owed": [
+      {
+        "path": "resources/pat-doe.md",
+        "stem": "pat-doe",
+        "title": "Pat Doe",
+        "sensitive": false
+      }
+    ],
+    "waiting": [],
+    "with": [
+      {
+        "path": "resources/pat-doe.md",
+        "stem": "pat-doe",
+        "title": "Pat Doe",
+        "sensitive": false
+      }
+    ],
+    "page": {
+      "path": "projects/atlas.md",
+      "stem": "atlas",
+      "title": "Atlas",
+      "sensitive": false
+    },
+    "tags": [
+      "owed",
+      "pat-doe",
+      "q1"
+    ],
+    "due": "2026-12-20",
+    "created": "2026-12-01",
+    "age_days": 8,
+    "done": null,
+    "fields": {
+      "priority": "P2"
+    },
+    "notes": null
+  }
+}

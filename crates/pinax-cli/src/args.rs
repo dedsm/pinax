@@ -93,7 +93,8 @@ pub enum Command {
     Day(DayArgs),
     /// Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves
     /// until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is,
-    /// and a task is finished in dstask, with no commit; a page can also start an agent (web.agent) in hc, which works in the store as you do.
+    /// and so is a task finished, on the tasks' own branch; a page can also start an agent (web.agent) in hc, which
+    /// works in the store as you do.
     Web(WebArgs),
     /// Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error).
     Health(HealthArgs),
@@ -130,7 +131,7 @@ pub enum Command {
     Evidence(EvidenceArgs),
     /// Performance reviews: gather a review's evidence, list the reviews, create the next one.
     Perf(PerfArgs),
-    /// Your tasks: add, list, change, finish, reopen or sync.
+    /// Your tasks, kept in the store: add, list, show, change, finish, reopen or import.
     Task(TaskArgs),
 }
 
@@ -155,7 +156,11 @@ impl Command {
             Command::Activity(args) => args.json || args.warm,
             Command::Config(args) => args.json,
             Command::Where(args) => args.json || args.hook,
-            Command::Task(args) => matches!(&args.command, TaskCommand::List(list) if list.json),
+            Command::Task(args) => match &args.command {
+                TaskCommand::List(args) => args.json,
+                TaskCommand::Show(args) => args.json,
+                _ => false,
+            },
             _ => false,
         }
     }
@@ -167,7 +172,11 @@ impl Command {
             Command::Init(_) => CommandClass::Other,
             Command::Clone(_) => CommandClass::Other,
             Command::Where(args) if args.hook => CommandClass::Other,
-            Command::Where(_) | Command::Task(_) => CommandClass::PageReader,
+            Command::Where(_) => CommandClass::PageReader,
+            Command::Task(args) => match args.command {
+                TaskCommand::List(_) | TaskCommand::Show(_) => CommandClass::PageReader,
+                _ => CommandClass::Writer,
+            },
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,
             Command::Day(_) | Command::Web(_) => CommandClass::Other,
             Command::Health(_) => CommandClass::Other,
@@ -335,16 +344,35 @@ pub enum TaskCommand {
     Stop(TaskIdArgs),
     /// Make a finished task open again, as it was before it was finished.
     Reopen(TaskIdArgs),
-    /// Change a task's marks, person, page, due date or tags.
+    /// Change a task's text, marks, person, page, due date, tags or notes.
     Set(SetTaskArgs),
-    /// Exchange the tasks with the remote their repository has. They leave this machine unencrypted.
-    Sync,
+    /// Print one task whole, open or finished: what list prints for it, its state, when it was made, what an import
+    /// brought and its notes.
+    Show(ShowTaskArgs),
+    /// Bring in every task of a dstask repository, open and finished, by reading its files, in one commit. Nothing there is
+    /// changed, dstask need not be installed, and a task already here is left as it is.
+    Import(ImportTasksArgs),
 }
 
 #[derive(Debug, clap::Args)]
 pub struct TaskIdArgs {
     /// The task: its permanent id or a start of it of eight characters or more, with task: before it or not.
     pub id: String,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ShowTaskArgs {
+    /// The task, as `task done` takes it.
+    pub id: String,
+    /// The document (pinax.task/1).
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Debug, clap::Args)]
+pub struct ImportTasksArgs {
+    /// The dstask repository's folder.
+    pub folder: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]
@@ -385,12 +413,18 @@ pub struct AddTaskArgs {
     /// A tag to put (repeatable).
     #[arg(long, value_name = "T")]
     pub tag: Vec<String>,
+    /// Its notes, of any number of lines: `pinax task show` alone prints them.
+    #[arg(long, value_name = "TEXT")]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, clap::Args)]
 pub struct SetTaskArgs {
     /// The task, as `task done` takes it.
     pub id: String,
+    /// What it says, on one line, in place of what it said.
+    #[arg(long, value_name = "TEXT")]
+    pub text: Option<String>,
     #[command(flatten)]
     pub marks: Marks,
     /// The person it is with, in place of who it was; none: nobody.
@@ -408,11 +442,16 @@ pub struct SetTaskArgs {
     /// A tag to take off (repeatable).
     #[arg(long, value_name = "T")]
     pub untag: Vec<String>,
+    /// Its notes, of any number of lines, in place of those it had; an empty one takes them away.
+    #[arg(long, value_name = "TEXT")]
+    pub note: Option<String>,
 }
 
 impl SetTaskArgs {
     pub fn any(&self) -> bool {
         self.marks.mark().is_some()
+            || self.text.is_some()
+            || self.note.is_some()
             || self.with.is_some()
             || self.page.is_some()
             || self.due.is_some()
@@ -565,7 +604,7 @@ pub struct CaptureArgs {
     /// The page the capture is about: written as `about: [[<page>]]`.
     #[arg(long, value_name = "REF")]
     pub about: Option<String>,
-    /// The item it is about (a path, dstask:<uuid>, …); a dstask task's project page is what it is about when --about
+    /// The item it is about (a path, dstask:<uuid>, …); a task's page is what it is about when --about
     /// is not given.
     #[arg(long, value_name = "ITEM")]
     pub item: Option<String>,
@@ -798,7 +837,7 @@ pub struct DayArgs {
     /// Every section, not just the pick list.
     #[arg(long)]
     pub full: bool,
-    /// Do not read dstask.
+    /// Do not read the tasks.
     #[arg(long)]
     pub no_dstask: bool,
 }
@@ -908,7 +947,7 @@ pub struct NewArgs {
     /// With --series: days it may run past its next meeting before it is overdue.
     #[arg(long, value_name = "N")]
     pub grace_days: Option<String>,
-    /// With --series: the dstask tag whose tasks belong to it.
+    /// With --series: the tag of the tasks that belong to it.
     #[arg(long, value_name = "TAG")]
     pub dstask_tag: Option<String>,
     /// The dated lines collected about you, or with --subject a person (resource + tags:[evidence]; a neutral ID for

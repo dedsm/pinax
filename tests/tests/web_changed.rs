@@ -90,7 +90,7 @@ fn store_of(pages: &[(&str, String)]) -> Sandbox {
     }
     s.pinax(&["reindex"]).ok();
     committed(&s, "2026-10-02T12:00:00+00:00");
-    s.with_dstask()
+    s
 }
 
 fn store() -> Sandbox {
@@ -241,7 +241,7 @@ fn ac146a_a_reload_an_address_typed_and_a_window_closed_leave_it_unseen() {
 
 #[test]
 fn ac146a_a_version_shown_is_forgotten_when_the_store_is_locked_though_no_window_asks() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let key = s.clone_unlocked(&[(ROUTE, &route())]);
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
@@ -260,7 +260,7 @@ fn ac146a_a_version_shown_is_forgotten_when_the_store_is_locked_though_no_window
 
 #[test]
 fn ac146a_a_store_locked_while_a_page_is_open_leaves_it_unseen() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let key = s.clone_unlocked(&[(ROUTE, &route())]);
     let web = s.serve(&[]);
     let mut client = opened(&s, &web);
@@ -1073,6 +1073,8 @@ fn ac146h_what_an_agent_writes_in_a_session_beside_the_page_is_news() {
     unseen(&mut client, &[&["The harbour", "Depth changed", UNCOMMITTED]]);
 }
 
+const ASKED_BUT_THE_WAIT_FOR_CHANGES: &str = "asked.filter((at) => !at.startsWith('/api/changes'))";
+
 #[test]
 fn ac161d_a_click_asks_for_its_page_first_and_the_page_left_is_still_seen_and_said_to_be() {
     let s = store();
@@ -1089,7 +1091,7 @@ fn ac161d_a_click_asks_for_its_page_first_and_the_page_left_is_still_seen_and_sa
         client.hold_answers("/api/seen");
         client.until(&format!("(() => {{ const at = {to}; at?.click(); return !!at }})()"));
         client.shows(shows);
-        let asked = client.eval("asked");
+        let asked = client.eval(ASKED_BUT_THE_WAIT_FOR_CHANGES);
         assert_eq!(asked[0], first, "the page clicked is asked for first: {asked}");
         client.let_answers_come();
         counts(&mut client, left);
@@ -1106,7 +1108,7 @@ fn ac161d_a_click_asks_for_its_page_first_and_the_page_left_is_still_seen_and_sa
     client.hold_answers("/api/seen");
     client.until(TO_THE_LIST);
     client.offers("heading", NEWS);
-    let asked = client.eval("asked");
+    let asked = client.eval(ASKED_BUT_THE_WAIT_FOR_CHANGES);
     assert_eq!(asked[0], "/api/list?of=changed", "the list clicked is asked for first: {asked}");
     client.let_answers_come();
     counts(&mut client, 0);
@@ -1158,7 +1160,7 @@ fn holds(bytes: &[u8], word: &str) -> bool {
 
 #[test]
 fn ac162d_what_is_noted_of_a_page_seen_is_one_small_file_with_no_word_of_it_that_is_never_pushed() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let key = s.clone_unlocked(&[(ROUTE, &route()), (HARBOUR, &harbour())]);
     s.write(LOG, &logged(&["- 2026-12-09 — [[route]]: mumbled", "- 2026-12-08 — [[route]]: hummed"]));
     edit(&s, ROUTE, "Few of them.", "Whispered words.");
@@ -1206,7 +1208,7 @@ fn ac162d_what_is_noted_of_a_page_seen_is_one_small_file_with_no_word_of_it_that
 
 #[test]
 fn ac162d_what_was_read_is_no_news_until_its_text_changes_and_then_all_that_differs_is() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let key = s.clone_unlocked(&[(ROUTE, &route()), (HARBOUR, &harbour())]);
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);

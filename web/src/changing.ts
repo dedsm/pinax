@@ -157,7 +157,7 @@ async function make(write: Parameters<typeof written>[0], how: How): Promise<boo
     return false
   }
   if (answered !== 'already' && 'stopped' in answered) {
-    stays(how, titled(answered.stopped.unsure, name), answered.stopped)
+    stays(how, titled(false, name), answered.stopped)
     return false
   }
   shut(how)

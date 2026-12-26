@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 const NOW: &str = "2026-12-09T09:00:00Z";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write("projects/p1.md", &project("P1", &[]));
     s
@@ -63,18 +63,18 @@ fn the_sources_of_a_repository() {
 fn the_dstask_read_as_the_day_names_it() {
     let s = store();
     assert_eq!(s.day(&["--no-dstask"])["sources"]["dstask"], json!({"state": "skipped", "detail": "--no-dstask"}));
-    assert!(s.dstask_calls().is_empty(), "{:?}", s.dstask_calls());
     let skipped = text(&s, &["--no-dstask"]);
     assert!(skipped.lines().next().is_some_and(|l| l.ends_with(" · dstask skipped")), "{skipped}");
     assert!(skipped.contains("\ndstask skipped (--no-dstask) · git off"), "{skipped}");
-    s.day(&[]);
-    assert_eq!(s.dstask_calls(), ["show-open --"]);
-    s.dstask_mode("exit1");
+    s.unreadable_task();
     let dstask = &s.day(&[])["sources"]["dstask"];
     assert_eq!(dstask["state"], "unavailable");
-    assert!(dstask["detail"].as_str().is_some_and(|d| d.contains("simulated failure")), "{dstask}");
-    assert!(text(&s, &[]).lines().next().is_some_and(|l| l.ends_with(" · dstask unavailable")));
-    s.dstask_mode("json");
+    assert!(dstask["detail"].as_str().is_some_and(|d| d.starts_with("open/broken.toml: ")), "{dstask}");
+    let day = text(&s, &[]);
+    assert!(day.lines().next().is_some_and(|l| l.ends_with(" · dstask unavailable")), "{day}");
+    let said = day.lines().find(|l| l.contains("tasks unavailable: open/broken.toml: ")).unwrap_or_else(|| panic!("{day}"));
+    assert!(said.contains(" checkout -- open/broken.toml"), "how to put it back: {said}");
+    s.readable_again();
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
     assert_eq!(s.day(&[])["sources"]["dstask"], json!({"state": "off", "detail": "local.toml"}));
 }

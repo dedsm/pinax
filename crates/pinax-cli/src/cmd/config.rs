@@ -134,6 +134,7 @@ mod tests {
     use pinax_encryption::ports::{Checkout, MemoryGitCrypt, MemoryRepo};
     use pinax_exec::tool::Tool;
     use pinax_git::repo::Repo;
+    use pinax_git::tasks::TaskBranch;
     use pinax_kernel::clock::StoppedClock;
     use pinax_kernel::date::{Date, LocalDateTime};
     use pinax_kernel::store::{MemoryRevisions, MemoryStore, ReadError};
@@ -143,48 +144,6 @@ mod tests {
     use super::*;
 
     struct NoMachine;
-
-    struct NoTasks;
-
-    impl pinax_promises::ports::Tasks for NoTasks {
-        fn sync(&self, _: u64) -> Result<(), pinax_promises::ports::SyncError> {
-            Ok(())
-        }
-
-        fn show_open(&self, _: u64) -> pinax_promises::ports::Answer {
-            pinax_promises::ports::Answer::Absent("none".into())
-        }
-
-        fn show_resolved(&self, _: u64) -> pinax_promises::ports::Answer {
-            pinax_promises::ports::Answer::Absent("none".into())
-        }
-
-        fn add(&self, _: &pinax_promises::ports::NewTask, _: u64) -> Result<(), String> {
-            Ok(())
-        }
-
-        fn change(
-            &self,
-            _: &str,
-            _: &pinax_promises::ports::Change,
-            _: u64,
-        ) -> Result<(), pinax_promises::ports::ChangeError> {
-            Ok(())
-        }
-
-        fn finish(&self, _: &str, _: u64) -> Result<pinax_promises::ports::Finish, pinax_promises::ports::ChangeError> {
-            Ok(pinax_promises::ports::Finish::Already)
-        }
-
-        fn reopen(
-            &self,
-            _: &str,
-            _: Option<&pinax_promises::ports::Finishing>,
-            _: u64,
-        ) -> Result<pinax_promises::ports::Reopening, String> {
-            Ok(pinax_promises::ports::Reopening::Reopened)
-        }
-    }
 
     impl MachineConfig for NoMachine {
         fn read_local(&self) -> Result<Vec<u8>, ReadError> {
@@ -216,7 +175,7 @@ mod tests {
             repo: &repo,
             revisions: &revisions,
             git: &git,
-            tasks: &NoTasks,
+            tasks: &TaskBranch::new(&git, "", Box::new(|_| Ok(()))),
             gitcrypt: &MemoryGitCrypt::default(),
             keyring: &pinax_encryption::ports::MemoryKeyring::default(),
             sessions: &sessions,
@@ -229,7 +188,6 @@ mod tests {
             hook_push: None,
             default_store: false,
             fetch_timeout: std::time::Duration::ZERO,
-            task_sync_seconds: 0,
         };
         let args = ConfigArgs { page: None, check, json, defaults: false };
         let (mut out, mut err) = (Vec::new(), Vec::new());

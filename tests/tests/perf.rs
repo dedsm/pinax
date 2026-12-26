@@ -18,7 +18,7 @@ const BODY: &str = "\n## What is judged\n\n## Assessment\n\n## Evidence\n\n## Ou
 const OWED: &str = "[tasks]\nowed_tag = \"owed\"\nwaiting_tag = \"waiting\"\n";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(DAY).with_dstask();
+    let s = Sandbox::new().at(DAY);
     s.clean_store();
     s.write("now.md", "# Now\n");
     s.person("pat-doe");
@@ -377,7 +377,7 @@ fn ac5b_kept_and_late_promises_come_from_both_dstask_commands() {
     assert!(summaries("waiting").is_empty());
     assert_eq!(
         d["tasks"]["kept"][0],
-        json!({"uuid": "u3", "id": 3, "summary": "kept promise", "since": "2026-12-04", "resolved": "2026-12-22"})
+        json!({"uuid": "u3", "id": null, "summary": "kept promise", "since": "2026-12-04", "resolved": "2026-12-22"})
     );
     let text = perf(&s, &["review-example"]).ok().stdout;
     assert!(
@@ -386,26 +386,24 @@ fn ac5b_kept_and_late_promises_come_from_both_dstask_commands() {
         ),
         "{text}"
     );
-    let calls = s.dstask_calls();
-    assert!(calls.iter().any(|c| c == "show-open --"), "{calls:?}");
-    assert!(calls.iter().any(|c| c == "show-resolved --"), "{calls:?}");
 }
 
 #[test]
-fn ac5b_a_dstask_that_cannot_say_is_said_and_never_an_empty_list() {
+fn ac5b_tasks_that_cannot_be_read_is_said_and_never_an_empty_list() {
     let s = store();
     s.write(REVIEW, &review_page("2027-01-08", "planned", None, "2026-12-03", BODY));
-    s.dstask_mode("exit1");
+    s.unreadable_task();
     let d = doc(&s, "review-example");
     assert_eq!(d["tasks"]["state"], "unavailable");
-    assert_eq!(d["tasks"]["detail"], "dstask: simulated failure");
+    let why = d["tasks"]["detail"].as_str().expect("a detail").to_owned();
+    assert!(why.starts_with("open/broken.toml: "), "{why}");
     for key in ["owed", "waiting", "kept", "late"] {
         assert_eq!(d["tasks"][key], json!([]), "{key}");
     }
     perf(&s, &["review-example", "--write"]).ok();
     let text = s.read(REVIEW);
     assert!(
-        text.contains("dstask unavailable (dstask: simulated failure) on 2027-01-05: promises not collected\n"),
+        text.contains(&format!("tasks unavailable ({why}) on 2027-01-05: promises not collected\n")),
         "{text}"
     );
     assert!(!text.contains("Kept:"), "{text}");

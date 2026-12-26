@@ -1,11 +1,14 @@
 use std::ffi::OsStr;
 use std::io::{self, Write};
 
-use pinax_commits::hooks::runs;
+use pinax_commits::hooks::{require, runs};
 use pinax_commits::ports::Remote;
-use pinax_commits::post_commit::{push, pushes};
+use pinax_commits::post_commit::{push, push_tasks, pushes};
 use pinax_config::value::Value;
 use pinax_exec::run::Command;
+use pinax_gate::push::TasksBranch;
+use pinax_kernel::refusal::Refusal;
+use pinax_promises::task::TASKS_BRANCH;
 
 use super::{Context, Ran, activity, check};
 use crate::args::{ActivityArgs, HookArgs};
@@ -15,8 +18,13 @@ const WARM: &str = "hooks.warm";
 pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
     runs(&args.name)?;
     let remote = args.rest.first().map_or("origin", String::as_str);
+    let tasks = TasksBranch {
+        name: TASKS_BRANCH,
+        folder: check::quoted(&cx.tasks.folder().unwrap_or_default()),
+        repository: check::quoted(&cx.repo.common_dir().unwrap_or_default()),
+    };
     let refused = check::push(remote, cx, err)?;
-    for line in refused.way_back(&check::quoted(cx.store)) {
+    for line in refused.way_back(&check::quoted(cx.store), &tasks) {
         writeln!(err, "{line}")?;
     }
     Ok(u8::from(!refused.findings.is_empty()))
@@ -25,6 +33,23 @@ pub fn run(args: &HookArgs, cx: &Context<'_>, err: &mut dyn Write) -> Ran {
 pub(super) fn after_a_commit(cx: &Context<'_>, err: &mut dyn Write) {
     sends(cx.git, cx.hook_push, err);
     warm(cx);
+}
+
+pub(super) fn after_a_change_of_tasks(cx: &Context<'_>, err: &mut dyn Write) {
+    if let Some(repo) = cx.tasks.repo() {
+        sends_tasks(&repo, require(cx.git), cx.hook_push, err);
+    }
+}
+
+pub(super) fn sends_tasks(
+    remote: &dyn Remote,
+    look: Result<(), Refusal>,
+    hook_push: Option<&str>,
+    err: &mut dyn Write,
+) {
+    if pushes(hook_push) {
+        push_tasks(remote, TASKS_BRANCH, look, &mut |said| drop(writeln!(err, "{said}")));
+    }
 }
 
 pub(super) fn sends(remote: &dyn Remote, hook_push: Option<&str>, err: &mut dyn Write) {

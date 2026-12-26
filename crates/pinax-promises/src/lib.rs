@@ -1,6 +1,7 @@
 pub mod change;
 pub mod context;
 pub mod edit;
+pub mod file;
 pub mod list;
 pub mod people;
 pub mod ports;

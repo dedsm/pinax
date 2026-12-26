@@ -345,7 +345,7 @@ fn a_bad_ledger_under_change_is_healths_internal_error() {
 
 #[test]
 fn a_locked_store_is_sent_once_per_change() {
-    let s = Sandbox::new().at("2026-12-09T09:00:00Z").with_dstask();
+    let s = Sandbox::new().at("2026-12-09T09:00:00Z");
     s.locked_store();
     let locked =
         "store is locked (git-crypt): pages are ciphertext here — run `pinax encrypt --unlock` (needs your GPG key)";

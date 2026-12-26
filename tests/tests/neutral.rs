@@ -148,7 +148,6 @@ fn neutral_moves_a_misplaced_meeting_page_to_its_series_path() {
 #[test]
 fn neutral_renames_the_series_its_folder_every_meeting_and_its_tasks() {
     let s = store();
-    s.keep_tasks();
     readable_series(&s);
     s.write("resources/2026-12-16-sync.md", &meeting("sync-sam", "2026-12-16", "planned"));
     let task = s.keeps_task("bring the numbers", &["owed", "sync-sam"], "2026-12-01");

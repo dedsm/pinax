@@ -21,7 +21,7 @@ const ABSENT: &str = "There is no store here";
 const MAKE: &str = "Run pinax init to make one, or pinax clone <url> to bring one here. Then reload this page.";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write("projects/archive-move.md", &project(SECRET, &[("due", "2026-12-05")]));
     s
@@ -249,7 +249,7 @@ fn closed(client: &mut Client, says: &str, remedy: &str, never: &str) {
 }
 
 fn an_origin_with_a_page() -> (Sandbox, String) {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let origin = s.root().join("origin");
     s.crypt_store_at(&origin);
     let page = project(SECRET, &[("due", "2026-12-05")]);

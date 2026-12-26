@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-067; its section on dstask until nothing runs dstask (D-060)
+status: accepted, amended by D-067
 date: 2026-12-24
 ---
 
@@ -90,6 +90,13 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 - `rev-list` lists only blobs with `object:type=blob` and `--filter-provided-objects`, from git 2.32 on. A blob a ref
   names is among them.
 
+### git: the tasks' folder
+
+- `git-crypt lock` knows the checkout it runs in alone, and a linked worktree has a key of its own under `.git/worktrees/`, so the lock removes the tasks' worktree, which takes that key along.
+- The files are checked out only once the key is there (`--no-checkout`, then `reset --hard`), or the filter would leave ciphertext.
+- The hooks of the repository are the store's, so git makes the tasks' folder and its commits with none (`core.hooksPath=/dev/null`); the look before a push runs all the same, since the push is made with them.
+- A folder removed by hand leaves git its record, so the worktree is added with `--force`, and a lock takes the worktree away by that record too, since the key is beside it.
+
 ### git-crypt and gpg
 
 - `git-crypt unlock` refuses a tree with changes and replaces a working file whose ciphertext is not HEAD's, so the
@@ -165,8 +172,6 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
   so a line number can differ from `git diff`'s; the lines' text is the same.
 - cargo-nextest runs each test in a process of its own, so the starting stores the tests copy are shared on disk, built
   under a lock, and not in memory.
-- A struct serde derives also reads from an array, field by field, so each element of dstask's list is first seen to be
-  an object.
 - `toml_edit` gives a dotted key inside an inline table no span of its own, so what is found there is placed by its
   parts.
 - insta passes or rewrites a mismatched golden when a variable or a config file says so, and the gate lists neither, so
@@ -195,20 +200,8 @@ whole. The kept texts are decrypted pages, so a debug print shows how many there
 
 ### dstask
 
-- dstask reads the words of a new task as syntax: a text starting with `+`, `-`, `project:`, `due:`, `due.` or
-  `template:`, or being a priority, `--` or `/`, would become a tag, a date or a note. Such a text is added with one space
-  before it, which dstask keeps and the adapter takes off again wherever it reads a task. A `--` before the text makes
-  dstask ignore the context set in it.
-- dstask cannot clear a due date but in its editor, so the adapter names `cp` of a file holding an empty `due:` as the
-  editor: dstask reads it over the task, keeping every other field (D-046).
-- dstask gives a finished task's number to the next one added, so a number looked up may name another task when the
-  change runs: the adapter reads the tasks again, and undoes a change its own commit made to another.
-- `dstask git` runs git in the task repository, so it runs without the variables `git rev-parse --local-env-vars` lists,
-  as Pinax's own git does: a caller's repository would otherwise take the commit.
-- A finishing commit holds whatever else was uncommitted, and git takes a status folder it emptied for a renamed one, so
-  only the task's own files are restored from before it, never the commit reverted.
-- `done` of a number no open task has is refused as `no open task with ID <n> exists`. The task being finished afterwards, another program finished it; after any other failure
-  the finishing may be this one's.
+- Pinax put one space before a text that dstask reads as syntax (one starting with `+`, `-`, `project:`, `due:`, `due.` or `template:`, or being a priority, `--` or `/`), and dstask kept it, so the import takes it off again.
+- dstask writes a date that is not set as `0001-01-01`, so a date of the year 1 is none.
 
 ### Order that matters
 

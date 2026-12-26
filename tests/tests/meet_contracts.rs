@@ -9,7 +9,7 @@ const NOW: &str = "2026-12-09T09:00:00Z";
 const SID: &str = "n-0000a1";
 
 fn seeded() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write("resources/pat-doe.md", &page("Pat Doe", "resource", "active", "2026-12-01", &[("tags", "[person]")]));
     s.write(&format!("resources/{SID}.md"), &series_page("1:1 with Pat", &["pat-doe"], ""));
@@ -74,7 +74,7 @@ fn the_entry_counts_the_series_promises() {
     let owe = &prep["promises"]["owe"];
     assert_eq!(
         owe,
-        &json!([{"uuid": "u1", "id": 1, "summary": "a task", "tags": ["owed", "pat-doe"], "project": "",
+        &json!([{"uuid": "u1", "id": null, "summary": "a task", "tags": ["owed", "pat-doe"], "project": "",
                  "priority": "P2", "since": "2026-12-04", "due": null, "people": ["pat-doe"]}])
     );
     assert_eq!(prep["promises"]["owed"].as_array().map(Vec::len), Some(2));

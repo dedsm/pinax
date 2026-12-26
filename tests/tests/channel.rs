@@ -1,6 +1,6 @@
 use std::fs;
 
-use pinax_spec::{Sandbox, checkout};
+use pinax_spec::checkout;
 use serde_json::{Value, json};
 
 fn lock() -> Value {
@@ -33,20 +33,4 @@ fn ac91a_the_flake_locks_nixpkgs_from_nixos_26_11_and_home_manager_from_release_
             .collect();
         assert_eq!(all, [one], "the lock holds one {repo}");
     }
-}
-
-#[test]
-fn ac91b_ci_installs_the_channels_dstask_1_0_1() {
-    let env = fs::read_to_string(checkout().join(".github/tools.env")).expect("setting up the test: .github/tools.env");
-    let dstask: Vec<&str> = env.lines().filter(|l| l.starts_with("DSTASK=")).collect();
-    assert_eq!(dstask, ["DSTASK=1.0.1"], "{env}");
-}
-
-#[test]
-fn ac91c_the_tests_drive_the_channels_dstask_1_0_1() {
-    let run = Sandbox::new().shell("dstask version", &[]);
-    assert_eq!(run.code, 0, "dstask version: {}", run.stderr);
-    let version =
-        run.stdout.lines().next().and_then(|l| l.strip_prefix("Version: ")).map(|v| v.trim_start_matches('v'));
-    assert_eq!(version, Some("1.0.1"), "the dstask on the tests' PATH:\n{}", run.stdout);
 }

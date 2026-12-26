@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm};
+use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, fm, task};
+use serde_json::json;
 
 const Q: &str = "projects/q.md";
 
@@ -438,4 +439,19 @@ fn a_key_gpg_gives_that_decrypts_nothing_here_is_never_installed() {
     );
     assert!(!s.installed_key(&s.store()).exists());
     assert_eq!(s.tree(), before);
+}
+
+#[test]
+fn ac156g_a_task_reader_and_a_task_writer_unlock_the_store_first() {
+    for args in [&["task", "list"][..], &["task", "add", "a"]] {
+        let s = Sandbox::new().without("SSH_CONNECTION").with_env("DISPLAY", ":0");
+        s.crypt_store();
+        s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+        s.tasks(&json!([task("aaaaaaaa-0000-4000-8000-000000000001", 1, &[], "")]));
+        let wt = s.linked_worktree();
+        let run = on(&s, &wt, args).ok();
+        assert!(run.stderr.contains("unlocking it first") && run.stderr.contains("carrying on"), "{}", run.stderr);
+        let listed = on(&s, &wt, &["task", "list"]).ok().stdout;
+        assert!(listed.contains("task:aaaaaaaa  a task\n"), "the worktree works on the one store's tasks: {listed}");
+    }
 }

@@ -367,7 +367,7 @@ fn ac162c_listing_the_store_starts_no_program_and_what_git_ignores_is_not_listed
         said.sort();
         said
     };
-    let s = s.with_dstask().counting_programs();
+    let s = s.counting_programs();
     assert_eq!(listed(&s), ["configured", "listed", "p", "projects/deep/kept"], "a page git tracks though a rule names it is out");
 
     let elsewhere = s.root().join("ignored-everywhere");

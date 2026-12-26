@@ -13,7 +13,7 @@ use pinax_pages::resolve::{RefIndex, ref_target};
 use pinax_pages::schema::{Kind, ShapeTag, Status, is_work};
 use pinax_pages::shapes::ShapeCreator;
 use pinax_promises::people::{People, Tags, carries, tag_of};
-use pinax_promises::task::{ReadState, Task, TaskId, TaskRead};
+use pinax_promises::task::{ReadState, Task, TaskRead};
 use regex::{NoExpand, Regex};
 
 use crate::cycles::{Cycle, due_of};
@@ -231,17 +231,9 @@ pub struct Held {
     pub series: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LineId {
-    Number(i64),
-    Text(String),
-    Missing,
-}
-
 #[derive(Clone, Debug)]
 pub struct TaskLine {
     pub uuid: String,
-    pub id: LineId,
     pub summary: String,
     pub since: Option<Date>,
     pub resolved: Option<Date>,
@@ -252,11 +244,6 @@ impl TaskLine {
     fn of(task: &Task, people: &People<'_>) -> TaskLine {
         TaskLine {
             uuid: task.uuid.clone(),
-            id: match &task.id {
-                TaskId::Number(n) => LineId::Number(*n),
-                TaskId::Text(t) => LineId::Text(t.clone()),
-                TaskId::Missing => LineId::Missing,
-            },
             summary: task.summary.clone(),
             since: task.created,
             resolved: task.resolved,
@@ -471,7 +458,7 @@ impl Collected<'_> {
         let tasks = &self.tasks;
         if tasks.state != ReadState::Ok {
             out.push(format!(
-                "dstask {} ({}) on {}: {NOT_COLLECTED}",
+                "tasks {} ({}) on {}: {NOT_COLLECTED}",
                 tasks.state.name(),
                 tasks.detail.as_deref().unwrap_or_default(),
                 self.today

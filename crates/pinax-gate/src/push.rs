@@ -5,7 +5,7 @@ use pinax_kernel::store::is_ciphertext;
 
 use crate::crypt_rules::{g3_short, is_openpgp};
 use crate::message_rules::generated;
-use crate::ports::{Introduced, ObjectId, PushLine, PushRange, PushRangeError, Range};
+use crate::ports::{Introduced, ObjectId, PushLine, PushRange, PushRangeError, Range, RemoteRef};
 
 pub const MARK: &str = "pinax-gate:";
 
@@ -14,7 +14,14 @@ const IN_THE_CLEAR: &str = "not ciphertext";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Refused {
     pub findings: Vec<String>,
-    pub in_the_clear_since: Option<Introduced>,
+    pub in_the_clear_since: Option<(RemoteRef, Introduced)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TasksBranch {
+    pub name: &'static str,
+    pub folder: String,
+    pub repository: String,
 }
 
 impl From<String> for Refused {
@@ -24,17 +31,26 @@ impl From<String> for Refused {
 }
 
 impl Refused {
-    pub fn way_back(&self, store: &str) -> Vec<String> {
-        let Some(Introduced { commit, is_of_the_first_commit, .. }) = &self.in_the_clear_since else {
+    pub fn way_back(&self, store: &str, tasks: &TasksBranch) -> Vec<String> {
+        let Some((sent_to, Introduced { commit, is_of_the_first_commit, .. })) = &self.in_the_clear_since else {
             return Vec::new();
         };
-        let takes_back =
-            if *is_of_the_first_commit { "update-ref -d HEAD".to_owned() } else { format!("reset {commit}~1") };
+        let TasksBranch { name, folder, repository } = tasks;
+        let is_of_tasks = sent_to.to_string() == format!("refs/heads/{name}");
+        let takes_back = match (is_of_tasks, is_of_the_first_commit) {
+            (true, true) => {
+                format!("git -C {repository} worktree remove --force {folder} && git -C {repository} branch -D {name}")
+            }
+            (true, false) => format!("git -C {folder} reset --hard {commit}~1"),
+            (false, true) => format!("git -C {store} update-ref -d HEAD"),
+            (false, false) => format!("git -C {store} reset {commit}~1"),
+        };
+        let again = if is_of_tasks { "pinax task" } else { "pinax commit <paths>" };
         vec![
             format!("{MARK} nothing was sent: from {commit} on, this computer alone keeps it, readable"),
             format!(
                 "{MARK} put the encryption right (`pinax encrypt --status` says what is wrong), take the commits back \
-                 with `git -C {store} {takes_back}`, then make them again with `pinax commit <paths>`"
+                 with `{takes_back}`, then make them again with `{again}`"
             ),
         ]
     }
@@ -71,7 +87,8 @@ pub fn pre_push(state: &CryptState, remote: &str, lines: &[PushLine], history: &
         match found {
             Ok(found) => {
                 out.findings.extend(found.said.into_iter().map(|f| format!("{MARK} {f}")));
-                out.in_the_clear_since = out.in_the_clear_since.or(found.in_the_clear_since);
+                let since = found.in_the_clear_since.map(|since| (remote_ref.clone(), since));
+                out.in_the_clear_since = out.in_the_clear_since.or(since);
             }
             Err(e) => out.findings.push(format!("{MARK} {remote_ref}: cannot check what would be pushed: {e}")),
         }

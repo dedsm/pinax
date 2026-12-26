@@ -14,7 +14,7 @@ It is rarely just a summary, so this is a **conversation about where things go**
 2. **Sort what the session produced** into the store's existing homes: a decision and its reasoning
    → that page's `## Decisions`; where things now stand → `pinax set` (`status`, `next`,
    `verified`) and `## Current state`; reusable knowledge → a `resources/` page; something new
-   worth tracking → a new project or a goal idea; things to do → dstask; the occasion itself (a
+   worth tracking → a new project or a goal idea; things to do → tasks (`pinax task add`); the occasion itself (a
    design session, a negotiation prep) → an event page linking where everything else went;
    material exchanged → `raw/`; nothing durable → say so, and stop.
 3. **Propose a filing plan**: the concrete writes (page, section, the text, why), plus the

@@ -28,7 +28,7 @@ Read-only detection, then judgment. Nothing here is automatic: `pinax review` fi
      appending a newer paragraph beside it.
    - **Oversized pages** → propose a split (see the LINT pass).
 2. **Trim `mocs/now.md` (and `mocs/goals.md` — same rule).** Anything `review` now generates —
-   per-page status, tier listings, a copied dstask snapshot, dates — is dead weight there and
+   per-page status, tier listings, a copied list of tasks, dates — is dead weight there and
    rots within days. Sort its content into *generated* (delete), *judgment* (keep: why this
    ordering, what you're deliberately not doing), and *obsolete* (delete). Show the proposed deletions and ask before applying.
 3. Roll `index.md`'s `▶ Current focus:` pointer if it has moved; re-set `attention` where the

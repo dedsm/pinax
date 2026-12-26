@@ -36,7 +36,7 @@ static PROMISE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("a valid pattern")
 });
 static UNREAD: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(&format!(r"^dstask (\S+) \((.*)\) on \d{{4}}-\d{{2}}-\d{{2}}: {NOT_COLLECTED}$"))
+    Regex::new(&format!(r"^(?:dstask|tasks) (\S+) \((.*)\) on \d{{4}}-\d{{2}}-\d{{2}}: {NOT_COLLECTED}$"))
         .expect("a valid pattern")
 });
 

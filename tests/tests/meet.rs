@@ -12,7 +12,7 @@ const TOPICS_COMMENT: &str = "<!-- Checkboxes: tick a topic once it has been tal
                               striking it: - [ ] ~~text~~ -->";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(DAY).with_dstask();
+    let s = Sandbox::new().at(DAY);
     s.clean_store();
     s.series(SID, "1:1 with Pat", &["pat-doe"]);
     s
@@ -277,12 +277,12 @@ fn the_promises_region_lists_both_directions_for_the_series_people() {
 fn an_empty_promises_region_says_why() {
     let s = store();
     s.write("pinax.toml", OWED);
-    s.dstask_mode("exit1");
+    s.unreadable_task();
     meet(&s, &["pat-doe", "--date", "2026-12-23"]).ok();
     let text = s.read(&path("2026-12-23"));
     assert!(
-        text.contains("open dstask tasks for this series on 2026-12-09 -->\ndstask unavailable ("),
-        "dstask unavailable is said, never an empty list: {text}"
+        text.contains("open dstask tasks for this series on 2026-12-09 -->\ntasks unavailable (open/broken.toml: "),
+        "that they are unavailable is said, never an empty list: {text}"
     );
     assert!(text.contains(") on 2026-12-09\n<!-- END generated -->"), "{text}");
     assert!(!text.contains("I owe:"), "{text}");
@@ -419,7 +419,7 @@ fn drop_carry(s: &Sandbox, date: &str) {
 
 #[test]
 fn the_carry_rule_in_the_gate() {
-    let s = Sandbox::new().at(DAY).with_dstask();
+    let s = Sandbox::new().at(DAY);
     s.hooked_store();
     s.person("pat-doe");
     s.commit_all_past_the_gate("resources: 1 file");

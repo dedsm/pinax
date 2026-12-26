@@ -59,13 +59,13 @@
 # lead_days = 0
 
 # [tasks]
-# dstask tag marking a task you owe someone; empty = off (letters, digits, _ . -)
+# the tag of a task you owe someone; empty = off (letters, digits, _ . -)
 # owed_tag = ""
 # days an owed task may age before it alerts; 0 = never alert (0–90)
 # owed_alert_days = 3
-# dstask tag marking a task you wait on; empty = off (letters, digits, _ . -)
+# the tag of a task you wait on; empty = off (letters, digits, _ . -)
 # waiting_tag = ""
-# how long a dstask call may take (1–10)
+# read by nothing: the tasks are in the store (1–10)
 # timeout_seconds = 3
 
 # [verify]

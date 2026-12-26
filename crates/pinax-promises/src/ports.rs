@@ -1,114 +1,161 @@
-use pinax_kernel::date::Date;
+use std::fmt;
 
-use crate::people::carries;
-use crate::task::{Progress, Task};
+use uuid::Uuid;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Answer {
-    Tasks(Vec<Task>),
-    Unavailable(String),
-    Absent(String),
-}
+use crate::edit::{one_line, tag};
+use crate::file::TaskFile;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct NewTask {
-    pub text: String,
-    pub tags: Vec<String>,
-    pub project: Option<String>,
-    pub due: Option<Date>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ProjectEdit {
-    Set(String),
-    Leave(String),
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Modification {
-    pub tags: Vec<String>,
-    pub untags: Vec<String>,
-    pub project: Option<ProjectEdit>,
-    pub due: Option<Date>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Change {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase")]
+pub enum Folder {
+    Open,
     Done,
-    Start,
-    Stop,
-    Modify(Modification),
-    ClearDue,
 }
 
-impl Change {
-    pub fn reached(&self, task: &Task) -> bool {
-        match self {
-            Change::Done => task.is_done(),
-            Change::Start => task.progress() == Some(Progress::Started),
-            Change::Stop => task.progress() == Some(Progress::Stopped),
-            Change::Modify(wanted) => wanted.holds(task),
-            Change::ClearDue => task.due.is_none(),
-        }
+impl fmt::Display for Folder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.into())
     }
 }
 
-impl Modification {
-    fn holds(&self, task: &Task) -> bool {
-        let has = |tag: &String| carries(&task.tags, tag);
-        let project = match &self.project {
-            Some(ProjectEdit::Set(name)) => task.project.eq_ignore_ascii_case(name),
-            Some(ProjectEdit::Leave(name)) => !task.project.eq_ignore_ascii_case(name),
-            None => true,
-        };
-        let due = self.due.is_none_or(|date| task.due == Some(date));
-        self.tags.iter().all(has) && !self.untags.iter().any(has) && project && due
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Place {
+    pub folder: Folder,
+    pub id: String,
+}
+
+pub const SUFFIX: &str = ".toml";
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}{SUFFIX}", self.folder, self.id)
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ChangeError {
+pub struct FileEdit {
+    pub place: Place,
+    pub text: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread {
+    pub why: String,
+    pub remedy: Option<String>,
+}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.why)?;
+        self.remedy.iter().try_for_each(|remedy| write!(f, " — {remedy}"))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RecordError {
+    Taken(String),
     Failed(String),
-    Finished,
-    Strayed { other: String, why: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Finishing(pub String);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Finish {
-    Already,
-    Now(Option<Finishing>),
-    Unsure(String),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Reopening {
-    Reopened,
-    ChangedSince,
-    NeverOpen,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SyncError {
-    Absent(String),
-    TimedOut,
-    Refused(String),
-}
+pub struct Finishing(pub usize);
 
 pub trait Tasks {
-    fn show_open(&self, timeout_seconds: u64) -> Answer;
+    fn ids(&self, folder: Folder) -> Result<Vec<String>, Unread>;
 
-    fn show_resolved(&self, timeout_seconds: u64) -> Answer;
+    fn text(&self, place: &Place) -> Result<String, Unread>;
 
-    fn add(&self, task: &NewTask, timeout_seconds: u64) -> Result<(), String>;
+    fn put_back(&self, place: &Place) -> String;
 
-    fn change(&self, uuid: &str, change: &Change, timeout_seconds: u64) -> Result<(), ChangeError>;
+    fn record(&self, edits: &[FileEdit], message: &str) -> Result<(), RecordError>;
 
-    fn finish(&self, uuid: &str, timeout_seconds: u64) -> Result<Finish, ChangeError>;
+    fn last_change(&self, place: &Place) -> Result<Finishing, Unread>;
+}
 
-    fn reopen(&self, uuid: &str, only: Option<&Finishing>, timeout_seconds: u64) -> Result<Reopening, String>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Imported {
+    pub(crate) id: String,
+    pub(crate) is_done: bool,
+    pub(crate) file: TaskFile,
+}
 
-    fn sync(&self, limit_seconds: u64) -> Result<(), SyncError>;
+impl Imported {
+    pub fn of(id: &str, is_done: bool, mut file: TaskFile) -> Result<Imported, String> {
+        if !Uuid::parse_str(id).is_ok_and(|whole| whole.to_string() == id) {
+            return Err("its name is no permanent id (a UUID, in lower case)".to_owned());
+        }
+        let checked = || {
+            one_line(&file.text)?;
+            file.tags.iter().map(|text| tag(text)).collect::<Result<Vec<_>, _>>()
+        };
+        file.tags = checked().map_err(|why| why.to_string())?;
+        Ok(Imported { id: id.to_owned(), is_done, file })
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+pub trait TasksElsewhere {
+    fn tasks(&self) -> Result<Vec<Imported>, String>;
+}
+
+#[cfg(test)]
+pub(crate) mod memory {
+    use std::cell::{Cell, RefCell};
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    #[derive(Default)]
+    pub(crate) struct MemoryTasks {
+        pub(crate) files: RefCell<BTreeMap<Place, (String, Finishing)>>,
+        pub(crate) messages: RefCell<Vec<String>>,
+        pub(crate) reads: Cell<usize>,
+        pub(crate) refuses: Option<RecordError>,
+        pub(crate) forgets: Cell<bool>,
+    }
+
+    impl MemoryTasks {
+        pub(crate) fn holds(&self, folder: Folder, id: &str, text: &str) {
+            let place = Place { folder, id: id.to_owned() };
+            self.files.borrow_mut().insert(place, (text.to_owned(), Finishing(0)));
+        }
+    }
+
+    impl Tasks for MemoryTasks {
+        fn ids(&self, folder: Folder) -> Result<Vec<String>, Unread> {
+            self.reads.set(self.reads.get() + 1);
+            Ok(self.files.borrow().keys().filter(|place| place.folder == folder).map(|p| p.id.clone()).collect())
+        }
+
+        fn text(&self, place: &Place) -> Result<String, Unread> {
+            Ok(self.files.borrow()[place].0.clone())
+        }
+
+        fn put_back(&self, place: &Place) -> String {
+            format!("put {place} back")
+        }
+
+        fn record(&self, edits: &[FileEdit], message: &str) -> Result<(), RecordError> {
+            if let Some(refused) = &self.refuses {
+                return Err(refused.clone());
+            }
+            self.messages.borrow_mut().push(message.to_owned());
+            let commit = Finishing(self.messages.borrow().len());
+            for FileEdit { place, text } in edits.iter().cloned() {
+                match text {
+                    Some(text) => self.files.borrow_mut().insert(place, (text, commit.clone())),
+                    None => self.files.borrow_mut().remove(&place),
+                };
+            }
+            Ok(())
+        }
+
+        fn last_change(&self, place: &Place) -> Result<Finishing, Unread> {
+            let known = self.files.borrow().get(place).map(|(_, commit)| commit.clone());
+            known.filter(|_| !self.forgets.get()).ok_or(Unread { why: "no answer".to_owned(), remedy: None })
+        }
+    }
 }

@@ -19,10 +19,11 @@ pub fn fetch_timeout(value: Option<&str>) -> Duration {
 pub struct RemoteState {
     pub ahead: u64,
     pub behind: u64,
+    pub tasks: u64,
     pub fetched_at: Option<String>,
 }
 
-pub fn state(remote: &dyn Remote, clock: &dyn Clock, fetch: Option<Duration>) -> Option<RemoteState> {
+pub fn state(remote: &dyn Remote, tasks: &str, clock: &dyn Clock, fetch: Option<Duration>) -> Option<RemoteState> {
     if !remote.has_origin() {
         return None;
     }
@@ -33,7 +34,7 @@ pub fn state(remote: &dyn Remote, clock: &dyn Clock, fetch: Option<Duration>) ->
     let (ahead, behind) = remote.counts(&branch)?;
     let fetched_at =
         remote.fetched().and_then(|seconds| clock.local_of(seconds)).map(|at| format!("{at}{}", clock.utc_offset(at)));
-    Some(RemoteState { ahead, behind, fetched_at })
+    Some(RemoteState { ahead, behind, tasks: remote.unsent(tasks), fetched_at })
 }
 
 #[cfg(test)]
@@ -80,10 +81,15 @@ mod tests {
         fn counts(&self, _: &str) -> Option<(u64, u64)> {
             self.counts
         }
+        fn unsent(&self, branch: &str) -> u64 {
+            u64::from(branch == TASKS)
+        }
         fn fetched(&self) -> Option<i64> {
             self.fetched
         }
     }
+
+    const TASKS: &str = "tasks";
 
     fn clock() -> StoppedClock {
         StoppedClock::on("2026-12-09", 9)
@@ -95,24 +101,27 @@ mod tests {
 
     #[test]
     fn no_origin_no_branch_or_no_remote_branch_is_no_state() {
-        assert_eq!(state(&Fake::default(), &clock(), None), None);
-        assert_eq!(state(&Fake { origin: true, ..Fake::default() }, &clock(), None), None);
-        assert_eq!(state(&Fake { counts: None, ..on_main() }, &clock(), None), None);
+        assert_eq!(state(&Fake::default(), TASKS, &clock(), None), None);
+        assert_eq!(state(&Fake { origin: true, ..Fake::default() }, TASKS, &clock(), None), None);
+        assert_eq!(state(&Fake { counts: None, ..on_main() }, TASKS, &clock(), None), None);
     }
 
     #[test]
     fn the_counts_and_when_it_fetched_in_local_time() {
         let remote = Fake { fetched: Some(1_796_774_400 + 13 * 3600 + 5 * 60 + 6), ..on_main() };
-        let got = state(&remote, &clock(), None).expect("a state");
-        assert_eq!(got, RemoteState { ahead: 2, behind: 1, fetched_at: Some("2026-12-09T13:05:06+00:00".into()) });
+        let got = state(&remote, TASKS, &clock(), None).expect("a state");
+        assert_eq!(
+            got,
+            RemoteState { ahead: 2, behind: 1, tasks: 1, fetched_at: Some("2026-12-09T13:05:06+00:00".into()) }
+        );
         assert!(remote.fetches.borrow().is_empty());
-        assert_eq!(state(&on_main(), &clock(), None).expect("a state").fetched_at, None);
+        assert_eq!(state(&on_main(), TASKS, &clock(), None).expect("a state").fetched_at, None);
     }
 
     #[test]
     fn a_fetch_runs_on_the_branch_within_its_bound_when_asked() {
         let remote = on_main();
-        state(&remote, &clock(), Some(Duration::from_secs(4)));
+        state(&remote, TASKS, &clock(), Some(Duration::from_secs(4)));
         assert_eq!(*remote.fetches.borrow(), [("main".to_owned(), Duration::from_secs(4))]);
     }
 

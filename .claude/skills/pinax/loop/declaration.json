@@ -259,6 +259,10 @@
         {
           "name": "Keyring",
           "defined_in": "encryption"
+        },
+        {
+          "name": "CheckoutsBeside",
+          "defined_in": "encryption"
         }
       ],
       "published": [
@@ -540,6 +544,10 @@
         {
           "name": "Tasks",
           "defined_in": "promises"
+        },
+        {
+          "name": "TasksElsewhere",
+          "defined_in": "promises"
         }
       ],
       "published": [
@@ -549,7 +557,8 @@
           "paths": [
             "crates/pinax-promises/src/retag.rs",
             "crates/pinax-promises/src/change.rs",
-            "crates/pinax-promises/src/edit.rs"
+            "crates/pinax-promises/src/edit.rs",
+            "crates/pinax-promises/src/read.rs"
           ]
         },
         {
@@ -563,10 +572,12 @@
           ]
         },
         {
-          "part": "environment",
-          "what": "environment variables",
+          "part": "files",
+          "what": "store and machine files and their format",
           "paths": [
-            "crates/pinax-promises/src/change.rs"
+            "crates/pinax-promises/src/file.rs",
+            "crates/pinax-promises/src/ports.rs",
+            "crates/pinax-promises/src/task.rs"
           ]
         }
       ]
@@ -876,7 +887,8 @@
           "what": "store and machine files and their format",
           "paths": [
             "crates/pinax-git/src/activity_cache.rs",
-            "crates/pinax-git/src/seen.rs"
+            "crates/pinax-git/src/seen.rs",
+            "crates/pinax-git/src/tasks.rs"
           ]
         },
         {
@@ -886,7 +898,8 @@
             "crates/pinax-git/src/staged.rs",
             "crates/pinax-git/src/history.rs",
             "crates/pinax-git/src/objects.rs",
-            "crates/pinax-git/src/index.rs"
+            "crates/pinax-git/src/index.rs",
+            "crates/pinax-git/src/tasks.rs"
           ]
         },
         {
@@ -948,15 +961,7 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-dstask/src/parse.rs",
-            "crates/pinax-dstask/src/sync.rs"
-          ]
-        },
-        {
-          "part": "environment",
-          "what": "environment variables",
-          "paths": [
-            "crates/pinax-dstask/src/sync.rs"
+            "crates/pinax-dstask/src/parse.rs"
           ]
         }
       ]

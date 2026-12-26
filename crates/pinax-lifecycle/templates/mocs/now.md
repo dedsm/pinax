@@ -13,7 +13,7 @@ tags: [focus, now]
 
 <!--
 The GENERATED view of what's live — statuses, what's blocked, what's overdue, what's
-gone quiet, open dstask — is `pinax review`. Never hand-maintain that here; it rots
+gone quiet, open tasks — is `pinax review`. Never hand-maintain that here; it rots
 within days and you end up trusting a stale copy.
 
 This page holds only what no command can produce: the judgment.

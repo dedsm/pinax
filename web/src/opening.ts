@@ -283,6 +283,10 @@ async function follow(told: Pages | Own | null): Promise<void> {
   const since = isRead(was) ? { was, own: at !== null && isRead(stood) ? { stood, at } : null } : null
   const said = await (since ? theScreenSince(token, open.address, since) : theScreen(token, open.address))
   if (said === 'refused') return lose('ended')
+  if (told && !isOwnChange(told) && showing) {
+    await showing
+    return follow(told)
+  }
   const { now, marked, was: next, uncompared } = toldOf(said)
   if (isShutStore(now)) {
     emptyAround()
@@ -298,13 +302,10 @@ async function follow(told: Pages | Own | null): Promise<void> {
       lines: [],
       stale: true,
     }
-    see({ visits: each((visit) => ({ ...visit, ...nothing })), shuts: seen.shuts + 1 })
+    const wasShut = [...seen.visits.values()].every((visit) => visit.now !== null && isShutStore(visit.now))
+    see({ visits: each((visit) => ({ ...visit, ...nothing })), shuts: seen.shuts + (wasShut ? 0 : 1) })
     if (isUnlocking(now)) void followTheUnlock()
     return mine !== asks && told ? follow(told) : undefined
-  }
-  if (told && !isOwnChange(told) && showing) {
-    await showing
-    return follow(told)
   }
   const isMoved = told && current()?.was !== was
   if (mine !== asks || current()?.id !== open.id || isMoved) return told ? follow(told) : undefined

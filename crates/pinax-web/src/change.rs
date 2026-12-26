@@ -154,7 +154,7 @@ pub struct UndoAsked {
 }
 
 /// What a change or its undoing is answered with: nothing when the page says it already, what was made, or what stopped
-/// it, `unsure` when it may have been done all the same. `undo` is what takes it back, while it can be, `path` the page
+/// it. `undo` is what takes it back, while it can be, `path` the page
 /// changed, if one was, and `step` how the store changed by it, or none when another program changed the store in that
 /// moment too.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -162,14 +162,14 @@ pub struct UndoAsked {
 pub enum Answered {
     Already,
     Made { said: String, path: Option<String>, step: Option<OwnStep>, undo: Option<String> },
-    Stopped { said: String, undo: Option<String>, unsure: bool },
+    Stopped { said: String, undo: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Written {
     Already,
     Made { said: String, path: Option<String>, undo: Option<String> },
-    Stopped { said: String, undo: Option<String>, unsure: bool },
+    Stopped { said: String, undo: Option<String> },
     Gone(String),
 }
 
@@ -179,7 +179,6 @@ pub enum Outcome<'a> {
     Already,
     Made { said: String, path: Option<String>, undo: Option<Undo<'a>> },
     Stopped(String),
-    Unsure(String),
     Gone(String),
 }
 
@@ -187,7 +186,6 @@ pub enum Outcome<'a> {
 pub enum Undone {
     Made(String),
     Stopped(String),
-    Unsure(String),
     ChangedSince(String),
 }
 
@@ -202,7 +200,7 @@ pub struct Undos<'a>(BTreeMap<String, Made<'a>>);
 const SPENT: &str = "This change was undone already, or another run of `pinax web` made it.";
 
 fn stopped(said: String, undo: Option<String>) -> Written {
-    Written::Stopped { said, undo, unsure: false }
+    Written::Stopped { said, undo }
 }
 
 impl<'a> Undos<'a> {
@@ -214,7 +212,6 @@ impl<'a> Undos<'a> {
         match change() {
             Outcome::Already => Written::Already,
             Outcome::Stopped(said) => stopped(said, None),
-            Outcome::Unsure(said) => Written::Stopped { said, undo: None, unsure: true },
             Outcome::Gone(said) => Written::Gone(said),
             Outcome::Made { said, path, undo } => {
                 let undo = undo.map(|undo| {
@@ -230,7 +227,6 @@ impl<'a> Undos<'a> {
         let Some(made) = self.0.get(id) else { return stopped(SPENT.to_owned(), None) };
         let answered = match (made.undo)() {
             Undone::Stopped(said) => return stopped(said, Some(id.to_owned())),
-            Undone::Unsure(said) => return Written::Stopped { said, undo: Some(id.to_owned()), unsure: true },
             Undone::Made(said) => Written::Made { said, path: made.path.clone(), undo: None },
             Undone::ChangedSince(said) => stopped(said, None),
         };
@@ -244,8 +240,8 @@ impl Answered {
         match written {
             Written::Already => Answered::Already,
             Written::Made { said, path, undo } => Answered::Made { said, path, step, undo },
-            Written::Stopped { said, undo, unsure } => Answered::Stopped { said, undo, unsure },
-            Written::Gone(said) => Answered::Stopped { said, undo: None, unsure: false },
+            Written::Stopped { said, undo } => Answered::Stopped { said, undo },
+            Written::Gone(said) => Answered::Stopped { said, undo: None },
         }
     }
 }

@@ -6,6 +6,7 @@ use std::time::Duration;
 use pinax_capture::log::{Message, entry};
 use pinax_commits::apart::{Differs, EntryGone, Kept, LogEdit, OnPage, Sides, commit_apart, right_then_again};
 use pinax_commits::commit::Store as Commits;
+use pinax_commits::hooks::require;
 use pinax_commits::ports::{Remote, RemoteError};
 use pinax_commits::post_commit::PushOwed;
 use pinax_gate::ports::StagedTree;
@@ -28,7 +29,7 @@ use super::changed::{Own, Shown, gives};
 use super::check::judged;
 use super::commit::may_commit;
 use super::edit::Links;
-use super::hook::{sends, warm};
+use super::hook::{sends, sends_tasks, warm};
 use super::web::{read_unless_unlocking, shut_store};
 use super::{Context, generated_files, unreadable};
 
@@ -150,6 +151,20 @@ pub(super) fn written(
     }
 }
 
+pub(super) fn send_tasks(cx: &Context<'_>) {
+    let Some(git) = cx.tasks.repo() else { return };
+    let (look, hook_push) = (require(cx.git), cx.hook_push.map(str::to_owned));
+    std::thread::spawn(move || {
+        let _in_its_turn = SENDING.lock().unwrap_or_else(PoisonError::into_inner);
+        sends_tasks(
+            &BesideTheChanges { git, whole: RefCell::default() },
+            look,
+            hook_push.as_deref(),
+            &mut io::stderr(),
+        );
+    });
+}
+
 fn push(owed: PushOwed, cx: &Context<'_>) {
     warm(cx);
     if !owed.is_due(cx.hook_push, cx.git) {
@@ -203,6 +218,10 @@ impl Remote for BesideTheChanges {
 
     fn counts(&self, branch: &str) -> Option<(u64, u64)> {
         self.git.counts(branch)
+    }
+
+    fn unsent(&self, branch: &str) -> u64 {
+        self.git.unsent(branch)
     }
 
     fn fetched(&self) -> Option<i64> {

@@ -40,7 +40,7 @@ fn person(name: &str, extra: &str) -> String {
 }
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s.write(PAT, &person("Pat Doe", ""));
     s.write("resources/sam-roe.md", &person("Sam Roe", ""));
@@ -227,7 +227,7 @@ fn ac139b_a_side_with_nothing_says_so_and_one_whose_tag_is_not_set_is_not_there(
 }
 
 #[test]
-fn ac139b_without_the_task_program_or_its_tags_there_is_no_such_block() {
+fn ac139b_without_tasks_to_read_or_their_tags_there_is_no_such_block() {
     let s = store();
     s.write("pinax.toml", TAGS);
     let notes = owed(1, "Send the notes", &["they-wait", "pat-doe"], "2026-12-08");
@@ -236,12 +236,14 @@ fn ac139b_without_the_task_program_or_its_tags_there_is_no_such_block() {
     let mut client = opened(&s, &web);
     at(&mut client, &web, PAT, SUMMARY);
     assert_eq!(headings(&mut client), [BETWEEN]);
-    for (config, mode) in [("", "json"), (TAGS, "exit1"), ("[tasks]\nenabled = false\nowed_tag = \"they-wait\"\n", "json")] {
+    for (config, is_broken) in [("", false), ("[tasks]\nenabled = false\nowed_tag = \"they-wait\"\n", false), (TAGS, true)] {
         s.write("pinax.toml", config);
-        s.dstask_mode(mode);
+        if is_broken {
+            s.unreadable_task();
+        }
         at(&mut client, &web, PAT, SUMMARY);
-        assert!(!client.text().contains(BETWEEN), "{config:?} {mode}: {}", client.text());
-        assert!(!client.text().contains("owe"), "{config:?} {mode}: {}", client.text());
+        assert!(!client.text().contains(BETWEEN), "{config:?} {is_broken}: {}", client.text());
+        assert!(!client.text().contains("owe"), "{config:?} {is_broken}: {}", client.text());
     }
 }
 
@@ -815,7 +817,7 @@ fn held_often(s: &Sandbox) {
 
 #[test]
 fn ac139g_a_locked_store_replaces_both_pages_and_tells_nothing_of_them() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let series = series_page("Pat and me", &["pat-doe"], "");
     let met = meeting_with(ONE, "2026-12-02", "done", &["Tides"], &["Go by sea"]);
     let (series_at, met_at) = (format!("resources/{ONE}.md"), path_of_meeting(ONE, "2026-12-02"));
@@ -1000,7 +1002,7 @@ fn is_closed(client: &mut Client, when: &str) {
 
 #[test]
 fn ac140g_show_evidence_shows_the_lines_counted_in_place_and_they_are_closed_on_the_next_visit() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let route = project("The route", &[]);
     let lines = [
         "- 2026-11-01 — a secret kept (from [[sam-roe]])",
@@ -1093,7 +1095,6 @@ fn promised() -> Sandbox {
     s.clean_store();
     s.write(PAT, &person("Pat Doe", ""));
     s.write("pinax.toml", TAGS);
-    s.keep_tasks();
     s
 }
 

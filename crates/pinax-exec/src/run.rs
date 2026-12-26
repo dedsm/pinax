@@ -3,11 +3,9 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Stdio};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use wait_timeout::ChildExt;
-
-use crate::group::{Group, hold_interruptions};
 
 #[derive(Clone, Debug)]
 pub struct Command {
@@ -18,7 +16,6 @@ pub struct Command {
     set: Vec<(OsString, OsString)>,
     stdin: Option<Vec<u8>>,
     timeout: Option<Duration>,
-    grouped: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,7 +84,6 @@ impl Command {
             set: Vec::new(),
             stdin: None,
             timeout: None,
-            grouped: false,
         }
     }
 
@@ -129,11 +125,6 @@ impl Command {
         self
     }
 
-    pub fn with_all_it_starts(mut self) -> Command {
-        self.grouped = true;
-        self
-    }
-
     // D-042
     pub fn run(&self) -> RunOutcome {
         let name = Path::new(&self.program).display().to_string();
@@ -141,13 +132,6 @@ impl Command {
         c.stdin(if self.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let held = match self.grouped.then(hold_interruptions).transpose() {
-            Ok(held) => held,
-            Err(e) => return RunOutcome::Unavailable(Failure::without_output(format!("{name}: {e}"))),
-        };
-        if held.is_some() {
-            Group::lead(&mut c);
-        }
         let mut child = match c.spawn() {
             Ok(child) => child,
             Err(e) => return RunOutcome::Unavailable(Failure::without_output(spawn_detail(&name, &e))),
@@ -158,15 +142,7 @@ impl Command {
         });
         let stdout = child.stdout.take().map(reader::<ChildStdout>);
         let stderr = child.stderr.take().map(reader::<ChildStderr>);
-        let drained = || [&stdout, &stderr].into_iter().flatten().all(JoinHandle::is_finished);
-        let waited = match &held {
-            Some(held) => {
-                let until = self.timeout.map(|limit| Instant::now() + limit);
-                Group::of(&child).wait(&mut child, until, held, drained)
-            }
-            None => wait(&mut child, self.timeout),
-        };
-        let status = match waited {
+        let status = match wait(&mut child, self.timeout) {
             Ok(Some(status)) => status,
             Ok(None) => {
                 let seconds = self.timeout.map(|t| t.as_secs_f64()).unwrap_or_default();

@@ -148,7 +148,7 @@ expression: actual
         "next_milestone": null,
         "task": {
           "uuid": "u1",
-          "id": 1,
+          "id": null,
           "tags": [
             "owed",
             "pat-doe"
@@ -223,7 +223,7 @@ expression: actual
         "next_milestone": null,
         "task": {
           "uuid": "u3",
-          "id": 3,
+          "id": null,
           "tags": [
             "owed"
           ],
@@ -326,7 +326,7 @@ expression: actual
         "next_milestone": null,
         "task": {
           "uuid": "u1",
-          "id": 1,
+          "id": null,
           "tags": [
             "owed",
             "pat-doe"
@@ -365,7 +365,7 @@ expression: actual
         "next_milestone": null,
         "task": {
           "uuid": "u3",
-          "id": 3,
+          "id": null,
           "tags": [
             "owed"
           ],
@@ -573,7 +573,7 @@ expression: actual
         "next_milestone": null,
         "task": {
           "uuid": "u2",
-          "id": 2,
+          "id": null,
           "tags": [
             "waiting",
             "pat-doe"
@@ -726,7 +726,7 @@ expression: actual
       "class": "store",
       "count": 1,
       "detail": "1 open task(s) carry no person tag: follow up",
-      "remedy": "add the person's tag: dstask <id> modify +<tag>"
+      "remedy": "pinax task set <id> --untag <old> --tag <new>"
     }
   ]
 }

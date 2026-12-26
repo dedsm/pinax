@@ -9,6 +9,7 @@ pub mod repo;
 pub mod seen;
 pub mod setup;
 pub mod staged;
+pub mod tasks;
 
 mod cmd;
 mod draft;

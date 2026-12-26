@@ -194,8 +194,8 @@ pub fn day_after_a_step(draw: Draw<'_>) {
 }
 
 fn with_real_tasks(s: Sandbox) -> Sandbox {
-    let s = s.with_dstask_between();
-    s.keep_tasks();
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    s.tasks(&json!([]));
     s.keeps_task("Send Pat the notes", &["they-wait", "pat-doe"], "2026-12-02");
     s.keeps_task("Ask for a room for the talk", &["they-wait", "pat-doe"], "2026-12-07");
     s.keeps_task("Two names of who could learn the crane", &["i-wait", "pat-doe"], "2026-12-04");
@@ -215,9 +215,10 @@ pub fn unsettled_day(draw: Draw<'_>) {
     let s = with_real_tasks(busy());
     let web = s.serve(&[]);
     let mut client = at(&s, web.address(), TODAY);
-    s.before_the_next("done", "echo 'the tasks cannot be written' >&2; exit 1");
+    s.git(&["config", "commit.gpgsign", "true"]).ok();
+    s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
     client.choose("button", "Sent: Send Pat the notes");
-    client.shows("the tasks cannot be written");
+    client.shows("tasks not changed");
     draw(&mut client);
 }
 
@@ -723,7 +724,7 @@ pub fn missing(draw: Draw<'_>) {
 }
 
 pub fn locked(draw: Draw<'_>) {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.locked_store();
     let web = s.serve(&[]);
     draw(&mut at(&s, web.address(), "Your store is locked"));
@@ -773,7 +774,7 @@ pub fn waiting_page(draw: Draw<'_>) {
 }
 
 pub fn unlocking(draw: Draw<'_>) {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.crypt_store();
     let web = s.serve(&[]);
     let _lock = s.hold_unlock_lock(&s.store());

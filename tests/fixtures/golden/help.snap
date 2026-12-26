@@ -29,7 +29,7 @@ Commands:
   commit      Commit only the given paths (and the --log entry), with a message that names no page
   activity    The activity clock: each page's last substantive activity (a body or status change, a log entry naming it, an uncommitted change, else its created date) and its evidence
   day         The daily view: what to pick up, and what is due, quiet or over its limit (read-only; never fetches)
-  web         Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and a task is finished in dstask, with no commit; a page can also start an agent (web.agent) in hc, which works in the store as you do
+  web         Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task finished, on the tasks' own branch; a page can also start an agent (web.agent) in hc, which works in the store as you do
   health      Store vitals and workload tokens; exit 1 when something needs attention (2 on an internal error)
   notify      The notification schedule: --claim says whether a slot is due (exit 0 and claims it, 3 not due or disabled, 1 error); --status shows the schedule, the last claimed slot and the next one
   review      The read-only briefing: goals, horizon, focus, blocked, overdue, quiet and the store's upkeep; with --since, what moved in the last N days
@@ -44,7 +44,7 @@ Commands:
   meet        A meeting of a 1:1 or group series: create or refresh its page (open topics carried, promises listed)
   evidence    Prepend one evidence line to a person's (or your own) evidence page; --list [--json] reads a subject's evidence (pinax.evidence/1)
   perf        Performance reviews: gather a review's evidence, list the reviews, create the next one
-  task        Your tasks: add, list, change, finish, reopen or sync
+  task        Your tasks, kept in the store: add, list, show, change, finish, reopen or import
   help        Print this message or the help of the given subcommand(s)
 
 Options:
@@ -192,7 +192,7 @@ Options:
       --text <TEXT>   The capture as an option (for a caller that cannot use stdin)
       --title <SLUG>  Write raw/YYYY-MM-DD-SLUG.md instead of an inbox capture (a source file a digest may pin; --about is its only other option)
       --about <REF>   The page the capture is about: written as `about: [[<page>]]`
-      --item <ITEM>   The item it is about (a path, dstask:<uuid>, …); a dstask task's project page is what it is about when --about is not given
+      --item <ITEM>   The item it is about (a path, dstask:<uuid>, …); a task's page is what it is about when --about is not given
   -h, --help          Print help
 
 === log ===
@@ -245,7 +245,7 @@ Options:
       --with <P>               With --series: the person, or a comma list of people, it is with
       --cadence <CADENCE>      With --series: how often it meets, Nd, Nw or Nm
       --grace-days <N>         With --series: days it may run past its next meeting before it is overdue
-      --dstask-tag <TAG>       With --series: the dstask tag whose tasks belong to it
+      --dstask-tag <TAG>       With --series: the tag of the tasks that belong to it
       --evidence               The dated lines collected about you, or with --subject a person (resource + tags:[evidence]; a neutral ID for a person's)
       --subject <P>            With --evidence or --perf-review: who it is about, a person page or me (the default)
       --perf-review            A performance review (resource + tags:[perf-review], one per review date: needs --due; a neutral ID for a person's, with --subject)
@@ -346,11 +346,11 @@ Usage: pinax day [OPTIONS]
 Options:
       --json       The pinax.day/2 document
       --full       Every section, not just the pick list
-      --no-dstask  Do not read dstask
+      --no-dstask  Do not read the tasks
   -h, --help       Print help
 
 === web ===
-Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and a task is finished in dstask, with no commit; a page can also start an agent (web.agent) in hc, which works in the store as you do
+Serve the day and its pages to this machine's browser: prints the address to open, which works once, and serves until interrupted. It writes only what you change there: a page's change is a commit, pushed as any commit is, and so is a task finished, on the tasks' own branch; a page can also start an agent (web.agent) in hc, which works in the store as you do
 
 Usage: pinax web [OPTIONS]
 
@@ -538,7 +538,7 @@ Options:
   -h, --help   Print help
 
 === task ===
-Your tasks: add, list, change, finish, reopen or sync
+Your tasks, kept in the store: add, list, show, change, finish, reopen or import
 
 Usage: pinax task <COMMAND>
 
@@ -549,8 +549,9 @@ Commands:
   start   Start a task
   stop    Stop a started task
   reopen  Make a finished task open again, as it was before it was finished
-  set     Change a task's marks, person, page, due date or tags
-  sync    Exchange the tasks with the remote their repository has. They leave this machine unencrypted
+  set     Change a task's text, marks, person, page, due date, tags or notes
+  show    Print one task whole, open or finished: what list prints for it, its state, when it was made, what an import brought and its notes
+  import  Bring in every task of a dstask repository, open and finished, by reading its files, in one commit. Nothing there is changed, dstask need not be installed, and a task already here is left as it is
   help    Print this message or the help of the given subcommand(s)
 
 Options:

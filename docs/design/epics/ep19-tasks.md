@@ -110,7 +110,7 @@ Not built, since a store is written on one machine (AGENTS.md, "Who it is for"; 
 - **Size**: M: one purpose, tasks that Pinax keeps. The lock, the key, the sending and the look before it each learn of one thing, a second checkout that holds no page, and left out of any of them tasks would be readable in a locked store, unreadable in a new clone, or unsent. Text, notes and `show` could follow, but work on the file this story
   shapes and would pay a build of their own for three flags and a print. Most of the other contexts only read tasks from where they are now, which their tests of today hold.
 - **Risk**: high: it adds a checkout that holds plain text to what a lock must take away, commits and sends on a second branch, and brings in tasks that are kept nowhere else.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST130, ST146, ST162
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/task.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/review.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/capture.rs tests/tests/encrypt.rs tests/tests/unlock.rs tests/tests/clone.rs tests/tests/dstask.rs tests/tests/neutral.rs tests/tests/notify.rs tests/tests/hook_post_commit.rs tests/tests/push_rules.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/web_change.rs tests/tests/web_live.rs` passes, then `scripts/dev check --nix`

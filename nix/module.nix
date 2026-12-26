@@ -1,5 +1,5 @@
-# The Home Manager module. It installs the CLI, the patched git-crypt and
-# the dstask it bakes in (so the agents' `dstask` and Pinax's are one build), refreshes the store's commit hooks and
+# The Home Manager module. It installs the CLI, the patched git-crypt it
+# bakes in and dstask, refreshes the store's commit hooks and
 # git-crypt filter on every switch, runs the health notifier on a timer, and gives Claude Code and Antigravity the
 # skill and the SessionStart hook. The store itself is never seeded here (`pinax
 # init` and `pinax clone` make one), and its content is never managed.
@@ -43,7 +43,7 @@ in
       type = lib.types.package;
       default = flakePinax;
       defaultText = lib.literalMD "the flake's `pinax`";
-      description = "The pinax package; the git-crypt and the dstask it bakes in (its `git-crypt` and `dstask` attributes) are installed beside it.";
+      description = "The pinax package; the git-crypt it bakes in and dstask (its `git-crypt` and `dstask` attributes) are installed beside it.";
     };
 
     notify = {

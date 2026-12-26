@@ -112,6 +112,14 @@ impl Repo {
         self.git.fixed_clock_commits()
     }
 
+    pub(crate) fn at_folder(&self, folder: PathBuf) -> Repo {
+        Repo {
+            git: self.git.at_folder(folder),
+            remote_env: self.remote_env.clone(),
+            ..Repo::new(self.git.tool().clone(), PathBuf::new())
+        }
+    }
+
     pub fn with_fixed_clock(mut self, refusal: Option<String>) -> Repo {
         self.git = self.git.with_fixed_clock(refusal);
         self

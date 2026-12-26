@@ -66,7 +66,7 @@ fn store_of(pages: &[(&str, String)]) -> Sandbox {
         s.write(path, text);
     }
     saved(&s);
-    s.with_dstask()
+    s
 }
 
 fn saved(s: &Sandbox) {

@@ -26,7 +26,7 @@ const HISTORY: &str = "History";
 const WORKED: &str = "Worked on 8 days ago";
 
 fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     s.clean_store();
     s
 }
@@ -531,7 +531,7 @@ fn ac121e_a_milestone_and_a_meeting_open_the_page_they_are_on_and_a_task_none() 
 
 #[test]
 fn ac121d_a_page_of_a_locked_store_is_the_locked_page_and_the_unlock_shows_it() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let origin = s.root().join("origin");
     s.crypt_store_at(&origin);
     std::fs::write(origin.join("projects/open.md"), project(SECRET, &[])).expect("a page written");
@@ -1484,7 +1484,7 @@ fn counted_store(pages: usize) -> Sandbox {
     }
     s.write("log.md", "# Log\n\nAppend-only activity log. Newest first.\n\n- 2026-10-02 — [[p1]]: begun\n");
     s.pinax(&["reindex"]).ok();
-    let s = s.with_dstask().counting_programs();
+    let s = s.counting_programs();
     s.commit_uncounted("store: the pages");
     s.bare_remote();
     s
@@ -1598,7 +1598,7 @@ fn ac162a_what_a_commit_made_beside_the_app_costs_its_next_answer_is_as_little()
 
 #[test]
 fn ac162b_what_another_program_does_shows_in_the_next_answer_and_a_locked_store_shows_nothing() {
-    let s = Sandbox::new().at(NOW).with_dstask();
+    let s = Sandbox::new().at(NOW);
     let page = |says: &str| project("Page 1", &[("due", "2026-12-08")]) + "\n## One\n\n" + says + "\n";
     s.clone_unlocked(&[(FIRST, &page("First.")), (OTHER, &project("Page 2", &[]))]);
     let s = s.counting_programs();

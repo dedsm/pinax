@@ -65,7 +65,7 @@ pub struct SeriesJson {
     /// How many tasks I owe the series' people, and how many they owe me.
     pub owe: usize,
     pub owed: usize,
-    /// How reading dstask went, as Promises' task read names it.
+    /// How reading the tasks went, as Promises' task read names it.
     pub tasks_state: String,
 }
 
@@ -164,11 +164,11 @@ pub struct TopicJson {
     pub carried: bool,
 }
 
-/// A dstask task as the contracts list it.
+/// A task as the contracts list it.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct TaskJson {
     pub uuid: String,
-    /// Its id as dstask printed it: a number, else its text, else null.
+    /// Null: a task has no number of its own.
     pub id: serde_json::Value,
     pub summary: String,
     pub tags: Vec<String>,
@@ -185,11 +185,7 @@ impl TaskJson {
     fn of(task: &Promised) -> TaskJson {
         TaskJson {
             uuid: task.uuid.clone(),
-            id: match (task.number, &task.text_id) {
-                (Some(n), _) => n.into(),
-                (None, Some(text)) => text.as_str().into(),
-                (None, None) => serde_json::Value::Null,
-            },
+            id: serde_json::Value::Null,
             summary: task.summary.clone(),
             tags: task.tags.clone(),
             project: task.project.clone(),
@@ -201,7 +197,7 @@ impl TaskJson {
     }
 }
 
-/// A series' promises: how reading dstask went, why it gave nothing, and the tasks each way.
+/// A series' promises: how reading the tasks went, why it gave nothing, and the tasks each way.
 #[derive(Clone, Debug, Serialize, JsonSchema)]
 pub struct PromisesJson {
     pub state: String,

@@ -1,6 +1,6 @@
 [package]
 name = "pinax-promises"
-description = "Pinax's promises: the dstask tasks it reads, and what the store makes of them"
+description = "Pinax's promises: the tasks it keeps, and what the store makes of them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,12 @@ pinax-kernel = { path = "../pinax-kernel" }
 pinax-links = { path = "../pinax-links" }
 pinax-pages = { path = "../pinax-pages" }
 regex.workspace = true
+serde.workspace = true
+toml.workspace = true
+uuid = { version = "1.30.0", features = ["v5"] }
+
+[dev-dependencies]
+proptest.workspace = true
 
 [lints]
 workspace = true

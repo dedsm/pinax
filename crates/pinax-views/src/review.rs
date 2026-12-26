@@ -392,13 +392,13 @@ pub fn text(view: &ReviewView) -> String {
     if !matches!(view.dstask.state, SourceState::Ok | SourceState::Off) {
         let detail = view.dstask.detail.as_deref().filter(|d| !d.is_empty());
         let detail = detail.map(|d| format!(": {d}")).unwrap_or_default();
-        out.extend([String::new(), format!("dstask {}{detail}", view.dstask.state.name())]);
+        out.extend([String::new(), format!("tasks {}{detail}", view.dstask.state.name())]);
     }
     let mut tasks: Vec<String> = view
         .tasks
         .iter()
         .take(TASKS_SHOWN)
-        .map(|t| format!("{:>3}  {:<16} {}", t.id.to_string(), format!("+{}", t.tags.join(" +")), t.summary))
+        .map(|t| format!("{}  {:<16} {}", t.reference(), format!("+{}", t.tags.join(" +")), t.summary))
         .collect();
     if view.tasks.len() > TASKS_SHOWN {
         tasks.push(format!("… {} more", view.tasks.len() - TASKS_SHOWN));

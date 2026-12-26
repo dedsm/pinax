@@ -45,9 +45,6 @@ impl Sandbox {
             said.extend(events.filter_map(|event| started(&event)));
             fs::remove_file(&path).set_up("a trace file, read");
         }
-        let tasks = self.dstask_calls();
-        said.extend(tasks.into_iter().map(|call| format!("dstask {call}")));
-        self.forget_dstask_calls();
         said
     }
 

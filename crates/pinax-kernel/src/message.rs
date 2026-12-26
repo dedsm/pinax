@@ -16,6 +16,8 @@ const OLD_BUCKETS: [&str; 1] = ["modules"];
 
 pub const STORE_BUCKET: &str = "store";
 
+const TASKS_BUCKET: &str = "tasks";
+
 const MSG_PART: &str = "{bucket}: {n} file{s}";
 const MSG_PART_SEP: &str = "; ";
 const MSG_LOG_SUFFIX: &str = ", log";
@@ -65,6 +67,15 @@ pub fn has_mechanical_trailer(message: &str) -> bool {
     message.contains(MECHANICAL_TRAILER) || message.contains(BRAIN_TRAILER)
 }
 
+fn part(bucket: &str, n: usize) -> String {
+    let s = if n == 1 { "" } else { "s" };
+    fill(MSG_PART, &[("bucket", bucket), ("n", &n.to_string()), ("s", s)])
+}
+
+pub fn of_tasks(n: usize) -> String {
+    part(TASKS_BUCKET, n)
+}
+
 fn bucket_of(path: &str) -> &'static str {
     let top = path.split_once('/').map(|(top, _)| top);
     top.and_then(|top| MESSAGE_BUCKETS.iter().find(|b| **b == top).copied()).unwrap_or(STORE_BUCKET)
@@ -78,14 +89,7 @@ pub fn generated<'a>(paths: impl IntoIterator<Item = &'a str>, with_log: bool) -
             *n += 1;
         }
     }
-    let parts: Vec<String> = counts
-        .iter()
-        .filter(|(_, n)| *n > 0)
-        .map(|(bucket, n)| {
-            let s = if *n == 1 { "" } else { "s" };
-            fill(MSG_PART, &[("bucket", bucket), ("n", &n.to_string()), ("s", s)])
-        })
-        .collect();
+    let parts: Vec<String> = counts.iter().filter(|(_, n)| *n > 0).map(|(bucket, n)| part(bucket, *n)).collect();
     match (parts.is_empty(), with_log) {
         (true, false) => None,
         (true, true) => Some(MSG_LOG_ONLY.to_owned()),
@@ -113,7 +117,7 @@ static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
                 &MESSAGE_BUCKETS
                     .iter()
                     .chain(&OLD_BUCKETS)
-                    .chain([&STORE_BUCKET])
+                    .chain([&STORE_BUCKET, &TASKS_BUCKET])
                     .map(|b| regex::escape(b))
                     .collect::<Vec<_>>()
                     .join("|"),
@@ -219,6 +223,12 @@ mod tests {
             "pinax sync: mechanical refresh (v? → v23)"
         );
         assert_eq!(mechanical("pinax sync: stamp v23"), format!("pinax sync: stamp v23{TRAILER}"));
+    }
+
+    #[test]
+    fn a_change_of_tasks_has_a_generated_message() {
+        assert_eq!([1, 12].map(of_tasks), ["tasks: 1 file", "tasks: 12 files"]);
+        assert!([1, 12].into_iter().all(|n| is_generated(&of_tasks(n))));
     }
 
     #[test]
