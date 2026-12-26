@@ -2912,8 +2912,9 @@ Two lanes were made once and never emptied: on 2026-12-25 they held 94 and 105 G
 ### ST159: Loop LI: once the code is ready, all that judges it runs at once
 
 In two builds of 2026-12-25 the code was ready for its first check after 59 and 50 minutes, and landed after 140 and 109: the check, the reviewers, the fixes, the check again and CI each waited for the one before. The whole suite also ran both here and in CI, over the same tree, and with ST154 the two give the same
-answer. A pull request is now opened as soon as the code is ready, CI runs the whole suite, and the reviewers read meanwhile.
+answer. A pull request is now opened as soon as the code is ready, CI runs the whole suite, and the reviewers read meanwhile. The nine builds since D-062 ran 2 full checks where the twelve before ran 7, and 7 agents where they ran 15, and still took as long for their size: what is left is the waiting.
 
+- **AC159j** `test`: once red is proved, the code is written while the tests reviewer reads. Its findings are answered before the change is sent (AC159a), and a critical or high one that is rejected still stops for the person, before it is sent. A test changed for a critical or high finding is proved red again, on the tree red was proved on, which holds none of the code; any other test corrected once the code has begun, for a lesser finding or by the builder's own eye, stays as AC160d has it.
 - **AC159a** `test`: once the story's own tests, every test of the workspace that opens no browser (some 2,000, about 30 s here by an estimate the pull request replaces; five of the six faults that only whole checks had found were in them), formatting, clippy and the conformance checks pass here, one command sends the change to its pull request, as a draft, and starts every reviewer the change calls; the design reviewer alone waits for the screens to be drawn, and a screen that cannot be drawn stops no other. A test among those that open no browser fails when it asks for one. The whole suite runs in CI alone; no step of a build asks for it here: a done check's `scripts/dev check` is proven by CI's whole run on the exact head, and of `--nix` only what CI does not run runs here, beside the reviewers.
 - **AC159b** `test`: that command says each result as it comes, a job that failed with the tests that failed in it, a reviewer with its findings, and ends when all have answered, what of `--nix` runs here among them, or after 50 minutes, naming what still has not and taken up again by the same command: this replaces the bound of 240 s in AC7 and in this epic's outcome, which kept a cache that lived five minutes and now lives an hour. The round is over only then, and what came back is one list to answer.
 - **AC159c** `test`: the fixes pass the same quick checks and those tests of CI's that failed, then the same command sends them, and CI and the closing reviewer run at once on that commit.
@@ -2921,15 +2922,17 @@ answer. A pull request is now opened as soon as the code is ready, CI runs the w
 - **AC159e** `test`: a change of documents alone, of the loop's own files alone, or to the specs alone goes the same way, with the checks each has today.
 - **AC159g** `check`: the pull request says, for the build of this story, the minutes from the code ready to its landing, and what CI and the reviewers each took.
 - **AC159i** `test`: added time is still answered before a landing (AC75), from CI's first run of the change: the closing reviewer's brief gives the wall of the tests the change adds, in all and the slowest ones, and each job's against its median, and asks whether the change adds time. The general reviewer's brief asks it only of what can be read: a dependency, a job, a step. Health stays as it is.
-- **AC159h** `doc`: a decision record amends D-062 where it asks for two whole runs here and D-026 where a change is pushed only once it is reviewed and lands by steps of its own, and says what is given up: reviewers may read code CI then refuses, the suite's CPU is no longer measured at each build here, and a red CI run is a build's ordinary news. This epic's outcome, AC7 and AC75, the epics index where it says what proves a done check, AGENTS.md, the loop's README and the skills say the new order.
+- **AC159k** `test`: a commit whose patch a rebase changed, whether git settled it by itself or a conflict was settled by hand, calls neither red nor the tests reviewer again: the closing reviewer reads what the rebase made of it, a conflict's resolution against both sides, in the one read it makes. Where that read is over, it reads that commit alone. An answer to a finding is never asked again for a rebase.
+- **AC159l** `test`: the report names what caused each round after the second (a finding, a failed job, a rebase, a new commit), and the tally sums them by cause.
+- **AC159h** `doc`: a decision record amends D-062 where it asks for two whole runs here and D-026 where a change is pushed only once it is reviewed and lands by steps of its own, and says what is given up: reviewers may read code CI then refuses, the suite's CPU is no longer measured at each build here, and a red CI run is a build's ordinary news. It amends D-028, which has the tests read before any code, and D-062 where a commit changed by a rebase owes the read it had, and says what each gives up: code written against a test that then changes, and a test changed by a rebase that is not shown to fail again. This epic's outcome, AC7 and AC75, the epics index where it says what proves a done check and when the tests are read, AGENTS.md, the loop's README and the skills say the new order, and the drive skill that up to three builds run at once, where they touch different files, since none runs the whole suite here any more.
 
-Expectations: from the code ready to its landing, about 35 minutes where these two builds took 81 and 59.
+Expectations: from the code ready to its landing, about 35 minutes where these two builds took 81 and 59; from red proved to the code ready, the minutes the tests' review and its answers take today, which the pull request gives for this build and the one before.
 
-- **Size**: M: one order of steps in place of another; half of it would leave a build that waits twice. The measure of CI's time comes with it, since CI's run becomes the only whole run there is to measure.
-- **Risk**: high: it changes what proves a change before it merges, and merges with no one asking.
+- **Size**: M: one order of steps in place of another; half of it would leave a build that waits twice. The measure of CI's time comes with it, since CI's run becomes the only whole run there is to measure; so do the code written beside the tests' review and what a rebase owes, which are the same order seen earlier and later, and the cause of each round, which shows whether it paid.
+- **Risk**: high: it changes what proves a change before it merges, when the tests are read and what a rebase owes, and merges with no one asking.
 - **Status**: open
-- **Depends on**: ST160, ST161, ST168
-- **Open decisions**: what follows is settled on 2026-12-25 in its order and not yet written as criteria. Two trials ended on 2026-12-26, and ST169 holds what came of them: walks for new tests and the Inbox's, no rewrite of the others, and CI compiling in each share as it does. Then this story is rewritten: coding starts while the tests are reviewed; the closing reviewer reads what a rebase's conflicts were resolved to as well; the report says what caused each round after the second; a tool turned down for a rare case passes the spec reviewer and the general reviewer only with the person's dated answer, where today a decision record written with the change is enough (both have asked since 2026-12-20 what a tool already does, and D-061 passed so); both ask what is there only for a case the use does not meet (AGENTS.md, "Who it is for"); the report lists our own code that does a tool's job, and why. From there three builds may run at once.
+- **Depends on**: ST160, ST161, ST168, ST169
+- **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
@@ -3014,4 +3017,23 @@ Two trials of 2026-12-26 led here. Held to four cores, the Inbox's browser tests
 - **Depends on**: ST156, ST168
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_lists.rs tests/tests/asks_inbox.rs tests/tests/web_walk_inbox.rs tests/tests/browser.rs .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST170: Loop LVI: nothing of our own where a tool does the job, unless a person said so
+
+An exception written with the change it excuses let an own version of a known tool pass twice (the records of D-061 and of the browser's driver), though both reviewers ask what a tool already does. And the retros come faster than what they proposed can be judged.
+
+- **AC170a** `test`: the spec reviewer's and the general reviewer's briefs say that a tool, a library or a feature of either turned down for a rare case passes only with a person's answer that names the case, dated, in the decision record: without it, it is a high finding, so one the builder rejects stops for the person. A record written with the change is not that answer.
+- **AC170b** `test`: both briefs ask what is there only for a case the use does not meet (AGENTS.md, "Who it is for"); each such thing is a finding.
+- **AC170c** `test`: the general reviewer's answer names each thing the change adds of our own for a job a tool, a library or a feature of one does, with that tool and the reason it was not taken, or the word that there is none, whether a decision record says it or not; the report lists them, and an answer without it is not recorded.
+- **AC170d** `test`: a retro is due every ten landed builds; a measure that newly crosses its threshold makes one due at once, as now.
+- **AC170e** `doc`: AGENTS.md, rule 10, and the epics index say whose answer lets such an exception stand.
+
+- **Design**: none: the loop has no screen.
+- **Size**: S
+- **Risk**: medium: it changes what two reviewers are asked, and takes no question away.
+- **Status**: open
+- **Depends on**: ST159
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
