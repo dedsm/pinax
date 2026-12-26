@@ -25,7 +25,7 @@ mod web;
 pub mod workload;
 mod workspace;
 
-pub use asking::Asking;
+pub use asking::{Asking, words};
 pub use contract::{dated_by_a_version_before_23, golden, schema, schemas};
 pub use crypt::{
     BRAIN_GITATTRIBUTES, BRAIN_GITIGNORE, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, PAGE, git_crypt,

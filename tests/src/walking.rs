@@ -31,10 +31,23 @@ const STANDS: &str = "(() => {
 })()";
 
 #[track_caller]
-pub fn step(client: &mut Client, name: &'static str, walks: impl FnOnce(&mut Client)) {
-    let _named = Named(name);
+fn stands(client: &mut Client, walks: impl FnOnce(&mut Client)) -> Vec<String> {
     walks(client);
     client.stands_still();
     assert_eq!(client.eval(STANDS), "", "after it");
-    assert_eq!(client.complaints(), Vec::<String>::new(), "after it");
+    client.complaints()
+}
+
+#[track_caller]
+pub fn step(client: &mut Client, name: &'static str, walks: impl FnOnce(&mut Client)) {
+    let _named = Named(name);
+    assert_eq!(stands(client, walks), Vec::<String>::new(), "after it");
+}
+
+#[track_caller]
+pub fn step_to_nothing(client: &mut Client, name: &'static str, walks: impl FnOnce(&mut Client)) {
+    let _named = Named(name);
+    let complaints = stands(client, walks);
+    let is_of_nothing_there = |said: &String| said.contains("404");
+    assert!(!complaints.is_empty() && complaints.iter().all(is_of_nothing_there), "after it: {complaints:?}");
 }

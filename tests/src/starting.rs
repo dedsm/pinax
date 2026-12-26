@@ -17,6 +17,11 @@ const PATHS: &str = "paths";
 
 impl Sandbox {
     #[track_caller]
+    pub fn built_once(&self, kind: &str, build: fn(&Sandbox)) {
+        self.starting(kind, Runs::Pinax, build);
+    }
+
+    #[track_caller]
     pub(crate) fn starting(&self, kind: &str, runs: Runs, build: fn(&Sandbox)) {
         if !self.takes_a_copy(runs) {
             build(self);
