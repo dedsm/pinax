@@ -1,0 +1,31 @@
+{
+  "landed": 145,
+  "crossed": [
+    "M high dollars",
+    "M high minutes",
+    "S medium dollars",
+    "S medium minutes",
+    "M medium minutes"
+  ],
+  "proposals": [
+    "P96",
+    "P97",
+    "P98",
+    "P99"
+  ],
+  "test_speed": {
+    "none": "No new proposal makes the suites cheaper, because the last six stories on them have just landed and the rest is already planned. The suite without a browser has not grown: 2,041 tests, +0, none flagged, and 331 CPU s as measured in ST177 against about 298 at the median of the four gates before it (+11%, under the 25% threshold). The tally's 770 against 540 comes from the speed factor, which this block proposes to stop dividing by. Its critical path, `activity::what_dates_a_page`, is 13.8 divided CPU s of 770, under 2%, so splitting it would change nothing. On CI's 4-core Linux runners the run went from 694 s (ST154) to 353 s (ST174) and 246 s (ST177), its longest job now 231 s, 51 s over the target. The costliest tests are left as they are for these reasons. The two `task sync` tests that head the local list (165 and 72 CPU s) went when ST156 removed that command. The browser tests were rewritten as walks by ST171 to ST174, and ST177 measured 28% less CPU for them. `send.test.mjs` (43 s on CI) and the loop's job (227 s) are ST178's, already specified, and the shares' stale times are ST175's. Open P88, which optimises the tests' dependencies, still stands and should be measured again, since its figures are from before ST156, ST168 and the walks. No build since D-069 measures the browser suite's CPU on the desk, so only CI's wall can speak for it."
+  },
+  "dollars": {
+    "proposal": "P96"
+  },
+  "minutes": {
+    "proposal": "P96"
+  },
+  "product": {
+    "proposal": "P99"
+  },
+  "cleaned": true,
+  "at": "2026-12-26T08:18:03.922Z",
+  "run": "run-0a8708853914402b"
+}
