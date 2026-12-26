@@ -2,6 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+
 use crate::{Client, SETUP, Sandbox, SetUp, bin, checkout, on_path};
 
 pub const SITE: &str = "https://dedsm.github.io";
@@ -18,11 +20,24 @@ const CLOCK_IS_FIXED: &str = "pinax: clock overridden";
 
 #[track_caller]
 pub fn pages() -> Vec<String> {
-    let folder = checkout().join(PAGES);
+    pages_in(&checkout().join(PAGES))
+}
+
+#[track_caller]
+fn pages_in(folder: &Path) -> Vec<String> {
     assert!(folder.is_dir(), "expected the site's pages at {}", folder.display());
-    let files = walkdir::WalkDir::new(&folder).sort_by_file_name().into_iter().map(|file| file.expect("a page"));
+    let files = walkdir::WalkDir::new(folder).sort_by_file_name().into_iter().map(|file| file.expect("a page"));
     let pages = files.filter(|file| file.file_type().is_file());
-    pages.map(|page| page.path().strip_prefix(&folder).expect("a page").to_string_lossy().into_owned()).collect()
+    pages.map(|page| page.path().strip_prefix(folder).expect("a page").to_string_lossy().into_owned()).collect()
+}
+
+#[track_caller]
+pub fn page_with(folder: &Path, video: &str) -> Option<(String, String)> {
+    let read = |name: String| {
+        let text = fs::read_to_string(folder.join(&name)).unwrap_or_else(|why| panic!("expected {name}: {why}"));
+        (name, text)
+    };
+    pages_in(folder).into_iter().map(read).find(|(_, text)| videos_of(text).contains(&video))
 }
 
 #[track_caller]
@@ -34,6 +49,41 @@ pub fn page(name: &str) -> String {
 pub fn address(page: &str) -> String {
     let name = page.trim_end_matches(".mdx").trim_end_matches(".md");
     if name == "index" { BASE.to_owned() } else { format!("{BASE}{name}/") }
+}
+
+pub fn videos_of(page: &str) -> Vec<&str> {
+    page.split("<Video of=\"").skip(1).filter_map(|rest| rest.split('"').next()).collect()
+}
+
+pub fn steps_of(page: &str) -> Vec<(u64, Vec<String>)> {
+    let mut steps: Vec<(u64, Vec<String>)> = Vec::new();
+    let mut lists: Vec<Option<u64>> = Vec::new();
+    let mut is_named = false;
+    for event in Parser::new(page) {
+        match event {
+            Event::Start(Tag::List(first)) => lists.push(first),
+            Event::End(TagEnd::List(_)) => drop(lists.pop()),
+            Event::Start(Tag::Item) => {
+                if let [Some(number)] = lists.as_mut_slice() {
+                    steps.push((*number, Vec::new()));
+                    *number += 1;
+                }
+            }
+            Event::Start(Tag::Strong) if matches!(lists.first(), Some(Some(_))) => {
+                is_named = true;
+                steps.last_mut().expect("a step").1.push(String::new());
+            }
+            Event::End(TagEnd::Strong) => is_named = false,
+            Event::Text(text) | Event::Code(text) if is_named => {
+                steps.last_mut().and_then(|(_, names)| names.last_mut()).expect("a name").push_str(&text);
+            }
+            Event::SoftBreak if is_named => {
+                steps.last_mut().and_then(|(_, names)| names.last_mut()).expect("a name").push(' ');
+            }
+            _ => {}
+        }
+    }
+    steps
 }
 
 fn sources(root: &Path) -> impl Iterator<Item = walkdir::DirEntry> {
@@ -67,6 +117,24 @@ pub fn site_check(name: &str, args: &[&str], root: &Path) -> (Option<i32>, Strin
     (out.status.code(), String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned())
 }
 
+fn pictures() -> PathBuf {
+    let program = std::env::var_os("NEXTEST_BIN_EXE_pinax-pictures").map(PathBuf::from);
+    program.set_up("the program that draws the app's screens (run through scripts/dev)")
+}
+
+#[track_caller]
+pub fn published(root: &Path, to: &Path) -> (Option<i32>, String) {
+    published_with(&pictures(), root, to)
+}
+
+#[track_caller]
+pub fn published_with(draws: &Path, root: &Path, to: &Path) -> (Option<i32>, String) {
+    let mut site = Command::new(checkout().join("scripts/site"));
+    let out = site.arg("--videos").arg(to).env("SITE_ROOT", root).env("PINAX_PICTURES", draws).output();
+    let out = out.set_up("what builds the site");
+    (out.status.code(), String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned())
+}
+
 const EDITS: &str = "
     const [packages, file, edit] = process.argv.slice(1)
     const { readFileSync, writeFileSync } = require('node:fs')
@@ -90,8 +158,7 @@ impl Site {
     pub fn built() -> Site {
         let script = checkout().join("scripts/site");
         assert!(script.is_file(), "expected what builds the site at {}", script.display());
-        let pictures = std::env::var_os("NEXTEST_BIN_EXE_pinax-pictures").map(PathBuf::from);
-        let pictures = pictures.set_up("the program that draws the app's screens (run through scripts/dev)");
+        let pictures = pictures();
         let mut made_of = sha1_smol::Sha1::new();
         for file in sources(&checkout().join("site")) {
             made_of.update(file.path().to_string_lossy().as_bytes());
@@ -116,6 +183,10 @@ impl Site {
             fs::rename(&part, &folder).set_up("the built site kept");
         }
         Site(folder)
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.0.join(name).exists()
     }
 
     #[track_caller]

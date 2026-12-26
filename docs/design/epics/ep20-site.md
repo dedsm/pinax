@@ -68,7 +68,7 @@ broken without making one; one short recording is made there, to prove that reco
 - **Design**: site-home-light-wide.png, site-guide-light-wide.png, site-guide-dark-wide.png, approved 2026-12-26
 - **Size**: S: one thing, a recorded walk, shown in two places by a site that is there already.
 - **Risk**: medium: the browser's package takes an encoder it leaves out today, and the workflow that publishes to the public gains a step.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST185
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check --nix`

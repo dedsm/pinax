@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::{Child, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::time::Duration;
 
 use playwright_rs::protocol::Viewport;
 use serde_json::Value;
@@ -497,6 +498,54 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn sees(&mut self, text: &str) {
+        let seen = self.is_done("sees", self.window().text(text, true).first().wait_for(None));
+        assert!(seen, "expected {text:?}, and no more, on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn opens(&mut self, link: &str) {
+        let opened = self.is_done("opens", self.window().link_with(link).click(None));
+        assert!(opened, "expected a link with {link:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn presses(&mut self, role: &str, name: &str) {
+        let pressed = self.is_done("presses", self.window().presses(role, name));
+        assert!(pressed, "expected a {role} {name:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn ticks(&mut self, what: &str) {
+        let ticked = self.is_done("ticks", self.window().button_beside(what).click(None));
+        assert!(ticked, "expected a button beside {what:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub fn writes(&mut self, label: &str, text: &str, a_letter: Option<Duration>) {
+        let written = self.is_done("writes", self.window().writes(label, text, a_letter));
+        assert!(written, "expected a field {label:?} on the page, which shows:\n{}", self.text());
+    }
+
+    #[track_caller]
+    pub(crate) fn lingers(&self, time: Duration) {
+        self.ask("linger", self.window().lingers(time));
+    }
+
+    #[track_caller]
+    pub fn screen(&mut self, path: &Path) {
+        self.ask("screen", self.window().screen(path));
+    }
+
+    #[track_caller]
+    pub fn records(&mut self, to: &Path, walks: impl FnOnce(&mut Client)) {
+        let begun = self.answered(self.window().starts_recording(to)).unwrap_or_else(|why| self.is_gone(&why));
+        assert!(matches!(begun, Ok(Ok(()))), "expected the browser to record what it shows: {begun:?}");
+        walks(self);
+        self.ask("the recording", self.window().ends_recording());
+    }
+
+    #[track_caller]
     pub fn back(&mut self) {
         self.ask("back", self.window().page().go_back(None));
     }
@@ -609,9 +658,18 @@ pub fn undecided(audit: &Value) -> Value {
         let places = rule["at"].as_array().expect("its places");
         rule["id"] == "aria-valid-attr-value" && places.iter().all(is_a_dialog_with_no_subtitle)
     };
+    let has_no_sound =
+        |at: &Value| at.as_str().is_some_and(|html| html.starts_with("<video ") && html.contains(" muted"));
+    let is_only_of_films_with_no_sound = |rule: &Value| {
+        rule["id"] == "video-caption" && rule["at"].as_array().expect("its places").iter().all(has_no_sound)
+    };
     let held = audit["incomplete"].as_array().expect("a list").iter();
-    let is_excused =
-        |rule: &Value| is_too_short_to_judge(rule) || is_only_the_trap_s_own(rule) || is_only_a_subtitle_left_out(rule);
+    let is_excused = |rule: &Value| {
+        is_too_short_to_judge(rule)
+            || is_only_the_trap_s_own(rule)
+            || is_only_a_subtitle_left_out(rule)
+            || is_only_of_films_with_no_sound(rule)
+    };
     held.filter(|rule| !is_excused(rule)).cloned().collect()
 }
 

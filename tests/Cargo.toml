@@ -26,6 +26,7 @@ insta.workspace = true
 jsonschema.workspace = true
 mime_guess.workspace = true
 playwright-rs.workspace = true
+pulldown-cmark.workspace = true
 serde_json.workspace = true
 sha1_smol.workspace = true
 shlex.workspace = true

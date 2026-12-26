@@ -1,0 +1,11 @@
+---
+// A walk through the web app (tests/src/filmed.rs), as scripts/site records it, its steps in the page beside it (D-074).
+// A build that records none has its first screen alone, and asks for no video until it is played.
+import { existsSync } from 'node:fs'
+
+const { of, shows } = Astro.props
+const at = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/videos/${of}`
+const preload = existsSync(`public/videos/${of}.webm`) ? 'metadata' : 'none'
+---
+
+<video class="screen" controls muted playsinline preload={preload} width="1280" height="800" src={`${at}.webm`} poster={`${at}.png`} aria-label={shows}></video>

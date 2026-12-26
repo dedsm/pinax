@@ -1,7 +1,7 @@
 name: site
 
 # Pinax's site (site/, D-074), published at https://dedsm.github.io/pinax after a merge that changes it, the web app its
-# pictures are of, or a command its reference has. A workflow of its own: nothing requires it or waits for it, so a
+# pictures and videos are of, or a command its reference has. A workflow of its own: nothing requires it or waits for it, so a
 # publication that fails holds no change, and the site stays as it was. It alone may publish, on a push to main alone,
 # which scripts/check.d/site holds; a pull request builds the site in its check and publishes nothing.
 on:
@@ -12,6 +12,7 @@ on:
       - web/**
       - crates/**
       - tests/pictures/**
+      - tests/src/**
       - scripts/site
       - .github/workflows/site.yml
 
@@ -32,7 +33,7 @@ jobs:
   # The job has the name in this file that ci.yml's check has, which is in the key of that job's compile cache: it is read
   # here, never saved, and restored before Nix's rustc is on PATH, as there.
   linux:
-    name: "site: pictures and pages"
+    name: "site: videos, pictures and pages"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -51,7 +52,8 @@ jobs:
             fallback = true
       # As ci.yml's check does, which says why.
       - run: nix develop -c scripts/sandbox-grant
-      - run: scripts/dev site tmp/site
+      # The videos are recorded before anything is built: a walk that fails ends the run here, and what is published stays.
+      - run: scripts/dev site --videos tmp/site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: tmp/site
