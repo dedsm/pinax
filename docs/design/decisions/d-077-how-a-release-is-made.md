@@ -12,8 +12,10 @@ for the version and the pull request, towncrier for the text.
 
 ## Decision
 
-1. **release-please works out the version and keeps one pull request open**, renewed at each merge into `main`. Its own changelog is off. Under 1.0.0 a breaking change raises the second number. Commits that touch only what no release holds (the loop, the site, the tests,
-   the documents) are left out by its `exclude-paths`. `main` takes merge commits, so a story's title is there twice, on its commit and on its merge: that changes no version, and the changelog is not made of titles.
+1. **release-please works out the version and keeps one pull request open**, renewed at each merge into `main`. Its own changelog is off. Under 1.0.0 a breaking change raises the second number. A release holds `crates/`, `web/`, `skills/` and all of `nix/`. The program is built from the root's manifest, lock file and flake too, but these change for the tests' and the site's tools as well: a change of them alone counts when its story wrote a note, and one that
+   should have and did not is told of in no release until the next. A story that changes none of the four and wrote no note is titled `build` by the
+   loop where it would be `feat` or `fix`, which raises nothing, and one with a commit marked `!` keeps the mark: this amends D-028's types of a title. release-please's `exclude-paths` cannot say it, since they name folders and never a file at the root, as AGENTS.md, which
+   17 of the 18 such stories among the last 120 merges changed (tried on 2026-12-26; https://github.com/googleapis/release-please/issues/2266). `main` takes merge commits, so a story's title is there twice, on its commit and on its merge: that changes no version, and the changelog is not made of titles.
 2. **towncrier words the changelog**, from one file a change, named by its story, gathered onto that pull request. Two stories never change the same line, and a missing note is refused by towncrier's own check.
 3. **Merging it is the release.** It is merged by a person, never by the loop. The merge makes the tag, and the tag starts the run that builds and publishes. No one types a version or pushes a tag.
 4. **It acts as a GitHub App of this repository's own**, with leave to write contents and pull requests here and nothing else, since GitHub starts no check on a pull request its default token opens, and `main` requires them. Its key is a secret only the workflow on `main` reads.
