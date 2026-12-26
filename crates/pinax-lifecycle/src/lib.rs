@@ -1,3 +1,4 @@
+pub mod agents;
 pub mod clone;
 pub mod init;
 pub mod manual;

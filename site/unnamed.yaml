@@ -10,6 +10,7 @@ commands:
   pinax rotate-log: for agents, which move old entries when pinax health asks
   pinax activity: what the day and the review tell activity by, for agents and other programs
   pinax hook: git runs it, never a person
+  pinax session-start: an agent's hook runs it, never a person
 screens:
   closed: says itself what to do when the store is locked or missing
   shut: says itself how to open the app again

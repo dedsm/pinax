@@ -73,7 +73,7 @@ What a session is told at its start is made today by a script that needs `jq`, a
 - **Design**: none: two commands of the terminal
 - **Size**: M: one folder of files, written by a new command and by Home Manager, and what its hook runs. The hook cannot come later: the script needs a program the machine may lack, and with two forms of it a person would have the lines twice.
 - **Risk**: medium: it writes into the folders of other programs, and changes what every session of an agent is told at its start. What it did not write it leaves, and the tests of the session protocol are there.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST194
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/session_hooks.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`

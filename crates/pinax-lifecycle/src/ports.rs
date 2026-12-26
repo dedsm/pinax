@@ -110,3 +110,19 @@ pub trait RepoSetup {
 
     fn remove(&self, existed: bool);
 }
+
+pub trait PersonHome {
+    fn shown(&self, path: &RelPath) -> PathBuf;
+
+    fn holds(&self, path: &RelPath) -> bool;
+
+    fn is_free(&self, folder: &RelPath) -> bool;
+
+    fn read(&self, path: &RelPath) -> Result<Option<Vec<u8>>, String>;
+
+    fn write(&self, path: &RelPath, bytes: &[u8]) -> Result<(), String>;
+
+    fn remove(&self, path: &RelPath) -> Result<(), String>;
+
+    fn remove_empty(&self, folder: &RelPath) -> Result<(), String>;
+}

@@ -6,7 +6,7 @@ use std::process::Stdio;
 
 use serde_json::Value;
 
-use crate::{Run, Sandbox, SetUp, bin, checkout, resolved};
+use crate::{Run, Sandbox, SetUp, bin, resolved};
 
 const AGENT: &str = r#"#!/bin/sh
 {
@@ -17,7 +17,7 @@ const AGENT: &str = r#"#!/bin/sh
     echo "skip ${SKIP_PINAX_HOOK-unset}"
     pinax where --hook
 } > "$HOME/agent-saw" 2>/dev/null
-printf '{"cwd":"%s","session_id":"s1"}' "$PWD" | bash "$HOME/start-hook" claude-code > "$HOME/hook-said" 2>/dev/null
+printf '{"cwd":"%s","session_id":"s1"}' "$PWD" | pinax session-start claude-code > "$HOME/hook-said" 2>/dev/null
 echo ready
 while read -r word; do
     printf '%s\n' "$word" >> "$HOME/agent-heard"
@@ -133,8 +133,6 @@ impl Sandbox {
         script(&self.programs().join("claude"), AGENT);
         script(&self.programs().join("raw-agent"), RAW_AGENT);
         script(&self.programs().join("marking-agent"), MARKING_AGENT);
-        fs::copy(checkout().join("nix/hooks/session-start.sh"), self.home().join("start-hook"))
-            .set_up("the start hook");
         let path = self.path_with(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
         let login = format!("PATH='{path}'\nexport PATH\n");
         fs::write(self.home().join(".profile"), login).set_up("what a login shell reads");
@@ -252,6 +250,27 @@ impl Sandbox {
     #[track_caller]
     pub fn tell(&self, address: &str, word: &str) {
         self.hc(&[], &["send", "--force", address, word]).set_up();
+    }
+
+    #[track_caller]
+    pub fn pinax_at_a_terminal(&self, args: &[&str], answer: &str) -> Run {
+        let ended = self.home().join("ended");
+        self.shell("mkfifo \"$HOME/ended\"", &[]).set_up();
+        let typed = "\"$@\" >\"$HOME/said\" 2>\"$HOME/warned\"; echo $? >\"$HOME/ended\"";
+        let pinax = bin();
+        let program = [&["run", "--bg", "sh", "-c", typed, "sh", pinax.to_str().set_up("UTF-8")], args].concat();
+        let ran: Value = serde_json::from_str(&self.hc(&[], &program).set_up().stdout).set_up("hc's JSON");
+        self.tell(ran["address"].as_str().set_up("an address"), answer);
+        let code = fs::read_to_string(&ended).set_up("how it ended").trim().parse().set_up("an exit status");
+        let read = |file: &str| {
+            let at = self.home().join(file);
+            let held = fs::read_to_string(&at).set_up("what it said");
+            fs::remove_file(at).set_up("what it said, read");
+            held
+        };
+        let run = Run { code, stdout: read("said"), stderr: read("warned") };
+        fs::remove_file(ended).set_up("the pipe, read");
+        run
     }
 
     #[track_caller]

@@ -1,4 +1,4 @@
-use crate::Sandbox;
+use crate::{Sandbox, SetUp};
 
 impl Sandbox {
     pub fn without(mut self, key: &str) -> Sandbox {
@@ -8,5 +8,18 @@ impl Sandbox {
 
     pub fn in_zone(self, tz: &str) -> Sandbox {
         self.with_env("TZ", tz)
+    }
+
+    #[track_caller]
+    pub fn with_no_program_but(self, programs: &[&str]) -> Sandbox {
+        let folder = self.real().join("few-programs");
+        std::fs::create_dir_all(&folder).set_up("a folder of programs");
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        for program in programs {
+            let found = std::env::split_paths(&path).map(|dir| dir.join(program)).find(|at| at.is_file());
+            std::os::unix::fs::symlink(found.set_up(program), folder.join(program)).set_up(program);
+        }
+        let folder = folder.to_str().set_up("UTF-8").to_owned();
+        self.with_env("PATH", &folder)
     }
 }

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pinax_spec::workload::{clean_store, project};
-use pinax_spec::{Run, Sandbox, WORKSPACES, checkout};
+use pinax_spec::{Run, Sandbox, WORKSPACES, bin, checkout};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-07T10:05:00Z";
@@ -26,11 +26,7 @@ fn utf8(p: &Path) -> &str {
 }
 
 fn hook(s: &Sandbox, agent: &str, input: &Value, env: &[(&str, &str)]) -> Run {
-    let path = script("session-start.sh");
-    let input = input.to_string();
-    let mut all = vec![("HOOK", utf8(&path)), ("AGENT", agent), ("HOOK_INPUT", input.as_str())];
-    all.extend_from_slice(env);
-    s.shell(r#"printf '%s' "$HOOK_INPUT" | bash "$HOOK" "$AGENT""#, &all)
+    s.runner(bin()).env(env).input(input.to_string().as_bytes()).run(&["session-start", agent])
 }
 
 fn parsed(run: &Run) -> Value {
@@ -159,60 +155,116 @@ fn ac93a_a_store_pinax_init_made_gives_no_owner_s_instructions_line_in_health_no
     assert!(!run.json()["hook"].as_str().expect("the hook's text").contains("owner's instructions"), "{}", run.stdout);
 }
 
-fn recording_pinax(s: &Sandbox, before: &str) -> (String, PathBuf) {
-    use std::os::unix::fs::PermissionsExt;
-    let (dir, runs) = (s.root().join("recorded"), s.root().join("runs"));
-    fs::create_dir_all(&dir).expect("a directory");
-    let script = format!("#!/bin/sh\necho \"$1\" >>'{}'\n{before}exec '{}' \"$@\"\n", utf8(&runs), utf8(&pinax_spec::bin()));
-    fs::write(dir.join("pinax"), script).expect("a program");
-    fs::set_permissions(dir.join("pinax"), fs::Permissions::from_mode(0o755)).expect("executable");
-    (format!("{}:{}", utf8(&dir), std::env::var("PATH").unwrap_or_default()), runs)
+const FAILED: &str = "pinax health failed — run: pinax health";
+
+const LOST: &str = "pinax where failed — run: pinax where --hook";
+
+fn told_health(health: &str, sync: &str) -> String {
+    format!(
+        "pinax store health (lines below come from `pinax health --hook`):\n{health}\nOffer the remedy of a store issue \
+         once in your first reply (a sync issue: offer {sync}), even if the user asked about something else. If they \
+         decline or ignore it, drop it for the rest of the session - never nag twice. A `store:` line only names the \
+         store this session works in; it is not an issue and has no remedy. The Workload line is information: mention \
+         it only if the user asks about their work."
+    )
+}
+
+const SYNC: [(&str, &str); 2] =
+    [("claude-code", "/pinax --sync"), ("antigravity", "to run the pinax skill with --sync")];
+
+fn as_told(agent: &str, news: Option<&str>, parts: &[String]) -> Value {
+    if agent == "antigravity" {
+        let steps = parts.iter().map(|part| json!({ "systemMessage": { "systemMessage": part } }));
+        return json!({ "injectSteps": steps.collect::<Vec<_>>() });
+    }
+    let output = json!({ "hookEventName": "SessionStart", "additionalContext": parts.join("\n\n") });
+    match news {
+        Some(news) => json!({ "systemMessage": format!("pinax health: {news}"), "hookSpecificOutput": output }),
+        None => json!({ "hookSpecificOutput": output }),
+    }
 }
 
 #[test]
-fn ac162i_opening_a_session_runs_the_health_once_and_says_what_it_said() {
+fn ac195c_a_session_is_told_the_health_and_the_workspace_word_for_word_in_each_agent_s_form() {
     let (s, dir) = store();
     s.write("PERSONAL.md", "# Mine\n\nRead the index first.\n");
-    let (path, runs) = recording_pinax(&s, "");
-    for (agent, input) in [
-        ("claude-code", json!({ "cwd": utf8(&dir), "session_id": SESSION })),
-        ("antigravity", json!({ "workspaceRoot": utf8(&dir), "conversationId": SESSION })),
-    ] {
-        for (due, tokens) in [(&[("due", "2026-12-05")][..], "Workload: 1 overdue — run pinax day"), (&[], "")] {
+    for (agent, sync) in SYNC {
+        let place = where_hook(&s, &dir, &format!("{agent}:{SESSION}"));
+        for (due, news) in [(&[("due", "2026-12-05")][..], Some("Workload: 1 overdue — run pinax day")), (&[], None)] {
             s.write("projects/o1.md", &project("O1", due));
-            let health = health_hook(&s);
-            let run = hook(&s, agent, &input, &[("PATH", &path)]).ok();
-            assert_eq!(fs::read_to_string(&runs).expect("the runs"), "health\nwhere\n", "{agent}");
-            fs::remove_file(&runs).expect("counted");
-            let said = parsed(&run);
-            let to_the_agent = match agent {
-                "claude-code" => &said["hookSpecificOutput"]["additionalContext"],
-                _ => &said["injectSteps"][0]["systemMessage"]["systemMessage"],
-            };
-            assert!(to_the_agent.as_str().is_some_and(|text| text.contains(&health)), "{said}");
-            if agent == "claude-code" {
-                let to_the_person = said.get("systemMessage").and_then(Value::as_str).unwrap_or_default();
-                let want = if tokens.is_empty() { String::new() } else { format!("pinax health: {tokens}") };
-                assert_eq!(to_the_person, want);
-            }
+            let parts = [told_health(&health_hook(&s), sync), place.clone()];
+            let run = hook(&s, agent, &json!({ "cwd": utf8(&dir), "session_id": SESSION }), &[]).ok();
+            assert_eq!(parsed(&run), as_told(agent, news, &parts), "{agent}");
         }
     }
 }
 
 #[test]
-fn ac162i_a_health_that_breaks_is_run_once_and_said_to_the_agent_and_the_person() {
+fn ac195c_the_folder_and_the_session_are_read_from_what_each_agent_gives_or_else_the_folder_it_runs_in() {
     let (s, dir) = store();
-    let failed = "pinax health failed — run: pinax health";
-    for broken in ["exit 2", "exit 1", "echo half; exit 2"] {
-        let (path, runs) = recording_pinax(&s, &format!("if [ \"$1\" = health ]; then {broken}; fi\n"));
-        let input = json!({ "cwd": utf8(&dir), "session_id": SESSION });
-        let said = parsed(&hook(&s, "claude-code", &input, &[("PATH", &path)]).ok());
-        assert_eq!(fs::read_to_string(&runs).expect("the runs"), "health\nwhere\n", "{broken}");
-        fs::remove_file(&runs).expect("counted");
-        assert_eq!(said["systemMessage"], format!("pinax health: {failed}"), "{broken}");
-        let context = said["hookSpecificOutput"]["additionalContext"].as_str().expect("additionalContext");
-        assert!(context.contains(failed) && !context.contains("half"), "{broken}: {context}");
+    let elsewhere = s.home_dir("code/other");
+    let (at, other) = (utf8(&dir), utf8(&elsewhere));
+    let session = |id: &str| Some(id.to_owned());
+    for (agent, input, folder, id) in [
+        ("claude-code", json!({ "cwd": at, "session_id": "a1" }).to_string(), &dir, session("a1")),
+        ("claude-code", json!({ "workspaceRoot": at, "sessionId": "a1" }).to_string(), &elsewhere, None),
+        ("antigravity", json!({ "cwd": at, "workspaceRoot": other, "sessionId": "a1" }).to_string(), &dir, session("a1")),
+        ("antigravity", json!({ "workspaceRoot": at, "session_id": "a2" }).to_string(), &dir, session("a2")),
+        ("antigravity", json!({ "workspace_root": at, "conversationId": "a3" }).to_string(), &dir, session("a3")),
+        ("antigravity", json!({ "workspacePath": at, "conversation_id": "a4" }).to_string(), &dir, session("a4")),
+        ("claude-code", json!({ "cwd": null }).to_string(), &elsewhere, None),
+        ("claude-code", "no JSON".to_owned(), &elsewhere, None),
+        ("antigravity", String::new(), &elsewhere, None),
+    ] {
+        let run = s.runner(bin()).cwd(&elsewhere).input(input.as_bytes()).run(&["session-start", agent]).ok();
+        let told = parsed(&run);
+        let place = match id {
+            Some(id) => where_hook(&s, folder, &format!("{agent}:{id}")),
+            None => s.pinax_in(folder, &["where", "--hook"]).ok().stdout.trim_end().to_owned(),
+        };
+        let said = match agent {
+            "claude-code" => told["hookSpecificOutput"]["additionalContext"].as_str(),
+            _ => told["injectSteps"][1]["systemMessage"]["systemMessage"].as_str(),
+        };
+        assert!(said.is_some_and(|said| said.ends_with(&place)), "{agent} {input}: {told}\nnot: {place}");
     }
+}
+
+#[test]
+fn ac195c_opening_a_session_asks_the_remote_once_and_a_health_that_breaks_is_said_to_the_agent_and_the_person() {
+    let s = clean_store(NOW).counting_programs();
+    s.bare_remote();
+    let _ = s.programs_started();
+    hook(&s, "claude-code", &json!({ "cwd": utf8(&s.home()) }), &[]).ok();
+    let fetches = s.programs_started().into_iter().filter(|program| program.contains(" fetch ")).count();
+    assert_eq!(fetches, 1, "one health, which fetches once");
+
+    let default = s.default_store();
+    for broken in [("PINAX_NOW", "no day"), ("PINAX_DIR", utf8(&default))] {
+        for (agent, sync) in SYNC {
+            let run = hook(&s, agent, &json!({ "cwd": utf8(&s.home()) }), &[broken]).ok();
+            let parts = [told_health(FAILED, sync), LOST.to_owned()];
+            assert_eq!(parsed(&run), as_told(agent, Some(FAILED), &parts), "{agent} {broken:?}");
+        }
+    }
+}
+
+#[test]
+fn ac195c_with_nothing_to_say_claude_code_hears_nothing_and_antigravity_an_empty_answer() {
+    let s = Sandbox::new().without("PINAX_NOW").without("PINAX_DIR");
+    for (agent, said) in [("claude-code", ""), ("antigravity", "{}\n")] {
+        let run = hook(&s, agent, &json!({ "cwd": utf8(&s.home()) }), &[]).ok();
+        assert_eq!((run.stdout.as_str(), run.stderr.as_str()), (said, ""), "{agent}");
+        let broken = [("SKIP_PINAX_HOOK", ""), ("PINAX_NOW", "no day")];
+        let run = hook(&s, agent, &json!({}), &broken).ok();
+        assert_eq!(run.stdout, said, "{agent}, silenced");
+    }
+}
+
+#[test]
+fn ac195c_an_agent_pinax_does_not_know_is_a_usage_error_that_names_those_it_does() {
+    let run = hook(&clean_store(NOW), "another", &json!({}), &[]).code(2);
+    assert!(run.stderr.contains("claude-code") && run.stderr.contains("antigravity"), "{}", run.stderr);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # The Home Manager module. It installs the CLI and the git-crypt it bakes in, refreshes the store's commit hooks and
-# git-crypt filter on every switch, runs the health notifier on a timer, and gives Claude Code and Antigravity the
-# skill and the SessionStart hook. The store itself is never seeded here (`pinax
+# git-crypt filter on every switch, runs the health notifier on a timer, and gives Claude Code and Antigravity
+# the folder `pinax setup` writes without Nix: the skill and the SessionStart hook. The store itself is never seeded here (`pinax
 # init` and `pinax clone` make one), and its content is never managed.
 { packages }:
 {
@@ -16,23 +16,44 @@ let
   pinax = cfg.package;
   hooks = pkgs.callPackage ./hooks.nix { inherit pinax; };
 
-  skillMd = builtins.path {
-    name = "pinax-SKILL.md";
-    path = ../skills/pinax/SKILL.md;
-  };
-  # The store's manual and scaffold, as the CLI embeds them, for the agent to read beside the skill.
-  templates = builtins.path {
-    name = "pinax-templates";
-    path = ../crates/pinax-lifecycle/templates;
-  };
+  # What an agent's folder holds and where, and who wrote it: the files the CLI embeds, for `pinax setup` to write.
+  shipped = ../skills;
+  declared = lib.importJSON (shipped + "/agents.json");
+  fill =
+    builtins.replaceStrings
+      [ "{{version}}" "{{installed_by}}" "{{pinax}}" "\"{{files}}\"" ]
+      [
+        (lib.importTOML ../Cargo.toml).workspace.package.version
+        declared.installedBy.homeManager
+        "${pinax}/bin/pinax"
+        # Home Manager keeps its own list of what it linked, and takes it away by that.
+        "[]"
+      ];
+  folderOf =
+    agent:
+    let
+      layout = declared.agents.${agent};
+      filled = file: { text = fill (builtins.readFile (shipped + "/${agent}/${file}")); };
+    in
+    lib.mapAttrs' (file: lib.nameValuePair "${layout.folder}/${file}") {
+      ${layout.manifest} = filled layout.manifest;
+      ${layout.hook} = filled layout.hook;
+      "${layout.skill}SKILL.md".source = builtins.path {
+        name = "pinax-SKILL.md";
+        path = shipped + "/pinax/SKILL.md";
+      };
+      # The store's manual and scaffold, for the agent to read beside the skill.
+      "${layout.skill}templates".source = builtins.path {
+        name = "pinax-templates";
+        path = ../crates/pinax-lifecycle/templates;
+      };
+    };
 
   # The macOS notifier: Notification Center through osascript, the message passed as an argument, never as script text.
   macosNotify = pkgs.writeShellScript "pinax-notify-macos" ''
     exec /usr/bin/osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "pinax"' \
       -e 'end run' "$1"
   '';
-
-  claudeHookPath = ".local/bin/claude-pinax-health.sh";
 in
 {
   options.programs.pinax = {
@@ -67,30 +88,10 @@ in
       };
     };
 
-    claudeCode = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Install the pinax skill and its SessionStart hook for Claude Code.";
-      };
-      sessionStart = lib.mkOption {
-        type = lib.types.listOf lib.types.attrs;
-        readOnly = true;
-        default = lib.optional (cfg.enable && cfg.claudeCode.enable) {
-          # Not "compact": the lines would repeat mid-task.
-          matcher = "startup|resume|clear";
-          hooks = [
-            {
-              type = "command";
-              command = "~/${claudeHookPath}";
-            }
-          ];
-        };
-        description = ''
-          The SessionStart entries for ~/.claude/settings.json, for whatever module writes that file to splice in. The
-          command is a stable path (the script is linked there), so a merge can find its own entry again.
-        '';
-      };
+    claudeCode.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install the pinax skill and its SessionStart hook for Claude Code.";
     };
 
     antigravity.enable = lib.mkOption {
@@ -160,34 +161,8 @@ in
         };
       })
 
-      (lib.mkIf cfg.claudeCode.enable {
-        home.file.".claude/skills/pinax/SKILL.md".source = skillMd;
-        home.file.".claude/skills/pinax/templates".source = templates;
-        home.file.${claudeHookPath}.source = hooks.claudeCode;
-      })
-
-      # A plugin rather than a loose skill, so the skill and its hook switch on and off together.
-      (lib.mkIf cfg.antigravity.enable {
-        home.file.".gemini/config/plugins/pinax/plugin.json".text = builtins.toJSON {
-          name = "pinax";
-          version = "1.0.0";
-          description = "The pinax store's skill and its session-start health and workspace lines";
-        };
-        home.file.".gemini/config/plugins/pinax/skills/pinax/SKILL.md".source = skillMd;
-        home.file.".gemini/config/plugins/pinax/skills/pinax/templates".source = templates;
-        home.file.".gemini/config/plugins/pinax/hooks.json".text = builtins.toJSON {
-          pinax-health = {
-            enabled = true;
-            SessionStart = [
-              {
-                type = "command";
-                command = "${hooks.antigravity}";
-                timeout = 15;
-              }
-            ];
-          };
-        };
-      })
+      (lib.mkIf cfg.claudeCode.enable { home.file = folderOf "claude-code"; })
+      (lib.mkIf cfg.antigravity.enable { home.file = folderOf "antigravity"; })
     ]
   );
 }

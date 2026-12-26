@@ -26,6 +26,8 @@ mod q;
 mod reindex;
 mod review;
 mod rotate_log;
+mod session;
+mod setup;
 mod state;
 mod sync;
 mod task;
@@ -100,6 +102,7 @@ pub struct Context<'a> {
     pub started_on: Option<&'a On>,
     pub home: Option<&'a Path>,
     pub config_home: Option<&'a Path>,
+    pub stdin_tty: bool,
     pub fixed_clock: bool,
     pub attr_source_set: bool,
     pub exe: Result<&'a Path, &'a str>,
@@ -236,6 +239,7 @@ fn unreadable(path: &RelPath, error: ReadError) -> Refusal {
 }
 
 pub use hooks::install_hooks;
+pub use session::{broken, silent};
 
 #[derive(Debug)]
 pub enum Stop {
@@ -309,6 +313,8 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Init(args) => init::run(args, cx, out, err),
         Command::Clone(args) => clone::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
+        Command::Setup(args) => setup::run(args, cx, out, err),
+        Command::SessionStart(args) => session::start(args, cx, out),
         Command::Where(args) => workspaces::locate(args, cx, out),
         Command::Track(args) => workspaces::track(args, cx, out),
         Command::Ignore(args) => workspaces::ignore(args, cx, out),

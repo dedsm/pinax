@@ -2,12 +2,13 @@ use std::io::Write;
 
 use pinax_attention::health::{hook_text, of_class, pointer, status, store_lines};
 use pinax_attention::notify::{Repeat, notification};
+use pinax_attention::session::Vitals;
 use pinax_fs::store::store_key;
 use pinax_views::head::Made;
 use pinax_views::health::HealthDoc;
 
 use super::notify::{ledger_key, schedule};
-use super::state::{Ask, briefed};
+use super::state::{Ask, Briefed, briefed};
 use super::{Context, Ran, json};
 use crate::args::HealthArgs;
 
@@ -27,7 +28,7 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
     }
     let class = args.class;
     let tokens = of_class(&read.briefing.tokens, class);
-    let pointer = if class.is_none() && !read.locked { pointer(cx.store, read.personal.as_deref()) } else { None };
+    let pointer = if class.is_none() { pointed(cx, &read) } else { None };
     let hook = hook_text(&tokens, pointer.as_deref());
     let text = if args.json {
         json::dumps(&HealthDoc::new(made, &tokens, &read.briefing.sources, hook))
@@ -45,9 +46,7 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
             }
         };
     } else if args.hook {
-        let mut lines = store_lines(cx.default_store, &store_key(cx.store));
-        lines.extend((!hook.is_empty()).then_some(hook));
-        lines.join("\n")
+        hooked(cx, hook)
     } else {
         hook_text(&tokens, None)
     };
@@ -55,4 +54,26 @@ pub fn run(args: &HealthArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         writeln!(out, "{text}")?;
     }
     Ok(status(&tokens))
+}
+
+pub fn vitals(cx: &Context<'_>) -> Vitals {
+    let fetch = Some(cx.fetch_timeout);
+    let read =
+        briefed(cx, Ask { no_tasks: false, no_remote: false, fetch, stale: None, unbounded: false, review: None });
+    if read.store.is_none() {
+        return Vitals::default();
+    }
+    let tokens = &read.briefing.tokens;
+    let text = hooked(cx, hook_text(tokens, pointed(cx, &read).as_deref()));
+    Vitals { text, news: hook_text(tokens, None) }
+}
+
+fn pointed(cx: &Context<'_>, read: &Briefed) -> Option<String> {
+    if read.locked { None } else { pointer(cx.store, read.personal.as_deref()) }
+}
+
+fn hooked(cx: &Context<'_>, hook: String) -> String {
+    let mut lines = store_lines(cx.default_store, &store_key(cx.store));
+    lines.extend((!hook.is_empty()).then_some(hook));
+    lines.join("\n")
 }

@@ -942,16 +942,25 @@ fn ac191a_an_agent_is_connected_by_what_pinax_has_for_it() {
     for (named, declared, said) in [
         ("inputs.pinax.homeManagerModules.default", "homeManagerModules.default", &flake),
         ("programs.pinax.enable = true", "options.programs.pinax", &module),
-        ("config.programs.pinax.claudeCode.sessionStart", "sessionStart = lib.mkOption", &module),
     ] {
         assert!(guide.contains(named), "{named}: with Home Manager");
         assert!(said.contains(declared), "{declared}");
     }
-    let skill = "skills/pinax/SKILL.md";
-    let brought = guide.lines().find(|line| line.starts_with("curl ")).expect("the skill is brought by hand");
-    assert!(brought.contains(&format!("dedsm/pinax/main/{skill} ")), "{brought}");
-    assert!(brought.ends_with(&format!("~/.claude/{skill}")), "where Claude Code reads it: {brought}");
-    assert!(checkout().join(skill).is_file());
+    assert!(!guide.lines().any(|line| line.starts_with("curl ")), "nothing is brought by hand");
+}
+
+#[test]
+fn ac195h_the_pages_connect_an_agent_with_pinax_setup_and_ask_nobody_to_edit_their_settings() {
+    for (name, text) in [
+        (CONNECT, page(CONNECT)),
+        (FIRST_STORE, page(FIRST_STORE)),
+        ("README.md", of_the_checkout("README.md")),
+    ] {
+        assert!(text.lines().any(|line| line.trim_start_matches("$ ").starts_with("pinax setup")), "{name}: as a command");
+        assert!(!text.contains("settings.json") && !text.contains("claudeCode.sessionStart"), "{name}");
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(text.contains("again after") || text.contains("again when"), "{name}: it is run again after an update");
+    }
 }
 
 #[test]

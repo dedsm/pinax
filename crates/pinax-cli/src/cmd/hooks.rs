@@ -38,17 +38,20 @@ fn installed(args: &HooksArgs, cx: &Context<'_>, out: &mut dyn Write) -> Result<
 }
 
 pub fn install_hooks(cx: &Context<'_>) -> Result<(), Refusal> {
+    install(cx.git, program(cx)?)
+}
+
+pub fn program<'a>(cx: &Context<'a>) -> Result<&'a str, Refusal> {
     let exe = cx.exe.map_err(|why| {
         Refusal::new(
             RefusalCode::BadValue,
             format!("cannot tell where this binary is, for the hooks to run it ({why})"),
         )
     })?;
-    let program = exe.to_str().ok_or_else(|| {
+    exe.to_str().ok_or_else(|| {
         Refusal::new(
             RefusalCode::BadValue,
             format!("{}: the hooks cannot name a path that is not UTF-8", exe.display()),
         )
-    })?;
-    install(cx.git, program)
+    })
 }

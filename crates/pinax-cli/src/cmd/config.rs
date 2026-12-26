@@ -186,6 +186,7 @@ mod tests {
             veil: None,
             home: None,
             config_home: None,
+            stdin_tty: false,
             fixed_clock: true,
             attr_source_set: false,
             exe: Err("unknown"),

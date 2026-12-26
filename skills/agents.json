@@ -1,0 +1,17 @@
+{
+  "installedBy": { "setup": "pinax setup", "homeManager": "Home Manager" },
+  "agents": {
+    "claude-code": {
+      "folder": ".claude/skills/pinax",
+      "skill": "",
+      "manifest": ".claude-plugin/plugin.json",
+      "hook": "hooks/hooks.json"
+    },
+    "antigravity": {
+      "folder": ".gemini/config/plugins/pinax",
+      "skill": "skills/pinax/",
+      "manifest": "plugin.json",
+      "hook": "hooks.json"
+    }
+  }
+}
