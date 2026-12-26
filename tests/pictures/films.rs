@@ -12,14 +12,20 @@ pub enum Wrong {
     Failed(String),
 }
 
-fn made(walk: &Walk, folder: &Path, (page, text): &(String, String), records: bool) {
+fn begun(walks: &[&Walk], folder: &Path) -> std::io::Result<()> {
+    let [first, others @ ..] = walks else { return Ok(()) };
+    let s = store();
+    let web = s.serve(&[]);
+    let drawn = folder.join(format!("{}.png", first.name));
+    first.begins(&s, web.address(), DAY).screen(&drawn);
+    others.iter().try_for_each(|walk| fs::copy(&drawn, folder.join(format!("{}.png", walk.name))).map(drop))
+}
+
+fn recorded(walk: &Walk, folder: &Path, (page, text): &(String, String)) {
     let s = store();
     let web = s.serve(&[]);
     let mut client = walk.begins(&s, web.address(), DAY);
-    client.screen(&folder.join(format!("{}.png", walk.name)));
-    if records {
-        walk.is_recorded(&mut client, page, text, &folder.join(format!("{}.webm", walk.name)));
-    }
+    walk.is_recorded(&mut client, page, text, &folder.join(format!("{}.webm", walk.name)));
 }
 
 pub fn films(args: &[String], records: bool) -> Result<(), Wrong> {
@@ -32,12 +38,16 @@ pub fn films(args: &[String], records: bool) -> Result<(), Wrong> {
     };
     let walks = named.iter().map(known).collect::<Result<Vec<_>, _>>()?;
     fs::create_dir_all(&folder).map_err(|why| Wrong::Failed(format!("{} cannot be made ({why})", folder.display())))?;
+    let drawn = catch_unwind(AssertUnwindSafe(|| begun(&walks, &folder)));
+    let drawn = drawn.map_err(|_| Wrong::Failed("the first screen of the videos was not drawn".to_owned()))?;
+    drawn.map_err(|why| Wrong::Failed(format!("the first screen of the videos is not kept ({why})")))?;
     for walk in walks {
         let page = page_with(&pages, walk.name)
             .ok_or_else(|| Wrong::Failed(format!("no page in {} shows the video {}", pages.display(), walk.name)))?;
-        catch_unwind(AssertUnwindSafe(|| made(walk, &folder, &page, records))).map_err(|_| {
-            Wrong::Failed(format!("the walk {} was not {}", walk.name, if records { "recorded" } else { "begun" }))
-        })?;
+        if records {
+            catch_unwind(AssertUnwindSafe(|| recorded(walk, &folder, &page)))
+                .map_err(|_| Wrong::Failed(format!("the walk {} was not recorded", walk.name)))?;
+        }
     }
     Ok(())
 }

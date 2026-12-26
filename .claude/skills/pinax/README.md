@@ -8,6 +8,7 @@ skills `/pinax:<name>`. No marketplace and no install step.
 | `/pinax:feat`   | `loop/loop.mjs` | builds an epic's next ready story in one session: brief, tests, red, code, gate, send (its pull request, its reviewers and CI at once, and its landing), report |
 | `/pinax:review` | `loop/loop.mjs` | reviews a story's change with fresh read-only reviewers the script briefs, and records their findings |
 | `/pinax:retro`  | `loop/loop.mjs` | tallies every run's report with a script; one agent proposes the loop's next move, with its arithmetic |
+| `/pinax:site`   |                 | says how a page of Pinax's site and its video are written, and what to do when a check of the site fails |
 | `/pinax:drive`  | `drive/`        | drives the build from one session: starts each story's build in a worktree of its own, keeps `main` compiled, lands the specs, follows CI, runs the retros, asks the owner what is theirs |
 
 ## The shape
@@ -255,7 +256,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
 - **Review**: one round, each reviewer once, on the whole change (D-062): general always, which re-rates the size and the risk from the code, each with a reason (a review without
   it is not recorded), and names each thing the change adds of our own for a job a tool, a library or a feature of one
   does, with that tool and why it was not taken, a decision record saying it or not, or that there is none (`own`; a
-  review without it is not recorded, and the report lists them, `review.own`); docs when the change touches the docs; security when the risk is high: beside the general one
+  review without it is not recorded, and the report lists them, `review.own`), and is asked whether a page of the site now says something untrue; docs when the change touches the docs; security when the risk is high: beside the general one
   when it is high before any re-rating (declared so, by the diff's paths or by the spec's own word), after it when its
   re-rating alone makes it high, its brief giving which as the reason it reads; architecture, on Opus, when the change touches the declaration,
   its check or a decision record. Each brief is the script's, from the story, the criteria, the facts and the diff

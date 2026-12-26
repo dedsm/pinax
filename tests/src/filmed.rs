@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::hc::script;
 use crate::site::steps_of;
 use crate::walking::Named;
 use crate::workload::{build_clean_store, page};
@@ -22,6 +23,36 @@ const LEFT_OPEN: &str = "The crane inspection";
 
 const CARRIED: &str = "↩ 2026-12-17#b9c279 — The crane inspection";
 
+const CREDENTIALS: &str = "The port sends the test credentials on Monday";
+
+const AGREED: &str = "test it at Halmsund for two weeks in January";
+
+const OF_THE_BERTHS: &str = "History has a new line: the port agreed to a test feed";
+
+const OF_THE_DRILLS: &str = "History has a new line: moved past the holidays";
+
+const TOLD_OF: &str = "You mean: Agree the two weeks with Halmsund";
+
+const AGENT: &str = r#"#!/bin/sh
+waits() { printf '\n> \033]7501;state=idle\033\\'; }
+waits
+while IFS= read -r said; do
+    printf '\033]7501;state=working\033\\'
+    case $said in
+        *"next step"*)
+            page=$(pinax where --hook 2> /dev/null | sed -n "s/^this session was started in the web app from '\(.*\)' .*/\1/p")
+            pinax set "$page" next "test it at Halmsund for two weeks in January" > /dev/null 2>&1
+            pinax commit "$page" > /dev/null 2>&1
+            printf '\nThe page has it now, and it is committed.\n' ;;
+        *"this task"*)
+            task=$(printf '%s' "$said" | sed -n 's/.*I am now on \(task:[0-9a-f]*\):.*/\1/p')
+            title=$(pinax task show "$task" --json 2> /dev/null | sed -n 's/.*"text": "\([^"]*\)".*/\1/p')
+            printf '\nYou mean: %s.\nShall I write to Ines?\n' "$title" ;;
+    esac
+    waits
+done
+"#;
+
 const A_SCREEN_IS_READ: Duration = Duration::from_millis(2600);
 
 const A_LETTER_IS_TYPED: Duration = Duration::from_millis(45);
@@ -31,19 +62,92 @@ pub enum Does {
     Sees,
     Opens,
     Presses(&'static str),
+    Picks,
     Ticks,
     Writes(&'static str),
+    Fills(&'static str),
+    Tells(&'static str),
     IsShown(&'static str),
+    IsGone(&'static str),
 }
 
-use Does::{IsShown, Opens, Presses, Sees, Ticks, Writes};
+use Does::{Fills, IsGone, IsShown, Opens, Picks, Presses, Sees, Tells, Ticks, Writes};
 
 pub struct Walk {
     pub name: &'static str,
     does: &'static [Does],
 }
 
-pub const WALKS: [Walk; 2] = [
+pub const WALKS: [Walk; 6] = [
+    Walk {
+        name: "add-date-and-finish-tasks",
+        does: &[
+            Opens,
+            Presses("button"),
+            Writes("Order the winter gloves"),
+            Fills("2026-12-30"),
+            Presses("button"),
+            IsShown("Task added:"),
+            Opens,
+            Presses("button"),
+            Fills("2027-01-04"),
+            Presses("button"),
+            IsShown("Moved to 4 January 2027"),
+            Presses("button"),
+            Presses("button"),
+            Picks,
+            Presses("button"),
+            IsShown("is now under"),
+            Presses("button"),
+            IsShown("Done: Order the winter gloves"),
+            Sees,
+        ],
+    },
+    Walk {
+        name: "empty-the-inbox",
+        does: &[
+            Presses("button"),
+            Writes(CREDENTIALS),
+            Presses("button"),
+            IsShown("Captured"),
+            Opens,
+            Presses("button"),
+            Writes("berth"),
+            Picks,
+            Presses("button"),
+            IsShown("Added to the history of"),
+            Presses("button"),
+            Presses("menuitem"),
+            Fills("Test the planner in Halmsund"),
+            Presses("button"),
+            IsShown("is started"),
+            Opens,
+            Presses("button"),
+            Presses("menuitem"),
+            IsShown("Taken off the Inbox"),
+            Sees,
+        ],
+    },
+    Walk {
+        name: "find-a-page-and-see-what-changed",
+        does: &[
+            Presses("button"),
+            Writes("customs"),
+            Picks,
+            IsShown("get Halmsund's signed data agreement"),
+            Opens,
+            Sees,
+            IsShown(OF_THE_BERTHS),
+            Opens,
+            IsShown("Changed since you last looked:"),
+            Presses("button"),
+            Opens,
+            IsShown(OF_THE_DRILLS),
+            IsGone(OF_THE_BERTHS),
+            Presses("button"),
+            Sees,
+        ],
+    },
     Walk {
         name: "hold-a-one-to-one",
         does: &[
@@ -88,6 +192,22 @@ pub const WALKS: [Walk; 2] = [
             Sees,
         ],
     },
+    Walk {
+        name: "work-with-an-agent",
+        does: &[
+            Opens,
+            Presses("button"),
+            Tells("Halmsund can test it for two weeks in January. Make that the next step."),
+            IsShown(AGREED),
+            Opens,
+            Presses("button"),
+            IsShown(TOLD_OF),
+            Presses("button"),
+            Presses("button"),
+            Presses("button"),
+            Presses("button"),
+        ],
+    },
 ];
 
 #[track_caller]
@@ -127,8 +247,12 @@ impl Walk {
         }
         let mut names = steps.iter().flat_map(|(step, names)| names.iter().map(move |name| (step, name)));
         for does in self.does {
-            if let IsShown(what) = does {
-                client.shows(what);
+            match does {
+                IsShown(what) => client.shows(what),
+                IsGone(what) => client.gone(what),
+                _ => (),
+            }
+            if matches!(does, IsShown(_) | IsGone(_)) {
                 continue;
             }
             let named = names.next();
@@ -137,9 +261,15 @@ impl Walk {
             match does {
                 Opens => client.opens(name),
                 Presses(role) => client.presses(role, name),
+                Picks => client.picks(name),
                 Ticks => client.ticks(name),
+                Fills(what) => client.fills(name, what),
+                Tells(what) => {
+                    client.sees(name);
+                    client.tells(what, pause.map(|_| A_LETTER_IS_TYPED));
+                }
                 Writes(what) => client.writes(name, what, pause.map(|_| A_LETTER_IS_TYPED)),
-                Sees | IsShown(_) => client.sees(name),
+                Sees | IsShown(_) | IsGone(_) => client.sees(name),
             }
             client.stands_still();
             if let (Some(pause), false) = (pause, matches!(does, Sees)) {
@@ -154,6 +284,7 @@ impl Walk {
 
 pub fn store() -> Sandbox {
     let s = Sandbox::new().at(NOW).with_hc();
+    script(&s.programs().join("claude"), AGENT);
     s.built_once("the port's work", build);
     s
 }
@@ -226,15 +357,16 @@ const OF_THE_PORT: [PageOfThePort; 16] = [
 
 type TaskOfThePort = (&'static str, &'static [&'static str], &'static str, Option<&'static str>, &'static str);
 
-const TASKS: [TaskOfThePort; 3] = [
+const TASKS: [TaskOfThePort; 4] = [
     ("Send the on-call rota draft", &["they-wait", "ines-carvalho"], "2026-12-10", None, ""),
     ("The signed data agreement", &["i-wait", "ines-carvalho"], "2026-12-18", None, "customs"),
+    ("Agree the two weeks with Halmsund", &[], "2026-12-22", None, "route"),
     ("Book the room for the drills", &[], "2026-12-21", Some("2026-12-28"), "drills"),
 ];
 
 fn tasks() -> Value {
     let kept = TASKS.iter().enumerate().map(|(n, (text, tags, created, due, under))| {
-        let mut task = task(&format!("aaaaaaaa-{n:04}-4111-8111-111111111111"), 0, tags, under);
+        let mut task = task(&format!("aaaaaaa{n}-1111-4111-8111-111111111111"), 0, tags, under);
         task["summary"] = json!(text);
         task["priority"] = json!("");
         task["created"] = json!(format!("{created}T10:00:00Z"));
@@ -300,6 +432,8 @@ fn build(s: &Sandbox) {
     s.tasks(&tasks());
     s.pinax(&["hooks", "--install"]).ok();
     s.commit_all_past_the_gate("store: the pages");
+    drop(s.serve(&[]));
+    changed_since(s);
     for (at, args) in [
         (
             "2026-12-24T07:40:00Z",
@@ -308,5 +442,19 @@ fn build(s: &Sandbox) {
         ("2026-12-23T17:05:00Z", &["The coffee machine on the quay is broken again"]),
     ] {
         s.pinax_with_env(&[&["capture"], args].concat(), "PINAX_NOW", at).ok();
+    }
+}
+
+fn changed_since(s: &Sandbox) {
+    let at = "2026-12-24T07:55:00Z";
+    let then = [("PINAX_NOW", at), ("GIT_AUTHOR_DATE", at), ("GIT_COMMITTER_DATE", at)];
+    let runs = |args: &[&str]| s.pinax_env(&then, args).ok();
+    runs(&["set", "berth", "next", "connect to the port's test feed"]);
+    runs(&["set", "drills", "due", "2027-01-12"]);
+    for (page, said) in [
+        ("berth", "the port agreed to a test feed, and sends the credentials next week"),
+        ("drills", "moved past the holidays, when the crews are back"),
+    ] {
+        runs(&["commit", "--log", &format!("[[{page}]]: {said}"), &format!("projects/{page}.md")]);
     }
 }

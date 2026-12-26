@@ -86,7 +86,7 @@ A person finds the page for what they want to do, with its video, and a story th
 - **Design**: none: pages of the kinds ST185 makes, with no new part
 - **Size**: S: four pages of one kind, each with a walk, and the skill that says how they are written, which a reviewer judges by them.
 - **Risk**: medium: it changes the loop's instructions and AGENTS.md; the rest is pages and videos.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST188
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
