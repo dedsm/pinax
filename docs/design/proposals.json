@@ -5720,7 +5720,418 @@
         "why": "It touches no guarantee of the loop, but it drops two criteria already settled in the specs. David should say whether his store is renamed by hand and what `pinax check` says of an old field left behind. It must be decided before ST131 starts."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "ST131 landed with the renaming in it; P99 deletes it once every store has been through it (decided 2026-12-26)",
+      "decided": "2026-12-26T10:35:03.192Z"
+    },
+    {
+      "id": "P96",
+      "retro": "2026-12-26T08:18:03.922Z",
+      "kind": "epic rule",
+      "title": "After ST175, ST178, ST179 and what this retro accepts, no story of the loop alone starts until ten product builds have landed, save one that mends a fault that stops or misjudges a build",
+      "why": "Over half of what the last 20 builds spent went into the loop and its tests, not into Pinax. That bought a lot: CI's run went from 694 s (ST154) to 246 s (ST177), and a gate from two whole suites to about a minute. What is still open buys less: ST178 halves one CI job, and ST179 saves 2 to 4 minutes a round. The judge also cannot keep up. Every loop story from ST168 on reads `too early` in every window or has no window yet, and the recent loop changes that share a window share it with 20 to 36 others, so no verdict can be laid on one of them. Ten product builds would give each window its builds and show whether D-069, the walks and the six shares did what was expected. A story of the loop alone is one whose Contexts name Build and verification and nothing else. A fault that stops a build, or makes the loop judge one wrongly, is still mended at once. P94 slowed the retros for the same reason, but not the stories. The driver decides the order of ready stories today, so the rule belongs in its skill. I looked at one other lever on M high dollars, the builder at medium effort there, and do not propose it: five product builds at medium effort cost a median $5.48 per thousand lines against $6.42 for thirteen at high effort, their output per line is the same, and P49 expected about -$4 from the same move where +$3 was measured.",
+      "arithmetic": "Dollars: 14 of the 20 builds are the loop's own (ST154, ST158, ST159, ST160, ST167 to ST174, ST176, and ST177, which also touches the web server). They cost $210.82 of $413.01 (51%), a mean of $15.06. Minutes: 1,178.8 of 1,864 build minutes (63%), a mean of 84. The six product builds (ST131, ST147, ST148, ST156, ST161, ST162) cost $202.19 and 685 minutes. The rises past health's threshold. M high dollars ($32.49 against $17.08): the seven builds are 1,516 to 4,186 lines, run at high effort, and compacted 26 times. ST162 alone is $61.87 with 8 compactions. They also cost 1.51 times what their lines predict, so size is not all of it. M high and M medium minutes (147.2 and 93): ST159 and ST171 to ST174 were built side by side under loads of 49 to 126 on 24 cores. Their whole checks took 352 to 720 s each, where quiet ones the same day took about 140 to 240 s. The gates since D-069 take 32 to 72 s, so part of that has already gone. S medium dollars ($8.37 against $5.18): 0.96 of what its lines predict, so the stories are larger. S medium minutes (25.75 against 19.6): ST160 (54.6) and ST169 (97.4) are from before D-069; the three S builds since took 22.5, 9.9 and 29. The saving is in how many loop builds are made, not in the median of a build, so both expectations are 0. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/skills/drive/SKILL.md",
+        "docs/design/epics/index.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/skills/drive/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/epics/index.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "A few lines in the driver's skill and the epics' index; it touches none of the listed guarantees, and only the owner can weigh the loop against the product."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "story": "ST181",
+      "decided": "2026-12-26T10:35:02.967Z"
+    },
+    {
+      "id": "P97",
+      "retro": "2026-12-26T08:18:03.922Z",
+      "kind": "reviewer",
+      "title": "A build below high risk whose round raised no critical or high finding has no closing read of its fixes and trail; code or tests that answer no finding, and what a rebase changed, are still read",
+      "why": "The closing reviewer costs the most for what it finds. In 20 builds it cost $22.74 over 33 reads and raised 9 medium findings, 23 low and nothing higher: $2.53 for each finding of medium or above. The general reviewer pays $1.27 for one, the docs reviewer $0.46 and the tests reviewer $0.22. Seven of the nine mediums came in builds declared high. The other two (ST167, ST172) came in builds whose general reviewer had raised a high finding, so this rule keeps both reads. D-062 weighed having no read after the round and turned it down, because the trail is the one place where a false claim shows. This keeps that read wherever the round showed something serious or the risk is high, and drops it where 20 builds show it found next to nothing. D-062 already lets the fix of a closing reviewer's own medium or low finding land unread; this extends that to the round's. What is given up on those builds: a poor fix of a medium or low finding, a test weakened inside such a fix, and a false claim in the trail are seen by nobody. The gate still runs the story's own tests, and CI runs every suite on the exact head. The question about added CI time goes unasked there too, and health's CI flags answer it after the landing.",
+      "arithmetic": "13 of the 20 builds were declared medium; their closing reads cost $10.77 for 2 medium and 9 low findings. In six of them some reviewer raised a high finding (ST161, ST167, ST171, ST172, ST174, ST177), so the read stays. In the other seven the first closing read cost: ST158 $0.58, ST160 $0.36, ST168 $0.76, ST169 $0.67, ST170 $0.36, ST173 $0.62, ST176 $0.72. That is $4.06 for 3 low findings. The second reads of ST158, ST169 and ST173 are assumed to stay, since they read commits made after the first. With those sums taken off, the M medium median goes from $15.81 to $15.54 and the S medium one from $8.37 to $8.19. The read also comes last, after the fixes, so it saves some minutes, but the reports hold no wall for it and I expect 0. It removes an agent and its cache writes, about 137,000 tokens a read on average ($11.29 over 33 reads at Sonnet's five-minute rate).",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/send.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/skills/review/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/send.mjs",
+          "loop": true,
+          "guarantees": [
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/review/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": -0.3
+        },
+        {
+          "size": "S",
+          "measure": "dollars",
+          "change": -0.2
+        },
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It narrows the review and landing guarantees and amends D-062, which rejected having no read after the round; what a test changed after red then calls has to be settled first."
+      },
+      "prices": "2026-12-21",
+      "state": "dropped",
+      "reason": "It saves about 0.60 dollars on the builds it spares and no measured minutes, and nobody would check that the fixes are right (decided 2026-12-26)",
+      "decided": "2026-12-26T10:35:03.137Z"
+    },
+    {
+      "id": "P98",
+      "retro": "2026-12-26T08:18:03.922Z",
+      "kind": "measure",
+      "title": "The test suites' CPU is compared as measured, against runs of the same machine in the same power state, and no longer divided by the speed factor",
+      "why": "The speed factor is meant to make a test's CPU read the same whatever the machine is doing. It now adds far more noise than it removes. It times a tiny hashing job once, before the check starts, and that job takes 0.03 to 0.09 s depending on what else runs at that instant. Several builds now share the desk, so the factor swings while the tests' own CPU hardly moves. Health and every retro read the divided figure, so they are told of growth that did not happen and could miss growth that did. This retro's line says the suite without a browser went from a median of 540 to 770 CPU s. As measured, it went from about 298 to 331. The factor was brought in for a change of power profile, and the check already reads the power state itself. So keep the CPU as measured, and set a run only against runs of the same machine in the same power state. The report would name that state by an identity made as the machine's own is, since D-037 lets no power state be published. The factor can stay in the record or go.",
+      "arithmetic": "The last gates of five builds ran the same 2,041 tests on the same machine, none marked noisy. CPU as measured: ST174 295.1, ST173 293.4, ST171 300.8, ST176 306.4, ST177 331.3 s, 13% from lowest to highest. Their factors: 0.33, 0.54, 0.65, 0.57, 0.43. Divided: 894.1, 543.3, 462.8, 537.6, 770.4 s, 93% from lowest to highest. The load does not explain the factor either: ST174 had 0.33 at a load of 21.5 and ST171 had 0.65 at 20.9. The growth threshold is 25%, so a swing of 93% can raise a flag or hide one. ST177 reads as 43% over its median when divided and 11% over it as measured. It saves nothing by itself, so both expectations are 0; it makes the measure behind P88 and any later test proposal usable. It adds no agent and no cache write.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/records.mjs",
+        ".claude/skills/pinax/loop/hardware.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        "scripts/machine.mjs",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/records.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/hardware.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": "scripts/machine.mjs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes files of the judge and the gate, and how a power state is told apart in a public record without naming it (D-037) has to be settled; no guarantee is loosened."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "story": "ST181",
+      "decided": "2026-12-26T10:35:03.025Z"
+    },
+    {
+      "id": "P99",
+      "retro": "2026-12-26T08:18:03.922Z",
+      "kind": "product",
+      "title": "Once the one store's tasks are imported and its pages renamed, `pinax task import`, the dstask adapter and the rename of `dstask_tag` are deleted",
+      "why": "dstask is gone from Pinax but for code that serves a single move, made once. `pinax task import` reads a dstask repository's files. The crate `pinax-dstask` exists for that alone, with a context, a port and an adapter in the declaration. `pinax sync` still renames `dstask_tag` to `task_tag`, person pages first in a commit of their own, and the page reader, the check and the gate still know the old name. AGENTS.md says Pinax has no users yet and owes nothing it landed a migration. Once the owner's store has been through both, no store needs either, yet each change of the sync, the gate, the declaration or the tasks goes on carrying them. Open P95 asked that the rename never be built; ST131 has since landed with it, so P95 can be closed and this takes its place. `dstask:<id>` stays readable: it is in history and in pages' text, which cannot all be rewritten. The decisions on dstask are among those amended most: D-045, D-046 and D-060 three times each and D-016 twice. D-016 is already superseded, and D-060's part on the import would end here. I did not look at any store, so whether both moves are done is the owner's to say.",
+      "arithmetic": "What goes, as counted in the checkout: the adapter crate, 187 lines (parse.rs 170, Cargo.toml 16, lib.rs 1), and about 170 of the 494 lines of tests/tests/dstask.rs, the import's tests and their planted repository. That is about 360 lines, before the command's own part, the port `TasksElsewhere`, the glossary's paragraph and the declaration's context. The rename's code and tests are spread over 13 files that name it, and I have not counted their lines. The whole of dstask.rs costs 8.9 of the 331 CPU s of ST177's gate, 2.7%, and the import's tests are part of that, so the suites gain little. By the tally's line of dollars on lines ($0.0079 a line over a fixed $4.68), a deletion of 400 to 700 lines would cost about $8 to $10 once. What it saves later is not priced, and one story moves no median, so I expect 0. It adds no agent and no cache write.",
+      "files": [
+        "crates/pinax-dstask/src/parse.rs",
+        "crates/pinax-dstask/src/lib.rs",
+        "crates/pinax-dstask/Cargo.toml",
+        "crates/pinax-cli/Cargo.toml",
+        "crates/pinax-cli/src/args.rs",
+        "crates/pinax-cli/src/cmd/task.rs",
+        "crates/pinax-cli/src/cmd/sync.rs",
+        "crates/pinax-tasks/src/ports.rs",
+        "crates/pinax-pages/src/fields.rs",
+        "crates/pinax-pages/src/page.rs",
+        "crates/pinax-pages/src/frontmatter.rs",
+        "crates/pinax-pages/src/normalize.rs",
+        "crates/pinax-pages/src/field_findings.rs",
+        "crates/pinax-lifecycle/src/sync_plan.rs",
+        "crates/pinax-lifecycle/src/sync_apply.rs",
+        "crates/pinax-lifecycle/templates/AGENTS.md",
+        "skills/pinax/SKILL.md",
+        "tests/tests/dstask.rs",
+        "tests/tests/sync.rs",
+        "tests/tests/check.rs",
+        "docs/design/architecture/architecture.toml",
+        "docs/design/architecture/glossary.md",
+        "docs/design/decisions/d-016-the-dstask-adapter-probes-its-repository.md",
+        "docs/design/decisions/d-045-tasks-are-pinaxs-own.md",
+        "docs/design/decisions/d-060-tasks-have-a-branch-of-the-store.md"
+      ],
+      "facts": [
+        {
+          "path": "crates/pinax-dstask/src/parse.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-dstask/src/lib.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-dstask/Cargo.toml",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/Cargo.toml",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/args.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/task.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-cli/src/cmd/sync.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-tasks/src/ports.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-pages/src/fields.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-pages/src/page.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-pages/src/frontmatter.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-pages/src/normalize.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-pages/src/field_findings.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/src/sync_plan.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/src/sync_apply.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "crates/pinax-lifecycle/templates/AGENTS.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "skills/pinax/SKILL.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/dstask.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/sync.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/check.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/architecture/architecture.toml",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/architecture/glossary.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-016-the-dstask-adapter-probes-its-repository.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-045-tasks-are-pinaxs-own.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-060-tasks-have-a-branch-of-the-store.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes the declaration and the published language, so it needs a decision record and the architecture reviewer, and it can start only once the owner says both moves are done; it touches no guarantee of the loop."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "story": "ST182",
+      "decided": "2026-12-26T10:35:03.082Z"
     }
   ]
 }
