@@ -5,7 +5,9 @@
 The loop's own changes, from the retros' proposals David accepted, are built through `/pinax:feat` like any story: the
 tally prices its moves honestly, a published-language change that leaves the glossary unchanged is named to its reviewer, the
 tally measures what the cache lifetime should be, and a retro or a specs-only change never counts as a build. The
-loop never waits on CI past a short cache's lifetime, knows a landed story, judges a story's size by what it risks and
+loop runs at once all that judges a change, once its code is ready: CI's whole suites, which run nowhere else, and
+its reviewers, followed by one command that says each result as it comes, ends within 50 minutes and lands the change once all have
+answered; it knows a landed story, judges a story's size by what it risks and
 holds rather than its lines, keeps every story a black-box slice, counts every read, and takes the published language's
 paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
 The tally sees every landed build at its true cost, a rebase that leaves the change as it was keeps its red proof and its
@@ -55,8 +57,8 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC6** `check`: (ST48) A brief written right after another story landed (HEAD equal to `origin/main`, no brief of
   its own yet) takes its risk from its own Files, never from the previous story's diff. ST65 replaces the risk from the
   Files with the declared call alone, AC44.
-- **AC7** `check`: (ST49) The ci step returns within 240 s: a run still going is reported as still running, and
-  `next` names ci again (proposal P5).
+- **AC7** `check`: (ST49) The command that follows CI returns within its bound, 50 minutes (240 s until ST159, when a cache
+  lived five minutes): what has not answered is named, and the same command takes it up again (proposal P5).
 - **AC8** `check`: (ST49) Once a story's pushed head is in the base, `next` says the story landed and points at the
   next ready story, never at rebuilding it (proposal P6).
 - **AC9** `check`: (ST49) The gate reports one size number, the lines of code and of tests together, for the
@@ -323,12 +325,12 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC74** `check`: (ST69) The gate records the full check's wall per phase (formatting, clippy, the build, the tests,
   the doctests, each conformance check), and names the phases that grew past the config's threshold against the same
   phase in the base's last gated build, so a slow test shows in the build that added it.
-- **AC75** `check`: (ST69) The general reviewer's brief asks whether the change adds CI or check time, giving the
-  gate's phase deltas (AC74) and the unit costs the config records as ST68 measured them, each with the platform it was
+- **AC75** `check`: (ST69) The closing reviewer's brief asks whether the change adds time, giving, from CI's first run of
+  it, the wall of the tests it adds and each job's against its median (AC159i), and the unit costs the config records as ST68 measured them, each with the platform it was
   measured on (a loop step about 130 ms and a test world about 175 ms of CPU, on Linux, the test world measured again
   by ST71 at about 25 ms, each unit dated; a black-box test that starts the binary about twice as costly on macOS as on
-  Linux); added time is a finding like any other, answered before
-  `ready`.
+  Linux); added time is a finding like any other, answered before a
+  landing.
 - **AC76** `doc`: (ST69) AGENTS.md and the loop's README say that CI and check time are measures every change answers
   to, where the loop records them and what flags a rise.
 - **AC77** `check`: (ST70) The flake's package builds the crates' dependencies apart from Pinax's own source, and the
@@ -2930,7 +2932,7 @@ Expectations: from the code ready to its landing, about 35 minutes where these t
 
 - **Size**: M: one order of steps in place of another; half of it would leave a build that waits twice. The measure of CI's time comes with it, since CI's run becomes the only whole run there is to measure; so do the code written beside the tests' review and what a rebase owes, which are the same order seen earlier and later, and the cause of each round, which shows whether it paid.
 - **Risk**: high: it changes what proves a change before it merges, when the tests are read and what a rebase owes, and merges with no one asking.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST160, ST161, ST168, ST169
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

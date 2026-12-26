@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { RED, epicJson, junit, world, storied, atBase, builtToGate, reviewBy, nextOf, briefText } from './harness.mjs'
+import { nextIn, stepNext } from './harness-next.mjs'
 
 const flat = (s) => s.replace(/\s+/g, ' ')
 const tested = (w) => {
@@ -21,8 +22,7 @@ test("a story with a red has its tests read before the build at low risk too, on
   assert.ok(brief.models.reviewers.some((r) => r.kind === 'tests' && r.model === 'opus'), JSON.stringify(brief.models.reviewers))
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn ac1_works() { assert_eq!(1, 2) }\n#[test]\nfn kept() {}\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': junit([['ac1_works', 'assertion `left == right` failed'], ['kept', null]]), 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  const next = nextOf(w)
+  const next = stepNext(w, 0, 'red')
   assert.equal(next.step, 'review-tests', next.why)
   assert.equal(next.run, `node .claude/skills/pinax/loop/loop.mjs review run`)
   const made = JSON.parse(w.loop('review', 'brief', 'tests', '--json').out)
@@ -41,18 +41,15 @@ test("a story with a red has its tests read before the build at low risk too, on
 test('the tests review is answered before the build: a fix in a tests-only commit is proven red again, a rejected high finding stops for David', () => {
   const w = world('tests-review-answer')
   tested(w)
-  reviewBy(w, w.records, 'tests', 't1', [{ severity: 'medium', title: 'a wrong one passes', where: 'tests/tests/a.rs:2', why: 'an implementation that prints 1 always passes' }])
-  let next = nextOf(w)
+  let next = nextIn(reviewBy(w, w.records, 'tests', 't1', [{ severity: 'medium', title: 'a wrong one passes', where: 'tests/tests/a.rs:2', why: 'an implementation that prints 1 always passes' }]))
   assert.equal(next.step, 'fix', next.why)
   assert.match(next.why, /tests review's findings open: R1/)
   assert.match(next.run, /review answer R1/)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn ac1_works() { assert_eq!(1, 2) }\n#[test]\nfn ac1_other() { assert_eq!(2, 3) }\n' }, 'test(kernel): a second case')
-  assert.equal(w.loop('review', 'answer', 'R1', '--fixed', 'HEAD').status, 0)
-  next = nextOf(w)
+  next = stepNext(w, 0, 'review', 'answer', 'R1', '--fixed', 'HEAD')
   assert.equal(next.step, 'red', next.why)
   assert.match(next.why, /changed the tests since red proved/)
-  assert.equal(w.loop('red').status, 0)
-  next = nextOf(w)
+  next = stepNext(w, 0, 'red')
   assert.equal(next.step, 'build', next.why)
 
   const s = world('tests-review-stop')
@@ -118,6 +115,6 @@ test("the gate lists each dependency the change adds from outside the workspace,
   assert.equal(w.loop('review', 'brief', 'general').status, 0)
   assert.match(briefText(w.records, 'general'), /^- Dependencies the change adds \(the lock file's packages from outside the workspace, new since the base\): sha1_smol 1\.0\.1, npm @primer\/react 3\.0\.0, 1 other npm packages \(web\/package-lock\.json\)\.$/m)
   // The tests reviewer read the tests red proved: the general reviewer maps no clause again.
-  assert.match(flat(briefText(w.records, 'general')), /the tests reviewer judged the tests red proved against the criteria before the build/)
+  assert.match(flat(briefText(w.records, 'general')), /the tests reviewer judged the tests red proved against the criteria/)
   assert.doesNotMatch(briefText(w.records, 'general'), /Then map each clause/)
 })

@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, landStory, reviewBy, nextOf, specDir, reportOf, tallied } from './harness.mjs'
+import { nextIn, stepNext } from './harness-next.mjs'
 import { fast, remoteRev } from './harness-ci.mjs'
 
 // The story's own last commit, which push squashed into HEAD (D-030), as its record names it.
@@ -24,17 +25,16 @@ test('land refuses before the checks passed, and a branch behind the base is reb
   const lane = remoteRev(w, 'main')
   const first = w.loop('land')
   assert.equal(first.status, 0, first.out + first.err)
-  assert.match(first.out, /was behind origin\/main: GitHub rebased it, its head now [0-9a-f]{12}: run ci, then land again/)
+  assert.match(first.out, /was behind origin\/main: GitHub rebased it, its head now [0-9a-f]{12}: its checks are followed/)
   assert.match(ghCalls(w), /^pr update-branch 5 --rebase$/m)
   assert.doesNotMatch(ghCalls(w), /^pr merge /m, 'the loop itself merges nothing that is behind the base')
   assert.equal(remoteRev(w, 'main'), lane, 'nothing merged while behind')
   const rebased = remoteRev(w, 'refs/heads/story/ST01')
   assert.equal(remoteRev(w, `${rebased}^`), lane)
-  let next = nextOf(w)
+  let next = nextIn(first.out)
   assert.equal(next.step, 'ci', next.why)
-  assert.equal(w.loop('ci').status, 0)
+  next = stepNext(w, 0, 'ci')
   assert.equal(JSON.parse(fs.readFileSync(path.join(w.records, 'ci.json'), 'utf8')).checked, rebased, "the rebased head's checks")
-  next = nextOf(w)
   assert.equal(next.step, 'land', next.why)
   assert.equal(w.loop('land').status, 0)
   const merge = remoteRev(w, 'main')
@@ -55,7 +55,7 @@ test('a pull request GitHub cannot rebase (a conflict) is sent back to rebase he
   w.answers({ 'pr-update.exit': '1' })
   const land = w.loop('land')
   assert.equal(land.status, 1, land.out + land.err)
-  assert.match(land.out, /GitHub could not rebase it .*git rebase origin\/main\), gate again, then ready and push/)
+  assert.match(land.out, /GitHub could not rebase it .*git rebase origin\/main\), gate again, and send/)
   w.sh(['git', 'fetch', '-q', 'origin'])
   w.sh(['git', 'rebase', '-q', 'origin/main'])
   assert.equal(nextOf(w).step, 'gate')
@@ -67,9 +67,7 @@ test('a change to the specs alone goes through its own pull request, with no Sto
   w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  reviewBy(w, specDir(w), 'spec', 'sp1')
-  const id = nextOf(w).story
-  assert.equal(w.loop('ready').status, 0)
+  const id = nextIn(reviewBy(w, specDir(w), 'spec', 'sp1')).story
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.out + pushed.err)
   const squash = remoteRev(w, `refs/heads/story/${id}`)
@@ -82,7 +80,7 @@ test('a change to the specs alone goes through its own pull request, with no Sto
   const report = w.loop('report', '--status', 'landed')
   assert.equal(report.status, 0, report.err)
   assert.match(report.out, /^specs spec-[0-9a-f]{12} landed/m)
-  assert.equal(nextOf(w).step, 'done')
+  assert.equal(nextIn(report.out).step, 'done')
 })
 
 test('the tally reads a report from before pull requests beside one that names its pull request', () => {

@@ -155,7 +155,8 @@ const templates = new Map()
 // process and options, as a snapshot under BASE/.snapshots/, and each world at that stage a copy of it.
 // Each is built from the one before it (`after`), so a step runs once for every stage past it.
 const STAGES = {
-  tested: { build: (w) => builtToTests(w) },
+  proven: { build: (w) => builtToRed(w) },
+  tested: { after: 'proven', build: (w) => reviewBy(w, w.records, 'tests', 't1') },
   gated: { after: 'tested', build: (w, code) => builtToGate(w, code) },
   ready: { after: 'gated', build: (w) => pushStory(w, { push: false }) },
   pushed: { after: 'ready', build: (w) => assert.equal(w.loop('push').status, 0) },
@@ -181,7 +182,7 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story, at
     const staged = JSON.stringify([stage, copy, key, base, code])
     if (!snapshots.has(staged)) snapshots.set(staged, sharedSnapshot(BASE, { loop: LOOP, harness: HERE, files: [path.join(CHECKOUT, '.claude/agents/pinax-reader.md')] }, staged, (rel) => {
       const { after, build } = STAGES[stage]
-      const w = world(rel, { config: tweak, declaration, epic, story, copy, ...(after && { at: after, base, ...(after !== 'tested' && { code }) }) })
+      const w = world(rel, { config: tweak, declaration, epic, story, copy, ...(after && { at: after, base, ...(!['proven', 'tested'].includes(after) && { code }) }) })
       if (base && !after) atBase(w, base)
       build(w, code)
     }))
@@ -347,12 +348,11 @@ export const TABLE = {
     { id: 'tooling', name: 'Build and verification', crate: null, paths: ['scripts/**'], ports: [], published: [] },
   ],
 }
-// A story through its build: brief, tests, red, code, gate, empty reviews and closing read, ready, push (unless told not to).
+// A story through its build: brief, tests, red, code, gate, empty reviews and closing read, push (unless told not to).
 export const pushStory = (w, { push = true, extra = {} } = {}) => {
   if (w.stage !== 'gated') builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', ...extra })
   reviewBy(w, w.records, 'general', 'a1')
   reviewBy(w, w.records, 'closing', 'c1')
-  assert.equal(w.loop('ready').status, 0)
   if (!push) return
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.err)
@@ -506,12 +506,15 @@ export const declaring = (risk, size = 'S: one small behaviour in one crate') =>
   return { risk: level, risk_reason, size: sized, size_reason }
 }
 // A story of the planted epic up to its code: briefed, its tests red and reviewed (the stage `tested`).
-export const builtToTests = (w) => {
+export const builtToRed = (w) => {
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
+}
+export const builtToTests = (w) => {
+  builtToRed(w)
   reviewBy(w, w.records, 'tests', 't1')
 }
 // A story of the planted epic built to its gate, its code in `code` (with its epic marked done), from the start or
@@ -519,7 +522,9 @@ export const builtToTests = (w) => {
 export const builtToGate = (w, code = { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, epic = EPIC) => {
   if (w.stage !== 'tested') builtToTests(w)
   w.commit({ ...code, 'docs/design/epics/ep01-a.md': epic.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
-  assert.equal(w.loop('gate').status, 0)
+  const gate = w.loop('gate')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  return gate.out
 }
 // The planted epic with a paragraph of its own after the story's outcome (`more`), and a Commands line naming `commands`,
 // each when given.

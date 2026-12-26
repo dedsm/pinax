@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, epicJson, junit, world, RED, nodeJunit, GLOSSARY, TABLE, briefOf, builtToGate } from './harness.mjs'
+import { EPIC, epicJson, junit, world, RED, nodeJunit, GLOSSARY, TABLE, atBase, briefOf, builtToGate } from './harness.mjs'
+import { nextIn } from './harness-next.mjs'
 
 test('a gate on a failing check fails and names it', () => {
   const w = world('gate-red', { at: 'tested' })
@@ -12,20 +13,21 @@ test('a gate on a failing check fails and names it', () => {
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'feat(new): the thing')
   const gate = w.loop('gate')
   assert.equal(gate.status, 1)
-  assert.match(gate.out, /the full check failed \(exit 1\)/)
+  assert.match(gate.out, /the check failed \(exit 1\)/)
   assert.match(gate.out, /ST01 is not marked done in its epic/)
-  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'build')
+  assert.equal(nextIn(gate.out).step, 'build')
 })
 
 test("the gate reports one size, code and tests together, measures the loop's own scripts and tests, and no line count refuses or flags", () => {
   const w = world('size')
+  atBase(w, { 'tests/tests/a.rs': '#[test]\nfn works() {}\n' })
   const brief = w.loop('brief', 'EP1', 'ST01', '--json')
   assert.equal(brief.status, 0, brief.err)
   assert.deepEqual(JSON.parse(brief.out).flags, [], 'no line count flags a story')
   w.commit({ '.claude/skills/pinax/test/x.test.mjs': "import test from 'node:test'\ntest('x', () => {})\n" }, 'test(build): the loop does the thing')
   w.answers({ 'junit.xml': nodeJunit('AC1: does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
   assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
+  w.answers({ 'junit.xml': junit([['works', null]]), 'test.exit': '0' })
   const code = Array.from({ length: 500 }, (_, i) => `export const x${i} = ${i}\n`).join('')
   w.commit({ '.claude/skills/pinax/loop/x.mjs': code, 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(build): the thing')
   const gate = w.loop('gate', '--json')
@@ -41,12 +43,7 @@ test("the gate reports one size, code and tests together, measures the loop's ow
 })
 
 test('the gate lists every test path changed since red, fixtures and the harness named as such', () => {
-  const w = world('tests-changed')
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
+  const w = world('tests-changed', { at: 'proven' })
   w.commit(
     {
       'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n',
@@ -98,66 +95,18 @@ test("the glossary gap follows the declaration's table alone, on the diff, and t
   assert.deepEqual(gateAt(w).glossary_gap, [], 'no gap: the table publishes nothing this diff changes')
 })
 
-// The story built to its gate, its tests crate a package of its own, the check's JUnit reports as given: the gate's record.
-const gatedWith = (w, reports, status = 0, manifest = '[package]\nname = "pinax-spec"\n') => {
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n', 'tests/Cargo.toml': manifest }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
-  for (const [name, text] of Object.entries(reports)) fs.writeFileSync(path.join(w.fake, 'check-junit', name), text)
+// The story built to its gate, the JUnit report of the tests it runs by name as given: the gate's record.
+const gatedWith = (w, report, status = 0) => {
+  w.answers({ 'junit.xml': report, 'test.exit': '0' })
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   fs.rmSync(path.join(w.fake, 'calls'), { force: true })
   const gate = w.loop('gate', '--json')
   assert.equal(gate.status, status, gate.out + gate.err)
-  return { record: JSON.parse(gate.out), calls: fs.readFileSync(path.join(w.fake, 'calls'), 'utf8').trim().split('\n') }
+  return { record: JSON.parse(gate.out) }
 }
 
-test("the gate counts the full check's pass for a done command whose every test file the check's own JUnit reports name", () => {
-  let w = world('done-reused')
-  let { record, calls } = gatedWith(w, { 'cargo.xml': junit([['works', null]]) })
-  assert.ok(calls.some((c) => /^check --junit \S+$/.test(c)), `the check writes its JUnit reports where the gate reads them: ${calls}`)
-  assert.ok(!calls.some((c) => /^test (--junit \S+ )?tests\/tests\/a\.rs$/.test(c)), `its tests ran once, in the check: ${calls}`)
-  assert.deepEqual(record.done, [
-    { command: 'scripts/dev test tests/tests/a.rs', exit: 0, reused: true, files: ['tests/tests/a.rs'] },
-    { command: 'scripts/dev check', exit: 0, reused: true },
-  ])
-
-  // The check's reports name no test of that file: the done command runs as before.
-  w = world('done-not-reused')
-  ;({ record, calls } = gatedWith(w, { 'cargo.xml': junit([['other', null]]).replaceAll('pinax-spec::a', 'pinax-spec::b') }))
-  assert.ok(calls.some((c) => /^test (--junit \S+ )?tests\/tests\/a\.rs$/.test(c)), `the done command ran: ${calls}`)
-  assert.deepEqual(record.done[0], { command: 'scripts/dev test tests/tests/a.rs', exit: 0 })
-})
-
-test("the gate counts the check's run of the loop's own test files, by the files node's reports name", () => {
-  const w = world('done-loop-reused', { story: { done_when: '`scripts/dev test .claude/skills/pinax/test && scripts/dev check`', done_commands: ['scripts/dev test .claude/skills/pinax/test', 'scripts/dev check'] } })
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  const files = ['.claude/skills/pinax/test/a.test.mjs', '.claude/skills/pinax/test/b.test.mjs']
-  w.commit(Object.fromEntries(files.map((f) => [f, "import { test } from 'node:test'\ntest('x', () => {})\n"])), 'test(build): the loop does the thing')
-  w.answers({ 'junit.xml': nodeJunit('AC1: does the thing', 'AssertionError [ERR_ASSERTION]'), 'test.exit': '1' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  const node = (names) =>
-    `<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n${names.map((f) => `<testcase name="x" classname="test" file="${path.join(w.work, f)}"/>`).join('\n')}\n</testsuites>\n`
-  fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
-  fs.writeFileSync(path.join(w.fake, 'check-junit', 'loop.xml'), node(files))
-  w.commit({ '.claude/skills/pinax/loop/x.mjs': 'export const x = 1\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(build): the thing')
-  fs.rmSync(path.join(w.fake, 'calls'), { force: true })
-  const gate = w.loop('gate', '--json')
-  assert.equal(gate.status, 0, gate.out + gate.err)
-  assert.deepEqual(JSON.parse(gate.out).done[0], { command: 'scripts/dev test .claude/skills/pinax/test', exit: 0, reused: true, files })
-  assert.doesNotMatch(fs.readFileSync(path.join(w.fake, 'calls'), 'utf8'), /^test (--junit \S+ )?\.claude\/skills\/pinax\/test$/m)
-})
-
 test("the gate names a change to the loop tests' harness module since red as the harness", () => {
-  const w = world('loop-harness-changed')
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
+  const w = world('loop-harness-changed', { at: 'proven' })
   w.commit(
     {
       'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n',
@@ -194,22 +143,22 @@ test("the gate runs the done check the epic reader gave and takes the story's st
   // The reader, at the base, gives a done check that runs b.rs; the epic's own Markdown runs a.rs.
   w.answers({ 'epic-at.json': { ...epicJson(), story: { ...epicJson().story, done_commands: ['scripts/dev test tests/tests/b.rs', 'scripts/dev check'] } } })
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
+  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n', 'tests/tests/b.rs': '#[test]\nfn works() {}\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
   // The build leaves the epic's Markdown as it was; the reader at HEAD says the story is done.
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' }, 'feat(new): the thing')
+  w.answers({ 'junit.xml': junit([['a::works', null], ['b::works', null]]).replaceAll('pinax-spec::a', 'pinax-spec::spec') })
   const said = epicJson()
   w.answers({ 'epic.json': { ...said, story: { ...said.story, status: 'done' }, not_ready: ['ST01: status is done, not open'] }, 'epic.exit': '1' })
   fs.rmSync(path.join(w.fake, 'calls'), { force: true })
   const gate = w.loop('gate', '--json')
   assert.equal(gate.status, 0, gate.out + gate.err)
   const calls = fs.readFileSync(path.join(w.fake, 'calls'), 'utf8')
-  assert.match(calls, /^test (--junit \S+ )?tests\/tests\/b\.rs$/m, `the reader's done command ran: ${calls}`)
-  assert.doesNotMatch(calls, /^test (--junit \S+ )?tests\/tests\/a\.rs$/m)
+  assert.match(calls, /^test .*tests\/tests\/b\.rs/m, `the reader's done command ran: ${calls}`)
   assert.match(calls, /^epic EP1 --story ST01$/m, `the status asked of the reader at HEAD: ${calls}`)
-  assert.equal(JSON.parse(gate.out).done[0].command, 'scripts/dev test tests/tests/b.rs')
+  assert.ok(JSON.parse(gate.out).tests.includes('tests/tests/b.rs'))
 
   // The reader at HEAD saying the story is still open fails the gate, whatever the Markdown says.
   w.answers({ 'epic.json': epicJson(), 'epic.exit': '0' })
@@ -226,35 +175,16 @@ test("the gate runs the done check the epic reader gave and takes the story's st
   assert.match(none.out, /the epic reader at HEAD gives no story ST01, .*ST02 names a context the declaration does not hold: Gone/)
 })
 
-// The black-box tests built as one binary, each test file a module of it (the loop config's `oneBinary`), the crate's
-// one [[test]] target: the check's report names its tests `<file>::<test>` under that binary's suite.
-const ONE_BINARY = (cfg) => {
-  cfg.oneBinary = { files: '^tests/tests/([^/]+)\\.rs$' }
-}
-const ONE_MANIFEST = '[package]\nname = "pinax-spec"\nautotests = false\n\n[[test]]\nname = "spec"\npath = "spec.rs"\n'
-// Each other suite given holds its own test names, as another binary's.
-const oneBinaryJunit = (names, others = {}) => {
-  const suite = (binary, tests) => `<testsuite name="${binary}">\n${tests.map((n) => `<testcase name="${n}" classname="${binary}"/>`).join('\n')}\n</testsuite>`
-  const suites = [suite('pinax-spec::spec', names), ...Object.entries(others).map(([b, t]) => suite(b, t))]
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="nextest-run">\n${suites.join('\n')}\n</testsuites>\n`
-}
-
-test("ac106e: with the black-box tests in one binary, the gate finds a done command's test file among the tests the full check ran", () => {
-  const w = world('done-one-binary', { config: ONE_BINARY })
-  const { record, calls } = gatedWith(w, { 'cargo.xml': oneBinaryJunit(['a::works', 'b::other']) }, 0, ONE_MANIFEST)
-  assert.ok(!calls.some((c) => /^test (--junit \S+ )?tests\/tests\/a\.rs$/.test(c)), `its tests ran once, in the check: ${calls}`)
-  assert.equal(record.ok, true, record.why?.join('\n'))
-  assert.deepEqual(record.done, [
-    { command: 'scripts/dev test tests/tests/a.rs', exit: 0, reused: true, files: ['tests/tests/a.rs'] },
-    { command: 'scripts/dev check', exit: 0, reused: true },
-  ])
-})
-
-test('ac106e: with the black-box tests in one binary, the gate refuses a done check whose test file ran no test in the full check', () => {
-  const w = world('done-one-binary-none', { config: ONE_BINARY })
-  // The binary ran, a file other than the done check's: tests/tests/a.rs ran no test, though another binary (a crate's
-  // unit tests) holds a test of a module `a`.
-  const { record } = gatedWith(w, { 'cargo.xml': oneBinaryJunit(['b::other', 'ab::close'], { 'pinax-foo::pinax_foo': ['a::works'] }) }, 1, ONE_MANIFEST)
+test('the gate refuses a done check whose test file ran no test, though a crate holds a module of its name', () => {
+  const w = world('done-ran-none', { base: { 'crates/pinax-foo/Cargo.toml': '[package]\nname = "pinax-foo"\n' }, at: 'proven' })
+  // A test file named beside a whole suite is the story's own still, and a command CI has none of is run as it is.
+  const suites = '.claude/skills/pinax/test'
+  const brief = path.join(w.records, 'brief.json')
+  fs.writeFileSync(brief, JSON.stringify({ ...JSON.parse(fs.readFileSync(brief, 'utf8')), done_commands: [`scripts/dev test tests/tests/a.rs tests/tests/gone.rs ${suites}`, `scripts/dev test --late 9 ${suites}`, 'scripts/dev test'] }))
+  const { record } = gatedWith(w, junit([['b::other', null], ['ab::close', null]]).replaceAll('pinax-spec::a', 'pinax-spec::spec').replace('</testsuites>', '<testsuite name="pinax-foo::pinax_foo"><testcase name="a::works" classname="pinax-foo::pinax_foo"/></testsuite>\n</testsuites>'), 1)
   assert.equal(record.ok, false, 'the gate fails')
-  assert.ok(record.why.some((y) => y.includes('tests/tests/a.rs') && /ran no test/.test(y)), `it names the file that ran no test: ${record.why.join('\n')}`)
+  assert.ok(record.why.some((y) => y.includes('tests/tests/a.rs') && /no test ran/.test(y)), `it names the file that ran no test: ${record.why.join('\n')}`)
+  assert.ok(record.why.some((y) => /tests\/tests\/gone\.rs, which HEAD does not hold/.test(y)), record.why.join('\n'))
+  assert.deepEqual(record.left, [`scripts/dev test ${suites}`, 'scripts/dev test'], "CI's")
+  assert.match(fs.readFileSync(path.join(w.fake, 'calls'), 'utf8'), new RegExp(`^test --late 9 ${suites}$`, 'm'))
 })

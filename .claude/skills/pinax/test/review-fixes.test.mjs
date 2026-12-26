@@ -36,6 +36,6 @@ test("after a rebase, next and the briefs name each fix by the commit that holds
   const ready = w.loop('ready')
   assert.equal(ready.status, 1, ready.out + ready.err)
   assert.match(ready.out, /R1/)
-  // Ready itself refuses an answer whose fix vanished, whatever the state says (D-030).
-  assert.match(ready.out, /R1's fix [0-9a-f]{12} is no longer on the branch/)
+  // An answer whose fix vanished is owed again (D-030).
+  assert.match(ready.out, /R1's fix [0-9a-f]{12}, which the branch no longer holds/)
 })

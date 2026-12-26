@@ -87,7 +87,6 @@ test("ac124c: another lane's landing on the same epic between the edit and the r
   assert.equal(reported(w, 'stopped').span.start, THURSDAY('09'), 'rebased, not yet merged')
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, specDir(w), 'spec', 'sp1')
-  assert.equal(w.loop('ready').status, 0)
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.out + pushed.err)
   assert.equal(reported(w, 'stopped').span.start, THURSDAY('09'), 'squashed and pushed')

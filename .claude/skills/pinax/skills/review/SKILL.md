@@ -24,21 +24,22 @@ record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design
 made after the closing read that touches those paths and that the closing reviewer is not given calls the architecture reviewer again,
 on that commit alone (in a change to the specs alone, a fix after its review calls it, but for fixes of low findings alone that
 leave the declaration as it was). A `tests` reviewer (Opus) reads the
-tests commits of every story with a red before the build, whatever its risk (D-028): each criterion proven by a test
+tests commits of every story with a red while its code is written (D-069), whatever its risk (D-028): each criterion proven by a test
 named for it that failed at red, a wrong implementation that would pass named, the published language asserted alone,
-the glossary's cases the criteria reach that no test covers, and the text against the glossary; `next` names `build`
-only once its findings are answered. Each of these reads the
-change once. The `closing` reviewer (Sonnet) comes once every finding is answered: it reads the commits no reviewer has
+the glossary's cases the criteria reach that no test covers, and the text against the glossary; its findings are
+answered before the change is sent. Each of these reads the
+change once, beside CI, `send` starting each (D-069). The `closing` reviewer (Sonnet) comes once every finding is answered: it reads the commits no reviewer has
 read, and the builder's own trail, which its brief gives from the builder's transcript, against the records:
 verification claimed but never run, a test changed after red, an answer whose fix does not do what it says, a check
-skipped or weakened. It is called again on the fix of a critical or high finding of its own and on a later commit of code
+skipped or weakened; what a rebase made of a commit, against both sides; and whether the change adds time, by CI's first run
+of it. It is called again on the fix of a critical or high finding of its own and on a later commit of code
 or tests that answers none of its findings, that commit alone (D-062; the loop's README, "Closing review"). The spec
 reviewer of a change to the specs alone reads again a commit that goes past the findings it answers, that commit and the
 stories it touches alone. The general reviewer's brief lists the changed files of a context with
 published parts that no part names, and the glossary gap found on the diff: each file the change touches in a published
 part while it leaves the glossary unchanged, a fact to judge, never a refusal (AGENTS.md rule 7, D-010); it gives its
 re-rating flat beside its findings. A review stands by the tree it read, through a reword or a squash, and through a
-rebase that leaves the change as it was (the same patch-id).
+rebase, one that changed a commit owing only the closing reviewer's read of what it made of it.
 
 ## Current state
 

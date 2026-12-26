@@ -138,3 +138,18 @@ fn ac106b_the_black_box_tests_build_as_one_binary() {
     let missing: Vec<&String> = on_disk.iter().filter(|f| !files.contains(f.as_str())).collect();
     assert!(missing.is_empty(), "every test file's tests are in the binary; none of these: {missing:?}");
 }
+
+#[test]
+fn ac159a_a_test_that_asks_for_a_browser_fails_where_none_is_opened_saying_where_it_belongs() {
+    let exe = std::env::current_exe().expect("the test binary");
+    let asks = "browser::ac152b_the_last_answer_the_page_had_is_among_what_was_heard";
+    let ran = std::process::Command::new(exe)
+        .args(["--exact", asks])
+        .env("PINAX_NO_BROWSER", "1")
+        .output()
+        .expect("a test that opens a page");
+    let said = String::from_utf8_lossy(&ran.stdout).into_owned() + &String::from_utf8_lossy(&ran.stderr);
+    assert!(said.contains("running 1 test"), "{said}");
+    assert!(!ran.status.success(), "it opened a browser:\n{said}");
+    assert!(said.contains("asks for a browser") && said.contains("tests/tests/web"), "it says why, and where such a test belongs:\n{said}");
+}

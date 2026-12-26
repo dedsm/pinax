@@ -35,12 +35,11 @@ const read = (name, findings) => {
 }
 const about = (severity, id, title) => ({ severity, title, where: `${FILE}:${lineOf(epic(START), `### ${id}:`) + 2}`, why: 'y' })
 const answer = (w, id, sha) => assert.equal(w.loop('review', 'answer', id, '--fixed', sha).status, 0)
-// The spec reviewer is due, and next, ready and push each say so; the brief it is then given.
+// The spec reviewer is due, and next says so; the brief it is then given.
 const readAgain = (w, why) => {
   const next = gateNext(w)
   assert.equal(next.step, 'review', `${why}: ${next.why}`)
   assert.deepEqual(next.kinds, ['spec'], why)
-  for (const step of ['ready', 'push']) assert.equal(w.loop(step).status, 1, `${why}: ${step} refuses until it ran`)
   assert.equal(nextIn(reviewBy(w, specDir(w), 'spec', 'again')).step, 'push', `${why}: read once`)
   return briefText(specDir(w), 'spec')
 }

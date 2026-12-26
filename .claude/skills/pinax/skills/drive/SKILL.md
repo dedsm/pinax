@@ -53,8 +53,8 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
 ## Building a story
 
 1. `scripts/dev epic next` (or `--story <id>`) says which stories are ready: their dependencies landed, no open
-   decision. Two stories build at once only when they touch different files, the second started
-   once the first has briefed (its `tmp/loop/<story>/brief.json`): a trial of two models gives a story its model by the
+   decision. Up to three stories build at once, where they touch different files, since none runs the whole suites here
+   (D-069): CI does. Each is started once the one before has briefed (its `tmp/loop/<story>/brief.json`): a trial of two models gives a story its model by the
    turns the briefed ones hold.
 2. `drive/start <epic> <story>`: makes the story's worktree and starts the session there in a herdr terminal (the space named
    Pinax, or `PINAX_HERDR_SPACE`), at the model and effort `loop.mjs start` prints. The session runs in the flake's dev
@@ -113,8 +113,8 @@ The specs are the epics (`docs/design/epics/`, their format in `index.md`), the 
 
 1. `drive/spec reset`, then edit and commit there (`docs(build): …`, no `Story:` trailer).
 2. `drive/spec-land [<minutes>]` in the background takes it the whole way: it waits while a story's pull request is open,
-   saying which (40 minutes, or those given), rebases, then runs what the loop names next: the gate, the reviewers that are
-   due, ready, the push, CI, the landing and the report. The gate refuses a problem the
+   saying which (40 minutes, or those given; a story's is open from its first round to its landing, so give it more while one builds), rebases, then runs what the loop names next: the gate, and `send`, which has the specs' reviewers
+   read it beside CI and lands it, then the report. The gate refuses a problem the
    change gives any epic that the base has not (`scripts/dev epic problems` lists them), and names those already there. A
    commit made while it runs is gated and read before anything lands. It ends 0 only when the change is merged, its last
    line `landed`.

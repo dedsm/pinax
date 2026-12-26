@@ -1,0 +1,79 @@
+---
+status: accepted
+date: 2026-12-26
+---
+
+# D-069: What judges a change runs at once, and its whole suites run in CI alone
+
+Amends D-062 (decision 4, the whole suites run twice here; decision 3, a commit a rebase changed owes the read it had),
+D-026 (a change is pushed once it is ready, and lands by steps of its own), D-028 (decision 1, the tests are read before
+any code) and D-030 (decision 1, ready writes a record that push reads; decision 3, an answer whose fix a rebase changed is
+stale). The rest of the four stands.
+
+## Context
+
+In two builds of 2026-12-25 the code was ready for its first check after 59 and 50 minutes, and landed after 140 and
+109: the check, the reviewers, the fixes, the check again and CI each waited for the one before. The whole suites ran
+here and in CI over the same tree, in one sandbox with the same tools and fonts (D-065), so the second run told nothing
+new. The nine builds since D-062 ran 2 full checks where the twelve before ran 7, and 7 agents where they ran 15, and
+still took as long for their size: what is left is the waiting.
+
+## Decision
+
+1. **The gate is quick.** It runs formatting, clippy, the build, the conformance checks and every test of the workspace
+   that opens no browser (`scripts/dev check --no-browser`: 2,041 tests in 33 s of a check of 1 min 56 s, measured
+   2026-12-26), then the story's own tests and those that failed last, here or in CI. A test it runs that asks for a
+   browser fails. Which tests open one is told by their file (`web*` and `browser*` of the black-box tests), so that no
+   list is kept: 401 tests are left to CI, some 34 of which open none.
+2. **The whole suites are CI's.** No step of a build runs them here. A done check's `scripts/dev check` is proven by
+   CI's run on the exact head that lands, and of `--nix` only what CI does not run runs here (`scripts/dev mac-paths`),
+   beside the reviewers.
+3. **One command sends the change.** `send` pushes a gated change to its pull request as a draft, starts each reviewer it
+   calls as a process of its own, and follows CI meanwhile. It says each result as it comes and ends when all have
+   answered, with one list to answer, or after 50 minutes, naming what has not; the same command takes the round up
+   again. The fixes are gated and sent the same way, and CI and the closing reviewer run at once on them.
+4. **The command that waited lands it.** With no read owed, no finding open and CI passed on the exact head, it takes the
+   pull request out of draft and merges it, whichever answer came last. A draft is never merged, and a branch behind
+   `main` is rebased by GitHub and its new head followed by the same command.
+5. **The code is written while the tests are read.** Once red is proved the build goes on. The tests reviewer's findings
+   are answered before the change is sent, and a rejected critical or high one still stops for the owner. A test
+   changed for a critical or high finding, by the commit its answer names, is proved red again on the tree red was
+   proved on, which holds none of the code; any other test corrected once the code has begun keeps the proof there is, listed for the reviewers.
+6. **A rebase calls no reader twice.** A commit whose patch a rebase changed keeps its red, its tests review and the
+   answers that name it. The closing reviewer reads what the rebase made of it, against both sides, in its one read, or
+   that commit alone where that read is over.
+7. **Added time is asked of CI's first run.** The closing brief gives the wall of the tests the change adds and each
+   job's against its median, so the closing reviewer's first read waits for that run. The general reviewer is asked of what
+   can be read: a dependency, a job, a step.
+8. **Rounds are counted by cause**: each head sent to CI, with what caused it (a finding, a failed job, a rebase, a new
+   commit), in the report, and summed by the tally after the second. A build that keeps them has no `ci_red` signal.
+
+## What is given up
+
+- Reviewers may read code CI then refuses, and that read's dollars are spent on a tree that does not land.
+- The suites' CPU is no longer measured at each build here: what a gate measures is the tests that open no browser, and
+  CI gives each test's wall alone.
+- A red CI run is a build's ordinary news, no sign of a poor gate, and no longer ends a model trial or asks for a
+  `Fixes-story:` trailer; a red run of a head `main` holds still does.
+- Code may be written against a test that then changes, and be written again.
+- A test changed by a rebase is not shown to fail again.
+
+## Rejected
+
+- **Keep one whole run here, before the change is sent**: the same tests, tools and fonts as CI's, for the minutes they
+  take, and three builds could not run beside each other.
+- **A list of the tests that open a browser**: a second source that a new test would leave stale; the file's name and
+  the refusal hold it.
+- **Merge by GitHub's auto-merge**: it knows the checks, not the reads owed nor the findings open.
+- **End the command at the first failure**: the builder would fix one thing and send again, a round for each.
+
+## Costs
+
+A round costs a CI run, so a build that answers one thing at a time pays the most. A story's pull request is open for the
+whole of its rounds, so a change to the specs that waits for it waits longer. A failure in a test that opens a browser is
+met minutes later than a gate would have met it.
+
+## Reversal
+
+Rounds after the second that grow, most of them from a failed job a whole gate would have met; reads spent on trees CI
+refused that cost more than the minutes saved are worth; or a later defect traced to a commit a rebase changed.

@@ -25,7 +25,7 @@ CLI (`pinax`, Rust) that owns the schema and refuses invalid changes. Read this 
 | `scripts/doc-examples` | Whether a crate may hold a doc example, which `scripts/dev check` asks before the doctests |
 | `scripts/shares.mjs`, `scripts/test-times`, `scripts/test-times.json` | The check's shares of the workspace's tests, balanced by their measured time: the planner `scripts/dev check --tests-share` runs, the script that refreshes the times from CI's and the full check's reports (`scripts/test-times --ci <dir>… --local <dir>…`), and the times |
 | `scripts/nextest.toml` | cargo-nextest's config: the JUnit profile `scripts/dev test --junit` and `scripts/dev check` use |
-| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, and `/pinax:drive` (the session that starts the builds and lands the specs, its scripts in `drive/`), driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`, its reports and retros shared on `origin`'s `loop-records` branch, which holds no home path, person's name, host name, processor model, power state, clock, email address, key, session id or time a run began or ended and is never pushed by hand: D-037); `README.md` says how it works. A build starts with the brief, which prints the story's section; nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
+| `.claude/skills/pinax/` | The build loop: `/pinax:feat`, `/pinax:review`, `/pinax:retro`, and `/pinax:drive` (the session that starts the builds and lands the specs, its scripts in `drive/`), driven by `loop/loop.mjs` (its Pinax specifics in `loop/config.json`, its records in `tmp/loop/`, its reports and retros shared on `origin`'s `loop-records` branch, which holds no home path, person's name, host name, processor model, power state, clock, email address, key, session id or time a run began or ended and is never pushed by hand: D-037); `README.md` says how it works. A build starts with the brief, which prints the story's section, writes its code while its tests are read, and once a quick gate has passed sends the change as a draft that CI and its reviewers read at once, landed by the command that waited (D-069); nothing in the loop or the story says how to build, which the architecture's checks, red, the tests reviewer and the reviewers judge (D-024, D-028) |
 | `.claude/agents/pinax-reader.md` | The read-only agent the loop's reviewers and retro proposer run as |
 
 ## What defines Pinax
@@ -134,7 +134,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 - `scripts/dev compile`: what the full check compiles (the web app, clippy's part, the binaries, the tests), and the
   black-box tests as `test` compiles them alone, nothing run: what `drive/compile-main` keeps `main` compiled with.
 - `scripts/dev sandbox`: whether the sandbox starts on this machine, or why not.
-- `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-tests] [--nix]`: formatting, clippy with
+- `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-browser] [--nix]`: formatting, clippy with
   warnings denied, every test (the workspace through cargo-nextest, then its doctests when a crate holds a doc example: with none it
   leaves them out and says why, since rustdoc would build every library to run no test), and `scripts/check.d/*` (the loop's tests beside the
   Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, against `origin/main`
@@ -149,18 +149,21 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   records the loop does not read, the architecture notes, the web app's pictures and guide, the README; against `origin/main` with the working tree's
   changes, or the range since `<rev>` with `--since`, as CI asks) runs only the conformance checks that read them
   (prose and archcheck, whose header says `# check.d: reads documents`, archcheck built alone) and says what it left out
-  and why; the gate takes that as the change's full check. A change of the loop's own files alone (the loop config's
+  and why; the gate takes that as the change's check. A change of the loop's own files alone (the loop config's
   `loopOwn`: `.claude/`, AGENTS.md, the epics' index, the loop's epic, the proposals list and the decision records the
   loop reads, none of which a Rust phase reads) runs no Rust phase either: only the checks whose header says
   `# check.d: reads the loop's own files` (prose, archcheck, the loop's tests, which run only when a loop path changed),
-  saying what it left out and why, and the gate takes that as its full check too. Any other change, or one of both
+  saying what it left out and why, and the gate takes that as its check too. Any other change, or one of both
   classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
   compile cache's key is new).
-  `--no-tests` runs formatting, clippy, the build and the conformance checks and none of the suites, which a story's gate
-  runs whole only at its first and its last (D-062).
+  `--no-browser` runs everything but the tests that open a browser, those of the black-box files named `web*` and
+  `browser*` (and, of the loop's, its map's freshness alone), and a test among those it runs that asks for a browser fails:
+  what a story's gate runs, whose whole suites are CI's (D-069).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files) and
   `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package the same store path, one
   that differs by a crate's source, `flake.lock` or git-crypt's patch another).
+- `scripts/dev mac-paths`: `scripts/mac-paths` alone, what of a done check's `--nix` CI does not run, which `send` runs beside
+  the reviewers.
 - `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that
   commit holds them); `scripts/dev epic stories [--at <rev>]`: every epic's stories, by the lines of
   their sections, and its criteria; `scripts/dev epic problems [--at <rev>]`: every epic's problems, which the gate asks of a change
@@ -190,7 +193,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   checkout can pin direnv's PATH in its ignored `.claude/settings.local.json`) or none; `scripts/dev` enters the dev
   shell and the sandbox either way.
 
-CI and check time are measures every change answers to, as its dollars and minutes are. The gate records the full
+CI and check time are measures every change answers to, as its dollars and minutes are. The gate records its
 check's wall and own CPU per phase (from `phases.tsv`, which the check writes beside its JUnit reports: each phase's
 user and system time from bash's `time`, so another build's work never counts, and the dependencies and the workspace's
 crates clippy and the build compiled) and flags a phase by its own CPU, grown past the loop config's `checkTime`
@@ -200,10 +203,11 @@ and each job's wall and what each check job's compile cache restored, read from 
 restore names it warm, partial or cold), never predicted (`tmp/loop/<story>/ci.json`, kept in the report); health
 flags a run past its CI baseline by the threshold, a warm job past its own median (its last `last` warm runs) by the
 threshold, and a loop share longer than every other job (`health.ci`), printing the ceiling as a target with the longest
-job's gap to it, and a run with a cold job named and left out of the baseline; and the general reviewer asks
-whether a change adds time, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
-The test suites' speed is a measure every change answers to too, and every retro asks for it: the full check records
-each workspace test's and each loop test file's CPU (its processes' included) and wall, the machine it ran on with a
+job's gap to it, and a run with a cold job named and left out of the baseline; and the closing reviewer
+asks, by CI's first run of it, whether a change adds time, and the general one whether it adds a dependency, a job or a step, added time being a finding like any other (`.claude/skills/pinax/README.md`, "CI and check time").
+The test suites' speed is a measure every change answers to too, and every retro asks for it: the check records
+the CPU (its processes' included) and wall of each test and loop test file it ran, at a build's gate those that open no
+browser, the machine it ran on with a
 speed factor from a fixed workload, and the load at each phase's start and end; CI's jobs record each test's wall
 with their runner's kind. Locally it is measured by CPU divided by the speed factor, by counts and by shares, never by
 wall; on CI by each test's wall: seconds are set only against the same machine's (CI's against the same runner
@@ -276,11 +280,12 @@ loop's tally counts it as a defect against the build that landed the code. No at
 paths, never `-A`. Never `--no-verify`, never force-push (GitHub refuses it on `main`; the loop's one forced push is
 `push` replacing a story's own `story/<id>` branch with a lease).
 
-A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `loop.mjs push`
+A story lands on `main` as one commit through its pull request, merged with a merge commit (D-026): `loop.mjs send`
 squashes the story onto `origin/main`'s tip as one signed commit (titled with the story's own title as a Conventional
 Commit, its body what the story did and its commits last, its `Story:` and `Fixes-story:` trailers: D-028), pushes it
-to `story/<id>` and opens the pull request with the same title and body; `loop.mjs land` merges it once its checks
-passed. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
+to `story/<id>`, opens the pull request as a draft with the same title and body, and merges it once its reviewers have
+nothing open and its checks passed on its exact head (D-069). A red run of a draft is ordinary news, fixed with what the
+reviewers found. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. The ruleset names the jobs it requires (`check (linux, nix)`, the job that
 passes when all four Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
 1/1)`): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its

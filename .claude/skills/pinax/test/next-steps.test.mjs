@@ -189,12 +189,12 @@ test('ac103a_ci_ends_with_next_while_it_runs_and_when_it_failed', () => {
   endsWithNext(w, 'ci (failed)', failed)
 })
 
-test('ac103b_once_the_briefs_are_written_next_says_to_run_the_reviewers_with_one_command', () => {
+test('ac103b_once_the_briefs_are_written_next_says_to_send_with_one_command', () => {
   const w = world('gate-briefs-run', { ...fast, at: 'tested' })
   const gate = toGate(w, CODE)
   assert.equal(gate.status, 0, gate.out + gate.err)
   const last = gate.out.trimEnd().split('\n').slice(-3).join('\n')
   assert.doesNotMatch(last, /review brief/, `the gate's last lines send the builder to a brief it has:\n${last}`)
-  assert.match(last, /run: [^\n]*review run/)
-  assert.match(JSON.parse(w.loop('next', '--json').out).run, /review run$/)
+  assert.match(last, /run: [^\n]*loop\.mjs send$/)
+  assert.match(JSON.parse(w.loop('next', '--json').out).run, /loop\.mjs send$/)
 })

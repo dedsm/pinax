@@ -22,7 +22,8 @@ to.
   never holds a crate, module, type, trait, port or function name, a library or a tool invocation, an earlier story as
   the place a mechanism came from, which fixtures to create or helpers to write: the epic reader refuses an open story
   whose prose holds `crates/`, `src/` or `Also: fixtures` as a problem of its epic, and the spec reviewer judges what
-  a pattern cannot. The architecture's checks, red, the tests reviewer and the reviewers judge how it is built. Then
+  a pattern cannot. The architecture's checks, red, the tests reviewer, who reads the tests while
+  the code is written, and the reviewers judge how it is built. Then
   these fields:
   - **Size**: XS, S or M, a judgement of what the story risks and holds, never its line count. The size picks the
     build's baseline in the loop's health and, with the risk, the builder's effort; the guidelines below inform the call and set no limit.
@@ -56,7 +57,8 @@ to.
     no risk or a risk with no reason (D-007, which says why). The builder's model and effort follow the declared risk and size (Opus at medium effort at low and medium risk, and at
     high risk medium for an XS or S story and high for an M one), unless a declared model trial that names its risks
     takes the story at its own (the loop's README says how); every reviewer runs at high effort whatever the builder's,
-    and every story with a red has a reviewer of its tests before the code, whatever its risk (D-028). The risk is never below what the diff's paths already trigger or a done
+    and every story with a red has a reviewer of its tests, who reads them while the code is written, whatever its risk
+    (D-028, D-069). The risk is never below what the diff's paths already trigger or a done
     check's own `Risk: high.` sentence; before the code no list of paths predicts a trigger or calls a reviewer: the
     diff's paths do, once there is one (D-010).
     Once the code is in, the general reviewer re-rates the size and the risk, each with a reason, lower or higher;
@@ -70,7 +72,9 @@ to.
   - **Open decisions**: `none`, or what must be decided first (the story is not ready until then).
   - **Done when**: the commands that prove the story, run on the branch after the build: the black-box tests that
     show what it delivers (`scripts/dev test tests/tests/<name>.rs`…), then `scripts/dev check`
-    (`scripts/dev check --nix` adds the Nix module checks). Never a crate's own tests (see "Slicing").
+    (`scripts/dev check --nix` adds the Nix module checks). The build's gate runs those tests by name, and the whole check
+    is proven by CI's run on the exact head that lands, with what of `--nix` CI does not run run here (D-069). Never a
+    crate's own tests (see "Slicing").
   - **Contexts**: the runtime contexts of the architecture declaration the story works in (each with a crate), by their
     declared names, separated by semicolons (a name may hold a comma), in the declaration's order:
     `- **Contexts**: Pages; Command line (composition root)`. Acceptance tests and Documentation are every story's and

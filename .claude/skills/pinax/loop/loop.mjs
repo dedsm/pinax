@@ -11,22 +11,24 @@
 //   start <epic> <story>         the command line that starts the story's build session, at its brief's model and effort
 //   next                         the one next step, from the branch's state
 //   red                          the tests commit, proven failing on an assertion
-//   gate                         the formatter, the full check, the done check's commands, the size: a record per commit
+//   gate                         the formatter, the check with no browser opened, the story's own tests and those that failed
+//                                last, here or in CI, the size: a record per tree
+//   send                         a gated change sent to its pull request as a draft, every reviewer it calls started beside
+//                                CI, each result said as it comes, and the change merged once all have answered and
+//                                nothing came back; else one list to answer, or, at ci.timeout, what has not answered (D-069)
+//   mac-paths                    what of a done check's --nix CI does not run, on the head sent; send starts it
 //   review run [<kind>...]       the reviewers next names (or the kinds given), briefed, started by the loop side by side
 //                                through claude -p and recorded from their answers (D-035)
 //   review brief <kind>          a reviewer's brief, written by the script (general, docs, design, security,
 //                                tests, architecture, closing; spec for a change to the specs alone)
 //   review record <kind> <agent> the findings of a reviewer started by hand, read from its own transcript
 //   review answer <id> --fixed <commit> | --reject <why>
-//   ready                        the gate's record for HEAD and a settled review, or why not: push asks it
-//   push                         only with HEAD's ready record and the base's tip under HEAD: the story squashed into one
-//                                commit on that tip, pushed to story/<id> (a later push replaces it, with a lease) and
-//                                its pull request opened (D-026)
-//   ci                           the pull request's checks, the CI runs of its head and their jobs, followed for 240 s at
-//                                most: passed, failed, or open (still running, or rerun once for want of a runner: next
-//                                names ci again)
-//   land                         the pull request merged with a merge commit once its checks passed (a branch behind the
-//                                base rebased by GitHub first, its checks followed again), the checkout reset to the base
+//   ready                        whether anything is owed before HEAD may land but its checks: land asks it
+//   push, ci, land               what send does, one step alone: the story squashed into one commit on the base's tip, sent
+//                                to story/<id> with its pull request a draft (D-026); the CI runs of its head and their
+//                                jobs, followed; and the pull request merged with a merge commit once nothing is owed and
+//                                its checks passed (a branch behind the base rebased by GitHub first, its checks followed
+//                                again), the checkout reset to the base
 //   report [--status <s>]        the run's report from Claude Code's records, and its one line, shared through origin
 //   tally | health               the loop's health over every machine's reports, fetched from origin first (D-037); health says
 //                                when the retro is due
@@ -47,7 +49,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { HERE, Stop, blobId, blobsOf, config, currentStory, event, fault, fetchBase, git, now, refuse, top } from './lib.mjs'
 
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
-const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
+const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'send', 'mac-paths', 'push', 'ci', 'land', 'report'])
 
 // The modules of a loop's folder that do not parse, by path: an import's error names none (node 24's SyntaxError
 // stack holds only node's own frames), node --check names each. Run only once a module has failed to load.
@@ -141,6 +143,8 @@ const STEPS = {
   red: () => import('./red.mjs').then((m) => m.red),
   gate: () => import('./gate.mjs').then((m) => m.gate),
   ready: () => import('./gate.mjs').then((m) => m.ready),
+  send: () => import('./send.mjs').then((m) => m.send),
+  'mac-paths': () => import('./send.mjs').then((m) => m.macPaths),
   push: () => import('./gate.mjs').then((m) => m.push),
   ci: () => import('./gate.mjs').then((m) => m.ci),
   land: () => import('./gate.mjs').then((m) => m.land),
@@ -163,7 +167,7 @@ const exitAfter = (status) => {
 // The steps a build runs end with the step `next` names after them, in its words: the builder reads one answer where
 // it ran `next` beside each. A step's own verdict stands as it was; this only follows it. Nothing when the next step
 // cannot be told (a failure here never changes the step's own exit).
-const FOLLOWED = new Set(['brief', 'red', 'gate', 'review', 'ready', 'push', 'ci', 'land', 'report'])
+const FOLLOWED = new Set(['brief', 'red', 'gate', 'review', 'ready', 'send', 'push', 'ci', 'land', 'report'])
 const nextAfter = async (step, story) => {
   if (!FOLLOWED.has(step)) return ''
   try {

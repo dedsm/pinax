@@ -126,7 +126,7 @@ jobs:
           case $what/${SHARE%/*} in
             documents/1) echo "Documents alone: this share runs the checks that read them (prose, archcheck); formatting, clippy, the build, the tests and the doctests are left out, and the steps only they need are skipped." ;;
             documents/*) run=false; echo "Documents alone: their checks run in share 1; this share's other steps are skipped." ;;
-            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests run in the loop job, prose in the Linux check's share 1, and archcheck, which needs a build, in the gate's full check (scripts/dev check)." ;;
+            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests run in the loop job, prose in the Linux check's share 1, and archcheck, which needs a build, in the gate's check." ;;
             merge/1) echo "A merge whose tree is its pull request head's, which passed: no tests run; clippy, the build and the tests' build run only when the compile cache's key is new, so the cache saved holds what pull requests restore." ;;
             merge/*) run=false; echo "A merge whose tree is its pull request head's, which passed: no tests run, and share 1 keeps the compile cache; this share's other steps are skipped." ;;
           esac

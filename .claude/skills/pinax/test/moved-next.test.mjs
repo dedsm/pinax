@@ -4,14 +4,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EPIC, RED, nextOf, reviewBy, world } from './harness.mjs'
-import { gateNext } from './harness-next.mjs'
+import { gateNext, stepNext } from './harness-next.mjs'
 import { LANE, fast, pushedOf, rebaseHere, remoteRev } from './harness-ci.mjs'
 
 test('AC150d: after a push refused because main moved, next names the rebase and the gate, not the push', () => {
   const w = world('ac150d-moved', { at: 'ready' })
   w.land(LANE, 'feat(kernel): another lane')
-  assert.equal(w.loop('push').status, 1, 'main moved')
-  const next = nextOf(w)
+  const next = stepNext(w, 1, 'push')
   assert.equal(next.step, 'rebase', next.why)
   assert.equal(next.run, 'git rebase origin/main')
   assert.match(next.why, /gate/)

@@ -51,7 +51,6 @@ test('ac124f: a problem already on the base, in other words or not, is named and
   assert.equal(gate.status, 0, gate.out + gate.err)
   assert.ok(said(gate.out, OLD), `the standing problem is named: ${gate.out}`)
   reviewBy(w, specDir(w), 'spec', 'sp1')
-  assert.equal(w.loop('ready').status, 0)
   const pushed = w.loop('push')
   assert.equal(pushed.status, 0, pushed.out + pushed.err)
   // Another change lands before it, with a story of an id this one adds: GitHub rebases this one, its CI passes, and it is

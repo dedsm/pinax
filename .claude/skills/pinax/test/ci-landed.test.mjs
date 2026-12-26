@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, pushStory, nextOf } from './harness.mjs'
+import { nextIn, stepNext } from './harness-next.mjs'
 
 test("once a story's pushed head is in the base, next says it landed and points at the next ready story", () => {
   const w = world('landed', { at: 'landed' })
@@ -38,16 +39,14 @@ test("a landed story whose CI was red, or not yet seen to its end, is not left f
   const ci = w.loop('ci')
   assert.equal(ci.status, 1, ci.out + ci.err)
   assert.equal(JSON.parse(fs.readFileSync(path.join(w.records, 'ci.json'), 'utf8')).head, pushedAt, "the pushed head's CI is followed, not HEAD's")
-  next = JSON.parse(w.loop('next', '--json').out)
+  next = nextIn(ci.out)
   assert.equal(next.step, 'fix', next.why)
   assert.match(next.why, /CI failed/)
 
   w.answers({ 'runs.json': [{ databaseId: 8, name: 'CI', status: 'completed', conclusion: 'success', url: 'https://ci/8' }] })
-  assert.equal(w.loop('ci').status, 0)
-  next = JSON.parse(w.loop('next', '--json').out)
+  next = stepNext(w, 0, 'ci')
   assert.equal(next.step, 'report', next.why)
-  assert.equal(w.loop('report', '--status', 'landed').status, 0)
-  assert.equal(JSON.parse(w.loop('next', '--json').out).step, 'done')
+  assert.equal(stepNext(w, 0, 'report', '--status', 'landed').step, 'done')
 })
 
 test('a change rebased and pushed by hand is found in the base by its patches, and its CI followed there', () => {
@@ -62,7 +61,7 @@ test('a change rebased and pushed by hand is found in the base by its patches, a
   const ci = w.loop('ci')
   assert.equal(ci.status, 0, ci.out + ci.err)
   assert.equal(JSON.parse(fs.readFileSync(path.join(w.records, 'ci.json'), 'utf8')).head, landedAt, 'the commit that landed, not the one gated')
-  assert.equal(nextOf(w).step, 'report')
+  assert.equal(nextIn(ci.out).step, 'report')
 })
 
 test('report --status landed refuses a run whose CI on its pushed head has not passed, naming the step it is at', () => {
@@ -77,7 +76,7 @@ test('report --status landed refuses a run whose CI on its pushed head has not p
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   landedNow(w, 'tests', 'no commit')
   pushStory(w)
-  landedNow(w, 'ci', 'follow its checks')
+  landedNow(w, 'ci', 'its checks are followed')
   w.answers({ 'runs.json': [{ databaseId: 9, name: 'CI', status: 'in_progress', conclusion: '', url: 'https://ci/9' }] })
   assert.equal(w.loop('ci').status, 0)
   landedNow(w, 'ci', 'still running')

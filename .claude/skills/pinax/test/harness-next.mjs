@@ -12,10 +12,16 @@ export const wholeGate = (w) => {
 // What a step ended by saying is next, as a build reads it: the step, why, and the reviewers a gate's briefs are for. A
 // test that only asks what follows a step takes it from there, and runs no `next` beside it.
 export const nextIn = (out) => {
-  const [, step, why] = [...out.matchAll(/^(?:ST\d+[a-z]?|spec-[0-9a-f]+): ([\w-]+): (.*)$/gm)].pop() || []
+  const [, story, step, why, run] = [...out.matchAll(/^(ST\d+[a-z]?|spec-[0-9a-f]+): ([\w-]+): (.*)$(?:\nrun: (.*)$)?/gm)].pop() || []
   assert.ok(step, `no next step in: ${out}`)
   const kinds = [...out.matchAll(/^ *the ([\w-]+) reviewer's brief: /gm)].map((m) => m[1])
-  return { step, why, ...(kinds.length ? { kinds } : {}) }
+  return { story, step, why, run: run || null, ...(kinds.length ? { kinds } : {}) }
+}
+// A step, ended as `status` says, and what it says is next.
+export const stepNext = (w, status, ...args) => {
+  const done = w.loop(...args)
+  assert.equal(done.status, status, done.out + done.err)
+  return nextIn(done.out)
 }
 // The gate, passed, and what it says is next.
 export const gateNext = (w) => {

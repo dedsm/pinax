@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { BASE, CHECKOUT, EPIC, LOOP, RED, nodeJunit, world } from './harness.mjs'
+import { BASE, CHECKOUT, LOOP, world } from './harness.mjs'
 
 const LOOP_CHECK = path.join(CHECKOUT, 'scripts/check.d/loop')
 const passing = (name) =>
@@ -167,36 +167,6 @@ test("the loop's paths are one list in its config, which its check and the risk 
   const again = w.loop('brief', 'EP1', 'ST01')
   assert.equal(again.status, 0, again.err)
   assert.match(again.out, /^trigger: the loop's own [^\n]*\(medium\): [^\n]*odd\/x\.txt/m, "the loop row triggers on a path of the list")
-})
-
-// The planted story built to its gate's door, its code in `code`, the check's reports as `junit` gives them.
-const toGate = (name, code, junit = {}) => {
-  const w = world(name)
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
-  w.answers({ 'junit.xml': RED, 'test.exit': '100' })
-  assert.equal(w.loop('red').status, 0)
-  w.answers({ 'test.exit': '0' })
-  fs.rmSync(path.join(w.fake, 'check-junit'), { recursive: true, force: true })
-  fs.mkdirSync(path.join(w.fake, 'check-junit'), { recursive: true })
-  for (const [file, text] of Object.entries(junit)) fs.writeFileSync(path.join(w.fake, 'check-junit', file), text)
-  w.commit({ ...code, 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
-  return w
-}
-
-test('the gate takes a check that wrote no loop.xml as no loop change only when no loop path changed', () => {
-  const outside = toGate('paths-gate-outside', { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n' })
-  const passed = outside.loop('gate')
-  assert.equal(passed.status, 0, passed.out + passed.err)
-
-  const inside = toGate('paths-gate-inside', { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', '.claude/agents/helper.md': 'A helper.\n' })
-  const refused = inside.loop('gate')
-  assert.equal(refused.status, 1, refused.out + refused.err)
-  assert.match(refused.out, /^ {2}- [^\n]*loop's tests[^\n]*\.claude\/agents\/helper\.md/m, 'the loop path named, and the loop tests the check did not run')
-
-  const ran = toGate('paths-gate-ran', { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', '.claude/agents/helper.md': 'A helper.\n' }, { 'loop.xml': nodeJunit('x', 'AssertionError').replace(/<failure[\s\S]*<\/failure>/, '').replace(' failure="m"', '') })
-  const gated = ran.loop('gate')
-  assert.equal(gated.status, 0, gated.out + gated.err)
 })
 
 test("AGENTS.md and the loop's README say the loop's tests run, in the check and in CI, only when a change touches the loop", () => {

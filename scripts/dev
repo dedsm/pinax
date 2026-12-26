@@ -30,7 +30,7 @@
 #       wide, named <screen>-<state>-<light|dark>-<wide|narrow>.png and listed on stdout. --list lists them and draws
 #       none; a screen named draws it alone; --screens reads the app's screens from another folder than web/src/screens.
 #       Exit 1 names a screen that declares no state, and one that could not be drawn.
-#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-tests] [--nix]
+#   scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--no-browser] [--nix]
 #       The full check, in the sandbox: formatting, clippy with warnings denied, every test (cargo-nextest's run of
 #       the workspace, then its doctests when a crate holds a doc example: with none, rustdoc would build every
 #       library's to run no test, so the check leaves them out and says why), and each executable under
@@ -63,11 +63,15 @@
 #       --no-run builds what the tests need and runs none of them, nor the doctests: CI's run of a merge to main whose
 #       tree its pull request already passed, when its compile cache's key is new, so the cache it saves holds what
 #       pull requests then restore.
-#       --no-tests runs the formatting, clippy, the build and the conformance checks, and no suite (the workspace's, the
-#       doctests, the loop's own): what the gate between a story's first and its last runs beside the story's own tests.
+#       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser.rs and
+#       web*.rs), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
+#       tests, the whole suites being CI's. It starts no browser, and a test that asks for one fails.
+#       --no-tests is its name to the gate of a build whose loop is from before D-069.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
 #       CI does), after adding untracked files with --intent-to-add, since the flake reads only what git tracks,
 #       and scripts/mac-paths (what gives the Mac package another store path).
+#   scripts/dev mac-paths
+#       What of `check --nix` CI does not run, alone: scripts/mac-paths, which asks Nix, outside the sandbox.
 #
 # The tests, the pictures and cargo's commands each run beside the browsers the tests that need one share: one for every
 # `cores` cores of the machine (tests/driver/browser.json), at least one, each started when a test is first given to it
@@ -292,7 +296,7 @@ inside_draw() {
 }
 
 inside_check() {
-    local junit='' without=() share=1/1 since=() no_run=0 no_tests=0
+    local junit='' without=() share=1/1 since=() no_run=0 no_browser=0
     while (($#)); do
         case $1 in
             --junit) (($# >= 2)) || usage; junit=$2; shift 2 ;;
@@ -300,14 +304,14 @@ inside_check() {
             --tests-share) (($# >= 2)) || usage; share_ok "$2"; share=$2; shift 2 ;;
             --since) [[ -n ${2-} ]] || usage; since=(--since "$2"); shift 2 ;;
             --no-run) no_run=1; shift ;;
-            --no-tests) no_tests=1; shift ;;
+            --no-browser | --no-tests) no_browser=1; shift ;;
             *) usage ;;
         esac
     done
     local phases=("$here/scripts/dev" __inside phases --share "$share") c
     ((no_run)) && phases+=(--no-run)
     # The loop's own suite too: scripts/check.d/loop checks the map alone.
-    ((no_tests)) && phases+=(--no-tests) && export CHECK_NO_TESTS=1
+    ((no_browser)) && phases+=(--no-browser) && export CHECK_LOOP_MAP_ALONE=1
     # The change's class, or why every check runs: node's answer, its first line documents:, loop: or all:, a failure
     # all.
     local touches= class=all
@@ -435,7 +439,7 @@ share_s_tests() {
     node scripts/shares.mjs "$1" scripts/test-times.json <<<"$listed"
 }
 tests_phase() {
-    local junit=$1 share=$2 filter=()
+    local junit=$1 share=$2 no_browser=$3 filter=() beside=(scripts/with-browser)
     if [[ $share != 1/1 ]]; then
         # The share's tests, named one by one.
         local mine
@@ -444,11 +448,15 @@ tests_phase() {
         ((${#filter[@]})) || filter=(-E 'none()')
         filter+=(--no-tests=pass)
     fi
+    if ((no_browser)); then
+        filter=(-E 'not (package(pinax-spec) & test(/^(r#)?(browser|web)(_[a-z_]+)?::/))')
+        beside=(env PINAX_NO_BROWSER=1)
+    fi
     # Every test (of the share) through nextest, whose junit profile writes the report; the report is kept even when a
     # test failed, so the gate names the failure from it.
     rm -f target/nextest/junit/junit.xml
     local ran=0
-    scripts/with-browser cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${filter[@]}" || ran=$?
+    "${beside[@]}" cargo nextest run --config-file scripts/nextest.toml --offline --workspace --no-fail-fast --profile junit "${filter[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit/cargo.xml"
     fi
@@ -459,14 +467,14 @@ tests_phase() {
 # share i/n, formatting and clippy in the first, the build and the share's tests in each, the doctests in the last
 # when a crate holds a doc example.
 inside_phases() {
-    local junit= share=1/1 no_rust=0 no_run=0 no_tests=0
+    local junit= share=1/1 no_rust=0 no_run=0 no_browser=0
     while (($#)); do
         case $1 in
             --junit) junit=$2; shift 2 ;;
             --share) share=$2; shift 2 ;;
             --no-rust) no_rust=1; shift ;;
             --no-run) no_run=1; shift ;;
-            --no-tests) no_tests=1; shift ;;
+            --no-browser | --no-tests) no_browser=1; shift ;;
             *) usage ;;
         esac
     done
@@ -490,11 +498,13 @@ inside_phases() {
         timed "tests (built)" tests_built --workspace
         return
     fi
-    if ((no_tests)); then
-        echo "scripts/dev check: --no-tests: no test of the workspace run, nor the doctests, nor the loop's tests"
-        return
+    if ((no_browser)); then
+        echo "scripts/dev check: --no-browser: the tests of tests/tests/browser.rs and tests/tests/web*.rs left out," \
+            "and the loop's own tests"
+        timed "tests (no browser)" tests_phase "$junit" "$share" "$no_browser"
+    else
+        timed tests tests_phase "$junit" "$share" "$no_browser"
     fi
-    timed tests tests_phase "$junit" "$share"
     # The doctests, which nextest does not run, after it.
     if ((i == n)); then
         # Left out only on the scan's own word that no crate holds an example: a scan that cannot run says nothing.
@@ -604,7 +614,7 @@ case $1 in
                 --junit | --without) (($# >= 2)) || usage; opts+=("$1" "$2"); shift 2 ;;
                 --tests-share) (($# >= 2)) || usage; share_ok "$2"; opts+=("$1" "$2"); shift 2 ;;
                 --since) [[ -n ${2-} ]] || usage; opts+=("$1" "$2"); shift 2 ;;
-                --no-run | --no-tests) opts+=("$1"); shift ;;
+                --no-run | --no-browser | --no-tests) opts+=("$1"); shift ;;
                 *) usage ;;
             esac
         done
@@ -632,6 +642,10 @@ case $1 in
             nix flake check -L --option warn-dirty false
             scripts/mac-paths
         fi
+        ;;
+    mac-paths)
+        (($# == 1)) || usage
+        exec scripts/mac-paths
         ;;
     compile)
         (($# == 1)) || usage

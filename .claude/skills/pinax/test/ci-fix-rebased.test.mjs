@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { world, pushStory, briefText, nextOf, reviewBy } from './harness.mjs'
-import { gateNext } from './harness-next.mjs'
+import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
 test("a fix after a red run, rebased and pushed by hand, is followed where the base holds its patches", () => {
@@ -17,7 +17,6 @@ test("a fix after a red run, rebased and pushed by hand, is followed where the b
   assert.equal(w.loop('gate').status, 0)
   reviewBy(w, w.records, 'closing', 'c2')
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('ready').status, 0)
   // Another lane lands first; the fix is rebased onto it and pushed by hand.
   w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() {}\npub fn more() {}\n' }, 'feat(kernel): more')
   w.sh(['git', 'fetch', '-q', 'origin'])
@@ -31,7 +30,7 @@ test("a fix after a red run, rebased and pushed by hand, is followed where the b
   assert.equal(ci.status, 0, ci.out + ci.err)
   assert.equal(ciOf(w).head, landedAt, 'the commit that landed, not the red head')
   assert.deepEqual(ciOf(w).red, [red])
-  next = nextOf(w)
+  next = nextIn(ci.out)
   assert.equal(next.step, 'report', next.why)
 })
 
@@ -53,8 +52,7 @@ test("a fix after a red run rebased onto a base another lane moved is its own co
   const brief = briefText(w.records, 'closing')
   assert.match(brief, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
   assert.ok(!brief.includes(lane), "the other lane's file is not in what it reads")
-  assert.equal(w.loop('gate').status, 0)
-  assert.equal(nextOf(w).step, 'push')
+  assert.equal(stepNext(w, 0, 'gate').step, 'push')
   // A second lane lands; the fix is rebased again: its review stands, by the fix's own patch.
   w.land({ 'crates/pinax-kernel/src/lane2.rs': 'pub fn lane2() {}\n' }, 'feat(kernel): a second lane')
   w.sh(['git', 'fetch', '-q', 'origin'])
