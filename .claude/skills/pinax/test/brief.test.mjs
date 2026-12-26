@@ -318,11 +318,10 @@ test("each file of the loop's test folder stays within the brief's per-file boun
 })
 
 test("the full check runs every loop test file in parallel, each file's clones apart", () => {
-  // Each file in a node --test process of its own, timed (ST104), as many at once as the cores but one.
+  // Each file in a node --test process of its own, timed (ST104); how many at once, check.test.mjs runs.
   const check = fs.readFileSync(path.join(CHECKOUT, 'scripts/check.d/loop'), 'utf8')
   assert.match(check, /files=\(\.claude\/skills\/pinax\/test\/\*\.test\.mjs\)/)
   assert.match(check, /node --test\b/)
-  assert.match(check, /most=\$\(\(cores > 1 \? cores - 1 : 1\)\)/)
   assert.doesNotMatch(check, /--test-concurrency[= ]1\b|--test-isolation[= ]none/)
   const a = world('apart')
   assert.ok(a.work.startsWith(path.join(CHECKOUT, 'tmp', 'loop-test', 'brief') + path.sep), `this file's clones are under its own folder: ${a.work}`)

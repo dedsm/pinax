@@ -5,8 +5,9 @@
 # table's loop row reads too), as .claude/skills/pinax/loop/touches.mjs answers: against origin/main with the working
 # tree's changes, or the range a push made with --since; otherwise this says it skipped them and why, and writes no
 # loop.xml, which the gate takes as no loop change only when no loop path changed. Where it cannot tell, they run.
+# A change that touches of those paths only what none of the tests reads (loopText, the loop's epic) runs none either.
 # The loop's map (loop/map.md) is checked fresh first. Every test file (or the files given, which always run), each in
-# a node --test process of its own, as many at once as node --test would run (the cores but one), each file's clones
+# a node --test process of its own, as many at once as there are cores (one fewer beside the check's other parts, CHECK_BESIDE), the longest file first, each file's clones
 # under its own folder (the harness's), its output printed whole as it ends. Each file runs under bash's `time`, so its own CPU (its process's and those it started and
 # waited for, git and the loop's steps among them) is known: given CHECK_TESTS (scripts/dev check --junit), one line a
 # file is appended there, `loop`, the file, its wall, its own CPU and the loop steps its tests ran (`<step>:<n>,…`, from
@@ -16,8 +17,7 @@
 # and those that built each snapshot they start at, once, whether it was built in this run or an earlier one, are held
 # under the config's testSteps.ceiling: a test starts at a stage the harness snapshots rather than replaying
 # the steps that reach it.
-#   --shard <i>/<n>   the i-th of n shares of the test files (as node --test-shard deals them: the k-th file, from 1,
-#                     to the share k mod n, n's share 0), the n shares together running each file once: CI runs every share, each in a job of its own, beside `scripts/dev check --without loop`.
+#   --shard <i>/<n>   the i-th of n shares of the test files (dealt evenly by size, by scripts/shares.mjs), the n shares together running each file once: CI runs every share, each in a job of its own, beside `scripts/dev check --without loop`.
 #   --since <rev>     what the change touches is the range <rev>..HEAD (CI: the push's), not the working tree against
 #                     origin/main.
 # The tests build nothing and read nothing the check builds, so the check starts them first, beside its Rust phases:
@@ -68,13 +68,23 @@ if ((!$#)); then
 fi
 files=("$@")
 ((${#files[@]})) || files=(.claude/skills/pinax/test/*.test.mjs)
-if ((${#shard[@]})); then
-  mine=()
-  for ((k = 0; k < ${#files[@]}; k++)); do (((k + 1) % shard[1] == shard[0] % shard[1])) && mine+=("${files[k]}"); done
-  files=(${mine[@]+"${mine[@]}"})
-fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# <size>\t<file> a line, the longest first: its size stands for a file's time, and a long one started last would run
+# alone at the end.
+sized=$(for f in "${files[@]}"; do printf '%d\t%s\n' "$(wc -c <"$f")" "$f"; done | LC_ALL=C sort -t $'\t' -k1,1nr -k2,2)
+if ((${#shard[@]})); then
+  # The check's own dealer (scripts/shares.mjs), each file a test of the suite `loop` and its size the time it is given.
+  awk -F '\t' 'BEGIN { printf "{\"local\":{\"tests\":{" } { printf "%s\"loop %s\":%s", (NR > 1 ? "," : ""), $2, $1 } END { print "}}}" }' <<<"$sized" >"$work/sizes.json"
+  mapfile -t files < <(cut -f 2 <<<"$sized" | sed 's/^/loop /' | node scripts/shares.mjs "${shard[0]}/${shard[1]}" loop "$work/sizes.json" | sed 's/^loop //')
+  # A share of nothing is what more shares than files leave, or a dealer that failed: neither passes for a share run.
+  if ((!${#files[@]})); then
+    echo "check.d/loop: share ${shard[0]}/${shard[1]} holds none of the loop's test files" >&2
+    exit 1
+  fi
+else
+  mapfile -t files < <(cut -f 2 <<<"$sized")
+fi
 us() { local t=${EPOCHREALTIME/[.,]/}; echo "$((10#$t))"; }
 ms() { local v=${1/[.,]/}; echo "$((10#$v))"; }
 seconds() { printf '%d.%03d' "$(($1 / 1000))" "$(($1 % 1000))"; }
@@ -92,7 +102,8 @@ one() {
   return "$status"
 }
 cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
-most=$((cores > 1 ? cores - 1 : 1))
+most=$cores
+if [[ -n ${CHECK_BESIDE-} ]] && ((cores > 1)); then most=$((cores - 1)); fi
 status=0
 declare -A running=()
 # finish: the next file to end, its output printed whole, its verdict kept.
@@ -121,7 +132,7 @@ if ((whole && status == 0)); then
   fi
 fi
 if [[ -n ${CHECK_TESTS-} ]]; then
-  for ((k = 0; k < ${#files[@]}; k++)); do cat "$work/$k.row" >>"$CHECK_TESTS" 2>/dev/null || true; done
+  { cat "$work"/*.row 2>/dev/null || true; } | LC_ALL=C sort >>"$CHECK_TESTS"
 fi
 # One report of every file's test cases, written whole: a run ended by a signal never gets here.
 if [[ -n ${CHECK_JUNIT-} ]]; then

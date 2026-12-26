@@ -57,6 +57,7 @@ const planted = (name, ceiling, files) => {
   fs.rmSync(dir, { recursive: true, force: true })
   const all = {
     'scripts/check.d/loop': fs.readFileSync(LOOP_CHECK, 'utf8'),
+    'scripts/shares.mjs': fs.readFileSync(path.join(CHECKOUT, 'scripts/shares.mjs'), 'utf8'),
     '.claude/skills/pinax/loop/config.json': JSON.stringify({ testSteps: { ceiling } }),
     ...Object.fromEntries(Object.entries(files).map(([n, steps]) => [`.claude/skills/pinax/test/${n}.test.mjs`, stepping(n, steps)])),
   }

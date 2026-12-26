@@ -22,10 +22,18 @@ the package job): other pull requests' and merges' runs waited for a runner, thr
   rather than a branch for macOS alone, the loop's tests still passing on Linux.
 - A push to `main` whose tree is its pull request head's runs none of the loop's tests: the loop job's first step
   says so and ends it. `loop/touches.mjs --merge` answers whether a push is one, for that step and the check jobs'.
+- A change that touches of the loop's paths its epic alone (the loop config's `loopText`) runs none of the loop's tests,
+  on the desk or in CI, since none reads it: what two of them held of every epic's text, the epic reader refuses
+  (`scripts/dev epic problems`). A change of any other of the loop's paths runs them all.
+- Since 2026-12-26 two jobs run them, `loop tests (linux, 1/2)` and `loop tests (linux, 2/2)`, each file in one of them,
+  dealt evenly by size by the check's own dealer (`scripts/shares.mjs`), as many at once as the runner has cores.
+  `node --test-shard` deals by name alone, which left the shares uneven and the longest file for the end; the size needs
+  no record of times to keep, and dealt the files measured in that run to within 2% of each other. One job had run them three at a time in 4 min 13 s (run
+  51915392850), and a change of the loop waited for it alone.
 
 The jobs that remain are the Linux check's six shares, `check (linux, 1/6)` to `check (linux, 6/6)` (two until
 2026-12-25, four until 2026-12-26), `check (linux, nix)`, which passes when all six did, `package (linux, nix)`,
-`loop tests (linux, 1/1)` and, while the macOS jobs are on, `check (macos, 1/2)`, `check (macos, 2/2)` and
+the loop's tests' two, `loop tests (linux, 1/1)`, the name `main` requires, which passes when both did, and, while the macOS jobs are on, `check (macos, 1/2)`, `check (macos, 2/2)` and
 `package (macos, nix)`. This amends D-026's list of required checks and its proof for a landing after GitHub's rebase.
 
 None of them runs a browser test again with late answers: there is no such run any more (D-058).

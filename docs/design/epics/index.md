@@ -86,8 +86,9 @@ to.
     flag, exit or refusal code, store file, contract, output, message or the hook protocol) says so in the glossary,
     in the same change (AGENTS.md rule 7): the gate and the general reviewer's brief name each published file the
     change touches while it leaves the glossary unchanged, a fact for the reviewer, never a refusal. A done story
-    keeps its Files list and its Read line as history, and the reader ignores both (an open story names no files to
-    read: D-024).
+    keeps its Files list, its Read line and its "Brain's behaviour" line as history, and the reader ignores them. In an
+    open story it refuses each as a problem of its epic (an open story names no files to read: D-024), and, in any epic,
+    a Reference that cites `brain.py`.
   - **Design**: the pictures the story's screens were approved by, and the day:
     `- **Design**: day-light-wide.png, day-dark-wide.png, approved 2026-12-24`, each the file name of a picture under
     `docs/design/web-app/`; or `none: <reason>` for a change no eye would notice, or for one that

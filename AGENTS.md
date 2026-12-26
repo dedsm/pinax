@@ -140,10 +140,10 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 - `scripts/dev check [--junit <dir>] [--without <check>]… [--tests-share <i>/<n>] [--since <rev>] [--no-run] [--for-cache] [--no-browser] [--nix]`: formatting, clippy with
   warnings denied, every test (the workspace through cargo-nextest, then its doctests when a crate holds a doc example: with none it
   leaves them out and says why, since rustdoc would build every library to run no test), and `scripts/check.d/*` (the loop's tests beside the
-  Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, against `origin/main`
+  Rust phases, only when the change touches the loop's paths, the loop config's `loopPaths`, more of them than the loop's epic, which none of its tests reads (`loopText`), against `origin/main`
   with the working tree's changes: otherwise it says it skipped them and why); `--junit` writes the JUnit reports of the tests it runs into `<dir>` (nextest's as `cargo.xml`, the
   loop's tests' as `loop.xml`, whole or not at all), which the loop's gate reads; `--without <check>` leaves that
-  conformance check out and says so (CI's check jobs leave out `loop`, which its loop job runs; the gate never does);
+  conformance check out and says so (CI's check jobs leave out `loop`, which its two loop jobs run; the gate never does);
   `--tests-share <i>/<n>` runs the i-th of n shares of the workspace's tests, balanced by their measured time
   (`scripts/shares.mjs` over `scripts/test-times.json`, which `scripts/test-times` refreshes; a test with no measure
   placed by count), the build in each,
@@ -155,7 +155,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   and why; the gate takes that as the change's check. A change of the loop's own files alone (the loop config's
   `loopOwn`: `.claude/`, AGENTS.md, the epics' index, the loop's epic, the proposals list and the decision records the
   loop reads, none of which a Rust phase reads) runs no Rust phase either: only the checks whose header says
-  `# check.d: reads the loop's own files` (prose, archcheck, the loop's tests, which run only when a loop path changed),
+  `# check.d: reads the loop's own files` (prose, archcheck, the loop's tests, which run only when a loop path but its epic changed),
   saying what it left out and why, and the gate takes that as its check too. Any other change, or one of both
   classes' files, runs every check. `--no-run` builds what the tests need and runs none (CI's run of a merge whose
   compile cache's key is new), the black-box tests alone among it, as every share but the first builds them, which
@@ -267,7 +267,7 @@ there is one. The checks are the source of their own rules: read the script, not
 | `tools` | `.github/tools.env` out of step with the flake's pins | `nix develop -c scripts/check.d/tools` | `nix develop -c scripts/check.d/tools --write` |
 | `web` | in `web/`: what Primer's lint of components and of styles refuses, a plain control, an inline style, a value outside the design system's tokens, a deprecated component, an experimental one not under the number of a decision record that names it, the design system imported outside `web/src/ui/`, the clock, storage or the network outside its one file, a comment but a decision record's number; a type error; TypeScript prettier would change | `scripts/dev conform web` | the code; its formatting with `scripts/dev conform web --write` |
 | `web-types` | `web/src/generated.ts` out of step with Pinax's own types | `scripts/dev conform web-types`, once `scripts/dev cargo build -p pinax-web` ran | `scripts/dev conform web-types --write` |
-| `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
+| `loop` | a stale loop map (`loop/map.md`); a failing test of the build loop, and a whole suite past the config's `testSteps.ceiling`, run only when the change touches the loop's paths, more of them than its epic | `scripts/check.d/loop` (`--since <rev>`, `--shard <i>/<n>`) | the code |
 
 ## On macOS
 
@@ -292,15 +292,15 @@ nothing open and its checks passed on its exact head (D-069). A red run of a dra
 reviewers found. `main` takes no direct push: a ruleset on it asks for a pull request and every CI check to
 pass on a branch up to date with `main`. The ruleset names the jobs it requires (`check (linux, nix)`, the job that
 passes when all six Linux shares did, `check (macos, 1/2)`, `check (macos, 2/2)`, both package jobs and `loop tests (linux,
-1/1)`): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
+1/1)`, the job that passes when both jobs of the loop's tests did): a job renamed or split keeps a job of the name the ruleset requires, or no pull request can merge. For now every macOS job is off (2026-12-21: GitHub's macOS runners took no job for hours): CI runs the Linux jobs alone, the macOS jobs' lines in the workflow are commented out, and the ruleset requires the Linux jobs alone; turning macOS back on restores both. `git log --first-parent main` lists the stories, each merge carrying its
 story's title, a short description and its trailers; a story's own commits are in its pull request. Every pull request into `main` and every push to
 `main` (a merge) runs CI on
 Linux and macOS (`.github/workflows/ci.yml`: `scripts/dev check --without loop` in six jobs on Linux and two on macOS, each a
 share of the workspace's tests (`--tests-share`), a pull request of documents alone running only their checks in the
 first and skipping the rest of each job, a pull request of the loop's own files alone skipping every step of every share but
-prose on Linux, ending in seconds while the loop job runs its tests, and a merge whose tree is its pull request head's running no tests, compiling
+prose on Linux, ending in seconds while the loop jobs run its tests (none for the loop's epic alone), and a merge whose tree is its pull request head's running no tests, compiling
 in the first share only when its compile cache's key is new, so the cache it saves holds what pull requests restore;
-and the loop's tests in a job of their own on Linux alone (D-038), which runs them only when the pull request or the push touches the loop's paths (`loopPaths`) and is no merge whose tree is its pull request head's, and otherwise ends in seconds, saying so, and the flake's checks in a package job per
+and the loop's tests in two jobs of their own on Linux alone (D-038), `loop tests (linux, 1/2)` and `(linux, 2/2)`, which run them only when the pull request or the push touches the loop's paths (`loopPaths`), more of them than the loop's epic (`loopText`), and is no merge whose tree is its pull request head's, and otherwise end in seconds, saying so, and the flake's checks in a package job per
 platform); a red run is fixed before the story merges. CI's Nix jobs read the binary cache `dedsm-pinax.cachix.org`,
 which holds what the package jobs built on `main` (the patched git-crypt, the crates' dependencies, the package) and
 which a machine that installs Pinax may read too. Nix trusts only the public key the workflow pins; only a run on `main`
