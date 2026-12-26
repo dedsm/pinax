@@ -3758,3 +3758,41 @@ The commits `46f2240a`, `8d368ec2` and `c49ca0fa` on the branch `trial/cheap-loa
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_find.rs tests/tests/browser.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web server adapter; Command line (composition root); Build and verification
+
+### ST178: Loop LXIV: the loop's tests run in half the time, and not for a story's text
+
+The loop's 84 test files take some 760 s one after another. CI runs them three at a time in one job, 4 min 13 s of the 4 min 20 s that job took on 2026-12-26 (run 51915392850), so a change of the loop waits for it alone. And a change to this epic's text runs them all, though only two of its tests read it, both in `pointers.test.mjs`: each story and each change to the specs here paid for all of them, on the desk and in CI.
+
+- **AC178a** `test`: a change that touches of the loop's paths nothing but this epic runs none of the loop's tests, on the desk or in CI, and says why. The checks that read a document still run on it. Any other path of the loop still runs them all.
+- **AC178e** `test`: what those two tests refuse, in any epic, `scripts/dev epic problems` refuses, which the gate asks of every change to the specs: an open story with a `Read` line or a "Brain's behaviour" line, and `brain.py` in an epic's Reference. The two tests go.
+- **AC178b** `test`: CI runs the loop's tests in two jobs on Linux, which together run each file once, and `loop tests (linux, 1/1)`, the name `main` requires, passes only when both did, so the ruleset stays as it is. One that was skipped, cancelled or failed does not pass it. In the pull request's own CI run each of the two takes at most 2 min 10 s, half of today's 4 min 20 s, and the pull request gives both: files dealt more evenly, or a long one split (`send.test.mjs` takes 51 s), are means to it.
+- **AC178c** `test`: a job that runs only the loop's tests runs as many files at once as it has cores. Beside a check's other parts it leaves one, as today.
+- **AC178d** `doc`: AGENTS.md, the loop's README and D-038 say which changes run the loop's tests and that two jobs do.
+
+- **Design**: none: no screen changes.
+- **Size**: S
+- **Risk**: medium: a test of the loop left out of both jobs, or a path wrongly taken for text, would let a broken loop land; AC178a, AC178b and AC178e hold each.
+- **Status**: open
+- **Depends on**: ST170
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST179: Loop LXV: findings are mended while CI still runs
+
+`send` ends when CI and every reviewer have answered (D-069), so findings lie unread while CI finishes. On 2026-12-26 the reviewers had answered 1 to 2 min 24 s after the push, and the builder was given their findings 1 min 55 s to 3 min 44 s later, in all three rounds of ST170 and ST176 that had some. The whole of ST170 took 19.5 min. The next push starts a new CI run whatever the old one says, so nothing is gained by the wait.
+
+- **AC179a** `test`: when every reviewer a round called has answered and any finding is open, `send` ends there with the findings as one list, says that CI still runs on that head, and lists the jobs that failed so far. With no finding open it goes on following CI, as today.
+- **AC179b** `test`: before the fixes are pushed, `send` takes up what the older head's CI has answered. A job that failed there, whose failure the fixes' gate has not run again, is said once, as part of the same round: `send` pushes nothing, names it and ends as it does with findings open, the pull request's head as it was. Run again, it pushes whatever was done about that job. A run still going is not waited for: the push ends it, and the new head's run answers for it.
+- **AC179c** `test`: a change lands as today, only on a CI run that passed whole on its exact head. A run ended by a push is no red run and no round of its own in the report.
+- **AC179d** `test`: the closing reviewer starts as soon as the fixes are pushed, beside their CI run, and waits for no run, the first one ended by that push or not. Its brief gives the times of the older run's jobs that had ended and names those that had not, whose added time it is not asked about: health, which sets each run against its baseline, answers for them once the story lands.
+- **AC179e** `doc`: D-069 says so in its third and seventh decisions, with what is given up: a failure only the ended run would have shown is met in the next one, and added time in a job that had not ended is seen after landing. The loop's README, the build skill's steps of sending and fixing, the review skill, AGENTS.md ("CI and check time") and AC75, where they speak of CI's first run, say the same. The pull request gives, once, the minutes between the last reviewer's answer and the end of `send`, before and after.
+
+- **Design**: none: no screen changes.
+- **Size**: S
+- **Risk**: medium: it changes when the loop's one sending command ends; what lets a change land stays as it is, held by AC179c.
+- **Status**: open
+- **Depends on**: ST159
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification

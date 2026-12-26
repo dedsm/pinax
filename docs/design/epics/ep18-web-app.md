@@ -752,3 +752,25 @@ recorded as seen and for the side bar. Each is now asked for once, and the page 
 - **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_change.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web app (the browser's side); Web server adapter; Command line (composition root)
 - **Commands**: `pinax web`
+
+### ST180: The screens say each thing once, and in words
+
+Small faults of the screens, seen by the design reviewers of four stories, each already there before the change they read. The approved pictures have none of them: the app is brought to its pictures.
+
+- **AC180a** `test`: in `Find a page`, in the box that picks a page, on the button that names the page picked and in the Inbox, a meeting of a series is told with its date in words in place of the ` — <date>` its title ends in: `Harbour weekly, 9 December`, with the year when it is not this one. The line under it stays the title of the page above it, left out when the meeting's title already says it. Words typed still find it by the date in its title or file name.
+- **AC180b** `test`: `Details` leaves out `Updated`, since the line under the title says when the page was worked on or changed; `Created`, where there is a `Started`; and `Owner` when it is `me`. Every other field stays as today. With none left there is no `Details`. A change of a field left out is no news of the page's details.
+- **AC180c** `test`: `Mentioned in` leaves out each page that `The work under it`, or an area's lists of its work, shows on the same page.
+- **AC180d** `test`: a page with nothing in its sheet but its band has the band alone, with no empty strip under it.
+- **AC180e** `test`: the name offered for a new project does not end in a colon, a comma, a semicolon or a dash, nor in the space before it. The person's own typing is left as it is.
+- **AC180f** `test`: at 760 px the grey shape shown while a page loads has its icon, title and sheet where the page then has them, as at 1440 px.
+- **AC180g** `doc`: the glossary says each of these where it describes the screen.
+
+- **Design**: project-light-wide.png, project-light-narrow.png, goal-light-wide.png, find-light-wide.png, loading-light-wide.png, approved 2026-12-24
+- **Size**: S
+- **Risk**: low: what is shown changes, and nothing is written.
+- **Status**: open
+- **Depends on**: ST144
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_find.rs tests/tests/web_walk_inbox.rs tests/tests/web_live.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`
+- **Contexts**: Capture; Views; Web; Web app (the browser's side)
+- **Commands**: `pinax web`
