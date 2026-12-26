@@ -17,6 +17,7 @@ mod programs;
 pub mod reading;
 mod request;
 mod series;
+pub mod sheets;
 mod starting;
 mod store;
 mod tasks;

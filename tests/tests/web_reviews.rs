@@ -1,6 +1,8 @@
-use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, opened, under};
+use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, reads_well, under};
+use pinax_spec::sheets::{Sheet, words};
+use pinax_spec::walking::step;
 use pinax_spec::workload::{clean_store, page, project};
-use pinax_spec::{Client, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, series_page, task};
+use pinax_spec::{Asking, Client, Sandbox, evidence_page, fm, meeting_with, review_page, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -33,6 +35,16 @@ const KEPT: &str = "Promises you kept";
 
 const OTHERS: &str = "Other reviews";
 
+const WORK: &str = "Work started or finished";
+
+const PAST_WORK: &str = "From the history of that work";
+
+const LATE: &str = "Promises that are late";
+
+const TO_WRITE: &str = "Your assessment is still to be written.";
+
+const BEGUN: &str = "Your assessment has begun. The outcome comes after the talk.";
+
 const BLANK: &str = "\n## What is judged\n\n## Assessment\n\n## Evidence\n\n## Outcome\n";
 
 const TAGS: &str = "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\nowed_alert_days = 5\n";
@@ -40,6 +52,10 @@ const TAGS: &str = "[tasks]\nowed_tag = \"they-wait\"\nwaiting_tag = \"i-wait\"\
 const CHANGED: &str = "Changed";
 
 const ADDED: &str = "Just added";
+
+const REMOVED: &str = "Removed";
+
+const START: &str = "Start a session";
 
 fn person(name: &str, extra: &str) -> String {
     fm(name, "resource", "active", &["person"], extra)
@@ -69,57 +85,90 @@ fn reviewed(s: &Sandbox) {
     s.write(NEXT, &of_pat("2026-12-22", "planned", BLANK));
 }
 
-fn said(client: &mut Client, list: &str) -> Vec<String> {
-    client.items(list).iter().map(|leaves| leaves.join(" ")).collect()
+fn text(of: &Value) -> String {
+    of.as_str().expect("a text").to_owned()
 }
 
-const ENTRIES: &str = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].map((at) =>
-    [at.pathname, at.innerText.split(/\\s+/).filter(Boolean).join(' '), at.getAttribute('aria-current') === 'page'])";
-
-fn wide(s: &Sandbox, web: &Serving<'_>) -> Client {
-    let mut client = s.client();
-    client.open_as(web.address(), "light", (1440, 900));
-    client.shows("Wednesday 9 December");
-    client
+fn list(of: &Value) -> &Vec<Value> {
+    of.as_array().unwrap_or_else(|| panic!("no list: {of}"))
 }
 
-fn marked(client: &mut Client) -> Vec<Value> {
-    let entries = client.eval(ENTRIES).as_array().expect("a list").clone();
-    entries.into_iter().filter(|entry| entry[2] == true).map(|entry| entry[1].clone()).collect()
+fn reviews(app: &mut Asking) -> Vec<Value> {
+    list(&app.get("/api/list?of=reviews")["list"]["groups"]).clone()
+}
+
+fn names(groups: &[Value]) -> Vec<String> {
+    groups.iter().map(|group| text(&group["name"])).collect()
+}
+
+fn under_name(groups: &[Value], name: &str) -> Vec<Value> {
+    let found = groups.iter().find(|group| group["name"] == name);
+    list(&found.unwrap_or_else(|| panic!("no {name:?} in {:?}", names(groups)))["rows"]).clone()
+}
+
+fn listed(groups: &[Value], name: &str) -> Vec<Vec<String>> {
+    let told = |row: &Value| {
+        let said = [&row["title"], &row["line"], &row["at"]["said"]];
+        said.into_iter().filter(|said| !said.is_null()).map(text).collect()
+    };
+    under_name(groups, name).iter().map(told).collect()
+}
+
+fn paths(groups: &[Value], name: &str) -> Vec<Value> {
+    under_name(groups, name).iter().map(|row| row["path"].clone()).collect()
+}
+
+fn row_said(row: &Value) -> String {
+    let said = [words(&row["said"])];
+    let others = [&row["page"]["said"], &row["whom"], &row["at"]["said"]];
+    let others = others.into_iter().filter_map(|said| said.as_str().map(str::to_owned));
+    said.into_iter().filter(|said| !said.is_empty()).chain(others).collect::<Vec<_>>().join(" ")
+}
+
+fn groups(sheet: &Sheet) -> Vec<Value> {
+    list(&sheet.0["review"]["groups"]).clone()
+}
+
+fn gathered_in(sheet: &Sheet, name: &str) -> Vec<String> {
+    under_name(&groups(sheet), name).iter().map(row_said).collect()
+}
+
+fn others(sheet: &Sheet) -> Vec<String> {
+    let said = |one: &Value| format!("{} {}", text(&one["page"]["title"]), text(&one["said"]));
+    list(&sheet.0["review"]["others"]).iter().map(said).collect()
+}
+
+fn crumbs(sheet: &Sheet) -> Vec<(String, String)> {
+    list(&sheet.0["above"]["pages"]).iter().map(|page| (text(&page["title"]), text(&page["path"]))).collect()
+}
+
+fn pairs(of: &[(&str, &str)]) -> Vec<(String, String)> {
+    of.iter().map(|(title, path)| ((*title).to_owned(), (*path).to_owned())).collect()
+}
+
+fn told_by(app: &mut Asking, at: &str) -> String {
+    let answer = app.answer("GET", at, "");
+    assert_eq!(answer.status, 200, "{at}: {}", answer.body);
+    answer.body
+}
+
+fn page_told(app: &mut Asking, path: &str) -> String {
+    told_by(app, &format!("/api/page?path={path}"))
 }
 
 #[track_caller]
-fn narrow(client: &mut Client, words: &str) {
-    client.eval(
-        "[...document.querySelectorAll('input[placeholder=\"Narrow down\"]')].find((at) => at.checkVisibility()).select()",
-    );
-    client.press("Delete");
-    client.keys(words);
-}
-
-#[track_caller]
-fn count(client: &mut Client, count: usize) {
-    client.until(&format!("({ENTRIES}).some(([, entry]) => entry === 'Reviews {count}')"));
-}
-
-fn path_of(client: &mut Client) -> String {
-    client.eval("location.pathname").as_str().expect("a path").to_owned()
-}
-
-fn opens(client: &mut Client, row: &str) -> Value {
-    client.eval(&format!(
-        "[...document.querySelectorAll('main li')].filter((at) => at.textContent.includes({row:?}))
-            .map((at) => at.querySelector('a')?.pathname ?? null)"
-    ))
-}
-
-#[track_caller]
-fn nothing_told(client: &mut Client, untold: &[&str]) {
-    for heard in client.traffic().into_iter().filter(|heard| !heard.url.contains("/assets/")) {
-        for words in untold {
-            assert!(!heard.body.contains(words), "{words:?} is told by {}: {}", heard.url, heard.body);
-        }
+fn tells_none(told: &str, untold: &[&str]) {
+    for words in untold {
+        assert!(!told.contains(words), "{words:?} is told: {told}");
     }
+}
+
+fn of_mine(due: &str) -> String {
+    review_page(due, "planned", None, "2026-08-01", BLANK).replace("example-area", "crew")
+}
+
+fn undated() -> String {
+    of_pat("2026-12-05", "planned", BLANK).replace("due: 2026-12-05\n", "")
 }
 
 fn many() -> Sandbox {
@@ -133,277 +182,6 @@ fn many() -> Sandbox {
     s.write("resources/kim-berg.md", &person("Kim Berg", &cycle("2026-12-24")));
     s.write("resources/my-spring.md", &review_page("2026-04-10", "archived", None, "2026-03-01", ""));
     s
-}
-
-#[test]
-fn ac140a_the_side_bar_has_reviews_and_its_list_those_coming_by_date_then_those_past() {
-    let s = many();
-    let web = s.serve(&[]);
-    let mut client = wide(&s, &web);
-    count(&mut client, 4);
-    client.follow("Reviews 4");
-    client.shows("Coming");
-    assert_eq!(path_of(&mut client), "/lists/reviews");
-    let entries = client.eval(ENTRIES).as_array().expect("a list").clone();
-    let entries: Vec<_> = entries.iter().map(|entry| (entry[0].clone(), entry[1].clone(), entry[2] == true)).collect();
-    let last = [
-        ("/lists/meetings", "Meetings 0", false),
-        ("/lists/reviews", "Reviews 4", true),
-        ("/lists/other", "Other pages 0", false),
-    ];
-    assert_eq!(entries[entries.len() - 3..], last.map(|(path, name, is_open)| (json!(path), json!(name), is_open)));
-    assert_eq!(headings(&mut client), ["Coming", "Past"]);
-    client.lists(
-        "Coming",
-        &[
-            &["Review of Sam Roe", "Covers 1 November to 5 December", "4 days late"],
-            &["Your review", "No page yet", "Due in 6 days"],
-            &["Review of Pat Doe", "Covers 21 July to 22 December", "Due 22 December"],
-            &["Review of Ada Lind", "No page yet", "Due 23 December"],
-        ],
-    );
-    client.lists(
-        "Past",
-        &[
-            &["Review of Pat Doe", "Covers 21 January 2026 to 20 July", "20 July"],
-            &["Your review", "Covers 1 March 2026 to 10 April 2026", "10 April 2026"],
-            &["Review of Pat Doe", "Covers 1 July 2025 to 20 January 2026", "20 January 2026"],
-        ],
-    );
-    assert_eq!(opens(&mut client, "Review of Ada Lind"), json!(["/resources/ada-lind.md"]));
-    assert_eq!(opens(&mut client, "Your review"), json!([null, "/resources/my-spring.md"]));
-    assert_eq!(client.eval("document.title"), "Reviews");
-    nothing_told(&mut client, &["Pat judged", "ecretly", "captain", "a mate", "shipped"]);
-    client.click("Review of Sam Roe");
-    client.shows("Secretly judged.");
-    assert_eq!(path_of(&mut client), "/resources/n-abc204.md");
-    assert_eq!(marked(&mut client), ["Reviews 4"], "a review marks its list");
-    at(&mut client, &web, SAVED, "shipped the memo");
-    client.until(&format!("({ENTRIES}).length > 0"));
-    assert_eq!(marked(&mut client), ["Reviews 4"], "and so does evidence");
-}
-
-#[test]
-fn ac140a_the_list_narrows_keeps_its_place_and_shows_a_change_with_no_reload() {
-    let s = many();
-    for n in 0..22 {
-        let due = format!("2025-{:02}-{:02}", 1 + n / 2, 5 + n % 2 * 9);
-        s.write(&format!("resources/old-{n:02}.md"), &review_page(&due, "done", None, "2025-01-01", ""));
-    }
-    let web = s.serve(&[]);
-    let mut client = wide(&s, &web);
-    at(&mut client, &web, "lists/reviews", "Show 5 more");
-    client.eval("globalThis.neverReloaded = true");
-    assert_eq!(client.items("Past").len(), 20);
-    narrow(&mut client, "doe pát");
-    client.lists("Coming", &[&["Review of Pat Doe", "Covers 21 July to 22 December", "Due 22 December"]]);
-    assert_eq!(client.items("Past").len(), 2);
-    client.click("20 July");
-    client.shows("Made a captain.");
-    client.back();
-    client.shows("Coming");
-    assert_eq!(client.items("Past").len(), 2, "what was typed is still there");
-    narrow(&mut client, "");
-    client.shows("Your review");
-    s.write(NEXT, &of_pat("2026-12-22", "done", "\n## Outcome\n\nWell done.\n"));
-    client.until("document.querySelectorAll('main section')[1]?.textContent.includes('22 December')");
-    count(&mut client, 3);
-    assert_eq!(client.items("Coming").len(), 3);
-    s.write("resources/n-abc205.md", &review_page("2026-12-23", "planned", Some("ada-lind"), "2026-12-01", ""));
-    client.shows("Covers 1 December to 23 December");
-    count(&mut client, 3);
-    for says in ["Changed", "Just added", "Removed", "New", "What it said before", "Changed just now"] {
-        assert!(!client.leaves().iter().any(|leaf| leaf == says), "on a list nothing is marked: {says}");
-    }
-    assert_eq!(client.eval("document.querySelectorAll('main mark').length"), 0, "nor highlighted");
-    assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
-}
-
-#[test]
-fn ac140a_the_day_says_the_time_a_review_covers_as_the_list_does() {
-    let s = store();
-    s.write(LAST, &of_pat("2026-07-20", "done", ""));
-    s.write(NEXT, &of_pat("2026-12-15", "planned", BLANK));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    client.shows("Covers 21 July to 15 December");
-    at(&mut client, &web, "lists/reviews", "Covers 21 July to 15 December");
-}
-
-#[test]
-fn ac140a_an_open_review_is_soon_from_a_week_ahead_and_says_today() {
-    let s = store();
-    let dues = [
-        ("2026-12-09", "Today"),
-        ("2026-12-10", "Due tomorrow"),
-        ("2026-12-16", "Due in 7 days"),
-        ("2026-12-17", "Due 17 December"),
-        ("2027-01-05", "Due 5 January"),
-        ("2027-06-10", "Due 10 June"),
-        ("2027-06-11", "Due 11 June 2027"),
-        ("2026-12-08", "1 day late"),
-    ];
-    for (due, _) in dues {
-        s.write(&format!("resources/{due}.md"), &person(&format!("Due {due}"), ""));
-        s.write(&format!("resources/of-{due}.md"), &review_page(due, "planned", Some(due), "2026-12-01", BLANK));
-    }
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, "lists/reviews", "Coming");
-    let rows = client.items("Coming");
-    assert_eq!(rows.len(), dues.len());
-    for (due, told) in dues {
-        let row = rows.iter().find(|row| row[0] == format!("Review of Due {due}")).expect("a row");
-        assert_eq!(row[2], told, "due {due}");
-    }
-}
-
-#[test]
-fn ac140a_a_review_of_nobody_is_named_by_whom_it_names_and_one_with_no_date_is_last() {
-    let s = store();
-    reviewed(&s);
-    let lost = review_page("2026-12-25", "planned", Some("nobody"), "2026-12-01", BLANK);
-    s.write("resources/n-abc206.md", &lost.replace("Review", "Judged weak"));
-    let undated = of_pat("2026-12-05", "planned", BLANK).replace("due: 2026-12-05\n", "");
-    s.write("resources/n-abc207.md", &undated);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, "lists/reviews", "Coming");
-    client.lists(
-        "Coming",
-        &[
-            &["Review of Pat Doe", "Covers 21 July to 22 December", "Due 22 December"],
-            &["Review of nobody", "Covers 1 December to 25 December", "Due 25 December"],
-            &["Review of Pat Doe"],
-        ],
-    );
-    nothing_told(&mut client, &["Judged weak"]);
-    at(&mut client, &web, NEXT, OTHERS);
-    let others = ["20 July Finished", "20 January 2026 Finished", "No date yet To come"];
-    assert_eq!(said(&mut client, OTHERS), others);
-}
-
-#[test]
-fn ac140a_a_review_s_dates_have_their_year_only_when_more_than_half_a_year_away() {
-    let s = store();
-    for (due, created) in [("2026-06-09", "2026-06-08"), ("2026-06-08", "2025-12-31")] {
-        let own = review_page(due, "done", None, created, "");
-        s.write(&format!("resources/of-{due}.md"), &own);
-    }
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, "lists/reviews", "Past");
-    client.lists(
-        "Past",
-        &[
-            &["Your review", "Covers 9 June to 9 June", "9 June"],
-            &["Your review", "Covers 31 December 2025 to 8 June 2026", "8 June 2026"],
-        ],
-    );
-}
-
-fn blank_review(s: &Sandbox) -> String {
-    let made = s.pinax(&["new", "resource", "--perf-review", "--subject", "pat-doe", "--due", "2026-12-22"]).ok();
-    made.stdout.lines().last().expect("a path").to_owned()
-}
-
-#[test]
-fn ac140b_an_open_review_says_what_is_still_to_be_written_part_by_part() {
-    let s = store();
-    let review = blank_review(&s);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, &review, "Review of Pat Doe");
-    assert_eq!(above(&mut client), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
-    let parts = [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME];
-    assert_eq!(bar(&mut client), parts);
-    assert_eq!(headings(&mut client), parts, "with no other review nothing stands beside it");
-    in_order(
-        &mut client,
-        &[
-            "Review of Pat Doe",
-            "Open",
-            "Covers 9 December to 22 December",
-            "Due 22 December, in 13 days",
-            "Your assessment is still to be written.",
-            JUDGED,
-        ],
-    );
-    assert_eq!(under(&mut client, JUDGED), ["Not written yet."]);
-    assert_eq!(under(&mut client, EVIDENCE), ["Nothing gathered yet."]);
-    assert_eq!(under(&mut client, ASSESSMENT), ["Not written yet."]);
-    assert_eq!(under(&mut client, OUTCOME), ["It comes after the talk."]);
-    let text = client.text();
-    for untold in ["<!--", "TODO", "Planned", "Performance review"] {
-        assert!(!text.contains(untold), "{untold:?} in {text}");
-    }
-}
-
-#[test]
-fn ac140b_the_assessment_once_begun_stands_above_the_evidence_and_the_bar_follows() {
-    let s = store();
-    reviewed(&s);
-    let body = |assessment: &str, outcome: &str| {
-        format!(
-            "\nBefore it all.\n\n## Salary\n\nIn March.\n\n## Evidence\n\n## Outcome\n\n{outcome}\n\n## Assessment\n\n\
-             {assessment}\n\n## What is judged\n\nThe [[crew|crew's]] ladder.\n\n## Doubts\n\nNone.\n"
-        )
-    };
-    s.write(NEXT, &of_pat("2026-12-22", "planned", &body("<!-- Your own text, written before the review. -->", "")));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, NEXT, "Before it all.");
-    client.eval("globalThis.neverReloaded = true");
-    let begun = [JUDGED, ASSESSMENT, EVIDENCE, OUTCOME, "Salary", "Doubts"];
-    assert_eq!(bar(&mut client), [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME, "Salary", "Doubts"]);
-    assert_eq!(under(&mut client, JUDGED), ["The", "crew's", "ladder."]);
-    s.write(NEXT, &of_pat("2026-12-22", "planned", &body("Leads *well*.", "")));
-    client.shows("Your assessment has begun. The outcome comes after the talk.");
-    assert_eq!(bar(&mut client), begun);
-    assert_eq!(blocks(&mut client, ADDED), ["Leads well ."], "the assessment");
-    assert_eq!(blocks(&mut client, CHANGED).len(), 1, "what the band says of it");
-    client.follow("Pinax");
-    client.shows("Wednesday 9 December");
-    client.back();
-    client.shows("Before it all.");
-    assert_eq!([CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [0, 0]);
-    assert_eq!(under(&mut client, ASSESSMENT), ["Leads", "well", "."]);
-    assert_eq!(headings(&mut client), [&begun[..], &[OTHERS]].concat());
-    assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
-}
-
-#[test]
-fn ac140b_the_band_says_when_it_is_due_or_how_late_and_what_is_missing() {
-    let s = store();
-    let written = "\n## Assessment\n\nLeads well.\n";
-    let both = "\n## Assessment\n\nLeads well.\n\n## Outcome\n\nA captain.\n";
-    let (to_write, begun) =
-        ("Your assessment is still to be written.", "Your assessment has begun. The outcome comes after the talk.");
-    let missing = "Only the outcome is missing.";
-    let bands = [
-        ("2027-01-05", BLANK, "Due 5 January, in 27 days", to_write),
-        ("2026-12-10", written, "Due 10 December, in 1 day", begun),
-        ("2026-12-09", written, "Due 9 December, today", missing),
-        ("2026-12-08", BLANK, "Due 8 December, 1 day late", to_write),
-        ("2026-12-05", written, "Due 5 December, 4 days late", missing),
-        ("2026-12-05", both, "Due 5 December, 4 days late", "The assessment and the outcome are written."),
-    ];
-    let path = |nth: usize| format!("resources/of-{nth}.md");
-    for (nth, (due, body, ..)) in bands.iter().enumerate() {
-        s.write(&path(nth), &of_pat(due, "planned", body));
-    }
-    let undated = of_pat("2026-12-05", "planned", BLANK).replace("due: 2026-12-05\n", "");
-    s.write(NEXT, &undated);
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    for (nth, (_, _, when, state)) in bands.iter().enumerate() {
-        at(&mut client, &web, &path(nth), when);
-        in_order(&mut client, &["Open", when, state, JUDGED]);
-    }
-    at(&mut client, &web, NEXT, to_write);
-    let text = client.text();
-    assert!(!text.contains("Covers") && !text.contains("Due"), "{text}");
-    assert_eq!(under(&mut client, EVIDENCE), ["Nothing is gathered without a due date."]);
 }
 
 fn owed(uuid: u8, summary: &str, tags: &[&str], created: &str) -> Value {
@@ -456,198 +234,8 @@ fn gathered() -> Sandbox {
     s
 }
 
-#[test]
-fn ac140c_the_evidence_of_a_person_s_review_is_what_pinax_perf_gathers_in_groups_the_newest_first() {
-    let s = gathered();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, NEXT, YOU_SAVED);
-    in_order(
-        &mut client,
-        &[EVIDENCE, YOU_SAVED, "10", TALKS, "16", KEPT, "8", "Pat owes you", "2", "You owe Pat", "2", ASSESSMENT],
-    );
-    let rows = said(&mut client, YOU_SAVED);
-    assert_eq!(rows.len(), 8);
-    assert_eq!(rows[..3], ["sat with Sam until it held From Sam Roe 5 December", "shipped the memo The route 2 December", "line 8 8 November"]);
-    assert_eq!(client.items(TALKS).len(), 15);
-    assert_eq!(client.items(TALKS)[0], ["26 October"]);
-    assert_eq!(said(&mut client, KEPT)[..2], ["Promise 8 18 September", "Promise 7 17 September"]);
-    assert_eq!(client.items(KEPT).len(), 5);
-    assert_eq!(said(&mut client, "Pat owes you"), ["The keys back 1 day", "Two names 5 days"]);
-    assert_eq!(said(&mut client, "You owe Pat"), ["Ask for a room 2 days", "Read the chart 8 days"]);
-    client.click("Show 1 more");
-    client.shows("11 October");
-    client.click("Show 2 more");
-    client.shows("line 1");
-    client.click("Show 3 more");
-    client.shows("Promise 1");
-    let doc = s.pinax(&["perf", NEXT, "--json"]).ok().json();
-    let mut lines: Vec<String> = texts(&doc["evidence"], "text").iter().map(|text| text.replace("**", "")).collect();
-    lines.swap(0, 1);
-    let rows = said(&mut client, YOU_SAVED);
-    assert_eq!(rows.len(), lines.len());
-    assert!(lines.iter().zip(&rows).all(|(text, row)| row.starts_with(text)), "{lines:?} are not {rows:?}");
-    assert_eq!(client.items(TALKS).len(), doc["meetings"].as_array().expect("a list").len());
-    let mut promises = texts(&doc["tasks"]["kept"], "summary");
-    promises.reverse();
-    let rows: Vec<String> = client.items(KEPT).iter().map(|row| row[0].clone()).collect();
-    assert_eq!(rows, promises);
-    assert!(!client.text().contains("Of someone else"), "{}", client.text());
-    client.follow("26 October");
-    client.shows("What was said");
-    assert_eq!(path_of(&mut client), format!("/resources/{ONE}/2026-10-26-{ONE}.md"));
-    client.back();
-    client.shows(YOU_SAVED);
-    client.follow("The route");
-    client.until("location.pathname === '/projects/route.md'");
-}
-
-#[test]
-fn ac140c_the_evidence_of_your_own_review_is_your_work_its_history_and_your_promises() {
-    let s = store();
-    let under = |title: &str, status: &str, fields: &[(&str, &str)]| {
-        page(title, "project", status, "2026-06-01", &[&[("parent", "[[crew]]")], fields].concat())
-    };
-    s.write("projects/route.md", &under("The route", "done", &[("started", "2026-07-01"), ("finished", "2026-12-08")]));
-    s.write("projects/hall.md", &under("The hall", "active", &[("started", "2026-11-02")]));
-    s.write("projects/far.md", &project("Not under it", &[]));
-    s.write("log.md", "# Log\n\n- 2026-12-06 — [[route]]: sailed at last\n- 2026-11-03 — began [[hall]]\n- 2026-11-01 — [[far]]\n");
-    let mine = review_page("2026-12-20", "planned", None, "2026-08-01", BLANK).replace("example-area", "crew");
-    s.write("resources/my-year.md", &mine);
-    s.write("resources/mine.md", &evidence_page(None, &["- 2026-12-01 — planned a whole day"]));
-    let theirs = ["they-wait", "pat-doe"];
-    s.tasks(&json!([owed(1, "Send the notes", &theirs, "2026-11-25"), owed(2, "Not late", &theirs, "2026-12-08")]));
-    s.resolved(&json!([kept(3, "Read the design", &theirs, "2026-12-07")]));
-    s.write("resources/mine.md", &s.read("resources/mine.md").replace("created: 2026-12-01", "created: 2026-08-01"));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, "resources/my-year.md", YOU_SAVED);
-    assert_eq!(client.eval("[...document.querySelectorAll('h1')].map((at) => at.textContent)"), json!(["Your review"]));
-    assert_eq!(above(&mut client), json!([["The crew", "/areas/crew.md"]]));
-    let (work, history, late) =
-        ("Work started or finished", "From the history of that work", "Promises that are late");
-    in_order(&mut client, &["Covers 1 August to 20 December", YOU_SAVED, work, history, KEPT, late, ASSESSMENT]);
-    assert_eq!(said(&mut client, YOU_SAVED), ["planned a whole day 1 December"]);
-    assert_eq!(said(&mut client, work), ["The route Finished 8 December", "The hall Started 2 November"]);
-    assert_eq!(said(&mut client, history), ["sailed at last The route 6 December", "began The hall 3 November"]);
-    assert_eq!(said(&mut client, KEPT), ["Read the design To Pat Doe 7 December"]);
-    assert_eq!(said(&mut client, late), ["Send the notes To Pat Doe 14 days"]);
-    let text = client.text();
-    for untold in ["Not late", TALKS, "owe", "Not under it"] {
-        assert!(!text.contains(untold), "{untold:?} in {text}");
-    }
-}
-
-#[test]
-fn ac140c_each_group_of_your_own_review_is_counted_and_shows_five_rows_then_the_rest() {
-    let s = store();
-    let mut log = "# Log\n\n".to_owned();
-    for n in 1..=7 {
-        let started = format!("2026-11-{n:02}");
-        let fields = [("parent", "[[crew]]"), ("started", &*started)];
-        s.write(&format!("projects/work-{n}.md"), &page(&format!("Work {n}"), "project", "active", "2026-06-01", &fields));
-    }
-    for n in 1..=8 {
-        log += &format!("- 2026-10-{n:02} — [[work-1]]: step {n}\n");
-    }
-    s.write("log.md", &log);
-    let mine = review_page("2026-12-20", "planned", None, "2026-08-01", BLANK).replace("example-area", "crew");
-    s.write("resources/my-year.md", &mine);
-    let late: Vec<Value> = (1..=9)
-        .map(|n| owed(n, &format!("Owed {n}"), &["they-wait", "pat-doe"], &format!("2026-11-{:02}", n + 10)))
-        .collect();
-    s.tasks(&json!(late));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, "resources/my-year.md", EVIDENCE);
-    let groups = [
-        ("Work started or finished", 7, "Work 7 Started 7 November", "Show 2 more", "Work 1 Started 1 November"),
-        ("From the history of that work", 8, "step 8 Work 1 8 October", "Show 3 more", "step 1 Work 1 1 October"),
-        ("Promises that are late", 9, "Owed 9 To Pat Doe 20 days", "Show 4 more", "Owed 1 To Pat Doe 28 days"),
-    ];
-    for (name, count, first, more, last) in groups {
-        in_order(&mut client, &[name, &count.to_string()]);
-        let rows = said(&mut client, name);
-        assert_eq!((rows.len(), &*rows[0]), (5, first), "{name}");
-        client.click(more);
-        client.gone(more);
-        let rows = said(&mut client, name);
-        assert_eq!((rows.len(), &**rows.last().expect("a row")), (count, last), "{name}");
-    }
-}
-
-#[test]
-fn ac140c_what_the_page_holds_outside_the_kept_region_follows_and_a_group_with_nothing_is_not_there() {
-    let s = store();
-    s.write(SAVED, &saved(&["- 2026-12-02 — shipped the memo"]));
-    s.write(NEXT, &of_pat("2026-12-22", "planned", BLANK));
-    s.pinax(&["perf", NEXT, "--write"]).ok();
-    let by_hand = "<!-- END generated -->\n\nBy hand: *three* thanks.";
-    let kept = s.read(NEXT).replace("<!-- END generated -->", by_hand);
-    s.write(NEXT, &kept.replace("<!-- BEGIN generated", "Said before it.\n\n<!-- BEGIN generated"));
-    s.write(SAVED, &saved(&["- 2026-12-08 — ran the drill", "- 2026-12-02 — shipped the memo"]));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, NEXT, "ran the drill");
-    let evidence = under(&mut client, EVIDENCE);
-    let found: Vec<&str> = evidence.iter().map(String::as_str).filter(|text| !text.contains('2') && !"()".contains(text)).collect();
-    assert_eq!(found, [YOU_SAVED, "ran the drill", "8 December", "shipped the memo", "Said before it.", "By hand:", "three", "thanks."]);
-    let text = client.text();
-    assert!(!text.contains("generated") && !text.contains("Evidence:"), "{text}");
-    client.eval("globalThis.neverReloaded = true");
-    s.write(SAVED, &saved(&["- 2026-12-09 — taught the crew", "- 2026-12-08 — ran the drill"]));
-    client.shows("taught the crew");
-    assert_eq!(said(&mut client, YOU_SAVED).len(), 3, "the line removed is told as such");
-    assert_eq!(blocks(&mut client, ADDED), ["taught the crew 9 December"]);
-    assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
-}
-
-#[test]
-fn ac140c_when_the_task_program_cannot_say_one_line_says_so_and_why() {
-    let s = gathered();
-    s.unreadable_task();
-    let doc = s.pinax(&["perf", NEXT, "--json"]).ok().json();
-    let why = doc["tasks"]["detail"].as_str().expect("why").to_owned();
-    assert!(!why.is_empty());
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, NEXT, &format!("Promises could not be read: {why}"));
-    let text = client.text();
-    assert_eq!(text.matches("Promises").count(), 1, "{text}");
-    assert_eq!(client.items(YOU_SAVED).len(), 8, "the rest is there");
-}
-
-#[test]
-fn ac140c_promises_that_cannot_be_read_any_more_are_not_told_as_removed_nor_as_new_once_they_can() {
-    let s = gathered();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, NEXT, "You owe Pat");
-    s.unreadable_task();
-    s.write("projects/hall.md", &project("The hall", &[]));
-    client.shows("Promises could not be read: ");
-    let text = client.text();
-    assert!(!text.contains("Removed") && !text.contains("Pat owes you"), "{text}");
-    s.readable_again();
-    s.write("projects/hall.md", &project("The old hall", &[]));
-    client.shows("You owe Pat");
-    assert_eq!([CHANGED, ADDED].map(|says| blocks(&mut client, says).len()), [0, 0], "{}", client.text());
-    s.keeps_task("Bring the rope", &["they-wait", "pat-doe"], "2026-12-08");
-    client.shows("Bring the rope");
-}
-
-#[test]
-fn ac140c_with_tasks_turned_off_the_line_says_so() {
-    let s = gathered();
-    s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, NEXT, "Promises could not be read: tasks are turned off in local.toml");
-}
-
 fn finished() -> Sandbox {
-    let s = Sandbox::new().at(NOW).with_hc();
-    s.clean_store();
+    let s = clean_store(NOW);
     s.write("pinax.toml", TAGS);
     s.write(PAT, &person("Pat Doe", ""));
     s.write("projects/route.md", &project("The route", &[]));
@@ -667,40 +255,316 @@ fn finished() -> Sandbox {
 }
 
 #[test]
-fn ac140d_a_finished_review_has_its_outcome_first_and_its_evidence_as_the_page_kept_it() {
-    let s = finished();
+fn ac140a_the_list_has_those_coming_by_date_then_those_past_and_tells_nothing_of_what_they_say() {
+    let s = many();
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, LAST, "Leads well.");
-    client.shows("Start a session");
+    let mut app = web.asked_by(&s);
+    let side = app.get("/api/side");
+    let entries: Vec<_> =
+        list(&side["lists"]).iter().map(|entry| (text(&entry["name"]), entry["count"].clone())).collect();
+    let last = [("Meetings", 0), ("Reviews", 4), ("Other pages", 0)];
+    assert_eq!(entries[entries.len() - 3..], last.map(|(name, count)| (name.to_owned(), json!(count))));
+    let groups = reviews(&mut app);
+    assert_eq!(names(&groups), ["Coming", "Past"]);
+    assert_eq!(
+        listed(&groups, "Coming"),
+        [
+            ["Review of Sam Roe", "Covers 1 November to 5 December", "4 days late"],
+            ["Your review", "No page yet", "Due in 6 days"],
+            ["Review of Pat Doe", "Covers 21 July to 22 December", "Due 22 December"],
+            ["Review of Ada Lind", "No page yet", "Due 23 December"],
+        ]
+    );
+    assert_eq!(
+        paths(&groups, "Coming"),
+        [json!("resources/n-abc204.md"), Value::Null, json!(NEXT), json!("resources/ada-lind.md")]
+    );
+    assert_eq!(
+        listed(&groups, "Past"),
+        [
+            ["Review of Pat Doe", "Covers 21 January 2026 to 20 July", "20 July"],
+            ["Your review", "Covers 1 March 2026 to 10 April 2026", "10 April 2026"],
+            ["Review of Pat Doe", "Covers 1 July 2025 to 20 January 2026", "20 January 2026"],
+        ]
+    );
+    assert_eq!(paths(&groups, "Past"), [LAST, "resources/my-spring.md", FIRST]);
+    for at in ["/api/list?of=reviews", "/api/side", "/api/day"] {
+        tells_none(&told_by(&mut app, at), &["Pat judged", "ecretly", "captain", "a mate", "shipped"]);
+    }
+}
+
+#[test]
+fn ac140a_the_day_says_the_time_a_review_covers_as_the_list_does() {
+    let s = store();
+    s.write(LAST, &of_pat("2026-07-20", "done", ""));
+    s.write(NEXT, &of_pat("2026-12-15", "planned", BLANK));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let covers = "Covers 21 July to 15 December";
+    let day = told_by(&mut app, "/api/day");
+    assert!(day.contains(covers), "{day}");
+    assert_eq!(listed(&reviews(&mut app), "Coming")[0][1], covers);
+}
+
+#[test]
+fn ac140a_an_open_review_is_soon_from_a_week_ahead_and_a_date_has_its_year_only_when_more_than_half_a_year_away() {
+    let s = store();
+    let dues = [
+        ("2026-12-09", "Today"),
+        ("2026-12-10", "Due tomorrow"),
+        ("2026-12-16", "Due in 7 days"),
+        ("2026-12-17", "Due 17 December"),
+        ("2027-01-05", "Due 5 January"),
+        ("2027-06-10", "Due 10 June"),
+        ("2027-06-11", "Due 11 June 2027"),
+        ("2026-12-08", "1 day late"),
+    ];
+    for (due, _) in dues {
+        s.write(&format!("resources/{due}.md"), &person(&format!("Due {due}"), ""));
+        s.write(&format!("resources/of-{due}.md"), &review_page(due, "planned", Some(due), "2026-12-01", BLANK));
+    }
+    for (due, created) in [("2026-06-09", "2026-06-08"), ("2026-06-08", "2025-12-31")] {
+        s.write(&format!("resources/of-{due}.md"), &review_page(due, "done", None, created, ""));
+    }
+    let web = s.serve(&[]);
+    let groups = reviews(&mut web.asked_by(&s));
+    let rows = listed(&groups, "Coming");
+    assert_eq!(rows.len(), dues.len());
+    for (due, told) in dues {
+        let row = rows.iter().find(|row| row[0] == format!("Review of Due {due}")).expect("a row");
+        assert_eq!(row[2], told, "due {due}");
+    }
+    assert_eq!(
+        listed(&groups, "Past"),
+        [
+            ["Your review", "Covers 9 June to 9 June", "9 June"],
+            ["Your review", "Covers 31 December 2025 to 8 June 2026", "8 June 2026"],
+        ]
+    );
+}
+
+#[test]
+fn ac140a_a_review_of_nobody_is_named_by_whom_it_names_and_one_with_no_date_is_last() {
+    let s = store();
+    reviewed(&s);
+    let lost = review_page("2026-12-25", "planned", Some("nobody"), "2026-12-01", BLANK);
+    s.write("resources/n-abc206.md", &lost.replace("Review", "Judged weak"));
+    s.write("resources/n-abc207.md", &undated());
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let coming: [&[&str]; 3] = [
+        &["Review of Pat Doe", "Covers 21 July to 22 December", "Due 22 December"],
+        &["Review of nobody", "Covers 1 December to 25 December", "Due 25 December"],
+        &["Review of Pat Doe"],
+    ];
+    assert_eq!(listed(&reviews(&mut app), "Coming"), coming);
+    for at in ["/api/list?of=reviews", "/api/side", "/api/day"] {
+        tells_none(&told_by(&mut app, at), &["Judged weak"]);
+    }
+    let told = others(&Sheet(app.sheet(NEXT)));
+    assert_eq!(told, ["20 July Finished", "20 January 2026 Finished", "No date yet To come"]);
+}
+
+#[test]
+fn ac140b_an_open_review_says_what_is_still_to_be_written_part_by_part() {
+    let s = store();
+    let made = s.pinax(&["new", "resource", "--perf-review", "--subject", "pat-doe", "--due", "2026-12-22"]).ok();
+    let review = made.stdout.lines().last().expect("a path").to_owned();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let sheet = Sheet(app.sheet(&review));
+    assert_eq!(app.page(&review)["page"]["title"], "Review of Pat Doe");
+    assert_eq!(crumbs(&sheet), pairs(&[("The crew", "areas/crew.md"), ("Pat Doe", PAT)]));
+    assert_eq!(sheet.facts(), ["Open", "Covers 9 December to 22 December"]);
+    let due = &sheet.0["review"]["due"];
+    assert_eq!([&due["when"], &due["says"]], ["Due 22 December, in 13 days", TO_WRITE]);
+    assert_eq!(sheet.names(), [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME]);
+    assert_eq!(sheet.under(JUDGED), ["Not written yet."]);
+    assert_eq!(sheet.under(EVIDENCE), ["Nothing gathered yet."]);
+    assert_eq!(groups(&sheet), Vec::<Value>::new());
+    assert_eq!(sheet.under(ASSESSMENT), ["Not written yet."]);
+    assert_eq!(sheet.under(OUTCOME), ["It comes after the talk."]);
+    assert_eq!(others(&sheet), Vec::<String>::new());
+    tells_none(&page_told(&mut app, &review), &["<!--", "TODO", "Planned", "Performance review"]);
+}
+
+#[test]
+fn ac140b_the_band_says_when_it_is_due_or_how_late_and_what_is_missing() {
+    let s = store();
+    let written = "\n## Assessment\n\nLeads well.\n";
+    let both = "\n## Assessment\n\nLeads well.\n\n## Outcome\n\nA captain.\n";
+    let missing = "Only the outcome is missing.";
+    let bands = [
+        ("2027-01-05", BLANK, "Due 5 January, in 27 days", TO_WRITE),
+        ("2026-12-10", written, "Due 10 December, in 1 day", BEGUN),
+        ("2026-12-09", written, "Due 9 December, today", missing),
+        ("2026-12-08", BLANK, "Due 8 December, 1 day late", TO_WRITE),
+        ("2026-12-05", written, "Due 5 December, 4 days late", missing),
+        ("2026-12-05", both, "Due 5 December, 4 days late", "The assessment and the outcome are written."),
+    ];
+    let path = |nth: usize| format!("resources/of-{nth}.md");
+    for (nth, (due, body, ..)) in bands.iter().enumerate() {
+        s.write(&path(nth), &of_pat(due, "planned", body));
+    }
+    s.write(NEXT, &undated());
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for (nth, (_, _, when, state)) in bands.iter().enumerate() {
+        let sheet = Sheet(app.sheet(&path(nth)));
+        let due = &sheet.0["review"]["due"];
+        assert_eq!([&due["when"], &due["says"]], [when, state]);
+        assert_eq!((&*sheet.facts()[0], &*sheet.names()[0]), ("Open", JUDGED), "{when}");
+    }
+    let sheet = Sheet(app.sheet(NEXT));
+    let due = &sheet.0["review"]["due"];
+    assert_eq!((&due["when"], &due["says"]), (&Value::Null, &json!(TO_WRITE)));
+    assert_eq!(sheet.facts(), ["Open"]);
+    assert_eq!(sheet.under(EVIDENCE), ["Nothing is gathered without a due date."]);
+    tells_none(&page_told(&mut app, NEXT), &["Covers", "Due"]);
+}
+
+#[test]
+fn ac140c_the_evidence_of_a_person_s_review_is_what_pinax_perf_gathers_in_groups_the_newest_first() {
+    let s = gathered();
+    let doc = s.pinax(&["perf", NEXT, "--json"]).ok().json();
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let sheet = Sheet(app.sheet(NEXT));
+    assert_eq!(names(&groups(&sheet)), [YOU_SAVED, TALKS, KEPT, "Pat owes you", "You owe Pat"]);
+    assert_eq!(sheet.names(), [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME]);
+    let rows = gathered_in(&sheet, YOU_SAVED);
+    assert_eq!(rows.len(), 10);
+    assert_eq!(
+        rows[..3],
+        [
+            "sat with Sam until it held From Sam Roe 5 December",
+            "shipped the memo The route 2 December",
+            "line 8 8 November"
+        ]
+    );
+    let mut lines: Vec<String> = texts(&doc["evidence"], "text").iter().map(|text| text.replace("**", "")).collect();
+    lines.swap(0, 1);
+    assert_eq!(rows.len(), lines.len());
+    assert!(lines.iter().zip(&rows).all(|(text, row)| row.starts_with(text)), "{lines:?} are not {rows:?}");
+    let talks = gathered_in(&sheet, TALKS);
+    assert_eq!((talks.len(), &*talks[0], &*talks[15]), (16, "26 October", "11 October"));
+    assert_eq!(talks.len(), list(&doc["meetings"]).len());
+    let promises = under_name(&groups(&sheet), KEPT);
+    let said: Vec<String> = promises.iter().map(|row| words(&row["said"])).collect();
+    let mut kept = texts(&doc["tasks"]["kept"], "summary");
+    kept.reverse();
+    assert_eq!((said.len(), said), (8, kept));
+    assert_eq!(gathered_in(&sheet, KEPT)[..2], ["Promise 8 18 September", "Promise 7 17 September"]);
+    assert_eq!(gathered_in(&sheet, "Pat owes you"), ["The keys back 1 day", "Two names 5 days"]);
+    assert_eq!(gathered_in(&sheet, "You owe Pat"), ["Ask for a room 2 days", "Read the chart 8 days"]);
+    tells_none(&page_told(&mut app, NEXT), &["Of someone else"]);
+}
+
+#[test]
+fn ac140c_the_evidence_of_your_own_review_is_your_work_its_history_and_your_promises() {
+    let s = store();
+    let under = |title: &str, status: &str, fields: &[(&str, &str)]| {
+        page(title, "project", status, "2026-06-01", &[&[("parent", "[[crew]]")], fields].concat())
+    };
+    s.write("projects/route.md", &under("The route", "done", &[("started", "2026-07-01"), ("finished", "2026-12-08")]));
+    s.write("projects/hall.md", &under("The hall", "active", &[("started", "2026-11-02")]));
+    s.write("projects/far.md", &project("Not under it", &[]));
+    s.write(
+        "log.md",
+        "# Log\n\n- 2026-12-06 — [[route]]: sailed at last\n- 2026-11-03 — began [[hall]]\n- 2026-11-01 — [[far]]\n",
+    );
+    s.write("resources/my-year.md", &of_mine("2026-12-20"));
+    let mine = evidence_page(None, &["- 2026-12-01 — planned a whole day"]);
+    s.write("resources/mine.md", &mine.replace("created: 2026-12-01", "created: 2026-08-01"));
+    let theirs = ["they-wait", "pat-doe"];
+    s.tasks(&json!([owed(1, "Send the notes", &theirs, "2026-11-25"), owed(2, "Not late", &theirs, "2026-12-08")]));
+    s.resolved(&json!([kept(3, "Read the design", &theirs, "2026-12-07")]));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let sheet = Sheet(app.sheet("resources/my-year.md"));
+    assert_eq!(app.page("resources/my-year.md")["page"]["title"], "Your review");
+    assert_eq!(crumbs(&sheet), pairs(&[("The crew", "areas/crew.md")]));
+    assert_eq!(sheet.facts(), ["Open", "Covers 1 August to 20 December"]);
+    assert_eq!(names(&groups(&sheet)), [YOU_SAVED, WORK, PAST_WORK, KEPT, LATE]);
+    assert_eq!(gathered_in(&sheet, YOU_SAVED), ["planned a whole day 1 December"]);
+    assert_eq!(gathered_in(&sheet, WORK), ["The route Finished 8 December", "The hall Started 2 November"]);
+    assert_eq!(gathered_in(&sheet, PAST_WORK), ["sailed at last The route 6 December", "began The hall 3 November"]);
+    assert_eq!(gathered_in(&sheet, KEPT), ["Read the design To Pat Doe 7 December"]);
+    assert_eq!(gathered_in(&sheet, LATE), ["Send the notes To Pat Doe 14 days"]);
+    tells_none(&page_told(&mut app, "resources/my-year.md"), &["Not late", TALKS, "owe", "Not under it"]);
+    let evidence = Sheet(app.sheet("resources/mine.md"));
+    assert_eq!(evidence.facts(), ["About you. The newest first"]);
+    let saved: Vec<String> = list(&evidence.0["saved"]).iter().map(row_said).collect();
+    assert_eq!(saved, ["planned a whole day 1 December"]);
+}
+
+#[test]
+fn ac140c_what_the_page_holds_outside_the_kept_region_follows_and_a_group_with_nothing_is_not_there() {
+    let s = store();
+    s.write(SAVED, &saved(&["- 2026-12-02 — shipped the memo"]));
+    s.write(NEXT, &of_pat("2026-12-22", "planned", BLANK));
+    s.pinax(&["perf", NEXT, "--write"]).ok();
+    let by_hand = "<!-- END generated -->\n\nBy hand: *three* thanks.";
+    let kept = s.read(NEXT).replace("<!-- END generated -->", by_hand);
+    s.write(NEXT, &kept.replace("<!-- BEGIN generated", "Said before it.\n\n<!-- BEGIN generated"));
+    s.write(SAVED, &saved(&["- 2026-12-08 — ran the drill", "- 2026-12-02 — shipped the memo"]));
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let sheet = Sheet(app.sheet(NEXT));
+    assert_eq!(names(&groups(&sheet)), [YOU_SAVED]);
+    assert_eq!(gathered_in(&sheet, YOU_SAVED), ["ran the drill 8 December", "shipped the memo 2 December"]);
+    assert_eq!(sheet.under(EVIDENCE), ["Said before it.", "By hand: three thanks."]);
+    tells_none(&page_told(&mut app, NEXT), &["generated", "Evidence:"]);
+}
+
+#[test]
+fn ac140c_when_the_tasks_cannot_be_read_or_are_turned_off_one_line_says_so_and_why() {
+    let s = gathered();
+    s.unreadable_task();
+    let doc = s.pinax(&["perf", NEXT, "--json"]).ok().json();
+    let why = text(&doc["tasks"]["detail"]);
+    assert!(!why.is_empty());
+    {
+        let web = s.serve(&[]);
+        let mut app = web.asked_by(&s);
+        let sheet = Sheet(app.sheet(NEXT));
+        assert_eq!(sheet.0["review"]["unread"], format!("Promises could not be read: {why}"));
+        assert_eq!(names(&groups(&sheet)), [YOU_SAVED, TALKS]);
+        assert_eq!(gathered_in(&sheet, YOU_SAVED).len(), 10, "the rest is there");
+        assert_eq!(page_told(&mut app, NEXT).matches("Promises").count(), 1);
+    }
+    s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
+    let web = s.serve(&[]);
+    let off = Sheet(web.asked_by(&s).sheet(NEXT));
+    assert_eq!(off.0["review"]["unread"], "Promises could not be read: tasks are turned off in local.toml");
+}
+
+#[test]
+fn ac140d_a_finished_review_keeps_its_evidence_as_the_page_kept_it() {
+    let s = finished();
     s.write(LAST, &s.read(LAST).replace("status: planned", "status: done"));
     s.write(SAVED, &saved(&["- 2026-12-06 — said too late", "- 2026-12-02 — reworded since"]));
     s.tasks(&json!([]));
     s.resolved(&json!([]));
     s.write(&format!("resources/{ONE}/2026-12-04-{ONE}.md"), &meeting_with(ONE, "2026-12-04", "done", &[], &[]));
     s.write(NEXT, &of_pat("2027-06-08", "planned", BLANK));
-    at(&mut client, &web, LAST, "Leads well.");
-    in_order(
-        &mut client,
-        &["Review of Pat Doe", "Finished", "8 December. It no longer changes", "Covers 1 July 2025 to 8 December"],
-    );
-    let parts = [OUTCOME, ASSESSMENT, JUDGED, EVIDENCE, "Doubts"];
-    assert_eq!(bar(&mut client), parts);
-    assert_eq!(headings(&mut client), [&parts[..], &[OTHERS]].concat());
-    assert_eq!(under(&mut client, OUTCOME), ["Made a captain."]);
-    assert_eq!(said(&mut client, YOU_SAVED), ["ran the drill The route 5 December", "shipped the memo 2 December"]);
-    assert_eq!(client.items(TALKS), [["3 December"]]);
-    assert_eq!(said(&mut client, KEPT), ["Read the design 7 December"]);
-    assert_eq!(said(&mut client, "Pat owes you"), ["Two names Since 4 December"]);
-    assert_eq!(said(&mut client, "You owe Pat"), ["Ask for a room Since 6 December"]);
-    in_order(&mut client, &[YOU_SAVED, TALKS, KEPT, "Pat owes you", "You owe Pat", "By hand."]);
-    let text = client.text();
-    for untold in ["Start a session", "Due", "Open", "too late", "reworded", "still to be", "generated"] {
-        assert!(!text.contains(untold), "{untold:?} in {text}");
-    }
-    assert_eq!(said(&mut client, OTHERS), ["8 June To come"]);
-    client.follow("8 June");
-    client.shows("Start a session");
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    let sheet = Sheet(app.sheet(LAST));
+    assert_eq!(app.page(LAST)["page"]["title"], "Review of Pat Doe");
+    assert_eq!(sheet.facts(), ["Finished", "8 December. It no longer changes", "Covers 1 July 2025 to 8 December"]);
+    assert_eq!((&sheet.0["review"]["finished"], &sheet.0["review"]["due"]), (&json!(true), &Value::Null));
+    assert_eq!(sheet.names(), [OUTCOME, ASSESSMENT, JUDGED, EVIDENCE, "Doubts"]);
+    assert_eq!(sheet.under(OUTCOME), ["Made a captain."]);
+    assert_eq!(sheet.under(EVIDENCE), ["By hand."]);
+    assert_eq!(names(&groups(&sheet)), [YOU_SAVED, TALKS, KEPT, "Pat owes you", "You owe Pat"]);
+    assert_eq!(gathered_in(&sheet, YOU_SAVED), ["ran the drill The route 5 December", "shipped the memo 2 December"]);
+    assert_eq!(gathered_in(&sheet, TALKS), ["3 December"]);
+    assert_eq!(gathered_in(&sheet, KEPT), ["Read the design 7 December"]);
+    assert_eq!(gathered_in(&sheet, "Pat owes you"), ["Two names Since 4 December"]);
+    assert_eq!(gathered_in(&sheet, "You owe Pat"), ["Ask for a room Since 6 December"]);
+    assert_eq!(others(&sheet), ["8 June To come"]);
+    tells_none(&page_told(&mut app, LAST), &["Due", "Open", "too late", "reworded", "still to be", "generated"]);
 }
 
 #[test]
@@ -719,70 +583,39 @@ fn ac140d_a_part_a_finished_review_never_had_is_not_there_and_unread_lines_stay_
     let body = format!("\n## What is judged\n\n## Assessment\n\nWell led.\n\n## Evidence\n\n{region}\n");
     s.write("resources/mine.md", &review_page("2026-07-20", "archived", None, "2026-01-01", &body));
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, "resources/mine.md", "Well led.");
-    assert_eq!(bar(&mut client), [ASSESSMENT, EVIDENCE]);
-    assert_eq!(said(&mut client, "Work started or finished"), ["The route Started 1 February"]);
-    assert_eq!(said(&mut client, "From the history of that work"), ["The route 1 March"]);
-    client.shows("Promises could not be read: it broke");
-    let text = client.text();
-    assert!(!text.contains(YOU_SAVED) && !text.contains("none in the window"), "{text}");
-    at(&mut client, &web, "resources/older.md", EVIDENCE);
-    assert_eq!(said(&mut client, KEPT), ["Read it 10 July"]);
-    assert_eq!(said(&mut client, "Promises that are late"), ["Send the notes Since 1 July"]);
-    client.shows("A word of thanks:");
-    client.shows("from the crew");
+    let mut app = web.asked_by(&s);
+    let sheet = Sheet(app.sheet("resources/mine.md"));
+    assert_eq!(sheet.names(), [ASSESSMENT, EVIDENCE]);
+    assert_eq!(sheet.under(ASSESSMENT), ["Well led."]);
+    assert_eq!(names(&groups(&sheet)), [WORK, PAST_WORK], "and nothing you saved");
+    assert_eq!(gathered_in(&sheet, WORK), ["The route Started 1 February"]);
+    assert_eq!(gathered_in(&sheet, PAST_WORK), ["The route 1 March"]);
+    assert_eq!(sheet.0["review"]["unread"], "Promises could not be read: it broke");
+    tells_none(&page_told(&mut app, "resources/mine.md"), &[YOU_SAVED, "none in the window"]);
+    let sheet = Sheet(app.sheet("resources/older.md"));
+    assert_eq!(gathered_in(&sheet, KEPT), ["Read it 10 July"]);
+    assert_eq!(gathered_in(&sheet, LATE), ["Send the notes Since 1 July"]);
+    let left = sheet.under(EVIDENCE).join(" ");
+    assert!(left.contains("A word of thanks:") && left.contains("from the crew"), "{left}");
 }
 
 #[test]
 fn ac140e_beside_a_review_are_the_others_of_the_same_person_by_date() {
     let s = many();
-    let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, NEXT, OTHERS);
-    assert_eq!(said(&mut client, OTHERS), ["20 July Finished", "20 January 2026 Finished"]);
-    client.follow("20 July");
-    client.shows("Made a captain.");
-    assert_eq!(path_of(&mut client), format!("/{LAST}"));
-    assert_eq!(said(&mut client, OTHERS), ["22 December To come", "20 January 2026 Finished"]);
-    at(&mut client, &web, "resources/n-abc204.md", "Secretly judged.");
-    assert!(!client.text().contains(OTHERS), "Sam has no other: {}", client.text());
     let mine = review_page("2027-01-20", "planned", Some("me"), "2026-12-01", BLANK).replace("\"[[me]]\"", "me");
     s.write("resources/my-winter.md", &mine);
-    at(&mut client, &web, "resources/my-spring.md", OTHERS);
-    assert_eq!(said(&mut client, OTHERS), ["20 January To come"], "yours, and no one else's");
-}
-
-#[test]
-fn ac140e_an_evidence_page_has_every_line_the_newest_first_and_whom_it_is_about() {
-    let s = store();
-    s.write("projects/route.md", &project("The route", &[]));
-    let mut lines: Vec<String> = (1..=28).map(|n| format!("- 2026-11-{n:02} — line {n}.")).collect();
-    lines.push("- 2025-03-01 — sat with **Sam** — [[route]] (from [[sam-roe]])".to_owned());
-    lines.push("- a line nobody can read".to_owned());
-    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    s.write(SAVED, &(saved(&lines) + "\n## Kept apart\n\nMore of it.\n"));
-    s.write("resources/mine.md", &evidence_page(None, &["- 2026-12-01 — planned a day"]));
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    at(&mut client, &web, SAVED, "line 28.");
-    assert_eq!(client.eval("[...document.querySelectorAll('h1')].map((at) => at.textContent)"), json!([EVIDENCE]));
-    assert_eq!(above(&mut client), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
-    in_order(&mut client, &[EVIDENCE, "About Pat Doe. The newest first", "line 28.", "line 1.", "a line nobody can read", "Kept apart"]);
-    let rows = said(&mut client, "Everything saved");
-    assert_eq!(rows.len(), 29, "none is folded away");
-    assert_eq!(rows[0], "line 28. 28 November");
-    assert_eq!(rows[28], "sat with Sam The route From Sam Roe 1 March 2025");
-    client.follow("The route");
-    client.until("location.pathname === '/projects/route.md'");
-    at(&mut client, &web, "resources/mine.md", "planned a day");
-    client.shows("About you. The newest first");
+    let mut app = web.asked_by(&s);
+    let beside: [(&str, &[&str]); 4] = [
+        (NEXT, &["20 July Finished", "20 January 2026 Finished"]),
+        (LAST, &["22 December To come", "20 January 2026 Finished"]),
+        ("resources/n-abc204.md", &[]),
+        ("resources/my-spring.md", &["20 January To come"]),
+    ];
+    for (path, told) in beside {
+        assert_eq!(others(&Sheet(app.sheet(path))), told, "{path}");
+    }
 }
-
-const EVERYTHING_KEPT: &str = "(async () => JSON.stringify([
-    {...localStorage}, {...sessionStorage}, document.cookie, history.state, document.title, location.href,
-    await indexedDB.databases(), await caches.keys(),
-]))()";
 
 #[test]
 fn ac140h_nowhere_else_is_a_review_or_evidence_told_but_by_its_neutral_id() {
@@ -796,33 +629,24 @@ fn ac140h_nowhere_else_is_a_review_or_evidence_told_but_by_its_neutral_id() {
     s.write(&met, &meeting_with(ONE, "2026-12-09", "planned", &["The rota"], &[]));
     let untold = ["Pat judged", "Leads well", "shipped the memo", "captain", "n-abc20", "n-abc21"];
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    for (path, shows) in [("projects/route.md", "Started"), (&*met, "The rota"), (&format!("resources/{ONE}.md"), "Every week")] {
-        at(&mut client, &web, path, shows);
-        let text = client.text();
-        assert!(!untold.iter().any(|words| text.contains(words)), "{path}: {text}");
-        nothing_told(&mut client, &untold);
+    let mut app = web.asked_by(&s);
+    let pages =
+        [("projects/route.md", "Started"), (&*met, "The rota"), (&*format!("resources/{ONE}.md"), "Every week")];
+    for (path, shows) in pages {
+        let told = page_told(&mut app, path);
+        assert!(told.contains(shows), "{path}: {told}");
+        tells_none(&told, &untold);
     }
-    client.click("Find a page");
-    client.shows("Worked on lately");
-    let text = client.text();
-    assert!(!untold.iter().any(|words| text.contains(words)), "{text}");
-    client.press("Escape");
-    for (path, shows, id) in [(NEXT, "Leads well", "n-abc203"), (SAVED, "shipped the memo", "n-abc210")] {
-        at(&mut client, &web, path, shows);
-        assert_eq!(client.eval("document.title"), id);
-        let kept = client.eval(EVERYTHING_KEPT).to_string();
-        for words in ["Pat Doe", "judged", "Leads", "the memo", "Review of"] {
-            assert!(!kept.contains(words), "{words:?} is kept: {kept}");
-        }
+    tells_none(&told_by(&mut app, "/api/side"), &untold);
+    let day = told_by(&mut app, "/api/day");
+    assert!(day.contains(NEXT), "{day}");
+    tells_none(&day, &untold[..4]);
+    let found = app.post("/api/find", &json!({"words": "", "among": "all"})).to_string();
+    assert!(found.contains("Worked on lately"), "{found}");
+    tells_none(&found, &untold);
+    for (path, id) in [(NEXT, "n-abc203"), (SAVED, "n-abc210")] {
+        assert_eq!(app.page(path)["page"]["tab"], id);
     }
-    let gone: Vec<Vec<String>> = client.history();
-    assert!(!json!(gone).to_string().contains("Pat Doe"), "{gone:?}");
-    at(&mut client, &web, "projects/route.md", "Started");
-    s.write(NEXT, &(s.read(NEXT) + "\nAnd more words.\n"));
-    client.shows("resources/n-abc203.md changed.");
-    let text = client.text();
-    assert!(!text.contains("And more words") && !text.contains("Pat judged"), "{text}");
     s.write("resources/pat-in-words.md", &of_pat("2027-05-22", "planned", BLANK));
     s.write("resources/sam-in-words.md", &evidence_page(Some("sam-roe"), &["- 2026-12-02 — held the line"]));
     s.commit_on("2026-12-09", "all of it");
@@ -832,14 +656,513 @@ fn ac140h_nowhere_else_is_a_review_or_evidence_told_but_by_its_neutral_id() {
         s.pinax(&["mv", named, "--neutral"]).ok();
         let new: Vec<String> = pages(&s).into_iter().filter(|path| !before.contains(path)).collect();
         assert_eq!(new.len(), 1, "one page has a new neutral id: {new:?}");
-        at(&mut client, &web, &new[0], shows);
-        let id = new[0].trim_start_matches("resources/").trim_end_matches(".md");
-        assert_eq!(client.eval("document.title"), id);
+        let shown = app.page(&new[0]);
+        assert!(shown.to_string().contains(shows), "{shown}");
+        assert_eq!(shown["page"]["tab"], new[0].trim_start_matches("resources/").trim_end_matches(".md"));
         if named.starts_with("pat") {
-            at(&mut client, &web, "lists/reviews", "Due 22 May");
-            assert_eq!(opens(&mut client, "Due 22 May"), json!([format!("/{}", new[0])]));
+            let coming = under_name(&reviews(&mut app), "Coming");
+            let of_may: Vec<_> = coming.iter().filter(|row| row["at"]["said"] == "Due 22 May").collect();
+            assert_eq!(of_may.len(), 1, "{coming:?}");
+            assert_eq!(of_may[0]["path"], new[0]);
         }
     }
+}
+
+fn said(client: &mut Client, list: &str) -> Vec<String> {
+    client.items(list).iter().map(|leaves| leaves.join(" ")).collect()
+}
+
+const ENTRIES: &str = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].map((at) =>
+    [at.pathname, at.innerText.split(/\\s+/).filter(Boolean).join(' '), at.getAttribute('aria-current') === 'page'])";
+
+fn marked(client: &mut Client) -> Vec<Value> {
+    let entries = client.eval(ENTRIES).as_array().expect("a list").clone();
+    entries.into_iter().filter(|entry| entry[2] == true).map(|entry| entry[1].clone()).collect()
+}
+
+#[track_caller]
+fn narrow(client: &mut Client, words: &str) {
+    client.eval(
+        "[...document.querySelectorAll('input[placeholder=\"Narrow down\"]')].find((at) => at.checkVisibility()).select()",
+    );
+    client.press("Delete");
+    client.keys(words);
+}
+
+#[track_caller]
+fn count(client: &mut Client, count: usize) {
+    client.until(&format!("({ENTRIES}).some(([, entry]) => entry === 'Reviews {count}')"));
+}
+
+fn path_of(client: &mut Client) -> String {
+    client.eval("location.pathname").as_str().expect("a path").to_owned()
+}
+
+fn opens(client: &mut Client, row: &str) -> Value {
+    client.eval(&format!(
+        "[...document.querySelectorAll('main li')].filter((at) => at.textContent.includes({row:?}))
+            .map((at) => at.querySelector('a')?.pathname ?? null)"
+    ))
+}
+
+#[track_caller]
+fn nothing_told(client: &mut Client, untold: &[&str]) {
+    for heard in client.traffic().into_iter().filter(|heard| !heard.url.contains("/assets/")) {
+        for words in untold {
+            assert!(!heard.body.contains(words), "{words:?} is told by {}: {}", heard.url, heard.body);
+        }
+    }
+}
+
+const EVERYTHING_KEPT: &str = "(async () => JSON.stringify([
+    {...localStorage}, {...sessionStorage}, document.cookie, history.state, document.title, location.href,
+    await indexedDB.databases(), await caches.keys(),
+]))()";
+
+#[track_caller]
+fn keeps_nothing_but_its_id(client: &mut Client, id: &str, untold: &[&str]) {
+    assert_eq!(client.eval("document.title"), id);
+    let kept = client.eval(EVERYTHING_KEPT).to_string();
+    tells_none(&kept, untold);
+    tells_none(&json!(client.history()).to_string(), &["Pat Doe"]);
+}
+
+fn titles(client: &mut Client) -> Value {
+    client.eval("[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)")
+}
+
+#[track_caller]
+fn left_and_come_back(client: &mut Client, shows: &str) {
+    client.follow("Pinax");
+    client.shows("Wednesday 9 December");
+    client.back();
+    client.shows(shows);
+    assert_eq!([CHANGED, ADDED, REMOVED].map(|says| blocks(client, says).len()), [0, 0, 0], "once seen");
+}
+
+fn is_never_reloaded(client: &mut Client) -> bool {
+    client.eval("globalThis.neverReloaded === true") == true
+}
+
+#[test]
+fn ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_shows_a_change_with_no_reload() {
+    let s = many();
+    for n in 0..22 {
+        let due = format!("2025-{:02}-{:02}", 1 + n / 2, 5 + n % 2 * 9);
+        s.write(&format!("resources/old-{n:02}.md"), &review_page(&due, "done", None, "2025-01-01", ""));
+    }
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "the day says the time a review covers", |client| {
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows("Wednesday 9 December");
+        client.shows("Covers 1 November to 5 December");
+        client.eval("globalThis.neverReloaded = true");
+        count(client, 4);
+    });
+    step(client, "the side bar leads to the reviews, those coming, then those past", |client| {
+        client.follow("Reviews 4");
+        client.shows("Coming");
+        assert_eq!(path_of(client), "/lists/reviews");
+        let entries = client.eval(ENTRIES).as_array().expect("a list").clone();
+        let last = [
+            json!(["/lists/meetings", "Meetings 0", false]),
+            json!(["/lists/reviews", "Reviews 4", true]),
+            json!(["/lists/other", "Other pages 0", false]),
+        ];
+        assert_eq!(entries[entries.len() - 3..], last);
+        assert_eq!(headings(client), ["Coming", "Past"]);
+        client.lists(
+            "Coming",
+            &[
+                &["Review of Sam Roe", "Covers 1 November to 5 December", "4 days late"],
+                &["Your review", "No page yet", "Due in 6 days"],
+                &["Review of Pat Doe", "Covers 21 July to 22 December", "Due 22 December"],
+                &["Review of Ada Lind", "No page yet", "Due 23 December"],
+            ],
+        );
+        assert_eq!(opens(client, "Review of Ada Lind"), json!(["/resources/ada-lind.md"]));
+        let own = opens(client, "Your review");
+        assert_eq!([&own[0], &own[1]], [&Value::Null, &json!("/resources/my-spring.md")]);
+        assert_eq!(client.eval("document.title"), "Reviews");
+        nothing_told(client, &["Pat judged", "ecretly", "captain", "a mate", "shipped"]);
+        client.shows("Show 5 more");
+        assert_eq!(client.items("Past").len(), 20);
+    });
+    step(client, "narrowed, it has those of the words typed", |client| {
+        narrow(client, "doe pát");
+        client.lists("Coming", &[&["Review of Pat Doe", "Covers 21 July to 22 December", "Due 22 December"]]);
+        client.lists(
+            "Past",
+            &[
+                &["Review of Pat Doe", "Covers 21 January 2026 to 20 July", "20 July"],
+                &["Review of Pat Doe", "Covers 1 July 2025 to 20 January 2026", "20 January 2026"],
+            ],
+        );
+    });
+    step(client, "a review marks its list, and back finds what was typed", |client| {
+        client.click("20 July");
+        client.shows("Made a captain.");
+        assert_eq!(path_of(client), format!("/{LAST}"));
+        assert_eq!(marked(client), ["Reviews 4"]);
+        client.back();
+        client.shows("Coming");
+        assert_eq!(client.items("Past").len(), 2, "what was typed is still there");
+        narrow(client, "");
+        client.shows("Your review");
+    });
+    step(client, "a review finished meanwhile goes to those past", |client| {
+        s.write(NEXT, &of_pat("2026-12-22", "done", "\n## Outcome\n\nWell done.\n"));
+        client.lists(
+            "Coming",
+            &[
+                &["Review of Sam Roe", "Covers 1 November to 5 December", "4 days late"],
+                &["Your review", "No page yet", "Due in 6 days"],
+                &["Review of Ada Lind", "No page yet", "Due 23 December"],
+            ],
+        );
+        assert_eq!(client.items("Past")[0], ["Review of Pat Doe", "Covers 21 July to 22 December", "22 December"]);
+        count(client, 3);
+    });
+    step(client, "one written meanwhile takes the place of the one to write, and nothing is marked", |client| {
+        s.write("resources/n-abc205.md", &review_page("2026-12-23", "planned", Some("ada-lind"), "2026-12-01", ""));
+        client.shows("Covers 1 December to 23 December");
+        count(client, 3);
+        for says in ["Changed", "Just added", "Removed", "New", "What it said before", "Changed just now"] {
+            assert!(!client.leaves().iter().any(|leaf| leaf == says), "on a list nothing is marked: {says}");
+        }
+        assert_eq!(client.eval("document.querySelectorAll('main mark').length"), 0, "nor highlighted");
+    });
+    step(client, "a review with no other has nothing beside it", |client| {
+        client.click("Review of Sam Roe");
+        client.shows("Secretly judged.");
+        assert_eq!(path_of(client), "/resources/n-abc204.md");
+        assert_eq!(marked(client), ["Reviews 3"]);
+        assert!(!client.text().contains(OTHERS), "Sam has no other: {}", client.text());
+        assert!(is_never_reloaded(client));
+    });
+}
+
+#[test]
+fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with_no_reload_and_only_news_is_marked() {
+    let s = gathered().with_hc();
+    let body = |assessment: &str| {
+        format!(
+            "\nBefore it all.\n\n## Salary\n\nIn March.\n\n## Evidence\n\nBy hand: *three* thanks.\n\n## Outcome\n\n\
+             ## Assessment\n\n{assessment}\n\n## What is judged\n\nThe [[crew|crew's]] ladder.\n\n## Doubts\n\nNone.\n"
+        )
+    };
+    s.write(NEXT, &of_pat("2026-12-22", "planned", &body("<!-- Your own text, written before the review. -->")));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+    let promises = ["Pat owes you", "You owe Pat"];
+    let begun = [JUDGED, ASSESSMENT, EVIDENCE, OUTCOME, "Salary", "Doubts"];
+
+    step(
+        client,
+        "an open review says when it is due and what is missing, then its parts, the evidence in groups",
+        |client| {
+            client.open_as(web.address(), "light", (1440, 900));
+            client.shows("Wednesday 9 December");
+            at(client, &web, NEXT, "Before it all.");
+            client.shows(YOU_SAVED);
+            client.eval("globalThis.neverReloaded = true");
+            assert_eq!(titles(client), json!(["Review of Pat Doe"]));
+            assert_eq!(above(client), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
+            assert_eq!(bar(client), [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME, "Salary", "Doubts"]);
+            in_order(
+                client,
+                &[
+                    "Review of Pat Doe",
+                    "Open",
+                    "Covers 21 July to 22 December",
+                    "Due 22 December, in 13 days",
+                    TO_WRITE,
+                    "Before it all.",
+                    JUDGED,
+                ],
+            );
+            in_order(
+                client,
+                &[
+                    TO_WRITE,
+                    EVIDENCE,
+                    YOU_SAVED,
+                    "10",
+                    TALKS,
+                    "16",
+                    KEPT,
+                    "8",
+                    promises[0],
+                    "2",
+                    promises[1],
+                    "2",
+                    "By hand:",
+                    "three",
+                    "thanks.",
+                    ASSESSMENT,
+                    "Not written yet.",
+                    OUTCOME,
+                    "It comes after the talk.",
+                ],
+            );
+            assert_eq!(under(client, JUDGED), ["The", "crew's", "ladder."]);
+            client.shows(START);
+        },
+    );
+    step(client, "each group shows its first rows, and the rest when asked", |client| {
+        let rows = said(client, YOU_SAVED);
+        assert_eq!(rows.len(), 8);
+        assert_eq!(
+            rows[..3],
+            [
+                "sat with Sam until it held From Sam Roe 5 December",
+                "shipped the memo The route 2 December",
+                "line 8 8 November"
+            ]
+        );
+        assert_eq!(client.items(TALKS).len(), 15);
+        assert_eq!(client.items(TALKS)[0], ["26 October"]);
+        assert_eq!(said(client, KEPT)[..2], ["Promise 8 18 September", "Promise 7 17 September"]);
+        assert_eq!(client.items(KEPT).len(), 5);
+        assert_eq!(said(client, promises[0]), ["The keys back 1 day", "Two names 5 days"]);
+        assert_eq!(said(client, promises[1]), ["Ask for a room 2 days", "Read the chart 8 days"]);
+        for (more, name, count, last) in [
+            ("Show 1 more", TALKS, 16, "11 October"),
+            ("Show 2 more", YOU_SAVED, 10, "line 1 1 November"),
+            ("Show 3 more", KEPT, 8, "Promise 1 11 September"),
+        ] {
+            client.click(more);
+            client.gone(more);
+            let rows = said(client, name);
+            assert_eq!((rows.len(), &**rows.last().expect("a row")), (count, last), "{name}");
+        }
+    });
+    step(client, "a 1:1 and a page a row names are followed, and nothing there tells of the review", |client| {
+        client.follow("26 October");
+        client.shows("What was said");
+        assert_eq!(path_of(client), format!("/resources/{ONE}/2026-10-26-{ONE}.md"));
+        client.back();
+        client.shows(YOU_SAVED);
+        client.follow("The route");
+        client.until("location.pathname === '/projects/route.md'");
+        client.offers("heading", "The route");
+        client.click("Find a page");
+        client.shows("Worked on lately");
+        tells_none(&client.text(), &["Pat judged", "Leads well", "shipped the memo", "captain", "n-abc20", "n-abc21"]);
+        client.press("Escape");
+        client.until("document.querySelector('[role=dialog]') === null");
+        client.back();
+        client.shows(YOU_SAVED);
+    });
+    step(client, "beside it are the others of the same person", |client| {
+        assert_eq!(said(client, OTHERS), ["20 July Finished", "20 January 2026 Finished"]);
+        client.follow("20 July");
+        client.shows("Made a captain.");
+        assert_eq!(path_of(client), format!("/{LAST}"));
+        assert_eq!(said(client, OTHERS), ["22 December To come", "20 January 2026 Finished"]);
+        client.back();
+        client.shows("Before it all.");
+    });
+    step(
+        client,
+        "the assessment once begun stands above the evidence, the bar follows, and both are marked",
+        |client| {
+            s.write(NEXT, &of_pat("2026-12-22", "planned", &body("Leads *well*.")));
+            client.shows(BEGUN);
+            assert_eq!(bar(client), begun);
+            assert_eq!(blocks(client, ADDED), ["Leads well ."], "the assessment");
+            assert_eq!(blocks(client, CHANGED).len(), 1, "what the band says of it");
+        },
+    );
+    step(client, "once seen nothing is marked, and the browser keeps nothing of it but its id", |client| {
+        left_and_come_back(client, "Before it all.");
+        assert_eq!(under(client, ASSESSMENT), ["Leads", "well", "."]);
+        assert_eq!(headings(client), [&begun[..], &[OTHERS]].concat());
+        keeps_nothing_but_its_id(client, "n-abc203", &["Pat Doe", "judged", "Leads", "the memo", "Review of"]);
+    });
+    step(client, "a line of evidence saved meanwhile is marked, and one removed is told as such", |client| {
+        let held = s.read(SAVED);
+        let shipped = "- 2026-12-02 — shipped the memo — [[route]]";
+        s.write(SAVED, &held.replace(shipped, "- 2026-12-09 — taught the crew — [[route]]"));
+        client.shows("taught the crew");
+        assert_eq!(blocks(client, ADDED), ["taught the crew The route 9 December"]);
+        assert_eq!(blocks(client, REMOVED).len(), 1, "the line removed is told as such");
+        in_order(client, &[YOU_SAVED, "10", TALKS]);
+        left_and_come_back(client, "taught the crew");
+    });
+    step(client, "promises that cannot be read any more are not told as removed", |client| {
+        s.unreadable_task();
+        s.write("projects/hall.md", &project("The hall", &[]));
+        let doc = s.pinax(&["perf", NEXT, "--json"]).ok().json();
+        client.shows(&format!("Promises could not be read: {}", text(&doc["tasks"]["detail"])));
+        let text = client.text();
+        assert_eq!(text.matches("Promises").count(), 1, "{text}");
+        assert!(!text.contains(REMOVED) && !text.contains(promises[0]), "{text}");
+        assert_eq!(client.items(YOU_SAVED).len(), 10, "the rest is there");
+    });
+    step(client, "nor as new once they can", |client| {
+        s.readable_again();
+        s.write("projects/hall.md", &project("The old hall", &[]));
+        client.shows(promises[1]);
+        assert_eq!([CHANGED, ADDED].map(|says| blocks(client, says).len()), [0, 0], "{}", client.text());
+    });
+    step(client, "a promise made meanwhile appears", |client| {
+        s.keeps_task("Bring the rope", &["they-wait", "pat-doe"], "2026-12-08");
+        client.shows("Bring the rope");
+        assert!(is_never_reloaded(client));
+    });
+    step(client, "finished meanwhile, another page names it by its id alone", |client| {
+        client.follow("The route");
+        client.until("location.pathname === '/projects/route.md'");
+        client.offers("heading", "The route");
+        s.pinax(&["perf", NEXT, "--write"]).ok();
+        let done = s.read(NEXT).replace("status: planned", "status: done");
+        s.write(NEXT, &done.replace("## Outcome\n", "## Outcome\n\nA captain at last.\n"));
+        s.write("resources/n-abc208.md", &of_pat("2027-06-08", "planned", BLANK));
+        client.shows("resources/n-abc203.md changed.");
+        client.shows("resources/n-abc208.md changed.");
+        tells_none(&client.text(), &["captain", "Pat judged"]);
+    });
+    step(
+        client,
+        "finished, its outcome is first, its evidence is as the page kept it, and no session starts",
+        |client| {
+            client.back();
+            client.shows("A captain at last.");
+            left_and_come_back(client, "A captain at last.");
+            in_order(
+                client,
+                &[
+                    "Review of Pat Doe",
+                    "Finished",
+                    "22 December. It no longer changes",
+                    "Covers 21 July to 22 December",
+                ],
+            );
+            let parts = [OUTCOME, ASSESSMENT, JUDGED, EVIDENCE, "Salary", "Doubts"];
+            assert_eq!(bar(client), parts);
+            assert_eq!(headings(client), [&parts[..], &[OTHERS]].concat());
+            assert_eq!(under(client, OUTCOME), ["A captain at last."]);
+            assert_eq!(said(client, promises[0]), ["The keys back Since 8 December", "Two names Since 4 December"]);
+            in_order(client, &[EVIDENCE, YOU_SAVED, TALKS, KEPT, promises[0], promises[1], "By hand:", "Salary"]);
+            tells_none(&client.text(), &[START, "Due", "Open", "still to be", "generated"]);
+            assert_eq!(said(client, OTHERS), ["8 June To come", "20 July Finished", "20 January 2026 Finished"]);
+            client.follow("8 June");
+            client.shows(START);
+        },
+    );
+}
+
+#[test]
+fn ac140b_ac140c_ac140e_ac140h_your_own_review_is_read_and_an_evidence_page_has_every_line_the_newest_first() {
+    let s = store();
+    let mut log = "# Log\n\n".to_owned();
+    for n in 1..=7 {
+        let started = format!("2026-11-{n:02}");
+        let fields = [("parent", "[[crew]]"), ("started", &*started)];
+        s.write(
+            &format!("projects/work-{n}.md"),
+            &page(&format!("Work {n}"), "project", "active", "2026-06-01", &fields),
+        );
+    }
+    for n in 1..=8 {
+        log += &format!("- 2026-10-{n:02} — [[work-1]]: step {n}\n");
+    }
+    s.write("log.md", &log);
+    s.write("resources/my-year.md", &of_mine("2026-12-20"));
+    let late: Vec<Value> = (1..=9)
+        .map(|n| owed(n, &format!("Owed {n}"), &["they-wait", "pat-doe"], &format!("2026-11-{:02}", n + 10)))
+        .collect();
+    s.tasks(&json!(late));
+    s.write("projects/route.md", &project("The route", &[]));
+    let mut lines: Vec<String> = (1..=28).map(|n| format!("- 2026-11-{n:02} — line {n}.")).collect();
+    lines.push("- 2025-03-01 — sat with **Sam** — [[route]] (from [[sam-roe]])".to_owned());
+    lines.push("- a line nobody can read".to_owned());
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    s.write(SAVED, &(saved(&lines) + "\n## Kept apart\n\nMore of it.\n"));
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "your own review, none of it written, with no other beside it", |client| {
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows("Wednesday 9 December");
+        client.follow("Reviews 1");
+        client.click("Your review");
+        client.shows(EVIDENCE);
+        assert_eq!(titles(client), json!(["Your review"]));
+        assert_eq!(above(client), json!([["The crew", "/areas/crew.md"]]));
+        let parts = [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME];
+        assert_eq!(bar(client), parts);
+        assert_eq!(headings(client), parts, "with no other review nothing stands beside it");
+        in_order(
+            client,
+            &[
+                "Your review",
+                "Open",
+                "Covers 1 August to 20 December",
+                "Due 20 December, in 11 days",
+                TO_WRITE,
+                EVIDENCE,
+                WORK,
+                PAST_WORK,
+                LATE,
+                ASSESSMENT,
+            ],
+        );
+        assert_eq!(under(client, JUDGED), ["Not written yet."]);
+        assert_eq!(under(client, ASSESSMENT), ["Not written yet."]);
+        assert_eq!(under(client, OUTCOME), ["It comes after the talk."]);
+        tells_none(&client.text(), &["<!--", "TODO", "Planned", "Performance review"]);
+    });
+    step(client, "each group of it is counted and shows five rows, then the rest", |client| {
+        let groups = [
+            (WORK, 7, "Work 7 Started 7 November", "Show 2 more", "Work 1 Started 1 November"),
+            (PAST_WORK, 8, "step 8 Work 1 8 October", "Show 3 more", "step 1 Work 1 1 October"),
+            (LATE, 9, "Owed 9 To Pat Doe 20 days", "Show 4 more", "Owed 1 To Pat Doe 28 days"),
+        ];
+        for (name, count, first, more, last) in groups {
+            in_order(client, &[name, &count.to_string()]);
+            let rows = said(client, name);
+            assert_eq!((rows.len(), &*rows[0]), (5, first), "{name}");
+            client.click(more);
+            client.gone(more);
+            let rows = said(client, name);
+            assert_eq!((rows.len(), &**rows.last().expect("a row")), (count, last), "{name}");
+        }
+    });
+    step(
+        client,
+        "an evidence page has every line and whom it is about, marks the reviews, and is kept by its id",
+        |client| {
+            at(client, &web, SAVED, "line 28.");
+            client.until(&format!("({ENTRIES}).length > 0"));
+            assert_eq!(marked(client), ["Reviews 1"], "evidence marks the list too");
+            assert_eq!(titles(client), json!([EVIDENCE]));
+            assert_eq!(above(client), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
+            in_order(
+                client,
+                &[
+                    EVIDENCE,
+                    "About Pat Doe. The newest first",
+                    "line 28.",
+                    "line 1.",
+                    "a line nobody can read",
+                    "Kept apart",
+                ],
+            );
+            let rows = said(client, "Everything saved");
+            assert_eq!(rows.len(), 29, "none is folded away");
+            assert_eq!(rows[0], "line 28. 28 November");
+            assert_eq!(rows[28], "sat with Sam The route From Sam Roe 1 March 2025");
+            keeps_nothing_but_its_id(client, "n-abc210", &["Pat Doe", "judged", "Review of", "line 28", "sat with"]);
+        },
+    );
+    step(client, "a page a line names is followed", |client| {
+        client.follow("The route");
+        client.until("location.pathname === '/projects/route.md'");
+    });
 }
 
 fn crowded(s: &Sandbox) {
@@ -855,23 +1178,17 @@ fn crowded(s: &Sandbox) {
 }
 
 #[track_caller]
-fn reads(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str, how: &str) {
-    at(client, web, path, shows);
-    assert_eq!(client.violations(), json!([]), "{path} {how}");
-    let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-    assert_eq!(client.eval(overflow), 0, "{path} {how}");
-    assert_eq!(client.complaints(), Vec::<String>::new());
-    if !path.starts_with("lists/") {
-        let lines = client.long_lines();
-        assert!(lines.iter().all(|(_, characters)| *characters <= 80), "{path} {how}: {lines:?}");
-    }
+fn no_line_is_too_long(client: &mut Client) {
+    let lines = client.long_lines();
+    assert!(lines.iter().all(|(_, characters)| *characters <= 80), "{lines:?}");
 }
 
-#[test]
-fn ac140b_the_screens_of_reviews_read_in_light_wide_and_in_dark_narrow() {
+#[track_caller]
+fn read_in(shape: (&str, u32), stands: &str) {
     let s = store();
     crowded(&s);
-    let mut client = s.client();
+    let web = s.serve(&[]);
+    let client = &mut s.client();
     let beside = format!(
         "(() => {{
             const box = (name) => [...document.querySelectorAll('main h2')].find((at) => at.textContent === name)
@@ -879,16 +1196,39 @@ fn ac140b_the_screens_of_reviews_read_in_light_wide_and_in_dark_narrow() {
             return box('{OTHERS}').top > box('{JUDGED}').bottom ? 'below' : 'beside';
         }})()"
     );
-    for (scheme, width) in SHAPES {
-        let web = s.serve(&[]);
-        client.open_as(web.address(), scheme, (width, 900));
+
+    step(client, "the list", |client| {
+        client.open_as(web.address(), shape.0, (shape.1, 900));
         client.shows("Wednesday 9 December");
-        let how = format!("in {scheme} at {width}");
-        for (path, shows) in [("lists/reviews", "Past"), (SAVED, "ran the drill"), (LAST, "captain"), (NEXT, "Leads well.")] {
-            reads(&mut client, &web, path, shows, &how);
-        }
-        assert_eq!(client.eval(&beside), if width == 760 { "below" } else { "beside" }, "{how}");
-    }
+        at(client, &web, "lists/reviews", "Past");
+        reads_well(client, "the list", shape);
+    });
+    step(client, "an open review", |client| {
+        at(client, &web, NEXT, "Leads well.");
+        reads_well(client, "an open review", shape);
+        no_line_is_too_long(client);
+        assert_eq!(client.eval(&beside), stands);
+    });
+    step(client, "a finished one", |client| {
+        at(client, &web, LAST, "captain");
+        reads_well(client, "a finished review", shape);
+        no_line_is_too_long(client);
+    });
+    step(client, "an evidence page", |client| {
+        at(client, &web, SAVED, "ran the drill");
+        reads_well(client, "an evidence page", shape);
+        no_line_is_too_long(client);
+    });
+}
+
+#[test]
+fn ac140b_the_screens_of_reviews_read_in_light_wide() {
+    read_in(SHAPES[0], "beside");
+}
+
+#[test]
+fn ac140b_the_screens_of_reviews_read_in_dark_narrow() {
+    read_in(SHAPES[1], "below");
 }
 
 #[test]
@@ -901,16 +1241,29 @@ fn ac140h_a_locked_store_replaces_a_review_and_tells_nothing_of_it() {
         (SAVED, &saved(&["- 2026-12-02 — shipped the memo"])),
     ]);
     let web = s.serve(&[]);
-    let mut client = opened(&s, &web);
-    for (path, shows) in [(NEXT, "Leads well."), (SAVED, "shipped the memo"), ("lists/reviews", "Review of Pat Doe")] {
-        at(&mut client, &web, path, shows);
+    let client = &mut s.client();
+    let locked_and_unlocked = |client: &mut Client, shows: &str| {
+        client.shows(shows);
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
         let text = client.eval("document.body.textContent").as_str().expect("a text").to_owned();
-        for word in ["Pat", "Leads", "memo", "22 December"] {
-            assert!(!text.contains(word), "{word:?} in {text}");
-        }
+        tells_none(&text, &["Pat", "Leads", "memo", "22 December"]);
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows(shows);
-    }
+    };
+
+    step(client, "the list of reviews", |client| {
+        client.open_as(web.address(), "light", (1440, 900));
+        client.shows("Wednesday 9 December");
+        client.follow("Reviews 1");
+        locked_and_unlocked(client, "Review of Pat Doe");
+    });
+    step(client, "a review", |client| {
+        client.click("Review of Pat Doe");
+        locked_and_unlocked(client, "Leads well.");
+    });
+    step(client, "an evidence page", |client| {
+        at(client, &web, SAVED, "shipped the memo");
+        locked_and_unlocked(client, "shipped the memo");
+    });
 }

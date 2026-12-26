@@ -3231,11 +3231,184 @@ The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten 
 - **Design**: none: no screen changes.
 - **Size**: M: 86 tests in 3 files, one purpose; what a reviewer holds is the list of what went and what holds it now.
 - **Risk**: medium: a claim lost in the rewriting would leave a fault of the app unseen; no behaviour a person meets is to change.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_meeting.rs tests/tests/web_reviews.rs tests/tests/web_session.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+Found:
+
+86 tests became 51: 22 walks, 26 rows asked of the server and 3 kept. No file keeps its old tests: each one's new tests take less than 75% of the CPU.
+
+The CPU, in seconds: the middle of three runs, the old tests and the new in turns on the same four cores (8 to 11 for meetings, 12 to 15 for reviews, 16 to 19 for sessions), the three files side by side and other builds on the machine. It is what the run's whole cgroup took, so the browser's processes are in it, less a run that names no test (about 1).
+
+| File | Tests before | Now | CPU before | Now | Share | Each turn's share |
+|---|---|---|---|---|---|---|
+| `web_meeting.rs` | 28 | 17 | 96.5 | 48.3 | 50% | 46%, 51%, 60% |
+| `web_reviews.rs` | 23 | 20 | 54.6 | 21.7 | 40% | 39%, 43%, 35% |
+| `web_session.rs` | 35 | 14 | 102.3 | 57.3 | 56% | 57%, 51%, 63% |
+
+The new tests passed five times of five. Fifteen faults were planted in the app one at a time, five a file, chosen before the new tests were written. The new tests caught each of them, and so did the old ones: they missed none.
+
+- Meetings: a struck topic is not drawn struck; the box loses the focus once a topic is added; a struck decision counts among an earlier meeting's; what is beside the page stays there when a session opens; Ctrl and Enter in the reason decides nothing.
+- Reviews: a group counts the rows shown, not all; promises that could not be read are told as new or gone; the list narrows by accents too; a finished review offers a session; the tab says a review's title.
+- Sessions: the menu of sessions that wait is not amber; those that wait are not first; a session hidden leaves the focus nowhere; a paste keeps its control characters; a session that cannot start takes away the one that was open.
+
+The new tests of `tests/tests/web_meeting.rs`, by a short name:
+
+- M1: `ac148a_ac148e_a_meeting_says_how_it_stands_when_and_how_often_and_its_topics_are_boxes_from_its_day_until_it_is_held`
+- M2: `ac148a_the_meetings_before_it_are_the_ones_held_of_its_own_series_with_what_stands_there`
+- M3: `ac148b_its_parts_stand_in_the_order_of_its_day_and_one_with_nothing_is_not_there_but_what_you_decided`
+- M4: `ac148b_once_held_what_was_decided_comes_first_and_the_band_says_when_they_meet_again`
+- M5: `ac148c_a_carried_topic_says_since_when_and_between_you_has_the_tasks_pinax_meet_lists_read_now`
+- M6: `ac148d_the_page_of_a_series_or_a_person_takes_a_topic_for_the_next_meeting_named_when_which_is_not_plain`
+- M7: `ac148d_ac148e_ac148f_each_change_is_one_commit_of_its_own_line_as_pinax_meet_writes_it_and_undone_once_byte_for_byte`
+- M8: `ac148d_ac148e_ac148f_what_stops_a_change_is_said_and_nothing_is_changed`
+- M9: `ac148d_ac148e_ac148f_an_undo_is_refused_when_what_it_takes_back_changed_and_a_page_written_on_since_stays`
+- M10: `ac148d_ac148e_ac148f_a_request_names_a_meeting_the_change_takes_and_no_other_page`
+- M11: `ac148g_nothing_of_a_review_or_evidence_is_told_beyond_what_the_page_itself_says`
+- M12: `ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and_a_topic_is_added_where_the_next_is_told`
+- M13: `ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and_decisions_made_until_it_is_held`
+- M14: `ac148g_what_others_change_is_marked_where_it_stands_and_back_finds_the_page_as_it_was_left`
+- M15: `ac148g_a_session_beside_it_leaves_it_whole_and_a_locked_store_takes_it_away`
+- M16: `ac148g_by_keyboard_alone_a_topic_is_added_and_ticked_and_a_decision_made`
+- M17: `ac148g_it_reads_in_light_wide_and_in_dark_narrow_before_during_and_after`
+
+What holds each test there was:
+
+- `ac148a_under_the_title_it_says_how_it_stands_its_date_and_how_often_it_is`: every day and status, the title without its date, the neutral tab, a series with no cadence: rows of M1; drawn, with `document.title`: "how it stands, and its parts, with what to talk about first" of M12; "All meetings" followed: "when they meet again, and all their meetings" of M12.
+- `ac148a_beside_it_are_the_six_held_before_it_and_the_rest_when_asked_for`: which are listed, their order and counts, those before an earlier one, none before the first: M2; six, then the rest by the button: "the six held before it, and the rest when asked for" of M12; followed, its own earlier ones, and no list on the first: "one of them has those before it, and the first of all has none" of M12.
+- `ac148a_a_decision_counts_once_whatever_is_under_it_and_a_struck_one_neither_counts_nor_leads`: the count, the lead, what the held page has under its decisions in order, a line across: second half of M2.
+- `ac148b_set_aside_with_no_topic_what_is_between_you_still_comes_first`: "set aside, with no topic" of M3. Drawn: "one set aside with no topic has what is between you first" of M12.
+- `ac148b_before_it_what_to_talk_about_comes_first_and_what_you_decided_is_always_there`: headings, bar, count, order, the words before any section, the decision's button over "Nothing decided yet.": "how it stands, and its parts, with what to talk about first" of M12; no comment of the file and no "Decided last time": "a carried topic says since when, a struck one is struck and last, and no mark of the file is shown" of M12; with a promise, a decision, a note, and with nothing: the rows before its day of M3; the box alone with no count drawn: "the next one, late, is led to by its page, which has nothing to talk about" of M13.
+- `ac148b_on_its_day_and_after_the_band_has_what_was_decided_last_and_the_notes_come_before`: on its day and after it, nothing decided last time, notes that say nothing: the rows on its day of M3; drawn, the lead followed: "what was decided last time leads, and its notes come before what is decided" of M13.
+- `ac148b_once_held_the_band_says_when_they_meet_next_and_what_was_decided_comes_first`: each next day, with a page and with none, a series ended or with no cadence, the parts, counts and words: M4; headings, bar, count, icons, no box, no topic taken, a date that opens nothing: "once held, what was decided comes first and nothing is ticked or added but a decision" of M13; the late one followed: "the next one, late, is led to by its page, which has nothing to talk about" of M13; one to come followed: "when they meet again, and all their meetings" of M12.
+- `ac148c_a_carried_topic_says_since_when_and_a_struck_one_is_struck_and_last`: both before its day and held: M5; drawn exactly, struck, with no mark of the file: "a carried topic says since when, a struck one is struck and last, and no mark of the file is shown" of M12; the count: "how it stands, and its parts, with what to talk about first" of M12; the page it names followed: "a page a topic names, and back" of M12.
+- `ac148c_between_you_has_the_tasks_pinax_meet_lists_for_the_series_read_now`: who owes what and since when, the kept block not told and what was written beside it told, the tags of a group and of a person, unreadable tasks: M5; a new one appears by itself: "a promise is settled there and comes back, and a new one appears by itself" of M13.
+- `ac148c_a_promise_is_settled_on_the_meeting_s_page`: "a promise is settled there and comes back, and a new one appears by itself" of M13.
+- `ac148d_a_topic_is_added_as_pinax_meet_adds_it_in_one_commit_and_undone`: the bytes `pinax meet` writes, one commit of one file, others' text left, undone byte for byte: M7; the button that waits, Enter, the box emptied and focused, no mark, undone: "a topic is added by Enter, the box is ready for the next one, and it is undone" of M13.
+- `ac148d_what_pinax_meet_refuses_is_said_beside_the_box_and_the_words_stay`: each refusal and a page staged, nothing changed, made once saved: M8; each said beside the box with its words kept, and gone once made: "what is refused is said beside the box and the words stay, until it is saved" of M13.
+- `ac148d_ac148e_ac148f_an_undo_of_a_topic_a_tick_or_a_decision_is_refused_when_it_changed_since`: first table of M9, as it was.
+- `ac148d_a_next_meeting_with_no_page_is_made_with_the_topic_and_undo_removes_it`: the bytes `pinax meet` writes, one commit, removed by undo, nothing left over: M7; refused with no page made: "a topic struck, of a meeting with no page" of M8; drawn, no news of it: "a next meeting with no page takes a topic, or says beside the box why not" and "undone, the page is gone" of M12.
+- `ac148d_ac148f_a_page_made_with_a_topic_stays_when_more_was_written_on_it_and_all_of_it_when_linked_to`: second table and last case of M9.
+- `ac148d_a_next_date_that_passed_or_is_today_is_today_and_none_without_a_cadence_or_when_it_ended`: last part of M6, on the series' page and the person's.
+- `ac148d_a_person_s_page_takes_a_topic_for_the_first_of_their_meetings_named_when_which_is_not_plain`: every case and both commits: M6; drawn, and a topic added there: "a person's page names which meeting it is and takes a topic for it" of M12.
+- `ac148d_ac148e_ac148f_a_request_names_a_meeting_the_change_takes_and_no_other_page`: each change by each other page and from elsewhere: M10.
+- `ac148e_before_its_day_and_once_held_a_topic_is_no_box_and_in_between_it_is_one`: each day and status, and a series that ended: M1; drawn: no box in "how it stands, and its parts, with what to talk about first" of M12, boxes but for a struck one in "what was decided last time leads, and its notes come before what is decided" and none in "once held, what was decided comes first and nothing is ticked or added but a decision" of M13.
+- `ac148e_a_tick_writes_its_own_line_and_nothing_else_and_so_does_its_undo`: ticked, unticked in a line written oddly, its mark back by undo, ticked and unticked again: M7; drawn with the count, no mark, undone: "a topic is ticked by its box, and the tick is undone" of M13. The same step unticks a topic whose line has odd spaces, as the page must send it, and undoes that.
+- `ac148e_a_topic_no_longer_there_or_in_no_commit_changes_nothing_and_says_so`: M8; the held answer, the red line, the box as it was, made once saved: "a topic no longer there, or in no commit, is not ticked, and it says so" of M13; already so: last lines of M8 and "what another did in the meantime is written by nobody" of M13.
+- `ac148f_a_decision_is_asked_for_with_its_reason_and_appended_in_one_commit`: the line, one commit, others' text left, undone: M7; the dialog's words, its button that waits, the list: "a decision is asked for with its reason, and what stops it is said in the dialog"; by Enter, after the first, undone: "a decision with no reason is made by Enter and undone", both of M13.
+- `ac148f_a_meeting_held_or_with_no_such_section_takes_one_too_and_what_stops_it_is_said_in_the_dialog`: the section made on a meeting held: M7; the marker in either field, nothing changed: M8; said in the dialog, which keeps its words: "a decision is asked for with its reason, and what stops it is said in the dialog" of M13; the dialog of a meeting held with nothing decided opens: "the decision's dialog" of M17.
+- `ac148g_nothing_of_a_review_or_evidence_is_told_beyond_what_the_page_itself_says`: M11; nothing sent to the browser nor drawn as "Mentioned in": "nothing a review or evidence holds was sent" and "a carried topic says since when, a struck one is struck and last, and no mark of the file is shown" of M12.
+- `ac148g_what_others_change_is_marked_where_it_stands_and_back_finds_the_page_as_it_was_left`: kept, in the five steps of M14.
+- `ac148g_a_session_beside_it_leaves_it_whole_and_a_locked_store_takes_it_away`: kept, in the four steps of M15.
+- `ac148g_by_keyboard_alone_a_topic_is_added_and_ticked_and_a_decision_made`: kept, in the five steps of M16.
+- `ac148g_it_reads_in_light_wide_and_in_dark_narrow_before_during_and_after`: kept, every state in both shapes, in the five steps of M17 for each shape.
+
+The new tests of `tests/tests/web_reviews.rs`, by a short name:
+
+- R1: `ac140a_the_list_has_those_coming_by_date_then_those_past_and_tells_nothing_of_what_they_say`
+- R2: `ac140a_the_day_says_the_time_a_review_covers_as_the_list_does`
+- R3: `ac140a_an_open_review_is_soon_from_a_week_ahead_and_a_date_has_its_year_only_when_more_than_half_a_year_away`
+- R4: `ac140a_a_review_of_nobody_is_named_by_whom_it_names_and_one_with_no_date_is_last`
+- R5: `ac140b_an_open_review_says_what_is_still_to_be_written_part_by_part`
+- R6: `ac140b_the_band_says_when_it_is_due_or_how_late_and_what_is_missing`
+- R7: `ac140c_the_evidence_of_a_person_s_review_is_what_pinax_perf_gathers_in_groups_the_newest_first`
+- R8: `ac140c_the_evidence_of_your_own_review_is_your_work_its_history_and_your_promises`
+- R9: `ac140c_what_the_page_holds_outside_the_kept_region_follows_and_a_group_with_nothing_is_not_there`
+- R10: `ac140c_when_the_tasks_cannot_be_read_or_are_turned_off_one_line_says_so_and_why`
+- R11: `ac140d_a_finished_review_keeps_its_evidence_as_the_page_kept_it`
+- R12: `ac140d_a_part_a_finished_review_never_had_is_not_there_and_unread_lines_stay_as_kept`
+- R13: `ac140e_beside_a_review_are_the_others_of_the_same_person_by_date`
+- R14: `ac140h_nowhere_else_is_a_review_or_evidence_told_but_by_its_neutral_id`
+- R15: `ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_shows_a_change_with_no_reload`
+- R16: `ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with_no_reload_and_only_news_is_marked`
+- R17: `ac140b_ac140c_ac140e_ac140h_your_own_review_is_read_and_an_evidence_page_has_every_line_the_newest_first`
+- R18: `ac140b_the_screens_of_reviews_read_in_light_wide`
+- R19: `ac140b_the_screens_of_reviews_read_in_dark_narrow`
+- R20: `ac140h_a_locked_store_replaces_a_review_and_tells_nothing_of_it`
+
+What holds each test there was:
+
+- `ac140a_the_side_bar_has_reviews_and_its_list_those_coming_by_date_then_those_past`: rows of R1 (both groups whole, their paths, the counts of the side bar, nothing told by the list, the side bar or the day); "the side bar leads to the reviews, those coming, then those past" of R15 (address, the three last entries, headings, Coming whole, where rows lead, tab, what the window heard); "a review with no other has nothing beside it" of R15 (Sam's review, its address, its list marked); "an evidence page has every line and whom it is about, marks the reviews, and is kept by its id" of R17 (evidence marks the list).
+- `ac140a_the_list_narrows_keeps_its_place_and_shows_a_change_with_no_reload`: "the side bar leads to the reviews, those coming, then those past" (20 rows, "Show 5 more"), "narrowed, it has those of the words typed", "a review marks its list, and back finds what was typed", "a review finished meanwhile goes to those past", "one written meanwhile takes the place of the one to write, and nothing is marked" and, for no reload, "a review with no other has nothing beside it" of R15.
+- `ac140a_the_day_says_the_time_a_review_covers_as_the_list_does`: row, same name (the day's and the list's words); "the day says the time a review covers" of R15 (drawn on the day).
+- `ac140a_an_open_review_is_soon_from_a_week_ahead_and_says_today`: rows of Coming of R3 (all eight dates).
+- `ac140a_a_review_of_nobody_is_named_by_whom_it_names_and_one_with_no_date_is_last`: row, same name (Coming whole, "Judged weak" untold, the others of the review).
+- `ac140a_a_review_s_dates_have_their_year_only_when_more_than_half_a_year_away`: rows of Past of R3.
+- `ac140b_an_open_review_says_what_is_still_to_be_written_part_by_part`: row, same name (a review `pinax new` made: title, crumbs, facts, band, parts and the words under each, no other, nothing of the file's marks); "your own review, none of it written, with no other beside it" of R17 (drawn: crumbs, bar, headings with nothing beside, order of the band, the words under each part, none of the untold); the order for a person's review in "an open review says when it is due and what is missing, then its parts, the evidence in groups" of R16.
+- `ac140b_the_assessment_once_begun_stands_above_the_evidence_and_the_bar_follows`: "an open review says when it is due and what is missing, then its parts, the evidence in groups" (bar before, the words under What is judged), "the assessment once begun stands above the evidence, the bar follows, and both are marked" and "once seen nothing is marked, and the browser keeps nothing of it but its id" (no marks, the assessment, headings) of R16; no reload in its "a promise made meanwhile appears".
+- `ac140b_the_band_says_when_it_is_due_or_how_late_and_what_is_missing`: rows, same name (six bands, and one with no date); the band drawn in order in "an open review says when it is due and what is missing, then its parts, the evidence in groups" of R16.
+- `ac140c_the_evidence_of_a_person_s_review_is_what_pinax_perf_gathers_in_groups_the_newest_first`: row, same name (groups in order, each row, against `pinax perf --json`, no one else's); "an open review says when it is due and what is missing, then its parts, the evidence in groups" (order and counts drawn), "each group shows its first rows, and the rest when asked" and "a 1:1 and a page a row names are followed, and nothing there tells of the review" of R16.
+- `ac140c_the_evidence_of_your_own_review_is_your_work_its_history_and_your_promises`: row, same name (title, crumbs, days covered, the groups in order, their rows, what is not told); title, crumbs and the groups' order drawn in "your own review, none of it written, with no other beside it" of R17.
+- `ac140c_each_group_of_your_own_review_is_counted_and_shows_five_rows_then_the_rest`: "each group of it is counted and shows five rows, then the rest" of R17 (whole).
+- `ac140c_what_the_page_holds_outside_the_kept_region_follows_and_a_group_with_nothing_is_not_there`: row, same name (the one group and its rows, the words outside, nothing of the region); that those words are drawn after the groups in "an open review says when it is due and what is missing, then its parts, the evidence in groups", and the line added and the one removed in "a line of evidence saved meanwhile is marked, and one removed is told as such", of R16; no reload in its "a promise made meanwhile appears".
+- `ac140c_when_the_task_program_cannot_say_one_line_says_so_and_why`: row of R10 (why, once, the rest there); drawn in "promises that cannot be read any more are not told as removed" of R16.
+- `ac140c_promises_that_cannot_be_read_any_more_are_not_told_as_removed_nor_as_new_once_they_can`: "promises that cannot be read any more are not told as removed", "nor as new once they can" and "a promise made meanwhile appears" of R16.
+- `ac140c_with_tasks_turned_off_the_line_says_so`: row of R10.
+- `ac140d_a_finished_review_has_its_outcome_first_and_its_evidence_as_the_page_kept_it`: row R11 (facts, parts, outcome, every group's rows whatever changed since, the others, what is not told); "finished, its outcome is first, its evidence is as the page kept it, and no session starts" of R16 (drawn: band, bar, headings, order of the evidence and the words by hand, no session to start, the open one followed, where one starts); that a session starts from it while open in its "an open review says when it is due and what is missing, then its parts, the evidence in groups".
+- `ac140d_a_part_a_finished_review_never_had_is_not_there_and_unread_lines_stay_as_kept`: rows, same name (both reviews).
+- `ac140e_beside_a_review_are_the_others_of_the_same_person_by_date`: rows, same name (four reviews); "beside it are the others of the same person" of R16 (drawn, followed); "a review with no other has nothing beside it" of R15.
+- `ac140e_an_evidence_page_has_every_line_the_newest_first_and_whom_it_is_about`: "an evidence page has every line and whom it is about, marks the reviews, and is kept by its id" and "a page a line names is followed" of R17; "About you" in the row R8.
+- `ac140h_nowhere_else_is_a_review_or_evidence_told_but_by_its_neutral_id`: row, same name (a project, a meeting, a series, the side bar, the day and Find a page tell nothing; the tab is the id; both pages renamed by `mv --neutral`, and the list's path); Find a page drawn in "a 1:1 and a page a row names are followed, and nothing there tells of the review", what the browser keeps of a review in "once seen nothing is marked, and the browser keeps nothing of it but its id", the changed page named by its id in "finished meanwhile, another page names it by its id alone", of R16; what it keeps of evidence in "an evidence page has every line and whom it is about, marks the reviews, and is kept by its id" of R17.
+- `ac140b_the_screens_of_reviews_read_in_light_wide_and_in_dark_narrow`: R18 and R19, each with "the list", "an open review" (and what stands beside or below), "a finished one", "an evidence page"; the audit now refuses what it cannot decide too.
+- `ac140h_a_locked_store_replaces_a_review_and_tells_nothing_of_it`: test of the same name: "the list of reviews", "a review", "an evidence page".
+
+The new tests of `tests/tests/web_session.rs`, by a short name:
+
+- S1: `ac123a_where_hook_names_the_page_beside_its_store_lines_whatever_the_workspaces_switch_says`
+- S2: `ac123g_a_label_of_the_wrong_form_and_either_key_in_the_store_s_file_are_refused`
+- S3: `ac128a_hc_ends_the_opening_of_a_screen_with_the_mode_its_end_is_known_by`
+- S4: `ac123a_ac123g_the_agent_and_its_labels_are_those_local_toml_names_and_a_wrong_one_starts_none`
+- S5: `ac123a_ac138i_ac141c_a_session_runs_beside_its_page_stays_as_it_was_dragged_and_is_hidden_without_ending`
+- S6: `ac138i_with_a_session_beside_a_page_on_a_wide_screen_no_line_holds_more_than_eighty_characters`
+- S7: `ac123a_ac123b_ac128a_ac141c_bytes_pass_both_ways_unchanged_with_colours_keys_the_size_and_a_marked_paste`
+- S8: `ac141b_ac141c_ac141e_ac141f_the_menus_have_the_store_s_sessions_and_the_page_s_those_that_wait_first`
+- S9: `ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_the_title_its_page_may_tell`
+- S10: `ac141b_a_locked_store_tells_no_page_s_title_in_the_menu`
+- S11: `ac123c_ac123e_ac141a_ac141e_ac142b_a_session_outlives_the_browser_and_pinax_web_and_is_shown_again_as_it_stands`
+- S12: `ac141c_ac141d_ac141e_ac141f_at_760_pixels_a_switch_shows_the_page_or_its_session_and_one_not_started_says_why`
+- S13: `ac141e_ac141f_without_an_hc_that_answers_a_note_last_beside_the_page_says_why_and_that_everything_else_works`
+- S14: `ac141f_the_keyboard_alone_goes_into_a_session_and_out_of_it`
+
+What holds each test there was:
+
+- `ac123a_a_session_started_from_a_page_runs_the_agent_in_the_store_beside_it_and_takes_what_is_typed`: S5 (hc started with another store's variables, workspaces off): "a session starts beside it, and says so until its program is known" (the program, its folder, page and variables, the start hook's lines), "it takes what is typed, and its bar says what it does", "it stays beside the day, and names its page" (the day starts none, what was typed is still shown); no complaint of the browser: every step.
+- `ac123a_where_hook_names_the_page_beside_its_store_lines_whatever_the_workspaces_switch_says`: kept.
+- `ac123a_the_agent_is_the_one_program_local_toml_names`: S4 (asked of the server: the program named, each of the four settings that start none and its words, no "os error", no session more, another store's setting, the four names `config --check` refuses); its words drawn, and the page left as it was: "one that cannot start says why under its button…" of S12; the named program on the screen: "the program local.toml names draws in its colours" of S7.
+- `ac123b_bytes_pass_both_ways_unchanged_with_colours_keys_and_the_size`: S7: "the program local.toml names draws in its colours", "it is told the size of its screen at each change", "each key reaches it as it is".
+- `ac128a_a_marked_paste_reaches_the_program_whole_and_cannot_end_itself`: S7: "a marked paste reaches the program whole and cannot end itself", "so is one made in a later run".
+- `ac128a_a_paste_made_before_a_reopened_session_s_screen_is_drawn_is_marked_as_its_program_asked`: S7: "a paste made before a reopened session's screen is drawn is marked as its program asked".
+- `ac128a_hc_ends_the_opening_of_a_screen_with_the_mode_its_end_is_known_by`: kept.
+- `ac123a_what_is_said_of_a_change_covers_no_row_of_the_session_s_screen`: "what is said of a change covers no row of its screen" of S5.
+- `ac138i_with_a_session_beside_a_page_what_was_beside_it_stands_below_it`: S5: "a page, with what is beside it" (beside), "a session starts beside it…" (below), "its own page shows it again, as wide as it was" (hidden, beside again).
+- `ac138i_with_a_session_beside_a_page_on_a_wide_screen_no_line_holds_more_than_eighty_characters`: kept, in two steps: what it measures is one page made for it, at a width of its own; its window opens at the page, not at the day first.
+- `ac123b_an_output_past_any_window_is_shown_to_its_end`: "an output past any window is shown to its end" of S7.
+- `ac123c_a_session_outlives_the_browser_and_pinax_web_and_is_shown_again_as_it_stands`: S11: "a session starts" (Running), "the first is opened from the menu, and works" (Working), then between the steps `pinax web` ends saying nothing and the session is live, "it shows the one that works as it stands, which then waits" (the line for a terminal and the session it names), between the steps live with no browser, "a later run shows the one that waits", "a later run shows the one that ended" (its last words, and listed on another page).
+- `ac142b_once_the_run_ended_the_line_alone_says_what_to_do`: S11, after its first run is interrupted (outside a step, since the browser then complains of the server that is gone).
+- `ac123d_only_the_app_s_sessions_of_this_store_are_listed_or_reached`: S9: two sessions of others run from the start and every menu is exact without them; "no request reaches another's session, or is answered without the token or from elsewhere" (each request the page made, no session more).
+- `ac123g_a_session_carries_the_store_s_label_and_the_machine_s_own`: S4, the first start (all its labels, exactly).
+- `ac123g_a_label_of_the_wrong_form_and_either_key_in_the_store_s_file_are_refused`: kept.
+- `ac123e_the_session_gets_the_store_s_own_start_hook_which_names_its_page`: "another carries the page it was started from, which the store's start hook names" of S11.
+- `ac141a_a_session_carries_the_page_it_was_started_from_and_a_later_run_knows_it`: the same step (its labels, exactly), and "a later run knows the page each was started from" (the menu, and the page's own button).
+- `ac141b_every_screen_has_the_store_s_sessions_in_a_menu_those_that_wait_first`: S8: "with no session there is no menu", "the one that waits is first, then the one started last", "every screen says in amber that one waits", "two wait, then none".
+- `ac141b_a_session_with_no_page_there_is_has_its_program_s_title_or_name_and_opens_all_the_same`: S9: "one with no page there is has its program's name, and opens all the same", "an open menu follows a page's title, and has the program's once the page moved".
+- `ac141b_a_review_s_or_an_evidence_page_s_session_has_the_page_s_neutral_id_for_a_title`: S9: "a review's or an evidence page's has its page's neutral id…" (the day and the review's own page), "so it has when its page cannot be read or is gone", "and when the titles are not told".
+- `ac141b_a_locked_store_tells_no_page_s_title_in_the_menu`: kept as a walk: "unlocked, a session has its page's title", "locked, it has its program's, and a review's its neutral id", "nothing told to a window opened then holds the title", "unlocked again, it has its page's".
+- `ac141c_a_finished_review_shows_its_sessions_and_starts_none`: "a finished review shows its sessions and starts none" of S9.
+- `ac141c_a_session_starts_at_the_right_of_any_page_s_title`: "a session starts at the right of any page's title, and from no day" of S12 (the three pages at both widths, each opened once and resized).
+- `ac141c_a_page_with_sessions_shows_the_one_that_waits_else_the_last_and_offers_the_others_and_another`: S8: "a page shows the one of its sessions that waits, and offers the others and another", "else it shows the one started last, and one of the others is picked", "another starts from the page" (how many there are, its page, and once all ended the button that starts one).
+- `ac141c_an_open_session_is_as_high_as_the_window_and_as_wide_as_it_was_dragged_whatever_page_is_opened`: S5: "it is as high as the window and as wide as it was dragged", "it takes what is typed…" (its page unnamed beside itself), "it stays beside the day, and names its page", "it stays beside another page, and is hidden", "its own page shows it again, as wide as it was".
+- `ac141c_a_session_that_starts_says_so_until_its_program_is_known`: "a session starts beside it, and says so until its program is known" of S5.
+- `ac141c_a_session_s_bar_names_its_program_and_state_and_its_cross_hides_it_without_ending_it`: S5: "a session starts beside it…" (program, Running, the line for a terminal), "it takes what is typed, and its bar says what it does" (Working, Waiting for you), "it stays beside another page, and is hidden" and "its own page shows it again…" (hidden, live, its page left), "ended, it says so, and still does once hc forgot it"; a program with no name of its own: "the program local.toml names draws in its colours" of S7.
+- `ac141d_at_760_pixels_one_of_the_page_and_the_session_shows_and_a_switch_says_when_the_session_waits`: S12: "a session starts at the right…" (no switch), "the session that starts shows alone, and the switch says when it waits", "the page is left where it was", "a link followed shows its page, and a wide window both", "the menu brings the session to the front, and hidden it leaves the page alone".
+- `ac141e_a_core_that_does_not_answer_or_refuses_is_said_in_the_note`: S13: "hc does not answer", "hc refuses".
+- `ac141e_another_session_that_cannot_start_says_why_where_it_was_asked_for`: "another that cannot start says why at the title, until a session is shown" of S8; with `pinax web` gone: S11, after its first run is interrupted.
+- `ac141e_without_hc_a_note_last_beside_the_page_says_why_and_that_everything_else_works`: S13: "hc is not on this computer, as every kind of page says" (the four pages), "hc is not where PINAX_HC says", "hc is of another generation" (each: the note's exact words, last beside the page, no start, no menu, the day with no place of a session's, no complaint).
+- `ac141e_a_session_that_cannot_start_says_why_at_its_button_and_leaves_the_one_that_was_open`: S12: "one that cannot start says why under its button, and leaves the one that was open", "so it does at 760 pixels, on the page", "it is not said again to who comes back, or once one started".
+- `ac141f_a_session_its_menus_and_its_notes_read_in_light_wide_and_in_dark_at_760_pixels`: light at 1440 in S8: "the one that waits is first…" (the sessions), "a page shows the one of its sessions that waits…" (the page's sessions, a session), "else it shows the one started last…" (a session that works), "on a note that is no page of the store's, one that cannot start says why at its button" (a session not started); dark at 760 in S12: "the menu brings the session to the front…" (the sessions), "its page has a menu to start another" (the page's sessions), "the session that starts shows alone…" (a session that works, a session), "the page is left where it was" (the page of a session), "so it does at 760 pixels, on the page" (a session not started); the note in S13: light in "hc is not on this computer…", dark in "hc refuses".
+- `ac141f_the_keyboard_alone_goes_into_a_session_and_out_of_it`: kept as a walk of four steps.
 
 ### ST174: Loop LX: today, finding a page, live updates and the frame are tested in walks
 
