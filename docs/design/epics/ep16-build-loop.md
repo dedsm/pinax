@@ -3117,3 +3117,47 @@ ST171 to ST174 rewrote tests alone, so what they found and how long the new test
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-shares.test.mjs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST176: Loop LXII: CI compiles the unit tests once, restores its cache beside Nix, and shares six ways
+
+Each of CI's Linux shares compiles every crate's unit tests, which take ten seconds to run, and waits for Nix before it restores its compile cache. In a trial of 2026-12-26, five pairs of runs begun together, the four changes below took a run from a median of 342 s to 246 s, faster in every pair by 82 to 137 s, with the same 2,441 tests run once each. The compile of the tests fell from 75 to 28 s in every share but the first, and the time before the check from 66 to 44 s. Its commits, `fb8ad3fa`, `738350fb`, `68797842` and `985b0025` on the branch `trial/ci-steps` of this clone, are the start of the build.
+
+- **AC176a** `test`: the crates' unit tests are built and run in share 1 alone, and every other share builds the black-box tests alone. For any number of shares, the shares together hold every test of the workspace once.
+- **AC176b** `test`: share 1's load counts the unit tests' times and what building them takes it longer, and `scripts/test-times` works that out from CI's reports.
+- **AC176c** `test`: CI runs six Linux shares, and `check (linux, nix)` passes only when all six did, so the ruleset stays as it is.
+- **AC176d** `test`: the workflow restores the compile cache while Nix installs and the dev shell is fetched, and its key holds what pins the compiler, `flake.lock`. A run that restores nothing (documents alone, the loop's own files alone, a merge that compiles nothing) still passes, as the trial's three such runs did; the pull request names them.
+- **AC176e** `test`: only share 1 of a push to `main` saves the compile cache, and it builds first what every other share builds, so the cache holds what each needs. The first warm run after the landing shows it: no share compiles a crate of the registry, which the loop's `ci` step records of the next story's run.
+- **AC176f** `test`: a check job may take 15 minutes. The first runs after this one start with no cache, and a share 1 with none took 519 s of the 600 allowed: stopped, it saves nothing, and every later run stays cold.
+- **AC176g** `test`: health judges a run of CI against runs of as many Linux shares alone. Until five warm ones of six are recorded it has no baseline for them, says so and flags none, so the slower runs of four shares hide no slowdown.
+- **AC176h** `doc`: the texts that say four shares, or what share 1 runs, say what is.
+
+- **Design**: none: no screen changes.
+- **Size**: S
+- **Risk**: medium: a test left out of every share would go unseen; the trial's reports and AC176a show each in one.
+- **Status**: open
+- **Depends on**: ST159
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST177: Loop LXIII: a test's page costs a third less to load
+
+Every page a browser test opens fetches the app's script and stylesheet again, 1.9 MB, since the app tells the browser to keep nothing, and the harness then copies both out of the browser though almost no test reads them. The same tests at the same commit, measured on 2026-12-26 with and without what is below, took 33% fewer instructions over all 413 browser tests (one round), and by file, five rounds each, 41% fewer in `web_page`, 39% in `web_person` and 25% in the tests that save changes.
+
+- **AC177a** `test`: the app's script and stylesheet, whose names change with their bytes, are answered as kept for good. Every other answer, the page itself and all that holds a store's text among them, is still answered `no-store`, one refused and one not found too.
+- **AC177b** `test`: a page opened again in a window asks for neither file again.
+- **AC177c** `test`: the harness reads the body of the script or the stylesheet only when a test asks for it, and a test that asks gets it whole. Every other answer is held as it is today.
+- **AC177d** `doc`: D-058 says that the tests' browser runs scripts without V8's optimising compilers, which a page that lives a second or two pays for and does not use (6% of `web_page`'s CPU over five rounds), as `tests/driver/browser.json` has it.
+- **AC177e** `test`: the test of the browsers' CPU (ST169) compares its two figures at the coarser one's precision: it failed on GitHub with 3.09 s against 3.091 s, one counted in hundredths, in a run whose change had nothing to do with it.
+- **AC177f** `doc`: D-056 says that every answer that holds a store's text is `no-store`, where it says every answer is, and that the app's two built files are the exception.
+
+The commits `2559b8f2` and `12e1d634` on the branch `trial/cheap-loads` of this clone are the start of the build. Its third, a shorter wait between two looks for a text, measured nothing and is left out.
+
+- **Design**: none: no screen changes.
+- **Size**: S
+- **Risk**: medium: a store's text the browser keeps would outlive the session; AC177a names the two files that may be kept and holds every other answer to `no-store`.
+- **Status**: open
+- **Depends on**: ST169
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/browser.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Web server adapter; Build and verification
