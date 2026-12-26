@@ -132,7 +132,7 @@ found. macOS has nothing a process can be handed to in this way, so its figure m
 **A look at a screen waits until it stands still.** `Window::audit` first waits until nothing drawn moves, at three looks with a drawn frame between each two, so a movement that another's end sets off is waited for too; what never ends moving is left out. The frame is told by an
 `IntersectionObserver`: `requestAnimationFrame` is one of the things a test's stopped clock stops.
 
-**The Inbox is tested in walks, and other screens as they are.** A walk is one test that goes through a screen in named steps, on one store and in one window, and a table asks the server, with no browser, what the server decides. Two trials of 2026-12-26, and what landed, each held to four cores and in turns with the tests it replaces:
+**Screens are tested in walks: the Inbox and new screens now, the others as their files are written again, but for a file where walks save less than a quarter of the CPU.** A walk is one test that goes through a screen in named steps, on one store and in one window, and a table asks the server, with no browser, what the server decides. Two trials of 2026-12-26, and what landed, each held to four cores and in turns with the tests it replaces:
 
 | | CPU of the Inbox's tests that were | Planted faults caught, of ten | Runs that failed, of ten |
 |---|---|---|---|
@@ -140,7 +140,7 @@ found. macOS has nothing a process can be handed to in this way, so its figure m
 | The trial: three walks, one of 26 steps, and a table | 52% | 10 | 0 |
 | What landed: five walks of at most 9 steps, and a table | 52% (23.4 s where they took 45.0, medians of five) | 10 | 0 |
 
-A walk of 26 steps hides all that come after the one that fails, so it was split; each more walk costs a store, a server and a window. Split, they took 61% on `main` as it was by then, and 52% once the store they all start from was built once a run, as the harness's other starting stores are, which the tests that were did not do. The tests of the other screens are not written again: that was to be done only had the walks taken under 35% of the CPU. New screens are tested in walks (AGENTS.md, rule 9).
+A walk of 26 steps hides all that come after the one that fails, so it was split; each more walk costs a store, a server and a window. Split, they took 61% on `main` as it was by then, and 52% once the store they all start from was built once a run, as the harness's other starting stores are, which the tests that were did not do. The tests of the other screens were to be written again only had the walks taken under 35% of the CPU; on 2026-12-26 it was asked for all the same, half the CPU being worth it, file by file, each file keeping its tests where walks take more than 75%. What came of it for each file is written here by ST175, once ST171 to ST174, which do it, have landed. New screens are tested in walks (AGENTS.md, rule 9).
 
 The other trial had CI compile the tests once for its four Linux shares. A run took 95 s longer, since the shares wait for the one job that compiles. The compiler's shorter debug lines, tried beside it, took 7.5 s off the longest job. Neither is taken: CI compiles in each share.
 
