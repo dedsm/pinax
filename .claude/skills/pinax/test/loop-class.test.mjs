@@ -124,20 +124,50 @@ test("ac108b: the class is the loop config's, and a change of the loop's own fil
   everyCheck(d.check(), 'a file the config no longer names')
 })
 
-test("ac113b: scripts/dev check on a change of the proposals list and the loop's epic alone runs no Rust phase, saying what it left out and why", () => {
-  const t = changeTree('loop-own-proposals')
-  // The list the config names, the one a retro's decision edits, whatever its path.
+// No Rust phase and none of the loop's tests, by the reason given, while prose and archcheck run.
+const noTests = (t, done, reason, why) => {
+  assert.equal(done.status, 0, `${why}: ${done.all}`)
+  for (const p of RUST_PHASES) assert.ok(!done.phases.includes(p), `${why}: no ${p} phase: ${done.phases}`)
+  assert.ok(!has(t, 'junit/cargo.xml'), `${why}: no cargo.xml`)
+  assert.deepEqual(done.tests, [], `${why}: no test of the workspace`)
+  assert.deepEqual(done.loop, [], `${why}: none of the loop's tests: ${done.all}`)
+  assert.ok(!has(t, 'junit/loop.xml'), `${why}: no loop.xml`)
+  assert.deepEqual(done.checks, ['archcheck'], `${why}: archcheck runs, tools does not`)
+  assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose runs`)
+  assert.match(done.all, reason, `${why}: says the loop's tests were skipped, and why`)
+  const said = done.all.split('\n').filter((l) => /left out/.test(l) && /the loop's own files alone/.test(l)).join('\n')
+  for (const what of ['formatting', 'clippy', 'build', 'tests', 'doctests', 'check.d/tools']) {
+    assert.ok(said.includes(what), `${why}: says it left out ${what} because the change touches the loop's own files alone: ${done.all}`)
+  }
+}
+
+test("ac178a: a change that touches of the loop's paths its epic alone runs none of the loop's tests, says why, and any other path of the loop beside it runs them all", () => {
+  const t = changeTree('loop-epic-alone')
+  const EPIC = 'docs/design/epics/ep16-build-loop.md'
+  const why = /loop's tests skipped: [^\n]*none of the loop's tests reads/
+  t.commit({ [EPIC]: '# EP16: The build loop\n\nA story.\n' }, 'docs(build): a story')
+  noTests(t, t.check(), why, 'against where HEAD left origin/main')
+  noTests(t, t.check('--since', 'HEAD~1'), why, 'the range since HEAD~1')
+  // Beside the proposals list, which is none of the loop's paths: a decision on a proposal, as a retro commits it.
   const proposals = JSON.parse(fs.readFileSync(path.join(t.work, '.claude/skills/pinax/loop/config.json'), 'utf8')).proposals
-  assert.ok(proposals, 'the config names the proposals list')
-  const decided = { [proposals]: '{ "proposals": [] }\n', 'docs/design/epics/ep16-build-loop.md': '# EP16: The build loop\n\nA story, decided.\n' }
-  t.commit(decided, 'docs(build): a decision on a proposal')
-  assert.match(classOf(t), /^loop: /)
-  // The loop's epic is one of the loop's paths, so the loop's tests run beside it.
-  loopOnly(t, t.check(), 'against where HEAD left origin/main')
-  loopOnly(t, t.check('--since', 'HEAD~1'), 'the range since HEAD~1')
-  // Beside a crate file it is every check, as any of the loop's own files is.
+  t.write(proposals, '{ "proposals": [] }\n')
+  noTests(t, t.check(), why, 'beside the proposals list')
+  fs.rmSync(path.join(t.work, proposals))
+  // Beside a crate file every other check runs, and still none of the loop's tests.
   t.write('crates/pinax-kernel/src/new.rs', 'pub fn new() {}\n')
-  everyCheck(t.check(), 'the proposals list beside an untracked crate file')
+  const crate = t.check()
+  everyCheck(crate, 'beside a crate file')
+  assert.deepEqual(crate.loop, [], crate.all)
+  assert.match(crate.all, why)
+  fs.rmSync(path.join(t.work, 'crates/pinax-kernel/src/new.rs'))
+  // Each document of the loop its tests do read, and any other of its paths, runs them all.
+  for (const rel of ['docs/design/epics/index.md', 'docs/design/epics/_template.md', 'AGENTS.md', '.claude/skills/pinax/README.md', '.github/tools.env']) {
+    t.write(rel, 'Changed.\n')
+    const said = spawnSync('scripts/check.d/loop', [], { cwd: t.work, env: envOf(t.dir, GIT_ENV), encoding: 'utf8' })
+    assert.equal(said.status, 0, said.stderr)
+    assert.match(said.stdout, /one passes/, `${rel}: ${said.stdout}`)
+    fs.rmSync(path.join(t.work, rel))
+  }
 })
 
 test("ac113b: a change of the proposals list alone runs no Rust phase and none of the loop's tests, saying what it left out and why", () => {
@@ -145,21 +175,7 @@ test("ac113b: a change of the proposals list alone runs no Rust phase and none o
   const proposals = JSON.parse(fs.readFileSync(path.join(t.work, '.claude/skills/pinax/loop/config.json'), 'utf8')).proposals
   t.commit({ [proposals]: '{ "proposals": [] }\n' }, 'docs(build): a decision on a proposal')
   assert.match(classOf(t), /^loop: /)
-  const alone = (done, why) => {
-    assert.equal(done.status, 0, `${why}: ${done.all}`)
-    for (const p of RUST_PHASES) assert.ok(!done.phases.includes(p), `${why}: no ${p} phase: ${done.phases}`)
-    assert.ok(!has(t, 'junit/cargo.xml'), `${why}: no cargo.xml`)
-    assert.deepEqual(done.tests, [], `${why}: no test of the workspace`)
-    assert.deepEqual(done.loop, [], `${why}: none of the loop's tests: ${done.all}`)
-    assert.ok(!has(t, 'junit/loop.xml'), `${why}: no loop.xml, no loop path changed`)
-    assert.deepEqual(done.checks, ['archcheck'], `${why}: archcheck runs, tools does not`)
-    assert.match(done.all, /== scripts\/check\.d\/prose$/m, `${why}: prose runs`)
-    assert.match(done.all, /touches none of the loop's paths/, `${why}: says the loop's tests were skipped, and why`)
-    const said = done.all.split('\n').filter((l) => /left out/.test(l) && /the loop's own files alone/.test(l)).join('\n')
-    for (const what of ['formatting', 'clippy', 'build', 'tests', 'doctests', 'check.d/tools']) {
-      assert.ok(said.includes(what), `${why}: says it left out ${what} because the change touches the loop's own files alone: ${done.all}`)
-    }
-  }
+  const alone = (done, why) => noTests(t, done, /touches none of the loop's paths/, why)
   alone(t.check(), 'against where HEAD left origin/main')
   alone(t.check('--since', 'HEAD~1'), 'the range since HEAD~1')
   // Edited in the working tree alone, on a base that already holds the first edit.

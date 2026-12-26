@@ -19,7 +19,8 @@
 // exits 0 when it answered and 2 on a wrong argument. Where it cannot tell (no git, a base or a commit it cannot read),
 // and with --class for a change of no file, it says run (all): nothing is skipped on a guess. Git reports what changed, the loop's own glob matcher (lib.mjs) what is the loop's, as for the risk
 // table; a file generated from elsewhere (the config's `generated`: the declaration's table, which archcheck's own check
-// keeps fresh) is no change of the loop (P54).
+// keeps fresh) is no change of the loop (P54). A path of the config's `loopText` is one of the loop's that none of its
+// tests reads: a change that touches no other of them runs none.
 import { CLASS_WORDS, classOf, config, git, isDocument, isLoopOwn, matches } from './lib.mjs'
 
 const args = process.argv.slice(2)
@@ -77,5 +78,7 @@ if (classed) {
   say(kind, `the change touches ${CLASS_WORDS[kind]} (the loop config's ${kind === 'loop' ? 'loopOwn' : 'documents'}) ${against}:`, files)
 }
 const hit = files.filter((p) => matches(cfg.loopPaths || [], p) && !matches(cfg.generated || [], p))
+const read = hit.filter((p) => !matches(cfg.loopText || [], p))
+if (hit.length && !read.length) say('skip', `the change touches of the loop's paths only ${hit.join(', ')}, which none of the loop's tests reads (the loop config's loopText) ${against}`)
 if (hit.length) say('run', `the change touches the loop's paths (the loop config's loopPaths) ${against}:`, hit)
 say('skip', `the change touches none of the loop's paths (the loop config's loopPaths) ${against}`)

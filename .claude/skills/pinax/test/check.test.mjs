@@ -179,7 +179,7 @@ test("the runner records each check's own CPU beside its wall, never another pro
 // The loop's check, copied into a planted tree whose loop test files are planted too.
 const loopTree = (name, tests, files = {}) => {
   const planted = Object.fromEntries(Object.entries(tests).map(([n, text]) => [`.claude/skills/pinax/test/${n}.test.mjs`, text]))
-  return tree(name, {}, { 'scripts/check.d/loop': fs.readFileSync(LOOP_CHECK, 'utf8'), ...planted, ...files })
+  return tree(name, {}, { 'scripts/check.d/loop': fs.readFileSync(LOOP_CHECK, 'utf8'), 'scripts/shares.mjs': fs.readFileSync(path.join(CHECKOUT, 'scripts/shares.mjs'), 'utf8'), ...planted, ...files })
 }
 const passing = (name) =>
   `import fs from 'node:fs'\nimport { test } from 'node:test'\ntest('${name} passes', () => { fs.appendFileSync(process.env.D + '/ran', '${name}\\n') })\n`
@@ -201,6 +201,14 @@ test("the loop's tests start beside the build, and their report is written whole
   assert.equal(fs.existsSync(path.join(cut, 'junit/loop.xml')), false, 'no loop.xml from a run cut short')
   assert.equal(alive(pidIn(cut, 'node.pid')), false, "the loop test's process is gone")
 })
+
+// A machine of so many cores, for a planted run: the folder of a getconf that says so, for its PATH.
+const coresOf = (dir, cores) => {
+  const bin = path.join(dir, 'bin')
+  fs.mkdirSync(bin, { recursive: true })
+  fs.writeFileSync(path.join(bin, 'getconf'), `#!/usr/bin/env bash\necho ${cores}\n`, { mode: 0o755 })
+  return bin
+}
 
 test("--shard <i>/<n> runs the i-th of n shares of the loop's test files, every file once across the shares", () => {
   const names = ['one', 'two', 'three']
@@ -225,4 +233,64 @@ test("--shard <i>/<n> runs the i-th of n shares of the loop's test files, every 
     const refused = run(dir, ['scripts/check.d/loop', '--shard', wrong])
     assert.equal(refused.status, 2, `--shard ${JSON.stringify(wrong)}: ${refused.all}`)
   }
+})
+
+test("ac178b: the loop's two shares are dealt evenly by their files' size, the longest file first, each file once", () => {
+  // By their names alone every second file would go to one share, and the two long ones with it.
+  const sizes = { a: 40, b: 1, c: 40, d: 1, e: 10, f: 10 }
+  const dir = loopTree('shard-even', Object.fromEntries(Object.entries(sizes).map(([n, kb]) => [n, `${passing(n)}//${'x'.repeat(kb * 1000)}\n`])))
+  const shares = ['1/2', '2/2'].map((share) => {
+    fs.rmSync(path.join(dir, 'ran'), { force: true })
+    // One at a time, so what ran first is known.
+    const done = run(dir, ['scripts/check.d/loop', '--shard', share], { PATH: `${coresOf(dir, 1)}:${process.env.PATH}` })
+    assert.equal(done.status, 0, done.all)
+    return fs.readFileSync(path.join(dir, 'ran'), 'utf8').split('\n').filter(Boolean)
+  })
+  assert.deepEqual(shares.flat().sort(), Object.keys(sizes), 'every file once')
+  assert.deepEqual(shares.map((s) => s.reduce((n, f) => n + sizes[f], 0)), [51, 51], `${JSON.stringify(shares)}`)
+  assert.deepEqual(shares.map((s) => s[0]).sort(), ['a', 'c'], 'the longest first, so none is left to run alone at the end')
+})
+
+test('ac178b: a share that holds no file, or whose dealer failed, fails and never passes for a share run', () => {
+  const few = loopTree('shard-empty', { one: passing('one') })
+  const empty = run(few, ['scripts/check.d/loop', '--shard', '2/2'])
+  assert.notEqual(empty.status, 0, empty.all)
+  assert.match(empty.err, /share 2\/2 holds none/)
+  const broken = loopTree('shard-dealer', { one: passing('one') }, { 'scripts/shares.mjs': 'process.exit(2)\n' })
+  assert.notEqual(run(broken, ['scripts/check.d/loop', '--shard', '1/2']).status, 0)
+  for (const dir of [few, broken]) assert.ok(!fs.existsSync(path.join(dir, 'ran')), 'and runs none')
+})
+
+test("ac178c: the loop's tests alone run as many files at once as there are cores, and beside a check's other parts one fewer", () => {
+  // The first files wait until three run at once, or a while: how many ever did is what the check allowed.
+  const waits = (name) => `import fs from 'node:fs'
+import { test } from 'node:test'
+test('${name} waits', async () => {
+  const log = process.env.D + '/running'
+  const now = () => fs.readFileSync(log, 'utf8').split('\\n').reduce((n, l) => n + (l === '+' ? 1 : l === '-' ? -1 : 0), 0)
+  fs.appendFileSync(log, '+\\n')
+  for (let k = 0; k < 150 && now() < 3 && !fs.existsSync(process.env.D + '/seen'); k++) await new Promise((done) => setTimeout(done, 20))
+  fs.writeFileSync(process.env.D + '/seen', '')
+  fs.appendFileSync(log, '-\\n')
+})
+`
+  const most = (dir) => {
+    let [now, top] = [0, 0]
+    for (const l of fs.readFileSync(path.join(dir, 'running'), 'utf8').split('\n').filter(Boolean)) top = Math.max(top, (now += l === '+' ? 1 : -1))
+    return top
+  }
+  const files = Object.fromEntries(['one', 'two', 'three', 'four'].map((n) => [n, waits(n)]))
+  const alone = loopTree('cores-alone', files)
+  const done = run(alone, ['scripts/check.d/loop', '--shard', '1/1'], { PATH: `${coresOf(alone, 3)}:${process.env.PATH}` })
+  assert.equal(done.status, 0, done.all)
+  assert.equal(most(alone), 3, 'a job of its own takes every core')
+  const beside = loopTree('cores-beside', files)
+  const checked = run(beside, [RUNNER, '--', 'true'], { PATH: `${coresOf(beside, 3)}:${process.env.PATH}` })
+  assert.equal(checked.status, 0, checked.all)
+  assert.equal(most(beside), 2, "a check's other parts keep one")
+  // A machine of one core has none to leave: one file at a time, never none.
+  const single = loopTree('cores-single', { one: passing('one'), two: passing('two') })
+  const ended = run(single, [RUNNER, '--', 'true'], { PATH: `${coresOf(single, 1)}:${process.env.PATH}` })
+  assert.equal(ended.status, 0, ended.all)
+  assert.deepEqual(fs.readFileSync(path.join(single, 'ran'), 'utf8').split('\n').filter(Boolean).sort(), ['one', 'two'])
 })

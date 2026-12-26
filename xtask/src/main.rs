@@ -35,8 +35,12 @@ struct Story {
     #[serde(skip)]
     has_files: bool,
     #[serde(skip)]
+    old_lines: Vec<&'static str>,
+    #[serde(skip)]
     how_to: Vec<&'static str>,
 }
+
+const OLD_LINES: [(&str, &str); 2] = [("Read", "- **Read**:"), ("Brain's behaviour", "Brain's behaviour")];
 
 const HOW_TO: [&str; 3] = ["crates/", "src/", "Also: fixtures"];
 
@@ -376,12 +380,16 @@ fn parse(text: &str, path: String, names: &Result<Contexts, String>, source: &So
             if section == "stories" {
                 let (id, title) = h.split_once(": ").unwrap_or((h, ""));
                 let found = section_from(&all, at, skipped);
-                let text = prose(&all[at..=found.end - skipped - 1]);
+                let whole = &all[at..=found.end - skipped - 1];
+                let old_lines =
+                    OLD_LINES.into_iter().filter(|(_, l)| whole.iter().any(|w| w.starts_with(l))).map(|(n, _)| n);
+                let text = prose(whole);
                 let how_to = HOW_TO.into_iter().filter(|w| text.iter().any(|l| l.contains(w))).collect();
                 epic.stories.push(Story {
                     id: id.trim().into(),
                     title: title.trim().into(),
                     section: Some(found),
+                    old_lines: old_lines.collect(),
                     how_to,
                     ..Story::default()
                 });
@@ -453,6 +461,11 @@ fn parse(text: &str, path: String, names: &Result<Contexts, String>, source: &So
     if epic.criteria.is_empty() {
         epic.problems.push(String::from("no acceptance criteria").into());
     }
+    let after_reference = all.iter().skip_while(|l| l.trim_end() != "## Reference").skip(1);
+    if after_reference.take_while(|l| !l.starts_with("## ")).any(|l| l.contains("brain.py")) {
+        epic.problems
+            .push(String::from("its Reference cites brain.py: an epic cites no other program's source").into());
+    }
     for e in &epic.stories {
         for (name, empty) in
             [("Size", e.size.is_empty()), ("Status", e.status.is_empty()), ("Done when", e.done_when.is_empty())]
@@ -479,6 +492,16 @@ fn declared(e: &Story, names: &Result<Contexts, String>) -> Vec<Fault> {
                 "story {} says how to build it: its section holds `{word}`: a story holds its outcome and its \
                  criteria, never a crate or a source path or the fixtures to make (docs/design/epics/index.md, \
                  Stories; D-028)",
+                e.id
+            )
+            .into(),
+        );
+    }
+    for line in &e.old_lines {
+        out.push(
+            format!(
+                "story {} still holds a {line} line: an open story names no files to read and cites no other \
+                 program's source (docs/design/epics/index.md, Format; D-024)",
                 e.id
             )
             .into(),

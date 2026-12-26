@@ -50,13 +50,14 @@ env:
 # every other step, the other shares all of them, each job still a success for the ruleset; a pull request of the loop's own
 # files alone (the loop config's `loopOwn`: .claude/, AGENTS.md, the epics' index, the loop's epic and the decision
 # records the loop reads, none of which a Rust phase reads) skips every step of every share but prose on Linux's share
-# 1, ending in seconds, while the loop job runs its tests; a push to main (a merge) whose tree
+# 1, ending in seconds, while the loop jobs run its tests (none for its epic alone); a push to main (a merge) whose tree
 # is its pull request head's, which passed on that same tree, runs no tests, and in share 1 compiles (clippy, the build
 # and the tests' build, `--no-run`) only when its compile cache's key is new, so the cache it saves holds what pull
-# requests then restore; any other pull request or push runs every check. The build loop's own tests run in a job of
-# their own, which needs only node and git, on Linux alone (D-038: macOS is where developing Pinax is supported, its
-# loop best effort), and only when the push touches the loop's paths (the loop config's loopPaths) and is no merge
-# whose tree is its pull request head's: the loop job's first step asks, and otherwise ends it. While the macOS
+# requests then restore; any other pull request or push runs every check. The build loop's own tests run in two jobs of
+# their own, which need only node and git, on Linux alone (D-038: macOS is where developing Pinax is supported, its
+# loop best effort), and only when the push touches the loop's paths (the loop config's loopPaths), more of them than the
+# loop's epic (loopText), and is no merge whose tree is its pull request head's: the loop job's first step asks, and
+# otherwise ends it; a job of the name the ruleset requires, `loop tests (linux, 1/1)`, passes when both did. While the macOS
 # jobs are on (off for now, below), a run holds three of them, its two check shares and the package job, of the five a free
 # account may hold at once; the ci step's record
 # of each job's start shows whether one waits. Linux runs the check in the flake's dev shell and, as at a
@@ -127,7 +128,7 @@ jobs:
           case $what/${SHARE%/*} in
             documents/1) echo "Documents alone: this share runs the checks that read them (prose, archcheck); formatting, clippy, the build, the tests and the doctests are left out, and the steps only they need are skipped." ;;
             documents/*) run=false; echo "Documents alone: their checks run in share 1; this share's other steps are skipped." ;;
-            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests run in the loop job, prose in the Linux check's share 1, and archcheck, which needs a build, in the gate's check." ;;
+            loop/*) run=false; echo "The loop's own files alone, which no Rust phase reads: formatting, clippy, the build, the tests and the doctests are left out and every step they need skipped; the loop's tests, when it touches more than the loop's epic, run in the loop jobs, prose in the Linux check's share 1, and archcheck, which needs a build, in the gate's check." ;;
             merge/1) echo "A merge whose tree is its pull request head's, which passed: no tests run; clippy, the build and the tests' build run only when the compile cache's key is new, so the cache saved holds what pull requests restore." ;;
             merge/*) run=false; echo "A merge whose tree is its pull request head's, which passed: no tests run, and share 1 keeps the compile cache; this share's other steps are skipped." ;;
           esac
@@ -390,13 +391,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The build loop's own tests (scripts/check.d/loop), every share of them, on Linux alone (D-038): node at the version
+  # The build loop's own tests (scripts/check.d/loop), in two jobs, a share of them each, on Linux alone (D-038): node at the version
   # the flake pins (.github/actions/node) and the runner's git. Only when the push touches the loop's paths (the loop
   # config's loopPaths) and is no merge whose tree is its pull request head's, whose run passed on that same tree, as the
   # loop's own script answers (.claude/skills/pinax/loop/touches.mjs, run with the runner's node before anything is
   # installed): the step fetches the push's base, which the checkout does not hold, and compares the range; a push that
-  # touches none, or such a merge, ends the job there, in seconds, saying so, and one it cannot tell (a first push, a
-  # base it cannot fetch) runs them all. The job keeps its name and runs on every push, so a run's record lists it.
+  # touches none, or of them only what no loop test reads (the config's loopText, the loop's epic), or such a merge, ends
+  # the job there, in seconds, saying so, and one it cannot tell (a first push, a base it cannot fetch) runs them all.
+  # Each job keeps its name and runs on every push, so a run's record lists it.
   loop:
     name: loop tests (${{ matrix.platform }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
@@ -405,7 +407,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux, os: ubuntu-latest, shard: 1/1 }
+          - { platform: linux, os: ubuntu-latest, shard: 1/2 }
+          - { platform: linux, os: ubuntu-latest, shard: 2/2 }
     env:
       SINCE: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
@@ -428,7 +431,7 @@ jobs:
           fi
           echo "$said"
           if [[ $said == skip:* ]]; then
-            echo "The loop's tests skipped: the push touches none of the loop's paths."
+            echo "The loop's tests skipped, for that reason."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -458,3 +461,19 @@ jobs:
           path: tmp/check/junit
           if-no-files-found: ignore
           retention-days: 14
+
+  # The name the ruleset on main requires, the loop's tests' before they ran in two jobs: this job passes only when both
+  # did, so the ruleset holds them without a change of its own.
+  loop-shares:
+    name: loop tests (linux, 1/1)
+    needs: loop
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: both jobs of the loop's tests passed
+        env:
+          RESULT: ${{ needs.loop.result }}
+        run: |
+          echo "The loop's tests' jobs: $RESULT."
+          [[ $RESULT == success ]]

@@ -148,33 +148,6 @@ test('no instruction to reach for a tool first reaches the builder: AGENTS.md ru
   assert.match(general, /- Dependencies the change adds \(the lock file's packages from outside the workspace, new since the base\): none\./)
 })
 
-test("ac119d: the format, the template and the loop ask for no line citing another program, and no open story holds one", () => {
-  for (const rel of ['docs/design/epics/index.md', 'docs/design/epics/_template.md', '.claude/skills/pinax/README.md', '.claude/skills/pinax/skills/feat/SKILL.md', '.claude/skills/pinax/skills/review/SKILL.md', '.claude/skills/pinax/skills/drive/SKILL.md', '.claude/skills/pinax/skills/retro/SKILL.md', '.claude/agents/pinax-reader.md']) {
-    assert.doesNotMatch(read(rel), /brain/i, `${rel} names brain`)
-  }
-  for (const n of fs.readdirSync(path.join(CHECKOUT, 'docs/design/epics')).filter((n) => /^ep\d+-.*\.md$/.test(n))) {
-    const text = read(`docs/design/epics/${n}`)
-    const reference = (text.split(/^## Reference$/m)[1] || '').split(/^## /m)[0]
-    assert.doesNotMatch(reference, /brain\.py/, `${n}'s Reference`)
-    for (const story of text.split(/^(?=### )/m).filter((s) => /^### /.test(s) && !/^- \*\*Status\*\*: done\b/m.test(s))) {
-      assert.doesNotMatch(story, /^Brain's behaviour /m, `${n}: ${story.split('\n')[0]} is open and holds the line`)
-    }
-  }
-})
-
-test('no open story names files to read, the format has no Read field, and its Contexts choose no files (D-024)', () => {
-  const format = flat(read('docs/design/epics/index.md'))
-  assert.doesNotMatch(format, /- \*\*Read\*\* \(optional\)/, 'the format has no Read field')
-  assert.match(format, /they never choose the files the builder reads, which is the builder's to find \(D-024\)/)
-  assert.doesNotMatch(read('docs/design/epics/_template.md'), /^- \*\*Read\*\*:/m, 'the template names none')
-  for (const n of fs.readdirSync(path.join(CHECKOUT, 'docs/design/epics')).filter((n) => /^ep\d+-.*\.md$/.test(n))) {
-    for (const story of read(`docs/design/epics/${n}`).split(/^(?=### )/m).filter((s) => /^### /.test(s))) {
-      if (/^- \*\*Status\*\*: done\b/m.test(story)) continue
-      assert.doesNotMatch(story, /^- \*\*Read\*\*:/m, `${n}: ${story.split('\n')[0]} is open and names files to read`)
-    }
-  }
-})
-
 test('the feat skill tells the builder no way to build: no reading list, no scout, no test recipe, and the loop keeps its verdicts (D-028)', () => {
   const skill = flat(read('.claude/skills/pinax/skills/feat/SKILL.md'))
   for (const how of [/pinax-scout/, /port their cases/, /insta/, /cargo fmt/, /archcheck -- --write/, /the seams the criteria name/, /a helper several tests need/]) {

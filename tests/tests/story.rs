@@ -101,12 +101,10 @@ fn a_field_that_wraps_by_two_spaces_is_read_whole() {
 }
 
 #[test]
-fn a_story_gives_its_contexts_and_its_commands_in_place_of_files_and_reads_past_a_read_line() {
+fn a_story_gives_its_contexts_and_its_commands_in_place_of_files() {
     let fields = format!(
         "{READY}- **Contexts**: Pages; Attention (day, health, review); Command line (composition root)\n\
-         - **Commands**: `pinax q`, `pinax links --to`\n\
-         - **Read**: `xtask/src/main.rs` — the reader's fields and its problems; `docs/design/epics/index.md` — the\n  \
-         format, wrapped onto a line under it\n"
+         - **Commands**: `pinax q`, `pinax links --to`\n"
     );
     let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &fields));
     assert_eq!(
@@ -115,8 +113,7 @@ fn a_story_gives_its_contexts_and_its_commands_in_place_of_files_and_reads_past_
         "the names its Contexts line gives, a comma inside one"
     );
     assert_eq!(strings(&read, "commands"), ["q", "links"], "the verbs its Commands line names");
-    assert_eq!(read["story"]["read"], serde_json::Value::Null, "a Read line is history, never given (D-024)");
-    assert_eq!(read["not_ready"], serde_json::Value::Null, "and never a problem: {read:#}");
+    assert_eq!(read["not_ready"], serde_json::Value::Null, "no problem: {read:#}");
     assert_eq!(read["story"]["files"], serde_json::Value::Null, "no Files any more");
 }
 
@@ -541,4 +538,44 @@ fn ac124f_a_problem_s_key_stays_while_its_words_list_what_changes_elsewhere() {
     assert_eq!(more.len(), 3, "each word that says how to build it, and the context: {more:?}");
     assert_eq!(fewer.len(), 2, "one word fewer: {fewer:?}");
     assert!(fewer.iter().all(|k| more.contains(k)), "those that stay keep their keys: {more:?} {fewer:?}");
+}
+
+#[test]
+fn ac178e_epic_problems_refuses_an_open_story_s_old_lines_and_brain_py_in_a_reference() {
+    let sound = planted("- **AC1** `check`: (ST1) One line.\n", &format!("{READY}{ONE_CONTEXT}"));
+    let read_line = "- **Read**: `docs/design/epics/index.md` — the format, wrapped\n  onto a line under it\n";
+    let brain_line = "Brain's behaviour (brain.py lines): 2–4, 7.\n";
+    let reference = "\n## Reference\n\nThe old program, brain.py, lines 2 to 4.\n";
+    let problems = |text: &str| -> Vec<String> {
+        let read = epic(text, &["problems"]).ok().json();
+        let all = read["problems"].as_array().expect("a list of problems");
+        all.iter().map(|p| p["problem"].as_str().expect("its words").to_string()).collect()
+    };
+    let with_read = format!("{sound}{read_line}");
+    let with_brain = sound.replace("What it does.\n", &format!("What it does.\n\n{brain_line}"));
+    for (text, names) in [(&with_read, ["story ST1", "Read"]), (&with_brain, ["story ST1", "Brain's behaviour"])] {
+        let said = problems(text);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(names.iter().all(|n| said[0].contains(n)), "{names:?}: {said:?}");
+        let done = text.replace("- **Status**: open", "- **Status**: done");
+        assert_eq!(problems(&done), Vec::<String>::new(), "a done story's lines are history");
+        let blocked = text.replace("- **Status**: open", "- **Status**: blocked");
+        assert_eq!(problems(&blocked).len(), 1, "a story not done yet is refused as an open one is");
+    }
+    let done = sound.replace("- **Status**: open", "- **Status**: done");
+    for text in [&sound, &done] {
+        let said = problems(&format!("{text}{reference}"));
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("Reference") && said[0].contains("brain.py"), "{said:?}");
+    }
+    let named = sound.replace("What it does.", "What a `Read` line or a \"Brain's behaviour\" line is, and brain.py.");
+    assert_eq!(problems(&named), Vec::<String>::new(), "words about those lines are none of them");
+    let before = |lines: &str| sound.replace("## Stories\n", &format!("## Reference\n\n{lines}\n\n## Stories\n"));
+    assert_eq!(problems(&before("The old program, brain.py.")).len(), 1, "a Reference before the stories, as epics have it");
+    let wrapped = before("- **Source**: the old program,\n  brain.py, lines 2 to 4");
+    assert_eq!(problems(&wrapped).len(), 1, "on a line an item of the Reference wraps onto");
+    let in_a_story = before("The old program.").replace("What it does.", "What brain.py did.");
+    assert_eq!(problems(&in_a_story), Vec::<String>::new(), "brain.py in a story, past the end of the Reference");
+    let elsewhere = format!("{sound}{}", reference.replace("brain.py, lines 2 to 4", "in Python"));
+    assert_eq!(problems(&elsewhere), Vec::<String>::new(), "a Reference that names no brain.py");
 }

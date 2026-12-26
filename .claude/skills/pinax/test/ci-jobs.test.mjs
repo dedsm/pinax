@@ -76,6 +76,7 @@ test("ac111a: CI runs the loop's tests on Linux alone, its Linux jobs every shar
   assert.ok(entries.length >= 1, 'the loop job has shares')
   for (const [line, platform, os] of entries) assert.deepEqual([platform, os], ['linux', 'ubuntu-latest'], line)
   const total = Number(entries[0][4])
+  assert.equal(total, 2, 'two of them (AC178b)')
   assert.deepEqual(entries.map((e) => `${e[3]}/${e[4]}`).sort(), Array.from({ length: total }, (_, i) => `${i + 1}/${total}`).sort(), 'every share of the loop tests runs')
   assert.doesNotMatch(code(jobs.loop), /^    if:/m, 'no condition turns the loop job off')
   // The whole command, naming no test file: it runs every file of its share.
@@ -120,23 +121,43 @@ test("ac111b: a push to main whose tree is its pull request head's runs none of 
   assert.ok(decides(differs, 'linux', 'what').output.includes('what=all'))
 })
 
-test('ac160a: the job main requires passes only when every share of the Linux check did', () => {
+// The job of the name the ruleset on main requires, which passes only when every share of the matrix under `under` did.
+const holdsEveryShare = (required, under) => {
   const jobs = jobsOf(workflow())
-  const [[name, gate], ...others] = Object.entries(jobs).filter(([, job]) => /^    name: check \(linux, nix\)$/m.test(code(job)))
-  assert.deepEqual(others, [], 'one job of that name')
+  const named = Object.entries(jobs).filter(([, job]) => code(job).includes(`\n    name: ${required}\n`))
+  assert.equal(named.length, 1, `one job of the name ${required}`)
+  const [[name, gate]] = named
   // Every job of the matrix is under the one job it needs, so none can be left out of its result.
-  assert.match(code(gate), /^    needs: linux$/m, name)
+  assert.match(code(gate), new RegExp(`^    needs: ${under}$`, 'm'), name)
   assert.match(code(gate), /^    if: always\(\)$/m, 'it runs, and so fails, whatever became of the shares')
   const steps = stepsOf(gate)
   assert.equal(steps.length, 1)
   assert.doesNotMatch(steps[0], /^(?:      - |        )if: /m, 'its one step always runs')
-  const [, variable] = steps[0].match(/^          (\w+): \$\{\{ needs\.linux\.result \}\}$/m) || []
+  const [, variable] = steps[0].match(new RegExp(`^          (\\w+): \\$\\{\\{ needs\\.${under}\\.result \\}\\}$`, 'm')) || []
   assert.ok(variable, `it reads their result: ${steps[0]}`)
   const passes = (result) => spawnSync('bash', ['-e', '-c', scriptOf(steps[0])], { env: { ...process.env, [variable]: result } }).status === 0
   assert.ok(passes('success'))
   for (const result of ['failure', 'cancelled', 'skipped', '']) assert.ok(!passes(result), `with one share: '${result}'`)
-  for (const [what, job] of [['the shares', jobs.linux], ['the job', gate]]) assert.doesNotMatch(code(job), /continue-on-error/, `${what} hide no failure`)
-  assert.doesNotMatch(code(jobs.linux), /^    if:/m, 'no condition leaves the shares out')
+  for (const [what, job] of [['the shares', jobs[under]], ['the job', gate]]) assert.doesNotMatch(code(job), /continue-on-error/, `${what} hide no failure`)
+  assert.doesNotMatch(code(jobs[under]), /^    if:/m, 'no condition leaves the shares out')
+}
+
+test('ac160a: the job main requires passes only when every share of the Linux check did', () => holdsEveryShare('check (linux, nix)', 'linux'))
+
+test("ac178b: the name main requires of the loop's tests passes only when both of their jobs did", () => holdsEveryShare('loop tests (linux, 1/1)', 'loop'))
+
+test("ac178a: a pull request that touches of the loop's paths its epic alone runs none of the loop's tests in CI, says why, and still runs prose", () => {
+  const EPIC = { 'docs/design/epics/ep16-build-loop.md': '# EP16: The build loop\n\nA story.\n' }
+  const text = merged('ci-epic-alone', false, EPIC)
+  const left = decides(text, 'loop', 'touches', 'pull_request')
+  assert.ok(left.output.includes('run=false'), `${left.output} ${left.said}`)
+  assert.match(left.said, /ep16-build-loop\.md/, 'names what it touches')
+  assert.match(left.said, /none of the loop's tests reads/, 'and why that runs none')
+  assert.doesNotMatch(left.said, /touches none of the loop's paths/, 'and gives no false reason')
+  assert.ok(decides(text, 'linux', 'what', 'pull_request', '1/6').output.includes('what=loop'), "prose runs, by the class of the loop's own files")
+  const beside = merged('ci-epic-beside', false, { ...EPIC, 'AGENTS.md': '# Rules, again\n' })
+  const ran = decides(beside, 'loop', 'touches', 'pull_request')
+  assert.ok(ran.output.includes('run=true'), `the epic beside the rules: ${ran.output} ${ran.said}`)
 })
 
 test('ac160a: a share of the Linux check leaves its tests out only for a reason it states', () => {

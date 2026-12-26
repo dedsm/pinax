@@ -459,16 +459,17 @@ Everything that is Pinax's own is in `loop/config.json`:
   again after the closing read on a commit that touches them, on it alone; a row's `always` the paths of it that call it
   again in a change to the specs alone even in a fix of low findings (the declaration); `loopPaths`: the loop's own paths, one list
   (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
-  docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop job read
+  docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's
-  paths; `documents`: the files whose change no build, test, flake or loop test reads (the specs' epics, the decision
+  paths; `loopText`: those of them no loop test reads (the loop's epic; a test holds it), so a change that touches no
+  other loop path runs none of the loop's tests; `documents`: the files whose change no build, test, flake or loop test reads (the specs' epics, the decision
   records, the architecture notes, the web app's pictures and guide, the README), save any of the loop's paths, which a document never is
   (`lib.mjs` `isDocument`): a change of documents alone runs, in the check and in CI, only the checks that read them,
   and the class holds no file the loop or its tests read and no path of a context but the documentation's (a test
   holds each); `loopOwn`: the loop's own files (`.claude/`, AGENTS.md, the epics' index, the loop's epic, the
   proposals list and the decision records the loop reads), none of which a Rust phase reads, save any file generated
-  from elsewhere (`lib.mjs` `isLoopOwn`): a change of these alone runs, in the check, the loop's tests and the checks
-  that read documents and no Rust phase, and in CI no check job's step but prose, and the class never takes a file a
+  from elsewhere (`lib.mjs` `isLoopOwn`): a change of these alone runs, in the check, the loop's tests (but for
+  the epic alone, `loopText`) and the checks that read documents and no Rust phase, and in CI no check job's step but prose, and the class never takes a file a
   Rust phase or a test reads (a test holds each); the proposals list is no loop path, so a change of it alone, a
   decision on a proposal, runs prose and archcheck and none of the loop's tests; `refactor`: what a refactor keeps
   (`kept`, a pattern of the black-box tests and the goldens), which the gate
@@ -841,7 +842,7 @@ things worse is fixed forward: the loop undoes nothing and builds no proposal by
 
 `scripts/dev test .claude/skills/pinax/test` runs the loop offline with `node --test`, every test file at once, and
 `scripts/check.d/loop` (every check and CI job that a change to the loop reaches) runs each file in a `node --test`
-process of its own, as many at once as the cores but one, each timed: a file or a few per step (red, the gate, review,
+process of its own, as many at once as there are cores (one fewer beside the check's other parts), each timed: a file or a few per step (red, the gate, review,
 ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and the check's
 time, and a landing after `main` moved), a step's split so that no file's tests, which run one after another, hold the
 suite's wall far past the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI
@@ -865,14 +866,16 @@ In the whole check, `scripts/check.d/loop` says in its header `# check.d: beside
 check builds, so `scripts/conformance` (the conformance checks' runner `scripts/dev check` calls) starts it with the Rust
 phases, keeps its output and prints it in its turn; a failure anywhere, formatting's or a loop test's, ends every part
 still running, no process left behind, and its JUnit report (`loop.xml`, which CI's artifacts hold; a gate checks the map alone and has none) is written
-whole or not at all. The loop's tests run, in the check and in CI, only when a change touches the loop: `scripts/check.d/loop`
+whole or not at all. The loop's tests run, in the check and in CI, only when a change touches the loop, and more of it than its epic, which none of them reads: `scripts/check.d/loop`
 asks `loop/touches.mjs` whether the change touches the loop's paths (the config's `loopPaths`, save the files generated
-from elsewhere), from where HEAD left `origin/main` with the working tree's changes in a local check, against the pushed
+from elsewhere, and those of `loopText` when it touches no other), from where HEAD left `origin/main` with the working tree's changes in a local check, against the pushed
 range in CI (`--since <rev>`); when it does not, the check says it skipped them and why and writes no `loop.xml`, which
 and where it cannot tell they run. At a gate the check runs of the loop only its map's freshness (`CHECK_LOOP_MAP_ALONE`): the
-gate runs the loop test files the story changes, and CI's loop job all of them. Files given always run.
+gate runs the loop test files the story changes, and CI's two loop jobs all of them. Files given always run.
 `scripts/check.d/loop --shard <i>/<n> [--since <rev>] [files…]` runs the i-th of n shares of the test files (of those
-given, or all), every file once across the n shares.
+given, or all), every file once across the n shares, dealt evenly by `scripts/shares.mjs`, the files' size standing for their time. As
+many files run at once as there are cores, and one fewer beside the check's other parts (`CHECK_BESIDE`, which
+`scripts/conformance` sets); the longest start first.
 
 A change's checks scale with what it touches. `scripts/dev check` asks `loop/touches.mjs --class` the change's class
 (`lib.mjs` `classOf`, from where HEAD left `origin/main` with the working tree's changes, or the range since `<rev>`
@@ -880,7 +883,7 @@ with `--since`, as CI asks). Two classes run no Rust phase: a change of document
 only the conformance checks whose header says `# check.d: reads documents` (prose, archcheck), and a change of the
 loop's own files alone (the config's `loopOwn`, the proposals list among them, so a spec change that records a retro's
 decision runs no Rust phase) only those whose header says `# check.d: reads the loop's own files` (prose, archcheck, the
-loop's tests, which run only when the change touches a loop path); either builds archcheck alone for its own, leaves out
+loop's tests, which run only when the change touches a loop path but its epic); either builds archcheck alone for its own, leaves out
 formatting, clippy, the build, the tests, the doctests and every other conformance check, and says which and why. The
 gate takes that as the change's check, and sets its phases only against a base's check of the same class (every
 check, the loop's own files alone, or documents alone, read from the phases it ran), never one class against another. A
@@ -895,13 +898,14 @@ time per pull request, its older run cancelled by its newer one, and each push t
 `scripts/dev check --without loop` on Linux, in six jobs, and on macOS, in two, which leaves the loop's tests out and says so, each job a share of the workspace's tests (`--tests-share <i>/<n>`, balanced by the tests' measured time: the build in each,
 formatting, clippy, the conformance checks and the crates' unit tests in the first, every other building the black-box
 tests alone, the doctests, when a crate holds a doc example, in the last; on Linux a job of the name the
-ruleset on `main` requires, `check (linux, nix)`, passes when all six shares did), and the loop's tests in a job of
-their own beside it, on Linux alone (D-038), which first asks `loop/touches.mjs` whether the push is a merge whose tree
+ruleset on `main` requires, `check (linux, nix)`, passes when all six shares did), and the loop's tests in two jobs of
+their own beside it, on Linux alone (D-038), each a share of the files (a job of the name the ruleset requires, `loop
+tests (linux, 1/1)`, passes when both did). Each of the two first asks `loop/touches.mjs` whether the push is a merge whose tree
 is its pull request head's, then fetches the pull request's or the push's base and asks whether the push touches the
-loop's paths, and when it is such a merge, or touches none, ends there, in seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
+loop's paths, and when it is such a merge, or touches none, or none but the loop's epic, ends there, in seconds, in a step that says so. Each check job's first step decides what it runs and says so, before anything is
 installed: a pull request of documents alone runs their checks in share 1 and skips every other step (the other shares all of
 them), each job still a success for the ruleset; a pull request of the loop's own files alone skips every step of every
-share but prose on Linux's share 1, ending in seconds, while the loop job runs its tests (archcheck, which needs a
+share but prose on Linux's share 1, ending in seconds, while the loop jobs run its tests (none for the loop's epic alone; archcheck, which needs a
 build, runs in the gate's check); a push to `main` whose tree is its merged pull request head's, which
 passed on that tree, runs no tests, and in share 1 compiles (`scripts/dev check --no-run`: formatting, clippy, the build
 and the tests' build, the black-box tests' alone too) only when its compile cache's key is new, so the cache it saves holds what pull requests then

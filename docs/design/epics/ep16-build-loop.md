@@ -3772,7 +3772,7 @@ The loop's 84 test files take some 760 s one after another. CI runs them three a
 - **Design**: none: no screen changes.
 - **Size**: S
 - **Risk**: medium: a test of the loop left out of both jobs, or a path wrongly taken for text, would let a broken loop land; AC178a, AC178b and AC178e hold each.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST170
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

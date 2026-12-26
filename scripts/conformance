@@ -9,6 +9,7 @@
 #     running, their children with them, before the runner exits with that failure's status.
 #     --without <check> leaves scripts/check.d/<check> out, and says so in its turn (CI runs the loop's tests in jobs of
 #     their own); a name that is no check is a usage error (exit 2).
+#     CHECK_BESIDE is set for each check: it runs beside others, not alone (scripts/check.d/loop then leaves them a core).
 #     CHECK_TIMES, when set, names a file each check that ran is appended to as it ends, one line of tab-separated
 #     fields: its path, its start and its end in seconds since the epoch, its own CPU (the user and system
 #     seconds of its processes, from bash's `time`, so no other program's work counts), two empty fields (what a
@@ -17,7 +18,7 @@
 set -euo pipefail
 
 usage() {
-    sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 # wait -n -p, which says which process ended, came with bash 5.1 (macOS ships 3.2: CI installs a newer one).
@@ -43,6 +44,8 @@ while (($#)); do
     esac
 done
 phase=("$@")
+# A check that runs as many processes as there are cores leaves one to the others when it runs beside them.
+export CHECK_BESIDE=1
 
 left_out() {
     local w
