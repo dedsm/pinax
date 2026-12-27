@@ -872,7 +872,7 @@ published = [
   { part = "contracts", paths = ["nix/package.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "cargo-dist", "GitHub's releases"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases"]
 
 [[context]]
 id = "acceptance"

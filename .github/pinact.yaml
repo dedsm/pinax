@@ -1,0 +1,6 @@
+# Pinact, held to one rule (scripts/check.d/actions, D-077): an action is named by the full SHA of a commit. It would ask for a
+# version beside each SHA too, which release.yml, a generated file, has not, and a branch's name is none.
+version: 3
+ignore_actions:
+  - name: .*
+    ref: ^[0-9a-f]{40}$

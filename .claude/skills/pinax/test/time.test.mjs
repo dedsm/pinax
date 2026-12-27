@@ -112,7 +112,7 @@ test("ci reads each check job's compile cache from the step that ran after its r
 
 test("CI's check jobs record what their compile cache restored in a step after it, and the config predicts nothing", () => {
   const workflow = fs.readFileSync(path.join(CHECKOUT, '.github/workflows/ci.yml'), 'utf8')
-  const restores = [...workflow.matchAll(/uses: Swatinem\/rust-cache@v2/g)].map((m) => m.index)
+  const restores = [...workflow.matchAll(/uses: Swatinem\/rust-cache@/g)].map((m) => m.index)
   assert.ok(restores.length >= 2, 'each check job restores its compile cache')
   for (const at of restores) {
     const job = workflow.slice(at, workflow.indexOf('scripts/dev check', at))

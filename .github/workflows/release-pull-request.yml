@@ -70,7 +70,6 @@ jobs:
         if: steps.release.outputs.pr
         with:
           ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
-          token: ${{ steps.app.outputs.token }}
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         if: steps.release.outputs.pr
         with:
@@ -78,17 +77,32 @@ jobs:
             accept-flake-config = false
       - name: the notes gathered into CHANGELOG.md
         if: steps.release.outputs.pr
-        env:
-          APP: ${{ steps.app.outputs.app-slug }}[bot]
         run: |
           version=$(jq -r '."."' .github/release-please-manifest.json)
-          git config user.name "$APP"
-          git config user.email "$APP@users.noreply.github.com"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
           # The notes the changelog leaves out, by the folder and the kind the loop's config names.
           unseen=$(jq -r '.release | "\(.notes)/*.\(.unseen)"' .claude/skills/pinax/loop/config.json)
           git rm -q --ignore-unmatch "$unseen.md" "$unseen.*.md"
           nix shell --inputs-from . nixpkgs#python3Packages.towncrier -c \
             towncrier build --yes --config .github/towncrier.toml --dir . --version "$version" --date "$(date -u +%F)"
           git add CHANGELOG.md
-          git commit -q -m "chore(main): the changelog of $version"
-          git push -q origin HEAD
+      # By GitHub's API and not by git, so that GitHub signs the commit as the App's, and no key of anyone is stored (D-077).
+      - name: the changelog committed, signed by GitHub
+        if: steps.release.outputs.pr
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: |
+          git diff --cached --name-only --no-renames --diff-filter=D |
+            jq -Rn --rawfile changelog CHANGELOG.md --arg head "$(git rev-parse HEAD)" '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+              variables: { input: {
+                branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: env.BRANCH },
+                expectedHeadOid: $head,
+                message: { headline: "chore(main): the changelog of \(env.VERSION)" },
+                fileChanges: {
+                  additions: [{ path: "CHANGELOG.md", contents: ($changelog | @base64) }],
+                  deletions: [inputs | { path: . }]
+                }
+              } }
+            }' | gh api graphql --input -

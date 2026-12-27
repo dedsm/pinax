@@ -122,7 +122,7 @@ On that day ten uses of an action name a version or a branch, which whoever hold
 - **Design**: none: nothing on a screen
 - **Size**: S: pins, one linter that finds a missing one, and one step of a job made another way.
 - **Risk**: medium: it changes CI, and the job that writes a release's pull request.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST194
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-check.test.mjs` passes, then `scripts/dev check`

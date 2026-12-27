@@ -93,7 +93,7 @@ jobs:
         share: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
     steps:
       - &checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # A push to main (a merge) with its parents, to tell whether its tree is its pull request head's.
           fetch-depth: ${{ github.event_name == 'push' && 2 || 1 }}
@@ -141,7 +141,7 @@ jobs:
       # saves it: a pull request's copy is one no other branch may read, and would take the place of main's older ones.
       # In the background, while Nix installs and the dev shell is fetched, so before the flake's rustc is on PATH:
       # flake.lock, which pins it, is in the key by name (the runner's own rustc is too, as rust-cache reads it).
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         id: cache
         background: true
         if: steps.what.outputs.run == 'true'
@@ -223,7 +223,7 @@ jobs:
           if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
           if [[ $EVENT == push && $WHAT == all && $SHARE == 1/* ]]; then args+=(--for-cache); fi
           nix develop -c scripts/dev check --without loop --junit tmp/check/junit "${args[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && steps.junit.outputs.name != ''
         with:
           name: ${{ steps.junit.outputs.name }}
@@ -267,9 +267,9 @@ jobs:
         with: *nix
       - name: what this job builds goes to the cache (pushes to main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        # v17. Every action of this job is pinned by its commit: the token, once this step has it, stays in the job,
+        # Every action of this job is pinned by its commit: the token, once this step has it, stays in the job,
         # where no code a moved tag could change runs.
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         continue-on-error: true
         with:
           name: ${{ env.CACHIX }}
@@ -280,7 +280,7 @@ jobs:
 
   macos:
     name: check (macos, ${{ matrix.share }})
-    # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks, give the tests the browser that only the dev shell names (PINAX_BROWSERS), and leave out the checks whose tools this job does not install (--without commits --without notes), which Linux runs.
+    # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks, give the tests the browser that only the dev shell names (PINAX_BROWSERS) and the programs they run that this job does not install (pinact, cargo-dist), and leave out the checks whose tools this job does not install (--without actions --without commits --without notes), which Linux runs.
     if: false
     runs-on: macos-latest
     timeout-minutes: 15
@@ -294,13 +294,13 @@ jobs:
       - name: the tool versions the flake pins
         if: steps.what.outputs.run == 'true'
         run: grep -v '^#' .github/tools.env >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         if: steps.what.outputs.run == 'true'
         with:
           toolchain: ${{ env.RUST }}
           components: clippy, rustfmt
       # The tools only the Rust phases and the tools check need, which a change of documents alone runs none of.
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
         with:
           tool: cargo-nextest@${{ env.NEXTEST }}
@@ -314,7 +314,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - id: gitcrypt
         if: steps.what.outputs.run == 'true' && steps.what.outputs.what != 'documents'
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.local/bin/git-crypt
           key: git-crypt-macos-${{ env.GIT_CRYPT }}
@@ -347,7 +347,7 @@ jobs:
         if: steps.what.outputs.run == 'true'
         uses: ./.github/actions/bash
       # As on Linux: only share 1 of a push saves the compile cache both shares restore.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         id: cache
         if: steps.what.outputs.run == 'true'
         with:
@@ -389,7 +389,7 @@ jobs:
           if [[ $WHAT == merge ]]; then args=(--no-run); else args=(--tests-share "$SHARE" ${BASE:+--since "$BASE"}); fi
           if [[ $EVENT == push && $WHAT == all && $SHARE == 1/* ]]; then args+=(--for-cache); fi
           scripts/dev check --without loop --junit tmp/check/junit "${args[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && steps.junit.outputs.name != ''
         with:
           name: ${{ steps.junit.outputs.name }}
@@ -460,7 +460,7 @@ jobs:
           mkdir -p tmp/check/junit
           node scripts/machine.mjs > tmp/check/junit/machine.json
           CHECK_JUNIT=$PWD/tmp/check/junit CHECK_TESTS=$PWD/tmp/check/junit/tests.tsv scripts/check.d/loop --shard ${{ matrix.shard }} ${SINCE:+--since "$SINCE"}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && steps.junit.outputs.name != ''
         with:
           name: ${{ steps.junit.outputs.name }}
