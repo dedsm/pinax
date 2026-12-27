@@ -3,7 +3,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use pinax_spec::changing::{LISTS_WHAT_IS_ASKED, tab_to};
-use pinax_spec::reading::{SHAPES, blocks, reads_well, shows_a_block};
+use pinax_spec::reading::{SHAPES, blocks, never_says, reads_well, shows_a_block};
+use pinax_spec::waiting::{Reading, field, focus_where, items, leaves, page_text, script, text_of, texts, the_session};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
@@ -877,28 +878,28 @@ fn counts(client: &mut Client, pages: usize) {
 fn unseen(client: &mut Client, rows: &[&[&str]]) {
     if rows.is_empty() {
         client.shows("Nothing is new since you last looked.");
-        assert_eq!(client.items(UNSEEN), Vec::<Vec<String>>::new());
-        return;
     }
     client.lists(UNSEEN, rows);
 }
 
-fn highlighted(client: &mut Client) -> Value {
-    client.eval("[...document.querySelectorAll('mark')].filter((at) => at.checkVisibility()).map((at) => at.textContent.trim())")
+fn highlighted() -> Reading<Vec<String>> {
+    texts(
+        "[...document.querySelectorAll('mark')].filter((at) => at.checkVisibility()).map((at) => at.textContent.trim())",
+    )
 }
 
 #[track_caller]
-fn has_no_mark(client: &mut Client) {
+fn has_no_mark(client: &mut Client, after: &str) {
     for says in [CHANGED, ADDED, REMOVED, "New"] {
-        assert_eq!(blocks(client, says), Vec::<String>::new(), "{says}");
+        client.has_by_then(after, blocks(says).called(says), Vec::<String>::new());
     }
-    assert_eq!(highlighted(client), json!([]));
-    assert!(!client.text().contains(SINCE), "{}", client.text());
+    client.has_by_then(after, highlighted(), Vec::<String>::new());
+    never_says(client, after, &[SINCE]);
 }
 
-fn foot(client: &mut Client) -> String {
+fn foot() -> Reading<String> {
     let said = "[...document.querySelectorAll('[aria-live] *')].map((at) => at.textContent).find((says) => says.startsWith('Changed since')) ?? ''";
-    client.eval(said).as_str().expect("a text").to_owned()
+    text_of(said)
 }
 
 const IN_VIEW: &str = "(says) => {
@@ -917,9 +918,9 @@ const OPENS_WHAT_IT_SAID: &str = "[...document.querySelectorAll('details:not([op
 #[track_caller]
 fn marks(client: &mut Client, of: [&[&str]; 4], places: &str) {
     for (says, want) in [CHANGED, ADDED, REMOVED, "New"].into_iter().zip(of) {
-        assert_eq!(blocks(client, says), want, "{says}");
+        client.has(blocks(says).called(says), want);
     }
-    assert_eq!(foot(client), format!("{SINCE} {places}"));
+    client.has(foot(), format!("{SINCE} {places}"));
 }
 
 #[track_caller]
@@ -929,9 +930,15 @@ fn step_done(client: &mut Client, next: &str) {
 }
 
 #[track_caller]
+fn tab_and_press(client: &mut Client, js: &str, key: &str) {
+    tab_to(client, js);
+    client.press_on(&focus_where(js), key);
+}
+
+#[track_caller]
 fn sets_next(client: &mut Client, next: &str) {
     client.fill(NEXT, next);
-    client.press("Enter");
+    client.press_on(&field(NEXT), "Enter");
     client.shows(STEP_DONE);
 }
 
@@ -946,7 +953,7 @@ fn ac146a_ac146d_ac146f_a_page_is_seen_once_it_is_left_in_its_window_and_the_lis
         opens_the_day(client, &web);
         counts(client, 0);
         let entries = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
-        assert_eq!(client.eval(entries), "/ /lists/changed /lists/inbox /lists/goals");
+        client.has(entries, "/ /lists/changed /lists/inbox /lists/goals");
     });
     step(client, "a page is seen once another screen is opened from it", |client| {
         edit(&s, ROUTE, "Few of them.", "Fog.");
@@ -997,7 +1004,7 @@ fn ac146a_ac146d_ac146f_a_page_is_seen_once_it_is_left_in_its_window_and_the_lis
         is_on_the_list(client);
         unseen(client, &[&route, &["The harbour", "Depth changed", UNCOMMITTED]]);
         let icons = "[...document.querySelectorAll('main li')].filter((at) => at.checkVisibility()).every((at) => at.querySelector('svg'))";
-        assert_eq!(client.eval(icons), true, "each has its icon");
+        client.has(script(icons).called("each has its icon"), true);
     });
     step(client, "a commit alone changes when, on the list that is open", |client| {
         committed(&s, LAST_NIGHT);
@@ -1024,16 +1031,15 @@ fn ac146a_ac146d_ac146f_a_page_is_seen_once_it_is_left_in_its_window_and_the_lis
         client.choose("button", ALL_SEEN);
         unseen(client, &[]);
         counts(client, 0);
-        assert!(!client.text().contains(ALL_SEEN), "nothing is left to mark: {}", client.text());
+        client.waits_for(page_text(), "with nothing left to mark", |text| !text.contains(ALL_SEEN));
     });
     step(client, "what was worked on lately is folded away, with its date", |client| {
         client.shows("The last two weeks, your own changes too");
-        let folded = client.leaves();
-        assert!(!folded.contains(&"yesterday".to_owned()), "it is folded: {folded:?}");
+        client.waits_for(leaves(), "folded", |leaves| !leaves.contains(&"yesterday".to_owned()));
         client.click(SEEN);
         client.shows("yesterday");
         let row = ["Route planner", "yesterday"].map(str::to_owned).to_vec();
-        assert!(client.items(SEEN).contains(&row), "{:?}", client.items(SEEN));
+        client.waits_for(items(SEEN), &format!("with {row:?}"), |rows| rows.contains(&row));
     });
 }
 
@@ -1104,18 +1110,17 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         let places = "its details, Current state, Risks and History";
         marks(client, [&changed, &["And the ice."], &[], &["9 December sailed"]], places);
         let under = "innerHeight - document.querySelector('[data-since] [aria-live]').getBoundingClientRect().bottom";
-        assert_eq!(client.eval(under), 24, "the line floats over the window's edge");
-        assert_eq!(highlighted(client), json!(["Due 29 December", "It leaks."]));
-        let text = client.text();
-        assert!(!text.contains("Mark as read") && !text.contains("just now"), "a page has its own words: {text}");
+        client.has(script(under).called("the line floats over the window's edge"), 24);
+        client.has(highlighted(), ["Due 29 December", "It leaks."]);
+        never_says(client, "And the ice.", &["Mark as read", "just now"]);
     });
     step(client, "what a block said before opens in its place", |client| {
-        assert!(!client.text().contains("Drawn by hand. It holds."), "{}", client.text());
-        client.eval(OPENS_WHAT_IT_SAID);
+        never_says(client, "And the ice.", &["Drawn by hand. It holds."]);
+        client.does(OPENS_WHAT_IT_SAID);
         client.shows("Drawn by hand. It holds.");
     });
     step(client, "the line goes to the first", |client| {
-        client.eval("scrollTo(0, document.documentElement.scrollHeight)");
+        client.does("scrollTo(0, document.documentElement.scrollHeight)");
         client.choose("button", SHOW_ME);
         is_in_view(client, "Due 29 December");
     });
@@ -1123,23 +1128,26 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         s.write(CHILD, &child(&[("next", "Walk")]));
         s.write("projects/other.md", &(project("Another", &[]) + "\nBy way of [[route]].\n"));
         client.shows("By way of Route planner.");
-        assert!(blocks(client, ADDED).iter().any(|block| block.contains("Another")), "{}", client.text());
+        client.waits_for(blocks(ADDED), "with the other page", |added| {
+            added.iter().any(|block| block.contains("Another"))
+        });
         edit(&s, ROUTE, "\n## Current state\n\nDrawn by hand. It leaks.\n", "\n## Current state\n");
         shows_a_block(client, REMOVED);
         edit(&s, ROUTE, "And the ice.", "And the ice. And fog.");
         client.shows("And fog.");
-        assert_eq!(blocks(client, ADDED).iter().filter(|block| block.contains("And the ice. And fog.")).count(), 1);
+        client.waits_for(blocks(ADDED), "with the ice and the fog in one", |added| {
+            added.iter().filter(|block| block.contains("And the ice. And fog.")).count() == 1
+        });
     });
     step(client, "its cross hides the line alone", |client| {
         client.choose("button", CROSS);
         client.gone(SINCE);
-        assert!(!blocks(client, REMOVED).is_empty(), "the marks stay");
+        client.waits_for(blocks(REMOVED).called("the marks stay"), "one at least", |removed| !removed.is_empty());
     });
     step(client, "left and opened again it has no mark", |client| {
         today(client);
         client.back();
-        client.shows("And fog.");
-        has_no_mark(client);
+        has_no_mark(client, "And fog.");
     });
     step(client, "what was taken away is said, and opens in its place", |client| {
         today(client);
@@ -1147,11 +1155,11 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         edit(&s, PLANS, "due: 2026-12-29\n", "");
         counts(client, 3);
         shows_page(client, "Old plans", "Few of them.");
-        assert_eq!(blocks(client, REMOVED).len(), 2, "{}", client.text());
-        assert_eq!(blocks(client, CHANGED), Vec::<String>::new());
-        assert_eq!(foot(client), format!("{SINCE} its details and Current state"));
-        assert!(!client.text().contains("long gone") && !client.text().contains("Due 29 December"), "{}", client.text());
-        client.eval(OPENS_WHAT_IT_SAID);
+        client.has(blocks(REMOVED).map(|removed| removed.len()), 2);
+        client.has_by_then("Few of them.", blocks(CHANGED), Vec::<String>::new());
+        client.has(foot(), format!("{SINCE} its details and Current state"));
+        never_says(client, "Few of them.", &["long gone", "Due 29 December"]);
+        client.does(OPENS_WHAT_IT_SAID);
         client.shows("By a hand long gone.");
         client.shows("Due 29 December");
     });
@@ -1159,10 +1167,10 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         s.write("projects/new.md", &(project("Just made", &[]) + "\n## Plan\n\nTo go.\n"));
         today(client);
         shows_page(client, "Just made", "To go.");
-        has_no_mark(client);
+        has_no_mark(client, "To go.");
         edit(&s, "projects/new.md", "To go.", "To stay.");
         client.shows("To stay.");
-        assert_eq!(blocks(client, CHANGED), ["To stay."]);
+        client.has(blocks(CHANGED), ["To stay."]);
     });
     step(client, "a page with nothing that is news has none", |client| {
         today(client);
@@ -1170,8 +1178,7 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         edit(&s, HARBOUR, "Nine metres.", "Nine\nmetres.");
         client.follow("Projects 6");
         client.follow("The harbour");
-        client.shows("8 December");
-        has_no_mark(client);
+        has_no_mark(client, "8 December");
     });
     step(client, "a section has one name in the list and on the page, however its heading is written", |client| {
         today(client);
@@ -1180,7 +1187,7 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
         let new = |title| [title, "A new page", UNCOMMITTED];
         unseen(client, &[&new("Another"), &new("Child"), &["The harbour", "Depth changed", UNCOMMITTED]]);
         shows_page(client, "The harbour", "Ten metres.");
-        assert_eq!(foot(client), format!("{SINCE} Depth"));
+        client.has(foot(), format!("{SINCE} Depth"));
     });
 }
 
@@ -1244,11 +1251,11 @@ fn ac146g_ac146h_what_others_changed_stays_marked_beside_the_app_s_own_and_a_per
             follow_the_list(client);
             clicks(client, &link(&format!("/{path}")));
             client.shows(to);
-            assert_eq!(blocks(client, CHANGED), [to]);
-            assert_eq!(highlighted(client), json!([to]));
+            client.has(blocks(CHANGED), [to]);
+            client.has(highlighted(), [to]);
             client.click(BEFORE);
             client.shows(from);
-            assert!(foot(client).starts_with(SINCE));
+            client.waits_for(foot(), &format!("begun by {SINCE:?}"), |foot| foot.starts_with(SINCE));
         });
     }
 }
@@ -1273,7 +1280,7 @@ fn ac146h_ac162d_a_change_made_in_the_app_is_no_news_but_beside_another_s_until_
     step(client, "a step done on its page, with its entry, marks nothing", |client| {
         shows_page(client, "Route planner", "Few of them.");
         step_done(client, "Rest");
-        has_no_mark(client);
+        has_no_mark(client, "Rest");
         follow_the_list(client);
         unseen(client, &[]);
     });
@@ -1337,11 +1344,11 @@ fn ac146h_what_an_agent_writes_in_a_session_beside_the_page_is_news() {
     step(client, "what its agent writes on the page is marked", |client| {
         let both = format!("sed -i 's/Few of them/Fog/' {ROUTE}; sed -i 's/Nine metres/Ten metres/' {HARBOUR}");
         s.has_agent_write(&both);
-        client.keys("write");
-        client.press("Enter");
+        client.type_on(&the_session(), "write");
+        client.press_on(&the_session(), "Enter");
         client.shows("did write");
         client.shows("Fog.");
-        assert_eq!(blocks(client, CHANGED), ["Fog."]);
+        client.has(blocks(CHANGED), ["Fog."]);
     });
     step(client, "and is news in the list, the page left seen", |client| {
         client.choose("button", "Side bar");
@@ -1355,12 +1362,12 @@ const ASKED_BUT_THE_WAIT_FOR_CHANGES: &str = "asked.filter((at) => !at.startsWit
 
 #[track_caller]
 fn asks_first(client: &mut Client, at: &str, first: &str, shows: impl FnOnce(&mut Client)) {
-    client.eval("void (asked.length = 0)");
+    client.does("void (asked.length = 0)");
     client.hold_answers("/api/seen");
     clicks(client, at);
     shows(client);
-    let asked = client.eval(ASKED_BUT_THE_WAIT_FOR_CHANGES);
-    assert_eq!(asked[0], first, "what was clicked is asked for first: {asked}");
+    let asked = script(ASKED_BUT_THE_WAIT_FOR_CHANGES).map(|asked| asked[0].clone());
+    client.has(asked.called("what was clicked is asked for first"), first);
     client.let_answers_come();
 }
 
@@ -1376,7 +1383,7 @@ fn ac161d_a_click_asks_for_its_page_first_and_the_page_left_is_still_seen_and_sa
         edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
         counts(client, 2);
         shows_page(client, "Route planner", "and the ice.");
-        client.eval(LISTS_WHAT_IS_ASKED);
+        client.does(LISTS_WHAT_IS_ASKED);
     });
     step(client, "another page is clicked", |client| {
         let first = format!("/api/page?path={HARBOUR}");
@@ -1436,7 +1443,7 @@ fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_version_lost
     step(one, "all three are left at once, and all are seen", |one| {
         let leave = format!("{}.click()", link("/"));
         for client in [&mut *one, &mut two, &mut third] {
-            client.eval(&leave);
+            client.does(&leave);
         }
         for client in [&mut *one, &mut two, &mut third] {
             client.shows(TODAY);
@@ -1464,7 +1471,7 @@ fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_version_lost
         edit(&s, ROUTE, "Closing words.", "Last words.");
         shows_page(one, "Route planner", "Last words.");
         one.shows(NO_COMPARING);
-        has_no_mark(one);
+        has_no_mark(one, "Last words.");
     });
     step(one, "left, the page is seen", |one| {
         today(one);
@@ -1486,45 +1493,52 @@ fn ac146b_ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone_and_rea
     edit(&s, JUDGED, "Secret words.", "More secret words.");
     let web = s.serve(&[]);
     let client = &mut s.client();
+    let on_the_page =
+        "document.activeElement.pathname === '/projects/route.md' && !!document.activeElement.closest('main')";
+    let on_what_is_folded = format!(
+        "document.activeElement !== document.body && document.activeElement.textContent.includes({SEEN:?})"
+    );
     let focused = |says: &str| format!("document.activeElement.textContent.trim() === {says:?}");
-    let route = ["Route planner", "The date moved to 29 December", "Current state changed", "Risks changed", "and 2 more", UNCOMMITTED];
+    let route = [
+        "Route planner",
+        "The date moved to 29 December",
+        "Current state changed",
+        "Risks changed",
+        "and 2 more",
+        UNCOMMITTED,
+    ];
 
     step(client, "by its keys the list is opened", |client| {
         opens_the_day(client, &web);
         counts(client, 2);
-        tab_to(client, "document.activeElement.pathname === '/lists/changed'");
-        client.press("Enter");
+        tab_and_press(client, "document.activeElement.pathname === '/lists/changed'", "Enter");
         is_on_the_list(client);
         unseen(client, &[&["A review", "It changed", UNCOMMITTED], &route]);
     });
     step(client, "the keyboard comes to what marks all, to a page and to what is folded, which it opens", |client| {
         tab_to(client, &focused(ALL_SEEN));
-        tab_to(client, "document.activeElement.pathname === '/projects/route.md' && !!document.activeElement.closest('main')");
-        tab_to(client, &format!("document.activeElement.textContent.includes({SEEN:?})"));
-        client.press("Enter");
+        tab_to(client, on_the_page);
+        tab_and_press(client, &on_what_is_folded, "Enter");
         client.shows("yesterday");
         reads_well(client, "what changed", SHAPES[0]);
     });
     step(client, "back by a key, a page is opened", |client| {
-        client.press("Shift+Tab");
-        client.press("Enter");
+        client.press_on(&focus_where(&on_what_is_folded), "Shift+Tab");
+        client.press_on(&focus_where(on_the_page), "Enter");
         client.shows("It leaks by");
     });
     step(client, "what a block said before is opened by a key", |client| {
-        assert!(!client.text().contains("Due 20 December"), "{}", client.text());
-        tab_to(client, &focused(BEFORE));
-        client.press("Enter");
+        never_says(client, "It leaks by", &["Due 20 December"]);
+        tab_and_press(client, &focused(BEFORE), "Enter");
         client.shows("Due 20 December");
-        client.eval(OPENS_WHAT_IT_SAID);
+        client.does(OPENS_WHAT_IT_SAID);
         reads_well(client, "a page marked", SHAPES[0]);
     });
     step(client, "the line at the foot goes to the first, and leaves, by a key", |client| {
-        tab_to(client, &focused(SHOW_ME));
-        client.press("Enter");
+        tab_and_press(client, &focused(SHOW_ME), "Enter");
         is_in_view(client, "Due 29 December");
         let named = "(document.activeElement.ariaLabelledByElements?.[0]?.textContent ?? document.activeElement.ariaLabel)";
-        tab_to(client, &format!("{named} === {CROSS:?}"));
-        client.press("Enter");
+        tab_and_press(client, &format!("{named} === {CROSS:?}"), "Enter");
         client.gone(SINCE);
         client.until("document.activeElement !== document.body");
     });
@@ -1541,7 +1555,8 @@ fn ac146b_ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone_and_rea
     });
     step(client, "a page marked, dark and narrow", |client| {
         shows_page(client, "Route planner", "It leaks by");
-        client.eval(OPENS_WHAT_IT_SAID);
+        shows_a_block(client, CHANGED);
+        client.does(OPENS_WHAT_IT_SAID);
         reads_well(client, "a page marked", SHAPES[1]);
     });
 }

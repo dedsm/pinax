@@ -587,6 +587,49 @@ fn sleep_in_a_test_is_banned() {
     banned(run, &["std::thread::sleep", "Instant::now"]);
 }
 
+const LOOKS_ONCE: [&str; 4] = ["eval", "text", "leaves", "history"];
+
+const SENT_TO_WHATEVER_HAS_THE_FOCUS: [&str; 3] = ["press", "holds", "lets_go"];
+
+fn a_harness_with_a_client() -> String {
+    let all = [&["shows"], &LOOKS_ONCE[..], &SENT_TO_WHATEVER_HAS_THE_FOCUS].concat();
+    let methods: String = all.iter().map(|name| format!("    pub fn {name}(&mut self, _said: &str) {{}}\n")).collect();
+    format!("pub struct Client;\n\nimpl Client {{\n{methods}}}\n")
+}
+
+fn a_test_of_the_page(does: &str) -> String {
+    format!("use pinax_spec::Client;\n\n#[test]\nfn the_page_is_as_wanted() {{\n    let mut client = Client;\n{does}\n}}\n")
+}
+
+#[test]
+fn ac200c_a_test_that_reads_the_page_at_one_instant_or_sends_a_key_that_names_nothing_is_refused() {
+    let t = Tree::plant("sleep-in-a-test");
+    t.s.write("tests/src/lib.rs", &a_harness_with_a_client());
+    t.s.write("tests/tests/smoke.rs", "");
+    t.s.write("tests/tests/slow.rs", &a_test_of_the_page("    client.shows(\"Saved\");"));
+    t.generate();
+    let clippy = || t.clippy(&["-p", "pinax-spec", "--all-targets"]);
+    let run = clippy();
+    assert_eq!(run.code, 0, "expected a check that waits to pass:\n{}", said(&run));
+
+    let looks = LOOKS_ONCE.map(|name| (name, &["waits", "`has`", "`waits_for`"][..]));
+    let keys = SENT_TO_WHATEVER_HAS_THE_FOCUS.map(|name| (name, &["names nothing", "`press_on`", "`type_on`"][..]));
+    for (name, instead) in looks.into_iter().chain(keys) {
+        let (does, names) = (format!("    client.{name}(\"a word\");"), format!("pinax_spec::Client::{name}"));
+        t.s.write("tests/tests/slow.rs", &a_test_of_the_page(&does));
+        let run = clippy();
+        let text = said(&run);
+        banned(run, &[&names]);
+        let reason = text.lines().find(|line| line.contains("= note: ") && instead.iter().all(|word| line.contains(word)));
+        assert!(reason.is_some(), "expected the reason of {names}, with what to write instead:\n{text}");
+
+        let allowed = format!("    #[expect(clippy::disallowed_methods, reason = \"one instant is meant\")]\n    {{\n{does}\n    }}");
+        t.s.write("tests/tests/slow.rs", &a_test_of_the_page(&allowed));
+        let run = clippy();
+        assert_eq!(run.code, 0, "expected {names} allowed once, where the place says why:\n{}", said(&run));
+    }
+}
+
 #[test]
 fn code_outside_every_context_fails() {
     let t = Tree::plant("code-outside-every-context");
@@ -823,6 +866,9 @@ fn the_checkouts_generated_files_ban_what_the_story_names() {
 
     let tests = read("tests/clippy.toml");
     has("tests/clippy.toml", &tests, &["std::thread::sleep", "SystemTime::now", "Instant::now"]);
+    for name in LOOKS_ONCE.iter().chain(&SENT_TO_WHATEVER_HAS_THE_FOCUS) {
+        has("tests/clippy.toml", &tests, &[&format!("\"pinax_spec::Client::{name}\"")]);
+    }
 
     assert!(root.join("crates/pinax-fs/Cargo.toml").is_file(), "expected the fs adapter crate (store_key's home)");
     for rel in [

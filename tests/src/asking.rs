@@ -27,7 +27,7 @@ impl Serving<'_> {
 
     #[track_caller]
     pub fn asked_beside(&self, s: &Sandbox, window: &mut Client) -> Asking {
-        let token = window.eval("sessionStorage.getItem('pinax.token')");
+        let token = window.waits_for("sessionStorage.getItem('pinax.token')", "the token", Value::is_string);
         let mut asking = Asking { client: s.client(), origin: self.origin().to_owned(), let_in: Vec::new(), heard: 0 };
         asking.is_let_in(token.as_str().set_up("the token of a window let in"));
         asking

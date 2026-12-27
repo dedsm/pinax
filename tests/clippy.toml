@@ -33,6 +33,13 @@ disallowed-methods = [
     { path = "tokio::time::sleep", reason = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW", allow-invalid = true },
     { path = "tokio::time::sleep_until", reason = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW", allow-invalid = true },
     { path = "std::thread::sleep", reason = "no sleeps: time is the Clock port's, and no test waits on the real clock" },
+    { path = "pinax_spec::Client::eval", reason = "it reads the page at one instant, which a busy machine has not come to yet: say it by a check that waits, `has` or `waits_for` of what is read; where one instant is what is meant, allow it there and say why", allow-invalid = true },
+    { path = "pinax_spec::Client::text", reason = "it reads the page at one instant, which a busy machine has not come to yet: say it by a check that waits, `has` or `waits_for` of what is read; where one instant is what is meant, allow it there and say why", allow-invalid = true },
+    { path = "pinax_spec::Client::leaves", reason = "it reads the page at one instant, which a busy machine has not come to yet: say it by a check that waits, `has` or `waits_for` of what is read; where one instant is what is meant, allow it there and say why", allow-invalid = true },
+    { path = "pinax_spec::Client::history", reason = "it reads the page at one instant, which a busy machine has not come to yet: say it by a check that waits, `has` or `waits_for` of what is read; where one instant is what is meant, allow it there and say why", allow-invalid = true },
+    { path = "pinax_spec::Client::press", reason = "it goes to whatever has the focus and names nothing: name the field, the box or the part of the page it is for, by `press_on` or `type_on`, which wait until that has the focus", allow-invalid = true },
+    { path = "pinax_spec::Client::holds", reason = "it goes to whatever has the focus and names nothing: name the field, the box or the part of the page it is for, by `press_on` or `type_on`, which wait until that has the focus", allow-invalid = true },
+    { path = "pinax_spec::Client::lets_go", reason = "it goes to whatever has the focus and names nothing: name the field, the box or the part of the page it is for, by `press_on` or `type_on`, which wait until that has the focus", allow-invalid = true },
 ]
 
 disallowed-types = [

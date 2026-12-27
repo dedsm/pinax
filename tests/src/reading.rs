@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
-use crate::{Client, Sandbox, Serving, broken, undecided};
+use crate::waiting::{Reading, leaves, read_as, script, texts};
+use crate::{Client, Sandbox, Serving, broken, undecided, waiting};
 
 #[track_caller]
 pub fn opened(s: &Sandbox, web: &Serving<'_>) -> Client {
@@ -16,8 +17,8 @@ pub fn at(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str) {
     client.shows(shows);
 }
 
-pub fn above(client: &mut Client) -> Value {
-    client.eval(
+pub fn above() -> Reading<Value> {
+    script(
         "(() => {
             const title = [...document.querySelectorAll('h1')].find((at) => at.checkVisibility());
             const before = (at) => at.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING;
@@ -43,41 +44,56 @@ const UNDER: &str = "(name) => {
     return found;
 }";
 
-fn texts(found: &Value) -> Vec<String> {
-    found.as_array().expect("a list").iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
-}
-
-pub fn under(client: &mut Client, heading: &str) -> Vec<String> {
-    texts(&client.eval(&format!("({UNDER})({heading:?})")))
+pub fn under(heading: &str) -> Reading<Vec<String>> {
+    texts(&format!("({UNDER})({heading:?})")).called(format!("under {heading:?}"))
 }
 
 pub const SESSIONS_OFF: &str = "Agent sessions are off";
 
-pub fn headings(client: &mut Client) -> Vec<String> {
-    let mut found = texts(&client.eval(
+pub fn headings() -> Reading<Vec<String>> {
+    texts(
         "[...document.querySelectorAll('main h2')].filter((at) => at.checkVisibility() && at.clientWidth > 1)
             .map((at) => at.textContent)",
-    ));
-    found.pop_if(|last| last == SESSIONS_OFF);
-    found
+    )
+    .map(|mut found| {
+        found.pop_if(|last| last == SESSIONS_OFF);
+        found
+    })
 }
 
 pub const BAR: &str = "[...document.querySelectorAll('main nav')]
     .filter((at) => at.checkVisibility() && at.querySelector('a[aria-current]'))
     .flatMap((at) => [...at.querySelectorAll('a')])";
 
-pub fn bar(client: &mut Client) -> Vec<String> {
-    texts(&client.eval(&format!("{BAR}.map((at) => at.textContent)")))
+pub fn bar() -> Reading<Vec<String>> {
+    texts(&format!("{BAR}.map((at) => at.textContent)"))
 }
 
 #[track_caller]
 pub fn in_order(client: &mut Client, texts: &[&str]) {
-    let leaves = client.leaves();
-    let mut from = 0;
-    for text in texts {
-        let found = leaves[from..].iter().position(|leaf| leaf == text);
-        from += found.unwrap_or_else(|| panic!("no {text:?} after {:?} in {leaves:?}", &leaves[..from])) + 1;
+    client.waits_for(leaves(), &format!("with {texts:?} in that order"), |leaves| {
+        let mut rest = leaves.iter();
+        texts.iter().all(|text| rest.any(|leaf| leaf == text))
+    });
+}
+
+#[track_caller]
+pub fn never_says(client: &mut Client, after: &str, words: &[&str]) {
+    client.shows(after);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "what each caller names is shown, and would have brought the words with it"
+    )]
+    let text = client.text();
+    for word in words {
+        assert!(!text.contains(word), "{word:?} in {text}");
     }
+}
+
+#[track_caller]
+pub fn shuts_the_menu(client: &mut Client) {
+    client.press_on(&waiting::at("[role=menu]"), "Escape");
+    client.until("document.querySelector('[role=menu]') === null");
 }
 
 const BLOCKS: &str = "(says) => {
@@ -104,9 +120,30 @@ pub fn shows_a_block(client: &mut Client, says: &str) {
     client.until(&format!("({BLOCKS})({says:?}).length > 0"));
 }
 
-pub fn blocks(client: &mut Client, says: &str) -> Vec<String> {
-    let found = client.eval(&format!("({BLOCKS})({says:?})"));
-    found.as_array().expect("a list").iter().map(|text| text.as_str().expect("a text").to_owned()).collect()
+pub fn blocks(says: &str) -> Reading<Vec<String>> {
+    texts(&format!("({BLOCKS})({says:?})"))
+}
+
+const LONG_LINES: &str = "(() => {
+    const widest = (text) => {
+        const lines = new Map();
+        for (let at = 0; at < text.length; at++) {
+            const range = document.createRange();
+            range.setStart(text, at);
+            range.setEnd(text, at + 1);
+            const box = range.getBoundingClientRect();
+            lines.set(box.top, (lines.get(box.top) ?? 0) + 1);
+        }
+        return Math.max(...lines.values());
+    };
+    const walk = document.createTreeWalker([...document.querySelectorAll('main')].find((at) => at.checkVisibility()), NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walk.nextNode()) if (walk.currentNode.length > 80) texts.push(walk.currentNode);
+    return texts.map((text) => [text.data.replace(/0{9,}.*$/s, ''), widest(text)]);
+})()";
+
+pub fn long_lines() -> Reading<Vec<(String, u64)>> {
+    script(LONG_LINES).called("the long texts and their widest lines").map(read_as)
 }
 
 pub const SHAPES: [(&str, u32); 2] = [("light", 1440), ("dark", 760)];
@@ -129,8 +166,9 @@ pub fn breaks_no_rule(client: &mut Client, what: &str, shape: (&str, u32)) {
 fn is_whole(client: &mut Client, audit: &Value, what: &str, (scheme, width): (&str, u32)) {
     assert_eq!(broken(audit), json!([]), "{what}, in {scheme} at {width}");
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-    assert_eq!(client.eval(overflow), 0, "{what}, in {scheme} at {width}");
+    let seen = format!("{what}, in {scheme} at {width}");
+    client.has(script(overflow).called(seen.as_str()), 0);
     let read_out =
         "[...document.querySelectorAll('live-region')].every((at) => at.getBoundingClientRect().height <= 1)";
-    assert_eq!(client.eval(read_out), true, "{what}, in {scheme} at {width}: what is read out alone is not shown");
+    client.has(script(read_out).called(format!("{seen}: what is read out alone is not shown")), true);
 }

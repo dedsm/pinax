@@ -7,13 +7,14 @@
 #       Every epic's problems, as JSON: what keeps the reader from reading a story of it.
 #   scripts/dev epic stories [--at <rev>]
 #       Every epic's stories, each with the lines of its section, and its criteria, as JSON.
-#   scripts/dev test [--junit <file>] <path>…
+#   scripts/dev test [--junit <file>] [--repeat <n>] <path>…
 #       The tests at each path, in the sandbox, in one cargo-nextest run: a black-box test file
 #       (tests/tests/<name>.rs, a module of the one black-box binary), one test in it (tests/tests/<name>.rs::<test
 #       name>), a crate's integration test file (crates/<name>/tests/<file>.rs), a crate (crates/<name>, or any path inside it), or the build loop's own tests
 #       (.claude/skills/pinax/test, run with node --test). Exits with nextest's status: 100 a test failed, 101 the
 #       tests did not build. --junit writes the run's JUnit report to <file> (the loop's red step reads it): nextest's,
 #       node's for the loop's own tests, or both merged into one.
+#       --repeat runs each test n times, whatever fails, and then says of each that failed how often it did.
 #       Doctests run in check, not here.
 #   scripts/dev compile
 #       What the full check compiles, and nothing run: the web app, clippy's part (a warning fails it), the binaries and
@@ -220,11 +221,15 @@ named_filter() {
 }
 
 inside_test() {
-    local junit=
+    local junit= repeat= wanted=
     while [[ ${1-} == --* ]]; do
         (($# >= 3)) || usage
         case $1 in
             --junit) junit=$2 ;;
+            --repeat)
+                [[ $2 =~ ^[1-9][0-9]*$ ]] || { echo "scripts/dev test: --repeat takes how often each test runs, not '$2'" >&2; exit 2; }
+                repeat=$2
+                ;;
             *) usage ;;
         esac
         shift 2
@@ -260,22 +265,38 @@ inside_test() {
         exprs+=("$expr")
         pkgs+=(-p "$pkg")
     done
-    local status=0 node_report=
+    local status=0 node_report= node_reports=() round
+    wanted=$junit
+    # What failed how often is counted from the report.
+    [[ -z $repeat || -n $junit ]] || junit=$(mktemp)
     if [[ -n $junit ]]; then
         mkdir -p "$(dirname "$junit")"
         rm -f "$junit"
     fi
     if ((${#loop_tests[@]})); then
-        local report=()
-        if [[ -n $junit ]]; then
-            # Its JUnit report to a file, its readable one to the terminal; beside Rust tests the two reports merge below.
-            node_report=$junit
-            ((${#exprs[@]})) && node_report=$junit.node.xml
-            report=(--test-reporter=junit "--test-reporter-destination=$node_report" --test-reporter=spec --test-reporter-destination=stdout)
-        fi
-        node --test "${report[@]}" "${loop_tests[@]}" || status=1
+        for ((round = 1; round <= ${repeat:-1}; round++)); do
+            local report=()
+            if [[ -n $junit ]]; then
+                # Its JUnit report to a file of each round, its readable one to the terminal; the reports merge below.
+                node_report=$junit.node.$round.xml
+                node_reports+=("$node_report")
+                report=(--test-reporter=junit "--test-reporter-destination=$node_report" --test-reporter=spec --test-reporter-destination=stdout)
+            fi
+            node --test ${report[@]+"${report[@]}"} "${loop_tests[@]}" || status=1
+        done
     fi
-    ((${#exprs[@]})) || return "$status"
+    if ((${#exprs[@]})); then
+        rust_tests || status=$?
+    fi
+    [[ -z $junit ]] || one_report "$junit" ${node_reports[@]+"${node_reports[@]}"}
+    # What did not build ran nothing to count.
+    [[ -z $repeat ]] || ((status == 101)) || failed_how_often "$junit" "$repeat" "$status"
+    [[ -n $wanted ]] || rm -f ${junit:+"$junit"}
+    return "$status"
+}
+
+# The Rust tests inside_test names (its exprs and pkgs), in one nextest run; its status.
+rust_tests() {
     web_app || return 101
     # The pinax, archcheck and xtask binaries the black-box tests drive, and the contracts' schemas they validate against.
     cargo build --offline -q -p pinax-cli -p archcheck -p xtask || return 101
@@ -284,28 +305,48 @@ inside_test() {
     filter=$(IFS='|'; echo "${exprs[*]}")
     local args=(nextest run --config-file scripts/nextest.toml --offline --no-fail-fast --no-tests=warn "${pkgs[@]}" -E "$filter")
     [[ -n $junit ]] && args+=(--profile junit) && rm -f target/nextest/junit/junit.xml
+    [[ -n $repeat ]] && args+=(--stress-count "$repeat")
     local ran=0
     scripts/with-browser cargo "${args[@]}" || ran=$?
     if [[ -n $junit && -f target/nextest/junit/junit.xml ]]; then
         cp target/nextest/junit/junit.xml "$junit"
     fi
-    if [[ -n $node_report && -f $node_report ]]; then
-        # One report holding both runs' test cases: each file's <testsuites> body, inside one <testsuites>.
-        # shellcheck disable=SC2016 # the ${…} below is JavaScript's, for node, never the shell's
-        node -e '
-            const fs = require("fs")
-            const body = (f) => {
-                if (!fs.existsSync(f)) return ""
-                const s = fs.readFileSync(f, "utf8")
-                return s.slice(s.indexOf(">", s.indexOf("<testsuites")) + 1, s.lastIndexOf("</testsuites>"))
-            }
-            const [rust, node] = process.argv.slice(1)
-            fs.writeFileSync(rust, `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>${body(rust)}${body(node)}</testsuites>\n`)
-        ' "$junit" "$node_report"
-        rm -f "$node_report"
-    fi
-    ((ran)) && return "$ran"
-    return "$status"
+    return "$ran"
+}
+
+# one_report <file> [<node's report>…]: the file's test cases and those of node's reports, as one report in the file: each
+# one's <testsuites> body, inside one <testsuites>.
+one_report() {
+    (($# > 1)) || return 0
+    # shellcheck disable=SC2016 # the ${…} below is JavaScript's, for node, never the shell's
+    node -e '
+        const fs = require("fs")
+        const body = (f) => {
+            const s = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : ""
+            return s ? s.slice(s.indexOf(">", s.indexOf("<testsuites")) + 1, s.lastIndexOf("</testsuites>")) : ""
+        }
+        const reports = process.argv.slice(1)
+        fs.writeFileSync(reports[0], `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>${reports.map(body).join("")}</testsuites>\n`)
+    ' "$@"
+    rm -f "${@:2}"
+}
+
+# failed_how_often <report> <n> <status>: of each test the report says failed, in how many of its n runs, by the loop's own
+# reader of a report; a run that failed with no such test says so.
+failed_how_often() {
+    # shellcheck disable=SC2016 # the ${…} below is JavaScript's, for node, never the shell's
+    node --input-type=module -e '
+        const [reader, report, runs, status] = process.argv.slice(1)
+        const { junitCases } = await import(reader)
+        const failed = new Map()
+        for (const { name, classname, file } of junitCases(report).filter((one) => one.failed)) {
+            const test = `${file ?? classname} ${name}`
+            failed.set(test, (failed.get(test) ?? 0) + 1)
+        }
+        const none = status === "0" ? `No test failed in ${runs} runs of each.` : "The run failed, and its report names no test that did."
+        console.log(failed.size ? "How often each test that failed did:" : none)
+        for (const [test, times] of [...failed].sort((a, b) => b[1] - a[1])) console.log(`  ${times} of ${runs}  ${test}`)
+    ' "$here/.claude/skills/pinax/loop/lib.mjs" "$@"
 }
 
 # inside_draw <command> [<arg>…]: a command that draws the app's screens, with what it draws them with built first.

@@ -1,3 +1,4 @@
+use crate::waiting::script;
 use crate::{Client, Run, Serving};
 
 pub const NOBODY_ANSWERS: &[&str] = &["ERR_CONNECTION", "ERR_EMPTY_RESPONSE"];
@@ -36,7 +37,7 @@ const STANDS: &str = "(() => {
 fn stands(client: &mut Client, walks: impl FnOnce(&mut Client)) -> Vec<String> {
     walks(client);
     client.stands_still();
-    assert_eq!(client.eval(STANDS), "", "after it");
+    client.has(script(STANDS).called("after it"), "");
     client.complaints()
 }
 

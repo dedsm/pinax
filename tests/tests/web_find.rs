@@ -2,6 +2,7 @@ use pinax_spec::reading::SHAPES;
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Asking, Client, Heard, Sandbox, evidence_page, meeting_page, meeting_with, review_page, series_page};
+use pinax_spec::waiting::{Part, at, field, named, script, the_page, the_session};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -21,6 +22,8 @@ const ROWS: &str = "[...document.querySelectorAll('[role=\"dialog\"] [role=\"opt
     return words;
 })";
 
+const NOT_OPEN: &str = "document.querySelector('[role=\"dialog\"]') === null";
+
 const HOME: &str = "document.querySelector('nav[aria-label=\"Home\"] a')";
 
 const LATELY: [&[&str]; 6] =
@@ -38,10 +41,22 @@ fn store() -> Sandbox {
     s
 }
 
+fn the_box() -> Part {
+    field("Title or name")
+}
+
+fn the_note() -> Part {
+    at("[role=\"dialog\"] textarea")
+}
+
+fn narrow() -> Part {
+    at("input[placeholder=\"Narrow down\"]")
+}
+
 #[track_caller]
 fn open(client: &mut Client) {
     client.shows("Find a page");
-    client.press("Control+k");
+    client.press_on(&the_page(), "Control+k");
     is_open(client);
 }
 
@@ -52,14 +67,19 @@ fn is_open(client: &mut Client) {
 
 #[track_caller]
 fn is_shut(client: &mut Client) {
-    client.until("document.querySelector('[role=\"dialog\"]') === null");
+    client.until(NOT_OPEN);
+}
+
+#[track_caller]
+fn clears(client: &mut Client) {
+    client.press_on(&the_box(), "Control+a");
+    client.press_on(&the_box(), "Delete");
 }
 
 #[track_caller]
 fn find(client: &mut Client, words: &str) {
-    client.press("Control+a");
-    client.press("Delete");
-    client.keys(words);
+    clears(client);
+    client.type_on(&the_box(), words);
 }
 
 #[track_caller]
@@ -70,15 +90,14 @@ fn finds(client: &mut Client, words: &str, rows: &[&[&str]]) {
 
 #[track_caller]
 fn rows_are(client: &mut Client, rows: &[&[&str]]) {
-    let wanted = json!(rows).to_string();
-    if client.eval(&format!("JSON.stringify({ROWS})")) != wanted.as_str() {
-        client.until(&format!("JSON.stringify({ROWS}) === {}", json!(wanted)));
-    }
+    client.has(ROWS, json!(rows));
 }
 
 #[track_caller]
 fn finds_none(client: &mut Client, words: &str) {
-    assert_ne!(client.eval(ROWS), json!([]), "with no row before, that none is left proves nothing");
+    client.waits_for(script(ROWS).called("with no row before, that none is left proves nothing"), "some rows", |rows| {
+        rows.as_array().is_some_and(|rows| !rows.is_empty())
+    });
     find(client, words);
     client.shows(NONE);
     rows_are(client, &[]);
@@ -92,7 +111,7 @@ fn titles_are(client: &mut Client, titles: &[&str]) {
 
 #[track_caller]
 fn hold_answers(client: &mut Client) {
-    client.eval(
+    client.does(
         "(() => {
             const real = globalThis.fetch;
             const held = new Promise((free) => { globalThis.freed = free; });
@@ -104,7 +123,7 @@ fn hold_answers(client: &mut Client) {
 
 #[track_caller]
 fn escaped(client: &mut Client) {
-    client.press("Escape");
+    client.press_on(&the_box(), "Escape");
     is_shut(client);
 }
 
@@ -377,8 +396,6 @@ fn with_a_secret() -> Sandbox {
     s
 }
 
-const NARROW: &str = "document.querySelector('input[placeholder=\"Narrow down\"]')";
-
 const OFFERS: &str = "[...document.querySelectorAll('[role=\"dialog\"] button')].filter((at) => at.textContent.trim() === 'Capture these words').length";
 
 const NOTE: &str = "document.querySelector('[role=\"dialog\"] textarea')";
@@ -424,10 +441,10 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
             client.shows("Find a page");
             client.shows("Your work");
             for key in ["/", "Control+k", "Meta+k"] {
-                client.eval(&format!("{HOME}.focus()"));
-                client.press(key);
+                client.focuses(&named("link", "Pinax"));
+                client.press_on(&named("link", "Pinax"), key);
                 is_open(client);
-                assert_eq!(client.eval(&format!("{FIELD}.value")), "", "{key} is typed in the field at /{path}");
+                client.has(script(&format!("{FIELD}.value")).called(format!("{key} is typed in the field at /{path}")), "");
                 escaped(client);
                 client.until(&format!("document.activeElement === {HOME}"));
             }
@@ -435,17 +452,17 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
     });
     step(client, "no key opens it while something is typed in a field", |client| {
         client.shows("Berth a/b");
-        client.eval(&format!("{NARROW}.focus()"));
-        client.keys("a/b");
-        client.press("Control+k");
-        client.press("Meta+k");
-        client.until(&format!("{NARROW}.value === 'a/b'"));
-        assert_eq!(client.eval("document.querySelector('[role=\"dialog\"]') === null"), true);
-        client.eval(&format!("{NARROW}.blur()"));
-        client.press("/");
+        client.focuses(&narrow());
+        client.type_on(&narrow(), "a/b");
+        client.press_on(&narrow(), "Control+k");
+        client.press_on(&narrow(), "Meta+k");
+        client.has_value(&narrow(), "a/b");
+        client.has(NOT_OPEN, true);
+        client.does("document.activeElement.blur()");
+        client.press_on(&the_page(), "/");
         is_open(client);
-        client.keys("a/b");
-        client.until(&format!("{FIELD}.value === 'a/b'"));
+        client.type_on(&the_box(), "a/b");
+        client.has_value(&the_box(), "a/b");
         escaped(client);
     });
     step(client, "with nothing typed it shows what was worked on lately, and again once the words are gone", |client| {
@@ -453,13 +470,12 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         client.shows("Worked on lately");
         let lately: &[&[&str]] = &LATELY;
         rows_are(client, lately);
-        assert_eq!(client.eval(CHOSEN), Value::Null, "none is chosen before a word is typed");
+        client.has_by_then("Worked on lately", script(CHOSEN).called("none is chosen before a word is typed"), Value::Null);
         assert_eq!(client.violations(), json!([]), "with nothing typed");
         find(client, "zebra");
         client.shows(NONE);
         client.gone("Worked on lately");
-        client.press("Control+a");
-        client.press("Delete");
+        clears(client);
         rows_are(client, lately);
         client.shows("Worked on lately");
     });
@@ -480,18 +496,18 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         );
         is_chosen(client, "Going 00");
         for key in ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp"] {
-            client.press(key);
+            client.press_on(&the_box(), key);
         }
         is_chosen(client, "Going 02");
         is_open(client);
-        client.press("Enter");
+        client.press_on(&the_box(), "Enter");
         comes_to(client, "/projects/p02.md");
         client.shows("Going 02");
     });
     step(client, "Enter pressed before the answer opens what it finds, and so does a click on a row", |client| {
         open(client);
-        client.keys("going 17");
-        client.press("Enter");
+        client.type_on(&the_box(), "going 17");
+        client.press_on(&the_box(), "Enter");
         comes_to(client, "/projects/p17.md");
         open(client);
         find(client, "going 05");
@@ -511,14 +527,14 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         titles_are(client, &["Rowin home", "Rowing 0", "Rowing 1", "Rowing 2"]);
         is_chosen(client, "Rowin home");
         hold_answers(client);
-        client.keys("g");
-        client.press("ArrowDown");
-        client.press("ArrowDown");
+        client.type_on(&the_box(), "g");
+        client.press_on(&the_box(), "ArrowDown");
+        client.press_on(&the_box(), "ArrowDown");
         is_chosen(client, "Rowing 1");
-        client.eval("(globalThis.freed(), true)");
+        client.does("(globalThis.freed(), true)");
         titles_are(client, &["Rowing 0", "Rowing 1", "Rowing 2"]);
         is_chosen(client, "Rowing 1");
-        client.press("Enter");
+        client.press_on(&the_box(), "Enter");
         comes_to(client, "/projects/r1.md");
     });
     step(client, "Enter opens the page chosen even when the late answer no longer holds it", |client| {
@@ -526,19 +542,19 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         find(client, "rowin");
         is_chosen(client, "Rowin home");
         hold_answers(client);
-        client.keys("g");
-        client.press("ArrowDown");
-        client.press("ArrowUp");
+        client.type_on(&the_box(), "g");
+        client.press_on(&the_box(), "ArrowDown");
+        client.press_on(&the_box(), "ArrowUp");
         is_chosen(client, "Rowin home");
-        client.press("Enter");
-        client.eval("(globalThis.freed(), true)");
+        client.press_on(&the_box(), "Enter");
+        client.does("(globalThis.freed(), true)");
         client.until("location.pathname !== '/projects/r1.md'");
-        assert_eq!(client.eval(PATH), "/projects/home.md");
+        client.has(PATH, "/projects/home.md");
         is_shut(client);
     });
     step(client, "on a small window it says that nothing is found", |client| {
         client.resize(400, 700);
-        client.press("/");
+        client.press_on(&the_page(), "/");
         is_open(client);
         find(client, "zebra");
         client.shows(NONE);
@@ -551,18 +567,18 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         client.offers("heading", "Route planner");
         open(client);
         client.shows("Worked on lately");
-        assert_eq!(client.eval(OFFERS), 0, "nothing is typed yet");
+        client.has(script(OFFERS).called("nothing is typed yet"), 0);
         finds(client, "route", &[&["Route planner"]]);
-        assert_eq!(client.eval(OFFERS), 0, "a page is found");
+        client.has(script(OFFERS).called("a page is found"), 0);
         finds_none(client, "Paint the hull");
         client.until(&format!("{OFFERS} === 1"));
-        client.press("Tab");
+        client.press_on(&the_box(), "Tab");
         client.until("document.activeElement.textContent.trim() === 'Capture these words'");
-        client.press("Enter");
+        client.press_on(&named("button", "Capture these words"), "Enter");
         client.until(&format!("{NOTE} !== null && document.activeElement === {NOTE}"));
-        assert_eq!(client.eval(&format!("{NOTE}.value")), "Paint the hull");
+        client.has_value(&the_note(), "Paint the hull");
         client.shows("What is it?");
-        client.press("Control+Enter");
+        client.press_on(&the_note(), "Control+Enter");
         client.shows("Captured");
         is_shut(client);
         let held = s.git(&["show", "--textconv", "--format=", "HEAD", "--", "raw/inbox"]).ok().stdout;
@@ -571,8 +587,9 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
 }
 
 fn is_kept(client: &mut Client) -> bool {
-    let kept = client.eval(EVERYTHING_KEPT).as_str().expect("text").to_owned();
-    let past = format!("{:?}", client.history());
+    #[expect(clippy::disallowed_methods, reason = "what would have kept it was waited for: an answer, a page opened, the box shut")]
+    let (kept, past) = (client.eval(EVERYTHING_KEPT), format!("{:?}", client.history()));
+    let kept = kept.as_str().expect("text");
     ["quix", "anner rou"].iter().any(|typed| kept.contains(typed) || past.contains(typed))
 }
 
@@ -603,12 +620,13 @@ fn ac135e_ac135i_ac142b_what_is_typed_goes_in_the_body_with_the_token_and_is_kep
     step(client, "what is typed goes in the body alone, with the token", |client| {
         find(client, "quixoti");
         titles_are(client, &["Quixoti"]);
-        client.keys("c");
+        client.type_on(&the_box(), "c");
         client.shows(NONE);
         let traffic = client.traffic();
         let carries: Vec<&Heard> = traffic.iter().filter(|heard| heard.posted.contains("quixotic")).collect();
         assert!(!carries.is_empty(), "no request's body holds what was typed");
-        let token = client.eval("sessionStorage.getItem('pinax.token')").as_str().expect("a token").to_owned();
+        let token = client.waits_for("sessionStorage.getItem('pinax.token')", "a token", Value::is_string);
+        let token = token.as_str().expect("a token");
         for heard in &carries {
             assert!(heard.url.starts_with(web.origin()), "{}", heard.url);
             assert_eq!(heard.method, "POST");
@@ -630,13 +648,13 @@ fn ac135e_ac135i_ac142b_what_is_typed_goes_in_the_body_with_the_token_and_is_kep
         escaped(client);
         assert!(!is_kept(client));
         open(client);
-        assert_eq!(client.eval(&format!("{FIELD}.value")), "");
+        client.has_value(&the_box(), "");
         titles_are(client, &["Pat Doe", "Quixoti", "Route planner"]);
     });
     step(client, "nor once it opened a page, and the way back finds the box shut", |client| {
         find(client, "anner rou");
         titles_are(client, &["Route planner"]);
-        client.press("Enter");
+        client.press_on(&the_box(), "Enter");
         comes_to(client, "/projects/route.md");
         assert!(!is_kept(client));
         client.back();
@@ -645,7 +663,7 @@ fn ac135e_ac135i_ac142b_what_is_typed_goes_in_the_body_with_the_token_and_is_kep
     });
     step(client, "on a small window it says that nothing is found", |client| {
         client.resize(400, 700);
-        client.press("/");
+        client.press_on(&the_page(), "/");
         is_open(client);
         find(client, "zebra");
         client.shows(NONE);
@@ -658,9 +676,9 @@ fn ac135e_ac135i_ac142b_what_is_typed_goes_in_the_body_with_the_token_and_is_kep
         run = Some(interrupted(client, web));
         client.shows("This is the page as it was at");
         open(client);
-        client.keys("route");
+        client.type_on(&the_box(), "route");
         client.until("document.querySelector('[role=\"dialog\"]').innerText.includes('Pinax has stopped.')");
-        assert_eq!(client.eval(ROWS), json!([]));
+        client.has(ROWS, json!([]));
     });
     let run = run.expect("the run");
     assert!(!format!("{}{}", run.stdout, run.stderr).contains("quix"), "{} {}", run.stdout, run.stderr);
@@ -694,11 +712,11 @@ fn ac135i_a_store_locked_while_the_box_is_open_takes_what_was_found_away_and_fin
         client.shows("Your store is locked");
         client.hold_answers("/api/find");
         open(client);
-        client.keys("secret");
+        client.type_on(&the_box(), "secret");
         client.until(&format!("{FIELD}.value === 'secret'"));
         client.let_answers_come();
         client.shows("Nothing is found: the store cannot be read now.");
-        assert_eq!(client.eval(ROWS), json!([]));
+        client.has(ROWS, json!([]));
         let told = client.traffic();
         assert!(told.iter().any(|heard| heard.posted.contains("\"secret\"")), "the locked store was not asked");
         assert!(!told.iter().any(|heard| heard.body.contains("Secret") || heard.body.contains("projects/secret")));
@@ -722,12 +740,12 @@ fn ac135e_a_session_gets_both_keys() {
         client.shows("ready");
     });
     step(client, "both keys are typed in it", |client| {
-        client.keys("a/b");
-        client.press("Control+k");
+        client.type_on(&the_session(), "a/b");
+        client.press_on(&the_session(), "Control+k");
         client.shows("a/b^K");
-        client.press("Enter");
+        client.press_on(&the_session(), "Enter");
         client.shows("did a/b");
-        assert_eq!(client.eval("document.querySelector('[role=\"dialog\"]') === null"), true);
+        client.has(NOT_OPEN, true);
     });
     step(client, "the button opens the box beside it", |client| {
         client.click("Find a page");
@@ -759,7 +777,7 @@ fn ac135f_enter_opens_the_first_row_when_it_comes_with_the_answer() {
     let client = &mut s.client();
     client.open_as(web.address(), SHAPES[0].0, (SHAPES[0].1, 900));
     open(client);
-    client.eval(ENTER_AS_IT_IS_ANSWERED);
+    client.does(ENTER_AS_IT_IS_ANSWERED);
     client.fill("Title or name", "Pat Doe");
     comes_to(client, "/resources/pat.md");
 }

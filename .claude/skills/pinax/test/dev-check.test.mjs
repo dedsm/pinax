@@ -41,12 +41,14 @@ const run = (dir, argv, extra = {}) => {
 // The checkout's scripts/dev and its conformance runner in a planted tree, a repository of its own holding a crate with
 // a doc example (so the doctests run), with a planted conformance check and a stand-in cargo, run as CI runs it (the
 // sandbox a stand-in, the dev shell's tools taken as there).
+// What scripts/dev reads a JUnit report with.
+const READS_REPORTS = ['.claude/skills/pinax/loop/lib.mjs', '.claude/skills/pinax/loop/vendor/sax.cjs']
 const devTree = (name, tests) => {
   const dir = tree(name, { one: { body: 'echo one >> "$D/checks"' } }, {
     'scripts/dev': fs.readFileSync(path.join(CHECKOUT, 'scripts/dev'), 'utf8'),
     'scripts/conformance': fs.readFileSync(RUNNER, 'utf8'),
     'scripts/shares.mjs': fs.readFileSync(path.join(CHECKOUT, 'scripts/shares.mjs'), 'utf8'),
-    ...Object.fromEntries(RUN_BROWSER.map((rel) => [rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')])),
+    ...Object.fromEntries([...RUN_BROWSER, ...READS_REPORTS].map((rel) => [rel, fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')])),
     'bin/cargo': FAKE_CARGO,
     'tests/Cargo.toml': BLACK_BOX,
     'target/debug/pinax-schemas': '#!/usr/bin/env bash\necho {}\n',
@@ -390,4 +392,107 @@ exit 2
   assert.notEqual(done.status, 0, done.all)
   assert.match(done.all, /== scripts\/check\.d\/actions$/m)
   assert.match(done.all, /\.github\/workflows\/a\.yml:5\b/)
+})
+
+test('ac200f: scripts/dev test --repeat <n> runs each test n times, says of each that failed how often it did, and fails when one did', () => {
+  const dir = devTree('repeated', ['web::steady', 'web::hasty', 'web::never', 'web::other'])
+  fs.mkdirSync(path.join(dir, 'tests/tests'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'tests/tests/web.rs'), '')
+  const repeated = (...args) => {
+    fs.rmSync(path.join(dir, 'ran'), { force: true })
+    return run(dir, ['scripts/dev', 'test', ...args], { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
+  }
+  const times = () => lines(dir, 'ran').reduce((ran, t) => ({ ...ran, [t]: (ran[t] ?? 0) + 1 }), {})
+  // The runs a planted test fails in: a name, then the number of each.
+  fs.writeFileSync(path.join(dir, 'fails-in'), 'web::hasty 2 5\nweb::never 1 2 3 4 5 6\n')
+  const failed = repeated('--repeat', '6', 'tests/tests/web.rs')
+  assert.notEqual(failed.status, 0, failed.all)
+  assert.deepEqual(times(), { 'web::steady': 6, 'web::hasty': 6, 'web::never': 6, 'web::other': 6 })
+  const said = failed.all.split('\n')
+  assert.ok(said.some((l) => /web::hasty/.test(l) && /\b2 of 6\b/.test(l)), `how often it failed: ${failed.all}`)
+  assert.ok(said.some((l) => /web::never/.test(l) && /\b6 of 6\b/.test(l)), `how often it failed: ${failed.all}`)
+  assert.ok(!said.some((l) => /web::(steady|other)/.test(l) && /\bof 6\b/.test(l)), `none that passed is named: ${failed.all}`)
+
+  // Those named alone, and a run in which none failed.
+  const passed = repeated('--repeat', '3', 'tests/tests/web.rs::steady', 'tests/tests/web.rs::other')
+  assert.equal(passed.status, 0, passed.all)
+  assert.deepEqual(times(), { 'web::steady': 3, 'web::other': 3 })
+  // One that fails in none of its runs.
+  assert.equal(repeated('--repeat', '1', 'tests/tests/web.rs::hasty').status, 0)
+
+  for (const wrong of ['0', 'x', '-1', '1.5']) {
+    const refused = repeated('--repeat', wrong, 'tests/tests/web.rs')
+    assert.equal(refused.status, 2, `--repeat ${wrong}: ${refused.all}`)
+    assert.deepEqual(times(), {}, `--repeat ${wrong} runs nothing`)
+  }
+})
+
+test("ac200f: the loop's own tests are repeated as the others are", () => {
+  const dir = devTree('repeated-loop', ['a::one'])
+  fs.mkdirSync(path.join(dir, '.claude/skills/pinax/test'), { recursive: true })
+  const file = '.claude/skills/pinax/test/some.test.mjs'
+  const once = "fs.readFileSync(process.env.D + '/ran', 'utf8').split('hasty').length === 3"
+  fs.writeFileSync(
+    path.join(dir, file),
+    `${passing('steady')}test('hasty passes but once', () => { fs.appendFileSync(process.env.D + '/ran', 'hasty\\n'); if (${once}) throw new Error('too soon') })\n`,
+  )
+  const done = run(dir, ['scripts/dev', 'test', '--repeat', '4', file], { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
+  assert.notEqual(done.status, 0, done.all)
+  assert.equal(lines(dir, 'ran').filter((t) => t === 'steady').length, 4, done.all)
+  assert.ok(done.all.split('\n').some((l) => /hasty passes but once/.test(l) && /\b1 of 4\b/.test(l)), done.all)
+  assert.ok(!done.all.split('\n').some((l) => /steady/.test(l) && /\bof 4\b/.test(l)), done.all)
+})
+
+test('ac200f: both kinds of test are repeated in one call, each failure counted, beside a JUnit report of the run', () => {
+  const dir = devTree('repeated-both', ['web::hasty', 'web::steady'])
+  fs.mkdirSync(path.join(dir, 'tests/tests'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'tests/tests/web.rs'), '')
+  fs.mkdirSync(path.join(dir, '.claude/skills/pinax/test'), { recursive: true })
+  const file = '.claude/skills/pinax/test/some.test.mjs'
+  const both = (loop, rust) => {
+    fs.rmSync(path.join(dir, 'ran'), { force: true })
+    fs.writeFileSync(path.join(dir, file), loop === 'fails' ? "import { test } from 'node:test'\ntest('slips', () => { throw new Error('too soon') })\n" : passing('slips'))
+    fs.writeFileSync(path.join(dir, 'fails-in'), rust === 'fails' ? 'web::hasty 3\n' : '')
+    const done = run(dir, ['scripts/dev', 'test', '--junit', 'junit.xml', '--repeat', '3', file, 'tests/tests/web.rs'], { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
+    return { ...done, ran: lines(dir, 'ran'), report: fs.readFileSync(path.join(dir, 'junit.xml'), 'utf8') }
+  }
+  const counted = (done, name, times) => done.all.split('\n').some((l) => l.includes(name) && l.includes(`${times} of 3`))
+  for (const [loop, rust] of [['fails', 'passes'], ['passes', 'fails'], ['passes', 'passes']]) {
+    const done = both(loop, rust)
+    const why = `the loop's ${loop}, the other ${rust}: ${done.all}`
+    assert.equal(done.status !== 0, loop === 'fails' || rust === 'fails', why)
+    assert.deepEqual([counted(done, 'slips', 3), counted(done, 'web::hasty', 1)], [loop === 'fails', rust === 'fails'], why)
+    assert.equal(done.ran.filter((t) => t === 'web::steady').length, 3, why)
+    for (const name of ['slips', 'web::hasty', 'web::steady']) assert.equal(done.report.split(`<testcase name="${name}`).length - 1, 3, `${name} in the report: ${why}`)
+  }
+})
+
+test("ac200f: when the others do not build, the report asked for has the loop's tests that ran, and none is left beside it", () => {
+  const dir = devTree('repeated-unbuilt', ['web::steady'])
+  fs.mkdirSync(path.join(dir, 'tests/tests'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'tests/tests/web.rs'), '')
+  fs.writeFileSync(path.join(dir, 'build-fails'), '')
+  const file = '.claude/skills/pinax/test/some.test.mjs'
+  fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true })
+  fs.writeFileSync(path.join(dir, file), passing('slips'))
+  const done = run(dir, ['scripts/dev', 'test', '--junit', 'out/junit.xml', '--repeat', '2', file, 'tests/tests/web.rs'], { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
+  assert.equal(done.status, 101, done.all)
+  assert.doesNotMatch(done.all, /No test failed/)
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'out')), ['junit.xml'])
+  assert.equal(fs.readFileSync(path.join(dir, 'out/junit.xml'), 'utf8').split('<testcase name="slips').length - 1, 2)
+})
+
+test('ac200f: two tests of one name in two files are counted each by itself', () => {
+  const dir = devTree('repeated-namesakes', ['a::one'])
+  const folder = '.claude/skills/pinax/test'
+  fs.mkdirSync(path.join(dir, folder), { recursive: true })
+  for (const name of ['one', 'two']) fs.writeFileSync(path.join(dir, folder, `${name}.test.mjs`), "import { test } from 'node:test'\ntest('a > b', () => { throw new Error('too soon') })\n")
+  const done = run(dir, ['scripts/dev', 'test', '--repeat', '2', folder], { PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`, PINAX_DEV_SHELL: '1', CI: 'true' })
+  const said = done.all.split('\n').filter((l) => l.includes('2 of 2'))
+  for (const name of ['one', 'two']) assert.equal(said.filter((l) => l.includes(`${name}.test.mjs`) && l.includes('a > b')).length, 1, done.all)
+})
+
+test("ac200f: AGENTS.md's line for the command has it", () => {
+  const said = fs.readFileSync(path.join(CHECKOUT, 'AGENTS.md'), 'utf8').split('\n- ').find((l) => l.startsWith('`scripts/dev test '))
+  assert.match(said, /^`scripts\/dev test [^`]*--repeat <n>[^`]*<path>…`/)
 })

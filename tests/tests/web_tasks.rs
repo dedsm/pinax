@@ -4,6 +4,7 @@ use pinax_spec::changing::{
     FOCUSED, FROM_ELSEWHERE, LISTS_WHAT_IS_ASKED, UNDO, answers, done, green_buttons, is_written_in_red, state, stopped, tab_to, tint,
 };
 use pinax_spec::reading::{SHAPES, above, bar, breaks_no_rule, headings, in_order, under};
+use pinax_spec::waiting::{Part, Reading, at as part, field, focus_where, items, text_of, the_box, the_date};
 use pinax_spec::walking::{step, step_to_nothing};
 use pinax_spec::workload::{build_clean_store, page, project};
 use pinax_spec::{
@@ -792,6 +793,37 @@ fn goes_to(client: &mut Client, says: &str) {
     tab_to(client, &format!("{FOCUSED} === {says:?}"));
 }
 
+#[track_caller]
+fn enters(client: &mut Client, says: &str) {
+    client.press_on(&focus_where(&format!("{FOCUSED} === {says:?}")), "Enter");
+}
+
+#[track_caller]
+fn goes_to_and_enters(client: &mut Client, js: &str) {
+    tab_to(client, js);
+    client.press_on(&focus_where(js), "Enter");
+}
+
+fn the_words() -> Part {
+    part("[role=dialog] input:not([type=date])")
+}
+
+fn item(list: &str, nth: usize) -> Reading<Vec<String>> {
+    items(list).map(move |rows| rows.get(nth).cloned().unwrap_or_default()).called(format!("its item {nth}"))
+}
+
+#[track_caller]
+fn opens_the_task(client: &mut Client, among: &str, n: u32) {
+    client.until(&format!(
+        "(() => {{
+            const link = [...document.querySelectorAll({among:?})].find((at) => at.checkVisibility() && at.pathname === {:?});
+            link?.click();
+            return !!link;
+        }})()",
+        task_path(n)
+    ));
+}
+
 const MAIN: &str = "[...document.querySelectorAll('main')].find((at) => at.checkVisibility())";
 
 #[track_caller]
@@ -799,9 +831,13 @@ fn left(client: &mut Client, text: &str) {
     client.until(&format!("!{MAIN}.innerText.includes({text:?})"));
 }
 
+fn on_the_switch_to(side: &str) -> String {
+    format!("document.activeElement.matches('[aria-label=\"Which tasks\"] button') && {FOCUSED}.startsWith({side:?})")
+}
+
+#[track_caller]
 fn switches_to(client: &mut Client, side: &str) {
-    tab_to(client, &format!("document.activeElement.matches('[aria-label=\"Which tasks\"] button') && {FOCUSED}.startsWith({side:?})"));
-    client.press("Enter");
+    goes_to_and_enters(client, &on_the_switch_to(side));
 }
 
 fn tick_of(row: &str) -> String {
@@ -830,19 +866,22 @@ const ON_THE_TITLE: &str = "document.activeElement.matches('h1')";
 
 const ON_THE_MENU_OF_PAGES: &str = "document.activeElement.matches('[role=dialog] button[aria-haspopup]')";
 
+const IN_THE_LIST_OF_PAGES: &str =
+    "document.activeElement.matches('input') && document.querySelector('[role=listbox]') !== null";
+
 const OFFERED: &str = "[...document.querySelectorAll('[role=option]')].filter((at) => at.checkVisibility()).map((at) => at.innerText.split('\\n')[0].trim())";
 
 const OPEN_WORK: [&str; 4] = ["A dock that lasts", "Berth data feed", "The bells", "The yard"];
 
 #[track_caller]
 fn picks_by_keyboard(client: &mut Client, offered: &[&str], words: &str, title: &str) {
-    tab_to(client, ON_THE_MENU_OF_PAGES);
-    client.press("Enter");
-    client.until("document.activeElement.matches('input') && document.querySelector('[role=listbox]') !== null");
+    goes_to_and_enters(client, ON_THE_MENU_OF_PAGES);
+    let filter = focus_where(IN_THE_LIST_OF_PAGES);
+    client.has_the_focus(&filter);
     client.until(&format!("JSON.stringify(({OFFERED}).toSorted()) === JSON.stringify({offered:?})"));
-    client.keys(words);
+    client.type_on(&filter, words);
     client.until(&format!("JSON.stringify({OFFERED}) === JSON.stringify([{title:?}])"));
-    client.press("Enter");
+    client.press_on(&filter, "Enter");
     client.until("document.querySelector('[role=listbox]') === null");
     client.until(&format!("document.querySelector('[role=dialog] button[aria-haspopup]').textContent.includes({title:?})"));
 }
@@ -859,23 +898,24 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
         client.follow("Tasks 15");
         is_at(client, LIST_PATH, "Tasks");
         in_order(client, &["Tasks", NEW, "Late", "4", "With a date", "2", "You owe", "3", "You wait for", "1", "Everything else", "5"]);
-        assert_eq!(client.eval(SWITCH), json!([["Open 15", true], ["Finished 23", false]]));
+        client.has(SWITCH, json!([["Open 15", true], ["Finished 23", false]]));
         client.lists("You owe", &[
             &[DRILL, "To Sam Roe, for Berth data feed", "Owed for 2 days"],
             &["Both ways", "To Pat Doe", "Owed for 1 day"],
             &["Thank them", "Owed for 1 day"],
         ]);
-        assert_eq!(client.items("Late")[0], [LEASE, "4 days late"]);
-        assert_eq!(client.items("Everything else")[1], [ROPE, "Open for 6 days"]);
-        assert!(is_written_in_red(client, "4 days late") && is_written_in_red(client, "Owed for 7 days"));
-        assert!(!is_written_in_red(client, "Open for 6 days"));
+        client.has(item("Late", 0), [LEASE, "4 days late"]);
+        client.has(item("Everything else", 1), [ROPE, "Open for 6 days"]);
+        for (words, is_red) in [("4 days late", true), ("Owed for 7 days", true), ("Open for 6 days", false)] {
+            client.has(is_written_in_red(words), is_red);
+        }
         breaks_no_rule(client, "the open tasks", SHAPES[0]);
     });
     step(client, "words typed leave the rows that hold them, and the counts whole", |client| {
         client.fill("Narrow down", "the ro");
         left(client, LEASE);
         client.shows(ROPE);
-        assert_eq!(client.eval(SWITCH), json!([["Open 15", true], ["Finished 23", false]]));
+        client.has(SWITCH, json!([["Open 15", true], ["Finished 23", false]]));
         client.fill("Narrow down", "nowhere");
         client.shows("No title here holds those words.");
         client.fill("Narrow down", "");
@@ -885,10 +925,9 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
         switches_to(client, "Finished");
         client.shows("December 2026");
         in_order(client, &["December 2026", "22", "Chore 21", "8 December", "Chore 2", "Show 2 more", "November 2026", "Older chore"]);
-        assert_eq!(client.eval(&format!("{MAIN}.querySelectorAll('ul[aria-labelledby] button').length")), 0);
+        client.has(&format!("{MAIN}.querySelectorAll('ul[aria-labelledby] button').length"), 0);
         breaks_no_rule(client, "the finished tasks", SHAPES[0]);
-        tab_to(client, TO_SHOW_THE_REST);
-        client.press("Enter");
+        goes_to_and_enters(client, TO_SHOW_THE_REST);
         client.shows("Chore 0");
         client.fill("Narrow down", "older");
         left(client, "Chore 21");
@@ -898,25 +937,22 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
     step(client, "one finished by its tick leaves, and the focus goes to the next, then back", |client| {
         switches_to(client, "Open");
         client.shows(LEASE);
-        tab_to(client, &tick_of(LEASE));
-        client.press("Enter");
+        goes_to_and_enters(client, &tick_of(LEASE));
         done(client, "Done: Renew the lease");
         focus_is_in_the_row(client, KEYS);
         client.until(&format!("{MAIN}.textContent.includes('Finished')"));
-        assert_eq!(client.eval(SWITCH), json!([["Open 14", true], ["Finished 24", false]]));
+        client.has(SWITCH, json!([["Open 14", true], ["Finished 24", false]]));
         goes_to(client, UNDO);
-        client.press("Enter");
+        enters(client, UNDO);
         answers(client, "Undone");
         focus_is_in_the_row(client, LEASE);
     });
     step(client, "from the last of a group it goes to the one before, and from the only one to the title", |client| {
-        tab_to(client, &tick_of("Thank them"));
-        client.press("Enter");
+        goes_to_and_enters(client, &tick_of("Thank them"));
         done(client, "Sent: Thank them");
         focus_is_in_the_row(client, "Both ways");
         for (row, says) in [(TRAIN, "Done: Book the train"), ("Pay the pilot", "Sent: Pay the pilot")] {
-            tab_to(client, &tick_of(row));
-            client.press("Enter");
+            goes_to_and_enters(client, &tick_of(row));
             done(client, says);
         }
         client.gone("With a date");
@@ -928,8 +964,7 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
         client.gone("You wait for");
     });
     step(client, "a row opens the task", |client| {
-        tab_to(client, "document.activeElement.matches('main li a') && document.activeElement.textContent.includes('Buy the rope')");
-        client.press("Enter");
+        goes_to_and_enters(client, "document.activeElement.matches('main li a') && document.activeElement.textContent.includes('Buy the rope')");
         is_at(client, &task_path(11), ROPE);
         client.back();
         is_at(client, LIST_PATH, "Tasks");
@@ -943,15 +978,17 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
         switches_to(client, "Finished");
         client.shows("December 2026");
         breaks_no_rule(client, "the finished tasks", SHAPES[1]);
-        client.press("Shift+Tab");
-        client.press("Enter");
+        client.press_on(&focus_where(&on_the_switch_to("Finished")), "Shift+Tab");
+        client.press_on(&focus_where(&on_the_switch_to("Open")), "Enter");
         client.shows("Everything else");
     });
     step(client, "with the tasks off it says why", |client| {
         s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
         client.reload();
         client.shows("tasks off: local.toml — set tasks.enabled = true in local.toml");
-        assert!(!client.text().contains(NOTES), "{}", client.text());
+        #[expect(clippy::disallowed_methods, reason = "the list says why it has no task, and would have had them in its place")]
+        let text = client.text();
+        assert!(!text.contains(NOTES), "{text}");
     });
 }
 
@@ -964,8 +1001,7 @@ fn ac184c_a_task_opens_from_the_day_a_person_a_meeting_and_a_page_and_an_unknown
     let client = &mut s.client();
     let opens = |client: &mut Client, from: &str, title: &str, n: u32| {
         at(client, &web, from, title);
-        client.until(&format!("[...document.querySelectorAll('main a')].filter((at) => at.checkVisibility() && at.pathname === {:?}).length > 0", task_path(n)));
-        client.eval(&format!("[...document.querySelectorAll('main a')].find((at) => at.checkVisibility() && at.pathname === {:?}).click()", task_path(n)));
+        opens_the_task(client, "main a", n);
     };
 
     step(client, "from the day, its sheet and what is coming up", |client| {
@@ -973,10 +1009,7 @@ fn ac184c_a_task_opens_from_the_day_a_person_a_meeting_and_a_page_and_an_unknown
         opens(client, "/", DAY, 1);
         is_at(client, &task_path(1), LEASE);
         at(client, &web, "/", DAY);
-        client.eval(&format!(
-            "[...document.querySelectorAll('ul[aria-label=\"Coming up\"] a')].find((at) => at.pathname === {:?}).click()",
-            task_path(5)
-        ));
+        opens_the_task(client, "ul[aria-label=\"Coming up\"] a", 5);
         is_at(client, &task_path(5), TRAIN);
     });
     step(client, "from what is between a person and me, and the meeting it came from is a link", |client| {
@@ -1014,65 +1047,62 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
     step(client, "a promise says whose it is, how long, and what else is between us", |client| {
         starts(client, &web, SHAPES[0]);
         at(client, &web, &task_path(3), NOTES);
-        assert_eq!(above(client), json!([["Kestrel Legal", "/resources/kestrel.md"], ["Pat Doe", format!("/{PAT}")]]));
+        client.has(above(), json!([["Kestrel Legal", "/resources/kestrel.md"], ["Pat Doe", format!("/{PAT}")]]));
         client.shows("You owe it to");
         client.shows("Owed for 7 days, too long");
-        assert_eq!(under(client, "Notes"), ["Two things:", "the", "rota", "the route, in", "Berth data feed"]);
-        assert_eq!(headings(client), ["Notes", "Details", "Also between you and Pat"]);
-        assert_eq!(green_buttons(client), ["Sent"]);
+        client.has(under("Notes"), ["Two things:", "the", "rota", "the route, in", "Berth data feed"]);
+        client.has(headings(), ["Notes", "Details", "Also between you and Pat"]);
+        client.has(green_buttons(), ["Sent"]);
         breaks_no_rule(client, "a promise", SHAPES[0]);
-        assert_eq!(client.eval("document.querySelector('[aria-label=\"Lists\"] [aria-current=page]')?.textContent.includes('Tasks')"), true);
+        client.has("document.querySelector('[aria-label=\"Lists\"] [aria-current=page]')?.textContent.includes('Tasks')", true);
     });
     step(client, "one with nobody and nothing to say", |client| {
         at(client, &web, &task_path(11), ROPE);
         client.shows("Open for 6 days");
         client.shows(NO_NOTES);
-        assert_eq!(above(client), json!([]));
-        assert_eq!(green_buttons(client), ["Done"]);
+        client.has(above(), json!([]));
+        client.has(green_buttons(), ["Done"]);
         breaks_no_rule(client, "a task of nobody's", SHAPES[0]);
     });
     step(client, "it is given a date by keyboard, and the focus comes back", |client| {
         goes_to(client, GIVE);
-        client.press("Enter");
+        enters(client, GIVE);
         client.offers("dialog", GIVE);
-        client.until("document.activeElement.matches('input[type=date]')");
+        client.has_the_focus(&the_date());
         breaks_no_rule(client, "its date's box", SHAPES[0]);
-        client.press("Escape");
+        client.press_on(&the_date(), "Escape");
         no_dialog(client);
-        focus_is_on(client, GIVE);
-        client.press("Enter");
+        enters(client, GIVE);
         client.shows("Wed 16 December");
         client.click("In a week");
         done(client, "Due on 16 December");
         focus_is_on(client, "Due 16 December");
     });
     step(client, "its date opens the same box, which moves it and takes it away", |client| {
-        client.press("Enter");
+        enters(client, "Due 16 December");
         client.offers("dialog", "Move the date");
         client.shows("Wed 23 December");
         client.click("A week later");
         done(client, "Moved to 23 December");
-        focus_is_on(client, "Due 23 December");
-        client.press("Enter");
+        enters(client, "Due 23 December");
         client.offers("dialog", "Move the date");
         client.fill("Another day", "");
-        client.press("Enter");
+        client.press_on(&field("Another day"), "Enter");
         done(client, "It has no date any more");
         focus_is_on(client, GIVE);
     });
     step(client, "and is put under a page, one of the open ones", |client| {
         goes_to(client, PUT);
-        client.press("Enter");
+        enters(client, PUT);
         client.offers("dialog", PUT);
         client.offers("button", "Under Pick a page");
         breaks_no_rule(client, "the box of its page", SHAPES[0]);
-        client.press("Escape");
+        client.press_on(&the_box(), "Escape");
         no_dialog(client);
-        focus_is_on(client, PUT);
-        client.press("Enter");
+        enters(client, PUT);
         picks_by_keyboard(client, &OPEN_WORK, "berth", "Berth data feed");
         goes_to(client, "Save");
-        client.press("Enter");
+        enters(client, "Save");
         done(client, "“Buy the rope” is now under “Berth data feed”");
         client.gone(PUT);
         focus_is_on(client, GIVE);
@@ -1084,13 +1114,13 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
     });
     step(client, "finished, it stays, says so and can be opened again alone", |client| {
         goes_to(client, "Done");
-        client.press("Enter");
+        enters(client, "Done");
         done(client, "Done: Buy the rope");
         is_at(client, &task_path(11), ROPE);
         client.shows("Done 9 December");
-        assert_eq!(client.eval(BUTTONS), json!(["Open it again"]));
+        client.has(BUTTONS, json!(["Open it again"]));
         client.stands_still();
-        assert_eq!(green_buttons(client), Vec::<String>::new());
+        client.has(green_buttons(), Vec::<String>::new());
         client.until("document.activeElement !== document.body");
         breaks_no_rule(client, "a finished task", SHAPES[0]);
         client.choose("button", UNDO);
@@ -1099,7 +1129,7 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
         client.choose("button", "Done");
         client.shows("Done 9 December");
         goes_to(client, "Open it again");
-        client.press("Enter");
+        enters(client, "Open it again");
         done(client, "“Buy the rope” is open again");
         client.until("document.activeElement !== document.body");
         client.offers("button", "Done");
@@ -1148,26 +1178,26 @@ fn ac184g_ac184o_a_new_task_is_asked_for_in_a_box_that_keeps_its_words_when_it_i
         at(client, &web, LIST_PATH, "Tasks");
         client.shows(LEASE);
         goes_to(client, NEW);
-        client.press("Enter");
+        enters(client, NEW);
         client.offers("dialog", "A new task");
         in_order(client, &["A new task", SAYS, "Under", "Nothing", "Due", "Cancel", "Add"]);
-        client.until("document.activeElement.matches('[role=dialog] input:not([type=date])')");
-        assert_eq!(client.eval(faded), true);
+        client.has_the_focus(&the_words());
+        client.has(faded, true);
         breaks_no_rule(client, "the box of a new task", SHAPES[0]);
-        client.press("Escape");
+        client.press_on(&the_words(), "Escape");
         no_dialog(client);
         focus_is_on(client, NEW);
     });
     step(client, "stopped, it says why and keeps the words", |client| {
-        client.press("Enter");
-        client.keys("Mend the net");
-        assert_eq!(client.eval(faded), false);
+        enters(client, NEW);
+        client.type_on(&the_words(), "Mend the net");
+        client.has(faded, false);
         s.git(&["config", "commit.gpgsign", "true"]).ok();
         s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
-        client.press("Enter");
+        client.press_on(&the_words(), "Enter");
         client.until("document.querySelector('[role=dialog]')?.textContent.includes('Your tasks could not be saved.')");
-        assert_eq!(tint(client, "Your tasks could not be saved."), "red");
-        assert_eq!(client.eval("document.querySelector('[role=dialog] input:not([type=date])').value"), "Mend the net");
+        client.has(tint("Your tasks could not be saved."), "red");
+        client.has("document.querySelector('[role=dialog] input:not([type=date])').value", "Mend the net");
         s.git(&["config", "commit.gpgsign", "false"]).ok();
     });
     step(client, "added, its line opens it", |client| {
@@ -1213,19 +1243,17 @@ fn ac184h_ac184o_a_page_s_tasks_stand_after_the_work_under_it_and_are_finished_t
         at(client, &web, &format!("/{DOCK}"), "A dock that lasts");
         client.shows("Paint the crane");
         in_order(client, &["The work under it", "Berth data feed", "Tasks", "2", "Paint the crane", "Open for 8 days", GATE]);
-        assert_eq!(bar(client), ["The work under it", "Tasks"]);
+        client.has(bar(), ["The work under it", "Tasks"]);
         breaks_no_rule(client, "a goal with tasks", SHAPES[0]);
     });
     step(client, "one finished by keyboard leaves, and the last takes the part with it", |client| {
-        tab_to(client, &tick_of("Paint the crane"));
-        client.press("Enter");
+        goes_to_and_enters(client, &tick_of("Paint the crane"));
         done(client, "Done: Paint the crane");
-        focus_is_in_the_row(client, GATE);
-        client.press("Enter");
+        client.press_on(&focus_where(&tick_of(GATE)), "Enter");
         done(client, "Done: Oil the gate");
         left(client, GATE);
         client.until(ON_THE_TITLE);
-        assert!(!headings(client).contains(&"Tasks".to_owned()), "{:?}", headings(client));
+        client.waits_for(headings(), "without the tasks", |headings| !headings.iter().any(|held| held == "Tasks"));
     });
     let web = s.serve(&[]);
     step(client, "dark and narrow it breaks no rule either", |client| {
@@ -1243,16 +1271,15 @@ fn ac184k_the_words_of_a_task_are_in_no_address_that_is_asked() {
     let client = &mut s.client();
     step(client, "opened, dated and finished, the addresses hold its id alone", |client| {
         starts(client, &web, SHAPES[0]);
-        client.eval(LISTS_WHAT_IS_ASKED);
+        client.does(LISTS_WHAT_IS_ASKED);
         client.follow("Tasks 15");
         client.shows(ROPE);
-        client.eval(&format!("[...document.querySelectorAll('main a')].find((at) => at.pathname === {:?}).click()", task_path(11)));
+        opens_the_task(client, "main a", 11);
         client.offers("button", "Done");
         client.choose("button", "Done");
         done(client, "Done: Buy the rope");
-        let asked = client.eval("asked.join(' ')");
-        let asked = asked.as_str().expect("the addresses");
-        assert!(asked.contains(&id(11)) && !asked.to_lowercase().contains("rope"), "{asked}");
+        let asked = client.waits_for(text_of("asked.join(' ')"), "with its id", |asked| asked.contains(&id(11)));
+        assert!(!asked.to_lowercase().contains("rope"), "{asked}");
     });
     assert!(fs::exists(s.tasks_folder().join(format!("done/{}.toml", id(11)))).expect("a look"));
 }

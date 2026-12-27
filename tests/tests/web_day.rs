@@ -4,6 +4,7 @@ use pinax_spec::reading::SHAPES;
 use pinax_spec::walking::step;
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Client, Sandbox, broken, fm, golden, meeting_with, task};
+use pinax_spec::waiting::{Reading, items, leaves, page_text, script, the_page};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -48,8 +49,17 @@ fn list(value: &Value) -> &[Value] {
     value.as_array().expect("a list")
 }
 
-fn rows(client: &mut Client, named: &str) -> Vec<String> {
-    client.items(named).iter().map(|leaves| leaves.join(" | ")).collect()
+fn rows(named: &str) -> Reading<Vec<String>> {
+    items(named).map(|rows| rows.iter().map(|leaves| leaves.join(" | ")).collect())
+}
+
+fn titles(named: &str) -> Reading<Vec<String>> {
+    items(named).map(|rows| rows.iter().map(|leaves| leaves[0].clone()).collect())
+}
+
+fn stand_in_order(leaves: &[String], words: &[&str]) -> bool {
+    let places: Option<Vec<usize>> = words.iter().map(|word| leaves.iter().position(|leaf| leaf == word)).collect();
+    places.is_some_and(|places| places.is_sorted())
 }
 
 fn owed(uuid: u32, summary: &str, tags: &[&str], created: &str) -> Value {
@@ -74,8 +84,7 @@ fn meets(s: &Sandbox, sid: &str, title: &str, with: &[&str], date: &str, topics:
 
 #[track_caller]
 fn counted(client: &mut Client, name: &str, count: &str) {
-    let leaves = client.leaves();
-    assert!(leaves.windows(2).any(|pair| pair == [name, count]), "expected {name} {count} in {leaves:?}");
+    client.waits_for(leaves(), &format!("with {name} {count}"), |leaves| leaves.windows(2).any(|pair| pair == [name, count]));
 }
 
 fn grouped(s: &Sandbox) {
@@ -782,11 +791,8 @@ fn ac137g_the_page_is_told_neither_the_balance_a_limit_on_a_row_nor_a_next_miles
     assert!(listed.contains("Cross the Alps") && !listed.contains("port sign-off"), "{listed}");
 }
 
-#[track_caller]
-fn row_of(client: &mut Client, named: &str, title: &str) -> String {
-    let found = rows(client, named);
-    let row = found.iter().find(|row| row.split(" | ").next() == Some(title));
-    row.unwrap_or_else(|| panic!("no {title} under {named}: {found:?}")).clone()
+fn row_of(named: &str, title: &'static str) -> Reading<Option<String>> {
+    rows(named).map(move |rows| rows.into_iter().find(|row| row.split(" | ").next() == Some(title)))
 }
 
 const LOOK: &str = "(word) => {
@@ -794,24 +800,27 @@ const LOOK: &str = "(word) => {
     return getComputedStyle(at).color.match(/[\\d.]+/g).slice(0, 3).map(Number);
 }";
 
-#[track_caller]
-fn color(client: &mut Client, word: &str) -> [u64; 3] {
-    let found = client.eval(&format!("({LOOK})({word:?})"));
-    std::array::from_fn(|at| found[at].as_f64().expect("a colour").round() as u64)
+fn color(word: &str) -> Reading<[u64; 3]> {
+    script(&format!("({LOOK})({word:?})"))
+        .map(|found| std::array::from_fn(|at| found[at].as_f64().expect("a colour").round() as u64))
+        .called(format!("the colour of {word:?}"))
+}
+
+fn is_amber([red, green, blue]: &[u64; 3]) -> bool {
+    *red > *green && *green > *blue + 20 && *red < 2 * *green
 }
 
 #[track_caller]
 fn colours(client: &mut Client) {
     for late in ["5 days late", "Owed for 7 days"] {
-        let [red, green, blue] = color(client, late);
-        assert!(red > 2 * green && red > 2 * blue, "{late}: {red} {green} {blue}");
+        client.waits_for(color(late), "red", |[red, green, blue]| *red > 2 * *green && *red > 2 * *blue);
     }
     for soon in ["Due tomorrow", "Today"] {
-        let [red, green, blue] = color(client, soon);
-        assert!(red > green && green > blue + 20 && red < 2 * green, "{soon}: {red} {green} {blue}");
+        client.waits_for(color(soon), "amber", is_amber);
     }
-    let [red, green, blue] = color(client, "Owed for 1 day");
-    assert!(red.abs_diff(blue) < 60 && red.abs_diff(green) < 60, "plain: {red} {green} {blue}");
+    client.waits_for(color("Owed for 1 day"), "plain", |[red, green, blue]| {
+        red.abs_diff(*blue) < 60 && red.abs_diff(*green) < 60
+    });
 }
 
 #[track_caller]
@@ -915,41 +924,44 @@ fn ac137c_ac137h_ac137i_the_day_is_told_apart_opened_and_reached_by_keyboard_in_
         client.shows(TODAY);
         client.shows("Customs pilot");
         accessible(client, scheme);
-        assert_eq!(client.eval(OVERFLOW), 0);
-        assert_eq!(client.eval(BESIDE), "beside");
-        let backdrop = client.eval(BACKDROP).as_f64().expect("a colour");
-        assert!(backdrop > 200.0, "light: {backdrop}");
+        client.has(OVERFLOW, 0);
+        client.has(BESIDE, "beside");
+        client.waits_for(BACKDROP, "light", |backdrop| backdrop.as_f64().is_some_and(|backdrop| backdrop > 200.0));
     });
     step(client, "what is late, soon and neither has its colour", colours);
     step(client, "the whole row opens its page, and a task its screen", |client| {
         for says in ["Customs pilot", "Next: sign the agreement", "5 days late"] {
-            assert_eq!(client.eval(&format!("({OPENS})({says:?})")), "/projects/o1.md", "{says}");
+            client.has(script(&format!("({OPENS})({says:?})")).called(says), "/projects/o1.md");
         }
-        let of_a_task = client.eval(&format!("({OPENS})('Owed for 2 days')"));
-        assert!(of_a_task.as_str().is_some_and(|at| at.starts_with("/tasks/")), "{of_a_task}");
+        client.waits_for(&format!("({OPENS})('Owed for 2 days')"), "the address of a task", |opens| {
+            opens.as_str().is_some_and(|at| at.starts_with("/tasks/"))
+        });
     });
     step(client, "each row has its title, one second line and one time", |client| {
-        client.eval(SHOWS_ALL);
+        client.does(SHOWS_ALL);
         for (named, row) in TOLD_APART {
             let title = row.split(" | ").next().expect("a title");
-            assert_eq!(row_of(client, named, title), row, "under {named}");
+            client.has(row_of(named, title), Some(row.to_owned()));
         }
     });
     step(client, "the End key brings the last row of a low window into view", |client| {
         client.resize(1024, 260);
-        client.eval("scrollTo(0, 0)");
-        assert_eq!(client.eval(ENDS_IN_VIEW), false, "the day is taller than the window");
-        client.press("End");
-        assert_eq!(client.eval(ENDS_IN_VIEW), true, "the End key brings the last row into view");
+        client.does("scrollTo(0, 0)");
+        client.has(script(ENDS_IN_VIEW).called("the day is taller than the window"), false);
+        client.press_on(&the_page(), "End");
+        client.has(script(ENDS_IN_VIEW).called("the End key brings the last row into view"), true);
     });
     step(client, "Tab reaches each control", |client| {
-        assert_eq!(client.eval(CLICKABLE_BUT_UNREACHABLE), json!([]));
-        let controls = client.eval(CONTROLS).as_u64().expect("a count");
-        for _ in 0..controls {
+        client.has(CLICKABLE_BUT_UNREACHABLE, json!([]));
+        let controls = client.waits_for(script(CONTROLS).map(|count| count.as_u64()), "one for each row at least", |count| {
+            count.is_some_and(|count| count >= TOLD_APART.len() as u64)
+        });
+        for _ in 0..controls.expect("a count") {
+            #[expect(clippy::disallowed_methods, reason = "Tab goes on from wherever the one before it went")]
             client.press("Tab");
-            client.eval(FOCUSED);
+            client.does(FOCUSED);
         }
-        assert_eq!(client.eval(FOCUSED), json!(controls), "Tab reaches each control");
+        client.has(script(FOCUSED).called("Tab reaches each control"), json!(controls));
     });
 }
 
@@ -965,10 +977,9 @@ fn ac137c_ac137i_the_day_reads_in_dark_and_narrow_where_what_is_beside_the_sheet
         client.shows(TODAY);
         client.shows("Customs pilot");
         accessible(client, scheme);
-        assert_eq!(client.eval(OVERFLOW), 0);
-        assert_eq!(client.eval(BESIDE), "below");
-        let backdrop = client.eval(BACKDROP).as_f64().expect("a colour");
-        assert!(backdrop < 60.0, "dark: {backdrop}");
+        client.has(OVERFLOW, 0);
+        client.has(BESIDE, "below");
+        client.waits_for(BACKDROP, "dark", |backdrop| backdrop.as_f64().is_some_and(|backdrop| backdrop < 60.0));
     });
     step(client, "what is late, soon and neither has its colour", colours);
 }
@@ -992,24 +1003,25 @@ fn carries(s: &Sandbox) {
 
 #[track_caller]
 fn is_drawn(client: &mut Client, day: &Value) {
-    let leaves = client.leaves();
-    let at = leaves.iter().position(|leaf| leaf == TODAY).expect("the date");
-    assert_eq!(day["said"], leaves[at + 1], "under the date");
+    client.waits_for(leaves(), &format!("with {} under the date", day["said"]), |leaves| {
+        let under = leaves.iter().skip_while(|leaf| *leaf != TODAY).nth(1);
+        under.is_some_and(|said| day["said"] == *said)
+    });
     for group in all_groups(day) {
         let name = group["name"].as_str().expect("a name");
         let (words, shown) = (list(&group["rows"]), group["shown"].as_u64().expect("a count") as usize);
         let words: Vec<String> = words.iter().map(worded).collect();
-        assert_eq!(rows(client, name), words[..shown.min(words.len())], "{name}");
+        client.has(rows(name), &words[..shown.min(words.len())]);
         counted(client, name, &words.len().to_string());
     }
     if !day["coming"].is_null() {
         let dates: Vec<String> = list(&day["coming"]["dates"]).iter().map(dated).collect();
         let shown = day["coming"]["shown"].as_u64().expect("a count") as usize;
-        assert_eq!(rows(client, COMING), dates[..shown.min(dates.len())]);
+        client.has(rows(COMING), &dates[..shown.min(dates.len())]);
     }
     if !day["carry"].is_null() {
         let limits: Vec<String> = list(&day["carry"]["limits"]).iter().map(carried).collect();
-        assert_eq!(rows(client, CARRY), limits);
+        client.has(rows(CARRY), limits);
     }
 }
 
@@ -1031,6 +1043,7 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
         client.open_as(web.address(), "light", (1440, 900));
         client.shows(TODAY);
         client.shows(NOTHING);
+        #[expect(clippy::disallowed_methods, reason = "the day is drawn whole, in one answer, and says nothing needs you")]
         let leaves = client.leaves();
         for absent in [LATE, SOON, TIME, WAITING, ALSO, COMING, ABOUT] {
             assert!(!leaves.contains(&absent.to_owned()), "{absent} in {leaves:?}");
@@ -1043,10 +1056,10 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
         s.unreadable_task();
         client.reload();
         client.shows(ABOUT);
-        let text = client.text();
-        let foot = text.split_once(ABOUT).map(|(_, foot)| foot).unwrap_or_default();
         for part in token(&s.day(&[]), "tasks") {
-            assert!(foot.contains(&part), "expected {part:?} under {ABOUT} in:\n{text}");
+            client.waits_for(page_text(), &format!("with {part:?} under {ABOUT}"), |text| {
+                text.split_once(ABOUT).is_some_and(|(_, foot)| foot.contains(&part))
+            });
         }
         s.readable_again();
     });
@@ -1054,35 +1067,33 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
         shows_the_day(client, no_pick, "Alpha");
         client.shows(NOTHING);
         counted(client, FOCUS, "1");
-        let leaves = client.leaves();
-        let at = |said: &str| leaves.iter().position(|leaf| leaf == said).expect(said);
-        assert!(at(NOTHING) < at(FOCUS), "{leaves:?}");
-        assert!(!client.text().contains("is below"), "{}", client.text());
+        let order = [NOTHING, FOCUS];
+        client.waits_for(leaves(), &format!("with {order:?} in that order"), |leaves| stand_in_order(leaves, &order));
+        #[expect(clippy::disallowed_methods, reason = "the sheet is drawn, and these words would have come with it")]
+        let text = client.text();
+        assert!(!text.contains("is below"), "{text}");
     });
     step(client, "the picks stand in one sheet under their groups, in order, each with its count", |client| {
         shows_the_day(client, grouped, "Renew the lease");
         for (name, count) in GROUPS.into_iter().zip(["4", "2", "2", "1"]) {
             counted(client, name, count);
         }
-        assert_eq!(rows(client, LATE), ["Renew the lease | 4 days late", "Return the keys | 3 days late"]);
+        client.has(rows(LATE), ["Renew the lease | 4 days late", "Return the keys | 3 days late"]);
         for (name, first) in [
             (SOON, "Book the train | Due tomorrow"),
             (FOCUS, "Write the talk | Next: the outline"),
             (TIME, "Lend the drill | To Ines Carvalho | Owed for 2 days"),
         ] {
-            assert_eq!(rows(client, name), [first], "{name} holds no pick, and shows its first");
+            client.has(rows(name).called(format!("{name} holds no pick, and shows its first")), [first]);
         }
-        let leaves = client.leaves();
-        let at =
-            |word: &str| leaves.iter().position(|leaf| leaf == word).unwrap_or_else(|| panic!("no {word}: {leaves:?}"));
-        assert!(GROUPS.windows(2).all(|pair| at(pair[0]) < at(pair[1])), "{leaves:?}");
+        client.waits_for(leaves(), &format!("with {GROUPS:?} in that order"), |leaves| stand_in_order(leaves, &GROUPS));
     });
     step(client, "the rest of each group is behind its Show more", |client| {
         let buttons = "[...document.querySelectorAll('main button')].filter((at) => at.textContent.startsWith('Show '))";
-        assert_eq!(client.eval(&format!("{buttons}.map((at) => at.textContent)")), json!(["Show 2 more", "Show 1 more", "Show 1 more"]));
-        client.eval(&format!("{buttons}.forEach((at) => at.click())"));
-        assert_eq!(
-            rows(client, LATE),
+        client.has(&format!("{buttons}.map((at) => at.textContent)"), json!(["Show 2 more", "Show 1 more", "Show 1 more"]));
+        client.does(&format!("{buttons}.forEach((at) => at.click())"));
+        client.has(
+            rows(LATE),
             [
                 "Renew the lease | 4 days late",
                 "Return the keys | 3 days late",
@@ -1090,46 +1101,45 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
                 "Send the notes | To Ines Carvalho | Owed for 7 days",
             ]
         );
-        assert_eq!(rows(client, SOON), ["Book the train | Due tomorrow", "Order the shelves | Due in 7 days"]);
-        assert_eq!(rows(client, FOCUS), ["Write the talk | Next: the outline", "Tune the piano"]);
-        assert_eq!(rows(client, TIME), ["Lend the drill | To Ines Carvalho | Owed for 2 days"]);
+        client.has(rows(SOON), ["Book the train | Due tomorrow", "Order the shelves | Due in 7 days"]);
+        client.has(rows(FOCUS), ["Write the talk | Next: the outline", "Tune the piano"]);
+        client.has(rows(TIME), ["Lend the drill | To Ines Carvalho | Owed for 2 days"]);
     });
     step(client, "what the sheet does not hold stands once in one of two lists, four rows, then Show more", |client| {
         shows_the_day(client, outside, "Sweep the yard");
-        let titles = |client: &mut Client, name: &str| -> Vec<String> {
-            client.items(name).iter().map(|leaves| leaves[0].clone()).collect()
-        };
         counted(client, WAITING, "5");
         counted(client, ALSO, "6");
-        assert_eq!(titles(client, WAITING), ["Paint the hall", "Sweep the yard", "Mend the gate", "Oil the door"]);
-        assert_eq!(titles(client, ALSO), ["Learn to row", "Learn to sail", "Sort the photos", "Cross the Alps"]);
+        client.has(titles(WAITING), ["Paint the hall", "Sweep the yard", "Mend the gate", "Oil the door"]);
+        client.has(titles(ALSO), ["Learn to row", "Learn to sail", "Sort the photos", "Cross the Alps"]);
         let under = format!(
             "document.querySelector('ul[aria-label=\"{WAITING}\"]').parentElement.querySelector('button:not([aria-haspopup])')"
         );
-        assert_eq!(client.eval(&format!("{under}.textContent")), "Show 1 more");
-        client.eval(&format!("{under}.click()"));
+        client.has(&format!("{under}.textContent"), "Show 1 more");
+        client.does(&format!("{under}.click()"));
         client.click("Show 2 more");
-        let waiting = titles(client, WAITING);
-        assert_eq!((waiting.len(), waiting[4].as_str()), (5, "Get the keys back"));
-        assert_eq!(
-            titles(client, ALSO),
+        client.waits_for(titles(WAITING), "five, the last of them \"Get the keys back\"", |waiting| {
+            waiting.len() == 5 && waiting[4] == "Get the keys back"
+        });
+        client.has(
+            titles(ALSO),
             ["Learn to row", "Learn to sail", "Sort the photos", "Cross the Alps", "Archive the maps", "Build a shed"]
         );
     });
     step(client, "six dates are coming up, then Show more", |client| {
         shows_the_day(client, coming, "Platform leads");
-        assert_eq!(rows(client, COMING).len(), 6);
+        client.has(rows(COMING).map(|dates| dates.len()), 6);
         client.offers("button", "Show 2 more");
         client.click("Show 2 more");
-        let coming = rows(client, COMING);
-        assert_eq!(coming[6..], ["Wed | 20 | Jan | Book a room | Task", "Fri | 29 | Jan | Cut delays | Goal"]);
+        let rest = rows(COMING).map(|dates| dates.into_iter().skip(6).collect::<Vec<_>>());
+        client.has(rest, ["Wed | 20 | Jan | Book a room | Task", "Fri | 29 | Jan | Cut delays | Goal"]);
     });
     step(client, "how much you carry has each limit, and how much is over it in amber", |client| {
         shows_the_day(client, carries, CARRY);
-        assert_eq!(
-            rows(client, CARRY),
+        client.has(
+            rows(CARRY),
             ["In focus | 2 of 1 | 1 over", "Active | 3 of 4", "Tracking | 2 of 1 | 1 over"]
         );
-        assert_eq!(color(client, "1 over"), color(client, "Due tomorrow"), "over a limit is amber, as soon is");
+        let soon = client.waits_for(color("Due tomorrow"), "amber", is_amber);
+        client.has(color("1 over").called("over a limit is amber, as soon is"), soon);
     });
 }

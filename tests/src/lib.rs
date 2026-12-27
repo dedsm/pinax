@@ -28,6 +28,7 @@ mod starting;
 mod store;
 mod tasks;
 mod timers;
+pub mod waiting;
 pub mod walking;
 mod watched;
 mod web;

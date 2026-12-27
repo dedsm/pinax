@@ -1,4 +1,5 @@
 use pinax_spec::reading::{SHAPES, breaks_no_rule};
+use pinax_spec::waiting::{Part, Reading, at as part_at, focus_where, items, script};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{build_clean_store, page};
 use pinax_spec::{Asking, Client, Sandbox, Serving, evidence_page, meeting_with, review_page, series_page};
@@ -60,10 +61,6 @@ const TREE: &str = "[...document.querySelectorAll('[role=\"tree\"][aria-label=\"
     at.getAttribute('aria-current') === 'true',
 ])";
 
-fn entries(client: &mut Client) -> Value {
-    client.eval(ENTRIES)
-}
-
 #[track_caller]
 fn entries_are(client: &mut Client, want: Value) {
     client.until(&format!("JSON.stringify({ENTRIES}) === {}", json!(want.to_string())));
@@ -76,18 +73,23 @@ fn tree_is(client: &mut Client, want: &[(u64, &str, Option<bool>)]) {
     client.until(&format!("JSON.stringify(({TREE}).map((row) => row.slice(0, 3))) === {want}"));
 }
 
+fn on_the_branch(title: &str) -> Part {
+    let title = json!(title);
+    focus_where(&format!("document.activeElement?.matches('[role=\"treeitem\"]') && {FOCUSED} === {title}"))
+}
+
 #[track_caller]
 fn press_in_the_tree(client: &mut Client, title: &str, key: &str) {
-    let title = json!(title);
+    let named = json!(title);
     client.until(&format!(
         "[...document.querySelectorAll('[role=\"treeitem\"]')].some((at) => {{
             const label = document.getElementById(at.getAttribute('aria-labelledby').split(' ')[0]);
-            if (label.textContent.trim() !== {title}) return false;
+            if (label.textContent.trim() !== {named}) return false;
             at.focus();
             return document.activeElement === at;
         }})"
     ));
-    client.press(key);
+    client.press_on(&on_the_branch(title), key);
 }
 
 #[track_caller]
@@ -100,27 +102,42 @@ fn fold(client: &mut Client, title: &str) {
     press_in_the_tree(client, title, "ArrowLeft");
 }
 
-fn headings(client: &mut Client) -> Value {
-    client.eval("[...document.querySelectorAll('main h2')].filter((at) => at.checkVisibility()).map((at) => at.textContent.trim())")
+fn headings() -> Reading<Value> {
+    script(
+        "[...document.querySelectorAll('main h2')].filter((at) => at.checkVisibility()).map((at) => at.textContent.trim())",
+    )
 }
 
-fn address(client: &mut Client) -> String {
-    client.eval("location.pathname").as_str().expect("a path").to_owned()
+#[track_caller]
+fn holds_rows(client: &mut Client, list: &str, count: usize) {
+    client.has(items(list).map(|rows| rows.len()), count);
 }
 
+const NARROW: &str = "input[placeholder=\"Narrow down\"]";
+
+#[track_caller]
+fn selects_the_box(client: &mut Client) {
+    client.until(&format!(
+        "[...document.querySelectorAll('{NARROW}')].some((at) => at.checkVisibility() && (at.select(), document.activeElement === at))"
+    ));
+}
+
+#[track_caller]
 fn narrow(client: &mut Client, words: &str) {
-    client.eval(
-        "[...document.querySelectorAll('input[placeholder=\"Narrow down\"]')].find((at) => at.checkVisibility()).select()",
-    );
-    client.press("Delete");
-    client.keys(words);
+    selects_the_box(client);
+    client.press_on(&part_at(NARROW), "Delete");
+    client.type_on(&part_at(NARROW), words);
 }
 
 #[track_caller]
 fn press_link(client: &mut Client, title: &str) {
     let title = json!(title);
-    client.eval(&format!(
-        "[...document.querySelectorAll('main a')].find((at) => at.checkVisibility() && at.textContent.startsWith({title})).click()"
+    client.until(&format!(
+        "(() => {{
+            const at = [...document.querySelectorAll('main a')].find((at) => at.checkVisibility() && at.textContent.startsWith({title}));
+            at?.click();
+            return !!at;
+        }})()"
     ));
 }
 
@@ -152,7 +169,7 @@ const BESIDE_THE_PAGE: &str = "[...document.querySelectorAll('[aria-label=\"List
 #[track_caller]
 fn toggle(client: &mut Client) {
     client.until("!!document.evaluate('//button[@aria-labelledby=//*[normalize-space()=\"Side bar\"]/@id or @aria-label=\"Side bar\"]', document, null, 9, null).singleNodeValue");
-    client.eval("document.evaluate('//button[@aria-labelledby=//*[normalize-space()=\"Side bar\"]/@id or @aria-label=\"Side bar\"]', document, null, 9, null).singleNodeValue.click()");
+    client.does("document.evaluate('//button[@aria-labelledby=//*[normalize-space()=\"Side bar\"]/@id or @aria-label=\"Side bar\"]', document, null, 9, null).singleNodeValue.click()");
 }
 
 fn resource(title: &str, status: &str, tag: &str, fields: &[(&str, &str)]) -> String {
@@ -335,7 +352,7 @@ fn ac134a_ac134b_the_side_bar_marks_the_open_list_and_your_work_unfolds_to_the_o
     });
     step(client, "a path with no page keeps the side bar, and a page the tree holds is marked there alone", |client| {
         at(client, &web, "projects/none.md", "here is no page here");
-        assert_eq!(entries(client).as_array().map(Vec::len), Some(10));
+        client.has(script(ENTRIES).map(|entries| entries.as_array().map(Vec::len)), Some(10));
         at(client, &web, "projects/route.md", "Route planner");
         entries_are(client, side(""));
         client.until(&format!("JSON.stringify(({TREE}).filter((row) => row[3]).map((row) => row[1])) === '[\"Route planner\"]'"));
@@ -357,7 +374,7 @@ fn ac134a_ac134b_the_side_bar_marks_the_open_list_and_your_work_unfolds_to_the_o
     step(client, "a branch is unfolded, and a click opens the page", |client| {
         unfold(client, "Night plan");
         client.shows("Held work");
-        client.eval(
+        client.does(
             "[...document.querySelectorAll('[role=\"treeitem\"]')].find((at) => at.textContent.includes('Berth feed') && at.getAttribute('aria-level') === '2').querySelector('[id$=content], [id]').click()",
         );
         client.until("location.pathname === '/projects/feed.md'");
@@ -369,12 +386,14 @@ const FOCUSED: &str =
 
 #[track_caller]
 fn tab_reaches_every_row(client: &mut Client, count: usize) {
-    client.eval("[...document.querySelectorAll('input[placeholder=\"Narrow down\"]')].find((at) => at.checkVisibility()).focus()");
-    let rows = client.eval(
+    let rows = client.waits_for(
         "[...document.querySelectorAll('main ul[aria-labelledby] a')].filter((at) => at.checkVisibility()).map((at) => at.getAttribute('href'))",
+        &format!("{count} rows"),
+        |rows| rows.as_array().map(Vec::len) == Some(count),
     );
-    assert_eq!(rows.as_array().map(Vec::len), Some(count));
+    selects_the_box(client);
     let mut reached = Vec::new();
+    #[expect(clippy::disallowed_methods, reason = "a walk of the keyboard: Tab goes from wherever the focus is")]
     while reached.len() < count {
         client.press("Tab");
         let at = client.eval("[document.activeElement.closest('main') !== null, document.activeElement.getAttribute('href')]");
@@ -396,28 +415,28 @@ fn ac134g_ac134h_ac135d_the_keyboard_reaches_every_row_and_a_narrow_window_tucks
     step(client, "the arrow keys move in the tree and fold it", |client| {
         opens(client, &web, "light", (1440, 900));
         client.until("document.querySelector('[role=\"treeitem\"]') !== null");
-        client.eval("document.querySelector('[role=\"treeitem\"]').focus()");
-        assert_eq!(client.eval(FOCUSED), "Cut port delays");
-        client.press("ArrowDown");
-        assert_eq!(client.eval(FOCUSED), "Berth feed");
-        client.press("ArrowUp");
-        assert_eq!(client.eval(FOCUSED), "Cut port delays");
-        client.press("ArrowLeft");
+        client.does("document.querySelector('[role=\"treeitem\"]').focus()");
+        client.has(FOCUSED, "Cut port delays");
+        client.press_on(&on_the_branch("Cut port delays"), "ArrowDown");
+        client.has(FOCUSED, "Berth feed");
+        client.press_on(&on_the_branch("Berth feed"), "ArrowUp");
+        client.has(FOCUSED, "Cut port delays");
+        client.press_on(&on_the_branch("Cut port delays"), "ArrowLeft");
         client.until(NOT_IN_THE_TREE);
-        client.press("ArrowRight");
+        client.press_on(&on_the_branch("Cut port delays"), "ArrowRight");
         client.until(&format!("!({NOT_IN_THE_TREE})"));
     });
     step(client, "Enter opens a page, and the focus stays in the tree", |client| {
-        for _ in 0..3 {
-            client.press("ArrowDown");
+        for from in ["Cut port delays", "Berth feed", "Night plan"] {
+            client.press_on(&on_the_branch(from), "ArrowDown");
         }
-        assert_eq!(client.eval(FOCUSED), "Rest better");
-        client.press("Enter");
+        client.has(FOCUSED, "Rest better");
+        client.press_on(&on_the_branch("Rest better"), "Enter");
         client.until("location.pathname === '/goals/rest.md'");
         client.offers("heading", "Rest better");
         client.until("document.activeElement.getAttribute('role') === 'treeitem'");
         let stops = "[...document.querySelectorAll('[role=\"treeitem\"]')].filter((at) => at.tabIndex === 0).length";
-        assert_eq!(client.eval(stops), 1);
+        client.has(stops, 1);
     });
     step(client, "Tab reaches every row of a list", |client| {
         client.follow("Projects 9");
@@ -435,7 +454,7 @@ fn ac134g_ac134h_ac135d_the_keyboard_reaches_every_row_and_a_narrow_window_tucks
         client.resize(1279, 900);
         client.until(&format!("!({BESIDE_THE_PAGE})"));
         client.offers("button", "Side bar");
-        assert_eq!(client.eval(OVER_THE_PAGE), false);
+        client.has(OVER_THE_PAGE, false);
     });
     step(client, "its button opens it over the page, and a list opened from it shuts it", |client| {
         toggle(client);
@@ -462,12 +481,17 @@ fn ac134g_ac134h_ac135d_the_keyboard_reaches_every_row_and_a_narrow_window_tucks
         client.until("location.pathname === '/lists/projects'");
         client.back();
         client.shows("Wednesday 9 December");
-        assert_eq!(client.eval(OVER_THE_PAGE), false);
+        client.has(OVER_THE_PAGE, false);
     });
 }
 
 #[track_caller]
-fn no_name_is_in(kept: &str) {
+fn keeps_no_name(client: &mut Client, js: &str) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "each caller waited for a screen made of what is kept, so it is kept by now"
+    )]
+    let kept = client.eval(js).as_str().expect("text").to_owned();
     for held in ["Office", "lease", "Loop", "loop-", "port", "Cut", "projects", "goals"] {
         assert!(!kept.contains(held), "{held:?} is kept: {kept}");
     }
@@ -489,11 +513,12 @@ fn ac134g_what_is_shown_and_unfolded_is_remembered_by_neutral_id_with_no_title_o
         client.until(NOT_IN_THE_TREE);
         client.reload();
         client.shows("Loop two");
-        assert_eq!(client.eval(TREE).as_array().map(|rows| rows.len()), Some(6));
+        client.has(script(TREE).map(|rows| rows.as_array().map(Vec::len)), Some(6));
     });
     step(client, "the browser keeps no title and no path of it", |client| {
-        no_name_is_in(client.eval(EVERYTHING_KEPT).as_str().expect("text"));
-        assert!(client.eval("document.cookie.length").as_u64() > Some(0), "nothing is remembered between visits");
+        client
+            .waits_for("document.cookie.length", "something remembered between visits", |kept| kept.as_u64() > Some(0));
+        keeps_no_name(client, EVERYTHING_KEPT);
     });
     step(client, "a side bar put away stays away after a reload, until it is asked for", |client| {
         toggle(client);
@@ -501,7 +526,7 @@ fn ac134g_what_is_shown_and_unfolded_is_remembered_by_neutral_id_with_no_title_o
         client.reload();
         client.shows("Wednesday 9 December");
         client.offers("button", "Side bar");
-        assert_eq!(client.eval(BESIDE_THE_PAGE), false);
+        client.has(BESIDE_THE_PAGE, false);
         toggle(client);
         client.until(BESIDE_THE_PAGE);
     });
@@ -512,15 +537,15 @@ fn ac134g_what_is_shown_and_unfolded_is_remembered_by_neutral_id_with_no_title_o
         client.goto(second.address());
         client.shows("Wednesday 9 December");
         client.offers("button", "Side bar");
-        assert_eq!(client.eval(BESIDE_THE_PAGE), false);
+        client.has(BESIDE_THE_PAGE, false);
     });
     step(client, "where what was folded is still folded", |client| {
         toggle(client);
         client.until(BESIDE_THE_PAGE);
         client.shows("Loop two");
         client.shows("Under no goal");
-        assert_eq!(client.eval(NOT_IN_THE_TREE), true, "{}", client.text());
-        no_name_is_in(client.eval("document.cookie").as_str().expect("text"));
+        client.has(NOT_IN_THE_TREE, true);
+        keeps_no_name(client, "document.cookie");
     });
 }
 
@@ -548,7 +573,7 @@ fn ac134g_beside_an_open_session_the_side_bar_is_tucked_away_and_the_session_sta
     step(client, "the session stands between the top bar and the window's foot, wherever the page is", |client| {
         client.resize(1440, 700);
         client.until(PANEL);
-        client.eval("scrollTo(0, 400)");
+        client.does("scrollTo(0, 400)");
         client.until("scrollY === 400");
         client.until(PANEL);
     });
@@ -567,7 +592,7 @@ fn ac134c_ac134h_ac135a_ac135b_ac135d_each_list_is_drawn_in_its_groups_and_reads
         client.follow(entry);
         client.until(&format!("({ENTRIES}).some(([entry, marked]) => marked && entry === {entry:?})"));
         client.shows(groups[0]);
-        assert_eq!(headings(client), json!(groups));
+        client.has(headings(), json!(groups));
     };
     let looked_at = |client: &mut Client, scheme: &str, width: u32, path: &str, shows: &str| {
         client.resize(width, 900);
@@ -715,11 +740,11 @@ fn ac134d_ac134e_a_list_narrows_keeps_its_address_and_comes_back_as_it_was_left(
         opens(client, &web, "light", (1440, 500));
         client.follow("Projects 33");
         client.shows("Show 13 more");
-        assert_eq!(address(client), "/lists/projects");
+        client.has("location.pathname", "/lists/projects");
         client.reload();
         client.shows("Show 13 more");
-        assert_eq!(address(client), "/lists/projects");
-        assert_eq!(client.items("Active").len(), 20);
+        client.has("location.pathname", "/lists/projects");
+        holds_rows(client, "Active", 20);
     });
     step(client, "the box narrows to the titles that hold the words, case and accents aside", |client| {
         narrow(client, "OPEN");
@@ -730,7 +755,7 @@ fn ac134d_ac134e_a_list_narrows_keeps_its_address_and_comes_back_as_it_was_left(
         client.lists("Active", &[&["Going 29"]]);
         narrow(client, "zebra");
         client.shows("No title here holds those words.");
-        assert_eq!(headings(client), json!([]));
+        client.has(headings(), json!([]));
         narrow(client, "yärd");
         client.lists("Active", &[&["Open the yard", "Due 12 December"]]);
         narrow(client, "");
@@ -739,29 +764,29 @@ fn ac134d_ac134e_a_list_narrows_keeps_its_address_and_comes_back_as_it_was_left(
     step(client, "Back from a page returns to the list where it was left, all of it shown", |client| {
         client.click("Show 13 more");
         client.gone("Show 13 more");
-        client.eval("scrollTo(0, 300)");
+        client.does("scrollTo(0, 300)");
         press_link(client, "Going 12");
         client.until("location.pathname === '/projects/p12.md'");
         client.shows("Going 12");
         client.back();
         client.until("location.pathname === '/lists/projects' && scrollY === 300");
-        assert_eq!(client.items("Active").len(), 33);
+        holds_rows(client, "Active", 33);
     });
     step(client, "and Back from the day", |client| {
         client.follow("Today");
         client.shows("Wednesday 9 December");
         client.back();
         client.until("location.pathname === '/lists/projects'");
-        assert_eq!(client.items("Active").len(), 33);
+        holds_rows(client, "Active", 33);
     });
     step(client, "what it was narrowed to comes back too", |client| {
         narrow(client, "Going 1");
-        assert_eq!(client.items("Active").len(), 12);
+        holds_rows(client, "Active", 12);
         press_link(client, "Going 12");
         client.until("location.pathname === '/projects/p12.md'");
         client.back();
         client.until("location.pathname === '/lists/projects'");
-        assert_eq!(client.items("Active").len(), 12);
+        holds_rows(client, "Active", 12);
     });
     step(client, "another list narrows the same way", |client| {
         client.follow("Goals 1");
@@ -794,13 +819,13 @@ fn ac134f_ac135d_people_meetings_and_other_pages_fold_and_narrow_and_every_list_
     let folds = |client: &mut Client, (entry, address_of, group, more, words, found): (&str, &str, &str, &str, &str, &str)| {
         client.follow(entry);
         client.shows(more);
-        assert_eq!(address(client), address_of);
+        client.has("location.pathname", address_of);
         client.reload();
         client.shows(more);
-        assert_eq!(client.items(group).len(), 20, "{group}");
+        holds_rows(client, group, 20);
         client.click(more);
         client.gone(more);
-        assert!(client.items(group).len() > 20, "{group}");
+        client.waits_for(items(group), "more than twenty", |rows| rows.len() > 20);
         narrow(client, words);
         client.until(&format!("document.querySelectorAll('main ul[aria-labelledby] a').length === 1 && document.querySelector('main ul[aria-labelledby] a').textContent.includes({})", json!(found)));
         narrow(client, "zebra");
@@ -833,7 +858,7 @@ fn ac134f_ac135d_people_meetings_and_other_pages_fold_and_narrow_and_every_list_
         folds(client, ("Other pages 22", "/lists/other", "Reference", "Show 2 more", "cafe 21", "Café 21"));
     });
     step(client, "a person renamed and a meeting planned show in the people", |client| {
-        client.eval("globalThis.neverReloaded = true");
+        client.does("globalThis.neverReloaded = true");
         client.follow("People 30");
         client.shows("Zoe Ames");
         s.pinax(&["set", "zoe", "title", "Zoe Berg"]).ok();
@@ -885,7 +910,7 @@ fn ac134f_ac135d_people_meetings_and_other_pages_fold_and_narrow_and_every_list_
         client.lists("Active", &[&["Renamed one", "Under Cut delays"]]);
         unfold(client, "Cut delays");
         tree_is(client, &[(1, "Cut delays", Some(true)), (2, "Renamed one", None)]);
-        assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
+        client.has("globalThis.neverReloaded === true", true);
     });
 }
 
@@ -903,8 +928,13 @@ fn ac134f_a_locked_store_shows_neither_titles_nor_counts() {
     let client = &mut s.client();
     let nothing_is_told = |client: &mut Client, marked: &str| {
         entries_are(client, uncounted(marked));
-        assert!(!client.text().contains("Secret"), "{}", client.text());
-        assert_eq!(client.eval(TREE), json!([]));
+        client.has(TREE, json!([]));
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the locked page and its side bar are there, which a title would have come with"
+        )]
+        let text = client.text();
+        assert!(!text.contains("Secret"), "{text}");
     };
     let nothing_is_sent = |client: &mut Client| {
         assert!(!client.traffic().iter().any(|heard| heard.body.contains("Secret") || heard.body.contains("GITCRYPT")));
@@ -1088,19 +1118,19 @@ fn ac184q_a_title_cut_short_in_your_work_is_shown_whole_to_the_pointer_and_the_k
         client.stands_still();
         press_in_the_tree(client, "Short one", "ArrowUp");
         tells(client, &whole);
-        client.press("Escape");
+        client.press_on(&on_the_branch(long), "Escape");
         tells(client, &none);
         press_in_the_tree(client, long, "ArrowDown");
         press_in_the_tree(client, "Short one", "ArrowUp");
         tells(client, &whole);
-        client.press("ArrowDown");
+        client.press_on(&on_the_branch(long), "ArrowDown");
         tells(client, &none);
     });
     step(client, "a screen reader hears it once", |client| {
         press_in_the_tree(client, "Short one", "ArrowUp");
         tells(client, &whole);
         for title in [long, "Short one"] {
-            assert_eq!(client.eval(&format!("({HEARD})({})", json!(title))), true, "{title}");
+            client.has(script(&format!("({HEARD})({})", json!(title))).called(title), true);
         }
     });
 }

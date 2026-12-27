@@ -1,11 +1,14 @@
 use std::fs;
 
 use pinax_spec::changing::{
-    FOCUSED, FROM_ELSEWHERE, SAID, UNDO, answers, commits, committed, done, green_buttons, message, press_in, state, stopped, tab_to,
-    tint, touched,
+    FOCUSED, FROM_ELSEWHERE, LISTS_WHAT_IS_ASKED, SAID, UNDO, answers, commits, committed, done, green_buttons,
+    message, press_in, state, stopped, tab_to, tint, touched,
 };
-use pinax_spec::reading::{SHAPES, at, bar, blocks, headings, in_order, reads_well, shows_a_block, under};
+use pinax_spec::reading::{SHAPES, at, bar, blocks, headings, in_order, long_lines, reads_well, shows_a_block, under};
 use pinax_spec::sheets::{Sheet, words};
+use pinax_spec::waiting::{
+    self, Part, Reading, field, focus_where, items, leaves, named, page_text, script, text_of, texts, the_page,
+};
 use pinax_spec::walking::{step, step_that_complains};
 use pinax_spec::workload::project;
 use pinax_spec::{
@@ -65,7 +68,8 @@ const WHY: &str = "Why?";
 
 const DIALOG: &str = "document.querySelector('[role=dialog]')";
 
-const TOPIC_BOX: &str = "document.querySelector('main input[aria-label=\"Add a topic\"]')";
+const TOPIC_BOX: &str =
+    "[...document.querySelectorAll('main input[aria-label=\"Add a topic\"]')].find((at) => at.checkVisibility())";
 
 const NOTES_BOX: &str = "[...document.querySelectorAll('main textarea')].find((at) => at.checkVisibility())";
 
@@ -431,7 +435,11 @@ fn ac148b_once_held_what_was_decided_comes_first_and_the_band_says_when_they_mee
     assert_eq!(topics(&sheet).iter().filter(|topic| topic["ticked"] == true).count(), 1);
 
     s.write(SERIES, &weekly().replace("cadence: 1w", "cadence: 2w"));
-    assert_eq!(band(&Sheet(app.sheet(&path))), ("You meet again 16 December".to_owned(), Value::Null), "a date with no page");
+    assert_eq!(
+        band(&Sheet(app.sheet(&path))),
+        ("You meet again 16 December".to_owned(), Value::Null),
+        "a date with no page"
+    );
     s.write(SERIES, &weekly());
     for (date, told) in [
         (AHEAD, "You meet again 16 December"),
@@ -907,23 +915,31 @@ fn ac148g_nothing_of_a_review_or_evidence_is_told_beyond_what_the_page_itself_sa
     }
 }
 
-fn said(client: &mut Client, list: &str) -> Vec<String> {
-    client.items(list).iter().map(|leaves| leaves.join(" ")).collect()
+fn said(list: &str) -> Reading<Vec<String>> {
+    items(list).map(|rows| rows.iter().map(|leaves| leaves.join(" ")).collect())
 }
 
-fn band(client: &mut Client, from: &str, to: &str) -> String {
-    let leaves = client.leaves();
-    let Some(from) = leaves.iter().position(|leaf| leaf.starts_with(from)) else { return String::new() };
-    let to = leaves[from..].iter().position(|leaf| leaf == to).unwrap_or_else(|| panic!("no {to:?}: {leaves:?}"));
-    leaves[from..from + to].join(" ")
+fn first(count: usize, of: Reading<Vec<String>>) -> Reading<Vec<String>> {
+    of.map(move |found| found.into_iter().take(count).collect())
+}
+
+fn band(from: &str, to: &str) -> Reading<String> {
+    let said = format!("the band from {from:?} to {to:?}");
+    let (from, to) = (from.to_owned(), to.to_owned());
+    let between = move |leaves: Vec<String>| {
+        let from = leaves.iter().position(|leaf| leaf.starts_with(&from))?;
+        let to = leaves[from..].iter().position(|leaf| *leaf == to)?;
+        Some(leaves[from..from + to].join(" "))
+    };
+    leaves().map(move |leaves| between(leaves).unwrap_or_default()).called(said)
+}
+
+fn the_dialog() -> Part {
+    waiting::at("[role=dialog]")
 }
 
 const BOXES: &str = "[...document.querySelectorAll('main input[type=checkbox]')].filter((at) => at.checkVisibility())
     .map((at) => [at.closest('li').innerText.split('\\n')[0].trim(), at.checked])";
-
-fn boxes(client: &mut Client) -> Value {
-    client.eval(BOXES)
-}
 
 #[track_caller]
 fn is_ticked(client: &mut Client, topic: &str, to: bool) {
@@ -964,10 +980,13 @@ fn undone(client: &mut Client) {
     done(client, "Undone");
 }
 
+const MARKS: [&str; 3] = ["Changed", "Just added", "Removed"];
+
 #[track_caller]
 fn marks_nothing(client: &mut Client) {
-    let marks = ["Changed", "Just added", "Removed"].map(|says| blocks(client, says).len());
-    assert_eq!(marks, [0, 0, 0], "{}", client.text());
+    #[expect(clippy::disallowed_methods, reason = "the page shows what was saved, and a mark would have come with it")]
+    let leaves = client.leaves();
+    assert!(!leaves.iter().any(|leaf| MARKS.contains(&leaf.as_str())), "{leaves:?}");
 }
 
 #[track_caller]
@@ -1015,16 +1034,16 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
     step(client, "the day", |client| opens(client, &web, SHAPES[0]));
     step(client, "how it stands, and its parts, with what to talk about first", |client| {
         at(client, &web, &ahead, EARLIER);
-        assert_eq!(under(client, TITLE), ["To come", "16 December", "Every week"], "nor is the date in the title too");
-        assert_eq!(client.eval("document.title"), ONE, "the browser keeps a neutral name");
-        assert_eq!(headings(client), [TOPICS, BETWEEN, DECIDED, "Odds", EARLIER], "a part with nothing is not there");
-        assert_eq!(bar(client), [TOPICS, BETWEEN, DECIDED, "Odds"]);
-        assert_eq!(under(client, TOPICS)[0], "2", "the open ones are counted");
+        client.has(under(TITLE).called("nor is the date in the title too"), ["To come", "16 December", "Every week"]);
+        client.has(script("document.title").called("the browser keeps a neutral name"), ONE);
+        client.has(headings().called("a part with nothing is not there"), [TOPICS, BETWEEN, DECIDED, "Odds", EARLIER]);
+        client.has(bar(), [TOPICS, BETWEEN, DECIDED, "Odds"]);
+        client.has(first(1, under(TOPICS)).called("the open ones are counted"), ["2"]);
         in_order(client, &[TOPICS, "Dropped", "Ask Sam first.", DECIDED, NOTHING_YET, "Odds", "ends"]);
-        assert_eq!(under(client, DECIDED), [ADD_DECISION, NOTHING_YET]);
+        client.has(under(DECIDED), [ADD_DECISION, NOTHING_YET]);
         client.shows("Words before any section.");
-        assert_eq!(said(client, "You owe Pat"), ["Send the notes 1 day Sent"]);
-        assert_eq!(boxes(client), json!([]), "nothing is ticked before its day");
+        client.has(said("You owe Pat"), ["Send the notes 1 day Sent"]);
+        client.has(script(BOXES).called("nothing is ticked before its day"), json!([]));
         client.offers("button", ADD);
     });
     step(
@@ -1039,13 +1058,13 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
                 "Dropped",
                 "Never mind Carried over from 25 November",
             ];
-            assert_eq!(said(client, TOPICS), told);
+            client.has(said(TOPICS), told);
             let struck = "[...document.querySelectorAll('main li del')].map((at) => at.textContent.trim())";
-            assert_eq!(client.eval(struck), json!(["Dropped", "Never mind"]));
-            let text = client.text();
-            for mark in ["#", "abc12", "↩", "~~", "Tick", "APPEND", "Decided last time", "Mentioned in"] {
-                assert!(!text.contains(mark), "{mark:?} in {text}");
-            }
+            client.has(struck, json!(["Dropped", "Never mind"]));
+            let marks = ["#", "abc12", "↩", "~~", "Tick", "APPEND", "Decided last time", "Mentioned in"];
+            client.waits_for(page_text(), &format!("with its topics and none of {marks:?}"), |text| {
+                text.contains("Never mind") && !marks.iter().any(|mark| text.contains(mark))
+            });
         },
     );
     step(client, "the six held before it, and the rest when asked for", |client| {
@@ -1057,11 +1076,10 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
             "4 November 1 topic",
             "28 October 1 topic",
         ];
-        assert_eq!(said(client, EARLIER), six);
+        client.has(said(EARLIER), six);
         client.click("Show 2 more");
         client.shows("30 December 2025");
-        assert_eq!(said(client, EARLIER)[..6], six);
-        assert_eq!(said(client, EARLIER)[6..], ["21 October 1 topic", "30 December 2025 1 topic"]);
+        client.has(said(EARLIER), [&six[..], &["21 October 1 topic", "30 December 2025 1 topic"]].concat());
     });
     step(client, "a page a topic names, and back", |client| {
         client.follow("The route");
@@ -1074,14 +1092,14 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
         client.follow("25 November");
         is_at(client, &path_of_meeting(ONE, "2026-11-25"));
         client.shows("Held");
-        assert_eq!(said(client, EARLIER)[0], "18 November 1 decision", "those before it");
+        client.has(first(1, said(EARLIER)).called("those before it"), ["18 November 1 decision"]);
         client.follow("30 December 2025");
         is_at(client, &path_of_meeting(ONE, "2025-12-30"));
         client.gone(EARLIER);
         client.shows("Held");
     });
     step(client, "when they meet again, and all their meetings", |client| {
-        assert_eq!(band(client, "You meet again", DECIDED), "You meet again 16 December");
+        client.has(band("You meet again", DECIDED), "You meet again 16 December");
         client.follow("16 December");
         is_at(client, &ahead);
         client.shows("To come");
@@ -1100,19 +1118,19 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
     });
     step(client, "one set aside with no topic has what is between you first", |client| {
         at(client, &web, &aside, "Set aside");
-        assert_eq!(headings(client), [BETWEEN, DECIDED, EARLIER]);
-        assert_eq!(bar(client), [BETWEEN, DECIDED]);
+        client.has(headings(), [BETWEEN, DECIDED, EARLIER]);
+        client.has(bar(), [BETWEEN, DECIDED]);
     });
     step(client, "a next meeting with no page takes a topic, or says beside the box why not", |client| {
         at(client, &web, HARBOUR, "You meet on 13 December");
-        assert_eq!(band(client, "You meet", "Held"), "You meet on 13 December Add");
+        client.has(band("You meet", "Held"), "You meet on 13 December Add");
         adds(client, "~~x~~");
         beside_the_box(client, "a topic cannot start with the carry arrow or be struck through");
         assert!(!is_there(&s, &meets));
         adds(client, "The rota");
         done(client, "Topic added for 13 December");
         client.shows("Next meeting, in 4 days");
-        assert_eq!(band(client, "Next meeting", "Held"), "Next meeting, in 4 days 13 December Time off The rota");
+        client.has(band("Next meeting", "Held"), "Next meeting, in 4 days 13 December Time off The rota");
         assert!(is_there(&s, &meets) && is_saved(&s, &meets));
         let news = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed')?.innerText.trim()";
         client.until(&format!("({news}) === 'What changed'"));
@@ -1124,12 +1142,12 @@ fn ac148a_ac148b_ac148c_ac148d_ac148g_before_its_day_it_is_read_and_followed_and
     });
     step(client, "a person's page names which meeting it is and takes a topic for it", |client| {
         at(client, &web, PAT, "You meet on 13 December");
-        assert_eq!(band(client, "You meet", BETWEEN), "You meet on 13 December Harbour weekly Add");
+        client.has(band("You meet", BETWEEN), "You meet on 13 December Harbour weekly Add");
         adds(client, "The ferry");
         done(client, "Topic added for 13 December");
         client.shows("Next meeting, in 4 days");
         let told = "Next meeting, in 4 days 13 December Harbour weekly Time off The ferry Add";
-        assert_eq!(band(client, "Next meeting", BETWEEN), told);
+        client.has(band("Next meeting", BETWEEN), told);
     });
 }
 
@@ -1153,12 +1171,12 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
     step(client, "the day", |client| opens(client, &web, SHAPES[0]));
     step(client, "what was decided last time leads, and its notes come before what is decided", |client| {
         at(client, &web, &path, "Decided last time");
-        assert_eq!(under(client, TITLE)[..4], [CLOSE, "Today", "9 December", "Every week"]);
+        client.has(first(4, under(TITLE)), [CLOSE, "Today", "9 December", "Every week"]);
         let told = "Decided last time, 2 December Ostrand waits for The route, and so do we";
-        assert_eq!(band(client, "Decided last time", TOPICS), told);
-        assert_eq!(headings(client), [TOPICS, BETWEEN, NOTES, DECIDED, EARLIER]);
+        client.has(band("Decided last time", TOPICS), told);
+        client.has(headings(), [TOPICS, BETWEEN, NOTES, DECIDED, EARLIER]);
         the_notes_hold(client, "Pat is *tired*.\n\n- One\n- Two");
-        assert_eq!(boxes(client), json!([["The rota", false], ["The bell", true]]), "one struck is no box");
+        client.has(script(BOXES).called("one struck is no box"), json!([["The rota", false], ["The bell", true]]));
         client.follow("Ostrand waits for The route, and so do we");
         is_at(client, &last);
         client.shows("Held");
@@ -1170,10 +1188,10 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         client.choose("checkbox", "The rota");
         done(client, "Talked about: The rota");
         is_ticked(client, "The rota", true);
-        assert_eq!(under(client, TOPICS)[0], "0", "none is still open");
+        client.has(first(1, under(TOPICS)).called("none is still open"), ["0"]);
         undone(client);
         is_ticked(client, "The rota", false);
-        assert_eq!(under(client, TOPICS)[0], "1", "one is still open");
+        client.has(first(1, under(TOPICS)).called("one is still open"), ["1"]);
         marks_nothing(client);
         assert_eq!(s.read(&path), meeting(TODAY, "planned", &body));
         client.choose("checkbox", "The bell");
@@ -1186,34 +1204,35 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         assert_eq!(s.read(&path), meeting(TODAY, "planned", &body));
     });
     step(client, "a topic is added by Enter, the box is ready for the next one, and it is undone", |client| {
-        let waits = "[...document.querySelectorAll('main form button')].find((at) => at.textContent.trim() === 'Add')?.matches(':disabled, [aria-disabled=true]')";
-        assert_eq!(client.eval(waits), true, "nothing is written yet");
-        let was = said(client, TOPICS);
+        let waits = "[...document.querySelectorAll('main form button')].find((at) => at.checkVisibility() && at.textContent.trim() === 'Add')?.matches(':disabled, [aria-disabled=true]')";
+        client.has(script(waits).called("nothing is written yet"), true);
+        let was = client.waits_for(said(TOPICS), "the three topics there are", |rows| rows.len() == 3);
         client.fill(ADD_TOPIC, TYPED);
-        client.press("Enter");
+        client.press_on(&field(ADD_TOPIC), "Enter");
         done(client, "Topic added for 9 December");
         client.lists(TOPICS, &[&["The rota"], &["The   bell"], &["Who asks the", "port", "?"], &["Dropped"]]);
         client.until(&format!("{TOPIC_BOX}.value === '' && document.activeElement === {TOPIC_BOX}"));
         marks_nothing(client);
         undone(client);
         client.lists(TOPICS, &[&["The rota"], &["The   bell"], &["Dropped"]]);
-        assert_eq!(said(client, TOPICS), was);
+        client.has(said(TOPICS), was);
     });
     step(client, "a decision is asked for with its reason, and what stops it is said in the dialog", |client| {
         deciding(client);
-        let text = client.eval(&format!("{DIALOG}.innerText")).as_str().expect("a text").to_owned();
-        for words in [ADD_DECISION, TITLE, WHAT, WHY, "In half a year this is the part you will look for.", "Cancel"] {
-            assert!(text.contains(words), "{words:?} in {text}");
-        }
+        let says = [ADD_DECISION, TITLE, WHAT, WHY, "In half a year this is the part you will look for.", "Cancel"];
+        client.waits_for(text_of(&format!("{DIALOG}.innerText")), &format!("with all of {says:?}"), |text| {
+            says.iter().all(|words| text.contains(words))
+        });
         let waits = format!(
             "[...{DIALOG}.querySelectorAll('button')].find((at) => at.textContent.trim() === 'Add').matches(':disabled, [aria-disabled=true]')"
         );
         client.fill(WHAT, "   ");
-        assert_eq!(client.eval(&waits), true, "a decision says what");
+        client.has_value(&field(WHAT), "   ");
+        client.has(script(&waits).called("a decision says what"), true);
         let (before, count) = (state(&s), commits(&s));
         let marker = format!("{DIALOG}.innerText.includes('cannot contain an HTML comment marker')");
         client.fill(WHAT, "Go <!-- by land");
-        client.press("Enter");
+        client.press_on(&field(WHAT), "Enter");
         client.until(&marker);
         assert_eq!(state(&s), before);
         client.fill(WHAT, " Operations   signs off ");
@@ -1222,10 +1241,9 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         client.until(&format!("!{DIALOG}.innerText.includes('Saving') && {marker}"));
         assert_eq!(state(&s), before, "nor in the reason");
         let kept = format!("[...{DIALOG}.querySelectorAll('input, textarea')].map((at) => at.value)");
-        assert_eq!(
-            client.eval(&kept),
+        client.has(
+            script(&kept).called("the dialog keeps its words"),
             json!([" Operations   signs off ", "It is <!-- quick"]),
-            "the dialog keeps its words"
         );
         client.fill(WHY, "It was missed twice,\n\nand Pat  asked.\n");
         press_in(client, "[role=dialog]", ADD);
@@ -1239,7 +1257,7 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         let line = "- Operations signs off — It was missed twice, and Pat asked.\n";
         deciding(client);
         client.fill(WHAT, "Pat leads");
-        client.press("Enter");
+        client.press_on(&field(WHAT), "Enter");
         done(client, "Decision added");
         no_dialog(client);
         assert_eq!(committed(&s, &format!("HEAD:{path}")), was.replace(line, &format!("{line}- Pat leads\n")));
@@ -1250,10 +1268,12 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         let before = s.tree();
         client.choose("button", "Sent: Send the notes");
         done(client, "Sent: Send the notes");
-        assert!(!headings(client).contains(&BETWEEN.to_owned()), "{}", client.text());
+        client.waits_for(headings(), &format!("without {BETWEEN:?}"), |headings| {
+            headings.contains(&TOPICS.to_owned()) && !headings.contains(&BETWEEN.to_owned())
+        });
         client.choose("button", UNDO);
         answers(client, "Undone");
-        assert_eq!(said(client, "You owe Pat"), ["Send the notes 1 day Sent"]);
+        client.has(said("You owe Pat"), ["Send the notes 1 day Sent"]);
         assert_eq!(s.tree(), before);
         s.keeps_task("Bring the rope", &["they-wait", "pat-doe"], "2026-12-08");
         client.shows("Bring the rope");
@@ -1278,12 +1298,14 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         done(client, "Talked about: The new rota");
     });
     step(client, "what another did in the meantime is written by nobody", |client| {
+        client.does(COUNTS_ANSWERS);
         client.hold_answers("/api/*");
         client.choose("checkbox", "The bell");
         s.write(&path, &s.read(&path).replace(spaced, unticked));
         s.pinax(&["commit", &path]).ok();
         let before = state(&s);
         client.let_answers_come();
+        client.until("globalThis.answered === 1");
         is_ticked(client, "The bell", false);
         assert_eq!(state(&s), before, "what the page says already is written by nobody");
     });
@@ -1296,8 +1318,10 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
         ] {
             adds(client, topic);
             beside_the_box(client, why);
-            assert!(!client.text().contains("Put that right"), "there is nothing to put right: {topic}");
-            assert_eq!(client.eval(&format!("{TOPIC_BOX}.value")), topic);
+            client.waits_for(page_text(), &format!("with why, and nothing to put right: {topic}"), |text| {
+                text.contains(why) && !text.contains("Put that right")
+            });
+            client.has(&format!("{TOPIC_BOX}.value"), topic);
             assert_eq!(state(&s), before, "{topic}");
         }
         s.stage(&path, &(s.read(&path) + "\nAbout to be saved.\n"));
@@ -1315,38 +1339,38 @@ fn ac148b_ac148c_ac148d_ac148e_ac148f_on_its_day_topics_are_ticked_and_added_and
             &s,
             TODAY,
             "done",
-            &(body.replace("- [ ] The rota", "- [x] The rota").replace(spaced, unticked)
-                + "\n## Odds\n\nAnd ends.\n"),
+            &(body.replace("- [ ] The rota", "- [x] The rota").replace(spaced, unticked) + "\n## Odds\n\nAnd ends.\n"),
         );
         client.shows("You meet again");
         client.follow("Pinax");
         client.shows(THE_DAY);
         client.back();
         client.shows("You meet again");
-        assert_eq!(headings(client), [DECIDED, TALKED, NOTES, BETWEEN, "Odds", EARLIER]);
-        assert_eq!(bar(client), [DECIDED, TALKED, NOTES, BETWEEN, "Odds"]);
-        assert_eq!(under(client, TALKED)[0], "2", "all but the one struck");
-        assert_eq!(said(client, TALKED), ["The rota", "The   bell", "Dropped"]);
-        let talked = "[...document.querySelectorAll('main li [role=img]')].map((at) => at.getAttribute('aria-label'))";
-        assert_eq!(client.eval(&format!("({talked}).filter((name) => name === 'Talked about').length")), 1);
-        assert_eq!(boxes(client), json!([]), "what was talked about is no longer ticked");
+        client.has(headings(), [DECIDED, TALKED, NOTES, BETWEEN, "Odds", EARLIER]);
+        client.has(bar(), [DECIDED, TALKED, NOTES, BETWEEN, "Odds"]);
+        client.has(first(1, under(TALKED)).called("all but the one struck"), ["2"]);
+        client.has(said(TALKED), ["The rota", "The   bell", "Dropped"]);
+        let talked = "[...document.querySelectorAll('main li [role=img]')].filter((at) => at.checkVisibility()).map((at) => at.getAttribute('aria-label'))";
+        client.has(&format!("({talked}).filter((name) => name === 'Talked about').length"), 1);
+        client.has(script(BOXES).called("what was talked about is no longer ticked"), json!([]));
         client.offers("button", ADD_DECISION);
-        assert!(!client.leaves().contains(&ADD.to_owned()), "a meeting held takes no topic: {}", client.text());
-        assert_eq!(band(client, "You meet again", DECIDED), "You meet again 16 December", "a date with no page");
-        let links = "[...document.querySelectorAll('main a')].map((at) => at.innerText.trim())";
-        assert!(
-            !client.eval(links).as_array().expect("links").contains(&json!("16 December")),
-            "there is none to open"
-        );
+        client.waits_for(leaves(), "with a decision to add and no topic, as the meeting is held", |leaves| {
+            leaves.contains(&ADD_DECISION.to_owned()) && !leaves.contains(&ADD.to_owned())
+        });
+        client.has(band("You meet again", DECIDED).called("a date with no page"), "You meet again 16 December");
+        let links = "[...document.querySelectorAll('main a')].filter((at) => at.checkVisibility()).map((at) => at.innerText.trim())";
+        client.waits_for(texts(links), "with the meeting before it and none of 16 December to open", |links| {
+            links.contains(&"2 December".to_owned()) && !links.contains(&"16 December".to_owned())
+        });
     });
     step(client, "the next one, late, is led to by its page, which has nothing to talk about", |client| {
         let late = write(&s, "2026-12-08", "planned", EMPTY);
         client.shows("1 day late");
-        assert_eq!(band(client, "You meet again", DECIDED), "You meet again 1 day late 8 December");
+        client.has(band("You meet again", DECIDED), "You meet again 1 day late 8 December");
         client.follow("8 December");
         is_at(client, &late);
         client.offers("heading", TOPICS);
-        assert_eq!(under(client, TOPICS), [ADD], "the box alone, and no count of nothing");
+        client.has(under(TOPICS).called("the box alone, and no count of nothing"), [ADD]);
     });
 }
 
@@ -1375,8 +1399,8 @@ fn ac148g_what_others_change_is_marked_where_it_stands_and_back_finds_the_page_a
         write(&s, TODAY, "planned", &ready);
         client.shows("Pat leads");
         is_ticked(client, "The bell", true);
-        assert_eq!(blocks(client, "Changed"), ["The bell"], "ticked by another");
-        assert_eq!(blocks(client, "Just added"), ["The ferry", "Pat leads"]);
+        client.has(blocks("Changed").called("ticked by another"), ["The bell"]);
+        client.has(blocks("Just added"), ["The ferry", "Pat leads"]);
         write(&s, TODAY, "planned", &removed);
         shows_a_block(client, "Removed");
     });
@@ -1385,13 +1409,15 @@ fn ac148g_what_others_change_is_marked_where_it_stands_and_back_finds_the_page_a
         client.shows(THE_DAY);
         client.back();
         client.shows("Pat leads");
-        marks_nothing(client);
+        client.waits_for(leaves(), "with what was added and no mark of it", |leaves| {
+            leaves.contains(&"Pat leads".to_owned()) && !leaves.iter().any(|leaf| MARKS.contains(&leaf.as_str()))
+        });
     });
     step(client, "back finds it as far down and as unfolded as it was left", |client| {
         client.click("Show 3 more");
         client.shows("10 October");
-        client.eval("scrollTo(0, 200)");
-        assert_eq!(client.eval("scrollY"), 200, "the page is long enough to be left below its top");
+        client.does("scrollTo(0, 200)");
+        client.has(script("scrollY").called("the page is long enough to be left below its top"), 200);
         client.follow("2 December");
         is_at(client, &last);
         client.shows("Held");
@@ -1402,14 +1428,11 @@ fn ac148g_what_others_change_is_marked_where_it_stands_and_back_finds_the_page_a
     step(client, "held by another, its parts move and only what is new is marked", |client| {
         write(&s, TODAY, "done", &removed.replace("- [ ] The ferry\n", "- [ ] The ferry\n- [ ] The mast\n"));
         client.shows("You meet again");
-        assert_eq!(headings(client)[..2], [DECIDED, TALKED]);
-        let marked = ["Just added", "Removed"].map(|says| blocks(client, says));
-        assert_eq!(
-            marked,
-            [vec!["The mast".to_owned()], vec![]],
-            "what only moved is not new, nor gone: {}",
-            client.text()
-        );
+        client.has(first(2, headings()), [DECIDED, TALKED]);
+        client.has(blocks("Just added").called("what only moved is not new"), ["The mast"]);
+        client.waits_for(leaves(), "with what is new, and what only moved not gone", |leaves| {
+            leaves.contains(&"Just added".to_owned()) && !leaves.contains(&"Removed".to_owned())
+        });
     });
 }
 
@@ -1436,19 +1459,20 @@ fn ac148g_a_session_beside_it_leaves_it_whole_and_a_locked_store_takes_it_away()
         client.shows(THE_DAY);
         at(client, &web, &path, EARLIER);
         client.shows("The rota");
-        assert_eq!(client.eval(BESIDE), "beside");
+        client.has(BESIDE, "beside");
     });
     step(client, "and below it beside a session", |client| {
         client.choose("button", "Start a session");
         client.shows("ready");
-        assert_eq!(client.eval(BESIDE), "below");
+        client.has(BESIDE, "below");
         client.offers("checkbox", "The rota");
         client.fill(ADD_TOPIC, "The bell");
     });
     step(client, "a lock takes every word of it away", |client| {
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
-        let text = client.eval("document.body.textContent").as_str().expect("a text").to_owned();
+        #[expect(clippy::disallowed_methods, reason = "the store is said to be locked, and no word may outlast that")]
+        let text = client.eval("document.body.textContent").to_string();
         for word in ["Pat", "The rota", "Go by sea", "2 December", "Every week"] {
             assert!(!text.contains(word), "{word:?} in {text}");
         }
@@ -1473,38 +1497,38 @@ fn ac148g_by_keyboard_alone_a_topic_is_added_and_ticked_and_a_decision_made() {
     });
     step(client, "a topic is ticked by Space, and the focus stays on it", |client| {
         tab_to(client, "document.activeElement.matches('main input[type=checkbox]')");
-        client.press("Space");
+        client.press_on(&named("checkbox", "The rota"), "Space");
         done(client, "Talked about: The rota");
         client.until("document.activeElement.matches('main input[type=checkbox]') && document.activeElement.checked");
     });
     step(client, "topics are added by Enter, in the box and on its button", |client| {
         tab_to(client, &format!("document.activeElement === {TOPIC_BOX}"));
-        client.keys("The bell");
-        client.press("Enter");
+        client.type_on(&field(ADD_TOPIC), "The bell");
+        client.press_on(&field(ADD_TOPIC), "Enter");
         done(client, "Topic added for 9 December");
         client.until(&format!("document.activeElement === {TOPIC_BOX} && {TOPIC_BOX}.value === ''"));
-        client.keys("The ferry");
-        client.press("Tab");
-        client.until(&format!("{FOCUSED} === {ADD:?}"));
-        client.press("Enter");
+        client.type_on(&field(ADD_TOPIC), "The ferry");
+        client.press_on(&field(ADD_TOPIC), "Tab");
+        client.press_on(&named("button", ADD), "Enter");
         client.lists(TOPICS, &[&["The rota"], &["The bell"], &["The ferry"]]);
         client.until(&format!("document.activeElement === {TOPIC_BOX}"));
     });
     step(client, "a decision is made by Ctrl and Enter, and the focus is back on its button", |client| {
         tab_to(client, &format!("{FOCUSED} === {ADD_DECISION:?}"));
-        client.press("Enter");
+        client.press_on(&named("button", ADD_DECISION), "Enter");
         client.until("document.activeElement.matches('[role=dialog] input')");
-        client.keys("Pat leads");
-        client.press("Tab");
-        client.keys("She asked");
-        client.press("Control+Enter");
+        client.type_on(&field(WHAT), "Pat leads");
+        client.press_on(&field(WHAT), "Tab");
+        client.type_on(&field(WHY), "She asked");
+        client.press_on(&field(WHY), "Control+Enter");
         done(client, "Decision added");
         no_dialog(client);
         client.until(&format!("{FOCUSED} === {ADD_DECISION:?}"));
     });
     step(client, "and undone", |client| {
-        tab_to(client, &format!("{FOCUSED} === {UNDO:?}"));
-        client.press("Enter");
+        let is_undo = format!("{FOCUSED} === {UNDO:?}");
+        tab_to(client, &is_undo);
+        client.press_on(&focus_where(&is_undo), "Enter");
         done(client, "Undone");
         let text = s.read(&path);
         assert!(
@@ -1562,15 +1586,15 @@ fn ac148g_it_reads_in_light_wide_and_in_dark_narrow_before_during_and_after() {
             adds(client, "The rota");
             beside_the_box(client, "is already a topic of this meeting");
             reads_well(client, "the day of the meeting, a topic refused", shape);
-            let lines = client.long_lines();
-            let widest = lines.iter().map(|(_, characters)| *characters).max();
-            assert!(widest.is_some_and(|widest| widest <= 80), "in {}: {lines:?}", shape.0);
+            client.waits_for(long_lines(), &format!("some, none past 80 characters, in {}", shape.0), |lines| {
+                !lines.is_empty() && lines.iter().all(|(_, characters)| *characters <= 80)
+            });
         });
         step(client, "the decision's dialog", |client| {
             at(client, &web, &bare.0, NOTHING_YET);
             deciding(client);
             reads_well(client, "the decision's dialog", shape);
-            client.press("Escape");
+            client.press_on(&the_dialog(), "Escape");
             no_dialog(client);
         });
     }
@@ -1650,7 +1674,13 @@ fn ac149a_ac149b_notes_are_saved_as_one_commit_of_what_is_under_their_heading_an
         ("2026-12-09", bare.clone(), "", long, noted(&bare, long)),
         ("2026-12-08", of("First."), "First.", long, of(long)),
         ("2026-12-07", noted(&bare, "First."), "First.\n", "  \n", bare.clone()),
-        ("2026-12-06", format!("\nOnly words.\n{ends}"), "", "First.", format!("\nOnly words.\n{ends}\n## Notes\n\nFirst.\n")),
+        (
+            "2026-12-06",
+            format!("\nOnly words.\n{ends}"),
+            "",
+            "First.",
+            format!("\nOnly words.\n{ends}\n## Notes\n\nFirst.\n"),
+        ),
         ("2026-12-05", format!("{ends}\n## Notes\nFirst."), "First.", "Second.", format!("{ends}\n## Notes\nSecond.")),
         ("2026-12-04", of("<!-- Kept. -->\nFirst."), "<!-- Kept. -->\nFirst.", "Second.", of("Second.")),
     ];
@@ -1669,7 +1699,10 @@ fn ac149a_ac149b_notes_are_saved_as_one_commit_of_what_is_under_their_heading_an
         let want = meeting(date, "planned", want);
         assert_eq!(committed(&s, &format!("HEAD:{path}")), want, "{date}: the notes and nothing else");
         assert_eq!(s.read(&path), want.replace("And ends.", "An agent is writing."), "{date}");
-        assert_eq!((touched(&s), message(&s), commits(&s)), (vec![path.clone()], "resources: 1 file".into(), count + 1));
+        assert_eq!(
+            (touched(&s), message(&s), commits(&s)),
+            (vec![path.clone()], "resources: 1 file".into(), count + 1)
+        );
         assert_eq!(differences(&s), others, "{date}: what others wrote stays theirs");
         assert_eq!(Sheet(app.sheet(&path)).0["meeting"]["notes"]["text"], to.trim(), "{date}");
         takes_back(&mut app, &undo);
@@ -1750,7 +1783,13 @@ fn ac149c_the_next_meeting_is_the_one_planned_or_the_first_date_of_its_cadence_a
         ("2026-10-31", "1m", "2026-12-31"),
         (TODAY, "", "none"),
     ] {
-        s.write(SERIES, &weekly().replace("cadence: 1w\n", &if every.is_empty() { String::new() } else { format!("cadence: {every}\n") }));
+        s.write(
+            SERIES,
+            &weekly().replace(
+                "cadence: 1w\n",
+                &if every.is_empty() { String::new() } else { format!("cadence: {every}\n") },
+            ),
+        );
         let path = write(&s, date, "planned", EMPTY);
         let want = (nothing.clone(), vec![], format!("{next} from 2026-12-10"));
         assert_eq!(closing(&Sheet(app.sheet(&path))), want, "{date}, every {every}");
@@ -2027,8 +2066,20 @@ fn ac149a_ac149c_notes_and_closing_are_taken_by_a_meeting_from_its_day_until_it_
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
     let before = state(&s);
-    let others =
-        [&ahead, &last, SERIES, ROUTE, PAT, judged, kept, "log.md", "index.md", "resources/none.md", "../outside.md", ""];
+    let others = [
+        &ahead,
+        &last,
+        SERIES,
+        ROUTE,
+        PAT,
+        judged,
+        kept,
+        "log.md",
+        "index.md",
+        "resources/none.md",
+        "../outside.md",
+        "",
+    ];
     let changes = [(notes("", "Mine."), "Notes saved"), (closes("Mine.", Some(AHEAD)), CLOSED)];
     for (change, says) in &changes {
         let before = state(&s);
@@ -2081,16 +2132,29 @@ fn opening(path: &str) -> String {
     )
 }
 
-fn rows_that_open(client: &mut Client, path: &str) -> Vec<Value> {
-    client.eval(&opening(path)).as_array().expect("a list").clone()
-}
-
-fn asks_before_it_closes(client: &mut Client) -> bool {
+fn asks_before_it_closes() -> Reading<Value> {
     let closes = "(() => {
         const closes = new Event('beforeunload', { cancelable: true });
         return !dispatchEvent(closes);
     })()";
-    client.eval(closes) == true
+    script(closes).called("whether the window asks before it closes")
+}
+
+const ASKED_OF_THE_MEETING: &str = "globalThis.asked.filter((at) => String(at).includes('/api/meeting'))";
+
+fn the_notes() -> Part {
+    waiting::at("main textarea[aria-label=\"Notes\"]:visible")
+}
+
+#[track_caller]
+fn leaves_the_notes_as_they_were(client: &mut Client) {
+    client.does(LISTS_WHAT_IS_ASKED);
+    client.focuses(&the_notes());
+    client.press_on(&the_notes(), "Tab");
+    client.until(&format!("document.activeElement !== {NOTES_BOX}"));
+    #[expect(clippy::disallowed_methods, reason = "the box was left, and what leaving it saves is asked for at once")]
+    let asked = client.eval(ASKED_OF_THE_MEETING);
+    assert_eq!(asked, json!([]), "left as it was, it writes nothing");
 }
 
 const REPLACE: &str = "Replace what is there with my words";
@@ -2121,8 +2185,10 @@ fn ac202b_notes_changed_since_say_what_can_be_done_with_the_words_typed_on_savin
 #[track_caller]
 fn asks_to_close(client: &mut Client) -> String {
     client.choose("button", CLOSE);
-    client.until(&format!("{DIALOG} !== null"));
-    client.eval(&format!("{DIALOG}.innerText.replaceAll(/\\s+/g, ' ')")).as_str().expect("a text").to_owned()
+    let dialog = text_of(&format!("{DIALOG}.innerText.replaceAll(/\\s+/g, ' ')"));
+    client.waits_for(dialog, "the dialog that closes it, whole", |text| {
+        text.contains("Close this meeting") && text.contains(CLOSE_IT)
+    })
 }
 
 const COUNTS_ANSWERS: &str = "void (() => {
@@ -2137,8 +2203,8 @@ const COUNTS_ANSWERS: &str = "void (() => {
 
 const OFFERS: &str = "Every week makes it Wednesday 16 December. Choose another day, or leave it empty";
 
-fn next_day(client: &mut Client) -> Value {
-    client.eval(&format!("{DIALOG}.querySelector('input[type=date]')?.value ?? null"))
+fn next_day() -> Reading<Value> {
+    script(&format!("{DIALOG}.querySelector('input[type=date]')?.value ?? null"))
 }
 
 #[test]
@@ -2163,26 +2229,25 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
         the_notes_hold(client, "Pat is *tired*.\n\n- One");
         let count = commits(&s);
         client.fill(NOTES, "Pat rested.");
-        assert!(asks_before_it_closes(client), "these words are not saved yet");
-        client.press("Tab");
+        client.has(asks_before_it_closes().called("these words are not saved yet"), true);
+        client.press_on(&the_notes(), "Tab");
         beside_the_notes(client, "Saved");
         assert_eq!((saved(&s), commits(&s)), (holds("Pat rested."), count + 1));
-        assert!(!asks_before_it_closes(client));
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Tab");
+        client.has(asks_before_it_closes(), false);
+        leaves_the_notes_as_they_were(client);
         client.offers("button", UNDO);
         assert_eq!(commits(&s), count + 1, "left as it was, it writes nothing");
         marks_nothing(client);
     });
     step(client, "Ctrl and Enter saves them and the box keeps the focus, and Undo takes them back", |client| {
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Control+End");
-        client.keys(" And ate.");
-        client.press("Control+Enter");
+        client.focuses(&the_notes());
+        client.press_on(&the_notes(), "Control+End");
+        client.type_on(&the_notes(), " And ate.");
+        client.press_on(&the_notes(), "Control+Enter");
         client.until(&format!("!{NOTES_BOX}.closest('section').innerText.includes('Saving')"));
         beside_the_notes(client, "Saved");
         assert_eq!(saved(&s), holds("Pat rested. And ate."));
-        assert_eq!(client.eval(&format!("document.activeElement === {NOTES_BOX}")), true);
+        client.has(&format!("document.activeElement === {NOTES_BOX}"), true);
         client.choose("button", UNDO);
         the_notes_hold(client, "Pat rested.");
         assert_eq!(saved(&s), holds("Pat rested."));
@@ -2209,7 +2274,7 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
     });
     step(client, "left by the browser's own Back or Forward, they are saved too", |client| {
         client.fill(NOTES, "Pat came back.");
-        client.eval("history.forward()");
+        client.does("history.forward()");
         client.shows(THE_DAY);
         done(client, "Notes saved");
         assert_eq!(saved(&s), holds("Pat came back."));
@@ -2227,13 +2292,13 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
         client.hold_answers("/api/*");
         s.write(&path, &holds("An agent wrote this."));
         let before = state(&s);
-        client.press("Control+Enter");
+        client.press_on(&the_notes(), "Control+Enter");
         client.let_answers_come();
         beside_the_notes(client, CHANGED_SINCE);
         client.offers("button", REPLACE);
-        assert_eq!(tint(client, "changed since you opened them"), "red");
+        client.has(tint("changed since you opened them"), "red");
         client.shows("An agent wrote this.");
-        assert_eq!(client.eval(&is_above("An agent wrote this.")), true);
+        client.has(&is_above("An agent wrote this."), true);
         the_notes_hold(client, "My words");
         assert_eq!(state(&s), before);
         client.shows("Your notes are not saved");
@@ -2244,19 +2309,19 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
         s.write(&path, &holds("A third text.").replace("## Decisions\n", "## Decisions\n- Pat leads\n"));
         client.shows("Pat leads");
         client.shows("A third text.");
-        assert_eq!(client.eval(&is_above("A third text.")), true, "as soon as it is heard of");
+        client.has(script(&is_above("A third text.")).called("as soon as it is heard of"), true);
         let before = state(&s);
-        client.eval(COUNTS_ANSWERS);
-        client.press("Control+Enter");
+        client.does(COUNTS_ANSWERS);
+        client.press_on(&the_notes(), "Control+Enter");
         client.until("globalThis.answered === 1");
         client.shows("A third text.");
         beside_the_notes(client, "changed since you opened them");
-        assert_eq!(client.eval(&is_above("A third text.")), true);
+        client.has(&is_above("A third text."), true);
         the_notes_hold(client, "My words");
         assert_eq!(state(&s), before);
     });
     step(client, "saved again, they take its place", |client| {
-        client.press("Control+Enter");
+        client.press_on(&the_notes(), "Control+Enter");
         beside_the_notes(client, "Saved");
         client.gone("A third text.");
         assert_eq!(saved(&s), holds("My words"));
@@ -2265,16 +2330,15 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
     step(client, "a heading is refused by name, and the words are there when they are come back to", |client| {
         let before = state(&s);
         client.fill(NOTES, "One\n## Later\nTwo");
-        client.press("Tab");
+        client.press_on(&the_notes(), "Tab");
         beside_the_notes(client, "“## Later”");
         client.follow("Pinax");
         client.shows(THE_DAY);
-        assert!(asks_before_it_closes(client), "wherever they were typed");
+        client.has(asks_before_it_closes().called("wherever they were typed"), true);
         client.follow("Harbour weekly");
         is_at(client, &other);
         the_notes_hold(client, "Of the harbour.");
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Tab");
+        leaves_the_notes_as_they_were(client);
         assert_eq!(s.read(&other), theirs, "one meeting's words are never another's");
         client.back();
         client.shows(THE_DAY);
@@ -2286,35 +2350,45 @@ fn ac149a_ac149b_notes_are_kept_as_the_box_is_left_and_nothing_typed_is_lost() {
         client.back();
         the_notes_hold(client, "One\n## Later\nTwo");
         client.fill(NOTES, "One\n### Later\nTwo");
-        client.press("Tab");
+        client.press_on(&the_notes(), "Tab");
         beside_the_notes(client, "Saved");
         assert_eq!(saved(&s), holds("One\n### Later\nTwo"));
     });
-    step_that_complains(client, "held by another meanwhile, the words stay until it is open again", &["404"], |client| {
-        client.fill(NOTES, "Last words");
-        let open = s.read(&path);
-        s.write(&path, &open.replace("status: planned", "status: done"));
-        client.shows("You meet again");
-        the_notes_hold(client, "Last words");
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Control+Enter");
-        beside_the_notes(client, "is no meeting that takes this any more");
-        the_notes_hold(client, "Last words");
-        s.write(&path, &open);
-        client.gone("You meet again");
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Control+Enter");
-        beside_the_notes(client, "Saved");
-        assert_eq!(saved(&s), holds("Last words"));
-    });
-    step_that_complains(client, "with Pinax gone, they stay in the box", &["404", "ERR_CONNECTION_REFUSED"], |client| {
-        client.fill(NOTES, "Too late");
-        web.interrupt().code(0);
-        client.press("Control+Enter");
-        beside_the_notes(client, "Pinax did not answer");
-        the_notes_hold(client, "Too late");
-        assert!(asks_before_it_closes(client));
-    });
+    step_that_complains(
+        client,
+        "held by another meanwhile, the words stay until it is open again",
+        &["404"],
+        |client| {
+            client.fill(NOTES, "Last words");
+            let open = s.read(&path);
+            s.write(&path, &open.replace("status: planned", "status: done"));
+            client.shows("You meet again");
+            the_notes_hold(client, "Last words");
+            client.focuses(&the_notes());
+            client.press_on(&the_notes(), "Control+Enter");
+            beside_the_notes(client, "is no meeting that takes this any more");
+            the_notes_hold(client, "Last words");
+            s.write(&path, &open);
+            client.gone("You meet again");
+            client.focuses(&the_notes());
+            client.press_on(&the_notes(), "Control+Enter");
+            beside_the_notes(client, "Saved");
+            assert_eq!(saved(&s), holds("Last words"));
+        },
+    );
+    step_that_complains(
+        client,
+        "with Pinax gone, they stay in the box",
+        &["404", "ERR_CONNECTION_REFUSED"],
+        |client| {
+            client.fill(NOTES, "Too late");
+            web.interrupt().code(0);
+            client.press_on(&the_notes(), "Control+Enter");
+            beside_the_notes(client, "Pinax did not answer");
+            the_notes_hold(client, "Too late");
+            client.has(asks_before_it_closes(), true);
+        },
+    );
 }
 
 #[test]
@@ -2336,19 +2410,26 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         client.follow("9 December");
         is_at(client, &path);
         client.offers("button", CLOSE);
-        assert_eq!(green_buttons(client), [CLOSE], "it is the one green button");
+        client.has(green_buttons().called("it is the one green button"), [CLOSE]);
     });
     step(client, "the dialog says what was talked about, what comes along and when they meet again", |client| {
         client.fill(NOTES, "Pat is tired.");
         let count = commits(&s);
+        client.does(LISTS_WHAT_IS_ASKED);
         let text = asks_to_close(client);
-        for words in ["Close this meeting", TITLE, "You talked about 1 of 3 topics.", "The bell", "The ferry", AGAIN_ON, OFFERS] {
+        for words in
+            ["Close this meeting", TITLE, "You talked about 1 of 3 topics.", "The bell", "The ferry", AGAIN_ON, OFFERS]
+        {
             assert!(text.contains(words), "{words:?} in {text}");
         }
         assert!(!text.contains("The rota"), "it was talked about: {text}");
-        assert_eq!(next_day(client), AHEAD);
-        client.until(&format!("{DIALOG}.contains(document.activeElement) && document.activeElement.matches('input[type=date]')"));
-        assert_eq!(commits(&s), count, "the words are saved with the closing");
+        client.has(next_day(), AHEAD);
+        client.until(&format!(
+            "{DIALOG}.contains(document.activeElement) && document.activeElement.matches('input[type=date]')"
+        ));
+        #[expect(clippy::disallowed_methods, reason = "the box was left for the dialog, which is open")]
+        let asked = client.eval(ASKED_OF_THE_MEETING);
+        assert_eq!((asked, commits(&s)), (json!([]), count), "the words are saved with the closing");
     });
     step(client, "left, nothing is closed and the words are saved", |client| {
         press_in(client, "[role=dialog]", "Cancel");
@@ -2374,10 +2455,10 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
     });
     step(client, "it reads as held, its notes among the rest", |client| {
         client.shows("You meet again");
-        assert_eq!(headings(client)[..3], [DECIDED, TALKED, NOTES]);
+        client.has(first(3, headings()), [DECIDED, TALKED, NOTES]);
         client.shows("Pat is rested.");
         client.gone(CLOSE);
-        assert_eq!(client.eval(&format!("{NOTES_BOX} === undefined")), true, "the notes are read");
+        client.has(script(&format!("{NOTES_BOX} === undefined")).called("the notes are read"), true);
         marks_nothing(client);
     });
     step(client, "undone, it is open again with its notes and the next page is gone", |client| {
@@ -2394,7 +2475,7 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         press_in(client, "[role=dialog]", CLOSE_IT);
         done(client, CLOSED);
         assert_eq!(touched(&s), [path.as_str()]);
-        assert_eq!(band(client, "You meet again", DECIDED), "You meet again 16 December");
+        client.has(band("You meet again", DECIDED), "You meet again 16 December");
         undone(client);
         client.offers("button", CLOSE);
     });
@@ -2421,7 +2502,7 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         write(&s, AHEAD, "planned", &with(&["The mast"], &[]));
         s.pinax(&["commit", &ahead]).ok();
         at(client, &web, "", THE_DAY);
-        assert_eq!(rows_that_open(client, &path).len(), 1, "it is of today");
+        client.has(script(&format!("({}).length", opening(&path))).called("it is of today"), 1);
         client.follow("Meetings 2");
         client.until(&format!("({}).length === 1", opening(&path)));
         client.follow("People 2");
@@ -2432,7 +2513,7 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         client.offers("button", CLOSE);
         let text = asks_to_close(client);
         assert!(text.contains("You meet again on 16 December, and these come along:"), "{text}");
-        assert_eq!(next_day(client), Value::Null, "it has its date");
+        client.has(next_day().called("it has its date"), Value::Null);
         press_in(client, "[role=dialog]", CLOSE_IT);
         done(client, CLOSED);
         let text = saved(&s, &ahead);
@@ -2445,7 +2526,7 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         is_at(client, PAT);
         client.shows("Next meeting, in 7 days");
         let told = "Next meeting, in 7 days 16 December The bell The ferry The mast Add";
-        assert_eq!(band(client, "Next meeting", "1:1s"), told);
+        client.has(band("Next meeting", "1:1s"), told);
         undone(client);
         client.gone("The mast");
         client.back();
@@ -2475,7 +2556,7 @@ fn ac149c_ac149d_ac149e_ac197h_closing_saves_the_notes_and_makes_the_next_page_a
         client.shows("To come");
         let carried = " Carried over from 9 December";
         let told = [format!("The bell{carried}"), format!("The ferry{carried}"), "The mast".to_owned()];
-        assert_eq!(said(client, TOPICS), told);
+        client.has(said(TOPICS), told);
     });
 }
 
@@ -2491,10 +2572,10 @@ fn ac149b_ac149c_notes_changed_over_a_close_with_nothing_typed_are_read_and_then
         client.open(web.address());
         client.shows(THE_DAY);
         at(client, &web, &path, TOPICS);
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Control+End");
-        client.keys("!");
-        client.press("Backspace");
+        client.focuses(&the_notes());
+        client.press_on(&the_notes(), "Control+End");
+        client.type_on(&the_notes(), "!");
+        client.press_on(&the_notes(), "Backspace");
         asks_to_close(client);
         client.hold_answers("/api/*");
         s.write(&path, &of("An agent wrote this."));
@@ -2530,18 +2611,20 @@ fn ac149c_with_no_date_to_offer_the_dialog_says_that_no_page_is_made() {
         at(client, &web, &seldom, TOPICS);
         let text = asks_to_close(client);
         assert!(text.contains("no page is made") && text.contains("The bell"), "{text}");
-        assert_eq!(next_day(client), "");
-        client.until(&format!("{DIALOG}.contains(document.activeElement) && document.activeElement.matches('input[type=date]')"));
+        client.has(next_day(), "");
+        client.until(&format!(
+            "{DIALOG}.contains(document.activeElement) && document.activeElement.matches('input[type=date]')"
+        ));
         client.fill(AGAIN_ON, AHEAD);
         client.until(&format!("!{DIALOG}.innerText.includes('no page is made')"));
-        client.press("Escape");
+        client.press_on(&the_dialog(), "Escape");
         no_dialog(client);
     });
     step(client, "of a series that ended there is none to give", |client| {
         at(client, &web, &ended, TOPICS);
         let text = asks_to_close(client);
         assert!(text.contains("no page is made") && text.contains("The rota"), "{text}");
-        assert_eq!(next_day(client), Value::Null);
+        client.has(next_day(), Value::Null);
     });
 }
 
@@ -2568,16 +2651,18 @@ fn ac149a_ac149e_a_lock_takes_the_notes_and_what_was_not_saved_with_them() {
     step(client, "a lock takes them off the screen, and nothing is asked of who closes it", |client| {
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
-        let held = "document.documentElement.outerHTML + [...document.querySelectorAll('textarea')].map((at) => at.value)";
-        let text = client.eval(held).as_str().expect("a text").to_owned();
+        let held =
+            "document.documentElement.outerHTML + [...document.querySelectorAll('textarea')].map((at) => at.value)";
+        #[expect(clippy::disallowed_methods, reason = "the store is said to be locked, and no word may outlast that")]
+        let text = client.eval(held).to_string();
         assert!(!text.contains("Between us alone") && !text.contains("Pat is tired"), "{text}");
-        assert!(!asks_before_it_closes(client));
+        client.has(asks_before_it_closes(), false);
     });
     step(client, "unlocked, the box has what the page holds", |client| {
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows("The rota");
         the_notes_hold(client, "Pat is tired.");
-        assert!(!asks_before_it_closes(client));
+        client.has(asks_before_it_closes(), false);
     });
     step(client, "locked over the open dialog and unlocked, the box is saved as it is left", |client| {
         asks_to_close(client);
@@ -2587,7 +2672,7 @@ fn ac149a_ac149e_a_lock_takes_the_notes_and_what_was_not_saved_with_them() {
         client.shows("The rota");
         no_dialog(client);
         client.fill(NOTES, "Pat is rested.");
-        client.press("Tab");
+        client.press_on(&the_notes(), "Tab");
         beside_the_notes(client, "Saved");
         assert!(s.read(&path).contains("Pat is rested."));
     });
@@ -2607,35 +2692,35 @@ fn ac149e_by_keyboard_alone_notes_are_written_and_the_meeting_is_closed_and_open
     });
     step(client, "the notes are come to by Tab, written and saved", |client| {
         tab_to(client, &format!("document.activeElement === {NOTES_BOX}"));
-        client.keys("Pat is tired.");
-        client.press("Enter");
-        client.keys("Very.");
-        client.press("Control+Enter");
+        client.type_on(&the_notes(), "Pat is tired.");
+        client.press_on(&the_notes(), "Enter");
+        client.type_on(&the_notes(), "Very.");
+        client.press_on(&the_notes(), "Control+Enter");
         beside_the_notes(client, "Saved");
         assert_eq!(s.read(&path), meeting(TODAY, "planned", &noted(&with(&["The rota"], &[]), "Pat is tired.\nVery.")));
     });
     step(client, "the meeting is closed from its button, on the day chosen by Enter", |client| {
-        client.eval("document.activeElement.blur()");
+        client.does(&format!("{NOTES_BOX}.blur()"));
         tab_to(client, &format!("{FOCUSED} === {CLOSE:?}"));
-        client.press("Enter");
+        client.press_on(&named("button", CLOSE), "Enter");
         client.until(&format!("{DIALOG}?.contains(document.activeElement)"));
         tab_to(client, &format!("{FOCUSED} === {CLOSE_IT:?}"));
-        client.press("Enter");
+        client.press_on(&named("button", CLOSE_IT), "Enter");
         done(client, CLOSED);
         no_dialog(client);
         client.until("document.activeElement !== document.body");
     });
     step(client, "and opened again by Ctrl and z", |client| {
-        client.press("Control+z");
+        client.press_on(&the_page(), "Control+z");
         done(client, "Undone");
         client.offers("button", CLOSE);
         assert!(s.read(&path).contains("status: planned"));
     });
     step(client, "the dialog left by Escape gives the focus back to its button", |client| {
         tab_to(client, &format!("{FOCUSED} === {CLOSE:?}"));
-        client.press("Enter");
+        client.press_on(&named("button", CLOSE), "Enter");
         client.until(&format!("{DIALOG}?.contains(document.activeElement)"));
-        client.press("Escape");
+        client.press_on(&the_dialog(), "Escape");
         no_dialog(client);
         client.until(&format!("{FOCUSED} === {CLOSE:?}"));
     });
@@ -2655,7 +2740,7 @@ fn ac149e_the_box_and_the_dialogs_read_in_light_wide_and_in_dark_narrow() {
             opens(client, &web, shape);
             at(client, &web, &today.0, TOPICS);
             client.fill(NOTES, &format!("Said in {}: {long}", shape.0));
-            client.press("Control+Enter");
+            client.press_on(&the_notes(), "Control+Enter");
             beside_the_notes(client, "Saved");
             reads_well(client, "the notes saved", shape);
         });
@@ -2665,7 +2750,7 @@ fn ac149e_the_box_and_the_dialogs_read_in_light_wide_and_in_dark_narrow() {
             client.fill(AGAIN_ON, "");
             client.until(&format!("{DIALOG}.innerText.includes('no page is made')"));
             reads_well(client, "the dialog with no date", shape);
-            client.press("Escape");
+            client.press_on(&the_dialog(), "Escape");
             no_dialog(client);
         });
         step(client, "the dialog, one planned already", |client| {
@@ -2673,17 +2758,17 @@ fn ac149e_the_box_and_the_dialogs_read_in_light_wide_and_in_dark_narrow() {
             let text = asks_to_close(client);
             assert!(text.contains("You meet again today"), "{text}");
             reads_well(client, "the dialog of one planned", shape);
-            client.press("Escape");
+            client.press_on(&the_dialog(), "Escape");
             no_dialog(client);
         });
         step(client, "notes changed since, theirs above the box", |client| {
             at(client, &web, &today.0, TOPICS);
             client.fill(NOTES, "Mine");
             s.write(&today.0, &meeting(TODAY, "planned", &noted(&body, &format!("Theirs, in {}. {long}", shape.0))));
-            client.press("Control+Enter");
+            client.press_on(&the_notes(), "Control+Enter");
             beside_the_notes(client, "changed since you opened them");
             reads_well(client, "notes changed since", shape);
-            client.press("Control+Enter");
+            client.press_on(&the_notes(), "Control+Enter");
             beside_the_notes(client, "Saved");
             client.follow("Pinax");
             client.shows(THE_DAY);

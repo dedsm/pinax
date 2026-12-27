@@ -1,5 +1,6 @@
-use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, reads_well, under};
+use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, long_lines, reads_well, under};
 use pinax_spec::sheets::{Sheet, words};
+use pinax_spec::waiting::{self, Reading, items, leaves, page_text, script};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Asking, Client, Sandbox, evidence_page, fm, meeting_with, review_page, series_page, task};
@@ -668,25 +669,47 @@ fn ac140h_nowhere_else_is_a_review_or_evidence_told_but_by_its_neutral_id() {
     }
 }
 
-fn said(client: &mut Client, list: &str) -> Vec<String> {
-    client.items(list).iter().map(|leaves| leaves.join(" ")).collect()
+fn said(list: &str) -> Reading<Vec<String>> {
+    items(list).map(|rows| rows.iter().map(|leaves| leaves.join(" ")).collect())
+}
+
+fn how_many<T: 'static>(of: Reading<Vec<T>>) -> Reading<usize> {
+    of.map(|found| found.len())
+}
+
+fn first<T: 'static>(count: usize, of: Reading<Vec<T>>) -> Reading<Vec<T>> {
+    of.map(move |found| found.into_iter().take(count).collect())
+}
+
+fn how_many_and_first(of: Reading<Vec<String>>) -> Reading<(usize, Option<String>)> {
+    of.map(|found| (found.len(), found.first().cloned()))
+}
+
+fn how_many_and_last(of: Reading<Vec<String>>) -> Reading<(usize, Option<String>)> {
+    of.map(|found| (found.len(), found.last().cloned()))
 }
 
 const ENTRIES: &str = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].map((at) =>
     [at.pathname, at.innerText.split(/\\s+/).filter(Boolean).join(' '), at.getAttribute('aria-current') === 'page'])";
 
-fn marked(client: &mut Client) -> Vec<Value> {
-    let entries = client.eval(ENTRIES).as_array().expect("a list").clone();
-    entries.into_iter().filter(|entry| entry[2] == true).map(|entry| entry[1].clone()).collect()
+fn entries() -> Reading<Vec<Value>> {
+    script(ENTRIES).map(|entries| list(&entries).clone())
 }
+
+fn marked() -> Reading<Vec<Value>> {
+    entries()
+        .map(|entries| entries.into_iter().filter(|entry| entry[2] == true).map(|entry| entry[1].clone()).collect())
+}
+
+const NARROW: &str = "input[placeholder=\"Narrow down\"]";
 
 #[track_caller]
 fn narrow(client: &mut Client, words: &str) {
-    client.eval(
-        "[...document.querySelectorAll('input[placeholder=\"Narrow down\"]')].find((at) => at.checkVisibility()).select()",
-    );
-    client.press("Delete");
-    client.keys(words);
+    let narrow = format!("[...document.querySelectorAll({NARROW:?})].find((at) => at.checkVisibility())");
+    client.until(&format!("{narrow} !== undefined"));
+    client.does(&format!("{narrow}.select()"));
+    client.press_on(&waiting::at(NARROW), "Delete");
+    client.type_on(&waiting::at(NARROW), words);
 }
 
 #[track_caller]
@@ -694,13 +717,11 @@ fn count(client: &mut Client, count: usize) {
     client.until(&format!("({ENTRIES}).some(([, entry]) => entry === 'Reviews {count}')"));
 }
 
-fn path_of(client: &mut Client) -> String {
-    client.eval("location.pathname").as_str().expect("a path").to_owned()
-}
+const PATH: &str = "location.pathname";
 
-fn opens(client: &mut Client, row: &str) -> Value {
-    client.eval(&format!(
-        "[...document.querySelectorAll('main li')].filter((at) => at.textContent.includes({row:?}))
+fn opens(row: &str) -> Reading<Value> {
+    script(&format!(
+        "[...document.querySelectorAll('main li')].filter((at) => at.checkVisibility() && at.textContent.includes({row:?}))
             .map((at) => at.querySelector('a')?.pathname ?? null)"
     ))
 }
@@ -721,14 +742,32 @@ const EVERYTHING_KEPT: &str = "(async () => JSON.stringify([
 
 #[track_caller]
 fn keeps_nothing_but_its_id(client: &mut Client, id: &str, untold: &[&str]) {
-    assert_eq!(client.eval("document.title"), id);
-    let kept = client.eval(EVERYTHING_KEPT).to_string();
+    client.has("document.title", id);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the page is shown under its neutral name, and nothing was ever kept"
+    )]
+    let (kept, history) = (client.eval(EVERYTHING_KEPT).to_string(), client.history());
     tells_none(&kept, untold);
-    tells_none(&json!(client.history()).to_string(), &["Pat Doe"]);
+    tells_none(&json!(history).to_string(), &["Pat Doe"]);
 }
 
-fn titles(client: &mut Client) -> Value {
-    client.eval("[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)")
+const TITLES: &str =
+    "[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)";
+
+#[track_caller]
+fn shows_none(client: &mut Client, sign: &str, untold: &[&str]) {
+    client.shows(sign);
+    #[expect(clippy::disallowed_methods, reason = "what comes with the words that must not is shown")]
+    let text = client.text();
+    tells_none(&text, untold);
+}
+
+#[track_caller]
+fn never_marks(client: &mut Client, marks: &[&str]) {
+    #[expect(clippy::disallowed_methods, reason = "the change is shown, and a mark would have come with it")]
+    let leaves = client.leaves();
+    assert!(!leaves.iter().any(|leaf| marks.contains(&leaf.as_str())), "none of {marks:?} is marked: {leaves:?}");
 }
 
 #[track_caller]
@@ -737,12 +776,12 @@ fn left_and_come_back(client: &mut Client, shows: &str) {
     client.shows("Wednesday 9 December");
     client.back();
     client.shows(shows);
-    assert_eq!([CHANGED, ADDED, REMOVED].map(|says| blocks(client, says).len()), [0, 0, 0], "once seen");
+    client.waits_for(leaves(), "with nothing marked, once seen", |leaves| {
+        !leaves.is_empty() && !leaves.iter().any(|leaf| [CHANGED, ADDED, REMOVED].contains(&leaf.as_str()))
+    });
 }
 
-fn is_never_reloaded(client: &mut Client) -> bool {
-    client.eval("globalThis.neverReloaded === true") == true
-}
+const NEVER_RELOADED: &str = "globalThis.neverReloaded === true";
 
 #[test]
 fn ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_shows_a_change_with_no_reload() {
@@ -758,21 +797,20 @@ fn ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_show
         client.open_as(web.address(), "light", (1440, 900));
         client.shows("Wednesday 9 December");
         client.shows("Covers 1 November to 5 December");
-        client.eval("globalThis.neverReloaded = true");
+        client.does("globalThis.neverReloaded = true");
         count(client, 4);
     });
     step(client, "the side bar leads to the reviews, those coming, then those past", |client| {
         client.follow("Reviews 4");
         client.shows("Coming");
-        assert_eq!(path_of(client), "/lists/reviews");
-        let entries = client.eval(ENTRIES).as_array().expect("a list").clone();
+        client.has(PATH, "/lists/reviews");
         let last = [
             json!(["/lists/meetings", "Meetings 0", false]),
             json!(["/lists/reviews", "Reviews 4", true]),
             json!(["/lists/other", "Other pages 0", false]),
         ];
-        assert_eq!(entries[entries.len() - 3..], last);
-        assert_eq!(headings(client), ["Coming", "Past"]);
+        client.has(entries().map(|entries| entries.into_iter().rev().take(3).rev().collect::<Vec<_>>()), last);
+        client.has(headings(), ["Coming", "Past"]);
         client.lists(
             "Coming",
             &[
@@ -782,13 +820,15 @@ fn ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_show
                 &["Review of Ada Lind", "No page yet", "Due 23 December"],
             ],
         );
-        assert_eq!(opens(client, "Review of Ada Lind"), json!(["/resources/ada-lind.md"]));
-        let own = opens(client, "Your review");
-        assert_eq!([&own[0], &own[1]], [&Value::Null, &json!("/resources/my-spring.md")]);
-        assert_eq!(client.eval("document.title"), "Reviews");
+        client.has(opens("Review of Ada Lind"), json!(["/resources/ada-lind.md"]));
+        client.has(
+            opens("Your review").map(|own| [own[0].clone(), own[1].clone()]),
+            [Value::Null, json!("/resources/my-spring.md")],
+        );
+        client.has("document.title", "Reviews");
         nothing_told(client, &["Pat judged", "ecretly", "captain", "a mate", "shipped"]);
         client.shows("Show 5 more");
-        assert_eq!(client.items("Past").len(), 20);
+        client.has(how_many(items("Past")), 20);
     });
     step(client, "narrowed, it has those of the words typed", |client| {
         narrow(client, "doe pát");
@@ -804,11 +844,11 @@ fn ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_show
     step(client, "a review marks its list, and back finds what was typed", |client| {
         client.click("20 July");
         client.shows("Made a captain.");
-        assert_eq!(path_of(client), format!("/{LAST}"));
-        assert_eq!(marked(client), ["Reviews 4"]);
+        client.has(PATH, format!("/{LAST}").as_str());
+        client.has(marked(), ["Reviews 4"]);
         client.back();
         client.shows("Coming");
-        assert_eq!(client.items("Past").len(), 2, "what was typed is still there");
+        client.has(how_many(items("Past")).called("what was typed is still there"), 2);
         narrow(client, "");
         client.shows("Your review");
     });
@@ -822,25 +862,25 @@ fn ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_show
                 &["Review of Ada Lind", "No page yet", "Due 23 December"],
             ],
         );
-        assert_eq!(client.items("Past")[0], ["Review of Pat Doe", "Covers 21 July to 22 December", "22 December"]);
+        client.has(first(1, items("Past")), [["Review of Pat Doe", "Covers 21 July to 22 December", "22 December"]]);
         count(client, 3);
     });
     step(client, "one written meanwhile takes the place of the one to write, and nothing is marked", |client| {
         s.write("resources/n-abc205.md", &review_page("2026-12-23", "planned", Some("ada-lind"), "2026-12-01", ""));
         client.shows("Covers 1 December to 23 December");
         count(client, 3);
-        for says in ["Changed", "Just added", "Removed", "New", "What it said before", "Changed just now"] {
-            assert!(!client.leaves().iter().any(|leaf| leaf == says), "on a list nothing is marked: {says}");
-        }
-        assert_eq!(client.eval("document.querySelectorAll('main mark').length"), 0, "nor highlighted");
+        never_marks(client, &["Changed", "Just added", "Removed", "New", "What it said before", "Changed just now"]);
+        client.has_by_then("Covers 1 December to 23 December", script("document.querySelectorAll('main mark').length").called("nor highlighted"), 0);
     });
     step(client, "a review with no other has nothing beside it", |client| {
         client.click("Review of Sam Roe");
         client.shows("Secretly judged.");
-        assert_eq!(path_of(client), "/resources/n-abc204.md");
-        assert_eq!(marked(client), ["Reviews 3"]);
-        assert!(!client.text().contains(OTHERS), "Sam has no other: {}", client.text());
-        assert!(is_never_reloaded(client));
+        client.has(PATH, "/resources/n-abc204.md");
+        client.has(marked(), ["Reviews 3"]);
+        client.waits_for(page_text(), &format!("the review of Sam, without {OTHERS:?}"), |text| {
+            text.contains("Secretly judged.") && !text.contains(OTHERS)
+        });
+        client.has(NEVER_RELOADED, true);
     });
 }
 
@@ -867,10 +907,10 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
             client.shows("Wednesday 9 December");
             at(client, &web, NEXT, "Before it all.");
             client.shows(YOU_SAVED);
-            client.eval("globalThis.neverReloaded = true");
-            assert_eq!(titles(client), json!(["Review of Pat Doe"]));
-            assert_eq!(above(client), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
-            assert_eq!(bar(client), [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME, "Salary", "Doubts"]);
+            client.does("globalThis.neverReloaded = true");
+            client.has(TITLES, json!(["Review of Pat Doe"]));
+            client.has(above(), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
+            client.has(bar(), [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME, "Salary", "Doubts"]);
             in_order(
                 client,
                 &[
@@ -907,27 +947,26 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
                     "It comes after the talk.",
                 ],
             );
-            assert_eq!(under(client, JUDGED), ["The", "crew's", "ladder."]);
+            client.has(under(JUDGED), ["The", "crew's", "ladder."]);
             client.shows(START);
         },
     );
     step(client, "each group shows its first rows, and the rest when asked", |client| {
-        let rows = said(client, YOU_SAVED);
-        assert_eq!(rows.len(), 8);
-        assert_eq!(
-            rows[..3],
+        client.has(how_many(said(YOU_SAVED)), 8);
+        client.has(
+            first(3, said(YOU_SAVED)),
             [
                 "sat with Sam until it held From Sam Roe 5 December",
                 "shipped the memo The route 2 December",
-                "line 8 8 November"
-            ]
+                "line 8 8 November",
+            ],
         );
-        assert_eq!(client.items(TALKS).len(), 15);
-        assert_eq!(client.items(TALKS)[0], ["26 October"]);
-        assert_eq!(said(client, KEPT)[..2], ["Promise 8 18 September", "Promise 7 17 September"]);
-        assert_eq!(client.items(KEPT).len(), 5);
-        assert_eq!(said(client, promises[0]), ["The keys back 1 day", "Two names 5 days"]);
-        assert_eq!(said(client, promises[1]), ["Ask for a room 2 days", "Read the chart 8 days"]);
+        client.has(how_many(items(TALKS)), 15);
+        client.has(first(1, items(TALKS)), [["26 October"]]);
+        client.has(first(2, said(KEPT)), ["Promise 8 18 September", "Promise 7 17 September"]);
+        client.has(how_many(items(KEPT)), 5);
+        client.has(said(promises[0]), ["The keys back 1 day", "Two names 5 days"]);
+        client.has(said(promises[1]), ["Ask for a room 2 days", "Read the chart 8 days"]);
         for (more, name, count, last) in [
             ("Show 1 more", TALKS, 16, "11 October"),
             ("Show 2 more", YOU_SAVED, 10, "line 1 1 November"),
@@ -935,33 +974,35 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
         ] {
             client.click(more);
             client.gone(more);
-            let rows = said(client, name);
-            assert_eq!((rows.len(), &**rows.last().expect("a row")), (count, last), "{name}");
+            client.has(how_many_and_last(said(name)), (count, Some(last.to_owned())));
         }
     });
     step(client, "a 1:1 and a page a row names are followed, and nothing there tells of the review", |client| {
         client.follow("26 October");
         client.shows("What was said");
-        assert_eq!(path_of(client), format!("/resources/{ONE}/2026-10-26-{ONE}.md"));
+        client.has(PATH, format!("/resources/{ONE}/2026-10-26-{ONE}.md").as_str());
         client.back();
         client.shows(YOU_SAVED);
         client.follow("The route");
         client.until("location.pathname === '/projects/route.md'");
         client.offers("heading", "The route");
         client.click("Find a page");
-        client.shows("Worked on lately");
-        tells_none(&client.text(), &["Pat judged", "Leads well", "shipped the memo", "captain", "n-abc20", "n-abc21"]);
-        client.press("Escape");
+        shows_none(
+            client,
+            "Worked on lately",
+            &["Pat judged", "Leads well", "shipped the memo", "captain", "n-abc20", "n-abc21"],
+        );
+        client.press_on(&waiting::at("[role=dialog]"), "Escape");
         client.until("document.querySelector('[role=dialog]') === null");
         client.back();
         client.shows(YOU_SAVED);
     });
     step(client, "beside it are the others of the same person", |client| {
-        assert_eq!(said(client, OTHERS), ["20 July Finished", "20 January 2026 Finished"]);
+        client.has(said(OTHERS), ["20 July Finished", "20 January 2026 Finished"]);
         client.follow("20 July");
         client.shows("Made a captain.");
-        assert_eq!(path_of(client), format!("/{LAST}"));
-        assert_eq!(said(client, OTHERS), ["22 December To come", "20 January 2026 Finished"]);
+        client.has(PATH, format!("/{LAST}").as_str());
+        client.has(said(OTHERS), ["22 December To come", "20 January 2026 Finished"]);
         client.back();
         client.shows("Before it all.");
     });
@@ -971,15 +1012,15 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
         |client| {
             s.write(NEXT, &of_pat("2026-12-22", "planned", &body("Leads *well*.")));
             client.shows(BEGUN);
-            assert_eq!(bar(client), begun);
-            assert_eq!(blocks(client, ADDED), ["Leads well ."], "the assessment");
-            assert_eq!(blocks(client, CHANGED).len(), 1, "what the band says of it");
+            client.has(bar(), begun);
+            client.has(blocks(ADDED).called("the assessment"), ["Leads well ."]);
+            client.has(how_many(blocks(CHANGED)).called("what the band says of it"), 1);
         },
     );
     step(client, "once seen nothing is marked, and the browser keeps nothing of it but its id", |client| {
         left_and_come_back(client, "Before it all.");
-        assert_eq!(under(client, ASSESSMENT), ["Leads", "well", "."]);
-        assert_eq!(headings(client), [&begun[..], &[OTHERS]].concat());
+        client.has(under(ASSESSMENT), ["Leads", "well", "."]);
+        client.has(headings(), [&begun[..], &[OTHERS]].concat());
         keeps_nothing_but_its_id(client, "n-abc203", &["Pat Doe", "judged", "Leads", "the memo", "Review of"]);
     });
     step(client, "a line of evidence saved meanwhile is marked, and one removed is told as such", |client| {
@@ -987,8 +1028,8 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
         let shipped = "- 2026-12-02 — shipped the memo — [[route]]";
         s.write(SAVED, &held.replace(shipped, "- 2026-12-09 — taught the crew — [[route]]"));
         client.shows("taught the crew");
-        assert_eq!(blocks(client, ADDED), ["taught the crew The route 9 December"]);
-        assert_eq!(blocks(client, REMOVED).len(), 1, "the line removed is told as such");
+        client.has(blocks(ADDED), ["taught the crew The route 9 December"]);
+        client.has(how_many(blocks(REMOVED)).called("the line removed is told as such"), 1);
         in_order(client, &[YOU_SAVED, "10", TALKS]);
         left_and_come_back(client, "taught the crew");
     });
@@ -997,21 +1038,21 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
         s.write("projects/hall.md", &project("The hall", &[]));
         let doc = s.pinax(&["perf", NEXT, "--json"]).ok().json();
         client.shows(&format!("Promises could not be read: {}", text(&doc["tasks"]["detail"])));
-        let text = client.text();
-        assert_eq!(text.matches("Promises").count(), 1, "{text}");
-        assert!(!text.contains(REMOVED) && !text.contains(promises[0]), "{text}");
-        assert_eq!(client.items(YOU_SAVED).len(), 10, "the rest is there");
+        client.waits_for(page_text(), "with promises told of once, none of them and none as removed", |text| {
+            text.matches("Promises").count() == 1 && !text.contains(REMOVED) && !text.contains(promises[0])
+        });
+        client.has(how_many(items(YOU_SAVED)).called("the rest is there"), 10);
     });
     step(client, "nor as new once they can", |client| {
         s.readable_again();
         s.write("projects/hall.md", &project("The old hall", &[]));
         client.shows(promises[1]);
-        assert_eq!([CHANGED, ADDED].map(|says| blocks(client, says).len()), [0, 0], "{}", client.text());
+        never_marks(client, &[CHANGED, ADDED]);
     });
     step(client, "a promise made meanwhile appears", |client| {
         s.keeps_task("Bring the rope", &["they-wait", "pat-doe"], "2026-12-08");
         client.shows("Bring the rope");
-        assert!(is_never_reloaded(client));
+        client.has(NEVER_RELOADED, true);
     });
     step(client, "finished meanwhile, another page names it by its id alone", |client| {
         client.follow("The route");
@@ -1022,8 +1063,7 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
         s.write(NEXT, &done.replace("## Outcome\n", "## Outcome\n\nA captain at last.\n"));
         s.write("resources/n-abc208.md", &of_pat("2027-06-08", "planned", BLANK));
         client.shows("resources/n-abc203.md changed.");
-        client.shows("resources/n-abc208.md changed.");
-        tells_none(&client.text(), &["captain", "Pat judged"]);
+        shows_none(client, "resources/n-abc208.md changed.", &["captain", "Pat judged"]);
     });
     step(
         client,
@@ -1042,13 +1082,16 @@ fn ac140b_ac140c_ac140d_ac140e_ac140h_a_review_is_read_written_and_finished_with
                 ],
             );
             let parts = [OUTCOME, ASSESSMENT, JUDGED, EVIDENCE, "Salary", "Doubts"];
-            assert_eq!(bar(client), parts);
-            assert_eq!(headings(client), [&parts[..], &[OTHERS]].concat());
-            assert_eq!(under(client, OUTCOME), ["A captain at last."]);
-            assert_eq!(said(client, promises[0]), ["The keys back Since 8 December", "Two names Since 4 December"]);
+            client.has(bar(), parts);
+            client.has(headings(), [&parts[..], &[OTHERS]].concat());
+            client.has(under(OUTCOME), ["A captain at last."]);
+            client.has(said(promises[0]), ["The keys back Since 8 December", "Two names Since 4 December"]);
             in_order(client, &[EVIDENCE, YOU_SAVED, TALKS, KEPT, promises[0], promises[1], "By hand:", "Salary"]);
-            tells_none(&client.text(), &[START, "Due", "Open", "still to be", "generated"]);
-            assert_eq!(said(client, OTHERS), ["8 June To come", "20 July Finished", "20 January 2026 Finished"]);
+            let over = [START, "Due", "Open", "still to be", "generated"];
+            client.waits_for(page_text(), &format!("finished, with none of {over:?}"), |text| {
+                text.contains("It no longer changes") && !over.iter().any(|words| text.contains(words))
+            });
+            client.has(said(OTHERS), ["8 June To come", "20 July Finished", "20 January 2026 Finished"]);
             client.follow("8 June");
             client.shows(START);
         },
@@ -1091,11 +1134,11 @@ fn ac140b_ac140c_ac140e_ac140h_your_own_review_is_read_and_an_evidence_page_has_
         client.follow("Reviews 1");
         client.click("Your review");
         client.shows(EVIDENCE);
-        assert_eq!(titles(client), json!(["Your review"]));
-        assert_eq!(above(client), json!([["The crew", "/areas/crew.md"]]));
+        client.has(TITLES, json!(["Your review"]));
+        client.has(above(), json!([["The crew", "/areas/crew.md"]]));
         let parts = [JUDGED, EVIDENCE, ASSESSMENT, OUTCOME];
-        assert_eq!(bar(client), parts);
-        assert_eq!(headings(client), parts, "with no other review nothing stands beside it");
+        client.has(bar(), parts);
+        client.has(headings().called("with no other review nothing stands beside it"), parts);
         in_order(
             client,
             &[
@@ -1111,10 +1154,10 @@ fn ac140b_ac140c_ac140e_ac140h_your_own_review_is_read_and_an_evidence_page_has_
                 ASSESSMENT,
             ],
         );
-        assert_eq!(under(client, JUDGED), ["Not written yet."]);
-        assert_eq!(under(client, ASSESSMENT), ["Not written yet."]);
-        assert_eq!(under(client, OUTCOME), ["It comes after the talk."]);
-        tells_none(&client.text(), &["<!--", "TODO", "Planned", "Performance review"]);
+        client.has(under(JUDGED), ["Not written yet."]);
+        client.has(under(ASSESSMENT), ["Not written yet."]);
+        client.has(under(OUTCOME), ["It comes after the talk."]);
+        shows_none(client, "It comes after the talk.", &["<!--", "TODO", "Planned", "Performance review"]);
     });
     step(client, "each group of it is counted and shows five rows, then the rest", |client| {
         let groups = [
@@ -1124,12 +1167,10 @@ fn ac140b_ac140c_ac140e_ac140h_your_own_review_is_read_and_an_evidence_page_has_
         ];
         for (name, count, first, more, last) in groups {
             in_order(client, &[name, &count.to_string()]);
-            let rows = said(client, name);
-            assert_eq!((rows.len(), &*rows[0]), (5, first), "{name}");
+            client.has(how_many_and_first(said(name)), (5, Some(first.to_owned())));
             client.click(more);
             client.gone(more);
-            let rows = said(client, name);
-            assert_eq!((rows.len(), &**rows.last().expect("a row")), (count, last), "{name}");
+            client.has(how_many_and_last(said(name)), (count, Some(last.to_owned())));
         }
     });
     step(
@@ -1138,9 +1179,9 @@ fn ac140b_ac140c_ac140e_ac140h_your_own_review_is_read_and_an_evidence_page_has_
         |client| {
             at(client, &web, SAVED, "line 28.");
             client.until(&format!("({ENTRIES}).length > 0"));
-            assert_eq!(marked(client), ["Reviews 1"], "evidence marks the list too");
-            assert_eq!(titles(client), json!([EVIDENCE]));
-            assert_eq!(above(client), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
+            client.has(marked().called("evidence marks the list too"), ["Reviews 1"]);
+            client.has(TITLES, json!([EVIDENCE]));
+            client.has(above(), json!([["The crew", "/areas/crew.md"], ["Pat Doe", "/resources/pat-doe.md"]]));
             in_order(
                 client,
                 &[
@@ -1152,10 +1193,12 @@ fn ac140b_ac140c_ac140e_ac140h_your_own_review_is_read_and_an_evidence_page_has_
                     "Kept apart",
                 ],
             );
-            let rows = said(client, "Everything saved");
-            assert_eq!(rows.len(), 29, "none is folded away");
-            assert_eq!(rows[0], "line 28. 28 November");
-            assert_eq!(rows[28], "sat with Sam The route From Sam Roe 1 March 2025");
+            let rows = || said("Everything saved").called("none is folded away");
+            client.has(how_many_and_first(rows()), (29, Some("line 28. 28 November".to_owned())));
+            client.has(
+                how_many_and_last(rows()),
+                (29, Some("sat with Sam The route From Sam Roe 1 March 2025".to_owned())),
+            );
             keeps_nothing_but_its_id(client, "n-abc210", &["Pat Doe", "judged", "Review of", "line 28", "sat with"]);
         },
     );
@@ -1179,8 +1222,9 @@ fn crowded(s: &Sandbox) {
 
 #[track_caller]
 fn no_line_is_too_long(client: &mut Client) {
-    let lines = client.long_lines();
-    assert!(lines.iter().all(|(_, characters)| *characters <= 80), "{lines:?}");
+    client.waits_for(long_lines(), "some, none past 80 characters", |lines| {
+        !lines.is_empty() && lines.iter().all(|(_, characters)| *characters <= 80)
+    });
 }
 
 #[track_caller]
@@ -1207,7 +1251,7 @@ fn read_in(shape: (&str, u32), stands: &str) {
         at(client, &web, NEXT, "Leads well.");
         reads_well(client, "an open review", shape);
         no_line_is_too_long(client);
-        assert_eq!(client.eval(&beside), stands);
+        client.has(&beside, stands);
     });
     step(client, "a finished one", |client| {
         at(client, &web, LAST, "captain");
@@ -1246,7 +1290,8 @@ fn ac140h_a_locked_store_replaces_a_review_and_tells_nothing_of_it() {
         client.shows(shows);
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
-        let text = client.eval("document.body.textContent").as_str().expect("a text").to_owned();
+        #[expect(clippy::disallowed_methods, reason = "the store is said to be locked, and no word may outlast that")]
+        let text = client.eval("document.body.textContent").to_string();
         tells_none(&text, &["Pat", "Leads", "memo", "22 December"]);
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows(shows);

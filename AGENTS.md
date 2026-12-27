@@ -110,6 +110,14 @@ The simplest thing that does what was asked, and nothing more.
    step of one: a test that goes through the screen in named steps (`pinax_spec::walking::step`, which looks at the page
    after each), at most about twelve, from a store and a window of its own. What the server decides is a row of a table
    (`tests/tests/asks_inbox.rs`).
+   A test of the page waits for what it checks, never looks once: `has` and `waits_for` of what is read (`pinax_spec::waiting`), `shows`, `gone`,
+   `lists`, `is_at`, `has_value` and the like look again until it is so, or fail saying what was wanted and what the page had last. A key and typed text name
+   the part of the page they are for (`press_on`, `type_on`) and are sent once it has the focus. The generated bans refuse the harness's other reads of the page and its keys that name nothing. What was
+   heard of the browser is no part of the page and is not banned: `traffic`, `cookies` and `complaints` tell what came so far, so they are asked after a
+   sign, or by `hears`, which waits for a request. One instant is for what did not happen or did not move, looked for after a sign that it would have by
+   then (`has_by_then` and `never_says` take the sign, wait for it and look once, since a wait would hide a fault that puts itself right); for what is so at
+   once; and for what a wait has no part in: a walk of the keyboard, whose key goes from wherever the focus is, and a file read through the page. Where
+   those two do not serve, the one statement is allowed, `#[expect(clippy::disallowed_methods, reason = "<the sign, or why at once>")]`, never a function, a file or a module.
 10. **Established libraries and tools before our own code.** Before writing a parser, a format, a matcher, a scanner,
    a check or a test helper, look for a maintained crate or a feature of the tools already in use (clippy lints and
    `disallowed-methods`, cargo, rustfmt, the Nix checks) and use it; follow the ecosystem's usual practice. Tests use
@@ -138,10 +146,11 @@ The simplest thing that does what was asked, and nothing more.
 
 Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 
-- `scripts/dev test [--junit <file>] <path>…`: tests at a black-box test file (`tests/tests/<name>.rs`), one test
+- `scripts/dev test [--junit <file>] [--repeat <n>] <path>…`: tests at a black-box test file (`tests/tests/<name>.rs`), one test
   (`tests/tests/<name>.rs::<test>`), or a crate (any path inside it), in one cargo-nextest run (doctests run in
   `check`); `--junit` writes its JUnit report (nextest's, node's for the loop's own tests, or both in one), which the loop's
-  red step reads.
+  red step reads; `--repeat` runs each test n times, whatever fails, says of each that failed how often it did, and fails when one did: how
+  a test that fails now and then is found, and how one put right is shown to be.
 - `scripts/dev compile`: what the full check compiles (the web app, clippy's part, the binaries, the tests), and the
   black-box tests as `test` compiles them alone, nothing run: what `drive/compile-main` keeps `main` compiled with.
 - `scripts/dev sandbox`: whether the sandbox starts on this machine, or why not.

@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step_that_complains};
 use pinax_spec::{Client, Sandbox, checkout, is_as_much_as};
+use pinax_spec::waiting::{script, text_of, the_page};
 use serde_json::{Value, json};
 
 const NOON: &str = "2026-12-09T12:00:00";
@@ -56,7 +57,7 @@ fn ac152b_the_last_answer_the_page_had_is_among_what_was_heard() {
     let heard = client.traffic();
     let last = heard.iter().find(|heard| heard.url == format!("{origin}/last"));
     assert_eq!(last.expect("the last answer, which came while nothing was asked of the page").body, "/last");
-    client.eval("void console.error('the last complaint')");
+    client.does("void console.error('the last complaint')");
     assert_eq!(client.complaints().last().map(String::as_str), Some("the last complaint"));
 }
 
@@ -80,8 +81,8 @@ fn ac152d_the_browser_and_its_driver_are_the_pinned_ones_and_the_library_built_d
     let major = shell["browserVersion"].as_str().and_then(|version| version.split('.').next()).expect("its version");
     let mut client = s.client();
     client.open("about:blank");
-    let agent = client.eval("navigator.userAgent");
-    assert!(agent.as_str().is_some_and(|agent| agent.contains(&format!("HeadlessChrome/{major}."))), "{agent}");
+    let pinned = format!("HeadlessChrome/{major}.");
+    client.waits_for(text_of("navigator.userAgent"), &format!("with {pinned:?}"), |agent| agent.contains(&pinned));
 }
 
 #[test]
@@ -132,11 +133,15 @@ fn ac169a_a_screen_is_judged_once_nothing_on_it_moves_but_what_never_ends() {
     ];
     for (way, judge) in ways {
         client.open("about:blank");
-        assert_ne!(client.eval(COMES_IN), 0, "the words come from past the window's side");
+        #[expect(clippy::disallowed_methods, reason = "it brings the words and measures them while they are still outside")]
+        let outside = client.eval(COMES_IN);
+        assert_ne!(outside, 0, "the words come from past the window's side");
         assert_eq!(judge(&mut client), json!([]), "{way}: the words are read once they are there");
         let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-        assert_eq!(client.eval(overflow), 0, "{way}: and so is their fit");
-        let took = client.eval("performance.now()").as_f64().expect("how long the page is there");
+        #[expect(clippy::disallowed_methods, reason = "the judge did the waiting: the words stand the moment it has judged")]
+        let [outside, took] = [overflow, "performance.now()"].map(|js| client.eval(js));
+        assert_eq!(outside, 0, "{way}: and so is their fit");
+        let took = took.as_f64().expect("how long the page is there");
         assert!(took < A_WAIT_GIVEN_UP, "{way}: what never ends is waited for, {took} ms");
     }
 }
@@ -288,7 +293,7 @@ fn ac153a_the_browser_of_a_run_starts_when_a_test_first_asks_and_ends_with_the_r
     let of_it = run.a_test_of_it();
     let mut client = of_it.client();
     client.open("about:blank");
-    assert_eq!(client.eval("1 + 1"), 2);
+    client.has("1 + 1", 2);
     assert_eq!(run.end(), Some(7), "the run ends as its command did");
     is_told_the_browser_is_gone("", || client.shows("anything"));
     assert_eq!(run.recorded().len(), 1, "one line for the one browser: {:?}", run.recorded());
@@ -355,8 +360,8 @@ fn ac153b_no_test_sees_another_s_cookies_storage_windows_clock_or_held_answers()
     other.open(web.origin());
     let mut each = [(&mut one, "one", NOON), (&mut other, "other", "2026-12-24T18:00:00")];
     for (client, name, clock) in &mut each {
-        client.eval(&format!("void (document.cookie = 'who={name}', localStorage.who = sessionStorage.who = '{name}')"));
-        client.eval(&format!("void (document.cookie = 'of_{name}=1', localStorage.of_{name} = 1)"));
+        client.does(&format!("void (document.cookie = 'who={name}', localStorage.who = sessionStorage.who = '{name}')"));
+        client.does(&format!("void (document.cookie = 'of_{name}=1', localStorage.of_{name} = 1)"));
         client.time_stands_still(clock);
     }
     one.time_passes(1000);
@@ -365,17 +370,18 @@ fn ac153b_no_test_sees_another_s_cookies_storage_windows_clock_or_held_answers()
     for (client, name, stands, wide, is_dark) in
         [(&mut one, "one", "2026-12-09T12:00:01", 1000, true), (&mut other, "other", "2026-12-24T18:00:00", 1279, false)]
     {
-        let cookies = client.eval("document.cookie.split('; ').sort()");
-        assert_eq!(cookies, json!([format!("of_{name}=1"), format!("who={name}")]));
+        client.has("document.cookie.split('; ').sort()", json!([format!("of_{name}=1"), format!("who={name}")]));
         assert_eq!(client.cookies().as_array().expect("a list").len(), 2, "{name}'s cookies");
-        let stored = client.eval("[Object.keys(localStorage).filter((key) => /^of_|who/.test(key)).sort(), sessionStorage.who]");
-        assert_eq!(stored, json!([[format!("of_{name}"), "who".to_owned()], name]));
-        assert_eq!(client.eval(&format!("Date.now() - new Date('{stands}').getTime()")), 0, "{name}'s clock");
-        assert_eq!(client.eval(&format!("[innerWidth, {dark}]")), json!([wide, is_dark]), "{name}'s window");
-        client.eval("void (globalThis.had = null, fetch('/held-of-one').then(() => (had = 'an answer')))");
+        let stored = "[Object.keys(localStorage).filter((key) => /^of_|who/.test(key)).sort(), sessionStorage.who]";
+        client.has(stored, json!([[format!("of_{name}"), "who".to_owned()], name]));
+        client.has(script(&format!("Date.now() - new Date('{stands}').getTime()")).called(format!("{name}'s clock")), 0);
+        client.has(script(&format!("[innerWidth, {dark}]")).called(format!("{name}'s window")), json!([wide, is_dark]));
+        client.does("void (globalThis.had = null, fetch('/held-of-one').then(() => (had = 'an answer')))");
     }
     other.until("had");
-    assert_eq!(one.eval("had"), Value::Null, "its answer is held for it alone");
+    #[expect(clippy::disallowed_methods, reason = "the other, which asked after it, had its answer")]
+    let had = one.eval("had");
+    assert_eq!(had, Value::Null, "its answer is held for it alone");
     one.let_answers_come();
     one.until("had");
 }
@@ -407,7 +413,7 @@ fn ac153b_what_a_test_opened_is_closed_when_it_ends_when_it_fails_and_when_it_is
     fails(|| {
         let mut client = s.client();
         client.open(&holding.origin);
-        assert_eq!(client.eval("1"), 2, "{}", "as a test fails");
+        assert_eq!(client.cookies(), 2, "as a test fails");
     });
     its_window_closes(holding.the_window_s(), "though its test failed");
 
@@ -417,7 +423,7 @@ fn ac153b_what_a_test_opened_is_closed_when_it_ends_when_it_fails_and_when_it_is
     killed.kill().expect("it is killed");
     killed.wait().expect("it ends");
     its_window_closes(held, "though its test was killed");
-    assert_eq!(beside.eval("1 + 1"), 2, "the browser goes on for the others");
+    beside.has(script("1 + 1").called("the browser goes on for the others"), 2);
 }
 
 #[test]
@@ -426,7 +432,7 @@ fn ac153c_the_clipboard_and_a_browser_s_end_are_for_a_test_that_asks_for_its_own
     let s = Sandbox::new();
     let mut shared = s.client();
     shared.open("about:blank");
-    for said in [fails(|| shared.paste("a text")), fails(|| shared.end_the_browser())] {
+    for said in [fails(|| shared.paste(&the_page(), "a text")), fails(|| shared.end_the_browser())] {
         assert!(said.contains("client_with_a_browser_of_its_own"), "{said}");
     }
     let mut own = s.client_with_a_browser_of_its_own();
@@ -434,7 +440,7 @@ fn ac153c_the_clipboard_and_a_browser_s_end_are_for_a_test_that_asks_for_its_own
     own.end_the_browser();
     let said = fails(|| own.shows("anything"));
     assert!(said.contains("the test's own browser is gone") && !said.contains("on the page"), "{said}");
-    assert_eq!(shared.eval("1 + 1"), 2, "the browser of the run is another");
+    shared.has(script("1 + 1").called("the browser of the run is another"), 2);
 }
 
 #[test]
@@ -475,8 +481,8 @@ fn ac154a_the_app_s_text_and_code_are_drawn_with_the_pinned_fonts_as_wide_on_eve
     for mut client in [s.client(), s.client_with_a_browser_of_its_own()] {
         client.open(web.address());
         client.until("document.querySelector('main') !== null");
-        assert_eq!(client.eval(FONTS_THERE), json!(["Noto Sans", "Liberation Mono"]), "the pinned fonts and no other");
-        assert_eq!(client.eval(WIDTHS), json!([605, 760]), "the same text is as wide, to the pixel");
+        client.has(script(FONTS_THERE).called("the pinned fonts and no other"), json!(["Noto Sans", "Liberation Mono"]));
+        client.has(script(WIDTHS).called("the same text is as wide, to the pixel"), json!([605, 760]));
     }
 }
 
@@ -539,8 +545,8 @@ fn ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_kil
         let s = Sandbox::new().with_env(RUN_BROWSER, &std::env::var(RUN_BROWSER).expect("the run's"));
         let mut client = s.client();
         client.open(&origin);
-        client.eval(SPENDS);
-        client.eval("void fetch('/held', { cache: 'no-store' })");
+        client.does(SPENDS);
+        client.does("void fetch('/held', { cache: 'no-store' })");
         let _ = std::io::stdin().read(&mut [0]);
         return;
     }
@@ -555,7 +561,7 @@ fn ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_kil
         let mut client = of_it.client();
         client.open("about:blank");
         let mut other = again(this, &holding.origin).env(RUN_BROWSER, &run.asked_on).spawn().expect("a test beside it");
-        client.eval(SPENDS);
+        client.does(SPENDS);
         let _held = [holding.the_window_s(), holding.the_window_s()];
 
         let all = Running::all();
@@ -602,8 +608,8 @@ fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
     beside.open("about:blank");
     let other = |what: &str| again(this, what).env(RUN_BROWSER, &run.asked_on).status().expect("it runs").success();
     assert!(other("ends it"), "the test whose browser ended is told that it did");
-    let goes_on = std::panic::catch_unwind(AssertUnwindSafe(|| beside.eval("1 + 1")));
-    assert_eq!(goes_on.ok(), Some(json!(2)), "a test in the other browser goes on");
+    let goes_on = std::panic::catch_unwind(AssertUnwindSafe(|| beside.has("1 + 1", 2)));
+    assert!(goes_on.is_ok(), "a test in the other browser goes on");
     assert!(other("opens") && other("opens"), "and a test that asks later is given the one still there");
     drop(beside);
     run.end();
@@ -678,9 +684,9 @@ fn ac177c_a_file_of_the_app_is_read_when_a_test_asks_for_it_and_every_other_answ
     let opens_and_leaves = |client: &mut Client, file: &str| {
         client.open(&format!("{origin}/?{file}"));
         for _ in 0..TURNS_TO_READ_AN_ANSWER {
-            client.eval("null");
+            client.does("null");
         }
-        client.eval("void (location.href = '/left')");
+        client.does("void (location.href = '/left')");
         client.shows("/left");
     };
 
@@ -708,7 +714,7 @@ fn ac177h_a_server_that_answers_nothing_is_one_that_ended_only_once_the_test_int
     client.open(&format!("{origin}/one"));
     step_that_complains(client, "nobody answers once it was interrupted", NOBODY_ANSWERS, |client| {
         interrupted(client, web);
-        assert_eq!(client.eval(ASKS_WHO_IS_SILENT), "none");
+        client.has(ASKS_WHO_IS_SILENT, "none");
         assert!(client.complaints().concat().contains("ERR_EMPTY_RESPONSE"), "{:?}", client.complaints());
     });
 
@@ -716,7 +722,7 @@ fn ac177h_a_server_that_answers_nothing_is_one_that_ended_only_once_the_test_int
     client.goto(&format!("{origin}/two"));
     let said = fails(|| {
         step_that_complains(client, "nobody answers before it is", NOBODY_ANSWERS, |client| {
-            assert_eq!(client.eval(ASKS_WHO_IS_SILENT), "none");
+            client.has(ASKS_WHO_IS_SILENT, "none");
             interrupted(client, web);
         });
     });
