@@ -588,7 +588,10 @@ fn ac197f_a_store_that_sets_no_tag_is_told_when_its_tasks_cannot_be_read() {
     assert_eq!(token(&doc(&s, &[]), "tasks"), None, "a store that never had a task has none");
     s.unreadable_task();
     let unset = token(&doc(&s, &[]), "tasks").expect("the tasks' token");
-    assert!(unset["detail"].as_str().expect("a detail").starts_with("tasks unavailable: open/broken.toml: "), "{unset}");
+    assert!(
+        unset["detail"].as_str().expect("a detail").starts_with("tasks unavailable: open/broken.toml: "),
+        "{unset}"
+    );
     s.write("pinax.toml", OWED);
     assert_eq!(token(&doc(&s, &[]), "tasks"), Some(unset), "as where they are set");
 }
@@ -858,7 +861,10 @@ fn ac156f_a_change_of_a_task_not_sent_is_told_with_how_to_send_it() {
     s.write("index.md", "# Index\n\nmore\n");
     s.commit_all("store: 1 file");
     let both = token(&doc(&s, &[]), "ahead").expect("the ahead token");
-    assert_eq!((&both["count"], &both["detail"]), (&json!(3), &json!("1 unpushed commit(s), 2 unpushed task change(s)")));
+    assert_eq!(
+        (&both["count"], &both["detail"]),
+        (&json!(3), &json!("1 unpushed commit(s), 2 unpushed task change(s)"))
+    );
     assert_eq!(both["remedy"], json!(format!("push: git -C {} push && {way}", resolved(&s))));
     s.shell(&way, &[]).ok();
     let left = token(&doc(&s, &[]), "ahead").expect("the store's own commit");

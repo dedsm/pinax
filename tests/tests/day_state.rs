@@ -72,7 +72,8 @@ fn the_tasks_read_as_the_day_names_it() {
     assert!(tasks["detail"].as_str().is_some_and(|d| d.starts_with("open/broken.toml: ")), "{tasks}");
     let day = text(&s, &[]);
     assert!(day.lines().next().is_some_and(|l| l.ends_with(" · tasks unavailable")), "{day}");
-    let said = day.lines().find(|l| l.contains("tasks unavailable: open/broken.toml: ")).unwrap_or_else(|| panic!("{day}"));
+    let said =
+        day.lines().find(|l| l.contains("tasks unavailable: open/broken.toml: ")).unwrap_or_else(|| panic!("{day}"));
     assert!(said.contains(" checkout -- open/broken.toml"), "how to put it back: {said}");
     s.readable_again();
     s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));

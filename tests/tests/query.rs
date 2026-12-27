@@ -356,7 +356,10 @@ fn ac162c_listing_the_store_starts_no_program_and_what_git_ignores_is_not_listed
     }
     s.git(&["add", "-f", "projects/tracked.md"]).ok();
     s.commit_past_hooks("projects: 1 file");
-    s.write(".gitignore", &format!("{}projects/ruled.md\nprojects/tracked.md\nprojects/deep/*.md\n", pinax_spec::GITIGNORE));
+    s.write(
+        ".gitignore",
+        &format!("{}projects/ruled.md\nprojects/tracked.md\nprojects/deep/*.md\n", pinax_spec::GITIGNORE),
+    );
     s.write("projects/.gitignore", "!deep/kept.md\n");
     s.write(".git/info/exclude", "projects/excluded.md\n");
     let global = s.home().join(".config/git/ignore");
@@ -368,14 +371,22 @@ fn ac162c_listing_the_store_starts_no_program_and_what_git_ignores_is_not_listed
         said
     };
     let s = s.counting_programs();
-    assert_eq!(listed(&s), ["configured", "listed", "p", "projects/deep/kept"], "a page git tracks though a rule names it is out");
+    assert_eq!(
+        listed(&s),
+        ["configured", "listed", "p", "projects/deep/kept"],
+        "a page git tracks though a rule names it is out"
+    );
 
     let elsewhere = s.root().join("ignored-everywhere");
     std::fs::write(&elsewhere, "configured.md\n").expect("the person's other rules");
     let config = s.real().join("gitconfig");
     let (config, elsewhere) = (config.to_str().expect("UTF-8"), elsewhere.to_str().expect("UTF-8"));
     s.git(&["config", "--file", config, "core.excludesFile", elsewhere]).ok();
-    assert_eq!(listed(&s), ["listed", "p", "personal", "projects/deep/kept"], "git reads the one file the person's settings name");
+    assert_eq!(
+        listed(&s),
+        ["listed", "p", "personal", "projects/deep/kept"],
+        "git reads the one file the person's settings name"
+    );
     s.programs_started();
 
     s.pinax(&["q"]).ok();
@@ -403,7 +414,12 @@ fn ac162c_listing_the_store_starts_no_program_and_what_git_ignores_is_not_listed
         (&["reindex", "--check"], 1),
     ] {
         let run = s.pinax(args).code(code);
-        assert!(!run.stdout.contains("Zebra") && !run.stderr.contains("mood"), "{args:?}: {}{}", run.stdout, run.stderr);
+        assert!(
+            !run.stdout.contains("Zebra") && !run.stderr.contains("mood"),
+            "{args:?}: {}{}",
+            run.stdout,
+            run.stderr
+        );
     }
     let lists = |program: &&String| {
         let words: Vec<&str> = program.split_whitespace().collect();

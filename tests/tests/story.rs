@@ -534,7 +534,8 @@ fn ac124f_a_problem_s_key_stays_while_its_words_list_what_changes_elsewhere() {
         listed.iter().map(|p| p["key"].as_str().unwrap_or_else(|| panic!("a problem's key: {p}")).to_owned()).collect()
     };
     let more = keys(&how("In `crates/pinax-pages`, with `src/lib.rs`."), PLANTED_TABLE);
-    let fewer = keys(&how("In `crates/pinax-pages`."), &PLANTED_TABLE.replace("Attention (day, health, review)", "Attention"));
+    let fewer =
+        keys(&how("In `crates/pinax-pages`."), &PLANTED_TABLE.replace("Attention (day, health, review)", "Attention"));
     assert_eq!(more.len(), 3, "each word that says how to build it, and the context: {more:?}");
     assert_eq!(fewer.len(), 2, "one word fewer: {fewer:?}");
     assert!(fewer.iter().all(|k| more.contains(k)), "those that stay keep their keys: {more:?} {fewer:?}");
@@ -571,7 +572,11 @@ fn ac178e_epic_problems_refuses_an_open_story_s_old_lines_and_brain_py_in_a_refe
     let named = sound.replace("What it does.", "What a `Read` line or a \"Brain's behaviour\" line is, and brain.py.");
     assert_eq!(problems(&named), Vec::<String>::new(), "words about those lines are none of them");
     let before = |lines: &str| sound.replace("## Stories\n", &format!("## Reference\n\n{lines}\n\n## Stories\n"));
-    assert_eq!(problems(&before("The old program, brain.py.")).len(), 1, "a Reference before the stories, as epics have it");
+    assert_eq!(
+        problems(&before("The old program, brain.py.")).len(),
+        1,
+        "a Reference before the stories, as epics have it"
+    );
     let wrapped = before("- **Source**: the old program,\n  brain.py, lines 2 to 4");
     assert_eq!(problems(&wrapped).len(), 1, "on a line an item of the Reference wraps onto");
     let in_a_story = before("The old program.").replace("What it does.", "What brain.py did.");

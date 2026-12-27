@@ -870,7 +870,11 @@ fn ac140a_the_side_bar_has_reviews_and_its_list_narrows_keeps_its_place_and_show
         client.shows("Covers 1 December to 23 December");
         count(client, 3);
         never_marks(client, &["Changed", "Just added", "Removed", "New", "What it said before", "Changed just now"]);
-        client.has_by_then("Covers 1 December to 23 December", script("document.querySelectorAll('main mark').length").called("nor highlighted"), 0);
+        client.has_by_then(
+            "Covers 1 December to 23 December",
+            script("document.querySelectorAll('main mark').length").called("nor highlighted"),
+            0,
+        );
     });
     step(client, "a review with no other has nothing beside it", |client| {
         client.click("Review of Sam Roe");

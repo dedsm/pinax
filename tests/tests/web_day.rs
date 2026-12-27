@@ -1,10 +1,10 @@
 use std::fs;
 
 use pinax_spec::reading::SHAPES;
+use pinax_spec::waiting::{Reading, items, leaves, page_text, script, the_page};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Client, Sandbox, broken, fm, golden, meeting_with, task};
-use pinax_spec::waiting::{Reading, items, leaves, page_text, script, the_page};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -84,7 +84,9 @@ fn meets(s: &Sandbox, sid: &str, title: &str, with: &[&str], date: &str, topics:
 
 #[track_caller]
 fn counted(client: &mut Client, name: &str, count: &str) {
-    client.waits_for(leaves(), &format!("with {name} {count}"), |leaves| leaves.windows(2).any(|pair| pair == [name, count]));
+    client.waits_for(leaves(), &format!("with {name} {count}"), |leaves| {
+        leaves.windows(2).any(|pair| pair == [name, count])
+    });
 }
 
 fn grouped(s: &Sandbox) {
@@ -953,9 +955,10 @@ fn ac137c_ac137h_ac137i_the_day_is_told_apart_opened_and_reached_by_keyboard_in_
     });
     step(client, "Tab reaches each control", |client| {
         client.has(CLICKABLE_BUT_UNREACHABLE, json!([]));
-        let controls = client.waits_for(script(CONTROLS).map(|count| count.as_u64()), "one for each row at least", |count| {
-            count.is_some_and(|count| count >= TOLD_APART.len() as u64)
-        });
+        let controls =
+            client.waits_for(script(CONTROLS).map(|count| count.as_u64()), "one for each row at least", |count| {
+                count.is_some_and(|count| count >= TOLD_APART.len() as u64)
+            });
         for _ in 0..controls.expect("a count") {
             #[expect(clippy::disallowed_methods, reason = "Tab goes on from wherever the one before it went")]
             client.press("Tab");
@@ -1043,7 +1046,10 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
         client.open_as(web.address(), "light", (1440, 900));
         client.shows(TODAY);
         client.shows(NOTHING);
-        #[expect(clippy::disallowed_methods, reason = "the day is drawn whole, in one answer, and says nothing needs you")]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the day is drawn whole, in one answer, and says nothing needs you"
+        )]
         let leaves = client.leaves();
         for absent in [LATE, SOON, TIME, WAITING, ALSO, COMING, ABOUT] {
             assert!(!leaves.contains(&absent.to_owned()), "{absent} in {leaves:?}");
@@ -1089,8 +1095,12 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
         client.waits_for(leaves(), &format!("with {GROUPS:?} in that order"), |leaves| stand_in_order(leaves, &GROUPS));
     });
     step(client, "the rest of each group is behind its Show more", |client| {
-        let buttons = "[...document.querySelectorAll('main button')].filter((at) => at.textContent.startsWith('Show '))";
-        client.has(&format!("{buttons}.map((at) => at.textContent)"), json!(["Show 2 more", "Show 1 more", "Show 1 more"]));
+        let buttons =
+            "[...document.querySelectorAll('main button')].filter((at) => at.textContent.startsWith('Show '))";
+        client.has(
+            &format!("{buttons}.map((at) => at.textContent)"),
+            json!(["Show 2 more", "Show 1 more", "Show 1 more"]),
+        );
         client.does(&format!("{buttons}.forEach((at) => at.click())"));
         client.has(
             rows(LATE),
@@ -1099,7 +1109,7 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
                 "Return the keys | 3 days late",
                 "Sign the form | 2 days late",
                 "Send the notes | To Ines Carvalho | Owed for 7 days",
-            ]
+            ],
         );
         client.has(rows(SOON), ["Book the train | Due tomorrow", "Order the shelves | Due in 7 days"]);
         client.has(rows(FOCUS), ["Write the talk | Next: the outline", "Tune the piano"]);
@@ -1122,7 +1132,7 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
         });
         client.has(
             titles(ALSO),
-            ["Learn to row", "Learn to sail", "Sort the photos", "Cross the Alps", "Archive the maps", "Build a shed"]
+            ["Learn to row", "Learn to sail", "Sort the photos", "Cross the Alps", "Archive the maps", "Build a shed"],
         );
     });
     step(client, "six dates are coming up, then Show more", |client| {
@@ -1135,10 +1145,7 @@ fn ac137a_ac137d_ac137e_ac137f_ac137g_the_day_is_drawn_as_the_server_words_it_an
     });
     step(client, "how much you carry has each limit, and how much is over it in amber", |client| {
         shows_the_day(client, carries, CARRY);
-        client.has(
-            rows(CARRY),
-            ["In focus | 2 of 1 | 1 over", "Active | 3 of 4", "Tracking | 2 of 1 | 1 over"]
-        );
+        client.has(rows(CARRY), ["In focus | 2 of 1 | 1 over", "Active | 3 of 4", "Tracking | 2 of 1 | 1 over"]);
         let soon = client.waits_for(color("Due tomorrow"), "amber", is_amber);
         client.has(color("1 over").called("over a limit is amber, as soon is"), soon);
     });

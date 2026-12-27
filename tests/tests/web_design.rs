@@ -122,7 +122,10 @@ fn ac189b_each_import_that_crosses_the_features_fails_the_check_with_its_files_a
     }
     let of_a_type = "import type { day } from '../day'\n\nexport type Day = typeof day\n";
     plant(&[("features/find/types.ts", of_a_type.to_owned())], &["features/find/types.ts", "features/day/index.ts"]);
-    plant(&[("features/day/within.ts", uses("../work/own", "work"))], &["features/day/within.ts", "features/work/own.ts"]);
+    plant(
+        &[("features/day/within.ts", uses("../work/own", "work"))],
+        &["features/day/within.ts", "features/work/own.ts"],
+    );
     plant(&[("app.tsx", uses("./features/work/own", "work"))], &["app.tsx", "features/work/own.ts"]);
     plant(&[("shared/feature.ts", uses("../features/find", "find"))], &["shared/feature.ts", "features/find/index.ts"]);
     plant(&[("start.ts", uses("./features/find", "find"))], &["start.ts", "features/find/index.ts"]);
@@ -133,7 +136,9 @@ fn ac189b_each_import_that_crosses_the_features_fails_the_check_with_its_files_a
         ],
         &["features/day/harbour.ts", "features/harbour/index.ts"],
     );
-    let round = |to: &str, named: &str, made: &str| format!("import type {{ {named} }} from '{to}'\n\nexport type {made} = {named} | null\n");
+    let round = |to: &str, named: &str, made: &str| {
+        format!("import type {{ {named} }} from '{to}'\n\nexport type {made} = {named} | null\n")
+    };
     for (one, other, to, back) in [
         ("features/day/one.ts", "features/day/other.ts", "./other", "./one"),
         ("shared/one.ts", "shared/other.ts", "./other", "./one"),
@@ -176,7 +181,8 @@ fn ac187b_a_key_read_or_told_outside_the_app_s_one_list_of_shortcuts_fails_the_c
         "export const isHeld = (event: KeyboardEvent) => event.ctrlKey && !event.repeat",
     ];
     s.write("web/src/features/find/keys.tsx", &(reads.join("\n") + "\n"));
-    let others = ["app.tsx", "clock.ts", "history.ts", "network.ts", "shared/frame/keys.ts", "storage.ts", "ui/keys.ts"];
+    let others =
+        ["app.tsx", "clock.ts", "history.ts", "network.ts", "shared/frame/keys.ts", "storage.ts", "ui/keys.ts"];
     let otherwise = "export const isAny = (e: React.KeyboardEvent) =>\n  e.key === 's' ||\n  e.nativeEvent.key === 's' ||\n  e['key'] === 's'\n";
     for file in others {
         s.write(&format!("web/src/{file}"), otherwise);
@@ -186,7 +192,8 @@ fn ac187b_a_key_read_or_told_outside_the_app_s_one_list_of_shortcuts_fails_the_c
         s.write(&format!("web/src/{file}"), "import { tinykeys } from 'tinykeys'\n\nexport const all = tinykeys\n");
     }
     let run = lints(&s).code(1);
-    let mut planted: Vec<(String, usize)> = [1, 2, 3, 5, 6, 8, 9, 10, 11].map(|line| ("features/find/keys.tsx".to_owned(), line)).into();
+    let mut planted: Vec<(String, usize)> =
+        [1, 2, 3, 5, 6, 8, 9, 10, 11].map(|line| ("features/find/keys.tsx".to_owned(), line)).into();
     planted.extend(others.iter().flat_map(|file| [2, 3, 4].map(|line| ((*file).to_owned(), line))));
     planted.extend(by_the_library.map(|file| (file.to_owned(), 1)));
     planted.sort();

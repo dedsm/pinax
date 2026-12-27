@@ -1,4 +1,5 @@
-// gate.mjs: the gate, once per commit, and what a pull request and a landing ask of it. On a clean tree: the formatter
+// gate.mjs: the gate, once per commit, and what a pull request and a landing ask of it. It asks first where the base is:
+// a HEAD still to be sent that does not hold its tip is refused before anything runs. Then, on a clean tree: the formatter
 // changes nothing; the quick check passes (scripts/dev check --no-browser: clippy, the conformance checks and every test of
 // the workspace that opens no browser), each failed check named with what it found, read from its own report, and what it
 // spent recorded (its wall, and each phase's wall and own CPU, set against the same phase in the base's last gated build
@@ -10,7 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { powerStateOf, sameConditions } from './records.mjs'
-import { CI_FIRST, dueBriefs, failedJobs, findingsOf, fixBase, gapText, glossaryGap, jobText, notedOf, reviewRecords, state, testsFindings } from './brief.mjs'
+import { CI_FIRST, behind, dueBriefs, failedJobs, findingsOf, fixBase, gapText, glossaryGap, jobText, notedOf, reviewRecords, state, testsFindings } from './brief.mjs'
 import {
   allRecords,
   blobAt,
@@ -84,6 +85,13 @@ export const gate = async () => {
   const mine = changeOf(root, cfg, from, story)
   const why = []
   const before = gatesOf(dir)
+  const asked = fetchBase(root, cfg)
+  const moved = behind(root, cfg, dir, tip)
+  if (moved) {
+    // No record: this tree was never judged. The event says why, so the report counts it as no gate.
+    const text = `gate at ${tip.slice(0, 12)}: not run: ${moved.why} (${moved.run})`
+    return { status: 1, data: { commit: tip, story, ok: false, moved: true, why: [moved.why] }, text, story, fields: { commit: tip, ok: false, moved: true } }
+  }
 
   const fmt = launch(root, cfg, cfg.commands.fmt)
   const touched = dirty(root)
@@ -230,6 +238,7 @@ export const gate = async () => {
   const briefed = ok ? dueBriefs(root, cfg, story) : []
   const text = [
     `gate at ${tip.slice(0, 12)}: ${ok ? 'passed' : 'failed'}`,
+    ...(asked ? [] : [`  ${cfg.base} was not asked where it is (its remote gave no answer): the push asks it again`]),
     ...why.map((w) => `  - ${w}`),
     ...(only ? ['  the story changes the tests alone: no red, its test lines measured as its code'] : []),
     ...(kept.grown.length ? [`  black-box test files a refactor added lines to, removing none: ${kept.grown.join(', ')}: for the reviewer, each a test of the fix the swap makes`] : []),
@@ -914,17 +923,19 @@ const signingOf = (root) => {
 const CONVENTIONAL = /^([a-z]+)(?:\(([^)]*)\))?(!)?: (.+)$/
 // Whether a story changes what a release holds (D-077): a folder it is made of (the config's release.holds), or one of the
 // root's files it is built from too (release.built) with a note of the story's own for who uses Pinax, which one of
-// release.unseen's kind is not. A note its last commit deleted is none.
+// release.unseen's kind is not. One whose notes are all of that kind changes nothing anyone who uses Pinax meets, whatever
+// it changed. A note its last commit deleted is none.
 const isReleased = (cfg, story, list) => {
   const { holds, built, notes, unseen } = cfg.release
   const left = new Map(list.flatMap((c) => c.files.map((f) => [f.path, f.status])))
   const paths = [...left.keys()]
-  if (paths.some((p) => matches(holds, p))) return true
-  const kindOf = (p) => (p.startsWith(`${notes}/${story}.`) && left.get(p) !== 'D' ? p.slice(`${notes}/${story}.`.length).split('.')[0] : unseen)
-  return paths.some((p) => matches(built, p)) && paths.some((p) => kindOf(p) !== unseen)
+  const own = `${notes}/${story}.`
+  const kinds = paths.filter((p) => p.startsWith(own) && left.get(p) !== 'D').map((p) => p.slice(own.length).split('.')[0])
+  const met = kinds.some((kind) => kind !== unseen)
+  return paths.some((p) => matches(holds, p)) ? met || !kinds.length : met && paths.some((p) => matches(built, p))
 }
 // The story's title as a Conventional Commit (D-028): its type by what the story is (a refactor, a story that reshapes
-// the tests alone, a change whose code commits are all fixes or all docs, else a feature; a fix or a feature that changes
+// the tests alone, a change whose code commits are all fixes or all docs, tests committed among them aside, else a feature; a fix or a feature that changes
 // nothing a release holds is `build`, which raises no version), marked `!` when a commit of it is (D-077), its scope the one its code
 // commits name most (the first among equals), its words the story's title; a change to the specs alone is titled by its
 // first commit, which says what it changes.
@@ -933,7 +944,7 @@ export const titleOf = (cfg, story, said, list) => {
   const leading = testsCommitOf(cfg, list)
   const code = list.slice(leading?.tests || 0)
   const parts = (code.length ? code : list).map((c) => c.subject.match(CONVENTIONAL)).filter(Boolean)
-  const types = parts.map((m) => m[1])
+  const types = parts.map((m) => m[1]).filter((t) => t !== 'test')
   const named = said.story.refactor
     ? 'refactor'
     : testsOnly(cfg, list, said.epic_path)
@@ -1136,7 +1147,7 @@ export const land = async () => {
   const where = reset.status === 0 ? `the checkout is at ${cfg.base}` : `the checkout could not be reset to ${cfg.base} (${reset.stderr.trim()}): reset it by hand (git reset --keep ${cfg.base})`
   return {
     data: record,
-    text: `merged pull request #${number} as ${mergedAt.slice(0, 12)}; ${where}: write the run's report`,
+    text: `merged pull request #${number} as ${mergedAt.slice(0, 12)}; ${where}`,
     story,
     fields: { commit: tip, pr: pushed.pr.number, merge: mergedAt },
   }

@@ -396,12 +396,7 @@ fn a_per_machine_key_is_not_a_store_key() {
             "pinax.toml: tasks.enabled: not a store key — it is per machine: set it under [stores.\"<path>\".tasks] in local.toml",
         ],
     );
-    refused(
-        "[session]\nagent = [\"claude\"]\n",
-        &[
-            "pinax.toml: session: unknown table",
-        ],
-    );
+    refused("[session]\nagent = [\"claude\"]\n", &["pinax.toml: session: unknown table"]);
 }
 
 #[test]
@@ -417,7 +412,8 @@ fn the_owed_and_waiting_tags_must_differ() {
 
 #[test]
 fn ac197c_one_tag_set_to_the_other_s_own_value_is_refused_unless_the_other_is_off() {
-    let refusal = |tag: &str| format!("pinax.toml: tasks.owed_tag: must differ from tasks.waiting_tag (both are \"{tag}\")");
+    let refusal =
+        |tag: &str| format!("pinax.toml: tasks.owed_tag: must differ from tasks.waiting_tag (both are \"{tag}\")");
     for (set, tag) in [("owed_tag", "waiting"), ("waiting_tag", "owed")] {
         refused(&format!("[tasks]\n{set} = \"{tag}\"\n"), &[&refusal(tag)]);
     }
@@ -538,7 +534,9 @@ fn the_real_store_guard_refuses_config_on_the_default_store() {
 
 #[test]
 fn ac131i_the_tasks_timeout_is_no_setting_and_refuses_nothing() {
-    for (text, warned) in [("[tasks]\ntimeout_seconds = 3\n", true), ("[tasks]\ntimeout_seconds = \"99\"\n", true), ("", false)] {
+    for (text, warned) in
+        [("[tasks]\ntimeout_seconds = 3\n", true), ("[tasks]\ntimeout_seconds = \"99\"\n", true), ("", false)]
+    {
         let run = check(text).ok();
         assert_eq!(run.stdout, "config ok\n");
         let warning = "warning: pinax.toml: tasks.timeout_seconds: no setting, ignored — `pinax sync` removes it";

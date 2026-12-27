@@ -6,12 +6,13 @@ use pinax_spec::changing::{
     said, state, stopped, tab_to, tint, touched,
 };
 use pinax_spec::reading::SHAPES;
-use pinax_spec::walking::step;
-use pinax_spec::waiting::{Part, Reading, at, field, focus_where, items, leaves, script, text_of, texts, the_box, the_date, the_page, the_session};
-use pinax_spec::workload::page;
-use pinax_spec::{
-    Asking, Client, Heard, Sandbox, Serving, TASKS_BRANCH, dated, path_of_meeting, series_page, task,
+use pinax_spec::waiting::{
+    Part, Reading, at, field, focus_where, items, leaves, script, text_of, texts, the_box, the_date, the_page,
+    the_session,
 };
+use pinax_spec::walking::step;
+use pinax_spec::workload::page;
+use pinax_spec::{Asking, Client, Heard, Sandbox, Serving, TASKS_BRANCH, dated, path_of_meeting, series_page, task};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-01-05T09:00:00Z";
@@ -609,12 +610,14 @@ fn each_is_made_and_undone(is_one: impl Fn(&Change) -> bool) {
 }
 
 #[test]
-fn ac143b_ac144b_ac144d_a_fact_of_work_is_changed_as_the_command_line_changes_it_in_one_commit_and_undone_by_a_second() {
+fn ac143b_ac144b_ac144d_a_fact_of_work_is_changed_as_the_command_line_changes_it_in_one_commit_and_undone_by_a_second()
+{
     each_is_made_and_undone(|change| change.has_a_twin() && change.entry.is_none());
 }
 
 #[test]
-fn ac144b_ac144c_ac144d_ac144e_work_is_stepped_finished_and_set_aside_with_an_entry_as_the_command_line_does_it_and_undone_whole() {
+fn ac144b_ac144c_ac144d_ac144e_work_is_stepped_finished_and_set_aside_with_an_entry_as_the_command_line_does_it_and_undone_whole()
+ {
     each_is_made_and_undone(|change| change.has_a_twin() && change.entry.is_some());
 }
 
@@ -702,7 +705,8 @@ fn ac143c_ac143f_ac144e_the_commit_and_its_undo_hold_the_change_alone_and_what_o
     assert_eq!(differences(&s, &["--", SAIL]), theirs, "git diff shows the agent's text and nothing else");
     assert_eq!(s.git(&["diff", "--cached"]).ok().stdout, staged, "what was staged stays staged");
     let mine = s.read(SAIL);
-    let want = agent.replace("due: 2026-01-15", "due: 2026-01-29").replace("updated: 2025-12-01", "updated: 2026-01-05");
+    let want =
+        agent.replace("due: 2026-01-15", "due: 2026-01-29").replace("updated: 2025-12-01", "updated: 2026-01-05");
     assert_eq!(mine, want);
     files.insert(SAIL.to_owned(), mine.into_bytes());
     let mut now = s.tree();
@@ -880,7 +884,11 @@ fn ac143c_ac143d_ac143g_ac144b_what_stands_in_the_way_of_a_change_stops_it_whole
         }
         if name.contains("staged the log") {
             app.makes(CHANGE, &asked(ROUTE, &focus(true)));
-            assert_ne!(s.git(&["status", "--porcelain", "--", LOG]).ok().stdout, "", "a change with no entry needs no log");
+            assert_ne!(
+                s.git(&["status", "--porcelain", "--", LOG]).ok().stdout,
+                "",
+                "a change with no entry needs no log"
+            );
         }
         if !name.contains("locked") {
             puts_back(&s, &start);
@@ -916,7 +924,10 @@ fn ac143d_ac143g_ac144e_an_unrelated_edit_stops_nothing_and_an_undo_that_waits_c
     app.is_not_undone(&s, &undo, "the log is staged", STAGED_LOG);
     s.pinax(&["commit", LOG]).ok();
     is_undone(&mut app, &undo, "the log, saved");
-    assert_eq!(entries(&s.read(LOG)), ["- 2026-01-05 — [[sail]]: done: Ask the harbour", "- 2026-01-04 — about to be saved"]);
+    assert_eq!(
+        entries(&s.read(LOG)),
+        ["- 2026-01-05 — [[sail]]: done: Ask the harbour", "- 2026-01-04 — about to be saved"]
+    );
 }
 
 type Since = fn(&Sandbox);
@@ -1185,7 +1196,9 @@ const ONCE_THEY_ARE_READ: &str = "They cannot be read: put right what is said be
 #[track_caller]
 fn is_not_saved(app: &mut Asking, (at, asked): (&str, &Value), to_do: &str, why: &[&str], what: &str) {
     let answer = app.post(at, asked);
-    let part = |name: &str| answer["stopped"][name].as_str().unwrap_or_else(|| panic!("{what}: no {name}: {answer}")).to_owned();
+    let part = |name: &str| {
+        answer["stopped"][name].as_str().unwrap_or_else(|| panic!("{what}: no {name}: {answer}")).to_owned()
+    };
     let (said, detail) = (part("said"), part("detail"));
     assert_eq!(said, format!("{NOT_SAVED} {to_do}"), "{what}");
     for why in why {
@@ -1239,10 +1252,8 @@ fn ac145b_undo_takes_back_only_the_finishing_this_run_made_after_a_rebase_on_ano
         s.pinax(&["task", "reopen", uuid]).ok();
         finishes(s, uuid);
     };
-    let cases = [
-        (ROTA, reopened, "is open already", true),
-        (NOTES, finished_again, "changed since it was finished", false),
-    ];
+    let cases =
+        [(ROTA, reopened, "is open already", true), (NOTES, finished_again, "changed since it was finished", false)];
     let tasks = cases.map(|(text, ..)| s.keeps_task(text, &MINE, "2025-12-20"));
     let rebased = s.keeps_task("The ledger", &MINE, "2025-12-20");
     let web = s.serve(&[]);
@@ -1429,7 +1440,8 @@ fn undone(client: &mut Client) {
     answers(client, "Undone");
 }
 
-const SAVES: &str = "![...document.querySelectorAll('[role=dialog] button')].find((at) => at.textContent.trim() === 'Save')
+const SAVES: &str =
+    "![...document.querySelectorAll('[role=dialog] button')].find((at) => at.textContent.trim() === 'Save')
     .matches(':disabled, [aria-disabled=true]')";
 
 const STATUSES: [&str; 5] = ["Active", "Blocked", "Not started", "Done", ASIDE];
@@ -1632,9 +1644,11 @@ fn ac143a_ac143b_the_date_the_status_and_the_focus_are_changed_by_mouse_and_what
         assert_eq!(commits(&s), start + 6, "a change and its undo, and nothing else");
     });
     step(client, "each status is chosen from the menu, and the focus given and taken", |client| {
-        for (from, to, line) in
-            [("Active", "Blocked", "blocked"), ("Blocked", "Not started", "planned"), ("Not started", "Active", "active")]
-        {
+        for (from, to, line) in [
+            ("Active", "Blocked", "blocked"),
+            ("Blocked", "Not started", "planned"),
+            ("Not started", "Active", "active"),
+        ] {
             status(client, from, to);
             answers(client, &format!("“Route planner” is now {}", to.to_lowercase()));
             assert!(s.read(ROUTE).contains(&format!("\nstatus: {line}\n")), "{}", s.read(ROUTE));
@@ -1736,21 +1750,25 @@ fn ac143b_ac143e_a_green_line_at_the_foot_names_the_change_and_ctrl_z_undoes_it_
         undone(client);
         assert_eq!(commits(&s), count + 1);
     });
-    step(client, "a change is pushed, and what others changed meanwhile and its line do not cover each other", |client| {
-        let store = s.store().display().to_string();
-        let received = s.bare_remote().join("hooks/post-receive");
-        is_a_program(&received, &format!("test -e '{store}/{LOCK}' || echo Pushed. >>'{store}/{MAST}'"));
-        to(client, "/lists/projects", "Projects");
-        to_page(client, KEEL, "The keel");
-        client.choose("button", "Put in focus");
-        let says = "“The keel” is now in focus";
-        answers(client, says);
-        client.shows("projects/mast.md changed.");
-        assert_eq!(s.remote_head(), head(&s));
-        client.until(&format!("{FOOT}({says:?})"));
-        let apart = format!("{PLACE}({says:?}).bottom < {PLACE}('projects/mast.md changed.').top");
-        client.has(script(&apart).called("one stands over the other"), true);
-    });
+    step(
+        client,
+        "a change is pushed, and what others changed meanwhile and its line do not cover each other",
+        |client| {
+            let store = s.store().display().to_string();
+            let received = s.bare_remote().join("hooks/post-receive");
+            is_a_program(&received, &format!("test -e '{store}/{LOCK}' || echo Pushed. >>'{store}/{MAST}'"));
+            to(client, "/lists/projects", "Projects");
+            to_page(client, KEEL, "The keel");
+            client.choose("button", "Put in focus");
+            let says = "“The keel” is now in focus";
+            answers(client, says);
+            client.shows("projects/mast.md changed.");
+            assert_eq!(s.remote_head(), head(&s));
+            client.until(&format!("{FOOT}({says:?})"));
+            let apart = format!("{PLACE}({says:?}).bottom < {PLACE}('projects/mast.md changed.').top");
+            client.has(script(&apart).called("one stands over the other"), true);
+        },
+    );
 }
 
 #[track_caller]
@@ -2026,7 +2044,13 @@ fn ac144a_ac144b_ac144c_the_band_of_work_does_its_step_sets_the_next_and_finishe
         (SAIL, that_links(with_a_step(&unsaved("goal", "Sail far", "planned", &[])), &["fleet"])),
         (OAR, work("The oar", &[("due", "2026-01-09")])),
         (FLEET, that_links(unsaved("initiative", "The fleet", "active", &[("due", "2026-01-09")]), &["keel"])),
-        (KEEL, that_links(unsaved("project", "The keel", "done", &[("finished", "2025-12-03"), ("next", STEP)]), &["shelf"])),
+        (
+            KEEL,
+            that_links(
+                unsaved("project", "The keel", "done", &[("finished", "2025-12-03"), ("next", STEP)]),
+                &["shelf"],
+            ),
+        ),
         (SHELF, that_links(unsaved("project", "The shelf", "archived", &[("next", STEP)]), &["sea"])),
         (SEA, that_links(unsaved("area", "The sea", "active", &[("next", STEP)]), &["route"])),
     ]);
@@ -2100,24 +2124,30 @@ fn ac144a_ac144b_ac144c_the_band_of_work_does_its_step_sets_the_next_and_finishe
         next_step(client, STEP_DONE, "  ");
         client.shows("No next step is set");
         answers(client, STEP_DONE);
-        client.waits_for(said(), "that, and no next one", |said| said.contains(STEP_DONE) && !said.contains("the next one"));
+        client.waits_for(said(), "that, and no next one", |said| {
+            said.contains(STEP_DONE) && !said.contains("the next one")
+        });
         assert!(!s.read(ROUTE).contains("\nnext:"), "{}", s.read(ROUTE));
         next_step(client, SET_STEP, " Call Ann ");
         answers(client, "The next step is set");
         assert!(s.read(ROUTE).contains("\nnext: Call Ann\n"), "{}", s.read(ROUTE));
     });
-    step(client, "the whole is finished from its status, and leaves the day and the side bar until it is undone", |client| {
-        client.until(&format!("{TREE}.includes('Route planner')"));
-        client.choose("button", "Active");
-        a_menu_opens(client);
-        is_clean(client, "the status", shape);
-        pick(client, "Done");
-        done(client, "“Route planner” is done");
-        left_the_day(client, "Route planner");
-        client.shows("The oar");
-        undone(client);
-        client.shows("Route planner");
-    });
+    step(
+        client,
+        "the whole is finished from its status, and leaves the day and the side bar until it is undone",
+        |client| {
+            client.until(&format!("{TREE}.includes('Route planner')"));
+            client.choose("button", "Active");
+            a_menu_opens(client);
+            is_clean(client, "the status", shape);
+            pick(client, "Done");
+            done(client, "“Route planner” is done");
+            left_the_day(client, "Route planner");
+            client.shows("The oar");
+            undone(client);
+            client.shows("Route planner");
+        },
+    );
     step(client, "it is finished with its last step from the dialog, whose field is not kept", |client| {
         to_page(client, ROUTE, "Route planner");
         step_dialog(client, STEP_DONE);
@@ -2172,7 +2202,8 @@ fn ac144c_ac144d_a_goal_and_an_initiative_are_finished_and_set_aside_and_closed_
     };
     let opens = |client: &mut Client, title: &str, stands: &str, to: &str| {
         client.has(BUTTONS, json!([stands]));
-        let header = text_of("[...document.querySelectorAll('main header')].find((at) => at.checkVisibility()).innerText");
+        let header =
+            text_of("[...document.querySelectorAll('main header')].find((at) => at.checkVisibility()).innerText");
         client.waits_for(header, "of closed work, which is not in focus", |header| {
             header.contains(stands) && !header.contains("In focus")
         });
@@ -2338,7 +2369,10 @@ fn ac143c_ac143d_ac143f_ac143g_ac144b_what_stops_a_change_or_an_undo_is_said_in_
         client.until(&format!("{SAID}.includes('pinax encrypt --unlock')"));
         stopped(client, &["store is locked"]);
         assert_eq!(state(&s), before);
-        #[expect(clippy::disallowed_methods, reason = "the store is shut and the answer said: a name would stand beside it")]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the store is shut and the answer said: a name would stand beside it"
+        )]
         let text = client.text();
         assert!(!text.contains("Route"), "{text}");
     });
@@ -2548,7 +2582,9 @@ fn ac143k_ac144f_ac145e_the_menus_the_dialogs_and_the_lines_are_read_in_dark_at_
 fn ac143e_ctrl_z_belongs_to_the_session_that_has_the_keys() {
     let s = store_of(&[(ROUTE, work("Route planner", &[DUE]))]).with_hc();
     let store = s.store().display().to_string();
-    s.write_local(&format!("[stores.\"{store}\".hooks]\nwarm = \"off\"\n[stores.\"{store}\".web]\nagent = \"marking-agent\"\n"));
+    s.write_local(&format!(
+        "[stores.\"{store}\".hooks]\nwarm = \"off\"\n[stores.\"{store}\".web]\nagent = \"marking-agent\"\n"
+    ));
     let web = s.serve(&[]);
     let client = &mut s.client();
     let before = commits(&s);
@@ -2563,7 +2599,9 @@ fn ac143e_ctrl_z_belongs_to_the_session_that_has_the_keys() {
     step(client, "the line of a change covers no row of the session's", |client| {
         client.choose("button", "Put in focus");
         answers(client, "“Route planner” is now in focus");
-        let apart = format!("{PLACE}('is now in focus').right <= document.querySelector('[aria-label=\"Agent sessions\"]').getBoundingClientRect().left");
+        let apart = format!(
+            "{PLACE}('is now in focus').right <= document.querySelector('[aria-label=\"Agent sessions\"]').getBoundingClientRect().left"
+        );
         client.has(&apart, true);
     });
     step(client, "with the keys its own, Ctrl and Z is the session's, and undoes nothing", |client| {
@@ -2735,7 +2773,8 @@ fn ac145a_ac145b_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_
 }
 
 fn settling(client: &mut Client, uuid: &str) -> Heard {
-    let asks = |heard: &Heard| heard.method == "POST" && heard.posted.contains(uuid) && !heard.posted.contains("\"was\"");
+    let asks =
+        |heard: &Heard| heard.method == "POST" && heard.posted.contains(uuid) && !heard.posted.contains("\"was\"");
     client.hears(&format!("what settles {uuid}"), asks)
 }
 
@@ -2858,7 +2897,10 @@ fn ac145c_ac184m_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_o
         client.let_answers_come();
         client.until(&format!("{SAID}.includes('pinax encrypt --unlock')"));
         stopped(client, &["store is locked", "Nothing was changed"]);
-        #[expect(clippy::disallowed_methods, reason = "the store is shut and the answer said: a name would stand beside it")]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the store is shut and the answer said: a name would stand beside it"
+        )]
         let text = client.text();
         assert!(!text.contains("Third") && !text.contains("Second"), "a locked store's screen names no task: {text}");
         assert!(s.task_is_open(&third));
@@ -3013,7 +3055,8 @@ fn screens_asked(why: &str) -> Reading<[usize; 2]> {
 fn ac161a_after_a_change_its_window_asks_once_for_the_page_and_once_for_the_side_bar() {
     let meeting = path_of_meeting("n-abc123", "2026-01-12");
     let with = "parent: \"[[n-abc123]]\"\n";
-    let planned = dated("Pat and me — 2026-01-12", "planned", "2026-01-12", &["event"], with) + "\n## Topics\n\n## Decisions\n";
+    let planned =
+        dated("Pat and me — 2026-01-12", "planned", "2026-01-12", &["event"], with) + "\n## Topics\n\n## Decisions\n";
     let s = promising(&[
         (ROUTE, stepping("Route planner", &[DUE])),
         ("resources/n-abc123.md", series_page("Pat and me", &["pat-doe"], "")),

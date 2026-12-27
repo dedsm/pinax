@@ -63,7 +63,9 @@ fn ac119i_every_contract_s_schema_is_the_one_its_golden_holds() {
 fn ac119c_the_manual_names_no_brain_and_dates_no_rule_by_an_old_version() {
     let s = Sandbox::new();
     s.initialised_store().ok();
-    for rel in ["AGENTS.md", "CLAUDE.md", "PERSONAL.md", "README.md", "index.md", "log.md", "pinax.toml", "workspaces.md"] {
+    for rel in
+        ["AGENTS.md", "CLAUDE.md", "PERSONAL.md", "README.md", "index.md", "log.md", "pinax.toml", "workspaces.md"]
+    {
         let text = read(&s, rel);
         assert!(!named(&text).contains("brain"), "{rel} names brain:\n{text}");
         assert_eq!(dated_by_a_version_before_23(&text), Vec::<String>::new(), "{rel}");
@@ -83,7 +85,10 @@ fn ac119c_q_says_how_dates_compare_and_what_its_json_gives_in_its_own_words() {
         help[at..].split(" --").next().expect("its text").to_owned()
     };
     let due_before = after("--due-before <YYYY-MM-DD>");
-    assert!(due_before.contains("compared as text") && due_before.contains("`2027` is before `2027-01-01`"), "{due_before}");
+    assert!(
+        due_before.contains("compared as text") && due_before.contains("`2027` is before `2027-01-01`"),
+        "{due_before}"
+    );
     let json = after("--json");
     assert!(json.contains("a list, one object a page") && json.contains("frontmatter"), "{json}");
 }

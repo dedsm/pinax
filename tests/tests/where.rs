@@ -415,12 +415,49 @@ fn ac128b_a_path_that_could_hide_or_reorder_what_it_says_gives_no_line() {
     let s = store();
     let without = told_of(&s, "");
     for unseen in [
-        '\u{a}', '\u{d}', '\u{9}', '\u{1b}', '\u{7f}', '\u{85}', '\u{9b}', '\u{ad}', '\u{600}', '\u{605}',
-        '\u{61c}', '\u{6dd}', '\u{70f}', '\u{890}', '\u{8e2}', '\u{180e}', '\u{200b}', '\u{200c}',
-        '\u{200e}', '\u{200f}', '\u{2028}', '\u{2029}', '\u{202a}', '\u{202e}', '\u{2060}', '\u{2064}',
-        '\u{2066}', '\u{2069}', '\u{206a}', '\u{206f}', '\u{feff}', '\u{fff9}', '\u{fffb}', '\u{110bd}',
-        '\u{110cd}', '\u{13430}', '\u{1bca0}', '\u{1bca3}', '\u{1d173}', '\u{1d17a}', '\u{e0001}',
-        '\u{e0020}', '\u{e007f}',
+        '\u{a}',
+        '\u{d}',
+        '\u{9}',
+        '\u{1b}',
+        '\u{7f}',
+        '\u{85}',
+        '\u{9b}',
+        '\u{ad}',
+        '\u{600}',
+        '\u{605}',
+        '\u{61c}',
+        '\u{6dd}',
+        '\u{70f}',
+        '\u{890}',
+        '\u{8e2}',
+        '\u{180e}',
+        '\u{200b}',
+        '\u{200c}',
+        '\u{200e}',
+        '\u{200f}',
+        '\u{2028}',
+        '\u{2029}',
+        '\u{202a}',
+        '\u{202e}',
+        '\u{2060}',
+        '\u{2064}',
+        '\u{2066}',
+        '\u{2069}',
+        '\u{206a}',
+        '\u{206f}',
+        '\u{feff}',
+        '\u{fff9}',
+        '\u{fffb}',
+        '\u{110bd}',
+        '\u{110cd}',
+        '\u{13430}',
+        '\u{1bca0}',
+        '\u{1bca3}',
+        '\u{1d173}',
+        '\u{1d17a}',
+        '\u{e0001}',
+        '\u{e0020}',
+        '\u{e007f}',
     ] {
         assert_eq!(told_of(&s, &format!("raw/a{unseen}b.md")), without, "{unseen:?}");
     }
@@ -430,9 +467,8 @@ fn ac128b_a_path_that_could_hide_or_reorder_what_it_says_gives_no_line() {
 fn ac183m_the_hook_names_the_page_a_session_of_the_app_is_on_now_and_asks_hc_only_when_it_is_one() {
     let s = Sandbox::new().at(DAY).with_hc().with_hc_that_refuses_at_times();
     s.clean_store();
-    let on = |page: &str| {
-        format!("this session was started in the web app from '{page}' — \"this page\" means that one")
-    };
+    let on =
+        |page: &str| format!("this session was started in the web app from '{page}' — \"this page\" means that one");
     let of_another_store = s.hc(&[], &["run", "--bg", "--label", "pinax.store=/elsewhere", "cat"]).set_up();
     let of_another_store: serde_json::Value = serde_json::from_str(&of_another_store.stdout).expect("hc's JSON");
     let of_another_store = of_another_store["address"].as_str().expect("an address").to_owned();

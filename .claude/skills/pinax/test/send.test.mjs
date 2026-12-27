@@ -240,7 +240,7 @@ test('AC159d: a change nothing came back on is merged by the command that waited
   assert.deepEqual(kindsRun(w), ['closing', 'general'])
   const head = w.sh(['git', 'rev-parse', `${remoteRev(w, 'main')}^2`], w.remote)
   inOrder(ghCalls(w).join('\n'), 'pr create', `run list --commit ${head}`, 'pr ready 5', `pr merge 5 --merge --match-head-commit ${head}`)
-  assert.equal(nextOf(w).step, 'report')
+  assert.equal(nextOf(w).step, 'done')
 })
 
 test('AC159d: a base that moved while CI ran is followed by the same command: the rebased head is merged only once its own CI passed', () => {
@@ -321,7 +321,7 @@ test('AC159e: a change to the specs alone is sent as a draft beside its reviewer
   assert.equal(w.loop('gate').status, 0)
   sent(w, 0)
   assert.ok(merged(w))
-  assert.ok(specDir(w))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(specDir(w), 'report.json'), 'utf8')).status, 'landed', 'and its report written')
 })
 
 test('AC159d: a merge GitHub refused leaves the pull request a draft again, and so does a push to one that is none', () => {

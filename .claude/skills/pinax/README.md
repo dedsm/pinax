@@ -227,7 +227,11 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   the code has begun is corrected in a commit made after the first commit of code: it keeps the proof there is, and the
   gate lists it for the reviewer, who judges the correction. That is what is given up: it is not proved again, so a correction that makes a test
   prove less is caught by the reviewer or not at all. A new test, for a criterion not yet proved, is still seen failing first.
-- **Gate**: on a clean tree, one quick check (D-069): formatting, clippy, the build, every test of the workspace that opens no
+- **Gate**: it first asks `origin` where `main` is. When HEAD does not hold its tip, and is not sent yet or has fixes to
+  send, it runs nothing, says that `main` moved, names `git rebase origin/main` and exits 1, and `next` says the same in
+  place of the gate; the report counts no gate for it. A change that has passed and only waits to land is not refused, and with no answer from
+  `origin` the gate runs and says that `main` was not asked. The push still refuses what moved while the gate ran. Then,
+  on a clean tree, one quick check (D-069): formatting, clippy, the build, every test of the workspace that opens no
   browser and the conformance checks (`scripts/dev check --no-browser`), then, by name, the done check's own tests, the test
   files the story adds or changes, each crate whose changed source holds unit tests, and the tests that failed last, at the
   last gate or in CI. No gate runs a whole suite: a done check's `scripts/dev check` and a folder of the loop's tests are left
@@ -342,7 +346,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   screens to be drawn. It says each result once, as it comes: a failed job with its failed tests before its run ends, a
   reviewer with its findings. It ends with one list to answer (exit 1) once every reviewer it called has answered and a
   finding is open, saying that CI still runs and listing the jobs that failed so far; with none open it goes on until CI has
-  answered and the closing reviewer has read, then lands the change. Before it pushes fixes over a head whose run gave no
+  answered and the closing reviewer has read, then lands the change and writes its report, by the loop as the merge left
+  it on `main`. A report that could not be written undoes no landing: `send` says why, `next` names `report`, and `send` run again writes it. Before it pushes fixes over a head whose run gave no
   verdict, it looks at that run once: a failed job not said yet (`said.json` keeps those that were), whose tests the gate at
   HEAD did not run, by name or in its quick check, is said and nothing is pushed (exit 1); run again, it pushes, as `drive/spec-land` run again does. `mac-paths` still
   going on the older head is left to end, the new head's running apart from it. The push ends
@@ -361,7 +366,7 @@ rebase, then the gate. It keeps the story's commits
   `main`. The pull request is a draft until it lands. HEAD is then the squash, the tree the gate read. The pull request and the squashed commit
   have the story's own title as a Conventional Commit (`feat(<scope>): <the story's title>`; `fix`, `refactor`, `docs`
   or `test` by what the story is; `build` in place of `feat` or `fix` when it changes nothing a release holds, so that it
-  raises no version, a manifest, a lock file or the flake counting only with a note for who uses Pinax (the config's
+  raises no version, a manifest, a lock file or the flake counting only with a note for who uses Pinax, nor when its notes are all `internal` (the config's
   `release`, D-077); `!` when a commit of it is marked so; its scope the one its code commits name most; a change to the specs alone titled by
   its first commit) and a body that says what was done: the story's outcome and its criteria, what changed by area (its
   commits grouped by scope), the reviews' findings and their answers, its size and risk, and its own commits last; the
@@ -390,7 +395,7 @@ rebase, then the gate. It keeps the story's commits
   a rebase GitHub refuses (a conflict), or a signature that fails, is the builder's: `land` names the local path (rebase
   here, gate again, and send). `main` allows merge commits alone; GitHub's update by rebase is its own operation, not
   one of the repository's merge methods (D-030), and a refusal of it takes the same local path.
-- **Report**: `landed` is refused until the pull request has merged. A pull request merged outside the loop (on
+- **Report**: `send` writes a landed one; it is run by hand for a build that stopped, or one merged outside the loop. `landed` is refused until the pull request has merged. A pull request merged outside the loop (on
   GitHub, by hand: its pushed head, or GitHub's rebase of it, brought onto `main` by a merge commit) has landed as well
   once CI passed on the head that merged: `next` names `ci` for that head, then the report, which names how it landed
   (`pull_request.merged_by`: `the loop` or `outside the loop`); a landed story is reported landed whatever status is
@@ -737,7 +742,11 @@ A report counts its own run (`span.mjs`): a feat build from its first brief in t
 alone from its own first event (its first edit of a path it changes or its first commit), less any other run of the
 session nested in it, which the report reads from every report of the session the clone keeps, the shared copies
 among them; an agent counts when its first request falls in the span, never by its transcript's first line, which
-carries the parent session's start. The report records its span (`span`, with the runs nested in it), and a later
+carries the parent session's start. A landed build's minutes run from its first request to its merge, whenever it is reported. A stretch
+longer than an hour in which nothing of the run was going (no request, no command, in the background or not, no step of the loop)
+is left out of them, and the report's line and `usage.idle_minutes` say how long it was: a long command is work. A report from before
+this was kept has its minutes ended at its merge as the tally and `health` read it, and such stretches left out where its
+transcripts are on this machine; one longer than an hour whose transcripts are not is named. The report records its span (`span`, with the runs nested in it), and a later
 report of a run never starts later. Each report records its findings by reviewer kind and severity
 (`review.by_kind`). The tally reads every report as it is written, in one shape: a report in another (its story an
 `E` id, from before D-012) is never mapped or read again from transcripts, but named with why (`passed_over`) and

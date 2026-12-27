@@ -559,7 +559,10 @@ fn ac197c_the_two_tags_have_values_of_their_own_and_an_empty_one_is_kept() {
         tags.map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect()
     };
     assert_eq!(said(None), ["tasks.owed_tag owed default", "tasks.waiting_tag waiting default"]);
-    assert_eq!(said(Some("[tasks]\nowed_tag = \"\"\n")), ["tasks.owed_tag \"\" pinax.toml", "tasks.waiting_tag waiting default"]);
+    assert_eq!(
+        said(Some("[tasks]\nowed_tag = \"\"\n")),
+        ["tasks.owed_tag \"\" pinax.toml", "tasks.waiting_tag waiting default"]
+    );
 }
 
 #[test]

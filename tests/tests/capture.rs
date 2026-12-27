@@ -158,10 +158,7 @@ fn each_refusal_says_why_and_writes_nothing() {
         (&["  \n "][..], "nothing to capture (empty input)"),
         (&["--text", ""][..], "nothing to capture (empty input)"),
         (&["--title", "", "x"][..], "--title needs a file name"),
-        (
-            &["--title", "t2", "--item", "i", "x"][..],
-            "--item goes with an inbox capture, not a named raw file",
-        ),
+        (&["--title", "t2", "--item", "i", "x"][..], "--item goes with an inbox capture, not a named raw file"),
         (&["--title", ".hidden", "x"][..], not_a_name),
         (&["--title", "a/b", "x"][..], "'a/b' is not a file name: letters, digits, dots, dashes and underscores"),
         (&["--about", "no-such-page", "x"][..], "no page matching 'no-such-page'"),
@@ -278,10 +275,7 @@ fn its_frontmatter_holds_only_a_capture_s_keys_each_one_value() {
         inbox_warnings(name, "---\ncaptured: 2026-12-10 08:00\nmodule: m\nabout:\n---\nx\n"),
         on(
             name,
-            &[
-                "unknown key `module` (a capture holds captured, about, item)",
-                "`about` must be one non-empty value"
-            ]
+            &["unknown key `module` (a capture holds captured, about, item)", "`about` must be one non-empty value"]
         )
     );
     let name = "2026-12-10-0800-e-5fc5801c.md";

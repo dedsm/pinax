@@ -325,7 +325,9 @@ fn ac204d_what_of_setup_s_cannot_be_taken_away_is_named_and_the_same_command_is_
     let s = sandbox();
     uses_all_of_it(&s);
     let of_the_installer = || {
-        let is_its_own = |path: &str| !path.starts_with(".claude") && !path.starts_with(".gemini") && !path.starts_with(".local/state");
+        let is_its_own = |path: &str| {
+            !path.starts_with(".claude") && !path.starts_with(".gemini") && !path.starts_with(".local/state")
+        };
         files(&s).into_iter().filter(|(path, _)| is_its_own(path) && !path.contains("pinax-health")).collect::<Files>()
     };
     let before = of_the_installer();

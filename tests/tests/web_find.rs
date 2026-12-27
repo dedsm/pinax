@@ -1,8 +1,8 @@
 use pinax_spec::reading::SHAPES;
+use pinax_spec::waiting::{Part, at, field, named, script, the_page, the_session};
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Asking, Client, Heard, Sandbox, evidence_page, meeting_page, meeting_with, review_page, series_page};
-use pinax_spec::waiting::{Part, at, field, named, script, the_page, the_session};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -95,9 +95,11 @@ fn rows_are(client: &mut Client, rows: &[&[&str]]) {
 
 #[track_caller]
 fn finds_none(client: &mut Client, words: &str) {
-    client.waits_for(script(ROWS).called("with no row before, that none is left proves nothing"), "some rows", |rows| {
-        rows.as_array().is_some_and(|rows| !rows.is_empty())
-    });
+    client.waits_for(
+        script(ROWS).called("with no row before, that none is left proves nothing"),
+        "some rows",
+        |rows| rows.as_array().is_some_and(|rows| !rows.is_empty()),
+    );
     find(client, words);
     client.shows(NONE);
     rows_are(client, &[]);
@@ -252,7 +254,10 @@ fn ac135g_with_nothing_typed_it_holds_the_six_worked_on_last_by_the_clock_of_act
     s.person("pat");
     s.commit_on("2026-12-01", "pat");
     s.write("resources/n-abc123.md", &evidence_page(Some("pat"), &["- 2026-12-08 — shipped it"]));
-    s.write("resources/mine.md", &evidence_page(None, &["- 2026-12-08 — mine"]).replace("title: Evidence", "title: Praise"));
+    s.write(
+        "resources/mine.md",
+        &evidence_page(None, &["- 2026-12-08 — mine"]).replace("title: Evidence", "title: Praise"),
+    );
     s.write("resources/n-abc124.md", &review_page("2026-12-20", "planned", Some("pat"), CREATED, "\nWords.\n"));
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
@@ -352,14 +357,17 @@ fn ac180a_a_meeting_of_a_series_is_told_with_its_date_in_words_and_found_by_the_
         ("2026-12-07", &[&["Weekly of the harbour, 7 December", "Harbour weekly"]]),
         ("2026-12-06", &[&["The day of the storm", "Harbour weekly"]]),
         ("dig", &[&["Dig — 2026-12-05"]]),
-        ("harbour weekly", &[
-            &["Harbour weekly"],
-            &["Harbour weekly, 30 December 2025"],
-            &["Harbour weekly, 9 December"],
-            &["Harbour weekly, put off, 4 December"],
-            &["The Harbour weekly, moved, 8 December"],
-            &["Weekly of the harbour, 7 December", "Harbour weekly"],
-        ]),
+        (
+            "harbour weekly",
+            &[
+                &["Harbour weekly"],
+                &["Harbour weekly, 30 December 2025"],
+                &["Harbour weekly, 9 December"],
+                &["Harbour weekly, put off, 4 December"],
+                &["The Harbour weekly, moved, 8 December"],
+                &["Weekly of the harbour, 7 December", "Harbour weekly"],
+            ],
+        ),
     ];
     for (words, rows) in all {
         for among in ["all", "notes"] {
@@ -420,7 +428,8 @@ fn of_many_pages() -> Sandbox {
 }
 
 #[test]
-fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_opens_and_captures_what_it_does_not_find() {
+fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_opens_and_captures_what_it_does_not_find()
+{
     let s = of_many_pages();
     let web = s.serve(&[]);
     let shape = SHAPES[0];
@@ -433,7 +442,9 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         client.click("Find a page");
         is_open(client);
         escaped(client);
-        client.until("document.activeElement.tagName === 'BUTTON' && document.activeElement.textContent.includes('Find a page')");
+        client.until(
+            "document.activeElement.tagName === 'BUTTON' && document.activeElement.textContent.includes('Find a page')",
+        );
     });
     step(client, "each key opens it over each screen, and Escape gives the focus back", |client| {
         for path in ["", "projects/none.md", "projects/route.md", "lists/projects"] {
@@ -444,7 +455,10 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
                 client.focuses(&named("link", "Pinax"));
                 client.press_on(&named("link", "Pinax"), key);
                 is_open(client);
-                client.has(script(&format!("{FIELD}.value")).called(format!("{key} is typed in the field at /{path}")), "");
+                client.has(
+                    script(&format!("{FIELD}.value")).called(format!("{key} is typed in the field at /{path}")),
+                    "",
+                );
                 escaped(client);
                 client.until(&format!("document.activeElement === {HOME}"));
             }
@@ -465,20 +479,28 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         client.has_value(&the_box(), "a/b");
         escaped(client);
     });
-    step(client, "with nothing typed it shows what was worked on lately, and again once the words are gone", |client| {
-        open(client);
-        client.shows("Worked on lately");
-        let lately: &[&[&str]] = &LATELY;
-        rows_are(client, lately);
-        client.has_by_then("Worked on lately", script(CHOSEN).called("none is chosen before a word is typed"), Value::Null);
-        assert_eq!(client.violations(), json!([]), "with nothing typed");
-        find(client, "zebra");
-        client.shows(NONE);
-        client.gone("Worked on lately");
-        clears(client);
-        rows_are(client, lately);
-        client.shows("Worked on lately");
-    });
+    step(
+        client,
+        "with nothing typed it shows what was worked on lately, and again once the words are gone",
+        |client| {
+            open(client);
+            client.shows("Worked on lately");
+            let lately: &[&[&str]] = &LATELY;
+            rows_are(client, lately);
+            client.has_by_then(
+                "Worked on lately",
+                script(CHOSEN).called("none is chosen before a word is typed"),
+                Value::Null,
+            );
+            assert_eq!(client.violations(), json!([]), "with nothing typed");
+            find(client, "zebra");
+            client.shows(NONE);
+            client.gone("Worked on lately");
+            clears(client);
+            rows_are(client, lately);
+            client.shows("Worked on lately");
+        },
+    );
     step(client, "a row says its title and its line, the first one chosen", |client| {
         finds(client, "boat", &[&["One boat", "Sail far"]]);
         finds(client, "pat", &[OF_PAT[1], OF_PAT[0], OF_PAT[2]]);
@@ -521,22 +543,26 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
         );
         comes_to(client, "/projects/p05.md");
     });
-    step(client, "the page chosen stays chosen when the answer for the last letter comes after the arrow key", |client| {
-        open(client);
-        find(client, "rowin");
-        titles_are(client, &["Rowin home", "Rowing 0", "Rowing 1", "Rowing 2"]);
-        is_chosen(client, "Rowin home");
-        hold_answers(client);
-        client.type_on(&the_box(), "g");
-        client.press_on(&the_box(), "ArrowDown");
-        client.press_on(&the_box(), "ArrowDown");
-        is_chosen(client, "Rowing 1");
-        client.does("(globalThis.freed(), true)");
-        titles_are(client, &["Rowing 0", "Rowing 1", "Rowing 2"]);
-        is_chosen(client, "Rowing 1");
-        client.press_on(&the_box(), "Enter");
-        comes_to(client, "/projects/r1.md");
-    });
+    step(
+        client,
+        "the page chosen stays chosen when the answer for the last letter comes after the arrow key",
+        |client| {
+            open(client);
+            find(client, "rowin");
+            titles_are(client, &["Rowin home", "Rowing 0", "Rowing 1", "Rowing 2"]);
+            is_chosen(client, "Rowin home");
+            hold_answers(client);
+            client.type_on(&the_box(), "g");
+            client.press_on(&the_box(), "ArrowDown");
+            client.press_on(&the_box(), "ArrowDown");
+            is_chosen(client, "Rowing 1");
+            client.does("(globalThis.freed(), true)");
+            titles_are(client, &["Rowing 0", "Rowing 1", "Rowing 2"]);
+            is_chosen(client, "Rowing 1");
+            client.press_on(&the_box(), "Enter");
+            comes_to(client, "/projects/r1.md");
+        },
+    );
     step(client, "Enter opens the page chosen even when the late answer no longer holds it", |client| {
         open(client);
         find(client, "rowin");
@@ -587,7 +613,10 @@ fn ac135e_ac135f_ac135g_ac147a_ac197g_the_box_opens_over_each_screen_chooses_ope
 }
 
 fn is_kept(client: &mut Client) -> bool {
-    #[expect(clippy::disallowed_methods, reason = "what would have kept it was waited for: an answer, a page opened, the box shut")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "what would have kept it was waited for: an answer, a page opened, the box shut"
+    )]
     let (kept, past) = (client.eval(EVERYTHING_KEPT), format!("{:?}", client.history()));
     let kept = kept.as_str().expect("text");
     ["quix", "anner rou"].iter().any(|typed| kept.contains(typed) || past.contains(typed))

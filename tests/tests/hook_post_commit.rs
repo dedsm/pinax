@@ -230,7 +230,10 @@ fn ac162e_a_commit_starts_no_other_pinax_but_the_push_s_one_look() {
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
     git.programs_that_ran_git();
-    let made = app.post("/api/change", &serde_json::json!({"path": "projects/p1.md", "change": {"standing": {"was": "active", "to": "blocked"}}}));
+    let made = app.post(
+        "/api/change",
+        &serde_json::json!({"path": "projects/p1.md", "change": {"standing": {"was": "active", "to": "blocked"}}}),
+    );
     git.has_pushed();
     assert_eq!(s.remote_head(), head(&s), "{made}");
     assert_eq!(git.programs_that_ran_git(), 2, "the app's own, and the one the push's hook starts");
@@ -264,10 +267,8 @@ fn ac162e_the_warm_nobody_waits_for_is_made_all_the_same() {
     s.shell("mkfifo warmed", &[]).ok();
     let warmed = s.root().join("warmed");
     let slow = s.root().join("git-held");
-    let script = format!(
-        "#!/bin/sh\ncase \" $* \" in *' log '*) read -r _ <'{}' ;; esac\nexec git \"$@\"\n",
-        warmed.display()
-    );
+    let script =
+        format!("#!/bin/sh\ncase \" $* \" in *' log '*) read -r _ <'{}' ;; esac\nexec git \"$@\"\n", warmed.display());
     std::fs::write(&slow, script).expect("a program");
     std::fs::set_permissions(&slow, std::os::unix::fs::PermissionsExt::from_mode(0o755)).expect("executable");
     s.pinax(&["new", "project", "p1", "--status", "active"]).ok();
@@ -362,7 +363,8 @@ fn ac156f_a_change_is_kept_and_not_sent_while_the_look_before_a_push_is_not_inst
             s.git(&["config", "core.hooksPath", "/nonexistent-hooks"]).ok();
         }
         let run = s.pinax(&["task", "add", "a"]).ok();
-        let said = "the change of the tasks is kept but not sent (commit gate not installed: run `pinax hooks --install`)";
+        let said =
+            "the change of the tasks is kept but not sent (commit gate not installed: run `pinax hooks --install`)";
         assert!(run.stderr.contains(said), "{hooks_elsewhere}: {}", run.stderr);
         assert_eq!(remote_tasks(&s), "", "{hooks_elsewhere}");
         s.git(&["config", "--unset", "core.hooksPath"]);

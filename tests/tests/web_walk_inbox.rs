@@ -3,9 +3,9 @@ use std::fs;
 use pinax_spec::changing::{FOCUSED, SAID, UNDO, commits, done, press_in, said, state, stopped, tab_to};
 use pinax_spec::inbox::{LOG, ROUTE, captured, is_there, of_today, saved, store, store_of, work};
 use pinax_spec::reading::{SHAPES, never_says, reads_well};
+use pinax_spec::waiting::{self, Part, field, focus_where, named, script, the_page, the_session};
 use pinax_spec::walking::step;
 use pinax_spec::{Client, Sandbox, Serving, meeting_page, series_page};
-use pinax_spec::waiting::{self, Part, field, focus_where, named, script, the_page, the_session};
 use serde_json::Value;
 
 const TODAY: &str = "Monday 5 January";
@@ -79,7 +79,10 @@ fn escaped(client: &mut Client, from: &Part) {
 #[track_caller]
 fn opens_no(client: &mut Client, box_of: &str, why: &str) {
     client.does("new Promise(requestAnimationFrame)");
-    #[expect(clippy::disallowed_methods, reason = "the key was sent and a frame was drawn since: a box it opens is there")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the key was sent and a frame was drawn since: a box it opens is there"
+    )]
     let found = client.eval(box_of);
     assert_eq!(found, Value::Null, "{why}");
 }
@@ -234,7 +237,8 @@ fn ac147a_ac147e_a_note_is_captured_by_the_key_and_by_the_button_and_undone_from
         client.open_as(web.address(), shape.0, (shape.1, 900));
         client.shows(TODAY);
         counts(client, 0);
-        let above = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
+        let above =
+            "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
         client.has(above, "/ /lists/changed /lists/inbox /lists/goals");
     });
     step(client, "the key opens the dialog, about nothing on a screen that is no page", |client| {
@@ -291,7 +295,10 @@ fn ac147a_ac147e_a_note_is_captured_by_the_key_and_by_the_button_and_undone_from
         done(client, "Captured");
         no_dialog(client);
         let text = s.read(&waiting(&s)[0]);
-        assert!(text.contains("\nabout: \"[[route]]\"\n") && text.contains("\nAsk the harbour:\n\n  - which pier?"), "{text}");
+        assert!(
+            text.contains("\nabout: \"[[route]]\"\n") && text.contains("\nAsk the harbour:\n\n  - which pier?"),
+            "{text}"
+        );
         client.has(script("location.pathname").called("the person is where they were"), format!("/{ROUTE}"));
         client.offers("button", "Show the Inbox");
         counts(client, 1);
@@ -393,7 +400,9 @@ fn ac147b_ac147c_ac147d_ac147e_notes_are_shown_and_each_is_filed_by_mouse_and_un
         counts(client, 6);
     });
     step(client, "a note with no page waits for one, picked by mouse, and goes into its history", |client| {
-        let waits = format!("[...{ROW}('sweep').querySelectorAll('button')].find((at) => at.textContent.trim() === {ADD:?}).matches(':disabled, [aria-disabled=true]')");
+        let waits = format!(
+            "[...{ROW}('sweep').querySelectorAll('button')].find((at) => at.textContent.trim() === {ADD:?}).matches(':disabled, [aria-disabled=true]')"
+        );
         client.has(script(&waits).called("it waits for a page"), true);
         press_on(client, "sweep", WHERE);
         looks_for(client, "pat");
@@ -429,32 +438,39 @@ fn ac147b_ac147c_ac147d_ac147e_notes_are_shown_and_each_is_filed_by_mouse_and_un
         client.shows("Of the evidence");
         assert_eq!(s.tree(), before);
     });
-    step(client, "a project is named after the note's first line, under a page that holds projects, and opens", |client| {
-        starting(client, "Kaj");
-        client.shows("A new project");
-        client.has(script("document.activeElement.value").called("its first line"), KAJ);
-        reads_well(client, "the project's dialog", shape);
-        let before = state(&s);
-        client.fill(CALLED, "   ");
-        is_disabled(client, START_IT);
-        client.press_on(&field(CALLED), "Enter");
-        client.fill(CALLED, KAJ);
-        assert_eq!(state(&s), before, "a project needs a name");
-        press_in(client, "[role=dialog]", "Nothing");
-        looks_for(client, "");
-        is_offered(client, &["Nothing", "Sail far", "The sea", "The voyage"]);
-        picks(client, "sail", "Sail far");
-        client.fill(FIRST_STEP, " Ask \"Ines\": two people ");
-        client.press_on(&field(FIRST_STEP), "Enter");
-        client.offers("heading", KAJ);
-        done(client, &format!("“{KAJ}” is started"));
-        client.until(&format!("location.pathname === '/{KAJ_S}'"));
-        client.shows("started from: Kaj für Østrand");
-        let made = s.read(KAJ_S);
-        assert!(made.contains("\nparent: \"[[sail]]\"\n") && made.contains("\nnext: \"Ask \"Ines\": two people\"\n"), "{made}");
-        counts(client, 4);
-        no_news(client);
-    });
+    step(
+        client,
+        "a project is named after the note's first line, under a page that holds projects, and opens",
+        |client| {
+            starting(client, "Kaj");
+            client.shows("A new project");
+            client.has(script("document.activeElement.value").called("its first line"), KAJ);
+            reads_well(client, "the project's dialog", shape);
+            let before = state(&s);
+            client.fill(CALLED, "   ");
+            is_disabled(client, START_IT);
+            client.press_on(&field(CALLED), "Enter");
+            client.fill(CALLED, KAJ);
+            assert_eq!(state(&s), before, "a project needs a name");
+            press_in(client, "[role=dialog]", "Nothing");
+            looks_for(client, "");
+            is_offered(client, &["Nothing", "Sail far", "The sea", "The voyage"]);
+            picks(client, "sail", "Sail far");
+            client.fill(FIRST_STEP, " Ask \"Ines\": two people ");
+            client.press_on(&field(FIRST_STEP), "Enter");
+            client.offers("heading", KAJ);
+            done(client, &format!("“{KAJ}” is started"));
+            client.until(&format!("location.pathname === '/{KAJ_S}'"));
+            client.shows("started from: Kaj für Østrand");
+            let made = s.read(KAJ_S);
+            assert!(
+                made.contains("\nparent: \"[[sail]]\"\n") && made.contains("\nnext: \"Ask \"Ines\": two people\"\n"),
+                "{made}"
+            );
+            counts(client, 4);
+            no_news(client);
+        },
+    );
     step(client, "undone, it goes back to the Inbox, where the note waits", |client| {
         undone(client);
         client.until("location.pathname === '/lists/inbox'");
@@ -512,7 +528,8 @@ fn ac180a_ac180e_a_meeting_is_named_with_its_date_in_words_and_a_project_as_it_i
         press_on(client, "Bring the chart", this_year);
         looks_for(client, "2025-12-29");
         is_offered(client, &[last_year]);
-        let offered = "[...document.querySelectorAll('[role=option]')].find((at) => at.checkVisibility()).innerText.trim()";
+        let offered =
+            "[...document.querySelectorAll('[role=option]')].find((at) => at.checkVisibility()).innerText.trim()";
         client.has(script(offered).called("its series is not said again"), last_year);
         takes(client, last_year);
         press_on(client, "Bring the chart", last_year);
@@ -714,7 +731,10 @@ fn ac147a_ac147c_ac147f_ac147g_what_is_stopped_is_said_where_it_was_asked_and_a_
         reads_well(client, "the project's dialog", shape);
         client.choose("button", START_IT);
         client.until(&format!("{DIALOG}.innerText.includes('is staged: a session is about to save it')"));
-        client.has(script(&format!("{DIALOG}.querySelector('input').value")).called("it keeps its words"), "Mend the sail");
+        client.has(
+            script(&format!("{DIALOG}.querySelector('input').value")).called("it keeps its words"),
+            "Mend the sail",
+        );
         assert_eq!(state(&s), before);
         escaped(client, &waiting::at(IN_THE_DIALOG));
         s.git(&["checkout", "-q", "HEAD", "--", LOG]).ok();
@@ -767,7 +787,10 @@ fn ac147a_ac147c_ac147f_ac147g_what_is_stopped_is_said_where_it_was_asked_and_a_
 #[test]
 fn ac147a_a_session_beside_the_page_keeps_its_keys_and_no_line_covers_it() {
     let s = store().with_hc();
-    let local = format!("[stores.\"{0}\".hooks]\nwarm = \"off\"\n[stores.\"{0}\".web]\nagent = \"raw-agent\"\n", s.store().display());
+    let local = format!(
+        "[stores.\"{0}\".hooks]\nwarm = \"off\"\n[stores.\"{0}\".web]\nagent = \"raw-agent\"\n",
+        s.store().display()
+    );
     s.write_local(&local);
     let web = s.serve(&[]);
     let client = &mut s.client();

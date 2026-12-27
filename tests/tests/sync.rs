@@ -1,13 +1,14 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use pinax_spec::{BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm, series_page};
+use pinax_spec::{
+    BRAIN_GITATTRIBUTES, BRAIN_PERSONAL, GITATTRIBUTES, GITIGNORE, GITKEEP, Run, Sandbox, fm, series_page,
+};
 
 const TRAILER: &str = "\n\nPinax-Mechanical: true";
 const DIRTY: &str = "pinax: store has uncommitted changes — commit yours first (pinax commit) so the sync commits stay \
                      tight and revertible; if they belong to another session, wait for it to commit:";
-const THEN: &str =
-    "  then: normalize, reindex, untrack newly-ignored, commit\n";
+const THEN: &str = "  then: normalize, reindex, untrack newly-ignored, commit\n";
 const UNSTAMPED: &str = "the store has never been stamped — its schema state is unknown";
 const NOT_STAMPED: &str =
     "NOT stamped — check the store with `pinax check`, then stamp it with `pinax version --stamp`:";
@@ -228,11 +229,7 @@ fn ac119a_a_stamp_below_23_is_refused_before_anything_is_planned() {
         let before = snapshot(&s);
         for args in [&[][..], &["--dry-run"]] {
             let run = sync(&s, args).code(1);
-            assert_eq!(
-                run.said(),
-                [format!("pinax: store is v{version}, and pinax sync starts at v23")],
-                "{args:?}"
-            );
+            assert_eq!(run.said(), [format!("pinax: store is v{version}, and pinax sync starts at v23")], "{args:?}");
             assert_eq!(run.stdout, "", "{args:?}: nothing is planned");
             assert_eq!(snapshot(&s), before, "{args:?}");
         }
@@ -384,7 +381,11 @@ fn ac1d_a_refused_commit_puts_back_every_kind_of_change_keeps_another_s_edit_and
     assert_eq!(s.read("projects/other.md"), format!("{other}their edit\n"), "the other session's edit kept");
     assert_eq!(s.git(&["status", "--porcelain", "--", "projects/other.md"]).ok().stdout, " M projects/other.md\n");
     s.write("projects/other.md", &other);
-    assert_eq!(whole(&s), before, "a file removed, created, filled, staged untracked or untracked is as it was, nothing staged");
+    assert_eq!(
+        whole(&s),
+        before,
+        "a file removed, created, filled, staged untracked or untracked is as it was, nothing staged"
+    );
 
     let run = sync(&s, &[]).ok();
     assert!(run.stdout.ends_with("store already stamped v23\n"), "{}", run.stdout);
@@ -775,7 +776,8 @@ fn ac162e_what_a_sync_commits_is_sent() {
 
 #[test]
 fn ac131i_sync_removes_the_tasks_timeout_and_nothing_else() {
-    let s = with_config("[tasks]\nowed_tag = \"owed\"\n# mine\ntimeout_seconds = 3 # x\n# more\nwaiting_tag = \"wait\"\n");
+    let s =
+        with_config("[tasks]\nowed_tag = \"owed\"\n# mine\ntimeout_seconds = 3 # x\n# more\nwaiting_tag = \"wait\"\n");
     let plan = sync(&s, &["--dry-run"]).ok().stdout;
     assert!(plan.contains("  clear    pinax.toml (tasks.timeout_seconds, no setting)\n"), "{plan}");
     sync(&s, &[]).ok();
@@ -786,7 +788,6 @@ fn ac131i_sync_removes_the_tasks_timeout_and_nothing_else() {
     let left = s.read("pinax.toml");
     assert!(left.contains("owed_tag = \"owed\"") && !left.contains("timeout_seconds"), "{left}");
 }
-
 
 fn message(s: &Sandbox, rev: &str) -> String {
     s.git(&["log", "-1", "--format=%B", rev]).ok().stdout.trim_end().to_owned()

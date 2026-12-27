@@ -1,0 +1,31 @@
+name: release again
+
+# A release whose run ended because no machine of GitHub's took one of its jobs is asked for again, by itself (D-077): what
+# is asked, how often and what it says are scripts/release-again.mjs's. A workflow of its own, since GitHub reruns no job of a
+# run that still goes on. It starts at the end of an attempt that GitHub or a person began, and follows itself those it
+# asks for, which GitHub names after its own token's account, whether or not their end would start it again.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+
+jobs:
+  again:
+    name: what no machine took, asked for again
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    # The longest GitHub allows: a job no machine takes ends after a quarter of an hour, and is asked for five times.
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: node scripts/release-again.mjs "$RUN"

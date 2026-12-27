@@ -76,9 +76,8 @@ fn a_series_is_created_at_a_neutral_path_and_prints_it() {
 #[test]
 fn a_group_series_names_several_people_and_the_optional_fields() {
     let s = store();
-    let path = printed(
-        &new(&s, &["--series", "--with", "pat-doe,sam-roe", "--grace-days", "2", "--task-tag", "leads"]).ok(),
-    );
+    let path =
+        printed(&new(&s, &["--series", "--with", "pat-doe,sam-roe", "--grace-days", "2", "--task-tag", "leads"]).ok());
     assert!(neutral_path(&path), "{path}");
     let text = s.read(&path);
     for line in [

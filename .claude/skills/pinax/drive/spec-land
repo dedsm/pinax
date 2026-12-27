@@ -2,7 +2,7 @@
 # drive/spec-land [<minutes>]: takes the specs checkout's committed change to main: waits while a story's pull request is
 # open (40 minutes, or those given), rebases onto origin/main, then runs what the loop's next names until the change is
 # merged: the gate, and send, which sends it as a draft beside its reviewers and merges it once they and CI have answered
-# (D-069); then the report, and main compiled where it landed (drive/compile-main, whose failure is said and is none of the
+# (D-069), its report written; then main compiled where it landed (drive/compile-main, whose failure is said and is none of the
 # landing's). A commit made while it runs is what next is asked of, so it is gated and read before anything lands. Ends 0
 # only when it is merged, its last line `landed …`. What needs the driver (a finding, a conflict), a step that refuses or a
 # wait that runs out ends it there, 1, its last line what stopped it and how to go on: run it again then, and it takes up
@@ -78,6 +78,5 @@ while [[ -z $merged ]]; do
     *) stop "$name" "$why" ;;
   esac
 done
-"$spec" report 2>&1 | grep -v '^    ' | tail -2
 "$here/compile-main" 2>&1
 echo "landed: $merged"

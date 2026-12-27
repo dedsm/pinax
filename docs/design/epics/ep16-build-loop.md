@@ -3894,7 +3894,7 @@ Takes P105 and P106, accepted on 2026-12-27, and two faults met that day. Over t
 - **Design**: none: nothing on a screen
 - **Size**: M: four small changes with nothing in common but the tools a build and a release use. They stay together since each is a few lines and their tests, and one build costs less than four.
 - **Risk**: medium: it changes when the gate runs, and what runs again before a release is published.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST201, ST204
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/install.rs` passes, then `scripts/dev check`

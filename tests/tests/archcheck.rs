@@ -598,7 +598,9 @@ fn a_harness_with_a_client() -> String {
 }
 
 fn a_test_of_the_page(does: &str) -> String {
-    format!("use pinax_spec::Client;\n\n#[test]\nfn the_page_is_as_wanted() {{\n    let mut client = Client;\n{does}\n}}\n")
+    format!(
+        "use pinax_spec::Client;\n\n#[test]\nfn the_page_is_as_wanted() {{\n    let mut client = Client;\n{does}\n}}\n"
+    )
 }
 
 #[test]
@@ -620,10 +622,13 @@ fn ac200c_a_test_that_reads_the_page_at_one_instant_or_sends_a_key_that_names_no
         let run = clippy();
         let text = said(&run);
         banned(run, &[&names]);
-        let reason = text.lines().find(|line| line.contains("= note: ") && instead.iter().all(|word| line.contains(word)));
+        let reason =
+            text.lines().find(|line| line.contains("= note: ") && instead.iter().all(|word| line.contains(word)));
         assert!(reason.is_some(), "expected the reason of {names}, with what to write instead:\n{text}");
 
-        let allowed = format!("    #[expect(clippy::disallowed_methods, reason = \"one instant is meant\")]\n    {{\n{does}\n    }}");
+        let allowed = format!(
+            "    #[expect(clippy::disallowed_methods, reason = \"one instant is meant\")]\n    {{\n{does}\n    }}"
+        );
         t.s.write("tests/tests/slow.rs", &a_test_of_the_page(&allowed));
         let run = clippy();
         assert_eq!(run.code, 0, "expected {names} allowed once, where the place says why:\n{}", said(&run));

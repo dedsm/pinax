@@ -16,6 +16,10 @@ written() {
   [[ ! -f $opened ]] || since=(-newer "$opened")
   [[ -n $(find "$reports" -name "$story--*.json" ${since[@]+"${since[@]}"} 2>/dev/null) ]]
 }
+# `send` writes a landed report while the session waits idle for it (its records' `reporting`); one that a send killed left
+# behind is no word of it.
+reporting() { [[ -n $(find "$tree/tmp/loop/$story/reporting" -mmin -15 2>/dev/null) ]]; }
+idle=0
 reports="$(git rev-parse --path-format=absolute --git-common-dir)/pinax-loop/reports"
 start=$(date +%s)
 while :; do
@@ -28,7 +32,9 @@ while :; do
     else echo "$story has no report"; ended=1; fi
     break
   fi
-  if written && [[ $st == live/idle || $st == live/done ]]; then
+  # Idle at two looks in a row: one alone may fall between the end of send and the session's waking for its last message.
+  if written && ! reporting && [[ $st == live/idle || $st == live/done ]]; then ((++idle)); else idle=0; fi
+  if ((idle == 2)); then
     echo "$story report written, session idle"; done=1 ended=0; break
   fi
   if (( $(date +%s) - start > 21600 )); then echo "still running after 6 h"; break; fi

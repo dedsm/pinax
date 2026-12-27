@@ -344,7 +344,8 @@ fn ac146b_they_come_in_order_and_past_three_say_how_many_more() {
 }
 
 #[test]
-fn ac146a_ac146c_what_was_there_on_the_first_run_dates_kept_by_pinax_whitespace_a_region_and_an_archived_line_are_no_news() {
+fn ac146a_ac146c_what_was_there_on_the_first_run_dates_kept_by_pinax_whitespace_a_region_and_an_archived_line_are_no_news()
+ {
     let region = |text: &str| format!("<!-- BEGIN generated: pinax meet -->\n{text}\n<!-- END generated -->\n");
     let route = route() + "\n## Pages\n\n" + &region("- one");
     let s = store();
@@ -374,7 +375,11 @@ fn ac146a_ac146c_what_was_there_on_the_first_run_dates_kept_by_pinax_whitespace_
     s.write("log-archive/2026.md", &format!("# Log, 2026\n\n{BEGUN}\n"));
     assert_eq!(app.news_and_when(), NONE, "a line put in the archive");
     edit(&s, "projects/new.md", "status: active", "status: blocked");
-    assert_eq!(app.news_and_when(), [["Never saved", "A new page", UNCOMMITTED]], "there on the first run, in no commit, and changed since");
+    assert_eq!(
+        app.news_and_when(),
+        [["Never saved", "A new page", UNCOMMITTED]],
+        "there on the first run, in no commit, and changed since"
+    );
 }
 
 #[test]
@@ -490,7 +495,9 @@ fn tells_nothing_of(app: &mut Asking, words: &[&str], last: &str) {
     app.is_told_of(last);
     let told = app.get("/api/changes?since=0");
     assert!(told["pages"].as_array().is_some_and(|pages| !pages.is_empty()), "the changes name their pages: {told}");
-    for (at, said) in [("the list", app.get("/api/list?of=changed")), ("the side bar", app.get("/api/side")), ("the changes", told)] {
+    for (at, said) in
+        [("the list", app.get("/api/list?of=changed")), ("the side bar", app.get("/api/side")), ("the changes", told)]
+    {
         let said = said.to_string().to_lowercase();
         for word in words {
             assert!(!said.contains(word), "{at} says {word:?}: {said}");
@@ -564,7 +571,8 @@ fn ac146e_a_line_of_the_history_that_links_to_a_review_is_told_nowhere_and_a_per
     s.write(LOG, &logged(&[judging, "- 2026-12-09 — [[route]]: kept in [[n-abc204]] of [[pat-doe]]", BEGUN]));
     edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
     let changed = |title: &str| [title, "It changed", UNCOMMITTED].map(str::to_owned).to_vec();
-    let rows = [changed("A page that cannot be read"), changed("A review"), harbour_alone[0].map(str::to_owned).to_vec()];
+    let rows =
+        [changed("A page that cannot be read"), changed("A review"), harbour_alone[0].map(str::to_owned).to_vec()];
     assert_eq!(sorted(app.news_and_when()), rows, "one review torn, one no longer tagged");
     for path in [PAT, ROUTE] {
         is_not_marked(&mut app, path);
@@ -754,7 +762,9 @@ fn ac146i_two_runs_that_note_pages_as_seen_at_once_lose_none() {
     let (mut one, mut two) = (sees(&web, 0), sees(&beside, 1));
     std::thread::scope(|on| {
         for (app, pages) in [&mut one, &mut two] {
-            on.spawn(|| pages.iter().for_each(|page| drop(app.post("/api/seen", &json!({"pages": [page], "all": false})))));
+            on.spawn(|| {
+                pages.iter().for_each(|page| drop(app.post("/api/seen", &json!({"pages": [page], "all": false}))))
+            });
         }
     });
     assert_eq!(one.0.news(), Vec::<Vec<String>>::new());
@@ -854,7 +864,8 @@ const ENTRY: &str = "(() => {
     return at ? at.innerText.split(/\\s+/).filter(Boolean).join(' ') : 'none';
 })()";
 
-const THE_LIST: &str = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed')";
+const THE_LIST: &str =
+    "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].find((at) => at.pathname === '/lists/changed')";
 
 #[track_caller]
 fn is_on_the_list(client: &mut Client) {
@@ -913,7 +924,8 @@ fn is_in_view(client: &mut Client, words: &str) {
     client.until(&format!("({IN_VIEW})({words:?})"));
 }
 
-const OPENS_WHAT_IT_SAID: &str = "[...document.querySelectorAll('details:not([open]) > summary')].forEach((at) => at.click())";
+const OPENS_WHAT_IT_SAID: &str =
+    "[...document.querySelectorAll('details:not([open]) > summary')].forEach((at) => at.click())";
 
 #[track_caller]
 fn marks(client: &mut Client, of: [&[&str]; 4], places: &str) {
@@ -952,7 +964,8 @@ fn ac146a_ac146d_ac146f_a_page_is_seen_once_it_is_left_in_its_window_and_the_lis
     step(client, "the day, with nothing new", |client| {
         opens_the_day(client, &web);
         counts(client, 0);
-        let entries = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
+        let entries =
+            "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].slice(0, 4).map((at) => at.pathname).join(' ')";
         client.has(entries, "/ /lists/changed /lists/inbox /lists/goals");
     });
     step(client, "a page is seen once another screen is opened from it", |client| {
@@ -1022,7 +1035,10 @@ fn ac146a_ac146d_ac146f_a_page_is_seen_once_it_is_left_in_its_window_and_the_lis
         counts(client, 2);
         client.hold_answers("/api/changes?since=*");
         client.reload();
-        unseen(client, &[&["The harbour", "Depth changed", UNCOMMITTED], &["Route planner", "Risks changed", "yesterday, 18:20"]]);
+        unseen(
+            client,
+            &[&["The harbour", "Depth changed", UNCOMMITTED], &["Route planner", "Risks changed", "yesterday, 18:20"]],
+        );
         edit(&s, HARBOUR, "\n## Depth", "\nBy the sea.\n\n## Depth");
         client.choose("button", ALL_SEEN);
         unseen(client, &[&["The harbour", "The introduction changed", "Depth changed", UNCOMMITTED]]);
@@ -1192,7 +1208,8 @@ fn ac146g_an_open_page_marks_what_is_new_against_the_version_seen_until_it_is_le
 }
 
 #[test]
-fn ac146g_ac146h_what_others_changed_stays_marked_beside_the_app_s_own_and_a_person_a_review_and_a_meeting_mark_it_too() {
+fn ac146g_ac146h_what_others_changed_stays_marked_beside_the_app_s_own_and_a_person_a_review_and_a_meeting_mark_it_too()
+{
     let s = store_of(&[
         (ROUTE, route().replace("Opening words.", "Opening words.\n\n**Next:** Call the bank")),
         (HARBOUR, project("The harbour", &FIELDS) + BODY),
@@ -1297,7 +1314,10 @@ fn ac146h_ac162d_a_change_made_in_the_app_is_no_news_but_beside_another_s_until_
         unseen(client, &[&["Route planner", "The date moved to 8 December", UNCOMMITTED], &harbour]);
         committed(&s, THIS_MORNING);
         let when = "today, 07:55";
-        unseen(client, &[&["Route planner", "The date moved to 8 December", when], &["The harbour", "Depth changed", when]]);
+        unseen(
+            client,
+            &[&["Route planner", "The date moved to 8 December", when], &["The harbour", "Depth changed", when]],
+        );
         client.choose("button", ALL_SEEN);
         unseen(client, &[]);
     });
@@ -1321,7 +1341,11 @@ fn ac146h_ac162d_a_change_made_in_the_app_is_no_news_but_beside_another_s_until_
     step(client, "on its page both are marked", |client| {
         shows_page(client, "Route planner", "Fog.");
         step_done(client, "Rest");
-        marks(client, [&["Rest", "Fog."], &[], &[], &["9 December done: Call The harbour"]], "its details, Risks and History");
+        marks(
+            client,
+            [&["Rest", "Fog."], &[], &[], &["9 December done: Call The harbour"]],
+            "its details, Risks and History",
+        );
     });
     step(client, "and left, all of it is seen", |client| {
         follow_the_list(client);
@@ -1433,9 +1457,11 @@ fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_version_lost
         edit(&s, ROUTE, "Few of them.", "Fog.");
         edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
         edit(&s, YARD, "status: active", "status: blocked");
-        for (client, title, shows) in
-            [(&mut *one, "Route planner", "Fog."), (&mut two, "The harbour", "Ten metres."), (&mut third, "The yard", "Blocked")]
-        {
+        for (client, title, shows) in [
+            (&mut *one, "Route planner", "Fog."),
+            (&mut two, "The harbour", "Ten metres."),
+            (&mut third, "The yard", "Blocked"),
+        ] {
             counts(client, 3);
             shows_page(client, title, shows);
         }
@@ -1480,7 +1506,8 @@ fn ac146i_two_windows_and_two_runs_lose_nothing_of_each_other_and_a_version_lost
 }
 
 #[test]
-fn ac146b_ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone_and_read_in_light_wide_and_in_dark_at_760_pixels() {
+fn ac146b_ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone_and_read_in_light_wide_and_in_dark_at_760_pixels()
+ {
     let s = store_of_a_person();
     edit(&s, HARBOUR, "Nine metres.", "Ten metres.");
     committed(&s, "2026-12-08T12:00:00+00:00");
@@ -1495,9 +1522,8 @@ fn ac146b_ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone_and_rea
     let client = &mut s.client();
     let on_the_page =
         "document.activeElement.pathname === '/projects/route.md' && !!document.activeElement.closest('main')";
-    let on_what_is_folded = format!(
-        "document.activeElement !== document.body && document.activeElement.textContent.includes({SEEN:?})"
-    );
+    let on_what_is_folded =
+        format!("document.activeElement !== document.body && document.activeElement.textContent.includes({SEEN:?})");
     let focused = |says: &str| format!("document.activeElement.textContent.trim() === {says:?}");
     let route = [
         "Route planner",
@@ -1537,7 +1563,8 @@ fn ac146b_ac146l_the_list_a_page_and_its_line_are_used_by_keyboard_alone_and_rea
     step(client, "the line at the foot goes to the first, and leaves, by a key", |client| {
         tab_and_press(client, &focused(SHOW_ME), "Enter");
         is_in_view(client, "Due 29 December");
-        let named = "(document.activeElement.ariaLabelledByElements?.[0]?.textContent ?? document.activeElement.ariaLabel)";
+        let named =
+            "(document.activeElement.ariaLabelledByElements?.[0]?.textContent ?? document.activeElement.ariaLabel)";
         tab_and_press(client, &format!("{named} === {CROSS:?}"), "Enter");
         client.gone(SINCE);
         client.until("document.activeElement !== document.body");

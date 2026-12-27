@@ -5,6 +5,8 @@
 // last. Before the fixes replace a head whose run goes on, what that run answered is taken up. At the config's ci.timeout it ends naming what has not
 // answered, and the same command takes the round up again: a reviewer goes on after it, and none is started twice.
 //
+// Once it has merged the change it writes the run's report.
+//
 // It decides nothing: what is owed is the state's (brief.mjs), read again at every look, and each step is the one the loop
 // runs alone (review run, push, ci, land), its record and its event the same.
 import { spawn } from 'node:child_process'
@@ -33,6 +35,7 @@ import {
   recordsOf,
   refuse,
   reviewing,
+  run,
   top,
   treeOf,
   writeJson,
@@ -87,6 +90,20 @@ const findingText = (f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}${f.
 
 // A step started beside the reviewers that is none of them.
 const isBeside = (name) => name.startsWith(MAC_PATHS) || name.startsWith(REPEAT)
+
+// The report of a change that landed, written by the loop as the base holds it now, in a process of its own: a story that
+// changes the loop is measured by what it landed. While it is written and shared the records say so (`reporting`): the
+// session waits idle meanwhile, and drive/watch closes none that does. One that could not be written undoes no landing: `next` names it.
+const reported = (root, cfg, story) => {
+  const { LOOP_RUNNING: _r, LOOP_SOURCE: _s, LOOP_COMMIT: _c, ...env } = process.env
+  const reporting = path.join(recordsOf(root, cfg, story), 'reporting')
+  fs.writeFileSync(reporting, '')
+  const done = run([process.execPath, path.join(root, cfg.home, 'loop.mjs'), 'report', '--status', 'landed', '--story', story], { cwd: root, env })
+  fs.rmSync(reporting, { force: true })
+  if (done.status !== 0) return `the report was not written: ${(done.stderr || done.stdout || done.error || '').trim()}`
+  // What is next is said once, by this step.
+  return done.stdout.split(`\n${story}: `)[0].trimEnd()
+}
 
 export const send = async () => {
   const root = top()
@@ -199,7 +216,7 @@ export const send = async () => {
     const waited = s.step === 'review-tests'
     if (!sent && !waited) {
       const done = s.step === 'report' || s.step === 'done'
-      return { status: done ? 0 : 1, text: done ? '' : `nothing is sent: the next step is ${s.step}: ${s.why}`, story, fields: { commit: tip } }
+      return { status: done ? 0 : 1, text: s.step === 'report' ? reported(root, cfg, story) : done ? '' : `nothing is sent: the next step is ${s.step}: ${s.why}`, story, fields: { commit: tip } }
     }
     if (sent) round = tip
 
@@ -286,7 +303,8 @@ export const send = async () => {
       const next = (after.kinds || []).filter((k) => !started.has(k))
       if (after.step === 'land') {
         const out = await inner('land', land)
-        if (out.status || out.data?.merge) return { ...out, status: out.status || 0 }
+        if (out.data?.merge) return { ...out, status: 0, text: `${out.text}\n${reported(root, cfg, story)}` }
+        if (out.status) return out
         // GitHub rebased it onto a base that moved: its new head is followed as the first was.
         say(`rebased ${out.fields?.updated}`, out.text)
         since = Date.now()

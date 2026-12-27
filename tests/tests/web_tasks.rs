@@ -1,7 +1,8 @@
 use std::fs;
 
 use pinax_spec::changing::{
-    FOCUSED, FROM_ELSEWHERE, LISTS_WHAT_IS_ASKED, UNDO, answers, done, green_buttons, is_written_in_red, state, stopped, tab_to, tint,
+    FOCUSED, FROM_ELSEWHERE, LISTS_WHAT_IS_ASKED, UNDO, answers, done, green_buttons, is_written_in_red, state,
+    stopped, tab_to, tint,
 };
 use pinax_spec::reading::{SHAPES, above, bar, breaks_no_rule, headings, in_order, under};
 use pinax_spec::waiting::{Part, Reading, at as part, field, focus_where, items, text_of, the_box, the_date};
@@ -157,7 +158,8 @@ fn pages() -> Sandbox {
 }
 
 fn some_of_each() -> Vec<Task> {
-    let judged = format!("Said in [[{REVIEW}|the talk]] and in [the praise](/resources/{EVIDENCE}.md), after [[berth]].");
+    let judged =
+        format!("Said in [[{REVIEW}|the talk]] and in [the praise](/resources/{EVIDENCE}.md), after [[berth]].");
     vec![
         open(1, LEASE, &[], "2026-12-01").due("2026-12-05"),
         open(2, KEYS, &THEIRS, "2026-12-06").due("2026-12-07"),
@@ -274,7 +276,8 @@ fn ac184a_every_open_task_is_once_in_the_first_group_that_takes_it_with_whom_it_
         ),
     ]);
     assert_eq!(groups(&tasks["open"]), want);
-    let presses: Vec<&Value> = list(&tasks["open"]["groups"]).iter().map(|group| &group["rows"][0]["at"]["presses"]).collect();
+    let presses: Vec<&Value> =
+        list(&tasks["open"]["groups"]).iter().map(|group| &group["rows"][0]["at"]["presses"]).collect();
     assert_eq!(presses, ["late", "nothing", "nothing", "nothing", "nothing"]);
     assert_eq!(list(&tasks["open"]["groups"][0]["rows"])[3]["at"]["presses"], "late", "owed too long is red too");
     for private in PRIVATE {
@@ -369,7 +372,9 @@ fn also(task: &Value) -> Vec<String> {
 
 fn told(task: &Value) -> Vec<String> {
     let with = &task["with"];
-    let whom = with.is_object().then(|| format!("{} {}", with["says"].as_str().expect("a word"), named(&with["people"]).join(", ")));
+    let whom = with
+        .is_object()
+        .then(|| format!("{} {}", with["says"].as_str().expect("a word"), named(&with["people"]).join(", ")));
     let part = |name: &str, of: &Value| text(of).map(|of| format!("{name}: {of}"));
     let mut told = vec![format!("above: {}", named(&task["above"]).join(" / "))];
     told.extend(whom);
@@ -387,9 +392,9 @@ fn told(task: &Value) -> Vec<String> {
 #[test]
 fn ac184d_a_task_s_screen_says_what_it_is_for_whom_it_is_with_how_long_and_what_else_is_open_there() {
     let s = stocked();
-    s.resolved(&all([
-        open(40, "Paid the toll", &MINE, "2026-11-20").finished("2026-12-08T08:00:00Z").due("2026-12-01"),
-    ]));
+    s.resolved(&all([open(40, "Paid the toll", &MINE, "2026-11-20")
+        .finished("2026-12-08T08:00:00Z")
+        .due("2026-12-01")]));
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
     let with_pat = [
@@ -408,27 +413,73 @@ fn ac184d_a_task_s_screen_says_what_it_is_for_whom_it_is_with_how_long_and_what_
     let cases: [(u32, &[&str], Vec<String>); 8] = [
         (
             3,
-            &["above: Kestrel Legal / Pat Doe", "You owe it to Pat Doe", "Owed for 7 days, too long", "button: Sent",
-              "added: 2 December", "from: Your 1:1 on 2 December"],
+            &[
+                "above: Kestrel Legal / Pat Doe",
+                "You owe it to Pat Doe",
+                "Owed for 7 days, too long",
+                "button: Sent",
+                "added: 2 December",
+                "from: Your 1:1 on 2 December",
+            ],
             others(NOTES),
         ),
         (
             2,
-            &["above: Kestrel Legal / Pat Doe", "You wait for it from Pat Doe", "Waiting for 3 days", "Due 7 December",
-              "button: Got it", "added: 6 December"],
+            &[
+                "above: Kestrel Legal / Pat Doe",
+                "You wait for it from Pat Doe",
+                "Waiting for 3 days",
+                "Due 7 December",
+                "button: Got it",
+                "added: 6 December",
+            ],
             others(KEYS),
         ),
-        (8, &["above: Kestrel Legal / Pat Doe", "You owe it to Pat Doe", "Owed for 1 day", "button: Sent", "added: 8 December"], others("Both")),
+        (
+            8,
+            &[
+                "above: Kestrel Legal / Pat Doe",
+                "You owe it to Pat Doe",
+                "Owed for 1 day",
+                "button: Sent",
+                "added: 8 December",
+            ],
+            others("Both"),
+        ),
         (
             7,
-            &["above: The yard / A dock that lasts / Berth data feed", "You owe it to Sam Roe", "Owed for 2 days",
-              "button: Sent", "added: 7 December", "for: Berth data feed"],
+            &[
+                "above: The yard / A dock that lasts / Berth data feed",
+                "You owe it to Sam Roe",
+                "Owed for 2 days",
+                "button: Sent",
+                "added: 7 December",
+                "for: Berth data feed",
+            ],
             Vec::new(),
         ),
-        (10, &["above: Kestrel Legal / Pat Doe", "With Pat Doe", "Open for 8 days", "button: Done", "added: 1 December"], others(SAILS)),
+        (
+            10,
+            &["above: Kestrel Legal / Pat Doe", "With Pat Doe", "Open for 8 days", "button: Done", "added: 1 December"],
+            others(SAILS),
+        ),
         (11, &["above: ", "Open for 6 days", "button: Done", "added: 3 December"], Vec::new()),
-        (13, &["above: Kestrel Legal / Pat Doe", "With Pat Doe", "Open for 5 days", "button: Done", "added: 4 December"], others("-")),
-        (40, &["above: Kestrel Legal / Pat Doe", "You owe it to Pat Doe", "Done 8 December", "Due 1 December", "added: 20 November"], others("-")),
+        (
+            13,
+            &["above: Kestrel Legal / Pat Doe", "With Pat Doe", "Open for 5 days", "button: Done", "added: 4 December"],
+            others("-"),
+        ),
+        (
+            40,
+            &[
+                "above: Kestrel Legal / Pat Doe",
+                "You owe it to Pat Doe",
+                "Done 8 December",
+                "Due 1 December",
+                "added: 20 November",
+            ],
+            others("-"),
+        ),
     ];
     for (n, want, others) in cases {
         let task = shown(&mut app, &id(n));
@@ -514,7 +565,8 @@ fn history(s: &Sandbox) -> String {
 fn is_one_commit(s: &Sandbox, before: &str, what: &str) {
     let now = history(s);
     let made = now.strip_suffix(before).unwrap_or_else(|| panic!("{what}: the history was written anew: {now}"));
-    let subjects: Vec<&str> = made.lines().filter_map(|line| line.split_once(' ')).map(|(_, subject)| subject).collect();
+    let subjects: Vec<&str> =
+        made.lines().filter_map(|line| line.split_once(' ')).map(|(_, subject)| subject).collect();
     assert_eq!(subjects, ["tasks: 1 file"], "{what}");
 }
 
@@ -540,11 +592,41 @@ fn ac184f_a_date_and_a_page_are_set_as_pinax_task_set_does_in_one_commit_undone_
     let store = state(&s);
     let rope = id(11);
     let cases: [(u32, Value, &[&str], &str, &str); 5] = [
-        (11, asks_for_a_date(&rope, None, Some("2026-12-20")), &["--due", "2026-12-20"], "Due on 20 December", "Undone: “Buy the rope” is without a date again"),
-        (5, asks_for_a_date(&id(5), Some("2026-12-20"), Some("2027-01-02")), &["--due", "2027-01-02"], "Moved to 2 January 2027", "Undone: “Book the train” is due on 20 December again"),
-        (2, asks_for_a_date(&id(2), Some("2026-12-07"), None), &["--due", "none"], "It has no date any more", "Undone: “Return the keys” is due on 7 December again"),
-        (11, asks_to_be_under(&rope, BERTH), &["--page", "berth"], "“Buy the rope” is now under “Berth data feed”", "Undone: “Buy the rope” is under no page again"),
-        (11, asks_to_be_under(&rope, YARD), &["--page", "yard"], "“Buy the rope” is now under “The yard”", "Undone: “Buy the rope” is under no page again"),
+        (
+            11,
+            asks_for_a_date(&rope, None, Some("2026-12-20")),
+            &["--due", "2026-12-20"],
+            "Due on 20 December",
+            "Undone: “Buy the rope” is without a date again",
+        ),
+        (
+            5,
+            asks_for_a_date(&id(5), Some("2026-12-20"), Some("2027-01-02")),
+            &["--due", "2027-01-02"],
+            "Moved to 2 January 2027",
+            "Undone: “Book the train” is due on 20 December again",
+        ),
+        (
+            2,
+            asks_for_a_date(&id(2), Some("2026-12-07"), None),
+            &["--due", "none"],
+            "It has no date any more",
+            "Undone: “Return the keys” is due on 7 December again",
+        ),
+        (
+            11,
+            asks_to_be_under(&rope, BERTH),
+            &["--page", "berth"],
+            "“Buy the rope” is now under “Berth data feed”",
+            "Undone: “Buy the rope” is under no page again",
+        ),
+        (
+            11,
+            asks_to_be_under(&rope, YARD),
+            &["--page", "yard"],
+            "“Buy the rope” is now under “The yard”",
+            "Undone: “Buy the rope” is under no page again",
+        ),
     ];
     for (n, asked, set, says, unsays) in cases {
         let (uuid, was, before) = (id(n), s.kept_task(&id(n)), history(&s));
@@ -567,7 +649,8 @@ fn ac184f_a_date_and_a_page_are_set_as_pinax_task_set_does_in_one_commit_undone_
     app.is_not_undone(&s, &undo, "the notes changed since", &format!("{} changed since", short(&rope)));
     assert_eq!(history(&s), before);
     let stale = app.post(TASK, &asks_for_a_date(&rope, None, Some("2026-12-24")));
-    let said = stale["stopped"]["said"].as_str().unwrap_or_else(|| panic!("a date that had moved was changed: {stale}"));
+    let said =
+        stale["stopped"]["said"].as_str().unwrap_or_else(|| panic!("a date that had moved was changed: {stale}"));
     assert!(said.contains("“Buy the rope” is due on 20 December now."), "{said}");
     assert_eq!(app.post(TASK, &asks_for_a_date(&rope, Some("2026-12-20"), Some("2026-12-20"))), "already");
     assert_eq!(history(&s), before);
@@ -643,7 +726,11 @@ fn ac184g_a_new_task_is_what_pinax_task_add_adds_and_its_undo_takes_it_away_unti
     for (text, under, says) in [
         ("One\nTwo", Value::Null, "a task's text is one line, and not empty"),
         ("  ", Value::Null, "a task's text is one line, and not empty"),
-        ("Lift it", json!("projects/Crane.md"), "projects/Crane.md: a task cannot be tied to a page whose name has capitals"),
+        (
+            "Lift it",
+            json!("projects/Crane.md"),
+            "projects/Crane.md: a task cannot be tied to a page whose name has capitals",
+        ),
     ] {
         let answer = app.post(TASK, &json!({"added": {"text": text, "under": under, "due": null}}));
         assert_eq!(answer["stopped"]["said"], says, "{answer}");
@@ -669,7 +756,10 @@ fn ac184d_ac184e_a_task_is_finished_undone_and_opened_again_as_pinax_task_does()
     assert_eq!(answer["made"]["said"], "Sent: Send the notes");
     let finished = shown(&mut app, &notes);
     assert_eq!((&finished["at"]["said"], &finished["settles"]), (&json!("Done 9 December"), &Value::Null));
-    assert_eq!(undone(&mut app, answer["made"]["undo"].as_str().expect("an undo")), "Undone: “Send the notes” is open again");
+    assert_eq!(
+        undone(&mut app, answer["made"]["undo"].as_str().expect("an undo")),
+        "Undone: “Send the notes” is open again"
+    );
     assert_eq!(s.kept_task(&notes), was);
     app.makes(TASK, &json!({ "done": notes }));
     let before = history(&s);
@@ -695,7 +785,11 @@ fn ac184k_a_request_names_a_whole_permanent_id_and_one_change_and_is_refused_wit
     for asked in &changes {
         let body = asked.to_string();
         let url = format!("{}{TASK}", web.origin());
-        assert_eq!(s.client().request_with("POST", &url, &[], &body).expect("an answer").status, 403, "{asked}, no token");
+        assert_eq!(
+            s.client().request_with("POST", &url, &[], &body).expect("an answer").status,
+            403,
+            "{asked}, no token"
+        );
         for header in FROM_ELSEWHERE.into_iter().chain([("host", "evil.example")]) {
             assert_eq!(app.answer_sent_with(header, TASK, &body).status, 403, "{asked}: {header:?}");
         }
@@ -740,13 +834,21 @@ fn ac184h_an_open_page_has_the_open_tasks_tied_to_it_alone_the_oldest_first_and_
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
     for (path, want) in [
-        (BERTH, &["Paint the crane | Open for 10 days | [Done]", "Lend the drill | To Sam Roe | Owed for 2 days | [Sent]"][..]),
+        (
+            BERTH,
+            &["Paint the crane | Open for 10 days | [Done]", "Lend the drill | To Sam Roe | Owed for 2 days | [Sent]"]
+                [..],
+        ),
         (DOCK, &["Oil the gate | Added today | [Done]"]),
         (YARD, &["Ring them | Open for 1 day | [Done]"]),
         (BELLS, &["Cast it | Due 15 December | [Done]"]),
     ] {
         let tasks = app.sheet(path)["tasks"].clone();
-        assert_eq!((&tasks["name"], rows(&tasks)), (&json!("Tasks"), want.iter().map(|row| (*row).to_owned()).collect()), "{path}");
+        assert_eq!(
+            (&tasks["name"], rows(&tasks)),
+            (&json!("Tasks"), want.iter().map(|row| (*row).to_owned()).collect()),
+            "{path}"
+        );
     }
     for none in [OLD, PAT, "resources/kestrel.md"] {
         assert_eq!(app.sheet(none)["tasks"], Value::Null, "{none}");
@@ -841,7 +943,9 @@ fn switches_to(client: &mut Client, side: &str) {
 }
 
 fn tick_of(row: &str) -> String {
-    format!("document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes({row:?})")
+    format!(
+        "document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes({row:?})"
+    )
 }
 
 const SWITCH: &str = "[...document.querySelectorAll('main [aria-label=\"Which tasks\"] button')].map((at) => {
@@ -856,7 +960,8 @@ fn task_path(n: u32) -> String {
 }
 
 fn many_finished() -> Value {
-    let of_december = (0..22u32).map(|n| open(50 + n, &format!("Chore {n}"), &[], "2026-11-20").finished(&format!("2026-12-08T08:{n:02}:00Z")));
+    let of_december = (0..22u32)
+        .map(|n| open(50 + n, &format!("Chore {n}"), &[], "2026-11-20").finished(&format!("2026-12-08T08:{n:02}:00Z")));
     all(of_december.chain([open(80, "Older chore", &[], "2026-11-01").finished("2026-11-30T08:00:00Z")]))
 }
 
@@ -883,7 +988,9 @@ fn picks_by_keyboard(client: &mut Client, offered: &[&str], words: &str, title: 
     client.until(&format!("JSON.stringify({OFFERED}) === JSON.stringify([{title:?}])"));
     client.press_on(&filter, "Enter");
     client.until("document.querySelector('[role=listbox]') === null");
-    client.until(&format!("document.querySelector('[role=dialog] button[aria-haspopup]').textContent.includes({title:?})"));
+    client.until(&format!(
+        "document.querySelector('[role=dialog] button[aria-haspopup]').textContent.includes({title:?})"
+    ));
 }
 
 #[test]
@@ -897,13 +1004,32 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
         starts(client, &web, SHAPES[0]);
         client.follow("Tasks 15");
         is_at(client, LIST_PATH, "Tasks");
-        in_order(client, &["Tasks", NEW, "Late", "4", "With a date", "2", "You owe", "3", "You wait for", "1", "Everything else", "5"]);
+        in_order(
+            client,
+            &[
+                "Tasks",
+                NEW,
+                "Late",
+                "4",
+                "With a date",
+                "2",
+                "You owe",
+                "3",
+                "You wait for",
+                "1",
+                "Everything else",
+                "5",
+            ],
+        );
         client.has(SWITCH, json!([["Open 15", true], ["Finished 23", false]]));
-        client.lists("You owe", &[
-            &[DRILL, "To Sam Roe, for Berth data feed", "Owed for 2 days"],
-            &["Both ways", "To Pat Doe", "Owed for 1 day"],
-            &["Thank them", "Owed for 1 day"],
-        ]);
+        client.lists(
+            "You owe",
+            &[
+                &[DRILL, "To Sam Roe, for Berth data feed", "Owed for 2 days"],
+                &["Both ways", "To Pat Doe", "Owed for 1 day"],
+                &["Thank them", "Owed for 1 day"],
+            ],
+        );
         client.has(item("Late", 0), [LEASE, "4 days late"]);
         client.has(item("Everything else", 1), [ROPE, "Open for 6 days"]);
         for (words, is_red) in [("4 days late", true), ("Owed for 7 days", true), ("Open for 6 days", false)] {
@@ -924,7 +1050,19 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
     step(client, "the finished are by month, twenty at once, with no button", |client| {
         switches_to(client, "Finished");
         client.shows("December 2026");
-        in_order(client, &["December 2026", "22", "Chore 21", "8 December", "Chore 2", "Show 2 more", "November 2026", "Older chore"]);
+        in_order(
+            client,
+            &[
+                "December 2026",
+                "22",
+                "Chore 21",
+                "8 December",
+                "Chore 2",
+                "Show 2 more",
+                "November 2026",
+                "Older chore",
+            ],
+        );
         client.has(&format!("{MAIN}.querySelectorAll('ul[aria-labelledby] button').length"), 0);
         breaks_no_rule(client, "the finished tasks", SHAPES[0]);
         goes_to_and_enters(client, TO_SHOW_THE_REST);
@@ -964,7 +1102,10 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
         client.gone("You wait for");
     });
     step(client, "a row opens the task", |client| {
-        goes_to_and_enters(client, "document.activeElement.matches('main li a') && document.activeElement.textContent.includes('Buy the rope')");
+        goes_to_and_enters(
+            client,
+            "document.activeElement.matches('main li a') && document.activeElement.textContent.includes('Buy the rope')",
+        );
         is_at(client, &task_path(11), ROPE);
         client.back();
         is_at(client, LIST_PATH, "Tasks");
@@ -986,7 +1127,10 @@ fn ac184a_ac184b_ac184c_ac184o_the_list_is_narrowed_switched_and_worked_through_
         s.write_local(&format!("[stores.\"{}\".tasks]\nenabled = false\n", s.store().display()));
         client.reload();
         client.shows("tasks off: local.toml — set tasks.enabled = true in local.toml");
-        #[expect(clippy::disallowed_methods, reason = "the list says why it has no task, and would have had them in its place")]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the list says why it has no task, and would have had them in its place"
+        )]
         let text = client.text();
         assert!(!text.contains(NOTES), "{text}");
     });
@@ -1039,7 +1183,8 @@ const BUTTONS: &str = "[...document.querySelectorAll('main header button')].filt
 fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finished_on_its_screen() {
     let s = stocked();
     let mut rows = some_of_each();
-    rows[2] = open(3, NOTES, &MINE, "2026-12-02").with("notes", "Two things:\n\n- the **rota**\n- the route, in [[berth]]\n");
+    rows[2] =
+        open(3, NOTES, &MINE, "2026-12-02").with("notes", "Two things:\n\n- the **rota**\n- the route, in [[berth]]\n");
     s.tasks(&all(rows));
     let web = s.serve(&[]);
     let client = &mut s.client();
@@ -1054,7 +1199,10 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
         client.has(headings(), ["Notes", "Details", "Also between you and Pat"]);
         client.has(green_buttons(), ["Sent"]);
         breaks_no_rule(client, "a promise", SHAPES[0]);
-        client.has("document.querySelector('[aria-label=\"Lists\"] [aria-current=page]')?.textContent.includes('Tasks')", true);
+        client.has(
+            "document.querySelector('[aria-label=\"Lists\"] [aria-current=page]')?.textContent.includes('Tasks')",
+            true,
+        );
     });
     step(client, "one with nobody and nothing to say", |client| {
         at(client, &web, &task_path(11), ROPE);
@@ -1136,7 +1284,18 @@ fn ac184d_ac184e_ac184f_ac184o_a_task_is_read_dated_put_under_a_page_and_finishe
         assert!(s.task_is_open(&id(11)));
     });
     step(client, "it follows what is changed elsewhere", |client| {
-        s.pinax(&["task", "set", &id(11), "--text", "Buy the blue rope", "--note", "nine metres of it", "--due", "2026-12-24"]).ok();
+        s.pinax(&[
+            "task",
+            "set",
+            &id(11),
+            "--text",
+            "Buy the blue rope",
+            "--note",
+            "nine metres of it",
+            "--due",
+            "2026-12-24",
+        ])
+        .ok();
         client.offers("heading", "Buy the blue rope");
         client.shows("nine metres of it");
         client.gone(NO_NOTES);
@@ -1201,7 +1360,12 @@ fn ac184g_ac184o_a_new_task_is_asked_for_in_a_box_that_keeps_its_words_when_it_i
         s.git(&["config", "commit.gpgsign", "false"]).ok();
     });
     step(client, "added, its line opens it", |client| {
-        picks_by_keyboard(client, &["A dock that lasts", "Berth data feed", "Nothing", "The bells", "The yard"], "yard", "The yard");
+        picks_by_keyboard(
+            client,
+            &["A dock that lasts", "Berth data feed", "Nothing", "The bells", "The yard"],
+            "yard",
+            "The yard",
+        );
         client.fill("Due", "2026-12-20");
         client.choose("button", "Add");
         no_dialog(client);
@@ -1242,7 +1406,10 @@ fn ac184h_ac184o_a_page_s_tasks_stand_after_the_work_under_it_and_are_finished_t
         starts(client, &web, SHAPES[0]);
         at(client, &web, &format!("/{DOCK}"), "A dock that lasts");
         client.shows("Paint the crane");
-        in_order(client, &["The work under it", "Berth data feed", "Tasks", "2", "Paint the crane", "Open for 8 days", GATE]);
+        in_order(
+            client,
+            &["The work under it", "Berth data feed", "Tasks", "2", "Paint the crane", "Open for 8 days", GATE],
+        );
         client.has(bar(), ["The work under it", "Tasks"]);
         breaks_no_rule(client, "a goal with tasks", SHAPES[0]);
     });

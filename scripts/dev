@@ -483,6 +483,15 @@ counted() {
     rm -f "$out"
     return "$status"
 }
+# cargo fmt, and the black-box tests with the workspace: a build script names their files (tests/build.rs), so cargo
+# knows of none of them.
+formatted() {
+    if [[ " $* " == *" --all "* && -d tests/tests ]]; then
+        [[ " $* " == *" -- "* ]] || set -- "$@" --
+        set -- "$@" tests/tests/*.rs
+    fi
+    cargo "$@"
+}
 # A phase runs where set -e does not reach (timed's `||`): each step's failure is returned by hand.
 clippy_phase() {
     counted clippy --offline --workspace --all-targets -q -- -D warnings
@@ -558,7 +567,7 @@ inside_phases() {
     black_box=(-p "$(package_of tests)" --test "$(test_target tests/tests/any.rs)")
     if [[ -d web ]]; then timed "web app" web_app; fi
     if ((i == 1)); then
-        timed formatting cargo fmt --all --check
+        timed formatting formatted fmt --all --check
         timed clippy clippy_phase
     else
         echo "scripts/dev check: share $share: formatting, clippy, the conformance checks and the crates' unit tests" \
@@ -781,7 +790,7 @@ case $1 in
             draw) shift; inside_draw "$here/target/debug/pinax-pictures" "$@" ;;
             site) shift; inside_draw scripts/site "$@" ;;
             phases) shift; inside_phases "$@" ;;
-            cargo) shift; web_app && scripts/with-browser cargo --offline "$@" ;;
+            cargo) shift; if [[ $1 == fmt ]]; then formatted "$@"; else web_app && scripts/with-browser cargo --offline "$@"; fi ;;
             *) usage ;;
         esac
         ;;

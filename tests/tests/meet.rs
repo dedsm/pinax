@@ -539,7 +539,12 @@ fn ac182c_a_refresh_replaces_a_promises_region_that_names_the_old_program() {
     assert!(old.contains("open dstask tasks") && old.contains("- An old promise"), "{old}");
     s.write(&path("2026-12-23"), &old);
     meet(&s, &["pat-doe", "--date", "2026-12-23"]).ok();
-    assert_eq!(s.read(&path("2026-12-23")), old.replace("open dstask tasks", "open tasks").replace("2026-12-01", "2026-12-09").replace("An old promise — dstask:00000001", "none"));
+    assert_eq!(
+        s.read(&path("2026-12-23")),
+        old.replace("open dstask tasks", "open tasks")
+            .replace("2026-12-01", "2026-12-09")
+            .replace("An old promise — dstask:00000001", "none")
+    );
 }
 
 #[test]

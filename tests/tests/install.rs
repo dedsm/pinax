@@ -49,7 +49,8 @@ fn ac194a_a_release_is_pinax_for_three_machines_each_with_its_sum_and_the_instal
     for machine in MACHINES {
         let archive = format!("pinax-cli-{machine}.tar.gz");
         let inside = plan["artifacts"][&archive]["assets"].as_array().expect("what it holds");
-        let programs: Vec<_> = inside.iter().filter(|one| one["kind"] == "executable").map(|one| &one["name"]).collect();
+        let programs: Vec<_> =
+            inside.iter().filter(|one| one["kind"] == "executable").map(|one| &one["name"]).collect();
         assert_eq!(programs, ["pinax"], "{archive} holds one program");
         expected.extend([format!("{archive}.sha256"), archive]);
     }
@@ -66,7 +67,10 @@ fn ac194a_the_run_that_publishes_a_release_attests_all_of_it_before_it_is_seen()
     let attests = |step: &&Value| step["uses"].as_str().is_some_and(|uses| uses.starts_with("actions/attest@"));
     let attested = steps.find(attests).expect("a step that attests what is published");
     assert_eq!(attested["with"]["subject-path"].as_str().map(str::trim), Some("artifacts/*"), "all of it");
-    assert!(steps.any(|step| step["run"].as_str().is_some_and(|run| run.contains("--draft=false"))), "before it is seen");
+    assert!(
+        steps.any(|step| step["run"].as_str().is_some_and(|run| run.contains("--draft=false"))),
+        "before it is seen"
+    );
 }
 
 #[test]
@@ -213,7 +217,8 @@ fn ac204e_a_release_is_published_once_a_trial_of_each_of_its_programs_has_passed
     machines.sort();
     machines.dedup();
     assert_eq!(machines, MACHINES, "each program is tried");
-    let starts = |workflow: &Value| workflow["on"].as_object().expect("what starts it").keys().cloned().collect::<Vec<_>>();
+    let starts =
+        |workflow: &Value| workflow["on"].as_object().expect("what starts it").keys().cloned().collect::<Vec<_>>();
     assert_eq!((starts(&release), starts(&tried)), (vec!["push".to_owned()], vec!["workflow_call".to_owned()]));
     assert!(release["on"]["push"].get("branches").is_none(), "a tag alone");
     for file in fs::read_dir(checkout().join(".github/workflows")).expect("the workflows") {
@@ -239,7 +244,8 @@ fn ac204h_the_trial_installs_a_release_uses_it_and_takes_it_off_and_fails_when_s
 
     let s = Sandbox::new();
     let leaves = s.root().join("systemctl");
-    fs::write(&leaves, "#!/bin/sh\ntouch \"$HOME/left-behind\"\nmkdir -p \"$HOME/left-empty\"\n").expect("a program that leaves a file");
+    fs::write(&leaves, "#!/bin/sh\ntouch \"$HOME/left-behind\"\nmkdir -p \"$HOME/left-empty\"\n")
+        .expect("a program that leaves a file");
     fs::set_permissions(&leaves, fs::Permissions::from_mode(0o755)).expect("one that runs");
     let leaves = leaves.to_str().expect("UTF-8").to_owned();
     let s = s.with_env("PINAX_SYSTEMCTL", &leaves).with_env("PINAX_LAUNCHCTL", &leaves);
@@ -255,7 +261,9 @@ fn a_step_that_may_be_passed_over_reads_no_json_in_its_environment_which_github_
     for file in fs::read_dir(checkout().join(folder)).expect("the workflows") {
         let file = format!("{folder}/{}", file.expect("a workflow").file_name().to_string_lossy());
         let workflow = yaml_read(&file);
-        for step in workflow["jobs"].as_object().expect("its jobs").values().flat_map(|job| job["steps"].as_array()).flatten() {
+        for step in
+            workflow["jobs"].as_object().expect("its jobs").values().flat_map(|job| job["steps"].as_array()).flatten()
+        {
             if step.get("if").is_some() {
                 looked_at += 1;
                 let env = step["env"].to_string().to_lowercase();
@@ -264,4 +272,33 @@ fn a_step_that_may_be_passed_over_reads_no_json_in_its_environment_which_github_
         }
     }
     assert!(looked_at > 0, "steps that may be passed over");
+}
+
+#[test]
+fn ac205d_a_release_that_ended_with_a_job_no_machine_took_is_asked_for_again_by_a_workflow_that_starts_when_it_ends() {
+    let file = ".github/workflows/release-again.yml";
+    assert!(checkout().join(file).is_file(), "a workflow asks again");
+    let again = yaml_read(file);
+    let on = &again["on"]["workflow_run"];
+    assert_eq!(on["workflows"], serde_json::json!([yaml_read(RELEASE)["name"]]), "the release's run, by its name");
+    assert_eq!(on["types"], serde_json::json!(["completed"]));
+    for (leave, how) in [("contents", "read"), ("actions", "write"), ("checks", "read")] {
+        assert_eq!(again["permissions"][leave], how, "{leave}");
+    }
+    let asks =
+        |step: &&Value| step["run"].as_str().is_some_and(|run| run.starts_with("node scripts/release-again.mjs"));
+    let mut found = again["jobs"]
+        .as_object()
+        .expect("its jobs")
+        .values()
+        .filter_map(|job| job["steps"].as_array().expect("its steps").iter().find(asks).map(|step| (job, step)));
+    let (job, step) = found.next().expect("a step that asks again");
+    let when = job["if"].as_str().expect("when it asks");
+    let all: Vec<&str> = when.split(" && ").collect();
+    assert!(all.contains(&"github.event.workflow_run.conclusion != 'success'") && !when.contains("||"), "{when}");
+    assert!(all.contains(&"github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'"), "{when}");
+    assert!(!when.contains("run_attempt"), "an attempt a person starts is followed like the first: {when}");
+    assert_eq!(step["run"], "node scripts/release-again.mjs \"$RUN\"");
+    assert_eq!(step["env"]["RUN"], "${{ github.event.workflow_run.id }}", "the release's run, not its own");
+    assert_eq!(step["env"]["GH_TOKEN"], "${{ github.token }}");
 }

@@ -1,4 +1,6 @@
-use pinax_spec::{BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, TASKS_BRANCH, fm};
+use pinax_spec::{
+    BRAIN_GITATTRIBUTES, CRYPT_HEADER, GITATTRIBUTES, GITCRYPT_ATTRIBUTES, GITIGNORE, Run, Sandbox, TASKS_BRANCH, fm,
+};
 
 const ZERO: &str = "0000000000000000000000000000000000000000";
 
@@ -266,7 +268,11 @@ fn ac162f_a_page_in_the_clear_is_refused_at_the_push_alone_and_the_way_back_it_n
     let store = s.store().canonicalize().expect("the store").display().to_string();
     let way_back = format!("git -C {store} reset {leak}~1");
     let told = |run: &Run| {
-        assert!(run.said().contains(&format!("pinax-gate: {leak} projects/leak.md: not ciphertext").as_str()), "{}", run.stderr);
+        assert!(
+            run.said().contains(&format!("pinax-gate: {leak} projects/leak.md: not ciphertext").as_str()),
+            "{}",
+            run.stderr
+        );
         for words in ["nothing was sent", "pinax encrypt --status", &way_back, "pinax commit <paths>"] {
             assert!(run.stderr.contains(words), "{words}: {}", run.stderr);
         }
@@ -303,7 +309,11 @@ fn ac162f_the_way_back_is_told_when_the_remote_moved_to_a_commit_that_is_not_her
     commit_page(&s, "projects/q.md", &page("Q"));
     let elsewhere = "2222222222222222222222222222222222222222";
     let run = s.pinax_with_input(&["hook", "pre-push", "origin", "x"], &main_line(&id(&s, "HEAD"), elsewhere)).code(1);
-    assert!(run.said().contains(&format!("pinax-gate: {leak} projects/leak.md: not ciphertext").as_str()), "{}", run.stderr);
+    assert!(
+        run.said().contains(&format!("pinax-gate: {leak} projects/leak.md: not ciphertext").as_str()),
+        "{}",
+        run.stderr
+    );
     assert!(run.stderr.contains(&format!("reset {leak}~1")), "{}", run.stderr);
 }
 
@@ -341,7 +351,8 @@ fn ac156f_a_task_in_the_clear_is_stopped_at_the_push_and_its_way_back_leaves_the
             s.pinax(&["task", "add", "kept"]).ok();
             sent_tasks(&s)
         };
-        let of_the_store = |s: &Sandbox| (id(s, "HEAD"), s.remote_head(), s.git(&["status", "--porcelain"]).ok().stdout);
+        let of_the_store =
+            |s: &Sandbox| (id(s, "HEAD"), s.remote_head(), s.git(&["status", "--porcelain"]).ok().stdout);
         let info = s.store().join(".git/info/attributes");
         std::fs::write(&info, "open/*.toml !filter !diff\n").expect("info/attributes");
         s.write("projects/half.md", "half written\n");

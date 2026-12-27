@@ -178,10 +178,7 @@ fn captured(s: &Sandbox, args: &[&str]) -> String {
 fn item_is_recorded_after_about() {
     let s = capture_store();
     assert_eq!(
-        captured(
-            &s,
-            &["--about", "project-x", "--item", "projects/project-x.md", "ask when it is due"]
-        ),
+        captured(&s, &["--about", "project-x", "--item", "projects/project-x.md", "ask when it is due"]),
         "---\ncaptured: 2026-12-09 12:00\nabout: \"[[project-x]]\"\nitem: projects/project-x.md\n---\nask when it is due\n"
     );
 }

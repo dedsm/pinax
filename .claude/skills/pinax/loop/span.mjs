@@ -5,7 +5,8 @@
 // in the transcript); a change to the specs alone at its own first event, its first edit of a path it changes or its
 // first commit, whichever came first, never an edit made inside another run's span, never one made before the last commit
 // to that path in the base the change started from, which was an earlier change's (P73), and never a shell command that
-// only names a path (P10). It ends when its report is written. Another run of the session that overlaps it (a change to the
+// only names a path (P10). It ends when its report is written, its minutes at its merge once it landed, and a stretch longer
+// than an hour in which nothing of it was going is none of them. Another run of the session that overlaps it (a change to the
 // specs made and reported in the middle of a build, in this worktree or another) is nested in it, and its span is left
 // out: its requests, its agents and its minutes are its own. The session's other runs are read from every report of the
 // session, the clone's shared copies among them (P10), never from this worktree's events alone. A later report of a run
@@ -15,7 +16,7 @@
 // <synthetic>) counts not. Dollars are each request's tokens at its model's prices (the config's, dated).
 import fs from 'node:fs'
 import path from 'node:path'
-import { KINDS, priceOf, readJson, readLines, requestOfLine, splitOf } from './lib.mjs'
+import { KINDS, overlapOf, priceOf, readJson, readLines, requestOfLine, splitOf } from './lib.mjs'
 
 export const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0]))
 export const add = (into, t) => KINDS.forEach((k) => (into[k] += t[k]))
@@ -54,11 +55,24 @@ export const measure = (transcript, inside, prices, unpriced) => {
   const requests = new Map()
   const tools = {}
   const times = []
+  // When something was going: each request and result, and each command from its call to its result, or, in the background,
+  // to the notice of its end.
+  const going = []
+  const began = new Map()
+  const ended = (id, t) => began.has(id) && going.push({ from: began.get(id), to: t })
   for (const line of readLines(transcript)) {
     const t = ms(line.timestamp)
     if (inside && !inside(t)) continue
+    for (const [, id] of String(line.content || line.attachment?.prompt || '').matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)) ended(id, t)
     if (line.type !== 'assistant' && line.type !== 'user') continue
-    if (Number.isFinite(t)) times.push(t)
+    if (Number.isFinite(t)) {
+      times.push(t)
+      going.push({ from: t, to: t })
+      for (const b of Array.isArray(line.message?.content) ? line.message.content : []) {
+        if (b?.type === 'tool_use' && !began.has(b.id)) began.set(b.id, t)
+        if (b?.type === 'tool_result') ended(b.tool_use_id, t)
+      }
+    }
     const r = requestOfLine(line)
     if (!r) continue
     const m = r.message
@@ -98,6 +112,7 @@ export const measure = (transcript, inside, prices, unpriced) => {
     start: times.length ? iso(Math.min(...times)) : null,
     end: times.length ? iso(Math.max(...times)) : null,
     list,
+    going,
   }
 }
 
@@ -256,13 +271,28 @@ export const entriesOf = ({ project, session, span, prices, unpriced, reviewers 
   return { entries, missing: null }
 }
 
-// The minutes the entries ran, from the first to the last, less the time of the runs nested in the span.
-const minutesOf = (entries, span) => {
+// A stretch in which nothing was going is a person away, or the night, once it is longer than this.
+const IDLE = 3600000
+// The stretches from `from` to `to`, longer than an hour, that none of `going` covers.
+export const idleIn = (going, from, to) => {
+  const idle = []
+  let reach = from
+  for (const g of [...going.filter((x) => x.to >= from && x.from <= to).sort((a, b) => a.from - b.from), { from: to, to }]) {
+    if (g.from - reach > IDLE) idle.push({ from: reach, to: g.from })
+    reach = Math.max(reach, g.to)
+  }
+  return idle
+}
+
+// The minutes the entries ran, from the first to the last, or to the merge once it landed (`merged`), less the time of the
+// runs nested in the span and the stretches in which nothing was going (`idle`): no request, no command, no step of the
+// run's (`steps`, each `{ from, to }`).
+const clockOf = (entries, span, { merged = NaN, steps = [] } = {}) => {
   const starts = entries.map((e) => ms(e.start)).filter(Number.isFinite)
   const ends = entries.map((e) => ms(e.end)).filter(Number.isFinite)
-  if (!starts.length || !ends.length) return 0
+  if (!starts.length || !ends.length) return { minutes: 0, idle: [] }
   const from = Math.min(...starts)
-  const to = Math.max(...ends)
+  const to = Math.max(from, Number.isFinite(merged) ? merged : Math.max(...ends))
   let left = 0
   let reach = from
   for (const n of span.nested) {
@@ -271,12 +301,13 @@ const minutesOf = (entries, span) => {
     if (b > a) left += b - a
     reach = Math.max(reach, n.to)
   }
-  return (to - from - left) / 60000
+  const idle = idleIn([...entries.flatMap((e) => e.going), ...steps, ...span.nested], from, to)
+  return { minutes: (to - from - left - overlapOf(idle, from, to)) / 60000, idle }
 }
 
 // The entries' spending, whole and by role: each role's model, effort, tokens, dollars (whole and by kind of token,
 // ST86), requests, tools and its requests by model and effort (EP16's AC32).
-export const usageOf = (entries, span) => {
+export const usageOf = (entries, span, clock) => {
   const tokens = zero()
   let dollars = 0
   const roles = {}
@@ -295,5 +326,5 @@ export const usageOf = (entries, span) => {
     r.ran = splitOf(entries.filter((e) => e.role === k).flatMap((e) => e.list))
     if (r.by_kind) r.by_kind = Object.fromEntries(KINDS.map((x) => [x, round(r.by_kind[x], 4)]))
   }
-  return { tokens, dollars, roles, minutes: minutesOf(entries, span) }
+  return { tokens, dollars, roles, ...clockOf(entries, span, clock) }
 }
