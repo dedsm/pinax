@@ -1,0 +1,26 @@
+{
+  "landed": 174,
+  "crossed": [
+    "M medium minutes"
+  ],
+  "proposals": [
+    "P105",
+    "P106",
+    "P107"
+  ],
+  "test_speed": {
+    "none": "The last run (ST201) used 296.5 CPU s against a median of 324.1, over 2,163 tests, with nothing flagged; its longest test is install::ac204h at 8.87 CPU s, and the five install tests among the ten slowest take 30.8 CPU s, 10% of the suite. CI's run took 277 s against 308 (-10%), its longest job 258 s against a target of 180. P102 and P103, which cut the site's tests, landed with ST201 and have no later build to be measured on, so another cut now could not be told from theirs."
+  },
+  "dollars": {
+    "proposal": "P107"
+  },
+  "minutes": {
+    "proposal": "P105"
+  },
+  "product": {
+    "none": "No product rule stands out as costing more than it gives in these 20 builds. The two product deletions accepted before, P99 (the dstask import, its adapter and the old field's rename) and P103 (the site's rules on workflows), have both landed. D-042 is cited 31 times in 22 files, 1 to 4 each, with no file it weighs on; D-043 has 15 amendments, the same count as at the last retro, and D-058 has 11. None of these figures names a part whose removal could be priced."
+  },
+  "cleaned": true,
+  "at": "2026-12-27T16:19:48.589Z",
+  "run": "run-79aea68e0077d101"
+}
