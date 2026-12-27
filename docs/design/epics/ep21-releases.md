@@ -106,3 +106,24 @@ It also mends ST195, which took an option of the module out at once, so that a c
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/notify.rs tests/tests/session_hooks.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); File system adapter; process toolkit; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax setup`, `pinax notify`
+
+### ST203: Every action CI runs is pinned to a commit, and every commit of a release is signed
+
+What builds and publishes Pinax is what was read, and whoever looks at a release's pull request sees that each of its commits comes from the App. Both were asked for on 2026-12-27.
+
+On that day ten uses of an action name a version or a branch, which whoever holds that action can move: nine in the main workflow of CI, one in an action of our own. And of the first release's pull request the commit with the version is signed, since the App makes it by GitHub's API, and the one with the changelog is not, since the job makes it with git.
+
+- **AC203a** `check`: each action a workflow or an action of ours uses, but those of this repository, is named by the full SHA of a commit: the one its version or its branch names today, so that no job changes what it runs. That version or branch is in a comment beside it, but in the release's workflow, which is generated and whose versions stand beside the pins in the settings it is made from.
+- **AC203b** `test`: `scripts/dev check` fails when one is named otherwise, and names the file and the line, by an established linter of workflows, pinned by the flake. The linter is asked for this rule alone.
+- **AC203c** `person`: after a merge every commit of the release's pull request is `Verified` on GitHub, the changelog's among them, and is the App's. No key of anyone is stored for it.
+- **AC203d** `doc`: D-077 says how the commits are signed, and has among its steps of setting up the repository's setting that refuses an action that is not pinned. AGENTS.md has the check in its table.
+- **AC203e** `person`: once this has landed, that setting is turned on, and the next run of each workflow on `main` starts as before.
+
+- **Design**: none: nothing on a screen
+- **Size**: S: pins, one linter that finds a missing one, and one step of a job made another way.
+- **Risk**: medium: it changes CI, and the job that writes a release's pull request.
+- **Status**: open
+- **Depends on**: ST194
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-check.test.mjs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
