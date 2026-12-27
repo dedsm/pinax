@@ -103,6 +103,7 @@
                 nodejs
                 shellcheck
                 committed
+                pinact
                 python3Packages.towncrier
                 # The files of a release and what installs it (dist-workspace.toml, D-077).
                 cargo-dist

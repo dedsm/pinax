@@ -370,3 +370,24 @@ test("ac158h: scripts/dev compile compiles what the full check does, clippy's pa
   fs.writeFileSync(path.join(t.dir, 'clippy-fails'), '')
   assert.notEqual(run().status, 0)
 })
+
+test('ac203b: scripts/dev check fails when an action is named by anything but a full commit, with the file and the line the linter names', () => {
+  const t = changeTree('an-action-not-pinned')
+  const check = path.join(CHECKOUT, 'scripts/check.d/actions')
+  assert.ok(fs.existsSync(check), 'the check is one of those scripts/dev check runs')
+  t.write('scripts/check.d/actions', fs.readFileSync(check, 'utf8'), 0o755)
+  // A stand-in for the linter, which CI's loop job has not: tests/tests/action_pins.rs holds the check to the real one.
+  t.write('bin/pinact', `#!/usr/bin/env bash
+found=$(grep -rnE 'uses: [^.]' .github/workflows | grep -vE '@[0-9a-f]{40}( |$)') || exit 0
+echo "ERROR action can't be pinned: $found" >&2
+exit 2
+`, 0o755)
+  const uses = (ref) => ({ '.github/workflows/a.yml': `on: push\njobs:\n  one:\n    steps:\n      - uses: actions/checkout@${ref}\n` })
+  t.commit(uses('11d5960a326750d5838078e36cf38b85af677262 # v4'), 'ci: an action, pinned')
+  everyCheck(t.check(), 'each action pinned')
+  t.commit(uses('v4'), 'ci: an action, by its version')
+  const done = t.check()
+  assert.notEqual(done.status, 0, done.all)
+  assert.match(done.all, /== scripts\/check\.d\/actions$/m)
+  assert.match(done.all, /\.github\/workflows\/a\.yml:5\b/)
+})

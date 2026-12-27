@@ -93,6 +93,7 @@
     "scripts/run-browser.mjs",
     "tests/driver/**",
     "scripts/nextest.toml",
+    "scripts/check.d/actions",
     "scripts/check.d/loop",
     "scripts/check.d/prose",
     ".github/workflows/ci.yml",

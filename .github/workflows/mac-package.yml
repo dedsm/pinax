@@ -62,8 +62,8 @@ jobs:
             extra-trusted-public-keys = ${{ env.CACHIX_KEY }}
             connect-timeout = 5
             fallback = true
-      # v17, pinned by its commit as every action here is: the token stays in the job once this step has it.
-      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
+      # Pinned by its commit as every action here is: the token stays in the job once this step has it.
+      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: ${{ env.CACHIX }}
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}

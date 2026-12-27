@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# check.d: beside the build
+# Each action a workflow or an action of ours uses, but those of this repository, is named by the full SHA of a commit, which
+# nobody can move (D-077): pinact reads them, by .github/pinact.yaml, offline and changing nothing, and names the file and
+# the line of one that is not.
+# Usage: scripts/check.d/actions [<root>]   (the tree that is read, this one by default). Run by `scripts/dev check`; alone,
+# scripts/dev conform actions.
+set -euo pipefail
+
+cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}"
+pinact run --config .github/pinact.yaml --no-api --fix=false || {
+    echo "actions: name each action above by the full SHA of the commit its version or branch names, that name in a comment" \
+        "beside it: \`uses: <owner>/<action>@<sha> # <version>\`" >&2
+    exit 1
+}
