@@ -4417,7 +4417,9 @@
         "why": "Every review due stays due, but brief.mjs enforces the review guarantee and the reviewer is handed less: a fix in code that makes the declaration untrue without touching its paths would be left to the reviewer of the fixes. ST129's re-reads found two such, R43 and R44, both low, in code outside those paths."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "Overtaken by D-062: the architecture reviewer is called again about once in three builds, at $0.34 a time, so there is next to nothing left to save",
+      "decided": "2026-12-27T16:57:09.232Z"
     },
     {
       "id": "P77",
@@ -4855,7 +4857,9 @@
         "why": "It puts a cheaper model on part of the review guarantee, David's call. Reviewer trials today name whole stories, so the config needs a way to name re-reads alone, the report must keep findings by read, and a fix that changes the declaration itself may deserve to stay on Opus."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "Overtaken by D-062: the architecture reviewer is called again about once in three builds, at $0.34 a time, so there is next to nothing left to save",
+      "decided": "2026-12-27T16:57:09.325Z"
     },
     {
       "id": "P83",
@@ -6492,6 +6496,305 @@
       "state": "accepted",
       "story": "ST201",
       "decided": "2026-12-26T22:47:19.605Z"
+    },
+    {
+      "id": "P105",
+      "retro": "2026-12-27T16:19:48.589Z",
+      "kind": "check",
+      "title": "The gate asks first whether main has moved, and names the rebase before it runs anything",
+      "why": "A gate begun on a base that main has already left proves a tree that cannot be sent: the push refuses it, the change is rebased, and the gate runs again on another tree. Today gate() fetches the base only inside its decision-record check, near its end, and next looks at the base only once a gate has passed. The gate would fetch the base at its start and, for a change not sent yet or a round of fixes about to be pushed, refuse at once when HEAD does not hold the base's tip, naming git rebase origin/main; next would say the same before it names the gate. A passed change that only waits to land is left as it is today (GitHub rebases it). With no network the gate runs as now and says the base was not asked. The push keeps its own refusal, for a base that moves while the gate runs. What this does not explain: M medium's rise from 32.8 to 51.7 minutes. That comes mostly from larger stories with more findings: a median of 1,766 lines and 22 findings now, against 685 lines and 8 findings in the baseline's builds, read by more reviewers, with more rounds of gate and CI. The time from brief to red is much the same (5.3 to 13.3 min now, 6.2 to 8.9 in the four baseline builds looked at).",
+      "arithmetic": "The base of each gated commit (git merge-base with origin/main) was set against the times main's commits landed, over the last 20 builds. 22 gates in 15 builds began on a base main had already left: 3,468 s, 57.8 min, 2.9 min a build on average. The largest: ST200 10.7 min over 3 gates, ST193 9.3 over 2, ST191 6.0 over 2, ST190 5.7 over 2, ST187 4.9 over 2, ST197 4.5, ST185 4.4 over 2. By window: M medium 0, 0, 0, 0.9, 0.9, 1.2, 2.0, 4.4, 10.7, median 0.9; S medium's median about 1.3. So about -1 min each on the median, and more on the mean. Seven more gates saw main move while they ran, which this does not save. Dollars: each saved gate also saves about one builder request at some 200k tokens of context, about $0.04, so 0 is expected. No agent is added. In M medium's rise of 18.9 min this gives back about 1. Of the rest, one part is known and is one build's: ST204's first gate took 22.0 min, its check 655 s, at a load of 76 to 84 on 24 cores, while ST200 repeated the browser tests 50 times.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/gate.test.mjs",
+        ".claude/skills/pinax/test/moved-next.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/gate.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/moved-next.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": -1
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": -1
+        },
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "No proof is lost, since the push already refuses such a head, but it adds a refusal to the gate and touches files that hold the gate, review, land and done-check guarantees; the case to settle is a sent change that only waits to land, which must not be refused."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "story": "ST205",
+      "decided": "2026-12-27T16:57:08.945Z"
+    },
+    {
+      "id": "P106",
+      "retro": "2026-12-27T16:19:48.589Z",
+      "kind": "measure",
+      "title": "A landing writes its own report, and hours when nothing ran are not build minutes",
+      "why": "Build minutes are the wall from the run's first entry to its last, less nested runs and the CI wait, so a session left open overnight counts as work, and so does the time between the merge and a report asked for the next morning. It misjudges the builds it touches, which P96 lets a loop story mend. send would write the report as soon as it has merged; a landed build's minutes would end at its merge; and a gap longer than the cache's hour in which no request, step or command of the run was going would be left out of the minutes and named in the report. Related to P81 (open), which asks for the wall of each step: this one only makes the total true.",
+      "arithmetic": "ST202 landed at 23:45:19Z and its report ran at 09:27:04Z: 581.8 of its 606.1 minutes are idle, and the build took about 24.3. That late request also rewrote an expired cache: its land step is one request for $1.40 of the build's $5.13 (27%), where the same step costs $0.04 to $0.08 in other builds. ST200's 941 minutes hold a gap of 696 min between two loop steps, part of it work (a compaction is recorded inside it), with nothing landing on main for 593 min of that night. The checks' share of build minutes reads 137.4 of 2,581.9 (5.3%); without ST202's idle time and about 593 min of ST200's it is about 9.8% of some 1,407. The medians of M medium (51.7) do not move, so this does not explain that rise, and S low has one build, too early for health. Expected on medians: 0. The $1.40 is one build's and is not promised.",
+      "files": [
+        ".claude/skills/pinax/loop/span.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/send.mjs",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/report.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/span.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/send.mjs",
+          "loop": true,
+          "guarantees": [
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": [
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/report.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes what the judge measures (span, report, tally) and what land does last; what counts as an idle gap is a choice, and a wrong one would hide real waiting."
+      },
+      "prices": "2026-12-21",
+      "state": "accepted",
+      "story": "ST205",
+      "decided": "2026-12-27T16:57:09.039Z"
+    },
+    {
+      "id": "P107",
+      "retro": "2026-12-27T16:19:48.589Z",
+      "kind": "reviewer",
+      "title": "After its first read of a change, the architecture reviewer is called again only when the map itself changed, and P76 and P82 are closed",
+      "why": "D-062 has each reviewer read once and one closing reviewer read the fixes, but the architecture reviewer is still called again on fixes to the paths that call it. The closing reviewer's brief already asks what the architecture reviewer guards when the fixes touch it, so most such fixes are read twice. A later read would stay only where a fix changes the declaration, its check or the generated bans; a fix to a decision record would be the closing reviewer's. P76 and P82, both open, only make these later reads cheaper; ending most of them comes first, and would close both. Its first read stays as it is.",
+      "arithmetic": "Over the last 20 builds the architecture reviewer made 16 first reads for $13.53 (7 medium and 23 low findings) and 6 later reads for $2.04, about $0.34 each, which found 1 low. $2.04 over 20 builds is $0.10 a build, and that is the most it can save: how many of the six would still be called is not known, since the paths that called them were not checked. It removes agent runs, with their cache writes and re-reads, and adds none; the closing reviewer already reads those commits, so its cost is taken as unchanged. Minutes: 0, because these reads run beside CI. It is small beside the builder's $189.03 of about $313.9; it is offered because it removes a step and two open proposals.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/skills/feat/SKILL.md",
+        ".claude/skills/pinax/skills/review/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/review-architecture.test.mjs",
+        "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+        "docs/design/proposals.json"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor",
+            "the judge"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/feat/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/skills/review/SKILL.md",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/review-architecture.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/proposals.json",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": -0.1
+        },
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It narrows the review guarantee and amends D-062: a fix to a decision record would have the closing reviewer's eyes alone, on the evidence of six later reads that found one low."
+      },
+      "prices": "2026-12-21",
+      "state": "dropped",
+      "reason": "At most $0.10 a build is saved, and the boundaries staying well defined is worth a second look at each fix that touches them",
+      "decided": "2026-12-27T16:57:09.134Z"
     }
   ]
 }
