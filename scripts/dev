@@ -71,7 +71,7 @@
 #       --for-cache builds first, in share 1, what every other share builds, the black-box tests alone: CI's push to
 #       main, whose share 1 alone saves the compile cache.
 #       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser.rs,
-#       site.rs and web*.rs), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
+#       site.rs and web*.rs: the loop config's `browserFiles`), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
 #       tests, the whole suites being CI's. It starts no browser, and a test that asks for one fails.
 #       --no-tests is its name to the gate of a build whose loop is from before D-069.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
@@ -514,9 +514,10 @@ share_s_tests() {
     filter+=(--no-tests=pass)
 }
 tests_phase() {
-    local junit=$1 no_browser=$2 beside=(scripts/with-browser)
+    local junit=$1 no_browser=$2 beside=(scripts/with-browser) files
     if ((no_browser)); then
-        filter=(-E 'not (package(pinax-spec) & test(/^(r#)?(browser|site|web)(_[a-z_]+)?::/))')
+        files=$(node -p 'JSON.parse(require("fs").readFileSync(".claude/skills/pinax/loop/config.json", "utf8")).browserFiles') || return
+        filter=(-E "not (package(pinax-spec) & test(/^(r#)?($files)::/))")
         beside=(env PINAX_NO_BROWSER=1)
     fi
     # Every test (of the share) through nextest, whose junit profile writes the report; the report is kept even when a

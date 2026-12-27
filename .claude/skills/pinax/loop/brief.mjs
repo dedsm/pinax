@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { REPEAT, repeatsAt } from './now-and-then.mjs'
 import { againstLines, designLine, drawBoth, drawnOf, pictureLines } from './design.mjs'
 import {
   LEVELS,
@@ -529,6 +530,13 @@ export const reviewRecords = (root, cfg, story) => {
     .sort(byTime)
 }
 export const findingsOf = (records) => records.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
+// The low findings of the closing reviewer that nothing answered: noted, asking for no answer and holding nothing (D-062).
+export const notedOf = (records) => findingsOf(records.map((r) => ({ reviews: (r.reviews || []).filter((v) => v.kind === 'closing') }))).filter((f) => f.severity === 'low' && !f.answer)
+// Those that wait for an answer.
+export const openOf = (records) => {
+  const noted = new Set(notedOf(records))
+  return findingsOf(records).filter((f) => !f.answer && !noted.has(f))
+}
 // The general reviewers' re-rating of the size and the risk from the code, as review recorded it; null before. Of
 // several, the one that rates the risk highest (the latest among equals), so a general review briefed again never
 // takes away what an earlier one made due (D-007).
@@ -763,7 +771,7 @@ export const ciAt = (dir, pushed) => {
   const ci = readJson(path.join(dir, 'ci.json'))
   return ci && ci.head === pushed.head && ci.checked === pushed.pr_head ? ci : null
 }
-// The jobs that failed in a CI record's runs, a run still going among them; none of a run whose jobs had no runner.
+// The jobs that failed in a CI record's runs, a run still going among them; none of a run that ended badly only for jobs that never ran.
 export const failedJobs = (ci) => (ci?.runs || []).flatMap((r) => (r.starved ? [] : (r.jobs || []).filter((j) => j.failed)))
 // A failed job as a line says it: its name, and its failed tests.
 export const jobText = (j) => `${j.name} failed${j.failed?.length ? `: ${j.failed.join(', ')}` : ''}`
@@ -774,26 +782,28 @@ export const MAC_PATHS = 'mac-paths'
 const macPathsAt = (root, dir, sha) => recordAt(dir, MAC_PATHS, root, sha)
 // What came back of the head that was sent, beside its reviewers' findings: a CI run that failed, and what of `--nix` runs
 // here; the jobs that failed so far in a run that has not answered; and which of the two has not answered.
-export const answersAt = (root, cfg, dir, tip, said) => {
+export const answersAt = (root, cfg, dir, story, tip, said) => {
   const pushed = sentAt(dir, tip)
   if (!pushed) return { failed: [], sofar: [], open: [] }
   const ci = cfg.ci ? ciAt(dir, pushed) : null
   const mac = macPathsDue(cfg, said) ? macPathsAt(root, dir, pushed.pr_head) : null
+  const repeats = repeatsAt(root, cfg, dir, story, tip)
   const where = String(pushed.pr_head).slice(0, 12)
   return {
     failed: [
       ...(ci?.ok === false ? [`CI failed at ${where}: ${(ci.why || []).join('; ')}`] : []),
       ...(mac && !mac.ok ? [`${cfg.launcher} ${cfg.commands.macPaths.join(' ')} failed at ${where}: ${mac.tail.at(-1) || `exit ${mac.exit}`}`] : []),
+      ...repeats.failed,
     ],
     sofar: ci?.ok === null ? failedJobs(ci).map((j) => `CI at ${where}: ${jobText(j)}`) : [],
-    open: [...(cfg.ci && (!ci || (ci.ok === null && !ci.update)) ? ['CI'] : []), ...(macPathsDue(cfg, said) && !mac ? [MAC_PATHS] : [])],
+    open: [...(cfg.ci && (!ci || (ci.ok === null && !ci.update)) ? ['CI'] : []), ...(macPathsDue(cfg, said) && !mac ? [MAC_PATHS] : []), ...(repeats.owed.length ? [REPEAT] : [])],
   }
 }
 // The step that mends what came back, one list: the open findings and what failed; null with nothing. The round is over
 // once its reviewers have answered with a finding open, whatever CI still runs (D-069); with none open, send goes on until CI
 // has answered.
 const mend = (root, cfg, story, dir, tip, said, open) => {
-  const { failed, sofar, open: going } = answersAt(root, cfg, dir, tip, said)
+  const { failed, sofar, open: going } = answersAt(root, cfg, dir, story, tip, said)
   if (!open.length && !failed.length) return null
   const why = [
     ...(open.length ? [`findings open: ${open.map((f) => f.id).join(', ')}: fix each in a commit or answer it in writing`] : []),
@@ -812,7 +822,7 @@ const behind = (root, cfg, dir, tip) =>
 const againWhy = (a) =>
   `a fix since the ${a.kind} review at ${a.head.slice(0, 12)} changes ${a.paths.join(', ')}: the ${a.kind} reviewer reads the fixes since`
 
-// Whether CI's record leaves the verdict open: a run still going, or one rerun for want of a runner; why, or null.
+// Whether CI's record leaves the verdict open: a run still going, or one rerun for a job that never ran; why, or null.
 const ciOpen = (ci) => (ci.ok === null || (ci.running && ci.ok !== false) ? ci.open || 'still running' : null)
 
 // A red CI run of a head the base holds (pushed there by hand): its fix is one of landed code, a commit of its own carrying
@@ -856,7 +866,7 @@ const outgoing = (root, cfg, dir, story, tip) => {
     if (cfg.ci && !ci) return go('ci', `sent as ${pr} (${sent.pr.url}), its head ${where}: its checks are followed`, SEND)
     if (cfg.ci && ci.update && ci.ok === null) return go('land', `CI on ${pr} at ${where}: ${ci.open}`, SEND)
     if (cfg.ci && ciOpen(ci)) return go('ci', `CI on ${pr} at ${where}: ${ciOpen(ci)}`, SEND)
-    const { open } = answersAt(root, cfg, dir, tip, readJson(path.join(dir, 'brief.json')))
+    const { open } = answersAt(root, cfg, dir, story, tip, readJson(path.join(dir, 'brief.json')))
     if (open.length) return go('nix', `the checks of ${pr} passed at ${where}: ${open.join(' and ')} has not answered yet`, SEND)
     return go('land', `the checks of ${pr} passed at ${where}: merge it`, SEND)
   }
@@ -1009,7 +1019,7 @@ const specState = (root, cfg, story) => {
   const missing = ['spec', ...calledBy(cfg, spec.paths)].filter((k) => !done.has(k))
   if (missing.length) return behind(root, cfg, dir, tip) || reviewGo(`no review yet by ${missing.join(', ')}`, missing)
   const from = base(root, cfg)
-  const back = mend(root, cfg, story, dir, tip, null, all.filter((f) => !f.answer))
+  const back = mend(root, cfg, story, dir, tip, null, openOf(records))
   if (back) return back
   const stale = staleOf(root, spec.commits, all)
   if (stale) return stale
@@ -1139,7 +1149,7 @@ export const state = (root, cfg, story) => {
   if (reading) return go('review-tests', 'the tests reviewer still reads the tests: what it finds is answered before the change is sent', SEND, [])
   // The reviews after the tests commits; a refactor with no tests commit opens with its code, whose reviews are all after.
   const after = untested ? records : records.filter((r) => !ofTests(r))
-  // Every finding waits for its answer, the tests reviewer's too.
+  // Every finding waits for its answer, the tests reviewer's too, but the closing reviewer's low ones.
   const all = findingsOf(records)
   if (all.some((f) => f.answer?.stopped)) {
     const ids = all.filter((f) => f.answer?.stopped).map((f) => f.id)
@@ -1149,7 +1159,7 @@ export const state = (root, cfg, story) => {
   const round = roundOf(root, cfg, said, from, mine, after, rebased)
   const missing = round.kinds.filter((k) => !kinds(after).has(k))
   if (missing.length) return behind(root, cfg, dir, tip) || reviewGo(`no review yet by ${missing.join(', ')}`, missing)
-  const back = mend(root, cfg, story, dir, tip, said, all.filter((f) => !f.answer))
+  const back = mend(root, cfg, story, dir, tip, said, openOf(records))
   if (back) return back
   // An answer names its fix by commit; one the branch no longer holds is stale, and is answered again before the change
   // is sent (AC95).
@@ -1225,8 +1235,8 @@ const fixesNow = (root, cfg, story) => {
   return fixed.map((f) => ({ id: f.id, commit: fixNow(root, list, f.answer), was: f.answer.fixed }))
 }
 // A finding as a brief lists it: its answer's fix named by the commit that holds it now (AC95).
-const findingLine = (root, list, f) =>
-  `- ${f.id} (${f.severity}) ${f.title} at ${f.where}${f.picture ? `, seen in ${f.picture}` : ''}: ${f.answer ? (f.answer.fixed ? `fixed in ${fixNow(root, list, f.answer) || `${f.answer.fixed}, which the branch no longer holds (stale)`}` : `answered: ${f.answer.rejected}`) : 'open'}`
+const findingLine = (root, list, f, noted) =>
+  `- ${f.id} (${f.severity}) ${f.title} at ${f.where}${f.picture ? `, seen in ${f.picture}` : ''}: ${f.answer ? (f.answer.fixed ? `fixed in ${fixNow(root, list, f.answer) || `${f.answer.fixed}, which the branch no longer holds (stale)`}` : `answered: ${f.answer.rejected}`) : noted.includes(f) ? 'noted' : 'open'}`
 
 // A reviewer's brief, written by the script from the story, its criteria, the records and the diff, never by the
 // builder: the agent is told to read it and nothing else of the builder's.
@@ -1486,7 +1496,7 @@ const specBrief = (root, cfg, story, kind) => {
           `- The stories they touch: ${[...new Set(past.flatMap((x) => x.stories.map((y) => `${y.id} (${y.state})`)))].join(', ') || 'none'}: read each whole in its epic.`,
         ]
       : []),
-    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, spec.commits, f))] : []),
+    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, spec.commits, f, notedOf(records)))] : []),
     '',
   ]
   for (const d of given?.diffs || [range]) lines.push(...diffOf(root, cfg, d, lines), '')
@@ -1551,7 +1561,7 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
     const read = new Set(after.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
     const missing = round.kinds.filter((k) => !read.has(k))
     if (missing.length) refuse(`the closing reviewer reads last: no review yet by ${missing.join(', ')}`)
-    const open = findingsOf(records).filter((f) => !f.answer).map((f) => f.id)
+    const open = openOf(records).map((f) => f.id)
     if (open.length) refuse(`the closing reviewer reads last: findings open: ${open.join(', ')}`)
   }
   const again = owed?.called.find((a) => a.kind === kind) || null
@@ -1621,7 +1631,7 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
     ...(kind === 'tests' ? testsLines(root, cfg, said, red) : []),
     ...(closing && owed.first ? trailLines(root, cfg, story, dir) : []),
     ...contextLines(root, cfg, said),
-    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, mine, f))] : []),
+    ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, mine, f, notedOf(records)))] : []),
     ...(kind === 'general' ? ['', ...TIME, '', ...rerateLines(cfg, said, mine, gate, risk)] : []),
     ...(closing && owed.first ? ['', ...timeLines(root, cfg, dir, mine)] : []),
     ...(closing ? ['', ...rebasedLines(root, cfg, commits, rebased)] : []),

@@ -314,8 +314,11 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   | the fix of a critical or high finding of its own | the closing reviewer, on it alone |
   | code or tests that answer none of its findings (a check that failed, a red CI run) | the closing reviewer, on it alone |
   | what a rebase made of a commit whose patch it changed, by itself or by a conflict settled by hand (D-069) | the closing reviewer, on it alone, against both sides |
-  | the fix of a medium or low finding of its own, or a change of documents alone | nobody |
+  | the fix of a medium finding of its own, or of a low one fixed beside it, or a change of documents alone | nobody |
   | either of those, touching the declaration, its check or a decision record | the architecture reviewer, on it alone |
+
+  A low finding of its own is noted: it asks for no answer, holds nothing, and is in the report, in the pull request's text
+  and in the next retro's brief. Beside a medium or higher one of the same read it may be fixed in that round, and answered.
 
   Each review keeps the commits its brief was made of, so a rebase that leaves them as they were calls nobody. A commit a
   rebase changed is known by its author, its author's date and its subject, and by HEAD's own log, where one amended by hand is another commit: it keeps its red, its tests review and the
@@ -333,7 +336,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   paths `next` and `ready` name.
 - **Send** (D-069): the one command from a passed gate to `main`. It pushes HEAD when the pull request does not hold it,
   starts each reviewer the change calls as a `review run <kind>` of its own beside CI (`send-<kind>.log` keeps what each prints), and `mac-paths` when
-  the done check names `--nix`: what CI does not run of it, kept by the head's tree. The design reviewer alone waits for the
+  the done check names `--nix`: what CI does not run of it, kept by the head's tree. Beside them too, `repeat`: each test of the browser (by its file, `browserFiles`, which `scripts/dev check --no-browser` reads too) the story adds or changes, told by its own words
+  against the base's, run `repeat.times` over by `scripts/dev test --repeat` in the checkout, which stays as it is until it ends. One that fails once is in the list,
+  with how often it failed; what they said is kept in `repeats.json`, one that passed them all and is as it was is not run again, and the report says how long it took. The design reviewer alone waits for the
   screens to be drawn. It says each result once, as it comes: a failed job with its failed tests before its run ends, a
   reviewer with its findings. It ends with one list to answer (exit 1) once every reviewer it called has answered and a
   finding is open, saying that CI still runs and listing the jobs that failed so far; with none open it goes on until CI has
@@ -347,7 +352,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   it started goes on, and `send` again takes the round up, starting none twice. Run it in the background. Each head sent is a
   round, kept in `rounds.json` with what caused it.
 - **Ready**: says whether anything but the checks is owed before HEAD may land: its gate passed, every read made, every finding
-  answered, and judged by `origin/main`'s loop, not the branch's own. `land` asks it itself.
+  answered but those noted, and judged by `origin/main`'s loop, not the branch's own. `land` asks it itself.
 - **Push**: only a HEAD whose gate passed and only when `origin/main`'s tip is under it; when it is not, `next` names the
 rebase, then the gate. It keeps the story's commits
   under `refs/pinax/landed/<id>`, then squashes them into one commit on that tip (`git reset --soft`, then `git commit`:
@@ -366,7 +371,9 @@ rebase, then the gate. It keeps the story's commits
   which no record of the loop's may have seen, is replaced as that head is, and any other head on the branch refuses
   the lease.
 - **CI**: one look at the pull request's checks, every run GitHub made for its head, each time `send` asks; run alone it
-  follows them for `ci.timeout` at most. A job that never ran for want of a runner is rerun once. A red run whose failing jobs failed the
+  follows them for `ci.timeout` at most. A job that ended before a step of ours ran is rerun once, and the second time `send` ends and says so (`ci`, below). A run read as red is
+  looked at again by the next `send`, since a person may have asked for it again. A test that failed and then passed on the same code, here or in a gate,
+  is kept (`now-and-then.json`) for the report, the tally and the retro; nothing runs it again by itself. A red run whose failing jobs failed the
   same way at the head it was stacked on, another story's, is that run's.
 - **Land**: refuses while anything is owed or CI has not passed on the exact head; then takes the pull request out of draft and
   merges it with a merge commit, its subject the story's title with `(#n)`, its body a short
@@ -391,7 +398,7 @@ rebase, then the gate. It keeps the story's commits
   landed one (a report fetches `main` before it takes its copy), once over its own build's report (`measures`: the
   loop's commit and each measure's lines), so a story that adds a measure shows it on its own build. It reads the session's records and its
   reviewers', and prints one line: dollars, tokens, minutes, agents, gates, the loop's own faults and what the closing read cost and raised (each read of each
-  reviewer with its dollars and severities in `review.reads`), then what caused each round after the second (`rounds`), a line for each thing of our own the general reviewer named or one saying there is none, and what became of its push ("Where the records are"); `health`
+  reviewer with its dollars and severities in `review.reads`), then what caused each round after the second (`rounds`), a line for each thing of our own the general reviewer named or one saying there is none, a line for each finding noted (`review.noted`), what the runs of the browser's tests said and took (`repeated`), a line for each test that failed and then passed on the same code (`now_and_then`), and what became of its push ("Where the records are"); `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
   and `usage.build_minutes`), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
@@ -510,13 +517,15 @@ Everything that is Pinax's own is in `loop/config.json`:
   declared none, a decision recorded with its date (`at`), the loop commit whose tally computed it (`commit`), the
   builds it was taken from (`builds`) and the prices it was measured at (`prices`; one at an earlier table holds its
   dollars by model and kind, `by_kind`, which health reads at today's rates). A window the config holds no settled baseline for takes the median dollars
-  and build minutes of its first `settle` builds once it has them, and is provisional until then, never crossed.
+  and build minutes of its first `settle` builds once it has them, and is provisional until then, never crossed. A window with fewer than `least` builds among the `last` health looks at is
+  printed as too early to say, and never crossed.
   Health names each, and reads a window's dollars against what its builds' measured lines predict (the least-squares
   line of dollars on lines over every counted build). The threshold and the retro's rhythm (`retro`). A settled entry
   names the decision that set it (`decision`), which health prints beside it. The settled windows:
   `M`, settled by the owner's reset of 2026-12-19 of the sizes' baselines;
   `M medium`, settled by the retro's proposal accepted on 2026-12-21: the medians at today's rates of its last ten counted builds that ran at the risk they declared (the declared-medium
-  misses the risk floor now refuses left out), in place of its first five builds of the loop's first day.
+  misses the risk floor now refuses left out), in place of its first five builds of the loop's first day;
+  `S medium`, settled by the retro's proposal accepted on 2026-12-26 and measured on 2026-12-27: the medians at today's rates of its last eight counted builds.
   `health.speed`: how health judges the test suites' speed (below, "CI and check time"): the `threshold` a measure
   must grow past, against the median of the `last` quiet builds of the same machine in the same power state, in each of
   the last `consecutive` of them, by `least` CPU seconds at least (a share by `share_least`). `health.ci`: CI's
@@ -543,9 +552,10 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
   `send`, or `ci` alone, waits (`timeout`, 50 minutes: the builder's cache lives an hour); and how long `land` waits for the
   head GitHub's rebase of a pull request makes to show (`update`, 120 s). What has not answered then is
-  named, and `send` again takes it up. Each run's jobs are shown, queued, running or done; a job cancelled
-  before any step ran had no runner, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
-  never "CI failed". Once a story's pushed head is in the base and the base has moved past
+  named, and `send` again takes it up. Each run's jobs are shown, queued, running or done; a job that ended
+  before a step of ours ran, with no runner, given up on or cancelled, is GitHub's failure, so its run is rerun once (`gh run rerun --failed`) and the verdict stays open,
+  never "CI failed". `setUp` is the pattern of GitHub's own steps, which are none of ours; `sums` names the jobs that only say whether others passed, whose failure
+  beside a job that never ran is no fault of the change either. Once a story's pushed head is in the base and the base has moved past
   it, `next` says the story landed and points at `scripts/dev epic next`. The step of a job that names what its
   compile cache restored (`cacheStep`, a pattern whose group is `warm`, `partial` or `cold`); and the jobs that run the
   loop's tests (`loopJob`, a pattern of their names).
@@ -772,7 +782,7 @@ by side: the builds counted, still asked and being built, the product's among th
 builds with a critical or high finding, the red CI runs and the later defects, and build minutes only between builds
 of one size on one machine.
 `report --status landed` refuses (exit 2), naming the step the change is at, a run whose CI on its pushed head has not
-passed: still running, rerun for want of a runner, failed, or not yet seen.
+passed: still running, rerun for a job that never ran, failed, or not yet seen.
 
 A story's size and risk are judged, each with a reason, by the agent that writes it, and re-rated from its code
 (D-007): the brief reads both as `origin/main`'s epic has them and refuses a story with no risk or a risk with no
@@ -805,6 +815,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | what of a landed loop change is fixed forward | never |
 | Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and what of a landed loop change is fixed forward | never |
 | Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts, or the two models of a trial side by side (`model_trials`) | the model a role runs on | never |
+| The tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in (`now_and_then`) | which test a retro asks to have put right | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
 | The builder's own requests by loop step, with their dollars by kind of token, their mean context and the findings answered in each, by size (`steps`) | who fixes findings and at what context, when to compact | never |

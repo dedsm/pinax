@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { briefLine, findingsOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
+import { briefLine, findingsOf, openOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
 import {
   LEVELS,
   OWN_FIELDS,
@@ -71,10 +71,9 @@ const ownIn = (given) => {
   return own.every((o) => OWN_FIELDS.every((k) => o[k])) ? own : null
 }
 
-// Whether every finding of a record is answered and none waits for David.
+// Whether nothing of a record waits for an answer, and none for David.
 const settle = (record) => {
-  const all = (record.reviews || []).flatMap((v) => v.findings || [])
-  record.settled = all.every((f) => f.answer && !f.answer.stopped)
+  record.settled = !openOf([record]).length && !findingsOf([record]).some((f) => f.answer?.stopped)
   return record
 }
 

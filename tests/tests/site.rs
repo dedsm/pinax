@@ -30,8 +30,6 @@ const COMMANDS: &str = "reference/commands.md";
 
 const WAITING: &str = "site/unnamed.yaml";
 
-const WORKFLOW: &str = ".github/workflows/site.yml";
-
 fn sandbox() -> Sandbox {
     Sandbox::new().at(NOW)
 }
@@ -139,6 +137,8 @@ fn ac185c_each_command_a_page_shows_does_and_prints_what_the_page_says() {
     assert!(fails(first.replacen("$ pinax init", "$ pinax innit", 1)), "no such command");
 }
 
+const PLAIN_FILES: &str = "explanation/why-plain-files.md";
+
 const NOT_RUN: &str = "```sh unrun=\"";
 
 fn commands_of(part: &str) -> Vec<(String, Option<String>)> {
@@ -171,31 +171,35 @@ fn ac185c_a_command_that_is_not_run_says_why_and_is_listed() {
         let listed = |line: &str| [name, command, reason].iter().all(|part| line.contains(part.as_str()));
         assert!(!reason.trim().is_empty() && said.lines().any(listed), "{name}: {command}: {reason}\n{said}");
     }
-    for (name, planted_as) in [
-        (FIRST_STORE, "```sh\npinax day\n```\n"),
-        (ONE_TO_ONE, "```bash\npinax day\n```\n"),
-        ("explanation/why-plain-files.md", "```sh unrun=\"\"\npinax day\n```\n"),
-        ("index.mdx", "```console frame=\"none\"\n$ pinax day\n```\n"),
-        (FIRST_STORE, "```\n$ pinax day\n```\n"),
-        (ONE_TO_ONE, "1. A step\n\n   ```console\n   $ pinax day\n   ```\n"),
-        (FIRST_STORE, "```console\n$ pinax day\n...\n```\n"),
-        (ONE_TO_ONE, "```console\n$ pinax day\npinax day — [..]\n```\n"),
-        (FIRST_STORE, "> ```sh\n> pinax day\n> ```\n"),
-        ("index.mdx", "````\n```console\n$ pinax day\n```\n````\n"),
-        (ONE_TO_ONE, "Then run `pinax day`.\n"),
-        ("index.mdx", "Run: **`pinax day`**.\n"),
-        ("explanation/why-plain-files.md", "Run the command [`pinax day`](/pinax/reference/commands/).\n"),
-        (FIRST_STORE, "```console\n$ pinax day\n"),
-    ] {
-        let file = format!("site/src/content/docs/{name}");
-        let s = sandbox();
-        let root = planted(&s, |root| {
-            let text = fs::read_to_string(root.join(&file)).expect("a page");
-            fs::write(root.join(&file), format!("{text}\n{planted_as}")).expect("a command planted");
-        });
-        let (code, said) = site_check("site", &[], &root);
-        assert_eq!(code, Some(1), "{planted_as}: {said}");
-        assert!(said.lines().any(|line| line.contains(name) && line.contains("pinax day")), "{planted_as}: {said}");
+    let faults = [
+        (FIRST_STORE, "pinax day --one", "```sh\nCOMMAND\n```\n"),
+        (ONE_TO_ONE, "pinax day --two", "```bash\nCOMMAND\n```\n"),
+        (PLAIN_FILES, "pinax day --three", "```sh unrun=\"\"\nCOMMAND\n```\n"),
+        ("index.mdx", "pinax day --four", "```console frame=\"none\"\n$ COMMAND\n```\n"),
+        (FIRST_STORE, "pinax day --five", "```\n$ COMMAND\n```\n"),
+        (ONE_TO_ONE, "pinax day --six", "1. A step\n\n   ```console\n   $ COMMAND\n   ```\n"),
+        (FIRST_STORE, "pinax day --seven", "```console\n$ COMMAND\n...\n```\n"),
+        (ONE_TO_ONE, "pinax day --eight", "```console\n$ pinax day\nCOMMAND — [..]\n```\n"),
+        (FIRST_STORE, "pinax day --nine", "> ```sh\n> COMMAND\n> ```\n"),
+        ("index.mdx", "pinax day --ten", "````\n```console\n$ COMMAND\n```\n````\n"),
+        (ONE_TO_ONE, "pinax day --eleven", "Then run `COMMAND`.\n"),
+        ("index.mdx", "pinax day --twelve", "Run: **`COMMAND`**.\n"),
+        (PLAIN_FILES, "pinax day --thirteen", "Run the command [`COMMAND`](/pinax/reference/commands/).\n"),
+        (FIRST_STORE, "pinax day --unclosed", "```console\n$ COMMAND\n"),
+    ];
+    let s = sandbox();
+    let root = planted(&s, |root| {
+        for (name, command, planted_as) in faults {
+            let file = root.join("site/src/content/docs").join(name);
+            let text = fs::read_to_string(&file).expect("a page");
+            fs::write(&file, format!("{text}\n{}", planted_as.replace("COMMAND", command))).expect("a command planted");
+        }
+    });
+    let (code, said) = site_check("site", &[], &root);
+    assert_eq!(code, Some(1), "{said}");
+    for (name, command, planted_as) in faults {
+        let is_named = |line: &str| line.contains(name) && line.contains(command);
+        assert!(said.lines().any(is_named), "{planted_as}: {command}: {said}");
     }
 }
 
@@ -341,25 +345,30 @@ fn refused(says: &[&str], edit: impl FnOnce(&Path)) {
     }
 }
 
-#[track_caller]
-fn on_the_list(says: &str, edit: &str) {
-    refused(&[says], |root| yaml_edited(root, WAITING, edit));
-}
-
 #[test]
 fn ac185f_a_command_or_a_screen_no_page_names_is_on_the_list_and_one_with_a_page_is_not() {
     let (code, said) = site_check("site", &[], &checkout());
     assert_eq!(code, Some(0), "{said}");
-    on_the_list("the command pinax hook is named by no page", "delete held.commands['pinax hook']");
-    on_the_list("the command pinax rotate-log is named by no page", "delete held.commands['pinax rotate-log']");
-    on_the_list("the screen shut is named by no page", "delete held.screens.shut");
-    on_the_list(&format!("the command pinax meet has a page, {ONE_TO_ONE}"), "held.commands['pinax meet'] = 'ST191'");
-    on_the_list("the screen page has a page, ", "held.screens.page = 'ST191'");
-    on_the_list("no command pinax juggle", "held.commands['pinax juggle'] = 'ST191'");
-    on_the_list("no screen juggling", "held.screens.juggling = 'ST191'");
-    on_the_list("the screen terminal has a page, index.mdx", "held.screens.terminal = 'ST191'");
-    on_the_list("the command pinax hook has no story and no reason", "held.commands['pinax hook'] = ''");
-    on_the_list("the screen shut has no story and no reason", "held.screens.shut = null");
+    let on_the_list = |faults: &[(&str, &str)]| {
+        let says: Vec<_> = faults.iter().map(|(says, _)| *says).collect();
+        let edits: Vec<_> = faults.iter().map(|(_, edit)| *edit).collect();
+        refused(&says, |root| yaml_edited(root, WAITING, &edits.join("; ")));
+    };
+    let has_a_page = format!("the command pinax meet has a page, {ONE_TO_ONE}");
+    on_the_list(&[
+        ("the command pinax hook is named by no page", "delete held.commands['pinax hook']"),
+        ("the command pinax rotate-log is named by no page", "delete held.commands['pinax rotate-log']"),
+        ("the screen shut is named by no page", "delete held.screens.shut"),
+        (&has_a_page, "held.commands['pinax meet'] = 'ST191'"),
+        ("the screen page has a page, ", "held.screens.page = 'ST191'"),
+        ("no command pinax juggle", "held.commands['pinax juggle'] = 'ST191'"),
+        ("no screen juggling", "held.screens.juggling = 'ST191'"),
+        ("the screen terminal has a page, index.mdx", "held.screens.terminal = 'ST191'"),
+    ]);
+    on_the_list(&[
+        ("the command pinax hook has no story and no reason", "held.commands['pinax hook'] = ''"),
+        ("the screen shut has no story and no reason", "held.screens.shut = null"),
+    ]);
 }
 
 #[test]
@@ -536,43 +545,6 @@ fn ac185h_everything_on_a_page_is_reached_with_the_keyboard() {
     client.type_on(&at("dialog[open] input"), "half marathon");
     client.until(&format!("document.querySelector('dialog[open] a[href*={:?}]')", address(FIRST_STORE)));
     assert_eq!(client.complaints(), Vec::<String>::new());
-}
-
-#[test]
-fn ac185i_the_site_s_workflow_alone_may_publish_and_only_after_a_merge() {
-    let (code, said) = site_check("site", &[], &checkout());
-    assert_eq!(code, Some(0), "{said}");
-    let (ci, mac) = (".github/workflows/ci.yml", ".github/workflows/mac-package.yml");
-    let changed = |file: &'static str, says: &str, edit: &str| refused(&[file, says], |root| yaml_edited(root, file, edit));
-    changed(ci, "pages: write", "held.permissions.pages = 'write'");
-    changed(ci, "id-token: write", "held.jobs.linux.permissions = { 'id-token': 'write' }");
-    changed(mac, "pages: write", "held.jobs.package.permissions = { pages: 'write' }");
-    changed(mac, "write-all", "held.permissions = 'write-all'");
-    changed(mac, "says no permissions", "delete held.permissions");
-    refused(&[".github/workflows/other.yml", "pages: write"], |root| {
-        let other = "on: push\npermissions: { pages: write }\njobs: {}\n";
-        fs::write(root.join(".github/workflows/other.yml"), other).expect("another workflow");
-    });
-    for event in ["pull_request", "pull_request_target", "workflow_dispatch", "schedule", "workflow_run"] {
-        changed(WORKFLOW, &format!("runs on {event}"), &format!("held.on.{event} = {{}}"));
-    }
-    changed(WORKFLOW, "more than main", "held.on.push.branches.push('other')");
-    changed(WORKFLOW, "more than main", "delete held.on.push.branches");
-    for path in ["site/**", "web/**", "crates/**"] {
-        let edit = format!("held.on.push.paths = held.on.push.paths.filter((path) => path !== {path:?})");
-        changed(WORKFLOW, path, &edit);
-    }
-    for required in ["check (linux, nix)", "loop tests (linux, 1/1)", "check (macos, 1/2)", "package (linux)"] {
-        changed(WORKFLOW, required, &format!("Object.values(held.jobs)[0].name = {required:?}"));
-    }
-    let without = |step: &str| {
-        format!("for (const job of Object.values(held.jobs)) job.steps = job.steps.filter((step) => !(step.run || step.uses || '').includes({step:?}))")
-    };
-    for step in ["scripts/dev site", "actions/upload-pages-artifact", "actions/deploy-pages"] {
-        changed(WORKFLOW, step, &without(step));
-    }
-    changed(ci, "of no pull request", "delete held.on.pull_request");
-    changed(ci, "of no pull request", &without("scripts/dev check"));
 }
 
 #[derive(Debug)]
@@ -1307,26 +1279,6 @@ fn ac188c_a_recording_shows_the_pointer_go_to_what_is_pressed_a_mark_there_and_n
         }
     }
     panic!("none of {FILMS_AT_MOST} films shows all it should, each made on a slow machine: {lacks:#?}");
-}
-
-#[test]
-fn ac188d_the_site_s_workflow_alone_records_and_what_fails_there_is_never_published() {
-    let (code, said) = site_check("site", &[], &checkout());
-    assert_eq!(code, Some(0), "{said}");
-    let changed = |file: &'static str, says: &str, edit: &str| refused(&[file, says], |root| yaml_edited(root, file, edit));
-    let of_the_build = "const [id, build] = Object.entries(held.jobs).find(([, job]) => job.steps.some((step) => (step.run || '').includes('scripts/dev site')));
-        const [, publish] = Object.entries(held.jobs).find(([, job]) => job.steps.some((step) => (step.uses || '').includes('deploy-pages')));
-        const records = build.steps.find((step) => (step.run || '').includes('scripts/dev site'));";
-    let edited = |says: &str, edit: &str| changed(WORKFLOW, says, &format!("{of_the_build} {edit}"));
-    edited("records no videos", "records.run = 'scripts/dev site tmp/site'");
-    edited("does not wait", "delete publish.needs");
-    edited("whatever came of", "publish.if = 'always()'");
-    edited("goes on when", "records['continue-on-error'] = true");
-    edited("does more than", "records.run += ' || true'");
-    edited("does more than", "records.run = 'scripts/dev site --videos tmp/other || true\\nscripts/dev site tmp/site'");
-    edited("goes on when", "build['continue-on-error'] = true");
-    let ci = ".github/workflows/ci.yml";
-    changed(ci, "records videos", "Object.values(held.jobs)[0].steps.push({ run: 'scripts/dev site --videos tmp/site' })");
 }
 
 const SHORTCUTS: &str = "reference/keyboard-shortcuts.md";

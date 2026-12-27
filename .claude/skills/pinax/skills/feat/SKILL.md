@@ -68,21 +68,22 @@ step needs: a loop step its summary, a test or a check its result and its failur
 7. **Send**: `loop.mjs send`, in the background, and end the turn until it finishes: one command that opens the pull
    request as a draft, starts every reviewer the change calls (each as the pinax-reader agent through Claude Code's
    non-interactive mode, D-035) beside CI, says each result as it comes, calls the closing reviewer once nothing the rest
-   found is open, and merges the change once nothing is owed. Never `sleep`, poll or read its output file in rounds, and never
+   found is open, runs 20 times each test of the browser the change adds or changes, and merges the change once nothing is owed. Leave the checkout as it is until it ends: those runs read it. Never `sleep`, poll or read its output file in rounds, and never
    relay a reviewer's messages. It ends 0 with the change merged, or, at 50 minutes, naming what has not
    answered: run it again, which takes the round up where it is. It ends 1 with one list of what came back: once every
    reviewer has answered when a finding is open, while CI still runs, so mend at once; else once CI has answered too.
-8. **Fix**: answer that whole list in one go: each finding `--fixed <commit>` or `--reject "<why>"`, each failed job by a
-   commit with the `Story:` trailer. A rejected critical or high finding stops the build for the owner: say so with the
+8. **Fix**: answer that whole list in one go, but for what it says is noted, a low finding of the closing reviewer's, which asks for no answer and which you may fix in this round: each finding `--fixed <commit>` or `--reject "<why>"`, each failed job, and each
+   test that failed one of its 20 runs, by a commit with the `Story:` trailer. A CI job that never ran, twice, is GitHub's: say so, or ask for it again as the line says, and send. A rejected critical or high finding stops the build for the owner: say so with the
    finding and your reason, and go no further. Then gate and send again. `send` first says any job that
    failed since in the older head's run and that your gate has not run again, and pushes nothing (it ends 1): answer it as the rest, in
    the same round, or send again as it is. A run still going is ended by the push. CI and the closing reviewer, on Sonnet, which reads
    the fixes and your own trail (what you said, ran and wrote) against the records, run at once on that commit. A later commit that touches the declaration, its check or a decision record and that the closing
    reviewer is not given calls the architecture reviewer again. Each time
    you send is a round, and costs a CI run: never send with an answer still to give.
-9. **A base that moved**: `next` names `git rebase origin/main` before a change is first sent, or where GitHub could not
-   rebase it: settle the conflicts, gate and send. Your tests and answers stand through it (D-069). After the change is
-   sent, `send` has GitHub rebase it and follows its new head: no rebase here. `send` squashes the story into one commit
+9. **A base that moved**: rebase here when `next` or `send` asks for it, `git rebase origin/main`: before a change is first
+   sent, before the fixes of a sent one are sent, and where GitHub could not rebase it. Settle the conflicts, gate and send. Your tests and
+   answers stand through it (D-069). While a change that has passed waits to land, no rebase is made here: `send` has
+   GitHub bring it up to date and follows its new head. `send` squashes the story into one commit
    with `git commit` (signed, its hooks run): HEAD is then that commit, and the story's own commits stay under
    `refs/pinax/landed/<id>`. A fix is a new commit on it.
 10. **Report**: `loop.mjs report --status landed` (or `stopped`, however the run ends), then `loop.mjs health`. Do not

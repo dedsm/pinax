@@ -3873,7 +3873,7 @@ Less that holds a build or is kept for little:
 - **Design**: none: nothing on a screen
 - **Size**: M: small changes of the loop's scripts and of one check. Each alone would cost a build of its own, and most are in `send`, the report and the tally.
 - **Risk**: medium: it changes what may stop a landing, and what no longer does.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST200
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/site.rs` passes, then `scripts/dev check`

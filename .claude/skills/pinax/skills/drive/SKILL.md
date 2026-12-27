@@ -145,12 +145,13 @@ declaration) carries a decision record in the same change and an architecture re
 
 Every pull request and every merge to `main` runs CI. A red run on `main` is fixed before anything else starts.
 
-- A job GitHub never gave a runner ("not acquired by Runner", macOS capacity) is no failure of the change: rerun it
-  (`gh run rerun <run> --failed`). The loop reruns a pull request's starved job once; a merge's run on `main` is the
+- A job that ended before a step of ours ran, with no runner ("not acquired by Runner", macOS capacity), given up on or
+  cancelled as it was set up, is GitHub's failure and none of the change's: rerun it
+  (`gh run rerun <run> --failed`). The loop reruns a pull request's such job once, and the second time its `send` ends and asks for it by hand; a merge's run on `main` is the
   driver's to rerun, the `mac package` workflow's apart, which is never rerun by hand: the next hour's run asks again.
 - A red run of a workflow nothing waits for (the site's, the Mac package's, the release pull request's), which
-  `drive/pulse` tells, is looked at as a red CI run is, while builds go on: read its log, run again a job that got no
-  runner, the Mac package's apart, and fix any other as below. Nobody else is told of it.
+  `drive/pulse` tells, is looked at as a red CI run is, while builds go on: read its log, run again a job that never
+  ran, the Mac package's apart, and fix any other as below. Nobody else is told of it.
 - Any other red job: read its log (`gh run view <run> --log-failed`), and fix it through a story or a fix commit with
   `Fixes-story:` naming the story that landed the code.
 - CI time is a measure like dollars and minutes: when a run or a job grows, find out why before the next build.

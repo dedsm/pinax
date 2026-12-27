@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended on 2026-12-27 (decision 3, the browser's tests run 20 times and the jobs that never ran; decision 9, added)
 date: 2026-12-26
 ---
 
@@ -36,6 +36,11 @@ still took as long for their size: what is left is the waiting.
    Before it pushes them it looks once at the older head's run: a job that failed there, not yet said and whose failure the
    gate of the fixes has not run again, is said once, in the same round, and nothing is pushed until the command is run
    again. A run still going is not waited for: the push ends it. CI and the closing reviewer run at once on the fixes.
+   Beside the reviewers, each test of the browser the change adds or changes is run 20 times here
+   (`scripts/dev test --repeat`), and the round waits for them. One that fails once stops the landing, named with how
+   often it failed; one that passed them all and is as it was is not run again.
+   A CI job that ended before a step of ours ran, with no runner, given up on or cancelled, is GitHub's failure and no red
+   run: `send` asks for it again once and waits; the second time it ends and says so, and a person asks for it again.
 4. **The command that waited lands it.** With no read owed, no finding open and CI passed on the exact head, it takes the
    pull request out of draft and merges it, whichever answer came last. A draft is never merged, and a branch behind
    `main` is rebased by GitHub and its new head followed by the same command.
@@ -53,6 +58,10 @@ still took as long for their size: what is left is the waiting.
    waits for the one that goes on. The general reviewer is asked of what can be read: a dependency, a job, a step.
 8. **Rounds are counted by cause**: each head sent to CI, with what caused it (a finding, a failed job, a rebase, a new
    commit), in the report, and summed by the tally after the second. A build that keeps them has no `ci_red` signal.
+9. **A test that fails now and then is kept by name.** One that failed and then passed on the same code, in a gate or in CI,
+   is in the report, the tally lists it with the builds it failed in, and the retro's brief asks for it until its words
+   change or it is gone. One mended in the harness or in the code it checks keeps its words, so it stays there, with how many
+   builds landed since it last failed, by which the retro judges it. Nothing runs a failed test again by itself, which would hide it.
 
 ## What is given up
 
@@ -68,6 +77,10 @@ still took as long for their size: what is left is the waiting.
 
 ## Rejected
 
+- **`syn`, which the workspace has, to tell which tests a story changed**: the loop is node and asks at every look at the change's state, so each would build and start a Rust
+  program over two commits' files. All that is asked is where a test begins and ends, which rustfmt's layout tells: a reader of lines finds it, and where it finds
+  no end it goes on to the next test, so it misses no change.
+- **Let nextest or CI run a failed test again**: the change would land, and the test would go on failing for the builds after it.
 - **Keep one whole run here, before the change is sent**: the same tests, tools and fonts as CI's, for the minutes they
   take, and three builds could not run beside each other.
 - **A list of the tests that open a browser**: a second source that a new test would leave stale; the file's name and

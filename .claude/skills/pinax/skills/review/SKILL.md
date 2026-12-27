@@ -68,7 +68,8 @@ $ARGUMENTS
 
 The findings as `review record` printed them, each with its id and severity, and which reviewers found nothing. Each
 finding is answered by the builder (`review answer <id> --fixed <commit>` or `--reject "<why>"`); a critical or high
-finding rejected stops the build for the owner.
+finding rejected stops the build for the owner. A low finding of the `closing` reviewer is noted: it asks for no answer and
+holds nothing (D-062).
 
 ## Never
 

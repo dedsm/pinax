@@ -254,3 +254,15 @@ test("AC179d: the closing reviewer starts beside the fixes' run, waiting for non
   assert.equal(status, 0, out)
   assert.ok(merged(w))
 })
+
+test('what of --nix runs here is no answer of the head that was sent when the checkout changed while it ran', async () => {
+  const w = world('mac-paths-moved', { at: 'pushed' })
+  const release = hold(w, 'mac-paths')
+  const going = begun(w, 'mac-paths')
+  await going.until(() => fs.existsSync(path.join(w.fake, 'mac-paths-began')), 'it runs')
+  w.write('crates/pinax-new/src/lib.rs', 'pub fn moved() {}\n')
+  release()
+  const { status, out } = await going.ended
+  assert.equal(status, 1, out)
+  assert.match(out, /nothing recorded/)
+})

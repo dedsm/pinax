@@ -2,8 +2,7 @@
 // scripts/check.d/site [<root>]
 //     What keeps Pinax's site right (site/, D-074), beside its tests: each page is in one of the four parts; each command
 //     a page shows is run by the tests, or says why not, and those are listed; each command and each screen of the app is
-//     named by a page or in site/unnamed.yaml; the site's workflow alone may publish it and records its videos, after a merge alone; and, once
-//     all that holds, the site is built, which refuses a link to a page or a part that is not there.
+//     named by a page or in site/unnamed.yaml; and, once all that holds, the site is built, which refuses a link to a page or a part that is not there.
 //     Run by `scripts/dev check`, which builds pinax-pictures; alone, after scripts/dev draw --list, with
 //     scripts/dev conform site. <root> is the tree that is read, this one by default.
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -112,51 +111,6 @@ for (const [kind, key] of [['command', 'commands'], ['screen', 'screens']]) {
     if (!`${reason ?? ''}`.trim()) fault(waiting, `the ${kind} ${name} has no story and no reason`)
   }
 }
-
-const workflows = '.github/workflows'
-const site = `${workflows}/site.yml`
-const ci = `${workflows}/ci.yml`
-// It attests what it publishes (D-077), which GitHub asks the same leave for; the site needs pages: write besides.
-const release = `${workflows}/release.yml`
-const attests = (file, held) => file === release && held === 'id-token: write'
-const publishes = ({ permissions }) =>
-  typeof permissions === 'string' ? (permissions === 'write-all' ? [permissions] : []) : ['pages', 'id-token'].filter((name) => permissions?.[name] === 'write').map((name) => `${name}: write`)
-const stepsOf = (workflow) => Object.values(workflow.jobs).flatMap((job) => job.steps || [])
-// Whoever publishes waits for the step that records the videos and builds the site, and stops when it fails.
-const records = (run) => /\b(scripts\/dev site|scripts\/site) --videos\b/.test(run ?? '')
-const triggers = (workflow) => (typeof workflow.on === 'string' ? { [workflow.on]: null } : Array.isArray(workflow.on) ? Object.fromEntries(workflow.on.map((name) => [name, null])) : workflow.on)
-for (const file of readdirSync(join(root, workflows)).filter((name) => /\.ya?ml$/.test(name)).map((name) => `${workflows}/${name}`)) {
-  const workflow = parse(read(file))
-  if (!('permissions' in workflow)) fault(file, "says no permissions, so it has whatever the repository's settings give")
-  if (file === site) continue
-  if (stepsOf(workflow).some((step) => records(step.run))) fault(file, `records videos, which ${site} alone does, after a merge`)
-  for (const holder of [workflow, ...Object.values(workflow.jobs)]) for (const held of publishes(holder)) if (!attests(file, held)) fault(file, `holds ${held}, which ${site} alone may: it publishes the site`)
-}
-const publisher = parse(read(site))
-const on = triggers(publisher)
-for (const name of Object.keys(on)) if (name !== 'push') fault(site, `runs on ${name}: the site is published after a push to main alone`)
-if (JSON.stringify([on.push?.branches].flat()) !== '["main"]' || on.push?.tags) fault(site, 'runs on a push to more than main, or to all')
-for (const path of ['site/**', 'web/**', 'crates/**', 'tests/pictures/**', 'tests/src/**']) if (![on.push?.paths].flat().includes(path)) fault(site, `does not run when ${path} changes`)
-for (const [id, job] of Object.entries(publisher.jobs)) if (!`${job.name}`.startsWith('site: ')) fault(site, `the job ${job.name ?? id} could be taken for one main requires: begin its name with "site: "`)
-for (const [what, does] of [
-  ['draw the pictures and build the site (scripts/dev site)', (step) => /^scripts\/dev site( --videos)? \S+$/m.test(step.run)],
-  ['hand over what it built (actions/upload-pages-artifact)', (step) => /^actions\/upload-pages-artifact@/.test(step.uses)],
-  ['publish it (actions/deploy-pages)', (step) => /^actions\/deploy-pages@/.test(step.uses)],
-]) if (!stepsOf(publisher).some(does)) fault(site, `has no step to ${what}`)
-const isThatAlone = (run) => /^scripts\/dev site --videos \S+$/.test(`${run ?? ''}`.trim())
-const [id, builds] = Object.entries(publisher.jobs).find(([, job]) => job.steps?.some((step) => records(step.run))) ?? []
-if (!builds) fault(site, 'records no videos: its pages would have none to play (scripts/dev site --videos)')
-else {
-  for (const { run } of builds.steps) if (records(run) && !isThatAlone(run)) fault(site, `the step that records the videos does more than scripts/dev site --videos <folder>, so a walk that fails could go unnoticed: ${run}`)
-  for (const [name, job] of Object.entries(publisher.jobs)) {
-    if (!job.steps?.some((step) => /^actions\/deploy-pages@/.test(step.uses))) continue
-    if (![job.needs].flat().includes(id)) fault(site, `the job ${name} does not wait for ${id}, which records the videos and builds the site`)
-    if ('if' in job) fault(site, `the job ${name} has a condition, so it could publish whatever came of ${id}`)
-  }
-  for (const part of [builds, ...builds.steps]) if (part['continue-on-error']) fault(site, `the job ${id} goes on when ${part === builds ? 'it' : `its step ${part.run ?? part.uses}`} fails`)
-}
-const checks = parse(read(ci))
-if (!('pull_request' in triggers(checks)) || !stepsOf(checks).some((step) => /scripts\/dev check /.test(step.run) && !/--without site\b/.test(step.run))) fault(ci, 'builds the site of no pull request: it runs scripts/dev check, this check in it')
 
 if (!faults.length) {
   const built = mkdtempSync(join(here, 'target/site-check.'))

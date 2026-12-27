@@ -14,7 +14,8 @@
 // word). Its findings are recorded by reviewer kind and severity, so the judge reads the general reviewer's apart (P33).
 import fs from 'node:fs'
 import path from 'node:path'
-import { reratingOf, reviewRecords, state } from './brief.mjs'
+import { notedOf, reratingOf, reviewRecords, state } from './brief.mjs'
+import { nowAndThenLines, nowAndThenOf, repeatedOf, repeatedText } from './now-and-then.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
 import { picturesOf } from './design.mjs'
 import { roundsOf } from './gate.mjs'
@@ -498,12 +499,18 @@ export const report = async (args) => {
       findings: findings.length,
       fixed: findings.filter((f) => f.answer && f.answer.fixed).length,
       rejected: findings.filter((f) => f.answer && f.answer.rejected).length,
+      // The closing reviewer's low findings nothing answered, which the retro looks at again (D-062).
+      noted: notedOf(reviews).map(({ id, title, where, why }) => ({ id, title, where, why })),
       severities: severitiesOf(findings),
       // By reviewer kind, each with its severities: the judge counts the general reviewer's (P33).
       by_kind: findingsByKind(reviews),
       reads,
       own: ours,
     },
+    // The tests of the browser it adds or changes, run again and again before it landed; and the tests that failed and then
+    // passed on the same code.
+    repeated: spec ? repeatedOf(cfg, dir) : null,
+    now_and_then: nowAndThenOf(dir),
     // The screens drawn for its reviewers, by name: the pictures themselves stay in the build's records (D-047).
     pictures: picturesOf(dir),
     usage,
@@ -525,5 +532,5 @@ export const report = async (args) => {
   writeJson(path.join(dir, 'report.json'), record)
   keepReport(root, record)
   const shared_as = shareText(cfg, shareRecords(root, cfg))
-  return { data: record, text: [record.line, roundsText(rounds), ...ownLines(ours), shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
+  return { data: record, text: [record.line, roundsText(rounds), ...ownLines(ours), ...record.review.noted.map((f) => `noted ${f.id} ${f.title} at ${f.where}`), repeatedText(record.repeated), ...nowAndThenLines(record.now_and_then), shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
 }

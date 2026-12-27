@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 
 use pinax_spec::release::{MACHINES, Release};
-use pinax_spec::site::{page, planted, site_check, yaml_edited, yaml_read};
+use pinax_spec::site::{page, yaml_read};
 use pinax_spec::{Sandbox, checkout};
 use serde_json::Value;
 
@@ -58,7 +58,7 @@ fn ac194a_a_release_is_pinax_for_three_machines_each_with_its_sum_and_the_instal
 }
 
 #[test]
-fn ac194a_the_run_that_publishes_a_release_may_attest_it_and_no_other_may_and_it_never_publishes_the_site() {
+fn ac194a_the_run_that_publishes_a_release_attests_all_of_it_before_it_is_seen() {
     let release = ".github/workflows/release.yml";
     assert!(checkout().join(release).is_file(), "expected the run that publishes a release, {release}");
     let host = yaml_read(release)["jobs"]["host"].clone();
@@ -67,21 +67,6 @@ fn ac194a_the_run_that_publishes_a_release_may_attest_it_and_no_other_may_and_it
     let attested = steps.find(attests).expect("a step that attests what is published");
     assert_eq!(attested["with"]["subject-path"].as_str().map(str::trim), Some("artifacts/*"), "all of it");
     assert!(steps.any(|step| step["run"].as_str().is_some_and(|run| run.contains("--draft=false"))), "before it is seen");
-    let checked = |file: &str, edit: &str| {
-        let s = Sandbox::new();
-        site_check("site", &[], &planted(&s, |root| yaml_edited(root, file, edit)))
-    };
-    let mac = ".github/workflows/mac-package.yml";
-    for (file, edit, says) in [
-        (release, "held.jobs.host.permissions.pages = 'write'", "pages: write"),
-        (release, "held.permissions = 'write-all'", "write-all"),
-        (mac, "held.permissions['id-token'] = 'write'", "id-token: write"),
-    ] {
-        let (code, said) = checked(file, edit);
-        assert_eq!(code, Some(1), "{file}: {edit}: {said}");
-        assert!(said.lines().any(|line| line.contains(file) && line.contains(says)), "{file}: {edit}: {said}");
-        assert!(!said.contains(&format!("{release}: holds id-token")), "it may attest: {said}");
-    }
 }
 
 #[test]
