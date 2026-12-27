@@ -73,10 +73,7 @@ fn ac162e_install_writes_the_two_hooks_and_pins_the_local_hooks_path() {
     let s = Sandbox::new();
     s.opted_in_store();
     let run = s.install_hooks();
-    assert_eq!(
-        run.stdout,
-        format!("installed pre-commit, pre-push in {}\n", real(&s.hooks_dir()).display())
-    );
+    assert_eq!(run.stdout, format!("installed pre-commit, pre-push in {}\n", real(&s.hooks_dir()).display()));
     assert_eq!(run.said(), Vec::<&str>::new());
     let [(by_hand, its_mode), (push, mode)] = shims(&s).try_into().expect("two hooks");
     assert_eq!((by_hand, its_mode), (pre_commit(), 0o755), "no `pinax` is started to refuse a commit");
@@ -147,10 +144,7 @@ fn a_store_without_hooks_refuses_pinax_commit() {
     let run = s.pinax(&["commit", "projects/p0.md"]).code(1);
     let said = run.said();
     assert_eq!(said[0], "pinax: commit gate not installed: run `pinax hooks --install`");
-    assert_eq!(
-        said[1..],
-        ["  pre-commit: missing", "  pre-push: missing"]
-    );
+    assert_eq!(said[1..], ["  pre-commit: missing", "  pre-push: missing"]);
 }
 
 #[test]

@@ -36,8 +36,12 @@ fn ac94a_description_names_my_brain_and_second_brain_with_examples() {
 fn ac162h_the_skill_makes_every_commit_with_pinax_commit_and_leaves_a_page_changed_twice_to_a_person() {
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
-    for words in ["revert --no-commit <sha>`, then `pinax commit", "rebase --abort", "leave it to a person", "never `git commit`"]
-    {
+    for words in [
+        "revert --no-commit <sha>`, then `pinax commit",
+        "rebase --abort",
+        "leave it to a person",
+        "never `git commit`",
+    ] {
         assert!(text.contains(words), "the skill says {words:?}");
     }
     for never in ["Two machines", "two machines changed", "post-commit", "rebase --continue"] {
@@ -78,7 +82,11 @@ fn ac182b_the_skill_says_that_a_sync_is_one_commit_and_of_no_field_to_rename() {
 fn ac184n_the_skill_says_that_a_task_s_notes_are_on_its_screen_and_what_never_goes_in_one() {
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let text = skill.split_whitespace().collect::<Vec<_>>().join(" ");
-    for words in ["`pinax task show <id>` and its screen in the app alone show", "belongs in evidence", "neither in its text nor in its notes"] {
+    for words in [
+        "`pinax task show <id>` and its screen in the app alone show",
+        "belongs in evidence",
+        "neither in its text nor in its notes",
+    ] {
         assert!(text.contains(words), "the skill says {words:?}");
     }
     assert!(!text.contains("alone prints"), "its screen shows them too");
@@ -97,7 +105,10 @@ fn ac195i_the_skill_and_the_manual_say_how_pinax_is_brought_up_to_date_with_nix_
     }
     for file in ["AGENTS.md", ".agents/rules/tooling.md", ".agents/rules/encryption.md"] {
         let text = read(&format!("{templates}/{file}"));
-        assert!(!text.contains("(the rebuild") && !text.contains("rebuild it to"), "{file}: not every machine is rebuilt");
+        assert!(
+            !text.contains("(the rebuild") && !text.contains("rebuild it to"),
+            "{file}: not every machine is rebuilt"
+        );
     }
     let skill = read("skills/pinax/SKILL.md");
     assert!(!skill.contains("Nix-managed") && !skill.contains("read-only Nix"), "not every pinax is Nix's");

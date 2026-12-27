@@ -1,13 +1,13 @@
-use pinax_spec::changing::{FOCUSED, done, state, tab_to};
 use pinax_spec::broken;
+use pinax_spec::changing::{FOCUSED, done, state, tab_to};
 use pinax_spec::reading::{SHAPES, at, headings, never_says, opened, reads_well, shuts_the_menu};
 use pinax_spec::sheets::{Sheet, words};
+use pinax_spec::waiting::{field, focus_where, script, text_of, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains, step_to_nothing};
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
     Asking, Client, Sandbox, Serving, dated, evidence_page, fm, path_of_meeting, review_page, series_page,
 };
-use pinax_spec::waiting::{field, focus_where, script, text_of, the_page, the_session};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -136,36 +136,65 @@ fn of_ines(date: &str, status: &str, topics: &[&str], notes: &str, decisions: &[
     meeting(ONE, "1:1 with Ines Carvalho", date, status, &body)
 }
 
-const OF_TODAY: [&str; 4] = [
-    "The rota",
-    "What Noor said about [[n-abc124]]",
-    "Read [[route]] with Ines",
-    "↩ 2026-12-02#f11ae7 — The talk",
-];
+const OF_TODAY: [&str; 4] =
+    ["The rota", "What Noor said about [[n-abc124]]", "Read [[route]] with Ines", "↩ 2026-12-02#f11ae7 — The talk"];
 
 fn write_the_store(s: &Sandbox) {
     let route = project(
         "Route planner",
-        &[("next", "ask Noor to read the draft"), ("due", "2026-12-08"), ("attention", "focus"), ("parent", "[[sail]]")],
+        &[
+            ("next", "ask Noor to read the draft"),
+            ("due", "2026-12-08"),
+            ("attention", "focus"),
+            ("parent", "[[sail]]"),
+        ],
     );
-    let sail = page("Sail with Noor", "goal", "active", "2026-12-01", &[("parent", "[[example-area]]"), ("horizon", "quarter")])
-        + "\n## Milestones\n\n- [ ] 2026-12-20 — Show Noor the map\n";
+    let sail = page(
+        "Sail with Noor",
+        "goal",
+        "active",
+        "2026-12-01",
+        &[("parent", "[[example-area]]"), ("horizon", "quarter")],
+    ) + "\n## Milestones\n\n- [ ] 2026-12-20 — Show Noor the map\n";
     let draft = project("The draft for Noor", &[("next", "print it"), ("due", "2026-12-11")]);
-    let training = project("Crane training", &[("parent", "[[noor-haddad]]"), ("due", "2026-12-10"), ("next", "climb")]);
+    let training =
+        project("Crane training", &[("parent", "[[noor-haddad]]"), ("due", "2026-12-10"), ("next", "climb")]);
     let pages = [
-        (NOOR, person("Noor Haddad", "\nA raft of worries.\n").replace("owner: me\n", "owner: me\nparent: example-area\n")),
+        (
+            NOOR,
+            person("Noor Haddad", "\nA raft of worries.\n").replace("owner: me\n", "owner: me\nparent: example-area\n"),
+        ),
         ("resources/otto-berg.md", person("Otto Berg", "").replace("status: active", "status: archived")),
-        ("resources/n-abc127.md", series_page("Mast weekly", &["otto-berg"], "").replace("status: active", "status: done")),
-        ("resources/n-abc128.md", review_page("2026-06-01", "done", Some("otto-berg"), "2026-05-01", "\nOtto said it plainly.\n")),
+        (
+            "resources/n-abc127.md",
+            series_page("Mast weekly", &["otto-berg"], "").replace("status: active", "status: done"),
+        ),
+        (
+            "resources/n-abc128.md",
+            review_page("2026-06-01", "done", Some("otto-berg"), "2026-05-01", "\nOtto said it plainly.\n"),
+        ),
         (WINCH, project("Winch course", &[("parent", "[[crane-training]]"), ("due", "2026-12-09"), ("next", "climb")])),
         (INES, person("Ines Carvalho", "\nTakes salt in the tea.\n")),
         (SERIES, series_page("1:1 with Ines Carvalho", &["ines-carvalho"], "")),
         (WEEKLY, series_page("Harbour weekly", &["noor-haddad"], "")),
-        (REVIEW, review_page("2026-12-10", "planned", Some("noor-haddad"), "2026-12-01", "\n## Draft\n\nToo often too slow.\n")),
+        (
+            REVIEW,
+            review_page(
+                "2026-12-10",
+                "planned",
+                Some("noor-haddad"),
+                "2026-12-01",
+                "\n## Draft\n\nToo often too slow.\n",
+            ),
+        ),
         (EVIDENCE, evidence_page(Some("noor-haddad"), &["- 2026-12-02 — steered well"])),
         (AGENDA, fm("Agenda kept apart", "resource", "active", &[], "parent: \"[[n-abc123]]\"\n")),
         (TRAINING, training),
-        (ROUTE, route + "\n## State\n\nNoor will read it, says [[noor-haddad]]. It is about [[sail]].\n\n## Decisions\n\n- By sea\n"),
+        (
+            ROUTE,
+            route
+                + "\n## State\n\nNoor will read it, says [[noor-haddad]]. It is about [[sail]].\n\n## Decisions\n\n- By sea\n",
+        ),
         (SAIL, sail),
         (DRAFT, draft),
         (TIDES, fm("Tide tables", "resource", "active", &[], "") + "\nHigh at noon.\n"),
@@ -176,7 +205,13 @@ fn write_the_store(s: &Sandbox) {
         s.write(path, text);
     }
     let last = of_ines(LAST, "done", &["The talk"], "", &["Go by sea"]);
-    let today = of_ines(TODAY, "planned", &OF_TODAY, "Ines is tired of quiet words. Noor is worse.", &["Ines steers", "Noor rests"]);
+    let today = of_ines(
+        TODAY,
+        "planned",
+        &OF_TODAY,
+        "Ines is tired of quiet words. Noor is worse.",
+        &["Ines steers", "Noor rests"],
+    );
     for (date, text) in [(LAST, last), (TODAY, today), (AHEAD, of_ines(AHEAD, "planned", &["The far pier"], "", &[]))] {
         s.write(&path_of_meeting(ONE, date), &text);
     }
@@ -266,7 +301,14 @@ fn ac190b_while_it_is_on_no_answer_holds_a_word_of_what_is_private() {
     hides(&mut app, true);
     let hidden = every_answer(&mut app, &paths, &tasks);
     holds_nothing_private(&hidden);
-    for word in ["Route planner", "Tide tables", "High at one.", "The draft for someone", "Sail with someone", "Someone sees far."] {
+    for word in [
+        "Route planner",
+        "Tide tables",
+        "High at one.",
+        "The draft for someone",
+        "Sail with someone",
+        "Someone sees far.",
+    ] {
         assert_ne!(told_in(&hidden, word), Vec::<&str>::new(), "{word:?} is still shown");
     }
     assert_eq!(told_in(&hidden, "Tell nobody"), Vec::<&str>::new(), "no line of the log is quoted");
@@ -282,7 +324,8 @@ fn ac190b_while_it_is_on_no_answer_holds_a_word_of_what_is_private() {
 fn rows(groups: &Value) -> Vec<(String, Vec<String>)> {
     let text = |at: &Value| at.as_str().expect("a text").to_owned();
     let each = |of: &Value| of.as_array().cloned().unwrap_or_default();
-    let named = |group: &Value| (text(&group["name"]), each(&group["rows"]).iter().map(|row| text(&row["title"])).collect());
+    let named =
+        |group: &Value| (text(&group["name"]), each(&group["rows"]).iter().map(|row| text(&row["title"])).collect());
     each(groups).iter().map(named).collect()
 }
 
@@ -333,7 +376,8 @@ fn ac190b_counts_count_what_is_shown_and_a_group_a_section_or_an_entry_with_noth
     let goal = Sheet(app.sheet(SAIL));
     assert!(goal.0.to_string().contains("Show someone the map"), "{}", goal.0);
     let sea = Sheet(app.sheet(SEA));
-    let under: Vec<&Value> = sea.0["work"]["rows"].as_array().expect("rows").iter().map(|row| &row["row"]["title"]).collect();
+    let under: Vec<&Value> =
+        sea.0["work"]["rows"].as_array().expect("rows").iter().map(|row| &row["row"]["title"]).collect();
     assert_eq!(json!(under), json!(["Sail with someone"]), "{}", sea.0["work"]);
     let found = app.post("/api/find", &json!({"words": "", "among": "all"}));
     assert_eq!(found["rows"].as_array().expect("the pages").len(), 5, "{found}");
@@ -460,11 +504,27 @@ fn ac190d_a_private_page_and_one_that_is_missing_are_answered_alike() {
     let missing = asked("resources/none.md");
     assert_eq!(missing.0, 404);
     let today = path_of_meeting(ONE, TODAY);
-    let private = [NOOR, INES, SERIES, WEEKLY, REVIEW, EVIDENCE, AGENDA, TRAINING, LETTER, &today, "log.md", "index.md", "PERSONAL.md"];
+    let private = [
+        NOOR,
+        INES,
+        SERIES,
+        WEEKLY,
+        REVIEW,
+        EVIDENCE,
+        AGENDA,
+        TRAINING,
+        LETTER,
+        &today,
+        "log.md",
+        "index.md",
+        "PERSONAL.md",
+    ];
     for path in private {
         assert_eq!(asked(path), missing, "{path}");
     }
-    for (path, is_one) in [(today.as_str(), true), (SERIES, false), (NOOR, false), (REVIEW, false), ("resources/none.md", false)] {
+    for (path, is_one) in
+        [(today.as_str(), true), (SERIES, false), (NOOR, false), (REVIEW, false), ("resources/none.md", false)]
+    {
         let answer = app.get(&format!("/api/privacy?page={path}"));
         assert_eq!((&answer["hidden"], &answer["meeting"]), (&json!(true), &json!(is_one)), "{path}: {answer}");
     }
@@ -508,13 +568,30 @@ fn ac190e_a_meeting_shown_alone_has_its_own_topics_and_decisions_and_names_the_p
     assert_eq!(sheet.under(TOPICS), topics);
     assert_eq!(sheet.under(DECIDED), ["Ines steers", "Someone rests"]);
     let text = answer.to_string();
-    for hidden in ["Noor", "Go by sea", "far pier", "quiet words", "is worse", "Tell Ines", "ines-carvalho", "n-abc124", LAST, AHEAD] {
+    for hidden in [
+        "Noor",
+        "Go by sea",
+        "far pier",
+        "quiet words",
+        "is worse",
+        "Tell Ines",
+        "ines-carvalho",
+        "n-abc124",
+        LAST,
+        AHEAD,
+    ] {
         assert!(!text.contains(hidden), "{hidden:?} is told: {text}");
     }
     for nothing in ["lead", "closes"] {
         assert!(sheet.0["meeting"][nothing].is_null(), "{nothing}: {}", sheet.0["meeting"]);
     }
-    for (part, held) in [("history", &sheet.0["history"]), ("people", &sheet.0["people"]), ("mentions", &sheet.0["mentions"]), ("above", &sheet.0["above"]["pages"]), ("earlier", &sheet.0["meeting"]["earlier"])] {
+    for (part, held) in [
+        ("history", &sheet.0["history"]),
+        ("people", &sheet.0["people"]),
+        ("mentions", &sheet.0["mentions"]),
+        ("above", &sheet.0["above"]["pages"]),
+        ("earlier", &sheet.0["meeting"]["earlier"]),
+    ] {
         assert_eq!(held, &json!([]), "{part}");
     }
 
@@ -525,8 +602,14 @@ fn ac190e_a_meeting_shown_alone_has_its_own_topics_and_decisions_and_names_the_p
     assert!(!answer.to_string().contains("Tell Ines"), "what is between them is not asked for yet");
     let answer = alone(&mut app, &path, "&between=true");
     let owed = &answer["page"]["laid"]["sheet"]["talking"]["between"][0];
-    assert_eq!((&owed["name"], &owed["promises"][0]["said"]), (&json!("You owe Ines"), &json!("Tell Ines what someone wants")));
-    assert!(owed["promises"][0]["settles"].is_null() && owed["promises"][0]["path"].is_null(), "it is read only: {owed}");
+    assert_eq!(
+        (&owed["name"], &owed["promises"][0]["said"]),
+        (&json!("You owe Ines"), &json!("Tell Ines what someone wants"))
+    );
+    assert!(
+        owed["promises"][0]["settles"].is_null() && owed["promises"][0]["path"].is_null(),
+        "it is read only: {owed}"
+    );
     assert!(!answer.to_string().contains("quiet words"), "nor are the notes");
 
     for (date, named, facts, says) in [
@@ -549,11 +632,18 @@ fn ac190e_a_meeting_shown_alone_has_its_own_topics_and_decisions_and_names_the_p
 
     let answer = alone(&mut app, &path_of_meeting(GROUP, TODAY), "&notes=true");
     assert_eq!(answer["page"]["title"], "Harbour weekly");
-    assert_eq!(answer["page"]["laid"]["sheet"]["meeting"]["notes"]["text"], "All is calm.", "notes that name no one are a box");
+    assert_eq!(
+        answer["page"]["laid"]["sheet"]["meeting"]["notes"]["text"], "All is calm.",
+        "notes that name no one are a box"
+    );
     for other in [NOOR, SERIES, REVIEW, AGENDA, TRAINING, "log.md", "resources/none.md"] {
         assert_eq!(app.answer("GET", &format!("/api/alone?path={other}"), "").status, 404, "{other}");
     }
-    assert_eq!(app.answer("GET", &format!("/api/page?path={path}"), "").status, 404, "it is shown to who asks for it alone");
+    assert_eq!(
+        app.answer("GET", &format!("/api/page?path={path}"), "").status,
+        404,
+        "it is shown to who asks for it alone"
+    );
 }
 
 #[test]
@@ -582,19 +672,36 @@ fn ac190k_a_name_a_link_hides_in_its_title_or_in_a_line_of_its_own_keeps_the_top
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
     hides(&mut app, true);
-    for (link, foot) in [("[the file][r]", "\n[r]: ../resources/noor-haddad.md\n"), ("[it](../projects/route.md \"for Noor\")", "")] {
+    for (link, foot) in
+        [("[the file][r]", "\n[r]: ../resources/noor-haddad.md\n"), ("[it](../projects/route.md \"for Noor\")", "")]
+    {
         let text = held.replace("Ines is tired of quiet words. Noor is worse.", &format!("She read {link}."));
         let text = text.replace("- [ ] The rota\n", &format!("- [ ] Read {link}\n"));
         s.write(&path, &format!("{text}{foot}"));
         let answer = alone(&mut app, &path, "&notes=true");
-        assert!(!answer.to_string().contains("Noor") && !answer.to_string().contains("noor-haddad"), "{link}: {answer}");
+        assert!(
+            !answer.to_string().contains("Noor") && !answer.to_string().contains("noor-haddad"),
+            "{link}: {answer}"
+        );
         let sheet = &answer["page"]["laid"]["sheet"];
         assert!(sheet["meeting"]["notes"].is_null(), "{link}: the notes are text and no box: {sheet}");
-        let topic = |of: &Value| of["is"] == "topic" && of["topic"].as_str().is_some_and(|topic| topic.starts_with("Read ") && !topic.contains("with"));
-        let topics: Vec<Value> = sheet["body"].as_array().expect("a body").iter().filter_map(|piece| piece["holds"].as_array()).flatten().cloned().collect();
+        let topic = |of: &Value| {
+            of["is"] == "topic"
+                && of["topic"].as_str().is_some_and(|topic| topic.starts_with("Read ") && !topic.contains("with"))
+        };
+        let topics: Vec<Value> = sheet["body"]
+            .as_array()
+            .expect("a body")
+            .iter()
+            .filter_map(|piece| piece["holds"].as_array())
+            .flatten()
+            .cloned()
+            .collect();
         let topic = topics.iter().find(|of| topic(of)).unwrap_or_else(|| panic!("{link}: {sheet}"));
         assert_eq!(topic["stays"], true, "{link}: {topic}");
-        for change in [json!({"notes": {"was": "", "to": "Mine."}}), json!({"ticks": {"topic": topic["topic"], "to": true}})] {
+        for change in
+            [json!({"notes": {"was": "", "to": "Mine."}}), json!({"ticks": {"topic": topic["topic"], "to": true}})]
+        {
             let answer = app.post("/api/meeting?alone=true", &json!({"path": path, "change": change}));
             assert_eq!(answer["stopped"]["said"], CANNOT, "{link}: {change}: {answer}");
         }
@@ -647,7 +754,8 @@ fn ac190g_a_change_of_what_is_private_is_refused_as_one_of_a_page_that_is_not_th
     };
     for path in [NOOR, TRAINING, &path_of_meeting(ONE, TODAY), SERIES] {
         for ((at, asked), (_, of_none)) in of_a_page(path).iter().zip(of_a_page("projects/none.md")) {
-            let (heard, none) = (app.answer("POST", at, &asked.to_string()), app.answer("POST", at, &of_none.to_string()));
+            let (heard, none) =
+                (app.answer("POST", at, &asked.to_string()), app.answer("POST", at, &of_none.to_string()));
             assert_eq!(heard.status, 404, "{asked}: {}", heard.body);
             assert_eq!(heard.body.replace(path, "projects/none.md"), none.body, "{asked}");
         }
@@ -721,8 +829,18 @@ fn ac190k_words_in_which_a_name_reads_someone_cannot_be_changed_and_the_rest_of_
         ("/api/change", ROUTE, json!({"due": {"was": "2026-12-08", "to": "2026-12-15"}}), "Moved to 15 December"),
         ("/api/change", DRAFT, json!({"focus": {"was": false, "to": true}}), "“The draft for someone” is now in focus"),
         ("/api/change", DRAFT, step_from(json!("print it"), json!("send it")), "Step done, the next one is set"),
-        ("/api/meeting?alone=true", &meeting, json!({"ticks": {"topic": "The rota", "to": true}}), "Talked about: The rota"),
-        ("/api/meeting?alone=true", &meeting, json!({"adds": {"topic": "The tide", "on": TODAY}}), "Topic added for 9 December"),
+        (
+            "/api/meeting?alone=true",
+            &meeting,
+            json!({"ticks": {"topic": "The rota", "to": true}}),
+            "Talked about: The rota",
+        ),
+        (
+            "/api/meeting?alone=true",
+            &meeting,
+            json!({"adds": {"topic": "The tide", "on": TODAY}}),
+            "Topic added for 9 December",
+        ),
         ("/api/meeting?alone=true", &meeting, json!({"decides": {"what": "Row", "why": ""}}), "Decision added"),
     ];
     for (at, path, change, says) in &made {
@@ -735,7 +853,8 @@ fn ac190k_words_in_which_a_name_reads_someone_cannot_be_changed_and_the_rest_of_
         assert_eq!(in_order(&s.read(path)), in_order(&was), "{change}");
         app.post(at, &json!({"path": path, "change": change}));
     }
-    let is_written_to = |path: &String| ["projects/", "resources/", "raw/", "log.md"].iter().any(|at| path.starts_with(at));
+    let is_written_to =
+        |path: &String| ["projects/", "resources/", "raw/", "log.md"].iter().any(|at| path.starts_with(at));
     for path in files(&s).into_iter().filter(is_written_to) {
         let text = s.read(&path).to_lowercase();
         assert!(!text.contains("someone") && !text.contains("a private page"), "{path}: {text}");
@@ -770,7 +889,10 @@ fn eye_has(client: &mut Client, eye: &str, has: &[&str], hasnt: &[&str]) {
     });
     client.until(ASKED_WHAT_THE_PAGE_IS);
     client.stands_still();
-    #[expect(clippy::disallowed_methods, reason = "the server said what the page is, and the menu stands still after it")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the server said what the page is, and the menu stands still after it"
+    )]
     let menu = client.eval(MENU).as_str().expect("a menu").to_owned();
     for words in hasnt {
         assert!(!menu.lines().any(|line| line == *words), "{words:?} in {menu:?}");
@@ -793,7 +915,10 @@ fn is_told_nothing_since(client: &mut Client, from: usize) {
 
 #[track_caller]
 fn shows_nothing_private(client: &mut Client) {
-    holds_no_private_word(client, "document.title + '\\n' + location.href + '\\n' + document.documentElement.outerHTML");
+    holds_no_private_word(
+        client,
+        "document.title + '\\n' + location.href + '\\n' + document.documentElement.outerHTML",
+    );
 }
 
 #[track_caller]
@@ -847,8 +972,7 @@ fn step_that_adds_none(client: &mut Client, name: &'static str, walks: impl FnOn
     assert_eq!(added, Vec::<String>::new(), "{name}: what was asked for is there");
 }
 
-const EYE_PATH: &str =
-    "[...document.querySelector('header').querySelectorAll('button[aria-haspopup]')].at(-1)?.querySelector('svg').innerHTML ?? ''";
+const EYE_PATH: &str = "[...document.querySelector('header').querySelectorAll('button[aria-haspopup]')].at(-1)?.querySelector('svg').innerHTML ?? ''";
 
 #[test]
 fn ac190a_ac190b_ac190d_the_eye_and_its_keys_hide_what_is_private_and_nothing_else_says_so() {
@@ -895,57 +1019,73 @@ fn ac190a_ac190b_ac190d_the_eye_and_its_keys_hide_what_is_private_and_nothing_el
         client.until(&format!("({MENU}).includes('Step done')"));
         shuts_the_menu(client);
     });
-    step_that_adds_none(client, "nothing else says that it is on, and no step is offered for words that cannot be changed", |client| {
-        at(client, &web, ROUTE, "Someone will read it, says");
-        client.has(SAYS_IT_IS_ON, json!([]));
-        client.waits_for(EYE_PATH, "an eye crossed out", |now| is_drawn(now) && *now != eye);
-        let is_new = |now: &Value, was: &Value| {
-            let was = was.as_array().expect("a list").clone();
-            now.as_array().expect("a list").iter().filter(|one| !was.contains(one)).cloned().collect::<Vec<_>>()
-        };
-        client.waits_for(TEXTS_AROUND, "with \"Sail with someone\" alone for words it has only now", |now| {
-            let mut words = is_new(now, &around);
-            words.retain(|text| text.as_str().is_some_and(|text| text.parse::<u32>().is_err()));
-            words == [json!("Sail with someone")]
-        });
-        client.stands_still();
-        #[expect(clippy::disallowed_methods, reason = "the page and its side bar were waited for, and stand still")]
-        let (buttons, now, leaves) = (client.eval(BUTTONS).to_string(), client.eval(COLOURS), client.leaves());
-        assert!(!buttons.contains("step") && !buttons.contains("Step"), "{buttons}");
-        assert_eq!(is_new(&now, &colours), Vec::<Value>::new(), "a colour it has only now");
-        for gone in lists {
-            assert!(!leaves.contains(&gone.to_owned()), "{gone}: {leaves:?}");
-        }
-        client.follow("Pinax");
-        client.shows(THE_DAY);
-    });
-    step_to_nothing(client, "a private page by its address, and one that is missing, say the same and not the path", |client| {
-        at(client, &web, NOOR, NOTHING_HERE);
-        let main = "document.querySelector('main').innerText";
-        let says_so = |said: &Value| said.as_str().is_some_and(|said| said.contains(MAY_BE_GONE));
-        let private = client.waits_for(main, &format!("with {MAY_BE_GONE:?}"), says_so);
-        assert!(!private.to_string().contains(".md"), "{private}");
-        at(client, &web, "resources/none.md", NOTHING_HERE);
-        client.has(main, private);
-        eye_has(client, PRIVACY_ON, &[SHOW_ALL], &[HIDE, ONLY_THIS, THIS_PAGE]);
-    });
-    step_to_nothing(client, "a meeting opened by its address offers itself, and any other private page nothing", |client| {
-        at(client, &web, WEEKLY, NOTHING_HERE);
-        eye_has(client, PRIVACY_ON, &[SHOW_ALL], &[HIDE, ONLY_THIS, THIS_PAGE]);
-        at(client, &web, &path_of_meeting(ONE, TODAY), NOTHING_HERE);
-        eye_has(client, PRIVACY_ON, &[SHOW_ALL, THIS_PAGE], &[HIDE, ONLY_THIS]);
-    });
-    step_that_adds_none(client, "the keys turn it off where it stands, and on again over a page that is shown", |client| {
-        client.press_on(&the_page(), HIDES);
-        client.shows(TOPICS);
-        client.offers("button", PRIVACY);
-        at(client, &web, ROUTE, "Noor will read it, says");
-        client.press_on(&the_page(), HIDES);
-        client.shows("Someone will read it, says");
-        is_on(client, &format!("/{ROUTE}"));
-        never_says(client, "Someone will read it, says", &["History"]);
-        shows_nothing_private(client);
-    });
+    step_that_adds_none(
+        client,
+        "nothing else says that it is on, and no step is offered for words that cannot be changed",
+        |client| {
+            at(client, &web, ROUTE, "Someone will read it, says");
+            client.has(SAYS_IT_IS_ON, json!([]));
+            client.waits_for(EYE_PATH, "an eye crossed out", |now| is_drawn(now) && *now != eye);
+            let is_new = |now: &Value, was: &Value| {
+                let was = was.as_array().expect("a list").clone();
+                now.as_array().expect("a list").iter().filter(|one| !was.contains(one)).cloned().collect::<Vec<_>>()
+            };
+            client.waits_for(TEXTS_AROUND, "with \"Sail with someone\" alone for words it has only now", |now| {
+                let mut words = is_new(now, &around);
+                words.retain(|text| text.as_str().is_some_and(|text| text.parse::<u32>().is_err()));
+                words == [json!("Sail with someone")]
+            });
+            client.stands_still();
+            #[expect(clippy::disallowed_methods, reason = "the page and its side bar were waited for, and stand still")]
+            let (buttons, now, leaves) = (client.eval(BUTTONS).to_string(), client.eval(COLOURS), client.leaves());
+            assert!(!buttons.contains("step") && !buttons.contains("Step"), "{buttons}");
+            assert_eq!(is_new(&now, &colours), Vec::<Value>::new(), "a colour it has only now");
+            for gone in lists {
+                assert!(!leaves.contains(&gone.to_owned()), "{gone}: {leaves:?}");
+            }
+            client.follow("Pinax");
+            client.shows(THE_DAY);
+        },
+    );
+    step_to_nothing(
+        client,
+        "a private page by its address, and one that is missing, say the same and not the path",
+        |client| {
+            at(client, &web, NOOR, NOTHING_HERE);
+            let main = "document.querySelector('main').innerText";
+            let says_so = |said: &Value| said.as_str().is_some_and(|said| said.contains(MAY_BE_GONE));
+            let private = client.waits_for(main, &format!("with {MAY_BE_GONE:?}"), says_so);
+            assert!(!private.to_string().contains(".md"), "{private}");
+            at(client, &web, "resources/none.md", NOTHING_HERE);
+            client.has(main, private);
+            eye_has(client, PRIVACY_ON, &[SHOW_ALL], &[HIDE, ONLY_THIS, THIS_PAGE]);
+        },
+    );
+    step_to_nothing(
+        client,
+        "a meeting opened by its address offers itself, and any other private page nothing",
+        |client| {
+            at(client, &web, WEEKLY, NOTHING_HERE);
+            eye_has(client, PRIVACY_ON, &[SHOW_ALL], &[HIDE, ONLY_THIS, THIS_PAGE]);
+            at(client, &web, &path_of_meeting(ONE, TODAY), NOTHING_HERE);
+            eye_has(client, PRIVACY_ON, &[SHOW_ALL, THIS_PAGE], &[HIDE, ONLY_THIS]);
+        },
+    );
+    step_that_adds_none(
+        client,
+        "the keys turn it off where it stands, and on again over a page that is shown",
+        |client| {
+            client.press_on(&the_page(), HIDES);
+            client.shows(TOPICS);
+            client.offers("button", PRIVACY);
+            at(client, &web, ROUTE, "Noor will read it, says");
+            client.press_on(&the_page(), HIDES);
+            client.shows("Someone will read it, says");
+            is_on(client, &format!("/{ROUTE}"));
+            never_says(client, "Someone will read it, says", &["History"]);
+            shows_nothing_private(client);
+        },
+    );
     step_that_adds_none(client, "it stays on after a reload", |client| {
         client.reload();
         client.shows("Someone will read it, says");
@@ -966,7 +1106,9 @@ const AROUND: &str = "(() => {
 })()";
 
 fn show_buttons() -> String {
-    format!("[...document.querySelectorAll('main button')].filter((at) => at.checkVisibility() && at.textContent.trim() === {SHOW:?})")
+    format!(
+        "[...document.querySelectorAll('main button')].filter((at) => at.checkVisibility() && at.textContent.trim() === {SHOW:?})"
+    )
 }
 
 fn asks_since(client: &mut Client, from: usize, words: &str) -> bool {
@@ -1024,7 +1166,8 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
         client.does(&format!("{}[0].click()", show_buttons()));
         client.shows("Send the chart");
         client.has(script(&format!("{NOTES_BOX} === undefined")).called("they are text and no box"), true);
-        client.has("[...document.querySelectorAll('main button')].some((at) => at.textContent.trim() === 'Sent')", false);
+        client
+            .has("[...document.querySelectorAll('main button')].some((at) => at.textContent.trim() === 'Sent')", false);
     });
     step_that_adds_none(client, "a topic that names no one is ticked, and one that does is no box", |client| {
         let boxes = "[...document.querySelectorAll('main input[type=checkbox]')].map((at) => (at.getAttribute('aria-labelledby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '))";
@@ -1175,17 +1318,22 @@ fn ac190b_ac190f_a_line_that_stands_an_answer_on_its_way_and_every_private_scree
     });
     let lists = ["lists/people", "lists/meetings", "lists/reviews", "lists/inbox", "lists/tasks"].map(str::to_owned);
     for address in lists.into_iter().chain([format!("tasks/{task}")]) {
-        step_that_complains(client, "turned on over another private screen, the app goes to the day", &["404"], |client| {
-            client.press_on(&the_page(), HIDES);
-            client.offers("button", PRIVACY);
-            client.goto(&format!("{}/{address}", web.origin()));
-            client.until("[...document.querySelectorAll('h1')].some((at) => at.checkVisibility())");
-            client.stands_still();
-            client.press_on(&the_page(), HIDES);
-            client.shows("Next: ask someone to read the draft");
-            client.has(text_of(PATH).called(address), "/");
-            shows_nothing_private(client);
-        });
+        step_that_complains(
+            client,
+            "turned on over another private screen, the app goes to the day",
+            &["404"],
+            |client| {
+                client.press_on(&the_page(), HIDES);
+                client.offers("button", PRIVACY);
+                client.goto(&format!("{}/{address}", web.origin()));
+                client.until("[...document.querySelectorAll('h1')].some((at) => at.checkVisibility())");
+                client.stands_still();
+                client.press_on(&the_page(), HIDES);
+                client.shows("Next: ask someone to read the draft");
+                client.has(text_of(PATH).called(address), "/");
+                shows_nothing_private(client);
+            },
+        );
     }
 }
 
@@ -1217,17 +1365,22 @@ fn ac190a_ac190g_over_an_open_box_the_keys_put_it_away_with_its_words_which_are_
     let s = store();
     let web = s.serve(&[]);
     let client = &mut opened(&s, &web);
-    step_that_complains(client, "over a box about a private page, the box goes and its words are drawn nowhere", &["404"], |client| {
-        at(client, &web, NOOR, "A raft of worries.");
-        client.choose("button", "Capture");
-        client.shows(CAPTURED);
-        client.type_on(&field(CAPTURED), "Ask about the raft of worries");
-        client.press_on(&field(CAPTURED), HIDES);
-        client.shows("Next: ask someone to read the draft");
-        client.stands_still();
-        client.has(WORDS, json!([]));
-        shows_nothing_private(client);
-    });
+    step_that_complains(
+        client,
+        "over a box about a private page, the box goes and its words are drawn nowhere",
+        &["404"],
+        |client| {
+            at(client, &web, NOOR, "A raft of worries.");
+            client.choose("button", "Capture");
+            client.shows(CAPTURED);
+            client.type_on(&field(CAPTURED), "Ask about the raft of worries");
+            client.press_on(&field(CAPTURED), HIDES);
+            client.shows("Next: ask someone to read the draft");
+            client.stands_still();
+            client.has(WORDS, json!([]));
+            shows_nothing_private(client);
+        },
+    );
     step_that_adds_none(client, "opened while it is on, it is empty, is about nothing and is kept", |client| {
         client.choose("button", "Capture");
         client.until(&format!("JSON.stringify({WORDS}) === '[\"\"]'"));
@@ -1310,22 +1463,36 @@ fn ac190b_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_shown_unt
         });
         heard = client.traffic().len();
     });
-    step_that_complains(client, "it is hidden with what is private, and nothing says there is one", &["404"], |client| {
-        client.press_on(&the_session(), HIDES);
-        client.shows("Someone will read it, says");
-        client.until(&format!("{SESSION} === null"));
-        never_says(client, "Someone will read it, says", &["session", "Session"]);
-        client.follow("Pinax");
-        never_says(client, THE_DAY, &["Start a session"]);
-        for stream in ["/api/sessions", "/api/session?at=t1&cols=80&rows=24", "/api/session?at=t2&cols=80&rows=24"] {
-            client.has_by_then(THE_DAY, script(&heard_on(stream)).called(format!("{stream} says nothing")), json!([]));
-        }
-        is_told_nothing_since(client, heard);
-        let told = client.traffic().into_iter().skip(heard).filter(|heard| heard.body.contains("hc attach"));
-        assert_eq!(told.count(), 0, "no session is told");
-    });
+    step_that_complains(
+        client,
+        "it is hidden with what is private, and nothing says there is one",
+        &["404"],
+        |client| {
+            client.press_on(&the_session(), HIDES);
+            client.shows("Someone will read it, says");
+            client.until(&format!("{SESSION} === null"));
+            never_says(client, "Someone will read it, says", &["session", "Session"]);
+            client.follow("Pinax");
+            never_says(client, THE_DAY, &["Start a session"]);
+            for stream in ["/api/sessions", "/api/session?at=t1&cols=80&rows=24", "/api/session?at=t2&cols=80&rows=24"]
+            {
+                client.has_by_then(
+                    THE_DAY,
+                    script(&heard_on(stream)).called(format!("{stream} says nothing")),
+                    json!([]),
+                );
+            }
+            is_told_nothing_since(client, heard);
+            let told = client.traffic().into_iter().skip(heard).filter(|heard| heard.body.contains("hc attach"));
+            assert_eq!(told.count(), 0, "no session is told");
+        },
+    );
     let mut app = web.asked_beside(&s, client);
-    for at in ["/api/session?from=projects/route.md&cols=80&rows=24", "/api/session/end?at=t1", "/api/session/page?at=t1&to=projects/route.md"] {
+    for at in [
+        "/api/session?from=projects/route.md&cols=80&rows=24",
+        "/api/session/end?at=t1",
+        "/api/session/page?at=t1&to=projects/route.md",
+    ] {
         assert_eq!(app.answer("POST", at, "").status, 404, "{at}");
     }
     assert_eq!(s.terminals().len(), 2, "both go on, and are the only ones");
@@ -1433,4 +1600,3 @@ fn ac190j_the_manual_says_what_the_web_app_hides_and_what_it_cannot() {
         assert!(manual.contains(said), "the manual of a store does not say {said:?}");
     }
 }
-

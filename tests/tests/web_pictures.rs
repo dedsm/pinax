@@ -6,7 +6,8 @@ use std::process::Command;
 use pinax_spec::waiting::script;
 use pinax_spec::{Client, Sandbox, checkout, copy_tree};
 
-const SHAPES: [(&str, u32); 4] = [("light-wide", 1440), ("dark-wide", 1440), ("light-narrow", 760), ("dark-narrow", 760)];
+const SHAPES: [(&str, u32); 4] =
+    [("light-wide", 1440), ("dark-wide", 1440), ("light-narrow", 760), ("dark-narrow", 760)];
 
 struct Drawn {
     code: Option<i32>,
@@ -95,7 +96,9 @@ fn ac127b_a_screen_is_drawn_in_each_of_its_states_light_and_dark_and_at_both_wid
     for state in &states {
         for width in ["wide", "narrow"] {
             let is_light: fn(u64) -> bool = |ground| ground > 600;
-            for (scheme, wanted, is_it) in [("light", "over 600", is_light), ("dark", "under 200", |ground| ground < 200)] {
+            for (scheme, wanted, is_it) in
+                [("light", "over 600", is_light), ("dark", "under 200", |ground| ground < 200)]
+            {
                 let what = format!("{state}-{scheme}-{width}.png");
                 let picture = fs::read(folder.join(&what)).expect("a picture");
                 has_a_ground(&mut client, &what, &picture, wanted, is_it);
@@ -132,7 +135,10 @@ fn ac189c_the_list_is_the_same_each_time_and_holds_every_screen_of_the_app() {
     let states = states(&first.list);
     let app = checkout().join("web/src");
     let of_a_feature = screens(&app.join("features"));
-    assert!(["day", "page", "task"].iter().all(|screen| of_a_feature.iter().any(|held| held == screen)), "{of_a_feature:?}");
+    assert!(
+        ["day", "page", "task"].iter().all(|screen| of_a_feature.iter().any(|held| held == screen)),
+        "{of_a_feature:?}"
+    );
     for screen in screens(&app) {
         let prefix = format!("{screen}-");
         assert!(states.iter().any(|state| state.starts_with(&prefix)), "expected a picture of {screen} in {states:?}");
@@ -151,7 +157,9 @@ fn ac189c_a_screen_that_declares_no_state_fails_by_name_and_so_does_one_there_is
     fs::write(feature.join("piece.tsx"), "export const Piece = () => null\n").expect("a part of a screen");
     let folder = s.root().join("pictures");
     let (planted, out) = (planted.to_str().expect("UTF-8"), folder.to_str().expect("UTF-8"));
-    for asked in [&["--screens", planted, out][..], &["--screens", planted, "--list"], &["--screens", planted, out, "day"]] {
+    for asked in
+        [&["--screens", planted, out][..], &["--screens", planted, "--list"], &["--screens", planted, out, "day"]]
+    {
         let drawn = draw(asked);
         assert_eq!(drawn.code, Some(1), "{asked:?}: {}", drawn.said);
         assert!(drawn.said.contains("harbour"), "{asked:?}: {}", drawn.said);

@@ -210,3 +210,18 @@ test("a commit hook that changes what the squash holds ends the push: only the t
   assert.equal(w.sh(['git', 'rev-parse', 'HEAD']), tip, "HEAD back at the story's own commits")
   assert.equal(w.sh(['git', 'ls-remote', w.remote, 'refs/heads/story/ST01']), '', 'no branch pushed')
 })
+
+test('a story whose notes say that nobody who uses Pinax meets it is sent as build, whatever folder it changed', () => {
+  for (const type of ['feat', 'fix']) {
+    assert.equal(titled([`${type}(a): x`, 'web/package-lock.json', 'changelog.d/ST01.internal.md']), 'build(a): A thing')
+    assert.equal(titled([`${type}(a): x`, 'web/src/app.tsx', 'changelog.d/ST01.internal.md', 'changelog.d/ST01.fixed.md']), `${type}(a): A thing`, 'one of its notes is for who uses Pinax')
+    assert.equal(titled([`${type}(a): x`, 'web/src/app.tsx', 'changelog.d/ST02.internal.md']), `${type}(a): A thing`, "another story's note")
+    assert.equal(titled([`${type}(a): x`, 'web/src/app.tsx', 'changelog.d/ST01.internal.md'], [`${type}(a): y`, '-changelog.d/ST01.internal.md']), `${type}(a): A thing`, 'a note taken back')
+  }
+})
+
+test('a story of fixes is a fix, though tests were committed after its first fix', () => {
+  const tests = ['test(a): t', 'tests/tests/a.rs']
+  assert.equal(titled(tests, ['fix(a): x', 'crates/a.rs'], tests, ['fix(a): y', 'crates/b.rs']), 'fix(a): A thing')
+  assert.equal(titled(tests, ['fix(a): x', 'crates/a.rs'], tests, ['feat(a): y', 'crates/b.rs']), 'feat(a): A thing')
+})

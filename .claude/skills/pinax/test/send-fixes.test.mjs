@@ -19,9 +19,9 @@ const round = { config: (c) => Object.assign(c.ci, { timeout: 20, poll: 1 }), at
 const code = (n) => ({ [LIB]: `pub fn new() -> u8 {\n    ${n}\n}\n` })
 const GAP = { severity: 'medium', title: 'a gap', where: `${LIB}:1`, why: 'y' }
 const finds = (w) => answering(w.fake, 'general', [{ output: { findings: [GAP], ...RERATING } }])
-const hold = (w, kind) => {
+const hold = (w, kind, seconds = 20) => {
   const file = path.join(w.fake, `hold-${kind}`)
-  fs.writeFileSync(file, '')
+  fs.writeFileSync(file, `${seconds}`)
   return () => fs.rmSync(file)
 }
 const branch = (w) => remoteRev(w, 'refs/heads/story/ST01')
@@ -102,7 +102,8 @@ test('AC179a: what of --nix runs here is waited for no more than CI, once a find
 test("AC179a: what of --nix still runs on the older head holds back none of the fixes', which runs apart from it", async () => {
   const w = world('ac179a-nix-again', { ...round, story: { done_when: '`scripts/dev check --nix`', done_commands: ['scripts/dev check --nix'] } })
   finds(w)
-  const release = hold(w, 'mac-paths')
+  // Longer than three sends take on a machine under load: an older run that ends gives its tree back.
+  const release = hold(w, 'mac-paths', 240)
   sent(w, 1)
   fixed(w, 'R1', 2)
   answering(w.fake, 'closing', [{ output: { findings: [GAP] } }])

@@ -58,6 +58,7 @@ import {
   splitText,
   tableOf,
   top,
+  transcriptOf,
   writeJson,
   writtenToday,
 } from './lib.mjs'
@@ -186,27 +187,6 @@ export const sleepSeconds = (command) => {
 }
 export const shellReads = (kind, command) => SHELL_READS.has(kind) && !(kind === 'sed' && /\s-i/.test(String(command)))
 
-// Claude Code's projects folder, and a session's transcript in any project of it.
-const projects = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || '', '.claude'), 'projects')
-const sessionFiles = new Map()
-const sessionFile = (session) => {
-  if (!session) return null
-  if (sessionFiles.has(session)) return sessionFiles.get(session)
-  let found = null
-  try {
-    for (const dir of fs.readdirSync(projects())) {
-      const file = path.join(projects(), dir, `${session}.jsonl`)
-      if (fs.existsSync(file)) {
-        found = file
-        break
-      }
-    }
-  } catch {
-    found = null
-  }
-  sessionFiles.set(session, found)
-  return found
-}
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) => (b && b.type === 'text' ? b.text : '')).join('') : '')
 
 // The tool calls of one transcript, its lines from start to end: each with its tool, its command (Bash), the request
@@ -451,14 +431,11 @@ const verdictText = (m, cfg) => {
 const seenByReport = new WeakMap()
 const transcriptsOf = (r) => {
   if (seenByReport.has(r)) return seenByReport.get(r)
-  const session = sessionFile(r.session)
   const byRole = {}
   const missing = new Set()
   seenByReport.set(r, byRole)
   for (const a of r.usage?.agents || []) {
-    const started = session && path.join(path.dirname(session), r.session, 'subagents', `agent-${a.id}.jsonl`)
-    // The builder's is the session's; a reviewer's an agent of it, or a session of its own the loop started (D-035).
-    const own = a.role === 'builder' ? session : started && fs.existsSync(started) ? started : sessionFile(a.id)
+    const own = transcriptOf(r, a)
     const { calls, requests } = !own ? { calls: [], requests: [] } : a.role === 'builder' ? callsOf(own, a.start, a.end) : callsOf(own, null, null)
     if (!requests.length) {
       missing.add(a.role)
@@ -1496,6 +1473,7 @@ export const tallyOf = (root, cfg, found = null) => {
     fit,
     model_trials: modelTrials,
     spec_runs: specRunsOf,
+    idle_not_read: last.filter((r) => (buildMinutesOf(root, cfg, r), r.idle_not_read)).map((r) => r.story),
     spec_runs_left_out: allSpecRuns.filter((r) => leftOut.has(r.story)).map((r) => ({ story: r.story, dollars: r.usage?.dollars ?? null, minutes: r.usage?.minutes ?? null, why: leftOut.get(r.story) })),
     compacted,
     carry: { ...carry, dollars: round(carry.dollars, 2) },
@@ -1532,8 +1510,10 @@ const unpricedText = ({ unpriced }) => {
     ...(mixed.length ? [`an agent's tokens not told apart by the models it ran on, in ${told(mixed, 'models')}: in no median of dollars`] : []),
   ]
 }
+// The builds whose minutes may hold hours in which nothing ran.
+const idleText = ({ idle_not_read: xs }) => (xs.length ? [`build minutes that may hold hours in which nothing ran, ended at the merge alone: ${xs.join(', ')} (no transcripts on this machine)`] : [])
 const LINES = {
-  health: (t, cfg) => [t.line, ...unpricedText(t), ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
+  health: (t, cfg) => [t.line, ...unpricedText(t), ...idleText(t), ...t.baselines.map((b) => b.text), `retro ${t.retro.due ? 'due' : 'not due'}: ${t.retro.why}`],
   ci: (t, cfg) => [t.ci.line, t.ci.baseline_text, ...t.ci.builds.filter((b) => b.recorded).slice(-5).map(ciBuildText)],
   phases: (t, cfg) => t.ci.builds.filter((b) => b.recorded || b.phases).slice(-5).map((b) => `check ${b.story}: phases ${(b.phases || []).map((p) => `${p.name} ${p.seconds} s${Number.isFinite(p.cpu) ? ` (${p.cpu} CPU s)` : ''}`).join(', ') || 'not recorded'}`),
   speed: (t, cfg) => [
@@ -1696,6 +1676,7 @@ export const health = async () => {
   const text = [
     t.line,
     ...unpricedText(t),
+    ...idleText(t),
     ...t.baselines.map((b) => b.text),
     t.ci.line,
     t.ci.baseline_text,

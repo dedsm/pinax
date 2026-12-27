@@ -196,10 +196,7 @@ fn owed_and_waiting_sections() {
         .iter()
         .map(|i| (i["id"].as_str().expect("an id").to_owned(), flagged(i, "owed_alert")))
         .collect();
-    assert_eq!(
-        alerts,
-        [("task:u2".to_owned(), true), ("task:u4".to_owned(), true), ("task:u1".to_owned(), false)]
-    );
+    assert_eq!(alerts, [("task:u2".to_owned(), true), ("task:u4".to_owned(), true), ("task:u1".to_owned(), false)]);
     assert!(
         doc["sections"]
             .as_object()
@@ -488,10 +485,7 @@ fn sensitive_context(uuid: &str) -> Sandbox {
         "projects/platform-direction.md",
         &format!("{}\nThe audit feeds the decision: task:{uuid}\n", project("Platform direction", &[])),
     );
-    s.write(
-        "resources/pat-evidence.md",
-        &evidence_page(Some("pat-doe"), &[&format!("- ran the audit task:{short}")]),
-    );
+    s.write("resources/pat-evidence.md", &evidence_page(Some("pat-doe"), &[&format!("- ran the audit task:{short}")]));
     s.write(
         "resources/notes.md",
         &format!("{}\nThe audit: task:{short}\n", fm("Notes", "resource", "active", &[], "")),
@@ -647,7 +641,10 @@ fn ac131d_a_page_names_a_task_by_either_reference() {
 fn ac131e_nothing_a_command_reads_out_names_the_old_program_nor_a_second_id() {
     let s = tagged();
     s.write("resources/n-0000a1.md", &pinax_spec::series_page("1:1 with Pat", &["pat-doe"], ""));
-    s.write("resources/n-0000b1.md", &review_page("2026-12-30", "planned", Some("pat-doe"), "2026-12-03", "\n## Notes\n"));
+    s.write(
+        "resources/n-0000b1.md",
+        &review_page("2026-12-30", "planned", Some("pat-doe"), "2026-12-03", "\n## Notes\n"),
+    );
     let uuid = |n: u32| format!("{n}f2a9c1e-0000-4000-8000-000000000001");
     let of_none = made(&uuid(3), &["owed", "nobody"], "2026-12-02T10:00:00Z");
     let mut late = made(&uuid(1), &["owed", "pat-doe"], "2026-12-02T10:00:00Z");
@@ -657,7 +654,12 @@ fn ac131e_nothing_a_command_reads_out_names_the_old_program_nor_a_second_id() {
         let run = s.pinax(args);
         assert!(run.code < 2 && !run.stdout.is_empty(), "{args:?}: {}", run.stderr);
         for never in ["dstask", "\"uuid\""] {
-            assert!(!run.stdout.contains(never) && !run.stderr.contains(never), "{args:?}: {}{}", run.stdout, run.stderr);
+            assert!(
+                !run.stdout.contains(never) && !run.stderr.contains(never),
+                "{args:?}: {}{}",
+                run.stdout,
+                run.stderr
+            );
         }
         run.stdout
     };

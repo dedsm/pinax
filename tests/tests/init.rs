@@ -293,8 +293,6 @@ fn ac193a_a_git_or_a_gpg_named_by_a_variable_keeps_its_words() {
     let why = format!("{fpr}.gpg: /nonexistent/gpg: not found");
     assert_eq!(
         run.said(),
-        [format!(
-            "pinax: gpg could not decrypt the store key with any key here ({why}) — is your GPG key available?"
-        )]
+        [format!("pinax: gpg could not decrypt the store key with any key here ({why}) — is your GPG key available?")]
     );
 }

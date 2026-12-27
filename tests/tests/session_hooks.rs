@@ -154,7 +154,8 @@ fn ac195c_a_session_is_told_the_health_and_the_workspace_word_for_word_in_each_a
     s.write("PERSONAL.md", "# Mine\n\nRead the index first.\n");
     for (agent, sync) in SYNC {
         let place = where_hook(&s, &dir, &format!("{agent}:{SESSION}"));
-        for (due, news) in [(&[("due", "2026-12-05")][..], Some("Workload: 1 overdue — run pinax day")), (&[], None)] {
+        for (due, news) in [(&[("due", "2026-12-05")][..], Some("Workload: 1 overdue — run pinax day")), (&[], None)]
+        {
             s.write("projects/o1.md", &project("O1", due));
             let parts = [told_health(&health_hook(&s), sync), place.clone()];
             let run = hook(&s, agent, &json!({ "cwd": utf8(&dir), "session_id": SESSION }), &[]).ok();
@@ -172,7 +173,12 @@ fn ac195c_the_folder_and_the_session_are_read_from_what_each_agent_gives_or_else
     for (agent, input, folder, id) in [
         ("claude-code", json!({ "cwd": at, "session_id": "a1" }).to_string(), &dir, session("a1")),
         ("claude-code", json!({ "workspaceRoot": at, "sessionId": "a1" }).to_string(), &elsewhere, None),
-        ("antigravity", json!({ "cwd": at, "workspaceRoot": other, "sessionId": "a1" }).to_string(), &dir, session("a1")),
+        (
+            "antigravity",
+            json!({ "cwd": at, "workspaceRoot": other, "sessionId": "a1" }).to_string(),
+            &dir,
+            session("a1"),
+        ),
         ("antigravity", json!({ "workspaceRoot": at, "session_id": "a2" }).to_string(), &dir, session("a2")),
         ("antigravity", json!({ "workspace_root": at, "conversationId": "a3" }).to_string(), &dir, session("a3")),
         ("antigravity", json!({ "workspacePath": at, "conversation_id": "a4" }).to_string(), &dir, session("a4")),

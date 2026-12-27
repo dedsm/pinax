@@ -18,7 +18,10 @@ fn action(uses: &str) -> String {
 
 fn checked(files: &[(&str, String)]) -> Run {
     let s = Sandbox::new();
-    s.write(".github/pinact.yaml", &std::fs::read_to_string(checkout().join(".github/pinact.yaml")).expect("the linter's settings"));
+    s.write(
+        ".github/pinact.yaml",
+        &std::fs::read_to_string(checkout().join(".github/pinact.yaml")).expect("the linter's settings"),
+    );
     s.write(".github/workflows/sound.yml", &workflow(&format!("{PINNED} # v4")));
     for (rel, text) in files {
         s.write(rel, text);

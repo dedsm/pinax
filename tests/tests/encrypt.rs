@@ -231,11 +231,9 @@ fn ac193a_without_git_crypt_what_needs_it_names_the_package_to_install() {
     let key = s.export_key_at(&s.store(), "store");
     let path_var = s.path_without("git-crypt");
     let filter = config(&s, "filter.git-crypt.clean");
-    for args in [
-        &["encrypt", "--unlock", "--key-file", path(&key)][..],
-        &["encrypt", "--lock"],
-        &["encrypt", "--repoint"],
-    ] {
+    for args in
+        [&["encrypt", "--unlock", "--key-file", path(&key)][..], &["encrypt", "--lock"], &["encrypt", "--repoint"]]
+    {
         let run = s.pinax_env(&[("PATH", &path_var)], args).code(1);
         let want = not_here("git-crypt", "git-crypt");
         assert_eq!((run.stdout.as_str(), run.said()), ("", vec![want.as_str()]), "{args:?}");

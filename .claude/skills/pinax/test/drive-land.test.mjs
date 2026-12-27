@@ -85,7 +85,8 @@ while ((n > 0)) && [[ ! -f $D/open-$n ]]; do n=$((n - 1)); done
 answer='[]'; ((n == 0)) || answer=$(cat "$D/open-$n")
 q=; while (($#)); do case $1 in --jq | -q) q=$2; shift 2 ;; *) shift ;; esac; done
 if [[ -n $q ]]; then jq -r "$q" <<<"$answer"; else echo "$answer"; fi`)
-  bin('sleep', 'echo "$1" >> "$D/slept"')
+  // What is in $D/look-<n> is run at the n-th wait.
+  bin('sleep', 'echo "$1" >> "$D/slept"; f=$D/look-$(wc -l < "$D/slept" | tr -d " "); [[ ! -f $f ]] || bash "$f"')
   bin('date', 'if [[ ${1-} == +%s ]]; then t=0; while read -r s; do t=$((t + s)); done < <(cat "$D/slept" 2>/dev/null); echo "$t"; else exec env -i PATH="${PATH#*:}" date "$@"; fi')
   bin('hc', `echo "$*" >> "$D/hc"; case $1 in get) cat "$D/session" 2>/dev/null || exit 1 ;; read) echo "its last screen" ;; esac`)
   const run = (script, ...args) => {
@@ -105,7 +106,7 @@ test('AC150e: spec-land waits while a story pull request is open, saying which, 
   assert.match(done.out, /#7[^\n]*story\/ST155|story\/ST155[^\n]*#7/)
   assert.ok(fs.existsSync(path.join(t.d, 'slept')), 'it waited')
   assert.match(done.last, /^landed\b/)
-  assert.ok(done.steps.includes('send') && done.steps.includes('report'), String(done.steps))
+  assert.ok(done.steps.includes('send') && !done.steps.includes('report'), String(done.steps))
 })
 
 test('AC150e: spec-land lands nothing once its wait runs out, 40 minutes or the time given, and ends 1 saying so', () => {
@@ -126,7 +127,7 @@ test('AC150e: spec-land takes up a round that has not answered, and says landed 
   const done = planted('ac150e-follows', { send: `${waiting}\n${WELL.send}` }).run('spec-land')
   assert.equal(done.status, 0, done.out)
   assert.match(done.last, /^landed\b/)
-  assert.deepEqual(went(done), ['gate', 'send', 'send', 'report'])
+  assert.deepEqual(went(done), ['gate', 'send', 'send'])
   const never = planted('ac150e-never-ends', { send: waiting }).run('spec-land')
   assert.equal(never.status, 1, never.out)
   assert.match(never.last, /not answered[^\n]*spec reviewer, CI[^\n]*drive\/spec-land again/)
@@ -156,7 +157,7 @@ test('ac167c: spec-land takes a committed change the whole way, the review that 
   t.sh(['bash', '-c', commitOf('a.md')])
   const done = t.run('spec-land')
   assert.equal(done.status, 0, done.out)
-  assert.deepEqual(went(done), ['gate', 'send', 'report'])
+  assert.deepEqual(went(done), ['gate', 'send'])
   assert.match(done.last, /^landed\b/)
 })
 
@@ -170,7 +171,7 @@ test('ac167c: spec-land stops at a finding, saying which and how to go on, and n
   fs.rmSync(path.join(t.d, 'findings'))
   const again = t.run('spec-land')
   assert.equal(again.status, 0, again.out)
-  assert.deepEqual(went(again), ['gate', 'send', 'send', 'report'], 'gated once')
+  assert.deepEqual(went(again), ['gate', 'send', 'send'], 'gated once')
 })
 
 test("AC179b: spec-land stops at a job the older head's run failed, nothing pushed, and run again asks send to push", () => {
@@ -181,7 +182,7 @@ test("AC179b: spec-land stops at a job the older head's run failed, nothing push
   assert.match(done.last, /^stopped at fix: CI failed a job/)
   const again = t.run('spec-land')
   assert.equal(again.status, 0, again.out)
-  assert.deepEqual(went(again), ['gate', 'send', 'send', 'report'])
+  assert.deepEqual(went(again), ['gate', 'send', 'send'])
 })
 
 test('ac167c: a reviewer that gives no answer ends spec-land there, saying so', () => {
@@ -272,6 +273,31 @@ test('AC150f: watch ends 1 for a session that is not there or that ended with no
   assert.equal(well.run('watch', 'st155', 'ST155').status, 0)
 })
 
+test("ac205b: watch leaves a session open while send still writes the report, and until it has said its last", () => {
+  const says = (state) => `echo '${JSON.stringify({ state: 'live', status: { state } })}' > "$D/session"`
+  const t = planted('ac205b-watch')
+  const reports = path.join(t.specs, '.git/pinax-loop/reports')
+  fs.mkdirSync(reports, { recursive: true })
+  fs.writeFileSync(path.join(reports, 'ST155--s.json'), '{}')
+  // The session waits on send, which has kept the report and shares it still; then it wakes, speaks and ends its turn.
+  const records = path.join(path.dirname(t.specs), 'main', '..', 'st155/tmp/loop/ST155')
+  fs.mkdirSync(records, { recursive: true })
+  fs.writeFileSync(path.join(records, 'reporting'), '')
+  const at = (n, text) => fs.writeFileSync(path.join(t.d, `look-${n}`), text)
+  t.sh(['bash', '-c', says('idle').replaceAll('$D', t.d)])
+  at(3, `rm '${records}/reporting'`)
+  at(4, says('working'))
+  at(6, says('idle'))
+  const done = t.run('watch', 'st155', 'ST155')
+  assert.equal(done.status, 0, done.out)
+  assert.ok(fs.readFileSync(path.join(t.d, 'slept'), 'utf8').trim().split('\n').length >= 7, 'watched to its last word')
+  assert.match(fs.readFileSync(path.join(t.d, 'hc'), 'utf8'), /^kill st155/m)
+  // What send left when it was killed holds no session for good.
+  fs.writeFileSync(path.join(records, 'reporting'), '')
+  fs.utimesSync(path.join(records, 'reporting'), 1, 1)
+  assert.equal(t.run('watch', 'st155', 'ST155').status, 0)
+})
+
 test('ac167c: a base that moves between the gate and send is followed by the same run: rebased, gated again and sent', () => {
   const steps = {
     next: '0 spec-1: gate: no gate record\n0 spec-1: review: no review yet by spec\n0 spec-1: rebase: the base moved\n0 spec-1: gate: no gate record\n0 spec-1: review: no review yet by spec',
@@ -279,7 +305,7 @@ test('ac167c: a base that moves between the gate and send is followed by the sam
   }
   const done = planted('ac167c-base-moves', steps).run('spec-land')
   assert.equal(done.status, 0, done.out)
-  assert.deepEqual(went(done), ['gate', 'send', 'gate', 'send', 'report'])
+  assert.deepEqual(went(done), ['gate', 'send', 'gate', 'send'])
 })
 
 test("ac167c: a finding's words that say merged are no merge", () => {

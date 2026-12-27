@@ -303,16 +303,17 @@ export const redHeadIn = (dir, list, tip, root = null) => {
 export const head = (root) => git(['rev-parse', 'HEAD'], { cwd: root })
 
 // The base fetched from its remote (the config's base, `<remote>/<branch>`), so a push made elsewhere is known with no
-// fetch by hand. A fetch that fails (the remote out of reach) leaves the base as it was.
+// fetch by hand. A fetch that fails (the remote out of reach) leaves the base as it was. Whether the remote answered.
 export const fetchBase = (root, cfg) => {
   const [remote, ...rest] = String(cfg.base).split('/')
   const branch = rest.join('/')
-  if (!remote || !branch) return
-  run(['git', 'fetch', '--quiet', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`], {
+  if (!remote || !branch) return false
+  const done = run(['git', 'fetch', '--quiet', remote, `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`], {
     cwd: root,
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     timeout: 120000,
   })
+  return done.status === 0
 }
 const inBase = (root, cfg, sha) => run(['git', 'merge-base', '--is-ancestor', sha, cfg.base], { cwd: root }).status === 0
 // Whether `tip` has landed, the base fetched first: the answer is what the base holds.
@@ -1184,8 +1185,9 @@ export const baselineToday = (prices, b) => {
 // The minutes a build waited on CI (P22): from each push, and each land that had GitHub bring the pull request up to
 // date, to the next ci step that gave a verdict (passed or red), summed; what the run's minutes hold beside the build's
 // own work. A push whose run the next push ended, with no verdict between them, waited on none. Where send followed CI beside the reviewers, only what was waited on CI alone counts (`alone`, the event's own
-// time). Its events, as events.jsonl keeps them; `inside`, a time's test, keeps those of one run's span.
-export const ciWaitOf = (events, inside = () => true) => {
+// time). Its events, as events.jsonl keeps them; `inside`, a time's test, keeps those of one run's span; `left`, stretches
+// the run's minutes leave out already, each `{ from, to }`, are no wait.
+export const ciWaitOf = (events, inside = () => true, left = []) => {
   let wait = 0
   const begins = (e) => e.exit === 0 && (e.step === 'push' || (e.step === 'land' && Boolean(e.updated)))
   events.forEach((e, i) => {
@@ -1194,9 +1196,29 @@ export const ciWaitOf = (events, inside = () => true) => {
     const verdict = after?.step === 'ci' ? after : null
     const from = Math.max(Date.parse(e.end || e.at), verdict?.alone ? Date.parse(verdict.at) : -Infinity)
     const to = verdict ? Date.parse(verdict.end || verdict.at) : NaN
-    if (Number.isFinite(from) && Number.isFinite(to) && to > from) wait += to - from
+    if (Number.isFinite(from) && Number.isFinite(to) && to > from) wait += to - from - overlapOf(left, from, to)
   })
   return Math.round(wait / 6000) / 10
+}
+
+// How much of the time from `from` to `to` the spans hold, none of which overlaps another.
+export const overlapOf = (spans, from, to) => spans.reduce((n, s) => n + Math.max(0, Math.min(s.to, to) - Math.max(s.from, from)), 0)
+
+const projectsDir = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || '', '.claude'), 'projects')
+// A session's transcript in any project of Claude Code's; null when none holds it.
+const sessionFiles = new Map()
+export const sessionFile = (session) => {
+  if (!session) return null
+  if (!sessionFiles.has(session)) sessionFiles.set(session, listDirs(projectsDir()).map((d) => path.join(projectsDir(), d, `${session}.jsonl`)).find((f) => fs.existsSync(f)) || null)
+  return sessionFiles.get(session)
+}
+// The transcript of an agent a report names: the builder's is the session's; a reviewer's an agent of it, or a session of
+// its own the loop started (D-035). Null when it is not on this machine.
+export const transcriptOf = (r, a) => {
+  const session = sessionFile(r.session)
+  if (a.role === 'builder') return session
+  const started = session && path.join(path.dirname(session), r.session, 'subagents', `agent-${a.id}.jsonl`)
+  return started && fs.existsSync(started) ? started : sessionFile(a.id)
 }
 
 // Claude Code's records of this checkout: its project directory under $CLAUDE_CONFIG_DIR/projects (by default
@@ -1204,7 +1226,7 @@ export const ciWaitOf = (events, inside = () => true) => {
 // that holds its transcript: a session is kept under the folder it started in, which may not be the checkout it works in
 // (the clone's root, another lane); the checkout's own when none does.
 export const projectDir = (root, session = null) => {
-  const projects = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(process.env.HOME || '', '.claude'), 'projects')
+  const projects = projectsDir()
   const own = path.join(projects, root.replace(/[^A-Za-z0-9]/g, '-'))
   const holds = (dir) => fs.existsSync(path.join(dir, `${session}.jsonl`))
   if (!session || holds(own)) return own

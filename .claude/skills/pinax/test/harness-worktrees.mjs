@@ -119,6 +119,9 @@ export const until = async (what, holds) => {
   assert.fail(`${what}: not within 30 s`)
 }
 
+// drive/watch's wait between two looks, short here; every other is as long as it says.
+const REAL_SLEEP = process.env.PATH.split(path.delimiter).map((d) => path.join(d, 'sleep')).find((f) => fs.existsSync(f))
+const SLEEP = `#!/bin/sh\n[ "$1" != 30 ] || set -- 0.1\nexec '${REAL_SLEEP}' "$@"\n`
 // A bare clone with main and specs beside it, and what a test does there.
 export const machine = (name, files = {}) => {
   const dir = path.join(BASE, name)
@@ -143,7 +146,7 @@ export const machine = (name, files = {}) => {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text, { mode })
   }
-  for (const [tool, text] of Object.entries({ hc: HC, cp: CP, du: DU, gh: GH, 'herdr-app': "#!/bin/sh\necho '{\"spaces\":[]}'\n" })) put(path.join(d, 'bin', tool), text, 0o755)
+  for (const [tool, text] of Object.entries({ hc: HC, sleep: SLEEP, cp: CP, du: DU, gh: GH, 'herdr-app': "#!/bin/sh\necho '{\"spaces\":[]}'\n" })) put(path.join(d, 'bin', tool), text, 0o755)
 
   const [origin, seed, repo] = ['origin.git', 'seed', 'repo.git'].map((n) => path.join(dir, n))
   sh(['git', 'init', '-q', '--bare', '-b', 'main', origin])

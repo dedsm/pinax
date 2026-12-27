@@ -28,7 +28,7 @@ slower than those after it (inferred: neither was measured apart).
 ## Decision
 
 1. **The harness reaches Playwright through `playwright-rs`, by what the library publishes alone** (but for a shared browser, as amended below). The Node program and its messages go. What a test asks for keeps its name, so no test changes.
-2. **The browser and Playwright's driver are the ones the flake and the web app's lock already pin.** The library downloads nothing. Its own Playwright is 1.65.2 beside our 1.64.1, which broke nothing in the trial; the two move together from now on where a release allows it.
+2. **The browser and Playwright's driver are the ones the flake and the web app's lock already pin.** The library downloads nothing. Its own Playwright is 1.65.2, and ours is the same since 2026-12-27 (1.64.1 beside it broke nothing in the trial); the two move together where a release allows it.
 3. **Its default features are taken but `native-tls`**, which needs OpenSSL and a tool to find it. No test speaks TLS.
 4. **The tests' part of the declaration may use an async runtime and a loopback socket**, which the generated bans refuse now, for the library and for the requests a test makes with no browser. D-043 keeps both in the web server adapter
    alone: that stays so for the product's crates, and the reason the bans print says it of them. The declaration names the runtime apart from the

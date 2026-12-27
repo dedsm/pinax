@@ -199,7 +199,12 @@ fn the_review_reports_unavailable_tasks() {
     let d = doc(&s, &[]);
     assert_eq!(d["tasks"]["state"], "unavailable");
     assert_eq!(d["tasks_open"], 0);
-    assert!(text(&s, &[]).lines().any(|l| l.starts_with("tasks unavailable: open/broken.toml: ") && l.contains(" checkout -- open/broken.toml")));
+    assert!(
+        text(&s, &[])
+            .lines()
+            .any(|l| l.starts_with("tasks unavailable: open/broken.toml: ")
+                && l.contains(" checkout -- open/broken.toml"))
+    );
 }
 
 #[test]

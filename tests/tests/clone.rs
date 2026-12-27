@@ -159,7 +159,10 @@ fn ac156f_a_new_clone_has_the_tasks_once_it_is_unlocked() {
     s.pinax(&["encrypt", "--unlock", "--key-file", path(&key)]).ok();
     s.write("pinax.toml", "[tasks]\nowed_tag = \"owed\"\n");
     s.write("resources/sync-pat.md", &series_page("Sync Pat", &["pat-doe"], ""));
-    s.write("resources/review-pat.md", &review_page("2026-12-30", "planned", Some("pat-doe"), "2026-12-03", "\n## Notes\n"));
+    s.write(
+        "resources/review-pat.md",
+        &review_page("2026-12-30", "planned", Some("pat-doe"), "2026-12-03", "\n## Notes\n"),
+    );
     let folder = s.tasks_folder();
     let is_read_first_by = |reader: &str, said: &str, words: &str| {
         assert!(said.contains(words), "{reader} is the first to read them: {said}");
@@ -180,10 +183,17 @@ fn ac156f_a_new_clone_has_the_tasks_once_it_is_unlocked() {
     is_read_first_by("the app", &web.asked_by(&s).get("/api/day").to_string(), "a task");
     drop(web);
     s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
-    is_read_first_by("a move", &s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok().stdout, "1 task(s) now tagged +pat-roe");
+    is_read_first_by(
+        "a move",
+        &s.pinax(&["mv", "pat-doe", "resources/pat-roe"]).ok().stdout,
+        "1 task(s) now tagged +pat-roe",
+    );
     let theirs = s.pinax(&["task", "list", "--with", "pat-roe"]).ok().stdout;
     assert!(theirs.starts_with("task:aaaaaaaa  a task"), "their tasks moved too: {theirs}");
-    assert_eq!(s.pinax(&["task", "list"]).ok().stdout, "task:aaaaaaaa  a task · owed to Pat Doe · due 2026-01-14 · Harbour\n");
+    assert_eq!(
+        s.pinax(&["task", "list"]).ok().stdout,
+        "task:aaaaaaaa  a task · owed to Pat Doe · due 2026-01-14 · Harbour\n"
+    );
     s.pinax(&["task", "done", "aaaaaaaa"]).ok();
     let files = s.git_in(&origin, &["ls-tree", "-r", "--name-only", TASKS_BRANCH]).ok().stdout;
     assert!(files.contains("done/aaaaaaaa-0000-4000-8000-000000000001.toml"), "sent back: {files}");

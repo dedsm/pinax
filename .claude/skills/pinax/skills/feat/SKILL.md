@@ -63,7 +63,8 @@ step needs: a loop step its summary, a test or a check its result and its failur
    A change of what a release holds writes its note, `changelog.d/<story>.<kind>.md` (AGENTS.md, "Commits"; the check `notes`
    refuses the change without it), and a commit that breaks a command, a file or a contract is marked `!`: `fix(gate)!: <what>`.
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
-6. **Gate**: `loop.mjs gate`, in the foreground: the quick check, every test that opens no browser in it, your story's
+6. **Gate**: `loop.mjs gate`, in the foreground. When `main` moved past a change still to be sent it runs nothing, names
+   the rebase and exits 1: rebase, and gate again. Else the quick check, every test that opens no browser in it, your story's
    tests and those that failed last. The whole suites run in CI alone. Failed: fix, commit, gate again.
 7. **Send**: `loop.mjs send`, in the background, and end the turn until it finishes: one command that opens the pull
    request as a draft, starts every reviewer the change calls (each as the pinax-reader agent through Claude Code's
@@ -86,7 +87,8 @@ step needs: a loop step its summary, a test or a check its result and its failur
    GitHub bring it up to date and follows its new head. `send` squashes the story into one commit
    with `git commit` (signed, its hooks run): HEAD is then that commit, and the story's own commits stay under
    `refs/pinax/landed/<id>`. A fix is a new commit on it.
-10. **Report**: `loop.mjs report --status landed` (or `stopped`, however the run ends), then `loop.mjs health`. Do not
+10. **Report**: `send` writes it once it has merged, and prints its line. Its minutes end at the merge, a stretch longer than an hour in
+    which nothing ran left out. A build that stops writes its own, `loop.mjs report --status stopped`, as does one whose report `next` still names. Then `loop.mjs health`. Do not
     run a retro, even when health says one is due: the session that started this build runs it.
 
 A fix of code an earlier story landed names that story in a second trailer beside its own: `-m "Story: <id>" --trailer

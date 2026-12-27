@@ -107,7 +107,10 @@ fn ac200a_a_check_that_never_holds_says_what_was_wanted_and_what_the_page_had_la
     says(&fails(|| client.is_titled("Before")), &["the title", "Before", "After"]);
     says(&fails(|| client.has_value(&field("Late"), "said")), &["the field \"Late\"", "said", "typed"]);
     says(&fails(|| client.has_so_many(&at("li"), 3)), &["the count of li", "3", "2"]);
-    says(&fails(|| client.press_on(&field("First"), "x")), &["the field \"First\"", "it was last on", "id=\\\"late\\\""]);
+    says(
+        &fails(|| client.press_on(&field("First"), "x")),
+        &["the field \"First\"", "it was last on", "id=\\\"late\\\""],
+    );
     let elsewhere: [Part; 2] = [the_page(), named("button", "Save")];
     for part in elsewhere {
         says(&fails(|| client.type_on(&part, "x")), &["expected the focus in", "it was last on"]);

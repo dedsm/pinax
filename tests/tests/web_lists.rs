@@ -68,7 +68,8 @@ fn entries_are(client: &mut Client, want: Value) {
 
 #[track_caller]
 fn tree_is(client: &mut Client, want: &[(u64, &str, Option<bool>)]) {
-    let want: Vec<Value> = want.iter().map(|(level, title, open)| json!([level, title, open.map(|open| open.to_string())])).collect();
+    let want: Vec<Value> =
+        want.iter().map(|(level, title, open)| json!([level, title, open.map(|open| open.to_string())])).collect();
     let want = json!(Value::from(want).to_string());
     client.until(&format!("JSON.stringify(({TREE}).map((row) => row.slice(0, 3))) === {want}"));
 }
@@ -174,7 +175,8 @@ fn toggle(client: &mut Client) {
 
 fn resource(title: &str, status: &str, tag: &str, fields: &[(&str, &str)]) -> String {
     let tags = format!("[{tag}]");
-    let fields: Vec<(&str, &str)> = fields.iter().copied().chain((!tag.is_empty()).then_some(("tags", tags.as_str()))).collect();
+    let fields: Vec<(&str, &str)> =
+        fields.iter().copied().chain((!tag.is_empty()).then_some(("tags", tags.as_str()))).collect();
     page(title, "resource", status, CREATED, &fields)
 }
 
@@ -200,11 +202,14 @@ fn meet(s: &Sandbox) {
     s.write("resources/n-bbbbbb.md", &series_page("harbour weekly", &["ines", "noor"], "").replace("1w", "2w"));
     s.write("resources/n-cccccc.md", &series_page("Closed today", &["ravi"], "").replace("1w", "3m"));
     s.write("resources/n-dddddd.md", &series_page("Late ones", &["dag"], "").replace("cadence: 1w\n", ""));
-    s.write(
-        "resources/n-eeeeee.md",
-        &series_page("Ended", &["cy"], "").replace("status: active", "status: archived"),
+    s.write("resources/n-eeeeee.md", &series_page("Ended", &["cy"], "").replace("status: active", "status: archived"));
+    meets(
+        s,
+        "n-aaaaaa",
+        "2026-12-08",
+        "planned",
+        &["Rota", "↩ 2026-12-01#abc123 — Budget", "~~Dropped~~", "Talked through"],
     );
-    meets(s, "n-aaaaaa", "2026-12-08", "planned", &["Rota", "↩ 2026-12-01#abc123 — Budget", "~~Dropped~~", "Talked through"]);
     meets(s, "n-aaaaaa", "2026-12-31", "planned", &["Only one"]);
     meets(s, "n-aaaaaa", "2027-01-05", "planned", &[]);
     meets(s, "n-bbbbbb", "2026-12-09", "planned", &[]);
@@ -228,10 +233,7 @@ fn every_list() -> Sandbox {
 
 fn build_every_list(s: &Sandbox) {
     build_clean_store(s);
-    s.write(
-        "projects/quiet.md",
-        &page("Old handbook", "project", "active", "2026-11-01", &[]),
-    );
+    s.write("projects/quiet.md", &page("Old handbook", "project", "active", "2026-11-01", &[]));
     s.write("projects/held.md", &page("Berth feed", "project", "blocked", "2026-11-01", &[]));
     s.write("projects/slow.md", &page("Slow burner", "project", "active", "2026-11-01", &[("quiet_days", "50")]));
     s.write("projects/aging.md", &page("Aging dues", "project", "active", "2026-11-01", &[("due", "2027-02-01")]));
@@ -272,7 +274,19 @@ fn build_every_list(s: &Sandbox) {
 }
 
 fn uncounted(marked: &str) -> Value {
-    let names = ["Today", "What changed", "Inbox", "Goals", "Projects", "Tasks", "Areas", "People", "Meetings", "Reviews", "Other pages"];
+    let names = [
+        "Today",
+        "What changed",
+        "Inbox",
+        "Goals",
+        "Projects",
+        "Tasks",
+        "Areas",
+        "People",
+        "Meetings",
+        "Reviews",
+        "Other pages",
+    ];
     names.iter().map(|name| json!([name, *name == marked])).collect()
 }
 
@@ -287,9 +301,15 @@ fn others() -> Sandbox {
     s.write("resources/talk.md", &resource("A talk heard", "done", "event", &[]));
     s.write("resources/fair.md", &resource("The boat fair", "planned", "event", &[]));
     s.write("mocs/map.md", &page("Map of harbours", "moc", "active", CREATED, &[]));
-    s.write("resources/n-abc123.md", &evidence_page(Some("pat"), &["- 2026-12-02 — shipped it"]).replace("Evidence", "Praise kept"));
+    s.write(
+        "resources/n-abc123.md",
+        &evidence_page(Some("pat"), &["- 2026-12-02 — shipped it"]).replace("Evidence", "Praise kept"),
+    );
     s.write("resources/mine.md", &evidence_page(None, &[]).replace("title: Evidence", "title: My own praise"));
-    s.write("resources/n-abc124.md", &review_page("2026-12-20", "planned", Some("pat"), CREATED, "").replace("Review", "Judgement"));
+    s.write(
+        "resources/n-abc124.md",
+        &review_page("2026-12-20", "planned", Some("pat"), CREATED, "").replace("Review", "Judgement"),
+    );
     s.write(
         "projects/judged.md",
         &project("Judged as work", &[("tags", "[perf-review]"), ("subject", "[[pat]]"), ("attention", "focus")]),
@@ -312,8 +332,18 @@ fn ac134a_ac134b_the_side_bar_marks_the_open_list_and_your_work_unfolds_to_the_o
     let web = s.serve(&[]);
     let client = &mut s.client();
     let side = |marked: &str| {
-        let names =
-            ["Today", "Inbox", "Goals 3", "Projects 9", "Tasks 0", "Areas 1", "People 0", "Meetings 0", "Reviews 0", "Other pages 1"];
+        let names = [
+            "Today",
+            "Inbox",
+            "Goals 3",
+            "Projects 9",
+            "Tasks 0",
+            "Areas 1",
+            "People 0",
+            "Meetings 0",
+            "Reviews 0",
+            "Other pages 1",
+        ];
         Value::from_iter(names.map(|name| json!([name, name == marked])))
     };
     let port = [
@@ -355,7 +385,9 @@ fn ac134a_ac134b_the_side_bar_marks_the_open_list_and_your_work_unfolds_to_the_o
         client.has(script(ENTRIES).map(|entries| entries.as_array().map(Vec::len)), Some(10));
         at(client, &web, "projects/route.md", "Route planner");
         entries_are(client, side(""));
-        client.until(&format!("JSON.stringify(({TREE}).filter((row) => row[3]).map((row) => row[1])) === '[\"Route planner\"]'"));
+        client.until(&format!(
+            "JSON.stringify(({TREE}).filter((row) => row[3]).map((row) => row[1])) === '[\"Route planner\"]'"
+        ));
     });
     step(client, "the tree is unfolded down to the open page", |client| {
         client.follow("Projects 9");
@@ -396,7 +428,8 @@ fn tab_reaches_every_row(client: &mut Client, count: usize) {
     #[expect(clippy::disallowed_methods, reason = "a walk of the keyboard: Tab goes from wherever the focus is")]
     while reached.len() < count {
         client.press("Tab");
-        let at = client.eval("[document.activeElement.closest('main') !== null, document.activeElement.getAttribute('href')]");
+        let at = client
+            .eval("[document.activeElement.closest('main') !== null, document.activeElement.getAttribute('href')]");
         assert_eq!(at[0], true, "Tab left the list past {reached:?}");
         reached.extend(at[1].is_string().then(|| at[1].clone()));
     }
@@ -444,7 +477,9 @@ fn ac134g_ac134h_ac135d_the_keyboard_reaches_every_row_and_a_narrow_window_tucks
         tab_reaches_every_row(client, 9);
     });
     step(client, "and of the people, the meetings and the other pages", |client| {
-        for (entry, heading, rows) in [("People 8", "People", 8), ("Meetings 6", "Meetings", 10), ("Other pages 2", "Other pages", 2)] {
+        for (entry, heading, rows) in
+            [("People 8", "People", 8), ("Meetings 6", "Meetings", 10), ("Other pages 2", "Other pages", 2)]
+        {
             client.follow(entry);
             client.offers("heading", heading);
             tab_reaches_every_row(client, rows);
@@ -816,7 +851,8 @@ fn ac134f_ac135d_people_meetings_and_other_pages_fold_and_narrow_and_every_list_
     s.write("projects/first.md", &project("First one", &[]));
     let web = s.serve(&[]);
     let client = &mut s.client();
-    let folds = |client: &mut Client, (entry, address_of, group, more, words, found): (&str, &str, &str, &str, &str, &str)| {
+    let folds = |client: &mut Client,
+                 (entry, address_of, group, more, words, found): (&str, &str, &str, &str, &str, &str)| {
         client.follow(entry);
         client.shows(more);
         client.has("location.pathname", address_of);
@@ -892,10 +928,7 @@ fn ac134f_ac135d_people_meetings_and_other_pages_fold_and_narrow_and_every_list_
         s.write("projects/second.md", &project("Second one", &[("attention", "focus"), ("parent", "[[port]]")]));
         client.lists("In focus", &[&["Second one", "Under Cut delays"]]);
         side(client, 1, 2);
-        tree_is(
-            client,
-            &[(1, "Cut delays", Some(true)), (2, "Second one", None), (1, "Under no goal", Some(false))],
-        );
+        tree_is(client, &[(1, "Cut delays", Some(true)), (2, "Second one", None), (1, "Under no goal", Some(false))]);
     });
     step(client, "one finished leaves them", |client| {
         s.pinax(&["done", "second"]).ok();
@@ -971,7 +1004,12 @@ fn listed(app: &mut Asking, list: &str) -> Value {
         held.into_iter().filter(|word| !word.is_null()).cloned().collect()
     };
     let groups = answer["list"]["groups"].as_array().unwrap_or_else(|| panic!("no list of {list}: {answer}"));
-    groups.iter().map(|group| json!([group["name"], group["rows"].as_array().expect("its rows").iter().map(words).collect::<Vec<_>>()])).collect()
+    groups
+        .iter()
+        .map(|group| {
+            json!([group["name"], group["rows"].as_array().expect("its rows").iter().map(words).collect::<Vec<_>>()])
+        })
+        .collect()
 }
 
 fn counts(app: &mut Asking) -> Value {
@@ -984,12 +1022,24 @@ fn ac134c_ac135a_ac135b_the_server_words_groups_and_orders_the_lists_and_says_wh
     let s = every_list();
     let web = s.serve(&[]);
     let app = &mut web.asked_by(&s);
-    let focus = json!(["In focus", [["Route planner", "Next: decide the solver", "Due 20 December"], ["Stuck focus"], ["Wanted focus"]]]);
+    let focus = json!([
+        "In focus",
+        [["Route planner", "Next: decide the solver", "Due 20 December"], ["Stuck focus"], ["Wanted focus"]]
+    ]);
     let projects = listed(app, "projects");
     assert_eq!(projects[0], focus);
     assert_eq!(projects[1][1][0], json!(["Customs pilot", "Next: get it signed", "5 days late"]));
     assert_eq!(projects[1][1][5], json!(["Old handbook", "Quiet for 38 days"]));
-    let every = [("Goals", 5), ("Projects", 14), ("Tasks", 0), ("Areas", 2), ("People", 8), ("Meetings", 6), ("Reviews", 0), ("Other pages", 2)];
+    let every = [
+        ("Goals", 5),
+        ("Projects", 14),
+        ("Tasks", 0),
+        ("Areas", 2),
+        ("People", 8),
+        ("Meetings", 6),
+        ("Reviews", 0),
+        ("Other pages", 2),
+    ];
     assert_eq!(counts(app), json!(every));
     for (path, list) in [
         ("resources/bo.md", "people"),
@@ -1017,7 +1067,10 @@ fn ac135b_ac135c_how_often_is_said_in_words_and_a_review_kept_as_a_meeting_is_in
         "resources/n-aaaaaa/2026-12-10-n-aaaaaa.md",
         &meeting_with("n-aaaaaa", "2026-12-10", "planned", &["Judged"], &[]).replace("[event]", "[event, perf-review]"),
     );
-    s.write("resources/n-bbbbbb.md", &series_page("Praise kept", &["pat"], "").replace("[series]", "[series, evidence]"));
+    s.write(
+        "resources/n-bbbbbb.md",
+        &series_page("Praise kept", &["pat"], "").replace("[series]", "[series, evidence]"),
+    );
     let web = s.serve(&[]);
     let app = &mut web.asked_by(&s);
     let meetings = json!([
@@ -1045,10 +1098,22 @@ fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_o
     let app = &mut web.asked_by(&s);
     let other = json!([
         ["Organisations", [["Kestrel Legal", "Contracts"], ["port of Vik"]]],
-        ["Reference", [["books to lend"], ["How the tides work", "Twice a day"], ["Map of harbours"], ["The boat fair"]]]
+        [
+            "Reference",
+            [["books to lend"], ["How the tides work", "Twice a day"], ["Map of harbours"], ["The boat fair"]]
+        ]
     ]);
     assert_eq!(listed(app, "other"), other);
-    let every = [("Goals", 0), ("Projects", 0), ("Tasks", 0), ("Areas", 0), ("People", 1), ("Meetings", 0), ("Reviews", 2), ("Other pages", 6)];
+    let every = [
+        ("Goals", 0),
+        ("Projects", 0),
+        ("Tasks", 0),
+        ("Areas", 0),
+        ("People", 1),
+        ("Meetings", 0),
+        ("Reviews", 2),
+        ("Other pages", 6),
+    ];
     assert_eq!(counts(app), json!(every));
     let lists = ["projects", "people", "meetings", "other"].map(|list| format!("/api/list?of={list}"));
     for at in lists.iter().map(String::as_str).chain(["/api/side", "/api/changes"]) {

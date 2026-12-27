@@ -1,10 +1,12 @@
-use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, long_lines, never_says, reads_well, shows_a_block, under};
+use pinax_spec::reading::{
+    SHAPES, above, at, bar, blocks, headings, in_order, long_lines, never_says, reads_well, shows_a_block, under,
+};
+use pinax_spec::waiting::{Reading, items, leaves, script, text_of};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{clean_store, project};
 use pinax_spec::{
     Asking, Client, Sandbox, evidence_page, fm, meeting_with, path_of_meeting, review_page, series_page, task, words,
 };
-use pinax_spec::waiting::{Reading, items, leaves, script, text_of};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -121,7 +123,9 @@ fn owed(uuid: u8, summary: &str, tags: &[&str], created: &str) -> Value {
 }
 
 fn names_of_icon(name: &str) -> Reading<Value> {
-    script(&format!("[...document.querySelectorAll('main [role=img][aria-label=\"{name}\"]')].filter((at) => at.checkVisibility()).length"))
+    script(&format!(
+        "[...document.querySelectorAll('main [role=img][aria-label=\"{name}\"]')].filter((at) => at.checkVisibility()).length"
+    ))
 }
 
 fn list(of: &Value) -> &[Value] {
@@ -141,7 +145,12 @@ fn band_of(sheet: &Value) -> String {
     let more = band["more"].as_u64().filter(|more| *more > 0).map(|more| format!("{more} more"));
     let topics = list(&band["topics"]).iter().map(|topic| Some(words(topic).join(" ")));
     let adds = band["adds"].is_object().then(|| "Add".to_owned());
-    joined([text(&band["label"]), text(&band["at"]["said"]), text(&band["day"]["said"]), text(&band["of"])].into_iter().chain(topics).chain([more, adds]))
+    joined(
+        [text(&band["label"]), text(&band["at"]["said"]), text(&band["day"]["said"]), text(&band["of"])]
+            .into_iter()
+            .chain(topics)
+            .chain([more, adds]),
+    )
 }
 
 fn sides_of(sheet: &Value) -> Vec<(String, Vec<String>)> {
@@ -154,7 +163,9 @@ fn held_of(sheet: &Value) -> Vec<String> {
     let row = |of: &Value| {
         let said = |of: &Value| list(of).iter().map(|said| words(said).join(" ")).collect::<Vec<_>>();
         let topics = Some(said(&of["topics"]).join(" · ")).filter(|topics| !topics.is_empty());
-        joined([text(&of["day"]["said"])].into_iter().chain(said(&of["decisions"]).into_iter().map(Some)).chain([topics]))
+        joined(
+            [text(&of["day"]["said"])].into_iter().chain(said(&of["decisions"]).into_iter().map(Some)).chain([topics]),
+        )
     };
     list(&sheet["talking"]["talks"]["rows"]).iter().map(row).collect()
 }
@@ -197,7 +208,8 @@ fn performance_of(sheet: &Value) -> Vec<String> {
     let to_come = [next.is_object().then(|| "Next review".to_owned()), text(&next["on"]["said"]), text(&next["said"])];
     let before = (!earlier.is_empty()).then(|| "Earlier reviews".to_owned());
     let saved = [text(&counted["said"]), text(&counted["last"])];
-    let told = to_come.into_iter().chain([before]).chain(earlier.iter().map(|review| text(&review["said"]))).chain(saved);
+    let told =
+        to_come.into_iter().chain([before]).chain(earlier.iter().map(|review| text(&review["said"]))).chain(saved);
     told.flatten().collect()
 }
 
@@ -252,7 +264,8 @@ const OF_THE_GROUP: &str =
     "Next meeting, in 2 days 11 December Harbour weekly The rota The fuel dock Winter hours The buoys 2 more Add";
 
 fn of_the_group(s: &Sandbox) -> String {
-    let topics = ["The rota", "↩ 2026-12-02#abc123 — The fuel dock", "Winter hours", "The buoys", "The ferry", "The bell"];
+    let topics =
+        ["The rota", "↩ 2026-12-02#abc123 — The fuel dock", "Winter hours", "The buoys", "The ferry", "The bell"];
     meeting(s, GROUP, "2026-12-11", "planned", &topics, &[]);
     let path = path_of_meeting(GROUP, "2026-12-11");
     s.write(&path, &s.read(&path).replace("- [ ] The rota", "- [ ] ~~Dropped~~\n- [x] Talked through\n- [ ] The rota"));
@@ -264,7 +277,10 @@ fn ac139b_what_each_owes_the_other_is_told_by_age_and_as_too_long_past_the_limit
     let s = store();
     s.write("pinax.toml", TAGS);
     s.write("resources/ada.md", &person("Ada Lind", "owed_alert_days: 1\n"));
-    s.write(&format!("resources/{GROUP}.md"), &series_page("Harbour weekly", &["pat-doe", "sam-roe"], "task_tag: harbour\n"));
+    s.write(
+        &format!("resources/{GROUP}.md"),
+        &series_page("Harbour weekly", &["pat-doe", "sam-roe"], "task_tag: harbour\n"),
+    );
     s.tasks(&json!([
         owed(1, "Send the notes", &MINE, "2026-12-04"),
         owed(2, "Ask for a room", &["they-wait", "Pat-Doe"], "2026-12-03"),
@@ -296,7 +312,9 @@ fn ac139b_what_each_owes_the_other_is_told_by_age_and_as_too_long_past_the_limit
 
 #[track_caller]
 fn is_between(app: &mut Asking, sides: &[(&str, &[&str])], when: &str) {
-    let own = |(name, promises): &(&str, &[&str])| ((*name).to_owned(), promises.iter().map(|said| (*said).to_owned()).collect());
+    let own = |(name, promises): &(&str, &[&str])| {
+        ((*name).to_owned(), promises.iter().map(|said| (*said).to_owned()).collect())
+    };
     assert_eq!(sides_of(&app.sheet(PAT)), sides.iter().map(own).collect::<Vec<_>>(), "{when}");
 }
 
@@ -308,7 +326,9 @@ fn ac139b_the_limit_the_tags_and_the_tasks_there_are_say_what_stands_between_you
     s.tasks(&notes(&MINE, "2026-12-03"));
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
-    for (limit, told) in [("", "6 days, too long"), ("owed_alert_days: 10\n", "6 days"), ("owed_alert_days: 0\n", "6 days")] {
+    for (limit, told) in
+        [("", "6 days, too long"), ("owed_alert_days: 10\n", "6 days"), ("owed_alert_days: 0\n", "6 days")]
+    {
         s.write(PAT, &person("Pat Doe", limit));
         let told = format!("Send the notes {told} Sent");
         let sides = [("You owe Pat", &[told.as_str()][..]), ("Pat owes you", &[])];
@@ -322,7 +342,9 @@ fn ac139b_the_limit_the_tags_and_the_tasks_there_are_say_what_stands_between_you
     let one = [("You owe Pat", &["Send the notes 1 day Sent"][..])];
     is_between(&mut app, &one, "a side whose tag is empty is not");
     let off = "[tasks]\nowed_tag = \"\"\nwaiting_tag = \"\"\n";
-    for (config, when) in [(off, "with both tags empty"), ("[tasks]\nenabled = false\nowed_tag = \"they-wait\"\n", "with tasks off")] {
+    for (config, when) in
+        [(off, "with both tags empty"), ("[tasks]\nenabled = false\nowed_tag = \"they-wait\"\n", "with tasks off")]
+    {
         s.write("pinax.toml", config);
         owes_nothing(&mut app, when);
     }
@@ -345,7 +367,8 @@ fn ac197f_a_person_s_page_has_its_two_sides_in_a_store_that_sets_no_tag() {
     ]));
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
-    let sides = [("You owe Pat", &["Send the notes 1 day Sent"][..]), ("Pat owes you", &["Read the chart 1 day Got it"])];
+    let sides =
+        [("You owe Pat", &["Send the notes 1 day Sent"][..]), ("Pat owes you", &["Read the chart 1 day Got it"])];
     is_between(&mut app, &sides, "with no tag set");
 }
 
@@ -386,7 +409,8 @@ fn ac139c_the_last_held_with_them_alone_and_the_groups_they_are_part_of() {
     let of_pat = app.sheet(PAT);
     assert_eq!(talks_of(&of_pat), talks("Every week", &last, &["Pat and me All 4 held"], &also));
     let cy = app.sheet("resources/cy.md");
-    let decided = "2 December Two ships a week at most only from January ring twice So said the port. Go by sea <!-- x -->";
+    let decided =
+        "2 December Two ships a week at most only from January ring twice So said the port. Go by sea <!-- x -->";
     assert_eq!(held_of(&cy), [decided, "25 November"], "all that was decided");
 }
 
@@ -408,7 +432,12 @@ const WALKS: &str = "n-abc125";
 fn walked(s: &Sandbox) {
     meets(s, ONE, "Pat and me", &["pat-doe"]);
     meets(s, WALKS, "Walks with Pat", &["pat-doe"]);
-    let days = [(ONE, "2026-11-11", "Fourth"), (ONE, "2026-11-18", "Third"), (WALKS, "2026-11-25", "Second"), (ONE, "2026-12-02", "First")];
+    let days = [
+        (ONE, "2026-11-11", "Fourth"),
+        (ONE, "2026-11-18", "Third"),
+        (WALKS, "2026-11-25", "Second"),
+        (ONE, "2026-12-02", "First"),
+    ];
     for (sid, date, topic) in days {
         held(s, sid, date, &[topic], &[]);
     }
@@ -471,7 +500,10 @@ fn ac139d_a_regular_meeting_says_how_often_it_is_and_when_the_next_one_is() {
     ] {
         meeting(&s, ONE, date, "planned", &[], &[]);
         let of_it = app.sheet(&path);
-        assert_eq!((facts_of(&of_it), band_of(&of_it)), (facts.iter().map(|fact| (*fact).to_owned()).collect(), band.to_owned()));
+        assert_eq!(
+            (facts_of(&of_it), band_of(&of_it)),
+            (facts.iter().map(|fact| (*fact).to_owned()).collect(), band.to_owned())
+        );
     }
 }
 
@@ -504,19 +536,27 @@ fn build_known(s: &Sandbox, is_reviewed: bool) {
     s.commit_on("2026-12-05", "all but the review");
     if is_reviewed {
         let links = format!("\nSecret words of [[pat-doe]], [[{ONE}]] and [[{meeting}]].\n");
-        let review = fm("Pat in private", "resource", "active", &["perf-review"], "subject: \"[[pat-doe]]\"\ndue: 2026-12-20\n");
+        let review =
+            fm("Pat in private", "resource", "active", &["perf-review"], "subject: \"[[pat-doe]]\"\ndue: 2026-12-20\n");
         s.write("resources/n-abc127.md", &(review + &links));
         let line = format!("- 2026-12-02 — secret words, [[{meeting}]] and [[{ONE}]]");
         s.write("resources/n-abc128.md", &evidence_page(Some("pat-doe"), &[&line]));
         log += &format!("- 2026-12-07 — [[n-abc127]] of [[pat-doe]] begun after [[{meeting}]] of [[{ONE}]]\n");
-        log += &format!("- 2026-12-06 — [[pat-doe]], [[{ONE}]] and [[{meeting}]]: a line in [[resources/n-abc128|the notes]]\n");
+        log += &format!(
+            "- 2026-12-06 — [[pat-doe]], [[{ONE}]] and [[{meeting}]]: a line in [[resources/n-abc128|the notes]]\n"
+        );
     }
     s.write("log.md", &log);
     s.commit_on("2026-12-07", "the review");
 }
 
 fn pages_read() -> [String; 4] {
-    [PAT.to_owned(), format!("resources/{ONE}.md"), path_of_meeting(ONE, "2026-12-09"), path_of_meeting(ONE, "2026-12-02")]
+    [
+        PAT.to_owned(),
+        format!("resources/{ONE}.md"),
+        path_of_meeting(ONE, "2026-12-09"),
+        path_of_meeting(ONE, "2026-12-02"),
+    ]
 }
 
 fn read_of(s: &Sandbox) -> [Value; 4] {
@@ -691,15 +731,21 @@ fn ac139a_ac139b_ac139c_ac139e_a_person_s_page_has_what_is_planned_owed_held_and
         in_order(client, &["Changed 8 days ago", "Next meeting, in 2 days", SUMMARY, BETWEEN]);
         let sections = [BETWEEN, TALKS, "Context", "Likes", "History"];
         client.has(bar(), sections);
-        client.has(headings().called("no list of persons beside a person"), [&sections[..], &["Mentioned in"]].concat());
+        client
+            .has(headings().called("no list of persons beside a person"), [&sections[..], &["Mentioned in"]].concat());
         client.has(under("Context"), ["Wants to lead", "The route", ".", "Asks", "Sam Roe", "."]);
         client.has(said("History"), ["7 December met Pat Doe"]);
-        let mentions = items("Mentioned in").called("a page that stands on this one already, only when its text names it");
+        let mentions =
+            items("Mentioned in").called("a page that stands on this one already, only when its text names it");
         client.has(
             mentions,
             [["The route", "It is drawn by Pat Doe alone."], ["1:1 with Pat — 2026-11-25", "What Pat Doe saw"]],
         );
-        never_says(client, "What Pat Doe saw", &["Details", "Active", "Owner", "Status", "Review", "6m", "Nothing yet"]);
+        never_says(
+            client,
+            "What Pat Doe saw",
+            &["Details", "Active", "Owner", "Status", "Review", "6m", "Nothing yet"],
+        );
     });
     step(client, "what each owes the other, side by side, what is too long in red", |client| {
         client.has(said("You owe Pat"), ["Ask for a room 6 days, too long Sent", "Send the notes 5 days Sent"]);
@@ -715,12 +761,15 @@ fn ac139a_ac139b_ac139c_ac139e_a_person_s_page_has_what_is_planned_owed_held_and
         client.has(script(sides).called("side by side"), true);
     });
     step(client, "the last three held with them alone, and the groups", |client| {
-        client.has(said(TALKS), [
-            "2 December Ostrand waits for The route , and so does the crew Pat is away until 4 January \
+        client.has(
+            said(TALKS),
+            [
+                "2 December Ostrand waits for The route , and so does the crew Pat is away until 4 January \
              Tides · Time off · Who learns the crane",
-            "25 November What Pat Doe saw",
-            "18 November No topics or decisions here",
-        ]);
+                "25 November What Pat Doe saw",
+                "18 November No topics or decisions here",
+            ],
+        );
         in_order(client, &[TALKS, "Every week", "2 December", "18 November", "All 4 held", ALSO, "Crane crew"]);
         never_says(client, "Crane crew", &["Pat and me"]);
         client.has(said(ALSO), ["Crane crew", "Harbour weekly"]);
@@ -761,7 +810,15 @@ fn ac139a_ac139b_ac139c_ac139e_a_person_s_page_has_what_is_planned_owed_held_and
     });
     step(client, "all that was decided, two regular 1:1s each named, and a side with nothing", |client| {
         at(client, &web, ADA, TALKS);
-        let decided = ["Two ships a week", "at most", "only from January", "ring twice", "So said the port.", "Go by", "sea <!-- x -->"];
+        let decided = [
+            "Two ships a week",
+            "at most",
+            "only from January",
+            "ring twice",
+            "So said the port.",
+            "Go by",
+            "sea <!-- x -->",
+        ];
         let last = items(TALKS).map(|rows| first(1, rows)).called("all that was decided");
         client.has(last, [[&["25 November"][..], &decided, &["Second"]].concat()]);
         in_order(client, &["Second", "Ada and me", "None held yet", "Walks with Ada", "All 1 held"]);
@@ -813,10 +870,22 @@ fn ac139d_ac139g_a_regular_meeting_s_page_is_drawn_left_and_come_back_to_and_a_s
         client.open(web.address());
         client.shows(DAY);
         at(client, &web, &format!("resources/{GROUP}.md"), "Purpose");
-        client.has(under("Harbour weekly"), ["Start a session", "Every two weeks", "Next 16 December", "Changed 8 days ago"]);
+        client.has(
+            under("Harbour weekly"),
+            ["Start a session", "Every two weeks", "Next 16 December", "Changed 8 days ago"],
+        );
         in_order(
             client,
-            &["Every two weeks", "Next meeting, in 7 days", "16 December", "One", "Four", "1 more", "The crews, together", HELD],
+            &[
+                "Every two weeks",
+                "Next meeting, in 7 days",
+                "16 December",
+                "One",
+                "Four",
+                "1 more",
+                "The crews, together",
+                HELD,
+            ],
         );
         client.has(headings().map(|names| first(4, names)), [HELD, "Purpose", "Agreements", "Odds"]);
         client.has(bar(), [HELD, "Purpose", "Agreements", "Odds"]);
@@ -881,7 +950,9 @@ fn seen(client: &mut Client) {
 fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_not_told_as_removed() {
     let s = store();
     meets(&s, ONE, "Pat and me", &["pat-doe"]);
-    for (date, topic) in [("2026-11-18", "Fourth"), ("2026-11-25", "Third"), ("2026-12-01", "Second"), ("2026-12-02", "First")] {
+    for (date, topic) in
+        [("2026-11-18", "Fourth"), ("2026-11-25", "Third"), ("2026-12-01", "Second"), ("2026-12-02", "First")]
+    {
         held(&s, ONE, date, &[topic], &[]);
     }
     meeting(&s, ONE, "2026-12-09", "planned", &["The rota"], &[]);
@@ -914,7 +985,11 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
         client.shows("Go by land");
         client.has(count_of(said(TALKS)), 3);
         client.has(blocks(ADDED), ["9 December Go by land The rota"]);
-        client.has_by_then("Go by land", blocks(REMOVED).called("a meeting that was held was not removed"), Vec::<String>::new());
+        client.has_by_then(
+            "Go by land",
+            blocks(REMOVED).called("a meeting that was held was not removed"),
+            Vec::<String>::new(),
+        );
         seen(client);
     });
     step(client, "another is planned, then called off", |client| {
@@ -952,7 +1027,11 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
         held(&s, GROUP, "2026-12-09", &["The ferry"], &[]);
         client.gone("The ferry");
         client.has(band(), "");
-        client.has_by_then("Harbour weekly", blocks(REMOVED).called("a group's meeting that was held was not removed"), Vec::<String>::new());
+        client.has_by_then(
+            "Harbour weekly",
+            blocks(REMOVED).called("a group's meeting that was held was not removed"),
+            Vec::<String>::new(),
+        );
     });
     step(client, "two promises kept", |client| {
         s.tasks(&json!([kept]));
@@ -1269,7 +1348,8 @@ fn ac140g_ac139g_evidence_shown_is_closed_on_the_next_visit_and_a_lock_takes_all
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
         #[expect(clippy::disallowed_methods, reason = "the locked page is shown, and nothing may be left by then")]
-        let [text, whole] = ["document.body.textContent", "document.documentElement.outerHTML"].map(|js| client.eval(js).to_string());
+        let [text, whole] =
+            ["document.body.textContent", "document.documentElement.outerHTML"].map(|js| client.eval(js).to_string());
         for word in ["Pat", "Tides", "Go by sea", "2 December", "Every week"] {
             assert!(!text.contains(word), "{word:?} in {text}");
         }
@@ -1280,21 +1360,25 @@ fn ac140g_ac139g_evidence_shown_is_closed_on_the_next_visit_and_a_lock_takes_all
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
         client.shows("Go by sea");
     };
-    step(client, "closed at first, then shown in place, the lines counted alone, in one answer kept nowhere", |client| {
-        client.open(web.address());
-        client.shows(DAY);
-        at(client, &web, PAT, SHOW);
-        is_closed(client, "at first");
-        show(client);
-        in_order(client, &["Hide evidence", "2 December", "1 November", EVER]);
-        let asked: Vec<_> = client.traffic().into_iter().filter(|heard| heard.body.contains("secret")).collect();
-        assert_eq!(asked.len(), 1, "one answer holds them: {asked:?}");
-        assert!(!asked[0].body.contains("long before"), "only the lines counted are sent: {}", asked[0].body);
-        assert_eq!(asked[0].headers["cache-control"], "no-store");
-        let host = [("host".to_owned(), format!("127.0.0.1:{}", web.port()))];
-        let said = client.request(&asked[0].method, &asked[0].url, &host).expect("an answer");
-        assert_eq!((said.status, said.body.contains("secret")), (403, false), "none without the token");
-    });
+    step(
+        client,
+        "closed at first, then shown in place, the lines counted alone, in one answer kept nowhere",
+        |client| {
+            client.open(web.address());
+            client.shows(DAY);
+            at(client, &web, PAT, SHOW);
+            is_closed(client, "at first");
+            show(client);
+            in_order(client, &["Hide evidence", "2 December", "1 November", EVER]);
+            let asked: Vec<_> = client.traffic().into_iter().filter(|heard| heard.body.contains("secret")).collect();
+            assert_eq!(asked.len(), 1, "one answer holds them: {asked:?}");
+            assert!(!asked[0].body.contains("long before"), "only the lines counted are sent: {}", asked[0].body);
+            assert_eq!(asked[0].headers["cache-control"], "no-store");
+            let host = [("host".to_owned(), format!("127.0.0.1:{}", web.port()))];
+            let said = client.request(&asked[0].method, &asked[0].url, &host).expect("an answer");
+            assert_eq!((said.status, said.body.contains("secret")), (403, false), "none without the token");
+        },
+    );
     step(client, "hidden again", |client| {
         client.click("Hide evidence");
         is_closed(client, "hidden again");

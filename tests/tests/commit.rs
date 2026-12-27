@@ -502,10 +502,18 @@ fn ac162e_a_commit_is_checked_once_on_the_text_of_its_pages_and_a_refusal_leaves
     s.write("projects/bad.md", bad);
     let (before, index) = (state(&s), index_as_it_is(&s));
     let run = commit(&s, &["--log", "[[bad]]: made", "projects/bad.md"]).code(1);
-    assert_eq!(run.errors().iter().filter(|line| line.contains("status 'sideways' not in")).count(), 1, "{}", run.stderr);
+    assert_eq!(
+        run.errors().iter().filter(|line| line.contains("status 'sideways' not in")).count(),
+        1,
+        "{}",
+        run.stderr
+    );
     assert!(run.errors().contains(&"projects/bad.md: unresolved conflict markers"), "{}", run.stderr);
     let said = run.said();
-    assert!(said[said.len() - 2].starts_with("pinax check: ") && said[said.len() - 2].ends_with(" error(s)"), "{said:?}");
+    assert!(
+        said[said.len() - 2].starts_with("pinax check: ") && said[said.len() - 2].ends_with(" error(s)"),
+        "{said:?}"
+    );
     let last = "pinax: commit failed (pre-commit gate?) — fix and rerun `pinax commit`";
     assert_eq!(said.last().copied(), Some(last));
     assert_eq!((state(&s), index_as_it_is(&s)), (before, index), "nothing is staged, nothing is logged");

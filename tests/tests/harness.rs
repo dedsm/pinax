@@ -59,12 +59,17 @@ fn the_starting_stores_are_made() {
 #[test]
 fn ac106a_each_starting_store_is_built_once_and_copied_into_each_test_starting_no_git_crypt() {
     let exe = std::env::current_exe().expect("the test binary");
-    let other = std::process::Command::new(exe).arg("the_starting_stores_are_made").output().expect("another test runs");
+    let other =
+        std::process::Command::new(exe).arg("the_starting_stores_are_made").output().expect("another test runs");
     assert!(other.status.success(), "the other test made every kind:\n{}", String::from_utf8_lossy(&other.stdout));
     for (kind, make) in STARTING {
         let s = Sandbox::new().counting_crypt_runs();
         make(&s);
-        assert_eq!(s.crypt_runs(), 0, "{kind}: the setup of a store another test's process built starts no git-crypt run");
+        assert_eq!(
+            s.crypt_runs(),
+            0,
+            "{kind}: the setup of a store another test's process built starts no git-crypt run"
+        );
         let first = Sandbox::new();
         make(&first);
         assert_eq!(head(&s), head(&first), "{kind}: both tests hold the one build's commit");
@@ -95,7 +100,11 @@ fn ac106a_each_starting_store_is_built_once_and_copied_into_each_test_starting_n
 
         let kept = std::fs::read(first.store().join(".gitignore")).expect("the other copy's .gitignore");
         s.write(".gitignore", "edited in place\n");
-        assert_eq!(std::fs::read(first.store().join(".gitignore")).expect(".gitignore"), kept, "{kind}: an edit in place in one copy changes no other");
+        assert_eq!(
+            std::fs::read(first.store().join(".gitignore")).expect(".gitignore"),
+            kept,
+            "{kind}: an edit in place in one copy changes no other"
+        );
         s.write("projects/mine.md", "# mine\n");
         s.git(&["add", "-A"]).ok();
         s.git(&["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "mine"]).ok();
@@ -151,5 +160,8 @@ fn ac159a_a_test_that_asks_for_a_browser_fails_where_none_is_opened_saying_where
     let said = String::from_utf8_lossy(&ran.stdout).into_owned() + &String::from_utf8_lossy(&ran.stderr);
     assert!(said.contains("running 1 test"), "{said}");
     assert!(!ran.status.success(), "it opened a browser:\n{said}");
-    assert!(said.contains("asks for a browser") && said.contains("tests/tests/web"), "it says why, and where such a test belongs:\n{said}");
+    assert!(
+        said.contains("asks for a browser") && said.contains("tests/tests/web"),
+        "it says why, and where such a test belongs:\n{said}"
+    );
 }

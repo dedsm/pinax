@@ -96,8 +96,7 @@ fn held(s: &Sandbox, id: &str) -> Value {
 }
 
 fn open_ids(s: &Sandbox) -> Vec<String> {
-    let mut ids: Vec<String> =
-        kept(s).iter().map(|t| t["id"].as_str().expect("an id")[..8].to_owned()).collect();
+    let mut ids: Vec<String> = kept(s).iter().map(|t| t["id"].as_str().expect("an id")[..8].to_owned()).collect();
     ids.sort();
     ids
 }
@@ -141,7 +140,11 @@ fn ac129a_the_text_is_kept_as_given_and_adds_nothing_else() {
 #[test]
 fn ac129a_the_flags_put_the_tags_the_page_and_the_due_date() {
     let s = store();
-    let owed = add(&s, "send the audit", &["--owed", "--with", "pat-doe", "--page", "atlas", "--due", "2026-12-30", "--tag", "Audit", "--tag", "q1"]);
+    let owed = add(
+        &s,
+        "send the audit",
+        &["--owed", "--with", "pat-doe", "--page", "atlas", "--due", "2026-12-30", "--tag", "Audit", "--tag", "q1"],
+    );
     let task = held(&s, &owed);
     assert_eq!(task["tags"], json!(["audit", "owed", "pat-doe", "q1"]));
     assert_eq!(task["page"]["path"], "projects/atlas.md");
@@ -227,13 +230,20 @@ fn ac129a_tasks_that_cannot_be_reached_say_why_and_how_to_mend_it() {
 
     let broken = store();
     let id = add(&broken, "a", &[]);
-    let file = fs::read_dir(broken.tasks_folder().join("open")).expect("the open tasks").next().expect("one").expect("its file");
+    let file = fs::read_dir(broken.tasks_folder().join("open"))
+        .expect("the open tasks")
+        .next()
+        .expect("one")
+        .expect("its file");
     fs::write(file.path(), "text = \n").expect("the task broken by hand");
     let name = format!("open/{}", file.file_name().display());
     for args in [&["list"][..], &["done", &id], &["show", &id]] {
         let said = refuses(&broken, args);
         assert!(said.starts_with(&format!("pinax: tasks unavailable: {name}: ")), "{said}");
-        let remedy = format!("git -C {} checkout -- {name}", broken.tasks_folder().canonicalize().expect("the folder").display());
+        let remedy = format!(
+            "git -C {} checkout -- {name}",
+            broken.tasks_folder().canonicalize().expect("the folder").display()
+        );
         assert!(said.contains(&remedy), "{said}");
     }
     let folder = broken.tasks_folder();
@@ -245,8 +255,16 @@ fn ac129a_tasks_that_cannot_be_reached_say_why_and_how_to_mend_it() {
 fn ac129a_a_locked_store_or_none_is_refused_as_any_page_reader() {
     let locked = Sandbox::new().at(NOW);
     locked.locked_store();
-    for args in [&["list"][..], &["add", "x"], &["done", "abcdef12"], &["start", "abcdef12"], &["stop", "abcdef12"], &["reopen", "abcdef12"], &["show", "abcdef12"],
-        &["set", "abcdef12", "--tag", "a"]] {
+    for args in [
+        &["list"][..],
+        &["add", "x"],
+        &["done", "abcdef12"],
+        &["start", "abcdef12"],
+        &["stop", "abcdef12"],
+        &["reopen", "abcdef12"],
+        &["show", "abcdef12"],
+        &["set", "abcdef12", "--tag", "a"],
+    ] {
         let said = refuses(&locked, args);
         assert!(said.starts_with("pinax: store is locked"), "{args:?}: {said}");
     }
@@ -285,7 +303,14 @@ fn listing() -> Sandbox {
     let s = store();
     s.tasks(&json!([
         stub_task("dddddddd-0000-4000-8000-000000000004", 3, "fourth", &["pat-doe"], "2026-12-03", &[]),
-        stub_task("cccccccc-0000-4000-8000-000000000003", 4, "third", &["sr", "waiting"], "2026-12-03", &[("status", "paused")]),
+        stub_task(
+            "cccccccc-0000-4000-8000-000000000003",
+            4,
+            "third",
+            &["sr", "waiting"],
+            "2026-12-03",
+            &[("status", "paused")]
+        ),
         stub_task(
             "aaaaaaaa-0000-4000-8000-000000000001",
             1,
@@ -296,7 +321,8 @@ fn listing() -> Sandbox {
         ),
         stub_task("bbbbbbbb-0000-4000-8000-000000000002", 2, "second", &[], "2026-12-02", &[]),
     ]));
-    let mut done = stub_task("eeeeeeee-0000-4000-8000-000000000005", 0, "finished", &["owed", "pat-doe"], "2026-12-01", &[]);
+    let mut done =
+        stub_task("eeeeeeee-0000-4000-8000-000000000005", 0, "finished", &["owed", "pat-doe"], "2026-12-01", &[]);
     done["status"] = json!("resolved");
     done["resolved"] = json!("2026-12-08T18:30:00+01:00");
     s.resolved(&json!([done]));
@@ -347,7 +373,10 @@ fn ac129b_the_json_is_pinax_tasks_1() {
     assert_eq!(texts(&tasks), ["first", "second", "third", "fourth"]);
     let first = &tasks[0];
     assert_eq!(first["id"], "aaaaaaaa-0000-4000-8000-000000000001");
-    assert_eq!((&first["state"], &tasks[1]["state"], &tasks[2]["state"]), (&json!("started"), &json!("open"), &json!("stopped")));
+    assert_eq!(
+        (&first["state"], &tasks[1]["state"], &tasks[2]["state"]),
+        (&json!("started"), &json!("open"), &json!("stopped"))
+    );
     assert_eq!(first["owed"][0]["path"], "resources/pat-doe.md");
     assert_eq!(first["with"][0]["path"], "resources/pat-doe.md");
     assert_eq!(first["waiting"], json!([]));
@@ -434,7 +463,24 @@ fn ac129e_set_puts_takes_and_replaces() {
     let id = add(&s, "the audit", &["--tag", "keep", "--tag", "drop"]);
     let changed = format!("changed task:{id} the audit");
     assert_eq!(
-        says(&s, &["set", &id, "--owed", "--with", "pat-doe", "--page", "atlas", "--due", "2026-12-30", "--tag", "new", "--untag", "drop"]),
+        says(
+            &s,
+            &[
+                "set",
+                &id,
+                "--owed",
+                "--with",
+                "pat-doe",
+                "--page",
+                "atlas",
+                "--due",
+                "2026-12-30",
+                "--tag",
+                "new",
+                "--untag",
+                "drop"
+            ]
+        ),
         changed
     );
     let task = held(&s, &id);
@@ -448,7 +494,10 @@ fn ac129e_set_puts_takes_and_replaces() {
     let task = held(&s, &id);
     assert_eq!((&task["tags"], &task["page"]), (&json!(["keep", "new", "owed"]), &Value::Null));
     assert_eq!(task["due"], Value::Null);
-    assert_eq!(says(&s, &["set", &id, "--due", "none", "--page", "none", "--with", "none", "--untag", "absent"]), changed);
+    assert_eq!(
+        says(&s, &["set", &id, "--due", "none", "--page", "none", "--with", "none", "--untag", "absent"]),
+        changed
+    );
     assert_eq!(held(&s, &id)["text"], "the audit");
 }
 
@@ -524,7 +573,14 @@ fn ac129a_a_tag_with_capitals_is_one_tag_to_every_reader() {
     let s = store();
     s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "task_tag: SR\n"));
     s.write("resources/sync-sam.md", &series_page("Sync Sam", &["sam-roe"], ""));
-    s.tasks(&json!([stub_task("aaaaaaaa-0000-4000-8000-000000000001", 1, "promised", &["sr", "owed"], "2026-12-01", &[])]));
+    s.tasks(&json!([stub_task(
+        "aaaaaaaa-0000-4000-8000-000000000001",
+        1,
+        "promised",
+        &["sr", "owed"],
+        "2026-12-01",
+        &[]
+    )]));
     let prep = s.pinax(&["meet", "sync-sam", "--prep"]).ok().stdout;
     assert!(prep.contains("promised"), "{prep}");
 }
@@ -534,7 +590,14 @@ fn ac129a_a_tag_held_in_capitals_is_read_by_meet() {
     let s = store();
     s.write("resources/sam-roe.md", &fm("Sam Roe", "resource", "active", &["person"], "task_tag: SR\n"));
     s.write("resources/sync-sam.md", &series_page("Sync Sam", &["sam-roe"], ""));
-    s.tasks(&json!([stub_task("aaaaaaaa-0000-4000-8000-000000000001", 1, "promised", &["SR", "owed"], "2026-12-01", &[])]));
+    s.tasks(&json!([stub_task(
+        "aaaaaaaa-0000-4000-8000-000000000001",
+        1,
+        "promised",
+        &["SR", "owed"],
+        "2026-12-01",
+        &[]
+    )]));
     let prep = s.pinax(&["meet", "sync-sam", "--prep"]).ok().stdout;
     assert!(prep.contains("promised"), "{prep}");
 }
@@ -603,8 +666,13 @@ fn ac156c_a_change_is_one_commit_and_the_store_stays_as_it_was() {
     s.git(&["add", "staged.md"]).ok();
     s.write("projects/atlas.md", "half written\n");
     let of_the_store = |s: &Sandbox| {
-        [&["rev-parse", "HEAD"][..], &["symbolic-ref", "HEAD"], &["status", "--porcelain"], &["diff", "--cached", "--raw"]]
-            .map(|args| s.git(args).ok().stdout)
+        [
+            &["rev-parse", "HEAD"][..],
+            &["symbolic-ref", "HEAD"],
+            &["status", "--porcelain"],
+            &["diff", "--cached", "--raw"],
+        ]
+        .map(|args| s.git(args).ok().stdout)
     };
     let (tree, before) = (s.tree(), of_the_store(&s));
     let id = add(&s, "a", &[]);
@@ -700,7 +768,8 @@ fn ac156d_notes_are_written_replaced_and_taken_away() {
 #[test]
 fn ac156d_show_prints_a_task_whole() {
     let s = store();
-    let id = add(&s, "a", &["--owed", "--with", "pat-doe", "--due", "2026-12-30", "--page", "atlas", "--note", "one\ntwo"]);
+    let id =
+        add(&s, "a", &["--owed", "--with", "pat-doe", "--due", "2026-12-30", "--page", "atlas", "--note", "one\ntwo"]);
     let line = says(&s, &["list"]);
     assert_eq!(says(&s, &["show", &id]), format!("{line}\nopen\ncreated 2026-12-09\n\none\ntwo"));
     says(&s, &["set", &id, "--note", ""]);
@@ -762,7 +831,8 @@ fn ac156d_no_other_output_says_a_task_has_notes() {
     let shown = |s: &Sandbox| {
         let web = s.serve(&[]);
         let mut app = web.asked_by(s);
-        let pages = ["resources/sam-roe.md", "projects/atlas.md", "resources/sync-sam.md", "resources/review-example.md"];
+        let pages =
+            ["resources/sam-roe.md", "projects/atlas.md", "resources/sync-sam.md", "resources/review-example.md"];
         let asked = ["/api/day", "/api/side"].map(str::to_owned).into_iter();
         let asked = asked.chain(pages.map(|page| format!("/api/page?path={page}")));
         asked.map(|at| (app.get(&at).to_string(), at)).collect::<Vec<_>>()

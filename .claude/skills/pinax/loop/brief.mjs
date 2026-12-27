@@ -812,11 +812,18 @@ const mend = (root, cfg, story, dir, tip, said, open) => {
   if (going.length && !open.length) return go('ci', `${going.join(' and ')} ${going.length > 1 ? 'have' : 'has'} not answered yet; so far, ${why}`, SEND)
   return go('fix', `${why}; then gate, and send`, open.length ? `${ENTRY} review answer <id>` : 'git commit')
 }
-// A change not sent yet whose base moved is brought onto it before anyone reads it, so nobody reads it twice.
-const behind = (root, cfg, dir, tip) =>
-  sentAt(dir, tip) || run(['git', 'merge-base', '--is-ancestor', cfg.base, tip], { cwd: root }).status === 0
+// A change not sent yet whose base moved is brought onto it before anyone reads it, so nobody reads it twice;
+// one the base already holds by its patches, pushed by hand, has nothing to send.
+export const behind = (root, cfg, dir, tip) =>
+  sentAt(dir, tip) || run(['git', 'merge-base', '--is-ancestor', cfg.base, tip], { cwd: root }).status === 0 || !/^\+/m.test(run(['git', 'cherry', cfg.base, tip], { cwd: root }).stdout)
     ? null
     : go('rebase', `${cfg.base} has moved past where HEAD left it: rebase onto it, then gate, and send`, `git rebase ${cfg.base}`)
+
+// The gate, once the base was asked where it is: one that moved is named before a check runs on a tree that cannot be sent.
+const gateGo = (root, cfg, dir, tip, why) => {
+  fetchBase(root, cfg)
+  return behind(root, cfg, dir, tip) || go('gate', why)
+}
 
 // Why a reviewer is called again: the paths a fix after its review touched.
 const againWhy = (a) =>
@@ -1009,7 +1016,7 @@ const specState = (root, cfg, story) => {
   const dir = recordsOf(root, cfg, story)
   const tip = head(root)
   const gated = recordAt(dir, 'gate', root, tip)
-  if (!gated) return go('gate', `no gate record for HEAD ${tip.slice(0, 12)}`)
+  if (!gated) return gateGo(root, cfg, dir, tip, `no gate record for HEAD ${tip.slice(0, 12)}`)
   if (!gated.ok) return go('fix', `the gate failed at HEAD: ${(gated.why || []).join('; ')}`, 'git commit')
   const records = reviewRecords(root, cfg, story)
   const all = findingsOf(records)
@@ -1143,8 +1150,8 @@ export const state = (root, cfg, story) => {
     )
   }
   const gated = recordAt(dir, 'gate', root, tip)
-  if (!gated) return go('gate', `no gate record for HEAD ${tip.slice(0, 12)}`)
-  if (!gated.ok && gated.owed_red?.length && gated.why.every((w) => gated.owed_red.includes(w))) return go('gate', 'red has proved since what the gate at HEAD found unproven')
+  if (!gated) return gateGo(root, cfg, dir, tip, `no gate record for HEAD ${tip.slice(0, 12)}`)
+  if (!gated.ok && gated.owed_red?.length && gated.why.every((w) => gated.owed_red.includes(w))) return gateGo(root, cfg, dir, tip, 'red has proved since what the gate at HEAD found unproven')
   if (!gated.ok) return go('build', `the gate failed at HEAD: ${(gated.why || []).join('; ')}`, 'git commit')
   if (reading) return go('review-tests', 'the tests reviewer still reads the tests: what it finds is answered before the change is sent', SEND, [])
   // The reviews after the tests commits; a refactor with no tests commit opens with its code, whose reviews are all after.

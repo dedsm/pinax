@@ -439,7 +439,8 @@ fn ac196a_show_says_that_the_health_failed_once_its_slot_was_claimed() {
     overdue(&s);
     s.write("pinax.toml", "[notify]\nrepeat = \"change\"\n");
     s.bare_remote();
-    let spoils = format!("case \" $* \" in *' fetch '*) echo '{{' > '{}' ;; esac; exec git \"$@\"", ledger(&s).display());
+    let spoils =
+        format!("case \" $* \" in *' fetch '*) echo '{{' > '{}' ;; esac; exec git \"$@\"", ledger(&s).display());
     let git = sender(&s, "git-that-spoils", &spoils);
     let s = s.with_env("PINAX_GIT", &git);
     shows(&s, DUE, Some(HEALTH_FAILED));

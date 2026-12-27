@@ -16,13 +16,45 @@ fn names_in(folder: &str) -> Vec<String> {
 }
 
 const GIVEN: [&str; 19] = [
-    "PATH", "PWD", "SHLVL", "HOME", "TMPDIR", "TERM", "COLORTERM", "NO_COLOR", "LD", "LD_LIBRARY_PATH", "CC", "CXX", "_", "AR",
-    "AS", "NM", "SIZE", "OLDPWD", "OUT_DIR",
+    "PATH",
+    "PWD",
+    "SHLVL",
+    "HOME",
+    "TMPDIR",
+    "TERM",
+    "COLORTERM",
+    "NO_COLOR",
+    "LD",
+    "LD_LIBRARY_PATH",
+    "CC",
+    "CXX",
+    "_",
+    "AR",
+    "AS",
+    "NM",
+    "SIZE",
+    "OLDPWD",
+    "OUT_DIR",
 ];
 
 const GIVEN_ALIKE: [&str; 17] = [
-    "NEXTEST", "CARGO", "RUST", "PROPTEST_", "INSTA_", "PINAX_", "PLAYWRIGHT_", "NIX_", "GNU_BASH_", "NODE_SHA256_", "HC_SHA256_",
-    "SOURCE_DATE_EPOCH", "OBJ", "RANLIB", "READELF", "STRI", "CHECK_",
+    "NEXTEST",
+    "CARGO",
+    "RUST",
+    "PROPTEST_",
+    "INSTA_",
+    "PINAX_",
+    "PLAYWRIGHT_",
+    "NIX_",
+    "GNU_BASH_",
+    "NODE_SHA256_",
+    "HC_SHA256_",
+    "SOURCE_DATE_EPOCH",
+    "OBJ",
+    "RANLIB",
+    "READELF",
+    "STRI",
+    "CHECK_",
 ];
 
 #[test]
@@ -33,9 +65,8 @@ fn ac154b_a_test_sees_an_empty_home_a_system_it_cannot_write_and_no_variable_the
         let written = std::fs::write(Path::new(folder).join("written-by-a-test"), "x");
         assert!(written.is_err(), "a test wrote in {folder}");
     }
-    let unread = |name: &String| {
-        !GIVEN.contains(&name.as_str()) && !GIVEN_ALIKE.iter().any(|alike| name.starts_with(alike))
-    };
+    let unread =
+        |name: &String| !GIVEN.contains(&name.as_str()) && !GIVEN_ALIKE.iter().any(|alike| name.starts_with(alike));
     let others: BTreeSet<String> = std::env::vars().map(|(name, _)| name).filter(unread).collect();
     assert_eq!(others, BTreeSet::new(), "variables of the caller's that the check does not read");
 }
@@ -58,7 +89,11 @@ fn ac154c_all_a_test_sees_of_the_machine_s_settings_is_who_its_user_is() {
     let crates = ["git", "registry"];
     let own = |name: &String| !name.starts_with('.') && !crates.contains(&name.as_str());
     let set = names_in(&cargo_home).into_iter().filter(own).collect::<Vec<_>>();
-    assert_eq!(set, Vec::<String>::new(), "cargo's settings and the person's tokens, of which only the crates are shown");
+    assert_eq!(
+        set,
+        Vec::<String>::new(),
+        "cargo's settings and the person's tokens, of which only the crates are shown"
+    );
     let s = Sandbox::new().with_env("GIT_CONFIG_NOSYSTEM", "0");
     let set = s.runner("git").run(&["config", "--list", "--show-scope"]);
     let of_the_machine = set.stdout.lines().filter(|line| line.starts_with("system")).collect::<Vec<_>>();

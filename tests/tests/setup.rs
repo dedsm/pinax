@@ -158,7 +158,10 @@ fn ac195b_each_agent_has_one_folder_with_the_skill_and_its_hook_and_no_other_fil
     let files = s.files_of_home();
     let but_the_skill = |folder: &str, skill: &str| {
         let files = under(&files, folder).into_iter().map(|path| path.strip_prefix(skill).map_or(path, |_| ""));
-        files.filter(|path| at(&s, folder).join(path).is_file() && *path != "SKILL.md").map(str::to_owned).collect::<Vec<_>>()
+        files
+            .filter(|path| at(&s, folder).join(path).is_file() && *path != "SKILL.md")
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
     };
     assert_eq!(but_the_skill(CLAUDE, "templates"), [".claude-plugin/plugin.json", "hooks/hooks.json"]);
     assert_eq!(but_the_skill(ANTIGRAVITY, "skills/pinax"), ["hooks.json", "plugin.json"]);
@@ -170,7 +173,8 @@ fn ac195b_each_agent_has_one_folder_with_the_skill_and_its_hook_and_no_other_fil
         let its_own = manifest(&s, folder);
         let mut wrote = under(&files, folder);
         wrote.retain(|path| at(&s, folder).join(path).is_file() && at(&s, folder).join(path) != its_own);
-        let mut listed: Vec<&str> = held["files"].as_array().expect("a list").iter().filter_map(Value::as_str).collect();
+        let mut listed: Vec<&str> =
+            held["files"].as_array().expect("a list").iter().filter_map(Value::as_str).collect();
         listed.sort_unstable();
         assert_eq!(listed, wrote, "{folder}: the manifest lists each other file");
     }
@@ -541,7 +545,8 @@ fn ac196c_a_unit_of_that_name_setup_did_not_write_is_left_running_and_named() {
         plant(&s, &file);
         s.timers().runs("a timer of another's");
         let stands = || {
-            let held = |file: &PathBuf| (file.symlink_metadata().is_ok(), fs::read_link(file).ok(), fs::read(file).ok());
+            let held =
+                |file: &PathBuf| (file.symlink_metadata().is_ok(), fs::read_link(file).ok(), fs::read(file).ok());
             (reminders_files(&s).iter().map(held).collect::<Vec<_>>(), s.timers().running())
         };
         let before = stands();

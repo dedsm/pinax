@@ -568,7 +568,11 @@ fn offers_to_show_no_other(client: &mut Client) {
 
 #[track_caller]
 fn offers_no_earlier_text(client: &mut Client, after: &str) {
-    client.has_by_then(after, script("document.querySelectorAll('main summary').length").called("no earlier text is offered"), 0);
+    client.has_by_then(
+        after,
+        script("document.querySelectorAll('main summary').length").called("no earlier text is offered"),
+        0,
+    );
 }
 
 #[test]
@@ -689,7 +693,11 @@ fn ac122c_ac122d_ac137h_ac142b_on_the_day_a_row_new_or_read_differently_is_marke
         client.does(RELEASE);
         client.shows("Next: Find them");
         client.has(blocks(JUST_CHANGED), ["Return the keys Next: Find them 4 days late"]);
-        client.has_by_then("Next: Find them", blocks(NEW).called("nor does a row new before it come back"), Vec::<String>::new());
+        client.has_by_then(
+            "Next: Find them",
+            blocks(NEW).called("nor does a row new before it come back"),
+            Vec::<String>::new(),
+        );
         never_reloaded(client);
     });
     step(client, "a run that goes on says nothing of its end", |client| {
@@ -776,7 +784,11 @@ fn ac122d_ac142b_a_change_out_of_view_moves_nothing_read_and_no_line_covers_what
         let before = scrolled_to(client, "Errand 20");
         s.write("projects/first.md", &project(FIRST, &[("due", "2026-12-01")]));
         client.shows(SHOW);
-        client.has_by_then("projects/first.md", script(&format!("({TOP})('Errand 20')")).called("a new first pick moved what is read"), before);
+        client.has_by_then(
+            "projects/first.md",
+            script(&format!("({TOP})('Errand 20')")).called("a new first pick moved what is read"),
+            before,
+        );
         client.click(SHOW);
         client.has(&format!("({IN_VIEW})({FIRST:?})"), true);
         client.has(blocks(NEW), ["Renew the lease 8 days late"]);
@@ -794,7 +806,11 @@ fn ac122d_ac142b_a_change_out_of_view_moves_nothing_read_and_no_line_covers_what
             let before = scrolled_to(client, middle);
             why.insert(at_line, new.to_owned());
             s.write(ROUTE, &sheet(&why));
-            client.has_by_then(SHOW_ME, script(&format!("({TOP})({middle:?})")).called(format!("{new} moved what is read")), before);
+            client.has_by_then(
+                SHOW_ME,
+                script(&format!("({TOP})({middle:?})")).called(format!("{new} moved what is read")),
+                before,
+            );
             client.has(&format!("({TOP})({new:?}) > innerHeight || ({TOP})({new:?}) < 0"), true);
             client.click(SHOW_ME);
             client.has(script(&format!("({IN_VIEW})({new:?})")).called(format!("{new} is brought into view")), true);
@@ -832,7 +848,11 @@ fn ac122d_ac142b_a_change_out_of_view_moves_nothing_read_and_no_line_covers_what
             interrupted(client, web);
             client.shows(STOPPED);
             client.until("[...document.querySelectorAll('h2')].some((at) => at.textContent === 'Pinax has stopped' && at.getBoundingClientRect().top >= 0 && at.getBoundingClientRect().bottom <= innerHeight)");
-            client.has_by_then(STOPPED, script(&format!("({TOP})({middle:?})")).called("the line moved what is read"), before);
+            client.has_by_then(
+                STOPPED,
+                script(&format!("({TOP})({middle:?})")).called("the line moved what is read"),
+                before,
+            );
         },
     );
     for (name, width) in [
@@ -1056,7 +1076,10 @@ const START: &str = "Start a session";
 #[track_caller]
 fn offers_no_session_yet(client: &mut Client) {
     client.until(&format!("{SHAPE}.length > 0"));
-    #[expect(clippy::disallowed_methods, reason = "the page's shape is drawn, and its place for a session would be with it")]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the page's shape is drawn, and its place for a session would be with it"
+    )]
     let text = client.text();
     assert!(!text.contains(START) && !text.contains(OFF), "{text}");
 }

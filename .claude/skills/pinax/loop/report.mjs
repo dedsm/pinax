@@ -360,9 +360,13 @@ export const report = async (args) => {
   }
   const { entries, missing } = entriesOf({ project, session, span, prices: cfg.prices, unpriced, reviewers, runs })
   const builder = entries.find((e) => e.role === 'builder')
-  const failures = events.filter((e) => (e.step === 'gate' || e.step === 'red') && e.exit === 1).length
+  const failures = events.filter((e) => (e.step === 'gate' || e.step === 'red') && e.exit === 1 && !e.moved).length
 
-  const { tokens, dollars, roles, minutes } = usageOf(entries, span)
+  // When its merge landed it, the merge commit's own time, whoever merged it and whenever it is reported: the retro counts builds by it; null for one that merged nothing.
+  const landed_at = merged?.merge ? git(['show', '-s', '--format=%cI', merged.merge], { cwd: root, allow: true }) || null : null
+  const steps = events.map((e) => ({ from: ms(e.at), to: ms(e.end || e.at) })).filter((e) => Number.isFinite(e.from) && Number.isFinite(e.to))
+  const { tokens, dollars, roles, minutes, idle } = usageOf(entries, span, { merged: ms(landed_at), steps })
+  const ciWait = ciWaitOf(events, undefined, idle)
   if (roles.builder) {
     roles.builder.failures = failures
     // A transcript that names no effort: the one the brief set the builder.
@@ -396,7 +400,8 @@ export const report = async (args) => {
 
   const tip = head(root)
   const mine = (ownCommits || changeOf(root, cfg, base(root, cfg))).filter((c) => c.story === story)
-  const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3)
+  // One refused before it ran, the base having moved, judged nothing.
+  const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3 && !e.moved)
   const lastGate = gates.length ? recordAt(dir, 'gate', root, gates[gates.length - 1].commit) : null
   const reviews = reviewRecords(root, cfg, story)
   const findings = reviews.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))
@@ -405,7 +410,7 @@ export const report = async (args) => {
   // a story merged by hand is never left stopped.
   const status = landedNow ? 'landed' : opts.status || (['push', 'ci', 'land'].includes(s.step) ? 'built' : 'stopped')
   const usage = {
-    agents: entries.map(({ list, ...e }) => e),
+    agents: entries.map(({ list, going, ...e }) => e),
     roles: Object.fromEntries(Object.keys(roles).sort().map((k) => [k, roles[k]])),
     tokens,
     dollars: round(dollars, 2),
@@ -414,8 +419,11 @@ export const report = async (args) => {
     unpriced: [...unpriced].sort(),
     minutes: round(minutes, 1),
     // The minutes waiting on CI, and the build's own (P22): the tally counts the build's own.
-    ci_wait_minutes: ciWaitOf(events),
-    build_minutes: round(Math.max(0, minutes - ciWaitOf(events)), 1),
+    ci_wait_minutes: ciWait,
+    build_minutes: round(Math.max(0, minutes - ciWait), 1),
+    // What the minutes leave out: each stretch longer than an hour in which nothing of the run was going. A report from
+    // before it was kept has none, and its minutes are ended at its merge when they are read (records.mjs buildMinutesOf).
+    idle_minutes: round(idle.reduce((n, s) => n + s.to - s.from, 0) / 60000, 1),
     ...(missing ? { missing } : {}),
   }
   const spec = said.story
@@ -442,7 +450,7 @@ export const report = async (args) => {
   // What the last general reading said the change adds of our own where a tool does the job; null for none made.
   const ours = reviews.flatMap((r) => r.reviews || []).filter((v) => v.kind === 'general').sort(byTime).pop()?.own || null
   const line =
-    `${kind} ${story} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min, ` +
+    `${kind} ${story} ${status}: $${usage.dollars.toFixed(2)}, ${grouped(sum(tokens))} tokens, ${usage.minutes} min${usage.idle_minutes ? ` (${usage.idle_minutes} more in which nothing ran, left out)` : ''}, ` +
     `${agents} agents, ${gates.length} ${gates.length === 1 ? 'gate' : 'gates'}, ${merged?.by === 'outside the loop' ? 'merged outside the loop, ' : ''}${loop.summary} (loop ${loop.source} ${String(loop.commit || '').slice(0, 12)} ${loop.digest.slice(0, 12)})` +
     `${usage.unpriced.length ? `; no price for ${usage.unpriced.join(', ')}` : ''}${missing ? `; ${missing}` : ''}${off ? `; ${off}` : ''}${closingText(reads)}`
   const rounds = roundsOf(dir).map(({ causes }) => ({ causes }))
@@ -458,8 +466,7 @@ export const report = async (args) => {
       ? { number: merged.pr?.number ?? null, url: merged.pr?.url ?? null, branch: merged.branch || null, head: merged.built || merged.head, squash: merged.squash || null, merge: merged.merge, merged_by: merged.by === 'outside the loop' ? 'outside the loop' : 'the loop', commits: (ownCommits || merged.commits || []).map((c) => ({ sha: c.sha, subject: c.subject })) }
       : null,
     at: now(),
-    // When its merge landed it, the merge commit's own time, whoever merged it and whenever it is reported: the retro counts builds by it; null for one that merged nothing.
-    landed_at: merged?.merge ? git(['show', '-s', '--format=%cI', merged.merge], { cwd: root, allow: true }) || null : null,
+    landed_at,
     session,
     // The span the run counted over: its start, its end and the session's runs nested in it, left out (P32).
     span: spanRecord({ ...span, end: Math.max(Date.now(), ...entries.map((e) => ms(e.end)).filter(Number.isFinite)) }),

@@ -1,7 +1,9 @@
 use std::fs;
 
 use pinax_spec::changing::{FROM_ELSEWHERE, State, commits, committed, message, state, touched};
-use pinax_spec::inbox::{FLEET, LOG, ROUTE, SAIL, captured, is_there, of_a_person, of_today, saved, store, store_of, work};
+use pinax_spec::inbox::{
+    FLEET, LOG, ROUTE, SAIL, captured, is_there, of_a_person, of_today, saved, store, store_of, work,
+};
 use pinax_spec::{Asking, Sandbox};
 use serde_json::{Value, json};
 
@@ -125,7 +127,8 @@ fn is_as_it_was(s: &Sandbox, was: &State, name: &str) {
 }
 
 #[test]
-fn ac147a_ac147c_ac147d_ac147e_each_write_is_one_commit_of_its_own_files_undone_once_byte_for_byte_and_nothing_of_it_is_left_in_the_clear() {
+fn ac147a_ac147c_ac147d_ac147e_each_write_is_one_commit_of_its_own_files_undone_once_byte_for_byte_and_nothing_of_it_is_left_in_the_clear()
+ {
     let s = store();
     let note = today(&s, &["--about", "route", "--item", "dstask:42", NOTE]);
     saved(&s);
@@ -222,7 +225,11 @@ const OBSTACLES: [Obstacle; 6] = [
         name: "another program holds the index",
         stands: |s, _| fs::write(s.store().join(LOCK), "another's").expect("a lock"),
         leaves: |s, _| {
-            assert_eq!(fs::read_to_string(s.store().join(LOCK)).ok().as_deref(), Some("another's"), "its lock is its own");
+            assert_eq!(
+                fs::read_to_string(s.store().join(LOCK)).ok().as_deref(),
+                Some("another's"),
+                "its lock is its own"
+            );
             fs::remove_file(s.store().join(LOCK)).expect("a lock removed");
         },
         says: &["index.lock"],
@@ -314,17 +321,52 @@ fn ac147a_ac147e_an_undo_is_refused_whole_when_what_it_would_take_back_changed_o
     let starts = json!({"project": {"title": "The rope", "under": null, "step": null}});
     let history = json!({ "history": ROUTE });
     let cases: [(&str, &Value, Since, &str); 8] = [
-        ("the entry is rewritten", &starts, |s, _| s.write(LOG, &s.read(LOG).replace("started from: Buy", "Buy")), "changed since"),
+        (
+            "the entry is rewritten",
+            &starts,
+            |s, _| s.write(LOG, &s.read(LOG).replace("started from: Buy", "Buy")),
+            "changed since",
+        ),
         ("the page is written on", &starts, |s, _| s.write(ROPE, &(s.read(ROPE) + "\nMore.\n")), "changed since"),
-        ("what was written on it is saved", &starts, |s, _| {
-            s.write(ROPE, &s.read(ROPE).replace("status: active", "status: blocked"));
-            s.pinax(&["commit", ROPE]).ok();
-        }, "changed since"),
-        ("the page is gone", &starts, |s, _| fs::remove_file(s.store().join(ROPE)).expect("a page removed"), "changed since"),
-        ("a page links to it", &starts, |s, _| s.write(ROUTE, &(s.read(ROUTE) + "\nSee [[the-rope]].\n")), "is linked to by now"),
-        ("another entry names it", &starts, |s, _| drop(s.pinax(&["log", "[[the-rope]]: cut"]).ok()), "is linked to by now"),
-        ("a note is about it", &starts, |s, _| drop(today(s, &["--about", "the-rope", "Is it long enough?"])), "is linked to by now"),
-        ("the entry of its page is rewritten", &history, |s, _| s.write(LOG, &s.read(LOG).replace("Buy the rope", "Bought the rope")), "changed since"),
+        (
+            "what was written on it is saved",
+            &starts,
+            |s, _| {
+                s.write(ROPE, &s.read(ROPE).replace("status: active", "status: blocked"));
+                s.pinax(&["commit", ROPE]).ok();
+            },
+            "changed since",
+        ),
+        (
+            "the page is gone",
+            &starts,
+            |s, _| fs::remove_file(s.store().join(ROPE)).expect("a page removed"),
+            "changed since",
+        ),
+        (
+            "a page links to it",
+            &starts,
+            |s, _| s.write(ROUTE, &(s.read(ROUTE) + "\nSee [[the-rope]].\n")),
+            "is linked to by now",
+        ),
+        (
+            "another entry names it",
+            &starts,
+            |s, _| drop(s.pinax(&["log", "[[the-rope]]: cut"]).ok()),
+            "is linked to by now",
+        ),
+        (
+            "a note is about it",
+            &starts,
+            |s, _| drop(today(s, &["--about", "the-rope", "Is it long enough?"])),
+            "is linked to by now",
+        ),
+        (
+            "the entry of its page is rewritten",
+            &history,
+            |s, _| s.write(LOG, &s.read(LOG).replace("Buy the rope", "Bought the rope")),
+            "changed since",
+        ),
     ];
     for (what, filed, since, says) in cases {
         let mark = mark(&mut app, &note);
@@ -363,12 +405,8 @@ fn ac147a_ac147c_ac147d_what_no_page_of_the_app_would_ask_is_refused_and_changes
     let of_a_capture = [("{", "{\"path\":\"projects/x.md\",")];
     let no_note = ["raw/inbox/none.md", "raw/other.md", ROUTE, LOG, "../outside.md"].map(|to| (note.as_str(), to));
     let no_parent = [ROUTE, LOG, "goals/none.md"].map(|to| (SAIL, to));
-    let wrongs = [
-        [&to_a_page[..], &of_a_capture].concat(),
-        [&to_a_page[..], &no_note].concat(),
-        no_parent.to_vec(),
-        Vec::new(),
-    ];
+    let wrongs =
+        [[&to_a_page[..], &of_a_capture].concat(), [&to_a_page[..], &no_note].concat(), no_parent.to_vec(), Vec::new()];
     let before = state(&s);
     for (write, wrongs) in WRITES.iter().zip(wrongs) {
         let body = write.body(&note, &shown).to_string();
@@ -443,17 +481,27 @@ fn ac147d_the_page_of_a_project_is_named_after_what_was_typed_and_never_as_one_t
         assert_eq!(answer["made"]["path"], format!("projects/{slug}.md"), "{title}");
         let text = s.read(&format!("projects/{slug}.md"));
         assert!(text.contains(&format!("\n# {title}\n")), "{text}");
-        assert!(text.contains("\nstatus: active\n") && !text.contains("\nnext:") && !text.contains("\nparent:"), "{text}");
+        assert!(
+            text.contains("\nstatus: active\n") && !text.contains("\nnext:") && !text.contains("\nparent:"),
+            "{text}"
+        );
     }
 }
 
 #[test]
-fn ac147a_ac147b_ac147c_a_page_whose_name_another_shares_is_named_by_its_path_and_a_note_about_one_of_two_is_about_none() {
-    let s = store_of(&[&[
-        (ROUTE, work("Route planner", "project")),
-        ("projects/pier.md", work("Build the pier", "project")),
-        ("areas/pier.md", work("The pier's upkeep", "area")),
-    ][..], &of_a_person()].concat());
+fn ac147a_ac147b_ac147c_a_page_whose_name_another_shares_is_named_by_its_path_and_a_note_about_one_of_two_is_about_none()
+ {
+    let s = store_of(
+        &[
+            &[
+                (ROUTE, work("Route planner", "project")),
+                ("projects/pier.md", work("Build the pier", "project")),
+                ("areas/pier.md", work("The pier's upkeep", "area")),
+            ][..],
+            &of_a_person(),
+        ]
+        .concat(),
+    );
     let web = s.serve(&[]);
     let mut app = web.asked_by(&s);
     app.makes("/api/capture", &json!({"about": "areas/pier.md", "text": "Oil the winch"}));

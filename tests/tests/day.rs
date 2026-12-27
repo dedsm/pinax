@@ -576,10 +576,9 @@ fn ac131a_the_old_flags_are_unknown_ones() {
     let s = Sandbox::new().at("2026-12-09T09:00:00Z");
     s.clean_store();
     s.person("pat-doe");
-    for args in [
-        &["day", "--no-dstask"][..],
-        &["new", "resource", "--series", "--with", "pat-doe", "--dstask-tag", "leads"],
-    ] {
+    for args in
+        [&["day", "--no-dstask"][..], &["new", "resource", "--series", "--with", "pat-doe", "--dstask-tag", "leads"]]
+    {
         let run = s.pinax(args).code(2);
         assert!(run.stderr.contains("unexpected argument '--"), "{args:?}: {}", run.stderr);
         assert!(run.stderr.contains("dstask"), "{args:?}: {}", run.stderr);

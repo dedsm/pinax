@@ -12,7 +12,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { POWER_STATE, detailOf, hardwarePasses } from './hardware.mjs'
-import { HERE, allRecords, blobAt, blobsOf, ciWaitOf, config, git, listDirs, oldShape, readBrief, readJson, readLines, recordsOf, refuse, run, sharedDir, top } from './lib.mjs'
+import { HERE, allRecords, blobAt, blobsOf, ciWaitOf, config, git, listDirs, oldShape, overlapOf, readBrief, readJson, readLines, recordsOf, refuse, run, sharedDir, top, transcriptOf } from './lib.mjs'
+import { idleIn, measure } from './span.mjs'
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const quietly = (f) => {
@@ -431,19 +432,52 @@ export const retrosOf = (root, cfg, { shared = true } = {}) => {
   const all = [...readLines(path.join(sharedDir(root), RETROS)), ...(shared ? onBranch(root, cfg).held.filter((h) => h.path.startsWith('retros/')).map((h) => h.record) : [])]
   return [...new Map(all.reverse().map((r) => [retroKey(r), r])).values()].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0))
 }
-// A build's own minutes (P22): its run's, less what it waited on CI from push to the verdict. A report from before
+const eventsFile = (root, cfg, r) => [r.where, root].map((w) => w && path.join(w, cfg.records, r.story, 'events.jsonl')).find((f) => f && fs.existsSync(f))
+// A build's own minutes as its report recorded them (P22): its run's, less what it waited on CI from push to the verdict. A report from before
 // records none: its wait is read from its story's events where a checkout still holds them, else it counts whole.
-export const buildMinutesOf = (root, cfg, r) => {
+const recordedMinutesOf = (root, cfg, r) => {
   if (Number.isFinite(r.usage?.build_minutes)) return r.usage.build_minutes
   if (!Number.isFinite(r.usage?.minutes)) return null
   if (r.build_minutes_read === undefined) {
-    const file = [r.where, root].map((w) => w && path.join(w, cfg.records, r.story, 'events.jsonl')).find((f) => f && fs.existsSync(f))
+    const file = eventsFile(root, cfg, r)
     const start = Date.parse(r.span?.start || '')
     const end = Date.parse(r.span?.end || '')
     const inside = (t) => Number.isFinite(t) && (!Number.isFinite(start) || t >= start) && (!Number.isFinite(end) || t <= end)
     r.build_minutes_read = file ? Math.round(Math.max(0, r.usage.minutes - ciWaitOf(readLines(file), inside)) * 10) / 10 : r.usage.minutes
   }
   return r.build_minutes_read
+}
+// A build's own minutes, ended at its merge and less the stretches in which nothing of it was going. A report that says what
+// it left out (`usage.idle_minutes`) recorded them so. One from before ran to the report: the time from the merge to it is
+// taken off here, by the report's own time, which a published record keeps too; then the
+// stretches, read from its transcripts. Only a run longer than an hour can hold one; where its transcripts are not all here it is marked (`idle_not_read`).
+export const buildMinutesOf = (root, cfg, r) => {
+  const recorded = recordedMinutesOf(root, cfg, r)
+  const merged = Date.parse(r.landed_at || '')
+  if (recorded === null || r.usage.idle_minutes !== undefined || !Number.isFinite(merged)) return recorded
+  if (r.build_minutes_merged !== undefined) return r.build_minutes_merged
+  const agents = r.usage.agents || []
+  const starts = agents.map((a) => Date.parse(a.start || '')).filter(Number.isFinite)
+  const nested = (r.span?.nested || []).map((n) => ({ from: Date.parse(n.start), to: Date.parse(n.end) }))
+  const end = Date.parse(r.at)
+  const after = end > merged ? (end - merged - overlapOf(nested, merged, end)) / 60000 : 0
+  let minutes = recorded - after
+  if (r.usage.minutes - after > 60) {
+    const files = agents.map((a) => transcriptOf(r, a))
+    if (!agents.length || files.includes(null) || !starts.length) r.idle_not_read = true
+    else {
+      const from = Math.min(...starts)
+      const file = eventsFile(root, cfg, r)
+      const events = file ? readLines(file) : []
+      const steps = events.map((e) => ({ from: Date.parse(e.at), to: Date.parse(e.end || e.at) }))
+      const idle = idleIn([...files.flatMap((f) => measure(f, null, cfg.prices, new Set()).going), ...steps, ...nested], from, merged)
+      const inside = (t) => t >= from && t <= merged
+      const waited = ciWaitOf(events, inside) - ciWaitOf(events, inside, idle)
+      minutes -= overlapOf(idle, from, merged) / 60000 - waited
+    }
+  }
+  r.build_minutes_merged = Math.round(Math.max(0, minutes) * 10) / 10
+  return r.build_minutes_merged
 }
 
 // A run's report, or a retro's entry, kept in the clone's shared git directory, cleaned by the step that made it.
@@ -578,7 +612,7 @@ export const records = async (args) => {
   const { why } = fetchRecords(root, cfg)
   const passedOver = []
   const reports = runsOf(root, cfg, { passedOver, shared: false }).map(({ where, file, record }) => {
-    const minutes = buildMinutesOf(root, cfg, { ...record, where })
+    const minutes = recordedMinutesOf(root, cfg, { ...record, where })
     const whole = Number.isFinite(minutes) && !Number.isFinite(record.usage.build_minutes) ? { ...record, usage: { ...record.usage, build_minutes: minutes } } : record
     const c = cleanRecord(who, whole)
     return { ...c, ...reportEntry(c.record, file) }

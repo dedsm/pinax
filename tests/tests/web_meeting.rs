@@ -2169,7 +2169,8 @@ fn ac202b_notes_changed_since_say_what_can_be_done_with_the_words_typed_on_savin
     let mut app = web.asked_by(&s);
     s.write(&path, &s.read(&path).replace("First.", "First, by an agent."));
     let closes_typed = json!({"closes": {"was": "First.", "to": "Mine.", "next": AHEAD}});
-    let read_first = "The notes were changed since you opened them. Read what is there now, then close the meeting again.";
+    let read_first =
+        "The notes were changed since you opened them. Read what is there now, then close the meeting again.";
     for (change, says) in [
         (notes("First.", "Mine."), CHANGED_SINCE),
         (closes_typed, CHANGED_SINCE),

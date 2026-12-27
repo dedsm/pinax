@@ -423,10 +423,7 @@ fn ac5b_tasks_that_cannot_be_read_is_said_and_never_an_empty_list() {
     }
     perf(&s, &["review-example", "--write"]).ok();
     let text = s.read(REVIEW);
-    assert!(
-        text.contains(&format!("tasks unavailable ({why}) on 2027-01-05: promises not collected\n")),
-        "{text}"
-    );
+    assert!(text.contains(&format!("tasks unavailable ({why}) on 2027-01-05: promises not collected\n")), "{text}");
     assert!(!text.contains("Kept:"), "{text}");
     assert!(text.contains("shipped the memo"), "the rest is still gathered:\n{text}");
 }

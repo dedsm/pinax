@@ -1,9 +1,8 @@
-
 use pinax_spec::closed::{PAGE, SECRET, an_origin_with_a_page, cloned, locked_with_a_page, page, unlocked_with_a_page};
 use pinax_spec::reading::{SHAPES, never_says, reads_well};
+use pinax_spec::waiting::{field, page_text, script, text_of};
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step, step_that_complains, step_to_nothing};
 use pinax_spec::{Asking, Client, Heard, Sandbox, Serving};
-use pinax_spec::waiting::{field, page_text, script, text_of};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -190,7 +189,8 @@ fn waits(client: &mut Client) {
 #[track_caller]
 fn says_in_one_screen(client: &mut Client, title: &str, says: &str, typed: &[&str]) {
     client.shows(title);
-    let headings = "[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)";
+    let headings =
+        "[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)";
     client.has(headings, json!([title]));
     client.waits_for(page_text(), &format!("with {says:?}"), |text| text.contains(says));
     let commands = "[...document.querySelectorAll('code')].filter((at) => at.checkVisibility() && /^pinax /.test(at.textContent)).map((at) => at.textContent)";
@@ -414,36 +414,47 @@ fn ac120a_ac120c_ac120d_ac120h_ac142c_ac142d_an_address_opens_pinax_once_for_its
         client.gone("as it was at");
     });
     let again = s.serve(&["--port", &port]);
-    step_that_complains(client, "the token ended with its run, and the new address opens the day", &[TOLD_NOTHING], |client| {
-        for asked in &asked {
-            refused(client, asked, &sent(asked));
-        }
-        client.reload();
-        let ended = "The run that opened it has ended. Stop pinax web, run it again, and open the new address it prints.";
-        says_in_one_screen(client, "This page is from an earlier run", ended, &["pinax web"]);
-        says_how_to_get_back_in(client);
-        client.goto(again.address());
-        client.shows(SECRET);
-    });
-    step_that_complains(client, "in another window the address used says so, and tells no page that is there apart", &[TOLD_NOTHING], |client| {
-        let key = again.address().rsplit('#').next().expect("the key");
-        let mut told = |path: &str| {
-            client.open_as(&format!("{origin}/{path}#{key}"), shape.0, (shape.1, 900));
-            client.shows("already used");
-            let text = says_how_to_get_back_in(client);
-            assert!(!text.contains("projects/") && !text.contains(SECRET), "{text}");
-            let mut heard: Vec<(u64, String)> = client.traffic().into_iter().map(|h| (h.status, h.body)).collect();
-            heard.sort();
-            (text, heard)
-        };
-        let there = told(PAGE);
-        assert!(there == told("projects/none.md"), "a page that is not there is told apart");
-        let used = "Each address opens Pinax once, so nobody else can reuse it. Stop pinax web, run it again, and open the new \
+    step_that_complains(
+        client,
+        "the token ended with its run, and the new address opens the day",
+        &[TOLD_NOTHING],
+        |client| {
+            for asked in &asked {
+                refused(client, asked, &sent(asked));
+            }
+            client.reload();
+            let ended =
+                "The run that opened it has ended. Stop pinax web, run it again, and open the new address it prints.";
+            says_in_one_screen(client, "This page is from an earlier run", ended, &["pinax web"]);
+            says_how_to_get_back_in(client);
+            client.goto(again.address());
+            client.shows(SECRET);
+        },
+    );
+    step_that_complains(
+        client,
+        "in another window the address used says so, and tells no page that is there apart",
+        &[TOLD_NOTHING],
+        |client| {
+            let key = again.address().rsplit('#').next().expect("the key");
+            let mut told = |path: &str| {
+                client.open_as(&format!("{origin}/{path}#{key}"), shape.0, (shape.1, 900));
+                client.shows("already used");
+                let text = says_how_to_get_back_in(client);
+                assert!(!text.contains("projects/") && !text.contains(SECRET), "{text}");
+                let mut heard: Vec<(u64, String)> = client.traffic().into_iter().map(|h| (h.status, h.body)).collect();
+                heard.sort();
+                (text, heard)
+            };
+            let there = told(PAGE);
+            assert!(there == told("projects/none.md"), "a page that is not there is told apart");
+            let used = "Each address opens Pinax once, so nobody else can reuse it. Stop pinax web, run it again, and open the new \
                     address it prints.";
-        says_in_one_screen(client, USED, used, &["pinax web"]);
-        client.has(script(BARS).called("a bar over a screen that serves nothing"), 0);
-        reads_well(client, USED, shape);
-    });
+            says_in_one_screen(client, USED, used, &["pinax web"]);
+            client.has(script(BARS).called("a bar over a screen that serves nothing"), 0);
+            reads_well(client, USED, shape);
+        },
+    );
     step(client, "with no key it says how to get in", |client| {
         client.open(&origin);
         let how = "Its key is missing. Stop pinax web, run it again, and open the new address it prints.";
@@ -682,7 +693,12 @@ fn ac120d_ac133a_ac142c_while_a_screen_waits_for_an_unlock_the_app_opens_and_ref
     step(client, "a page still locked says so on its screen", |client| {
         std::fs::write(s.store().join(PAGE), b"\0GITCRYPT\0still so").expect("a page still locked");
         client.goto(&format!("{}/{PAGE}", web.origin()));
-        says_in_one_screen(client, "This page is still locked", &format!("{UNLOCK} {BY_ITSELF}"), &["pinax encrypt --unlock"]);
+        says_in_one_screen(
+            client,
+            "This page is still locked",
+            &format!("{UNLOCK} {BY_ITSELF}"),
+            &["pinax encrypt --unlock"],
+        );
     });
     let none = Sandbox::new().at(NOW);
     let nowhere = none.serve(&[]);
@@ -757,7 +773,12 @@ fn ac177a_the_app_s_script_and_stylesheet_are_kept_for_good_and_no_other_answer_
     ];
     for (method, at, body, status) in answered {
         let said = app.answer(method, at, body);
-        assert_eq!((said.status, said.header("cache-control")), (status, Some("no-store")), "{method} {at}: {}", said.body);
+        assert_eq!(
+            (said.status, said.header("cache-control")),
+            (status, Some("no-store")),
+            "{method} {at}: {}",
+            said.body
+        );
     }
     let another = s.serve(&[]);
     let key = another.address().rsplit('#').next().expect("the key");

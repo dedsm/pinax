@@ -7,9 +7,9 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use pinax_spec::waiting::{script, text_of, the_page};
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step_that_complains};
 use pinax_spec::{Client, Sandbox, checkout, is_as_much_as};
-use pinax_spec::waiting::{script, text_of, the_page};
 use serde_json::{Value, json};
 
 const NOON: &str = "2026-12-09T12:00:00";
@@ -133,12 +133,18 @@ fn ac169a_a_screen_is_judged_once_nothing_on_it_moves_but_what_never_ends() {
     ];
     for (way, judge) in ways {
         client.open("about:blank");
-        #[expect(clippy::disallowed_methods, reason = "it brings the words and measures them while they are still outside")]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "it brings the words and measures them while they are still outside"
+        )]
         let outside = client.eval(COMES_IN);
         assert_ne!(outside, 0, "the words come from past the window's side");
         assert_eq!(judge(&mut client), json!([]), "{way}: the words are read once they are there");
         let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-        #[expect(clippy::disallowed_methods, reason = "the judge did the waiting: the words stand the moment it has judged")]
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the judge did the waiting: the words stand the moment it has judged"
+        )]
         let [outside, took] = [overflow, "performance.now()"].map(|js| client.eval(js));
         assert_eq!(outside, 0, "{way}: and so is their fit");
         let took = took.as_f64().expect("how long the page is there");
@@ -298,7 +304,8 @@ fn ac153a_the_browser_of_a_run_starts_when_a_test_first_asks_and_ends_with_the_r
     is_told_the_browser_is_gone("", || client.shows("anything"));
     assert_eq!(run.recorded().len(), 1, "one line for the one browser: {:?}", run.recorded());
     run.left_no_browser();
-    let left = std::fs::read_dir(s.real()).expect("a folder").filter_map(|entry| entry.ok()?.file_name().into_string().ok());
+    let left =
+        std::fs::read_dir(s.real()).expect("a folder").filter_map(|entry| entry.ok()?.file_name().into_string().ok());
     assert_eq!(left.filter(|name| name.contains("browser")).collect::<Vec<_>>(), Vec::<String>::new(), "its files go");
 }
 
@@ -360,21 +367,24 @@ fn ac153b_no_test_sees_another_s_cookies_storage_windows_clock_or_held_answers()
     other.open(web.origin());
     let mut each = [(&mut one, "one", NOON), (&mut other, "other", "2026-12-24T18:00:00")];
     for (client, name, clock) in &mut each {
-        client.does(&format!("void (document.cookie = 'who={name}', localStorage.who = sessionStorage.who = '{name}')"));
+        client
+            .does(&format!("void (document.cookie = 'who={name}', localStorage.who = sessionStorage.who = '{name}')"));
         client.does(&format!("void (document.cookie = 'of_{name}=1', localStorage.of_{name} = 1)"));
         client.time_stands_still(clock);
     }
     one.time_passes(1000);
     one.hold_answers("/held-of-one");
     let dark = "matchMedia('(prefers-color-scheme: dark)').matches";
-    for (client, name, stands, wide, is_dark) in
-        [(&mut one, "one", "2026-12-09T12:00:01", 1000, true), (&mut other, "other", "2026-12-24T18:00:00", 1279, false)]
-    {
+    for (client, name, stands, wide, is_dark) in [
+        (&mut one, "one", "2026-12-09T12:00:01", 1000, true),
+        (&mut other, "other", "2026-12-24T18:00:00", 1279, false),
+    ] {
         client.has("document.cookie.split('; ').sort()", json!([format!("of_{name}=1"), format!("who={name}")]));
         assert_eq!(client.cookies().as_array().expect("a list").len(), 2, "{name}'s cookies");
         let stored = "[Object.keys(localStorage).filter((key) => /^of_|who/.test(key)).sort(), sessionStorage.who]";
         client.has(stored, json!([[format!("of_{name}"), "who".to_owned()], name]));
-        client.has(script(&format!("Date.now() - new Date('{stands}').getTime()")).called(format!("{name}'s clock")), 0);
+        client
+            .has(script(&format!("Date.now() - new Date('{stands}').getTime()")).called(format!("{name}'s clock")), 0);
         client.has(script(&format!("[innerWidth, {dark}]")).called(format!("{name}'s window")), json!([wide, is_dark]));
         client.does("void (globalThis.had = null, fetch('/held-of-one').then(() => (had = 'an answer')))");
     }
@@ -481,7 +491,8 @@ fn ac154a_the_app_s_text_and_code_are_drawn_with_the_pinned_fonts_as_wide_on_eve
     for mut client in [s.client(), s.client_with_a_browser_of_its_own()] {
         client.open(web.address());
         client.until("document.querySelector('main') !== null");
-        client.has(script(FONTS_THERE).called("the pinned fonts and no other"), json!(["Noto Sans", "Liberation Mono"]));
+        client
+            .has(script(FONTS_THERE).called("the pinned fonts and no other"), json!(["Noto Sans", "Liberation Mono"]));
         client.has(script(WIDTHS).called("the same text is as wide, to the pixel"), json!([605, 760]));
     }
 }
@@ -495,7 +506,8 @@ fn a_tree_whose_runs_have(browsers: u32, s: &Sandbox) -> PathBuf {
         std::fs::copy(checkout().join(file), tree.join(file)).expect("a script of the run's");
     }
     std::os::unix::fs::symlink(checkout().join("web"), tree.join("web")).expect("the driver the lock pins");
-    let read = std::fs::read_to_string(checkout().join("tests/driver/browser.json")).expect("what each browser is given");
+    let read =
+        std::fs::read_to_string(checkout().join("tests/driver/browser.json")).expect("what each browser is given");
     let mut given: Value = serde_json::from_str(&read).expect("its JSON");
     let cores = std::thread::available_parallelism().expect("how many cores there are").get();
     given["cores"] = json!(f64::from(u32::try_from(cores).expect("a few")) / f64::from(browsers));
@@ -518,7 +530,9 @@ impl Running {
         const TICKS_IN_A_SECOND: f64 = 100.0;
         let stat = std::fs::read_to_string(format!("/proc/{id}/stat")).ok()?;
         let fields: Vec<&str> = stat.rsplit_once(") ")?.1.split(' ').collect();
-        let seconds = |of: [usize; 2]| of.map(|at| fields[at].parse::<f64>().expect("ticks")).iter().sum::<f64>() / TICKS_IN_A_SECOND;
+        let seconds = |of: [usize; 2]| {
+            of.map(|at| fields[at].parse::<f64>().expect("ticks")).iter().sum::<f64>() / TICKS_IN_A_SECOND
+        };
         let [parent, group] = [1, 2].map(|at| fields[at].to_owned());
         let id = stat.split(' ').next()?.to_owned();
         Some(Running { id, parent, group, own: seconds([11, 12]), waited_for: seconds([13, 14]) })
@@ -550,7 +564,8 @@ fn ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_kil
         let _ = std::io::stdin().read(&mut [0]);
         return;
     }
-    let this = "browser::ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_killed_at_the_end_too";
+    let this =
+        "browser::ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_killed_at_the_end_too";
     let holding = Holding::serve();
     let waited_for = || Running::read("self").expect("this process").waited_for;
     let mut told = Vec::new();
@@ -578,7 +593,12 @@ fn ac169d_the_cpu_of_a_run_s_browsers_is_that_of_every_process_of_theirs_one_kil
         let of_the_run = waited_for() - before;
         let counted: f64 = run.recorded()[0][3].parse().expect("its seconds");
         let is_whole = (spent..spent + ENDING_TAKES).contains(&counted) && is_as_much_as(of_the_run, counted);
-        told.push((is_whole, format!("one killed: {is_one_killed}, spent {spent}, counted {counted}, by who waits for the run {of_the_run}")));
+        told.push((
+            is_whole,
+            format!(
+                "one killed: {is_one_killed}, spent {spent}, counted {counted}, by who waits for the run {of_the_run}"
+            ),
+        ));
         other.kill().expect("it is killed");
         other.wait().expect("it ends");
         run.left_no_browser();
@@ -617,12 +637,14 @@ fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
     run.left_no_browser();
 }
 
-
 #[test]
 fn ac177e_what_the_kernel_counts_in_hundredths_is_as_much_as_the_same_in_thousandths() {
     assert!(is_as_much_as(3.09, 3.091), "one counted in hundredths leaves out the thousandths");
     assert!(is_as_much_as(3.09, 3.09) && is_as_much_as(3.2, 3.091));
-    assert!(is_as_much_as(3.08, 3.091), "and it adds two figures, the user's time and the system's, each cut to its hundredth");
+    assert!(
+        is_as_much_as(3.08, 3.091),
+        "and it adds two figures, the user's time and the system's, each cut to its hundredth"
+    );
     assert!(!is_as_much_as(3.07, 3.091), "which lose less than two hundredths between them");
 }
 

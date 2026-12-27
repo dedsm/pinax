@@ -69,7 +69,7 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
    `idleCompaction`, `modelSettings` and `statusLine` that the owner's file holds (never a key it lacks, as null), and
    their plugins turned off, never their hooks. Nothing in the session changes its effort afterwards.
 3. `drive/watch <name> <story>` in the background (its name is the story's id in lower case). It ends when the report
-   is written and the session idle, closes the session, and prints its last screen: the builder's final message. Once
+   is written and the session idle at two looks in a row, `send` no longer writing that report, closes the session, and prints its last screen: the builder's final message. Once
    the story landed it keeps the build's records in the clone (`pinax-loop/builds/`), removes the worktree and compiles
    `main`; a worktree that holds what `origin/main` has not stays, and it says why. Its last lines are the report's line,
    what is due (a retro, a decision on a trial) and `main`'s last CI run. It
@@ -120,7 +120,7 @@ The specs are the epics (`docs/design/epics/`, their format in `index.md`), the 
 1. `drive/spec reset`, then edit and commit there (`docs(build): …`, no `Story:` trailer).
 2. `drive/spec-land [<minutes>]` in the background takes it the whole way: it waits while a story's pull request is open,
    saying which (40 minutes, or those given; a story's is open from its first round to its landing, so give it more while one builds), rebases, then runs what the loop names next: the gate, and `send`, which has the specs' reviewers
-   read it beside CI and lands it, then the report. The gate refuses a problem the
+   read it beside CI, lands it and writes its report. The gate refuses a problem the
    change gives any epic that the base has not (`scripts/dev epic problems` lists them), and names those already there. A
    commit made while it runs is gated and read before anything lands. It ends 0 only when the change is merged, its last
    line `landed`.
