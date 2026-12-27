@@ -1,5 +1,6 @@
 use std::fs;
 
+use pinax_spec::waiting::{Part, field, the_page};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{
     Client, HERDR_ON_PATH, Sandbox, Serving, evidence_page, fm, meeting_with, review_page, series_page, task,
@@ -190,7 +191,7 @@ pub fn day_after_a_step(draw: Draw<'_>) {
     client.open_menu_of("Renew the lease");
     client.choose("menuitem", "Step done, what next…");
     client.fill("What comes next?", "send the bank the signed form");
-    client.press("Enter");
+    client.press_on(&field("What comes next?"), "Enter");
     client.shows("Step done, the next one is set");
     draw(&mut client);
 }
@@ -560,7 +561,7 @@ pub fn meeting_alone(draw: Draw<'_>) {
 
 pub fn meeting_alone_with_all_it_holds(draw: Draw<'_>) {
     alone(draw, |client| {
-        client.eval("[...document.querySelectorAll('main button')].filter((at) => at.textContent === 'Show').forEach((at) => at.click())");
+        client.does("[...document.querySelectorAll('main button')].filter((at) => at.textContent === 'Show').forEach((at) => at.click())");
         client.shows("The room is found: the hall by the quay, until four.");
         client.until("[...document.querySelectorAll('main button')].every((at) => at.textContent !== 'Show')");
     });
@@ -570,7 +571,7 @@ pub fn hidden_meeting(draw: Draw<'_>) {
     let s = meets_today();
     let web = s.serve(&[]);
     let mut client = at(&s, web.address(), TODAY);
-    client.press(HIDES);
+    client.press_on(&the_page(), HIDES);
     client.offers("button", PRIVACY_ON);
     client.goto(&format!("{}/{MET_TODAY}", web.origin()));
     client.shows("There is no page here");
@@ -584,7 +585,7 @@ fn hidden(draw: Draw<'_>, then: fn(&mut Client)) {
     s.write("projects/keys.md", &project("Return the keys to Sam", &[("due", "2026-12-08"), ("next", "ask Sam when")]));
     let web = s.serve(&[]);
     let mut client = at(&s, web.address(), TODAY);
-    client.press(HIDES);
+    client.press_on(&the_page(), HIDES);
     client.shows("Return the keys to someone");
     then(&mut client);
     draw(&mut client);
@@ -606,7 +607,7 @@ pub fn topic_refused(draw: Draw<'_>) {
     let web = s.serve(&[]);
     let mut client = on_page(&s, &web, MET_TODAY, "Decided last time, 2 December");
     client.fill("Add a topic", "Who learns the crane next");
-    client.press("Enter");
+    client.press_on(&field("Add a topic"), "Enter");
     client.shows("Nothing was changed");
     draw(&mut client);
 }
@@ -629,7 +630,7 @@ fn writes_notes(draw: Draw<'_>, meanwhile: impl FnOnce(&Sandbox), says: &str) {
         "The hall is ours until four.\n\n- Sam brings the charts\n- Pat asks the port about the *north* berth",
     );
     meanwhile(&s);
-    client.press("Control+Enter");
+    client.press_on(&field("Notes"), "Control+Enter");
     client.shows(says);
     draw(&mut client);
 }
@@ -843,7 +844,7 @@ pub fn absent(draw: Draw<'_>) {
     let s = Sandbox::new().at(NOW);
     let web = s.serve(&[]);
     let mut client = at(&s, web.address(), "There is no store here");
-    client.eval(
+    client.does(
         "(() => {
             const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             while (texts.nextNode()) {
@@ -1240,7 +1241,7 @@ fn finding(draw: Draw<'_>, typed: &str, shows: &str) {
     client.shows("Find a page");
     client.click("Find a page");
     client.shows("Worked on lately");
-    client.keys(typed);
+    client.type_on(&field("Title or name"), typed);
     client.shows(shows);
     draw(&mut client);
 }
@@ -1303,7 +1304,7 @@ pub fn inbox_picking(draw: Draw<'_>) {
     in_the_inbox(draw, |client| {
         press_on(client, SWEEP, "Where does it belong?");
         client.shows("Route planner rewrite");
-        client.keys("port");
+        client.type_on(&field("Which page?"), "port");
         client.shows("One way to plan every port");
     });
 }
@@ -1324,7 +1325,7 @@ pub fn inbox_filed(draw: Draw<'_>) {
 
 pub fn capture_dialog(draw: Draw<'_>) {
     in_the_inbox(draw, |client| {
-        client.press("n");
+        client.press_on(&the_page(), "n");
         client.shows("What is it?");
     });
 }
@@ -1334,10 +1335,10 @@ pub fn capture_refused(draw: Draw<'_>) {
     let web = s.serve(&[]);
     let mut client = on_page(&s, &web, "projects/route.md", "decide the fallback");
     fs::write(s.store().join(".git/index.lock"), "").expect("a lock");
-    client.press("n");
+    client.press_on(&the_page(), "n");
     client.shows("What is it?");
-    client.keys("Ask Ines who else could test it");
-    client.press("Control+Enter");
+    client.type_on(&field("What is it?"), "Ask Ines who else could test it");
+    client.press_on(&field("What is it?"), "Control+Enter");
     client.shows("index.lock");
     draw(&mut client);
 }
@@ -1451,7 +1452,7 @@ pub fn tasks_open(draw: Draw<'_>) {
 
 pub fn tasks_finished(draw: Draw<'_>) {
     with_tasks(draw, TASKS, ROW, |client| {
-        client.eval("document.querySelectorAll('[aria-label=\"Which tasks\"] button')[1].click()");
+        client.does("document.querySelectorAll('[aria-label=\"Which tasks\"] button')[1].click()");
         client.shows("November 2026");
     });
 }
@@ -1461,6 +1462,10 @@ pub fn tasks_none(draw: Draw<'_>) {
     s.tasks(&json!([]));
     let web = s.serve(&[]);
     draw(&mut on_page(&s, &web, TASKS, "No tasks here yet"));
+}
+
+fn what_is_to_be_done() -> Part {
+    field("What is to be done?")
 }
 
 pub fn new_task_dialog(draw: Draw<'_>) {
@@ -1478,8 +1483,8 @@ pub fn new_task_refused(draw: Draw<'_>) {
     s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
     client.choose("button", "New task");
     client.shows("What is to be done?");
-    client.keys("Mend the net");
-    client.press("Enter");
+    client.type_on(&what_is_to_be_done(), "Mend the net");
+    client.press_on(&what_is_to_be_done(), "Enter");
     client.shows("Your tasks could not be saved.");
     draw(&mut client);
 }
@@ -1488,8 +1493,8 @@ pub fn task_added(draw: Draw<'_>) {
     with_tasks(draw, TASKS, ROW, |client| {
         client.choose("button", "New task");
         client.shows("What is to be done?");
-        client.keys("Mend the net");
-        client.press("Enter");
+        client.type_on(&what_is_to_be_done(), "Mend the net");
+        client.press_on(&what_is_to_be_done(), "Enter");
         client.shows("Task added:");
     });
 }

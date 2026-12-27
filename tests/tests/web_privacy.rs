@@ -1,12 +1,13 @@
 use pinax_spec::changing::{FOCUSED, done, state, tab_to};
 use pinax_spec::broken;
-use pinax_spec::reading::{SHAPES, at, headings, opened, reads_well};
+use pinax_spec::reading::{SHAPES, at, headings, never_says, opened, reads_well, shuts_the_menu};
 use pinax_spec::sheets::{Sheet, words};
 use pinax_spec::walking::{step, step_that_complains, step_to_nothing};
 use pinax_spec::workload::{page, project};
 use pinax_spec::{
     Asking, Client, Sandbox, Serving, dated, evidence_page, fm, path_of_meeting, review_page, series_page,
 };
+use pinax_spec::waiting::{field, focus_where, script, text_of, the_page, the_session};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -74,6 +75,8 @@ const CANNOT: &str = "This cannot be changed now.";
 const HIDES: &str = "Control+Shift+H";
 
 const SHOW: &str = "Show";
+
+const CAPTURED: &str = "What is it?";
 
 const TOPICS: &str = "To talk about";
 
@@ -748,24 +751,31 @@ fn in_order(text: &str) -> Vec<&str> {
 
 const MENU: &str = "document.querySelector('[role=menu]')?.innerText ?? ''";
 
-fn path_of(client: &mut Client) -> String {
-    client.eval("decodeURIComponent(location.pathname)").as_str().expect("a path").to_owned()
+const ASKED_WHAT_THE_PAGE_IS: &str =
+    "performance.getEntriesByType('resource').filter((at) => at.name.includes('/api/privacy?page=')).length === 1";
+
+const PATH: &str = "decodeURIComponent(location.pathname)";
+
+#[track_caller]
+fn is_on(client: &mut Client, path: &str) {
+    client.has(text_of(PATH), path);
 }
 
 #[track_caller]
 fn eye_has(client: &mut Client, eye: &str, has: &[&str], hasnt: &[&str]) {
+    client.does("performance.clearResourceTimings()");
     client.choose("button", eye);
-    client.until("document.querySelector('[role=menu]') !== null");
-    for words in has {
-        client.until(&format!("({MENU}).split('\\n').includes({words:?})"));
-    }
+    client.waits_for(text_of(MENU), &format!("with {has:?}"), |menu| {
+        has.iter().all(|words| menu.lines().any(|line| line == *words))
+    });
+    client.until(ASKED_WHAT_THE_PAGE_IS);
     client.stands_still();
+    #[expect(clippy::disallowed_methods, reason = "the server said what the page is, and the menu stands still after it")]
     let menu = client.eval(MENU).as_str().expect("a menu").to_owned();
     for words in hasnt {
         assert!(!menu.lines().any(|line| line == *words), "{words:?} in {menu:?}");
     }
-    client.press("Escape");
-    client.until("document.querySelector('[role=menu]') === null");
+    shuts_the_menu(client);
 }
 
 #[track_caller]
@@ -783,10 +793,16 @@ fn is_told_nothing_since(client: &mut Client, from: usize) {
 
 #[track_caller]
 fn shows_nothing_private(client: &mut Client) {
-    let shown = client.eval("document.title + '\\n' + location.href + '\\n' + document.documentElement.outerHTML");
-    let shown = shown.as_str().expect("a text").to_owned();
+    holds_no_private_word(client, "document.title + '\\n' + location.href + '\\n' + document.documentElement.outerHTML");
+}
+
+#[track_caller]
+fn holds_no_private_word(client: &mut Client, of: &str) {
+    #[expect(clippy::disallowed_methods, reason = "every private word goes at once, with what was waited for")]
+    let (held, text) = (client.eval(of), client.text());
+    let held = held.as_str().expect("a text");
     for word in PRIVATE {
-        assert!(!shown.contains(word), "{word:?} is in the window: {}", client.text());
+        assert!(!held.contains(word), "{word:?} is in the window: {text}");
     }
 }
 
@@ -840,8 +856,16 @@ fn ac190a_ac190b_ac190d_the_eye_and_its_keys_hide_what_is_private_and_nothing_el
     let web = s.serve(&[]);
     let client = &mut opened_wide(&s, &web);
     at(client, &web, ROUTE, "Noor will read it, says");
-    let (colours, eye, around) = (client.eval(COLOURS), client.eval(EYE_PATH), client.eval(TEXTS_AROUND));
-    assert!(client.eval(BUTTONS).to_string().contains("Step done"), "{}", client.eval(BUTTONS));
+    let lists = ["People", "Meetings", "Reviews", "Tasks", "Inbox"];
+    client.waits_for(BUTTONS, "with the step's", |buttons| buttons.to_string().contains("Step done"));
+    let around = client.waits_for(TEXTS_AROUND, &format!("with {lists:?} in the side bar"), |around| {
+        lists.iter().all(|list| around.to_string().contains(list))
+    });
+    let is_drawn = |eye: &Value| eye.as_str().is_some_and(|eye| !eye.is_empty());
+    let eye = client.waits_for(EYE_PATH, "the eye", is_drawn);
+    client.stands_still();
+    #[expect(clippy::disallowed_methods, reason = "the page with its side bar was waited for and stands still")]
+    let colours = client.eval(COLOURS);
     let mut heard = 0;
 
     step(client, "its menu hides what is private, and offers a meeting alone on a meeting's page only", |client| {
@@ -857,47 +881,52 @@ fn ac190a_ac190b_ac190d_the_eye_and_its_keys_hide_what_is_private_and_nothing_el
         client.offers("button", PRIVACY_ON);
         client.shows(THE_DAY);
         client.shows("Next: ask someone to read the draft");
-        assert_eq!(path_of(client), "/");
+        is_on(client, "/");
         eye_has(client, PRIVACY_ON, &[SHOW_ALL], &[HIDE, ONLY_THIS, THIS_PAGE]);
         is_told_nothing_since(client, heard);
     });
     step_that_adds_none(client, "the menu of a row whose step names someone has no step to press", |client| {
         client.open_menu_of("Route planner");
-        client.until("document.querySelector('[role=menu]') !== null");
-        let menu = client.eval(MENU).as_str().expect("a menu").to_owned();
-        assert!(menu.contains("All of it is done") && !menu.contains("Step") && !menu.contains("step"), "{menu}");
-        client.press("Escape");
+        let is_whole = |menu: &String| menu.contains("All of it is done");
+        let menu = client.waits_for(text_of(MENU), "with \"All of it is done\"", is_whole);
+        assert!(!menu.contains("Step") && !menu.contains("step"), "{menu}");
+        shuts_the_menu(client);
         client.open_menu_of("The draft for someone");
         client.until(&format!("({MENU}).includes('Step done')"));
-        client.press("Escape");
+        shuts_the_menu(client);
     });
     step_that_adds_none(client, "nothing else says that it is on, and no step is offered for words that cannot be changed", |client| {
         at(client, &web, ROUTE, "Someone will read it, says");
-        assert_eq!(client.eval(SAYS_IT_IS_ON), json!([]));
-        assert_ne!(client.eval(EYE_PATH), eye, "the eye is crossed out");
-        let buttons = client.eval(BUTTONS).to_string();
-        assert!(!buttons.contains("step") && !buttons.contains("Step"), "{buttons}");
+        client.has(SAYS_IT_IS_ON, json!([]));
+        client.waits_for(EYE_PATH, "an eye crossed out", |now| is_drawn(now) && *now != eye);
         let is_new = |now: &Value, was: &Value| {
             let was = was.as_array().expect("a list").clone();
             now.as_array().expect("a list").iter().filter(|one| !was.contains(one)).cloned().collect::<Vec<_>>()
         };
-        assert_eq!(is_new(&client.eval(COLOURS), &colours), Vec::<Value>::new(), "a colour it has only now");
-        let words = is_new(&client.eval(TEXTS_AROUND), &around);
-        let words: Vec<_> = words.iter().filter(|text| text.as_str().is_some_and(|text| text.parse::<u32>().is_err())).collect();
-        assert_eq!(json!(words), json!(["Sail with someone"]), "words it has only now");
-        for gone in ["People", "Meetings", "Reviews", "Tasks", "Inbox"] {
-            assert!(around.to_string().contains(gone), "{gone} is in the side bar while nothing is hidden: {around}");
-            assert!(!client.leaves().contains(&gone.to_owned()), "{gone}: {}", client.text());
+        client.waits_for(TEXTS_AROUND, "with \"Sail with someone\" alone for words it has only now", |now| {
+            let mut words = is_new(now, &around);
+            words.retain(|text| text.as_str().is_some_and(|text| text.parse::<u32>().is_err()));
+            words == [json!("Sail with someone")]
+        });
+        client.stands_still();
+        #[expect(clippy::disallowed_methods, reason = "the page and its side bar were waited for, and stand still")]
+        let (buttons, now, leaves) = (client.eval(BUTTONS).to_string(), client.eval(COLOURS), client.leaves());
+        assert!(!buttons.contains("step") && !buttons.contains("Step"), "{buttons}");
+        assert_eq!(is_new(&now, &colours), Vec::<Value>::new(), "a colour it has only now");
+        for gone in lists {
+            assert!(!leaves.contains(&gone.to_owned()), "{gone}: {leaves:?}");
         }
         client.follow("Pinax");
         client.shows(THE_DAY);
     });
     step_to_nothing(client, "a private page by its address, and one that is missing, say the same and not the path", |client| {
         at(client, &web, NOOR, NOTHING_HERE);
-        let private = client.eval("document.querySelector('main').innerText");
-        assert!(private.as_str().is_some_and(|said| said.contains(MAY_BE_GONE) && !said.contains(".md")), "{private}");
+        let main = "document.querySelector('main').innerText";
+        let says_so = |said: &Value| said.as_str().is_some_and(|said| said.contains(MAY_BE_GONE));
+        let private = client.waits_for(main, &format!("with {MAY_BE_GONE:?}"), says_so);
+        assert!(!private.to_string().contains(".md"), "{private}");
         at(client, &web, "resources/none.md", NOTHING_HERE);
-        assert_eq!(client.eval("document.querySelector('main').innerText"), private);
+        client.has(main, private);
         eye_has(client, PRIVACY_ON, &[SHOW_ALL], &[HIDE, ONLY_THIS, THIS_PAGE]);
     });
     step_to_nothing(client, "a meeting opened by its address offers itself, and any other private page nothing", |client| {
@@ -907,14 +936,14 @@ fn ac190a_ac190b_ac190d_the_eye_and_its_keys_hide_what_is_private_and_nothing_el
         eye_has(client, PRIVACY_ON, &[SHOW_ALL, THIS_PAGE], &[HIDE, ONLY_THIS]);
     });
     step_that_adds_none(client, "the keys turn it off where it stands, and on again over a page that is shown", |client| {
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows(TOPICS);
         client.offers("button", PRIVACY);
         at(client, &web, ROUTE, "Noor will read it, says");
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Someone will read it, says");
-        assert_eq!(path_of(client), format!("/{ROUTE}"));
-        assert!(!headings(client).contains(&"History".to_owned()));
+        is_on(client, &format!("/{ROUTE}"));
+        never_says(client, "Someone will read it, says", &["History"]);
         shows_nothing_private(client);
     });
     step_that_adds_none(client, "it stays on after a reload", |client| {
@@ -957,21 +986,21 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
     step_that_adds_none(client, "asked for from its page, it is alone", |client| {
         at(client, &web, &path, TOPICS);
         client.shows("Close the meeting");
-        let around = client.eval(AROUND).to_string();
-        for there in ["Side bar", "Lists", "Your work", "Find a page", "Capture", "Close the meeting"] {
-            assert!(around.contains(there), "{there} is there while nothing is hidden: {around}");
-        }
+        let there = ["Side bar", "Lists", "Your work", "Find a page", "Capture", "Close the meeting"];
+        client.waits_for(AROUND, &format!("with each of {there:?}, while nothing is hidden"), |around| {
+            there.iter().all(|there| around.to_string().contains(there))
+        });
         heard = client.traffic().len();
         from_the_eye(client, PRIVACY, ONLY_THIS);
         client.offers("button", PRIVACY_ON);
         client.until(&format!("{}.length === 2", show_buttons()));
-        assert_eq!(headings(client), [TOPICS, BETWEEN, NOTES, DECIDED]);
+        client.has(headings(), [TOPICS, BETWEEN, NOTES, DECIDED]);
         client.shows("1:1 with Ines Carvalho");
         client.shows("What someone said about a private page");
-        assert_eq!(client.eval(AROUND), json!([]));
-        assert_eq!(client.eval(TITLE_OF_THE_TAB), "Pinax");
-        assert_eq!(path_of(client), format!("/{path}"));
-        assert!(!client.text().contains("Noor"), "{}", client.text());
+        client.has(AROUND, json!([]));
+        client.has(TITLE_OF_THE_TAB, "Pinax");
+        is_on(client, &format!("/{path}"));
+        never_says(client, "1:1 with Ines Carvalho", &["Noor"]);
     });
     step_that_complains(other, "another window goes to the day, and is told nothing of it", &["404"], |other| {
         other.shows("Next: ask someone to read the draft");
@@ -979,27 +1008,28 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
         shows_nothing_private(other);
     });
     step_that_adds_none(client, "no key opens what is not there", |client| {
-        client.eval("void document.activeElement.blur()");
+        client.does("void document.activeElement.blur()");
         for key in ["/", "Control+K", "Meta+K", "n", "Control+Shift+L"] {
-            client.press(key);
+            client.press_on(&the_page(), key);
             client.stands_still();
-            assert_eq!(client.eval("document.querySelector('[role=dialog]') === null"), true, "{key}: {}", client.text());
+            client.has("document.querySelector('[role=dialog]') === null", true);
         }
-        assert_eq!(headings(client), [TOPICS, BETWEEN, NOTES, DECIDED]);
+        client.has(headings(), [TOPICS, BETWEEN, NOTES, DECIDED]);
     });
     step_that_adds_none(client, "what is between them and the notes are asked for when they are shown", |client| {
         assert!(!asks_since(client, heard, "quiet words") && !asks_since(client, heard, "Send the chart"));
-        client.eval(&format!("{}[1].click()", show_buttons()));
+        client.does(&format!("{}[1].click()", show_buttons()));
         client.shows("Ines is tired of quiet words. Someone is worse.");
         assert!(!asks_since(client, heard, "Send the chart"));
-        client.eval(&format!("{}[0].click()", show_buttons()));
+        client.does(&format!("{}[0].click()", show_buttons()));
         client.shows("Send the chart");
-        assert_eq!(client.eval(&format!("{NOTES_BOX} === undefined")), true, "they are text and no box");
-        assert_eq!(client.eval("[...document.querySelectorAll('main button')].some((at) => at.textContent.trim() === 'Sent')"), false);
+        client.has(script(&format!("{NOTES_BOX} === undefined")).called("they are text and no box"), true);
+        client.has("[...document.querySelectorAll('main button')].some((at) => at.textContent.trim() === 'Sent')", false);
     });
     step_that_adds_none(client, "a topic that names no one is ticked, and one that does is no box", |client| {
-        let boxes = "[...document.querySelectorAll('main input[type=checkbox]')].map((at) => at.labels[0]?.textContent ?? at.getAttribute('aria-label') ?? '')";
-        assert!(!client.eval(boxes).to_string().contains("someone"), "{}", client.eval(boxes));
+        let boxes = "[...document.querySelectorAll('main input[type=checkbox]')].map((at) => (at.getAttribute('aria-labelledby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '))";
+        let boxes = client.waits_for(boxes, "with \"The rota\"", |boxes| boxes.to_string().contains("The rota"));
+        assert!(!boxes.to_string().contains("someone"), "{boxes}");
         client.choose("checkbox", "The rota");
         done(client, "Talked about: The rota");
         assert!(s.read(&path).contains("- [x] The rota"));
@@ -1008,8 +1038,7 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
     });
     step_that_adds_none(client, "what others write there comes by itself", |client| {
         s.write(&path, &s.read(&path).replace("Noor rests", "Noor rows"));
-        client.shows("Someone rows");
-        assert!(!client.text().contains("Noor"), "{}", client.text());
+        never_says(client, "Someone rows", &["Noor"]);
     });
     step_that_adds_none(client, "going to another page ends it", |client| {
         client.follow("Route planner");
@@ -1033,10 +1062,7 @@ fn ac190e_ac190f_ac190k_a_meeting_is_shown_alone_in_the_window_that_asked_for_it
 
 #[track_caller]
 fn shows_nothing_private_but_the_address(client: &mut Client) {
-    let shown = client.eval("document.title + '\\n' + document.documentElement.outerHTML").to_string();
-    for word in PRIVATE {
-        assert!(!shown.contains(word), "{word:?} is in the window: {}", client.text());
-    }
+    holds_no_private_word(client, "document.title + '\\n' + document.documentElement.outerHTML");
 }
 
 #[test]
@@ -1054,18 +1080,18 @@ fn ac190f_ac190g_every_open_window_hides_at_once_with_no_reload_and_going_back_b
         client.shows("Every week");
         client.follow("Noor Haddad");
         client.shows("A raft of worries.");
-        client.eval("window.isTheSame = true");
+        client.does("window.isTheSame = true");
         heard = client.traffic().len();
     });
     step(other, "another window turns it on", |other| {
         other.shows(THE_DAY);
-        other.press(HIDES);
+        other.press_on(&the_page(), HIDES);
         other.shows("Next: ask someone to read the draft");
         shows_nothing_private(other);
     });
     step_that_complains(client, "this one shows no private word from then on", &["404"], |client| {
         client.shows("Next: ask someone to read the draft");
-        assert_eq!(path_of(client), "/");
+        is_on(client, "/");
         is_told_nothing_since(client, heard);
     });
     step_to_nothing(client, "nor does going back through each of them", |client| {
@@ -1076,20 +1102,22 @@ fn ac190f_ac190g_every_open_window_hides_at_once_with_no_reload_and_going_back_b
         }
         client.back();
         client.shows("Next: ask someone to read the draft");
-        assert_eq!(client.eval("window.isTheSame"), true, "with no reload");
+        client.has(script("window.isTheSame").called("with no reload"), true);
         is_told_nothing_since(client, heard);
     });
     step_that_adds_none(client, "a capture is kept and says Captured alone", |client| {
         client.choose("button", "Capture");
-        client.shows("What is it?");
-        client.keys("A word of the harbour");
-        client.press("Control+Enter");
+        client.shows(CAPTURED);
+        client.type_on(&field(CAPTURED), "A word of the harbour");
+        client.press_on(&field(CAPTURED), "Control+Enter");
         done(client, "Captured");
-        assert!(!client.leaves().iter().any(|leaf| leaf == "Undo" || leaf == "Show the Inbox"), "{}", client.text());
+        #[expect(clippy::disallowed_methods, reason = "it says Captured, and an undo or a link would be on that line")]
+        let leaves = client.leaves();
+        assert!(!leaves.iter().any(|leaf| leaf == "Undo" || leaf == "Show the Inbox"), "{leaves:?}");
         assert_eq!(files(&s).iter().filter(|file| file.starts_with("raw/inbox/") && file.ends_with(".md")).count(), 2);
     });
     step_that_adds_none(client, "turned off here, it is off in the other window too", |client| {
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask Noor to read the draft");
         other.shows("Next: ask Noor to read the draft");
         other.offers("button", PRIVACY);
@@ -1114,11 +1142,11 @@ fn ac190b_ac190f_a_line_that_stands_an_answer_on_its_way_and_every_private_scree
         s.write(INES, &(s.read(INES) + "\nMore of it.\n"));
         client.until(LINES);
         client.shows("ines-carvalho");
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Someone will read it, says");
         client.stands_still();
         shows_nothing_private(client);
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Noor will read it, says");
         at(client, &web, INES, "Takes salt in the tea.");
         client.choose("button", "Sent: Send Ines the chart");
@@ -1126,19 +1154,19 @@ fn ac190b_ac190f_a_line_that_stands_an_answer_on_its_way_and_every_private_scree
         client.follow("Pinax");
         client.shows(THE_DAY);
         client.shows("Sent: Send Ines the chart");
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask someone to read the draft");
         client.stands_still();
         shows_nothing_private(client);
-        assert!(!client.leaves().contains(&"Undo".to_owned()), "{}", client.text());
-        client.press(HIDES);
+        never_says(client, "Next: ask someone to read the draft", &["Undo"]);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask Noor to read the draft");
     });
     step_that_complains(client, "an answer asked for before is not drawn when it comes after", &["404"], |client| {
         client.hold_answers("/api/page");
         client.follow("Harbour weekly");
         client.until(&format!("decodeURIComponent(location.pathname) === '/{}'", path_of_meeting(GROUP, TODAY)));
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.offers("button", PRIVACY_ON);
         client.let_answers_come();
         client.shows("Next: ask someone to read the draft");
@@ -1148,14 +1176,14 @@ fn ac190b_ac190f_a_line_that_stands_an_answer_on_its_way_and_every_private_scree
     let lists = ["lists/people", "lists/meetings", "lists/reviews", "lists/inbox", "lists/tasks"].map(str::to_owned);
     for address in lists.into_iter().chain([format!("tasks/{task}")]) {
         step_that_complains(client, "turned on over another private screen, the app goes to the day", &["404"], |client| {
-            client.press(HIDES);
+            client.press_on(&the_page(), HIDES);
             client.offers("button", PRIVACY);
             client.goto(&format!("{}/{address}", web.origin()));
             client.until("[...document.querySelectorAll('h1')].some((at) => at.checkVisibility())");
             client.stands_still();
-            client.press(HIDES);
+            client.press_on(&the_page(), HIDES);
             client.shows("Next: ask someone to read the draft");
-            assert_eq!(path_of(client), "/", "{address}");
+            client.has(text_of(PATH).called(address), "/");
             shows_nothing_private(client);
         });
     }
@@ -1175,8 +1203,8 @@ fn ac190a_ac190f_when_pinax_does_not_hear_that_it_is_to_hide_the_eye_does_not_sa
     let client = &mut opened_wide(&s, &web);
     step(client, "it says that it has stopped, and the eye is open", |client| {
         client.shows("ask Noor to read the draft");
-        assert_eq!(client.eval(NOT_ASKED_TO_HIDE), true);
-        client.press(HIDES);
+        client.does(NOT_ASKED_TO_HIDE);
+        client.press_on(&the_page(), HIDES);
         client.shows("Pinax has stopped");
         client.offers("button", PRIVACY);
     });
@@ -1192,31 +1220,27 @@ fn ac190a_ac190g_over_an_open_box_the_keys_put_it_away_with_its_words_which_are_
     step_that_complains(client, "over a box about a private page, the box goes and its words are drawn nowhere", &["404"], |client| {
         at(client, &web, NOOR, "A raft of worries.");
         client.choose("button", "Capture");
-        client.shows("What is it?");
-        client.keys("Ask about the raft of worries");
-        client.press(HIDES);
+        client.shows(CAPTURED);
+        client.type_on(&field(CAPTURED), "Ask about the raft of worries");
+        client.press_on(&field(CAPTURED), HIDES);
         client.shows("Next: ask someone to read the draft");
         client.stands_still();
-        assert_eq!(client.eval(WORDS), json!([]));
+        client.has(WORDS, json!([]));
         shows_nothing_private(client);
     });
     step_that_adds_none(client, "opened while it is on, it is empty, is about nothing and is kept", |client| {
         client.choose("button", "Capture");
         client.until(&format!("JSON.stringify({WORDS}) === '[\"\"]'"));
         client.shows("Nothing in particular");
-        client.keys("The mast");
-        client.press("Control+Enter");
+        client.type_on(&field(CAPTURED), "The mast");
+        client.press_on(&field(CAPTURED), "Control+Enter");
         done(client, "Captured");
     });
     step_that_adds_none(client, "turned off, the words are there to be captured", |client| {
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask Noor to read the draft");
-        client.stands_still();
-        if client.eval(WORDS) == json!([]) {
-            client.choose("button", "Capture");
-        }
         client.until(&format!("JSON.stringify({WORDS}) === '[\"Ask about the raft of worries\"]'"));
-        client.press("Control+Enter");
+        client.press_on(&field(CAPTURED), "Control+Enter");
         client.shows("Captured");
         let kept = files(&s).into_iter().filter(|path| path.starts_with("raw/inbox/")).map(|path| s.read(&path));
         assert!(kept.collect::<String>().contains("Ask about the raft of worries"));
@@ -1232,18 +1256,18 @@ fn ac190g_notes_not_kept_yet_wait_undrawn_and_are_kept_when_asked() {
     at(client, &web, &path, TOPICS);
     client.fill(NOTES, "Noor is far too slow.");
     step_that_complains(client, "hidden, they are nowhere in the window and nothing is written", &["404"], |client| {
-        client.press(HIDES);
+        client.press_on(&field(NOTES), HIDES);
         client.shows("Next: ask someone to read the draft");
         shows_nothing_private(client);
         assert!(!s.read(&path).contains("too slow"));
     });
     step_that_adds_none(client, "turned off, they are in their box and are kept", |client| {
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask Noor to read the draft");
         client.follow("Harbour weekly");
         client.until(&format!("{NOTES_BOX}?.value === 'Noor is far too slow.'"));
-        client.eval(&format!("{NOTES_BOX}.focus()"));
-        client.press("Control+Enter");
+        client.focuses(&field(NOTES));
+        client.press_on(&field(NOTES), "Control+Enter");
         client.until(&format!("!{NOTES_BOX}.closest('section').innerText.includes('Saving')"));
         client.shows("Saved");
         assert!(s.read(&path).contains("Noor is far too slow."));
@@ -1280,21 +1304,21 @@ fn ac190b_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_shown_unt
             client.choose("button", "Start a session");
             client.shows("ready");
         }
-        let said = client.eval(&heard_on("/api/sessions")).to_string();
-        assert!(said.contains("t1") && said.contains("t2"), "they are told while nothing is hidden: {said}");
+        client.waits_for(&heard_on("/api/sessions"), "with both, while nothing is hidden", |said| {
+            let said = said.to_string();
+            said.contains("t1") && said.contains("t2")
+        });
         heard = client.traffic().len();
     });
     step_that_complains(client, "it is hidden with what is private, and nothing says there is one", &["404"], |client| {
-        client.press(HIDES);
+        client.press_on(&the_session(), HIDES);
         client.shows("Someone will read it, says");
         client.until(&format!("{SESSION} === null"));
-        let said = client.text();
-        assert!(!said.contains("session") && !said.contains("Session"), "{said}");
+        never_says(client, "Someone will read it, says", &["session", "Session"]);
         client.follow("Pinax");
-        client.shows(THE_DAY);
-        assert!(!client.text().contains("Start a session"), "{}", client.text());
+        never_says(client, THE_DAY, &["Start a session"]);
         for stream in ["/api/sessions", "/api/session?at=t1&cols=80&rows=24", "/api/session?at=t2&cols=80&rows=24"] {
-            assert_eq!(client.eval(&heard_on(stream)), json!([]), "{stream} says nothing");
+            client.has_by_then(THE_DAY, script(&heard_on(stream)).called(format!("{stream} says nothing")), json!([]));
         }
         is_told_nothing_since(client, heard);
         let told = client.traffic().into_iter().skip(heard).filter(|heard| heard.body.contains("hc attach"));
@@ -1306,7 +1330,7 @@ fn ac190b_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_shown_unt
     }
     assert_eq!(s.terminals().len(), 2, "both go on, and are the only ones");
     step_that_adds_none(client, "turned off, it can be shown again as it stands", |client| {
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask Noor to read the draft");
         client.follow("Route planner");
         client.choose("button", "Show the session");
@@ -1320,9 +1344,14 @@ const IN_THE_MENU: &str = "document.activeElement?.closest('[role=menu]') !== nu
 
 fn presses_until(client: &mut Client, key: &str, words: &str) {
     client.until(IN_THE_MENU);
+    let is_there = format!("{IN_THE_MENU} && {FOCUSED}.includes({words:?})");
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a walk of the menu: the key goes from wherever the focus is, and has moved it once it is answered"
+    )]
     for _ in 0..5 {
-        if client.eval(FOCUSED).as_str().is_some_and(|said| said.contains(words)) {
-            return client.press("Enter");
+        if client.eval(&is_there) == true {
+            return client.press_on(&focus_where(&is_there), "Enter");
         }
         client.press(key);
     }
@@ -1347,39 +1376,41 @@ fn ac190h_it_is_done_with_the_keyboard_alone_and_reads_well_in_both_shapes() {
         if n == 0 {
             client.open_as(web.address(), shape.0, (shape.1, 900));
         } else {
-            let kept = client.eval("JSON.stringify(sessionStorage)");
+            let kept = "sessionStorage.length > 0 && JSON.stringify(sessionStorage)";
+            let kept = client.waits_for(kept, "kept", Value::is_string);
             client.open_as(web.origin(), shape.0, (shape.1, 900));
-            client.eval(&format!("void Object.assign(sessionStorage, JSON.parse({kept}))"));
+            client.does(&format!("void Object.assign(sessionStorage, JSON.parse({kept}))"));
             client.reload();
         }
         client.shows(THE_DAY);
         at(client, &web, &path, TOPICS);
         tab_to(client, &is_eye(PRIVACY));
-        client.press("Enter");
+        client.press_on(&focus_where(&is_eye(PRIVACY)), "Enter");
         client.until(IN_THE_MENU);
         let audit = client.audit();
         assert_eq!(broken(&audit), json!([]), "the menu of the eye, in {} at {}", shape.0, shape.1);
-        assert_eq!(client.eval(OVERFLOWS), 0, "the menu of the eye, in {} at {}", shape.0, shape.1);
+        client.has(script(OVERFLOWS).called(format!("the menu of the eye, in {} at {}", shape.0, shape.1)), 0);
         presses_until(client, "ArrowDown", ONLY_THIS);
         client.until(&format!("{}.length === 2", show_buttons()));
         client.until(&is_eye(PRIVACY_ON));
         reads_well(client, "a meeting alone", shape);
         for left in [1, 0] {
-            tab_to(client, &format!("{FOCUSED} === {SHOW:?}"));
-            client.press("Enter");
+            let is_show = format!("{FOCUSED} === {SHOW:?}");
+            tab_to(client, &is_show);
+            client.press_on(&focus_where(&is_show), "Enter");
             client.until(&format!("{}.length === {left}", show_buttons()));
         }
         client.shows("Send the chart");
         reads_well(client, "a meeting alone with all it holds", shape);
-        client.eval("void document.activeElement.blur()");
+        client.does("void document.activeElement.blur()");
         tab_to(client, &is_eye(PRIVACY_ON));
-        client.press("Enter");
+        client.press_on(&focus_where(&is_eye(PRIVACY_ON)), "Enter");
         presses_until(client, "ArrowDown", SHOW_ALL);
         client.shows("Close the meeting");
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask someone to read the draft");
         reads_well(client, "the day with what is private hidden", shape);
-        client.press(HIDES);
+        client.press_on(&the_page(), HIDES);
         client.shows("Next: ask Noor to read the draft");
     }
 }

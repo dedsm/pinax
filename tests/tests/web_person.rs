@@ -1,9 +1,10 @@
-use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, reads_well, shows_a_block, under};
+use pinax_spec::reading::{SHAPES, above, at, bar, blocks, headings, in_order, long_lines, never_says, reads_well, shows_a_block, under};
 use pinax_spec::walking::step;
 use pinax_spec::workload::{clean_store, project};
 use pinax_spec::{
     Asking, Client, Sandbox, evidence_page, fm, meeting_with, path_of_meeting, review_page, series_page, task, words,
 };
+use pinax_spec::waiting::{Reading, items, leaves, script, text_of};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -80,27 +81,36 @@ fn held(s: &Sandbox, sid: &str, date: &str, topics: &[&str], decisions: &[&str])
     meeting(s, sid, date, "done", topics, decisions);
 }
 
-fn said(client: &mut Client, list: &str) -> Vec<String> {
-    client.items(list).iter().map(|leaves| leaves.join(" ")).collect()
+fn said(list: &str) -> Reading<Vec<String>> {
+    items(list).map(|rows| rows.iter().map(|leaves| leaves.join(" ")).collect())
 }
 
-fn band(client: &mut Client) -> String {
-    let leaves = client.leaves();
-    let Some(from) = leaves.iter().position(|leaf| leaf.starts_with("Next meeting")) else { return String::new() };
-    let to = leaves[from..].iter().position(|leaf| leaf == SUMMARY).expect("the summary after the band");
-    leaves[from..from + to].join(" ")
+fn count_of(texts: Reading<Vec<String>>) -> Reading<usize> {
+    texts.map(|texts| texts.len())
 }
 
-fn path_of(client: &mut Client) -> String {
-    client.eval("location.pathname").as_str().expect("a path").to_owned()
+fn first<T>(count: usize, of: Vec<T>) -> Vec<T> {
+    of.into_iter().take(count).collect()
 }
 
-fn color_of(client: &mut Client, words: &str) -> [u64; 3] {
-    let color = client.eval(&format!(
+fn band() -> Reading<String> {
+    let before_the_summary = |leaves: Vec<String>| {
+        let band = leaves.into_iter().skip_while(|leaf| !leaf.starts_with("Next meeting"));
+        band.take_while(|leaf| leaf != SUMMARY).collect::<Vec<_>>().join(" ")
+    };
+    leaves().map(before_the_summary).called("the band, up to the summary")
+}
+
+fn path_of() -> Reading<String> {
+    text_of("location.pathname")
+}
+
+fn color_of(words: &str) -> Reading<[u64; 3]> {
+    let color = script(&format!(
         "getComputedStyle([...document.querySelectorAll('main *')].findLast((at) => at.textContent.trim() === {words:?}))
             .color.match(/[\\d.]+/g).slice(0, 3).map(Number)"
     ));
-    serde_json::from_value(color).expect("red, green and blue")
+    color.map(|color| serde_json::from_value(color).expect("red, green and blue"))
 }
 
 fn owed(uuid: u8, summary: &str, tags: &[&str], created: &str) -> Value {
@@ -110,8 +120,8 @@ fn owed(uuid: u8, summary: &str, tags: &[&str], created: &str) -> Value {
     task
 }
 
-fn names_of_icon(client: &mut Client, name: &str) -> Value {
-    client.eval(&format!("document.querySelectorAll('main [role=img][aria-label=\"{name}\"]').length"))
+fn names_of_icon(name: &str) -> Reading<Value> {
+    script(&format!("[...document.querySelectorAll('main [role=img][aria-label=\"{name}\"]')].filter((at) => at.checkVisibility()).length"))
 }
 
 fn list(of: &Value) -> &[Value] {
@@ -598,20 +608,19 @@ fn ac139f_a_review_is_told_beside_a_person_and_their_1_1_by_its_neutral_path_alo
             s.write(name, &(s.read(name) + "\nMore secret words of [[pat-doe]].\n"));
             client.shows(&format!("{name} changed."));
         }
-        assert_eq!(blocks(client, CHANGED), Vec::<String>::new());
-        let text = client.text();
-        assert!(!text.contains("in private") && !text.contains("ecret words"), "{text}");
+        client.has_by_then("resources/n-abc128.md changed.", blocks(CHANGED), Vec::<String>::new());
+        never_says(client, "resources/n-abc128.md changed.", &["in private", "ecret words"]);
         no_word_is_sent(client);
     };
     step(client, "the person's page, which names no topic, decision, task or sentence of a review", |client| {
         client.open(web.address());
         client.shows(DAY);
         at(client, &web, PAT, "Likes tea, says n-abc127.");
-        assert_eq!(band(client), "Next meeting Today 9 December The rota Add");
-        assert_eq!(said(client, "You owe Pat"), ["Send the notes 1 day Sent"]);
-        assert_eq!(said(client, TALKS), ["2 December Go by sea Tides"]);
-        assert_eq!(under(client, PERFORMANCE), ["Next review", "20 December", "in 11 days"]);
-        assert_eq!(client.items("Mentioned in"), [vec!["Crew", "With Pat Doe."], vec!["Pay"]]);
+        client.has(band(), "Next meeting Today 9 December The rota Add");
+        client.has(said("You owe Pat"), ["Send the notes 1 day Sent"]);
+        client.has(said(TALKS), ["2 December Go by sea Tides"]);
+        client.has(under(PERFORMANCE), ["Next review", "20 December", "in 11 days"]);
+        client.has(items("Mentioned in"), [vec!["Crew", "With Pat Doe."], vec!["Pay"]]);
         let sent = client.traffic();
         assert!(sent.iter().any(|answer| answer.body.contains("With ")), "the page's own answer is read");
         no_word_is_sent(client);
@@ -619,7 +628,7 @@ fn ac139f_a_review_is_told_beside_a_person_and_their_1_1_by_its_neutral_path_alo
     step(client, "both written beside the person's page", written_beside);
     step(client, "both written beside the page of their 1:1", |client| {
         at(client, &web, &format!("resources/{ONE}.md"), HELD);
-        assert_eq!(said(client, HELD), ["2 December Go by sea Tides"]);
+        client.has(said(HELD), ["2 December Go by sea Tides"]);
         written_beside(client);
     });
 }
@@ -666,14 +675,6 @@ fn at_work() -> Sandbox {
     s
 }
 
-#[track_caller]
-fn says_none_of(client: &mut Client, words: &[&str]) {
-    let text = client.text();
-    for word in words {
-        assert!(!text.contains(word), "{word}: {text}");
-    }
-}
-
 #[test]
 fn ac139a_ac139b_ac139c_ac139e_a_person_s_page_has_what_is_planned_owed_held_and_written_with_them() {
     let s = at_work();
@@ -684,102 +685,100 @@ fn ac139a_ac139b_ac139c_ac139e_a_person_s_page_has_what_is_planned_owed_held_and
         client.open(web.address());
         client.shows(DAY);
         at(client, &web, PAT, SUMMARY);
-        assert_eq!(above(client), json!([["The port", format!("/{PORT}")]]));
-        assert_eq!(names_of_icon(client, "Person"), 1);
-        assert_eq!(under(client, "Pat Doe"), ["Changed 8 days ago"]);
+        client.has(above(), json!([["The port", format!("/{PORT}")]]));
+        client.has(names_of_icon("Person"), 1);
+        client.has(under("Pat Doe"), ["Changed 8 days ago"]);
         in_order(client, &["Changed 8 days ago", "Next meeting, in 2 days", SUMMARY, BETWEEN]);
         let sections = [BETWEEN, TALKS, "Context", "Likes", "History"];
-        assert_eq!(bar(client), sections);
-        assert_eq!(headings(client), [&sections[..], &["Mentioned in"]].concat(), "no list of persons beside a person");
-        assert_eq!(under(client, "Context"), ["Wants to lead", "The route", ".", "Asks", "Sam Roe", "."]);
-        assert_eq!(said(client, "History"), ["7 December met Pat Doe"]);
-        assert_eq!(
-            client.items("Mentioned in"),
+        client.has(bar(), sections);
+        client.has(headings().called("no list of persons beside a person"), [&sections[..], &["Mentioned in"]].concat());
+        client.has(under("Context"), ["Wants to lead", "The route", ".", "Asks", "Sam Roe", "."]);
+        client.has(said("History"), ["7 December met Pat Doe"]);
+        let mentions = items("Mentioned in").called("a page that stands on this one already, only when its text names it");
+        client.has(
+            mentions,
             [["The route", "It is drawn by Pat Doe alone."], ["1:1 with Pat — 2026-11-25", "What Pat Doe saw"]],
-            "a page that stands on this one already is there only when its text names it"
         );
-        says_none_of(client, &["Details", "Active", "Owner", "Status", "Review", "6m", "Nothing yet"]);
+        never_says(client, "What Pat Doe saw", &["Details", "Active", "Owner", "Status", "Review", "6m", "Nothing yet"]);
     });
     step(client, "what each owes the other, side by side, what is too long in red", |client| {
-        assert_eq!(said(client, "You owe Pat"), ["Ask for a room 6 days, too long Sent", "Send the notes 5 days Sent"]);
-        assert_eq!(said(client, "Pat owes you"), ["Two names 38 days Got it"]);
-        let [red, green, blue] = color_of(client, "6 days, too long");
-        assert!(red > 2 * green && red > 2 * blue, "red, not {red} {green} {blue}");
-        assert_ne!(color_of(client, "5 days"), [red, green, blue]);
+        client.has(said("You owe Pat"), ["Ask for a room 6 days, too long Sent", "Send the notes 5 days Sent"]);
+        client.has(said("Pat owes you"), ["Two names 38 days Got it"]);
+        let is_red = |[red, green, blue]: &[u64; 3]| *red > 2 * green && *red > 2 * blue;
+        let too_long = client.waits_for(color_of("6 days, too long"), "red", is_red);
+        client.waits_for(color_of("5 days"), "of another colour than what is too long", |color| *color != too_long);
         let sides = "(() => {
             const [mine, theirs] = ['You owe Pat', 'Pat owes you'].map((name) =>
                 [...document.querySelectorAll('main *')].findLast((at) => at.textContent === name).getBoundingClientRect());
             return mine.top === theirs.top && mine.right < theirs.left;
         })()";
-        assert_eq!(client.eval(sides), true, "side by side");
+        client.has(script(sides).called("side by side"), true);
     });
     step(client, "the last three held with them alone, and the groups", |client| {
-        assert_eq!(
-            said(client, TALKS),
-            [
-                "2 December Ostrand waits for The route , and so does the crew Pat is away until 4 January \
-                 Tides · Time off · Who learns the crane",
-                "25 November What Pat Doe saw",
-                "18 November No topics or decisions here",
-            ]
-        );
+        client.has(said(TALKS), [
+            "2 December Ostrand waits for The route , and so does the crew Pat is away until 4 January \
+             Tides · Time off · Who learns the crane",
+            "25 November What Pat Doe saw",
+            "18 November No topics or decisions here",
+        ]);
         in_order(client, &[TALKS, "Every week", "2 December", "18 November", "All 4 held", ALSO, "Crane crew"]);
-        says_none_of(client, &["Pat and me"]);
-        assert_eq!(said(client, ALSO), ["Crane crew", "Harbour weekly"]);
+        never_says(client, "Crane crew", &["Pat and me"]);
+        client.has(said(ALSO), ["Crane crew", "Harbour weekly"]);
     });
     step(client, "the band names the group and leads to its meeting", |client| {
-        assert_eq!(band(client), OF_THE_GROUP);
+        client.has(band(), OF_THE_GROUP);
         client.follow("11 December");
         client.shows("The bell");
-        assert_eq!(path_of(client), format!("/{}", path_of_meeting(GROUP, "2026-12-11")));
+        client.has(path_of(), format!("/{}", path_of_meeting(GROUP, "2026-12-11")));
         client.back();
         client.shows("All 4 held");
     });
     step(client, "a day leads to its meeting, and a group to its page", |client| {
         client.follow("25 November");
         client.shows("1:1 with Pat");
-        assert_eq!(path_of(client), format!("/{}", path_of_meeting(ONE, "2026-11-25")));
+        client.has(path_of(), format!("/{}", path_of_meeting(ONE, "2026-11-25")));
         client.back();
         client.shows("All 4 held");
         client.follow("Harbour weekly");
         client.shows("Not theirs");
-        assert_eq!(path_of(client), format!("/resources/{GROUP}.md"));
+        client.has(path_of(), format!("/resources/{GROUP}.md"));
         client.back();
         client.shows("All 4 held");
     });
     step(client, "all that were held leads to the page of the 1:1, laid out like it", |client| {
         client.follow("All 4 held");
         client.shows("25 November 2025");
-        assert_eq!(path_of(client), format!("/{series}"));
-        assert_eq!(above(client), json!([["The port", format!("/{PORT}")], ["Pat Doe", format!("/{PAT}")]]));
-        assert_eq!(names_of_icon(client, "Meeting"), 1);
-        assert_eq!(under(client, "Pat and me"), ["Every week", "Next 16 December", "Changed 8 days ago"]);
-        assert_eq!(bar(client), [HELD, "Purpose", "History"]);
+        client.has(path_of(), format!("/{series}"));
+        client.has(above(), json!([["The port", format!("/{PORT}")], ["Pat Doe", format!("/{PAT}")]]));
+        client.has(names_of_icon("Meeting"), 1);
+        client.has(under("Pat and me"), ["Every week", "Next 16 December", "Changed 8 days ago"]);
+        client.has(bar(), [HELD, "Purpose", "History"]);
         let all = [HELD, "Purpose", "History", "Mentioned in"];
-        assert_eq!(headings(client), all, "the one person it is with stands above it already");
-        assert_eq!(said(client, "History"), ["6 December began Pat and me"]);
-        assert_eq!(client.items("Mentioned in"), [["Better talks", "It began in our talks."]]);
-        says_none_of(client, &["Details", "Active", "Owner", "Status", "Cadence"]);
+        client.has(headings().called("the one person it is with stands above it already"), all);
+        client.has(said("History"), ["6 December began Pat and me"]);
+        client.has(items("Mentioned in"), [["Better talks", "It began in our talks."]]);
+        never_says(client, "It began in our talks.", &["Details", "Active", "Owner", "Status", "Cadence"]);
     });
     step(client, "all that was decided, two regular 1:1s each named, and a side with nothing", |client| {
         at(client, &web, ADA, TALKS);
         let decided = ["Two ships a week", "at most", "only from January", "ring twice", "So said the port.", "Go by", "sea <!-- x -->"];
-        assert_eq!(client.items(TALKS)[0], [&["25 November"][..], &decided, &["Second"]].concat(), "all that was decided");
+        let last = items(TALKS).map(|rows| first(1, rows)).called("all that was decided");
+        client.has(last, [[&["25 November"][..], &decided, &["Second"]].concat()]);
         in_order(client, &["Second", "Ada and me", "None held yet", "Walks with Ada", "All 1 held"]);
-        says_none_of(client, &["Every week", ALSO]);
-        assert_eq!(under(client, BETWEEN), ["You owe Ada", "Nothing", "Ada owes you", "Say which day", "1 day", "Got it"]);
-        assert_eq!(band(client), "", "nothing is planned with them");
+        never_says(client, "All 1 held", &["Every week", ALSO]);
+        client.has(under(BETWEEN), ["You owe Ada", "Nothing", "Ada owes you", "Say which day", "1 day", "Got it"]);
+        client.has(band().called("nothing is planned with them"), "");
         client.follow("All 1 held");
         client.shows("Second");
-        assert_eq!(path_of(client), "/resources/n-abc125.md");
+        client.has(path_of(), "/resources/n-abc125.md");
     });
     step(client, "a regular 1:1 with nothing held yet says so", |client| {
         at(client, &web, "resources/bo.md", TALKS);
-        assert_eq!(headings(client), [TALKS]);
-        assert_eq!(under(client, TALKS)[..2], ["Every week", "None held yet"]);
+        client.has(headings(), [TALKS]);
+        client.has(under(TALKS).map(|texts| first(2, texts)), ["Every week", "None held yet"]);
         client.follow("None held yet");
         client.shows("Bo and me");
-        assert_eq!(path_of(client), "/resources/n-abc128.md");
+        client.has(path_of(), "/resources/n-abc128.md");
     });
     step(client, "a page set aside says so", |client| {
         for path in [PAT, &series] {
@@ -814,45 +813,45 @@ fn ac139d_ac139g_a_regular_meeting_s_page_is_drawn_left_and_come_back_to_and_a_s
         client.open(web.address());
         client.shows(DAY);
         at(client, &web, &format!("resources/{GROUP}.md"), "Purpose");
-        let title = under(client, "Harbour weekly");
-        assert_eq!(title, ["Start a session", "Every two weeks", "Next 16 December", "Changed 8 days ago"]);
+        client.has(under("Harbour weekly"), ["Start a session", "Every two weeks", "Next 16 December", "Changed 8 days ago"]);
         in_order(
             client,
             &["Every two weeks", "Next meeting, in 7 days", "16 December", "One", "Four", "1 more", "The crews, together", HELD],
         );
-        assert_eq!(headings(client)[..4], [HELD, "Purpose", "Agreements", "Odds"]);
-        assert_eq!(bar(client), [HELD, "Purpose", "Agreements", "Odds"]);
-        assert_eq!(under(client, "Purpose"), ["To hear how it goes."]);
-        assert_eq!(said(client, "People"), [format!("Pat Doe {SUMMARY}"), format!("Sam Roe {SUMMARY}")]);
+        client.has(headings().map(|names| first(4, names)), [HELD, "Purpose", "Agreements", "Odds"]);
+        client.has(bar(), [HELD, "Purpose", "Agreements", "Odds"]);
+        client.has(under("Purpose"), ["To hear how it goes."]);
+        client.has(said("People"), [format!("Pat Doe {SUMMARY}"), format!("Sam Roe {SUMMARY}")]);
     });
     step(client, "twelve of those held, then the rest", |client| {
-        assert_eq!(under(client, HELD)[0], "14");
-        let rows = said(client, HELD);
-        assert_eq!((rows.len(), rows[0].as_str(), rows[11].as_str()), (12, "13 November Choice 13 Topic 13", "2 November Topic 2"));
+        client.has(under(HELD).map(|texts| first(1, texts)), ["14"]);
+        client.waits_for(said(HELD), "twelve, from 13 November to 2 November", |rows| {
+            rows.len() == 12 && rows[0] == "13 November Choice 13 Topic 13" && rows[11] == "2 November Topic 2"
+        });
         client.click("Show 2 more");
         client.shows("The oldest");
-        let rows = said(client, HELD);
-        assert_eq!(rows[12..], ["1 November Topic 1", "30 December 2025 The oldest"]);
+        let rest = said(HELD).map(|rows| rows.into_iter().skip(12).collect::<Vec<_>>());
+        client.has(rest, ["1 November Topic 1", "30 December 2025 The oldest"]);
     });
     step(client, "Back returns to where it was left, with what was opened", |client| {
-        client.eval("scrollTo(0, 200)");
-        assert_eq!(client.eval("scrollY"), 200, "the page is long enough to be left below its top");
+        client.does("scrollTo(0, 200)");
+        client.has(script("scrollY").called("the page is long enough to be left below its top"), 200);
         client.follow("12 November");
         client.shows("1:1 with Pat");
         client.back();
         client.shows("The oldest");
         client.until("scrollY === 200");
-        assert_eq!(said(client, HELD).len(), 14);
+        client.has(count_of(said(HELD)), 14);
         client.follow("30 December 2025");
         client.shows("1:1 with Pat");
-        assert_eq!(path_of(client), format!("/{}", path_of_meeting(GROUP, "2025-12-30")));
+        client.has(path_of(), format!("/{}", path_of_meeting(GROUP, "2025-12-30")));
     });
     step(client, "a session beside a person moves what is beside the page below it", |client| {
         at(client, &web, PAT, "It is drawn by Pat Doe.");
-        assert_eq!(client.eval(BESIDE), "beside");
+        client.has(BESIDE, "beside");
         client.choose("button", "Start a session");
         client.shows("ready");
-        assert_eq!(client.eval(BESIDE), "below");
+        client.has(BESIDE, "below");
     });
 }
 
@@ -863,12 +862,19 @@ const BESIDE: &str = "(() => {
 })()";
 
 #[track_caller]
+fn has_so_many_blocks<const N: usize>(client: &mut Client, marks: [(&str, usize); N]) {
+    for (says, count) in marks {
+        client.has(count_of(blocks(says)), count);
+    }
+}
+
+#[track_caller]
 fn seen(client: &mut Client) {
     client.follow("Pinax");
     client.shows(DAY);
     client.back();
     client.shows(TALKS);
-    assert_eq!([CHANGED, ADDED, REMOVED].map(|says| blocks(client, says).len()), [0, 0, 0]);
+    has_so_many_blocks(client, [(CHANGED, 0), (ADDED, 0), (REMOVED, 0)]);
 }
 
 #[test]
@@ -891,41 +897,43 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
         client.open(web.address());
         client.shows(DAY);
         at(client, &web, PAT, TALKS);
-        client.eval("globalThis.neverReloaded = true");
+        client.does("globalThis.neverReloaded = true");
         held(&s, ONE, "2026-12-02", &["First"], &["Go by sea"]);
         client.shows("Go by sea");
-        assert_eq!(blocks(client, CHANGED), ["2 December Go by sea First"]);
+        client.has(blocks(CHANGED), ["2 December Go by sea First"]);
         seen(client);
     });
     step(client, "a topic added to the one planned", |client| {
         meeting(&s, ONE, "2026-12-09", "planned", &["The rota", "The bell"], &[]);
         client.shows("The bell");
-        assert_eq!(blocks(client, CHANGED), ["Next meeting Today 9 December The rota The bell"]);
+        client.has(blocks(CHANGED), ["Next meeting Today 9 December The rota The bell"]);
         seen(client);
     });
     step(client, "the one planned was held", |client| {
         held(&s, ONE, "2026-12-09", &["The rota"], &["Go by land"]);
         client.shows("Go by land");
-        assert_eq!(said(client, TALKS).len(), 3);
-        assert_eq!(blocks(client, ADDED), ["9 December Go by land The rota"]);
-        assert_eq!(blocks(client, REMOVED), Vec::<String>::new(), "a meeting that was held was not removed");
+        client.has(count_of(said(TALKS)), 3);
+        client.has(blocks(ADDED), ["9 December Go by land The rota"]);
+        client.has_by_then("Go by land", blocks(REMOVED).called("a meeting that was held was not removed"), Vec::<String>::new());
         seen(client);
     });
     step(client, "another is planned, then called off", |client| {
         meeting(&s, ONE, "2026-12-16", "planned", &["The bell"], &[]);
         client.shows("The bell");
-        assert_eq!(blocks(client, ADDED), ["Next meeting, in 7 days 16 December The bell"]);
+        client.has(blocks(ADDED), ["Next meeting, in 7 days 16 December The bell"]);
         seen(client);
         removed(ONE, "2026-12-16");
         shows_a_block(client, REMOVED);
-        assert_eq!(blocks(client, REMOVED), ["16 December"], "one that was called off says which");
+        client.has(blocks(REMOVED).called("one that was called off says which"), ["16 December"]);
         seen(client);
     });
     step(client, "one held is removed, and an older one moves up", |client| {
         removed(ONE, "2026-12-02");
         client.shows("Third");
-        assert_eq!([CHANGED, ADDED].map(|says| blocks(client, says).len()), [0, 0], "one that moves up is not new");
-        assert_eq!(blocks(client, REMOVED).len(), 1);
+        client.has(count_of(blocks(REMOVED)), 1);
+        for says in [CHANGED, ADDED] {
+            client.has_by_then("Third", count_of(blocks(says)).called("one that moves up is not new"), 0);
+        }
         seen(client);
     });
     step(client, "a promise reworded, another made, and a group they are part of", |client| {
@@ -933,8 +941,8 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
         s.tasks(&json!([kept, reworded, owed(3, "Two names", &THEIRS, "2026-12-07")]));
         meets(&s, GROUP, "Harbour weekly", &["pat-doe", "sam-roe"]);
         client.shows("Harbour weekly");
-        assert_eq!(blocks(client, CHANGED), ["Send both notes 1 day Sent"], "a promise");
-        assert_eq!(blocks(client, ADDED), ["Two names 2 days Got it", "Harbour weekly"], "and a group they are part of");
+        client.has(blocks(CHANGED).called("a promise"), ["Send both notes 1 day Sent"]);
+        client.has(blocks(ADDED).called("and a group they are part of"), ["Two names 2 days Got it", "Harbour weekly"]);
         seen(client);
     });
     step(client, "a group's meeting is planned, then held", |client| {
@@ -943,21 +951,21 @@ fn ac139g_a_change_is_marked_where_it_stands_and_a_meeting_that_makes_room_is_no
         seen(client);
         held(&s, GROUP, "2026-12-09", &["The ferry"], &[]);
         client.gone("The ferry");
-        assert_eq!(band(client), "");
-        assert_eq!(blocks(client, REMOVED), Vec::<String>::new(), "a group's meeting that was held was not removed");
+        client.has(band(), "");
+        client.has_by_then("Harbour weekly", blocks(REMOVED).called("a group's meeting that was held was not removed"), Vec::<String>::new());
     });
     step(client, "two promises kept", |client| {
         s.tasks(&json!([kept]));
         s.write(ROUTE, &project("The route", &[]));
         shows_a_block(client, REMOVED);
-        assert_eq!([REMOVED, CHANGED, ADDED].map(|says| blocks(client, says).len()), [2, 0, 0]);
-        assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
+        has_so_many_blocks(client, [(REMOVED, 2), (CHANGED, 0), (ADDED, 0)]);
+        client.has("globalThis.neverReloaded === true", true);
     });
     step(client, "a decision written, on the page of the 1:1", |client| {
         at(client, &web, &format!("resources/{ONE}.md"), HELD);
         held(&s, ONE, "2026-11-25", &["Third"], &["Not by land"]);
         client.shows("Not by land");
-        assert_eq!(blocks(client, CHANGED), ["25 November Not by land Third"]);
+        client.has(blocks(CHANGED), ["25 November Not by land Third"]);
     });
 }
 
@@ -994,30 +1002,30 @@ fn reads(shape: (&'static str, u32)) {
     let client = &mut s.client();
     let settles = "[...document.querySelectorAll('main li button')].filter((at) => ['Sent', 'Got it'].includes(at.textContent.trim())).length";
     let holds_eighty = |client: &mut Client, what: &str| {
-        let lines = client.long_lines();
-        let widest = lines.iter().map(|(_, characters)| *characters).max();
-        assert!(widest.is_some_and(|widest| widest <= 80), "{what}: {lines:?}");
+        client.waits_for(long_lines().called(what), "some, and none past eighty characters", |lines| {
+            lines.iter().map(|(_, characters)| *characters).max().is_some_and(|widest| widest <= 80)
+        });
     };
     step(client, "a regular meeting's page", |client| {
         client.open_as(web.address(), shape.0, (shape.1, 900));
         client.shows(DAY);
         at(client, &web, &format!("resources/{ONE}.md"), HELD);
-        assert_eq!(client.eval(settles), 0);
+        client.has(settles, 0);
         reads_well(client, "a regular meeting's page", shape);
         holds_eighty(client, "a regular meeting's page");
     });
     step(client, "a person's page, and where what is beside it stands", |client| {
         at(client, &web, PAT, "It is drawn by Pat Doe.");
         client.shows(TALKS);
-        assert_eq!(client.eval(settles), 3);
+        client.has(settles, 3);
         reads_well(client, "a person's page", shape);
         holds_eighty(client, "a person's page");
-        assert_eq!(client.eval(BESIDE), if shape.1 == 760 { "below" } else { "beside" });
+        client.has(BESIDE, if shape.1 == 760 { "below" } else { "beside" });
     });
     step(client, "the evidence shown", |client| {
         client.click(SHOW);
         client.shows("a secret");
-        client.eval("scrollTo(0, 0)");
+        client.does("scrollTo(0, 0)");
         reads_well(client, "the evidence shown", shape);
     });
     if shape == SHAPES[0] {
@@ -1030,7 +1038,7 @@ fn reads(shape: (&'static str, u32)) {
             s.write("pinax.toml", "[tasks]\nowed_tag = \"they-wait\"\n");
             client.reload();
             client.shows(BETWEEN);
-            assert_eq!(client.items("Pat owes you").len(), 0);
+            client.has(items("Pat owes you"), Vec::<Vec<String>>::new());
             holds_eighty(client, "one side alone");
         });
     }
@@ -1150,28 +1158,28 @@ fn ac140f_performance_has_the_dates_of_the_reviews_and_how_much_was_saved_and_no
             "last on 2 December",
             SHOW,
         ];
-        assert_eq!(under(client, PERFORMANCE), told);
+        client.has(under(PERFORMANCE), told);
         no_word_is_told(client, "with the page");
     });
     step(client, "each date leads to its review", |client| {
         client.follow("20 July");
         client.shows("A secret raise.");
-        assert_eq!(path_of(client), "/resources/n-abc133.md");
+        client.has(path_of(), "/resources/n-abc133.md");
         client.back();
         client.shows(PERFORMANCE);
         client.follow("22 December");
         client.shows("Leads in secret.");
-        assert_eq!(path_of(client), format!("/{REVIEW}"));
+        client.has(path_of(), format!("/{REVIEW}"));
     });
     step(client, "a review to come with no page is no link", |client| {
         at(client, &web, SAM, PERFORMANCE);
-        assert_eq!(under(client, PERFORMANCE), ["Next review", "5 January", "in 27 days, no page yet"]);
+        client.has(under(PERFORMANCE), ["Next review", "5 January", "in 27 days, no page yet"]);
         let link = "[...document.querySelectorAll('main a')].some((at) => at.textContent === '5 January')";
-        assert_eq!(client.eval(link), false);
+        client.has(link, false);
     });
     step(client, "with none known there is no such block", |client| {
         at(client, &web, ADA, SUMMARY);
-        says_none_of(client, &[PERFORMANCE]);
+        never_says(client, SUMMARY, &[PERFORMANCE]);
     });
 }
 
@@ -1185,26 +1193,24 @@ fn ac140f_evidence_is_counted_from_the_last_finished_review_and_is_not_there_whe
         client.open(web.address());
         client.shows(DAY);
         at(client, &web, PAT, PERFORMANCE);
-        assert_eq!(under(client, PERFORMANCE), ["Evidence", "2 saved", "last on 2 December", SHOW]);
+        client.has(under(PERFORMANCE), ["Evidence", "2 saved", "last on 2 December", SHOW]);
     });
     step(client, "none since the last review, and none shown", |client| {
         s.write(REVIEW, &review("2026-12-05", "done"));
         client.shows("None since 5 December");
         let told = ["Earlier reviews", "5 December", "Evidence", "None since 5 December", "last on 2 December", SHOW];
-        assert_eq!(under(client, PERFORMANCE), told);
+        client.has(under(PERFORMANCE), told);
         client.click(SHOW);
-        client.shows(EVER);
-        says_none_of(client, &["secret"]);
+        never_says(client, EVER, &["secret"]);
     });
     step(client, "with nothing saved, then with no review", |client| {
         s.write(SAVED, &evidence(&[]));
         client.gone("None since");
-        assert_eq!(under(client, PERFORMANCE), ["Earlier reviews", "5 December"]);
+        client.has(under(PERFORMANCE), ["Earlier reviews", "5 December"]);
         std::fs::remove_file(s.store().join(REVIEW)).expect("the review removed");
         client.gone("Earlier reviews");
         client.reload();
-        client.shows(SUMMARY);
-        says_none_of(client, &[PERFORMANCE]);
+        never_says(client, SUMMARY, &[PERFORMANCE]);
     });
 }
 
@@ -1216,9 +1222,10 @@ const KEPT_BY_THE_BROWSER: &str = "indexedDB.databases().then(async (databases) 
 #[track_caller]
 fn is_closed(client: &mut Client, when: &str) {
     client.shows(SHOW);
-    let held = client.eval("document.documentElement.outerHTML").as_str().expect("a text").to_owned();
-    let kept = client.eval(KEPT_BY_THE_BROWSER).as_str().expect("a text").to_owned();
-    let past = json!(client.history()).to_string();
+    #[expect(clippy::disallowed_methods, reason = "the button to show it is back, and no word may be left by then")]
+    let [held, kept, past] =
+        [client.eval("document.documentElement.outerHTML"), client.eval(KEPT_BY_THE_BROWSER), json!(client.history())]
+            .map(|read| read.to_string());
     for word in WORDS {
         assert!(!held.contains(word), "{word:?} is still held, {when}");
         assert!(!kept.contains(word) && !past.contains(word), "{word:?} is kept, {when}: {kept} {past}");
@@ -1261,11 +1268,12 @@ fn ac140g_ac139g_evidence_shown_is_closed_on_the_next_visit_and_a_lock_takes_all
     let locks = |client: &mut Client| {
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
-        let text = client.eval("document.body.textContent").as_str().expect("a text").to_owned();
+        #[expect(clippy::disallowed_methods, reason = "the locked page is shown, and nothing may be left by then")]
+        let [text, whole] = ["document.body.textContent", "document.documentElement.outerHTML"].map(|js| client.eval(js).to_string());
         for word in ["Pat", "Tides", "Go by sea", "2 December", "Every week"] {
             assert!(!text.contains(word), "{word:?} in {text}");
         }
-        assert!(!client.eval("document.documentElement.outerHTML").as_str().expect("a text").contains("a secret kept"));
+        assert!(!whole.contains("a secret kept"), "{whole}");
         client.reload();
         client.shows("Your store is locked");
         assert!(!client.traffic().iter().any(|answer| answer.body.contains("Go by sea")));
@@ -1313,7 +1321,7 @@ fn ac140g_ac139g_evidence_shown_is_closed_on_the_next_visit_and_a_lock_takes_all
         show(client);
         client.follow(EVER);
         client.shows("long before");
-        assert_eq!(path_of(client), format!("/{SAVED}"));
+        client.has(path_of(), format!("/{SAVED}"));
     });
     step(client, "a lock takes the page of the 1:1 away", |client| {
         at(client, &web, &series_at, HELD);
@@ -1348,29 +1356,30 @@ fn ac145a_ac145b_a_promise_is_settled_on_the_person_s_page_and_back_on_today_it_
         client.open_as(web.address(), "light", (1440, 900));
         client.shows("Send the notes");
         from_the_day(client);
-        assert_eq!(said(client, "You owe Pat"), ["Send the notes 8 days, too long Sent", both]);
-        assert_eq!(said(client, "Pat owes you"), ["Two names 5 days Got it", both], "one tagged as both is owed");
+        client.has(said("You owe Pat"), ["Send the notes 8 days, too long Sent", both]);
+        client.has(said("Pat owes you").called("one tagged as both is owed"), ["Two names 5 days Got it", both]);
         client.point_away();
         let seen = "[...document.querySelectorAll('main li button')].every((button) => {
             for (let at = button; at; at = at.parentElement) if (getComputedStyle(at).opacity !== '1') return false;
             return getComputedStyle(button).visibility === 'visible';
         })";
-        assert_eq!(client.eval(seen), true, "always shown");
+        client.has(script(seen).called("always shown"), true);
     });
     step(client, "one of each side is settled", |client| {
         client.choose("button", "Sent: Send the notes");
         client.shows("Sent: Send the notes");
-        assert_eq!(said(client, "You owe Pat"), [both]);
+        client.has(said("You owe Pat"), [both]);
         client.choose("button", "Got it: Two names");
         client.shows("Got it: Two names");
-        assert_eq!(said(client, "Pat owes you"), [both]);
+        client.has(said("Pat owes you"), [both]);
     });
     step(client, "the last is undone, and one's own is not marked", |client| {
         client.choose("button", "Undo");
         client.shows("Undone");
-        assert_eq!(said(client, "Pat owes you"), ["Two names 5 days Got it", both]);
-        let marks = [CHANGED, ADDED, REMOVED].map(|says| blocks(client, says).len());
-        assert_eq!(marks, [0, 0, 0], "one's own is not marked: {}", client.text());
+        client.has(said("Pat owes you"), ["Two names 5 days Got it", both]);
+        for says in [CHANGED, ADDED, REMOVED] {
+            client.has_by_then("Undone", count_of(blocks(says)).called("one's own is not marked"), 0);
+        }
         assert_eq!(s.tree(), before, "nothing is written in the store");
     });
     step(client, "back on today it is not there", |client| {

@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::hc::script;
 use crate::site::steps_of;
+use crate::waiting::the_session;
 use crate::walking::Named;
 use crate::workload::{build_clean_store, page};
 use crate::{Client, Sandbox, evidence_page, meeting_with, path_of_meeting, review_page, series_page, task};
@@ -328,7 +329,7 @@ impl Walk {
                 Fills(what) => client.fills(name, what),
                 Tells(what) => {
                     client.sees(name);
-                    client.tells(what, pause.map(|_| A_LETTER_IS_TYPED));
+                    client.tells(&the_session(), what, pause.map(|_| A_LETTER_IS_TYPED));
                 }
                 Writes(what) => client.writes(name, what, pause.map(|_| A_LETTER_IS_TYPED)),
                 Sees | IsShown(_) | IsGone(_) => client.sees(name),

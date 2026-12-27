@@ -11,6 +11,7 @@ use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::site::{BASE, REFERENCE, SITE, Site, address, page, pages, planted, published, published_with, site_check, steps_of, videos_of, yaml_edited, yaml_read};
 use pinax_spec::walking::step;
 use pinax_spec::{Client, Sandbox, bin, checkout, path_of_meeting};
+use pinax_spec::waiting::{Part, Reading, at, field, focus_where, page_text, script, text_of, texts, the_page, the_session};
 use serde_json::{Value, json};
 
 const NOW: &str = "2027-01-11T09:00:00Z";
@@ -35,11 +36,6 @@ fn sandbox() -> Sandbox {
     Sandbox::new().at(NOW)
 }
 
-#[track_caller]
-fn strings(found: &Value) -> Vec<String> {
-    serde_json::from_value(found.clone()).unwrap_or_else(|why| panic!("texts, not {found}: {why}"))
-}
-
 const PICTURES: &str = "(async (within) => {
     const shown = [...document.querySelectorAll(within)].filter((at) => at.checkVisibility());
     for (const at of shown) {
@@ -49,9 +45,8 @@ const PICTURES: &str = "(async (within) => {
     return shown.filter((at) => at.naturalWidth > 600).map((at) => `${new URL(at.src).pathname}: ${at.alt}`);
 })";
 
-#[track_caller]
-fn pictures(client: &mut Client, within: &str) -> Vec<String> {
-    strings(&client.eval(&format!("{PICTURES}({within:?})")))
+fn pictures(within: &str) -> Reading<Vec<String>> {
+    texts(&format!("{PICTURES}({within:?})"))
 }
 
 #[test]
@@ -61,27 +56,31 @@ fn ac185a_the_front_page_says_what_pinax_is_and_leads_to_what_it_does() {
     let client = &mut s.client();
     site.opened(client, BASE, "light", (1440, 900));
     client.offers("heading", "Pinax");
-    let said = client.eval("document.querySelector('h1').parentElement.innerText.split('\\n').slice(1).join(' ').trim()");
-    let said = said.as_str().expect("what Pinax is");
-    let sentences = said.split_inclusive(['.', '?', '!']).filter(|sentence| !sentence.trim().is_empty()).count();
-    assert_eq!((sentences, said.ends_with('.')), (2, true), "what Pinax is, in two sentences: {said:?}");
+    let said = "document.querySelector('h1').parentElement.innerText.split('\\n').slice(1).join(' ').trim()";
+    client.waits_for(text_of(said), "what Pinax is, in two sentences", |said| {
+        let sentences = said.split_inclusive(['.', '?', '!']).filter(|sentence| !sentence.trim().is_empty()).count();
+        (sentences, said.ends_with('.')) == (2, true)
+    });
 
-    let does = client.eval(
+    let does = script(
         "[...document.querySelectorAll('main li')].filter((at) => at.querySelector('img'))
             .map((at) => [at.innerText.trim(), ...[...at.querySelectorAll('a')].map((link) => link.pathname)])",
     );
-    let does: Vec<Vec<String>> = serde_json::from_value(does).expect("what Pinax does");
-    assert!(does.len() >= 4, "a list of what Pinax does: {does:?}");
-    assert_eq!(pictures(client, "main li img").len(), does.len(), "each with a picture: {does:?}");
+    let does = does.map(|does| serde_json::from_value::<Vec<Vec<String>>>(does).expect("what Pinax does"));
+    let does = client.waits_for(does, "a list of what Pinax does, each with its words and one link", |does| {
+        does.len() >= 4 && does.iter().all(|one| !one[0].is_empty() && one.len() == 2)
+    });
     let known: Vec<String> = pages().iter().map(|page| address(page)).collect();
     for one in &does {
-        assert!(!one[0].is_empty() && one.len() == 2, "each with its words and one link: {one:?}");
         assert!(known.contains(&one[1]) && one[1] != BASE, "each leads to its page: {one:?}");
     }
     let leads: BTreeSet<_> = does.iter().map(|one| &one[1]).collect();
-    let shown: BTreeSet<String> = pictures(client, "main li img").into_iter().collect();
-    assert_eq!((leads.len(), shown.len()), (does.len(), does.len()), "each its own page and picture: {shown:?}");
-    assert!(shown.iter().all(|shown| shown.split_once(": ").is_some_and(|(_, says)| says.len() > 20)));
+    assert_eq!(leads.len(), does.len(), "each its own page: {does:?}");
+    client.waits_for(pictures("main li img"), "a picture for each, its own, that says what it shows", |shown| {
+        let is_told = |shown: &String| shown.split_once(": ").is_some_and(|(_, says)| says.len() > 20);
+        let apart: BTreeSet<_> = shown.iter().collect();
+        (shown.len(), apart.len()) == (does.len(), does.len()) && shown.iter().all(is_told)
+    });
     assert_eq!(client.complaints(), Vec::<String>::new());
     let canonical = format!("<link rel=\"canonical\" href=\"{SITE}{BASE}\"");
     assert!(site.file("index.html").contains(&canonical), "it is built for its own address");
@@ -117,7 +116,8 @@ fn ac185b_the_first_store_has_a_goal_a_project_and_its_day_in_the_browser() {
     client.shows(&projects[0]);
     assert!(page.contains("under **In focus**"), "the page says where the project is");
     client.offers("heading", "In focus");
-    assert!(!client.text().contains("Soon"), "and it is there");
+    let text = client.waits_for(page_text(), "with what is in focus", |text| text.contains("In focus"));
+    assert!(!text.contains("Soon"), "and it is there: {text}");
     client.shows(&goals[0]);
     assert_eq!(client.complaints(), Vec::<String>::new());
 }
@@ -325,10 +325,9 @@ fn ac185e_a_one_to_one_is_held_as_the_guide_says_from_opening_it_to_closing_it()
     client.offers("heading", "Hold a 1:1");
     let shown = films(client);
     assert!(shown.len() == 1 && shown[0].src.ends_with("/hold-a-one-to-one.webm"), "its screen, at work: {shown:?}");
-    let asks = client.eval("[...document.querySelectorAll('main blockquote')].map((at) => at.innerText.trim())");
-    let asks = strings(&asks);
-    assert!(asks.iter().any(|asked| asked.contains("Ines")), "what to tell the agent: {asks:?}");
-    assert!(client.text().to_lowercase().contains("tell your agent"));
+    let asks = texts("[...document.querySelectorAll('main blockquote')].map((at) => at.innerText.trim())");
+    client.waits_for(asks, "what to tell the agent", |asks| asks.iter().any(|asked| asked.contains("Ines")));
+    client.waits_for(page_text(), "with who is told it", |text| text.to_lowercase().contains("tell your agent"));
     assert_eq!(client.complaints(), Vec::<String>::new());
 }
 
@@ -394,8 +393,8 @@ fn ac185g_a_link_to_nothing_and_a_page_in_none_of_the_four_parts_are_refused() {
     let s = sandbox();
     let client = &mut s.client();
     Site::built().opened(client, &address(ONE_TO_ONE), "light", (1440, 900));
-    let parts = client.eval("[...document.querySelectorAll('nav[aria-label=Main] summary')].map((at) => at.innerText.trim())");
-    assert_eq!(parts, json!(PARTS), "the four parts, in their order");
+    let parts = "[...document.querySelectorAll('nav[aria-label=Main] summary')].map((at) => at.innerText.trim())";
+    client.has(script(parts).called("the four parts, in their order"), json!(PARTS));
 }
 
 const PAINTED: [(&str, &str, &str); 7] = [
@@ -438,9 +437,11 @@ fn reads_well_in(shape: (&str, u32)) {
         client.offers("heading", title(&page).as_str());
         reads_well(client, &page, shape);
         for (at, paints, name) in PAINTED {
-            let painted = client.eval(&format!("{PAINT}({at:?}, {paints:?})"));
             let expected = json!(colour(shape.0, name));
-            assert!(painted.is_null() || painted == expected, "{page} in {}: {at}: {painted}", shape.0);
+            let painted = script(&format!("{PAINT}({at:?}, {paints:?})")).called(format!("{page} in {}: {at}", shape.0));
+            let painted = client.waits_for(painted, &format!("{expected}, or not there"), |painted| {
+                painted.is_null() || *painted == expected
+            });
             if !painted.is_null() {
                 seen.insert(at);
             }
@@ -468,7 +469,7 @@ fn ac185h_nothing_scrolls_sideways_on_a_phone() {
     for page in pages() {
         site.opened(client, &address(&page), "light", (390, 844));
         client.stands_still();
-        assert_eq!(client.eval(SIDEWAYS), json!([]), "{page}: what scrolls sideways, or is cut, on a phone");
+        client.has(script(SIDEWAYS).called(format!("{page}: what scrolls sideways, or is cut, on a phone")), json!([]));
     }
 }
 
@@ -495,13 +496,14 @@ const REACHED: &str = "(() => {
 
 #[track_caller]
 fn walked_with_tab(client: &mut Client, page: &str) {
-    let there = strings(&client.eval(REACHED));
-    assert!(there.len() > 5, "{page}: {there:?}");
+    let reached = texts(REACHED).called(format!("{page}: what is reached"));
+    let there = client.waits_for(reached, "more than five", |there| there.len() > 5);
     for _ in 0..there.len() + 5 {
+        #[expect(clippy::disallowed_methods, reason = "a walk of the keyboard: Tab goes from wherever the focus is")]
         client.press("Tab");
-        client.eval(REACHED);
+        client.does(REACHED);
     }
-    assert_eq!(client.eval(REACHED), json!([]), "{page}: what Tab never comes to");
+    client.has(script(REACHED).called(format!("{page}: what Tab never comes to")), json!([]));
 }
 
 #[test]
@@ -517,22 +519,21 @@ fn ac185h_everything_on_a_page_is_reached_with_the_keyboard() {
     site.opened(client, &address(ONE_TO_ONE), "dark", (390, 844));
     client.stands_still();
     let menu = "document.activeElement.matches('button') && document.activeElement.innerText.trim() === 'Menu'";
+    #[expect(clippy::disallowed_methods, reason = "a walk of the keyboard: Tab goes from wherever the focus is, and has moved it once it is answered")]
     for _ in 0..10 {
         if client.eval(menu) == json!(true) {
             break;
         }
         client.press("Tab");
     }
-    assert_eq!(client.eval(menu), json!(true), "Tab comes to the button of the menu");
-    client.press("Enter");
+    client.press_on(&focus_where(menu), "Enter");
     client.until("document.querySelector('.sidebar-pane a[aria-current=page]').checkVisibility({ visibilityProperty: true })");
     walked_with_tab(client, "the menu on a phone");
     site.opened(client, &address(ONE_TO_ONE), "light", (1440, 900));
     client.stands_still();
     client.until("document.querySelector('site-search input')");
-    client.press("Control+k");
-    client.until("document.querySelector('dialog[open] input') === document.activeElement");
-    client.keys("half marathon");
+    client.press_on(&the_page(), "Control+k");
+    client.type_on(&at("dialog[open] input"), "half marathon");
     client.until(&format!("document.querySelector('dialog[open] a[href*={:?}]')", address(FIRST_STORE)));
     assert_eq!(client.complaints(), Vec::<String>::new());
 }
@@ -597,13 +598,13 @@ const FILMS: &str = "(async () => {
 
 #[track_caller]
 fn films(client: &mut Client) -> Vec<Film> {
-    let found: Vec<[String; 4]> = serde_json::from_value(client.eval(FILMS)).expect("the videos of the page");
-    let films = found.into_iter().map(|[src, poster, says, is]| {
-        assert_eq!(is, "true true false true", "{src}: played when asked, with no sound, its first screen drawn until then");
-        assert!(says.len() > 20, "{src} says what it shows: {says:?}");
-        Film { src, poster, says }
+    let found = script(FILMS).called("the videos of the page");
+    let found = found.map(|found| serde_json::from_value::<Vec<[String; 4]>>(found).expect("the videos of the page"));
+    let wanted = "there, each played when asked, with no sound, its first screen drawn until then, and saying what it shows";
+    let found = client.waits_for(found, wanted, |found| {
+        !found.is_empty() && found.iter().all(|[_, _, says, is]| is == "true true false true" && says.len() > 20)
     });
-    films.collect()
+    found.into_iter().map(|[src, poster, says, _]| Film { src, poster, says }).collect()
 }
 
 #[test]
@@ -617,17 +618,16 @@ fn ac188a_the_front_page_has_the_tour_where_the_day_was_and_its_steps_closed_und
     assert!(site.has("videos/tour.png") && !is_recorded, "a build that is not published records none");
     assert_eq!(shown.len(), 1, "{shown:?}");
     assert_eq!((shown[0].src.as_str(), shown[0].poster.as_str()), ("/pinax/videos/tour.webm", "/pinax/videos/tour.png"));
-    let first = client.eval("document.querySelector('main :is(img, video)').matches('video')");
-    assert_eq!(first, json!(true), "it comes before every picture");
+    let first = "document.querySelector('main :is(img, video)').matches('video')";
+    client.has(script(first).called("it comes before every picture"), true);
     let under = "document.querySelector('main video + details')";
-    let summary = client.eval(&format!("{under}?.querySelector('summary').innerText.trim()"));
-    assert_eq!(summary, "What the tour shows", "under it");
+    let summary = format!("{under}?.querySelector('summary').innerText.trim()");
+    client.has(script(&summary).called("under it"), "What the tour shows");
     let steps = format!("[...{under}.querySelectorAll('ol > li')].filter((at) => at.checkVisibility()).map((at) => at.innerText)");
-    assert_eq!(client.eval(&steps), json!([]), "closed at first");
+    client.has(script(&steps).called("closed at first"), json!([]));
     client.click("What the tour shows");
     client.until(&format!("{under}.open"));
-    let steps = strings(&client.eval(&steps));
-    assert!((4..=9).contains(&steps.len()), "a short list: {steps:?}");
+    let steps = client.waits_for(texts(&steps), "a short list", |steps| (4..=9).contains(&steps.len()));
     let mut from = 0;
     for part in ["Today", "1:1", "Close the meeting", "New task", "tick", "Inbox"] {
         let found = steps[from..].iter().position(|step| step.contains(part));
@@ -689,14 +689,14 @@ fn ac188b_a_video_goes_by_the_steps_of_its_page_and_every_video_has_a_walk() {
     Site::built().opened(client, &address(ONE_TO_ONE), "light", (1440, 900));
     let shown = films(client);
     assert_eq!(shown[0].poster, "/pinax/videos/hold-a-one-to-one.png", "{}", shown[0].says);
-    let around = client.eval(
+    let around = script(
         "(() => {
             const at = document.querySelector('main video');
             const steps = [...document.querySelectorAll('main ol')].filter((list) => list.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING);
             return [steps.at(-1).querySelectorAll('li').length, at.nextElementSibling.innerText.startsWith('The next meeting')];
         })()",
     );
-    assert_eq!(around, json!([6, true]), "where the picture was, under the steps");
+    client.has(around.called("where the picture was, under the steps"), json!([6, true]));
 }
 
 const FIRST_WALKED: &str = "guides/add-date-and-finish-tasks.mdx";
@@ -777,8 +777,11 @@ const TO_THE_AGENT: &str = "(under) => {
 }";
 
 #[track_caller]
-fn told_under(client: &mut Client, heading: &str) -> Vec<String> {
-    strings(&client.eval(&format!("({TO_THE_AGENT})({heading:?})")))
+fn tells_the_agent(client: &mut Client, guide: &str, heading: &str, asked: &[&str]) {
+    let told = texts(&format!("({TO_THE_AGENT})({heading:?})")).called(format!("{guide}: what to tell the agent"));
+    client.waits_for(told, &format!("with {asked:?}"), |told| {
+        asked.iter().all(|asked| told.iter().any(|said| said.contains(asked)))
+    });
 }
 
 const PART: &str = "document.querySelector('nav[aria-label=Main] a[aria-current=page]')?.closest('details').querySelector('summary').innerText.trim()";
@@ -787,7 +790,7 @@ const PART: &str = "document.querySelector('nav[aria-label=Main] a[aria-current=
 fn is_in_its_part(site: &Site, client: &mut Client, name: &str, part: &str) {
     site.opened(client, &address(name), "light", (1440, 900));
     client.offers("heading", &title(name));
-    assert_eq!(client.eval(PART), part, "{name}");
+    client.has(script(PART).called(name), part);
 }
 
 #[track_caller]
@@ -810,8 +813,7 @@ fn ac186a_each_day_s_guide_has_its_video_and_says_what_to_tell_the_agent_instead
         let guide = format!("guides/{name}.mdx");
         is_a_guide(&site, client, &guide);
         shows_the_video(client, name);
-        let asks = told_under(client, ITS_AGENT);
-        assert!(asks.iter().any(|said| said.contains(asked)), "{guide}: what to tell the agent, {asked:?}: {asks:?}");
+        tells_the_agent(client, &guide, ITS_AGENT, &[asked]);
         assert_eq!(client.complaints(), Vec::<String>::new(), "{guide}");
     }
 }
@@ -863,14 +865,11 @@ fn ac191a_each_guide_for_now_and_then_is_there_and_says_what_to_tell_the_agent_b
         (LOOK_AFTER, ITS_AGENT, &["what my store needs", "Remind me on"]),
     ] {
         is_a_guide(&site, client, guide);
-        let asks = told_under(client, heading);
-        for asked in asked {
-            assert!(asks.iter().any(|said| said.contains(asked)), "{guide}: to tell the agent, {asked:?}: {asks:?}");
-        }
+        tells_the_agent(client, guide, heading, asked);
         assert_eq!(client.complaints(), Vec::<String>::new(), "{guide}");
     }
     is_a_guide(&site, client, SECOND);
-    assert_eq!(client.eval("document.querySelectorAll('main blockquote').length"), 0, "{SECOND} comes before an agent");
+    client.has(script("document.querySelectorAll('main blockquote').length").called(format!("{SECOND} comes before an agent")), 0);
     for guide in [SECOND, CONNECT] {
         assert!(!page(guide).contains(ITS_AGENT), "{guide} comes before there is an agent");
     }
@@ -1082,9 +1081,8 @@ fn ac191b_the_first_week_is_done_as_its_page_says_from_its_first_command_to_look
     let web = s.serve(&[]);
     let mut client = film.begins(&s, web.address(), THE_DAY);
     film.is_walked(&mut client, FIRST_WEEK, &week);
-    let seen = client.eval("document.body.innerText").to_string();
     let did = "time the new solver on a calm day";
-    assert!(seen.contains(did) && seen.contains(CAPTURED), "the page's history has the week: {seen}");
+    client.waits_for(page_text(), "with the week in the page's history", |seen| seen.contains(did) && seen.contains(CAPTURED));
     let held = s.pinax(&["meet", "ines-carvalho", "--list"]).ok().stdout;
     assert!(held.contains("2027-01-18  planned") && held.contains("2027-01-11  held"), "{held}");
     let notes = s.tree().into_keys().filter(|path| path.starts_with("raw/inbox/") && path.ends_with(".md")).count();
@@ -1107,7 +1105,7 @@ fn ac191b_the_first_week_is_the_second_tutorial_has_its_video_and_the_first_one_
     assert_eq!(title(FIRST_WEEK), "Your first week");
     shows_the_video(client, "your-first-week");
     let tutorials = "[...document.querySelector('nav[aria-label=Main] a[aria-current=page]').closest('details').querySelectorAll('a')].map((at) => at.innerText.trim())";
-    assert_eq!(client.eval(tutorials), json!(["Your first store", "Your first week"]));
+    client.has(tutorials, json!(["Your first store", "Your first week"]));
     assert!(page(FIRST_STORE).contains(&address(FIRST_WEEK)), "the first tutorial leads to it");
     assert_eq!(client.complaints(), Vec::<String>::new());
 }
@@ -1161,25 +1159,41 @@ const BLANK: &str = "<!doctype html><title>Blank</title><style>
 <button aria-label=\"Second\" style=\"left: 460px; top: 260px\"></button>
 <label><input aria-label=\"Words\" style=\"left: 60px; top: 260px\"></label>
 <script>
-    const pressed = [];
+    const pressed = [], waits = [];
+    let [last, drawn, undrawn] = [0, 0, 0];
+    const begins = () => { last = drawn = performance.now(); undrawn = 0; };
+    const draws = () => { const now = performance.now(); undrawn = Math.max(undrawn, now - drawn); drawn = now; requestAnimationFrame(draws); };
+    requestAnimationFrame(draws);
     addEventListener('pointerdown', ({ target }) => {
+        const now = performance.now();
+        waits.push([now - last, Math.max(undrawn, now - drawn)]);
+        begins();
         pressed.push(target.ariaLabel);
         document.documentElement.style.background = `rgb(255 255 ${255 - 15 * pressed.length})`;
     });
 </script>";
 
-const SEEN: &str = "(async () => {
+const OPENS_THE_FILM: &str = "(async (at) => {
     const film = document.createElement('video');
     film.muted = true;
-    film.src = URL.createObjectURL(await (await fetch('film.webm')).blob());
+    film.src = URL.createObjectURL(await (await fetch(at, { cache: 'no-store' })).blob());
     await new Promise((ready, failed) => { film.oncanplaythrough = ready; film.onerror = () => failed(film.error.message); });
+    globalThis.film = film;
+    return { size: [film.videoWidth, film.videoHeight], sound: film.webkitAudioDecodedByteCount ?? 0, frames: Math.ceil(film.duration / 0.04) };
+})";
+
+const SEEN: &str = "(async (from, to) => {
+    const film = globalThis.film;
     const [width, height] = [film.videoWidth, film.videoHeight];
     const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
     const frames = [];
-    for (let at = 0; at < film.duration; at += 0.04) {
-        film.currentTime = at;
+    for (let nth = from; nth < to; nth++) {
+        film.currentTime = nth * 0.04;
         await new Promise((there) => { film.onseeked = there; });
-        pen.drawImage(film, 0, 0);
+        for (pen.clearRect(0, 0, width, height); pen.getImageData(0, 0, 1, 1).data[3] === 0; ) {
+            await new Promise(requestAnimationFrame);
+            pen.drawImage(film, 0, 0);
+        }
         const { data } = pen.getImageData(0, 0, width, height);
         const box = [width, height, 0, 0];
         let [ink, blue] = [0, 0];
@@ -1192,8 +1206,87 @@ const SEEN: &str = "(async () => {
         }
         frames.push(ink ? [...box, blue, Math.round((255 - data[data.length - 2]) / 15)] : null);
     }
-    return { size: [width, height], frames, sound: film.webkitAudioDecodedByteCount ?? 0 };
-})()";
+    return frames;
+})";
+
+const A_SECOND: u64 = 25;
+
+const FILMS_AT_MOST: usize = 5;
+
+const A_PRESS_COMES_BY: f64 = 1300.0;
+
+const THE_POINTER_RESTS: f64 = 100.0;
+
+fn a_film(client: &mut Client, folder: &Path) -> (Vec<Option<[f64; 6]>>, Vec<[f64; 2]>) {
+    client.goto("https://blank.example/");
+    client.records(&folder.join("film.webm"), |client| {
+        client.does("begins()");
+        client.presses("button", "First");
+        client.presses("button", "Second");
+        client.writes("Words", "typed", None);
+        client.has(
+            "[pressed.join(' '), document.querySelector('input').value]",
+            json!(["First Second Words", "typed"]),
+        );
+    });
+    let waits = client.waits_for("waits", "of three presses", |waits: &Value| waits.as_array().is_some_and(|all| all.len() == 3));
+    #[expect(clippy::disallowed_methods, reason = "it reads the film, a file that is done, and not the page")]
+    let film = client.eval(&format!("({OPENS_THE_FILM})('film.webm')"));
+    assert_eq!(
+        (&film["size"], &film["sound"]),
+        (&json!([640, 400]), &json!(0)),
+        "as large as the window, and with no sound"
+    );
+    let end = film["frames"].as_u64().expect("how many frames");
+    let mut frames = Vec::new();
+    for from in (0..end).step_by(A_SECOND as usize) {
+        #[expect(clippy::disallowed_methods, reason = "it reads the film, a file that is done, and not the page")]
+        let second = client.eval(&format!("({SEEN})({from}, {})", end.min(from + A_SECOND)));
+        frames.extend(serde_json::from_value::<Vec<Option<[f64; 6]>>>(second).expect("the frames"));
+    }
+    (frames, serde_json::from_value(waits).expect("how long each press was waited for"))
+}
+
+fn is_marked(frame: &[f64; 6]) -> bool {
+    frame[4] > 40.0
+}
+
+fn shows_each_press(frames: Vec<Option<[f64; 6]>>, waits: &[[f64; 2]]) -> Result<Vec<String>, String> {
+    let holds = |it_does: bool, what: &str| if it_does { Ok(()) } else { Err(what.to_owned()) };
+    let mut taken_by_a_slow_machine = Vec::new();
+    let mut holds_but_for = |was_slow: bool, it_does: bool, what: &str| {
+        taken_by_a_slow_machine.extend((was_slow && !it_does).then(|| what.to_owned()));
+        holds(it_does || was_slow, what)
+    };
+    holds(frames.len() > 60 && frames.iter().all(Option::is_some), "the pointer is there throughout")?;
+    let frames: Vec<[f64; 6]> = frames.into_iter().flatten().collect();
+    let is_small = |[left, top, right, bottom, ..]: &[f64; 6]| right - left < 60.0 && bottom - top < 60.0;
+    holds(frames.iter().all(is_small), "only the pointer, and the mark under it")?;
+    let is_at = |frame: &[f64; 6], (x, y): (f64, f64)| {
+        frame[0] <= x + 6.0 && frame[2] >= x - 6.0 && frame[1] <= y + 6.0 && frame[3] >= y - 6.0
+    };
+    let places = [("First", (100.0, 80.0)), ("Second", (500.0, 280.0)), ("Words", (100.0, 280.0))];
+    for (pressed, ((what, place), [waited, undrawn])) in places.into_iter().zip(waits).enumerate() {
+        let was_late = *waited > A_PRESS_COMES_BY;
+        let before: Vec<&[f64; 6]> = frames.iter().filter(|frame| frame[5] == pressed as f64).collect();
+        let marked = before.iter().position(|frame| is_marked(frame)).ok_or_else(|| format!("{what} is marked"))?;
+        let has_come = before[..marked].iter().any(|frame| is_at(frame, place));
+        holds_but_for(was_late || *undrawn > THE_POINTER_RESTS, has_come, &format!("the pointer comes to {what} before the mark"))?;
+        let has_the_pointer = |frame: &[f64; 6]| is_at(frame, place) && frame[3] >= place.1 + 20.0;
+        let marks_it_alone = before.iter().filter(|frame| is_marked(frame)).all(|frame| has_the_pointer(frame));
+        holds(marks_it_alone, &format!("{what} alone is marked, under the pointer"))?;
+        let last_marked = frames.iter().rposition(|frame| frame[5] == pressed as f64 && is_marked(frame));
+        let last_marked = last_marked.ok_or_else(|| format!("{what} is marked"))?;
+        let to_the_press = frames[last_marked..].iter().position(|frame| frame[5] > pressed as f64);
+        let to_the_press = to_the_press.ok_or_else(|| format!("{what} is pressed after its mark"))?;
+        holds_but_for(was_late, to_the_press <= 8, &format!("{what} is marked as it is pressed, not {to_the_press} frames before"))?;
+        let is_away = |frame: &&&[f64; 6]| places.iter().all(|(_, place)| !is_at(frame, *place));
+        holds(before.iter().filter(is_away).count() > 0, &format!("the pointer is seen on its way to {what}"))?;
+    }
+    let is_marked_late = frames.iter().any(|frame| frame[5] == 3.0 && is_marked(frame));
+    holds(!is_marked_late, "nothing is marked once all is pressed")?;
+    Ok(taken_by_a_slow_machine)
+}
 
 #[test]
 fn ac188c_a_recording_shows_the_pointer_go_to_what_is_pressed_a_mark_there_and_nothing_else() {
@@ -1204,41 +1297,16 @@ fn ac188c_a_recording_shows_the_pointer_go_to_what_is_pressed_a_mark_there_and_n
     let client = &mut s.client();
     client.open_as("about:blank", "light", (640, 400));
     client.is_answered_from("https://blank.example", "/", &folder);
-    client.goto("https://blank.example/");
-    client.records(&folder.join("film.webm"), |client| {
-        client.presses("button", "First");
-        client.presses("button", "Second");
-        client.writes("Words", "typed", None);
-        assert_eq!(client.eval("[pressed.join(' '), document.querySelector('input').value]"), json!(["First Second Words", "typed"]));
-    });
-    let seen = client.eval(SEEN);
-    assert_eq!((&seen["size"], &seen["sound"]), (&json!([640, 400]), &json!(0)), "as large as the window, and with no sound");
-    let frames: Vec<Option<[f64; 6]>> = serde_json::from_value(seen["frames"].clone()).expect("the frames");
-    assert!(frames.len() > 60 && frames.iter().all(Option::is_some), "the pointer is there throughout: {frames:?}");
-    let frames: Vec<[f64; 6]> = frames.into_iter().flatten().collect();
-    for [left, top, right, bottom, ..] in &frames {
-        assert!(right - left < 60.0 && bottom - top < 60.0, "only the pointer, and the mark under it: {frames:?}");
+    let mut lacks = Vec::new();
+    for _ in 0..FILMS_AT_MOST {
+        let (frames, waits) = a_film(client, &folder);
+        match shows_each_press(frames.clone(), &waits) {
+            Ok(taken) if taken.is_empty() => return,
+            Ok(taken) => lacks.push(format!("{taken:?}: {waits:?}")),
+            Err(what) => panic!("{what}: {frames:?}, each press waited for {waits:?}"),
+        }
     }
-    let is_at = |frame: &[f64; 6], (x, y): (f64, f64)| {
-        frame[0] <= x + 6.0 && frame[2] >= x - 6.0 && frame[1] <= y + 6.0 && frame[3] >= y - 6.0
-    };
-    let is_marked = |frame: &&[f64; 6]| frame[4] > 40.0;
-    let places = [("First", (100.0, 80.0)), ("Second", (500.0, 280.0)), ("Words", (100.0, 280.0))];
-    for (pressed, (what, place)) in places.into_iter().enumerate() {
-        let before: Vec<&[f64; 6]> = frames.iter().filter(|frame| frame[5] == pressed as f64).collect();
-        let marked = before.iter().position(is_marked).unwrap_or_else(|| panic!("{what} is marked: {frames:?}"));
-        let has_come = before[..marked].iter().any(|frame| is_at(frame, place));
-        assert!(has_come, "the pointer comes to {what} before the mark: {frames:?}");
-        assert!(before.iter().filter(|frame| is_marked(frame)).all(|frame| is_at(frame, place)), "{what} alone is marked: {frames:?}");
-        let last_marked = frames.iter().rposition(|frame| frame[5] == pressed as f64 && is_marked(&frame)).expect("a mark");
-        let shows_the_press = |frame: &[f64; 6]| frame[5] > pressed as f64;
-        let to_the_press = frames[last_marked..].iter().position(shows_the_press);
-        let to_the_press = to_the_press.unwrap_or_else(|| panic!("{what} is pressed after its mark: {frames:?}"));
-        assert!(to_the_press <= 8, "{what} is marked as it is pressed, not {to_the_press} frames before: {frames:?}");
-        let is_away = |frame: &&&[f64; 6]| places.iter().all(|(_, place)| !is_at(frame, *place));
-        assert!(before.iter().filter(is_away).count() > 0, "the pointer is seen on its way to {what}: {frames:?}");
-    }
-    assert!(!frames.iter().any(|frame| frame[5] == 3.0 && is_marked(&frame)), "nothing is marked once all is pressed: {frames:?}");
+    panic!("none of {FILMS_AT_MOST} films shows all it should, each made on a slow machine: {lacks:#?}");
 }
 
 #[test]
@@ -1286,8 +1354,6 @@ const TOLD: &str = "[...document.querySelectorAll('[aria-keyshortcuts]')].map((a
 
 const NO_BOX: &str = "document.querySelector('[role=dialog]') === null";
 
-const FINDING: &str = "document.activeElement.matches('[role=dialog] input[role=combobox]')";
-
 const CHOSEN_ROW: &str = "document.querySelector('[role=dialog] [role=option][aria-selected=true]')?.innerText.split('\\n')[0].trim()";
 
 const FOUND_FOR_PLAN: &str = "(() => {
@@ -1320,14 +1386,21 @@ fn of_the_page(client: &mut Client) -> Shortcuts {
     Site::built().opened(client, &address(SHORTCUTS), "light", (1440, 900));
     client.offers("heading", "Keyboard shortcuts");
     let part = "document.querySelector('nav[aria-label=Main] a[aria-current=page]').closest('details').querySelector('summary').innerText.trim()";
-    assert_eq!(client.eval(part), "Reference");
-    let rows: Vec<[String; 4]> = serde_json::from_value(client.eval(KEYS_SHOWN)).expect("the keys of the page");
-    let shown: Vec<(&str, &str)> = rows.iter().map(|row| (row[0].as_str(), row[1].as_str())).collect();
+    client.has(part, "Reference");
     let anywhere = ["/ or Ctrl+K or Cmd+K", "n", "Ctrl+Z or Cmd+Z", "Ctrl+Shift+H"].map(|keys| (ANYWHERE, keys));
     let in_one_place = ["Ctrl+Enter or Cmd+Enter", "Enter", "Down arrow", "Up arrow", "Enter", "Enter or Space", "Ctrl+Shift+L"].map(|keys| (IN_ONE_PLACE, keys));
-    assert_eq!(shown, [&anywhere[..], &in_one_place].concat(), "each key, once in its place");
+    let wanted = [&anywhere[..], &in_one_place].concat();
+    let rows = script(KEYS_SHOWN).called("the keys of the page");
+    let rows = rows.map(|rows| serde_json::from_value::<Vec<[String; 4]>>(rows).expect("the keys of the page"));
+    let rows = client.waits_for(rows, &format!("each key, once in its place, {wanted:?}"), |rows| {
+        rows.iter().map(|row| (row[0].as_str(), row[1].as_str())).eq(wanted.iter().copied())
+    });
     assert_eq!(client.complaints(), Vec::<String>::new());
     Shortcuts(rows)
+}
+
+fn finding() -> Part {
+    at("[role=dialog] input[role=combobox]")
 }
 
 #[test]
@@ -1350,53 +1423,51 @@ fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where
     client.open_as(web.address(), "light", (1440, 900));
     client.shows(DAY);
 
-    let hides_and_shows = |client: &mut Client| {
-        client.press(&hide[0]);
+    let hides_and_shows = |client: &mut Client, on: &Part| {
+        client.press_on(on, &hide[0]);
         client.shows("Someone runs the January planning");
         client.offers("button", "Privacy, on");
-        client.press(&hide[0]);
+        client.press_on(&the_page(), &hide[0]);
         client.shows("Bo runs the January planning");
         client.offers("button", "Privacy");
     };
     step(client, "a control tells a screen reader the keys the page has", |client| {
-        assert_eq!(client.eval(TOLD), json!([find.join(" "), capture.join(" "), hide.join(" ")]));
+        client.has(TOLD, json!([find.join(" "), capture.join(" "), hide.join(" ")]));
     });
     step(client, "a page is found, chosen and opened", |client| {
         for key in &find {
-            client.press(key);
-            client.until(FINDING);
-            client.press("Escape");
+            client.press_on(&the_page(), key);
+            client.press_on(&finding(), "Escape");
             client.until(NO_BOX);
         }
-        client.press(&find[0]);
-        client.until(FINDING);
-        client.keys("plan");
+        client.press_on(&the_page(), &find[0]);
+        client.type_on(&finding(), "plan");
         client.until(FOUND_FOR_PLAN);
         let first = client.until(CHOSEN_ROW);
-        client.press(&next[0]);
+        client.press_on(&finding(), &next[0]);
         client.until(&format!("{CHOSEN_ROW} !== {first}"));
-        client.press(&previous[0]);
+        client.press_on(&finding(), &previous[0]);
         client.until(&format!("{CHOSEN_ROW} === {first}"));
-        client.press(&open[0]);
+        client.press_on(&finding(), &open[0]);
         client.until(NO_BOX);
         client.offers("heading", first.as_str().expect("a title"));
     });
     step(client, "what is written in a box of several lines is kept, and undone", |client| {
         for (keeps, undoes) in keep.iter().zip(&undo) {
-            client.press(&capture[0]);
-            client.until("document.activeElement.matches('[role=dialog] textarea')");
-            client.keys("Mend the sail");
-            client.press("Enter");
-            client.keys("and the mast");
-            client.until("document.activeElement.value === 'Mend the sail\\nand the mast'");
-            client.press(keeps);
+            let words = field("What is it?");
+            client.press_on(&the_page(), &capture[0]);
+            client.type_on(&words, "Mend the sail");
+            client.press_on(&words, "Enter");
+            client.type_on(&words, "and the mast");
+            client.has_value(&words, "Mend the sail\nand the mast");
+            client.press_on(&words, keeps);
             answers(client, "Captured");
             client.until(NO_BOX);
             let kept = s.tree().into_keys().filter(|path| path.starts_with("raw/inbox/")).map(|path| s.read(&path));
             let is_whole = |text: &String| text.contains("Mend the sail") && text.contains("and the mast");
             assert_eq!(kept.filter(is_whole).count(), 1, "both lines, in one note");
-            client.eval("void document.activeElement.blur()");
-            client.press(undoes);
+            client.does("void document.activeElement.blur()");
+            client.press_on(&the_page(), undoes);
             answers(client, "Undone");
         }
     });
@@ -1404,15 +1475,15 @@ fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where
         client.follow("Pinax");
         client.opens("1:1 with Ines");
         client.fill("Notes", "Bo takes the first week.");
-        client.press(&keep[0]);
+        client.press_on(&field("Notes"), &keep[0]);
         client.shows("Saved");
         for (what, key) in [("Bo covers the nights", &keep[0]), ("Ravi covers the days", &keep[1])] {
             client.choose("button", "Add a decision");
             client.fill("What was decided?", what);
             client.fill("Why?", "It is quiet then");
-            client.press("Enter");
-            client.keys("and the tide is low");
-            client.press(key);
+            client.press_on(&field("Why?"), "Enter");
+            client.type_on(&field("Why?"), "and the tide is low");
+            client.press_on(&field("Why?"), key);
             client.until(NO_BOX);
             client.shows(what);
             let held = s.read(&path_of_meeting("n-2cb487", "2026-12-24"));
@@ -1422,22 +1493,22 @@ fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where
     step(client, "what is written in a box of one line is kept", |client| {
         client.choose("button", "Add a decision");
         client.fill("What was decided?", "The crane is seen in May");
-        client.press(&keep_the_line[0]);
+        client.press_on(&field("What was decided?"), &keep_the_line[0]);
         client.until(NO_BOX);
         client.shows("The crane is seen in May");
         client.choose("button", "Close the meeting");
         client.fill("You meet again on", "2027-01-05");
-        client.press(&keep_the_line[0]);
+        client.press_on(&field("You meet again on"), &keep_the_line[0]);
         client.shows("Meeting closed");
         client.until(NO_BOX);
         assert!(is_there(&s, &path_of_meeting("n-2cb487", "2027-01-05")), "the day that was chosen");
         client.goto(&format!("{}/lists/tasks", web.origin()));
-        for (text, field) in [("Order the gloves", "What is to be done?"), ("Order the boots", "Due")] {
+        for (text, label) in [("Order the gloves", "What is to be done?"), ("Order the boots", "Due")] {
             client.choose("button", "New task");
             client.fill("What is to be done?", text);
             client.fill("Due", "2027-02-01");
-            client.fill(field, if field == "Due" { "2027-02-02" } else { text });
-            client.press(&keep_the_line[0]);
+            client.fill(label, if label == "Due" { "2027-02-02" } else { text });
+            client.press_on(&field(label), &keep_the_line[0]);
             client.shows(&format!("Task added: {text}"));
             client.until(NO_BOX);
         }
@@ -1446,20 +1517,23 @@ fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where
         let done = || fs::read_dir(s.tasks_folder().join("done")).map_or(0, Iterator::count);
         for (n, key) in finish.iter().enumerate() {
             assert_eq!(done(), n);
-            let first = client.eval("(() => {
-                const at = [...document.querySelectorAll('main [data-row]')].find((row) => row.innerText.includes('Order the')).querySelector('[data-settles]');
-                at.focus();
-                return at.dataset.settles;
-            })()");
-            client.holds(key);
-            if key == "Enter" {
-                client.until(&format!("document.activeElement.dataset.settles && document.activeElement.dataset.settles !== {first}"));
-            }
-            for _ in 0..3 {
+            let first = "[...document.querySelectorAll('main [data-row]')].find((row) => row.innerText.includes('Order the')).querySelector('[data-settles]').dataset.settles";
+            let first = client.waits_for(text_of(first), "the first task to finish", |first| !first.is_empty());
+            let button = at(&format!("[data-settles={first:?}]"));
+            client.focuses(&button);
+            client.is_focused(&button);
+            #[expect(clippy::disallowed_methods, reason = "a key held down repeats wherever the focus goes")]
+            {
                 client.holds(key);
+                if key == "Enter" {
+                    client.until(&format!("document.activeElement.dataset.settles && document.activeElement.dataset.settles !== {first:?}"));
+                }
+                for _ in 0..3 {
+                    client.holds(key);
+                }
+                client.lets_go(key);
             }
-            client.lets_go(key);
-            client.until(&format!("document.querySelector(`[data-settles='${{{first}}}']`) === null"));
+            client.has_so_many(&button, 0);
             client.stands_still();
             assert_eq!(done(), n + 1, "{key} finishes one");
         }
@@ -1468,25 +1542,26 @@ fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where
         client.goto(&format!("{}/projects/route.md", web.origin()));
         client.choose("button", "Start a session");
         client.until(ITS_AGENT_WAITS);
-        client.until(IN_THE_SESSION);
         for key in find.iter().chain(&capture).chain(&undo) {
-            client.press(key);
+            client.press_on(&the_session(), key);
         }
-        assert_eq!(client.eval(&format!("{NO_BOX} && {IN_THE_SESSION}")), true, "they go to the session");
-        hides_and_shows(client);
+        client.does("new Promise(requestAnimationFrame)");
+        #[expect(clippy::disallowed_methods, reason = "the keys were sent and a frame was drawn since: a box they open is there")]
+        let go_to_the_session = client.eval(&format!("{NO_BOX} && {IN_THE_SESSION}"));
+        assert_eq!(go_to_the_session, true, "they go to the session");
+        hides_and_shows(client, &the_session());
         client.choose("button", "Show the session");
-        client.until(IN_THE_SESSION);
-        client.press(&leave[0]);
+        client.press_on(&the_session(), &leave[0]);
         client.until(&format!("!{IN_THE_SESSION}"));
-        client.press(&find[0]);
-        client.until(FINDING);
+        client.press_on(&the_page(), &find[0]);
+        client.is_focused(&finding());
     });
     step(client, "what is private is hidden and shown while typing, when no other key of the app's is read", |client| {
         for key in [&find[0], &capture[0]] {
-            client.press(key);
+            client.press_on(&finding(), key);
         }
-        client.until("document.activeElement.value === '/n'");
-        hides_and_shows(client);
+        client.has_value(&finding(), "/n");
+        hides_and_shows(client, &finding());
     });
 }
 

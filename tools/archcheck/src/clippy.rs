@@ -264,6 +264,13 @@ const THIRD_PARTY: &[ThirdParty] = &[
     },
 ];
 
+const LOOKS_ONCE: [&str; 4] = ["eval", "text", "leaves", "history"];
+const LOOKS_ONCE_REASON: &str = "it reads the page at one instant, which a busy machine has not come to yet: say it by a check that waits, `has` or \
+                                 `waits_for` of what is read; where one instant is what is meant, allow it there and say why";
+const KEYS: [&str; 3] = ["press", "holds", "lets_go"];
+const KEYS_REASON: &str = "it goes to whatever has the focus and names nothing: name the field, the box or the part of the page it is for, by \
+                           `press_on` or `type_on`, which wait until that has the focus";
+
 const SLEEP: &str = "std::thread::sleep";
 const SLEEP_REASON: &str = "no sleeps: time is the Clock port's, and no test waits on the real clock";
 
@@ -312,6 +319,11 @@ fn render(package: &str, c: &Context, third_party: &[&ThirdParty]) -> String {
         types.extend(t.types.iter().map(|ty| entry(ty, t.reason, true)));
     }
     methods.push(entry(SLEEP, SLEEP_REASON, false));
+    if c.id == ACCEPTANCE {
+        for (names, reason) in [(&LOOKS_ONCE[..], LOOKS_ONCE_REASON), (&KEYS, KEYS_REASON)] {
+            methods.extend(names.iter().map(|name| entry(&format!("pinax_spec::Client::{name}"), reason, true)));
+        }
+    }
 
     let uses = if c.uses.is_empty() { "nothing".to_owned() } else { c.uses.join(", ") };
     let mut text = String::new();

@@ -422,7 +422,7 @@ At least seven tests of the browser failed now and then on 2026-12-26, most on a
 - **Design**: none: nothing a person sees changes, but where the app is found at fault
 - **Size**: M: one edit of one kind in the fifteen or so files of the browser's tests, which the bans find one by one. The bans cannot come first, since they refuse every place that is left, nor last, since tests written meanwhile would be left out.
 - **Risk**: medium: it changes how every test of the web app checks, where a slip makes one prove less, and the generated bans. The product changes only where a fault is found.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST197, ST198
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-check.test.mjs tests/tests/archcheck.rs tests/tests/browser.rs tests/tests/web.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_day.rs tests/tests/web_design.rs tests/tests/web_find.rs tests/tests/web_lists.rs tests/tests/web_live.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_pictures.rs tests/tests/web_privacy.rs tests/tests/web_reviews.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_walk_inbox.rs tests/tests/site.rs` passes, then `scripts/dev check`

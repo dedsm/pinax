@@ -7,6 +7,7 @@ use pinax_spec::changing::{
 };
 use pinax_spec::reading::SHAPES;
 use pinax_spec::walking::step;
+use pinax_spec::waiting::{Part, Reading, at, field, focus_where, items, leaves, script, text_of, texts, the_box, the_date, the_page, the_session};
 use pinax_spec::workload::page;
 use pinax_spec::{
     Asking, Client, Heard, Sandbox, Serving, TASKS_BRANCH, dated, path_of_meeting, series_page, task,
@@ -1194,13 +1195,13 @@ fn is_not_saved(app: &mut Asking, (at, asked): (&str, &Value), to_do: &str, why:
 
 #[track_caller]
 fn has_its_reason_under_it(client: &mut Client, why: &str) {
-    let below = client.eval(&format!(
+    let below = format!(
         "(() => {{
             const at = (says) => [...document.querySelectorAll('[data-line] *')].findLast((one) => one.textContent.includes(says)).getBoundingClientRect();
             return at({why:?}).top >= at({NOT_SAVED:?}).bottom - 1;
         }})()"
-    ));
-    assert_eq!(below, true, "{why} stands under what is said: {}", client.text());
+    );
+    client.has(script(&below).called(format!("{why} stands under what is said")), true);
 }
 
 fn signs_with_nothing(s: &Sandbox, signs: bool) {
@@ -1338,7 +1339,7 @@ fn ac184m_every_change_of_a_task_that_cannot_be_saved_says_so_and_what_to_do_and
 fn is_clean(client: &mut Client, what: &str, (scheme, width): (&str, u32)) {
     assert_eq!(client.violations(), json!([]), "{what}, in {scheme} at {width}");
     let overflow = "document.documentElement.scrollWidth - document.documentElement.clientWidth";
-    assert_eq!(client.eval(overflow), 0, "{what}, in {scheme} at {width}");
+    client.has(script(overflow).called(format!("{what}, in {scheme} at {width}")), 0);
 }
 
 #[track_caller]
@@ -1372,9 +1373,12 @@ const ITEMS: &str = "[...document.querySelectorAll('[role=menu] [role^=menuitem]
     .filter((at) => at.checkVisibility()).map((at) => at.textContent.trim())";
 
 #[track_caller]
-fn items(client: &mut Client) -> Value {
+fn a_menu_opens(client: &mut Client) {
     client.until("document.querySelector('[role=menu] [role^=menuitem]') !== null");
-    client.eval(ITEMS)
+}
+
+fn the_open_menu() -> Part {
+    at("[role=menu], [aria-haspopup=true][aria-expanded=true]")
 }
 
 #[track_caller]
@@ -1383,8 +1387,8 @@ fn no_menu(client: &mut Client) {
 }
 
 #[track_caller]
-fn escaped(client: &mut Client) {
-    client.press("Escape");
+fn escaped(client: &mut Client, from: &Part) {
+    client.press_on(from, "Escape");
     no_menu(client);
 }
 
@@ -1403,15 +1407,18 @@ fn status(client: &mut Client, from: &str, to: &str) {
 }
 
 #[track_caller]
-fn dialog(client: &mut Client) -> String {
+fn a_date_is_asked_for(client: &mut Client) {
     client.until("document.querySelector('[role=dialog] input[type=date]') !== null");
-    client.eval("document.querySelector('[role=dialog]').innerText").as_str().expect("a text").to_owned()
+}
+
+fn said_in_the_box() -> Reading<String> {
+    text_of("document.querySelector('[role=dialog]').innerText")
 }
 
 #[track_caller]
 fn on_another_day(client: &mut Client, button: &str, day: &str) {
     client.choose("button", button);
-    dialog(client);
+    a_date_is_asked_for(client);
     client.fill("Another day", day);
     client.choose("button", "Save");
 }
@@ -1523,18 +1530,20 @@ fn ac143a_the_status_the_date_and_the_focus_under_a_title_are_what_changes_them(
     for header in &HEADERS {
         step(client, header.shows, |client| {
             to_page(client, header.path, header.title);
-            assert_eq!(client.eval(BUTTONS), json!(header.offers));
+            client.has(BUTTONS, json!(header.offers));
             let [status, date, ..] = header.offers else { return };
             client.choose("button", status);
-            assert_eq!(items(client), json!(STATUSES));
-            escaped(client);
+            client.has(ITEMS, json!(STATUSES));
+            escaped(client, &the_open_menu());
             client.choose("button", date);
-            let text = dialog(client);
-            let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            let places = header.days.map(|(name, day)| words.find(&format!("{name} {day}")));
-            assert!(places.iter().all(Option::is_some) && places.is_sorted(), "{:?} in {words}", header.days);
-            assert_eq!(client.eval("document.querySelector('[role=dialog] input[type=date]').value"), header.day);
-            assert_eq!(client.eval(SAVES), false, "the date is the one it has");
+            a_date_is_asked_for(client);
+            let words = said_in_the_box().map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "));
+            client.waits_for(words, &format!("with {:?} in that order", header.days), |words| {
+                let places = header.days.map(|(name, day)| words.find(&format!("{name} {day}")));
+                places.iter().all(Option::is_some) && places.is_sorted()
+            });
+            client.has("document.querySelector('[role=dialog] input[type=date]').value", header.day);
+            client.has(script(SAVES).called("the date is the one it has"), false);
             client.choose("button", "Cancel");
             no_menu(client);
         });
@@ -1564,7 +1573,7 @@ fn ac143a_ac143b_the_date_the_status_and_the_focus_are_changed_by_mouse_and_what
         to(client, "/lists/projects", "Projects");
         to_page(client, ROUTE, "Route planner");
         client.choose("button", "Due 31 January");
-        dialog(client);
+        a_date_is_asked_for(client);
         client.click("End of February");
         done(client, "Moved to 28 February");
         no_menu(client);
@@ -1581,8 +1590,8 @@ fn ac143a_ac143b_the_date_the_status_and_the_focus_are_changed_by_mouse_and_what
     });
     step(client, "a day half written is not saved", |client| {
         client.choose("button", "Give it a date");
-        dialog(client);
-        client.keys("12");
+        a_date_is_asked_for(client);
+        client.type_on(&the_date(), "12");
         client.until(SAVES);
         client.choose("button", "Save");
         client.shows("Write the day, the month and the year.");
@@ -1599,21 +1608,22 @@ fn ac143a_ac143b_the_date_the_status_and_the_focus_are_changed_by_mouse_and_what
         client.choose("button", "Dismiss banner");
         client.gone("Due on 2 January 2027");
         let before = state(&s);
-        let asked = client.eval(ANSWERED).as_u64().expect("a count");
-        client.eval(LISTEN);
+        let asked = 4;
+        client.has(ANSWERED, asked);
+        client.does(LISTEN);
         status(client, "Active", "Active");
         no_menu(client);
         client.until(&format!("{ANSWERED} === {}", asked + 1));
         client.choose("button", "Due 2 January 2027");
-        dialog(client);
-        client.until("document.activeElement.matches('input[type=date]')");
-        client.press("Enter");
+        a_date_is_asked_for(client);
+        client.press_on(&the_date(), "Enter");
         no_menu(client);
         client.until(&format!("{ANSWERED} === {}", asked + 2));
         assert_eq!(state(&s), before);
         client.choose("button", "Put in focus");
         answers(client, "“Route planner” is now in focus");
-        let heard = client.eval("globalThis.heard.join(' | ')").as_str().expect("a text").to_owned();
+        let heard = text_of("globalThis.heard.join(' | ')");
+        let heard = client.waits_for(heard, "with what was said last", |heard| heard.contains("is now in focus"));
         for silent in ["is now active", "is now not started", "Moved to", "Due on", "no date any more"] {
             assert!(!heard.contains(silent), "{heard}");
         }
@@ -1673,12 +1683,12 @@ fn ac143b_ac143e_a_green_line_at_the_foot_names_the_change_and_ctrl_z_undoes_it_
     step(client, "the next change takes its place", |client| {
         status(client, "Active", "Blocked");
         answers(client, second);
-        assert!(!client.text().contains(first), "{}", client.text());
+        client.gone(first);
     });
     step(client, "its cross takes it away", |client| {
         client.choose("button", "Dismiss banner");
         client.gone(second);
-        assert!(!said(client).contains(second));
+        client.waits_for(said(), "without it", |said| !said.contains(second));
     });
     step(client, "it stays on the first page opened after it", |client| {
         client.choose("button", "Put in focus");
@@ -1690,32 +1700,32 @@ fn ac143b_ac143e_a_green_line_at_the_foot_names_the_change_and_ctrl_z_undoes_it_
         to_page(client, KEEL, "The keel");
         client.gone(third);
         let count = commits(&s);
-        client.press("Control+z");
+        client.press_on(&the_page(), "Control+z");
         client.choose("button", "Put in focus");
         answers(client, "“The keel” is now in focus");
         assert_eq!(commits(&s), count + 1);
     });
     step(client, "Ctrl and Z undoes the change, once", |client| {
         let count = commits(&s);
-        client.eval("document.activeElement.blur()");
-        client.press("Control+z");
+        client.does("document.activeElement.blur()");
+        client.press_on(&the_page(), "Control+z");
         done(client, "Undone");
         client.gone("“The keel” is now in focus");
         assert_eq!(commits(&s), count + 1);
         assert!(!s.read(KEEL).contains("attention"), "{}", s.read(KEEL));
-        client.press("Control+z");
+        client.press_on(&the_page(), "Control+z");
         client.choose("button", "Put in focus");
         answers(client, "“The keel” is now in focus");
         assert_eq!(commits(&s), count + 2, "an undo is not undone");
     });
     step(client, "nor while something is typed", |client| {
         let count = commits(&s);
-        client.eval("document.activeElement.blur()");
-        client.press("/");
-        client.until("document.activeElement.matches('[role=dialog] input')");
-        client.keys("mast");
-        client.press("Control+z");
-        escaped(client);
+        client.does("document.activeElement.blur()");
+        client.press_on(&the_page(), "/");
+        let words = at("[role=dialog] input");
+        client.type_on(&words, "mast");
+        client.press_on(&words, "Control+z");
+        escaped(client, &words);
         client.follow("Pinax");
         client.shows(TODAY);
         client.shows("“The keel” is now in focus");
@@ -1739,14 +1749,14 @@ fn ac143b_ac143e_a_green_line_at_the_foot_names_the_change_and_ctrl_z_undoes_it_
         assert_eq!(s.remote_head(), head(&s));
         client.until(&format!("{FOOT}({says:?})"));
         let apart = format!("{PLACE}({says:?}).bottom < {PLACE}('projects/mast.md changed.').top");
-        assert_eq!(client.eval(&apart), true, "one stands over the other");
+        client.has(script(&apart).called("one stands over the other"), true);
     });
 }
 
 #[track_caller]
 fn moved_two_weeks(client: &mut Client) {
     client.choose("button", "Due 15 January");
-    dialog(client);
+    a_date_is_asked_for(client);
     client.click("Two weeks later");
 }
 
@@ -1761,15 +1771,27 @@ const MENU: &str = "((row) => {
     return { seen: seen === 1, hidden: seen === 0, left, width, height: li.getBoundingClientRect().height };
 })";
 
-fn menu_of(client: &mut Client, row: &str) -> Value {
-    client.eval(&format!("{MENU}({row:?})"))
+fn menu_of(row: &str) -> Reading<Value> {
+    script(&format!("{MENU}({row:?})")).called(format!("the menu of {row:?}"))
+}
+
+#[track_caller]
+fn has_no_menu(client: &mut Client, row: &str) {
+    let menus = format!(
+        "[...document.querySelectorAll('main li')]
+            .filter((at) => at.checkVisibility() && [...at.querySelectorAll('*')].some((one) => one.textContent.trim() === {row:?}))
+            .map((at) => at.querySelector('[aria-haspopup]') !== null)"
+    );
+    client.waits_for(script(&menus).called(format!("{row} is none of these")), "a row, and with no menu", |menus| {
+        menus.as_array().is_some_and(|menus| !menus.is_empty() && menus.iter().all(|has_one| *has_one == false))
+    });
 }
 
 #[track_caller]
 fn row_offers(client: &mut Client, row: &str, want: &[&str]) {
     client.open_menu_of(row);
-    assert_eq!(items(client), json!(want), "{row}");
-    escaped(client);
+    client.has(script(ITEMS).called(row), json!(want));
+    escaped(client, &the_open_menu());
 }
 
 #[track_caller]
@@ -1781,21 +1803,20 @@ fn from_the_row(client: &mut Client, row: &str, item: &str, says: &str) {
 
 #[track_caller]
 fn its_place_is_kept(client: &mut Client) {
-    client.eval("document.activeElement.blur()");
+    client.does("document.activeElement.blur()");
     client.point_away();
-    client.until(&format!("{MENU}('Route planner').hidden"));
-    let away = menu_of(client, "Route planner");
-    assert!(away["width"].as_f64() > Some(16.0), "its place is kept: {away}");
+    let away = client.waits_for(menu_of("Route planner"), "hidden, its place kept", |away| {
+        away["hidden"] == true && away["width"].as_f64() > Some(16.0)
+    });
     client.point_at("Route planner");
-    client.until(&format!("{MENU}('Route planner').seen"));
-    let over = menu_of(client, "Route planner");
-    for size in ["left", "width", "height"] {
-        assert_eq!(over[size], away[size], "{size}");
-    }
-    assert_eq!(menu_of(client, "The fleet")["hidden"], true, "only the row under the pointer");
+    client.waits_for(menu_of("Route planner"), &format!("seen, where {away} was"), |over| {
+        over["seen"] == true && ["left", "width", "height"].iter().all(|size| over[size] == away[size])
+    });
+    let other = menu_of("The fleet").called("only the row under the pointer");
+    client.has(other.map(|menu| menu["hidden"].clone()), true);
     client.point_away();
     client.until(&format!("{MENU}('Route planner').hidden"));
-    client.eval(
+    client.does(
         "[...document.querySelectorAll('main li')].find((at) => at.checkVisibility() && at.querySelector('[aria-haspopup]') \
          && at.textContent.includes('Route planner')).querySelector('[aria-haspopup]').focus({ focusVisible: true })",
     );
@@ -1878,7 +1899,7 @@ fn ac143a_ac144a_ac144c_ac144d_a_row_of_work_has_a_menu_shown_on_hover_or_focus_
         starts(client, &web, shape);
         client.offers("button", "Done: Buy the rope");
         client.shows("Quiet for 35 days");
-        client.eval(SHOWS_ALL);
+        client.does(SHOWS_ALL);
         is_clean(client, "the day", shape);
         row_offers(client, "Route planner", &dated);
         row_offers(client, "The oar", &[WHAT_NEXT, MOVE, "Put in focus", BLOCKS, ALL_DONE]);
@@ -1886,7 +1907,7 @@ fn ac143a_ac144a_ac144c_ac144d_a_row_of_work_has_a_menu_shown_on_hover_or_focus_
         row_offers(client, "Sail far", &[SET_FIRST, MOVE, BLOCKS, ALL_DONE]);
         row_offers(client, "The boat", &quiet);
         for row in ["The sea", "Buy the rope"] {
-            assert_eq!(menu_of(client, row), Value::Null, "{row} is none of these");
+            has_no_menu(client, row);
         }
     });
     step(client, "it is shown on hover or focus, in a place always kept", its_place_is_kept);
@@ -1895,25 +1916,27 @@ fn ac143a_ac144a_ac144c_ac144d_a_row_of_work_has_a_menu_shown_on_hover_or_focus_
         is_clean(client, "a row's menu", shape);
         pick(client, WHAT_NEXT);
         client.until(STEP_FIELD);
-        let said = client.eval("document.querySelector('[role=dialog]').innerText").as_str().expect("a text").to_owned();
-        assert!(said.contains(STEP_DONE) && said.contains("The oar"), "{said}");
-        assert_eq!(client.eval(STRUCK), json!([STEP]));
-        assert_eq!(client.eval(SAVES), true, "left empty, the page has no next step");
+        client.waits_for(said_in_the_box(), "about the step of the oar", |said| {
+            said.contains(STEP_DONE) && said.contains("The oar")
+        });
+        client.has(STRUCK, json!([STEP]));
+        client.has(script(SAVES).called("left empty, the page has no next step"), true);
         is_clean(client, "the step's dialog", shape);
         client.fill(COMES_NEXT, "Send the chart");
-        client.press("Enter");
+        client.press_on(&field(COMES_NEXT), "Enter");
         done(client, "Step done, the next one is set");
         client.shows("Next: Send the chart");
         client.open_menu_of("Route planner");
         pick(client, SET_FIRST);
         client.until(STEP_FIELD);
-        assert_eq!(client.eval(STRUCK), json!([]), "none is done");
-        escaped(client);
+        client.has(script(STRUCK).called("none is done"), json!([]));
+        escaped(client, &the_box());
     });
     step(client, "the date is moved from it", |client| {
         client.open_menu_of("Route planner");
         pick(client, MOVE);
-        assert!(dialog(client).contains("Route planner"));
+        a_date_is_asked_for(client);
+        client.waits_for(said_in_the_box(), "about the route", |said| said.contains("Route planner"));
         is_clean(client, "the date's dialog", shape);
         client.click("A week later");
         answers(client, "Moved to 15 January");
@@ -1936,8 +1959,7 @@ fn ac143a_ac144a_ac144c_ac144d_a_row_of_work_has_a_menu_shown_on_hover_or_focus_
     });
     step(client, "the list of areas has none", |client| {
         to(client, "/lists/areas", "Areas");
-        client.shows("The sea");
-        assert_eq!(menu_of(client, "The sea"), Value::Null);
+        has_no_menu(client, "The sea");
     });
     step(client, "the list of projects has it, and work long quiet can be set aside there too", |client| {
         to(client, "/lists/projects", "Projects");
@@ -1961,7 +1983,7 @@ fn ac143a_ac144a_ac144c_ac144d_a_row_of_work_has_a_menu_shown_on_hover_or_focus_
         assert!(!s.read(ROUTE).contains("attention"), "{}", s.read(ROUTE));
         client.open_menu_of("The fleet");
         pick(client, GIVE);
-        dialog(client);
+        a_date_is_asked_for(client);
         client.click("In a week");
         answers(client, "Due on 12 January");
         assert!(s.read(FLEET).contains("\ndue: 2026-01-12\n"));
@@ -1993,7 +2015,7 @@ fn step_dialog(client: &mut Client, opens: &str) {
 fn next_step(client: &mut Client, opens: &str, next: &str) {
     step_dialog(client, opens);
     client.fill(COMES_NEXT, next);
-    client.press("Enter");
+    client.press_on(&field(COMES_NEXT), "Enter");
     no_menu(client);
 }
 
@@ -2011,6 +2033,7 @@ fn ac144a_ac144b_ac144c_the_band_of_work_does_its_step_sets_the_next_and_finishe
     let web = s.serve(&[]);
     let shape = SHAPES[0];
     let client = &mut s.client();
+    let start = commits(&s);
 
     step(client, "work with a step can have it done, and work with none have one set", |client| {
         starts(client, &web, shape);
@@ -2027,9 +2050,9 @@ fn ac144a_ac144b_ac144c_the_band_of_work_does_its_step_sets_the_next_and_finishe
         step_dialog(client, SET_STEP);
         for blank in ["", "   "] {
             client.fill(COMES_NEXT, blank);
-            assert_eq!(client.eval(SAVES), false, "{blank:?} with none before cannot be saved");
-            client.press("Enter");
-            assert_eq!(client.eval("document.querySelector('[role=dialog]') !== null"), true, "{blank:?}");
+            client.has(script(SAVES).called(format!("{blank:?} with none before cannot be saved")), false);
+            client.press_on(&field(COMES_NEXT), "Enter");
+            client.has(script("document.querySelector('[role=dialog]') !== null").called(format!("{blank:?}")), true);
         }
         assert_eq!(state(&s), before);
         client.shows(ALL_DONE);
@@ -2039,18 +2062,19 @@ fn ac144a_ac144b_ac144c_the_band_of_work_does_its_step_sets_the_next_and_finishe
         client.fill(COMES_NEXT, "Count\tthe\u{2028}boats");
         client.choose("button", "Save");
         answers(client, "The next step is set");
+        assert_eq!(commits(&s), start + 1, "the blanks before it saved nothing");
         assert!(s.read(FLEET).contains("\nnext: Count the boats\n"), "{}", s.read(FLEET));
         has_band(client, &[STEP_DONE]);
     });
     step(client, "closed work and an area have no band", |client| {
         for (path, title) in [(KEEL, "The keel"), (SHELF, "The shelf"), (SEA, "The sea")] {
             to_page(client, path, title);
-            assert_eq!(client.eval(BAND), json!([]), "{path}");
+            client.has(script(BAND).called(path), json!([]));
             if path == KEEL {
                 client.choose("button", "Done");
-                items(client);
+                a_menu_opens(client);
                 is_clean(client, "the status of finished work", shape);
-                escaped(client);
+                escaped(client, &the_open_menu());
             }
         }
     });
@@ -2076,7 +2100,7 @@ fn ac144a_ac144b_ac144c_the_band_of_work_does_its_step_sets_the_next_and_finishe
         next_step(client, STEP_DONE, "  ");
         client.shows("No next step is set");
         answers(client, STEP_DONE);
-        assert!(!said(client).contains("the next one"), "none was set: {}", said(client));
+        client.waits_for(said(), "that, and no next one", |said| said.contains(STEP_DONE) && !said.contains("the next one"));
         assert!(!s.read(ROUTE).contains("\nnext:"), "{}", s.read(ROUTE));
         next_step(client, SET_STEP, " Call Ann ");
         answers(client, "The next step is set");
@@ -2085,7 +2109,7 @@ fn ac144a_ac144b_ac144c_the_band_of_work_does_its_step_sets_the_next_and_finishe
     step(client, "the whole is finished from its status, and leaves the day and the side bar until it is undone", |client| {
         client.until(&format!("{TREE}.includes('Route planner')"));
         client.choose("button", "Active");
-        items(client);
+        a_menu_opens(client);
         is_clean(client, "the status", shape);
         pick(client, "Done");
         done(client, "“Route planner” is done");
@@ -2147,12 +2171,14 @@ fn ac144c_ac144d_a_goal_and_an_initiative_are_finished_and_set_aside_and_closed_
         client.offers("button", ASIDE);
     };
     let opens = |client: &mut Client, title: &str, stands: &str, to: &str| {
-        assert_eq!(client.eval(BUTTONS), json!([stands]));
-        let header = client.eval("document.querySelector('main header').innerText");
-        assert!(!header.as_str().expect("a text").contains("In focus"), "closed work is not in focus: {header}");
+        client.has(BUTTONS, json!([stands]));
+        let header = text_of("[...document.querySelectorAll('main header')].find((at) => at.checkVisibility()).innerText");
+        client.waits_for(header, "of closed work, which is not in focus", |header| {
+            header.contains(stands) && !header.contains("In focus")
+        });
         client.choose("button", stands);
-        assert_eq!(items(client), json!(CLOSED_TO));
-        escaped(client);
+        client.has(ITEMS, json!(CLOSED_TO));
+        escaped(client, &the_open_menu());
         let log = s.read(LOG);
         status(client, stands, to);
         answers(client, &format!("“{title}” is open again"));
@@ -2284,14 +2310,14 @@ fn ac143c_ac143d_ac143f_ac143g_ac144b_what_stops_a_change_or_an_undo_is_said_in_
         s.stage(ROUTE, &(s.read(ROUTE) + "\nAbout to be saved.\n"));
         client.choose("button", UNDO);
         client.until(&format!("{SAID}.includes({SOON:?})"));
-        assert_eq!(tint(client, SOON), "red");
+        client.has(tint(SOON), "red");
         s.pinax(&["commit", ROUTE]).ok();
         undone(client);
         assert!(s.read(ROUTE).contains("\nstatus: active\n") && s.read(ROUTE).contains("About to be saved."));
     });
     step(client, "after a lock took a dialog away, a change on its way says so again", |client| {
         client.choose("button", "Due 22 January");
-        dialog(client);
+        a_date_is_asked_for(client);
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
@@ -2312,7 +2338,9 @@ fn ac143c_ac143d_ac143f_ac143g_ac144b_what_stops_a_change_or_an_undo_is_said_in_
         client.until(&format!("{SAID}.includes('pinax encrypt --unlock')"));
         stopped(client, &["store is locked"]);
         assert_eq!(state(&s), before);
-        assert!(!client.text().contains("Route"), "{}", client.text());
+        #[expect(clippy::disallowed_methods, reason = "the store is shut and the answer said: a name would stand beside it")]
+        let text = client.text();
+        assert!(!text.contains("Route"), "{text}");
     });
 }
 
@@ -2333,14 +2361,16 @@ fn ac143g_a_change_on_its_way_says_so_after_300_ms_no_sooner_and_a_second_click_
         client.hold_answers(CHANGE);
         client.choose("button", "Put in focus");
         client.time_passes(299);
-        assert!(!client.text().contains(SAVING), "{}", client.text());
+        #[expect(clippy::disallowed_methods, reason = "the clock stands at 299 ms, before anything may be said")]
+        let text = client.text();
+        assert!(!text.contains(SAVING), "{text}");
         client.time_passes(2);
         answers(client, SAVING);
     });
     step(client, "a second click meanwhile makes no change", |client| {
         let again = "[...document.querySelectorAll('main header button')]
             .filter((at) => ['Put in focus', 'In focus'].includes(at.textContent.trim())).map((at) => at.click()).length";
-        assert_eq!(client.eval(again), 1, "a second click was made");
+        client.has(script(again).called("a second click was made"), 1);
         client.let_answers_come();
         client.until(&format!("{SAID}.includes('is now in focus')"));
         client.gone(SAVING);
@@ -2356,65 +2386,67 @@ fn ac143g_a_change_on_its_way_says_so_after_300_ms_no_sooner_and_a_second_click_
 #[track_caller]
 fn first_item_keeps_the_focus(client: &mut Client) {
     client.until("document.activeElement.matches('[role=menu] [role^=menuitem]') && document.querySelector('[role=menu] [role^=menuitem][tabindex=\"-1\"]') !== null");
-    client.eval("new Promise((after_the_menu_s_own_timer) => setTimeout(after_the_menu_s_own_timer))");
+    client.does("new Promise((after_the_menu_s_own_timer) => setTimeout(after_the_menu_s_own_timer))");
 }
 
 const ON_A_ROWS_MENU: &str = "document.activeElement.matches('[aria-haspopup]')";
 
 const ROUTE_S_MENU: &str = "document.activeElement.closest('li')?.textContent.includes('Route planner') && document.activeElement.matches('[aria-haspopup]')";
 
+fn on_what_says(text: &str) -> Part {
+    focus_where(&format!("{FOCUSED} === {text:?}"))
+}
+
+#[track_caller]
+fn goes_to_and_enters(client: &mut Client, text: &str) {
+    tab_to(client, &format!("{FOCUSED} === {text:?}"));
+    client.press_on(&on_what_says(text), "Enter");
+}
+
 #[test]
 fn ac143k_ac144f_every_change_and_its_undo_are_made_by_keyboard_alone() {
     let s = store_of(&[(ROUTE, stepping("Route planner", &[DUE]))]);
     let web = s.serve(&[]);
     let client = &mut s.client();
-    let has_focus = |text: &str| format!("{FOCUSED} === '{text}'");
 
     step(client, "the status", |client| {
         starts(client, &web, SHAPES[0]);
         to(client, "/lists/projects", "Projects");
         to_page(client, ROUTE, "Route planner");
-        tab_to(client, &has_focus("Active"));
-        client.press("Enter");
-        items(client);
+        goes_to_and_enters(client, "Active");
+        a_menu_opens(client);
         first_item_keeps_the_focus(client);
-        client.press("ArrowDown");
-        client.until(&has_focus("Blocked"));
-        client.press("Enter");
+        client.press_on(&at("[role=menu]"), "ArrowDown");
+        client.press_on(&on_what_says("Blocked"), "Enter");
         answers(client, "“Route planner” is now blocked");
     });
     step(client, "the date, typed, after which the focus is on the page", |client| {
-        tab_to(client, &has_focus("Due 15 January"));
-        client.press("Enter");
-        dialog(client);
-        client.until("document.activeElement.matches('input[type=date]')");
-        client.keys("01292026");
-        client.press("Enter");
+        goes_to_and_enters(client, "Due 15 January");
+        a_date_is_asked_for(client);
+        client.type_on(&the_date(), "01292026");
+        client.press_on(&the_date(), "Enter");
         answers(client, "Moved to 29 January");
         client.until("document.querySelector('[role=dialog]') === null");
         client.until("document.activeElement !== document.body");
     });
     step(client, "the focus, and its undo", |client| {
-        tab_to(client, &has_focus("Put in focus"));
-        client.press("Enter");
+        goes_to_and_enters(client, "Put in focus");
         answers(client, "“Route planner” is now in focus");
-        tab_to(client, &has_focus(UNDO));
-        client.press("Enter");
+        goes_to_and_enters(client, UNDO);
         answers(client, "Undone");
     });
     step(client, "a row's menu, whose dialog gives the focus back to it", |client| {
         client.follow("Pinax");
         client.shows(TODAY);
         tab_to(client, ROUTE_S_MENU);
-        client.press("Enter");
-        items(client);
-        client.until(&has_focus(WHAT_NEXT));
+        client.press_on(&focus_where(ROUTE_S_MENU), "Enter");
+        a_menu_opens(client);
+        client.has(FOCUSED, WHAT_NEXT);
         first_item_keeps_the_focus(client);
-        client.press("ArrowDown");
-        client.until(&has_focus(MOVE));
-        client.press("Enter");
-        dialog(client);
-        client.press("Escape");
+        client.press_on(&on_what_says(WHAT_NEXT), "ArrowDown");
+        client.press_on(&on_what_says(MOVE), "Enter");
+        a_date_is_asked_for(client);
+        client.press_on(&the_box(), "Escape");
         client.until("document.querySelector('[role=dialog]') === null");
         client.until(ON_A_ROWS_MENU);
         let text = s.read(ROUTE);
@@ -2423,37 +2455,32 @@ fn ac143k_ac144f_every_change_and_its_undo_are_made_by_keyboard_alone() {
     });
     step(client, "the step, left once and done, from a row's menu, and its undo", |client| {
         for leaves in [true, false] {
-            client.press("Enter");
-            client.until(&has_focus(WHAT_NEXT));
-            client.press("Enter");
+            client.press_on(&focus_where(ROUTE_S_MENU), "Enter");
+            client.press_on(&on_what_says(WHAT_NEXT), "Enter");
             client.until(STEP_FIELD);
             if leaves {
-                client.press("Escape");
+                client.press_on(&field(COMES_NEXT), "Escape");
                 client.until(ON_A_ROWS_MENU);
             }
         }
-        client.keys("Send the chart");
-        client.press("Enter");
+        client.type_on(&field(COMES_NEXT), "Send the chart");
+        client.press_on(&field(COMES_NEXT), "Enter");
         answers(client, "Step done, the next one is set");
         client.until(ON_A_ROWS_MENU);
-        client.press("Control+z");
+        client.press_on(&the_page(), "Control+z");
         answers(client, "Undone");
         assert!(s.read(ROUTE).contains(&format!("\nnext: {STEP}\n")));
     });
     step(client, "the whole finished from the band, and opened again", |client| {
         client.follow("Route planner");
         client.offers("button", STEP_DONE);
-        tab_to(client, &has_focus(STEP_DONE));
-        client.press("Enter");
+        goes_to_and_enters(client, STEP_DONE);
         client.until(STEP_FIELD);
-        tab_to(client, &has_focus(FINISH));
-        client.press("Enter");
+        goes_to_and_enters(client, FINISH);
         answers(client, "“Route planner” is done");
         client.until("document.activeElement !== document.body");
-        tab_to(client, &has_focus("Done"));
-        client.press("Enter");
-        client.until(&has_focus("Active"));
-        client.press("Enter");
+        goes_to_and_enters(client, "Done");
+        client.press_on(&on_what_says("Active"), "Enter");
         answers(client, "“Route planner” is open again");
     });
 }
@@ -2474,29 +2501,29 @@ fn ac143k_ac144f_ac145e_the_menus_the_dialogs_and_the_lines_are_read_in_dark_at_
     });
     step(client, "a row's menu", |client| {
         client.open_menu_of("The oar");
-        items(client);
+        a_menu_opens(client);
         is_clean(client, "a row's menu", shape);
     });
     step(client, "the dialog of its date", |client| {
         pick(client, MOVE);
-        dialog(client);
+        a_date_is_asked_for(client);
         is_clean(client, "the date's dialog", shape);
-        escaped(client);
+        escaped(client, &the_box());
     });
     step(client, "the dialog of its step", |client| {
         client.open_menu_of("The oar");
         pick(client, WHAT_NEXT);
         client.until(STEP_FIELD);
         is_clean(client, "the step's dialog", shape);
-        escaped(client);
+        escaped(client, &the_box());
     });
     step(client, "a page's band, and its status", |client| {
         to_page(client, OAR, "The oar");
         is_clean(client, "the band", shape);
         client.choose("button", "Active");
-        items(client);
+        a_menu_opens(client);
         is_clean(client, "the status", shape);
-        escaped(client);
+        escaped(client, &the_open_menu());
     });
     step(client, "a green line and a red one", |client| {
         client.choose("button", "Put in focus");
@@ -2512,7 +2539,7 @@ fn ac143k_ac144f_ac145e_the_menus_the_dialogs_and_the_lines_are_read_in_dark_at_
     step(client, "the status of finished work", |client| {
         to_page(client, KEEL, "The keel");
         client.choose("button", "Done");
-        items(client);
+        a_menu_opens(client);
         is_clean(client, "the status of finished work", shape);
     });
 }
@@ -2537,12 +2564,12 @@ fn ac143e_ctrl_z_belongs_to_the_session_that_has_the_keys() {
         client.choose("button", "Put in focus");
         answers(client, "“Route planner” is now in focus");
         let apart = format!("{PLACE}('is now in focus').right <= document.querySelector('[aria-label=\"Agent sessions\"]').getBoundingClientRect().left");
-        assert_eq!(client.eval(&apart), true);
+        client.has(&apart, true);
     });
     step(client, "with the keys its own, Ctrl and Z is the session's, and undoes nothing", |client| {
-        client.eval("document.querySelector('[aria-label=\"Agent sessions\"] textarea').focus()");
-        client.press("Control+z");
-        client.keys("|");
+        client.focuses(&the_session());
+        client.press_on(&the_session(), "Control+z");
+        client.type_on(&the_session(), "|");
         client.shows("^Z|");
         undone(client);
         assert_eq!(commits(&s), before + 2);
@@ -2560,24 +2587,39 @@ fn settled(client: &mut Client, how: &str, text: &str) {
     answers(client, &format!("{how}: {text}"));
 }
 
-fn after(client: &mut Client, leaf: &str) -> String {
-    let leaves = client.leaves();
-    let at = leaves.iter().rposition(|held| held == leaf).unwrap_or_else(|| panic!("no {leaf:?}: {leaves:?}"));
-    leaves[at + 1].clone()
+fn after(leaf: &'static str) -> Reading<String> {
+    let next = move |leaves: Vec<String>| {
+        let at = leaves.iter().rposition(|held| held == leaf);
+        at.and_then(|at| leaves.get(at + 1).cloned()).unwrap_or_default()
+    };
+    leaves().map(next).called(format!("what comes after {leaf:?}"))
 }
 
-fn under_today(client: &mut Client) -> String {
-    after(client, TODAY)
+fn under_today() -> Reading<String> {
+    after(TODAY)
 }
 
 #[track_caller]
 fn has_no_mark(client: &mut Client, when: &str) {
+    #[expect(clippy::disallowed_methods, reason = "the row is there, and its mark would have come with it")]
     let leaves = client.leaves();
     assert!(!leaves.iter().any(|leaf| MARKS.contains(&leaf.as_str())), "{when}: {leaves:?}");
 }
 
-fn listed(client: &mut Client, list: &str) -> Vec<String> {
-    client.items(list).concat()
+fn listed(list: &str) -> Reading<Vec<String>> {
+    items(list).map(|rows| rows.concat())
+}
+
+#[track_caller]
+fn left_the_list(client: &mut Client, list: &str, text: &str) {
+    client.waits_for(listed(list), &format!("without {text:?}"), |held| !held.iter().any(|held| held == text));
+}
+
+#[track_caller]
+fn nothing_is_said(client: &mut Client) {
+    #[expect(clippy::disallowed_methods, reason = "the row has left, and a line about it would have come by then")]
+    let said = client.eval(SAID);
+    assert_eq!(said.as_str().map(str::trim), Some(""));
 }
 
 #[track_caller]
@@ -2600,8 +2642,8 @@ const AT_THE_END: &str = "((row) => {
     };
 })";
 
-fn at_the_end(client: &mut Client, row: &str) -> Value {
-    client.eval(&format!("{AT_THE_END}({row:?})"))
+fn at_the_end(row: &str) -> Reading<Value> {
+    script(&format!("{AT_THE_END}({row:?})")).called(format!("the end of the row {row:?}"))
 }
 
 #[test]
@@ -2624,49 +2666,51 @@ fn ac145a_ac145b_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_
         client.shows(ROTA);
         client.point_away();
         let says = "One thing is late, three have been owed too long and one is due within a week.";
-        assert_eq!(under_today(client), says);
-        assert_eq!(after(client, "Late"), "4");
-        client.eval(SHOWS_ALL);
+        client.has(under_today(), says);
+        client.has(after("Late"), "4");
+        client.does(SHOWS_ALL);
         client.shows("Buy the rope");
         let there = json!({"seen": true, "tick": true, "last": true});
         for row in [ROTA, NAMES, "Buy the rope", "Lend the drill", "Sort the paint"] {
-            assert_eq!(at_the_end(client, row), there, "{row}");
+            client.has(at_the_end(row), there.clone());
         }
         client.offers("button", "Sent: Lend the drill");
         client.offers("button", "Done: Sort the paint");
         for row in ["Route planner", "The mast"] {
-            assert_eq!(at_the_end(client, row), Value::Null, "{row} is no task");
+            client.has(at_the_end(row).called("it is no task"), Value::Null);
         }
-        assert!(!client.text().contains(NOTES), "it is behind Show more: {}", client.text());
+        #[expect(clippy::disallowed_methods, reason = "the rows it would stand among are there, each looked at above")]
+        let text = client.text();
+        assert!(!text.contains(NOTES), "it is behind Show more: {text}");
     });
     step(client, "one sent leaves with a green line at the foot, and the next moves up unmarked", |client| {
         settle(client, "Sent", ROTA);
         let green = format!("Sent: {ROTA}");
         done(client, &green);
         client.until(&format!("{FOOT}({green:?})"));
-        assert!(!listed(client, "Late").contains(&ROTA.to_owned()), "{}", client.text());
+        left_the_list(client, "Late", ROTA);
         client.shows(NOTES);
-        assert_eq!(after(client, "Late"), "3");
+        client.has(after("Late"), "3");
         let says = "One thing is late, two have been owed too long and one is due within a week.";
-        assert_eq!(under_today(client), says);
+        client.has(under_today(), says);
         has_no_mark(client, "a row that moved up");
     });
     step(client, "one waited for leaves its list", |client| {
         settled(client, "Got it", NAMES);
-        assert!(!listed(client, WAITING).contains(&NAMES.to_owned()), "{}", client.text());
-        assert_eq!(after(client, WAITING), "1");
+        left_the_list(client, WAITING, NAMES);
+        client.has(after(WAITING), "1");
     });
     step(client, "the last of a list takes the list with it", |client| {
         settled(client, "Done", "Buy the rope");
         client.gone("Soon");
-        assert!(!listed(client, "Soon").contains(&"Buy the rope".to_owned()), "{}", client.text());
-        assert_eq!(under_today(client), "One thing is late and two have been owed too long.");
+        left_the_list(client, "Soon", "Buy the rope");
+        client.has(under_today(), "One thing is late and two have been owed too long.");
     });
     step(client, "the last owed too long leaves the sentence", |client| {
         settled(client, "Sent", NOTES);
         client.shows("The ledger");
         settled(client, "Sent", "The ledger");
-        assert_eq!(under_today(client), "One thing is late.");
+        client.has(under_today(), "One thing is late.");
     });
     step(client, "an undo puts it back unmarked, and is not undone itself", |client| {
         client.choose("button", UNDO);
@@ -2674,10 +2718,10 @@ fn ac145a_ac145b_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_
         client.until("document.querySelector('main').textContent.includes('The ledger')");
         answers(client, "Undone");
         client.offers("button", "Sent: The ledger");
-        assert!(!client.leaves().contains(&UNDO.to_owned()));
+        client.waits_for(leaves(), "with no undo", |leaves| !leaves.iter().any(|leaf| leaf == UNDO));
         has_no_mark(client, "a row an undo put back");
-        assert_eq!(after(client, "Late"), "2");
-        assert_eq!(under_today(client), "One thing is late and one has been owed too long.");
+        client.has(after("Late"), "2");
+        client.has(under_today(), "One thing is late and one has been owed too long.");
         assert_eq!(state(&s), before, "nothing is written in the store");
         let open = [&rota, &notes, &both, &names, &rope].map(|uuid| s.task_is_open(uuid));
         assert_eq!(open, [false, false, true, false, false]);
@@ -2685,14 +2729,14 @@ fn ac145a_ac145b_a_task_on_today_has_a_tick_that_finishes_it_and_the_counts_and_
     step(client, "what another changed is marked, and that alone", |client| {
         puts(&s, ROUTE, "due: 2026-01-01", "due: 2026-01-02");
         client.shows(MARKS[1]);
-        let marked = client.leaves().iter().filter(|leaf| MARKS.contains(&leaf.as_str())).count();
-        assert_eq!(marked, 1, "{}", client.text());
+        let marked = leaves().map(|leaves| leaves.iter().filter(|leaf| MARKS.contains(&leaf.as_str())).count());
+        client.has(marked.called("how many marks there are"), 1);
     });
 }
 
 fn settling(client: &mut Client, uuid: &str) -> Heard {
     let asks = |heard: &Heard| heard.method == "POST" && heard.posted.contains(uuid) && !heard.posted.contains("\"was\"");
-    client.traffic().into_iter().rfind(asks).expect("the request that asked for it")
+    client.hears(&format!("what settles {uuid}"), asks)
 }
 
 const TWO_READS_OF_THE_DAY_ANSWERED_TOGETHER: &str = "void (() => {
@@ -2710,15 +2754,19 @@ const TWO_READS_OF_THE_DAY_ANSWERED_TOGETHER: &str = "void (() => {
     };
 })()";
 
-fn presses(times: &str) -> String {
-    format!(
+const FIRST_ROW: &str =
+    "[...document.querySelectorAll('main li')].find((at) => at.checkVisibility() && at.querySelector('button'))";
+
+#[track_caller]
+fn presses_the_first_row(client: &mut Client, row: &str, times: &str) {
+    let first = text_of(&format!("{FIRST_ROW}.textContent")).called("the first row");
+    client.waits_for(first, &format!("the one of {row:?}"), |first| first.contains(row));
+    client.does(&format!(
         "(() => {{
-            const row = [...document.querySelectorAll('main li')].find((at) => at.checkVisibility() && at.querySelector('button'));
-            const button = row.querySelector('button');
+            const button = {FIRST_ROW}.querySelector('button');
             for (const detail of {times}) button.dispatchEvent(new MouseEvent('click', {{ bubbles: true, cancelable: true, detail }}));
-            return row.textContent;
         }})()"
-    )
+    ));
 }
 
 #[test]
@@ -2741,27 +2789,25 @@ fn ac145c_ac184m_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_o
         finishes(&s, &rota);
         let history = task_history(&s);
         left(client, ROTA);
-        assert_eq!(said(client).trim(), "");
+        nothing_is_said(client);
         assert_eq!(task_history(&s), history);
         takes_out_the_task(&s, &format!("open/{notes}.toml"));
         left(client, NOTES);
-        assert_eq!(said(client).trim(), "");
+        nothing_is_said(client);
     });
     step(client, "a task is asked for once however often it is clicked while it is on its way", |client| {
         settled(client, "Got it", "First");
         assert!(settling(client, &first).url.ends_with(TASK));
         asked = count(client);
         client.hold_answers(TASK);
-        let pressed = client.eval(&presses("[1, 1]"));
-        assert!(pressed.as_str().is_some_and(|row| row.contains(NAMES)), "{pressed}");
+        presses_the_first_row(client, NAMES, "[1, 1]");
         answers(client, SAVING);
         client.let_answers_come();
         answers(client, &format!("Got it: {NAMES}"));
         assert!(!s.task_is_open(&names));
     });
     step(client, "the second press of a double click does nothing to the row that moved up", |client| {
-        let pressed = client.eval(&presses("[2]"));
-        assert!(pressed.as_str().is_some_and(|row| row.contains("Second")), "the row that moved up: {pressed}");
+        presses_the_first_row(client, "Second", "[2]");
         settled(client, "Got it", "Third");
         assert!(s.task_is_open(&second), "the second press of a double click settles nothing");
         let now = count(client);
@@ -2771,12 +2817,12 @@ fn ac145c_ac184m_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_o
         signs_with_nothing(&s, true);
         client.choose("button", UNDO);
         answers(client, NOT_SAVED);
-        assert_eq!(tint(client, "/nonexistent/gpg"), "red");
+        client.has(tint("/nonexistent/gpg"), "red");
         has_its_reason_under_it(client, "/nonexistent/gpg");
         assert!(!s.task_is_open(&third));
         signs_with_nothing(&s, false);
-        client.eval("document.activeElement.blur()");
-        client.press("Control+z");
+        client.does("document.activeElement.blur()");
+        client.press_on(&the_page(), "Control+z");
         answers(client, "Undone");
         client.offers("button", "Got it: Third");
         assert!(s.task_is_open(&third));
@@ -2786,7 +2832,7 @@ fn ac145c_ac184m_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_o
         settle(client, "Got it", "Third");
         stopped(client, &[NOT_SAVED, "/nonexistent/gpg", "Nothing was changed"]);
         has_its_reason_under_it(client, "/nonexistent/gpg");
-        assert!(listed(client, WAITING).contains(&"Third".to_owned()), "{}", client.text());
+        client.waits_for(listed(WAITING), "with the third", |held| held.iter().any(|held| held == "Third"));
         assert!(s.task_is_open(&third));
         signs_with_nothing(&s, false);
     });
@@ -2806,24 +2852,34 @@ fn ac145c_ac184m_a_task_finished_elsewhere_leaves_in_silence_two_clicks_finish_o
         settle(client, "Got it", "Third");
         s.pinax(&["encrypt", "--lock"]).ok();
         client.shows("Your store is locked");
-        client.eval(TWO_READS_OF_THE_DAY_ANSWERED_TOGETHER);
+        client.does(TWO_READS_OF_THE_DAY_ANSWERED_TOGETHER);
         s.write(KEEL, &work("The keel", &[]));
         client.until("daysAsked === 1");
         client.let_answers_come();
         client.until(&format!("{SAID}.includes('pinax encrypt --unlock')"));
         stopped(client, &["store is locked", "Nothing was changed"]);
+        #[expect(clippy::disallowed_methods, reason = "the store is shut and the answer said: a name would stand beside it")]
         let text = client.text();
         assert!(!text.contains("Third") && !text.contains("Second"), "a locked store's screen names no task: {text}");
         assert!(s.task_is_open(&third));
     });
 }
 
-#[track_caller]
-fn focus_is_on(client: &mut Client, row: &str) {
-    client.until(&format!(
+fn in_the_row(row: &str) -> String {
+    format!(
         "document.activeElement !== document.body && !document.activeElement.matches('h1, h2, h3')
             && document.activeElement.closest('main li')?.textContent.includes({row:?})"
-    ));
+    )
+}
+
+#[track_caller]
+fn focus_is_on(client: &mut Client, row: &str) {
+    client.until(&in_the_row(row));
+}
+
+#[track_caller]
+fn enters_on(client: &mut Client, row: &str) {
+    client.press_on(&focus_where(&in_the_row(row)), "Enter");
 }
 
 #[track_caller]
@@ -2833,11 +2889,11 @@ fn heading_has_the_focus(client: &mut Client, heading: &str) {
 
 #[track_caller]
 fn settle_by_key(client: &mut Client, row: &str) {
-    tab_to(
-        client,
-        &format!("document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes({row:?})"),
+    let its_tick = format!(
+        "document.activeElement.matches('main li button') && document.activeElement.closest('li').textContent.includes({row:?})"
     );
-    client.press("Enter");
+    tab_to(client, &its_tick);
+    client.press_on(&focus_where(&its_tick), "Enter");
 }
 
 #[test]
@@ -2852,23 +2908,22 @@ fn ac145e_by_keyboard_alone_the_focus_goes_to_the_next_row_the_one_before_or_the
     step(client, "to the next row, and undone, to its own", |client| {
         starts(client, &web, SHAPES[0]);
         client.shows("Third");
-        assert_eq!(after(client, WAITING), "4");
+        client.has(after(WAITING), "4");
         settle_by_key(client, "First");
         answers(client, "Got it: First");
         focus_is_on(client, "Second");
-        tab_to(client, &format!("{FOCUSED} === '{UNDO}'"));
-        client.press("Enter");
+        goes_to_and_enters(client, UNDO);
         answers(client, "Undone");
         focus_is_on(client, "First");
     });
     step(client, "from the last task to the one before, and then to the work after it", |client| {
-        client.press("Enter");
+        enters_on(client, "First");
         answers(client, "Got it: First");
         focus_is_on(client, "Second");
         settle_by_key(client, "Third");
         answers(client, "Got it: Third");
         focus_is_on(client, "Second");
-        client.press("Enter");
+        enters_on(client, "Second");
         answers(client, "Got it: Second");
         focus_is_on(client, "The mast");
         assert_eq!(tasks.each_ref().map(|uuid| s.task_is_open(uuid)), [false; 3]);
@@ -2891,7 +2946,7 @@ fn ac145e_by_keyboard_alone_the_focus_goes_to_the_next_row_the_one_before_or_the
         settle_by_key(client, "Three");
         answers(client, "Sent: Three");
         focus_is_on(client, NOTES);
-        client.press("Enter");
+        enters_on(client, NOTES);
         answers(client, &format!("Sent: {NOTES}"));
         heading_has_the_focus(client, "You owe Pat");
     });
@@ -2936,22 +2991,22 @@ impl Watched {
 
     #[track_caller]
     fn asks_once(&mut self, s: &Sandbox, client: &mut Client, words: &str, change: impl FnOnce(&mut Client)) {
-        let before = client.eval("asked.length");
+        client.does("void (asked.length = 0)");
         change(client);
         answers(client, words);
         self.has_heard_all(client);
-        assert_eq!(asked_since(client, &before), [1, 1], "{words}: the screen and the side bar, once for the change");
+        client.has(screens_asked(&format!("{words}: the screen and the side bar, once for the change")), [1, 1]);
         self.is_told_news(s, client);
-        assert_eq!(asked_since(client, &before), [2, 2], "{words}: once more when the store changes again");
+        client.has(screens_asked(&format!("{words}: once more when the store changes again")), [2, 2]);
     }
 }
 
-#[track_caller]
-fn asked_since(client: &mut Client, before: &Value) -> [usize; 2] {
-    let asked = client.eval(&format!("asked.slice({before})"));
-    let asked: Vec<&str> = asked.as_array().expect("a list").iter().filter_map(Value::as_str).collect();
-    let of = |paths: &[&str]| asked.iter().filter(|at| paths.iter().any(|path| at.starts_with(path))).count();
-    [of(&["/api/page", "/api/day", "/api/list"]), of(&["/api/side"])]
+fn screens_asked(why: &str) -> Reading<[usize; 2]> {
+    let counted = |asked: Vec<String>| {
+        let of = |paths: &[&str]| asked.iter().filter(|at| paths.iter().any(|path| at.starts_with(path))).count();
+        [of(&["/api/page", "/api/day", "/api/list"]), of(&["/api/side"])]
+    };
+    texts("asked").map(counted).called(why)
 }
 
 #[test]
@@ -2970,7 +3025,7 @@ fn ac161a_after_a_change_its_window_asks_once_for_the_page_and_once_for_the_side
     let undo = |client: &mut Client| client.choose("button", UNDO);
     starts(client, &web, SHAPES[0]);
     client.shows(ROTA);
-    client.eval(LISTS_WHAT_IS_ASKED);
+    client.does(LISTS_WHAT_IS_ASKED);
     let mut on = Watched { app: web.asked_beside(&s, client), news: 0 };
 
     step(client, "of a task", |client| {
@@ -2989,17 +3044,17 @@ fn ac161a_after_a_change_its_window_asks_once_for_the_page_and_once_for_the_side
         on.asks_once(&s, client, "Step done, the next one is set", |client| {
             client.choose("button", STEP_DONE);
             client.fill(COMES_NEXT, "Rest");
-            client.press("Enter");
+            client.press_on(&field(COMES_NEXT), "Enter");
         });
     });
     step(client, "of a meeting's topics", |client| {
         client.goto(&format!("{}/{meeting}", web.origin()));
         client.until("document.querySelector('h1') !== null");
-        client.eval(LISTS_WHAT_IS_ASKED);
+        client.does(LISTS_WHAT_IS_ASKED);
         on.is_told_news(&s, client);
         on.asks_once(&s, client, "Topic added for 12 January", |client| {
             client.fill("Add a topic", "The rota");
-            client.press("Enter");
+            client.press_on(&field("Add a topic"), "Enter");
         });
         on.asks_once(&s, client, "Undone", undo);
     });
@@ -3009,7 +3064,7 @@ fn ac161a_after_a_change_its_window_asks_once_for_the_page_and_once_for_the_side
         on.asks_once(&s, client, "Captured", |client| {
             client.choose("button", "Capture");
             client.fill("What is it?", "Mend the sail");
-            client.press("Control+Enter");
+            client.press_on(&field("What is it?"), "Control+Enter");
         });
     });
 }
@@ -3058,7 +3113,7 @@ fn ac145b_ac161b_what_another_writes_while_the_app_saves_is_marked_in_every_wind
     });
     step(client, "while its page is asked for again", |client| {
         client.hold_answers("/api/page*");
-        client.eval(LISTS_WHAT_IS_ASKED);
+        client.does(LISTS_WHAT_IS_ASKED);
         status(client, "Blocked", "Active");
         client.until("asked.some((at) => at.startsWith('/api/page'))");
         puts(&s, ROUTE, "Drawn by an agent", "Drawn by two agents");
@@ -3079,7 +3134,7 @@ fn ac145b_ac161b_what_another_writes_while_the_app_saves_is_marked_in_every_wind
         s.others_write_during_the_next_commit(&agents("three", "four"));
         client.choose("button", "Capture");
         client.fill("What is it?", "Mend the sail");
-        client.press("Control+Enter");
+        client.press_on(&field("What is it?"), "Control+Enter");
         answers(client, "Captured");
         is_marked(client, "four agents");
         is_marked(other, "four agents");
@@ -3095,7 +3150,9 @@ fn ac145b_ac161b_what_another_writes_while_the_app_saves_is_marked_in_every_wind
     step(client, "another window has the task gone with its next load, and back once it is undone", |client| {
         other.follow("Pinax");
         other.shows(TODAY);
-        assert!(!other.text().contains(ROTA), "{}", other.text());
+        #[expect(clippy::disallowed_methods, reason = "the day is there, and comes with every task it has")]
+        let text = other.text();
+        assert!(!text.contains(ROTA), "{text}");
         undone(client);
         client.offers("button", &format!("Sent: {ROTA}"));
         s.write(KEEL, &work("The keel", &[("due", "2026-01-08")]));

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::waiting::{Reading, page_text, script, text_of, texts};
 use crate::{Client, Heard, Sandbox};
 
 pub const GENERATED: [&str; 3] = ["index.md", "mocs/people.md", "mocs/orgs.md"];
@@ -49,8 +50,8 @@ pub fn answers(client: &mut Client, words: &str) {
     client.until(&format!("{SAID}.includes({words:?})"));
 }
 
-pub fn said(client: &mut Client) -> String {
-    client.eval(SAID).as_str().expect("a text").to_owned()
+pub fn said() -> Reading<String> {
+    text_of(SAID)
 }
 
 pub const LISTS_WHAT_IS_ASKED: &str = "void (() => {
@@ -84,20 +85,20 @@ const LAST_THAT_SAYS: &str = "((words) => {
     return found.at(-1);
 })";
 
-pub fn tint(client: &mut Client, words: &str) -> Value {
-    client.eval(&format!("{TINT_OF}({LAST_THAT_SAYS}({words:?}))"))
+pub fn tint(words: &str) -> Reading<Value> {
+    script(&format!("{TINT_OF}({LAST_THAT_SAYS}({words:?}))")).called(format!("the colour under {words:?}"))
 }
 
-pub fn is_written_in_red(client: &mut Client, words: &str) -> bool {
-    client.eval(&format!("{IS_WRITTEN_IN_RED}({LAST_THAT_SAYS}({words:?}))")) == true
+pub fn is_written_in_red(words: &str) -> Reading<Value> {
+    let red = format!("{IS_WRITTEN_IN_RED}({LAST_THAT_SAYS}({words:?}))");
+    script(&red).called(format!("whether {words:?} is written in red"))
 }
 
-pub fn green_buttons(client: &mut Client) -> Vec<String> {
-    let green = client.eval(&format!(
+pub fn green_buttons() -> Reading<Vec<String>> {
+    texts(&format!(
         "[...document.querySelectorAll('button')].filter((at) => at.checkVisibility() && {TINT_OF}(at) === 'green')
             .map((at) => at.textContent.trim())"
-    ));
-    green.as_array().expect("a list").iter().filter_map(|name| name.as_str()).map(str::to_owned).collect()
+    ))
 }
 
 #[track_caller]
@@ -105,14 +106,16 @@ pub fn stopped(client: &mut Client, words: &[&str]) {
     for word in words {
         answers(client, word);
     }
-    assert_eq!(tint(client, words[0]), "red", "{words:?}");
-    assert!(!client.leaves().contains(&UNDO.to_owned()), "nothing was changed: {}", client.text());
+    client.has(tint(words[0]), "red");
+    #[expect(clippy::disallowed_methods, reason = "the answer is there, and an undo would have come with it")]
+    let leaves = client.leaves();
+    assert!(!leaves.contains(&UNDO.to_owned()), "nothing was changed: {leaves:?}");
 }
 
 #[track_caller]
 pub fn done(client: &mut Client, words: &str) {
     answers(client, words);
-    assert_eq!(tint(client, words), "green", "{words}");
+    client.has(tint(words), "green");
 }
 
 pub const FOCUSED: &str = "document.activeElement?.textContent?.trim()";
@@ -120,12 +123,19 @@ pub const FOCUSED: &str = "document.activeElement?.textContent?.trim()";
 #[track_caller]
 pub fn tab_to(client: &mut Client, js: &str) {
     for _ in 0..80 {
-        if client.eval(js) == true {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the Tab before it was answered, and has moved the focus by then"
+        )]
+        let is_there = client.eval(js) == true;
+        if is_there {
             return;
         }
+        #[expect(clippy::disallowed_methods, reason = "a walk of the keyboard: Tab goes from wherever the focus is")]
         client.press("Tab");
     }
-    panic!("the keyboard does not come to {js}: {}", client.text());
+    let had = client.waits_for(page_text(), "anything", |_| true);
+    panic!("the keyboard does not come to {js}: {had}")
 }
 
 #[track_caller]
@@ -142,7 +152,7 @@ pub fn asked(client: &mut Client, says: &str) -> Heard {
             && heard.posted.contains(says)
             && !["/api/page", "/api/find"].iter().any(|other| heard.url.contains(other))
     };
-    client.traffic().into_iter().rfind(is_it).expect("the request that asked for it")
+    client.hears(&format!("a change that says {says:?}"), is_it)
 }
 
 pub fn sent(heard: &Heard) -> Vec<(String, String)> {

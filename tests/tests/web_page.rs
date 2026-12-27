@@ -1,9 +1,10 @@
 use std::os::unix::fs::symlink;
 
-use pinax_spec::reading::{BAR, SHAPES, above, at, bar, headings, breaks_no_rule, in_order, reads_well, under};
+use pinax_spec::reading::{BAR, SHAPES, above, at, bar, breaks_no_rule, headings, in_order, long_lines, never_says, reads_well, under};
 use pinax_spec::walking::{step, step_to_nothing};
 use pinax_spec::workload::{clean_store, page, project};
 use pinax_spec::{Client, Sandbox, Serving, fm, meeting_page, meeting_with, series_page, task, words};
+use pinax_spec::waiting::{self, Reading, history, items, page_text, script, text_of, texts};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-09T09:00:00Z";
@@ -44,16 +45,16 @@ fn the_day(client: &mut Client, web: &Serving<'_>) {
     client.shows(TODAY);
 }
 
-fn path_of(client: &mut Client) -> String {
-    client.eval("decodeURIComponent(location.pathname) + location.hash").as_str().expect("a path").to_owned()
+fn path_of() -> Reading<String> {
+    text_of("decodeURIComponent(location.pathname) + location.hash")
 }
 
-fn heading(client: &mut Client) -> Value {
-    client.eval("[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)")
+fn heading() -> Reading<Value> {
+    script("[...document.querySelectorAll('h1')].filter((at) => at.checkVisibility()).map((at) => at.textContent)")
 }
 
-fn body(client: &mut Client, selector: &str, tells: &str) -> Value {
-    client.eval(&format!(
+fn body(selector: &str, tells: &str) -> Reading<Value> {
+    script(&format!(
         "[...document.querySelectorAll('{selector}')].filter((at) => at.checkVisibility() && !at.closest(':is(ul, \
          ol):is([aria-label], [aria-labelledby]), nav')).map((at) => {tells})"
     ))
@@ -61,20 +62,26 @@ fn body(client: &mut Client, selector: &str, tells: &str) -> Value {
 
 const BODY_CODE: &str = ":not(section) > p code";
 
-fn said(client: &mut Client, selector: &str) -> Value {
-    body(client, selector, "at.textContent.trim()")
+fn said(selector: &str) -> Reading<Value> {
+    body(selector, "at.textContent.trim()")
 }
 
-fn links(client: &mut Client) -> Value {
-    body(
-        client,
-        "a",
-        "[at.textContent, at.origin === location.origin ? decodeURIComponent(at.pathname) + at.hash : at.href]",
-    )
+fn links() -> Reading<Value> {
+    body("a", "[at.textContent, at.origin === location.origin ? decodeURIComponent(at.pathname) + at.hash : at.href]")
 }
 
-fn around(client: &mut Client) -> Vec<Vec<Vec<String>>> {
-    [PEOPLE, MENTIONED, HISTORY].iter().map(|list| client.items(list)).collect()
+#[track_caller]
+fn has_nothing_around(client: &mut Client) {
+    for list in [PEOPLE, MENTIONED, HISTORY] {
+        client.has(items(list), Vec::<Vec<String>>::new());
+    }
+}
+
+#[track_caller]
+fn tells(client: &mut Client, words: &[&str]) {
+    for said in words {
+        client.waits_for(page_text(), &format!("with {said:?}"), |text| text.contains(said));
+    }
 }
 
 fn being_read(client: &mut Client, section: &str) {
@@ -83,12 +90,20 @@ fn being_read(client: &mut Client, section: &str) {
     ));
 }
 
-fn fields(client: &mut Client) -> Value {
-    body(client, "dt", "[at.textContent, at.nextElementSibling.textContent]")
+fn fields() -> Reading<Value> {
+    body("dt", "[at.textContent, at.nextElementSibling.textContent]")
 }
 
-fn joined(client: &mut Client, list: &str) -> Vec<String> {
-    client.items(list).iter().map(|leaves| leaves.join(" ")).collect()
+fn joined(list: &str) -> Reading<Vec<String>> {
+    items(list).map(|rows| rows.iter().map(|leaves| leaves.join(" ")).collect())
+}
+
+fn count_of(list: &str) -> Reading<usize> {
+    items(list).map(|rows| rows.len())
+}
+
+fn first_headings(count: usize) -> Reading<Vec<String>> {
+    headings().map(move |names| names.into_iter().take(count).collect())
 }
 
 fn rows_of(of: &Value) -> &Vec<Value> {
@@ -193,15 +208,14 @@ fn ac121a_ac138h_a_body_is_drawn_as_markdown_says_its_links_go_where_they_say_an
     let web = s.serve(&[]);
     let client = &mut s.client();
     let hub = "/projects/hub.md";
-    let nothing_around = vec![Vec::<Vec<String>>::new(); 3];
 
     step(client, "the day", |client| the_day(client, &web));
     step(client, "a page's body at its store path, the same once loaded again", |client| {
         at(client, &web, "projects/route.md", "Opening words");
         for _ in 0..2 {
-            assert_eq!(path_of(client), "/projects/route.md");
-            assert_eq!(heading(client), json!(["Route planner"]));
-            assert_eq!(client.eval("document.title"), "Route planner");
+            client.has(path_of(), "/projects/route.md");
+            client.has(heading(), json!(["Route planner"]));
+            client.is_titled("Route planner");
             for (selector, texts) in [
                 ("em", json!(["stress"])),
                 ("strong", json!(["weight"])),
@@ -214,27 +228,28 @@ fn ac121a_ac138h_a_body_is_drawn_as_markdown_says_its_links_go_where_they_say_an
                 ("td", json!(["North", "12"])),
                 ("pre", json!(["let x = \"**raw**\";"])),
             ] {
-                assert_eq!(said(client, selector), texts, "{selector}");
+                client.has(said(selector).called(selector), texts);
             }
             let ticked = "[...document.querySelectorAll('main li input')].map((at) => at.checked)";
-            assert_eq!(client.eval(ticked), json!([false, true]));
-            let text = client.text();
-            assert!(text.contains("a_name, on two lines."), "{text}");
-            assert_eq!(text.matches("Route planner").count(), 1, "a heading that repeats the title is not shown: {text}");
+            client.has(ticked, json!([false, true]));
+            let once = "with the title once, a heading that repeats it not shown";
+            client.waits_for(page_text(), once, |text| {
+                text.contains("a_name, on two lines.") && text.matches("Route planner").count() == 1
+            });
             client.reload();
             client.shows("Opening words");
         }
     });
     step(client, "a page with no fields", |client| {
         at(client, &web, "projects/bare.md", "No fields at all.");
-        assert_eq!((heading(client), fields(client)), (json!(["bare"]), json!([])));
-        assert_eq!(client.eval("document.title"), "bare");
-        assert_eq!(under(client, "Plain"), ["No fields at all."]);
+        client.has(heading(), json!(["bare"]));
+        client.has(fields(), json!([]));
+        client.is_titled("bare");
+        client.has(under("Plain"), ["No fields at all."]);
     });
     step(client, "what a body holds is shown as text and never run", |client| {
         at(client, &web, "projects/odd.md", "Before");
-        let text = client.text();
-        for shown in [
+        let shown = [
             "<b onclick=\"ran = 1\">bold</b>",
             "<script>ran = 2</script>",
             "<div onmouseover=\"ran = 3\">",
@@ -244,14 +259,13 @@ fn ac121a_ac138h_a_body_is_drawn_as_markdown_says_its_links_go_where_they_say_an
             "<script>ran = 6</script>",
             "press (javascript:ran=5) task (dstask:6) near (other.md) top (#top) far",
             "a map",
-        ] {
-            assert!(text.contains(shown), "expected {shown:?} in:\n{text}");
-        }
-        assert_eq!(heading(client), json!(["<i>Odd</i>"]));
+        ];
+        tells(client, &shown);
+        client.has(heading(), json!(["<i>Odd</i>"]));
         let far = json!([["The hub", hub], ["far", "https://example.com/a?b=c"], ["a map", "https://example.com/map.png"]]);
-        assert_eq!(links(client), far);
+        client.has(links(), far);
         let made = "[typeof ran, document.querySelectorAll('img, #root script, b, div[onmouseover]').length]";
-        assert_eq!(client.eval(made), json!(["undefined", 0]));
+        client.has(made, json!(["undefined", 0]));
     });
     step(client, "a quote as deep as anyone writes, and deeper", |client| at(client, &web, "projects/deep.md", "bottom"));
     step(client, "a wikilink goes to its page or its file, and an unresolved one nowhere", |client| {
@@ -266,30 +280,30 @@ fn ac121a_ac138h_a_body_is_drawn_as_markdown_says_its_links_go_where_they_say_an
             ["after code", hub],
             ["The hub", hub],
         ]);
-        assert_eq!(links(client), all);
+        client.has(links(), all);
         let source = json!(["Source", "nowhere (no such page)"]);
-        assert!(fields(client).as_array().expect("a list").contains(&source));
-        let text = client.text();
-        let unresolved = "Gone nowhere (no such page), twice (more than one page) and Other.";
-        assert!(text.contains(unresolved), "expected {unresolved:?} in:\n{text}");
-        assert_eq!(said(client, "td"), json!(["The hub", "x"]));
-        assert_eq!(said(client, "pre"), json!(["[[hub]]", "[[hub]] indented"]));
-        assert_eq!(said(client, BODY_CODE), json!(["é [[hub]]"]));
+        client.waits_for(fields(), &format!("with {source}"), |fields| rows_of(fields).contains(&source));
+        tells(client, &["Gone nowhere (no such page), twice (more than one page) and Other."]);
+        client.has(said("td"), json!(["The hub", "x"]));
+        client.has(said("pre"), json!(["[[hub]]", "[[hub]] indented"]));
+        client.has(said(BODY_CODE), json!(["é [[hub]]"]));
     });
     step(client, "to a file that is no page, the same once loaded again", |client| {
         client.follow("raw/Böse Notiz 100%");
         client.shows("Its text");
-        assert_eq!(path_of(client), "/raw/Böse Notiz 100%.md");
-        assert_eq!(said(client, "em"), json!(["text"]));
-        assert_eq!((heading(client), client.eval("document.title")), (json!(["A note"]), json!("A note")));
-        assert_eq!((fields(client), around(client)), (json!([]), nothing_around.clone()));
+        client.has(path_of(), "/raw/Böse Notiz 100%.md");
+        client.has(said("em"), json!(["text"]));
+        client.has(heading(), json!(["A note"]));
+        client.is_titled("A note");
+        client.has(fields(), json!([]));
+        has_nothing_around(client);
         client.reload();
         client.shows("Its text");
     });
     step(client, "from it to a page, and back", |client| {
         client.follow("The hub");
         client.shows(WORKED);
-        assert_eq!(path_of(client), hub);
+        client.has(path_of(), hub);
         client.back();
         client.shows("Its text");
         client.back();
@@ -298,9 +312,10 @@ fn ac121a_ac138h_a_body_is_drawn_as_markdown_says_its_links_go_where_they_say_an
     step(client, "to the log", |client| {
         client.follow("log");
         client.shows("moved");
-        assert_eq!(path_of(client), "/log.md");
-        assert_eq!((heading(client), client.eval("document.title")), (json!(["log"]), json!("log")));
-        assert_eq!(around(client), nothing_around);
+        client.has(path_of(), "/log.md");
+        client.has(heading(), json!(["log"]));
+        client.is_titled("log");
+        has_nothing_around(client);
     });
     let mut app = web.asked_beside(&s, client);
     assert_eq!(app.sheet("projects/child.md")["above"]["pages"], json!([{"path": &hub[1..], "title": "The hub"}]));
@@ -381,11 +396,12 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
             ["parent", "walks"],
             ["tags", "event"],
         ];
-        assert_eq!(fields(client), json!(every));
-        let linked = client.items(LINKED);
+        client.has(fields(), json!(every));
         let doc = s.pinax(&["links", "--to", "p", "--json"]).ok().json();
         let titles: Vec<&str> = rows_of(&doc["from"]).iter().map(|from| from["title"].as_str().expect("a title")).collect();
-        assert_eq!(linked.iter().map(|from| from[0].as_str()).collect::<Vec<_>>(), titles);
+        let linked = client.waits_for(items(LINKED), &format!("the pages the command names, {titles:?}"), |linked| {
+            linked.iter().filter_map(|from| from.first()).eq(&titles) && linked.len() == titles.len()
+        });
         assert_eq!(
             linked,
             [
@@ -393,23 +409,23 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
                 vec!["Harbour", "parent", "First [[p]], and again [[p|it]].", "- [ ] then [[resources/p#part]]"],
             ]
         );
-        assert_eq!(client.items(ABOVE), [["Walks"], ["Sail far"], ["The sea"]]);
+        client.has(items(ABOVE), [["Walks"], ["Sail far"], ["The sea"]]);
         let log = s.pinax(&["log", "--for", "p"]).ok().stdout;
         let unlinked = |line: &str| line.trim_start_matches("- ").replace("[[", "").replace("]]", "");
-        let shown = joined(client, LOG);
-        assert_eq!(shown, log.lines().map(unlinked).collect::<Vec<_>>());
+        let logged: Vec<String> = log.lines().map(unlinked).collect();
+        let shown = client.waits_for(joined(LOG), &format!("the lines of the command, {logged:?}"), |shown| *shown == logged);
         let lines = ["2026-12-08 — moved p past q", "2026-12-05 — resources/p", "2025-04-01 — p again", "2025-03-01 — began p"];
         assert_eq!(shown, lines);
     });
     step(client, "each of them is gone to", |client| {
         client.follow("Harbour");
         client.shows("and again");
-        assert_eq!(path_of(client), "/projects/z.md");
+        client.has(path_of(), "/projects/z.md");
         client.back();
         client.shows("Itself");
         client.follow("The sea");
         client.shows(OPEN);
-        assert_eq!(path_of(client), "/areas/sea.md");
+        client.has(path_of(), "/areas/sea.md");
     });
     step(client, "beside a sheet: six of its other fields then the rest, its people, and the pages that mention it", |client| {
         at(client, &web, "projects/ship.md", WORKED);
@@ -423,19 +439,19 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
             ["Port", "North"],
             ["Flag", "Red"],
         ];
-        assert_eq!(fields(client), json!(held[..6]));
+        client.has(fields(), json!(held[..6]));
         client.click("Show 2 more");
         client.gone("Show 2 more");
-        assert_eq!(fields(client), json!(held));
-        assert_eq!(client.items(PEOPLE), [vec!["Pat Doe", "Harbour master"], vec!["Sam Roe"]]);
+        client.has(fields(), json!(held));
+        client.has(items(PEOPLE), [vec!["Pat Doe", "Harbour master"], vec!["Sam Roe"]]);
         let mentions = [
             vec!["Below", "Sits under this page"],
             vec!["Drawn from it"],
             vec!["Listed", "ask her for the key."],
             vec!["Pier", "It needs The ship by spring, e.g. before n-abc124."],
         ];
-        assert_eq!(client.items(MENTIONED), mentions);
-        assert!(!client.text().contains("private"), "{}", client.text());
+        client.has(items(MENTIONED), mentions);
+        never_says(client, "Sits under this page", &["private"]);
         let heard = client.traffic();
         assert!(heard.iter().any(|answer| answer.body.contains("Sits under")), "no answer holds what is beside the page");
         assert!(!heard.iter().any(|answer| answer.body.contains("in private")), "a title was sent");
@@ -443,20 +459,21 @@ fn ac121b_ac138g_beside_a_page_are_those_that_link_to_it_those_above_it_its_peop
     step(client, "a person beside it is gone to", |client| {
         client.follow("Sam Roe");
         client.shows("With Sam Roe, Pat");
-        assert_eq!(path_of(client), "/resources/sam-roe.md");
+        client.has(path_of(), "/resources/sam-roe.md");
     });
     step(client, "six people and six mentions, then the rest", |client| {
         at(client, &web, "projects/pier.md", WORKED);
         for (list, more) in [(PEOPLE, "Show 2 more"), (MENTIONED, "Show 3 more")] {
-            assert_eq!(client.items(list).len(), 6, "{list}");
+            client.has(count_of(list), 6);
             client.click(more);
             client.gone(more);
         }
-        assert_eq!((client.items(PEOPLE).len(), client.items(MENTIONED).len()), (8, 9));
+        client.has(count_of(PEOPLE), 8);
+        client.has(count_of(MENTIONED), 9);
     });
     step(client, "a block with nothing is not there", |client| {
         at(client, &web, "projects/alone.md", "Its text.");
-        assert_eq!(headings(client), Vec::<String>::new());
+        client.has(headings(), Vec::<String>::new());
     });
 }
 
@@ -566,17 +583,17 @@ fn ac121c_ac121e_a_sensitive_page_is_read_like_any_other_and_the_browser_keeps_i
         the_day(client, &web);
         client.shows("Send the notes");
         let picks = "[...document.querySelectorAll('[aria-label=Soon] li a')].map((at) => [at.textContent, at.pathname]).sort()";
-        assert_eq!(client.eval(picks), json!([["Pat and me", format!("/{meeting}")], ["Port sign-off", "/projects/route.md"]]));
+        client.has(picks, json!([["Pat and me", format!("/{meeting}")], ["Port sign-off", "/projects/route.md"]]));
     });
     step(client, "from the day to a meeting", |client| {
         client.follow("Pat and me");
         client.shows("Pat gets a raise");
-        assert_eq!(heading(client), json!(["1:1 with Pat"]));
+        client.has(heading(), json!(["1:1 with Pat"]));
     });
     step(client, "to all of its meetings, the same once loaded again", |client| {
         client.follow("All meetings");
         client.shows("Every week");
-        assert_eq!(heading(client), json!(["Pat and me"]));
+        client.has(heading(), json!(["Pat and me"]));
         client.reload();
         client.shows("Every week");
     });
@@ -591,15 +608,17 @@ fn ac121c_ac121e_a_sensitive_page_is_read_like_any_other_and_the_browser_keeps_i
             at(client, &web, "projects/hr.md", "Talk in");
             client.follow(link);
             client.shows(title);
-            assert_eq!(heading(client), json!([title]));
+            client.has(heading(), json!([title]));
         }
     });
     step(client, "the browser keeps the neutral id of each, and no title", |client| {
-        let kept: Vec<Vec<String>> = client.history().into_iter().filter(|entry| entry[0].starts_with("http")).collect();
+        let kept = history().map(|entries| {
+            entries.into_iter().filter(|entry| entry[0].starts_with("http")).collect::<Vec<Vec<String>>>()
+        });
         let entry = |path: &str, title: &str| vec![format!("{}/{path}", web.origin()), title.to_owned()];
         let hr = entry("projects/hr.md", "Raises");
         let series = entry("resources/n-abc123.md", "n-abc123");
-        assert_eq!(
+        client.has(
             kept,
             [
                 entry("", "Pinax"),
@@ -619,14 +638,14 @@ fn ac121c_ac121e_a_sensitive_page_is_read_like_any_other_and_the_browser_keeps_i
     step(client, "a meeting whose series cannot be read keeps its neutral id", |client| {
         s.write("resources/n-abc123.md", "---\ntitle: half an edit\n");
         at(client, &web, &meeting, "Pat gets a raise");
-        assert_eq!(client.eval("document.title"), "n-abc123");
+        client.is_titled("n-abc123");
     });
     step(client, "a milestone of the day opens the page it is on", |client| {
         client.follow("Pinax");
         client.shows(TODAY);
         client.follow("Port sign-off");
         client.shows("0 of 1 reached");
-        assert_eq!(heading(client), json!(["Route planner"]));
+        client.has(heading(), json!(["Route planner"]));
     });
 }
 
@@ -724,7 +743,7 @@ fn ac121d_a_page_of_a_locked_store_is_the_locked_page_and_the_unlock_shows_it() 
     });
     step(client, "the locked page in place of a page, and no answer holds it", |client| {
         at(client, &web, "projects/open.md", "Your store is locked");
-        assert!(client.text().contains("pinax encrypt --unlock"), "{}", client.text());
+        tells(client, &["pinax encrypt --unlock"]);
         assert!(!client.traffic().iter().any(|heard| heard.body.contains(SECRET) || heard.body.contains("GITCRYPT")));
     });
     step(client, "the page once the store is unlocked", |client| {
@@ -735,15 +754,17 @@ fn ac121d_a_page_of_a_locked_store_is_the_locked_page_and_the_unlock_shows_it() 
     });
 }
 
+const PLACE: &str = "[scrollY, document.activeElement.textContent]";
+
 #[track_caller]
 fn left_by_keyboard(client: &mut Client, link: &str) -> Value {
-    let to = format!(
-        "[...document.querySelectorAll('a')].find((at) => at.checkVisibility() && at.textContent === '{link}')?.focus() \
-         ?? (scrollBy(0, 40), [scrollY, document.activeElement.textContent])"
-    );
-    let left = client.eval(&to);
-    assert!(left[0].as_f64().is_some_and(|y| y > 40.0) && left[1] == link, "{left}");
-    client.press("Enter");
+    let of_the_link = waiting::named("link", link);
+    client.focuses(&of_the_link);
+    client.does("scrollBy(0, 40)");
+    let left = client.waits_for(PLACE, &format!("below the top, on {link:?}"), |left| {
+        left[0].as_f64().is_some_and(|y| y > 40.0) && left[1] == link
+    });
+    client.press_on(&of_the_link, "Enter");
     left
 }
 
@@ -757,15 +778,16 @@ fn ac121e_a_pick_opens_its_page_and_back_returns_to_the_day_where_it_was() {
     s.write("pinax.toml", "[day]\npick_max = 8\n");
     let web = s.serve(&[]);
     let client = &mut s.client();
-    let place = "[scrollY, document.activeElement.textContent]";
     let is_at = |client: &mut Client, path: &str| {
         client.shows(WORKED);
-        assert_eq!((path_of(client), client.eval("scrollY")), (path.to_owned(), json!(0)));
+        client.has(path_of(), path);
+        client.has("scrollY", 0);
     };
     let is_back = |client: &mut Client, left: &Value| {
         client.back();
         client.shows(TODAY);
-        assert_eq!((path_of(client), client.eval(place)), ("/".to_owned(), left.clone()));
+        client.has(path_of(), "/");
+        client.has(PLACE, left.clone());
     };
 
     step(client, "the day, in a low window", |client| {
@@ -784,7 +806,7 @@ fn ac121e_a_pick_opens_its_page_and_back_returns_to_the_day_where_it_was() {
         is_at(client, "/projects/u7.md");
         client.follow("Pinax");
         client.shows(TODAY);
-        assert_eq!(path_of(client), "/");
+        client.has(path_of(), "/");
         client.back();
         client.shows(WORKED);
         is_back(client, &left);
@@ -792,7 +814,7 @@ fn ac121e_a_pick_opens_its_page_and_back_returns_to_the_day_where_it_was() {
     step(client, "and opened again by its link", |client| {
         client.follow("Going 7");
         client.shows(WORKED);
-        assert_eq!(path_of(client), "/projects/u7.md");
+        client.has(path_of(), "/projects/u7.md");
     });
 }
 
@@ -915,11 +937,12 @@ fn ac138c_a_summary_the_text_says_is_said_once_and_which_page_has_a_next_step() 
     }
 }
 
-fn plain_facts(client: &mut Client, title: &str) -> Vec<String> {
-    let mut said = under(client, title);
-    let sheet = said.iter().position(|text| text.contains("ext step") || text == SHEETS);
-    said.truncate(sheet.unwrap_or(said.len()));
-    said
+fn plain_facts(title: &str) -> Reading<Vec<String>> {
+    under(title).map(|mut said| {
+        let sheet = said.iter().position(|text| text.contains("ext step") || text == SHEETS);
+        said.truncate(sheet.unwrap_or(said.len()));
+        said
+    })
 }
 
 #[test]
@@ -944,11 +967,11 @@ fn ac138a_ac138c_a_sheet_has_what_to_know_of_its_page_then_the_next_step_the_sum
     let (sea, sail) = (["The sea", "/areas/sea.md"], ["Sail far", "/goals/sail.md"]);
     let (fleet, boat) = (["The fleet", "/projects/fleet.md"], ["The boat", "/projects/boat.md"]);
     let is_headed = |client: &mut Client, title: &str, icon: &str, over: &[[&str; 2]], facts: &[&str]| {
-        assert_eq!(heading(client), json!([title]));
-        assert_eq!(above(client), json!(over), "{title}");
-        assert_eq!(plain_facts(client, title), facts, "{title}");
-        let named = format!("document.querySelectorAll('main [role=img][aria-label=\"{icon}\"]').length");
-        assert_eq!(client.eval(&named), 1, "the icon of {title}");
+        client.has(heading(), json!([title]));
+        client.has(above().called(title), json!(over));
+        client.has(plain_facts(title), facts);
+        let named = format!("[...document.querySelectorAll('main [role=img][aria-label=\"{icon}\"]')].filter((at) => at.checkVisibility()).length");
+        client.has(script(&named).called(format!("the icon of {title}")), 1);
     };
 
     step(client, "the day", |client| the_day(client, &web));
@@ -959,19 +982,19 @@ fn ac138a_ac138c_a_sheet_has_what_to_know_of_its_page_then_the_next_step_the_sum
     step(client, "to one of the pages above it: blocked, with no focus to give", |client| {
         client.follow("Sail far");
         client.shows("Due 29 January 2027");
-        assert_eq!(path_of(client), "/goals/sail.md");
+        client.has(path_of(), "/goals/sail.md");
         is_headed(client, "Sail far", "Goal", &[sea], &["Blocked", "Due 29 January 2027", worked]);
     });
     step(client, "a late one that can be put in focus, with no next step", |client| {
         at(client, &web, "projects/late.md", worked);
         is_headed(client, "The mast", "Project", &[sea, sail, fleet, boat], &["Active", "5 days late", "Put in focus", worked]);
-        let text = client.text();
-        assert!(text.contains("No next step is set") && !text.contains("Next step"), "{text}");
+        tells(client, &["No next step is set"]);
+        never_says(client, "No next step is set", &["Next step"]);
     });
     step(client, "a finished one, which has none", |client| {
         at(client, &web, "projects/done.md", worked);
         is_headed(client, "The keel", "Project", &[sea, sail], &["Done", worked]);
-        assert!(!client.text().contains("ext step"), "{}", client.text());
+        never_says(client, "The keel", &["ext step"]);
     });
     step(client, "a page that is no work, and a file that is no page", |client| {
         at(client, &web, "resources/tides.md", "Changed 38 days ago");
@@ -985,9 +1008,9 @@ fn ac138a_ac138c_a_sheet_has_what_to_know_of_its_page_then_the_next_step_the_sum
             client,
             &[WORKED, "Next step", "Call", "The harbour", "The way there, by night", "Opening words.", "How", "Slowly.", "Why", "Because"],
         );
-        assert_eq!(headings(client)[..2], ["How", "Why"]);
-        assert_eq!(bar(client), ["How", "Why"]);
-        assert!(!client.text().contains("Nothing"), "{}", client.text());
+        client.has(first_headings(2), ["How", "Why"]);
+        client.has(bar(), ["How", "Why"]);
+        never_says(client, "Slowly.", &["Nothing"]);
     });
 }
 
@@ -1020,8 +1043,9 @@ fn ac138b_ac138i_a_bar_goes_to_each_section_and_marks_the_one_being_read_and_bac
     step(client, "the day", |client| the_day(client, &web));
     step(client, "a name for each section, the first being read", |client| {
         at(client, &web, "projects/route.md", WORKED);
-        client.eval("globalThis.neverReloaded = true");
-        assert_eq!((headings(client)[..3].to_vec(), bar(client)), (names.map(str::to_owned).to_vec(), names.map(str::to_owned).to_vec()));
+        client.does("globalThis.neverReloaded = true");
+        client.has(first_headings(3), names);
+        client.has(bar(), names);
         being_read(client, "Why it is");
     });
     step(client, "each is gone to on the page itself", |client| {
@@ -1029,40 +1053,46 @@ fn ac138b_ac138i_a_bar_goes_to_each_section_and_marks_the_one_being_read_and_bac
             client.follow(name);
             being_read(client, name);
             client.until(&format!("(({TOP_OF})({name:?}) >= 48) && (({TOP_OF})({name:?}) < innerHeight / 2)"));
-            assert_eq!(path_of(client), "/projects/route.md");
+            client.has(path_of(), "/projects/route.md");
         }
     });
     step(client, "what is scrolled to is marked", |client| {
-        client.eval(&format!("scrollBy(0, ({TOP_OF})('What is left') - 100)"));
+        client.does(&format!("scrollBy(0, ({TOP_OF})('What is left') - 100)"));
         being_read(client, "What is left");
-        client.eval("scrollTo(0, 0)");
+        client.does("scrollTo(0, 0)");
         being_read(client, "Why it is");
-        assert_eq!(client.eval("globalThis.neverReloaded === true"), true);
+        client.has("globalThis.neverReloaded === true", true);
     });
     step(client, "a long name is cut short, and none moves when another is read", |client| {
         at(client, &web, "projects/long.md", "Line 1 of it.");
         let cut = "What was asked of the harbour master on the first morning of…";
-        assert_eq!(bar(client), ["First", cut, "Third"]);
-        let whole = client.eval(&format!("{BAR}.map((at) => [at.title, at.ariaLabel])"));
-        assert_eq!(whole, json!([["", null], [long, long], ["", null]]), "the whole of a name that is cut");
+        client.has(bar(), ["First", cut, "Third"]);
+        let whole = script(&format!("{BAR}.map((at) => [at.title, at.ariaLabel])")).called("the whole of a name that is cut");
+        client.has(whole, json!([["", null], [long, long], ["", null]]));
         assert_eq!(client.violations(), json!([]));
         let lefts = format!("{BAR}.map((at) => at.getBoundingClientRect().left)");
-        let before = client.eval(&lefts);
-        client.eval(&format!("{BAR}[1].click()"));
+        being_read(client, "First");
+        let before = client.waits_for(&lefts, "three places, each past the one before", |lefts| {
+            let lefts: Vec<_> = rows_of(lefts).iter().filter_map(Value::as_f64).collect();
+            lefts.len() == 3 && lefts.is_sorted_by(|one, next| one < next)
+        });
+        client.does(&format!("{BAR}[1].click()"));
         being_read(client, cut);
-        assert_eq!(client.eval(&lefts), before);
-        assert_eq!(headings(client)[..3], ["First", long, "Third"]);
+        #[expect(clippy::disallowed_methods, reason = "the other is told as the one read, and none may have moved as it was")]
+        let after = client.eval(&lefts);
+        assert_eq!(after, before);
+        client.has(first_headings(3), ["First", long, "Third"]);
     });
     step(client, "the history is a section of the bar", |client| {
         at(client, &web, "projects/two.md", WORKED);
-        assert_eq!(bar(client), ["Why it is", HISTORY]);
+        client.has(bar(), ["Why it is", HISTORY]);
         client.follow(HISTORY);
         being_read(client, HISTORY);
     });
     step(client, "one section needs no bar", |client| {
         at(client, &web, "projects/one.md", WORKED);
         let named = "[...document.querySelectorAll('main nav')].some((at) => at.textContent.includes('Why it is'))";
-        assert_eq!(client.eval(named), false);
+        client.has(named, false);
     });
     step(client, "back returns to a page where it was left, with what was opened of it", |client| {
         at(client, &web, "projects/left.md", WORKED);
@@ -1072,7 +1102,7 @@ fn ac138b_ac138i_a_bar_goes_to_each_section_and_marks_the_one_being_read_and_bac
         client.shows("Its text.");
         client.back();
         client.shows("Item 30");
-        assert_eq!(client.eval("[scrollY, document.activeElement.textContent]"), left);
+        client.has(PLACE, left);
     });
 }
 
@@ -1093,30 +1123,31 @@ const ROOM_LEFT: &str = "(() => {
     return box(bar.querySelector('button')).left - box(standing.at(-1)).right - box(next).width;
 })()";
 
-fn in_the_bar(client: &mut Client) -> Vec<String> {
-    let names = client.eval(&format!("({STANDING}).map((at) => at.textContent)"));
-    serde_json::from_value(names).expect("the names in the bar")
+fn in_the_bar() -> Reading<Vec<String>> {
+    texts(&format!("({STANDING}).map((at) => at.textContent)")).called("the names in the bar")
 }
 
 #[track_caller]
 fn all_stand_in_the_bar(client: &mut Client, names: &[&str], when: &str) {
     client.stands_still();
-    assert_eq!(in_the_bar(client), names, "{when}");
-    assert_eq!(client.eval(&format!("[...document.querySelectorAll('{NAMED} button')].some((at) => at.checkVisibility())")), false, "{when}: no More");
+    client.has(in_the_bar().called(when), names);
+    let more = format!("[...document.querySelectorAll('{NAMED} button')].some((at) => at.checkVisibility())");
+    client.has(script(&more).called(format!("{when}: no More")), false);
 }
 
 #[track_caller]
 fn the_rest_are_in_more(client: &mut Client, names: &[&str], when: &str) {
     client.stands_still();
-    let stand = in_the_bar(client);
-    assert!(!stand.is_empty() && stand.len() < names.len(), "{when}: {stand:?}");
-    let left = client.eval(ROOM_LEFT).as_f64().expect("the room beside the last link");
-    assert!(left < 24.0, "{when}: the first link in More would fit, with {left} px to spare");
-    client.eval(&format!("document.querySelector('{NAMED} button').click()"));
-    client.until("document.querySelector('[role=menu]') !== null");
-    let rest = client.eval("[...document.querySelectorAll('[role=menu] [role=menuitem]')].map((at) => at.textContent.trim())");
-    assert_eq!(json!([json!(stand).as_array().expect("names").clone(), rest.as_array().expect("names").clone()].concat()), json!(names), "{when}");
-    client.press("Escape");
+    let filled = script(&format!("[({STANDING}).map((at) => at.textContent), {ROOM_LEFT}]"))
+        .map(|read| serde_json::from_value::<(Vec<String>, f64)>(read).expect("the names in the bar and the room left"))
+        .called(format!("{when}: the names in the bar, and the room beside the last"));
+    let (stand, _) = client.waits_for(filled, "some of them, with no room for the first link in More", |(stand, left)| {
+        !stand.is_empty() && stand.len() < names.len() && *left < 24.0
+    });
+    client.does(&format!("document.querySelector('{NAMED} button').click()"));
+    let rest = texts("[...document.querySelectorAll('[role=menu] [role=menuitem]')].map((at) => at.textContent.trim())");
+    client.has(rest.map(move |rest| [stand.clone(), rest].concat()).called(format!("{when}: the bar, then More")), names);
+    client.press_on(&waiting::at("[role=menu]"), "Escape");
     client.until("document.querySelector('[role=menu]') === null");
 }
 
@@ -1143,10 +1174,10 @@ fn ac197a_section_links_that_fit_all_stand_in_their_bar_and_the_rest_are_in_more
     step(client, "narrower they do not fit, and the rest are in More until they do", |client| {
         client.resize(560, 900);
         the_rest_are_in_more(client, &names, "at 560");
-        client.eval(&format!("document.querySelector('{NAMED} a').focus()"));
+        client.focuses(&waiting::named("link", names[0]));
         client.resize(760, 900);
         all_stand_in_the_bar(client, &names, "from 560 to 760");
-        assert_eq!(client.eval("document.activeElement.textContent"), names[0], "the link keeps the focus");
+        client.is_focused(&waiting::named("link", names[0]));
     });
     step(client, "with one that does not fit at 760 px the rest are in More, until it is taken out", |client| {
         at(client, &web, "projects/long.md", WORKED);
@@ -1248,8 +1279,8 @@ fn ac138d_ac138e_milestones_decisions_long_lists_and_the_history_are_drawn_a_few
     step(client, "the day", |client| the_day(client, &web));
     step(client, "milestones are a line of steps with the next one marked and their dates at the right", |client| {
         at(client, &web, "projects/steps.md", "1 of 5 reached");
-        assert_eq!(
-            joined(client, "Milestones"),
+        client.has(
+            joined("Milestones"),
             [
                 "Two ships in one berth 20 November",
                 "Tides in the plan 12 January 2027",
@@ -1261,62 +1292,67 @@ fn ac138d_ac138e_milestones_decisions_long_lists_and_the_history_are_drawn_a_few
         );
         let is = |next: bool, reached: bool| json!([next, reached]);
         let marked = [is(false, true), is(false, false), is(true, false), is(false, false), is(false, false), is(false, false)];
-        assert_eq!(client.eval(STEPS), json!(marked));
+        client.has(STEPS, json!(marked));
         in_order(client, &["Milestones", "1 of 5 reached", "Set with the crew.", "Two ships in", "And that is all.", "Later"]);
-        assert_eq!(under(client, "Later"), ["2026-12-10 — not a milestone"]);
+        client.has(under("Later"), ["2026-12-10 — not a milestone"]);
         let right = "(() => {
             const at = (says) => [...document.querySelectorAll('main li *')].findLast((at) => at.textContent.trim() === says)
                 .getBoundingClientRect();
             return at('20 December').left > at('The bell').right && at('20 December').right === at('12 January 2027').right;
         })()";
-        assert_eq!(client.eval(right), true, "the dates stand at the right");
+        client.has(script(right).called("the dates stand at the right"), true);
     });
     step(client, "twelve steps, then the rest", |client| {
         at(client, &web, "projects/many.md", "0 of 15 reached");
-        assert_eq!(client.items("Milestones").len(), 12);
+        client.has(count_of("Milestones"), 12);
         client.click("Show 3 more");
         client.shows("Step 24");
-        assert_eq!(client.items("Milestones").len(), 15);
+        client.has(count_of("Milestones"), 15);
     });
     step(client, "nothing is lost where the sections and the steps are not the usual ones", |client| {
         at(client, &web, "goals/parted.md", "1 of 3 reached");
-        assert_eq!(headings(client)[..4], ["Part one", "Milestones", "Part two", "Numbered"]);
-        assert_eq!(client.eval(STEPS), json!([[false, true], [true, false]]), "the step that holds the next is the next");
+        client.has(first_headings(4), ["Part one", "Milestones", "Part two", "Numbered"]);
+        client.has(script(STEPS).called("the step that holds the next is the next"), json!([[false, true], [true, false]]));
         client.shows("counted nowhere");
-        assert!(fields(client).as_array().expect("a list").contains(&json!(["Due", "soon"])));
+        client.waits_for(fields(), "with a date that is none as it is", |fields| rows_of(fields).contains(&json!(["Due", "soon"])));
     });
     step(client, "decisions stand newest first, and what was struck after as many as were before it", |client| {
         at(client, &web, "projects/few.md", WORKED);
-        assert_eq!(under(client, "Decisions"), read(&[], &[&buy[..], &odd, &patch].concat()));
+        client.has(under("Decisions"), read(&[], &[&buy[..], &odd, &patch].concat()));
         let struck = "[...document.querySelectorAll('main del')].map((at) => at.textContent)";
-        assert_eq!(client.eval(struck), json!(["Buy one", "Patch the old solver"]));
+        client.has(struck, json!(["Buy one", "Patch the old solver"]));
     });
     step(client, "five decisions, then the rest", |client| {
         at(client, &web, "projects/decided.md", WORKED);
         let ahead = ["Still ahead", "31 December"];
         let five = read(&ahead, &[&odd[..], &hire, &buy].concat());
-        assert_eq!(under(client, "Decisions"), [&five[..], &["Show 1 more".to_owned()]].concat());
+        client.has(under("Decisions"), [&five[..], &["Show 1 more".to_owned()]].concat());
         client.click("Show 1 more");
         client.shows("Patch the old solver");
-        assert_eq!(under(client, "Decisions"), read(&ahead, &[&odd[..], &hire, &buy, &patch].concat()));
-        assert_eq!(under(client, "Next one"), ["Text."]);
+        client.has(under("Decisions"), read(&ahead, &[&odd[..], &hire, &buy, &patch].concat()));
+        client.has(under("Next one"), ["Text."]);
     });
     step(client, "twelve items of each list, then the rest, and the date it was verified beside the state", |client| {
         at(client, &web, "projects/state.md", WORKED);
-        let state = under(client, "Current state");
-        assert_eq!(state[0], "Checked 2 December");
-        let items = |of: &[String], named: &str| of.iter().filter(|text| text.starts_with(named)).count();
-        assert_eq!((items(&state, "Item"), items(&state, "Turn")), (12, 12));
-        let whole = under(client, "Whole");
-        assert_eq!((items(&whole, "Item"), items(&whole, "Show")), (12, 0));
-        assert!(!fields(client).to_string().contains("Last checked"), "it is said once");
+        let so_many = |of: &[String], named: &str| of.iter().filter(|text| text.starts_with(named)).count();
+        client.waits_for(under("Current state"), "its date, then 12 items and 12 turns", |state| {
+            state.first().is_some_and(|first| first == "Checked 2 December")
+                && (so_many(state, "Item"), so_many(state, "Turn")) == (12, 12)
+        });
+        client.waits_for(under("Whole"), "12 items, and no more to show", |whole| {
+            (so_many(whole, "Item"), so_many(whole, "Show")) == (12, 0)
+        });
+        client.waits_for(fields(), "some, without the date that is said once", |fields| {
+            !rows_of(fields).is_empty() && !fields.to_string().contains("Last checked")
+        });
         client.click("Show 1 more");
         client.shows("Item 13");
         client.click("Show 2 more");
         client.shows("Turn 16");
-        let state = under(client, "Current state");
-        assert_eq!((items(&state, "Item"), items(&state, "Turn"), items(&state, "Show")), (13, 14, 0));
-        assert_eq!(client.eval("[...document.querySelectorAll('main ol')].map((at) => at.start)"), json!([3]));
+        client.waits_for(under("Current state"), "13 items, 14 turns, and no more to show", |state| {
+            (so_many(state, "Item"), so_many(state, "Turn"), so_many(state, "Show")) == (13, 14, 0)
+        });
+        client.has("[...document.querySelectorAll('main ol')].map((at) => at.start)", json!([3]));
     });
     step(client, "the lines of the log, newest first, five then the rest", |client| {
         at(client, &web, "projects/p.md", "Its text.");
@@ -1328,17 +1364,17 @@ fn ac138d_ac138e_milestones_decisions_long_lists_and_the_history_are_drawn_a_few
             "1 March 2025 began The boat",
         ]
         .to_vec();
-        assert_eq!(joined(client, HISTORY), history);
+        client.has(joined(HISTORY), history.clone());
         client.click("Show 2 more");
         client.shows("thought of");
         history.extend(["1 February 2025 drew The boat", "5 January 2025 thought of The boat"]);
-        assert_eq!(joined(client, HISTORY), history);
+        client.has(joined(HISTORY), history);
     });
     step(client, "to a page a line of it names", |client| {
         client.follow("Elsewhere");
         client.shows(WORKED);
-        assert_eq!(path_of(client), "/projects/q.md");
-        assert_eq!(joined(client, HISTORY), ["8 December moved The boat past Elsewhere"]);
+        client.has(path_of(), "/projects/q.md");
+        client.has(joined(HISTORY), ["8 December moved The boat past Elsewhere"]);
     });
 }
 
@@ -1448,7 +1484,7 @@ fn ac138f_the_work_under_a_goal_and_an_area_is_drawn_eight_rows_then_the_rest_th
     }
     let web = s.serve(&[]);
     let client = &mut s.client();
-    let titles = |client: &mut Client| client.items(OPEN).iter().map(|row| row[0].clone()).collect::<Vec<_>>();
+    let titles = || items(OPEN).map(|rows| rows.iter().map(|row| row[0].clone()).collect::<Vec<_>>());
     let errands = |to: usize| (10..=to).map(|n| format!("Errand {n}")).collect::<Vec<_>>();
 
     step(client, "the day", |client| the_day(client, &web));
@@ -1462,39 +1498,40 @@ fn ac138f_the_work_under_a_goal_and_an_area_is_drawn_eight_rows_then_the_rest_th
             vec!["Sail near", "1 of 2 milestones reached. Next: two"],
             vec!["Zinc", "Next: Weigh it"],
         ];
-        assert_eq!(client.items(WORK), rows);
-        assert_eq!(headings(client)[..4], ["Why", "Milestones", WORK, "Then"]);
-        assert_eq!(bar(client), ["Why", "Milestones", WORK, "Then"]);
-        assert!(!client.text().contains("finished"), "{}", client.text());
+        client.has(items(WORK), rows);
+        client.has(first_headings(4), ["Why", "Milestones", WORK, "Then"]);
+        client.has(bar(), ["Why", "Milestones", WORK, "Then"]);
+        never_says(client, "Weigh it", &["finished"]);
     });
     step(client, "a row opens its page, and a project has no such list", |client| {
-        client.eval("[...document.querySelectorAll('main a')].find((at) => at.pathname === '/projects/late.md').click()");
+        client.does("[...document.querySelectorAll('main a')].find((at) => at.pathname === '/projects/late.md').click()");
         client.shows("Buy tar");
-        assert_eq!(path_of(client), "/projects/late.md");
-        assert_eq!(client.items(WORK), Vec::<Vec<String>>::new());
+        client.has(path_of(), "/projects/late.md");
+        client.has(heading(), json!(["The mast"]));
+        client.has(items(WORK), Vec::<Vec<String>>::new());
     });
     step(client, "with no milestones the work stands before the sections, eight rows then the rest", |client| {
         at(client, &web, "goals/bare.md", WORKED);
-        assert_eq!(headings(client)[..2], [WORK, "Why"]);
+        client.has(first_headings(2), [WORK, "Why"]);
         in_order(client, &["Its text.", WORK, "Below", "Why"]);
         client.click("Show 2 more");
         client.shows("More 9");
-        assert_eq!(client.items(WORK).len(), 10);
+        client.has(count_of(WORK), 10);
     });
     step(client, "an area has its open work first, eight rows then the rest", |client| {
         at(client, &web, "areas/sea.md", "Changed 8 days ago");
-        assert_eq!(headings(client)[..2], [OPEN, "The line"]);
-        assert_eq!(bar(client), [OPEN, "The line"]);
+        client.has(first_headings(2), [OPEN, "The line"]);
+        client.has(bar(), [OPEN, "The line"]);
         in_order(client, &["Water", OPEN, "Errand 10", "Show 3 more", "Show 3 finished", "The line", "Held."]);
-        assert_eq!(titles(client), errands(17));
+        client.has(titles(), errands(17));
         client.click("Show 3 more");
         client.shows("Turn the tide");
-        assert_eq!(titles(client), [errands(19), vec!["Turn the tide".to_owned()]].concat());
+        client.has(titles(), [errands(19), vec!["Turn the tide".to_owned()]].concat());
     });
     step(client, "then the finished", |client| {
         client.click("Show 3 finished");
         client.gone("Show 3 finished");
-        assert_eq!(titles(client)[11..], ["Past a", "Past b", "Past c"]);
+        client.has(titles().map(|titles| titles.into_iter().skip(11).collect::<Vec<_>>()), ["Past a", "Past b", "Past c"]);
     });
     step(client, "to a goal in it", |client| {
         client.follow("Turn the tide");
@@ -1510,11 +1547,11 @@ fn ac138f_the_work_under_a_goal_and_an_area_is_drawn_eight_rows_then_the_rest_th
             ["A past one", "Done 2 October"],
             ["D past one", "Done"],
         ];
-        assert_eq!(client.items(OPEN), finished);
+        client.has(items(OPEN), finished);
     });
     step(client, "an area with none has no such list", |client| {
         at(client, &web, "areas/still.md", "Changed 8 days ago");
-        assert!(!client.text().contains(OPEN) && !client.text().contains("finished"), "{}", client.text());
+        never_says(client, "Changed 8 days ago", &[OPEN, "finished"]);
     });
 }
 
@@ -1639,7 +1676,9 @@ fn ac202a_the_count_stands_beside_the_name_and_the_work_not_listed_is_told_betwe
     step(client, "the day", |client| the_day(client, &web));
     step(client, "an area's count is the one its list gave", |client| {
         at(client, &web, "lists/areas", "16 open");
-        client.eval("[...document.querySelectorAll('main a')].find((at) => at.pathname === '/areas/sea.md').click()");
+        client.until(
+            "[...document.querySelectorAll('main a')].filter((at) => at.checkVisibility() && at.pathname === '/areas/sea.md').map((at) => at.click()).length === 1",
+        );
         client.shows(OPEN);
         in_order(client, &[OPEN, "16", "A raft", "Errand 16", "Show 2 more", SIX_HELD, "Show 2 finished"]);
     });
@@ -1663,7 +1702,7 @@ fn ac202a_the_count_stands_beside_the_name_and_the_work_not_listed_is_told_betwe
     step(client, "and nothing when every one is listed", |client| {
         at(client, &web, "goals/calm.md", WORK);
         in_order(client, &[WORK, "1", "Flat"]);
-        assert!(!client.text().contains("under the work above"), "{}", client.text());
+        never_says(client, "Flat", &["under the work above"]);
     });
 }
 
@@ -1762,11 +1801,12 @@ const BESIDE_OR_BELOW: &str = "(() => {
 fn no_long_line(client: &mut Client, widths: &[u32], texts: &[(&str, u64)]) {
     for width in widths {
         client.resize(*width, 900);
-        let lines = client.long_lines();
-        for (text, least) in texts {
-            let widest = lines.iter().find(|(found, _)| found == text).expect("the text is there").1;
-            assert!((*least..=80).contains(&widest), "a line of {text:?} holds {widest} at {width}");
-        }
+        client.waits_for(long_lines(), &format!("each of {texts:?} in lines of so many at least and 80 at most, at {width}"), |lines| {
+            texts.iter().all(|(text, least)| {
+                let of_it = lines.iter().find(|(found, _)| found == text);
+                of_it.is_some_and(|(_, widest)| (*least..=80).contains(widest))
+            })
+        });
     }
     client.resize(widths[0], 900);
 }
@@ -1782,8 +1822,8 @@ fn reads(shape: (&'static str, u32), widths: &[u32]) {
     step(client, "a page of work, with every block", |client| {
         at(client, &web, "projects/route.md", "Opening words");
         breaks_no_rule(client, "a page of work", shape);
-        assert_eq!(headings(client).iter().filter(|name| *name == "Details").count(), 1);
-        assert_eq!(client.eval(BESIDE_OR_BELOW), json!([shape.1 == 760, shape.1 != 760]), "what is beside it");
+        client.has(headings().map(|names| names.iter().filter(|name| *name == "Details").count()), 1);
+        client.has(script(BESIDE_OR_BELOW).called("what is beside it"), json!([shape.1 == 760, shape.1 != 760]));
         no_long_line(client, widths, &["", "1", "2", "3", "4", "5", "6"].map(|text| (text, 40)));
     });
     step(client, "a goal", |client| {
@@ -1851,15 +1891,15 @@ const LISTS: [&str; 2] = ["/api/list?of=projects", "/api/list?of=changed"];
 const OPENED: [(&str, usize); 4] = [(PAGE_AT, 6), (OTHER_AT, 6), (LISTS[0], 4), (LISTS[1], 4)];
 
 #[track_caller]
-fn starts(s: &Sandbox, at_most: usize, what: &str, does: impl FnOnce()) -> (String, usize) {
+fn starts(s: &Sandbox, at_most: usize, what: &str, does: impl FnOnce()) -> (String, Vec<String>) {
     s.programs_started();
     does();
     let programs = s.programs_started();
     assert!(programs.len() <= at_most, "{what}: {} programs, at most {at_most}:\n{}", programs.len(), programs.join("\n"));
-    (what.to_owned(), programs.len())
+    (what.to_owned(), programs)
 }
 
-fn programs_of_the_app(pages: usize) -> Vec<(String, usize)> {
+fn programs_of_the_app(pages: usize) -> Vec<(String, Vec<String>)> {
     let s = counted_store(pages);
     let git = s.watched_git();
     let s = s.with_env("PINAX_GIT", &git.program);
@@ -1921,7 +1961,9 @@ fn programs_of_the_app(pages: usize) -> Vec<(String, usize)> {
 
 #[test]
 fn ac162a_a_change_a_page_a_list_and_a_commit_start_few_programs_and_no_more_in_a_store_of_200_pages() {
-    assert_eq!(programs_of_the_app(10), programs_of_the_app(200), "ten pages, then two hundred");
+    for ((what, few), (_, many)) in programs_of_the_app(10).into_iter().zip(programs_of_the_app(200)) {
+        assert_eq!(few.len(), many.len(), "{what}, ten pages, then two hundred:\n{few:#?}\n{many:#?}");
+    }
 }
 
 #[test]
@@ -2074,19 +2116,20 @@ fn ac180d_a_sheet_with_nothing_but_its_band_ends_where_the_band_does() {
     step(client, "the day", |client| the_day(client, &web));
     step(client, "nothing but that it has no next step", |client| {
         at(client, &web, "projects/bare.md", "No next step is set");
-        assert_eq!(client.eval(&format!("{BAND_AND_SHEET}('No next step is set')")), json!([1, 1]), "its border alone");
+        client.has(script(&format!("{BAND_AND_SHEET}('No next step is set')")).called("its border alone"), json!([1, 1]));
     });
     step(client, "nothing but its next step, over a section with nothing in it", |client| {
         at(client, &web, "projects/empty.md", "Call the bank");
-        assert_eq!(client.eval(&format!("{BAND_AND_SHEET}('Call the bank')")), json!([1, 1]), "its border alone");
+        client.has(script(&format!("{BAND_AND_SHEET}('Call the bank')")).called("its border alone"), json!([1, 1]));
     });
     step(client, "nothing but the next one of a regular meeting", |client| {
         at(client, &web, "resources/weekly.md", "Next meeting, in 11 days");
-        assert_eq!(client.eval(&format!("{BAND_AND_SHEET}('Next meeting, in 11 days')")), json!([1, 1]), "its border alone");
+        client.has(script(&format!("{BAND_AND_SHEET}('Next meeting, in 11 days')")).called("its border alone"), json!([1, 1]));
     });
     step(client, "with a text the sheet goes on under the band", |client| {
         at(client, &web, "projects/full.md", "Its text.");
-        let lies = client.eval(&format!("{BAND_AND_SHEET}('Call the port')"));
-        assert!(lies[0] == 1 && lies[1].as_i64() > Some(48), "{lies}");
+        client.waits_for(&format!("{BAND_AND_SHEET}('Call the port')"), "the sheet's border above, and its text below", |lies| {
+            lies[0] == 1 && lies[1].as_i64() > Some(48)
+        });
     });
 }

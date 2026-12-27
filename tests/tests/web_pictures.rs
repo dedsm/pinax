@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use pinax_spec::waiting::script;
 use pinax_spec::{Client, Sandbox, checkout, copy_tree};
 
 const SHAPES: [(&str, u32); 4] = [("light-wide", 1440), ("dark-wide", 1440), ("light-narrow", 760), ("dark-narrow", 760)];
@@ -50,8 +51,11 @@ const GROUND: &str = "(async (bytes) => {
     return red + green + blue;
 })";
 
-fn ground(client: &mut Client, picture: &[u8]) -> u64 {
-    client.eval(&format!("{GROUND}({picture:?})")).as_u64().expect("a brightness")
+#[track_caller]
+fn has_a_ground(client: &mut Client, what: &str, picture: &[u8], wanted: &str, is_it: fn(u64) -> bool) {
+    client.does(&format!("void (globalThis.picture = {picture:?})"));
+    let ground = script(&format!("{GROUND}(picture)")).called(format!("{what}: how bright it is"));
+    client.waits_for(ground, wanted, |ground| ground.as_u64().is_some_and(is_it));
 }
 
 #[track_caller]
@@ -90,11 +94,12 @@ fn ac127b_a_screen_is_drawn_in_each_of_its_states_light_and_dark_and_at_both_wid
     client.open("about:blank");
     for state in &states {
         for width in ["wide", "narrow"] {
-            let [light, dark] = ["light", "dark"].map(|scheme| {
-                let picture = fs::read(folder.join(format!("{state}-{scheme}-{width}.png"))).expect("a picture");
-                ground(&mut client, &picture)
-            });
-            assert!(light > 600 && dark < 200, "{state}, {width}: light {light}, dark {dark}");
+            let is_light: fn(u64) -> bool = |ground| ground > 600;
+            for (scheme, wanted, is_it) in [("light", "over 600", is_light), ("dark", "under 200", |ground| ground < 200)] {
+                let what = format!("{state}-{scheme}-{width}.png");
+                let picture = fs::read(folder.join(&what)).expect("a picture");
+                has_a_ground(&mut client, &what, &picture, wanted, is_it);
+            }
         }
     }
     let mut seen = BTreeSet::new();

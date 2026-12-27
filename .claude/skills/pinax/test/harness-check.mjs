@@ -23,7 +23,8 @@ export const passing = (name) =>
 // `--partition count:<i>/<n>` assigns them, round-robin (the k-th test, from 0, to share k mod n + 1), and of those
 // only the ones its `-E` filter names when it has one (`package(…)`, every test; `test(=<name>)`, `test(/^(r#)?<file>::<test>$/)`, or
 // `test(/^(r#)?<file>::[^:]+$/)` for each test of a file; `not (… test(/<pattern>/))`, every test but those it matches),
-// each test it runs appended to $D/ran, through nextest's wrapper where the tree holds it; `--no-run` runs none; `clippy`, `build` and nextest's build asked for JSON messages print, as cargo does, a fresh
+// each test it runs appended to $D/ran, through nextest's wrapper where the tree holds it, and failed in those of its runs $D/fails-in gives it (its name, then
+// their numbers), all of them run `--stress-count` times and their JUnit report written with the profile that asks for one; `--no-run` runs none; `clippy`, `build` and nextest's build asked for JSON messages print, as cargo does, a fresh
 // dependency and a fresh workspace crate, as many workspace crates compiled as $D/crates says and as many dependencies
 // compiled as $D/compiled says (none without them); `test --doc` fails while $D/doctests-fail is there, as a failing doc
 // example fails it; every other command does nothing.
@@ -31,6 +32,7 @@ export const FAKE_CARGO = `#!/usr/bin/env bash
 echo "$*" >> "$D/cargo-calls"
 if [[ "$1 $2" == "nextest run" ]]; then echo "browser: \${PINAX_RUN_BROWSER:+shared}, refused: \${PINAX_NO_BROWSER:-no}" >> "$D/browsers"; fi
 if [[ $1 == clippy && -e $D/clippy-fails ]]; then echo "error: a lint" >&2; exit 101; fi
+if [[ $1 == build && -e $D/build-fails ]]; then echo "error: could not compile" >&2; exit 101; fi
 if [[ $1 == test && " $* " == *" --doc "* && -e $D/doctests-fail ]]; then
   echo "---- crates/pinax-kernel/src/example.rs - one (line 3) stdout ----"
   echo "test result: FAILED. 0 passed; 1 failed"
@@ -48,9 +50,12 @@ if [[ $1 == @(clippy|build|nextest) && " $* " == *" --"@(cargo-|)"message-format
   echo '{"reason":"build-finished","success":true}'
 fi
 [[ $1 == nextest && " $* " != *" --no-run "* ]] || exit 0
-i=1 n=1 args=("$@") expr=
+i=1 n=1 args=("$@") expr= rounds=1 junit=
 for ((a = 0; a < \${#args[@]}; a++)); do
   part=
+  [[ \${args[a]} != --stress-count ]] || rounds=\${args[a + 1]}
+  [[ \${args[a]} != --stress-count=* ]] || rounds=\${args[a]#--stress-count=}
+  [[ "\${args[a]} \${args[a + 1]-}" != "--profile junit" ]] || junit=1
   [[ \${args[a]} == -E ]] && expr+=" \${args[a + 1]}"
   [[ \${args[a]} == --partition ]] && part=\${args[a + 1]}
   [[ \${args[a]} == --partition=* ]] && part=\${args[a]#--partition=}
@@ -59,7 +64,10 @@ for ((a = 0; a < \${#args[@]}; a++)); do
     i=\${BASH_REMATCH[1]} n=\${BASH_REMATCH[2]}
   fi
 done
+report=
+for ((round = 1; round <= rounds; round++)); do
 k=0
+suite=
 while read -r t; do
   binary=pinax-spec::spec
   if [[ $t == unit* ]]; then
@@ -80,9 +88,24 @@ while read -r t; do
   elif ((named && k % n == i - 1)); then
     echo "$t" >> "$D/ran"
     [[ ! -e scripts/nextest-timed ]] || NEXTEST_ATTEMPT_ID="run-1:$binary\\$$t" scripts/nextest-timed true || failed=100
+    if grep -qE "^$t( [0-9]+)* $(grep -cxF "$t" "$D/ran")( |\\$)" "$D/fails-in" 2>/dev/null; then
+      echo "        FAIL [   0.001s] $binary $t"
+      failed=100
+      suite+="<testcase name=\\"$t\\" classname=\\"$binary\\"><failure type=\\"test failure with exit code 101\\">too soon</failure></testcase>"
+    else
+      suite+="<testcase name=\\"$t\\" classname=\\"$binary\\"/>"
+    fi
   fi
   k=$((k + 1))
 done < "$D/listed"
+name=pinax-spec::spec
+((rounds == 1)) || name+=@stress-$((round - 1))
+report+="<testsuite name=\\"$name\\">$suite</testsuite>"
+done
+if [[ -n $junit && $2 == run ]]; then
+  mkdir -p target/nextest/junit
+  echo "<?xml version=\\"1.0\\" encoding=\\"UTF-8\\"?><testsuites name=\\"nextest-run\\">$report</testsuites>" > target/nextest/junit/junit.xml
+fi
 exit "\${failed:-0}"
 `
 // The black-box tests' crate, whose one program scripts/dev reads from its manifest.

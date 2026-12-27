@@ -1,5 +1,5 @@
 ---
-status: accepted, point 1 amended for a shared browser (2026-12-25, below), point 5 and the late answers for the tests that went, and what a browser's CPU is counted by (2026-12-26, both below)
+status: accepted, point 1 amended for a shared browser (2026-12-25, below), point 5 and the late answers for the tests that went, and what a browser's CPU is counted by (2026-12-26, both below), and how a test says what the page has (2026-12-27, below)
 date: 2026-12-25
 ---
 
@@ -166,6 +166,52 @@ The machine was busy, so single turns vary: one of `web_lists` (79%), one of `we
 Two things were met on the way and left as they are. A commit made by another program while a screen is drawn can leave the app holding a page's new text as that of the version before it. And Back, after a reload, to a page left lower down is tested by nothing.
 
 The other trial had CI compile the tests once for its four Linux shares. A run took 95 s longer, since the shares wait for the one job that compiles. The compiler's shorter debug lines, tried beside it, took 7.5 s off the longest job. Neither is taken: CI compiles in each share.
+
+## Amended on 2026-12-27
+
+**A test waits for what it checks.** At least seven browser tests failed now and then in one day, most on a busy machine: they read the page at one instant, or sent a key to whatever had the focus. What a test says of the page now looks again
+until it holds or 20 s pass (`tests/src/waiting.rs`), and a key names the part it is for and is sent once that has the focus. The generated bans refuse the harness's reads of the page at one instant and its keys that name nothing, by the lint that refuses a sleep.
+What was heard of the browser (`traffic`, `cookies`, `complaints`) is not the page and is not banned. What did not happen is looked for once, after a sign the check itself waits for (`has_by_then`, `never_says`). The places that mean one instant are the allowances themselves, each with its reason: `git grep -n -A3 "clippy::disallowed_methods" -- tests` lists them.
+
+What is the library's is taken from it: the focus, a field's value, a count, a part's text, the address and the title are its `expect` and `expect_page`. The rest is one loop of the harness's own (`Window::comes_to`), since most of what these tests
+say is a list or a place a script reads, for which the library has no check, or a colour by its name, where its own check (`to_have_css`) takes the value alone, which the design system may change: Playwright's `expect.poll` is not in its Rust bindings, and their `wait_for_function` tells neither the value the page had last nor, by
+default, looks again while a test's clock stands still, being called by the page's `requestAnimationFrame`. Where a release brings `expect.poll`, the loop goes.
+
+Rejected: a ban of the library's own reads, since no test holds the library's page, only the harness; and a wait in every read, by which a test that says something did not happen, or is so at once, would hide the fault it is there for.
+
+What failed now and then was found by fifty runs of every browser test with every core at work, and by reading what each test waits for. Each was seen in one of the runs below:
+
+| Test | Failed | Cause | Now |
+|---|---|---|---|
+| `web_live`: a change by an editor, another Pinax or git reaches the open page | 3 of 50 | git takes a commit back by removing the page and writing it again, and the page asked for in between is truly not there | that step alone may meet a 404 |
+| `site`: a recording shows the pointer go to what is pressed | 2 of 50, and 7 and 1 of 50 in later runs | a film is real time: with every core at work it lacks frames, and the press comes late after its mark | the page times each press and each frame it draws, and another film is taken, five at most, only where it measured the machine slow; any other fault fails at the first film |
+| `site`: the same recording | 1 of 50 | the test drew a frame of the film before the browser had one to give, and read an empty canvas as black: some 200 of 7200 readings under load, and no film was black | the frame is drawn again until there is one |
+| `web_session`: a session moves to the page beside it by one message | 1 of 50 | the stream of the sessions tells of the move before the request that made it is answered | the harness's `hears` waits until a request is among those answered |
+| `site`: the same recording | 1 of 50 | the harness brought the pointer to the page's middle with the marks already on, so a film begun on a busy machine opened with that move's own mark | the marks are on once the pointer is there |
+
+Which tests ran fifty times, with every core of the 24 at work, on which version of the change:
+
+| Version | Tests | Time | One-minute load | Passed 50 of 50 |
+|---|---|---|---|---|
+| 17952d89 | all 350 of the browser's test files | 4187 s | 19 to 99 | 347 |
+| d8f9d3f2, rebased and those three put right | all 353 | 4499 s | 19 to 100 | 351: not the recording's, nor one of `web_page` |
+| ccd9ce33, what the first review found put right | 41 of 354, those of the fifth row but three | 650 s | 74 to 116 | 40: not the recording's |
+| f262f665 | the recording's | 487 s | 57 to 108 | 1 |
+| f549fa49, what the second review found put right | 44 of 354: those changed since the second whole set, and those that call a function of the harness that does something else since (`never_says`, `has_by_then`, the start of a recording) | 678 s | 52 to 109 | 43: not the recording's |
+| 541249c8 | the recording's | 421 s | 67 to 103 | 1 |
+| ca3adb61, what the third review found put right | the recording's | 424 s | 51 to 108 | none: 49 of 50 |
+| 5a3152de, the last that changed a test | the recording's, the one it changed | 426 s | 66 to 108 | 1 |
+
+The whole set was not run on the last version: whoever drove the build chose so on 2026-12-27, two whole sets having run on versions close to it. The other 310 tests ran fifty times on d8f9d3f2 and not since.
+Two functions many of them call were written anew after it to do the same, `tab_to` (its allowance moved to each statement) and `Window::comes_to` (its one look given a name), and those tests were not repeated for it.
+The one of `web_page` opens no browser: it counts the programs the server starts, and once found four where two are usual. Its cause was not found; 720 more runs of what it counts, and its fifty of the third row and of the fifth, did not show it again, and it now names the programs when it fails.
+
+The rest were put right by reading, none of them seen to fail in these runs for that cause:
+
+- **What was waited for was on the page being left**, or on a page visited before and hidden: `web_page` (a link followed, a page beside gone to), `web_person`, `web_change` (its header), `web_meeting` and `web_reviews` (the notes' box, a mark, a link), `web_session` (a page still hidden).
+- **A link, a button or a mark was pressed or measured before it was there**: `web_page` (left by keyboard), `web_session`, `web_live`, `web_lists`, `web_changed`, `web_tasks` (a row moved up before the second press).
+- **An answer still on its way was taken for the one asked**: `web_meeting` (a live update could satisfy the check before the held request was answered), `web_privacy` (the eye's own answer), `web_session` (a width read right after each key).
+- **A check that proved nothing, or not always**: `web_privacy` compared names that were empty and looked for a button only when one look found it; `web_meeting` said nothing was written with no sign that it would have been.
 
 ## Costs
 

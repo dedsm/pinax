@@ -13,13 +13,14 @@ use playwright_rs::protocol::{
 };
 use playwright_rs::server::connection::{Connection, ConnectionExt as _};
 use playwright_rs::server::transport::WebSocketTransport;
-use playwright_rs::{Error, LaunchOptions, Result};
+use playwright_rs::{Error, LaunchOptions, Result, expect, expect_page};
 use serde_json::{Value, json};
 use tokio::net::UnixStream;
 use tokio::sync::watch;
 use tokio::time::{interval, timeout};
 
 use crate::hearing::Hearing;
+use crate::waiting::{Part, Place, Reading, Source};
 use crate::{Heard, LINE_WAIT, SETUP, SetUp, checkout};
 
 pub(crate) const WAIT: Duration = Duration::from_secs(20);
@@ -45,6 +46,13 @@ const MARK: &str = "width: 36px; height: 36px; border-radius: 50%; background: r
 const RULES: [&str; 5] = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const WITH_MENU: &str = "[aria-haspopup=\"true\"]";
+
+const HOLDS_THE_FOCUS: &str = ":focus-within, :focus";
+
+const THE_PAGE_ITSELF: &str = "html:not(:has(:is(input, textarea, select, [contenteditable=true]):focus, \
+                               :is([role=dialog], [role=menu], [role=listbox]) :focus))";
+
+const WHERE_THE_FOCUS_IS: &str = "document.activeElement?.cloneNode().outerHTML ?? 'nowhere'";
 
 const LEAVES: &str = "(nodes) => nodes.map((node) => {
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
@@ -117,6 +125,8 @@ const AUDIT: &str = "async ([tags, exclude]) => {
     return { violations: named(violations), incomplete: named(incomplete), passes: named(passes) }
 }";
 
+pub(crate) type Look<T> = std::result::Result<T, Option<std::result::Result<T, String>>>;
+
 pub(crate) struct Browser {
     driver: Option<Playwright>,
     browser: playwright_rs::Browser,
@@ -129,6 +139,7 @@ pub(crate) struct Window {
     context: BrowserContext,
     hearing: Arc<Mutex<Hearing>>,
     held: Vec<watch::Sender<()>>,
+    gives_up_after: Duration,
 }
 
 impl Browser {
@@ -200,13 +211,17 @@ impl Browser {
         context.set_default_navigation_timeout(wait).await;
         let page = context.new_page().await?;
         let hearing = Hearing::of(&page, &context).await?;
-        Ok(Window { page, context, hearing, held: Vec::new() })
+        Ok(Window { page, context, hearing, held: Vec::new(), gives_up_after: WAIT })
     }
 }
 
 impl Window {
     pub(crate) fn page(&self) -> &Page {
         &self.page
+    }
+
+    pub(crate) fn gives_up_after(&mut self, limit: Duration) {
+        self.gives_up_after = limit;
     }
 
     pub(crate) async fn end(self) -> Result<()> {
@@ -254,6 +269,11 @@ impl Window {
         Ok(heard)
     }
 
+    pub(crate) async fn hears(&self, is_it: impl Fn(&Heard) -> bool) -> Result<Option<Heard>> {
+        let held = async || Ok(self.traffic().await?.into_iter().rfind(&is_it));
+        asked_again(self.gives_up_after, held).await
+    }
+
     pub(crate) async fn complaints(&self) -> Result<Vec<String>> {
         self.all_that_came_is_heard().await?;
         Ok(self.hearing().complaints())
@@ -266,7 +286,95 @@ impl Window {
 
     pub(crate) async fn until(&self, js: &str) -> Result<Value> {
         let held = async || self.read(js).await.map(|value| is_true(&value).then_some(value));
-        asked_again(held).await.map(Option::unwrap_or_default)
+        asked_again(self.gives_up_after, held).await.map(Option::unwrap_or_default)
+    }
+
+    pub(crate) async fn reads(&self, from: &Source) -> Result<Value> {
+        Ok(match from {
+            Source::Script(js) => self.read(js).await?,
+            Source::Text => self.shown().await?.into(),
+            Source::Leaves => json!(self.leaves().await?),
+            Source::Items(list) => json!(self.items(list).await?),
+            Source::Menu => json!(self.menu().await?),
+            Source::History => json!(self.history().await?),
+        })
+    }
+
+    pub(crate) async fn looks<T: 'static>(&self, reading: &Reading<T>) -> Result<T> {
+        self.reads(&reading.from).await.map(|value| reading.made(value))
+    }
+
+    pub(crate) async fn comes_to<T: 'static>(&self, reading: &Reading<T>, is_it: impl Fn(&T) -> bool) -> Look<T> {
+        let last = Mutex::new(None);
+        let looks = async || {
+            let found = self.looks(reading).await;
+            let (held, kept) = match found {
+                Ok(found) if is_it(&found) => (Some(found), None),
+                found => (None, Some(found.map_err(|why| why.to_string()))),
+            };
+            *last.lock().expect("the last look") = kept;
+            Ok(held)
+        };
+        let held = asked_again(self.gives_up_after, looks).await.unwrap_or_default();
+        held.ok_or_else(|| last.into_inner().expect("the last look"))
+    }
+
+    pub(crate) async fn shown(&self) -> Result<String> {
+        self.page.evaluate("() => document.body.innerText", ()).await
+    }
+
+    fn part(&self, part: &Part) -> Locator {
+        match &part.0 {
+            Place::Field(label) => self.field(label),
+            Place::Role(role, name) => self.role(role, name),
+            Place::At(css) => self.page.locator(css),
+            Place::Page | Place::Where(_) => self.page.locator(THE_PAGE_ITSELF),
+        }
+    }
+
+    pub(crate) async fn has_the_focus(&self, part: &Part) -> Result<()> {
+        let place = self.part(part);
+        let found = match &part.0 {
+            Place::Where(js) => {
+                let held = is_true(&self.until(js).await?);
+                return held.then_some(()).ok_or_else(|| Error::AssertionTimeout(js.clone()));
+            }
+            Place::Page => place,
+            _ => place.and_(&self.page.locator(HOLDS_THE_FOCUS)),
+        };
+        expect(found).with_timeout(self.gives_up_after).not().to_have_count(0).await
+    }
+
+    pub(crate) async fn is_focused(&self, part: &Part) -> Result<()> {
+        expect(self.part(part)).with_timeout(self.gives_up_after).to_be_focused().await
+    }
+
+    pub(crate) async fn where_the_focus_is(&self) -> Result<Value> {
+        self.read(WHERE_THE_FOCUS_IS).await
+    }
+
+    pub(crate) async fn focuses(&self, part: &Part) -> Result<()> {
+        self.part(part).focus().await
+    }
+
+    pub(crate) async fn is_at(&self, url: &str) -> Result<()> {
+        expect_page(&self.page).with_timeout(self.gives_up_after).to_have_url(url).await
+    }
+
+    pub(crate) async fn is_titled(&self, title: &str) -> Result<()> {
+        expect_page(&self.page).with_timeout(self.gives_up_after).to_have_title(title).await
+    }
+
+    pub(crate) async fn has_value(&self, part: &Part, value: &str) -> Result<()> {
+        expect(self.part(part)).with_timeout(self.gives_up_after).to_have_value(value).await
+    }
+
+    pub(crate) async fn has_so_many(&self, part: &Part, count: usize) -> Result<()> {
+        expect(self.part(part)).with_timeout(self.gives_up_after).to_have_count(count).await
+    }
+
+    pub(crate) async fn says(&self, part: &Part, text: &str) -> Result<()> {
+        expect(self.part(part)).with_timeout(self.gives_up_after).to_have_text(text).await
     }
 
     pub(crate) fn text(&self, text: &str, is_exact: bool) -> Locator {
@@ -314,7 +422,7 @@ impl Window {
     }
 
     fn field(&self, label: &str) -> Locator {
-        self.page.get_by_label(label, true).and_(&self.page.locator("input, textarea"))
+        self.page.get_by_label(label, true).and_(&self.page.locator("input, textarea")).filter(seen())
     }
 
     pub(crate) async fn fills(&self, label: &str, text: &str) -> Result<()> {
@@ -369,16 +477,6 @@ impl Window {
 
     pub(crate) async fn menu(&self) -> Result<Vec<Vec<String>>> {
         self.menu_items().evaluate_all(LEAVES, ()).await
-    }
-
-    pub(crate) async fn lists(&self, list: &str, items: &[&[&str]]) -> Result<bool> {
-        let held = async || self.items(list).await.map(|there| (there == items).then_some(()));
-        Ok(asked_again(held).await?.is_some())
-    }
-
-    pub(crate) async fn menu_has(&self, items: &[&[&str]]) -> Result<bool> {
-        let held = async || self.menu().await.map(|there| (there == items).then_some(()));
-        Ok(asked_again(held).await?.is_some())
     }
 
     pub(crate) async fn drag(&self, role: &str, by: i32) -> Result<()> {
@@ -496,11 +594,14 @@ impl Window {
     pub(crate) async fn starts_recording(&self, to: &Path) -> Result<()> {
         let Viewport { width, height } =
             self.page.viewport_size().ok_or_else(|| Error::ProtocolError("a page of no size".into()))?;
-        let marked = ShowActionsStyle::default().title("display: none").point(MARK);
-        let shown = ShowActionsOptions::default().cursor(ActionCursor::Pointer).duration(A_PRESS).style(marked);
+        let marked_by = |mark: &str| {
+            let style = ShowActionsStyle::default().title("display: none").point(mark);
+            ShowActionsOptions::default().cursor(ActionCursor::Pointer).duration(A_PRESS).style(style)
+        };
         let film = self.page.screencast();
-        film.show_actions(shown).await?;
+        film.show_actions(marked_by("display: none")).await?;
         self.page.mouse().move_to(f64::from(width) / 2.0, f64::from(height) / 2.0, None).await?;
+        film.show_actions(marked_by(MARK)).await?;
         let size = ScreencastSize { width, height };
         film.start(ScreencastStartOptions::default().size(size).path(to.to_owned())).await
     }
@@ -628,7 +729,7 @@ fn is_true(value: &Value) -> bool {
     }
 }
 
-async fn asked_again<T>(asked: impl AsyncFn() -> Result<Option<T>>) -> Result<Option<T>> {
+async fn asked_again<T>(gives_up_after: Duration, asked: impl AsyncFn() -> Result<Option<T>>) -> Result<Option<T>> {
     let mut turns = interval(TURN);
     let until_it_is = async {
         loop {
@@ -638,5 +739,5 @@ async fn asked_again<T>(asked: impl AsyncFn() -> Result<Option<T>>) -> Result<Op
             }
         }
     };
-    timeout(WAIT, until_it_is).await.unwrap_or(Ok(None))
+    timeout(gives_up_after, until_it_is).await.unwrap_or(Ok(None))
 }
