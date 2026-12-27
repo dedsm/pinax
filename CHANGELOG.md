@@ -5,6 +5,13 @@ never by hand.
 
 <!-- towncrier release notes start -->
 
+## 0.3.0 (2026-12-27)
+
+### New
+
+- `pinax uninstall` takes Pinax off when the one line installed it: what `pinax setup` wrote, the line in your shells' settings and the program, once you say yes. Your store stays, and it says how to go on with it.
+
+
 ## 0.2.0 (2026-12-27)
 
 ### New
