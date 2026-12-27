@@ -3878,3 +3878,24 @@ Less that holds a build or is kept for little:
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification; Site
+
+### ST205: A build does no work twice, its minutes are those it worked, and a release waits for a Mac by itself
+
+Takes P105 and P106, accepted on 2026-12-27, and two faults met that day. Over the last 20 builds 22 gates began on a `main` that had already moved, and each ran whole to be refused at the push: about 58 minutes. A build that worked 24 minutes was counted as 606, since its report was written the next morning. The release of 0.3.0 was run again by hand twice, since GitHub had no Mac for the job that tries it. And the formatter's check does not see the black-box tests, which a build script names: a badly formatted line in one passes.
+
+- **AC205a** `test`: the gate asks where `main` is before it runs anything. When the change does not hold its tip, and is not sent yet or has fixes to send, it runs nothing, says that `main` moved, names the rebase and exits 1; `next` says the same before it names the gate. A change that has passed and only waits to land is not refused. With no network the gate runs as today and says that `main` was not asked. The push refuses as today what moved while the gate ran.
+- **AC205b** `test`: `send` writes the report once it has merged. The builder's last message stays as it is.
+- **AC205c** `test`: a landed build's minutes end at its merge. A stretch longer than an hour in which no request, step or command of the run was going is left out of them, and the report says how long it was. A long command, as a set of repeated tests, is work and is counted. For a build already landed the tally and `health` end its minutes at its merge, which its record holds. Its idle stretches are left out only where its transcripts are still there, and it is named where they are not.
+- **AC205d** `test`: when a job of a release ends because no machine took it, the release's run asks for what is missing again by itself, at most five times, and publishes as soon as all of it passed. A job that ran and failed is not asked for again. After the fifth it stays a draft, and the run says how it is started again.
+- **AC205e** `test`: `scripts/dev check` fails on a black-box test file, `tests/tests/<name>.rs`, that rustfmt would change, and names it. The command that formats the workspace formats them too. Those there today are formatted in a commit of its own, with nothing else in it.
+- **AC205f** `doc`: the skills and the loop's README say when the gate refuses for a moved `main`, who writes the report and what its minutes are. D-077 says that a release asks again for a machine, in place of the run by hand. AGENTS.md's row on formatting has the command.
+- **AC205g** `person`: at a release for which GitHub has no Mac at first, it is published with nobody running anything again.
+
+- **Design**: none: nothing on a screen
+- **Size**: M: four small changes with nothing in common but the tools a build and a release use. They stay together since each is a few lines and their tests, and one build costs less than four.
+- **Risk**: medium: it changes when the gate runs, and what runs again before a release is published.
+- **Status**: open
+- **Depends on**: ST201, ST204
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/install.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
