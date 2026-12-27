@@ -146,7 +146,7 @@ On that day 0.2.0 was tried in clean systems: it installs, and `pinax setup --re
 - **Design**: none: a command of the terminal
 - **Size**: M: a command and a job of the release, together since the job proves the command on the systems people have, and has nothing to prove of taking off without it.
 - **Risk**: medium: it deletes files of a person's home, and stands between a build and its release.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST196, ST203
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/site.rs` passes, then `scripts/dev check`

@@ -43,8 +43,9 @@ pub(crate) const TASK_VAR: &str = "PINAX_TASK";
 
 const CONFIG_HOME_VAR: &str = "XDG_CONFIG_HOME";
 const STATE_HOME_VAR: &str = "XDG_STATE_HOME";
+const ZSH_HOME_VAR: &str = "ZDOTDIR";
 
-const DEFAULT_STORE: &str = "pinax";
+pub(crate) const DEFAULT_STORE: &str = "pinax";
 
 const GIT_VAR: &str = "PINAX_GIT";
 const HC_VAR: &str = "PINAX_HC";
@@ -81,6 +82,7 @@ struct Environment {
     home: Option<PathBuf>,
     config_home: Option<PathBuf>,
     state_home: Option<PathBuf>,
+    zsh_home: Option<PathBuf>,
     cwd: PathBuf,
     git_var: Option<OsString>,
     gitcrypt_var: Option<OsString>,
@@ -290,6 +292,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         started_on: env.started_on.as_ref(),
         home: env.home.as_deref(),
         config_home: env.config_home.as_deref(),
+        zsh_home: env.zsh_home.as_deref(),
         timers: (service, &timers),
         stdin_tty: env.pinentry.stdin_tty,
         fixed_clock: fixed,
@@ -345,6 +348,7 @@ impl Environment {
             home: std::env::home_dir().filter(|h| !h.as_os_str().is_empty()),
             config_home: nonempty(CONFIG_HOME_VAR).map(PathBuf::from),
             state_home: nonempty(STATE_HOME_VAR).map(PathBuf::from),
+            zsh_home: nonempty(ZSH_HOME_VAR).map(PathBuf::from),
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")),
             git_var: nonempty(GIT_VAR),
             gitcrypt_var: nonempty(GITCRYPT_VAR),
@@ -456,6 +460,7 @@ mod tests {
             home: home.map(PathBuf::from),
             config_home: None,
             state_home: None,
+            zsh_home: None,
             cwd: PathBuf::from("/work/dir"),
             git_var: None,
             gitcrypt_var: None,

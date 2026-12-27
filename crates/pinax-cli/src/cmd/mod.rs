@@ -32,6 +32,7 @@ mod state;
 pub mod sync;
 pub mod task;
 mod today;
+pub mod uninstall;
 pub mod version;
 pub mod web;
 pub mod workspaces;
@@ -104,6 +105,7 @@ pub struct Context<'a> {
     pub started_on: Option<&'a On>,
     pub home: Option<&'a Path>,
     pub config_home: Option<&'a Path>,
+    pub zsh_home: Option<&'a Path>,
     pub timers: (Service, &'a Tool),
     pub stdin_tty: bool,
     pub fixed_clock: bool,
@@ -318,6 +320,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Clone(args) => clone::run(args, cx, out, err),
         Command::Hook(args) => hook::run(args, cx, err),
         Command::Setup(args) => setup::run(args, cx, out, err),
+        Command::Uninstall(args) => uninstall::run(args, cx, out, err),
         Command::SessionStart(args) => session::start(args, cx, out),
         Command::Where(args) => workspaces::locate(args, cx, out),
         Command::Track(args) => workspaces::track(args, cx, out),

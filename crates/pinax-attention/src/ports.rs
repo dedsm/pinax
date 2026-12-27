@@ -61,6 +61,10 @@ pub trait NotifyLedger {
     fn read(&self) -> Result<Ledger, LedgerError>;
 
     fn update(&self, change: &mut dyn FnMut(&mut Ledger) -> bool) -> Result<(), LedgerError>;
+
+    fn is_there(&self) -> bool;
+
+    fn forget(&self) -> Result<(), LedgerError>;
 }
 
 pub trait Notifier {

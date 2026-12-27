@@ -28,6 +28,10 @@ pub trait Part {
         false
     }
 
+    fn is_out_of_reach(&self) -> bool {
+        false
+    }
+
     fn proposed(&self) -> Vec<String>;
 
     fn question(&self) -> &'static str;

@@ -15,6 +15,8 @@ const COPIED: [&str; 6] = [SETTINGS, "Cargo.toml", "Cargo.lock", "README.md", "L
 
 const LINKED: [&str; 5] = [".github", "crates", "tests", "tools", "xtask"];
 
+pub const SHELLS: [(&str, &str); 2] = [(".bashrc", "alias ll='ls -l'"), (".bash_profile", "export EDITOR=vi\n")];
+
 const NEVER_ASKED: &str = "release/an-authority-of-nobody.pem";
 
 const COMPILED: &str =
@@ -150,6 +152,17 @@ impl<'s> Release<'s> {
 }
 
 impl Sandbox {
+    #[track_caller]
+    pub fn with_pinax_installed(self) -> Sandbox {
+        self.built_once("installed", |s| {
+            for (file, held) in SHELLS {
+                fs::write(s.home().join(file), held).set_up("a shell's settings");
+            }
+            Release::built(s).install().set_up();
+        });
+        self
+    }
+
     pub fn installed(&self) -> PathBuf {
         self.home().join(".local/bin/pinax")
     }

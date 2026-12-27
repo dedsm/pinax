@@ -362,6 +362,15 @@ mod tests {
             }
             Ok(())
         }
+
+        fn is_there(&self) -> bool {
+            !self.0.borrow().as_ref().is_ok_and(|ledger| ledger.stores.is_empty())
+        }
+
+        fn forget(&self) -> Result<(), LedgerError> {
+            *self.0.borrow_mut() = Ok(Ledger::default());
+            Ok(())
+        }
     }
 
     #[test]

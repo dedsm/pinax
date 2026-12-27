@@ -114,6 +114,24 @@ impl NotifyLedger for DiskLedger {
         drop(lock);
         Ok(())
     }
+
+    fn is_there(&self) -> bool {
+        [FILE, LOCK].iter().any(|file| self.path.with_file_name(file).exists())
+    }
+
+    fn forget(&self) -> Result<(), LedgerError> {
+        let failed = |e: std::io::Error| self.error(LedgerErrorKind::Unwritable(e.to_string()));
+        for file in [FILE, LOCK] {
+            match fs::remove_file(self.path.with_file_name(file)) {
+                Err(e) if e.kind() != ErrorKind::NotFound => return Err(failed(e)),
+                _ => {}
+            }
+        }
+        match fs::remove_dir(self.path.parent().unwrap_or(Path::new("."))) {
+            Err(e) if !matches!(e.kind(), ErrorKind::NotFound | ErrorKind::DirectoryNotEmpty) => Err(failed(e)),
+            _ => Ok(()),
+        }
+    }
 }
 
 fn notify_json(state_home: Option<&Path>, home: Option<&Path>) -> PathBuf {

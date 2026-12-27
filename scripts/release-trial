@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# scripts/release-trial <folder>
+#     Whether a release installs, works and is taken off with nothing left (D-077): the release's files in <folder>, its install
+#     script among them, are tried in the home this runs in, as a person would. It makes a store, commits a page, finds it
+#     encrypted in git, connects the agents and starts the reminders, takes Pinax off, and compares the home with what it was.
+#     Run by .github/workflows/release-trial.yml on each system a release is for, and by tests/tests/install.rs. It writes in
+#     the home, so never run it in your own. It runs in the bash of a Mac, which is 3.2.
+set -euo pipefail
+
+from=$1
+store=${PINAX_DIR:-$HOME/pinax}
+pinax=$HOME/.local/bin/pinax
+now=$(mktemp -d)
+shared='./.claude
+./.claude/skills
+./.config
+./.config/systemd
+./.config/systemd/user
+./.local
+./.local/bin
+./.local/state
+./Library
+./Library/LaunchAgents'
+trap 'rm -rf "$now"' EXIT
+
+fail() {
+    echo "release-trial: $1" >&2
+    exit 1
+}
+
+# Every file of the home but the store's, with its sum.
+home() {
+    (cd "$HOME" && find . -path ./pinax -prune -o \( -type f -o -type l \) -exec cksum {} + | sort)
+}
+
+# Every folder of the home but the store, and but those that programs share, where an empty one harms nothing.
+folders() {
+    (cd "$HOME" && find . -path ./pinax -prune -o -type d -print | grep -vxF "$shared" | sort)
+}
+
+says_nothing_of_pinax() {
+    local said
+    said=$("$@" 2>&1) || true
+    case $said in *pinax*) fail "a new terminal says: $said" ;; esac
+}
+
+git config --global user.name >/dev/null || git config --global user.name "A release's trial"
+git config --global user.email >/dev/null || git config --global user.email trial@pinax.invalid
+home > "$now/before"
+folders > "$now/folders-before"
+
+INSTALLER_DOWNLOAD_URL="file://$from" sh "$from/pinax-cli-installer.sh"
+found=$(bash -lc 'command -v pinax') || fail 'a new terminal finds no pinax'
+[ "$found" = "$pinax" ] || fail "a new terminal finds another pinax: $found"
+
+"$pinax" init --no-gpg
+git -C "$store" ls-files -z --cached --others --exclude-standard | "$pinax" commit --paths-from-stdin
+"$pinax" new goal trial --title "Try a release"
+"$pinax" commit goals/trial.md
+git -C "$store" cat-file blob HEAD:goals/trial.md > "$now/page"
+[ "$(head -c 9 "$now/page" | tr -d '\0')" = GITCRYPT ] || fail 'the page is not encrypted in git'
+
+# A container has no systemd to run a timer. There the agents are connected all the same, and the command says so.
+if ! "$pinax" setup --yes 2> "$now/setup"; then
+    cat "$now/setup" >&2
+    grep -q 'does not answer' "$now/setup" || fail 'pinax setup failed'
+fi
+[ -f "$HOME/.claude/skills/pinax/SKILL.md" ] || fail 'pinax setup connected no agent'
+
+"$pinax" uninstall --yes
+home > "$now/after"
+folders > "$now/folders-after"
+# By comm and not diff, which Fedora's container has not.
+left=$(comm -3 "$now/before" "$now/after" && comm -3 "$now/folders-before" "$now/folders-after")
+[ -z "$left" ] || fail "something is left in the home, or changed there: $left"
+[ -f "$store/goals/trial.md" ] || fail 'the store is gone'
+says_nothing_of_pinax bash -lc true
+echo 'release-trial: installed, used and taken off, with nothing left but the store'

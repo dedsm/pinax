@@ -24,7 +24,7 @@ github-build-setup = "../build-setup.yml"
 # release-please made the tag and a draft, which nobody sees; the last job adds the files to it and publishes it, once every
 # other job has passed.
 create-release = false
-global-artifacts-jobs = ["./release-notes"]
+global-artifacts-jobs = ["./release-notes", "./release-trial"]
 # Of all that is published, the install script and the sums too, where the default attests the archives alone.
 github-attestations = true
 github-attestations-phase = "host"
@@ -37,6 +37,7 @@ aarch64-unknown-linux-gnu = "ubuntu-22.04-arm"
 
 [dist.github-custom-job-permissions]
 release-notes = { contents = "write" }
+release-trial = { contents = "read" }
 
 [dist.github-action-commits]
 "actions/checkout" = "d23441a48e516b6c34aea4fa41551a30e30af803"          # v6.1.0

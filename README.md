@@ -53,6 +53,21 @@ pinax setup
 It says which folders it would write, and asks. Then it offers reminders, with a question of their own: a timer looks every 15 minutes whether one is due, and shows it on your desktop.
 Run it again after an update. `pinax setup --remove` stops the reminders and takes away what it wrote. Home Manager does it for you.
 
+To take Pinax off, when the line that begins with `curl` installed it:
+
+```sh
+pinax uninstall
+```
+
+It says what it would take away, and asks. If you installed it with Nix, run `pinax setup --remove`, and then:
+
+```sh
+nix --extra-experimental-features "nix-command flakes" profile remove pinax
+```
+
+With Home Manager, take the module out of your configuration. Whichever way, your store stays, encrypted in git and with its key in it. You go on with it once Pinax is installed again, or with git and
+git-crypt alone, once you delete its two hooks, `pre-commit` and `pre-push` in the store's `.git/hooks`, and git finds a git-crypt that stays. [Look after the store](https://dedsm.github.io/pinax/guides/look-after-the-store/#take-pinax-off) has the commands for both.
+
 To try Pinax with Nix, run `nix run github:dedsm/pinax -- --help`. With [Home Manager](https://github.com/nix-community/home-manager):
 
 ```nix

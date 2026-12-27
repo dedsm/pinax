@@ -21,12 +21,12 @@ impl DiskMachine {
     }
 }
 
+pub fn config_folder(config_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
+    config_home.filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf).or_else(|| home.map(|h| h.join(".config")))
+}
+
 pub fn local_toml(config_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
-    let base = config_home
-        .filter(|p| !p.as_os_str().is_empty())
-        .map(Path::to_path_buf)
-        .or_else(|| home.map(|h| h.join(".config")));
-    base.map(|b| b.join(DIR).join(LOCAL))
+    config_folder(config_home, home).map(|b| b.join(DIR).join(LOCAL))
 }
 
 impl MachineConfig for DiskMachine {

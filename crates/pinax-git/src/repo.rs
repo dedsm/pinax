@@ -119,7 +119,7 @@ impl Repo {
         self.git.fixed_clock_commits()
     }
 
-    pub(crate) fn at_folder(&self, folder: PathBuf) -> Repo {
+    pub fn at_folder(&self, folder: PathBuf) -> Repo {
         Repo {
             git: self.git.at_folder(folder),
             remote_env: self.remote_env.clone(),
