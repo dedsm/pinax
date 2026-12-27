@@ -127,3 +127,28 @@ On that day ten uses of an action name a version or a branch, which whoever hold
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test/dev-check.test.mjs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST204: Pinax is taken off by one command, and a release is installed and taken off before it is published
+
+Who installed Pinax with the one line takes it off as easily, and a release that does not install, or leaves something behind, is not published. Asked for on 2026-12-27.
+
+On that day 0.2.0 was tried in clean systems: it installs, and `pinax setup --remove` takes away all `setup` wrote. Nothing takes off the program. What the installer leaves is `pinax` in `~/.local/bin`, its folder `~/.config/pinax-cli`, `~/.config/fish/conf.d/pinax-cli.env.fish`, and a line in each file a shell reads at its start, which prints an error in every new terminal once the folder is gone.
+
+- **AC204a** `test`: `pinax uninstall` prints what it would take away, then asks. Anything but yes changes nothing and says so. `--yes` does not ask. With no terminal to ask on and no `--yes` it changes nothing, names `--yes` and exits 2. It takes away what `pinax setup --remove` does, Pinax's own record of the reminders shown (`~/.local/state/pinax`) and what the installer wrote, the program last, and exits 0. `~/.config/pinax/local.toml`, which the person writes, stays and is named.
+- **AC204b** `test`: of a file a shell reads it takes out the installer's own line and leaves every other byte. A file with nothing else in it is taken away.
+- **AC204c** `test`: it changes no store. When there is one at `~/pinax` it says that it stays, with its key in it, and that git commits and pushes there again once Pinax is installed again, or once its hooks are taken out, and names their files.
+- **AC204d** `test`: a Pinax the installer did not put there, as Nix's, is not taken off: it changes nothing, says that whatever installed it takes it off, and exits 1. When a part of `setup`'s own could not be taken away, as when systemd does not answer, it is named with why, nothing of the installer's is touched, so that the same command can be run again, and the exit is 1. A folder or a timer that is another's, as Home Manager's, is left as it is and named, and holds nothing back.
+- **AC204e** `test`: in the release's workflow the job that publishes needs every job that tries the release, one for each program it holds, and runs only when all of them passed. No pull request runs them.
+- **AC204h** `person`: each of those jobs installs what was just built by the installer itself: on a clean Ubuntu 22.04 and Fedora with an x86-64 processor, on Ubuntu 22.04 with an ARM one, and on a Mac without Nix. In each it makes a store, commits a page, finds it encrypted in git, runs `pinax setup` and `pinax uninstall`, and finds nothing left but the store and what the job itself wrote.
+- **AC204f** `person`: at the next release those jobs pass and the release is published after them.
+- **AC204g** `doc`: the glossary has the command, its flag, its exits and what it takes away. The README's Install section and the site's page on looking after the store say how Pinax is taken off, installed by the line and by Nix, and how a store is gone on with after it, by git alone or with Pinax installed again. D-077 has the new step of a release.
+
+- **Design**: none: a command of the terminal
+- **Size**: M: a command and a job of the release, together since the job proves the command on the systems people have, and has nothing to prove of taking off without it.
+- **Risk**: medium: it deletes files of a person's home, and stands between a build and its release.
+- **Status**: open
+- **Depends on**: ST196, ST203
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); File system adapter; Command line (composition root); Build and verification; Site
+- **Commands**: `pinax uninstall`
