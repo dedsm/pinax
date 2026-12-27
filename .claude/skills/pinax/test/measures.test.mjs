@@ -154,7 +154,7 @@ test('the judge writes one line per window of builds, the changes sharing it nam
   for (let i = 0; i < 3; i++) built(w, `ST3${i}`, 20 + i, { ran_on: two })
   const { out, text } = tallied(w)
   assert.ok(out.changes.some((c) => c.commit === one) && out.changes.some((c) => c.commit === two))
-  const early = text.split('\n').filter((l) => /too early/.test(l))
+  const early = text.split('\n').filter((l) => /too early/.test(l) && !l.startsWith('loop health'))
   assert.equal(early.length, 1, `one line for the window both share: ${early.join('\n')}`)
   assert.match(early[0], /^M medium: 3 builds on loop changes [0-9a-f]{12} \(ST07\), [0-9a-f]{12} \(ST08\), 1 before: too early/)
 })

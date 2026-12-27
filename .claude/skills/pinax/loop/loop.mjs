@@ -17,6 +17,8 @@
 //                                CI, each result said as it comes, and the change merged once all have answered and
 //                                nothing came back; else one list to answer, or, at ci.timeout, what has not answered (D-069)
 //   mac-paths                    what of a done check's --nix CI does not run, on the head sent; send starts it
+//   repeat                       each test of the browser the story adds or changes, run the config's repeat.times over, on
+//                                the head sent; send starts it
 //   review run [<kind>...]       the reviewers next names (or the kinds given), briefed, started by the loop side by side
 //                                through claude -p and recorded from their answers (D-035)
 //   review brief <kind>          a reviewer's brief, written by the script (general, docs, design, security,
@@ -49,7 +51,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { HERE, Stop, blobId, blobsOf, config, currentStory, event, fault, fetchBase, git, now, refuse, top } from './lib.mjs'
 
 // The steps whose every run is an event in the story's record, however it ends: the report reads them.
-const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'send', 'mac-paths', 'push', 'ci', 'land', 'report'])
+const EVENTS = new Set(['brief', 'red', 'gate', 'review', 'ready', 'send', 'mac-paths', 'repeat', 'push', 'ci', 'land', 'report'])
 
 // The modules of a loop's folder that do not parse, by path: an import's error names none (node 24's SyntaxError
 // stack holds only node's own frames), node --check names each. Run only once a module has failed to load.
@@ -145,6 +147,7 @@ const STEPS = {
   ready: () => import('./gate.mjs').then((m) => m.ready),
   send: () => import('./send.mjs').then((m) => m.send),
   'mac-paths': () => import('./send.mjs').then((m) => m.macPaths),
+  repeat: () => import('./now-and-then.mjs').then((m) => m.repeat),
   push: () => import('./gate.mjs').then((m) => m.push),
   ci: () => import('./gate.mjs').then((m) => m.ci),
   land: () => import('./gate.mjs').then((m) => m.land),

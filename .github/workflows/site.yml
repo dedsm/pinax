@@ -2,8 +2,8 @@ name: site
 
 # Pinax's site (site/, D-074), published at https://dedsm.github.io/pinax after a merge that changes it, the web app its
 # pictures and videos are of, or a command its reference has. A workflow of its own: nothing requires it or waits for it, so a
-# publication that fails holds no change, and the site stays as it was. It alone may publish, on a push to main alone,
-# which scripts/check.d/site holds; a pull request builds the site in its check and publishes nothing.
+# publication that fails holds no change, and the site stays as it was. That main alone publishes is held
+# by the environment `github-pages`, which lets no other branch in; a pull request builds the site in its check and publishes nothing.
 on:
   push:
     branches: [main]

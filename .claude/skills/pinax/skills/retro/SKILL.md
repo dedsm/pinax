@@ -74,7 +74,8 @@ $ARGUMENTS
    the title of one of its proposals or by the figures that say why none: the test suites' speed (`test_speed`), what
    costs most for what it buys in `dollars` and in `minutes`, and what in the product costs more to keep than to replace
    or drop (`product`). Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing
-   is weighed before trimming it. The loop records them in `docs/design/proposals.json`, each with its id, the state open, the
+   is weighed before trimming it. The brief also names the tests that failed and then passed on the same code and were not
+   put right since, and the low findings the closing reviewers noted since the last retro. The loop records them in `docs/design/proposals.json`, each with its id, the state open, the
    script's facts for its files (never the proposer's word), its expectations and its advice, and marks the retro done;
    it records none of an answer in which a proposal lacks them, or that leaves a question unanswered, and a run
    that fails is started again once. Every proposal waits for the owner whatever its advice.

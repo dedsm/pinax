@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-069 (decisions 3 and 4)
+status: accepted, amended by D-069 (decisions 3 and 4) and on 2026-12-27 (a low finding of the closing reviewer is noted)
 date: 2026-12-25
 ---
 
@@ -27,6 +27,9 @@ the change risked. The minutes went the same way: the whole suites ran at every 
    did not have would guard, or what the architecture reviewer guards, its brief asks that too, and starts no other. The
    round is over once every reviewer its commits call has read, and the closing reviewer is refused before that and
    while a finding is open: code written after a reviewer run early calls its own, and the trail is read whole.
+   Every finding is owed an answer but one: a low finding of the closing reviewer is noted. It asks for none and holds
+   nothing, and the report and the pull request's text have it as noted. Beside a medium or higher one of the same read it
+   may be fixed in that round, and answered so. The retro looks at the noted findings again, each named in its brief.
 2. **What calls a reader after it.** The fix of a critical or high finding of its own, and any commit of code or tests
    that answers none of its findings (a check that failed, a red CI run, a conflict settled by hand): the closing
    reviewer, on those commits alone. A commit it is not given that touches the declaration, its check or a decision
@@ -53,7 +56,8 @@ the change risked. The minutes went the same way: the whole suites ran at every 
 
 ## Costs
 
-A fix of a closing finding that is medium or low lands unread, and a break a middle gate does not run is found at the
+The fix of a medium finding of the closing reviewer's lands unread, and so does that of a low one fixed beside it; a low one
+nobody fixes lands as it is, noted. A break a middle gate does not run is found at the
 last one, which then costs one more whole run. The report says what the closing read cost and raised, and the tally
 what each reviewer's first read and its later ones did.
 

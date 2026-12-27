@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended on 2026-12-27 (decision 4: what holds that `main` alone publishes)
 date: 2026-12-26
 ---
 
@@ -24,6 +24,8 @@ sites were tried that day, each with the same pages and the same video, built wi
 3. **The videos are recorded by the browser the tests use**, over the invented stores, by the library the tests already have. No program for editing videos is added. The browser's package takes
    the encoder the recording needs, which it leaves out today: `uses` of Acceptance tests gains ffmpeg, as Playwright packs it. `uses` of Build and verification gains GitHub Pages.
 4. **Videos and pictures of the site are never committed.** They are made when the site is published, so the repository holds no large file and needs no Git LFS. The README shows them from the published site.
+   That `main` alone publishes is held by the repository's `github-pages` environment, whose rule of branches let only `main` in on 2026-12-26. No check of ours judges who publishes, on what event or in which steps: until
+   2026-12-27 the site's did, a linter of our own for one short file, whose tests took CI some 40 s.
 5. **The commands in pages are run by a maintained crate that tests commands in markdown** (`trycmd`), set up as it needs to run in the tests' sandbox. It was not tried there on 2026-12-26: if it cannot, the build stops and asks, and writes no runner of its own.
 
 ## What was found when it was built

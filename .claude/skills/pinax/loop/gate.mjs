@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { powerStateOf, sameConditions } from './records.mjs'
-import { CI_FIRST, dueBriefs, failedJobs, findingsOf, fixBase, gapText, glossaryGap, jobText, reviewRecords, state, testsFindings } from './brief.mjs'
+import { CI_FIRST, dueBriefs, failedJobs, findingsOf, fixBase, gapText, glossaryGap, jobText, notedOf, reviewRecords, state, testsFindings } from './brief.mjs'
 import {
   allRecords,
   blobAt,
@@ -66,6 +66,7 @@ import {
   top,
   writeJson,
 } from './lib.mjs'
+import { keepFailures } from './now-and-then.mjs'
 
 export const gate = async () => {
   const root = top()
@@ -115,7 +116,7 @@ export const gate = async () => {
       const failed = junitFailures(at, 0, { checks })
       why.push(...saidOf(failed), ...(failed.length ? [] : [`${said} exited ${ran.status}`]))
     }
-    return { status: ran.status, failed: failedTests(root, at), ran: failedTests(root, at, 0, { all: true }) }
+    return { status: ran.status, failed: failedTests(root, at), ran: failedTests(root, at, 0, { all: true }), cases: casesOf(root, at) }
   }
   // The tests of the story's own, those the last gate saw fail and those CI's last run of it did.
   const owed = [...new Set([...(before.at(-1)?.failed || []), ...(readJson(path.join(dir, 'ci.json'))?.failed || [])])]
@@ -139,6 +140,12 @@ export const gate = async () => {
       ...(part ? (part.status !== 0 && !part.failed.length ? owed : part.failed) : []),
     ]),
   ].sort()
+
+  // What failed on this very tree before and passed now fails now and then; what failed now may turn out to.
+  for (const [run, cases] of [['check', casesOf(root, reports, since)], ['tests', part?.cases || []]]) {
+    const passed = (x) => cases.some((c) => !c.failed && c.path === x.path && c.name === x.name)
+    keepFailures(root, dir, { tree: treeOf(root, tip), where: 'a gate', run: `${run} ${since}`, failed: cases.filter((c) => c.failed), passed })
+  }
 
   // A story that reshapes the tests alone has no red: its suites passing is its proof.
   const only = !spec && testsOnly(cfg, mine, said.epic_path)
@@ -287,15 +294,16 @@ const testPath = (root, c) => {
   return p && there(p.split('::')[0]) ? p : null
 }
 // The tests a run's reports hold, those that failed unless `all`, each by its path.
-const failedTests = (root, dir, since = 0, { all = false } = {}) => {
+const failedTests = (root, dir, since = 0, { all = false } = {}) => [...new Set(casesOf(root, dir, since).filter((c) => all || c.failed).map((c) => c.path))].sort()
+// Each test a run's reports hold: its path, its own name, and whether it failed.
+const casesOf = (root, dir, since = 0) => {
   let names = []
   try {
     names = fs.readdirSync(dir).filter((n) => n.endsWith('.xml') && fs.statSync(path.join(dir, n)).mtimeMs + 1000 >= since)
   } catch {
     return []
   }
-  const failed = names.flatMap((n) => junitCases(path.join(dir, n))).filter((c) => all || c.failed)
-  return [...new Set(failed.map((c) => testPath(root, c)).filter(Boolean))].sort()
+  return names.flatMap((n) => junitCases(path.join(dir, n))).map((c) => ({ path: testPath(root, c), name: c.name, failed: Boolean(c.failed) })).filter((c) => c.path)
 }
 // Whether the gate at a commit ran every test a CI job saw fail, by name or in its quick check: that failure is answered.
 // One that names no test is not known to be.
@@ -983,8 +991,10 @@ const areasOf = (list) => {
 export const describe = (root, cfg, story, dir, tip, list) => {
   const said = isSpec(story) ? {} : readBrief(dir, {}) || {}
   const title = titleOf(cfg, story, said, list)
-  const findings = reviewRecords(root, cfg, story).flatMap((r) => (r.reviews || []).flatMap((v) => (v.findings || []).map((f) => ({ ...f, kind: v.kind }))))
-  const answer = (f) => (f.answer?.fixed ? `fixed in ${String(f.answer.fixed).slice(0, 12)}` : f.answer?.rejected ? `rejected: ${f.answer.rejected}` : 'open')
+  const records = reviewRecords(root, cfg, story)
+  const noted = notedOf(records).map((f) => f.id)
+  const findings = records.flatMap((r) => (r.reviews || []).flatMap((v) => (v.findings || []).map((f) => ({ ...f, kind: v.kind }))))
+  const answer = (f) => (f.answer?.fixed ? `fixed in ${String(f.answer.fixed).slice(0, 12)}` : f.answer?.rejected ? `rejected: ${f.answer.rejected}` : noted.includes(f.id) ? 'noted' : 'open')
   const gated = recordAt(dir, 'gate', root, list[list.length - 1].sha)
   const outcome = outcomeOf(root, said, tip)
   const head = isSpec(story) ? `A change to the specs alone (${story}).` : `${story}${said.story?.title ? `: ${said.story.title}` : ''}${said.epic ? ` (${said.epic})` : ''}`
@@ -1085,6 +1095,12 @@ export const land = async () => {
   // The merge commit, which `git log --first-parent` shows, says what the story did: its title, a short description, its
   // trailers (D-028); a push recorded before D-028 has its trailers alone.
   const mergeBody = [...(pushed.description ? [pushed.description, ''] : []), ...trailersOf(story, pushed.commits || [])].join('\n')
+  // What the closing reviewer noted came after the pull request's text was sent.
+  if (notedOf(reviewRecords(root, cfg, story)).length) {
+    const { body } = describe(root, cfg, story, dir, tip, pushed.originals || pushed.commits)
+    const told = run(['gh', 'pr', 'edit', number, '--body-file', '-'], { cwd: root, input: body, timeout: 60000 })
+    if (told.status !== 0) return { status: 1, text: `pull request #${number} is not merged: what the closing reviewer noted could not be put in its text:\n${`${told.stderr}${told.stdout}${told.error || ''}`.trim()}`, story }
+  }
   // A draft no more, now that nothing is owed and its very head passed: the one thing between it and the merge.
   const readied = run(['gh', 'pr', 'ready', number], { cwd: root, timeout: 60000 })
   if (readied.status !== 0) return { status: 1, text: `pull request #${number} could not be taken out of draft, so it is not merged:\n${`${readied.stderr}${readied.stdout}${readied.error || ''}`.trim()}`, story }
@@ -1230,9 +1246,9 @@ const resignOf = (root, pushed, rebased) => {
 // CI on the pushed HEAD, from GitHub's own records through gh: every run made for the commit, followed for the
 // config's ci.timeout seconds at most, and passed only
 // when each concluded success. A run still going then is reported as still running, and `next` names ci again. Each
-// run's jobs are read and shown, queued, running or done (P12); a job cancelled before any step ran had no runner
-// (GitHub's "not acquired by Runner": capacity, never the change), so its run is rerun once (`gh run rerun --failed`)
-// and the verdict stays open, never "CI failed". A red run stops the next story until a commit of its own fixes it.
+// run's jobs are read and shown, queued, running or done (P12); a job that ended before a step of ours ran, with no runner, given
+// up on or cancelled, is GitHub's failure and never the change's, so its run is rerun once (`gh run rerun --failed`) and the
+// verdict stays open, never "CI failed"; the second time it waits for a person (`stuck`), whose own rerun is followed again. A red run stops the next story until a commit of its own fixes it.
 // The head followed is HEAD as `push` sent it, or the change's commit in the base once it landed, pushed by the loop
 // or by hand (lib.mjs landing). What CI spent is recorded too (AC72): each run's wall, from its start to its last job's
 // end, each job's start, end and wall, and whether its compile cache was cold, by its own cache alone (AC99, the
@@ -1288,7 +1304,7 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     }
   }
   const before = readJson(path.join(dir, 'ci.json'))
-  // The runs rerun for want of a runner, each with the attempt it was at: a later attempt shows the rerun.
+  // The runs rerun for a job that never ran, each with the attempt it was at: a later attempt shows the rerun.
   const reran = before?.head === tip ? (before.reran || []).map((x) => (typeof x === 'object' ? x : { id: x, attempt: null })) : []
   const started = Date.now()
   const bound = cfg.ci.timeout || 3000
@@ -1359,18 +1375,22 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
   while (runs.some((r) => r.status !== 'completed') && wait(deadline)) runs = list()
   for (const r of runs) {
     const jobs = jobsOf(r.databaseId)
+    const badly = (jobs || []).filter((j) => j.status === 'completed' && !GREEN.has(j.conclusion))
+    const never = badly.filter((j) => neverRan(cfg, j))
+    // One that never ran is none of the change's, and nor is a job that only says it is missing.
+    const spared = never.length ? badly.filter((j) => never.includes(j) || (cfg.ci.sums || []).includes(j.name)) : []
     const artifacts = r.status === 'completed' || (older && jobs?.some((j) => j.status === 'completed')) ? artifactsOf(r.databaseId, r.attempt, r.status === 'completed') : null
     r.jobs = (jobs || []).map((j) => {
       const [started, ended] = [stamp(j.startedAt), j.status === 'completed' ? stamp(j.completedAt) : null]
       const cache = cacheOf(cfg, j)
-      const bad = j.status === 'completed' && !['success', 'skipped', 'neutral', 'cancelled'].includes(j.conclusion)
+      const bad = badly.includes(j) && j.conclusion !== 'cancelled' && !spared.includes(j)
       const reports = artifacts || (bad ? artifactOf(r.databaseId, r.attempt, j.name) : null)
       const { tests, machine, compiled } = jobTestsOf(reports, j.name)
       return {
         name: j.name,
         status: j.status,
         conclusion: j.conclusion || null,
-        state: jobState(j),
+        state: jobState(cfg, j),
         started,
         ended,
         wall_seconds: secondsBetween(started, ended),
@@ -1379,16 +1399,17 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
         compiled,
         tests,
         ...(bad ? { failed: reports ? failedTests(root, path.join(reports, artifactName(j.name))) : [] } : {}),
+        ...(bad && reports ? { cases: casesOf(root, path.join(reports, artifactName(j.name))).filter((c) => c.failed) } : {}),
         machine,
         runner: machine?.kind || null,
       }
     })
     const ends = r.jobs.map((j) => j.ended).filter(Boolean).sort()
     r.wall_seconds = r.status === 'completed' ? secondsBetween(stamp(r.startedAt) || stamp(r.createdAt), ends.pop() || stamp(r.updatedAt)) : null
-    // A run that ended badly only because a job never got a runner: no verdict on the change.
-    const bad = (jobs || []).filter((j) => j.status === 'completed' && !['success', 'skipped', 'neutral'].includes(j.conclusion))
-    r.starved = r.status === 'completed' && r.conclusion !== 'success' && bad.length > 0 && bad.every(noRunner)
+    // A run that ended badly only because a job never ran: no verdict on the change.
+    r.starved = r.status === 'completed' && r.conclusion !== 'success' && never.length > 0 && spared.length === badly.length
   }
+  keepCiFailures(root, dir, checked, runs)
   const running = runs.filter((r) => r.status !== 'completed')
   const starved = runs.filter((r) => r.starved)
   const failed = runs.filter((r) => r.status === 'completed' && r.conclusion !== 'success' && !r.starved)
@@ -1413,7 +1434,7 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     const jobs = r.jobs.filter((j) => j.failed).map(jobText)
     return `${r.name} ${r.conclusion} (${r.url})${jobs.length ? `: ${jobs.join('; ')}` : ''}`
   })
-  const noRunners = starved.flatMap((r) => r.jobs.filter((j) => j.state === NO_RUNNER).map((j) => `${r.name} / ${j.name}`))
+  const noRunners = starved.flatMap((r) => r.jobs.filter((j) => NEVER.includes(j.state)).map((j) => `${r.name} / ${j.name}${j.state === NO_RUNNER ? ' (no runner)' : ''}`))
   // A red run stacked on another story's pushed head whose same jobs failed there is that run's, not this one's
   // (AC94): the verdict waits for the base's CI to pass again at a commit that holds this head, and the record follows
   // this head all the while.
@@ -1430,8 +1451,8 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     const there = holds ? list(top) : []
     if (there.length && there.every((r) => r.status === 'completed' && r.conclusion === 'success')) passedAt = top
   }
-  // A red run is a verdict as soon as it ends, whatever else still runs; a run still going, or one rerun for want of a
-  // runner, leaves the verdict open.
+  // A red run is a verdict as soon as it ends, whatever else still runs; a run still going, or one rerun for a job
+  // that never ran, leaves the verdict open.
   // A pull request's red that was another's, the base passed past it since, is no pass: its own head never ran on the
   // fixed base, so `land` has GitHub rebase it there and ci follows the new head (`update`).
   const update = Boolean(viaPr && inherited && passedAt)
@@ -1444,10 +1465,10 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
       ? `failed as at ${inherited.head.slice(0, 12)}, ${inherited.by}'s pushed head (${inherited.jobs.join(', ')} failed there too): ${inherited.by}'s run to answer, not this one's; waiting for the base's CI to pass again at a commit that holds ${tip.slice(0, 12)}: run ci again`
       : starved.length
       ? again.length
-        ? `${noRunners.join(', ')} had no runner again after a rerun: wait, or rerun it by hand (gh run rerun ${again.map((r) => r.databaseId).join(' ')} --failed), then run ci again`
+        ? `${noRunners.join(', ')} never ran, again after a rerun, which is GitHub's failure and none of the change's: wait, or ask for it by hand (${again.map((r) => `gh run rerun ${r.databaseId} --failed`).join('; ')}), then run ci again`
         : pending.length
-          ? `${noRunners.join(', ')} had no runner; its run was rerun once, its new attempt not shown yet: run ci again`
-          : `${noRunners.join(', ')} had no runner, so its run was rerun once: run ci again`
+          ? `${noRunners.join(', ')} never ran; its run was rerun once, its new attempt not shown yet: run ci again`
+          : `${noRunners.join(', ')} never ran, so its run was rerun once: run ci again`
       : `still running after ${Math.round((Date.now() - started) / 1000)} s: run ci again`
   // The run's compile cache: cold when any job's was, warm when every job that read one found it, unknown when none did.
   const known = runs.flatMap((r) => r.jobs).filter((j) => j.cold !== null)
@@ -1461,6 +1482,7 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     running: running.length > 0 || starved.length > 0,
     open,
     starved: noRunners,
+    ...(ok === null && again.length && !running.length && !pending.length ? { stuck: open.replace('run ci again', 'send again') } : {}),
     reran,
     why,
     failed: [...new Set(broken.flatMap((j) => j.failed))].sort(),
@@ -1471,6 +1493,7 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     runs,
     at: now(),
   }
+  for (const j of runs.flatMap((r) => r.jobs)) delete j.cases
   writeJson(path.join(dir, 'ci.json'), record)
   const first = readJson(path.join(dir, CI_FIRST))
   const measured = (rs) => rs.some((r) => r.jobs.some((j) => j.tests?.length))
@@ -1487,6 +1510,17 @@ export const ci = async (_args = [], { since = null, older = false } = {}) => {
     ]),
   ].join('\n')
   return { status: ok === false ? 1 : 0, data: record, text, story, fields: { commit: tip, ok, running: record.running } }
+}
+
+// The tests that failed in CI, kept against the same job's later pass at the same head, asked for again by hand (or, for one
+// that never ran beside it, by this step).
+const keepCiFailures = (root, dir, checked, runs) => {
+  for (const r of runs) {
+    const run = `run ${r.databaseId} ${r.attempt || 1}`
+    const green = r.jobs.filter((j) => j.conclusion === 'success').map((j) => j.name)
+    const failed = r.jobs.flatMap((j) => (j.cases || []).map((c) => ({ ...c, job: j.name })))
+    keepFailures(root, dir, { tree: treeOf(root, checked), where: 'CI', run, failed, passed: (x) => Boolean(x.job) && green.includes(x.job) })
+  }
 }
 
 // A CI job's tests as its artifact holds them: `junit-<its name>`, every run of characters but letters and
@@ -1534,7 +1568,7 @@ const failingJobs = (r, jobs) => {
 const inheritedRed = (root, story, left, failed, list, jobsOf) => {
   const by = storyOf(root, left)
   if (!by || by === story) return null
-  const ours = [...new Set(failed.flatMap((r) => failingJobs(r, r.jobs)))]
+  const ours = [...new Set(failed.flatMap((r) => failingJobs(r, r.jobs.filter((j) => !NEVER.includes(j.state)))))]
   const theirs = new Set(
     list(left)
       .filter((r) => r.status === 'completed' && r.conclusion !== 'success')
@@ -1564,11 +1598,14 @@ const cacheOf = (cfg, j) => {
   return ran ? ran[1] : null
 }
 
-// A job's state as the ci step shows it: queued (waiting for a runner), running, done with its conclusion, or not run
-// for want of a runner (cancelled before any step started).
+// A job's state as the ci step shows it: queued (waiting for a runner), running, done with its conclusion, or not run,
+// for want of a runner or as GitHub set it up. One that never ran ended before a step of ours began: GitHub's own steps (the
+// config's ci.setUp) are none of ours.
 const NO_RUNNER = 'not run: no runner'
-const noRunner = (j) => j.status === 'completed' && j.conclusion === 'cancelled' && (j.steps || []).every((s) => !['in_progress', 'completed'].includes(s.status))
-const jobState = (j) =>
-  noRunner(j) ? NO_RUNNER : j.status === 'completed' ? `done ${j.conclusion || ''}`.trim() : j.status === 'in_progress' ? 'running' : 'queued'
+const NEVER = [NO_RUNNER, 'not run: ended before its first step']
+const neverRan = (cfg, j) =>
+  j.status === 'completed' && !GREEN.has(j.conclusion) && !(j.steps || []).some((s) => !new RegExp(cfg.ci.setUp).test(s.name) && ['in_progress', 'completed'].includes(s.status) && s.conclusion !== 'skipped')
+const jobState = (cfg, j) =>
+  neverRan(cfg, j) ? NEVER[(j.steps || []).length ? 1 : 0] : j.status === 'completed' ? `done ${j.conclusion || ''}`.trim() : j.status === 'in_progress' ? 'running' : 'queued'
 
 export { git }

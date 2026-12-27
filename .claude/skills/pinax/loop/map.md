@@ -6,36 +6,38 @@ of the loop, what it does, and its exported functions with their lines: read the
 ## brief.mjs
 the brief of a story, the one next step from the branch's state, and each reviewer's brief.
 
-- `declaredOf` 103–119
-- `contextsOf` 154–155
-- `glossaryGap` 161–168
-- `gapText` 170–170
-- `calledBy` 175–177
-- `reviewerModel` 189–190
-- `modelTrialFor` 224–245
-- `brief` 413–491
-- `start` 498–515
-- `reviewRecords` 518–530
-- `findingsOf` 531–531
-- `reratingOf` 535–540
-- `testsFindings` 542–542
-- `calledAgain` 574–584
-- `sentAt` 757–760
-- `ciAt` 762–765
-- `failedJobs` 767–767
-- `jobText` 769–769
-- `macPathsDue` 772–772
-- `MAC_PATHS` 773–773
-- `answersAt` 777–791
-- `fixBase` 835–839
-- `state` 1041–1169
-- `TAKEN_UP` 1186–1186
-- `nextOf` 1197–1206
-- `next` 1208–1214
-- `CI_FIRST` 1303–1303
-- `briefLine` 1501–1509
-- `dueBriefs` 1513–1521
-- `reviewBrief` 1524–1638
+- `declaredOf` 104–120
+- `contextsOf` 155–156
+- `glossaryGap` 162–169
+- `gapText` 171–171
+- `calledBy` 176–178
+- `reviewerModel` 190–191
+- `modelTrialFor` 225–246
+- `brief` 414–492
+- `start` 499–516
+- `reviewRecords` 519–531
+- `findingsOf` 532–532
+- `notedOf` 534–534
+- `openOf` 536–539
+- `reratingOf` 543–548
+- `testsFindings` 550–550
+- `calledAgain` 582–592
+- `sentAt` 765–768
+- `ciAt` 770–773
+- `failedJobs` 775–775
+- `jobText` 777–777
+- `macPathsDue` 780–780
+- `MAC_PATHS` 781–781
+- `answersAt` 785–801
+- `fixBase` 845–849
+- `state` 1051–1179
+- `TAKEN_UP` 1196–1196
+- `nextOf` 1207–1216
+- `next` 1218–1224
+- `CI_FIRST` 1313–1313
+- `briefLine` 1511–1519
+- `dueBriefs` 1523–1531
+- `reviewBrief` 1534–1648
 
 ## design.mjs
 a screen looked at before it lands (D-047).
@@ -51,17 +53,17 @@ a screen looked at before it lands (D-047).
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
 
-- `gate` 70–245
-- `ranAtGate` 302–311
-- `dependenciesAdded` 371–382
-- `lastGated` 518–537
-- `ready` 707–716
-- `push` 731–860
-- `roundsOf` 866–866
-- `titleOf` 923–944
-- `describe` 983–1010
-- `land` 1035–1127
-- `ci` 1249–1490
+- `gate` 71–252
+- `ranAtGate` 310–319
+- `dependenciesAdded` 379–390
+- `lastGated` 526–545
+- `ready` 715–724
+- `push` 739–868
+- `roundsOf` 874–874
+- `titleOf` 931–952
+- `describe` 991–1020
+- `land` 1045–1143
+- `ci` 1265–1513
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).
@@ -218,6 +220,22 @@ the loop's map (map.md beside it), generated from the loop's code: each file of 
 - `exportsOf` 105–117
 - `mapOf` 120–139
 
+## now-and-then.mjs
+the tests that fail now and then.
+
+- `REPEAT` 70–70
+- `repeatRuns` 71–74
+- `repeatsAt` 81–89
+- `repeatSaid` 92–97
+- `repeat` 101–140
+- `repeatedOf` 143–152
+- `repeatedText` 153–154
+- `keepFailures` 163–176
+- `nowAndThenOf` 177–177
+- `nowAndThenLines` 178–178
+- `nowAndThenOver` 182–193
+- `notPutRight` 196–196
+
 ## records.mjs
 the loop's records (each run's report, each retro's entry) written clean and shared through the repository, on a branch of origin of their own (the config's recordsBranch), so every machine's tally, health and retro count every machine's (D-037).
 
@@ -248,18 +266,18 @@ the proof that a story's tests failed before its code.
 ## report.mjs
 a feat run's report, written by a script from Claude Code's own records of the session (M0.01n, taken into M0.01zf), however the run ends.
 
-- `report` 287–529
+- `report` 288–536
 
 ## review.mjs
 a reviewer's brief, its findings and their answers.
 
-- `review` 422–433
+- `review` 421–432
 
 ## send.mjs
 the one command that takes a gated change to main (D-069).
 
-- `macPaths` 52–78
-- `send` 83–295
+- `macPaths` 53–83
+- `send` 91–321
 
 ## span.mjs
 a run's span, and what the session and its agents spent in it (P32): the one reading the report writes, so a run is never counted two ways (EP16's AC48 to AC50).
@@ -285,28 +303,28 @@ a run's span, and what the session and its agents spent in it (P32): the one rea
 ## tally.mjs
 the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every ten landed builds, or on a threshold newly crossed.
 
-- `reports` 99–108
-- `windowOf` 115–115
-- `shellKind` 143–168
-- `sleepSeconds` 172–185
-- `shellReads` 186–186
-- `ranOf` 256–262
-- `builds` 269–283
-- `modelTrialBuilds` 288–295
-- `pairOf` 318–344
-- `turnOf` 348–354
-- `regressionsOf` 400–401
-- `baselineOf` 482–507
-- `addedTimeOf` 790–807
-- `factsOf` 847–854
-- `defectsOf` 886–903
-- `tallyOf` 1181–1512
-- `PRINTED` 1628–1628
-- `measuresOver` 1647–1647
-- `tally` 1649–1669
-- `health` 1682–1702
-- `proposalsSchema` 1718–1741
-- `retro` 1944–1958
+- `reports` 100–109
+- `windowOf` 116–116
+- `shellKind` 144–169
+- `sleepSeconds` 173–186
+- `shellReads` 187–187
+- `ranOf` 257–263
+- `builds` 270–284
+- `modelTrialBuilds` 289–296
+- `pairOf` 319–345
+- `turnOf` 349–355
+- `regressionsOf` 401–402
+- `baselineOf` 483–508
+- `addedTimeOf` 791–808
+- `factsOf` 848–855
+- `defectsOf` 887–904
+- `tallyOf` 1182–1520
+- `PRINTED` 1637–1637
+- `measuresOver` 1656–1656
+- `tally` 1658–1678
+- `health` 1691–1711
+- `proposalsSchema` 1727–1750
+- `retro` 1966–1980
 
 ## touches.mjs
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.

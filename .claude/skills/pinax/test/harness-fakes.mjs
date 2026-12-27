@@ -45,10 +45,20 @@ case $1 in
     cat "$answer"; exit "$(code epic)" ;;
   test)
     shift
-    if [[ \${1-} == --junit ]]; then
-      if [[ -f $FAKE_DIR/junit.xml ]]; then mkdir -p "$(dirname "$2")"; cp "$FAKE_DIR/junit.xml" "$2"; fi
+    report= repeat=
+    while [[ \${1-} == --junit || \${1-} == --repeat ]]; do
+      if [[ $1 == --junit ]]; then report=$2; else repeat=$2; fi
       shift 2
+    done
+    # Asked to repeat them, the report repeat.xml and the status repeat.exit, once the test's file hold-repeat is gone.
+    if [[ -n $repeat ]]; then
+      echo "$*" >> "$FAKE_DIR/repeat-began"
+      for ((i = 0; i < 400; i++)); do [[ -f $FAKE_DIR/hold-repeat ]] || break; sleep 0.05; done
+      if [[ -n $report && -f $FAKE_DIR/repeat.xml ]]; then mkdir -p "$(dirname "$report")"; cp "$FAKE_DIR/repeat.xml" "$report"; fi
+      cat "$FAKE_DIR/repeat.out" 2>/dev/null
+      exit "$(code repeat)"
     fi
+    if [[ -n $report && -f $FAKE_DIR/junit.xml ]]; then mkdir -p "$(dirname "$report")"; cp "$FAKE_DIR/junit.xml" "$report"; fi
     # The tree it ran in: the sources there, and each test file it was given, whole.
     { for f in crates/*/src/*.rs; do echo "source $f"; done; for f in "$@"; do echo "== $f"; cat "\${f%%::*}" 2>/dev/null; done; } > "$FAKE_DIR/tested"
     exit "$(code test)" ;;

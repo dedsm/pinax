@@ -16,6 +16,7 @@
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
+import { notPutRight, nowAndThenOver } from './now-and-then.mjs'
 import { briefsOf, buildMinutesOf, cleanRecord, keepRetro, landedAt, powerStateOf, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
 import { add, zero } from './span.mjs'
 import {
@@ -1219,10 +1220,12 @@ export const tallyOf = (root, cfg, found = null) => {
           by_lines: per.builds !== null && Boolean(per.baseline),
         }
       : null
-    health[key] = { runs: rs.length, dollars, minutes, baseline, ratio, per_predicted: per.builds === null ? null : round(per.builds) }
+    // A median of a few builds says little of the loop: too early to say is never past the baseline.
+    const early = rs.length < (cfg.health.least || 1)
+    health[key] = { runs: rs.length, ...(early ? { early } : {}), dollars, minutes, baseline, ratio, per_predicted: per.builds === null ? null : round(per.builds) }
     if (ratio && !baseline.provisional) {
       for (const measure of ['dollars', 'minutes']) {
-        if (ratio[measure] > cfg.health.threshold) {
+        if (!early && ratio[measure] > cfg.health.threshold) {
           crossed.push({ size: key, measure, value: health[key][measure], baseline: baseline[measure], threshold: cfg.health.threshold, ...(measure === 'dollars' && ratio.by_lines ? { by_lines: round(ratio.dollars) } : {}) })
         }
       }
@@ -1235,7 +1238,7 @@ export const tallyOf = (root, cfg, found = null) => {
       const lines = h.ratio?.by_lines ? `; against its lines ${pct(h.ratio.dollars)}` : ''
       const d = h.dollars === null ? 'no dollars' : `${money(h.dollars)}${h.ratio ? ` (${which} ${money(h.baseline.dollars)}, ${pct(h.ratio.raw_dollars)}${lines})` : ''}`
       const m = h.minutes === null ? 'no minutes' : `${round(h.minutes, 1)} build min${h.ratio ? ` (${which} ${h.baseline.minutes}, ${pct(h.ratio.minutes)})` : ''}`
-      return `${key} ${h.runs} run${h.runs === 1 ? '' : 's'} ${d}, ${m}`
+      return `${key} ${h.runs} run${h.runs === 1 ? '' : 's'} ${d}, ${m}${h.early ? `: too early to say, fewer than ${cfg.health.least}` : ''}`
     })
   const line = `loop health over the last ${last.length} runs: ${parts.join('; ') || 'no runs'}; crossed: ${crossed.map((c) => `${c.size} ${c.measure}`).join(', ') || 'none'}`
   // Each window's baseline: the config's (a decision taken at a date, from the builds the tally then counted, AC56), or
@@ -1385,6 +1388,7 @@ export const tallyOf = (root, cfg, found = null) => {
   const misses = missesOf(cfg, every)
   const reads = readsOf(root, cfg, lastLanded)
   const rounds = roundsOver(lastLanded)
+  const nowAndThen = nowAndThenOver(every)
   const states = { open: 0, accepted: 0, dropped: 0 }
   for (const p of list) states[p.state] = (states[p.state] || 0) + 1
 
@@ -1394,7 +1398,9 @@ export const tallyOf = (root, cfg, found = null) => {
   const retros = retrosOf(root, cfg)
   const lastRetro = retros[retros.length - 1] || { crossed: [] }
   const landed = every.length
-  const since = lastRetro.at ? every.filter((r) => landedAt(r) > Date.parse(lastRetro.at)).length : landed
+  const later = lastRetro.at ? every.filter((r) => landedAt(r) > Date.parse(lastRetro.at)) : every
+  const since = later.length
+  const noted = later.flatMap((r) => (r.review?.noted || []).map((f) => ({ story: r.story, ...f })))
   const keys = crossed.map((c) => `${c.size} ${c.measure}`)
   const fresh = keys.filter((k) => !(lastRetro.crossed || []).includes(k))
   const due = since >= cfg.retro.every || fresh.length > 0
@@ -1496,6 +1502,8 @@ export const tallyOf = (root, cfg, found = null) => {
     steps,
     reads,
     rounds,
+    now_and_then: nowAndThen,
+    noted,
     roles: ranked,
     shell: shellKinds,
     waits: { ...waits, sleep_seconds: round(waits.sleep_seconds, 1), by_size: Object.fromEntries(SIZES.filter((k) => waits.by_size[k]).concat(Object.keys(waits.by_size).filter((k) => !SIZES.includes(k))).map((k) => [k, { ...waits.by_size[k], sleep_seconds: round(waits.by_size[k].sleep_seconds, 1) }])) },
@@ -1612,6 +1620,7 @@ const LINES = {
       ? `rounds: ${x.rounds} over ${x.builds} ${x.builds === 1 ? 'build' : 'builds'}; rounds after the second: ${x.later}${x.later ? `, by cause: ${Object.entries(x.causes).map(([cause, n]) => `${cause} ${n}`).join(', ')}` : ''}`
       : 'rounds: no build recorded them yet',
   ],
+  now_and_then: ({ now_and_then: xs }) => (xs.length ? xs.map((x) => `fails now and then: ${x.test}, in ${x.builds.join(', ')}`) : ['fails now and then: no test, in the builds that kept it']),
   reads: (t) => {
     const told = (x) => (x.reads ? `${x.reads} reads, ${money(x.dollars)}, ${SEVERITIES.filter((k) => x.severities[k]).map((k) => `${x.severities[k]} ${k}`).join(', ') || 'no finding'}` : 'none')
     const f = t.reads.full_checks
@@ -1785,6 +1794,7 @@ const proposerBrief = (root, cfg) => {
   const facts = factsOf(cfg, (git(['ls-files'], { cwd: root, allow: true }) || '').split('\n').filter(Boolean)).filter((f) => f.loop)
   const guarded = Object.keys(cfg.retro.guarantees || {}).map((g) => `- ${g}: ${facts.filter((f) => f.guarantees.includes(g)).map((f) => `\`${f.path}\``).join(', ') || 'no file of this checkout'}`)
   const sizes = Object.keys(cfg.health.baseline)
+  const unsteady = notPutRight(root, cfg, t.now_and_then)
   const lines = [
     "# The retro's proposals",
     '',
@@ -1806,6 +1816,18 @@ const proposerBrief = (root, cfg) => {
     '',
     "Every retro answers for the test suites' speed, a measure every change answers to (David's decision of 2026-12-21). The tally's `speed` gives it: each suite's CPU as measured, its critical path, the browser its tests share and its tests' CPU, set only against the same machine's median in the same power state (a run whose state is not known against nothing); a noisy run (a load past its machine's cores) set against nothing; counts and shares across machines; `costliest`, the costliest tests and loop test files by local CPU and by CI's wall on each runner kind; and `added`, the tests each build added with their cost.",
     'Answer it in the block, as `"test_speed"`: either `{"proposal": "<the title of a proposal in this block>"}`, a proposal that makes the suites cheaper with its arithmetic from this measure (the CPU seconds or the wall it saves, on which machine or runner kind), or `{"none": "<reason>"}`, the measure\'s reason none is needed (its figures: no suite, critical path or test grown, and the costliest left as they are and why). A block that answers neither is not recorded.',
+    '',
+    '## The tests that fail now and then',
+    '',
+    ...(unsteady.length
+      ? ['Each failed and then passed on the same code, in the builds named, and says today what it said then. Ask of each what puts it right, and propose it, or say why it is left. One mended in the harness or in the code it checks is still here: the builds since that it did not fail in say so:', '', ...unsteady.map((x) => `- \`${x.test}\`: ${x.builds.join(', ')}, ${x.since} ${x.since === 1 ? 'build' : 'builds'} since`)]
+      : ['None is left as it was when it last failed.']),
+    '',
+    '## What the closing reviewers noted',
+    '',
+    ...(t.noted.length
+      ? ['Low findings that asked for no answer, of the builds since the last retro. Look at them again: one that comes back, or that several say, may be worth a proposal:', '', ...t.noted.map((f) => `- ${f.story} ${f.id} ${f.title} at ${f.where}: ${String(f.why || '').replace(/\s+/g, ' ')}`)]
+      : ['Nothing, in the builds since the last retro.']),
     '',
     '## What costs most for what it buys',
     '',

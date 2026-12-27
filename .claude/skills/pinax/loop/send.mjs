@@ -1,5 +1,5 @@
 // send.mjs: the one command that takes a gated change to main (D-069). It sends HEAD to the change's pull request as a
-// draft, starts every reviewer the change calls, and what of `--nix` runs here, each a process of its own beside CI, says
+// draft, starts every reviewer the change calls, what of `--nix` runs here and the runs of the browser's tests it changes, each a process of its own beside CI, says
 // each result as it comes, and ends once every reviewer has answered and a finding is open, CI going on, or once all have
 // answered: with one list to answer when anything came back, or with the change merged when nothing did, whichever answered
 // last. Before the fixes replace a head whose run goes on, what that run answered is taken up. At the config's ci.timeout it ends naming what has not
@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { MAC_PATHS, TAKEN_UP, answersAt, ciAt, failedJobs, jobText, macPathsDue, reviewRecords, sentAt, state } from './brief.mjs'
+import { MAC_PATHS, TAKEN_UP, answersAt, ciAt, failedJobs, jobText, macPathsDue, notedOf, openOf, reviewRecords, sentAt, state } from './brief.mjs'
 import { treeAt } from './design.mjs'
 import { ci, land, push, ranAtGate, roundsOf } from './gate.mjs'
 import {
@@ -37,6 +37,7 @@ import {
   treeOf,
   writeJson,
 } from './lib.mjs'
+import { REPEAT, repeatRuns, repeatSaid, repeatsAt } from './now-and-then.mjs'
 
 // The note of a run going on, a file for each tree: one still going on an older head is no run of the newer one's.
 const NOTE = /^running-mac-paths-([0-9a-f]{40})\.json$/
@@ -62,7 +63,11 @@ export const macPaths = async () => {
   writeJson(note, { pid: process.pid })
   let clone = null
   try {
-    const holds = () => treeOf(root, head(root)) === treeOf(root, sha) && !dirty(root).length
+    // Asked of git each time: the run is no write of the loop's, so what git said before it is still kept.
+    const holds = () => {
+      forget()
+      return treeOf(root, head(root)) === treeOf(root, sha) && !dirty(root).length
+    }
     const here = !apart && holds()
     if (!here) clone = treeAt(root, cfg, sha, `-mac-paths-${treeOf(root, sha).slice(0, 12)}`)
     const ran = launch(clone || root, cfg, cfg.commands.macPaths)
@@ -80,6 +85,9 @@ export const macPaths = async () => {
 // A finding as a result and the list to answer say it.
 const findingText = (f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}${f.picture ? `, seen in ${f.picture}` : ''}: ${f.why.replace(/\n/g, '\n    ')}`
 
+// A step started beside the reviewers that is none of them.
+const isBeside = (name) => name.startsWith(MAC_PATHS) || name.startsWith(REPEAT)
+
 export const send = async () => {
   const root = top()
   const cfg = config()
@@ -90,8 +98,8 @@ export const send = async () => {
   const bound = (cfg.ci?.timeout || 3000) * 1000
   const deadline = Date.now() + bound
   const reviewsOf = () => reviewRecords(root, cfg, story).flatMap((r) => r.reviews || [])
-  // Each result is said once: a reviewer whose findings were all answered was read, and one that found nothing is noted
-  // as said when it is. So is each failed job, by its run and attempt: one said is not said again before the fixes go.
+  // Each result is said once: a reviewer whose findings were all answered was read, and one that found nothing that waits for
+  // an answer is noted as said when it is. So is each failed job, by its run and attempt: one said is not said again before the fixes go.
   const SAID = path.join(dir, 'said.json')
   const quiet = readJson(SAID, [])
   const keep = (key) => {
@@ -99,7 +107,8 @@ export const send = async () => {
     if (!kept.includes(key)) writeJson(SAID, [...kept, key])
   }
   const jobKey = (r, j) => `job ${r.databaseId} ${r.attempt} ${j.name}`
-  const told = new Set(reviewsOf().filter((v) => (v.findings || []).length ? v.findings.every((f) => f.answer) : quiet.includes(v.agent)).map((v) => v.agent))
+  const answers = (v) => v.findings.every((f) => f.answer || (v.kind === 'closing' && f.severity === 'low'))
+  const told = new Set(reviewsOf().filter((v) => quiet.includes(v.agent) || (answers(v) && v.findings.some((f) => f.answer))).map((v) => v.agent))
   const say = (key, text) => {
     if (told.has(key)) return
     told.add(key)
@@ -161,6 +170,7 @@ export const send = async () => {
   let looked = 0
   let alone = null
   let round = null
+  let asked = false
   if (cfg.ci) fetchBase(root, cfg)
   for (;;) {
     forget()
@@ -196,7 +206,8 @@ export const send = async () => {
     // Every reviewer owed that neither runs nor was started by this command. The closing one is given what CI's first run
     // measured: while no fix was sent, its first read waits for that run's end; beside the fixes' own run it waits for none.
     const verdict = sent && cfg.ci ? ciAt(dir, sent) : null
-    const answered = !sent || !cfg.ci || Boolean(verdict && (verdict.ok !== null || verdict.update))
+    // A red run may have been asked for again by hand since it was read, so the first look of a command goes to it too.
+    const answered = !sent || !cfg.ci || Boolean(verdict && (verdict.ok || verdict.update || (verdict.ok === false && asked)))
     const reads = reviewing(dir)
     const due = (s.kinds || []).filter((k) => !reads.includes(k) && !started.has(k) && (k !== 'closing' || answered || roundsOf(dir).length > 1))
     for (const kind of due) start(kind, ['review', 'run', kind])
@@ -205,10 +216,14 @@ export const send = async () => {
     const macKey = sent && `${MAC_PATHS} ${sent.pr_head.slice(0, 12)}`
     const mac = () => (macDue ? recordAt(dir, MAC_PATHS, root, sent.pr_head) : null)
     if (macDue && !mac() && !macRuns() && !started.has(macKey)) start(macKey, ['mac-paths'])
+    const repeats = () => (sent ? repeatsAt(root, cfg, dir, story, tip).owed.length > 0 : false)
+    const repeatKey = `${REPEAT} ${tip.slice(0, 12)}`
+    if (repeats() && !repeatRuns(dir) && !started.has(repeatKey)) start(repeatKey, [REPEAT])
 
     // One look at CI, every ci.poll seconds, while it has not answered.
     if (!answered && Date.now() - looked >= poll) {
       looked = Date.now()
+      asked = true
       try {
         const { data } = await ci([], { since })
         unseen = 0
@@ -218,9 +233,10 @@ export const send = async () => {
             keep(jobKey(r, j))
           }
         }
-        // What keeps the verdict open beside a run still going, which may ask for a person: a job no runner took twice.
+        // What keeps the verdict open beside a run still going, which may ask for a person: a job that never ran, twice.
         if (data?.open && !/^still running/.test(data.open)) say(`open ${data.open}`, `CI: ${data.open.replace(/(: |, then )run ci again$/, '')}`)
         if (data && (data.ok !== null || data.update)) {
+          if (verdict?.ok === data.ok) continue
           say(`ci ${data.checked} ${data.ok}`, `CI ${data.ok ? 'passed' : data.ok === false ? 'failed' : 'failed as its base did'} at ${String(data.checked).slice(0, 12)}`)
           noted('ci', alone || now(), data.ok === false ? 1 : 0, { commit: tip, ok: data.ok, running: false, alone: true })
           continue
@@ -233,30 +249,37 @@ export const send = async () => {
 
     // What came: each reviewer's findings, a reviewer that gave none, and what of `--nix` runs here.
     for (const v of reviewsOf()) {
-      if (!v.findings.length) keep(v.agent)
+      if (answers(v)) keep(v.agent)
       say(v.agent, [`the ${v.kind} reviewer found ${v.findings.length || 'nothing'}${v.findings.length ? ':' : ''}`, ...v.findings.map((f) => `  ${findingText(f)}`)].join('\n'))
     }
     if (mac()) say(macKey, `${MAC_PATHS} at ${sent.pr_head.slice(0, 12)}: ${mac().ok ? 'passed' : `failed: ${mac().tail.at(-1)}`}`)
+    const ran = sent && repeatSaid(root, dir, tip)
+    if (ran) say(repeatKey, ran)
     const unanswered = []
     for (const [name, it] of started) {
       if (!it.over || it.status === 0) continue
-      const kept = name.startsWith(MAC_PATHS) ? recordAt(dir, MAC_PATHS, root, sent?.pr_head) : (s.kinds || []).includes(name) ? null : true
+      const beside = isBeside(name)
+      const kept = name.startsWith(MAC_PATHS) ? recordAt(dir, MAC_PATHS, root, sent?.pr_head) : name.startsWith(REPEAT) ? name !== repeatKey || !repeats() : (s.kinds || []).includes(name) ? null : true
       if (kept) continue
       const why = fs.readFileSync(it.log, 'utf8').trim()
-      const one = name.startsWith(MAC_PATHS) ? name : `the ${name} reviewer`
+      const one = beside ? name : `the ${name} reviewer`
       say(`no answer ${name}`, `${one} gave no answer:\n${why}`)
       unanswered.push(`${one} gave no answer: ${why.split('\n').slice(0, 3).join(' ')}: send starts it again`)
     }
 
     const waiting = [
-      ...new Set([...reviewing(dir), ...[...started.keys()].filter((k) => running(k) && !k.startsWith(MAC_PATHS))]),
+      ...new Set([...reviewing(dir), ...[...started.keys()].filter((k) => running(k) && !isBeside(k))]),
     ].map((k) => `the ${k} reviewer`)
+    // The tests are run in the checkout, so nothing of it is mended before they have ended.
+    if (repeatRuns(dir) || running(repeatKey)) waiting.push('the tests of the browser it changes')
     // A finding open and nobody left to read: the round is over, whatever still runs, since the fixes' push starts it again.
-    const over = Boolean(sent) && !waiting.length && reviewsOf().some((v) => (v.findings || []).some((f) => !f.answer))
+    const over = Boolean(sent) && !waiting.length && openOf(reviewRecords(root, cfg, story)).length > 0
     if (macDue && !mac() && (macRuns() || running(macKey))) waiting.push(MAC_PATHS)
     if (waiting.length || answered) alone = null
     else alone ||= now()
-    if (!answered) waiting.push('CI')
+    // A run that never ran twice waits for a person, not for GitHub.
+    const stuck = asked && sent && cfg.ci ? ciAt(dir, sent)?.stuck : null
+    if (!answered && !stuck) waiting.push('CI')
     if (over || !waiting.length) {
       forget()
       const after = state(root, cfg, story)
@@ -270,10 +293,13 @@ export const send = async () => {
         looked = 0
         continue
       }
-      if (['review', 'review-tests'].includes(after.step) && next.length && !unanswered.length) continue
-      const open = reviewsOf().flatMap((v) => v.findings || []).filter((f) => !f.answer)
-      const { failed, sofar } = answersAt(root, cfg, dir, tip, said)
-      const list = [...open.map(findingText), ...failed, ...sofar, ...unanswered]
+      if (['review', 'review-tests'].includes(after.step) && next.length && !unanswered.length && !stuck) continue
+      const records = reviewRecords(root, cfg, story)
+      const open = openOf(records)
+      // Beside a finding that is answered, one noted may be fixed in the same round.
+      const noted = open.length ? notedOf(records).map((f) => `${findingText(f)} (noted: fixed in this round or left as it is)`) : []
+      const { failed, sofar } = answersAt(root, cfg, dir, story, tip, said)
+      const list = [...open.map(findingText), ...noted, ...failed, ...sofar, ...(stuck ? [`CI at ${sent.pr_head.slice(0, 12)}: ${stuck}`] : []), ...unanswered]
       const runsOn = over && waiting.length ? `${waiting.join(' and ')} still ${waiting.length > 1 ? 'run' : 'runs'} at ${sent.pr_head.slice(0, 12)}, and nothing waits for it: send takes up what CI answered before it pushes the fixes\n` : ''
       return {
         status: 1,

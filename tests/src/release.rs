@@ -174,19 +174,27 @@ impl Sandbox {
     #[track_caller]
     pub fn files_of_home(&self) -> BTreeMap<String, (u32, Vec<u8>)> {
         let home = self.home();
-        let files = walkdir::WalkDir::new(&home).follow_root_links(true).into_iter().map(|file| file.set_up("a file"));
-        let named = |file: walkdir::DirEntry| {
+        let named = |file: walkdir::Result<walkdir::DirEntry>| {
+            let file = there(file.map_err(std::io::Error::from), "a file")?;
             let name = file.path().strip_prefix(&home).set_up("a path of the home").to_string_lossy().into_owned();
-            let mode = file.path().symlink_metadata().set_up("a file's mode").permissions().mode();
+            let mode = there(file.path().symlink_metadata(), "a file's mode")?.permissions().mode();
             let held = match file.file_type() {
                 kind if kind.is_dir() => Vec::new(),
                 kind if kind.is_symlink() => {
-                    fs::read_link(file.path()).set_up("a link read").into_os_string().into_vec()
+                    there(fs::read_link(file.path()), "a link read")?.into_os_string().into_vec()
                 }
-                _ => fs::read(file.path()).set_up("a file read"),
+                _ => there(fs::read(file.path()), "a file read")?,
             };
-            (name, (mode, held))
+            Some((name, (mode, held)))
         };
-        files.map(named).collect()
+        walkdir::WalkDir::new(&home).follow_root_links(true).into_iter().filter_map(named).collect()
+    }
+}
+
+#[track_caller]
+fn there<T>(read: std::io::Result<T>, what: &str) -> Option<T> {
+    match read {
+        Err(gone) if gone.kind() == std::io::ErrorKind::NotFound => None,
+        read => Some(read.set_up(what)),
     }
 }
