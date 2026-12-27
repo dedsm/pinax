@@ -163,6 +163,51 @@ unlocked
 
 With a GPG key, leave out `--key-file`. The second line writes a copy of the key: do not leave it on a computer you lock.
 
+## Take Pinax off
+
+If you installed Pinax with the line that begins with `curl`, this takes it off:
+
+```sh unrun="it asks before it takes anything away"
+pinax uninstall
+```
+
+It says what it would take away, and asks once: what `pinax setup` wrote, the line that lets your terminal find Pinax, and Pinax itself. What you wrote stays: your store, and `~/.config/pinax/local.toml` if you made one.
+
+If you installed it with Nix, take away what `pinax setup` wrote, and then the program:
+
+```sh unrun="it asks before it takes anything away"
+pinax setup --remove
+nix --extra-experimental-features "nix-command flakes" profile remove pinax
+```
+
+With Home Manager, take Pinax's module out of your configuration, and switch.
+
+The store is a folder of files with git, and it stays with its key in it. Its two hooks stay too: one refuses each commit that Pinax does not make, and the other runs Pinax before anything is sent. So do one of two things.
+
+To go on with git alone, delete the two hooks. If your store is in another folder than `~/pinax`, put that folder in its place, here and below:
+
+```sh unrun="it takes the hooks out of a store that Pinax is still used with"
+rm ~/pinax/.git/hooks/pre-commit ~/pinax/.git/hooks/pre-push
+```
+
+Git still runs git-crypt to encrypt each file, so keep it on the computer. If Pinax came with Nix or Home Manager, the store uses the git-crypt that came with it, which goes too. Install git-crypt by itself, and have the store use that one:
+
+```sh unrun="it is for a store that Pinax is no longer used with"
+git -C ~/pinax config filter.git-crypt.smudge "git-crypt smudge"
+git -C ~/pinax config filter.git-crypt.clean "git-crypt clean"
+git -C ~/pinax config diff.git-crypt.textconv "git-crypt diff"
+```
+
+Nothing checks your pages from then on, and nothing stops a file that is not encrypted from being sent.
+
+To go on with Pinax, install it again, the same way or another. Then point the store at it:
+
+```console
+$ pinax hooks --install && pinax encrypt --repoint && pinax hooks --check
+...
+hooks: installed
+```
+
 ## Have your agent do it
 
 Tell your agent:

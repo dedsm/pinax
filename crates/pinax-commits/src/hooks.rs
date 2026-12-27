@@ -1,5 +1,5 @@
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 
@@ -85,11 +85,20 @@ pub fn target(text: &str) -> Option<Vec<String>> {
     Some(words[..at].to_vec())
 }
 
-fn older(dir: &dyn HooksDir) -> impl Iterator<Item = &'static str> {
-    OLDER.into_iter().filter(|name| match dir.read(name) {
+fn is_ours(dir: &dyn HooksDir, name: &str) -> bool {
+    match dir.read(name) {
         HookFile::Present { text: Some(text), .. } => text.lines().take(3).any(|line| line.starts_with(MARK)),
         _ => false,
-    })
+    }
+}
+
+pub fn written(dir: &dyn HooksDir) -> Vec<PathBuf> {
+    let names = Hook::ALL.map(Hook::name).into_iter().chain(OLDER);
+    names.filter(|name| is_ours(dir, name)).map(|name| dir.location().join(name)).collect()
+}
+
+fn older(dir: &dyn HooksDir) -> impl Iterator<Item = &'static str> {
+    OLDER.into_iter().filter(|name| is_ours(dir, name))
 }
 
 pub fn problems(dir: &dyn HooksDir) -> Vec<String> {
@@ -166,7 +175,6 @@ pub const NOT_INSTALLED: &str = "pinax hooks: commit gate not installed — `pin
 mod tests {
     use std::cell::RefCell;
     use std::collections::BTreeMap;
-    use std::path::PathBuf;
 
     use super::*;
 

@@ -1,0 +1,85 @@
+name: release trial
+
+# Whether what was just built installs, works and is taken off again, on each system a release is for (D-077). Jobs of release.yml
+# (dist-workspace.toml), which publishes nothing unless all of them passed. What each does is scripts/release-trial.
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  # cargo-dist starts these beside its own job that writes the install script, and waits for no more than the programs. So the
+  # script is written here, from the same programs by the same command. Its artifact's name keeps it out of what is published,
+  # which is every `artifacts-*`.
+  installer:
+    name: the install script
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cargo-dist-cache
+          path: ~/.cargo/bin/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: artifacts-build-local-*
+          path: target/distrib/
+          merge-multiple: true
+      - env:
+          TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+        run: |
+          chmod +x ~/.cargo/bin/dist
+          dist build "--tag=$TAG" --artifacts=global --output-format=json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-trial-installer
+          path: target/distrib/pinax-cli-installer.sh
+          if-no-files-found: error
+  try:
+    name: installed and taken off (${{ matrix.system }}, ${{ matrix.machine }})
+    needs: installer
+    strategy:
+      fail-fast: false
+      matrix:
+        # A container of Linux is a system with nothing on it but what `needs` installs. A Mac has none: an empty home stands in.
+        include:
+          - machine: x86_64-unknown-linux-gnu
+            system: Ubuntu 22.04
+            runner: ubuntu-22.04
+            in: docker run --rm -v "$PWD:/at:ro" -w /at ubuntu:22.04
+            needs: apt-get update -q && apt-get install -yq git git-crypt curl
+          - machine: x86_64-unknown-linux-gnu
+            system: Fedora
+            runner: ubuntu-22.04
+            in: docker run --rm -v "$PWD:/at:ro" -w /at fedora:latest
+            needs: dnf install -yq git git-crypt curl
+          - machine: aarch64-unknown-linux-gnu
+            system: Ubuntu 22.04
+            runner: ubuntu-22.04-arm
+            in: docker run --rm -v "$PWD:/at:ro" -w /at ubuntu:22.04
+            needs: apt-get update -q && apt-get install -yq git git-crypt curl
+          - machine: aarch64-apple-darwin
+            system: macOS
+            runner: macos-15
+            in: env HOME="$(mktemp -d)"
+            needs: brew install -q git-crypt
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{artifacts-build-local-${{ matrix.machine }},release-trial-installer}"
+          path: release/
+          merge-multiple: true
+      - run: ${{ matrix.in }} bash -c '${{ matrix.needs }} && scripts/release-trial "$PWD/release"'

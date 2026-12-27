@@ -177,3 +177,106 @@ fn ac194d_the_pages_and_the_readme_give_the_line_what_it_needs_and_nix_as_the_ot
     }
     says("the second machine", &page(SECOND_MACHINE), &[&line]);
 }
+
+const RELEASE: &str = ".github/workflows/release.yml";
+
+const TRIAL: &str = ".github/workflows/release-trial.yml";
+
+#[test]
+fn ac204e_a_release_is_published_once_a_trial_of_each_of_its_programs_has_passed_and_no_pull_request_runs_one() {
+    let release = yaml_read(RELEASE);
+    let jobs = release["jobs"].as_object().expect("its jobs");
+    let trial = |job: &Value| job["uses"].as_str().is_some_and(|uses| uses.ends_with(TRIAL));
+    let host = &jobs["host"];
+    let needs = host["needs"].as_array().expect("what the job that publishes needs");
+    let condition = host["if"].as_str().expect("when it runs");
+    let trials: Vec<_> = jobs.iter().filter(|(_, job)| trial(job)).collect();
+    assert!(!trials.is_empty(), "a job that tries the release");
+    for (name, job) in trials {
+        assert!(needs.iter().any(|one| one == name.as_str()), "{needs:?}");
+        assert!(condition.contains(&format!("needs.{name}.result == 'success'")), "{condition}");
+        assert!(job.get("if").is_none() && job.get("continue-on-error").is_none(), "{name} is passed over by nothing");
+        let waits = job["needs"].as_array().expect("what it waits for");
+        assert_eq!(waits, &["plan", "build-local-artifacts"], "without which nothing is published either");
+    }
+    assert!(jobs["build-local-artifacts"]["strategy"]["matrix"].is_string(), "one job builds each program");
+
+    let tried = yaml_read(TRIAL);
+    let mut machines = Vec::new();
+    for (name, job) in tried["jobs"].as_object().expect("the trials") {
+        assert!(job.get("if").is_none() && job.get("continue-on-error").is_none(), "{name} is passed over by nothing");
+        for step in job["steps"].as_array().expect("its steps") {
+            assert!(step.get("if").is_none() && step.get("continue-on-error").is_none(), "{name}: {step}");
+        }
+        let each = job["strategy"]["matrix"]["include"].as_array().into_iter().flatten();
+        for one in each {
+            let runner = one["runner"].as_str().expect("where it runs");
+            let machine = one["machine"].as_str().expect("the program it tries");
+            let of = match runner {
+                "ubuntu-22.04" => "x86_64-unknown-linux-gnu",
+                "ubuntu-22.04-arm" => "aarch64-unknown-linux-gnu",
+                mac if mac.starts_with("macos-") => "aarch64-apple-darwin",
+                other => panic!("no machine of a release: {other}"),
+            };
+            assert_eq!(machine, of, "{runner}");
+            assert_eq!(job["runs-on"], "${{ matrix.runner }}");
+            let runs = |step: &Value| step["run"].as_str().is_some_and(|run| run.contains("scripts/release-trial"));
+            assert!(job["steps"].as_array().expect("its steps").iter().any(runs), "{name} tries it");
+            machines.push(machine.to_owned());
+        }
+    }
+    machines.sort();
+    machines.dedup();
+    assert_eq!(machines, MACHINES, "each program is tried");
+    let starts = |workflow: &Value| workflow["on"].as_object().expect("what starts it").keys().cloned().collect::<Vec<_>>();
+    assert_eq!((starts(&release), starts(&tried)), (vec!["push".to_owned()], vec!["workflow_call".to_owned()]));
+    assert!(release["on"]["push"].get("branches").is_none(), "a tag alone");
+    for file in fs::read_dir(checkout().join(".github/workflows")).expect("the workflows") {
+        let path = file.expect("a workflow").path();
+        let calls = fs::read_to_string(&path).expect("a workflow").contains("/release-trial.yml");
+        assert_eq!(calls, path.ends_with("release.yml"), "{}: the release alone calls it", path.display());
+    }
+}
+
+#[test]
+fn ac204h_the_trial_installs_a_release_uses_it_and_takes_it_off_and_fails_when_something_is_left() {
+    let trial = |s: &Sandbox| {
+        let from = Release::built(s).folder();
+        let template = s.home_dir("every-new-repository");
+        fs::write(template.join("config"), "[pinax]\n\tfixedClockCommits = true\n").expect("git's own template");
+        let template = template.to_str().expect("UTF-8");
+        s.runner("git").run(&["config", "--global", "init.templateDir", template]).ok();
+        s.runner(checkout().join("scripts/release-trial")).run(&[from.to_str().expect("UTF-8")])
+    };
+    let s = Sandbox::new().with_timers();
+    let run = trial(&s).ok();
+    assert!(!s.installed().exists() && s.store().join("pinax.toml").is_file(), "{}{}", run.stdout, run.stderr);
+
+    let s = Sandbox::new();
+    let leaves = s.root().join("systemctl");
+    fs::write(&leaves, "#!/bin/sh\ntouch \"$HOME/left-behind\"\nmkdir -p \"$HOME/left-empty\"\n").expect("a program that leaves a file");
+    fs::set_permissions(&leaves, fs::Permissions::from_mode(0o755)).expect("one that runs");
+    let leaves = leaves.to_str().expect("UTF-8").to_owned();
+    let s = s.with_env("PINAX_SYSTEMCTL", &leaves).with_env("PINAX_LAUNCHCTL", &leaves);
+    let run = trial(&s);
+    assert_ne!(run.code, 0, "{}", run.stdout);
+    assert!(run.stderr.contains("left-behind") && run.stderr.contains("left-empty"), "{}", run.stderr);
+}
+
+#[test]
+fn a_step_that_may_be_passed_over_reads_no_json_in_its_environment_which_github_works_out_first() {
+    let folder = ".github/workflows";
+    let mut looked_at = 0;
+    for file in fs::read_dir(checkout().join(folder)).expect("the workflows") {
+        let file = format!("{folder}/{}", file.expect("a workflow").file_name().to_string_lossy());
+        let workflow = yaml_read(&file);
+        for step in workflow["jobs"].as_object().expect("its jobs").values().flat_map(|job| job["steps"].as_array()).flatten() {
+            if step.get("if").is_some() {
+                looked_at += 1;
+                let env = step["env"].to_string().to_lowercase();
+                assert!(!env.contains("fromjson("), "{file}: {}: {env}", step["name"]);
+            }
+        }
+    }
+    assert!(looked_at > 0, "steps that may be passed over");
+}

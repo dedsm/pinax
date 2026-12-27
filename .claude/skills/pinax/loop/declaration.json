@@ -637,6 +637,7 @@
             "crates/pinax-lifecycle/src/agents.rs",
             "crates/pinax-lifecycle/src/reminders.rs",
             "crates/pinax-lifecycle/src/setup.rs",
+            "crates/pinax-lifecycle/src/uninstall.rs",
             "crates/pinax-lifecycle/src/version.rs",
             "crates/pinax-lifecycle/src/skew.rs",
             "crates/pinax-lifecycle/src/init.rs",
@@ -1202,6 +1203,7 @@
             "crates/pinax-cli/src/cmd/check.rs",
             "crates/pinax-cli/src/cmd/capture.rs",
             "crates/pinax-cli/src/cmd/config_page.rs",
+            "crates/pinax-cli/src/cmd/uninstall.rs",
             "crates/pinax-cli/src/cmd/web/shared/writing.rs"
           ]
         }

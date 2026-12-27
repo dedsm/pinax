@@ -87,17 +87,18 @@ jobs:
             towncrier build --yes --config .github/towncrier.toml --dir . --version "$version" --date "$(date -u +%F)"
           git add CHANGELOG.md
       # By GitHub's API and not by git, so that GitHub signs the commit as the App's, and no key of anyone is stored (D-077).
+      # The pull request's branch is read by jq: GitHub works out a step's `env` before its `if`, and fails on JSON that is not there.
       - name: the changelog committed, signed by GitHub
         if: steps.release.outputs.pr
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+          PULL_REQUEST: ${{ steps.release.outputs.pr }}
         run: |
           git diff --cached --name-only --no-renames --diff-filter=D |
             jq -Rn --rawfile changelog CHANGELOG.md --arg head "$(git rev-parse HEAD)" '{
               query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
               variables: { input: {
-                branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: env.BRANCH },
+                branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: (env.PULL_REQUEST | fromjson | .headBranchName) },
                 expectedHeadOid: $head,
                 message: { headline: "chore(main): the changelog of \(env.VERSION)" },
                 fileChanges: {

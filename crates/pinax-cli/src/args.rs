@@ -37,6 +37,7 @@ use crate::cmd::session::SessionStartArgs;
 use crate::cmd::setup::SetupArgs;
 use crate::cmd::sync::SyncArgs;
 use crate::cmd::task::TaskArgs;
+use crate::cmd::uninstall::UninstallArgs;
 use crate::cmd::version::VersionArgs;
 use crate::cmd::web::WebArgs;
 use crate::cmd::workspaces::{PlaceArgs, SnoozeArgs, TrackArgs, WhereArgs};
@@ -141,6 +142,10 @@ pub enum Command {
     /// is due. Says what it would write and asks, for each of the two; with --remove, takes away what it wrote. Run it
     /// again after an update.
     Setup(SetupArgs),
+    /// Take Pinax off this machine: what `pinax setup` wrote, its record of the reminders shown, what its installer wrote
+    /// in your shells' settings and beside them, and the program last. Says what it would take away and asks. It takes
+    /// off only a Pinax the installer put there; no store is changed, and your local.toml stays.
+    Uninstall(UninstallArgs),
     /// What an agent's hook runs as a session starts: the store's health and the page its folder belongs to, in the
     /// form that agent reads, from the hook's input on stdin; exit 0 whatever came of it.
     SessionStart(SessionStartArgs),
@@ -197,7 +202,7 @@ impl Command {
             Command::Hooks(_) | Command::Hook(_) => CommandClass::Other,
             Command::Init(_) => CommandClass::Other,
             Command::Clone(_) => CommandClass::Other,
-            Command::Setup(_) | Command::SessionStart(_) => CommandClass::Other,
+            Command::Setup(_) | Command::Uninstall(_) | Command::SessionStart(_) => CommandClass::Other,
             Command::Where(args) => args.class(),
             Command::Task(args) => args.class(),
             Command::Track(_) | Command::Ignore(_) | Command::Snooze(_) => CommandClass::Writer,

@@ -213,6 +213,7 @@ mod tests {
             veil: None,
             home: None,
             config_home: None,
+            zsh_home: None,
             timers: (Service::Systemd, &Tool::find("systemctl", "PINAX_SYSTEMCTL", None, None)),
             stdin_tty: false,
             fixed_clock: true,

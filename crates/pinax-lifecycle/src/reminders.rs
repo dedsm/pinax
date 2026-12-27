@@ -274,6 +274,10 @@ impl Part for Plan<'_> {
         }
     }
 
+    fn is_out_of_reach(&self) -> bool {
+        matches!(self.stand, Stand::Silent(_))
+    }
+
     fn proposed(&self) -> Vec<String> {
         self.change().map(|(would, _)| self.of_all(&would)).into_iter().collect()
     }

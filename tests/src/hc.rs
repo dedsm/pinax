@@ -254,10 +254,14 @@ impl Sandbox {
 
     #[track_caller]
     pub fn pinax_at_a_terminal(&self, args: &[&str], answers: &[&str]) -> Run {
+        self.at_a_terminal(&bin(), args, answers)
+    }
+
+    #[track_caller]
+    pub fn at_a_terminal(&self, pinax: &Path, args: &[&str], answers: &[&str]) -> Run {
         let ended = self.home().join("ended");
         self.shell("mkfifo \"$HOME/ended\"", &[]).set_up();
         let typed = "\"$@\" >\"$HOME/said\" 2>\"$HOME/warned\"; echo $? >\"$HOME/ended\"";
-        let pinax = bin();
         let program = [&["run", "--bg", "sh", "-c", typed, "sh", pinax.to_str().set_up("UTF-8")], args].concat();
         let ran: Value = serde_json::from_str(&self.hc(&[], &program).set_up().stdout).set_up("hc's JSON");
         let address = ran["address"].as_str().set_up("an address");

@@ -58,7 +58,7 @@ pub fn run(args: &SetupArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dy
     Ok(u8::from(!is_whole))
 }
 
-fn timer(cx: &Context<'_>, home: &DiskHome, pinax: &str) -> Box<dyn Timer> {
+pub(super) fn timer(cx: &Context<'_>, home: &DiskHome, pinax: &str) -> Box<dyn Timer> {
     let (service, tool) = cx.timers;
     match service {
         Service::Systemd => Box::new(Systemd::new(tool.clone(), reminders::name())),
@@ -69,20 +69,24 @@ fn timer(cx: &Context<'_>, home: &DiskHome, pinax: &str) -> Box<dyn Timer> {
     }
 }
 
-fn propose(part: &dyn Part, out: &mut dyn Write) -> io::Result<()> {
+pub(super) fn propose(part: &dyn Part, out: &mut dyn Write) -> io::Result<()> {
     part.proposed().iter().try_for_each(|line| writeln!(out, "{line}"))
 }
 
 fn is_agreed(part: &dyn Part, out: &mut dyn Write) -> io::Result<bool> {
     propose(part, out)?;
-    write!(out, "{}", part.question())?;
+    says_yes(part.question(), out)
+}
+
+pub(super) fn says_yes(question: &str, out: &mut dyn Write) -> io::Result<bool> {
+    write!(out, "{question}")?;
     out.flush()?;
     let mut answer = String::new();
     io::stdin().lock().read_line(&mut answer)?;
     Ok(is_yes(&answer))
 }
 
-fn say(said: &[Said], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<bool> {
+pub(super) fn say(said: &[Said], out: &mut dyn Write, err: &mut dyn Write) -> io::Result<bool> {
     for one in said {
         match one {
             Said::Out(line) => writeln!(out, "{line}")?,
