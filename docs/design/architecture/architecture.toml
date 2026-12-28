@@ -44,7 +44,7 @@ surface = ["date", "relpath", "store", "clock", "finding", "refusal", "difflib",
 owns = [
   "calendar dates and local date-times as newtypes; month/cadence arithmetic (end-of-month clamp; Nd/Nw/Nm)",
   "RelPath: store-relative path newtype (no absolute paths, no `..`)",
-  "StoreFiles port + in-memory store; StoreWriter port (a write set applied to the working tree, D-006); Revisions port (a path's bytes at HEAD / index)",
+  "StoreFiles port + in-memory store; StoreWriter port (a write set applied to the working tree, D-006); Revisions port (a path's bytes at HEAD / index); WorkingCopies port (a page as the run read it, with how its file stood, D-082)",
   "the activity log's file and its archives' folder: their names and the log's path (D-033)",
   "Clock port + StoppedClock (the in-memory clock domain tests hold)",
   "Finding {severity, rule, path, line, message} and FindingSource trait",
@@ -688,12 +688,13 @@ pattern = "adapter"
 crate = "crates/pinax-fs"
 paths = ["crates/pinax-fs/**"]
 surface = ["store", "universe", "machine", "ledger", "watch", "home"]
-implements = ["kernel::StoreFiles", "kernel::StoreWriter", "pages::PageUniverse", "config::MachineConfig", "attention::NotifyLedger",
+implements = ["kernel::StoreFiles", "kernel::StoreWriter", "kernel::WorkingCopies", "pages::PageUniverse", "config::MachineConfig", "attention::NotifyLedger",
               "web::StoreChanges", "lifecycle::PersonHome"]
 published = [{ part = "files", paths = ["crates/pinax-fs/src/machine.rs", "crates/pinax-fs/src/ledger.rs"] }]
 reads = [{ context = "kernel", surface = ["store", "relpath"] }, { context = "pages", surface = ["ports"] },
          { context = "config", surface = ["ports"] }, { context = "attention", surface = ["ports"] }, { context = "web", surface = ["shared"] },
-         { context = "lifecycle", surface = ["ports"] }]
+         { context = "lifecycle", surface = ["ports"] },
+         { context = "exec", surface = ["stamp"] }]
 uses = ["file system (what git ignores in the store is not listed, by the store's rules, the repository's info/exclude and the person's, D-067; the agents' folders and the reminders' timer in the person's home, D-078; the installer's line in the files a shell reads at its start, its notes and the program it put there, which `pinax uninstall` takes away, D-080)", "file system events", "flock", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]
 
 [[context]]
@@ -711,7 +712,7 @@ implements = ["kernel::Revisions", "encryption::RepoProbe", "gate::StagedTree",
               "lifecycle::SyncRepo", "encryption::CheckoutsBeside", "tasks::Tasks"]
 published = [
   { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs", "crates/pinax-git/src/seen.rs", "crates/pinax-git/src/tasks.rs"] },
-  { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/history.rs",
+  { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/draft.rs", "crates/pinax-git/src/history.rs",
                               "crates/pinax-git/src/objects.rs", "crates/pinax-git/src/index.rs", "crates/pinax-git/src/tasks.rs"] },
   { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
@@ -719,7 +720,7 @@ reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"]
          { context = "commits", surface = ["ports"] }, { context = "activity", surface = ["ports"] },
          { context = "workspaces", surface = ["ports"] }, { context = "lifecycle", surface = ["ports"] },
          { context = "tasks", surface = ["ports", "task"] },
-         { context = "exec", surface = ["run", "tool"] }]
+         { context = "exec", surface = ["run", "tool", "stamp"] }]
 uses = ["git", "processes", "file system (.git/pinax; when git's own files and the store's files last changed, what .git/HEAD and its branch hold, and a digest of what sets git up: its settings, the attributes and git-crypt's key, read to see that it changed and never kept, and the date of a file it stages, set a second back, D-067; the attribute files of the working tree, found by a walk, ignored ones included, D-067; the working copies of the pages the staged reads compare with the index, and the git directories a hook's repository is matched against the store's by, D-009; the repository's info/attributes, which G5 reads, D-014; the fetch head's modification time, found through git, D-019; the new store's directory: whether it is free or empty, made, and what init made in it removed when a later step fails, D-020; the repository's info/exclude, which sync adds a line of the store's .gitignore to, D-032; the index's lock, a copy of the index beside it, and the marks of a merge, a rebase, a cherry-pick or a revert not finished, D-055; the folder the tasks' branch is checked out in, .git/pinax/tasks, its files read, written and put back, D-060)", "the person's git configuration, looked at for a change (the home directory, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL)"]
 
 [[context]]
@@ -771,13 +772,13 @@ kind = "adapter"
 pattern = "adapter toolkit (shared by the program adapters; not a port)"
 crate = "crates/pinax-exec"
 paths = ["crates/pinax-exec/**"]
-surface = ["run", "tool"]
+surface = ["run", "tool", "stamp"]
 published = [
   { part = "environment", paths = ["crates/pinax-exec/src/tool.rs"] },
   { part = "output", paths = ["crates/pinax-exec/src/tool.rs"] },
 ]
-reads = []
-uses = ["processes", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017)"]
+reads = [{ context = "kernel", surface = ["store"] }]
+uses = ["processes", "PATH", "file system (whether a program named by its path, or on PATH, is an executable file, D-017; how a file stands: which it is, its size and its times, D-082)"]
 
 [[context]]
 id = "webserver"
@@ -876,7 +877,7 @@ published = [
   { part = "contracts", paths = ["nix/package.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
 
 [[context]]
 id = "acceptance"
@@ -885,7 +886,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "curl", "zsh", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
+uses = ["strace (on Linux, D-082)", "PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "curl", "zsh", "temp dirs", "node", "headless Chromium", "ffmpeg", "loopback socket", "asynchronous runtime"]
 
 [[context]]
 id = "site"
@@ -914,6 +915,10 @@ adapters = ["fs (disk)", "kernel (in-memory)"]
 name = "StoreWriter"
 defined_in = "kernel"
 adapters = ["fs (disk)", "kernel (in-memory)"]
+[[port]]
+name = "WorkingCopies"
+defined_in = "kernel"
+adapters = ["fs (what the run read, D-082)"]
 [[port]]
 name = "Revisions"
 defined_in = "kernel"

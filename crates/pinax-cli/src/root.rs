@@ -242,7 +242,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
         RunClock::Fixed(c) => (c, ClockKind::Fixed),
     };
     let files = DiskStore::new(&store.path);
-    let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref());
+    let machine = DiskMachine::new(env.config_home.as_deref(), env.home.as_deref()).remembered_with(&files);
     let ledger = DiskLedger::new(env.state_home.as_deref(), env.home.as_deref());
     let git = git_tool(env);
     let hook_index = env.index_var.as_deref().map(|index| (absolute(Path::new(index), &env.cwd), env.cwd.clone()));
@@ -250,6 +250,7 @@ fn verb(command: &Command, clock: &RunClock, store: &Store, env: &Environment) -
     let bare = choose_store(None, env).ok();
 
     let repo = Repo::new(git, store.path.clone())
+        .with_copies(Arc::new(files.clone()))
         .with_path(env.path_var.clone())
         .with_hook_index(hook_index)
         .with_fixed_clock(fixed.then(|| fixed_clock_commit().to_string()))

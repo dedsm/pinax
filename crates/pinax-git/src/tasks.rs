@@ -12,7 +12,6 @@ use pinax_tasks::task::{TASKS_BRANCH, Unread};
 
 use crate::index::why;
 use crate::repo::Repo;
-use crate::stands::tip;
 
 const FOLDER: &str = "pinax/tasks";
 
@@ -95,7 +94,7 @@ impl<'a> TaskBranch<'a> {
 
     pub fn tip(&self) -> Option<String> {
         let repo = self.repo()?;
-        let read = repo.git_directory().ok().and_then(tip).map(|tip| tip.id);
+        let read = repo.git_directory().ok().and_then(|dir| repo.git.tip(dir)).map(|tip| tip.id);
         read.or_else(|| Self::asked(&repo, &["rev-parse", "HEAD"]).ok())
     }
 

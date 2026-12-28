@@ -46,7 +46,7 @@ pub(crate) fn regenerated(
         if was == Some(&text) {
             return None;
         }
-        let working = match files.read_text(&path) {
+        let working = match files.read_text_anew(&path) {
             Ok(working) => Some(Some(working)),
             Err(ReadError::Missing) => Some(None),
             Err(_) => None,

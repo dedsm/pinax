@@ -113,6 +113,8 @@
               ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
                 bubblewrap
+                # What the test that a run opens each file once watches a run with (tests/src/opened.rs, D-082).
+                strace
                 tini
                 util-linux
               ]

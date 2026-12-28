@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use pinax_config::ports::MachineConfig;
 use pinax_kernel::store::ReadError;
 
-use crate::store::store_key;
+use crate::memory::Memory;
+use crate::store::{DiskStore, store_key};
 
 pub const DIR: &str = "pinax";
 
@@ -13,11 +14,16 @@ const LOCAL: &str = "local.toml";
 #[derive(Clone, Debug)]
 pub struct DiskMachine {
     local: Option<PathBuf>,
+    memory: Memory,
 }
 
 impl DiskMachine {
     pub fn new(config_home: Option<&Path>, home: Option<&Path>) -> DiskMachine {
-        DiskMachine { local: local_toml(config_home, home) }
+        DiskMachine { local: local_toml(config_home, home), memory: Memory::default() }
+    }
+
+    pub fn remembered_with(self, store: &DiskStore) -> DiskMachine {
+        DiskMachine { memory: store.memory.clone(), ..self }
     }
 }
 
@@ -32,8 +38,8 @@ pub fn local_toml(config_home: Option<&Path>, home: Option<&Path>) -> Option<Pat
 impl MachineConfig for DiskMachine {
     fn read_local(&self) -> Result<Vec<u8>, ReadError> {
         let Some(path) = &self.local else { return Err(ReadError::Missing) };
-        match std::fs::read(path) {
-            Ok(bytes) => Ok(bytes),
+        match self.memory.read(path) {
+            Ok(known) => Ok(known.bytes.to_vec()),
             Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Err(ReadError::Missing),
             Err(e) => Err(ReadError::Unreadable(e.to_string())),
         }

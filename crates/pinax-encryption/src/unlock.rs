@@ -236,7 +236,7 @@ impl Unlock<'_> {
         let ids = self.repo.hash_files(&ciphertext, false).unwrap_or_default();
         let mut stopped = Ok(());
         for (i, path) in ciphertext.iter().enumerate() {
-            let Ok(bytes) = self.files.read_raw(path) else { continue };
+            let Ok(bytes) = self.files.read_raw_anew(path) else { continue };
             let plain = match self.gitcrypt.smudge(&bytes, None) {
                 Ok(plain) if !is_ciphertext(&plain) => plain,
                 Ok(_) => {

@@ -190,7 +190,7 @@ impl History for Repo {
         if is_followed {
             let failed = |why: StagedTreeError| HistoryError::Failed(why.0);
             let snap = self.snapshot().map_err(failed)?;
-            self.reads_what_is_clean(&snap, &[]).map_err(failed)?;
+            self.takes_what_is_clean(&snap, &[], |path| self.copy_as_it_stood(&snap, path)).map_err(failed)?;
         }
         let unread = self.unread(&pairs);
         let read = self.texts_read(&unread, deadline).map_err(stopped)?;
@@ -221,7 +221,10 @@ impl History for Repo {
     }
 
     fn working(&self, path: &RelPath) -> Option<Vec<u8>> {
-        self.working_file(path.as_str())
+        match self.git.copies() {
+            Some(copies) => self.copied(copies, path).map(|copy| copy.bytes),
+            None => self.working_file(path.as_str()),
+        }
     }
 }
 
@@ -252,6 +255,9 @@ impl Landings for Repo {
 
 #[cfg(test)]
 mod tests {
+    use pinax_gate::ports::StagedTree;
+    use pinax_kernel::store::{FileStood, WorkingCopies, WorkingCopy};
+
     use super::*;
 
     const A: &str = "1111111111111111111111111111111111111111";
@@ -313,6 +319,52 @@ mod tests {
         assert_eq!(texts.read(&BlobId(A.to_owned()), &path), None);
         assert_eq!(texts.read(&ids[1], &path).as_deref(), Some(&b""[..]));
         assert_eq!(repo.landed(&["p.md"]).expect("the log").len(), 1);
+    }
+
+    #[derive(Debug)]
+    struct Handed(WorkingCopy);
+
+    impl WorkingCopies for Handed {
+        fn copy(&self, _path: &RelPath) -> Option<WorkingCopy> {
+            Some(self.0.clone())
+        }
+
+        fn forget(&self) {}
+    }
+
+    #[test]
+    fn a_page_s_copy_is_what_git_holds_only_while_it_stands_as_git_s_list_has_it() {
+        let (dir, repo) = crate::repo::tests::repo(&[("p.md", "held\n")]);
+        let page = RelPath::new("p.md").expect("a path");
+        let stood = |file: &str| pinax_exec::stamp::at(&dir.path().join(file));
+        let id = repo.head_ids().expect("HEAD").into_values().next().expect("its blob");
+        let wanted = [(BlobId(id.to_string()), page.clone())];
+        let read = |stood: Option<FileStood>| {
+            let copy = WorkingCopy { bytes: b"handed\n".to_vec(), stood };
+            let repo = repo.remembering_nothing().with_copies(std::sync::Arc::new(Handed(copy)));
+            repo.as_it_stands(std::slice::from_ref(&page));
+            assert_eq!(repo.working(&page).as_deref(), Some(&b"handed\n"[..]), "the page as the run read it");
+            repo.blobs(&wanted, None).expect("read").into_values().next().expect("its text")
+        };
+        assert_eq!(read(stood("p.md")), b"handed\n");
+        assert_eq!(read(None), b"held\n", "written since it was read, or while it was");
+        std::fs::write(dir.path().join("other"), "x").expect("written");
+        assert_eq!(read(stood("other")), b"held\n");
+    }
+
+    #[test]
+    fn a_page_put_back_since_it_was_read_is_not_taken_for_what_git_holds() {
+        let (dir, repo) = crate::repo::tests::repo(&[("p.md", "held\n")]);
+        let page = RelPath::new("p.md").expect("a path");
+        let id = repo.head_ids().expect("HEAD").into_values().next().expect("its blob");
+        std::fs::write(dir.path().join("p.md"), "an edit, longer\n").expect("written");
+        let stood = pinax_exec::stamp::at(&dir.path().join("p.md"));
+        let copy = WorkingCopy { bytes: b"an edit, longer\n".to_vec(), stood };
+        let repo = repo.remembering_nothing().with_copies(std::sync::Arc::new(Handed(copy)));
+        repo.as_it_stands(std::slice::from_ref(&page));
+        crate::repo::tests::git(dir.path(), &["checkout", "--", "p.md"]);
+        let read = repo.blobs(&[(BlobId(id.to_string()), page)], None).expect("read");
+        assert_eq!(read.into_values().next().as_deref(), Some(&b"held\n"[..]));
     }
 
     #[test]

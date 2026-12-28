@@ -6,7 +6,7 @@ use pinax_encryption::ports::{Checkout, Entry, FileMode, NoGit, ObjectId, RepoPr
 use pinax_exec::run::RunOutcome;
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{Revision, RevisionError, Revisions};
+use pinax_kernel::store::{Revision, RevisionError, Revisions, WorkingCopies};
 
 use pinax_gate::ports::StagedTreeError;
 
@@ -14,7 +14,6 @@ use crate::cmd::{Git, LAYOUT};
 use crate::draft::Draft;
 use crate::listing::{entries, staged_paths, store_paths};
 use crate::staged::Snapshot;
-use crate::stands::tip;
 
 #[derive(Debug)]
 pub struct Repo {
@@ -80,13 +79,22 @@ impl Repo {
         Repo { path, ..self }
     }
 
+    pub fn with_copies(self, copies: std::sync::Arc<dyn WorkingCopies>) -> Repo {
+        Repo { git: self.git.with_copies(copies), ..self }
+    }
+
     pub fn local_vars(&self) -> Vec<std::ffi::OsString> {
         self.git.local_vars().to_vec()
     }
 
     pub fn forget(&self) {
         self.git.forget();
+        self.git.forget_the_copies();
         self.reads_the_index_again();
+    }
+
+    pub fn reads_the_files_again(&self) {
+        self.git.forget_the_copies();
     }
 
     pub fn remembering_nothing(&self) -> Repo {
@@ -176,7 +184,7 @@ impl Repo {
         if git_dir.is_empty() || common_dir.is_empty() {
             return Err(out);
         }
-        let head = tip(Path::new(git_dir)).map(|tip| tip.id).or(head);
+        let head = self.git.tip(Path::new(git_dir)).map(|tip| tip.id).or(head);
         Ok(Layout {
             git_dir: PathBuf::from(git_dir),
             shallow: shallow == "true",

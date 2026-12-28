@@ -47,7 +47,7 @@ fn slice(named: &str, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
 fn add(message: &str, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let message = Message::new(message)?;
     let path = log_path();
-    let old = match cx.files.read_text(&path) {
+    let old = match cx.files.read_text_anew(&path) {
         Ok(text) => Some(text),
         Err(ReadError::Missing) => None,
         Err(error) => return Err(unreadable(&path, error).into()),

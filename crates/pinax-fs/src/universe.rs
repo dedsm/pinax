@@ -11,21 +11,23 @@ const REPOSITORY: &str = ".git";
 impl PageUniverse for DiskStore {
     // D-067
     fn files(&self) -> Vec<RelPath> {
-        let root = self.root();
-        let Ok(real) = root.canonicalize() else { return Vec::new() };
-        let is_repository = root.join(REPOSITORY).exists();
-        let mut walk = WalkBuilder::new(root);
-        walk.standard_filters(false).current_dir(root);
-        if is_repository {
-            walk.git_ignore(true).git_exclude(true).git_global(true).filter_entry(is_the_store_s);
-        }
-        walk.sort_by_file_name(Ord::cmp)
-            .build()
-            .filter_map(Result::ok)
-            .filter(|entry| is_in_store(&real, entry.path()))
-            .filter_map(|entry| RelPath::new(entry.path().strip_prefix(root).ok()?.to_str()?).ok())
-            .collect()
+        self.memory.listed(|| listed(self.root()))
     }
+}
+
+fn listed(root: &Path) -> Vec<RelPath> {
+    let is_repository = root.join(REPOSITORY).exists();
+    let mut walk = WalkBuilder::new(root);
+    walk.standard_filters(false).current_dir(root);
+    if is_repository {
+        walk.git_ignore(true).git_exclude(true).git_global(true).filter_entry(is_the_store_s);
+    }
+    walk.sort_by_file_name(Ord::cmp)
+        .build()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
+        .filter_map(|entry| RelPath::new(entry.path().strip_prefix(root).ok()?.to_str()?).ok())
+        .collect()
 }
 
 fn is_the_store_s(entry: &DirEntry) -> bool {
@@ -33,10 +35,6 @@ fn is_the_store_s(entry: &DirEntry) -> bool {
         && entry.file_type().is_some_and(|kind| kind.is_dir())
         && entry.path().join(REPOSITORY).exists();
     entry.file_name() != REPOSITORY && !is_another_repository
-}
-
-fn is_in_store(root: &Path, path: &Path) -> bool {
-    path.is_file() && path.canonicalize().is_ok_and(|real| real.starts_with(root))
 }
 
 #[cfg(test)]
@@ -86,11 +84,11 @@ mod tests {
     }
 
     #[test]
-    fn a_link_out_of_the_store_is_no_file_of_it() {
+    fn a_link_is_no_file_of_the_store_wherever_it_leads() {
         let outside = store(&[("x.md", "x")]);
         let dir = store(&[(".git/HEAD", ""), ("p/real.md", "r")]);
         std::os::unix::fs::symlink(outside.path().join("x.md"), dir.path().join("p/out.md")).expect("a link");
         std::os::unix::fs::symlink("real.md", dir.path().join("p/in.md")).expect("a link");
-        assert_eq!(files(dir.path()), ["p/in.md", "p/real.md"]);
+        assert_eq!(files(dir.path()), ["p/real.md"]);
     }
 }

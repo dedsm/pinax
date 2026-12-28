@@ -6,16 +6,17 @@ use std::time::{Duration, Instant};
 
 use pinax_activity::ports::ChangeKind;
 use pinax_exec::run::RunOutcome;
+use pinax_exec::stamp::at;
 use pinax_gate::ports::{AttributeSources, Change, Entry, ObjectId, StagedTree, StagedTreeError, Undecryptable};
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::is_ciphertext;
+use pinax_kernel::store::{WorkingCopies, WorkingCopy, is_ciphertext};
 
 use crate::cmd::Prepared;
 use crate::history::{Raw, raw_changes, raw_records};
 use crate::listing::{entries, fields, names};
 use crate::repo::{HEAD_TREE, LISTING, MOVES, Repo};
 use crate::smudged::Smudged;
-use crate::stands::{Stood, at, stood};
+use crate::stands::{Stood, stood};
 
 pub(crate) type Texts<'p> = BTreeMap<&'p str, Vec<u8>>;
 
@@ -388,6 +389,38 @@ impl Repo {
 
     // D-067
     pub(crate) fn reads_what_is_clean(&self, snap: &Snapshot, asked: &[&str]) -> Result<(), StagedTreeError> {
+        self.takes_what_is_clean(snap, asked, |path| self.file_as_it_stood(snap, path))
+    }
+
+    fn file_as_it_stood(&self, snap: &Snapshot, path: &str) -> Option<Vec<u8>> {
+        let text = self.working_file(path)?;
+        let stood = snap.stood.get(&store_path(path)?)?;
+        (at(&self.git.store().join(path)) == *stood).then_some(text)
+    }
+
+    // D-082
+    pub(crate) fn copy_as_it_stood(&self, snap: &Snapshot, path: &str) -> Option<Vec<u8>> {
+        let Some(copies) = self.git.copies() else { return self.file_as_it_stood(snap, path) };
+        let path = store_path(path)?;
+        let stood = (*snap.stood.get(&path)?)?;
+        let copy = self.copied(copies, &path).filter(|copy| copy.stood == Some(stood))?;
+        (at(&self.git.store().join(path.as_str())) == Some(stood)).then_some(copy.bytes)
+    }
+
+    pub(crate) fn copied(&self, copies: &dyn WorkingCopies, path: &RelPath) -> Option<WorkingCopy> {
+        self.is_a_file(path.as_str()).then(|| copies.copy(path)).flatten().filter(|copy| !is_ciphertext(&copy.bytes))
+    }
+
+    fn is_a_file(&self, path: &str) -> bool {
+        std::fs::symlink_metadata(self.git.store().join(path)).is_ok_and(|meta| meta.is_file())
+    }
+
+    pub(crate) fn takes_what_is_clean(
+        &self,
+        snap: &Snapshot,
+        asked: &[&str],
+        read: impl Fn(&str) -> Option<Vec<u8>>,
+    ) -> Result<(), StagedTreeError> {
         let is_read = |path: &str| path.ends_with(".md") || asked.contains(&path);
         let wanted = snap.index.iter().filter(|(path, _)| is_read(path));
         let wanted: Vec<(&str, &str)> = wanted.map(|(path, id)| (path.as_str(), id.as_str())).collect();
@@ -397,11 +430,6 @@ impl Repo {
         }
         let differing = self.differing(snap)?;
         let clean = unread.into_iter().filter(|(path, _)| !differing.contains(*path));
-        let read = |path: &str| {
-            let text = self.working_file(path)?;
-            let stood = snap.stood.get(&store_path(path)?)?;
-            (at(&self.git.store().join(path)) == *stood).then_some(text)
-        };
         self.remember(clean.filter_map(|(path, id)| Some((path, id, read(path)?))));
         Ok(())
     }
@@ -417,9 +445,8 @@ impl Repo {
     }
 
     pub(crate) fn working_file(&self, path: &str) -> Option<Vec<u8>> {
-        let file = self.git.store().join(path);
-        std::fs::symlink_metadata(&file).ok().filter(std::fs::Metadata::is_file)?;
-        std::fs::read(file).ok().filter(|bytes| !is_ciphertext(bytes))
+        let read = self.is_a_file(path).then(|| std::fs::read(self.git.store().join(path)).ok()).flatten();
+        read.filter(|bytes| !is_ciphertext(bytes))
     }
 }
 

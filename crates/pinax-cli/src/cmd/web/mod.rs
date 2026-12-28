@@ -28,6 +28,7 @@ use pinax_tasks::task::TASKS_BRANCH;
 use pinax_views::privacy::{NamesKept, Veil};
 use pinax_web::app::{Features, Site};
 use pinax_web::privacy::Asks;
+use pinax_web::shared::answer::{App, Reply, Request};
 use pinax_web::shared::changes::{News, Reading, Wrote};
 use pinax_web::shared::closed::Shut;
 use pinax_web::shared::curtain::Curtain;
@@ -77,7 +78,7 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     let tidied = sessions.clone();
     std::thread::spawn(move || tidied.tidy());
     let served = Served { cx, eyes: &eyes, names: &NamesKept::default() };
-    let mut site = Site {
+    let site = Site {
         run: running(served, &noting, door, matches!(followed, Some(Ok(())))),
         features: Features {
             changed: changed::asks(served),
@@ -95,8 +96,29 @@ pub fn run(args: &WebArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         },
         file: Box::new(files::file),
     };
-    let why = listening.serve(&mut site, interrupted);
+    let why = listening.serve(&mut AskedAnew { site, cx }, interrupted);
     Err(Stop::Failed(format!("serving stopped ({why})")))
+}
+
+struct AskedAnew<'c> {
+    site: Site<'c>,
+    cx: &'c Context<'c>,
+}
+
+// D-082
+impl App for AskedAnew<'_> {
+    fn takes_a_body(&self, head: &Request) -> bool {
+        self.site.takes_a_body(head)
+    }
+
+    fn answer(&mut self, request: &Request) -> Reply {
+        self.cx.git.reads_the_files_again();
+        self.site.answer(request)
+    }
+
+    fn changed(&mut self) {
+        self.site.changed();
+    }
 }
 
 fn running<'c>(served: Served<'c>, noting: &'c Noting<'_>, door: Door, is_followed: bool) -> Run<'c> {
@@ -110,6 +132,7 @@ fn running<'c>(served: Served<'c>, noting: &'c Noting<'_>, door: Door, is_follow
         curtain: Curtain::default(),
         unlocking: Box::new(|| unlocking(cx)),
         read: Box::new(|| {
+            cx.git.reads_the_files_again();
             cx.git.as_it_stands(&cx.universe.files());
             if shut_store(cx).is_some() {
                 eyes.forgets();

@@ -7,10 +7,11 @@ use std::time::Duration;
 use pinax_exec::run::{Command, Failure, Heard, Output, RunOutcome, Says};
 use pinax_exec::tool::Tool;
 use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::WorkingCopies;
 
 use crate::repo::{COMMIT_VERBS, CONFIG_READ, FIXED_CLOCK_COMMITS, KEY, config_records, records};
 use crate::staged::Object;
-use crate::stands::{Stands, Stood};
+use crate::stands::{Stands, Stood, Tip, tip};
 
 const VALUED_OPTIONS: [&str; 6] = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"];
 
@@ -99,6 +100,7 @@ pub(crate) struct Answers {
     pub(crate) objects: HashMap<String, Object>,
     pub(crate) texts: Texts,
     stands: Option<Stands>,
+    tips: HashMap<PathBuf, Option<Tip>>,
 }
 
 impl std::fmt::Debug for Answers {
@@ -144,6 +146,7 @@ impl Answers {
     fn forget_the_head(&mut self) {
         self.setup.retain(|question, _| is_of_the_setup_alone(question) || is_the_layout(question));
         self.asked.clear();
+        self.tips.clear();
     }
 
     fn forget_the_remote(&mut self) {
@@ -157,6 +160,12 @@ impl Answers {
 }
 
 const STAGING_VERBS: [&str; 6] = ["add", "update-index", "read-tree", "rm", "mv", "checkout-index"];
+
+// D-082
+fn writes_the_files(args: &[OsString]) -> bool {
+    let by_name = split_verb(args).is_some_and(|(verb, _)| ["checkout-index", "pull", "rebase"].contains(&verb));
+    by_name || bearing(args) == Bearing::Writes
+}
 
 fn of_setup(rest: &[OsString]) -> bool {
     !rest.iter().any(|word| word.to_str().is_none_or(|w| w.starts_with(':')))
@@ -191,6 +200,7 @@ pub(crate) struct Git {
     local_vars: OnceLock<Vec<OsString>>,
     fixed_clock: Option<String>,
     answers: Arc<Mutex<Answers>>,
+    copies: Option<Arc<dyn WorkingCopies>>,
 }
 
 pub(crate) struct Prepared<'g> {
@@ -237,6 +247,9 @@ impl Prepared<'_> {
         }
         let out = self.command.run();
         self.git.changed(self.bearing, self.question.0.as_deref());
+        if writes_the_files(&self.question.1) {
+            self.git.forget_the_copies();
+        }
         if kept && !matches!(out, RunOutcome::TimedOut { .. }) {
             let mut answers = self.git.answers();
             let held = if setup { &mut answers.setup } else { &mut answers.asked };
@@ -248,7 +261,30 @@ impl Prepared<'_> {
 
 impl Git {
     pub(crate) fn new(tool: Tool, store: PathBuf) -> Git {
-        Git { tool, store, local_vars: OnceLock::new(), fixed_clock: None, answers: Arc::default() }
+        Git { tool, store, local_vars: OnceLock::new(), fixed_clock: None, answers: Arc::default(), copies: None }
+    }
+
+    pub(crate) fn with_copies(self, copies: Arc<dyn WorkingCopies>) -> Git {
+        Git { copies: Some(copies), ..self }
+    }
+
+    pub(crate) fn copies(&self) -> Option<&dyn WorkingCopies> {
+        self.copies.as_deref()
+    }
+
+    pub(crate) fn forget_the_copies(&self) {
+        if let Some(copies) = &self.copies {
+            copies.forget();
+        }
+    }
+
+    pub(crate) fn tip(&self, git_dir: &Path) -> Option<Tip> {
+        if let Some(tip) = self.answers().tips.get(git_dir) {
+            return tip.clone();
+        }
+        let tip = tip(git_dir);
+        self.answers().tips.insert(git_dir.to_owned(), tip.clone());
+        tip
     }
 
     pub(crate) fn with_fixed_clock(mut self, refusal: Option<String>) -> Git {
@@ -266,6 +302,7 @@ impl Git {
             Bearing::Writes => {
                 answers.setup.clear();
                 answers.asked.clear();
+                answers.tips.clear();
             }
             Bearing::Commits => answers.forget_the_head(),
             Bearing::Sends => answers.forget_the_remote(),
@@ -282,6 +319,7 @@ impl Git {
     pub(crate) fn as_it_stands(&self, git_dir: &Path, listed: Option<&[RelPath]>) {
         let now = Stands::of(git_dir, &self.store);
         let mut answers = self.answers();
+        answers.tips.clear();
         let now = match listed {
             Some(listed) => now.with(&self.store, listed),
             None => now.with_the_files_of(&self.store, answers.stands.as_ref()),
@@ -331,7 +369,7 @@ impl Git {
     }
 
     pub(crate) fn at_folder(&self, folder: PathBuf) -> Git {
-        Git { store: folder, ..self.remembering_nothing() }
+        Git { store: folder, copies: None, ..self.remembering_nothing() }
     }
 
     pub(crate) fn fixed_clock_commits(&self) -> bool {
@@ -526,6 +564,23 @@ mod tests {
 
     fn words(w: &[&str]) -> Vec<OsString> {
         w.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn what_writes_the_store_s_files_is_told_from_what_does_not() {
+        let writes = |args: &[&str]| writes_the_files(&words(args));
+        for args in [
+            &["pull", "--rebase", "--quiet", "origin", "main"][..],
+            &["rebase", "--abort"],
+            &["checkout", "-q", "-f", "HEAD", "--", "."],
+            &["checkout-index", "-f", "-z", "--stdin"],
+            &["reset", "--hard"],
+        ] {
+            assert!(writes(args), "{args:?}");
+        }
+        for args in [&["commit", "-m", "x"][..], &["add", "a.md"], &["status"], &["fetch", "origin"], &["log"]] {
+            assert!(!writes(args), "{args:?}");
+        }
     }
 
     #[test]
