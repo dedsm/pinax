@@ -177,6 +177,12 @@ impl ShapeTag {
     }
 }
 
+pub(crate) const KEPT_LONG: &str = "true";
+
+pub fn is_kept_long(page: &Page) -> bool {
+    page.text("kept_long") == Some(KEPT_LONG)
+}
+
 pub const SCAFFOLD_DATE: &str = "1970-01-01";
 
 pub const PERSONAL_FILE: RelPath = RelPath::from_static("PERSONAL.md");

@@ -136,3 +136,23 @@ fn ac207k_the_skill_names_the_form_that_lists_the_live_projects_and_the_flag_of_
     let replayed = text.split("`git cherry-pick --no-commit`, then ").nth(1).expect("how a change is replayed");
     assert!(replayed.starts_with("`pinax commit --checked"), "{}", &replayed[..80]);
 }
+
+#[test]
+fn ac211e_the_skill_says_of_a_search_what_the_manual_says() {
+    let text = skill();
+    let query = text.split("- **Query**").nth(1).and_then(|rest| rest.split("- **Update status**").next());
+    let query = query.expect("its part");
+    for words in [
+        "anything about a subject starts with `pinax find`",
+        "two or three wordings",
+        "open whole the first ten pages of `Current` and the first five of `Records`",
+        "of all the searches together, whatever their excerpts say",
+        "each fact that would change what the person does",
+        "no owner, no decision, no answer",
+        "what is being done about it, and the date",
+        "where pages disagree, give both",
+        "name a page that may matter and that you did not open",
+    ] {
+        assert!(query.contains(words), "it says {words:?}: {query}");
+    }
+}

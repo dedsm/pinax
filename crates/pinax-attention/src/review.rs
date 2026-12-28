@@ -2,17 +2,15 @@ use pinax_capture::inbox::captures;
 use pinax_capture::log::entry_dates;
 use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
-use pinax_links::graph::parent_name;
+use pinax_links::graph::{History, parent_name};
 use pinax_pages::page::{Page, reference};
-use pinax_pages::query::Listed;
-use pinax_pages::schema::{Horizon, is_live_work};
+use pinax_pages::query::{Listed, is_a_record};
+use pinax_pages::schema::{Horizon, is_kept_long, is_live_work};
 use pinax_tasks::task::Task;
 
 use crate::briefing::{Briefing, Reading, Source, unverified};
 use crate::hygiene::{DIGEST_MIN_BYTES, now_warning};
 use crate::item::{Item, ItemType, NextMilestone};
-
-pub const OVERSIZE_LINES: usize = 300;
 
 pub const DIGEST_MIN_KIB: u64 = DIGEST_MIN_BYTES / 1024;
 
@@ -82,7 +80,9 @@ pub struct ReviewView {
     pub stale: Option<i64>,
     pub clock: Source,
     pub clock_warning: Option<String>,
+    pub max_characters: usize,
     pub oversized: Vec<(Line, usize)>,
+    pub history_not_linked: Vec<(Line, RelPath)>,
     pub unreadable: Vec<RelPath>,
     pub undigested: Vec<Undigested>,
     pub digest_drift: Vec<Line>,
@@ -95,7 +95,8 @@ pub struct ReviewView {
 
 pub struct ReviewReads<'a> {
     pub index: Option<&'a str>,
-    pub lines: &'a [usize],
+    pub characters: &'a [usize],
+    pub histories: &'a [History],
     pub log: usize,
 }
 
@@ -167,14 +168,21 @@ pub fn review(reading: &Reading<'_>, briefing: &Briefing, reads: &ReviewReads<'_
         .iter()
         .filter_map(|(path, days)| line_at(path).map(|l| Line { quiet: Some(*days), ..l }))
         .collect();
+    let max_characters = reading.config.value("pages.max_characters").as_int();
+    let max_characters = max_characters.and_then(|n| usize::try_from(n).ok()).unwrap_or(usize::MAX);
+    let is_history = |path: &RelPath| reads.histories.iter().any(|history| history.path == *path);
+    let is_to_be_short =
+        |l: &Listed| !is_kept_long(&l.page) && (!is_a_record(&l.path, Some(&l.page)) || is_history(&l.path));
     let mut oversized: Vec<(Line, usize)> = reading
         .pages
         .iter()
-        .zip(reads.lines)
-        .filter(|&(_, &n)| n > OVERSIZE_LINES)
+        .zip(reads.characters)
+        .filter(|&(l, &n)| n > max_characters && is_to_be_short(l))
         .map(|(l, &n)| (line(l), n))
         .collect();
     oversized.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    let not_linked = reads.histories.iter().filter(|history| !history.is_linked);
+    let history_not_linked = not_linked.filter_map(|h| Some((line_at(&h.path)?, h.parent.clone()))).collect();
     let upkeep = reading.upkeep;
     let undigested = upkeep
         .undigested
@@ -205,7 +213,9 @@ pub fn review(reading: &Reading<'_>, briefing: &Briefing, reads: &ReviewReads<'_
         stale: reading.stale,
         clock: briefing.sources.clock.clone(),
         clock_warning: pinax_activity::clock::warning(reading.activity),
+        max_characters,
         oversized,
+        history_not_linked,
         unreadable: upkeep.unreadable.clone(),
         undigested,
         digest_drift: upkeep.drifted.iter().filter_map(line_at).collect(),

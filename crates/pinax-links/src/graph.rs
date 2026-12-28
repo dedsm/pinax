@@ -5,6 +5,8 @@ use pinax_kernel::relpath::RelPath;
 use pinax_pages::page::{Page, Value, reference, stem};
 use pinax_pages::resolve::{RefIndex, ref_target};
 
+use crate::lint::Named;
+
 pub const PARENT_CYCLE: Rule = Rule::new("links.parent-cycle");
 
 pub type Node = (RelPath, Page);
@@ -21,6 +23,21 @@ pub fn ancestors<'a>(page: &'a Node, index: &RefIndex<'a>) -> Vec<&'a Node> {
         cur = up;
     }
     chain
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct History {
+    pub path: RelPath,
+    pub parent: RelPath,
+    pub is_linked: bool,
+}
+
+pub fn histories(pages: &[Node], index: &RefIndex<'_>) -> Vec<History> {
+    let history = |(path, page): &Node| {
+        let (parent, says) = index.page_of_history(path, page)?;
+        Some(History { path: path.clone(), parent: parent.clone(), is_linked: Named::of(says).holds(path) })
+    };
+    pages.iter().filter_map(history).collect()
 }
 
 pub fn parent_name(page: &Page) -> Option<String> {

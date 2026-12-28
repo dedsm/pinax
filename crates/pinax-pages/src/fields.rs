@@ -3,7 +3,7 @@ use pinax_kernel::refusal::{Refusal, RefusalCode};
 
 use crate::field_findings;
 use crate::page::{Page, PageRef, Value, strip};
-use crate::schema::{Attention, Horizon, Kind, ShapeTag, Status};
+use crate::schema::{Attention, Horizon, KEPT_LONG, Kind, ShapeTag, Status};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldType {
@@ -165,6 +165,10 @@ pub const FIELDS: &[Field] = &[
     Field {
         shapes: &[ShapeTag::Person],
         ..Field::shaped("review_anchor", FieldType::Date, "the date a review cycle counts from")
+    },
+    Field {
+        choices: &[KEPT_LONG],
+        ..Field::shaped("kept_long", FieldType::Enum, "the page is long on purpose: `pinax review` never lists it")
     },
     Field::core("summary", FieldType::Text, true, "what the page is about, in a line"),
     Field::core("parent", FieldType::Ref, true, "the page it serves: a project's goal, a goal's area"),

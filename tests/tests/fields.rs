@@ -241,6 +241,7 @@ fn a_near_miss_is_an_error_not_a_warning() {
         ("owed-alert-days", "owed_alert_days"),
         ("task-tag", "task_tag"),
         ("grace-days", "grace_days"),
+        ("kept-long", "kept_long"),
     ];
     let pages: Vec<(String, String)> = cases
         .iter()
@@ -491,4 +492,24 @@ fn with_and_subject_must_name_person_pages() {
     std::fs::remove_file(s.store().join("resources/pat-doe.md")).expect("the person deleted");
     let run = check(&s).code(1);
     assert_eq!(run.errors(), ["resources/n-0000a1.md: broken link [[pat-doe]] — no such page"]);
+}
+
+#[test]
+fn ac211b_a_page_of_any_kind_is_kept_long_with_true_alone_until_it_is_unset() {
+    for (kind, tags) in [("goal", &[][..]), ("project", &[]), ("area", &[]), ("moc", &[]), ("resource", &["event"])] {
+        let path = format!("{}/p.md", bucket(kind));
+        let s = store(&[(path.clone(), fm("P", kind, "active", tags, ""))]);
+        s.pinax(&["set", "p", "kept_long", "true"]).ok();
+        assert!(s.read(&path).contains("\nkept_long: true\n"), "{}", s.read(&path));
+        assert_eq!(check_paths(&s, &[&path]).ok().errors(), Vec::<&str>::new(), "{kind}");
+        for other in ["false", "yes", "True", "1"] {
+            let run = s.pinax(&["set", "p", "kept_long", other]).code(1);
+            assert_eq!(run.said(), [format!("pinax: kept_long '{other}' is not one of ['true']")]);
+        }
+        s.pinax(&["unset", "p", "kept_long"]).ok();
+        assert!(!s.read(&path).contains("kept_long"), "{kind}");
+        s.write(&path, &fm("P", kind, "active", tags, "kept_long: false\n"));
+        let run = check_paths(&s, &[&path]).code(1);
+        assert_eq!(on(&run.errors(), &path), ["kept_long 'false' is not one of ['true']"], "{kind}");
+    }
 }

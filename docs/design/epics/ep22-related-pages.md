@@ -98,7 +98,7 @@ A page holds what is true now, in at most so many characters under its frontmatt
 - **Size**: M: what a page may hold and how pages are read are one text of the manual, and the review's two sections are the only way to see that it is kept; the section of long pages changes what it counts, and the other reads links already read.
 - **Risk**: medium: it adds a page field and a setting, and moves what a record is to where two contexts read it (D-084); no refusal and no rule of a commit changes.
 - **Agreed**: 2026-12-28, D-084
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST207
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/review.rs tests/tests/find.rs tests/tests/config.rs tests/tests/fields.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/one_reading.rs tests/tests/site.rs` passes, then `scripts/dev check`

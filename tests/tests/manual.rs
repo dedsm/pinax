@@ -228,6 +228,7 @@ fn the_fields_table_has_a_row_per_field_beyond_the_block(s: &Sandbox) {
         "task_tag",
         "review_cycle",
         "review_anchor",
+        "kept_long",
     ] {
         assert!(row(&schema, &format!("`{field}`")).is_some(), "schema.md has no row for `{field}`");
     }
@@ -519,10 +520,9 @@ fn ac206e_the_manual_says_to_look_before_advising_and_to_mend_the_old_statement_
         (
             ".agents/rules/capture-and-query.md",
             &[
-                "Before you advise on a subject, search the store for it",
-                "open the live project it belongs to",
-                "how old what the page says is",
-                "the source its `## Tracker` names",
+                "before you answer, advise or write",
+                "Say how old it is",
+                "the source the page's `## Tracker` names",
                 "Replace the old statement; never add a newer one under it",
                 "mend it in the same commit",
                 "Leave dated records as they are",
@@ -549,7 +549,7 @@ fn ac207e_the_manual_says_to_search_with_find_before_advising_and_after_a_fact_c
     let changed = rules.split("### When a fact changes").nth(1).expect("its part");
     assert!(changed.contains("`pinax find --changed <page> \"<the new fact, and what it replaces>\"`"), "{changed}");
     assert!(!changed.contains("links --to"), "in place of the search by hand: {changed}");
-    let advise = rules.split("Before you advise on a subject").nth(1).and_then(|rest| rest.split("###").next());
+    let advise = rules.split("**Anything about a subject starts with").nth(1).and_then(|rest| rest.split("###").next());
     assert!(advise.expect("its part").contains("`pinax find"), "{rules}");
     assert!(read(&s, "AGENTS.md").contains("\npinax find "), "among the commands");
 }
@@ -565,5 +565,57 @@ fn ac207k_the_manual_names_the_form_that_lists_the_live_projects_and_the_flag_of
     for step in ["reset --soft HEAD~1`, then ", "cherry-pick --no-commit <sha>`, then "] {
         let then = encryption.split(step).nth(1).unwrap_or_else(|| panic!("{step:?}"));
         assert!(then.starts_with("`pinax commit --checked "), "{step:?}: {}", &then[..80]);
+    }
+}
+
+#[test]
+fn ac211e_the_manual_says_how_a_subject_is_searched_how_much_is_opened_and_what_is_told() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let rules = joined(&read(&s, ".agents/rules/capture-and-query.md"));
+    let query = rules.split("### 2. QUERY").nth(1).and_then(|rest| rest.split("### 3.").next()).expect("its part");
+    for words in [
+        "Anything about a subject starts with `pinax find`",
+        "two or three wordings",
+        "Open whole the first ten pages of `Current` and the first five of `Records`",
+        "of all your searches together, whatever their excerpts say",
+        "each fact that would change what the person does",
+        "no owner, no decision, no answer",
+        "what is being done about it, and the date",
+        "Where pages disagree, give both",
+        "Name the pages you were shown and did not open",
+    ] {
+        assert!(query.contains(words), "it says {words:?}: {query}");
+    }
+}
+
+#[test]
+fn ac211f_the_manual_says_that_a_fact_has_one_home_and_what_a_page_and_its_history_hold() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let bodies = joined(&read(&s, ".agents/rules/page-bodies.md"));
+    for words in [
+        "A fact is written in full on one page",
+        "repeats neither the fact nor its status",
+        "where the page's subject stands, with the date",
+        "what is wrong or missing, and what comes next",
+        "keeps a doubt a doubt",
+        "What is over moves to the page's history",
+        "a section for each kind, the newest first",
+        "The page's last line links each of its histories",
+        "has the page as its `parent`",
+        "`<page>-history-<year>`",
+        "`pages.max_characters`",
+        "kept_long true",
+    ] {
+        assert!(bodies.contains(words), "page-bodies.md says {words:?}: {bodies}");
+    }
+    let lint = joined(&read(&s, ".agents/rules/review-and-lint.md"));
+    let ladder = lint.split("### 5. LINT").nth(1).expect("the steps for an oversized page");
+    let at = |words: &str| ladder.find(words).unwrap_or_else(|| panic!("{words:?} in {ladder}"));
+    assert!(at("`pages.max_characters`") < at("history**") && at("history**") < at("Split into a hub + children"));
+    assert!(lint.contains("**History not linked**"), "what to do with what the review lists: {lint}");
+    for text in [bodies, lint, joined(&read(&s, "AGENTS.md"))] {
+        assert!(!text.contains("12000") && !text.contains("12,000") && !text.contains("300 lines"), "{text}");
     }
 }

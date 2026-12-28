@@ -91,4 +91,4 @@ Otherwise it is a **section on the page that owns it**. Two corollaries:
 
 Durable **reference knowledge** — a how-to, a learned fact, a worked-out explanation that no
 other system of record holds — lives as a `resources/` page (see the CAPTURE routing), not
-crammed into a project body where the LINT ladder will later delete it as superseded analysis.
+crammed into a project body where the LINT ladder will later move it to the history as superseded analysis.

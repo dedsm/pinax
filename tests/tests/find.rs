@@ -7,6 +7,9 @@ use serde_json::{Value, json};
 
 const SAYS: &str = "The pilots wait for credentials.";
 
+const HOW_TO_READ: &str = "Excerpts only: open whole the first ten of Current and the first five of Records before you answer, and search once \
+                       more in other words.";
+
 const ASKED: [&str; 3] = ["find", "pilots", "credentials"];
 
 fn sandbox() -> Sandbox {
@@ -73,6 +76,8 @@ fn ac207a_the_live_page_is_first_then_the_planned_one_and_the_meeting_is_a_recor
     let run = s.pinax(&ASKED).ok();
     assert!(run.said().is_empty(), "{}", run.stderr);
     insta::assert_snapshot!(run.stdout, @r"
+    Excerpts only: open whole the first ten of Current and the first five of Records before you answer, and search once more in other words.
+
     Current
     [[zz-feed]] Berth feed · active · updated 2026-12-01
       15: The pilots wait for credentials.
@@ -149,7 +154,7 @@ fn ac207a_a_live_goal_initiative_project_or_area_is_before_a_page_of_another_kin
         let said = found(&s, &ASKED[1..]);
         assert_eq!(group(&said, "Current")[0], "zz-live", "{kind} {status}: {said}");
         assert_eq!(group(&said, "Current").len(), 5, "whatever the kind and status: {said}");
-        assert!(!said.contains("Records"), "a group with nothing in it is left out: {said}");
+        assert!(!said.contains("\nRecords\n"), "a group with nothing in it is left out: {said}");
     }
 }
 
@@ -164,7 +169,7 @@ fn ac207a_what_is_finished_dropped_archived_or_dated_is_a_record() {
         s.write(&format!("resources/{tag}.md"), &text);
     }
     let said = found(&s, &ASKED[1..]);
-    assert!(said.starts_with("Records\n"), "a group with nothing in it is left out: {said}");
+    assert!(said.starts_with(&format!("{HOW_TO_READ}\n\nRecords\n")), "a group with nothing in it is left out: {said}");
     let mut records = group(&said, "Records");
     records.sort_unstable();
     assert_eq!(records, ["digest", "done", "dropped", "event", "put-away"], "{said}");
@@ -273,7 +278,7 @@ fn ac207a_a_word_is_found_in_its_other_forms_whatever_its_case_and_accents() {
         assert_eq!(named(&found(&s, &[asked])), ["feed"], "{asked}");
     }
     assert_eq!(
-        found(&s, &["\"cranes\" AND NOT (cafe*) - :"]).lines().next(),
+        found(&s, &["\"cranes\" AND NOT (cafe*) - :"]).lines().nth(2),
         Some("Current"),
         "no language of queries"
     );
@@ -622,4 +627,23 @@ fn ac207j_the_database_is_this_computer_s_alone() {
         let held = s.git_in(&dir, &["rev-list", "--objects", "--all"]).ok().stdout;
         assert!(held.contains("projects/feed.md") && !held.contains("find-v1"), "{held}");
     }
+}
+
+#[test]
+fn ac211d_how_to_read_what_is_found_is_said_once_before_the_groups_and_nowhere_else() {
+    let s = harbour();
+    for args in [&ASKED[1..], &["pilots", "--limit", "1"], &["past"]] {
+        let said = found(&s, args);
+        assert!(!named(&said).is_empty(), "{said}");
+        assert!(said.starts_with(&format!("{HOW_TO_READ}\n\n")), "{args:?}: {said}");
+        assert_eq!(said.matches(HOW_TO_READ).count(), 1, "{args:?}: {said}");
+    }
+    for args in [&["submarine"][..], &["--changed", "feed", "pilots"], &["--changed", "neither", "submarine"]] {
+        assert!(!found(&s, args).contains("Excerpts"), "{args:?}");
+    }
+    assert!(!found(&s, &["pilots", "--json"]).contains("Excerpts"));
+    s.person("pat-doe");
+    s.write("resources/n-0000e1.md", &evidence_page(Some("pat-doe"), &["- 2026-01-02 — A submarine"]));
+    let none = found(&s, &["submarine"]);
+    assert_eq!(none, "nothing found\nleft out: 1 review or evidence page about a person\n");
 }

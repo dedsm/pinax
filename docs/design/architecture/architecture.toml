@@ -79,6 +79,7 @@ owns = [
   "a change of a page from the app, by the rules of set, unset and done: which fields and which lines that repeat the next step it replaced, and putting them back (D-055)",
   "the name of a page's file made from its title, and the next one that is free (D-063)",
   "page schema: kinds, statuses, attentions, shape tags, buckets, synonyms, required fields",
+  "what a record is (done, dropped, archived, an event, a digest), and which page is another's history, by its name and its parent (D-084)",
   "the field registry (one declaration per field: type, shapes, kinds, inherits, settable, bounds, owner)",
   "frontmatter codec (the store format's bytes)",
   "page discovery (among the store's files, which no ignore rule names; hidden dirs and tmp/ out) and resolution (slug/path; not_found/ambiguous)",
@@ -92,7 +93,7 @@ published = [
   { part = "files", paths = ["crates/pinax-pages/src/frontmatter.rs", "crates/pinax-pages/src/schema.rs",
                              "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
                              "crates/pinax-pages/src/shapes.rs", "crates/pinax-pages/src/fields.rs",
-                             "crates/pinax-pages/src/change.rs"] },
+                             "crates/pinax-pages/src/change.rs", "crates/pinax-pages/src/resolve.rs"] },
   { part = "output", paths = ["crates/pinax-pages/src/query.rs", "crates/pinax-pages/src/validate.rs",
                               "crates/pinax-pages/src/new.rs", "crates/pinax-pages/src/slug.rs",
                               "crates/pinax-pages/src/shapes.rs",
@@ -274,7 +275,7 @@ surface = ["briefing", "item", "token", "quiet", "limits", "pick", "hygiene", "h
 owns = [
   "quiet thresholds and quiet pages; limits and balance; dated items; pick and reasons; flags",
   "token table (keys, classes, remedies, order) and the briefing (one document for day, health, review)",
-  "page hygiene for briefings: unverified, oversized, undigested raw, digest drift, unreadable, focus pointer, now_rot",
+  "page hygiene for briefings: unverified, oversized, a history its page does not link to, undigested raw, digest drift, unreadable, focus pointer, now_rot",
   "health exit rules and hook text; the message that tells a session the page or the task it is on now (D-071, D-073); review briefing; notify slots, repeat rules, token ids",
   "the frame of what a session is told at its start, and each agent's form of it: what is read of its hook's input, what it answers (D-078)",
   "contributor traits DatedSource and TokenSource (Meetings plugs in)",
@@ -510,14 +511,14 @@ surface = ["passages", "ports", "search", "words"]
 owns = [
   "how a page is cut into passages, and which of its text a search leaves out (D-081)",
   "the words of a question that are looked for, and those too common to be",
-  "which pages a question finds and in what order, and which passages of each are shown; what stands now and what is a record; which pages a change of one may have left out of date, and why each (D-081)",
+  "which pages a question finds and in what order, and which passages of each are shown; which pages a change of one may have left out of date, and why each (D-081)",
   "what the search's database holds of a page, and what tells that it no longer fits the page",
 ]
 published = [{ part = "output", paths = ["crates/pinax-search/src/passages.rs", "crates/pinax-search/src/search.rs",
                                          "crates/pinax-search/src/words.rs"] }]
 reads = [
   { context = "kernel", surface = ["relpath"] },
-  { context = "pages", surface = ["discover", "page", "query", "resolve", "schema", "statelint"] },
+  { context = "pages", surface = ["query", "resolve", "schema", "statelint"] },
   { context = "links", surface = ["generated", "graph", "lint", "region", "verbatim", "wikilink"] },
 ]
 uses = []

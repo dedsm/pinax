@@ -137,7 +137,8 @@
             "crates/pinax-pages/src/slug.rs",
             "crates/pinax-pages/src/shapes.rs",
             "crates/pinax-pages/src/fields.rs",
-            "crates/pinax-pages/src/change.rs"
+            "crates/pinax-pages/src/change.rs",
+            "crates/pinax-pages/src/resolve.rs"
           ]
         },
         {

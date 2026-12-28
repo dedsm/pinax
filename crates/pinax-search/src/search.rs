@@ -5,11 +5,9 @@ use pinax_kernel::relpath::RelPath;
 use pinax_links::generated::{Catalog, Entry, written};
 use pinax_links::graph::Node;
 use pinax_links::lint::Named;
-use pinax_pages::discover::bucket_of;
-use pinax_pages::page::Page;
-use pinax_pages::query::is_finished;
+use pinax_pages::query::is_a_record;
 use pinax_pages::resolve::RefIndex;
-use pinax_pages::schema::{Bucket, ShapeTag, is_live_work};
+use pinax_pages::schema::is_live_work;
 use sha2::{Digest as _, Sha256};
 
 use crate::passages::{Passage, cut};
@@ -53,10 +51,8 @@ pub struct Search<'a> {
 
 type Taken<'a> = (Vec<(&'a Entry, Why)>, BTreeSet<&'a RelPath>);
 
-fn is_a_record(entry: &Entry) -> bool {
-    let is_dated = |page: &Page| ShapeTag::Event.on(page) || ShapeTag::Digest.on(page);
-    bucket_of(&entry.path) == Some(Bucket::Archive)
-        || entry.page.as_ref().is_some_and(|page| is_finished(page) || is_dated(page))
+fn is_over(entry: &Entry) -> bool {
+    is_a_record(&entry.path, entry.page.as_ref())
 }
 
 fn is_live(entry: &Entry) -> bool {
@@ -75,7 +71,7 @@ impl<'a> Search<'a> {
     pub fn find(&self, most: usize) -> Result<Found<'a>, String> {
         let words = self.database.each_once(self.words)?;
         let speaking = self.speaking(&words)?;
-        let (records, current): (Vec<&Entry>, Vec<&Entry>) = speaking.into_iter().partition(|entry| is_a_record(entry));
+        let (records, current): (Vec<&Entry>, Vec<&Entry>) = speaking.into_iter().partition(|entry| is_over(entry));
         let (current, passed) = self.first(most, current);
         let (records, passed_too) = self.first(most, records);
         Ok(Found {
@@ -88,7 +84,7 @@ impl<'a> Search<'a> {
     pub fn around(&self, changed: &RelPath, most: usize) -> Result<Found<'a>, String> {
         let words = self.database.each_once(self.words)?;
         let mut speaking = self.speaking(&words)?;
-        speaking.retain(|entry| entry.path != *changed && !is_a_record(entry));
+        speaking.retain(|entry| entry.path != *changed && !is_over(entry));
         let (mut taken, mut passed) = self.first(most, speaking);
         for (entry, why) in self.beside(changed) {
             if (self.is_left_out)(&entry.path) {
@@ -159,7 +155,7 @@ impl<'a> Search<'a> {
         let named = this.map(Named::by);
         let is_named = |entry: &Entry| named.as_ref().is_some_and(|named| named.holds(&entry.path));
         let is_linked = |entry: &Entry| is_named(entry) || Named::by(entry).holds(changed);
-        let others = || self.pages().filter(|entry| entry.path != *changed && !is_a_record(entry));
+        let others = || self.pages().filter(|entry| entry.path != *changed && !is_over(entry));
         let mut linked: Vec<&Entry> = others().filter(|e| Some(&e.path) != parent && is_linked(e)).collect();
         linked.sort_by(|a, b| a.path.cmp(&b.path));
         let parent = others().filter(|entry| Some(&entry.path) == parent).map(|entry| (entry, Why::Parent));

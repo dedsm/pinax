@@ -70,6 +70,10 @@
 # days after `created` before live work never verified is flagged; 0 = at once (0–90)
 # grace_days = 0
 
+# [pages]
+# most characters a page may hold under its frontmatter before `pinax review` lists it, unless it has `kept_long: true` (1–1000000)
+# max_characters = 12000
+
 # [notify]
 # send the periodic desktop notification (true or false)
 # enabled = true

@@ -61,7 +61,8 @@ updated: 2026-01-15
 ## Decisions
 
 <!-- APPEND. `### <decision> — <date>`, each with why + consequences.
-     Superseded ones stay, struck through, pointing at what replaced them. -->
+     Superseded ones stay, struck through, pointing at what replaced them,
+     until the page is too long: then they move to its history. -->
 
 ## Open
 
@@ -130,7 +131,8 @@ updated: 2026-01-15
 ## Decisions
 
 <!-- APPEND. `### <decision> — <date>`, each with why + consequences.
-     Superseded ones stay, struck through, pointing at what replaced them. -->
+     Superseded ones stay, struck through, pointing at what replaced them,
+     until the page is too long: then they move to its history. -->
 
 ## Open
 
