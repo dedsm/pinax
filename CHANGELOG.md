@@ -5,6 +5,23 @@ never by hand.
 
 <!-- towncrier release notes start -->
 
+## 0.4.0 (2026-12-28)
+
+### New
+
+- An agent that starts in a folder a page tracks is told the live projects under that page, each with its next step.
+- `pinax find` lists the pages that speak of some words, and `pinax find --changed <page>` those that a change of a page may have left out of date.
+- What is over of a page can move to its history, a page named `<page>-history`, and `pinax review` lists each history that its page does not link to.
+- `/pinax --consolidate [<subject>]` has your agent put a subject of the store, or all of it, in order: each fact on one page, what is over in the histories, and a second agent to look for what went missing. Run `pinax sync` to have its rules in your store.
+
+### Changed
+
+- `pinax commit` refuses a change of the status, summary, next step or current state of a live page until you say, with `--checked`, that you looked for other pages that still say the old thing, or, with `--same-facts`, that no fact changed.
+- When `pinax commit` asks whether other pages still say the old thing, it names the search that finds them, `pinax find --changed`.
+- A link among the pages is never taken for a page, wherever it leads: before, one that led to another page of the store was listed as a page of its own. `pinax day`, `health`, `review`, `check`, `links` and `q` read each file of the store once.
+- `pinax review` lists the pages that are too long by their characters, not their lines: past 12,000, or what `pages.max_characters` says. A page with `kept_long: true` is never listed. `pinax find` says first how to read what it lists.
+
+
 ## 0.3.0 (2026-12-27)
 
 ### New
