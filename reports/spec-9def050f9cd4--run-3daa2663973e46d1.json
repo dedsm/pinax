@@ -838,23 +838,23 @@
         "role": "builder",
         "model": "claude-opus-5-6",
         "effort": "medium",
-        "requests": 28,
+        "requests": 29,
         "tokens": {
-          "input": 67,
-          "output": 28888,
-          "cache_read": 5751078,
-          "cache_write": 216654
+          "input": 71,
+          "output": 29286,
+          "cache_read": 5988986,
+          "cache_write": 218502
         },
         "first_request": 165428,
-        "dollars": 3.4615,
+        "dollars": 3.5318,
         "by_kind": {
-          "input": 0.000268,
-          "output": 0.57776,
-          "cache_read": 1.150216,
-          "cache_write": 1.733232
+          "input": 0.000284,
+          "output": 0.58572,
+          "cache_read": 1.197797,
+          "cache_write": 1.748016
         },
         "tools": {
-          "Bash": 25,
+          "Bash": 26,
           "ToolSearch": 1,
           "TaskStop": 1
         }
@@ -1054,21 +1054,21 @@
         "model": "claude-opus-5-6",
         "effort": "medium",
         "tokens": {
-          "input": 67,
-          "output": 28888,
-          "cache_read": 5751078,
-          "cache_write": 216654
+          "input": 71,
+          "output": 29286,
+          "cache_read": 5988986,
+          "cache_write": 218502
         },
-        "dollars": 3.4615,
+        "dollars": 3.5318,
         "by_kind": {
           "input": 0.0003,
-          "output": 0.5778,
-          "cache_read": 1.1502,
-          "cache_write": 1.7332
+          "output": 0.5857,
+          "cache_read": 1.1978,
+          "cache_write": 1.748
         },
-        "requests": 28,
+        "requests": 29,
         "tools": {
-          "Bash": 25,
+          "Bash": 26,
           "ToolSearch": 1,
           "TaskStop": 1
         },
@@ -1077,7 +1077,7 @@
           {
             "model": "claude-opus-5-6",
             "effort": "medium",
-            "requests": 28
+            "requests": 29
           }
         ]
       },
@@ -1147,12 +1147,12 @@
       }
     },
     "tokens": {
-      "input": 183,
-      "output": 107487,
-      "cache_read": 9085852,
-      "cache_write": 1110276
+      "input": 187,
+      "output": 107885,
+      "cache_read": 9323760,
+      "cache_write": 1112124
     },
-    "dollars": 10.17,
+    "dollars": 10.24,
     "prices": "2026-12-21",
     "unpriced": [],
     "minutes": 16.3,
@@ -1162,25 +1162,25 @@
   },
   "carry": {
     "tokens": 43120,
-    "carried": 826717,
-    "dollars": 0.5103,
+    "carried": 869837,
+    "dollars": 0.5189,
     "by_tool": {
       "Bash": {
         "calls": 25,
         "tokens": 42904,
-        "carried": 823895,
-        "dollars": 0.508
+        "carried": 866799,
+        "dollars": 0.5166
       },
       "TaskStop": {
         "calls": 1,
         "tokens": 202,
-        "carried": 2626,
-        "dollars": 0.0021
+        "carried": 2828,
+        "dollars": 0.0022
       },
       "ToolSearch": {
         "calls": 1,
         "tokens": 14,
-        "carried": 196,
+        "carried": 210,
         "dollars": 0.0002
       }
     },
@@ -1188,40 +1188,40 @@
       "ci": {
         "calls": 14,
         "tokens": 29460,
-        "carried": 532366,
-        "dollars": 0.3422
+        "carried": 561826,
+        "dollars": 0.348
       },
       "review run": {
         "calls": 7,
         "tokens": 11883,
-        "carried": 277171,
-        "dollars": 0.1505
+        "carried": 289054,
+        "dollars": 0.1529
       },
       "review answer": {
         "calls": 5,
         "tokens": 1351,
-        "carried": 16328,
-        "dollars": 0.0141
+        "carried": 17679,
+        "dollars": 0.0143
       },
-      "gate": {
+      "send": {
         "calls": 1,
         "tokens": 426,
-        "carried": 852,
-        "dollars": 0.0036
+        "carried": 1278,
+        "dollars": 0.0037
       }
     }
   },
   "steps": {
     "gate": {
-      "requests": 5,
-      "dollars": 1.3991,
+      "requests": 3,
+      "dollars": 1.2828,
       "by_kind": {
-        "input": 0.000044,
-        "output": 0.03472,
-        "cache_read": 0.190362,
-        "cache_write": 1.173992
+        "input": 0.00002,
+        "output": 0.02742,
+        "cache_read": 0.095915,
+        "cache_write": 1.159456
       },
-      "context_mean": 219714,
+      "context_mean": 208171,
       "findings": 0
     },
     "push": {
@@ -1271,6 +1271,30 @@
       },
       "context_mean": 221818,
       "findings": 21
+    },
+    "send": {
+      "requests": 2,
+      "dollars": 0.1163,
+      "by_kind": {
+        "input": 0.000024,
+        "output": 0.0073,
+        "cache_read": 0.094447,
+        "cache_write": 0.014536
+      },
+      "context_mean": 237029,
+      "findings": 0
+    },
+    "report": {
+      "requests": 1,
+      "dollars": 0.0703,
+      "by_kind": {
+        "input": 0.000016,
+        "output": 0.00796,
+        "cache_read": 0.047582,
+        "cache_write": 0.014784
+      },
+      "context_mean": 239760,
+      "findings": 0
     }
   },
   "compactions": [
@@ -1279,8 +1303,8 @@
       "trigger": "auto",
       "pre_tokens": 368007,
       "context_after": 165428,
-      "requests_after": 28,
-      "cache_read_after": 5751078,
+      "requests_after": 29,
+      "cache_read_after": 5988986,
       "findings_after": 21
     }
   ],
@@ -1294,7 +1318,7 @@
     "dollars": 0,
     "summary": "loop: clean"
   },
-  "line": "specs spec-9def050f9cd4 landed: $10.17, 10,303,798 tokens, 16.3 min, 7 agents, 5 gates, loop: clean (loop origin/main 10d4c78fbe2a 176a2d8fe1ec)",
+  "line": "specs spec-9def050f9cd4 landed: $10.24, 10,543,956 tokens, 16.3 min, 7 agents, 5 gates, loop: clean (loop origin/main 10d4c78fbe2a 176a2d8fe1ec)",
   "measures": {
     "loop": "10d4c78fbe2afe9d1ae4b812cba474c91deec265",
     "lines": {
@@ -1336,8 +1360,8 @@
         "model trial sonnet-builder (builder on sonnet at medium for low, high for medium, low and medium risk): 0 builds: inconclusive, by the decision of 2026-12-22"
       ],
       "spec_runs": [
-        "changes to the specs alone, apart from the builds: 1 runs, $10.17 and 16.3 min in all, a median $10.17 and 16.3 min; by role: builder $3.46, reviewer:architecture $3.37, reviewer:spec $3.33",
-        "specs spec-9def050f9cd4 landed: $10.17, 16.3 min (builder $3.46, reviewer:architecture $3.37, reviewer:spec $3.33)"
+        "changes to the specs alone, apart from the builds: 1 runs, $10.24 and 16.3 min in all, a median $10.24 and 16.3 min; by role: builder $3.53, reviewer:architecture $3.37, reviewer:spec $3.33",
+        "specs spec-9def050f9cd4 landed: $10.24, 16.3 min (builder $3.53, reviewer:architecture $3.37, reviewer:spec $3.33)"
       ],
       "compactions": [
         "compactions: no counted build recorded one"
@@ -1363,7 +1387,7 @@
     }
   },
   "cleaned": true,
-  "at": "2026-12-28T02:56:21.308Z",
+  "at": "2026-12-28T02:56:38.071Z",
   "landed_at": "2026-12-28T03:56:13+01:00",
   "run": "run-3daa2663973e46d1"
 }
