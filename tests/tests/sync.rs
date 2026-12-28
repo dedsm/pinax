@@ -832,3 +832,25 @@ fn ac182c_the_person_pages_commit_of_a_store_s_history_is_sent_and_leaves_the_sy
     let run = sync(&s, &[]).ok();
     assert_eq!(run.stdout, "mechanical phase: nothing to do\nstore already stamped v23\n");
 }
+
+#[test]
+fn ac212a_a_store_made_by_an_older_cli_has_the_rule_file_of_a_round_once_synced_and_the_row_that_leads_there() {
+    let s = Sandbox::new();
+    s.committed_store();
+    let round = ".agents/rules/consolidate.md";
+    let made = s.tree().get(round).cloned();
+    assert!(made.is_some(), "a store that is made has it");
+    let row = |s: &Sandbox| s.read("AGENTS.md").lines().any(|line| line.ends_with("| `consolidate.md` |"));
+    fs::remove_file(s.store().join(round)).expect("the rule file removed");
+    let agents = s.read("AGENTS.md");
+    let older: Vec<&str> = agents.lines().filter(|line| !line.contains("consolidate.md")).collect();
+    s.write("AGENTS.md", &(older.join("\n") + "\n"));
+    commit_unchecked(&s);
+    assert!(!row(&s));
+
+    let planned = sync(&s, &["--dry-run"]).ok().stdout;
+    assert!(planned.contains(&format!("  create   {round}\n")), "{planned}");
+    sync(&s, &[]).ok();
+    assert_eq!(s.tree().get(round).cloned(), made);
+    assert!(row(&s) && tracked(&s).contains(&round.to_owned()));
+}

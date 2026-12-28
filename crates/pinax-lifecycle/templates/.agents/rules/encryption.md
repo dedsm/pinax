@@ -67,6 +67,26 @@ git -C "$STORE" diff --cached --name-only -z | pinax commit --checked --paths-fr
 Between the two, look for pages that repeat what you take back: `--checked` says that you did, and without it a commit that
 changes where a live page stands is refused (`capture-and-query.md`, "When a fact changes").
 
+Git cannot merge encrypted files, so that stops when a later commit changed one of the same files, as `log.md` nearly
+always is. Take it back with `git -C <store> revert --abort`. Look for pages that repeat what you take back, as above,
+then put the pages back as they were before `<sha>`, the log and the catalog aside:
+
+```sh
+# take back an older one
+changed() { git -C "$STORE" diff --name-only --no-renames -z <sha>~1 <sha> -- . ':!log.md' ':!index.md'; }
+since="$(git -C "$STORE" status --short; changed | xargs -0 git -C "$STORE" log --oneline <sha>.. --)"
+if [ -n "$since" ]; then
+  echo "nothing taken back, this was written since: $since"
+  false
+else
+  changed | git -C "$STORE" restore --source=<sha>~1 --pathspec-from-file=- --pathspec-file-nul
+  changed | pinax commit --checked --log "Taken back: <what>" --paths-from-stdin
+fi
+```
+
+It stops when anything is not committed, or a later commit changed one of the pages, since it would lose that. Wait for what is not
+committed; mend by hand a page that changed since.
+
 A plain `git revert` commits with nothing checked and with git's own message, so the push refuses it
 (`pinax-gate: …: commit message is not generated`). To recover when that commit is the last one:
 `git -C <store> reset --soft HEAD~1`, then `pinax commit --checked <the paths it staged>`, once you looked in the same way. **Never

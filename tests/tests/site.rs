@@ -1048,6 +1048,27 @@ fn ac206f_a_guide_that_commits_where_a_live_page_stands_shows_the_flag_that_fits
     assert_eq!(gate.lines().count(), 3, "made, finished and moved, each by a command of the page: {gate}");
 }
 
+#[test]
+fn ac212e_a_page_says_how_to_ask_for_a_round_over_a_subject_or_the_whole_store_and_what_to_expect() {
+    let guide = page(LOOK_AFTER);
+    let round = section(&guide, "Have your agent put a subject in order");
+    let told: Vec<&str> = round.lines().filter_map(|line| line.strip_prefix("> ")).collect();
+    assert!(told.iter().any(|said| said.starts_with("/pinax --consolidate ")), "with a subject: {told:?}");
+    assert!(told.contains(&"/pinax --consolidate"), "over the whole store: {told:?}");
+    let said = round.split_whitespace().collect::<Vec<_>>().join(" ");
+    for expected in [
+        "asks you nothing",
+        "a second agent",
+        "disagree",
+        "Each subject is one commit",
+        "taken back without the others",
+        "stop after any of them",
+        "At the end it tells you what moved where, what no source settles, and which tasks and questions follow",
+    ] {
+        assert!(said.contains(expected), "what to expect, {expected:?}: {said}");
+    }
+}
+
 const OF_ANA: &str = "git@github.com:ana/pinax.git";
 
 #[test]

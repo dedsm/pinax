@@ -39,8 +39,8 @@ the sentence stays true forever.
   `summary` its length warning, and `next` is exempt as judgment.
 - **Its blind spot, stated rather than discovered later: it catches tokens, not claims.** Prose
   that restates a tracker with no issue key, PR number, status word or tally — "the kit is filed
-  and the platform team has picked it up" — passes by construction. Catching *that* is the LINT
-  and REVIEW passes' job (`review-and-lint.md`); the gate is deliberately mechanical because it runs in every
+  and the platform team has picked it up" — passes by construction. Catching *that* is a
+  round's job (`consolidate.md`); the gate is deliberately mechanical because it runs in every
   `pinax commit`, where a model would be slow, non-deterministic, cost money per commit and fail
   open offline — and a gate that passes for unreproducible reasons is worse than none, because it
   still looks green.

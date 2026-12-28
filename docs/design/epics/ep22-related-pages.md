@@ -121,7 +121,7 @@ A person asks for a round over a subject, or over the whole store, and an agent 
 - **Size**: S: one text of the manual, which takes over part of another, and the skill and the page that lead to it.
 - **Risk**: medium: an agent may split pages and settle contradictions unasked in a round a person asked for, and commits before the person sees it; no command changes, no page is touched by a sync, and git keeps each subject's pages as they were.
 - **Agreed**: 2026-12-28, D-084
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST211
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/manual.rs tests/tests/skill.rs tests/tests/sync.rs tests/tests/site.rs` passes, then `scripts/dev check`
