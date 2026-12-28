@@ -3899,3 +3899,25 @@ Takes P105 and P106, accepted on 2026-12-27, and two faults met that day. Over t
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/install.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST210: What was settled before a story is written down, and a second way to do one thing is asked about
+
+The design of EP22 went to review before it was settled: eight rounds and 45 findings, many on text that was then replaced. The driver's skill already asked for the design to be settled first, in words that nothing held. Three things in it were found by a person's questions alone, by no reviewer: a page read up to four times a run, a check of each page's path against a case that is not met, and an optional part that gave three commands a second way to go. Agreed on 2026-12-28, with three faults of the loop met that day.
+
+- **AC210a** `test`: a story has an `Agreed` line: the day, and what was agreed or the decision record that says it; or `follow-up: <what it mends>` for a fault of a landed story, or `proposal: <id>` for an accepted one. An open story without it, or with a day that is none, is a problem of its epic, so its change does not pass the gate. A done story needs none. The epics' index and the template hold the field with its three forms.
+- **AC210b** `doc`: the sentence of AGENTS.md's rule 4 on a second way to do what the program already does takes its one exception, and says that an option, a fallback or a mode is such a way too: it stands only with a person's answer, dated, in the story or the decision record.
+- **AC210c** `test`: the spec reviewer's brief asks of each story which commands would have two ways to go, and who asked for the second. The general reviewer's asks of each check, guard and fallback the change adds or touches who meets its case, and what it costs each command that does not.
+- **AC210d** `doc`: the driver's skill says that a design is shown on one page before a story is written: what is kept where, what each command reads and writes, each second way to go, and what was left out. It says that a figure compares the whole time a person waits, never a part alone; and that what is meant to change what agents do is tried with it and without it, on the same requests, before the next story is built on it.
+- **AC210e** `test`: when a change adds a decision record under a number that `origin/main` has taken, the gate says so before it runs anything long.
+- **AC210f** `test`: in a story's build, as in a change to the specs already, a fix that changes the declaration after the architecture reviewer last read it is read by that reviewer before the closing read, whatever the finding it answers. A fix that touches only the rest of what that reviewer guards stays the closing reviewer's. D-062, whose first point said it starts no other, and the loop's README say so.
+- **AC210g** `test`: the test that no record names a machine passes over a random name that only holds a processor's number among its letters and digits, and still fails on the number by itself.
+
+- **Agreed**: 2026-12-28: a check that a story says what was agreed; a rule and a reviewer's question on second ways; a question on what each guard is for and costs; the one page, the whole time and the trial with and without in the driver's skill; and the three repairs
+- **Design**: none: nothing on a screen
+- **Size**: M: a field the epic reader holds, two questions in the briefs, the words that go with them, and three small repairs of the same scripts. One build costs less than several, and one reviewer reads them all in the loop's own files.
+- **Risk**: medium: it changes what the gate refuses and when a reviewer is called.
+- **Status**: open
+- **Depends on**: ST209
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test xtask` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
