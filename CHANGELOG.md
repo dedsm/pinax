@@ -5,6 +5,17 @@ never by hand.
 
 <!-- towncrier release notes start -->
 
+## 0.5.0 (2026-12-28)
+
+### New
+
+- In the web app an agent's session goes by the name you gave it, as with Claude Code's `/rename`, with its page under it, and **Open it large** shows it in a dialog over the page.
+
+### Changed
+
+- While you type in an agent's session, Shift+Enter starts a new line, Ctrl+Shift+C copies what is selected, and the browser no longer acts on keys such as F5 or Ctrl+Shift+K.
+
+
 ## 0.4.0 (2026-12-28)
 
 ### New
