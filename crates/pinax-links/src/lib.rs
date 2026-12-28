@@ -2,6 +2,7 @@ pub mod blanking;
 pub mod directory;
 pub mod generated;
 pub mod graph;
+pub mod headings;
 pub mod hooks;
 pub mod index;
 pub mod inherit;

@@ -1,17 +1,16 @@
 use std::collections::BTreeSet;
 
 use pinax_kernel::relpath::RelPath;
+use pinax_links::headings::headings;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_links::wikilink::as_we_read;
-use pinax_views::changed::{Heading, Parts};
+use pinax_views::changed::Parts;
 use pinax_views::page::{Day, MeetingPart, has_the_name_of_one_of, leads_to_one_of, names_one_of};
 use pulldown_cmark::{CowStr, Event, LinkType, Parser, Tag, TextMergeStream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::shared::marks::Mark;
-
-pub(crate) const SECTION: u8 = 2;
 
 const DEEPEST: usize = 16;
 
@@ -384,31 +383,6 @@ impl<'a> Builder<'a> {
     }
 }
 
-pub fn headings(body: &str) -> Vec<Heading> {
-    let mut found = Vec::new();
-    let mut depth = 0;
-    for (event, at) in Parser::new_ext(body, as_we_read()).into_offset_iter() {
-        match event {
-            Event::Start(tag) => {
-                if depth == 0 && matches!(tag, Tag::Heading { level, .. } if level as u8 <= SECTION) {
-                    let written = body[at.clone()].trim();
-                    let name = match written.strip_prefix('#') {
-                        Some(rest) => rest.trim_start_matches('#').trim().trim_end_matches('#'),
-                        None => written.rsplit_once('\n').map_or(written, |(name, _)| name),
-                    };
-                    let line = body[..at.start].rfind('\n').map_or(0, |end| end + 1);
-                    found.push(Heading { at: line, name: spaced(name) });
-                }
-                depth += 1;
-            }
-            Event::End(_) => depth -= 1,
-            _ => {}
-        }
-    }
-    found.retain(|heading| !heading.name.is_empty());
-    found
-}
-
 pub fn laid_out(body: &str, files: &Files, templates: &Templates) -> Vec<Piece> {
     laid_out_without(&BTreeSet::new(), body, files, templates)
 }
@@ -449,6 +423,7 @@ fn past_title<'t>(text: &'t str, title: &str) -> &'t str {
 #[cfg(test)]
 mod tests {
     use pinax_kernel::relpath::RelPath;
+    use pinax_links::headings::SECTION;
     use pinax_links::resolved::Files;
 
     use super::*;

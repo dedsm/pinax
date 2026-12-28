@@ -582,7 +582,7 @@ fn each_is_made_and_undone(is_one: impl Fn(&Change) -> bool) {
         let logged: Vec<&str> = entry.iter().flat_map(|entry| ["--log", entry]).collect();
         let now = written(&s, path);
         if has_a_twin {
-            twin.pinax(&[&["commit", path][..], &logged].concat()).ok();
+            twin.pinax(&[&["commit", "--checked", path][..], &logged].concat()).ok();
             assert_eq!(now, written(&twin, path), "{name}: as the command line makes it");
         }
         assert_eq!(now.commits, was.commits + 1, "{name}");
@@ -915,7 +915,7 @@ fn ac143d_ac143g_ac144e_an_unrelated_edit_stops_nothing_and_an_undo_that_waits_c
     let undo = app.makes(CHANGE, &asked(ROUTE, &moved()));
     s.stage(ROUTE, &(s.read(ROUTE) + "\nAbout to be saved.\n"));
     app.is_not_undone(&s, &undo, "a session staged the page since", SOON);
-    s.pinax(&["commit", ROUTE]).ok();
+    s.pinax(&["commit", "--checked", ROUTE]).ok();
     is_undone(&mut app, &undo, "the page, saved");
     assert!(s.read(ROUTE).contains("\ndue: 2026-01-15\n") && s.read(ROUTE).contains("About to be saved."));
 
@@ -2342,7 +2342,7 @@ fn ac143c_ac143d_ac143f_ac143g_ac144b_what_stops_a_change_or_an_undo_is_said_in_
         client.choose("button", UNDO);
         client.until(&format!("{SAID}.includes({SOON:?})"));
         client.has(tint(SOON), "red");
-        s.pinax(&["commit", ROUTE]).ok();
+        s.pinax(&["commit", "--checked", ROUTE]).ok();
         undone(client);
         assert!(s.read(ROUTE).contains("\nstatus: active\n") && s.read(ROUTE).contains("About to be saved."));
     });

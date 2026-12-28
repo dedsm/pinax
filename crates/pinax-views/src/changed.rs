@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use pinax_kernel::date::{Date, LocalDateTime};
 use pinax_kernel::difflib::changes;
 use pinax_kernel::relpath::RelPath;
+use pinax_links::headings::Heading;
 use pinax_links::region;
 use pinax_links::resolved::{Files, Link, To};
 use pinax_meetings::evidence::{Subject, is_evidence, is_review_or_evidence, subject_key};
@@ -130,11 +131,6 @@ pub struct AsSeen {
     path: RelPath,
     pub page: Page,
     pub body: String,
-}
-
-pub struct Heading {
-    pub at: usize,
-    pub name: String,
 }
 
 pub struct Parts {
@@ -676,7 +672,11 @@ mod tests {
         let mut at = 0;
         let mut found = Vec::new();
         for line in body.split_inclusive('\n') {
-            found.extend(line.strip_prefix("## ").map(|name| Heading { at, name: name.trim().to_owned() }));
+            found.extend(line.strip_prefix("## ").map(|name| Heading {
+                at,
+                under: at + line.len(),
+                name: name.trim().to_owned(),
+            }));
             at += line.len();
         }
         Parts { from, headings: found }

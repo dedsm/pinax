@@ -329,6 +329,8 @@ Options:
   -m, --message <MESSAGE>  The commit message; without it one is generated from the staged paths (`projects: 2 files, log`), naming no page
       --log <ENTRY>        This session's log.md entry (dated from the clock), committed without anyone else's uncommitted entries
       --paths-from-stdin   Read NUL-separated store paths from stdin and make one commit of them
+      --checked            You looked for what other pages still say of a change of where a live page stands (its status, summary, next step or current state), and mended it: without this or --same-facts such a commit is refused
+      --same-facts         No fact changed that another page could repeat, as when the words alone are better: commit it without looking
   -h, --help               Print help
 
 === activity ===

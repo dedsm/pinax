@@ -301,6 +301,106 @@ fn the_hook_offers_updates_in_a_tracked_workspace() {
     assert_eq!(text, format!("{}\n{advice}\n", store_line(&s)));
 }
 
+fn tracked_by_the_port(s: &Sandbox) -> std::path::PathBuf {
+    let claims = repos(&["github.com/acme/port"]);
+    page(s, "areas/port.md", "Port", "area", "active", &claims);
+    s.repo_at("code/port", &[("origin", "https://github.com/acme/port.git")])
+}
+
+fn under(s: &Sandbox, path: &str, kind: &str, status: &str, updated: &str, extra: &str) {
+    let title = path.rsplit('/').next().expect("a name").trim_end_matches(".md").replace('-', " ");
+    let text = fm(&title, kind, status, &[], extra);
+    s.write(path, &text.replace("updated: 2026-12-01", &format!("updated: {updated}")));
+}
+
+fn listed(text: &str) -> Vec<&str> {
+    text.lines().skip_while(|line| *line != "Live projects here:").collect()
+}
+
+#[test]
+fn ac206d_the_hook_lists_the_live_projects_below_the_page_that_tracks_the_folder_the_latest_first() {
+    let s = store();
+    let repo = tracked_by_the_port(&s);
+    under(&s, "goals/delays.md", "goal", "active", "2026-12-08", "parent: port\nnext: not told\n");
+    under(&s, "projects/feed.md", "project", "active", "2026-12-03", "parent: \"[[delays]]\"\nnext: ask the port\n");
+    under(&s, "projects/gate.md", "initiative", "blocked", "2026-12-05", "parent: port\nsummary: A second gate\n");
+    under(&s, "projects/lane.md", "project", "active", "2026-12-05", "parent: gate\nnext: paint it\nsummary: A lane\n");
+    under(&s, "projects/deep/sign.md", "project", "active", "2026-12-07", "parent: \"[[projects/lane]]\"\n");
+    under(&s, "projects/elsewhere.md", "project", "active", "2026-12-08", "next: not told\n");
+    for (slug, status) in [("over", "done"), ("later", "planned"), ("maybe", "idea"), ("dropped", "archived")] {
+        under(&s, &format!("projects/{slug}.md"), "project", status, "2026-12-08", "parent: port\nnext: not told\n");
+    }
+    under(&s, "projects/after.md", "project", "active", "2026-12-02", "parent: over\nnext: sweep the quay\n");
+    under(&s, "resources/notes.md", "resource", "active", "2026-12-08", "parent: port\nsummary: not told\n");
+
+    let text = where_at(&s, &repo, &["--hook", "--session", SESSION]);
+    let lines: Vec<&str> = text.lines().collect();
+    let tracks =
+        lines.iter().position(|line| line.contains("is tracked by [[port]]")).expect("the page that tracks it");
+    assert_eq!(
+        lines[tracks + 1..],
+        [
+            "Live projects here:",
+            "- [[projects/deep/sign]] sign",
+            "- [[gate]] gate — A second gate",
+            "- [[lane]] lane — next: paint it",
+            "- [[feed]] feed — next: ask the port",
+            "- [[after]] after — next: sweep the quay",
+            &format!("Session reference, for filing this session later: {SESSION}"),
+        ]
+    );
+    assert!(!where_at(&s, &repo, &[]).contains("Live projects"), "the hook alone is told");
+}
+
+#[test]
+fn ac206d_the_projects_listed_are_those_of_the_page_that_tracks_the_folder_when_another_has_its_name() {
+    let s = store();
+    let repo = tracked_by_the_port(&s);
+    page(&s, "goals/port.md", "Port", "goal", "active", "");
+    under(&s, "projects/feed.md", "project", "active", "2026-12-03", "parent: \"[[areas/port]]\"\n");
+    under(&s, "projects/old.md", "project", "active", "2026-12-03", "parent: \"[[goals/port]]\"\n");
+    let text = where_at(&s, &repo, &["--hook"]);
+    assert_eq!(listed(&text), ["Live projects here:", "- [[feed]] feed"]);
+}
+
+#[test]
+fn ac206d_a_line_of_the_hook_s_list_is_cut_at_240_characters() {
+    let s = store();
+    let repo = tracked_by_the_port(&s);
+    for (key, says) in [("next", "next: "), ("summary", "")] {
+        let line = |slug: &str, text: &str| format!("- [[{slug}]] {slug} — {says}{text}");
+        let whole = "é".repeat(240 - line("whole", "").chars().count());
+        under(&s, "projects/whole.md", "project", "active", "2026-12-02", &format!("parent: port\n{key}: {whole}\n"));
+        under(&s, "projects/above.md", "project", "active", "2026-12-01", &format!("parent: port\n{key}: {whole}é\n"));
+        let text = where_at(&s, &repo, &["--hook"]);
+        let lines = listed(&text);
+        assert_eq!(lines[1], line("whole", &whole), "240 of them are left as they are");
+        assert_eq!(lines[2].chars().count(), 240);
+        assert!(lines[2].starts_with(&line("above", "éé")) && lines[2].ends_with("é…"), "{}", lines[2]);
+    }
+}
+
+#[test]
+fn ac206d_past_thirty_the_hook_says_how_many_more_and_what_lists_them_and_with_none_nothing() {
+    let s = store();
+    let repo = tracked_by_the_port(&s);
+    let before = where_at(&s, &repo, &["--hook"]);
+    assert_eq!(listed(&before), Vec::<&str>::new());
+    assert!(before.contains("is tracked by [[port]]"), "{before}");
+    let add =
+        |n: usize| under(&s, &format!("projects/p{n:02}.md"), "project", "active", "2026-12-01", "parent: port\n");
+    (1..=30).for_each(add);
+    let text = where_at(&s, &repo, &["--hook"]);
+    let thirty = listed(&text);
+    assert_eq!((thirty.len(), thirty[1], thirty[30]), (31, "- [[p01]] p01", "- [[p30]] p30"));
+    (31..=32).for_each(add);
+    under(&s, "projects/p33.md", "project", "active", "2026-12-08", "parent: port\n");
+    let text = where_at(&s, &repo, &["--hook"]);
+    let more = listed(&text);
+    assert_eq!((more[1], &more[2..31]), ("- [[p33]] p33", &thirty[1..30]), "the latest thirty are kept");
+    assert_eq!(more[31..], ["… and 3 more: `pinax q --under port`"]);
+}
+
 #[test]
 fn the_hook_says_nothing_more_in_the_store_or_an_ignored_or_snoozed_workspace() {
     let s = store();

@@ -61,15 +61,18 @@ In every block of this file `$STORE` is the store's path (`<store>`: set it firs
 ```sh
 # undo
 git -C "$STORE" revert --no-commit <sha>
-git -C "$STORE" diff --cached --name-only -z | pinax commit --paths-from-stdin
+git -C "$STORE" diff --cached --name-only -z | pinax commit --checked --paths-from-stdin
 ```
+
+Between the two, look for pages that repeat what you take back: `--checked` says that you did, and without it a commit that
+changes where a live page stands is refused (`capture-and-query.md`, "When a fact changes").
 
 A plain `git revert` commits with nothing checked and with git's own message, so the push refuses it
 (`pinax-gate: …: commit message is not generated`). To recover when that commit is the last one:
 `git -C <store> reset --soft HEAD~1`, then `pinax commit <the paths it staged>`. **Never
 cherry-pick**: the copy keeps a generated message, so nothing refuses it, though nothing checked it.
 Replay a change with `git -C <store> cherry-pick --no-commit <sha>`, then `pinax commit <the paths it
-changed>`.
+changed>`, with `--checked` in the same way.
 
 **The first commit of a new store** (`pinax init` never commits):
 

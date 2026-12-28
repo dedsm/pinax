@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use pinax_pages::page::{Page, Value, strip};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-use regex::Regex;
+use regex::{Captures, Regex};
 
 use crate::verbatim::lintable;
 
@@ -18,6 +18,26 @@ static SCHEME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0
 
 pub fn wikilink_targets(text: &str) -> impl Iterator<Item = &str> {
     WIKILINK.captures_iter(text).filter_map(|c| c.get(1)).map(|m| strip(m.as_str())).filter(|t| !t.is_empty())
+}
+
+pub fn without_targets(text: &str) -> String {
+    let named = WIKILINK.replace_all(text, |link: &Captures<'_>| {
+        let label = link[0].split_once('|').map_or("]]", |(_, label)| label);
+        format!("[[{label}")
+    });
+    let mut around: Vec<Range<usize>> = markdown_links(&named)
+        .into_iter()
+        .flat_map(|MarkdownLink { at, label, .. }| [at.start..label.start, label.end..at.end])
+        .collect();
+    around.sort_by_key(|part| part.start);
+    let mut words = String::new();
+    let mut from = 0;
+    for part in around {
+        words.push_str(&named[from..part.start]);
+        words.push('|');
+        from = part.end;
+    }
+    words + &named[from..]
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,6 +220,13 @@ mod tests {
     fn a_wikilinks_target_is_read_past_its_heading_and_label_and_stripped() {
         let found: Vec<&str> = wikilink_targets("[[a]] [[b#h]] [[c|l]] [[ d #h|l]] [[]] [[ ]] [[e\nf]]").collect();
         assert_eq!(found, ["a", "b", "c", "d"]);
+    }
+
+    #[test]
+    fn a_text_without_its_links_targets_keeps_their_words() {
+        assert_eq!(without_targets("[[a]] [[b#c]] [[d|D]] [[e#f|E]]"), "[[]] [[]] [[D]] [[E]]");
+        assert_eq!(without_targets("[x](a.md) [`y`](<b c> \"t\") (d)"), "|x| |`y`| (d)");
+        assert_eq!(without_targets("[![i](a.png) b](c.md)"), "||i| b|");
     }
 
     #[test]

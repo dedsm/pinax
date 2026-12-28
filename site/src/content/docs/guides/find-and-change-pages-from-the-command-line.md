@@ -102,10 +102,18 @@ $ pinax commit log.md
  1 file changed, 0 insertions(+), 0 deletions(-)
 $ pinax done gate
 projects/gate.md: done (2027-01-11)
-$ pinax commit --log "Lorries have a gate of their own — [[gate]]" projects
+$ grep -rlE "second gate|test credentials" ~/pinax --include="*.md" --exclude=index.md
+/home/ana/pinax/projects/gate.md
+$ pinax commit --checked --log "Lorries have a gate of their own — [[gate]]" projects
 ...
  5 files changed, 0 insertions(+), 0 deletions(-)
 ```
+
+Here two projects moved on: the gate is done, and the feed has another next step. When the status, the summary, the next
+step or the current state of a live page changes, another page often still says the old thing, so `pinax commit` refuses until you say that you looked. `--checked`
+says that you looked for the old words and mended what still said them. Here `grep` looks in the whole store for the gate, and for what the feed waited for before,
+and finds the gate's own page alone, so there is nothing to mend. When you only wrote the same thing in better words, give `--same-facts`
+in its place.
 
 The message of the commit is made for you, and names no page. A remote can read it.
 

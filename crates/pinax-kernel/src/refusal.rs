@@ -25,6 +25,7 @@ pub enum RefusalCode {
     DirtyTree,
     ForeignStaged,
     NothingToCommit,
+    RelatedUnchecked,
     FixedClockCommit,
     RealStoreGuard,
     GateFailed,

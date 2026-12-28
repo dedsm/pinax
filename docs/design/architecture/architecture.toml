@@ -116,10 +116,11 @@ kind = "core"
 pattern = "hexagon"
 crate = "crates/pinax-links"
 paths = ["crates/pinax-links/**"]
-surface = ["wikilink", "verbatim", "blanking", "lint", "graph", "inherit", "region", "index", "directory",
+surface = ["wikilink", "headings", "verbatim", "blanking", "lint", "graph", "inherit", "region", "index", "directory",
            "generated", "relocate", "resolved", "hooks"]
 owns = [
   "wikilinks and markdown links; verbatim spans (CommonMark fences, HTML comments, inline code)",
+  "the headings of a body as CommonMark has them, and what is under each (D-083)",
   "blanking: a page's texts as the lints of what the author wrote read them, built from regions and spans (D-009)",
   "link lint (exempt files/dirs), backlinks and where in a page each stands; a text's wikilinks and the file each names",
   "reference graph over Pages' reference resolution: ancestors/descendants, parent cycles, field inheritance (resolve_field incl. quiet_days rule)",
@@ -214,21 +215,22 @@ owns = [
   "several pages changed apart, and whole files with them, in one commit, by the same rules (D-070)",
   "what is noted of each page last seen in the web app on this computer: the version git had of it, a digest of its text and how many lines of the log named it, in one file of the repository's own folder that holds no word of a page, replaced whole (D-067)",
   "generated files list; staged reindex",
+  "what of a live page says where it stands, when a commit changes it, and the question a commit then asks (D-083)",
   "hook protocol: shim text, installed/missing problems, what each of the two says, what follows a commit",
   "remote sync: push, rebase on rejection, abort on conflict, fetch with timeout, ahead/behind, fetched_at",
 ]
 published = [
   { part = "hook-protocol", paths = ["crates/pinax-commits/**"] },
   { part = "environment", paths = ["crates/pinax-commits/src/post_commit.rs", "crates/pinax-commits/src/remote.rs"] },
-  { part = "output", paths = ["crates/pinax-commits/src/apart.rs"] },
+  { part = "output", paths = ["crates/pinax-commits/src/apart.rs", "crates/pinax-commits/src/related.rs"] },
   { part = "files", paths = ["crates/pinax-commits/src/seen.rs"] },
 ]
 reads = [
   { context = "kernel", surface = ["relpath", "store", "refusal", "message", "clock"] },
-  { context = "links", surface = ["index", "directory", "generated"] },
+  { context = "links", surface = ["index", "directory", "generated", "headings", "region", "wikilink"] },
   { context = "capture", surface = ["log"] },
   { context = "gate", surface = ["verdict", "staged", "message_rules", "push", "ports"] },
-  { context = "pages", surface = ["frontmatter"] },
+  { context = "pages", surface = ["frontmatter", "page", "schema", "discover", "new", "statelint"] },
 ]
 uses = []
 ports = ["Index", "HoldIndex", "HeldIndex", "SeenNote", "HooksDir", "Remote"]
@@ -543,7 +545,7 @@ reads = [
   { context = "lifecycle", surface = ["version"] },
   { context = "pages", surface = ["page", "query", "fields", "schema", "resolve", "frontmatter", "milestones", "new",
                                    "change", "discover", "ports"] },
-  { context = "links", surface = ["graph", "lint", "region", "resolved", "wikilink", "directory", "generated"] },
+  { context = "links", surface = ["graph", "lint", "region", "resolved", "wikilink", "headings", "directory", "generated"] },
   { context = "attention", surface = ["briefing", "item", "token", "health", "review"] },
   { context = "meetings", surface = ["series", "state", "topics", "meet", "evidence", "perf", "cycles"] },
   { context = "tasks", surface = ["task", "people", "context", "list"] },
@@ -609,7 +611,7 @@ published = [
 ]
 reads = [
   { context = "kernel", surface = ["refusal", "relpath", "date", "difflib"] },
-  { context = "links", surface = ["resolved", "wikilink"] },
+  { context = "links", surface = ["resolved", "wikilink", "headings"] },
   { context = "tasks", surface = ["task"] },
   { context = "views", surface = ["contract", "day", "day_text", "page", "work", "find", "change", "changed", "inbox",
                                    "task_text"] },

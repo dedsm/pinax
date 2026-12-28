@@ -1030,6 +1030,24 @@ fn ac191a_the_store_is_looked_after_with_its_settings_and_its_reminders_by_the_g
     assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.contains("unlocked"), "locked by the page, and opened again");
 }
 
+#[test]
+fn ac206f_a_guide_that_commits_where_a_live_page_stands_shows_the_flag_that_fits_and_why_it_is_asked() {
+    for (guide, asked) in [
+        (BY_HAND, "$ pinax commit --checked --log \"Lorries have a gate of their own — [[gate]]\" projects"),
+        (SECOND, "pinax commit --checked projects/berth-feed.md projects/cranes.md"),
+    ] {
+        let text = page(guide);
+        assert!(text.lines().any(|line| line == asked), "{guide}: facts changed, so the flag is --checked");
+        let prose = text.split("```").step_by(2).collect::<String>();
+        let why = prose.split("\n\n").map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "));
+        let mut told = why.filter(|part| part.contains("`--checked`") && part.contains("still says the old thing"));
+        assert!(told.next().is_some_and(|part| part.contains("you looked")), "{guide}: says why it is asked");
+    }
+    let s = followed(BY_HAND);
+    let gate = s.git(&["log", "--format=%s", "--", "projects/gate.md"]).ok().stdout;
+    assert_eq!(gate.lines().count(), 3, "made, finished and moved, each by a command of the page: {gate}");
+}
+
 const OF_ANA: &str = "git@github.com:ana/pinax.git";
 
 #[test]
@@ -1081,7 +1099,7 @@ fn ac191a_a_second_machine_has_the_store_and_a_clash_is_settled_by_the_guide_s_c
     is_all_committed(&s);
 
     let steps = |on: &Path, next: &str| {
-        types(on, &format!("pinax set berth-feed next '{next}' && pinax commit ~/pinax/projects"))
+        types(on, &format!("pinax set berth-feed next '{next}' && pinax commit --checked ~/pinax/projects"))
     };
     follows(&second, "When you change machines");
     steps(&second, "wait for the port");

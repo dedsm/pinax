@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use pinax_spec::workload::{clean_store, project};
-use pinax_spec::{Run, Sandbox, WORKSPACES, bin};
+use pinax_spec::{Run, Sandbox, WORKSPACES, bin, fm};
 use serde_json::{Value, json};
 
 const NOW: &str = "2026-12-07T10:05:00Z";
@@ -270,4 +270,23 @@ fn ac184i_the_start_hook_names_the_task_its_session_works_on() {
     let told = said["hookSpecificOutput"]["additionalContext"].as_str().expect("additionalContext");
     assert!(told.contains("from the task task:0000000b 'Buy the rope'"), "{told}");
     assert!(told.contains("`pinax task show task:0000000b` reads it whole"), "{told}");
+}
+
+#[test]
+fn ac206d_a_session_is_told_the_live_projects_of_its_folder() {
+    let (s, dir) = store();
+    s.write("areas/home.md", &fm("Home", "area", "active", &[], "repos:\n  - ~/code/widget\n"));
+    s.write("projects/roof.md", &fm("Roof", "project", "active", &[], "parent: home\nnext: call the roofer\n"));
+    let list = "Live projects here:\n- [[roof]] Roof — next: call the roofer";
+    for (agent, at) in [
+        ("claude-code", "/hookSpecificOutput/additionalContext"),
+        ("antigravity", "/injectSteps/1/systemMessage/systemMessage"),
+    ] {
+        let place = where_hook(&s, &dir, &format!("{agent}:{SESSION}"));
+        assert!(place.contains(list), "{place}");
+        let run = hook(&s, agent, &json!({ "cwd": utf8(&dir), "session_id": SESSION }), &[]).ok();
+        let told = parsed(&run);
+        let said = told.pointer(at).and_then(Value::as_str).unwrap_or_else(|| panic!("{agent}: {told}"));
+        assert!(said.ends_with(&place), "{agent}: {said}");
+    }
 }

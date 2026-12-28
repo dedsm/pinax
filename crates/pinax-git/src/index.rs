@@ -244,6 +244,10 @@ impl Index for Repo {
         StagedTree::texts(self, paths).map_err(unlisted)
     }
 
+    fn head_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, IndexError> {
+        StagedTree::head_texts(self, paths).map_err(unlisted)
+    }
+
     fn listed(&self) -> Result<Vec<RelPath>, IndexError> {
         let snap = self.snapshot().map_err(unlisted)?;
         let paths: BTreeSet<&String> = snap.index.keys().chain(&snap.unmerged).collect();

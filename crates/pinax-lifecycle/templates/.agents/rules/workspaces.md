@@ -21,7 +21,8 @@ Which page a session's work belongs to, decided once per project and remembered 
   tells you what to do — nothing at all when the workspace is ignored, snoozed or the store itself.
   **A harness without that hook:** run `pinax where` yourself once when you start working in a
   repo, and act on it the same way.
-  - **Tracked:** at natural checkpoints (a commit, a PR, a decision, the end of a task) **offer**
+  - **Tracked:** it names the page and the live projects below it, each with its next step: open the
+    one your work belongs to before you advise. At natural checkpoints (a commit, a PR, a decision, the end of a task) **offer**
     a one-line pinax update — a log entry, a new `next`, `verified today`, a decision — and write
     it only on a yes. Never mid-task, never unasked.
   - **Undecided:** ask **once**, at the first natural pause after the user's request is handled:

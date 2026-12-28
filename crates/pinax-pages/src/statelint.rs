@@ -106,7 +106,7 @@ impl Reading {
     }
 }
 
-fn section_name(heading: &str) -> String {
+pub fn section_name(heading: &str) -> String {
     static SUBTITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+[—–-]\s+|\s*\(").expect("a valid pattern"));
     let name = SUBTITLE.split(heading).next().unwrap_or_default();
     py::strip(name).to_lowercase()

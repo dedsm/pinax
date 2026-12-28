@@ -1,3 +1,4 @@
+use pinax_links::headings::SECTION;
 use pinax_views::page::{
     AddsTopic, Again, MeetingPage, MeetingPart, MeetsNext, NOTHING_DECIDED, NOTHING_OWED, Past, Stage, TopicWritten,
     carried_over, held_there,
@@ -7,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::talks::Side;
-use crate::shared::body::{Piece, SECTION, text};
+use crate::shared::body::{Piece, text};
 use crate::shared::known::{decided_there, inline, through, words};
 use crate::shared::marks::{Block, Mark, compared, one};
 use crate::shared::reading::Reading;

@@ -206,27 +206,27 @@ gate, auto-push and `pinax health`: `.agents/rules/tooling.md`; the daily view: 
 
 ## Committing — other sessions may be writing too
 
-Assume another agent session — another terminal, another harness — may be editing this store
-right now. So:
+Another agent session, of any harness, may be editing this store. So:
 
-- **Commit only the files you wrote, with `pinax commit`, never `git commit`** (it is refused). Keep a list as you go: every writer
+- **Commit only the files you wrote, with `pinax commit`, never `git commit`** (it is refused). Keep a list: every writer
   prints the path it wrote (`pinax new`, `set`, `done`, `track`, `ignore`/`snooze` →
-  `workspaces.md`), `pinax mv` prints the destination and every file whose links it rewrote, and
-  pages you hand-edit are yours too. For a move, pass both sides — the old path stages the
+  `workspaces.md`), `pinax mv` the destination and every file whose links it rewrote, and pages
+  you hand-edit are yours. For a move, pass both sides — the old path stages the
   deletion. Then: `pinax commit --log "<what changed> — [[page]]" <paths…>`. **No `-m`**: the
   message is generated from the staged paths (`projects: 2 files, log`), because a commit message
   is plaintext on the remote forever; the narrative goes in `--log`, which is encrypted. A new
   store's first commit is `git -C <store> ls-files -z --cached --others --exclude-standard |
   pinax commit --paths-from-stdin` (one commit).
+- **It stops once when where a live page stands changes**: mend the other pages that still say the old
+  thing, then `--checked`; `--same-facts` when no fact changed (`capture-and-query.md`).
 - **Never `git add -A` or `git add .`** — they stage other sessions' half-done work.
-- **Your log entry goes through `--log`, not `pinax log` + commit.** `log.md` is shared: every
-  session prepends to it, and `--log` writes your entry into the staged version as well as the
-  working file, so other sessions' uncommitted entries stay theirs. Wherever this manual says
-  "`pinax log` …, then commit", do it as one `pinax commit --log`. (`log.md` is passed as a
-  path only after `pinax rotate-log`.)
+- **Your log entry goes through `--log`, not `pinax log` + commit.** `log.md` is shared, and
+  `--log` commits your entry without other sessions' uncommitted ones. Wherever this manual says
+  "`pinax log` …, then commit", do it as one `pinax commit --log`. (Pass `log.md` as a path only
+  after `pinax rotate-log`.)
 - **If `pinax commit` says other changes are already staged**, they are not yours: don't commit,
   unstage or "clean up" them. Tell the user, and commit once that session has.
-- **`pinax sync` refuses a dirty tree** — with concurrent sessions that is a feature: wait, or ask.
+- **`pinax sync` refuses a dirty tree**, on purpose: wait, or ask.
 
 ## Topic rules — read the matching one before acting
 

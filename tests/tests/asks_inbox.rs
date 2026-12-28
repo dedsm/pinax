@@ -333,7 +333,7 @@ fn ac147a_ac147e_an_undo_is_refused_whole_when_what_it_would_take_back_changed_o
             &starts,
             |s, _| {
                 s.write(ROPE, &s.read(ROPE).replace("status: active", "status: blocked"));
-                s.pinax(&["commit", ROPE]).ok();
+                s.pinax(&["commit", "--checked", ROPE]).ok();
             },
             "changed since",
         ),

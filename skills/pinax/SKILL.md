@@ -200,13 +200,18 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    which is encrypted. Track the paths as you go — every writer prints what it wrote, and
    `pinax mv` lists the destination and each file it rewrote (pass both sides of a move). Never
    `git add -A`. The log entry goes through `--log` because `log.md` is shared:
-   it is written into the staged copy too, so other sessions' uncommitted entries stay theirs. If
+   it is written into the staged copy too, so other sessions' uncommitted entries stay theirs.
+   When the commit changes where a live page stands (`status`, `summary`, `next`, `## Current state`)
+   it is refused once and gives each field's old text (what the section said: `git -C <store> diff HEAD
+   -- <page>`): look for the old words in the other pages, in those `pinax links --to <page>` lists and in the page's parent, mend what still says them, and commit again, those
+   pages too, with `--checked`; or with `--same-facts` when no fact changed that another page could
+   repeat. Never give a flag without having looked. If
    `pinax commit` reports other changes already staged, they belong to another session — leave
    them, tell the user. `pinax commit` regenerates `index.md` and the directories **from the staged
    tree**, checks what it is about to commit, then pushes, rebasing over a moved remote — unless
    other uncommitted changes are present, in which case it leaves the commit unpushed rather than
-   touch them. It never forces. To undo a commit: `git -C <store> revert --no-commit <sha>`, then
-   `pinax commit <the paths it changed>`. When it says a page **changed here and on the remote**,
+   touch them. It never forces. To undo a commit: `git -C <store> revert --no-commit <sha>`, look
+   for pages that repeat what you take back, then `pinax commit --checked <the paths it changed>`. When it says a page **changed here and on the remote**,
    tell the user which pages and leave it to a person; a rebase of your own that stops is taken back
    with `git -C <store> rebase --abort` first (`<store>/.agents/rules/encryption.md`). When the push
    is refused over a page in the clear, do what the refusal says. Never `--no-verify`.
@@ -258,7 +263,7 @@ latest conventions after an update brought a new CLI (Governance says how it is 
 2. **Check and report.** `pinax hooks --check` (Home Manager's rebuild, `pinax init`, `pinax clone`,
    `pinax encrypt --unlock` and `pinax hooks --install` install them), then report a summary and append it to `log.md`. The
    store auto-pushes, so rollback of a bad step undoes its commit, never a force-push:
-   `git -C <store> revert --no-commit <sha>`, then `pinax commit <the paths it changed>`. A plain
+   `git -C <store> revert --no-commit <sha>`, then `pinax commit --checked <the paths it changed>`. A plain
    `git revert` checks nothing and the push refuses it; the way out is in
    `.agents/rules/encryption.md` ("Undoing a commit"). Never cherry-pick (nothing checks it and
    nothing catches it): `git cherry-pick --no-commit`, then `pinax commit`.

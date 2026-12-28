@@ -779,7 +779,7 @@ fn ac146i_nothing_but_the_web_app_writes_it() {
     let kept = noted(&s);
     edit(&s, ROUTE, "Few of them.", "Fog.");
     s.pinax(&["set", "route", "next", "Rest"]).ok();
-    s.pinax(&["commit", ROUTE, "--log", "[[route]]: rested"]).ok();
+    s.pinax(&["commit", "--checked", ROUTE, "--log", "[[route]]: rested"]).ok();
     s.pinax(&["day"]).ok();
     assert_eq!(noted(&s), kept);
 }
