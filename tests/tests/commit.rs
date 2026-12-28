@@ -83,6 +83,7 @@ fn every_kind_of_path_in_one_commit() {
         &s.store().join("projects"),
         &[
             "commit",
+            "--same-facts",
             "projects/p1.md",
             p2.to_str().expect("UTF-8"),
             "projects/p3.md",
@@ -633,4 +634,267 @@ fn ac162f_a_commit_is_made_whatever_the_clean_filter_gives_and_the_push_is_what_
         assert!(run.stderr.contains(&format!(" {path}: not ciphertext")), "{path}: {}", run.stderr);
     }
     assert_eq!(s.remote_head(), sent);
+}
+
+const ROUTE: &str = "projects/route.md";
+
+const STOOD: &str = "\n## Current state\n\nTwo boats are out.\nThe third waits for [[pat]].\n\n### Boats\n\nBoth are old.\n\n\
+                     ## Open\n\nWho steers?\n";
+
+fn standing(kind: &str, status: &str) -> String {
+    let fields = "next: Ask the harbour\nsummary: Boats that find their way\n";
+    fm("Route", kind, status, &[], fields) + STOOD
+}
+
+fn stands(kind: &str, status: &str, path: &str) -> Sandbox {
+    let s = store();
+    s.write("resources/pat.md", &fm("Pat", "resource", "active", &["person"], "summary: a person\n"));
+    s.write(path, &standing(kind, status));
+    s.commit_all("store: 2 files");
+    s
+}
+
+fn puts(s: &Sandbox, path: &str, was: &str, now: &str) {
+    let text = s.read(path);
+    assert!(text.contains(was), "{was:?} in {text}");
+    s.write(path, &text.replacen(was, now, 1));
+}
+
+#[track_caller]
+fn asks(s: &Sandbox, path: &str, why: &[&str]) -> Run {
+    let (tree, index) = (s.tree(), index_as_it_is(s));
+    let run = refused(s, &["--log", "[[route]]: moved on", path], path);
+    for words in why {
+        assert!(run.stderr.contains(words), "{words:?} in:\n{}", run.stderr);
+    }
+    assert_eq!((s.tree(), index_as_it_is(s)), (tree, index), "no file is written, the log's among them");
+    run
+}
+
+#[test]
+fn ac206a_a_commit_that_changes_where_a_live_page_stands_is_refused_with_what_changed_and_what_to_do() {
+    let s = stands("project", "active", ROUTE);
+    s.write("areas/sea.md", &fm("Sea", "area", "active", &[], ""));
+    s.commit_all("areas: 1 file");
+    puts(&s, ROUTE, "status: active", "status: blocked");
+    puts(&s, ROUTE, "summary: Boats that find their way", "summary: Ships that find their way");
+    puts(&s, ROUTE, "next: Ask the harbour", "next: Ask the port");
+    puts(&s, ROUTE, "Two boats", "Three boats");
+    puts(&s, "areas/sea.md", "owner: me", "next: Look at the tide\nowner: me");
+    let run = commit(&s, &["--log", "[[route]]: moved on", ROUTE, "areas/sea.md"]).code(1);
+    assert_eq!(run.stdout, "");
+    let said = run.said().join("\n");
+    insta::assert_snapshot!(said, @r"
+    pinax: another page may still say what this commit changes of where a live page stands:
+      areas/sea.md
+        next, was empty
+      projects/route.md
+        status, was: active
+        summary, was: Boats that find their way
+        next, was: Ask the harbour
+        Current state
+    Look for the old words in the other pages, in those `pinax links --to <page>` lists and in the page's parent, and mend what still says them. Then run the commit again with `--checked`, or with `--same-facts` when no fact changed that another page could repeat.
+    ");
+}
+
+#[test]
+fn ac206a_each_live_page_of_work_is_asked_about_for_each_thing_that_says_where_it_stands() {
+    for (kind, status, path) in [
+        ("goal", "active", "goals/route.md"),
+        ("initiative", "blocked", ROUTE),
+        ("project", "blocked", ROUTE),
+        ("area", "active", "areas/route.md"),
+    ] {
+        let s = stands(kind, status, path);
+        let was = s.read(path);
+        let at = format!("status: {status}");
+        let changes: [(&str, &str, &[&str]); 9] = [
+            (&at, "status: done\nfinished: 2026-01-15", &["status", status]),
+            ("summary: Boats that find their way\n", "", &["summary", "Boats that find their way"]),
+            ("Ask the harbour", "Ask the port", &["next", "Ask the harbour"]),
+            ("Two boats are out.", "One boat is out.", &["Current state"]),
+            ("Both are old.", "One is old.", &["Current state"]),
+            ("[[pat]]", "[[pat|the pilot]]", &["Current state"]),
+            ("The third waits for [[pat]].\n", "", &["Current state"]),
+            ("## Current state\n", "## Where it was\n", &["Current state"]),
+            ("## Open\n", "", &["Current state"]),
+        ];
+        for (from, to, why) in changes {
+            puts(&s, path, from, to);
+            asks(&s, path, why);
+            s.write(path, &was);
+        }
+    }
+}
+
+#[test]
+fn ac206a_a_page_is_asked_about_when_its_folder_or_stdin_names_it_and_one_that_did_not_change_is_not_named() {
+    let s = stands("project", "active", ROUTE);
+    s.write("projects/still.md", &project("Still"));
+    s.commit_all("projects: 1 file");
+    puts(&s, ROUTE, "Ask the harbour", "Ask the port");
+    puts(&s, "projects/still.md", "owner: me", "due: 2026-02-01\nowner: me");
+    let run = asks(&s, "projects", &[ROUTE, "Ask the harbour"]);
+    assert!(!run.stderr.contains("still.md"), "{}", run.stderr);
+    let before = state(&s);
+    let run = s.pinax_with_input(&["commit", "--paths-from-stdin"], &format!("{ROUTE}\0")).code(1);
+    assert!(run.stderr.contains("--checked") && run.stderr.contains(ROUTE), "{}", run.stderr);
+    assert_eq!(state(&s), before);
+    s.pinax_with_input(&["commit", "--checked", "--paths-from-stdin"], &format!("{ROUTE}\0")).ok();
+    assert_eq!(message(&s), "projects: 1 file");
+}
+
+#[test]
+fn ac206a_a_page_with_one_change_is_told_of_that_one_alone() {
+    let s = stands("project", "active", ROUTE);
+    let was = s.read(ROUTE);
+    for (from, to, told) in [
+        ("Ask the harbour", "Ask the port", "    next, was: Ask the harbour"),
+        ("Two boats", "Three boats", "    Current state"),
+    ] {
+        puts(&s, ROUTE, from, to);
+        let run = asks(&s, ROUTE, &[]);
+        let said = run.said();
+        assert_eq!(said[1..said.len() - 1], ["  projects/route.md", told], "{}", run.stderr);
+        s.write(ROUTE, &was);
+    }
+}
+
+#[test]
+fn ac206a_current_state_is_found_however_its_heading_is_written() {
+    for heading in ["## Current state ##", "Current state\n-------------", "## Current state (June)"] {
+        let s = stands("project", "active", ROUTE);
+        puts(&s, ROUTE, "## Current state", heading);
+        commit(&s, &["--same-facts", ROUTE]).ok();
+        puts(&s, ROUTE, "Who steers?", "Who looks out?");
+        commit(&s, &[ROUTE]).ok();
+        puts(&s, ROUTE, "Two boats", "Three boats");
+        asks(&s, ROUTE, &["Current state"]);
+    }
+}
+
+#[test]
+fn ac206c_where_a_page_the_commit_does_not_name_stands_asks_nothing() {
+    let s = stands("project", "active", ROUTE);
+    s.write("projects/still.md", &project("Still"));
+    s.commit_all("projects: 1 file");
+    puts(&s, ROUTE, "Ask the harbour", "Ask the port");
+    puts(&s, "projects/still.md", "owner: me", "due: 2026-02-01\nowner: me");
+    commit(&s, &["projects/still.md"]).ok();
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, format!(" M {ROUTE}\n"), "it waits, uncommitted");
+}
+
+#[test]
+fn ac206c_a_live_page_that_is_still_ciphertext_is_refused_by_the_gate_with_what_to_run() {
+    let s = stands("project", "active", ROUTE);
+    fs::write(s.store().join(ROUTE), s.blob("HEAD:index.md")).expect("written");
+    let run = commit(&s, &[ROUTE]).code(1);
+    let said = format!("error: {ROUTE}: encrypted twice — run `pinax encrypt --unlock`, then add it again");
+    assert!(run.said().contains(&said.as_str()), "{}", run.stderr);
+}
+
+#[test]
+fn ac206b_with_either_flag_the_commit_is_made_as_it_would_be_and_a_flag_nothing_asked_for_changes_nothing() {
+    for flag in ["--checked", "--same-facts"] {
+        let s = stands("project", "active", ROUTE);
+        puts(&s, ROUTE, "Ask the harbour", "Ask the port");
+        let n = count(&s);
+        commit(&s, &[flag, "--log", "[[route]]: moved on", ROUTE]).ok();
+        assert_eq!((count(&s), message(&s).as_str()), (n + 1, "projects: 1 file, log"), "{flag}");
+        assert!(show(&s, "HEAD:log.md").ends_with(&format!("\n\n- {TODAY} — [[route]]: moved on\n")), "{flag}");
+        assert_eq!(show(&s, &format!("HEAD:{ROUTE}")), s.read(ROUTE));
+        assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "{flag}");
+
+        puts(&s, "resources/pat.md", "a person", "the pilot");
+        let run = commit(&s, &[flag, "resources/pat.md"]).ok();
+        assert_eq!((message(&s).as_str(), run.said()), ("resources: 1 file", vec![]), "{flag}");
+        refused(&s, &[flag, "PERSONAL.md"], "pinax: nothing to commit — none of the given paths changed");
+    }
+}
+
+#[test]
+fn ac206b_both_flags_together_are_a_usage_error() {
+    let s = stands("project", "active", ROUTE);
+    puts(&s, ROUTE, "Ask the harbour", "Ask the port");
+    let before = state(&s);
+    let run = commit(&s, &["--checked", "--same-facts", ROUTE]).code(2);
+    assert!(run.stderr.contains("--checked") && run.stderr.contains("--same-facts"), "{}", run.stderr);
+    assert_eq!(state(&s), before);
+}
+
+#[test]
+fn ac206c_a_change_of_anything_else_of_a_live_page_is_committed_without_the_question() {
+    let s = stands("project", "active", ROUTE);
+    for (what, from, to) in [
+        ("another field", "owner: me", "due: 2026-02-01\nattention: focus\nowner: me"),
+        ("its title", "title: Route", "title: The route"),
+        ("another section", "Who steers?", "Who steers, and who looks out?"),
+        ("the words before its sections", "# Route\n", "# Route\n\nA boat knows where it is.\n"),
+        ("a section of its own", "## Open\n", "## Decisions\n\nNo sails.\n\n## Open\n"),
+        ("whitespace in a field", "next: Ask the harbour", "next: Ask  the harbour"),
+        ("whitespace in the text", "Two boats are out.\nThe third waits", "Two boats are out. The\nthird\n\nwaits"),
+        ("what a link points to", "waits for [[pat]].", "waits for [[resources/pat]]."),
+    ] {
+        puts(&s, ROUTE, from, to);
+        let run = commit(&s, &[ROUTE]);
+        assert_eq!(run.code, 0, "{what}: {}", run.stderr);
+    }
+    puts(&s, ROUTE, "Ask  the harbour", "Ask the port");
+    asks(&s, ROUTE, &["next"]);
+}
+
+#[test]
+fn ac206c_a_page_that_is_new_moved_gone_not_live_or_of_another_kind_is_committed_without_the_question() {
+    let s = store();
+    let live = standing("project", "active").replace("[[pat]]", "Pat");
+    s.write(ROUTE, &live);
+    commit(&s, &[ROUTE]).ok();
+    puts(&s, ROUTE, "Ask the harbour", "Rest");
+    asks(&s, ROUTE, &["next"]);
+    s.pinax(&["done", "route"]).ok();
+    s.pinax(&["mv", "route", "archive/route"]).ok();
+    commit(&s, &[ROUTE, "archive/route.md"]).ok();
+
+    for (kind, status, path) in [
+        ("project", "idea", "projects/a.md"),
+        ("project", "planned", "projects/b.md"),
+        ("goal", "done", "goals/c.md"),
+        ("area", "archived", "areas/d.md"),
+        ("resource", "active", "resources/e.md"),
+        ("moc", "active", "mocs/f.md"),
+    ] {
+        s.write(path, &standing(kind, status).replace("[[pat]]", "Pat"));
+        commit(&s, &[path]).ok();
+        puts(&s, path, "Ask the harbour", "Ask the port");
+        puts(&s, path, "Two boats", "Three boats");
+        puts(&s, path, "Boats that find", "Ships that find");
+        if kind == "project" {
+            puts(&s, path, &format!("status: {status}"), "status: active");
+        }
+        let run = commit(&s, &[path]);
+        assert_eq!(run.code, 0, "{kind} {status}: {}", run.stderr);
+    }
+
+    s.git(&["rm", "-q", "projects/a.md"]).ok();
+    commit(&s, &["projects/a.md"]).ok();
+}
+
+#[test]
+fn ac206c_a_change_made_in_the_web_app_is_committed_without_the_question() {
+    let s = stands("project", "active", ROUTE);
+    let n = count(&s);
+    let web = s.serve(&[]);
+    let mut app = web.asked_by(&s);
+    for change in [
+        serde_json::json!({"step": {"was": "Ask the harbour", "to": "Ask the port"}}),
+        serde_json::json!({"standing": {"was": "active", "to": "blocked"}}),
+    ] {
+        let answer = app.post("/api/change", &serde_json::json!({"path": ROUTE, "change": change}));
+        assert!(answer["made"]["said"].is_string(), "{answer}");
+    }
+    assert_eq!(count(&s), n + 2);
+    let page = show(&s, &format!("HEAD:{ROUTE}"));
+    assert!(page.contains("\nnext: Ask the port\n") && page.contains("\nstatus: blocked\n"), "{page}");
+    puts(&s, ROUTE, "Ask the port", "Rest");
+    asks(&s, ROUTE, &["next"]);
 }

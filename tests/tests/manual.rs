@@ -510,3 +510,33 @@ fn ac184n_the_manual_says_that_a_task_s_notes_are_on_its_screen_and_what_never_g
     }
     assert!(joined(&read(&s, ".agents/rules/meetings-and-reviews.md")).contains("belongs in evidence"));
 }
+
+#[test]
+fn ac206e_the_manual_says_to_look_before_advising_and_to_mend_the_old_statement_wherever_it_stands() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let says: [(&str, &[&str]); 3] = [
+        (
+            ".agents/rules/capture-and-query.md",
+            &[
+                "Before you advise on a subject, search the store for it",
+                "open the live project it belongs to",
+                "how old what the page says is",
+                "the source its `## Tracker` names",
+                "Replace the old statement; never add a newer one under it",
+                "mend it in the same commit",
+                "Leave dated records as they are",
+                "`--checked`",
+                "`--same-facts`",
+            ],
+        ),
+        ("AGENTS.md", &["`--checked`", "`--same-facts`"]),
+        (".agents/rules/tracker-standings.md", &["the channel the project is driven in"]),
+    ];
+    for (file, words) in says {
+        let text = joined(&read(&s, file));
+        for words in words {
+            assert!(text.contains(words), "{file} says {words:?}");
+        }
+    }
+}

@@ -14,14 +14,15 @@ use pinax_kernel::refusal::Refusal;
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::manual::template;
 use pinax_lifecycle::version::STAMP;
+use pinax_links::graph::{Node, descendants};
 use pinax_pages::new::Store;
-use pinax_pages::page::Page;
+use pinax_pages::page::{Page, reference};
 use pinax_pages::resolve::store_pages;
 use pinax_pages::set::{EditError, add_item, read};
 use pinax_web::sessions::On;
-use pinax_workspaces::claims::{self, FIELD, Track, Where, all};
+use pinax_workspaces::claims::{self, FIELD, Located, State, Track, Where, all};
 use pinax_workspaces::file::{File, SNOOZE_DAYS, WORKSPACES, switched_on, until};
-use pinax_workspaces::hook::{advice, other_store};
+use pinax_workspaces::hook::{advice, live_projects, other_store};
 use pinax_workspaces::identity::{Workspace, not_a_directory, workspace_of};
 
 use super::web::known;
@@ -128,11 +129,12 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         return Ok(0);
     }
     let dir = store_key(&named);
+    let pages = if dir.starts_with(&store) { Vec::new() } else { pages(cx) };
     let found = if dir.starts_with(&store) {
         Ok(Where::store(&dir))
     } else {
         let ws = workspace(&dir, cx);
-        Where::locate(&dir, &ws, &pages(cx), || File::read(cx.files, scaffold()), cx.clock.today())
+        Where::locate(&dir, &ws, &pages, || File::read(cx.files, scaffold()), cx.clock.today())
     };
     let found = match found {
         Ok(found) => found,
@@ -141,7 +143,7 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
     };
     if args.hook {
         lines.extend(plain.then(|| store_line(&plain_token())));
-        lines.extend(advice(&found, &store, args.session.as_deref()));
+        lines.extend(advice(&found, &store, args.session.as_deref(), &projects_of(&found, &pages)));
         return said(&lines, out);
     }
     if args.json {
@@ -149,6 +151,12 @@ pub fn locate(args: &WhereArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {
         return Ok(0);
     }
     said(&found.lines(&store), out)
+}
+
+fn projects_of(found: &Where, pages: &[Node]) -> Vec<String> {
+    let Where::Workspace(Located { state: State::Tracked { page, .. }, .. }) = found else { return Vec::new() };
+    let root = pages.iter().find(|(path, _)| path == page);
+    root.map_or_else(Vec::new, |root| live_projects(reference(page.as_str()), &descendants(root, pages)))
 }
 
 pub fn track(args: &TrackArgs, cx: &Context<'_>, out: &mut dyn Write) -> Ran {

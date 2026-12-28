@@ -25,6 +25,9 @@ the sentence stays true forever.
   never status.** The shape:
   > Initiative `Foundation · Platform & IaC Kit` · five milestone projects named `IaC Kit · …` ·
   > stories PLT-42–PLT-63 under epics PLT-134–PLT-153. Structure: [[kits-structure]].
+
+  It holds the channel the project is driven in as well (a chat channel, a mailing list, a recurring call's notes): a link
+  or a name, so that whoever needs the latest knows where to look first.
 - **What makes ID-only citation safe** — this is the load-bearing assumption, so know it: Linear
   guarantees **identifiers never change on a move**. Renaming a project or initiative preserves
   both the id and the URL (a renamed project still resolves from its old slug). A tracker without

@@ -4,6 +4,7 @@ pub mod hooks;
 pub mod ports;
 pub mod post_commit;
 pub mod reindex_staged;
+mod related;
 pub mod remote;
 pub mod seen;
 pub mod writeset;

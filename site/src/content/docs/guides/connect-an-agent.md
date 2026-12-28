@@ -16,7 +16,7 @@ pinax setup
 ```
 
 It says which folders it would write, one for each agent, and asks. Answer `y`. Each folder has a skill, which says how your store is
-used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to. Your
+used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to, with the live projects under that page. Your
 own settings stay as they are. Then it asks whether to start the [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you), which are apart: a no to them leaves your agents connected.
 
 A folder that is there already and that `pinax setup` did not write is left alone, and named. If you once put the skill there by hand,
@@ -65,7 +65,7 @@ or
 
 > Ask me again in two weeks.
 
-From then on, an agent that starts in a tracked folder knows the page and its next step. After a commit or a decision it
+From then on, an agent that starts in a tracked folder knows the page, its next step, and the live projects under it with theirs. After a commit or a decision it
 offers to write a line there, and writes it when you say yes. A repository is known by its remote, so another copy of
 it, or the same one on another computer, belongs to the same page. A folder with no git is known by where it is.
 

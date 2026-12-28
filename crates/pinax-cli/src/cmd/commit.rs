@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use path_clean::PathClean;
 use pinax_capture::log;
-use pinax_commits::commit::{Request, Store, commit, failed};
+use pinax_commits::commit::{Related, Request, Store, commit, failed};
 use pinax_commits::hooks::require;
 use pinax_fs::store::store_key;
 use pinax_gate::ports::StagedTree;
@@ -29,6 +29,23 @@ pub struct CommitArgs {
     /// Read NUL-separated store paths from stdin and make one commit of them.
     #[arg(long)]
     pub paths_from_stdin: bool,
+    /// You looked for what other pages still say of a change of where a live page stands (its status, summary, next step
+    /// or current state), and mended it: without this or --same-facts such a commit is refused.
+    #[arg(long, conflicts_with = "same_facts")]
+    pub checked: bool,
+    /// No fact changed that another page could repeat, as when the words alone are better: commit it without looking.
+    #[arg(long)]
+    pub same_facts: bool,
+}
+
+impl CommitArgs {
+    fn related(&self) -> Related {
+        match (self.checked, self.same_facts) {
+            (true, _) => Related::Checked,
+            (_, true) => Related::SameFacts,
+            _ => Related::Unchecked,
+        }
+    }
 }
 
 pub fn run(args: &CommitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Ran {
@@ -66,7 +83,7 @@ fn committed(args: &CommitArgs, cx: &Context<'_>) -> Result<pinax_commits::ports
         Some(given) => Some(log::entry(cx.clock.today(), &log::Message::new(given)?)),
         None => None,
     };
-    let request = Request { message: args.message.clone(), log: entry, paths };
+    let request = Request { message: args.message.clone(), log: entry, paths, related: args.related() };
     let generated = generated_files(cx);
     let judge = |tree: &dyn StagedTree| judged(tree, cx);
     commit(&request, &Store { files: cx.files, writer: cx.writer, generated: &generated, judge: &judge }, cx.git)

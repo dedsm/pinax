@@ -10,7 +10,7 @@ use pinax_kernel::store::ReadError;
 use pinax_pages::page::{Page, Value, reference, strip};
 use pinax_pages::schema::{Bucket, Status};
 use regex::Regex;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 
 use crate::file::File;
 use crate::identity::{Kind, Workspace};
@@ -160,10 +160,29 @@ pub struct Located {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum State {
-    Tracked { claim: String, page: String, status: Option<Value>, next: Option<Value>, others: Vec<String> },
-    Ignored { claim: String },
-    Snoozed { claim: String, until: String },
-    Undecided { candidates: Vec<String>, areas: Vec<String> },
+    Tracked {
+        claim: String,
+        #[serde(serialize_with = "by_reference")]
+        page: RelPath,
+        status: Option<Value>,
+        next: Option<Value>,
+        others: Vec<String>,
+    },
+    Ignored {
+        claim: String,
+    },
+    Snoozed {
+        claim: String,
+        until: String,
+    },
+    Undecided {
+        candidates: Vec<String>,
+        areas: Vec<String>,
+    },
+}
+
+fn by_reference<S: Serializer>(page: &RelPath, to: S) -> Result<S::Ok, S::Error> {
+    to.serialize_str(reference(page.as_str()))
 }
 
 impl Where {
@@ -191,10 +210,10 @@ impl Where {
         let candidates = ws.candidates();
         let claimed = claims(pages);
         if let Some((claim, owners)) = candidates.iter().find_map(|c| claimed.get(c).map(|o| (c, o))) {
-            let (_, owner) = owners[0];
+            let (path, owner) = owners[0];
             return Ok(located(State::Tracked {
                 claim: claim.clone(),
-                page: reference(owners[0].0.as_str()).to_owned(),
+                page: path.clone(),
                 status: owner.get("status").cloned(),
                 next: owner.get("next").cloned(),
                 others: owners[1..].iter().map(|(p, _)| reference(p.as_str()).to_owned()).collect(),
@@ -222,6 +241,7 @@ impl Where {
         match &at.state {
             State::Tracked { claim, page, status, .. } => {
                 let status = status.as_ref().map_or_else(|| "None".to_owned(), Value::to_python_str);
+                let page = reference(page.as_str());
                 lines.push(format!("tracked    by {page} ({status}) via '{claim}'"));
             }
             State::Ignored { claim } => lines.push(format!("ignored    via '{claim}' (workspaces.md)")),

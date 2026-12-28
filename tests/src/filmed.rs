@@ -51,7 +51,7 @@ while IFS= read -r said; do
         *"next step"*)
             page=$(pinax where --hook 2> /dev/null | sed -n "s/^this session was started in the web app from '\(.*\)' .*/\1/p")
             pinax set "$page" next "test it at Halmsund for two weeks in January" > /dev/null 2>&1
-            pinax commit "$page" > /dev/null 2>&1
+            pinax commit --checked "$page" > /dev/null 2>&1
             printf '\nThe page has it now, and it is committed.\n' ;;
         *"my assessment"*)
             page=$(pinax where --hook 2> /dev/null | sed -n "s/^this session was started in the web app from '\(.*\)' .*/\1/p")
@@ -524,6 +524,6 @@ fn changed_since(s: &Sandbox) {
         ("berth", "the port agreed to a test feed, and sends the credentials next week"),
         ("drills", "moved past the holidays, when the crews are back"),
     ] {
-        runs(&["commit", "--log", &format!("[[{page}]]: {said}"), &format!("projects/{page}.md")]);
+        runs(&["commit", "--checked", "--log", &format!("[[{page}]]: {said}"), &format!("projects/{page}.md")]);
     }
 }

@@ -7,6 +7,7 @@ use pinax_links::generated::GeneratedFile;
 
 use crate::apart::{Change, Halted, LogEdit, Undone, Written, and_what_stays, not_held};
 use crate::ports::{HoldIndex, Holds, Judge, Recorded};
+use crate::related::{moved_on, unchecked};
 use crate::writeset::{add, claimed, generated_files, git_refusal};
 
 #[derive(Clone, Debug, Default)]
@@ -14,6 +15,15 @@ pub struct Request {
     pub message: Option<String>,
     pub log: Option<String>,
     pub paths: Vec<RelPath>,
+    pub related: Related,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Related {
+    #[default]
+    Unchecked,
+    Checked,
+    SameFacts,
 }
 
 pub struct Store<'a> {
@@ -54,6 +64,12 @@ pub fn commit(request: &Request, store: &Store<'_>, index: &dyn HoldIndex) -> Re
     let staged = commit.staged(false).map_err(git_refusal)?;
     if staged.is_empty() && request.log.is_none() {
         return Err(nothing_to_commit());
+    }
+    if request.related == Related::Unchecked {
+        let moved = moved_on(&staged, commit)?;
+        if !moved.is_empty() {
+            return Err(unchecked(&moved));
+        }
     }
     let message = match request.message.as_deref().filter(|m| !m.is_empty()) {
         Some(given) if is_mechanical(given) && !has_mechanical_trailer(given) => mechanical(given.trim()),

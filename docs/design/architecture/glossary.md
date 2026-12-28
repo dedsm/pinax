@@ -137,7 +137,7 @@ config [--page P] [--json] [--defaults] [--check] · meet REF [--date --topic --
 [--stamp] · task add TEXT [--owed|--waiting] [--with PERSON] [--page P] [--due DATE] [--tag T] [--note TEXT] · task list [--owed
 --waiting --with PERSON --page P --tag T --json] · task done|start|stop|reopen ID · task set ID [add's flags,
 --text TEXT, --untag T] · task show ID [--json] ·
-today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] · hooks [--install|--check] · hook NAME
+today · commit [-m MSG] [--log E] [paths] [--paths-from-stdin] [--checked|--same-facts] · hooks [--install|--check] · hook NAME
 [args] · setup [--remove] [--yes] · uninstall [--yes] · session-start claude-code|antigravity · web [--port N] · init [DIR] [--gpg-key K|--no-gpg] · clone URL [DIR] [--key-file F] · encrypt
 [--status|--unlock|--lock|--verify-key|--repoint|--deep] [--json] [--key-file F] · where [--dir D] [--json] [--hook]
 [--session S] [--all] · track P [--dir --subdir] · ignore [--dir --subdir] · snooze [--dir --subdir --days N] · global
@@ -151,7 +151,7 @@ unstamped, notify error · 2 usage error, internal error · 3 notify: no slot du
 ### Refusal codes (kernel::refusal::RefusalCode)
 NoStore, NotARepository, StoreLocked, StorePlain, UnlockInProgress, KeyUnavailable, NotFound, Ambiguous, InvalidSlug,
 PageExists, StemClash, NoFrontmatter, InvalidPage, FieldNotSettable, BadValue, ContextOff, ConfigInvalid, VersionSkew,
-DirtyTree, ForeignStaged, NothingToCommit, FixedClockCommit, RealStoreGuard, GateFailed,
+DirtyTree, ForeignStaged, NothingToCommit, RelatedUnchecked, FixedClockCommit, RealStoreGuard, GateFailed,
 MissingArgument, PortTaken.
 
 ### Store format v23
@@ -912,7 +912,7 @@ the directories' "Where they appear" column as `pinax reindex` does, but from th
 files the index holds, decrypted, so a page no one staged is in no commit's catalog. Each generated file whose text
 changes is staged through the clean filter and its working copy written only when it was the staged one (a copy with edits of its own stays). Nothing is printed;
 exit 0. An index git cannot read is `pinax: <git's reason>`, exit 1. `pinax commit [-m MSG] [--log E] [paths]
-[--paths-from-stdin]` (a writer) commits exactly the paths given (both sides of a move; a directory covers its files)
+[--paths-from-stdin] [--checked|--same-facts]` (a writer) commits exactly the paths given (both sides of a move; a directory covers its files)
 and the session's log entry. Under the fixed clock it is refused first (FixedClockCommit, as the test seam says). Then,
 each refused with exit 1 and HEAD, the index and the working tree as they were: `pinax: <store> is not a git repository`
 (NotARepository); paths given both ways, `pinax: pass the paths as arguments OR on stdin (--paths-from-stdin), not both`
@@ -932,7 +932,16 @@ go-ahead).` (ForeignStaged, the paths left staged); the log entry `- <today> —
 working one as `pinax log` puts it (so another session's uncommitted entries stay out of the commit); git's own lock taken,
 `Another program is using git in this store: it holds `.git/index.lock`. Let it finish, then try again. If none is
 running, remove that file.`, nothing written; `git add -A` of the paths (`pinax: staging failed:\n<git's reason>`, BadValue); nothing staged, judged on the blobs (`diff
---cached --quiet --no-textconv`), `pinax: nothing to commit — none of the given paths changed` (NothingToCommit). The
+--cached --quiet --no-textconv`), `pinax: nothing to commit — none of the given paths changed` (NothingToCommit); and, without `--checked` or
+`--same-facts` (both: usage error, exit 2), a change of where a live page stands (RelatedUnchecked, D-083): for each path
+that is a page of work (goal, initiative, project, area) with a live status in HEAD and still there under that path, a change of its `status`,
+`summary`, `next` or the text under its `Current state` (whatever subtitle the heading has), whitespace, what a link points to and generated blocks left out:
+`pinax: another page may still say what this commit changes of where a live page stands:`, then by path `  <path>` and
+under it each that changed, `    <field>, was: <old text>` (`    <field>, was empty`) or `    Current state`, then `Look for the old words in the other
+pages, in those `pinax links --to <page>` lists and in the page's parent, and mend what still says them. Then run the
+commit again with `--checked`, or with `--same-facts` when no fact changed that another page could repeat.` Either flag
+changes nothing else, and nothing when it would not be asked; a page whose staged text cannot be read is the gate's to
+refuse, and no change in the app and no `pinax sync` is asked. The
 message is `-m`'s, a mechanical subject without a trailer (`pinax rotate-log: <n> entries`, `pinax sync: stamp v<n>`,
 `pinax sync: mechanical refresh (v<a> → v<b>)`, `pinax sync: the person pages' task tag (v<a> → v<b>)`, or one an adopted history holds) gaining `\n\nPinax-Mechanical: true`;
 without `-m`, the generated message: one `<bucket>: <n> file` / `<n> files` part per bucket the staged paths are in
@@ -2048,7 +2057,10 @@ and the locked line (as health's), and nothing else; in a plain store, `store is
 workspace `pinax: this workspace (<claim>) is tracked by [[<page>]] (<status>[; next: <next>]). At natural checkpoints —
 …`, for an undecided one `pinax: this workspace (<identity>) is not tracked yet. Once, at the first natural pause …
 (likely pages: <[[page]], …, or none found>; areas: <[[area]], …, or none>; or a new project) … (asks again in 30 days)
-…`, both ending with the filing sentence naming `<store>/.agents/rules/file-a-session.md` and, with S, `\nSession
+…`, both ending with the filing sentence naming `<store>/.agents/rules/file-a-session.md`; for a tracked one, when a
+live initiative or project is below that page through `parent`, at any depth, `Live projects here:` and a line for each, the
+latest `updated` first, then by path: `- [[<page>]] <title> — next: <next>`, else ` — <summary>`, else the title alone,
+cut with `…` to at most 240 characters; past thirty, `… and <n> more: `pinax q --under <page>``; and, with S, `\nSession
 reference, for filing this session later: <S>`; nothing for the store itself or an ignored or snoozed workspace. Exit 0,
 a read that fails included (the lines before it stand).
 

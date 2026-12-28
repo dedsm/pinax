@@ -1,8 +1,9 @@
 use pinax_kernel::relpath::RelPath;
+use pinax_links::headings::SECTION;
 use pinax_views::page::{self, BECAUSE, DECISIONS, Dates, Day, MILESTONES, Reached, STATE};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::shared::body::{Caption, Part, Piece, SECTION, spaced};
+use crate::shared::body::{Caption, Part, Piece, spaced};
 use crate::shared::marks::{said, within};
 use crate::shared::reading::Reading;
 

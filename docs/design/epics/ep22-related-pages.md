@@ -47,7 +47,7 @@ The question is put by `pinax commit` alone. It is asked for each path of the co
 
 - **Size**: M: the question and the list are both what an agent is told when it matters and rest on one text of the manual, read whole by one reviewer; the question is a rule of the commit alone, and the list only reads.
 - **Risk**: high: it changes when a commit is refused.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/commit.rs tests/tests/where.rs tests/tests/session_hooks.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/mv.rs tests/tests/site.rs` passes, then `scripts/dev check`

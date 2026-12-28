@@ -43,6 +43,8 @@ pub trait Index {
 
     fn staged_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, IndexError>;
 
+    fn head_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, IndexError>;
+
     fn listed(&self) -> Result<Vec<RelPath>, IndexError>;
 
     fn place(&self, texts: &[(RelPath, String)]) -> Result<(), IndexError>;
@@ -264,6 +266,10 @@ mod memory {
         fn staged_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, IndexError> {
             let index = self.index.borrow();
             Ok(paths.iter().filter_map(|p| index.get(p.as_str()).map(|t| (p.clone(), t.clone()))).collect())
+        }
+
+        fn head_texts(&self, paths: &[RelPath]) -> Result<BTreeMap<RelPath, String>, IndexError> {
+            Ok(paths.iter().filter_map(|p| self.head.get(p.as_str()).map(|t| (p.clone(), t.clone()))).collect())
         }
 
         fn listed(&self) -> Result<Vec<RelPath>, IndexError> {

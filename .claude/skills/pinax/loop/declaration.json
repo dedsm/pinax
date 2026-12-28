@@ -348,7 +348,8 @@
           "part": "output",
           "what": "text and --json output outside the contracts",
           "paths": [
-            "crates/pinax-commits/src/apart.rs"
+            "crates/pinax-commits/src/apart.rs",
+            "crates/pinax-commits/src/related.rs"
           ]
         },
         {

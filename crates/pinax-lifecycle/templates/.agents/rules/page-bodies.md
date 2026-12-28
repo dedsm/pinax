@@ -21,8 +21,8 @@ The recurring shape, across kinds:
 - **Decisions** — *appended*, dated, each with its reasoning and consequences. Superseded entries
   stay, struck through, pointing at what replaced them.
 - **Open** — questions, risks, blockers. This section should **shrink**; delete lines as they close.
-- **Tracker** (optional) — the external issues this page follows: **links and stable identifiers
-  only, never status**. See the stanza shape in `tracker-standings.md`. One of the five
+- **Tracker** (optional) — the external issues this page follows and the channel it is driven in: **links and
+  stable identifiers only, never status**. See the stanza shape in `tracker-standings.md`. One of the five
   sections where naming a status is permitted, because quoting the tracker is the section's job.
 - **Drift** (projects tracking an external doc) — where the doc, the tracker and the code disagree.
   Exempt from the state-reading rule for the same reason: the disagreement cannot be recorded

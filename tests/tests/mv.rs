@@ -410,3 +410,22 @@ fn a_plain_store_refuses_mv() {
         "pinax: this store is not encrypted: create an encrypted store with `pinax init` and copy its content in"
     );
 }
+
+#[test]
+fn ac206c_the_links_mv_rewrites_where_a_live_page_stands_are_committed_without_the_question() {
+    let s = Sandbox::new().at(DAY);
+    s.hooked_store();
+    let page = fm("Route", "project", "active", &[], "next: \"Ask [[pat]]\"\nsummary: \"The boat of [[pat|Pat]]\"\n");
+    let state = "\n## Current state\n\nWaits for [[pat]], for [[pat|her word]] and for [[pat#Where|the place]].\n";
+    s.write("projects/route.md", &(page + state));
+    s.write("resources/pat.md", &fm("Pat", "resource", "active", &["person"], "summary: a person\n"));
+    s.commit_all("store: 2 files");
+    mv(&s, &["pat", "resources/pat-doe"]);
+    let moved = s.read("projects/route.md");
+    assert!(moved.contains("[[pat-doe]], for [[pat-doe|her word]] and for [[pat-doe#Where|the place]]"), "{moved}");
+    s.pinax(&["commit", "resources/pat.md", "resources/pat-doe.md", "projects/route.md"]).ok();
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "");
+    s.write("projects/route.md", &moved.replace("her word", "her answer"));
+    let run = s.pinax(&["commit", "projects/route.md"]).code(1);
+    assert!(run.stderr.contains("projects/route.md") && run.stderr.contains("Current state"), "{}", run.stderr);
+}

@@ -113,3 +113,13 @@ fn ac195i_the_skill_and_the_manual_say_how_pinax_is_brought_up_to_date_with_nix_
     let skill = read("skills/pinax/SKILL.md");
     assert!(!skill.contains("Nix-managed") && !skill.contains("read-only Nix"), "not every pinax is Nix's");
 }
+
+#[test]
+fn ac206e_the_skill_s_step_for_a_commit_names_the_two_flags_and_when_each_fits() {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let step = skill.split("\n4. **Commit**").nth(1).and_then(|rest| rest.split("\n## ").next()).expect("its step");
+    let text = step.split_whitespace().collect::<Vec<_>>().join(" ");
+    for words in ["`--checked`", "`--same-facts`", "`pinax links --to <page>`", "mend"] {
+        assert!(text.contains(words), "the step says {words:?}: {text}");
+    }
+}

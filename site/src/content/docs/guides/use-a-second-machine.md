@@ -110,10 +110,11 @@ both changed it, open it now and write in what you want to keep of theirs.
 Two things are done in another way. When `log.md` is on the list, do not take yours, which lacks the other's lines: add your
 lines to the file that is there. When you moved a page or took one away, do that again.
 
-Then commit all of it, and look whether something of yours is still missing:
+Then commit all of it, and look whether something of yours is still missing. Your pages may say another status or next step than the other computer's did, and a
+third page often still says the old thing: `--checked` tells `pinax commit` that you looked for it, and without it such a commit is refused.
 
 ```sh unrun="it needs two computers that wrote at once"
-pinax commit projects/berth-feed.md projects/cranes.md
+pinax commit --checked projects/berth-feed.md projects/cranes.md
 git -C ~/pinax diff --stat HEAD mine
 ```
 

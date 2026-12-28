@@ -21,6 +21,7 @@ description: "Workflows for capturing or ingesting information, answering questi
 2. Create or update the page: **`pinax new <kind> <slug> --summary "…" [--status …]`** for a new
    page, or **`pinax set <page> <field> <value>`** to update fields on an existing one. Edit the
    page **body** by hand. The writers set `created`/`updated`/`started`/`finished` for you.
+   A fact that changed: see **When a fact changes**, below.
 3. Wire cross-references: add `[[links]]` in the body, and add the page to every relevant MOC.
 4. If the input implies a personal next-action → add a task (`pinax task add`) and link it. If it is an
    issue that belongs in a team tracker → reference it there (per the active workspace's rules);
@@ -39,6 +40,10 @@ description: "Workflows for capturing or ingesting information, answering questi
 ### 2. QUERY — "what's the state of X", "what am I tracking"
 
 For "what's going on" as a whole, run **`pinax review`** — that's the question it answers.
+
+**Before you advise on a subject, search the store for it** (`pinax q`, `rg`, `index.md`) and open the live project
+it belongs to: what you are about to propose may be done, or turned down. Say how old what the page says is
+(`verified`, the dates in its text), and when it may have moved, look first at the source its `## Tracker` names.
 
 For a specific thing: read `index.md` first, then the relevant page(s)/MOC; use **`pinax q …`** for structured cuts
 (`--status`, `--kind`, `--tag`, `--overdue`, `--due-before`, `--due-within DAYS`, `--stale DAYS`) and `grep`/`rg` for
@@ -63,6 +68,18 @@ synthesis that vanishes into chat history is compounding lost. Trivia doesn't qu
 **`pinax set <page> status <value>`** (or `pinax done <page>`) — it bumps `updated` and stamps
 `started`/`finished` as the status crosses `active`/`done`. Edit the body for narrative, record it
 with **`pinax log "…"`**, `pinax check`, commit.
+
+### When a fact changes
+
+1. **Replace the old statement; never add a newer one under it.** A page that says both says neither.
+2. **Look for the old statement in the other pages** and mend it in the same commit: search for its words (`rg`), read the
+   pages `pinax links --to <page>` lists, and the page's parent.
+3. **Leave dated records as they are**: `log.md`, `raw/`, events, past meetings, `## Decisions`, `## Execution log`. They
+   say what was so then.
+
+`pinax commit` stops once when a live page's `status`, `summary`, `next` or `## Current state` changes, and gives each
+field's old text; what the section said is in `git -C <store> diff HEAD -- <page>`. Do step 2, then commit again with **`--checked`**, the pages you mended among its paths; or with
+**`--same-facts`** when no fact changed that another page could repeat (better wording, a next step nobody else names).
 
 ## When the user shares their screen
 
