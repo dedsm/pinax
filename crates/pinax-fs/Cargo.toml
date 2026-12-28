@@ -12,6 +12,7 @@ notify.workspace = true
 path-clean.workspace = true
 pinax-attention = { path = "../pinax-attention" }
 pinax-config = { path = "../pinax-config" }
+pinax-exec = { path = "../pinax-exec" }
 pinax-kernel = { path = "../pinax-kernel" }
 pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-pages = { path = "../pinax-pages" }

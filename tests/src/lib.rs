@@ -16,6 +16,7 @@ mod herdr;
 mod hooks;
 pub mod inbox;
 mod machine;
+mod opened;
 mod pages;
 mod programs;
 pub mod reading;
@@ -46,6 +47,7 @@ pub use figures::is_as_much_as;
 pub use gpg::RECIPIENTS;
 pub use herdr::{HERDR_ON_PATH, Herdr};
 pub use hooks::HOOKS;
+pub use opened::{Opened, is_as_git_ignores_or_filters};
 pub use pages::{BRAIN_PERSONAL, GITKEEP, PERSONAL, STAMP, bucket, fm};
 pub use series::{
     dated, evidence_page, is_neutral, meeting_page, meeting_with, path_of_meeting, review_page, series_page,

@@ -8,7 +8,7 @@ use pinax_config::resolved::Resolved;
 use pinax_config::validate::BuiltinFields;
 use pinax_encryption::refusal::CommandClass;
 use pinax_fs::machine::local_toml;
-use pinax_fs::store::{is_dir, read_named};
+use pinax_fs::store::is_dir;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
 use pinax_kernel::relpath::RelPath;
 use pinax_lifecycle::init::files;
@@ -92,7 +92,7 @@ pub fn run(args: &SyncArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
 
 fn by_hand(cx: &Context<'_>, out: &mut dyn Write) -> std::io::Result<()> {
     let Some(path) = local_toml(cx.config_home, cx.home) else { return Ok(()) };
-    let Ok(bytes) = read_named(&path) else { return Ok(()) };
+    let Ok(bytes) = cx.machine.read_local() else { return Ok(()) };
     let text = String::from_utf8_lossy(&bytes);
     let local = Resolved::resolve(None, Some(&text), cx.store, cx.machine, BuiltinFields(&[]));
     for leftover in local.leftovers() {

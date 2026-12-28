@@ -110,7 +110,7 @@ impl<'s> Journal<'s> {
     }
 
     fn now(&self, path: &RelPath) -> Result<Option<Vec<u8>>, Refusal> {
-        match self.store.files.read_raw(path) {
+        match self.store.files.read_raw_anew(path) {
             Ok(bytes) => Ok(Some(bytes)),
             Err(ReadError::Missing) => Ok(None),
             Err(why) => Err(cannot_be(path, "read", &why)),
@@ -253,7 +253,8 @@ fn apply(
         match step.action {
             Action::Mkdir => {}
             Action::Clear => {
-                let text = store.files.read_text(&STORE_FILE).map_err(|why| cannot_be(&STORE_FILE, "read", &why))?;
+                let text =
+                    store.files.read_text_anew(&STORE_FILE).map_err(|why| cannot_be(&STORE_FILE, "read", &why))?;
                 if let Some(cleared) = scaffold::cleared(&text) {
                     journal.put(&STORE_FILE, cleared.text.as_bytes())?;
                     changed.push(STORE_FILE);
@@ -306,7 +307,7 @@ fn apply(
     let what = format!("pinax sync: mechanical refresh, {}", plan.gap);
     let entry = log::entry(store.clock.today(), &log::Message::new(&what)?);
     let log_path = log_path();
-    let text = match store.files.read_text(&log_path) {
+    let text = match store.files.read_text_anew(&log_path) {
         Ok(text) => Some(text),
         Err(ReadError::Missing) => None,
         Err(why) => return Err(cannot_be(&log_path, "read", &why).into()),

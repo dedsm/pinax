@@ -45,7 +45,7 @@ pub(crate) fn bad(why: impl Into<String>) -> EditError {
 
 pub fn read(files: &dyn StoreFiles, path: &RelPath) -> Result<Page, EditError> {
     let text =
-        files.read_text(path).map_err(|error| EditError::Unreadable(Unreadable { path: path.clone(), error }))?;
+        files.read_text_anew(path).map_err(|error| EditError::Unreadable(Unreadable { path: path.clone(), error }))?;
     parse(&text).ok_or_else(|| Refusal::new(RefusalCode::NoFrontmatter, format!("{path} has no frontmatter")).into())
 }
 

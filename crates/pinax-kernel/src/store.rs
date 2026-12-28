@@ -39,6 +39,15 @@ pub trait StoreFiles {
         plaintext(self.read_raw(path)?)
     }
 
+    // D-082
+    fn read_raw_anew(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+        self.read_raw(path)
+    }
+
+    fn read_text_anew(&self, path: &RelPath) -> Result<String, ReadError> {
+        String::from_utf8(plaintext(self.read_raw_anew(path)?)?).map_err(|_| ReadError::NotText)
+    }
+
     fn read_text(&self, path: &RelPath) -> Result<String, ReadError> {
         String::from_utf8(self.read_bytes(path)?).map_err(|_| ReadError::NotText)
     }
@@ -92,6 +101,27 @@ pub trait StoreWriter {
     fn replace(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
         self.write(path, bytes)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileStood {
+    pub file: u64,
+    pub size: u64,
+    pub modified: (i64, i64),
+    pub changed: (i64, i64),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkingCopy {
+    pub bytes: Vec<u8>,
+    pub stood: Option<FileStood>,
+}
+
+// D-082
+pub trait WorkingCopies: fmt::Debug + Send + Sync {
+    fn copy(&self, path: &RelPath) -> Option<WorkingCopy>;
+
+    fn forget(&self);
 }
 
 pub fn is_ciphertext(bytes: &[u8]) -> bool {

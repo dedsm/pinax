@@ -151,6 +151,7 @@ impl SyncRepo for Repo {
             .open(&file)
             .map_err(|e| format!("{}: {e}", file.display()))?;
         opened.write_all(format!("{sep}{line}\n").as_bytes()).map_err(|e| format!("{}: {e}", file.display()))?;
+        self.reads_the_files_again();
         Ok(file)
     }
 

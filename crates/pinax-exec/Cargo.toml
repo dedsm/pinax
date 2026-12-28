@@ -1,12 +1,13 @@
 [package]
 name = "pinax-exec"
-description = "Pinax's process toolkit: running an outside program (ok, unavailable or timed out) and finding it"
+description = "Pinax's process toolkit: running an outside program (ok, unavailable or timed out) and finding it, and how a file stood"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
 wait-timeout.workspace = true
 
 [dev-dependencies]

@@ -603,6 +603,24 @@ fn ac162g_what_another_session_writes_between_the_check_and_the_commit_stays_out
 }
 
 #[test]
+fn ac209e_what_another_program_adds_to_the_log_while_a_commit_fails_is_kept() {
+    let s = store();
+    s.write("log.md", "# Log\n\n- old\n");
+    s.commit_all("store: 1 file");
+    let (was, n) = (s.read("log.md"), count(&s));
+    let git = s.root().join("git-with-another-at-the-log");
+    let log = s.store().join("log.md");
+    let theirs = format!("echo '- theirs' >>'{}'; exit 1", log.display());
+    let script = format!("#!/bin/sh\ncase \" $* \" in *' commit '*) {theirs} ;; esac\nexec git \"$@\"\n");
+    fs::write(&git, script).expect("written");
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("executable");
+    s.write("projects/mine.md", &project("Mine"));
+    let args = ["commit", "--log", "create | mine", "projects/mine.md"];
+    s.pinax_env(&[("PINAX_GIT", git.to_str().expect("UTF-8"))], &args).code(1);
+    assert_eq!((s.read("log.md"), count(&s)), (was + "- theirs\n", n));
+}
+
+#[test]
 fn ac162e_a_file_of_any_kind_that_is_still_ciphertext_is_refused() {
     let s = store();
     let cipher = s.blob("HEAD:index.md");

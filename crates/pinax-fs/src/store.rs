@@ -1,9 +1,11 @@
-use std::io::{ErrorKind, Read};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use path_clean::PathClean;
 use pinax_kernel::relpath::RelPath;
-use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WriteError};
+use pinax_kernel::store::{ReadError, StoreFiles, StoreWriter, WorkingCopies, WorkingCopy, WriteError};
+
+use crate::memory::Memory;
 
 // D-031
 pub fn store_key(path: &Path) -> PathBuf {
@@ -35,34 +37,68 @@ pub fn read_named(path: &Path) -> std::io::Result<Vec<u8>> {
 #[derive(Clone, Debug)]
 pub struct DiskStore {
     root: PathBuf,
+    pub(crate) memory: Memory,
 }
 
 impl DiskStore {
     pub fn new(root: impl Into<PathBuf>) -> DiskStore {
-        DiskStore { root: root.into() }
+        DiskStore { root: root.into(), memory: Memory::default() }
     }
 
     pub(crate) fn root(&self) -> &Path {
         &self.root
     }
+
+    fn at(&self, path: &RelPath) -> PathBuf {
+        self.root.join(path.as_str())
+    }
+
+    fn is_known_by_another_name(&self, full: &Path) -> bool {
+        full.strip_prefix(&self.root).map_or(true, |rel| store_key(full) != store_key(&self.root).join(rel))
+    }
+
+    fn remembers_a_write(&self, full: &Path, bytes: &[u8]) {
+        if self.is_known_by_another_name(full) {
+            self.memory.forget();
+        } else {
+            self.memory.wrote(full, bytes);
+        }
+    }
 }
+
+const TEXT: &str = "md";
 
 impl StoreFiles for DiskStore {
     fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
-        std::fs::read(self.root.join(path.as_str())).map_err(read_error)
+        self.memory.read(&self.at(path)).map(|known| known.bytes.to_vec()).map_err(read_error)
+    }
+
+    fn read_raw_anew(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+        self.memory.read_anew(&self.at(path)).map(|known| known.bytes.to_vec()).map_err(read_error)
     }
 
     // D-042
     fn read_prefix(&self, path: &RelPath, len: usize) -> Result<Vec<u8>, ReadError> {
-        let p = self.root.join(path.as_str());
+        let p = self.at(path);
         let meta = std::fs::metadata(&p).map_err(read_error)?;
         if !meta.is_file() {
             return Err(ReadError::Unreadable("not a regular file".to_owned()));
         }
-        let mut bytes = Vec::with_capacity(len);
-        let file = std::fs::File::open(&p).map_err(read_error)?;
-        file.take(len as u64).read_to_end(&mut bytes).map_err(read_error)?;
-        Ok(bytes)
+        if p.extension().is_some_and(|ending| ending == TEXT) {
+            self.memory.read(&p).map_err(read_error)?;
+        }
+        self.memory.begins(&p, len).map_err(read_error)
+    }
+}
+
+impl WorkingCopies for DiskStore {
+    fn copy(&self, path: &RelPath) -> Option<WorkingCopy> {
+        let known = self.memory.read(&self.at(path)).ok()?;
+        Some(WorkingCopy { bytes: known.bytes.to_vec(), stood: known.stood })
+    }
+
+    fn forget(&self) {
+        self.memory.forget();
     }
 }
 
@@ -77,7 +113,12 @@ impl StoreWriter for DiskStore {
         if let Some(parent) = full.parent() {
             std::fs::create_dir_all(parent).map_err(why)?;
         }
-        std::fs::write(full, bytes).map_err(why)
+        std::fs::write(&full, bytes).map_err(|e| {
+            self.memory.forget();
+            why(e)
+        })?;
+        self.remembers_a_write(&full, bytes);
+        Ok(())
     }
 
     fn replace(&self, path: &RelPath, bytes: &[u8]) -> Result<(), WriteError> {
@@ -96,6 +137,7 @@ impl StoreWriter for DiskStore {
             .set_permissions(std::fs::Permissions::from_mode(meta.permissions().mode() & 0o7777))
             .map_err(why)?;
         file.persist(&full).map_err(|e| why(e.error))?;
+        self.remembers_a_write(&full, bytes);
         Ok(())
     }
 
@@ -104,7 +146,13 @@ impl StoreWriter for DiskStore {
         if !full.parent().is_some_and(|dir| store_key(dir).starts_with(store_key(&self.root))) {
             return Err(WriteError("a link leads it out of the store".to_owned()));
         }
-        std::fs::remove_file(full).map_err(|e| WriteError(e.to_string()))
+        std::fs::remove_file(&full).map_err(|e| WriteError(e.to_string()))?;
+        if self.is_known_by_another_name(&full) {
+            self.memory.forget();
+        } else {
+            self.memory.removed(&full);
+        }
+        Ok(())
     }
 
     fn remove_empty_dir(&self, path: &RelPath) -> Result<(), WriteError> {
@@ -131,11 +179,25 @@ fn read_error(e: std::io::Error) -> ReadError {
 #[cfg(test)]
 mod tests {
     use pinax_kernel::store::CRYPT_HEADER;
+    use pinax_pages::ports::PageUniverse;
 
     use super::*;
 
     fn path(text: &str) -> RelPath {
         RelPath::new(text).expect("a store path")
+    }
+
+    #[test]
+    fn what_is_about_to_be_written_over_is_read_from_the_disk_and_no_text_is_shown() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        std::fs::write(dir.path().join("p.md"), "a secret").expect("a page");
+        let store = DiskStore::new(dir.path());
+        assert_eq!(store.read_text(&path("p.md")).as_deref(), Ok("a secret"));
+        std::fs::write(dir.path().join("p.md"), "theirs").expect("another program's");
+        assert_eq!(store.read_text(&path("p.md")).as_deref(), Ok("a secret"));
+        assert_eq!(store.read_text_anew(&path("p.md")).as_deref(), Ok("theirs"));
+        assert_eq!(store.read_text(&path("p.md")).as_deref(), Ok("theirs"));
+        assert!(format!("{store:?}").contains("whole: 1"), "{store:?}");
     }
 
     #[test]
@@ -172,6 +234,43 @@ mod tests {
         std::os::unix::fs::symlink(dir.path().join("projects/p.md"), dir.path().join("in.md")).expect("a link");
         assert_eq!(store.write(&path("in.md"), b"three"), Ok(()), "a link inside the store is written through");
         assert_eq!(store.read_text(&path("projects/p.md")), Ok("three".to_owned()));
+    }
+
+    #[test]
+    fn what_a_run_read_is_answered_again_until_it_is_forgotten() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let page = dir.path().join("p.md");
+        std::fs::write(&page, "one").expect("a page");
+        std::fs::write(dir.path().join("big.pdf"), "0123456789abcdef").expect("a file");
+        let store = DiskStore::new(dir.path());
+        assert_eq!(store.read_prefix(&path("p.md"), 1), Ok(b"o".to_vec()));
+        assert_eq!(store.read_prefix(&path("big.pdf"), 2), Ok(b"01".to_vec()));
+        assert_eq!(store.files().len(), 2);
+        std::fs::write(&page, "another's").expect("written past the store");
+        std::fs::write(dir.path().join("big.pdf"), "x").expect("written past the store");
+        std::fs::write(dir.path().join("new.md"), "").expect("written past the store");
+        assert_eq!(store.read_text(&path("p.md")), Ok("one".to_owned()));
+        assert_eq!(store.read_prefix(&path("big.pdf"), 10), Ok(b"0123456789".to_vec()));
+        assert_eq!(store.files().len(), 2);
+        store.forget();
+        assert_eq!(store.read_text(&path("p.md")), Ok("another's".to_owned()));
+        assert_eq!(store.read_prefix(&path("big.pdf"), 10), Ok(b"x".to_vec()), "shorter than what was asked");
+        assert_eq!(store.files().len(), 3);
+    }
+
+    #[test]
+    fn a_copy_says_how_its_file_stood_when_it_was_read_and_nothing_of_one_the_run_wrote() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        std::fs::write(dir.path().join("p.md"), "one").expect("a page");
+        let store = DiskStore::new(dir.path());
+        let stood = pinax_exec::stamp::at(&dir.path().join("p.md"));
+        assert!(stood.is_some());
+        let read = WorkingCopy { bytes: b"one".to_vec(), stood };
+        assert_eq!(store.copy(&path("p.md")), Some(read));
+        assert_eq!(store.write(&path("p.md"), b"two"), Ok(()));
+        assert_eq!(store.copy(&path("p.md")), Some(WorkingCopy { bytes: b"two".to_vec(), stood: None }));
+        assert_eq!(store.remove(&path("p.md")), Ok(()));
+        assert_eq!(store.copy(&path("p.md")), None);
     }
 
     #[test]

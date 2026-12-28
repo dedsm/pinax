@@ -8,7 +8,6 @@ use pinax_exec::run::RunOutcome;
 use crate::cmd::Refused;
 use crate::listing::names;
 use crate::repo::{Repo, config_records};
-use crate::stands::tip;
 
 const ORIGIN: &str = "origin";
 
@@ -48,7 +47,7 @@ impl Remote for Repo {
     }
 
     fn branch(&self) -> Option<String> {
-        if let Some(tip) = self.git_directory().ok().and_then(tip) {
+        if let Some(tip) = self.git_directory().ok().and_then(|dir| self.git.tip(dir)) {
             return tip.branch;
         }
         let out = self.git.run(["symbolic-ref", "--short", "HEAD"]).ok()?;
@@ -129,6 +128,7 @@ mod tests {
         std::fs::write(dir.path().join("a.md"), "b\n").expect("written");
         assert!(!repo.is_clean());
         git(dir.path(), &["checkout", "-q", "--detach"]);
+        repo.forget();
         assert_eq!(repo.branch(), None);
     }
 

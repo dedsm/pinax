@@ -6,12 +6,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use pinax_commits::ports::IndexError;
+use pinax_exec::stamp::at;
 use pinax_kernel::relpath::RelPath;
 
 use crate::index::unlisted;
 use crate::repo::Repo;
 use crate::staged::Snapshot;
-use crate::stands::{MODIFIED, at};
 
 const NO_OBJECT: &str = "0000000000000000000000000000000000000000";
 
@@ -132,8 +132,8 @@ impl Repo {
         let differing = self.differing(&snap).map_err(unlisted)?;
         for path in paths.iter().filter(|path| !differing.contains(path.as_str())) {
             let file = self.git.store().join(path.as_str());
-            let staged_at = snap.stood.get(path).copied().flatten().map(|stood| stood[MODIFIED]);
-            let Some(now) = at(&file).map(|at| at[MODIFIED]) else { continue };
+            let staged_at = snap.stood.get(path).copied().flatten().map(|stood| stood.modified.0);
+            let Some(now) = at(&file).map(|at| at.modified.0) else { continue };
             let before = if staged_at == Some(now - 1) { 2 } else { 1 };
             let moved = File::open(&file).and_then(|file| {
                 let modified = file.metadata()?.modified()?;

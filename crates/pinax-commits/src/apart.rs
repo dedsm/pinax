@@ -171,7 +171,7 @@ impl Written<'_> {
     }
 
     fn is_as_read(&self, store: &Store<'_>) -> bool {
-        match (&self.was, store.files.read_text(&self.path)) {
+        match (&self.was, store.files.read_text_anew(&self.path)) {
             (Some(was), Ok(now)) => *was == now,
             (None, Err(ReadError::Missing)) => true,
             _ => false,
@@ -193,7 +193,7 @@ impl Written<'_> {
 
     fn leaves_no_part(&self, store: &Store<'_>) {
         let (None, Some(now)) = (&self.was, &self.now) else { return };
-        if store.files.read_raw(&self.path).is_ok_and(|part| now.as_bytes().starts_with(&part)) {
+        if store.files.read_raw_anew(&self.path).is_ok_and(|part| now.as_bytes().starts_with(&part)) {
             let _ = store.writer.remove(&self.path);
         }
     }
@@ -206,7 +206,7 @@ struct Before<'a> {
 
 impl Before<'_> {
     fn of<'a>(paths: impl IntoIterator<Item = RelPath>, store: &'a Store<'a>) -> Result<Before<'a>, Refusal> {
-        let read = |path: RelPath| match store.files.read_raw(&path) {
+        let read = |path: RelPath| match store.files.read_raw_anew(&path) {
             Ok(bytes) => Ok((path, Some(bytes))),
             Err(ReadError::Missing) => Ok((path, None)),
             Err(error) => Err(Refusal::new(RefusalCode::BadValue, format!("{path}: cannot be read ({error})"))),
@@ -217,7 +217,7 @@ impl Before<'_> {
     fn comes_back(&self, wrote: &[Written<'_>]) -> Vec<String> {
         let mut stay = Vec::new();
         for (path, was) in &self.files {
-            let now = self.store.files.read_raw(path).ok();
+            let now = self.store.files.read_raw_anew(path).ok();
             if now == *was {
                 continue;
             }
@@ -825,6 +825,42 @@ mod tests {
         let files = self::files();
         let said = refused(&WrittenOver(&files), &files, false);
         assert!(said.ends_with("written by another program meanwhile, so it keeps the change"), "{said}");
+    }
+
+    struct Remembers<'a> {
+        files: &'a MemoryStore,
+        read: std::cell::RefCell<std::collections::BTreeMap<RelPath, Result<Vec<u8>, ReadError>>>,
+    }
+
+    impl StoreFiles for Remembers<'_> {
+        fn read_raw(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+            self.read.borrow_mut().entry(path.clone()).or_insert_with(|| self.files.read_raw(path)).clone()
+        }
+
+        fn read_raw_anew(&self, path: &RelPath) -> Result<Vec<u8>, ReadError> {
+            self.read.borrow_mut().remove(path);
+            self.read_raw(path)
+        }
+    }
+
+    #[test]
+    fn what_another_program_writes_meanwhile_is_seen_past_what_the_run_remembers() {
+        for at_once in [true, false] {
+            let files = files();
+            let held = MemoryHold::of(index(&files).refused_by_git("no"));
+            let (remembers, over) = (Remembers { files: &files, read: Default::default() }, WrittenOver(&files));
+            let store = Store { files: &remembers, writer: &over, generated: &[], judge: UNASKED };
+            let edit = |_: Sides<&str>| -> Result<_, Refusal> {
+                if at_once {
+                    files.write(&path(), b"theirs").expect("written");
+                }
+                Ok(Sides { committed: Some("COMMITTED".to_owned()), file: Some("FILE".to_owned()) })
+            };
+            let refused = commit_apart(OnPage { path: &path(), title: TITLE }, None, edit, &store, &held);
+            let said = refused.expect_err("refused").message().to_owned();
+            assert!(said.contains(if at_once { "just now" } else { "by another program meanwhile" }), "{said}");
+            assert_eq!(files.read_text(&path()).as_deref(), Ok("theirs"), "{said}");
+        }
     }
 
     struct Torn<'a>(&'a MemoryStore);

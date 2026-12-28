@@ -462,8 +462,8 @@ what it reads as: status and kind lowercased and their synonyms mapped (an absen
 each, `owner: me` where none is, a bare `parent`/`with`/`subject` made `[[…]]` (`subject: me` stays),
 `created`/`updated` of `1970-01-01` made today. With no paths it reads the `.md` files under the buckets of the store's files, never
 under a hidden directory or the top-level `tmp/`, bucket by bucket then by path compared part by part, and fills every
-empty `.gitkeep` outside those with `# keeps this directory in git (an empty file cannot be stored encrypted)`. A file
-whose link leads out of the store is no file of it. Paths are read from the working
+empty `.gitkeep` outside those with `# keeps this directory in git (an empty file cannot be stored encrypted)`. A link is no file of it, wherever it
+leads (D-082). Paths are read from the working
 directory, in the order given, a missing one skipped. Prints `normalized <path>` per file changed, else `nothing to
 normalize`; exit 0. A path outside the store is refused (`pinax: <path> is not in the store
 <store>`, BadValue, exit 1), and a file that cannot be read stops the run before anything is written
@@ -645,7 +645,7 @@ path without `.md`. The links read are a page's `parent` (a bare `parent: hub` t
 `subject`, and its body outside the verbatim spans: code fences (``` or ~~~ indented by at most three spaces, closed by
 the same character at least as long with nothing after, an unclosed one running to the end), HTML comments, inline code
 (a backtick to the next on its line); an indented code block is no span. The sources are the pages (bucket by bucket,
-then by path), then `index.md` and `PERSONAL.md` when no rule ignores them (never through a link out of the store); AGENTS.md,
+then by path), then `index.md` and `PERSONAL.md` when no rule ignores them (never through a link); AGENTS.md,
 CLAUDE.md, README.md, log.md, raw/ and log-archive/ are never linted, and a source that cannot be read is skipped (an
 `index.md` or `PERSONAL.md` still ciphertext refuses the run: StoreLocked). Errors: `<path>: broken link [[<target>]] —
 no such page` and `<path>: ambiguous link [[<target>]] — matches <paths, sorted>; use the path form`, a source's targets
@@ -2097,8 +2097,8 @@ gate), without the variables `git rev-parse --local-env-vars` lists (GIT_DIR, GI
 caller's repository never moves the store; the index a hook on the store is given (GIT_INDEX_FILE) is kept for the gate's staged reads when the directory pinax runs in is in the
 store's own repository. GIT_ATTR_SOURCE is read only to refuse it (G5).
 The store's files are listed by Pinax itself, with no program: every file under the store that is not ignored, by its
-`.gitignore` files, the repository's `info/exclude` and the person's global ones, `.git`, a repository inside it and a
-link that leads out of it left out. A page git tracks though a rule names it is not listed. A folder with no `.git` is
+`.gitignore` files, the repository's `info/exclude` and the person's global ones, `.git`, a repository inside it and every
+link, wherever it leads, left out (D-082). A page git tracks though a rule names it is not listed. A folder with no `.git` is
 walked whole. git is asked what changed, and to store: what it answered is kept while its own files, its settings and
 the store's files stand as they stood (D-067).
 

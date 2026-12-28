@@ -1,19 +1,18 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use pinax_exec::stamp::at;
 use pinax_kernel::relpath::RelPath;
+use pinax_kernel::store::FileStood;
 use walkdir::WalkDir;
 
 use crate::draft::id_of;
 
-pub(crate) type At = Option<[i64; 6]>;
+pub(crate) type At = Option<FileStood>;
 
 pub(crate) type Stood = Arc<BTreeMap<RelPath, At>>;
-
-pub(crate) const MODIFIED: usize = 2;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Stands {
@@ -22,13 +21,6 @@ pub(crate) struct Stands {
     remote: BTreeMap<PathBuf, At>,
     index: At,
     files: Option<Stood>,
-}
-
-pub(crate) fn at(file: &Path) -> At {
-    let meta = fs::metadata(file).ok()?;
-    let id = i64::try_from(meta.ino()).unwrap_or_default();
-    let size = i64::try_from(meta.size()).unwrap_or_default();
-    Some([id, size, meta.mtime(), meta.mtime_nsec(), meta.ctime(), meta.ctime_nsec()])
 }
 
 fn of_the_person() -> Vec<PathBuf> {
