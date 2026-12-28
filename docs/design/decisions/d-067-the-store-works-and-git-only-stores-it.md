@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-081 (the search's database holds words of the pages)
 date: 2026-12-25
 ---
 
