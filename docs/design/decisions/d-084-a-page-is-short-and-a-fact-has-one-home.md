@@ -40,12 +40,15 @@ The last is the text of ST211, given at the end as it was tried: another wording
 4. **The review lists both, long pages and histories nobody links to; nothing refuses.** A commit is not stopped for a long page: whoever changed one line of it is not the one to split it.
 5. **What a record is (done, dropped, archived, an event, a digest) is said once, by Pages**, which owns a page's kind and status. Search decided it alone for its two groups; Attention needs the same to leave records out, and may not read Search. This changes what the declaration says Pages and Search own.
 6. **The search prints how to read it, first**: agents cut long output at its end.
+7. **A round puts a subject in order: an agent does it and another checks it.** (Agreed 2026-12-28: the agent does the round and shows it, asking only what no source settles; the other pages carry a link and never a status; a second agent checks a large round.) In the round of 2026-12-28 the second agent found 6 facts gone, some sentences that said more or less than their source, and 25 links to a page that did not say what it was cited for. It is a text of the manual, and adds no command.
 
 ## Rejected
 
 - **Pinax recalling pages by itself at each message**: 38 facts of 54 against 34 without, one run each, but it is not wanted: a session is sent to the store by the person, and there it searches (2026-12-28).
 - **A page and its history shown as one in the web app**: a link does; it can follow if it is missed.
 - **A stop at commit for a line another page has already**: over 189 past commits it matched in 42, and about half of what it matched was no copy.
+- **A command that lists lines two pages have alike**, for a round to start from. Before the round of 2026-12-28 it found true copies; after it, 529 pairs were still as alike, and those looked at were names, the words of links and set phrases. It would never fall silent, and it is a comparison of our own where `pinax find` serves.
+- **A command that lists the values (numbers, dates, tickets, links) a change took off every page.** It was tried on that round: of 5,676 values on the lines removed it named 41, nearly all of them paths and channels, and none that the second agent had not looked at. It would need a way to read any past commit and a place in the map, for a check that found nothing.
 - **A limit in lines**: what is there now.
 
 ## Costs

@@ -104,3 +104,25 @@ A page holds what is true now, in at most so many characters under its frontmatt
 - **Done when**: `scripts/dev test tests/tests/review.rs tests/tests/find.rs tests/tests/config.rs tests/tests/fields.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/one_reading.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Attention (day, health, review); Configuration; Store lifecycle (manual and versions); Search; Views; Command line (composition root); Site
 - **Commands**: `pinax review`, `pinax find`, `pinax config`
+
+### ST212: A subject of the store is put in order by an agent, the same way each time
+
+A person asks for a round over a subject, or over the whole store, and an agent gives each fact one home, moves what is over to the histories, has another agent look for what went missing, and shows what it did.
+
+`/pinax --consolidate [<subject>]` is a step of the skill, and what it does is a rule file of the manual, which any agent may follow (D-084). No command is added: the round searches with `pinax find`, and what a removed sentence said is an agent's to look for.
+
+- **AC212a** `test`: the manual has a rule file for a round, named in the core's table of topics, and a store made or synced has it.
+- **AC212b** `doc`: it says, in this order: begin from a tree with nothing uncommitted and note its commit; take one subject at a time and commit it before the next, so that a round over the whole store may stop and go on another day; read every page that speaks of the subject, found with `pinax find` in several wordings until nothing new comes; choose for each fact the page that owns it (the live project for work under way, the area or goal for what lasts, the reference page for how a thing is, the person's page for a person) and make sure the fact is there whole, with its date, how sure it is and its source, before any copy goes; let the newest dated source win, and where none settles it write that the sources disagree, with both; put in a copy's place a bare link that repeats no status, no figure and no summary of what is behind it; bring the opening and the length to what the manual says of a page; leave dated records, `raw/`, `log.md` and the frontmatter Pinax writes as they are.
+- **AC212c** `doc`: it says how a round is checked before its last commit: `pinax check` and `pinax links`; and, when more than a few pages changed, an agent that did not make the change is given the lines taken out since the commit noted, looks for each fact in them where it should stand now, puts back what is missing, mends a sentence that says more or less than its source, and opens each link that took a fact's place to see that the page behind it says it.
+- **AC212d** `doc`: it says what the person is shown at the end: what moved where, in a few lines; each disagreement no source settles; and the tasks and questions that follow, added when they agree, after a look at the tasks that are there. Nothing is asked in the middle of a round.
+- **AC212e** `test`: the skill names `--consolidate`, with a subject and without, beside `--sync`, and names the rule file; a page of the site says how to ask for a round and what to expect of it, and passes the site's checks.
+- **AC212f** `person`: a round over one subject of a store in use leaves its pages within the limit, and its second agent finds nothing lost that it did not put back.
+
+- **Size**: S: one text of the manual, and the skill and the page that lead to it.
+- **Risk**: low: words alone; no command, rule or file of the store changes.
+- **Agreed**: 2026-12-28, D-084
+- **Status**: open
+- **Depends on**: ST211
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/manual.rs tests/tests/skill.rs tests/tests/sync.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Site
