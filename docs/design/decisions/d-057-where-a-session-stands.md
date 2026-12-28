@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-071 and D-073 (point 1)
+status: accepted, amended by D-071 and D-073 (point 1) and D-085 (points 2 and 8, the name)
 date: 2026-12-25
 ---
 

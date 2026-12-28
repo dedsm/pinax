@@ -986,3 +986,29 @@ The list of areas counts all the open work anywhere under an area, and the area'
 - **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_lists.rs tests/tests/web_meeting.rs tests/tests/web_tasks.rs` passes, then `scripts/dev check`
 - **Contexts**: Views; Web; Web app (the browser's side)
 - **Commands**: `pinax web`
+
+### ST213: A session goes by its own name, opens large, and takes the keys typed in it
+
+A person tells their sessions apart by the names they gave them, reads a long answer in a large view without losing the page, and types to an agent as in a terminal.
+
+D-085 has the choices.
+
+- **AC213a** `test`: in the menu of the top bar each session has, on its first line, the title its program set, else the program's name as today, and on a second, smaller, what it is on: the title of its page, the text of its task (or the task's reference when it cannot be read), `Your day`, or `A page that cannot be read`. A title the program changes while the menu is open changes there. Their order, their states and the button's own words stay as they are.
+- **AC213b** `test`: a session on a review, on an evidence page, or on a page whose path holds a neutral id is in that menu as today, on one line, and the title its program set is not there: `n-abc202` for a review, `Crew talk` for the regular meeting `resources/n-abc201.md`, and the neutral id for either with the store locked or the page gone. Until the pages' titles are answered, and when `pinax web` does not answer, a session on any page is listed or left out as today, by the page's title it had, else its path, never by its program's title.
+- **AC213c** `test`: the bar of an open session has the title its program set where it said `Claude Code`, cut with an ellipsis when it is long, with the whole of it in a tooltip. On a page of AC213b it has the program's name, as today. `End this session?` still names the program.
+- **AC213d** `test`: beside `End the session` the bar has a button, `Open it large`. It opens the session in a dialog over the page, 40 px from the window's top and foot and 80 px from its sides, with the page dimmed around it, the same bar, screen and foot, and the button now `Put it back beside the page`. That button, a click outside the dialog, and Escape while the focus is in the dialog but not on the session's screen each put it back at the right of the page, at the width it had. Either way the program goes on: nothing is started again, what the screen shows and what was half typed stay, the program is told its new size, and the focus is on the screen.
+- **AC213e** `test`: in the dialog the cross hides the session, or closes one that ended, as it does beside the page, and the link of `Working on` puts the session back and opens that page. `End the session` asks over the dialog. Hiding what is private takes the dialog away with the sessions. Under 768 px, where the session has the window to itself already, there is no such button, and a window made that narrow shows a large session as it shows any. A session opened later, or after the page is loaded again, is beside the page.
+- **AC213f** `test`: Shift+Enter on a session's screen sends the program what Alt+Enter does, `ESC` then a carriage return, once for each press. Enter, Alt+Enter, and Enter while a word is being composed are as today.
+- **AC213g** `test`: while a session's screen has the focus, the browser acts on no key it lets a page keep (Ctrl+Shift with a letter and F5 are two), and the program is sent what it is sent for it today, which for some is nothing. Left to the browser: what pastes today, Ctrl+Insert, Ctrl with plus, minus or 0, and every key with Cmd. Ctrl+Shift+C copies what is selected on the screen, and with nothing selected does nothing. Ctrl+Shift+L and Ctrl+Shift+H do what they do today. Once the focus leaves the screen every key is the browser's again.
+- **AC213h** `doc`: the glossary has the names, the dialog and the keys, and that Ctrl+W, Ctrl+T and Ctrl+N stay the browser's. The site's guide on working with an agent says how to name a session, open it large and type a second line, and its page of shortcuts lists Shift+Enter and Ctrl+Shift+C.
+
+- **Design**: session-light-wide.png, session-dark-wide.png, session-light-narrow.png, session-menu-light-wide.png, session-large-light-wide.png, session-large-dark-wide.png, approved 2026-12-28
+- **Size**: M: a name, a dialog and two keys of one panel, each small and all in the same few files, which apart would each change that panel's walk and its pictures again.
+- **Risk**: medium: a session's title can name a person, so which pages keep the neutral name matters, and the screen's keys are how a person answers an agent.
+- **Agreed**: 2026-12-28, D-085
+- **Status**: open
+- **Depends on**: nothing
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_privacy.rs tests/tests/web_reviews.rs tests/tests/web_design.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Web; Web app (the browser's side); Command line (composition root); Site
+- **Commands**: `pinax web`

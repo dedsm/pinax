@@ -1,6 +1,6 @@
 # How the web app looks and speaks
 
-Hold a screen against this. The pictures beside this file show each screen: `<screen>-<light|dark>-<wide|narrow>.png`, wide being 1440 px and narrow 760. Every person, place and project in them is invented. Most are drawn as tall as the page; `session`, `review-session`, `find`, `capture` and `day-step-done` as tall as a window.
+Hold a screen against this. The pictures beside this file show each screen: `<screen>-<light|dark>-<wide|narrow>.png`, wide being 1440 px and narrow 760. Every person, place and project in them is invented. Most are drawn as tall as the page; `session`, `session-menu`, `session-large`, `review-session`, `find`, `capture` and `day-step-done` as tall as a window.
 
 `Blankslate`, below, is experimental in Primer: the first story that uses it writes the decision record D-043 asks for, and so for a component named as ours (`Row`, `Lead`, the calendar tile).
 
@@ -109,9 +109,11 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 
 `Capture` asks for the words, and what they are about if you know. In the Inbox each note stands with when it was captured, the page it was about already filled in, `Add to its history`, and `Something else`: start a project from it, or take it off.
 
-## An agent session (`session`, `no-sessions`)
+## An agent session (`session`, `session-menu`, `session-large`, `no-sessions`)
 
-- It opens at the right of the page, 600 px, dragged wider or narrower, full height, and stays while the page scrolls. The pane's parts move below the text. Its bar: `Claude Code`, its state, `End the session`, a cross that hides it while it keeps running. Under them, always, what it works on: `Working on` and its page, a link, or `Working on your day`. At the foot, the line that opens it in a terminal, and why it is not in herdr's window when it could not be.
+- It opens at the right of the page, 600 px, dragged wider or narrower, full height, and stays while the page scrolls. The pane's parts move below the text. Its bar: its name, its state, `End the session`, a button that opens it large, a cross that hides it while it keeps running. Under them, always, what it works on: `Working on` and its page, a link, or `Working on your day`. At the foot, the line that opens it in a terminal, and why it is not in herdr's window when it could not be.
+- Its name is the one its program gave it (`/rename` in Claude Code), with its page under it in the menu. On a review, an evidence page or a page with a neutral file name the menu has the page's name alone, and the bar the program's (D-085).
+- Large, it is a dialog over the page, which is dimmed and still seen around it. The same button, or a click outside, puts it back beside the page.
 - It starts from the day too, as `Your day` in the menu. Beside another page than its own it has `Work on this page`, at the end of the line that says what it works on: the agent is told, and the session is that page's from then on. Under 768 px, with the page out of view, the line before the button names it: `This page is Find a crew`.
 - It starts from a task as from a page (`Working on` and its text, a link to its screen), and `Work on this page` takes it to a task, or from one. A session goes on when its task is finished.
 - `End the session` asks first, in a `Dialog` whose `Keep it running` has the focus. One whose program ended well is gone by itself; one that ended badly stays as `Ended` until its cross closes it. What hc refuses is red text under the bar.
