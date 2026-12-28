@@ -23,6 +23,8 @@ Measured on 2026-12-27 and 28, on scratch copies of stores in use:
 
 One search over those 217 pages, by the Python script of the trial, its index made anew in memory, took about 0.1 s; the index and the search measured alone, as below, took 34 ms.
 
+**What the question alone does (ST206), tried on 2026-12-28.** Four pieces of news were each told to four agents, which recorded them in a copy of the store as it was before each: two agents with the question, the list of live projects and the manual that came with them, two without. 26 places over the runs were known to be out of date. With the question the agents mended 13 of them and 37 other pages, for $1.41 and 111 s a time; without it 11 and 10, for $0.98 and 69 s. Every agent with the question was refused once, looked, and committed; for one piece of news both then said `--checked` and had mended nothing. Four of the five places of another were missed by all. Agents asked for advice, not to record, did as well without it. It is a small trial. Its requests, places and scripts are kept beside the loop's records, outside the repository, since they are of a private store.
+
 ## Decision
 
 1. **The commit asks.** `pinax commit` refuses a change of where a live page stands until it is told `--checked` or `--same-facts`. It cannot prove that anyone looked; it makes sure the question was met. (Agreed 2026-12-28.)
