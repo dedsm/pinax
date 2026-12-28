@@ -156,3 +156,39 @@ fn ac211e_the_skill_says_of_a_search_what_the_manual_says() {
         assert!(query.contains(words), "it says {words:?}: {query}");
     }
 }
+
+#[test]
+fn ac212e_the_skill_names_a_round_with_a_subject_and_without_beside_the_sync_and_its_rule_file() {
+    assert!(description().contains("`--consolidate`"), "{}", description());
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    let parts: Vec<&str> = skill.split("\n## ").collect();
+    let at = parts.iter().position(|part| part.starts_with("Consolidate (`/pinax --consolidate [<subject>]`)\n"));
+    let at = at.expect("the part for a round");
+    let beside = [at.checked_sub(1), at.checked_add(1)].into_iter().flatten().filter_map(|at| parts.get(at));
+    assert!(beside.into_iter().any(|part| part.starts_with("Sync (`/pinax --sync`)\n")), "beside the sync");
+    let round = parts[at].split_whitespace().collect::<Vec<_>>().join(" ");
+    for words in
+        ["`<store>/.agents/rules/consolidate.md`", "`--consolidate <subject>`", "`--consolidate` alone", "whole store"]
+    {
+        assert!(round.contains(words), "it says {words:?}: {round}");
+    }
+}
+
+#[test]
+fn ac212d_the_skill_says_that_asking_for_a_round_is_the_approval_where_it_says_what_is_proposed_first() {
+    let text = skill();
+    let proposed = text.split("resolving a contradiction is").nth(1).expect("what is proposed first");
+    let proposed = proposed.split(" - ").next().expect("its line");
+    assert!(proposed.contains("you propose") && proposed.contains("asking for a round"), "{proposed}");
+    assert!(proposed.contains("is that approval") && proposed.contains("`--consolidate`"), "{proposed}");
+}
+
+#[test]
+fn ac212a_the_skill_holds_no_second_way_to_put_pages_in_order_and_its_lint_leads_to_the_round() {
+    let text = skill();
+    for moved in ["work the ladder", "hub + children", "pre-split commit", "by line range", "flag contradictions"] {
+        assert!(!text.contains(moved), "the round's own file says {moved:?}");
+    }
+    let lint = text.split("- **Lint").nth(1).and_then(|rest| rest.split("- **People**").next()).expect("the lint");
+    assert!(lint.contains("propose one (Consolidate, below)"), "{lint}");
+}

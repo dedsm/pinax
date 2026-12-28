@@ -16,7 +16,7 @@ every session, from any repo or none. Plain markdown: durable, diffable, hand-ed
 openable directly in Obsidian with zero changes.
 
 Pattern: raw inputs → compiled pages → a **generated** `index.md`, plus an append-only `log.md`
-and a periodic reorganization (`lint`) pass. The `pinax` CLI owns the schema, so
+and rounds that put a subject in order. The `pinax` CLI owns the schema, so
 frontmatter is deterministic — see **Tooling** and `.agents/rules/tooling.md`.
 
 **The store** is the folder this manual lives in (`<store>` below): `PINAX_DIR` or `pinax
@@ -84,11 +84,10 @@ frontmatter is deterministic — see **Tooling** and `.agents/rules/tooling.md`.
   `pinax commit` regenerates it on **every commit** (`pinax reindex` previews it).
   Everything outside the markers (preamble, the `▶ Current focus` pointer, hand-listed
   reference files) is preserved.
-- `log.md` — append-only activity log, newest first. **Every entry is dated** — `- YYYY-MM-DD — <what changed> — [[page]]` — making it the canonical "what happened when" timeline. When it grows
-  past ~400 lines, run **`pinax rotate-log`** — it moves the older tail verbatim into
-  `log-archive/YYYY.md` and keeps the recent window hot (`health` flags this; the rotation is
-  mechanical, so just run it and commit); `git log` remains the ultimate backstop timeline.
-  The other sanctioned mechanical touch: **`pinax mv` retargets `[[links]]`** inside entries when
+- `log.md` — append-only activity log, newest first. **Every entry is dated** — `- YYYY-MM-DD — <what changed> — [[page]]` — making it the canonical "what happened when" timeline. Past ~400 lines
+  run **`pinax rotate-log`** — it moves the older tail verbatim into
+  `log-archive/YYYY.md` (`health` flags this; just run it and commit); `git log` is the backstop.
+  The other mechanical touch: **`pinax mv` retargets `[[links]]`** inside entries when
   a page moves; the entry's text never changes.
 - `tmp/` — scratch for agents and scripts (drafts, intermediate output). Git-ignored and never
   knowledge: anything worth keeping is filed as a page.
@@ -237,7 +236,8 @@ This file is the always-loaded core; the rest of the manual is topic files in `.
 | Before you… | Read |
 |---|---|
 | capture or ingest information, answer a question about the store, update a status | `capture-and-query.md` |
-| run a review, trim `now.md`, archive, or reorganise / split pages | `review-and-lint.md` |
+| run a review, trim `now.md`, archive, or lint | `review-and-lint.md` |
+| put pages in order, split one, or settle what pages disagree on | `consolidate.md` |
 | put a session in the store ("save this session") | `file-a-session.md` |
 | create a page, change a field, add links, or decide page vs. section | `schema.md` |
 | write a page body | `page-bodies.md` |
@@ -271,7 +271,7 @@ locally or `--no-verify` past the gate. If the CLI itself misbehaves, report it 
   **Write frontmatter through the `pinax` CLI**, not by hand.
 - **Don't restate the tracker.** Cite the identifier, never the status — see `tracker-standings.md` (**Pages hold the
   design; the tracker holds the standings**). `<!-- state-ok -->` silences the check for one line;
-  it is not a way to keep a ledger, and every use is greppable for the LINT pass.
+  it is not a way to keep a ledger; the LINT pass looks at every use.
 - **Run `pinax check` before committing**; never bypass the gate or loosen a rule locally
   (Governance above; `maintaining.md`).
 - **The store is encrypted** (git-crypt, every file but `.gitattributes`, `.gitignore` and
@@ -293,6 +293,6 @@ locally or `--no-verify` past the gate. If the CLI itself misbehaves, report it 
   `log.md` or a page is a recorded fact.
 - **`pinax review` writes nothing, and no command rewrites a page body.** Trimming `now.md`,
   splitting an oversized page, or resolving a contradiction is an edit you propose and
-  the user approves, never a side effect of a read.
+  the user approves, never a side effect of a read; asking for a round is that approval (`consolidate.md`).
 - Never fabricate status. Mark gaps with `<!-- TODO: fill -->`.
 - Never store secrets, credentials or PII you don't need.

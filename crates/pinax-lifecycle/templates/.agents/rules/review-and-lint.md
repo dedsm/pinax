@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: "The recurring REVIEW pass and the LINT/REORG pass: working review's signals, trimming now.md, the oversized-page ladder, a page's history, archiving, and splitting a page into a hub and children. Read before reviewing the store, archiving, or reorganising pages."
+description: "The recurring REVIEW pass and the LINT pass: working review's signals, trimming now.md, and the mechanical upkeep (schema, links, orphans, archiving, the log). Read before reviewing the store, archiving or linting. Putting the text of pages in order is consolidate.md."
 ---
 
 # Workflows — review and lint
@@ -24,9 +24,10 @@ Read-only detection, then judgment. Nothing here is automatic: `pinax review` fi
      work that serves an orphaned goal (or admit nothing does), and triage a stalled one as
      Reschedule / Delegate / Delete.
    - **Contradictions** → where two pages disagree, or a page disagrees with its own `## Drift`
-     section, flag it in the body and to the user. Resolve by rewriting the stale one, not by
-     appending a newer paragraph beside it.
-   - **Oversized pages** → work the ladder (LINT pass), or `pinax set <page> kept_long true`.
+     section, tell the user, and propose how to settle it or a round over the subject
+     (`consolidate.md`).
+   - **Oversized pages** → propose a round over their subject (`consolidate.md`), or, for one that is long on
+     purpose, `pinax set <page> kept_long true`.
    - **History not linked** → link the history from its page's last line (`page-bodies.md`).
 2. **Trim `mocs/now.md` (and `mocs/goals.md` — same rule).** Anything `review` now generates —
    per-page status, tier listings, a copied list of tasks, dates — is dead weight there and
@@ -36,32 +37,14 @@ Read-only detection, then judgment. Nothing here is automatic: `pinax review` fi
    real answer changed.
 4. **`pinax log`** a one-line summary of what the review changed, `pinax check`, commit.
 
-### 5. LINT / REORG — the self-reorganization pass (on request or when the store has grown)
+### 5. LINT — the mechanical pass (on request or when the store has grown)
 
-Run a health pass and fix:
+It mends what a command finds, and leaves what pages say to a round (`consolidate.md`). Run and fix:
 
 - **`pinax check --strict`** for schema/consistency issues (warnings become actionable here);
   stale `updated` dates vs `log.md`; over-long `summary` fields that have become changelogs; and
-  the whole-store **state-reading** report (step 2 below is where you work it down).
-- Oversized pages (past `pages.max_characters`, `pinax config`) → work the ladder below, cheapest
-  first. **Splitting is the last resort**: most carry weight they should not carry at all.
-  1. **Delete what a tool now generates.** Hand-maintained status prose, "next action" lists and
-     link inventories are superseded by the `next` frontmatter, `pinax review`, and
-     `links:`. Keeping a copy guarantees it goes stale.
-  2. **Delete what duplicates a system of record.** A section restating a Notion page, a tracker
-     issue or a repo doc is drift waiting to happen — link it and cut the copy. As
-     `tracker-standings.md` says, strip the status
-     words and the tallies, keep the identifiers, and move the references into `## Tracker`. The
-     backlog is enumerated for you — `pinax check --strict` lists every state reading in the store,
-     which is the half the commit gate deliberately does not block. Work a page at a time and
-     re-run it. Its blind spot is yours to cover here: **prose** that restates a tracker without
-     an issue key or a status word passes the check and still has to go.
-  3. **Collapse accumulated status.** Two "where it stands" sections, one per month, become one
-     rewritten `## Current state`.
-  4. **Move what is over to the page's history** (`page-bodies.md`): superseded decisions and
-     analysis, past events, a finished execution log. Move it verbatim, and link it from the last line.
-  5. **Split into a hub + children** (below) — only if it is *still* oversized, which means the
-     page holds several different **kinds** of content rather than too much of one.
+  the whole-store **state-reading** report, which is the half the commit gate deliberately does not
+  block: work it down a page at a time, as `tracker-standings.md` says, and run it again.
 - Orphan pages (in no MOC and no index line) → file them. **Person and org pages are not
   orphans** (their directory MOC catalogs them), and neither are events or digests that carry a
   `parent` — `check` warns on one that doesn't.
@@ -70,43 +53,8 @@ Run a health pass and fix:
 - **`pinax links`** for anything the gate predates (broken/ambiguous wikilinks, relative-path
   warnings); pages whose `status` is `done`/`archived`, but a history, which stays while its page does → **`pinax mv <page> archive/<slug>`**
   (it rewrites every `[[reference]]`, including path-qualified ones, and reindexes).
-- Contradictions between pages → flag in the body and to the user.
 - `log.md` past ~400 lines → run **`pinax rotate-log`** (mechanical, verbatim, no approval needed;
   `health` flags this too — react to the flag by running it, don't wait for a lint pass).
 - **`pinax reindex`**; append a summary of changes to `log.md`; commit.
 
-Prefer mechanical, reversible edits. Ask before destructive merges. Git is the safety net.
-
-#### Splitting a page into a hub + children
-
-For a page that stays oversized after steps 1–4 above, which often make the split unnecessary. The goal is a **hub** that answers "what is true now" in one screen, with the
-reference material behind it. Propose the split before doing it; this deletes from a page you cannot
-reconstruct from memory.
-
-1. **Pin a restore point.** `git -C <store> rev-parse --short HEAD` *before* touching anything. It
-   goes in the hub, with the command to read the old page:
-   `git -C <store> show <sha>:projects/<page>.md`. Nothing summarised is ever actually lost.
-2. **Classify sections by nature, not by date.** Three buckets: *live* (status, open, decisions —
-   stays on the hub), *reference* (the worked-out design, invariants, runbooks — moves to a child),
-   *event narrative* (meetings, reviews, one-off passes — goes to the history).
-3. **Move verbatim, by line range.** Extract with `sed -n 'A,Bp'` and concatenate; never rewrite a
-   section in the same step as relocating it. Rewriting while moving is how content goes missing
-   without anyone noticing.
-4. **Children carry `parent: "[[hub]]"`, and their kind follows their lifecycle.** A workstream
-   that can close while the hub stays open (the equity terms of a negotiation, say) is a
-   `kind: project`: it nests under the hub in `index.md`, and `review` tracks its freshness and
-   `next` on their own. Reference material is a `kind: resource`; `reindex` groups by bucket, so it
-   does **not** nest under a `project` hub — the hub's `## Sub-pages` section is its directory.
-   Never pick a kind to game the index. `pinax q --under <hub>` lists every child either way.
-5. **Summarise only what is genuinely spent**, and keep whatever it alone records. Link the restore
-   commit from the summary.
-6. **Verify nothing was lost.** Diff the heading sets:
-   `git show <sha>:<page> | grep -E '^#{2,3} ' | sort` against the same over the hub plus every
-   child. The only headings that may disappear are the ones you deliberately summarised — anything
-   else is an extraction bug.
-7. **Commit in stages** (mechanical → collapse → split), so a bad step reverts on its own.
-
-**Abandon a merge that stops making sense.** Sections whose titles look redundant often are not —
-"the invariants" and "the worked-out design" cover the same ground at different altitudes and for
-different readers. If reading them shows a merge would cost content for a cosmetic gain, say so and
-stop, rather than completing an approved plan you no longer believe in.
+Git is the safety net.

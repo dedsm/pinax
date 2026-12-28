@@ -8,8 +8,8 @@ description: >
   "store this in my brain"), QUERY state ("what's the state of X", "what's in my brain about X",
   "what am I tracking", "status of <project>", "what did I work on this quarter"), say what
   to do NOW ("what should I pick up", "what's overdue or owed", `pinax day`), UPDATE a status,
-  REORGANIZE / lint the store, or run `--sync` to bring the store to the latest
-  conventions.
+  REORGANIZE / lint the store, put a subject or the whole store in order (`--consolidate`), or run `--sync` to bring
+  the store to the latest conventions.
   Also handles a personal task lifecycle (`pinax task`), a people directory, 1:1 meetings, evidence and
   performance reviews, and a recurring REVIEW pass ("what's the state of things", "what have I
   not touched", "what's blocked") driven by the read-only `pinax review` briefing. For work that belongs in an external issue tracker, link to it rather than duplicating
@@ -138,7 +138,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      reality, `pinax set <page> verified today` (a stamp records a re-check; it does **not**
      reset quiet, which only activity does); reflect narrative in the body;
      `pinax log "…"` (`pinax commit` reindexes).
-   - **Review** → the recurring pass: `pinax review`, then re-verify what's gone quiet, resolve
+   - **Review** → the recurring pass: `pinax review`, then re-verify what's gone quiet, propose how to settle
      contradictions, trim `mocs/now.md` down to judgment only, roll the focus pointer. The goals
      layer rides this same pass at two longer cadences (`.agents/rules/goals.md` is the full
      procedure): **weekly**, work `review`'s generated Goals rollup — flip `attention` (within
@@ -148,18 +148,12 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      archive each `pinax q --kind goal --status idea` candidate with a reason, then set the new
      goals (within the configured limits) worked backwards from impact and wire `parent` on the projects that serve them; the
      NOT-doing list goes to `mocs/goals.md`, judgment only — the rollup is `review`'s.
-   - **Lint/reorg** → run the health pass (`pinax check --strict` and `pinax links` for
-     schema/link issues; split/merge/re-file; `pinax rotate-log` if the log is large — mechanical,
-     no approval needed; `pinax reindex`; flag contradictions). Move `done`/`archived` pages (a history stays while its page does) with
+   - **Lint** → run the mechanical pass (`pinax check --strict` and `pinax links` for
+     schema/link issues; file orphans; `pinax rotate-log` if the log is large — mechanical,
+     no approval needed; `pinax reindex`). Move `done`/`archived` pages (a history stays while its page does) with
      **`pinax mv <page> archive/<slug>`** — it rewrites every `[[reference]]` (a hand `mv` breaks
-     the path-qualified ones). For an oversized page work the
-     ladder in `.agents/rules/review-and-lint.md` — delete what a tool now generates and what duplicates a system of
-     record; collapse accumulated status; move what is over to the page's history, `<page>-history`, which its last
-     line links; **only then** split
-     into a hub + children (pin the pre-split commit, move **verbatim by line range**, verify by
-     diffing heading sets). A child with **its own lifecycle** (a workstream that can close while
-     the hub stays open) is a `kind: project` with `parent: [[hub]]`, so `review` tracks it on its
-     own; reference material stays `kind: resource`. Splitting is the last resort.
+     the path-qualified ones). Long pages, copies of a fact, contradictions and splits are a
+     round's: propose one (Consolidate, below).
      A raw/ file that is really a note for yourself → `pinax mv raw/<file> resources/<slug> --event
      --parent <page>` (the only way out of raw/; it rewrites links and stamps the frontmatter).
    - **People** → `mocs/people.md` is the directory (table; columns are open, not required).
@@ -276,15 +270,26 @@ latest conventions after an update brought a new CLI (Governance says how it is 
    which says that you looked for pages that repeat what changed; without it the commit may be refused.
 
 This touches only structure, schema, tooling, and the manual — **never the substance of pages**.
-Trimming `mocs/now.md`, splitting an oversized page, or collapsing accumulated status sections is
-content work for the REVIEW/LINT passes, not for sync.
+Trimming `mocs/now.md` is the REVIEW pass's work, and splitting an oversized page or collapsing
+accumulated status sections is a round's (Consolidate, below), not sync's.
+
+## Consolidate (`/pinax --consolidate [<subject>]`)
+
+Run when invoked with `--consolidate <subject>` for one subject, or with `--consolidate` alone (or `consolidate`) for the
+whole store, or when the user asks in their own words to put a subject in order. **Read
+`<store>/.agents/rules/consolidate.md` and follow it**: each fact gets one home and its copies a link, what is over moves
+to the histories, contradictions are settled by the newest dated source, a second agent looks for what went missing when
+more than five pages changed, and each subject is one commit (two when the file says so, for a person). A store without that file is synced first (above).
+
+Asking for the round is the approval: ask nothing in the middle, and show at the end what moved, what no source settles,
+and the tasks and questions that follow.
 
 ## Guardrails
 
 - Files are the source of truth; `pinax reindex` keeps `index.md` consistent with the pages.
 - **`pinax review` writes nothing**, and no command rewrites a page body. Trimming `now.md`,
   splitting a page, or resolving a contradiction is a supervised edit you propose and the user
-  approves — never a side effect of a read.
+  approves — never a side effect of a read; asking for a round (`--consolidate`) is that approval.
 - Write frontmatter through the `pinax` CLI; run `pinax check` before committing; never bypass the
   gate. To change a rule, follow **Governance** above (ask the owner → change pinax → `--sync`).
 - `pinax commit` pushes to the remote when one exists, auto-reconciling a moved remote

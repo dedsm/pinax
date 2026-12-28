@@ -127,6 +127,55 @@ fn ac162h_the_steps_as_written_undo_a_commit_and_the_undoing_is_pushed() {
 }
 
 #[test]
+fn ac212b_one_subject_of_a_round_is_taken_back_by_the_steps_as_written_and_a_later_one_stays() {
+    let two = Two::new("trunk");
+    two.page_on(&two.a, "pa", "A entry");
+    two.page_on(&two.a, "pb", "B entry");
+    let (pa, pb) = (two.read(&two.a, "projects/pa.md"), two.read(&two.a, "projects/pb.md"));
+    let write = |rel: &str, text: String| std::fs::write(two.a.join(rel), text).expect("the page");
+    write("projects/pa.md", format!("{pa}\nPut in order.\n"));
+    write("projects/pa-child.md", pa.replace("title: ", "title: Child of "));
+    two.pinax(&two.a, &["commit", "--checked", "--log", "one", "projects/pa.md", "projects/pa-child.md"]);
+    let first = two.head(&two.a);
+    write("projects/pb.md", format!("{pb}\nPut in order.\n"));
+    two.pinax(&two.a, &["commit", "--checked", "--log", "two", "projects/pb.md"]);
+
+    let run = two.block_on(&two.a, "take back an older one", Some(&first)).ok();
+    assert_eq!(two.read(&two.a, "projects/pa.md"), pa, "{}", run.stderr);
+    assert!(!two.a.join("projects/pa-child.md").exists(), "the page it made is gone");
+    assert_eq!(two.read(&two.a, "projects/pb.md"), format!("{pb}\nPut in order.\n"), "the later subject stays");
+    assert!(!two.read(&two.a, "index.md").contains("pa-child"), "the catalog is made again");
+    let log = two.read(&two.a, "log.md");
+    assert!(log.contains("— one\n") && log.contains("— two\n"), "what happened stays told: {log}");
+    assert_eq!(two.git(&two.a, &["status", "--porcelain"]).ok().stdout, "");
+    assert_eq!(two.remote_head(), two.head(&two.a));
+}
+
+#[test]
+fn ac212b_a_subject_is_not_taken_back_over_an_uncommitted_edit_or_a_later_commit_of_the_same_page() {
+    let two = Two::new("trunk");
+    two.page_on(&two.a, "pa", "A entry");
+    let put = |line: &str| {
+        let text = format!("{}\n{line}\n", two.read(&two.a, "projects/pa.md"));
+        std::fs::write(two.a.join("projects/pa.md"), text).expect("the page");
+    };
+    let commit = || two.pinax(&two.a, &["commit", "--checked", "--log", "one", "projects/pa.md"]);
+    let stops = |first: &str, why: &str| {
+        let of = || (two.head(&two.a), two.read(&two.a, "projects/pa.md"));
+        let before = of();
+        assert_ne!(two.block_on(&two.a, "take back an older one", Some(first)).code, 0, "{why}");
+        assert_eq!(of(), before, "{why}: the store is as it was");
+    };
+    put("Put in order.");
+    commit();
+    let first = two.head(&two.a);
+    put("Written since.");
+    stops(&first, "an edit nobody committed");
+    commit();
+    stops(&first, "a later commit of the same page");
+}
+
+#[test]
 fn ac162h_a_page_changed_on_two_machines_is_taken_back_named_and_left_to_a_person() {
     let two = Two::new("trunk");
     two.conflict();

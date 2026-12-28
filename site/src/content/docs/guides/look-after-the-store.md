@@ -95,6 +95,34 @@ $ pinax commit projects resources
 
 How long is too long is a setting, `pages.max_characters`.
 
+## Have your agent put a subject in order
+
+After some months the same fact stands on several pages, and they no longer agree. Your agent can go through all that the store says of a subject and
+put it in order. Commit your own changes first, then name the subject:
+
+> /pinax --consolidate the berths at Halmsund
+
+Or have it go through everything, one subject after another. It may stop after any of them and go on another day:
+
+> /pinax --consolidate
+
+An agent that takes no such command does the same when you ask in your own words:
+
+> Put what my store says of the berths at Halmsund in order, by the rules for a round.
+
+What to expect:
+
+- **Each fact is on one page**, with its date and its source. The other pages link to it. What is over moves to a page's history, and a page that is
+  still too long is split.
+- **It asks you nothing on the way.** Asking for it is your yes. Where pages disagree, the newest source with a date wins. Where none settles it, the page says
+  so, with both.
+- **It is checked.** When more than five pages changed, a second agent looks for each thing that was taken out, and puts back what is missing.
+- **Each subject is one commit**, or two when it is a person. What your pages said before stays in git, and your agent can put one subject back as it
+  was: it can be taken back without the others, as long as nothing changed the same pages since.
+
+At the end it tells you what moved where, what no source settles, and which tasks and questions follow. It adds those tasks when you agree.
+Read what it wrote: it can take a while over a large subject, and it is your store.
+
 ## Change a setting
 
 This shows each setting, what it is now, and where that was said:

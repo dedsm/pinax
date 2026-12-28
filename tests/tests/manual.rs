@@ -611,11 +611,142 @@ fn ac211f_the_manual_says_that_a_fact_has_one_home_and_what_a_page_and_its_histo
         assert!(bodies.contains(words), "page-bodies.md says {words:?}: {bodies}");
     }
     let lint = joined(&read(&s, ".agents/rules/review-and-lint.md"));
-    let ladder = lint.split("### 5. LINT").nth(1).expect("the steps for an oversized page");
-    let at = |words: &str| ladder.find(words).unwrap_or_else(|| panic!("{words:?} in {ladder}"));
-    assert!(at("`pages.max_characters`") < at("history**") && at("history**") < at("Split into a hub + children"));
     assert!(lint.contains("**History not linked**"), "what to do with what the review lists: {lint}");
-    for text in [bodies, lint, joined(&read(&s, "AGENTS.md"))] {
+    let round = joined(&read(&s, ROUND));
+    in_this_order(&round, &["`pages.max_characters`", "history**", "Split into a hub + children"]);
+    for text in [bodies, lint, round, joined(&read(&s, "AGENTS.md"))] {
         assert!(!text.contains("12000") && !text.contains("12,000") && !text.contains("300 lines"), "{text}");
     }
+}
+
+const ROUND: &str = ".agents/rules/consolidate.md";
+
+#[track_caller]
+fn in_this_order(text: &str, words: &[&str]) {
+    let mut from = 0;
+    for words in words {
+        let at = text[from..].find(words).unwrap_or_else(|| panic!("{words:?}, after what comes before it, in {text}"));
+        from += at + words.len();
+    }
+}
+
+fn part<'t>(text: &'t str, heading: &str) -> &'t str {
+    let from = text.split_once(&format!("\n## {heading}\n")).map(|(_, rest)| rest);
+    from.and_then(|rest| rest.split("\n## ").next()).unwrap_or_else(|| panic!("a part {heading:?} in {text}"))
+}
+
+#[test]
+fn ac212a_the_core_sends_to_the_round_who_puts_pages_in_order_and_to_the_lint_who_reviews() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let agents = read(&s, "AGENTS.md");
+    let before = |file: &str| {
+        let row = agents.lines().find(|line| line.ends_with(&format!("| `{file}` |")));
+        row.unwrap_or_else(|| panic!("a row of the topics for {file}")).to_owned()
+    };
+    let (round, lint) = (before("consolidate.md"), before("review-and-lint.md"));
+    for words in ["in order", "split", "disagree"] {
+        assert!(round.contains(words) && !lint.contains(words), "{words:?}: {round}\n{lint}");
+    }
+    for words in ["review", "archive", "lint"] {
+        assert!(lint.contains(words) && !round.contains(words), "{words:?}: {round}\n{lint}");
+    }
+}
+
+#[test]
+fn ac212a_what_the_round_takes_over_stands_in_its_file_alone_and_the_review_s_signals_name_it() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let moved = ["Delete what a tool now generates", "Collapse accumulated status", "hub + children"];
+    for file in rules_files(&s).iter().map(|file| format!(".agents/rules/{}", name(file))).chain(["AGENTS.md".into()]) {
+        let text = joined(&read(&s, &file));
+        let kept: Vec<_> = moved.iter().filter(|words| file != ROUND && text.contains(**words)).collect();
+        assert_eq!(kept, Vec::<&&str>::new(), "{file}: it is the round's");
+    }
+    let round = joined(&read(&s, ROUND));
+    for words in moved {
+        assert!(round.contains(words), "the round says {words:?}: {round}");
+    }
+    let lint = read(&s, ".agents/rules/review-and-lint.md");
+    let review = lint.split("### 4. REVIEW").nth(1).and_then(|rest| rest.split("### 5.").next()).expect("the review");
+    let signals = review.split("\n   - **").map(joined).collect::<Vec<_>>();
+    for signal in ["Contradictions**", "Oversized pages**"] {
+        let told = signals.iter().find(|told| told.starts_with(signal)).expect("the signal");
+        assert!(told.contains("`consolidate.md`"), "{told}");
+    }
+    let whole = joined(&lint);
+    for settled in ["Resolve by rewriting", "appending a newer paragraph", "flag in the body", "flag it in the body"] {
+        assert!(!whole.contains(settled), "how a contradiction is settled is the round's: {whole}");
+    }
+    assert!(!lint.contains("- Contradictions"), "{lint}");
+    let lint = joined(lint.split("### 5.").nth(1).expect("the lint"));
+    for mechanical in
+        ["`pinax check --strict`", "`pinax links`", "Orphan", "archive/", "`pinax rotate-log`", "`pinax reindex`"]
+    {
+        assert!(lint.contains(mechanical), "the lint keeps {mechanical}: {lint}");
+    }
+}
+
+#[test]
+fn ac212b_a_round_says_its_steps_in_their_order() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let steps = joined(part(&read(&s, ROUND), "The round, one subject at a time"));
+    in_this_order(
+        &steps,
+        &[
+            "Take one subject",
+            "nothing uncommitted",
+            "`pinax find",
+            "nothing new",
+            "the page that owns it",
+            "with its date, how sure it is and its source",
+            "newest dated source",
+            "sources disagree",
+            "bare link",
+            "`page-bodies.md`",
+            "`summary` and `next`",
+            "`pinax set",
+            "`raw/`, `log.md`",
+        ],
+    );
+}
+
+#[test]
+fn ac212c_a_round_says_how_a_subject_is_checked_before_its_commit() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let checked = joined(part(&read(&s, ROUND), "Check it, then commit"));
+    in_this_order(
+        &checked,
+        &[
+            "`pinax check` and `pinax links`",
+            "more than five pages",
+            "an agent that did not make the change",
+            "diff HEAD -- ",
+            "puts back",
+            "says more or less than its source",
+            "opens each link",
+            "`pinax commit --checked",
+            "person's page",
+            "a series, a meeting, a review or evidence that names them",
+            "a commit of its own",
+            "to take back an older one",
+        ],
+    );
+}
+
+#[test]
+fn ac212d_a_round_asks_nothing_in_the_middle_and_says_what_is_shown_at_the_end() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let round = read(&s, ROUND);
+    let shown = joined(part(&round, "Show what it did"));
+    in_this_order(&shown, &["What moved where", "no source settles", "`pinax task list`", "agree", "`pinax task add"]);
+    assert!(joined(&round).contains("Asking for a round is the approval"), "{round}");
+    let agents = joined(&read(&s, "AGENTS.md"));
+    let proposed = agents.split("resolving a contradiction is").nth(1).expect("what is proposed first");
+    let proposed = proposed.split(" - ").next().expect("its line");
+    assert!(proposed.contains("you propose") && proposed.contains("asking for a round is that approval"), "{proposed}");
+    assert!(proposed.contains("`consolidate.md`"), "{proposed}");
 }
