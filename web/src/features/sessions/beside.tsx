@@ -1,4 +1,5 @@
-import { type ReactNode, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { type HtmlPortalNode, InPortal, OutPortal, createHtmlPortalNode } from 'react-reverse-portal'
 import type { Session } from '../../generated'
 import { pathAt } from '../../shared/address'
 import { To } from '../../shared/opening/to'
@@ -19,6 +20,8 @@ import {
   PageLayout,
   PlusIcon,
   ReplyIcon,
+  ScreenFullIcon,
+  ScreenNormalIcon,
   SegmentedControl,
   Spinner,
   TerminalIcon,
@@ -28,6 +31,7 @@ import {
 } from '../../ui'
 import styles from './beside.module.css'
 import {
+  type Sessions,
   type Shown,
   bringForward,
   closeShown,
@@ -38,15 +42,18 @@ import {
   isShownOf,
   isStarting,
   isUnderway,
+  listedAs,
   liveOf,
   moveShown,
+  nameOf,
   onSessions,
+  openLarge,
   openSession,
+  putBack,
   returnFromSession,
   sessionsSeen,
   shownOf,
   startFrom,
-  titleOf,
   waitingOf,
   widen,
 } from './sessions'
@@ -68,14 +75,23 @@ const STATES: Record<Session['state'], { icon: ReactNode; tone?: string }> = {
   Ended: { icon: <CircleSlashIcon />, tone: styles.Muted },
 }
 
-const Choice = ({ of, called }: { of: Session; called: string }) => (
+const Icon = ({ of }: { of: Session }) => (
+  <span className={`${styles.Icon} ${STATES[of.state].tone ?? ''}`}>{STATES[of.state].icon}</span>
+)
+
+const Choice = ({ of, called, on }: { of: Session; called: string; on?: string }) => (
   <ActionList.Item onSelect={() => openSession(of.address)}>
-    <ActionList.LeadingVisual>
-      <span className={`${styles.Icon} ${STATES[of.state].tone ?? ''}`}>{STATES[of.state].icon}</span>
-    </ActionList.LeadingVisual>
-    {called}
+    <Text weight={on === undefined ? undefined : 'semibold'}>{called}</Text>
+    {on !== undefined && (
+      <Text size="small" className={styles.Under}>
+        {on}
+      </Text>
+    )}
     <ActionList.TrailingVisual>
-      <span className={STATES[of.state].tone}>{` ${of.state}`}</span>
+      <span className={`${styles.Does} ${STATES[of.state].tone ?? ''}`}>
+        <Icon of={of} />
+        {` ${of.state}`}
+      </span>
     </ActionList.TrailingVisual>
   </ActionList.Item>
 )
@@ -86,7 +102,8 @@ function saidOf(waiting: number) {
 }
 
 export function SessionsMenu() {
-  const { held, titles } = useSessions()
+  const sessions = useSessions()
+  const { held } = sessions
   if (!held?.length) return null
   const waiting = waitingOf(held)
   return (
@@ -101,11 +118,12 @@ export function SessionsMenu() {
         >
           {saidOf(waiting)}
         </ActionMenu.Button>
-        <ActionMenu.Overlay align="end" width="medium">
+        <ActionMenu.Overlay align="end" width="large">
           <ActionList>
-            {held.map((session) => (
-              <Choice key={session.address} of={session} called={titleOf(session, titles)} />
-            ))}
+            {held.map((session) => {
+              const [called, on] = listedAs(session, sessions)
+              return <Choice key={session.address} of={session} called={called} on={on} />
+            })}
           </ActionList>
         </ActionMenu.Overlay>
       </ActionMenu>
@@ -145,7 +163,15 @@ export function PageSessions({ address, isFinished = false }: OfPageProps) {
         <ActionMenu.Overlay align="end" width="medium">
           <ActionList>
             {others.map((session) => (
-              <Choice key={session.address} of={session} called={session.name} />
+              <ActionList.Item key={session.address} onSelect={() => openSession(session.address)}>
+                <ActionList.LeadingVisual>
+                  <Icon of={session} />
+                </ActionList.LeadingVisual>
+                {session.name}
+                <ActionList.TrailingVisual>
+                  <span className={STATES[session.state].tone}>{` ${session.state}`}</span>
+                </ActionList.TrailingVisual>
+              </ActionList.Item>
             ))}
             {!isFinished && others.length > 0 && <ActionList.Divider />}
             {!isFinished && (
@@ -254,6 +280,12 @@ function WorkingOn({ page }: { page: string | null }) {
   )
 }
 
+function calledIn(sessions: Sessions) {
+  const session = shownOf(sessions)
+  if (session) return nameOf(session, sessions)
+  return isStarting(sessions) ? 'Starting…' : 'Session'
+}
+
 interface PageBeside {
   path: string
   title: string
@@ -274,13 +306,14 @@ function Opened({ shown, stopped, isAlone, beside }: OpenedProps) {
   const state = hasEnded ? 'Ended' : session?.state
   const isListed = session !== null && sessions.held?.includes(session)
   const failure = failureOf(sessions)
+  const name = calledIn(sessions)
   const isCut = shown.over && shown.why === null && !hasEnded
   return (
     <div className={styles.Opened}>
       <div className={styles.Bar}>
         <TerminalIcon />
-        <Text size="medium" weight="semibold" className={styles.Program}>
-          {session?.program ?? (isStarting(sessions) ? 'Starting…' : 'Session')}
+        <Text size="medium" weight="semibold" className={styles.Name} title={name}>
+          {name}
         </Text>
         {state && (
           <span className={`${styles.State} ${STATES[state].tone ?? ''}`}>
@@ -293,6 +326,15 @@ function Opened({ shown, stopped, isAlone, beside }: OpenedProps) {
             <Button size="small" loading={isUnderway(sessions, 'end')} onClick={() => setAsked(true)}>
               End the session
             </Button>
+          )}
+          {!isAlone && (
+            <IconButton
+              icon={shown.isLarge ? ScreenNormalIcon : ScreenFullIcon}
+              size="small"
+              variant="invisible"
+              aria-label={shown.isLarge ? 'Put it back beside the page' : 'Open it large'}
+              onClick={shown.isLarge ? putBack : openLarge}
+            />
           )}
           <IconButton
             data-hides-session
@@ -318,7 +360,7 @@ function Opened({ shown, stopped, isAlone, beside }: OpenedProps) {
                 <Button
                   size="small"
                   loading={isUnderway(sessions, 'move')}
-                  className={styles.MoveButton}
+                  className={isAlone ? styles.UnderEnd : styles.UnderEndOfThree}
                   onClick={() => moveShown(beside.path)}
                 >
                   Work on this page
@@ -350,31 +392,62 @@ function Opened({ shown, stopped, isAlone, beside }: OpenedProps) {
   )
 }
 
-interface BesideProps {
-  shown: Shown
-  stopped: boolean
-  isAlone: boolean
-  beside: PageBeside | null
+const SESSIONS = 'Agent sessions'
+
+const movable = () => createHtmlPortalNode({ attributes: { class: styles.Through ?? '' } })
+
+function Large({ name, session }: { name: string; session: HtmlPortalNode }) {
+  return (
+    <Dialog
+      onClose={putBack}
+      width="calc(100vw - 2 * var(--base-size-80))"
+      className={styles.Large}
+      renderHeader={({ dialogLabelId }) => (
+        <span id={dialogLabelId} hidden>
+          {name}
+        </span>
+      )}
+      renderBody={() => (
+        <section aria-label={SESSIONS} className={styles.Layout}>
+          <OutPortal node={session} />
+        </section>
+      )}
+    />
+  )
 }
 
-export function SessionBeside({ shown, stopped, isAlone, beside }: BesideProps) {
-  const { isInFront, width } = useSessions()
+export function SessionBeside(opened: OpenedProps) {
+  const { shown, isAlone } = opened
+  const sessions = useSessions()
+  const { isInFront, width } = sessions
+  const [through] = useState(movable)
   const widest = Math.max(NARROWEST, useSyncExternalStore(onSize, widthNow) - LEAST_OF_THE_PAGE)
   const place = isInFront ? styles.Front : styles.Behind
+  const isLarge = shown.isLarge && !isAlone
+  const isNarrowed = shown.isLarge && isAlone
+  useEffect(() => {
+    if (isNarrowed) putBack()
+  }, [isNarrowed])
   return (
-    <section aria-label="Agent sessions" className={isAlone ? place : styles.Beside}>
-      <PageLayout containerWidth="full" padding="none" columnGap="none" rowGap="none" className={styles.Layout}>
-        <PageLayout.Pane
-          resizable
-          divider={{ narrow: 'none', regular: 'line' }}
-          width={{ min: `${NARROWEST}px`, default: `${OPENED}px`, max: `${widest}px` }}
-          currentWidth={Math.min(width ?? OPENED, widest)}
-          onResizeEnd={widen}
-        >
-          <Opened key={shown.id} shown={shown} stopped={stopped} isAlone={isAlone} beside={beside} />
-        </PageLayout.Pane>
-      </PageLayout>
-    </section>
+    <>
+      <section aria-label={isLarge ? undefined : SESSIONS} className={isAlone ? place : styles.Beside}>
+        <PageLayout containerWidth="full" padding="none" columnGap="none" rowGap="none" className={styles.Layout}>
+          <PageLayout.Pane
+            resizable
+            divider={{ narrow: 'none', regular: 'line' }}
+            width={{ min: `${NARROWEST}px`, default: `${OPENED}px`, max: `${widest}px` }}
+            currentWidth={Math.min(width ?? OPENED, widest)}
+            onResizeEnd={widen}
+          >
+            {!isLarge && <OutPortal node={through} />}
+          </PageLayout.Pane>
+        </PageLayout>
+      </section>
+      {isLarge && <Large name={calledIn(sessions)} session={through} />}
+      <InPortal node={through}>
+        <Opened {...opened} key={shown.id} />
+      </InPortal>
+    </>
   )
 }
 

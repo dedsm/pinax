@@ -18,6 +18,7 @@ export interface Shown {
   why: string | null
   over: boolean
   asked: number
+  isLarge: boolean
   last: Session | null
 }
 
@@ -33,6 +34,7 @@ export interface Sessions {
   held: Session[] | null
   titles: ReadonlyMap<string, string | undefined>
   unread: ReadonlySet<string>
+  mayBeNamed: ReadonlySet<string>
   missing: string | null
   lost: boolean
   shown: Shown | null
@@ -47,6 +49,7 @@ const NONE: Sessions = {
   held: null,
   titles: new Map(),
   unread: new Set(),
+  mayBeNamed: new Set(),
   missing: null,
   lost: false,
   shown: null,
@@ -103,10 +106,22 @@ export const waitingOf = (held: Session[]) => held.filter(isWaiting).length
 
 const YOUR_DAY = 'Your day'
 
+const NOT_READ = 'A page that cannot be read'
+
 const pageOf = ({ page }: Session) => page ?? ''
 
-export const titleOf = ({ page, name }: Session, titles: Sessions['titles']) =>
-  page === null ? YOUR_DAY : titles.get(page) || name
+const mayTellItsName = ({ page }: Session, { mayBeNamed }: Sessions) => page === null || mayBeNamed.has(page)
+
+export const nameOf = (session: Session, sessions: Sessions) =>
+  mayTellItsName(session, sessions) ? session.name : session.program
+
+export function listedAs(session: Session, sessions: Sessions): [called: string, on?: string] {
+  const { page, name } = session
+  if (page === null) return [name, YOUR_DAY]
+  const title = sessions.titles.get(page) || page
+  if (!mayTellItsName(session, sessions)) return [title]
+  return [name, sessions.unread.has(page) ? NOT_READ : title]
+}
 
 export const liveOf = ({ held }: Sessions, page: string) =>
   (held ?? []).filter((session) => pageOf(session) === page && isLive(session))
@@ -137,7 +152,8 @@ async function name(held: Session[], isShut = false) {
   const unsaid = (page: string) => (isShut ? undefined : seen.titles.get(page)) ?? page
   const titled = (page: string) => (typeof said === 'string' ? unsaid(page) : said.titles[page])
   const unread = typeof said === 'string' ? seen.unread : new Set(said.unread)
-  now({ held, missing: null, unread, titles: new Map(pages.map((page) => [page, titled(page)])) })
+  const mayBeNamed = new Set(typeof said === 'string' ? [] : pages.filter((page) => !said.private.includes(page)))
+  now({ held, missing: null, unread, mayBeNamed, titles: new Map(pages.map((page) => [page, titled(page)])) })
 }
 
 export const readTitles = () => void (heard && name(heard))
@@ -177,6 +193,7 @@ const opening = (from: string | null, address: string | null): Shown => ({
   why: null,
   over: false,
   asked: 0,
+  isLarge: false,
   last: null,
 })
 
@@ -197,6 +214,15 @@ export function openSession(address: string) {
     now({ shown: { ...shown, asked: shown.asked + 1 }, isInFront: true, unstarted: null })
   else show(null, address)
 }
+
+const stand = (isLarge: boolean) => {
+  const { shown } = seen
+  if (shown) now({ shown: { ...shown, isLarge, asked: shown.asked + 1 }, isInFront: true })
+}
+
+export const openLarge = () => stand(true)
+
+export const putBack = () => stand(false)
 
 export function hideSession() {
   isLeft = true
@@ -251,6 +277,7 @@ export const widen = (width: number) => now({ width })
 export const bringForward = (isInFront: boolean) => now({ isInFront })
 
 export const leavePage = () => {
+  if (seen.shown?.isLarge) putBack()
   const { isInFront, unstarted, failure } = seen
   if (isInFront || unstarted || failure) now({ isInFront: false, unstarted: null, failure: null })
 }

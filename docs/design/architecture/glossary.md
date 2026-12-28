@@ -1585,9 +1585,10 @@ A session whose program ended with exit 0 is no longer listed, and is removed fr
 is listed as `Ended` until it is closed.
 
 On every screen, when there is one, the top bar has a menu of them, kept up to date: `Sessions`, or in amber `1 session waits for you` or `<n>
-sessions wait for you`. Those that wait come first, then the one started last first. Each has the title of the page it is on (a review's or an evidence page's is its file's name,
-a neutral id for one about a person), the text of the task it is on, or that task's reference when it cannot be read, or `Your day` with neither recorded. With a page that is gone, was moved or cannot be read, as in a locked store, it has the title its program set, else the program's name (`Claude Code` for `claude`);
-but a path that holds a neutral id gives that id, since a program may title itself by the person a review is about. When `pinax web` does not answer, a session keeps the title it had, else its page's path. Beside it is one of `Running` (it never said what it does), `Working`, `Waiting for
+sessions wait for you`. Those that wait come first, then the one started last first. Each has two lines (D-085). The first is the title its program set, as Claude Code's `/rename` does, else the program's name (`Claude Code` for `claude`), and
+follows it while the menu is open. The second, smaller, is what it is on: the title of its page, the text of its task, or that task's reference when it cannot be read, `Your day` with neither recorded, or `A page that cannot be read` for one that is gone, was moved or cannot be read, as in a locked store.
+A session on a review, an evidence page or a page whose path holds a neutral id has one line, and the title its program set is not there, since a program may title itself by the person the page is about: a review and an evidence page have their file's name, a neutral id for one about a person, and any other page whose path holds a neutral id has its title, or that id when it cannot be read.
+A review or an evidence page whose path holds no such id is known by its text alone, so once it cannot be read it is as any page that cannot be. Until the titles of the pages are answered, and when `pinax web` does not answer, a session on any page has one line, the title its page had, else its path; one started since is left out while they are awaited. Beside it is one of `Running` (it never said what it does), `Working`, `Waiting for
 you` (any other status it reports) or `Ended`.
 
 The day, a page or a task with a session of its own not ended has `Show the session` in place of `Start a session`: it opens the one that waits, else the
@@ -1597,13 +1598,20 @@ one started last. The menu beside it, `More sessions of this page`, has the othe
 An open session is at the right of the page, from the top bar to the window's foot, 600 px wide until its edge is dragged or moved with
 the arrow keys (no less than 320 px for either side; the width is forgotten when the page is loaded again), and stays while the page scrolls and while other pages are
 opened; what stood beside the page's text is then under it, and the lines about a change are at the foot of the page's own part, over no
-row of the session's. Its bar has the program's name (`Starting…` until hc lists it, `Session` when hc can no longer be asked), its state, `End the session` while it has not
-ended, and a cross, `Hide the session`, or `Close the session` for one that ended, which takes it away from hc and the menu (or only hides it when hc cannot, or `pinax web` does not answer). Under them it says what the session works on: `Working on <title>`, its page's or its task's text, a link to it;
+row of the session's. Its bar has the title its program set, cut with an ellipsis when it is long and whole in a tooltip, or the program's name when it set none, on one of the pages just named, and while the titles of the pages are awaited or did not come (`Starting…` until hc lists it, `Session` when hc can no longer be asked), its state, `End the session` while it has not
+ended, `Open it large` (below), and a cross, `Hide the session`, or `Close the session` for one that ended, which takes it away from hc and the menu (or only hides it when hc cannot, or `pinax web` does not answer). Under them it says what the session works on: `Working on <title>`, its page's or its task's text, a link to it;
 `Working on your day`; or `Working on a page that cannot be read`, for one that is gone or cannot be. Under the bar is its screen (an ended one's last
-screen, as text), which takes keys and passes every byte both ways as it is, but for a paste (below) and for
-Ctrl+Shift+L, which goes to the cross and never to the program; at the foot, `Same session in a
+screen, as text), which takes keys and passes every byte both ways as it is, but for a paste and the keys named below; at the foot, `Same session in a
 terminal: <hc> attach <address>` and `Ctrl+Shift+L leaves its screen`. One that ended with exit 0 while open keeps its last screen until it is hidden or another is opened. Under 768 px one of the page and the session shows at a time, under
 a switch, `Page` and `Session`, or `Session, waiting for you`: a session opened shows, and so does a page opened after it. Hiding a session, closing the browser or `pinax web` ends none.
+
+`Open it large` shows the session in a dialog over the page, which is dimmed around it, 40 px from the window's top and foot and 80 px from its sides, with the same bar, screen and foot. The button is then `Put it back beside the page`. It,
+a click outside the dialog, and Escape while the focus is in the dialog but not on the screen, put the session back at the width it had. Either way the program goes on, told its new size, what is on the screen and half typed stays, and the focus is on the screen. The link of what it works on puts it back too, and opens that page;
+the cross hides or closes it as beside the page, and hiding what is private takes the dialog away. Under 768 px there is no such button, and a window made that narrow puts a large session back. A session opened later, or after a reload, is beside the page.
+
+While its screen has the focus the browser acts on no key it lets a page keep, as F5 or Ctrl+Shift with a letter, and the program is sent what a terminal sends for it, which for some is nothing. Left to the browser are what pastes (Ctrl+Shift+V, Shift+Insert), Ctrl+Insert, Ctrl with plus, minus or 0, every key with Cmd, and
+Ctrl+W, Ctrl+T and Ctrl+N, which a browser gives no page. The app takes four, never sent as they are: Shift+Enter sends the program what Alt+Enter does (`ESC`, then a carriage return), once for each press, which the agents read as a new line; Ctrl+Shift+C copies what is selected on the screen, and does nothing when nothing is; Ctrl+Shift+L goes to the cross; and
+Ctrl+Shift+H hides what is private. Escape is the program's there, in the dialog too. Once the focus leaves the screen every key is the browser's again.
 
 `End the session` asks first, `End this session?`: `<program> stops, and what it was doing is left as it is. What it wrote in the store stays.`, with `End the session` and
 `Keep it running`, which has the focus. Once agreed the program is stopped, and the session is removed from hc however it ended. Beside a page or a task that is not its own, but a finished review or a finished task, a session that has not ended has

@@ -483,11 +483,20 @@ impl Window {
         let box_ = self.page.get_by_role(aria(role), None).filter(seen()).bounding_box().await?;
         let box_ = box_.ok_or_else(|| Error::ElementNotFound(role.to_owned()))?;
         let (from, middle) = (box_.x + box_.width / 2.0, box_.y + box_.height / 2.0);
+        self.drags_in_steps((from, middle), (f64::from(by), 0.0)).await
+    }
+
+    pub(crate) async fn drags(&self, (x, y): (i32, i32), to: (i32, i32)) -> Result<()> {
+        self.drags_in_steps((x.into(), y.into()), ((to.0 - x).into(), (to.1 - y).into())).await
+    }
+
+    async fn drags_in_steps(&self, (x, y): (f64, f64), by: (f64, f64)) -> Result<()> {
         let mouse = self.page.mouse();
-        mouse.move_to(from, middle, None).await?;
+        mouse.move_to(x, y, None).await?;
         mouse.down(None).await?;
         for step in 1..=5 {
-            mouse.move_to(from + f64::from(by * step) / 5.0, middle, None).await?;
+            let gone = f64::from(step) / 5.0;
+            mouse.move_to(x + by.0 * gone, y + by.1 * gone, None).await?;
         }
         mouse.up(None).await
     }

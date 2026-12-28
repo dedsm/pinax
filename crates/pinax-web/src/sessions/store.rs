@@ -173,10 +173,13 @@ pub struct TitlesAsked {
 /// The title of each of them there still is, by its path: a review's or an evidence page's is its file's name, which
 /// is a neutral id for one about a person. One that is gone or cannot be read is among the unread, and has its neutral
 /// id alone, if its path holds one. A task's is its text, or its short id when it cannot be read, and is never unread.
+/// `private` are the reviews, the evidence pages and those whose path holds a neutral id, there or not: a session on one
+/// is told by its page's title alone, since its program may have named it by the person the page is about.
 #[derive(Serialize, JsonSchema)]
 pub struct Titles {
     pub titles: BTreeMap<String, String>,
     pub unread: BTreeSet<String>,
+    pub private: BTreeSet<String>,
 }
 
 /// What `/api/sessions` says, again at each change: the store's sessions, those that wait first and then the one started

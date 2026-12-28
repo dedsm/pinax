@@ -22,12 +22,24 @@
   color: var(--fgColor-muted);
 }
 
+.Under {
+  display: block;
+  color: var(--fgColor-muted);
+}
+
 .Waits {
   color: var(--fgColor-attention);
+  font-weight: var(--text-title-weight-small);
 }
 
 .Good {
   color: var(--fgColor-success);
+}
+
+.Does {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--base-size-4);
 }
 
 .Icon {
@@ -110,6 +122,15 @@
   height: 100%;
 }
 
+.Through {
+  display: contents;
+}
+
+.Large.Large {
+  background: var(--bgColor-default);
+  height: calc(100vh - var(--base-size-80));
+}
+
 .Front .Opened {
   position: absolute;
   inset: 0;
@@ -131,7 +152,7 @@
   border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
 }
 
-.Program {
+.Name {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 40%;
@@ -168,9 +189,14 @@
   margin-left: auto;
 }
 
-.MoveButton {
+.UnderEnd,
+.UnderEndOfThree {
   flex: none;
   margin-right: calc(var(--control-small-size) + var(--base-size-8));
+}
+
+.UnderEndOfThree {
+  margin-right: calc(2 * (var(--control-small-size) + var(--base-size-8)));
 }
 
 .On {

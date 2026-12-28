@@ -1,5 +1,5 @@
 use pinax_spec::reading::{SHAPES, long_lines, never_says, shuts_the_menu};
-use pinax_spec::waiting::{at, field, named, script, the_page, the_session};
+use pinax_spec::waiting::{Part, at, field, menu, named, script, the_page, the_session};
 use pinax_spec::walking::{step, step_that_complains};
 use pinax_spec::workload::{page as written, project};
 use pinax_spec::{
@@ -25,6 +25,10 @@ const KEEP: &str = "Keep it running";
 const MOVE: &str = "Work on this page";
 
 const YOUR_DAY: &str = "Your day";
+
+const CLAUDE: &str = "Claude Code";
+
+const NOT_READ: &str = "A page that cannot be read";
 
 const FROM_A_PAGE: &str = "/api/session?from=projects/x.md&cols=80&rows=24";
 
@@ -78,6 +82,98 @@ const BESIDE: &str = "(() => {
 })()";
 
 const TITLED: [&str; 3] = ["sh", "-c", "printf '\\033]2;Tide tables\\007the tide is in'; exec cat"];
+
+const LARGER: &str = "Open it large";
+
+const BACK_BESIDE: &str = "Put it back beside the page";
+
+const LARGE: &str = "(() => {
+    const large = document.querySelector('.xterm')?.closest('[role=dialog]')?.getBoundingClientRect();
+    return large ? [large.left, large.top, innerWidth - large.right, innerHeight - large.bottom].map(Math.round) : null;
+})()";
+
+const DIMMED: &str = "(() => {
+    const over = document.elementFromPoint(20, 300);
+    const [, , , alpha = 1] = getComputedStyle(over).backgroundColor.match(/[\\d.]+/g).map(Number);
+    return over.closest('main') === null && alpha > 0.1 && alpha < 0.9;
+})()";
+
+const NAMES_ITSELF: [&str; 3] = [
+    "sh",
+    "-c",
+    "printf '\\033]2;Tide tables\\007named\\n'; while read -r name; do printf '\\033]2;%s\\007did %s\\n' \"$name\" \"$name\"; done",
+];
+
+const TYPING: [&str; 3] =
+    ["sh", "-c", "printf '\\033]2;Tide tables\\007'; stty raw -echo; printf 'typing\\r\\n'; exec cat -t"];
+
+const BAR_S_NAME: &str = "(says) => {
+    const named = [...document.querySelectorAll('[aria-label=\"Agent sessions\"] *')].find((at) => at.children.length === 0 && at.textContent === says);
+    if (!named) return null;
+    const { textOverflow } = getComputedStyle(named);
+    const ends = [...document.querySelectorAll('[aria-label=\"Agent sessions\"] button')].find((at) => at.textContent.trim() === 'End the session').getBoundingClientRect();
+    const isWithin = named.getBoundingClientRect().right < ends.left && named.getBoundingClientRect().bottom <= ends.bottom + 8;
+    return { isCut: textOverflow === 'ellipsis' && named.scrollWidth > named.clientWidth, isWithin, told: named.closest('[title]')?.title };
+}";
+
+const TELLS_ITS_TITLE: &str = "document.documentElement.outerHTML.includes('Tide tables')";
+
+const TWO_LINES: &str = "(() => {
+    const [first, second] = ['Tide tables', 'Route planner'].map((says) =>
+        [...document.querySelectorAll('[role=menuitem] *')].find((at) => at.children.length === 0 && at.textContent === says));
+    if (!first || !second) return false;
+    const size = (at) => parseFloat(getComputedStyle(at).fontSize);
+    return second.getBoundingClientRect().top >= first.getBoundingClientRect().bottom - 1 && size(second) < size(first);
+})()";
+
+const LEFT_TO_THE_BROWSER: &str = "(presses) => presses.filter((press) => {
+    const [held, key, code, keyCode] = press.split(' ');
+    const has = (name) => held.split('+').includes(name);
+    const keys = { ctrlKey: has('Ctrl'), shiftKey: has('Shift'), altKey: has('Alt'), metaKey: has('Cmd') };
+    const how = { key, code, keyCode: Number(keyCode), ...keys, bubbles: true, cancelable: true };
+    return document.activeElement.dispatchEvent(new KeyboardEvent('keydown', how));
+})";
+
+const OF_THE_BROWSER: [&str; 18] = [
+    "Ctrl+Shift V KeyV 86",
+    "Shift Insert Insert 45",
+    "Ctrl Insert Insert 45",
+    "Ctrl = Equal 187",
+    "Ctrl+Shift + Equal 187",
+    "Ctrl + NumpadAdd 107",
+    "Ctrl - Minus 189",
+    "Ctrl 0 Digit0 48",
+    "Cmd r KeyR 82",
+    "Cmd c KeyC 67",
+    "Cmd+Shift c KeyC 67",
+    "Cmd l KeyL 76",
+    "Cmd Enter Enter 13",
+    "Cmd Backspace Backspace 8",
+    "Cmd F5 F5 116",
+    "- Dead BracketLeft 219",
+    "- Process KeyA 229",
+    "Ctrl+Alt AltGraph AltRight 225",
+];
+
+fn of_the_session() -> Vec<String> {
+    let letters = ('A'..='Z').filter(|letter| !"HLV".contains(*letter));
+    let letters = letters.map(|letter| format!("Ctrl+Shift {letter} Key{letter} {}", u32::from(letter)));
+    let others = [
+        "- F1 F1 112",
+        "- F3 F3 114",
+        "- F5 F5 116",
+        "Ctrl F5 F5 116",
+        "- F11 F11 122",
+        "- F13 F13 124",
+        "Ctrl s KeyS 83",
+        "Ctrl 1 Digit1 49",
+        "Ctrl+Shift Delete Delete 46",
+        "Ctrl+Shift ) Digit0 48",
+        "Alt Alt AltLeft 18",
+        "- ContextMenu ContextMenu 93",
+    ];
+    letters.chain(others.map(str::to_owned)).collect()
+}
 
 const AMBER: &str = "(says) => {
     const said = [...document.querySelectorAll('header, header *')].filter((at) => at.textContent.trim() === says).at(-1);
@@ -272,6 +368,27 @@ fn tabs_to(client: &mut Client, key: &str, wanted: &str) {
         client.press(key);
     }
     panic!("{key} never reached {wanted:?}, but {last}");
+}
+
+#[track_caller]
+fn is_large(client: &mut Client) {
+    client.has(script(LARGE).called("how far the session's dialog is from each side"), json!([80, 40, 80, 40]));
+    client.is_focused(&the_session());
+}
+
+#[track_caller]
+fn is_beside(client: &mut Client, width: i64) {
+    client.has(script(LARGE).called("the session's dialog"), Value::Null);
+    is_as_wide(client, width);
+    client.is_focused(&the_session());
+}
+
+#[track_caller]
+fn leaves_the_screen(client: &mut Client) -> Part {
+    client.press_on(&the_session(), "Control+Shift+L");
+    let cross = named("button", HIDE);
+    client.is_focused(&cross);
+    cross
 }
 
 #[track_caller]
@@ -768,10 +885,10 @@ fn ac141b_ac141c_ac141e_ac141f_the_menus_have_the_store_s_sessions_and_the_page_
         client.until(BAR_MENU);
         client.choose("button", ONE_WAITS);
         client.menu_has(&[
-            &[HARBOUR, "Waiting for you"],
-            &["The sea", "Running"],
-            &[PLANNER, "Ended"],
-            &[PLANNER, "Working"],
+            &[CLAUDE, HARBOUR, "Waiting for you"],
+            &[CLAUDE, "The sea", "Running"],
+            &[CLAUDE, PLANNER, "Ended"],
+            &[CLAUDE, PLANNER, "Working"],
         ]);
         reads_well(client, "the sessions", shape);
         shuts_the_menu(client);
@@ -793,10 +910,10 @@ fn ac141b_ac141c_ac141e_ac141f_the_menus_have_the_store_s_sessions_and_the_page_
         client.shows(TWO_WAIT);
         client.choose("button", TWO_WAIT);
         client.menu_has(&[
-            &["The sea", "Waiting for you"],
-            &[HARBOUR, "Waiting for you"],
-            &[PLANNER, "Ended"],
-            &[PLANNER, "Working"],
+            &[CLAUDE, "The sea", "Waiting for you"],
+            &[CLAUDE, HARBOUR, "Waiting for you"],
+            &[CLAUDE, PLANNER, "Ended"],
+            &[CLAUDE, PLANNER, "Working"],
         ]);
         shuts_the_menu(client);
         for address in [&runs, &waits] {
@@ -876,7 +993,7 @@ fn ac141b_ac141c_ac141e_ac141f_the_menus_have_the_store_s_sessions_and_the_page_
 }
 
 #[test]
-fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_the_title_its_page_may_tell() {
+fn ac123d_ac141b_ac141c_ac213a_ac213b_only_the_store_s_sessions_are_listed_or_reached_each_by_a_title_it_may_tell() {
     let s = store();
     let near = format!("pinax.store={}2", resolved(&s.store()));
     for label in [near.as_str(), "other=1"] {
@@ -892,10 +1009,21 @@ fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_
     let told = ["sh", "-c", "printf '\\033]2;Review of Pat Doe\\007'; exec cat"];
     s.session(Some(review), &told);
     s.session(Some(evidence), &told);
-    s.session(Some(&format!("resources/{series}.md")), &["claude"]);
+    s.session(Some(&format!("resources/{series}.md")), &told);
+    s.write("resources/my-half-year.md", &review_page("2027-06-08", "planned", None, "2026-12-01", ""));
+    s.session(Some("resources/my-half-year.md"), &["sh", "-c", "printf '\\033]2;What Sam said of me\\007'; exec cat"]);
+    s.write("resources/my-evidence.md", &evidence_page(None, &["- 2026-12-05 — ran the drill"]));
+    s.session(Some("resources/my-evidence.md"), &told);
     let web = s.serve(&[]);
     let client = &mut s.client();
-    let all: [&[&str]; 3] = [&["Crew talk", "Running"], &["n-abc210", "Running"], &["n-abc202", "Running"]];
+    let all: [&[&str]; 5] = [
+        &["my-evidence", "Running"],
+        &["my-half-year", "Running"],
+        &["Crew talk", "Running"],
+        &["n-abc210", "Running"],
+        &["n-abc202", "Running"],
+    ];
+    let with_the_meeting_gone: [&[&str]; 5] = [all[0], all[1], &["n-abc201", "Running"], all[3], all[4]];
 
     step(
         client,
@@ -912,6 +1040,14 @@ fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_
         std::fs::remove_file(s.store().join(evidence)).expect("a page gone");
         page(client, &web, "", "Wednesday 9 December");
         listed(client, SESSIONS, &all);
+        std::fs::remove_file(s.store().join(format!("resources/{series}.md"))).expect("a meeting's page gone");
+        client.choose("button", SESSIONS);
+        client.menu_has(&with_the_meeting_gone);
+        shuts_the_menu(client);
+        s.write(&format!("resources/{series}.md"), &series_page("Crew talk", &["pat-doe"], ""));
+        client.choose("button", SESSIONS);
+        client.menu_has(&all);
+        shuts_the_menu(client);
     });
     step(client, "and when the titles are not told", |client| {
         client.does(NO_ANSWER_TO_TITLES);
@@ -922,12 +1058,21 @@ fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_
     s.session(None, &["cat"]);
     s.session(Some("projects/never.md"), &["sh", "-c", "echo aground; exec cat"]);
     s.session(Some("projects/x.md"), &TITLED);
-    let has_them = |client: &mut Client, first: &str| {
-        client.menu_has(&[&[first, "Running"], &["sh", "Running"], &[YOUR_DAY, "Running"], all[0], all[1], all[2]]);
+    let has_them = |client: &mut Client, on: &str| {
+        client.menu_has(&[
+            &["Tide tables", on, "Running"],
+            &["sh", NOT_READ, "Running"],
+            &["cat", YOUR_DAY, "Running"],
+            all[0],
+            all[1],
+            all[2],
+            all[3],
+            all[4],
+        ]);
     };
     step(
         client,
-        "one whose page is gone has its program's name, and one of no page the day's, and both open",
+        "one whose page is gone says so under its program's name, one of no page has the day's, and both open",
         |client| {
             page(client, &web, "", "Route finder");
             client.choose("button", SESSIONS);
@@ -942,15 +1087,19 @@ fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_
             client.shows("adrift");
         },
     );
-    step(client, "an open menu follows a page's title, and has the program's once the page moved", |client| {
-        s.write("projects/x.md", &project(PLANNER, &[]));
-        client.choose("button", SESSIONS);
-        has_them(client, PLANNER);
-        std::fs::rename(s.store().join("projects/x.md"), s.store().join("projects/z.md")).expect("a page moved");
-        has_them(client, "Tide tables");
-        client.pick("Tide tables");
-        client.shows("the tide is in");
-    });
+    step(
+        client,
+        "an open menu follows a page's title, and says that it cannot be read once the page moved",
+        |client| {
+            s.write("projects/x.md", &project(PLANNER, &[]));
+            client.choose("button", SESSIONS);
+            has_them(client, PLANNER);
+            std::fs::rename(s.store().join("projects/x.md"), s.store().join("projects/z.md")).expect("a page moved");
+            has_them(client, NOT_READ);
+            client.pick("Tide tables");
+            client.shows("the tide is in");
+        },
+    );
     step(client, "a finished review shows its sessions and starts none", |client| {
         let first = s.session(Some(finished), &["claude"]);
         s.tell(&first, "one");
@@ -959,6 +1108,20 @@ fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_
         let menu = "document.querySelector('main [aria-label=\"More sessions of this page\"], main [aria-labelledby][aria-haspopup]') !== null";
         client.has(script(menu).called("a menu of nothing"), false);
         let second = s.session(Some(finished), &["claude"]);
+        more_has(client, &[&["Claude Code", "Running"]]);
+        shuts_the_menu(client);
+        let third = s.session(Some(finished), &told);
+        more_has(client, &[&["Claude Code", "Running"], &["Claude Code", "Running"]]);
+        shuts_the_menu(client);
+        let fourth = s.session(Some(finished), &["claude"]);
+        more_has(
+            client,
+            &[&["Review of Pat Doe", "Running"], &["Claude Code", "Running"], &["Claude Code", "Running"]],
+        );
+        shuts_the_menu(client);
+        s.tell(&fourth, "end");
+        s.hc(&[], &["kill", &third]).set_up();
+        s.hc(&[], &["rm", &third]).set_up();
         more_has(client, &[&["Claude Code", "Running"]]);
         client.pick("Claude Code");
         client.shows("did one");
@@ -1013,29 +1176,37 @@ fn ac123d_ac141b_ac141c_only_the_store_s_sessions_are_listed_or_reached_each_by_
 }
 
 #[test]
-fn ac141b_a_locked_store_tells_no_page_s_title_in_the_menu() {
+fn ac141b_ac213a_ac213b_a_locked_store_tells_no_page_s_title_in_the_menu() {
     let s = Sandbox::new().at(NOW).with_hc();
-    let review = "resources/n-abc202.md";
+    let (review, series) = ("resources/n-abc202.md", "resources/n-abc201.md");
     let key = s.clone_unlocked(&[
         ("projects/x.md", &project(PLANNER, &[])),
         (review, &review_page("2027-06-08", "planned", None, "2026-12-01", "")),
+        (series, &series_page("Crew talk", &[], "")),
     ]);
+    s.session(Some(series), &["sh", "-c", "printf '\\033]2;Talk with Pat Doe\\007'; exec cat"]);
     s.session(Some(review), &["sh", "-c", "printf '\\033]2;My review\\007'; exec cat"]);
     s.session(Some("projects/x.md"), &TITLED);
     let web = s.serve(&[]);
     let client = &mut s.client();
-    let unlocked: [&[&str]; 2] = [&[PLANNER, "Running"], &["n-abc202", "Running"]];
-    let locked: [&[&str]; 2] = [&["Tide tables", "Running"], &["n-abc202", "Running"]];
+    let unlocked: [&[&str]; 3] =
+        [&["Tide tables", PLANNER, "Running"], &["n-abc202", "Running"], &["Crew talk", "Running"]];
+    let locked: [&[&str]; 3] =
+        [&["Tide tables", NOT_READ, "Running"], &["n-abc202", "Running"], &["n-abc201", "Running"]];
 
-    step(client, "unlocked, a session has its page's title", |client| {
-        opened_at(client, &web, "", "Nothing is late");
+    step(client, "unlocked, a session has its page's title under its own", |client| {
+        opened_at(client, &web, "", "One thing is late.");
         listed(client, SESSIONS, &unlocked);
     });
-    step(client, "locked, it has its program's, and a review's its neutral id", |client| {
-        s.pinax(&["encrypt", "--lock"]).ok();
-        client.shows("Your store is locked");
-        listed(client, SESSIONS, &locked);
-    });
+    step(
+        client,
+        "locked, its page cannot be read, and a review's or a regular meeting's has its neutral id",
+        |client| {
+            s.pinax(&["encrypt", "--lock"]).ok();
+            client.shows("Your store is locked");
+            listed(client, SESSIONS, &locked);
+        },
+    );
     step(client, "nothing told to a window opened then holds the title", |client| {
         client.reload();
         client.shows("Your store is locked");
@@ -1046,7 +1217,7 @@ fn ac141b_a_locked_store_tells_no_page_s_title_in_the_menu() {
     });
     step(client, "unlocked again, it has its page's", |client| {
         s.pinax(&["encrypt", "--unlock", "--key-file", &key]).ok();
-        client.shows("Nothing is late");
+        client.shows("One thing is late.");
         listed(client, SESSIONS, &unlocked);
     });
 }
@@ -1062,7 +1233,7 @@ fn ac123c_ac123e_ac141a_ac141e_ac142b_a_session_outlives_the_browser_and_pinax_w
         opened_at(client, &web, "projects/x.md", PLANNER);
         start(client);
         client.shows("ready");
-        listed(client, SESSIONS, &[&[PLANNER, "Running"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, PLANNER, "Running"]]);
     });
     step(&mut client, "another carries the page it was started from, which the store's start hook names", |client| {
         page(client, &web, CAFE_S, "Words of a note.");
@@ -1077,7 +1248,7 @@ fn ac123c_ac123e_ac141a_ac141e_ac142b_a_session_outlives_the_browser_and_pinax_w
     step(&mut client, "the first is opened from the menu, and works", |client| {
         opens(client, SESSIONS, PLANNER);
         typed(client, "work");
-        listed(client, SESSIONS, &[&["the café & me", "Running"], &[PLANNER, "Working"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, "the café & me", "Running"], &[CLAUDE, PLANNER, "Working"]]);
     });
     page(&mut client, &web, "projects/y.md", START);
     assert_eq!(web.interrupt().ok().said(), Vec::<&str>::new());
@@ -1093,14 +1264,14 @@ fn ac123c_ac123e_ac141a_ac141e_ac142b_a_session_outlives_the_browser_and_pinax_w
     let mut client = s.client();
     step(&mut client, "a later run knows the page each was started from", |client| {
         opened_at(client, &web, CAFE_S, SHOW);
-        listed(client, SESSIONS, &[&["the café & me", "Running"], &[PLANNER, "Working"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, "the café & me", "Running"], &[CLAUDE, PLANNER, "Working"]]);
     });
     step(&mut client, "it shows the one that works as it stands, which then waits", |client| {
         opens(client, SESSIONS, PLANNER);
         client.shows("did work");
         client.shows("hc attach t1");
         typed(client, "wait");
-        listed(client, ONE_WAITS, &[&[PLANNER, "Waiting for you"], &["the café & me", "Running"]]);
+        listed(client, ONE_WAITS, &[&[CLAUDE, PLANNER, "Waiting for you"], &[CLAUDE, "the café & me", "Running"]]);
         assert!(s.hc(&[], &["read", "t1"]).ok().stdout.contains("did wait"), "the line names the session itself");
     });
     drop(client);
@@ -1111,7 +1282,7 @@ fn ac123c_ac123e_ac141a_ac141e_ac142b_a_session_outlives_the_browser_and_pinax_w
     let mut client = s.client();
     step(&mut client, "a later run shows the one that waits", |client| {
         opened_at(client, &web, "", "Nothing is late");
-        listed(client, ONE_WAITS, &[&[PLANNER, "Waiting for you"], &["the café & me", "Running"]]);
+        listed(client, ONE_WAITS, &[&[CLAUDE, PLANNER, "Waiting for you"], &[CLAUDE, "the café & me", "Running"]]);
         opens(client, ONE_WAITS, PLANNER);
         client.shows("did wait");
     });
@@ -1121,7 +1292,7 @@ fn ac123c_ac123e_ac141a_ac141e_ac142b_a_session_outlives_the_browser_and_pinax_w
 
     let web = s.serve(&[]);
     step(&mut client, "a later run shows the one that ended badly", |client| {
-        let ended: [&[&str]; 2] = [&["the café & me", "Running"], &[PLANNER, "Ended"]];
+        let ended: [&[&str]; 2] = [&[CLAUDE, "the café & me", "Running"], &[CLAUDE, PLANNER, "Ended"]];
         opened_at(client, &web, "", "Nothing is late");
         listed(client, SESSIONS, &ended);
         opens(client, SESSIONS, PLANNER);
@@ -1199,10 +1370,10 @@ fn ac141c_ac141d_ac141e_ac141f_at_760_pixels_a_switch_shows_the_page_or_its_sess
     step(client, "the menu brings the session to the front, and hidden it leaves the page alone", |client| {
         client.choose("button", ONE_WAITS);
         client.menu_has(&[
-            &[PLANNER, "Waiting for you"],
-            &[YOUR_DAY, "Ended"],
-            &[YOUR_DAY, "Working"],
-            &[YOUR_DAY, "Running"],
+            &[CLAUDE, PLANNER, "Waiting for you"],
+            &[CLAUDE, YOUR_DAY, "Ended"],
+            &[CLAUDE, YOUR_DAY, "Working"],
+            &[CLAUDE, YOUR_DAY, "Running"],
         ]);
         reads_well(client, "the sessions", shape);
         client.pick(PLANNER);
@@ -1377,7 +1548,7 @@ fn ac141f_the_keyboard_alone_goes_into_a_session_and_out_of_it() {
         client.shows("Nothing is late");
         tabs_to(client, "Tab", "bar: Sessions");
         client.press_on(&named("button", SESSIONS), "Enter");
-        client.menu_has(&[&[PLANNER, "Running"]]);
+        client.menu_has(&[&[CLAUDE, PLANNER, "Running"]]);
         client.until("document.activeElement.matches('[role=\"menuitem\"]')");
         client.press_on(&at("[role=menuitem]"), "Enter");
         client.until(&format!("{FOCUSED} === 'session: keys'"));
@@ -1575,7 +1746,7 @@ fn ac183a_ac183b_ac183k_ac183l_a_session_starts_from_the_day_is_called_your_day_
         does_not_start(client, "Nothing is late");
         more_has(client, &[&["Start another"]]);
         shuts_the_menu(client);
-        listed(client, SESSIONS, &[&[YOUR_DAY, "Running"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, YOUR_DAY, "Running"]]);
     });
     let another = s.session(None, &["claude"]);
     step(&mut client, "its button opens the one that waits, and its menu has the other", |client| {
@@ -1614,7 +1785,7 @@ fn ac183a_ac183b_ac183k_ac183l_a_session_starts_from_the_day_is_called_your_day_
         works_on(client, "Working on Route planner", Some("/projects/x.md"));
         no_longer_offers_a_move(client);
         heard(&s, &["wait", "I am now on projects/x.md: \"this page\" means that one from here on."]);
-        listed(client, SESSIONS, &[&[PLANNER, "Running"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, PLANNER, "Running"]]);
         client.follow("Pinax");
         client.shows("Nothing is late");
         client.shows(START);
@@ -1642,13 +1813,13 @@ fn ac183f_ac183h_a_session_that_ended_well_is_gone_at_once_and_one_that_ended_ba
 
     step(client, "one that ended well while no pinax web ran is not listed, those that ended badly are", |client| {
         opened_at(client, &web, "projects/x.md", START);
-        listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"], &[HARBOUR, "Ended"], &["n-abc123", "Ended"]]);
+        listed(client, SESSIONS, &[&["sh", YOUR_DAY, "Ended"], &[CLAUDE, HARBOUR, "Ended"], &["n-abc123", "Ended"]]);
     });
     step(client, "one that was lost has ended too, and its cross takes it away", |client| {
         opens(client, SESSIONS, "n-abc123");
         is_said_to(client, "cat", "Ended");
         client.choose("button", CLOSE);
-        listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"], &[HARBOUR, "Ended"]]);
+        listed(client, SESSIONS, &[&["sh", YOUR_DAY, "Ended"], &[CLAUDE, HARBOUR, "Ended"]]);
         hc_has(&s, &[&over, &other, &badly, &killed]);
     });
     step(client, "the cross of one that ended badly takes it away", |client| {
@@ -1661,7 +1832,7 @@ fn ac183f_ac183h_a_session_that_ended_well_is_gone_at_once_and_one_that_ended_ba
         reads_well(client, "a session that ended", ("light", 1279));
         client.choose("button", CLOSE);
         client.until("document.querySelector('[aria-label=\"Agent sessions\"]') === null");
-        listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"]]);
+        listed(client, SESSIONS, &[&["sh", YOUR_DAY, "Ended"]]);
         hc_has(&s, &[&over, &other, &killed]);
         acts_on_no_other(client, &badly, &other);
         acts_on_no_other(client, &badly, &over);
@@ -1680,7 +1851,7 @@ fn ac183f_ac183h_a_session_that_ended_well_is_gone_at_once_and_one_that_ended_ba
             client.shows("bye now");
             is_said_to(client, "Claude Code", "Ended");
             hc_has(&s, &[&over, &other, &killed]);
-            listed(client, SESSIONS, &[&[YOUR_DAY, "Ended"]]);
+            listed(client, SESSIONS, &[&["sh", YOUR_DAY, "Ended"]]);
             client.shows("did hello");
             never_says(client, START, &["no longer followed"]);
             client.choose("button", CLOSE);
@@ -1733,7 +1904,7 @@ fn ac183g_ac183h_a_session_is_ended_once_agreed_and_stays_with_the_reason_when_h
         says_under_the_bar(client, "The session was not ended: hc refused (the core is full).");
         reads_well(client, "a session not ended", shape);
         assert_eq!(s.terminals()[1]["state"], "live");
-        listed(client, SESSIONS, &[&[PLANNER, "Working"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, PLANNER, "Working"]]);
     });
     step(client, "hc does not answer, and it says so instead", |client| {
         s.has_hc_fall_silent_at("terminal.kill");
@@ -1788,7 +1959,7 @@ fn ac183g_ac183h_a_session_is_ended_once_agreed_and_stays_with_the_reason_when_h
 #[track_caller]
 fn ends(client: &mut Client) {
     let agree = format!(
-        "[...document.querySelectorAll('[role=dialog] button')].find((at) => at.textContent.trim() === '{END}').click()"
+        "[...document.querySelectorAll('[role=dialog] button')].findLast((at) => at.textContent.trim() === '{END}').click()"
     );
     client.shows("End this session?");
     client.does(&agree);
@@ -1906,7 +2077,7 @@ fn ac183h_ac183k_ac183l_ac183m_a_session_moves_to_the_page_beside_it_by_one_mess
         no_longer_offers_a_move(client);
         heard(&s, &["wait", "work", "half", NOW_ON_PAT]);
         assert_eq!(s.terminals()[0]["labels"]["pinax.page"], "resources/pat.md");
-        listed(client, SESSIONS, &[&["Pat Doe", "Working"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, "Pat Doe", "Working"]]);
     });
     step(&mut client, "hidden, that page shows it and the first may start one", |client| {
         hide(client);
@@ -2023,10 +2194,10 @@ fn ac184i_a_session_starts_on_a_task_moves_to_a_page_and_back_and_hc_is_told_its
         hide(client);
         client.shows(SHOW);
         does_not_start(client, SHOW);
-        listed(client, SESSIONS, &[&[BUY, "Running"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, BUY, "Running"]]);
         s.pinax(&["task", "set", ROPE, "--text", "Buy the blue rope"]).ok();
         client.offers("heading", "Buy the blue rope");
-        listed(client, SESSIONS, &[&["Buy the blue rope", "Running"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, "Buy the blue rope", "Running"]]);
         s.pinax(&["task", "set", ROPE, "--text", BUY]).ok();
         client.offers("heading", BUY);
     });
@@ -2058,7 +2229,7 @@ fn ac184i_a_session_starts_on_a_task_moves_to_a_page_and_back_and_hc_is_told_its
         typed(client, "work");
         hide(client);
         client.shows(SHOW);
-        listed(client, SESSIONS, &[&[BUY, "Working"]]);
+        listed(client, SESSIONS, &[&[CLAUDE, BUY, "Working"]]);
     });
     for asked in s.hc_was_asked().iter().chain(&s.terminals().iter().map(Value::to_string).collect::<Vec<_>>()) {
         assert!(!asked.contains("rope") && !asked.contains("Buy"), "hc is told a word of the task: {asked}");
@@ -2198,5 +2369,392 @@ fn ac197d_ac197g_beside_a_session_cmd_k_finds_and_enter_opens_the_first_page_whe
         client.does("document.activeElement.blur()");
         client.press_on(&the_page(), "Meta+k");
         client.until("document.activeElement.matches('[role=dialog] [role=combobox]')");
+    });
+}
+
+#[test]
+fn ac213a_ac213b_ac213c_a_session_goes_by_the_title_its_program_set_once_its_page_is_known_not_to_be_private() {
+    let s = store();
+    s.tasks(&roped(BUY));
+    s.write("projects/z.md", &project("The quay", &[]));
+    let first = s.session(Some("projects/x.md"), &NAMES_ITSELF);
+    s.has_agent_write("printf '\\033]2;Low water\\007'");
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "a title the program changes while the menu is open changes there", |client| {
+        opened_at(client, &web, "projects/y.md", HARBOUR);
+        client.choose("button", SESSIONS);
+        client.menu_has(&[&["Tide tables", PLANNER, "Running"]]);
+        client.until(TWO_LINES);
+        s.tell(&first, "High water");
+        client.menu_has(&[&["High water", PLANNER, "Running"]]);
+        shuts_the_menu(client);
+    });
+    step(client, "one whose page is not answered for yet is left out, and its bar has no name", |client| {
+        client.does(TITLES_COME_LATE);
+        start(client);
+        client.shows("ready");
+        typed(client, "write");
+        client.choose("button", SESSIONS);
+        client.has_by_then("did write", menu(), vec![["High water", PLANNER, "Running"].map(str::to_owned).to_vec()]);
+        client.has(&format!("{IN_THE_SESSION}.startsWith('Starting…')"), true);
+        client.does("titlesCome()");
+        client.menu_has(&[&["Low water", HARBOUR, "Running"], &["High water", PLANNER, "Running"]]);
+        shuts_the_menu(client);
+        is_said_to(client, "Low water", "Running");
+    });
+    let of_the_task = s.session_on(Some(("pinax.task", ROPE)), &TITLED);
+    step(client, "one on a task has its text, or its reference when it cannot be read", |client| {
+        listed(
+            client,
+            SESSIONS,
+            &[
+                &["Tide tables", BUY, "Running"],
+                &["Low water", HARBOUR, "Running"],
+                &["High water", PLANNER, "Running"],
+            ],
+        );
+        std::fs::write(s.tasks_folder().join(format!("open/{ROPE}.toml")), "text = \n").expect("the task, broken");
+        page(client, &web, "projects/z.md", "The quay");
+        client.choose("button", SESSIONS);
+        client.menu_has(&[
+            &["Tide tables", "task:0000000b", "Running"],
+            &["Low water", HARBOUR, "Running"],
+            &["High water", PLANNER, "Running"],
+        ]);
+        shuts_the_menu(client);
+        s.hc(&[], &["kill", &of_the_task]).set_up();
+        s.hc(&[], &["rm", &of_the_task]).set_up();
+    });
+    step(client, "with no answer for the pages each has the title its page had, or its path, and no other", |client| {
+        client.does(NO_ANSWER_TO_TITLES);
+        s.session(Some("projects/z.md"), &TITLED);
+        client.choose("button", SESSIONS);
+        client.menu_has(&[&["projects/z.md", "Running"], &[HARBOUR, "Running"], &[PLANNER, "Running"]]);
+        client.pick("projects/z.md");
+        client.shows("the tide is in");
+        is_said_to(client, "sh", "Running");
+    });
+}
+
+#[test]
+fn ac213c_the_bar_has_the_session_s_title_cut_when_it_is_long_and_on_a_private_page_the_program_s_name() {
+    let s = store();
+    let review = review_page("2027-06-08", "planned", None, "2026-12-01", "");
+    let evidence = evidence_page(None, &["- 2026-12-05 — ran the drill"]);
+    let private = [
+        ("n-abc202", "resources/n-abc202.md"),
+        ("Crew talk", "resources/n-abc201.md"),
+        ("my-half-year", "resources/my-half-year.md"),
+        ("my-evidence", "resources/my-evidence.md"),
+    ];
+    let texts = [&review, &series_page("Crew talk", &[], ""), &review, &evidence];
+    for ((_, page), text) in private.iter().zip(texts) {
+        s.write(page, text);
+        s.session(Some(page), &TITLED);
+    }
+    let long = "Which of the three ports is planned first in January, and who tells them so ".repeat(2);
+    let long = long.trim();
+    let address = s.session(Some("projects/x.md"), &NAMES_ITSELF);
+    let web = s.serve(&[]);
+    let client = &mut s.client();
+
+    step(client, "it has the title, and another once the program changed it", |client| {
+        opened_at(client, &web, "projects/x.md", PLANNER);
+        client.choose("button", SHOW);
+        is_said_to(client, "Tide tables", "Running");
+        s.tell(&address, "High water");
+        is_said_to(client, "High water", "Running");
+    });
+    step(client, "a long one is cut, and told whole", |client| {
+        s.tell(&address, long);
+        let wanted = json!({ "isCut": true, "isWithin": true, "told": long });
+        client.has(script(&format!("({BAR_S_NAME})({long:?})")).called("the long name in the bar"), wanted);
+    });
+    step(client, "it is ended by its program's name", |client| {
+        client.choose("button", END);
+        client.shows("sh stops, and what it was doing is left as it is. What it wrote in the store stays.");
+        client.press_on(&named("button", KEEP), "Enter");
+        client.gone("End this session?");
+    });
+    step(client, "on a review, an evidence page or a regular meeting it has the program's, large too", |client| {
+        for (of, page) in private {
+            opens(client, SESSIONS, of);
+            works_on(client, &format!("Working on {of}"), Some(&format!("/{page}")));
+            client.shows("the tide is in");
+            is_said_to(client, "sh", "Running");
+            client.has(script(TELLS_ITS_TITLE).called(format!("the title of {of}'s, told")), false);
+            client.choose("button", LARGER);
+            is_large(client);
+            client.has(script(TELLS_ITS_TITLE).called(format!("the title of {of}'s, told large")), false);
+            client.choose("button", BACK_BESIDE);
+        }
+    });
+}
+
+#[test]
+fn ac213d_a_session_is_opened_large_and_put_back_as_it_stands() {
+    let s = store();
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+    s.has_agent_write("stty size");
+    let size = |client: &mut Client| {
+        client.press_on(&the_session(), "Enter");
+        client.type_on(&the_session(), "write");
+        client.press_on(&the_session(), "Enter");
+        client.press_on(&the_session(), "Enter");
+    };
+    let sizes = "[...document.querySelector('.xterm-rows').innerText.matchAll(/(\\d+) (\\d+)\\s+did write/g)].map(([, rows, cols]) => [Number(rows), Number(cols)])";
+
+    step(client, "beside the page something is half typed", |client| {
+        client.open_as(&address_of(&web, "projects/x.md"), shape.0, (shape.1, 900));
+        start(client);
+        client.shows("ready");
+        client.drag("slider", -150);
+        is_as_wide(client, 750);
+        client.focuses(&the_session());
+        size(client);
+        client.waits_for(sizes, "its size", |sizes| sizes.as_array().is_some_and(|sizes| sizes.len() == 1));
+        client.type_on(&the_session(), "half");
+        client.shows("half");
+    });
+    step(client, "large, it is a dialog over the page, with all it had", |client| {
+        client.choose("button", LARGER);
+        is_large(client);
+        client.has(script(DIMMED).called("the page is dimmed, and out of reach"), true);
+        client.shows("ready");
+        client.shows("half");
+        client.shows(PLANNER);
+        works_on(client, "Working on Route planner", Some("/projects/x.md"));
+        client.shows("Same session in a terminal: hc attach t1");
+        is_said_to(client, CLAUDE, "Running");
+        client.has_so_many(&named("button", LARGER), 0);
+        reads_well(client, "a large session", shape);
+    });
+    step(client, "what was half typed is sent whole, and the program knows its new size", |client| {
+        client.type_on(&the_session(), "way");
+        size(client);
+        client.shows("did halfway");
+        client.waits_for(sizes, "a wider one after the first", |sizes| {
+            sizes.as_array().is_some_and(|all| all.len() == 2 && all[1][1].as_u64() > all[0][1].as_u64())
+        });
+    });
+    step(client, "its button puts it back as wide as it was", |client| {
+        client.type_on(&the_session(), "still");
+        client.choose("button", BACK_BESIDE);
+        is_beside(client, 750);
+        client.offers("button", LARGER);
+        client.shows("did halfway");
+        client.type_on(&the_session(), "here");
+        client.press_on(&the_session(), "Enter");
+        client.shows("did stillhere");
+        size(client);
+        client.waits_for(sizes, "the first again, after the wider one", |sizes| {
+            sizes.as_array().is_some_and(|all| all.len() == 3 && all[2] == all[0])
+        });
+    });
+    step(client, "so does a click outside it, but not a drag that began in it", |client| {
+        client.choose("button", LARGER);
+        is_large(client);
+        client.drags((400, 400), (20, 400));
+        is_large(client);
+        client.drags((20, 400), (20, 400));
+        is_beside(client, 750);
+    });
+    step(client, "Escape is the program's on its screen, and puts it back from elsewhere in the dialog", |client| {
+        client.choose("button", LARGER);
+        is_large(client);
+        client.press_on(&the_session(), "Escape");
+        client.shows("^[");
+        is_large(client);
+        let cross = leaves_the_screen(client);
+        client.press_on(&cross, "Escape");
+        is_beside(client, 750);
+        assert_eq!(s.terminals().len(), 1, "nothing is started again");
+        assert_eq!(s.agent_heard(), ["", "write", "", "halfway", "write", "", "stillhere", "", "write", ""]);
+    });
+}
+
+#[test]
+fn ac213e_a_large_session_is_hidden_closed_ended_left_by_its_link_and_narrowed_as_any() {
+    let s = store();
+    let web = s.serve(&[]);
+    let shape = SHAPES[0];
+    let client = &mut s.client();
+    let its_page = at("[aria-label=\"Agent sessions\"] a[href=\"/projects/x.md\"]");
+    let gone = "document.querySelector('[aria-label=\"Agent sessions\"]') === null && document.querySelector('[role=dialog]') === null";
+
+    step(client, "its cross hides it, and shown again it is beside the page", |client| {
+        client.open_as(&address_of(&web, "projects/x.md"), shape.0, (shape.1, 900));
+        start(client);
+        client.shows("ready");
+        client.choose("button", LARGER);
+        is_large(client);
+        client.choose("button", HIDE);
+        client.until(gone);
+        client.choose("button", SHOW);
+        is_beside(client, 600);
+    });
+    step(client, "the link of what it works on puts it back, on that page or from another", |client| {
+        client.choose("button", LARGER);
+        is_large(client);
+        client.focuses(&its_page);
+        client.press_on(&its_page, "Enter");
+        client.has(script(LARGE).called("the session's dialog"), Value::Null);
+        client.follow("Pinax");
+        client.shows("Nothing is late");
+        client.choose("button", LARGER);
+        is_large(client);
+        client.focuses(&its_page);
+        client.press_on(&its_page, "Enter");
+        client.until("location.pathname === '/projects/x.md'");
+        client.shows("No next step is set");
+        client.has(script(LARGE).called("the session's dialog"), Value::Null);
+        is_as_wide(client, 600);
+        client.shows("ready");
+    });
+    step(client, "it is asked over the dialog whether to end it, and Escape there leaves it large", |client| {
+        client.choose("button", LARGER);
+        is_large(client);
+        client.choose("button", END);
+        client.shows("End this session?");
+        client.is_focused(&named("button", KEEP));
+        client.has("document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('[role=dialog]').innerText.includes('End this session?')", true);
+        client.press_on(&named("button", KEEP), "Escape");
+        client.gone("End this session?");
+        client.has(LARGE, json!([80, 40, 80, 40]));
+    });
+    step(client, "a window made narrow shows it alone, with no such button", |client| {
+        client.resize(760, 900);
+        client.until(&format!("{SHOWN} === 'false,true' && ({FILLS})()"));
+        client.has(LARGE, Value::Null);
+        for button in [LARGER, BACK_BESIDE] {
+            client.has_so_many(&named("button", button), 0);
+        }
+        client.shows("ready");
+        client.focuses(&the_session());
+        typed(client, "hello");
+        client.resize(1440, 900);
+        client.until(&format!("{SHOWN} === 'true,true'"));
+        client.has(LARGE, Value::Null);
+        client.offers("button", LARGER);
+    });
+    step(client, "loaded again, it is beside the page", |client| {
+        client.choose("button", LARGER);
+        client.has(LARGE, json!([80, 40, 80, 40]));
+        client.reload();
+        client.choose("button", SHOW);
+        client.shows("did hello");
+        is_beside(client, 600);
+    });
+    step(client, "ended, its cross closes it", |client| {
+        client.choose("button", LARGER);
+        is_large(client);
+        client.type_on(&the_session(), "fail");
+        client.press_on(&the_session(), "Enter");
+        client.shows("bye now");
+        client.has(LARGE, json!([80, 40, 80, 40]));
+        client.choose("button", CLOSE);
+        client.until(gone);
+        hc_has(&s, &[]);
+        client.shows(START);
+    });
+    step(client, "and End the session ends it from there", |client| {
+        start(client);
+        client.shows("ready");
+        client.choose("button", LARGER);
+        is_large(client);
+        client.choose("button", END);
+        ends(client);
+        is_said_to(client, CLAUDE, "Ended");
+        hc_has(&s, &[]);
+    });
+}
+
+const COMPOSED: &str = "[true, false].forEach((shiftKey) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, shiftKey, isComposing: true, bubbles: true, cancelable: true })))";
+
+const WHERE_IT_SAYS_TYPING: &str = "(() => {
+    const row = [...document.querySelectorAll('.xterm-rows > *')].find((at) => at.textContent.startsWith('typing'))?.getBoundingClientRect();
+    return row ? [row.left, row.right, (row.top + row.bottom) / 2].map(Math.round) : null;
+})()";
+
+#[test]
+fn ac213f_ac213g_a_session_s_screen_has_every_key_the_browser_lets_go_but_those_that_paste_and_zoom() {
+    let s = store();
+    s.session(Some("projects/x.md"), &TYPING);
+    let web = s.serve(&[]);
+    let client = &mut s.client_with_a_browser_of_its_own();
+    let left = |client: &mut Client, presses: &[String], wanted: &[&str]| {
+        let presses = json!(presses);
+        client.has(
+            script(&format!("({LEFT_TO_THE_BROWSER})({presses})")).called("the keys the browser acts on"),
+            json!(wanted),
+        );
+    };
+    let every: Vec<String> = of_the_session().into_iter().chain(OF_THE_BROWSER.map(str::to_owned)).collect();
+
+    step(client, "Shift+Enter is what Alt+Enter is, once for each press", |client| {
+        client.open_as(&address_of(&web, "projects/x.md"), SHAPES[0].0, (SHAPES[0].1, 900));
+        client.choose("button", SHOW);
+        client.shows("typing");
+        let screen = the_session();
+        for (key, then) in [("Shift+Enter", "a"), ("Alt+Enter", "b"), ("Enter", "c"), ("Shift+Enter", "d")] {
+            client.press_on(&screen, key);
+            client.type_on(&screen, then);
+        }
+        client.shows("^[^Ma^[^Mb^Mc^[^Md");
+        client.has_the_focus(&screen);
+        #[expect(clippy::disallowed_methods, reason = "a key held down repeats, and the screen has the focus")]
+        {
+            client.holds("Shift");
+            for _ in 0..3 {
+                client.holds("Enter");
+            }
+            client.lets_go("Enter");
+            client.lets_go("Shift");
+        }
+        client.type_on(&screen, "e");
+        client.shows("^Md^[^Me");
+    });
+    step(client, "while a word is composed it is Enter", |client| {
+        client.does(COMPOSED);
+        client.type_on(&the_session(), "f");
+        client.shows("^[^Me^M^Mf");
+    });
+    step(client, "the program gets each key as before, and what is typed", |client| {
+        client.does("globalThis.isTheSamePage = true");
+        for key in ["Control+Shift+E", "F5", "Control+Shift+K", "Control+f", "Control+Shift+C"] {
+            client.press_on(&the_session(), key);
+        }
+        client.type_on(&the_session(), " A é@|");
+        client.shows("^Mf^[[15~^F A M-CM-)@|");
+        client.has("globalThis.isTheSamePage", true);
+    });
+    step(client, "what is selected on the screen is copied, and nothing is when nothing is", |client| {
+        client.paste(&the_session(), "kept");
+        client.press_on(&the_session(), "Control+Shift+C");
+        client.press_on(&the_session(), "Control+Shift+V");
+        client.type_on(&the_session(), "|");
+        client.shows("keptkept|");
+        let at = client.until(WHERE_IT_SAYS_TYPING);
+        let at = |n: usize| i32::try_from(at[n].as_i64().expect("a place")).expect("on the screen");
+        client.drags((at(0) + 1, at(2)), (at(1) - 20, at(2)));
+        client.press_on(&the_session(), "Control+Shift+C");
+        client.has(script("navigator.clipboard.readText()").called("the clipboard"), "typing");
+        client.press_on(&the_session(), "Control+Shift+V");
+        client.type_on(&the_session(), "|");
+        client.shows("keptkept|typing|");
+    });
+    step(client, "the browser acts on none but those left to it", |client| {
+        client.focuses(&the_session());
+        client.has_the_focus(&the_session());
+        left(client, &every, &OF_THE_BROWSER);
+    });
+    step(client, "out of the screen every key is the browser's", |client| {
+        leaves_the_screen(client);
+        let all: Vec<&str> = every.iter().map(String::as_str).collect();
+        left(client, &every, &all);
     });
 }

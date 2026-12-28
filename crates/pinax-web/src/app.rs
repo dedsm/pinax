@@ -413,7 +413,7 @@ mod tests {
 
     fn titles(pages: &BTreeSet<String>) -> Titles {
         let titles = pages.iter().map(|page| (page.clone(), format!("The page {page}"))).collect();
-        Titles { titles, unread: BTreeSet::new() }
+        Titles { titles, unread: BTreeSet::new(), private: BTreeSet::new() }
     }
 
     fn now_on(on: &On) -> Option<String> {
@@ -714,7 +714,7 @@ mod tests {
             assert!(asking.0.takes_a_body(&asked(&token, "")) && !asking.0.takes_a_body(&asked(key, "")));
             let answer = asking.answer(&asked(&token, "{\"pages\": [\"a.md\"]}"));
             let said: serde_json::Value = serde_json::from_slice(&answer.body).expect("JSON");
-            assert_eq!(said, serde_json::json!({"titles": {"a.md": "The page a.md"}, "unread": []}));
+            assert_eq!(said, serde_json::json!({"titles": {"a.md": "The page a.md"}, "unread": [], "private": []}));
             assert_eq!(asking.answer(&asked(&token, "")).status, Status::Unreadable);
             assert_eq!(asking.answer(&asked(key, "{\"pages\": []}")).status, Status::Refused);
             assert_eq!(asking.answer(&request("GET", "/api/titles", Some(&token))).status, Status::WrongMethod);

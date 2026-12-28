@@ -76,6 +76,8 @@ export {
   ReplyIcon,
   PulseIcon,
   RocketIcon,
+  ScreenFullIcon,
+  ScreenNormalIcon,
   SearchIcon,
   SidebarCollapseIcon,
   SidebarExpandIcon,

@@ -75,6 +75,17 @@ const IN_ONE_PLACE = {
     where: "In a session's screen",
     evenWhileComposing: true,
   },
+  newLine: {
+    keys: ['Shift+Enter'],
+    does: 'Begin a new line, and send nothing yet',
+    where: "In a session's screen",
+  },
+  copy: {
+    keys: ['Control+Shift+c'],
+    does: 'Copy what is selected',
+    where: "In a session's screen",
+    evenWhileComposing: true,
+  },
 } satisfies Record<string, Shortcut>
 
 export const PARTS: Record<string, Record<string, Shortcut>> = { Anywhere: ANYWHERE, 'In one place': IN_ONE_PLACE }
@@ -101,6 +112,33 @@ export function isPressed(name: Name, event: KeyboardEvent) {
   const presses = PRESSES.get(name) ?? []
   return presses.some((press) => matchKeybindingPress(event, press) || isOnAnotherAlphabet(event, press))
 }
+
+const LEFT_TO_THE_BROWSER = [
+  'Control+Shift+v',
+  'Shift+Insert',
+  'Paste',
+  'Control+Insert',
+  '[Shift]+Control++',
+  '[Shift]+Control+=',
+  '[Shift]+Control+-',
+  '[Shift]+Control+0',
+  'Control+Digit0',
+].flatMap(parseKeybinding)
+
+const MAKES_A_LETTER = ['Dead', 'Process', 'Compose', 'AltGraph', 'Unidentified']
+
+const IS_MAC = navigator.platform.startsWith('Mac')
+
+function isALetter({ key, altKey, ctrlKey, isComposing, keyCode }: KeyboardEvent) {
+  if (isComposing || keyCode === 229 || MAKES_A_LETTER.includes(key)) return true
+  if ([...key].length !== 1) return false
+  return !ctrlKey && (IS_MAC || !altKey)
+}
+
+export const isLeftToTheBrowser = (event: KeyboardEvent) =>
+  event.metaKey ||
+  isALetter(event) ||
+  LEFT_TO_THE_BROWSER.some((press) => matchKeybindingPress(event, press) || isOnAnotherAlphabet(event, press))
 
 const SIGNS: Record<string, string> = { Control: 'Ctrl', Meta: 'Cmd', ArrowDown: 'Down arrow', ArrowUp: 'Up arrow' }
 

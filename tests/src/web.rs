@@ -503,6 +503,11 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn drags(&mut self, from: (i32, i32), to: (i32, i32)) {
+        self.ask("drags", self.window().drags(from, to));
+    }
+
+    #[track_caller]
     pub fn point_at(&mut self, row: &str) {
         let pointed = self.is_done("point", self.window().with_menu(row).hover(None));
         assert!(pointed, "expected a row {row:?} with a menu on the page, which shows:\n{}", self.shown());

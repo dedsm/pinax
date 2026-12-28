@@ -963,14 +963,32 @@ pub fn session_open(draw: Draw<'_>) {
     draw(&mut client);
 }
 
-pub fn session_waiting(draw: Draw<'_>) {
-    let s = with_sessions();
-    s.tell(&s.session(Some("projects/crew.md"), &CLAUDE), "wait");
-    s.tell(&s.session(Some(ROUTE), &CLAUDE), "wait");
-    let web = s.serve(&[]);
-    let mut client = on_page(&s, &web, ROUTE, "Sail it once");
+const CHECKS: [&str; 3] = ["sh", "-c", "printf '\\033]2;Check the winter hours\\007'; exec claude"];
+
+const ASKS: [&str; 3] = ["sh", "-c", "printf '\\033]2;Ask who can sail in May\\007'; exec claude"];
+
+fn beside_one_that_waits(s: &Sandbox, web: &Serving<'_>) -> Client {
+    s.tell(&s.session(Some("projects/crew.md"), &ASKS), "wait");
+    s.tell(&s.session(Some(ROUTE), &CHECKS), "wait");
+    let mut client = on_page(s, web, ROUTE, "Sail it once");
     client.shows("2 sessions wait for you");
     client.choose("button", "Show the session");
+    client.shows("did wait");
+    client.shows("Check the winter hours");
+    client
+}
+
+pub fn session_waiting(draw: Draw<'_>) {
+    let s = with_sessions();
+    let web = s.serve(&[]);
+    draw(&mut beside_one_that_waits(&s, &web));
+}
+
+pub fn session_large(draw: Draw<'_>) {
+    let s = with_sessions();
+    let web = s.serve(&[]);
+    let mut client = beside_one_that_waits(&s, &web);
+    client.choose("button", "Open it large");
     client.shows("did wait");
     draw(&mut client);
 }
@@ -978,9 +996,9 @@ pub fn session_waiting(draw: Draw<'_>) {
 pub fn session_menu(draw: Draw<'_>) {
     let s = with_sessions();
     s.tell(&s.session(Some("resources/winter-hours.md"), &CLAUDE), "fail");
-    s.tell(&s.session(Some("projects/crew.md"), &CLAUDE), "work");
+    s.tell(&s.session(Some("projects/crew.md"), &ASKS), "work");
     s.session(None, &CLAUDE);
-    s.tell(&s.session(Some(ROUTE), &CLAUDE), "wait");
+    s.tell(&s.session(Some(ROUTE), &CHECKS), "wait");
     let web = s.serve(&[]);
     let mut client = on_page(&s, &web, ROUTE, "Sail it once");
     client.shows("1 session waits for you");

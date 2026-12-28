@@ -1,7 +1,7 @@
 import '@xterm/xterm/css/xterm.css'
 import { type ITheme, Terminal } from '@xterm/xterm'
 import { useEffect, useRef } from 'react'
-import { isPressed } from '../../shared/shortcuts'
+import { isLeftToTheBrowser, isPressed } from '../../shared/shortcuts'
 import { styleWithinThePolicy } from './policy'
 import { type Shown, join, sessionsSeen } from './sessions'
 import styles from './terminal.module.css'
@@ -46,6 +46,10 @@ function sizeIn(place: HTMLElement, font: string) {
 // D-042
 const asPasted = (text: string) => text.replace(/\r\n?|\n/g, '\r').replace(/(?![\t\r])\p{Cc}/gu, '')
 
+const ALT_ENTER = '\x1b\r'
+
+const OWN_KEYS = ['leave', 'newLine', 'copy'] as const
+
 function drawnIn(place: HTMLElement, shown: Shown, leave: () => void) {
   const { fontFamily, fontSize } = getComputedStyle(place)
   const terminal = new Terminal({
@@ -74,12 +78,26 @@ function drawnIn(place: HTMLElement, shown: Shown, leave: () => void) {
     else paste()
   }
   place.addEventListener('paste', pasted, { capture: true })
+  const own = {
+    leave,
+    newLine: () => terminal.input(ALT_ENTER),
+    copy: () => {
+      if (terminal.hasSelection()) void navigator.clipboard.writeText(terminal.getSelection())
+    },
+  }
   terminal.attachCustomKeyEventHandler((event) => {
-    if (!isPressed('leave', event)) return true
+    if (event.metaKey) return false
+    const pressed = OWN_KEYS.find((name) => isPressed(name, event))
+    if (!pressed) return true
     event.preventDefault()
-    if (event.type === 'keydown') leave()
+    if (event.type === 'keydown' && !event.repeat) own[pressed]()
     return false
   })
+  const kept = (event: KeyboardEvent) => {
+    event.stopPropagation()
+    if (!isLeftToTheBrowser(event)) event.preventDefault()
+  }
+  place.addEventListener('keydown', kept)
   terminal.open(place)
   fit()
   const line = join(
@@ -103,6 +121,7 @@ function drawnIn(place: HTMLElement, shown: Shown, leave: () => void) {
   return () => {
     dark.removeEventListener('change', themed)
     place.removeEventListener('paste', pasted, { capture: true })
+    place.removeEventListener('keydown', kept)
     sized.disconnect()
     line.end()
     terminal.dispose()

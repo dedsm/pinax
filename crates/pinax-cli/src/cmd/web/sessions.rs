@@ -5,6 +5,7 @@ use pinax_config::registry::label;
 use pinax_config::resolved::Resolved;
 use pinax_fs::store::has_store;
 use pinax_kernel::relpath::RelPath;
+use pinax_meetings::evidence::is_review_or_evidence;
 use pinax_meetings::sensitive::{Outward, outward};
 use pinax_pages::discover;
 use pinax_pages::frontmatter::parse;
@@ -64,12 +65,11 @@ fn configured(cx: &Context<'_>, on: &On, config: &Resolved) -> Result<Agent, Str
     })
 }
 
-fn unread(asked: &BTreeSet<String>) -> BTreeMap<String, String> {
-    let named = asked.iter().filter_map(|asked| match outward(&RelPath::new(asked).ok()?, &BTreeMap::new()) {
-        Outward::Neutral(id) => Some((asked.clone(), id.to_owned())),
+fn neutral_id(page: &str) -> Option<String> {
+    match outward(&RelPath::new(page).ok()?, &BTreeMap::new()) {
+        Outward::Neutral(id) => Some(id.to_owned()),
         Outward::Title | Outward::Nameless => None,
-    });
-    named.collect()
+    }
 }
 
 fn titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
@@ -97,13 +97,22 @@ fn page_titles(cx: &Context<'_>, asked: &BTreeSet<String>) -> Titles {
         let titled = there.filter_map(|path| {
             let held = parse(&cx.files.read_text(path).ok()?);
             let title = held.as_ref().map_or_else(|| stem(path.as_str()), |page| named(path, page));
-            Some((path.as_str().to_owned(), title.to_owned()))
+            let is_private = held.as_ref().is_some_and(is_review_or_evidence);
+            Some((path.as_str().to_owned(), (title.to_owned(), is_private)))
         });
         titled.collect()
     };
-    let read: BTreeMap<String, String> = read_unless_unlocking(cx, |_| BTreeMap::new(), read);
-    let missed = asked.iter().filter(|page| !read.contains_key(*page)).cloned().collect();
-    let mut titles = unread(&missed);
-    titles.extend(read);
-    Titles { titles, unread: missed }
+    let read: BTreeMap<String, (String, bool)> = read_unless_unlocking(cx, |_| BTreeMap::new(), read);
+    let mut told = Titles { titles: BTreeMap::new(), unread: BTreeSet::new(), private: BTreeSet::new() };
+    for page in asked {
+        let (read, id) = (read.get(page), neutral_id(page));
+        if id.is_some() || read.is_some_and(|(_, is_private)| *is_private) {
+            told.private.insert(page.clone());
+        }
+        if read.is_none() {
+            told.unread.insert(page.clone());
+        }
+        told.titles.extend(read.map(|(title, _)| title.clone()).or(id).map(|title| (page.clone(), title)));
+    }
+    told
 }

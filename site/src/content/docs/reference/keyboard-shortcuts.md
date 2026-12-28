@@ -27,3 +27,5 @@ These work in the web app.
 | <kbd>Enter</kbd> | Open the page that is chosen | In Find a page |
 | <kbd>Enter</kbd> or <kbd>Space</kbd> | Finish the task, once however long the key is held | On the button that finishes a task |
 | <kbd>Ctrl+Shift+L</kbd> | Leave the session's screen, which goes on running | In a session's screen |
+| <kbd>Shift+Enter</kbd> | Begin a new line, and send nothing yet | In a session's screen |
+| <kbd>Ctrl+Shift+C</kbd> | Copy what is selected | In a session's screen |
