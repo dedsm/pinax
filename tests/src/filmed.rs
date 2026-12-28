@@ -233,6 +233,8 @@ pub const WALKS: [Walk; 8] = [
             Presses("button"),
             Tells("Halmsund can test it for two weeks in January. Make that the next step."),
             IsShown(AGREED),
+            Presses("button"),
+            Presses("button"),
             Opens,
             Presses("button"),
             IsShown(TOLD_OF),

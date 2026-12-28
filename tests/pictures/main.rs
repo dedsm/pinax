@@ -144,6 +144,7 @@ const SCREENS: [(&str, &[State]); 12] = [
             ("session", stores::session_open),
             ("none", stores::session),
             ("waiting", stores::session_waiting),
+            ("large", stores::session_large),
             ("menu", stores::session_menu),
             ("day", stores::session_of_the_day),
             ("task", stores::session_on_a_task),

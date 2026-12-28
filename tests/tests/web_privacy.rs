@@ -1446,7 +1446,7 @@ fn heard_on(stream: &str) -> String {
 const SESSION: &str = "document.querySelector('[aria-label=\"Agent sessions\"]')";
 
 #[test]
-fn ac190b_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_shown_until_it_is_off() {
+fn ac190b_ac213e_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_shown_until_it_is_off() {
     let s = store_of(Sandbox::new().at(NOW).with_hc());
     let web = s.serve(&[]);
     let client = &mut opened(&s, &web);
@@ -1503,6 +1503,22 @@ fn ac190b_an_open_session_is_hidden_and_goes_on_and_none_is_started_or_shown_unt
         client.choose("button", "Show the session");
         client.shows("ready");
     });
+    step_that_adds_none(
+        client,
+        "a large one goes with its dialog, and is beside the page when shown again",
+        |client| {
+            let large = "document.querySelector('[role=dialog] .xterm') !== null";
+            client.choose("button", "Open it large");
+            client.until(large);
+            client.press_on(&the_session(), HIDES);
+            client.shows("Someone will read it, says");
+            client.until(&format!("{SESSION} === null && document.querySelector('[role=dialog]') === null"));
+            client.press_on(&the_page(), HIDES);
+            client.choose("button", "Show the session");
+            client.shows("ready");
+            client.has(large, false);
+        },
+    );
 }
 
 const OVERFLOWS: &str = "document.documentElement.scrollWidth - document.documentElement.clientWidth";

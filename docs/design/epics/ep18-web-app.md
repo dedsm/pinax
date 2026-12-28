@@ -1006,7 +1006,7 @@ D-085 has the choices.
 - **Size**: M: a name, a dialog and two keys of one panel, each small and all in the same few files, which apart would each change that panel's walk and its pictures again.
 - **Risk**: medium: a session's title can name a person, so which pages keep the neutral name matters, and the screen's keys are how a person answers an agent.
 - **Agreed**: 2026-12-28, D-085
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_privacy.rs tests/tests/web_reviews.rs tests/tests/web_design.rs tests/tests/site.rs` passes, then `scripts/dev check`

@@ -1457,9 +1457,18 @@ fn of_the_page(client: &mut Client) -> Shortcuts {
     let part = "document.querySelector('nav[aria-label=Main] a[aria-current=page]').closest('details').querySelector('summary').innerText.trim()";
     client.has(part, "Reference");
     let anywhere = ["/ or Ctrl+K or Cmd+K", "n", "Ctrl+Z or Cmd+Z", "Ctrl+Shift+H"].map(|keys| (ANYWHERE, keys));
-    let in_one_place =
-        ["Ctrl+Enter or Cmd+Enter", "Enter", "Down arrow", "Up arrow", "Enter", "Enter or Space", "Ctrl+Shift+L"]
-            .map(|keys| (IN_ONE_PLACE, keys));
+    let in_one_place = [
+        "Ctrl+Enter or Cmd+Enter",
+        "Enter",
+        "Down arrow",
+        "Up arrow",
+        "Enter",
+        "Enter or Space",
+        "Ctrl+Shift+L",
+        "Shift+Enter",
+        "Ctrl+Shift+C",
+    ]
+    .map(|keys| (IN_ONE_PLACE, keys));
     let wanted = [&anywhere[..], &in_one_place].concat();
     let rows = script(KEYS_SHOWN).called("the keys of the page");
     let rows = rows.map(|rows| serde_json::from_value::<Vec<[String; 4]>>(rows).expect("the keys of the page"));
@@ -1475,7 +1484,7 @@ fn finding() -> Part {
 }
 
 #[test]
-fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_says() {
+fn ac187a_ac197g_ac213h_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where_it_says() {
     let s = store();
     let web = s.serve(&[]);
     let page = of_the_page(&mut s.client());
@@ -1490,6 +1499,8 @@ fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where
     let open = page.of(IN_ONE_PLACE, "Open the page", "Find a page");
     let finish = page.of(IN_ONE_PLACE, "Finish the task", "button");
     let leave = page.of(IN_ONE_PLACE, "Leave", "session's screen");
+    let new_line = page.of(IN_ONE_PLACE, "new line", "session's screen");
+    page.of(IN_ONE_PLACE, "Copy what is selected", "session's screen");
     let client = &mut s.client();
     client.open_as(web.address(), "light", (1440, 900));
     client.shows(DAY);
@@ -1625,6 +1636,8 @@ fn ac187a_ac197g_each_key_of_the_page_of_shortcuts_does_what_the_page_says_where
         )]
         let go_to_the_session = client.eval(&format!("{NO_BOX} && {IN_THE_SESSION}"));
         assert_eq!(go_to_the_session, true, "they go to the session");
+        client.press_on(&the_session(), &new_line[0]);
+        client.shows("^[");
         hides_and_shows(client, &the_session());
         client.choose("button", "Show the session");
         client.press_on(&the_session(), &leave[0]);
