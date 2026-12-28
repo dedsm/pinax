@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended on 2026-12-28 (the search is by words alone: decisions 4 and 9 do not stand, nor what decisions 5 and 7 say of the numbers and the model; the database of decision 5 stands)
 date: 2026-12-28
 ---
 
@@ -83,6 +83,27 @@ If agents answer `--checked` without looking, the question is worth nothing and 
 
 **The database is that one file, and nothing takes its place.** Where it cannot be written, or there is no repository to keep it in, the search says so and stops, and a damaged one is named, to be deleted. One made in memory for such a run was built and taken out before it landed: it would be a second way to search (D-082), and nobody asked for it.
 
-**A page is cut into passages by code of ours** (rule 10), on pulldown-cmark's blocks: a passage is one paragraph, item, row or heading, and says the line it stands on, since that line is printed and is what a reader goes to. `text-splitter` 0.33 (its `MarkdownSplitter`), tried on 2026-12-28, fills each piece up to its limit: a page of a heading, a paragraph, a list, a table and a second heading came back as one piece of 240 characters or fewer, with a limit of 240 and with a range of 1 to 240 alike, so a found word would be shown with all its neighbours and the line of the first of them. That is nearly every page, no rare case. SQLite's `snippet()` gives words around a match, but not their line, does nothing on a table that keeps no text, and ST208 needs pieces that stay the same whatever is asked.
+**A page is cut into passages by code of ours** (rule 10), on pulldown-cmark's blocks: a passage is one paragraph, item, row or heading, and says the line it stands on, since that line is printed and is what a reader goes to. `text-splitter` 0.33 (its `MarkdownSplitter`), tried on 2026-12-28, fills each piece up to its limit: a page of a heading, a paragraph, a list, a table and a second heading came back as one piece of 240 characters or fewer, with a limit of 240 and with a range of 1 to 240 alike, so a found word would be shown with all its neighbours and the line of the first of them. That is nearly every page, no rare case. SQLite's `snippet()` gives words around a match, but not their line, and does nothing on a table that keeps no text.
 
 **What SQLite costs to build**: its C source compiled once wherever the compile cache is cold, about 7 s on the desk (2026-12-28, 27 MB of build files), and nothing to install on the computer that runs Pinax.
+
+## Amended on 2026-12-28: words alone
+
+**No model, no numbers.** The search by meaning is not built. It found more in the table above, where one question is asked once. Asked by agents, it added nothing. Six questions about a store in use were each put to an agent that was told to open the pages listed, and a second one, blind, counted which of the facts a complete answer needs were told:
+
+| What the agent had | Facts told, of 56 to 58 |
+|---|---|
+| words, searched in two or three wordings | 44 |
+| the same with a score beside each page | 41 |
+| words and meaning, with a score | 38 |
+| pages printed whole, one wording | 36 |
+| pages printed whole, three wordings | 39 |
+| pages printed whole, by meaning | 34 |
+
+Each figure is one run of six questions, and two runs of the same thing differ by up to ten, so the small differences say nothing; none of them is in favour of meaning. An agent that may search again finds the other wording itself. What the model costs is certain: 133 MB in each release, numbers in each commit, and the first sync's minutes.
+
+**What stands.** The one database on this computer, as decision 5 has it, holding the words alone. Of decision 7: Search is still a context of its own, no longer because a commit asks it for the numbers, but because it decides something and keeps something: how a page is cut, which pages answer and in what order, and a database it reaches by a port. Views puts into words what others decided and has no port. It has one port, the database, and one adapter; Views reads it, and Commits does not, having had only the files of numbers to ask it for. Passages are cut by code of ours for the two reasons given above, the line that is printed and the tables, which are enough.
+
+**`pinax find` stays beside `grep`.** Over twelve pairs of answers they told as much, 161 and 160 facts of 220, and the search cost about 15% less.
+
+**What would bring it back**: questions in use whose page is found by no wording an agent tries.

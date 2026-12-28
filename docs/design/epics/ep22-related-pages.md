@@ -2,7 +2,7 @@
 
 ## When it is done
 
-An agent that is about to advise sees what the store holds on the subject, the live projects first, though no page links to it and the words differ. An agent that files a changed fact finds the pages that still say the old thing, and mends them in the same commit.
+An agent that is about to advise sees what the store holds on the subject, the live projects first, though no page links to it. An agent that files a changed fact finds the pages that still say the old thing, and mends them in the same commit. Pages stay short enough to be read whole, and each fact is written in full on one of them.
 
 ## Acceptance criteria
 
@@ -81,30 +81,26 @@ What is searched is every page of the store, its title, summary and body: not `r
 - **Contexts**: Search; SQLite adapter; Pages; Links; Encryption; Commits; Store lifecycle (manual and versions); Views; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax find`, `pinax commit`, `pinax encrypt`
 
-### ST208: `pinax find` finds a page that says it in other words
+### ST211: Pages stay short, and `pinax find` is used and read as it should be
 
-A person or an agent who asks in words the page does not use gets the page all the same, with nothing sent anywhere.
+An agent that works on a subject in the store searches it in several wordings and reads whole what the search puts first; and a person sees which pages have grown past what is read whole, and which history nobody can reach from its page.
 
-A small model on the computer turns each passage of a page into numbers that stand for what it means (D-081). They are kept in the store, one file a page under `.vectors/`, encrypted as every file is, with the model's name and, for each passage, the digest of the text its numbers were made from. The file is generated, as `index.md` is: no person or agent writes it, and a commit's message does not count it. The database of ST207 holds what a search needs of them. The store's format stays 23.
+A page holds what is true now, in at most so many characters under its frontmatter; what is over is on a page of its own beside it, its history (D-084). A history is a page whose file is named after its parent, `<parent>-history`, or `<parent>-history-<year>` for the older part of one that is itself too long.
 
-- **AC208a** `test`: `pinax find` and `pinax find --changed` put together what the words find and what the meaning finds. In an invented store, a question that shares no word with a live project's page has that page among its first three, where the words alone do not find it; a page that holds the exact words asked for stays among the first three.
-- **AC208b** `test`: `pinax commit`, and a change made in the web app or taken back there, write the file of each page they commit in the same commit, whose message does not count it, making anew the numbers of the passages whose text has changed and of no other. A page moved or gone takes its file along. Numbers whose digest is no passage of their page as it stands, or that are of another model, are not used.
-- **AC208c** `test`: `pinax sync` makes the numbers that are missing, in its one commit, and changes no page for it: its `--dry-run` says for how many pages, and a second run makes none. In a clone of the store a search uses the numbers that came with it and makes none of those again.
-- **AC208j** `test`: a search makes itself whatever numbers are missing, of a page changed and not yet committed or of a store never synced, keeps them in the database and writes no file of the store: the next search makes none. When they are of more than twenty passages it says on stderr how many pages it reads for the first time.
-- **AC208d** `test`: the manual names `.vectors/` among what Pinax generates and nobody edits.
-- **AC208e** `check`: the model comes with Pinax, in the package Nix builds and in each release's archive, and an installed Pinax always has it: nothing asks for it, fetches it or turns it off, and no command reaches the network for it. Its file is pinned by its SHA-256 and the build fails on another. The trial of a release, which runs before it is published, finds a page that says it in other words.
-- **AC208f** `test`: the same store, model and clock give the same bytes on one computer, in the files and in what `find` prints, whichever command made the numbers.
-- **AC208g** `person`: on a store in use, a search, a commit of one changed passage and the first sync are timed, and the search and the commit against the version before; the figures go into D-081.
-- **AC208k** `check`: the CPU of the black-box tests that ask nothing of meaning stays within the loop's `checkTime` threshold of what it was. What is asked of meaning is asked of the real model.
-- **AC208l** `test`: `PINAX_MODEL` names another model's file, read by the same code in place of the one Pinax carries, and is said on stderr when in force. It counts only with `PINAX_NOW`, whose refusals of the default store and of a commit no store opted in to so hold for both: without it, or with a file that is missing or is no model, every command is refused (BadValue), exit 1. The glossary's test seam and AGENTS.md's rule 6 name both.
+- **AC211a** `test`: the `Oversized` section of `pinax review` counts characters in place of lines: `Oversized > <N> characters`, then `<page> <n> characters` for each page past the limit, the longest first. What is counted is the text under the frontmatter, less what Pinax generates in it and its HTML comments, so a page with long lines is listed and one with a long frontmatter is not. A page that `pinax find` lists among `Records` is left out, unless it is a history. In `--json` each has `characters` where it had `lines`.
+- **AC211b** `test`: the limit is the setting `pages.max_characters`, a number from 1, 12,000 when the store sets none. A page with the field `kept_long: true` is long on purpose and never listed as oversized; the field takes no other value, and `pinax unset` takes it off.
+- **AC211c** `test`: `pinax review` has a section `History not linked`, left out when empty: each history that its parent does not link to, with the parent. A page whose name ends in `-history` and does not begin with its parent's is none. `--json` has the same.
+- **AC211d** `test`: when it lists a page, `pinax find <words>…` prints before the groups one line that says that what follows are excerpts, to open whole the first ten pages of `Current` and the first five of `Records` before answering, and to search again in other words. `--changed`, `--json` and `nothing found` are as they were.
+- **AC211e** `doc`: the manual and the skill say the same of a search: anything about a subject starts with `pinax find`, in two or three wordings; the first ten pages of `Current` and the first five of `Records`, of all the searches together, are opened whole whatever their excerpts say; each fact that would change what the person does is told, with what is missing (no owner, no decision, no answer); how something stands is told with what is being done about it and the date; where pages disagree, both are given; a page that may matter and was not opened is named.
+- **AC211f** `doc`: the manual says of a page: a fact is written in full on one page, and another that needs it links there and repeats neither the fact nor its status; the opening says where the page's subject stands with the date, what is wrong or missing and what comes next, and keeps a doubt a doubt; what is over moves to the history, a section for each kind, the newest first; the page's last line links each of its histories, and each history has the page as its parent. The steps for an oversized page name the history before a split into a hub and children, and the limit by its setting, never its number.
+- **AC211g** `person`: on a store in use, an agent sent to the store with a question about a subject that several pages hold runs `pinax find` in more than one wording and opens whole most of the first ten pages of `Current`.
 
-- **Design**: none: a change made in the app is kept as before, and no screen changes
-- **Size**: M: a search by meaning with its numbers on one computer alone would be seen apart, but it would build a place to keep them that the next story takes away. No rule of Commits, Store lifecycle or Web changes: each writes one more generated file, which Search makes, as they write the others.
-- **Risk**: high: it changes what a commit holds and what a sync writes, and what every installation carries.
-- **Agreed**: 2026-12-28, D-081
+- **Size**: M: what a page may hold and how pages are read are one text of the manual, and the review's two sections are the only way to see that it is kept; the section of long pages changes what it counts, and the other reads links already read.
+- **Risk**: medium: it adds a page field and a setting, and moves what a record is to where two contexts read it (D-084); no refusal and no rule of a commit changes.
+- **Agreed**: 2026-12-28, D-084
 - **Status**: open
 - **Depends on**: ST207
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/find.rs tests/tests/commit.rs tests/tests/sync.rs tests/tests/mv.rs tests/tests/web_change.rs tests/tests/manual.rs tests/tests/install.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
-- **Contexts**: Commits; Store lifecycle (manual and versions); Views; Web; Command line (composition root); Build and verification; Site
-- **Commands**: `pinax find`, `pinax commit`, `pinax mv`, `pinax sync`
+- **Done when**: `scripts/dev test tests/tests/review.rs tests/tests/find.rs tests/tests/config.rs tests/tests/fields.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/one_reading.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Pages; Attention (day, health, review); Configuration; Store lifecycle (manual and versions); Search; Views; Command line (composition root); Site
+- **Commands**: `pinax review`, `pinax find`, `pinax config`
