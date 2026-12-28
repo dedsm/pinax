@@ -32,6 +32,10 @@ impl Entry {
         Entry { page: parse(&text), path, text }
     }
 
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
     pub fn body(&self) -> &str {
         self.page.as_ref().map_or(&self.text, Page::body)
     }

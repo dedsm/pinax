@@ -101,6 +101,11 @@ fn readings(command: &str) -> &'static [Reading] {
             (&["--under", "example-area"], 0, PAGES),
             (&["--stale", "1", "--all"], 0, PAGES),
         ],
+        "find" => &[
+            (&["shipped", "example"], 0, PAGES),
+            (&["shipped", "example", "--json"], 0, PAGES),
+            (&["shipped", "example", "--changed", "p"], 0, PAGES),
+        ],
         "log" => &[(&["--for", "p"], 0, NO_PAGE)],
         "activity" => &[(&[], 0, PAGES), (&["--json"], 0, PAGES), (&["--warm"], 0, PAGES)],
         "day" => &[
@@ -202,6 +207,7 @@ fn encrypted_to_a_person(s: &Sandbox) {
 fn ac209c_a_command_that_only_reads_opens_no_file_of_the_store_twice() {
     let s = unlocked_store();
     encrypted_to_a_person(&s);
+    s.pinax(&["find", "shipped"]).set_up();
     let tip = s.git(&["rev-parse", "HEAD"]).set_up().stdout.trim().to_owned();
     let pushed = format!("refs/heads/main {tip} refs/heads/main {}\n", "0".repeat(40));
     let here = json!({ "cwd": s.home(), "session_id": "s1" }).to_string();

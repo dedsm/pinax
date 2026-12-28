@@ -267,6 +267,10 @@
         {
           "name": "CheckoutsBeside",
           "defined_in": "encryption"
+        },
+        {
+          "name": "WordsBeside",
+          "defined_in": "encryption"
         }
       ],
       "published": [
@@ -748,6 +752,31 @@
       ]
     },
     {
+      "id": "search",
+      "name": "Search",
+      "crate": "crates/pinax-search",
+      "paths": [
+        "crates/pinax-search/**"
+      ],
+      "ports": [
+        {
+          "name": "Database",
+          "defined_in": "search"
+        }
+      ],
+      "published": [
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-search/src/passages.rs",
+            "crates/pinax-search/src/search.rs",
+            "crates/pinax-search/src/words.rs"
+          ]
+        }
+      ]
+    },
+    {
       "id": "views",
       "name": "Views",
       "crate": "crates/pinax-views",
@@ -781,6 +810,7 @@
             "crates/pinax-views/src/work.rs",
             "crates/pinax-views/src/work/others.rs",
             "crates/pinax-views/src/find.rs",
+            "crates/pinax-views/src/found.rs",
             "crates/pinax-views/src/words.rs",
             "crates/pinax-views/src/change.rs",
             "crates/pinax-views/src/changed.rs",
@@ -1143,6 +1173,31 @@
       ]
     },
     {
+      "id": "sqlite",
+      "name": "SQLite adapter",
+      "crate": "crates/pinax-sqlite",
+      "paths": [
+        "crates/pinax-sqlite/**"
+      ],
+      "ports": [],
+      "published": [
+        {
+          "part": "files",
+          "what": "store and machine files and their format",
+          "paths": [
+            "crates/pinax-sqlite/src/words.rs"
+          ]
+        },
+        {
+          "part": "output",
+          "what": "text and --json output outside the contracts",
+          "paths": [
+            "crates/pinax-sqlite/src/words.rs"
+          ]
+        }
+      ]
+    },
+    {
       "id": "cli",
       "name": "Command line (composition root)",
       "crate": "crates/pinax-cli",
@@ -1210,6 +1265,7 @@
             "crates/pinax-cli/src/cmd/capture.rs",
             "crates/pinax-cli/src/cmd/config_page.rs",
             "crates/pinax-cli/src/cmd/uninstall.rs",
+            "crates/pinax-cli/src/cmd/find.rs",
             "crates/pinax-cli/src/cmd/web/shared/writing.rs"
           ]
         }

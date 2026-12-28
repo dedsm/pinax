@@ -37,6 +37,8 @@ pinax-links = { path = "../pinax-links" }
 pinax-meetings = { path = "../pinax-meetings" }
 pinax-notifier = { path = "../pinax-notifier" }
 pinax-pages = { path = "../pinax-pages" }
+pinax-search = { path = "../pinax-search" }
+pinax-sqlite = { path = "../pinax-sqlite" }
 pinax-tasks = { path = "../pinax-tasks" }
 pinax-timer = { path = "../pinax-timer" }
 pinax-views = { path = "../pinax-views" }

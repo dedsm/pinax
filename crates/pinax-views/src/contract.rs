@@ -12,6 +12,7 @@ use serde_json::ser::{Formatter, PrettyFormatter};
 
 use crate::day::DayDoc;
 use crate::evidence::EvidenceDoc;
+use crate::found::FindDoc;
 use crate::health::HealthDoc;
 use crate::links::LinksDoc;
 use crate::meet::{MeetingsDoc, PrepDoc, SeriesDoc};
@@ -86,6 +87,7 @@ pub fn schemas() -> BTreeMap<String, Value> {
     BTreeMap::from([
         (DayDoc::id(), schema_of::<DayDoc>()),
         (EvidenceDoc::id(), schema_of::<EvidenceDoc>()),
+        (FindDoc::id(), schema_of::<FindDoc>()),
         (HealthDoc::id(), schema_of::<HealthDoc>()),
         (LinksDoc::id(), schema_of::<LinksDoc>()),
         (MeetingsDoc::id(), schema_of::<MeetingsDoc>()),
@@ -206,6 +208,7 @@ mod tests {
             [
                 "pinax.day/3",
                 "pinax.evidence/1",
+                "pinax.find/1",
                 "pinax.health/2",
                 "pinax.links/1",
                 "pinax.meetings/1",

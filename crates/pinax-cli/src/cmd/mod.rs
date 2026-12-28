@@ -9,6 +9,7 @@ pub mod day;
 pub mod edit;
 pub mod encrypt;
 pub mod evidence;
+pub mod find;
 pub mod health;
 pub mod hook;
 pub mod hooks;
@@ -298,6 +299,7 @@ pub fn run(command: &Command, cx: &Context<'_>, out: &mut dyn Write, err: &mut d
         Command::Links(args) => links::run(args, cx, out, err),
         Command::Check(args) => check::run(args, cx, err),
         Command::Reindex(args) => reindex::run(args, cx, out, err),
+        Command::Find(args) => find::run(args, cx, out, err),
         Command::Q(args) => q::run(args, cx, out, err),
         Command::Capture(args) => capture::run(args, cx, out),
         Command::New(args) => new::run(args, cx, out),

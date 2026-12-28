@@ -125,7 +125,7 @@ A change to one of them updates this file (AGENTS.md rule 7). The parts themselv
 
 ### Command-line surface
 pinax check [paths] [--staged] [--strict] [--commit-msg F] [--pre-push REMOTE URL] · reindex [--check] [--staged] ·
-links [--to P] [--strict] [--json] · mv P DEST [--neutral] [--event] [--parent P] · q [--status --kind --tag --overdue
+links [--to P] [--strict] [--json] · find WORDS… [--changed P] [--limit N] [--json] · mv P DEST [--neutral] [--event] [--parent P] · q [--status --kind --tag --overdue
 --due-before --due-within --attention --stale --unverified --all --under --json] · review [--since N] [--stale N] [--log
 N] [--json] · new KIND [SLUG] [--title --status --attention --summary --next --due --horizon --parent --tags --person
 --org --event --digest-of --series --with --cadence --grace-days --task-tag --perf-review --evidence --subject] · set
@@ -409,12 +409,13 @@ the table refuses it), `pinax: store is locked: unlocking it first (`pinax encry
 then `pinax: unlocked (<n> file(s) decrypted); carrying on` on stderr (`1 file`, else `<n> files`), the unlock's stdout
 counted, never printed; an unlock that leaves the store locked says its refusal (`pinax: …`) and the command is refused
 as the table refuses it. `pinax encrypt --lock` locks an unlocked checkout by `git-crypt lock` (the key removed from its
-git directory, the filter unset, the encrypted files checked out as ciphertext), once the tasks' folder and its key are gone, and prints `locked: the working tree is
+git directory, the filter unset, the encrypted files checked out as ciphertext), once the search's database (Find), then the tasks' folder and its key are gone, and takes the database away once more after the lock, for what a search beside it wrote until then (one that read the pages before the lock and writes after it leaves a database, which the next `--lock` takes away), and prints `locked: the working tree is
 ciphertext and the key is gone from this checkout`, exit 0. Refused, exit 1: a store that is not unlocked (`pinax:
-nothing to lock: the store is <state>`; NotARepository, StorePlain or StoreLocked by the state; a locked one has a tasks' folder left there taken away all the same), a repository where git
+nothing to lock: the store is <state>`; NotARepository, StorePlain or StoreLocked by the state; a locked one has a database or a tasks' folder left there taken away all the same), a repository where git
 reads `diff.git-crypt.cachetextconv` as true (`pinax: diff.git-crypt.cachetextconv is true: git keeps decrypted diffs
 under refs/notes/textconv/git-crypt, which `git-crypt lock` leaves behind — unset it (git config --unset
 diff.git-crypt.cachetextconv) and delete that ref (git update-ref -d refs/notes/textconv/git-crypt) first`, BadValue),
+a database that cannot be taken away (`pinax: words of the pages are still readable here, kept for a search: <file>: <why>`, BadValue; the first time nothing else is changed, and once more after the lock, the store is locked all the same),
 a tasks' folder with changes no command made (`pinax: <folder> holds changes no command made, not committed: …`, DirtyTree),
 git-crypt not found (as the unlock says it) and a lock git-crypt refuses, a working tree with changes among them
 (`pinax: git-crypt lock failed: <what git-crypt said>`, StoreLocked). `pinax encrypt --repoint`, in a checkout that
@@ -445,8 +446,8 @@ never git's `gpg.program`, with the caller's environment (GNUPGHOME, GPG_TTY); i
 nothing else (D-018). Command classes (each verb states its own): a writer refuses a locked or plain store (`normalize`,
 `reindex` but `reindex --check`, `new`, `set`, `unset`, `done`, `tag`, `version --stamp`, `capture`, `log` but `log
 --for P`, `rotate-log`, `mv`, `meet` but its reads), a page reader a locked one (`config` but `config --defaults`;
-`links`, but `links --to P --json`; `log --for P`; `q`; `activity`; `review`; `meet --prep`, `--list` and `--series`), a
-contract read (`links --to P --json`; `meet --prep`, `--list` and `--series` with `--json`) and every other verb
+`links`, but `links --to P --json`; `find`, but `find --json`; `log --for P`; `q`; `activity`; `review`; `meet --prep`, `--list` and `--series`), a
+contract read (`links --to P --json`; `find --json`; `meet --prep`, `--list` and `--series` with `--json`) and every other verb
 (`today`, `version` without `--stamp`, `encrypt`, `config --defaults`, `day`) run whatever the state; the refusal comes
 from the root, before the verb reads anything: `pinax: store is locked (git-crypt): run `pinax encrypt --unlock` (needs
 your GPG key)` (or `--repoint`; StoreLocked), `pinax: this store is not encrypted: create an encrypted store with `pinax
@@ -636,6 +637,22 @@ its path there. Every link to a renamed page, in the files `mv` rewrites, keeps 
 path>`, `[[<old stem>` `[[<new stem>`); the first page renamed gets `updated` today. On stdout: `renamed <old path> →
 <new path>` for each, `<n> link(s) rewritten in <m> file(s)` (then `: <paths, sorted>` when there are any), reindex's
 lines, N2's commit order, and what became of the tasks of the page's old stem, as above; exit 0.
+
+### Find
+`pinax find <words>… [--changed P] [--limit N] [--json]` (a page reader; `--json`, a contract read: pinax.find/1) lists the pages that speak of the words, joined by spaces. A page is found when its title, its summary or its
+text has one of them, in any of its English forms (Porter's stems), in any case, with or without accents. Words too common to tell pages apart (the English list of NLTK) are passed over, unless there is no
+other. Not searched: HTML comments, generated blocks, `index.md` and the other generated files. First comes the page that has most of the words, a word given in several forms being one, however long it is; of those with as many, live work, then the one SQLite's `bm25` puts first, then by path. It
+has two groups, `Current` and `Records` (done, dropped and archived pages, those under `archive/`, event and digest pages), at most N each (10), under its name, an empty group left out, a blank line between them.
+Per page: `[[<ref>]] <title>[ · <status>][ · updated <date>]`, then up to three passages, those with most of the words first, then by `bm25`, then by line, `  <line>: <text>`, the line of the file it starts on, at most 240 characters (a longer paragraph is cut
+at a word, `…` at the cut); then, active or blocked, `  next: <next>` and `  check: <what its `## Tracker` names, `, `-joined>`. A review or evidence page about a person is never listed: those that
+would have been listed otherwise are counted, `left out: <n> review or evidence page[s] about a person`, last. `nothing found` when no page is; exit 0.
+`--changed P` lists the pages a change of P (resolved as `links --to` resolves it) may have left out of date, in one list with no heading, ` · found`, ` · linked` or ` · parent` ending each first line: at most N (20) the
+words find, then every other page that links to P or that P links to, by path, but P's parent, which is last and always `parent` when the words did not find it. P and the records are left out, its parent too when it is one; the pages
+about a person are left out and counted as above. `--limit` is a whole number, 1 or more (else a usage error); words with no letter or digit in them are `pinax: there is no word to look for in '<words>'`, exit 2.
+A page that cannot be read stops it as it stops `q`.
+What it reads is kept in `.git/pinax/find-v1.db`, an SQLite database that its owner alone may read, whose `user_version` is 1: for each page its path, the SHA-256 of its text, its words and its passages. It is
+the one file of that folder that holds words of the pages (D-081). Nothing commits or sends it. Each run reads every page and brings the database up to date with those whose digest differs, so an edit made in any way is found. One that
+is missing, of another version or no database is made again. One that cannot be written, or is damaged further in, stops the search: `pinax: the search's database, .git/pinax/find-v1.db: <why>`, and for a damaged one `; delete it, and the next search makes it again`, exit 1; so does a store with no repository to keep it in, `pinax: <store> is not a git repository` (NotARepository). `pinax encrypt --lock` takes away every `find-v*` there.
 
 ### Links
 `pinax links [--strict] [--json]` (a page reader) lints the store's internal links. A `[[wikilink]]` (`[[target]]`,
@@ -937,9 +954,8 @@ running, remove that file.`, nothing written; `git add -A` of the paths (`pinax:
 that is a page of work (goal, initiative, project, area) with a live status in HEAD and still there under that path, a change of its `status`,
 `summary`, `next` or the text under its `Current state` (whatever subtitle the heading has), whitespace, what a link points to and generated blocks left out:
 `pinax: another page may still say what this commit changes of where a live page stands:`, then by path `  <path>` and
-under it each that changed, `    <field>, was: <old text>` (`    <field>, was empty`) or `    Current state`, then `Look for the old words in the other
-pages, in those `pinax links --to <page>` lists and in the page's parent, and mend what still says them. Then run the
-commit again with `--checked`, or with `--same-facts` when no fact changed that another page could repeat.` Either flag
+under it each that changed, `    <field>, was: <old text>` (`    <field>, was empty`) or `    Current state`, then `Run `pinax find --changed <page> "<the new
+fact, and what it replaces>"`, and mend what still says the old thing in the pages it lists. Then run the commit again with `--checked`, or with `--same-facts` when no fact changed that another page could repeat.` Either flag
 changes nothing else, and nothing when it would not be asked; a page whose staged text cannot be read is the gate's to
 refuse, and no change in the app and no `pinax sync` is asked. The
 message is `-m`'s, a mechanical subject without a trailer (`pinax rotate-log: <n> entries`, `pinax sync: stamp v<n>`,
@@ -2107,7 +2123,7 @@ when a file cannot be read, its detail `<file>: <why> — <the command that puts
 
 ### Contracts
 pinax.day/3, pinax.health/2, pinax.links/1, pinax.series/2, pinax.prep/3, pinax.meetings/1, pinax.evidence/1,
-pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
+pinax.perf/2, pinax.reviews/2, pinax.tasks/1, pinax.task/1, pinax.find/1. A contract's shape is its JSON schema, which `pinax-schemas` prints from the types, and
 what its keys hold is said with the command that prints it. The other --json outputs (q, links lint, review, where,
 encrypt --status, config, activity) are uncontracted: their command's entry says their shape. Every --json output is
 indented by two spaces, a space after each colon, and every character past ASCII is escaped as `\uXXXX`, a surrogate
@@ -2134,6 +2150,10 @@ held|planned, path, stem}`, newest first; [] when the store cannot be read).
 pinax.links/1: the head, then `to` (a PageRef: `path`, `stem`, `title` (the frontmatter's, else the stem), `sensitive`
 (whether it is a sensitive page, the neutral id's entry above)) and `from` (the PageRefs of the pages linking to it,
 sorted by path); `to` null and `from` [] when the store cannot be read.
+pinax.find/1: the head, then `words` (what was asked, its words joined by a space), `changed` (the PageRef of the page `--changed` names, else
+null), `current` and `records` (each a list, in the text's order, of `{page, status, updated, why: found|linked|parent, passages, next, check}`: `page` a PageRef,
+`status`, `updated` and `next` as the page writes them or null, `passages` of `{line, text}`, `check` a list of texts, `next` null and `check` [] unless the page is active
+or blocked; `records` [] with `--changed`) and `left_out` (a count). A store that cannot be read has `changed` null, both lists [] and `left_out` 0.
 Each contract's JSON schema is derived from its type (Views' `contract`) and printed by the `pinax-schemas` binary as
 one object keyed by contract id; `scripts/dev` writes it to `target/pinax-schemas.json` and names it in PINAX_SCHEMAS,
 which the black-box tests validate every document against. The goldens are under tests/fixtures/golden/. The Nix

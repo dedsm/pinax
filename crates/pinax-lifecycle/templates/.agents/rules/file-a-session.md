@@ -9,7 +9,7 @@ A working session (in any repo, any harness, tracked or not) produced something 
 It is rarely just a summary, so this is a **conversation about where things go**, not a template.
 
 1. **Find where it belongs.** `pinax where` names the page that owns this workspace, if any; then
-   search the store (`pinax q`, `rg`, `index.md`, the people and org directories) for the pages
+   search the store (`pinax find "<what it was about>"`, `pinax q`, `index.md`, the people and org directories) for the pages
    the session actually touched — it may belong somewhere other than the repo you are in.
 2. **Sort what the session produced** into the store's existing homes: a decision and its reasoning
    → that page's `## Decisions`; where things now stand → `pinax set` (`status`, `next`,

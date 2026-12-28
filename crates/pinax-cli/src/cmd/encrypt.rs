@@ -10,6 +10,7 @@ use pinax_encryption::state::CryptState;
 use pinax_gate::deep::deep;
 use pinax_gate::ports::StagedTree;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
+use pinax_sqlite::words::WordsFile;
 use serde::Serialize;
 
 use super::{Context, Ran, Stop, install_hooks, json};
@@ -86,7 +87,8 @@ pub fn run(args: &EncryptArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut 
     match modifier {
         Some(why) => return Err(Refusal::new(RefusalCode::BadValue, why).into()),
         None if args.lock => {
-            writeln!(out, "{}", lock(&cx.crypt_state_without_hooks(), cx.repo, cx.gitcrypt, cx.tasks)?)?
+            let words = WordsFile::of(cx.repo.git_dir().as_deref());
+            writeln!(out, "{}", lock(&cx.crypt_state_without_hooks(), cx.repo, cx.gitcrypt, cx.tasks, &words)?)?
         }
         None if args.verify_key => {
             let mut written = Ok(());

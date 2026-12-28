@@ -80,6 +80,10 @@ pub trait CheckoutsBeside {
     fn take_away(&self) -> Result<(), String>;
 }
 
+pub trait WordsBeside {
+    fn take_away(&self) -> Result<(), String>;
+}
+
 pub trait GitCrypt {
     fn program(&self) -> Result<PathBuf, String>;
 
@@ -261,11 +265,12 @@ mod memory {
     #[derive(Clone, Debug, Default)]
     pub struct MemoryGitCrypt {
         pub held: Option<Duration>,
+        pub locks: bool,
     }
 
     impl GitCrypt for MemoryGitCrypt {
         fn program(&self) -> Result<PathBuf, String> {
-            Err("git-crypt not found".to_owned())
+            if self.locks { Ok(PathBuf::from("git-crypt")) } else { Err("git-crypt not found".to_owned()) }
         }
 
         fn smudge(&self, _ciphertext: &[u8], _key: Option<&Path>) -> Result<Vec<u8>, String> {
@@ -281,7 +286,7 @@ mod memory {
         }
 
         fn lock_checkout(&self) -> Result<(), String> {
-            Err("no git-crypt".to_owned())
+            if self.locks { Ok(()) } else { Err("no git-crypt".to_owned()) }
         }
 
         fn init(&self) -> Result<(), String> {

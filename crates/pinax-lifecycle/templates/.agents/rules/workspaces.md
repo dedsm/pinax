@@ -19,8 +19,8 @@ Which page a session's work belongs to, decided once per project and remembered 
   (30 days by default). Anything else is **undecided**.
 - **At session start**, the harness's hook runs `pinax where` for the session's directory and
   tells you what to do — nothing at all when the workspace is ignored, snoozed or the store itself.
-  **A harness without that hook:** run `pinax where` yourself once when you start working in a
-  repo, and act on it the same way.
+  **A harness without that hook:** run `pinax where --hook` yourself once when you start working in a
+  repo, and act on it the same way (it lists the live projects, which `pinax where` alone does not).
   - **Tracked:** it names the page and the live projects below it, each with its next step: open the
     one your work belongs to before you advise. At natural checkpoints (a commit, a PR, a decision, the end of a task) **offer**
     a one-line pinax update — a log entry, a new `next`, `verified today`, a decision — and write

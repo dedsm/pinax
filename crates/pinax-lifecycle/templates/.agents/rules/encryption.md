@@ -69,10 +69,10 @@ changes where a live page stands is refused (`capture-and-query.md`, "When a fac
 
 A plain `git revert` commits with nothing checked and with git's own message, so the push refuses it
 (`pinax-gate: …: commit message is not generated`). To recover when that commit is the last one:
-`git -C <store> reset --soft HEAD~1`, then `pinax commit <the paths it staged>`. **Never
+`git -C <store> reset --soft HEAD~1`, then `pinax commit --checked <the paths it staged>`, once you looked in the same way. **Never
 cherry-pick**: the copy keeps a generated message, so nothing refuses it, though nothing checked it.
-Replay a change with `git -C <store> cherry-pick --no-commit <sha>`, then `pinax commit <the paths it
-changed>`, with `--checked` in the same way.
+Replay a change with `git -C <store> cherry-pick --no-commit <sha>`, then `pinax commit --checked <the
+paths it changed>`, in the same way.
 
 **The first commit of a new store** (`pinax init` never commits):
 
@@ -89,7 +89,7 @@ Whether what is stored is encrypted is looked at once, before a push, whoever pu
 it. A page in the clear among what would be sent stops the push, and nothing is sent. What it prints
 names the page, the first commit that holds it, and the way back: put the encryption right (`pinax
 encrypt --status` says what is wrong), take the commits back with the `git` command it prints (the
-files stay as they are), then make them again with `pinax commit <paths>`. For a **task** in the clear
+files stay as they are), then make them again with `pinax commit <paths>`, which may ask for `--checked` again. For a **task** in the clear
 the command also throws away every task's change from that commit on (all the tasks, when it removes
 the branch), and leaves the store's own branch and files alone. So first note them all (`pinax task
 list --json`, and `pinax task show <id>` for notes), then make them again with `pinax task`. Until then the page is

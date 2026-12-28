@@ -1,0 +1,120 @@
+---
+source: tests/tests/find.rs
+expression: "&whole.join(\"\\n\")"
+---
+{
+  "schema": "pinax.find/1",
+  "date": "2026-12-09",
+  "generated_at": "<generated_at>",
+  "store": {
+    "path": "<store>",
+    "version": 23,
+    "cli_version": 23,
+    "state": "unlocked",
+    "interrupted": false,
+    "remedy": null
+  },
+  "words": "pilots credentials",
+  "changed": null,
+  "current": [
+    {
+      "page": {
+        "path": "projects/feed.md",
+        "stem": "feed",
+        "title": "Feed",
+        "sensitive": false
+      },
+      "status": "active",
+      "updated": "2026-12-01",
+      "why": "found",
+      "passages": [
+        {
+          "line": 16,
+          "text": "The pilots wait for credentials."
+        },
+        {
+          "line": 11,
+          "text": "Of pilots"
+        }
+      ],
+      "next": "Ask the port",
+      "check": [
+        "BOAT-1",
+        "[the board](https://boards.example/1)"
+      ]
+    }
+  ],
+  "records": [
+    {
+      "page": {
+        "path": "projects/past.md",
+        "stem": "past",
+        "title": "Past",
+        "sensitive": false
+      },
+      "status": "done",
+      "updated": "2026-12-01",
+      "why": "found",
+      "passages": [
+        {
+          "line": 12,
+          "text": "The pilots slept."
+        }
+      ],
+      "next": null,
+      "check": []
+    }
+  ],
+  "left_out": 0
+}
+
+{
+  "schema": "pinax.find/1",
+  "date": "2026-12-09",
+  "generated_at": "<generated_at>",
+  "store": {
+    "path": "<store>",
+    "version": 23,
+    "cli_version": 23,
+    "state": "unlocked",
+    "interrupted": false,
+    "remedy": null
+  },
+  "words": "pilots",
+  "changed": {
+    "path": "areas/harbour.md",
+    "stem": "harbour",
+    "title": "Harbour",
+    "sensitive": false
+  },
+  "current": [
+    {
+      "page": {
+        "path": "projects/feed.md",
+        "stem": "feed",
+        "title": "Feed",
+        "sensitive": false
+      },
+      "status": "active",
+      "updated": "2026-12-01",
+      "why": "found",
+      "passages": [
+        {
+          "line": 11,
+          "text": "Of pilots"
+        },
+        {
+          "line": 16,
+          "text": "The pilots wait for credentials."
+        }
+      ],
+      "next": "Ask the port",
+      "check": [
+        "BOAT-1",
+        "[the board](https://boards.example/1)"
+      ]
+    }
+  ],
+  "records": [],
+  "left_out": 0
+}

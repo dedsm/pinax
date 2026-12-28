@@ -65,7 +65,7 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    if it said the store is behind the remote, `git -C <store> pull --rebase` **before** writing.
    The same hook runs **`pinax where`** for the session's directory and says whether its project
    is tracked by a page, undecided, or to be left alone; a harness without the hook runs
-   `pinax where` itself once — see `.agents/rules/workspaces.md`.)
+   `pinax where --hook` itself once — see `.agents/rules/workspaces.md`.)
 2. **Act** per the matching workflow in `AGENTS.md`, using the `pinax` CLI for all frontmatter:
    - **Capture/ingest** new info → process `raw/inbox/` first if it has files, then
      `pinax new <kind> <slug> --summary "…" [--status …]` (or `pinax set` on an existing page)
@@ -119,7 +119,8 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    - **Query** → `pinax review` answers "what's going on" as a whole;
      `pinax q [--status|--kind|--tag|--attention|--overdue|--due-before|--due-within|--stale|--unverified]` for
      structured cuts, `pinax q --under <page>` for everything below a page through `parent`
-     (an area's goals, their projects, those projects' events and digests), `rg` for free-text; pull open tasks (`pinax task list`) and any linked external issues
+     (an area's goals, their projects, those projects' events and digests), `pinax find "<words>"` for free text (the
+     pages that stand now, then the records, each with its nearest lines); pull open tasks (`pinax task list`) and any linked external issues
      when relevant; flag stale data; never invent. **Time-range** questions → `pinax review --since
      DAYS`, plus the dated `log.md` (+ `log-archive/`) and `created/started/finished/due` filtered
      to the window (git log as a backstop). **If the answer took synthesizing 3+
@@ -203,9 +204,9 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    it is written into the staged copy too, so other sessions' uncommitted entries stay theirs.
    When the commit changes where a live page stands (`status`, `summary`, `next`, `## Current state`)
    it is refused once and gives each field's old text (what the section said: `git -C <store> diff HEAD
-   -- <page>`): look for the old words in the other pages, in those `pinax links --to <page>` lists and in the page's parent, mend what still says them, and commit again, those
-   pages too, with `--checked`; or with `--same-facts` when no fact changed that another page could
-   repeat. Never give a flag without having looked. If
+   -- <page>`): run `pinax find --changed <page> "<the new fact, and what it replaces>"`,
+   mend what still says the old thing in the pages it lists, and commit again, those pages too, with `--checked`; or with `--same-facts` when no fact changed that another page could
+   repeat. Read the pages it lists yourself. Never give a flag without having looked. If
    `pinax commit` reports other changes already staged, they belong to another session — leave
    them, tell the user. `pinax commit` regenerates `index.md` and the directories **from the staged
    tree**, checks what it is about to commit, then pushes, rebasing over a moved remote — unless
@@ -266,7 +267,8 @@ latest conventions after an update brought a new CLI (Governance says how it is 
    `git -C <store> revert --no-commit <sha>`, then `pinax commit --checked <the paths it changed>`. A plain
    `git revert` checks nothing and the push refuses it; the way out is in
    `.agents/rules/encryption.md` ("Undoing a commit"). Never cherry-pick (nothing checks it and
-   nothing catches it): `git cherry-pick --no-commit`, then `pinax commit`.
+   nothing catches it): `git cherry-pick --no-commit`, then `pinax commit --checked <the paths it changed>`,
+   which says that you looked for pages that repeat what changed; without it the commit may be refused.
 
 This touches only structure, schema, tooling, and the manual — **never the substance of pages**.
 Trimming `mocs/now.md`, splitting an oversized page, or collapsing accumulated status sections is

@@ -56,7 +56,7 @@ The question is put by `pinax commit` alone. It is asked for each path of the co
 
 ### ST207: `pinax find` says which pages speak of something, the live ones first
 
-An agent or a person gives a sentence and gets the pages that speak of it, each with the lines that do; an agent that changed a fact gets the pages that may still say the old one, and a small reader to go through them.
+An agent or a person gives a sentence and gets the pages that speak of it, each with the lines that do; an agent that changed a fact gets the pages that may still say the old one, to read itself.
 
 What is searched is every page of the store, its title, summary and body: not `raw/`, the log, the manual, nor the generated files. The search is a context of its own, Search (D-081). The words are kept in one database in the repository's own folder, `.git/pinax/find-v1.db`, on this computer alone: never committed, never sent. Each search reads the pages, sets them against what the database last saw of each, and brings in the ones that differ, so an old copy never answers. A word is found in its other forms (`removed` finds `removing`), whatever its case and accents, and a page need not hold every word given. This order is the command's own; the web app's box keeps its order (D-049).
 
@@ -65,23 +65,21 @@ What is searched is every page of the store, its title, summary and body: not `r
 - **AC207c** `test`: an evidence page and a review page about a person are in neither list; when one would be, a last line says how many were left out, with no name.
 - **AC207d** `test`: `--json` prints the same view as a contract of its own, `pinax.find/1`, with each passage's line number. The same store and clock give the same bytes.
 - **AC207e** `test`: the refusal of AC206a names `pinax find --changed <page> "<the new fact, and what it replaces>"` in place of the search by hand, and so does the manual.
-- **AC207f** `test`: `pinax setup` and the Home Manager module put a reader in Claude Code's folder, an agent on the smallest model whose only tool is reading files. The skill says to give it at most twelve pages at a time, that the agent who asked decides what to mend, and that an agent with no such reader reads the pages itself. `--remove` and `pinax uninstall` take it away as they do the folder's other files.
-- **AC207h** `person`: on a store in use, the reader is given a changed fact, what it replaces and the list: it names the pages, the lines and the exact words that are no longer so, marks what it is not sure of, and changes nothing.
 - **AC207k** `doc`: the workspaces manual names `pinax where --hook`, the form that lists the live projects, where it tells an agent with no hook what to run. The steps of the manual and of the skill that replay a commit or recover from a plain `git revert` say that the commit may ask, and with which flag it is made.
-- **AC207l** `person`: the trial D-081 tells of is made again with this story. Of the 26 places known to be out of date the agents mend more than the 13 they did with the question alone; if they do not, the list or the reader is changed before ST208 is built. The places, the pages mended beside them, the dollars and the seconds go into D-081.
+- **AC207l** `person`: the trial D-081 tells of was made again with this story, on 2026-12-28: with the question alone, with this search, and with this search and a small model that read the pages first. Its figures are in D-081.
 - **AC207g** `check`: the command has its page of the site.
 - **AC207i** `test`: a page changed by hand, added, moved or taken away since the last search is found as it is now. A database that is missing, or of another version of Pinax's, is made anew.
 - **AC207j** `test`: `pinax encrypt --lock` takes the database away before it locks, and a locked store has none. `git status` never shows it, and no commit or push holds it.
 
-- **Size**: M: one command with two questions, and the reader its second answer is for; without the reader the list is long for the agent that asked, and without the list the reader has nothing to read. The lock and the commit change by a step each, a file taken away and a sentence of a refusal, and no rule of either does.
-- **Risk**: high: it changes what a refused commit says, and adds to the declaration and to the folder an agent is connected by; and it keeps the pages' words in a file that locking must take away.
-- **Agreed**: 2026-12-28, D-081; the two repairs of AC207k are a follow-up of ST206
-- **Status**: open
+- **Size**: M: one command with two questions. The lock and the commit change by a step each, a file taken away and a sentence of a refusal, and no rule of either does.
+- **Risk**: high: it changes what a refused commit says, and adds to the declaration; and it keeps the pages' words in a file that locking must take away.
+- **Agreed**: 2026-12-28, D-081, and the same day, after the trial, that it has no small reader; the two repairs of AC207k are a follow-up of ST206
+- **Status**: done
 - **Depends on**: ST206
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/find.rs tests/tests/commit.rs tests/tests/encrypt.rs tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/skill.rs tests/tests/manual.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
-- **Contexts**: Encryption; Commits; Store lifecycle (manual and versions); Views; Command line (composition root); Build and verification; Site
-- **Commands**: `pinax find`, `pinax commit`, `pinax encrypt`, `pinax setup`, `pinax uninstall`
+- **Done when**: `scripts/dev test tests/tests/find.rs tests/tests/commit.rs tests/tests/encrypt.rs tests/tests/skill.rs tests/tests/manual.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
+- **Contexts**: Search; SQLite adapter; Pages; Links; Encryption; Commits; Store lifecycle (manual and versions); Views; Command line (composition root); Build and verification; Site
+- **Commands**: `pinax find`, `pinax commit`, `pinax encrypt`
 
 ### ST208: `pinax find` finds a page that says it in other words
 

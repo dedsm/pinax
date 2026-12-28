@@ -1,0 +1,297 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, OpenOptions};
+use std::io::ErrorKind;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+
+use pinax_encryption::ports::WordsBeside;
+use pinax_kernel::relpath::RelPath;
+use pinax_search::passages::Passage;
+use pinax_search::ports::{Database, Digest, Kept, Near, Speaks, Weight};
+use pinax_search::words::Words;
+use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
+
+const DIR: &str = "pinax";
+
+const FILE: &str = "find-v1.db";
+
+const OF_ANY_VERSION: &str = "find-v";
+
+const VERSION: i64 = 1;
+
+const TABLES: &str = "
+    CREATE TABLE page (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, digest BLOB NOT NULL);
+    CREATE VIRTUAL TABLE speech USING fts5(
+        title, body, content = '', contentless_delete = 1, tokenize = 'porter unicode61 remove_diacritics 2');
+    CREATE VIRTUAL TABLE passage USING fts5(
+        page UNINDEXED, line UNINDEXED, text, tokenize = 'porter unicode61 remove_diacritics 2');
+";
+
+const FORMS: &str = "
+    CREATE VIRTUAL TABLE asked USING fts5(word, tokenize = 'porter unicode61 remove_diacritics 2');
+    CREATE VIRTUAL TABLE form USING fts5vocab(asked, instance);
+";
+
+const EACH_ONCE: &str = "
+    SELECT min(doc) FROM (SELECT doc, group_concat(term, ' ' ORDER BY offset) AS said FROM form GROUP BY doc)
+    GROUP BY said";
+
+const SPEAKING: &str = "
+    WITH spoke AS MATERIALIZED (
+        SELECT speech.rowid AS id, bm25(speech) AS far
+        FROM json_each(?1) AS word JOIN speech ON speech MATCH word.value)
+    SELECT page.path, count(*), -sum(far) FROM spoke JOIN page USING (id) GROUP BY id";
+
+const NEAREST: &str = "
+    WITH near AS MATERIALIZED (
+        SELECT passage.rowid AS at, passage.line AS line, passage.text AS text, bm25(passage) AS far
+        FROM json_each(?1) AS word JOIN passage ON passage MATCH word.value
+        WHERE passage.page = (SELECT id FROM page WHERE path = ?2))
+    SELECT line, text, count(*), -sum(far) FROM near GROUP BY at ORDER BY at";
+
+pub struct WordsFile(Option<PathBuf>);
+
+pub struct FoundWords(Connection);
+
+fn said(why: impl std::fmt::Display) -> String {
+    format!("the search's database, .git/{DIR}/{FILE}: {why}")
+}
+
+fn told(why: rusqlite::Error) -> String {
+    let what_to_do = if is_damaged(&why) { "; delete it, and the next search makes it again" } else { "" };
+    said(why) + what_to_do
+}
+
+impl WordsFile {
+    pub fn of(git_dir: Option<&Path>) -> WordsFile {
+        WordsFile(git_dir.map(|dir| dir.join(DIR)))
+    }
+
+    pub fn open(&self) -> Result<FoundWords, String> {
+        let dir = self.0.as_deref().ok_or("there is no repository to keep the search's database in")?;
+        kept_in(dir).map(FoundWords)
+    }
+}
+
+fn kept_in(dir: &Path) -> Result<Connection, String> {
+    fs::create_dir_all(dir).map_err(said)?;
+    let kept = at(dir)?;
+    match kept.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0)) {
+        Ok(VERSION) => return Ok(kept),
+        Err(why) if !is_damaged(&why) => return Err(said(why)),
+        Ok(_) | Err(_) => drop(kept),
+    }
+    take_away(dir)?;
+    made(at(dir)?)
+}
+
+fn at(dir: &Path) -> Result<Connection, String> {
+    let file = dir.join(FILE);
+    let new = OpenOptions::new().create_new(true).append(true).mode(0o600).open(&file);
+    if let Err(why) = new.map(drop)
+        && why.kind() != ErrorKind::AlreadyExists
+    {
+        return Err(said(why));
+    }
+    Connection::open(&file).map_err(said)
+}
+
+fn is_damaged(why: &rusqlite::Error) -> bool {
+    matches!(why.sqlite_error_code(), Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt))
+}
+
+fn made(database: Connection) -> Result<Connection, String> {
+    database.execute_batch(&format!("BEGIN; {TABLES} PRAGMA user_version = {VERSION}; COMMIT;")).map_err(said)?;
+    Ok(database)
+}
+
+fn take_away(dir: &Path) -> Result<(), String> {
+    let listed = match fs::read_dir(dir) {
+        Err(why) if why.kind() == ErrorKind::NotFound => return Ok(()),
+        listed => listed.map_err(|why| why.to_string())?,
+    };
+    for file in listed {
+        let file = file.map_err(|why| why.to_string())?;
+        if file.file_name().to_string_lossy().starts_with(OF_ANY_VERSION) {
+            fs::remove_file(file.path()).map_err(|why| format!("{}: {why}", file.path().display()))?;
+        }
+    }
+    Ok(())
+}
+
+impl WordsBeside for WordsFile {
+    fn take_away(&self) -> Result<(), String> {
+        self.0.as_deref().map_or(Ok(()), take_away)
+    }
+}
+
+fn phrases(words: &Words) -> String {
+    let each = words.as_slice().iter().map(|word| format!("\"{}\"", word.replace('"', "\"\"")));
+    serde_json::Value::from(each.collect::<Vec<_>>()).to_string()
+}
+
+fn held(database: &Connection) -> rusqlite::Result<BTreeMap<String, Digest>> {
+    let mut asked = database.prepare("SELECT path, digest FROM page")?;
+    asked.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?.collect()
+}
+
+fn keep(database: &Connection, read: &[Kept], gone: &[&str]) -> rusqlite::Result<()> {
+    let change = database.unchecked_transaction()?;
+    for path in gone.iter().copied().chain(read.iter().map(|kept| kept.path.as_str())) {
+        let was = "DELETE FROM page WHERE path = ?1 RETURNING id";
+        if let Some(id) = change.query_row(was, [path], |row| row.get::<_, i64>(0)).optional()? {
+            change.execute("DELETE FROM speech WHERE rowid = ?1", [id])?;
+            change.execute("DELETE FROM passage WHERE page = ?1", [id])?;
+        }
+    }
+    for Kept { path, digest, cut } in read {
+        change.execute("INSERT INTO page (path, digest) VALUES (?1, ?2)", params![path.as_str(), digest])?;
+        let id = change.last_insert_rowid();
+        let body = cut.passages.iter().map(|passage| passage.text.as_str()).collect::<Vec<_>>().join("\n");
+        change.execute("INSERT INTO speech (rowid, title, body) VALUES (?1, ?2, ?3)", params![id, cut.title, body])?;
+        for Passage { line, text } in &cut.passages {
+            change.execute("INSERT INTO passage (page, line, text) VALUES (?1, ?2, ?3)", params![id, line, text])?;
+        }
+    }
+    change.commit()
+}
+
+fn each_once(words: &Words) -> rusqlite::Result<Words> {
+    let forms = Connection::open_in_memory()?;
+    forms.execute_batch(FORMS)?;
+    for (place, word) in words.as_slice().iter().enumerate() {
+        forms.execute("INSERT INTO asked (rowid, word) VALUES (?1, ?2)", params![place, word])?;
+    }
+    let mut asked = forms.prepare(EACH_ONCE)?;
+    let places = asked.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<BTreeSet<usize>>>()?;
+    Ok(words.only(&places))
+}
+
+fn weight(row: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<Weight> {
+    Ok(Weight { words: row.get(at)?, much: row.get(at + 1)? })
+}
+
+fn speaking(database: &Connection, words: &Words) -> rusqlite::Result<Vec<Speaks>> {
+    let mut asked = database.prepare(SPEAKING)?;
+    asked.query_map([phrases(words)], |row| Ok(Speaks { path: row.get(0)?, weight: weight(row, 1)? }))?.collect()
+}
+
+fn nearest(database: &Connection, words: &Words, path: &RelPath) -> rusqlite::Result<Vec<Near>> {
+    let mut asked = database.prepare_cached(NEAREST)?;
+    let near = |row: &rusqlite::Row<'_>| {
+        Ok(Near { passage: Passage { line: row.get(0)?, text: row.get(1)? }, weight: weight(row, 2)? })
+    };
+    asked.query_map([phrases(words).as_str(), path.as_str()], near)?.collect()
+}
+
+impl Database for FoundWords {
+    fn held(&self) -> Result<BTreeMap<String, Digest>, String> {
+        held(&self.0).map_err(told)
+    }
+
+    fn keep(&self, read: &[Kept], gone: &[&str]) -> Result<(), String> {
+        keep(&self.0, read, gone).map_err(told)
+    }
+
+    fn each_once(&self, words: &Words) -> Result<Words, String> {
+        each_once(words).map_err(told)
+    }
+
+    fn speaking(&self, words: &Words) -> Result<Vec<Speaks>, String> {
+        speaking(&self.0, words).map_err(told)
+    }
+
+    fn nearest(&self, words: &Words, path: &RelPath) -> Result<Vec<Near>, String> {
+        nearest(&self.0, words, path).map_err(told)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pinax_search::passages::Cut;
+
+    fn kept(path: &str, title: &str, passages: &[&str]) -> Kept {
+        let passages = passages.iter().zip(1..).map(|(text, line)| Passage { line, text: (*text).to_owned() });
+        let cut = Cut { title: title.to_owned(), passages: passages.collect() };
+        Kept { path: RelPath::new(path).expect("a path"), digest: [7; 32], cut }
+    }
+
+    fn folder() -> (tempfile::TempDir, WordsFile) {
+        let git = tempfile::tempdir().expect("a folder");
+        let file = WordsFile::of(Some(git.path()));
+        (git, file)
+    }
+
+    fn spoken(database: &FoundWords, asked: &str) -> Vec<(String, usize)> {
+        let words = Words::of(asked).expect("words");
+        let speaks = database.speaking(&words).expect("asked");
+        let mut found: Vec<_> = speaks.into_iter().map(|s| (s.path, s.weight.words)).collect();
+        found.sort();
+        found
+    }
+
+    fn holds(file: &WordsFile) -> usize {
+        file.open().expect("opened").held().expect("held").len()
+    }
+
+    fn keeps(file: &WordsFile, path: &str) {
+        file.open().expect("opened").keep(&[kept(path, "A", &["tide"])], &[]).expect("kept");
+    }
+
+    #[test]
+    fn a_page_put_again_or_taken_away_leaves_nothing_of_what_it_said() {
+        let (_git, file) = folder();
+        let database = file.open().expect("made");
+        database.keep(&[kept("a.md", "Boats", &["tide"]), kept("b.md", "B", &["tides"])], &[]).expect("kept");
+        let each = |path: &str, words| (path.to_owned(), words);
+        assert_eq!(spoken(&database, "tide boat"), [each("a.md", 2), each("b.md", 1)]);
+        database.keep(&[kept("a.md", "Boats", &["wind"])], &["b.md", "never.md"]).expect("kept");
+        assert_eq!((spoken(&database, "tide"), spoken(&database, "boat wind")), (vec![], vec![each("a.md", 2)]));
+        assert_eq!(database.held(), Ok(BTreeMap::from([("a.md".to_owned(), [7; 32])])));
+    }
+
+    #[test]
+    fn of_the_forms_of_a_word_the_first_alone_is_asked() {
+        let asked = Words::of("Pilots pilot café v1.2 piloting cafe 1.2 crane").expect("words");
+        let (_git, file) = folder();
+        let once = file.open().expect("made").each_once(&asked).expect("asked");
+        assert_eq!(once.as_slice(), ["pilots", "café", "v1.2", "1.2", "crane"]);
+    }
+
+    #[test]
+    fn a_passage_is_told_with_how_many_of_the_words_it_has_and_weighs_more_when_it_says_little_else() {
+        let (_git, file) = folder();
+        let database = file.open().expect("made");
+        let long = format!("tide and boat {}", "and so on ".repeat(20));
+        let page = kept("a.md", "A", &["boat", &long, "the boat of someone", "wind"]);
+        database.keep(&[page, kept("b.md", "B", &["boat tide"])], &[]).expect("kept");
+        let words = Words::of("boats tides").expect("words");
+        let near = database.nearest(&words, &RelPath::new("a.md").expect("a path")).expect("asked");
+        let told: Vec<_> = near.iter().map(|near| (near.passage.line, near.weight.words)).collect();
+        assert_eq!(told, [(1, 1), (2, 2), (3, 1)]);
+        assert!(near[0].weight.much > near[2].weight.much, "{near:?}");
+    }
+
+    #[test]
+    fn what_is_kept_is_there_the_next_time_until_it_is_taken_away() {
+        let git = tempfile::tempdir().expect("a folder");
+        let file = WordsFile::of(Some(git.path()));
+        assert_eq!(file.take_away(), Ok(()), "nothing is there yet");
+        keeps(&file, "a.md");
+        assert_eq!(holds(&file), 1);
+        fs::write(git.path().join("pinax/seen-v1.json"), "{}").expect("another's");
+        file.take_away().expect("taken away");
+        let left = fs::read_dir(git.path().join("pinax")).expect("the folder").count();
+        assert_eq!((left, holds(&file)), (1, 0));
+    }
+
+    #[test]
+    fn where_it_cannot_be_kept_a_search_says_so() {
+        let (git, file) = folder();
+        fs::write(git.path().join("pinax"), "a file where the folder goes").expect("written");
+        let why = file.open().err().expect("not opened");
+        assert!(why.starts_with("the search's database, .git/pinax/find-v1.db: "), "{why}");
+        assert!(WordsFile::of(None).open().is_err());
+    }
+}

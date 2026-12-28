@@ -11,7 +11,9 @@ use crate::texts::PageTexts;
 
 const STATUS: &str = r"\b(?:Backlog|In Progress|In Review|Done|Canceled|Cancelled|Planned|Completed|Todo|Triage)\b";
 
-const EXEMPT_SECTIONS: [&str; 5] = ["decisions", "drift", "tracker", "execution log", "wins"];
+pub const TRACKER: &str = "tracker";
+
+const EXEMPT_SECTIONS: [&str; 5] = ["decisions", "drift", TRACKER, "execution log", "wins"];
 
 const STRIKETHROUGH: &str = "~~";
 
@@ -120,7 +122,7 @@ fn heading(line: &str) -> Option<&str> {
     HEADING.captures(line).and_then(|c| c.get(1)).map(|m| m.as_str())
 }
 
-fn body_start(text: &str) -> usize {
+pub fn body_start(text: &str) -> usize {
     if !text.starts_with("---\n") {
         return 1;
     }

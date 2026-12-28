@@ -23,6 +23,7 @@ A local-first second brain that coding agents keep
 * `check` — Validate the store (the gate): its configuration, every page's frontmatter, its links and PERSONAL.md; a locked or plain store fails
 * `reindex` — Rebuild the generated files: index.md's generated region from the pages' frontmatter, and the "Where they appear" column of mocs/people.md and mocs/orgs.md; with --check, say what is stale instead; with --staged, rebuild them from the staged tree and stage them
 * `q` — Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then due), as text rows or --json
+* `find` — The pages that speak of some words; with --changed, those a change of a page may have left out of date
 * `capture` — Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead
 * `log` — Prepend a dated entry to log.md (the date from the clock); with --for, list a page's entries instead
 * `rotate-log` — Move log.md's older entries into log-archive/&lt;year>.md (mechanical), and print the commit line that commits them
@@ -216,6 +217,24 @@ Structured query over frontmatter: the pages passing every filter given, soonest
 * `--all` — With --stale, don't restrict to live work
 * `--under <PAGE>` — Only pages whose parent chain reaches PAGE (an area's goals, their projects, and those projects' children)
 * `--json` — The rows as JSON: a list, one object a page (its reference, its slug and the frontmatter fields a list shows)
+
+
+
+## `pinax find`
+
+The pages that speak of some words; with --changed, those a change of a page may have left out of date
+
+**Usage:** `pinax find [OPTIONS] <WORDS>...`
+
+**Arguments:**
+
+* `<WORDS>` — What to look for: a word is found in its other forms, and a page need not hold them all
+
+**Options:**
+
+* `--changed <PAGE>` — The pages a change of PAGE (a slug or a path) may have left out of date, each with why: the words find it (20 at most), it links to PAGE or PAGE to it, or it is PAGE's parent. What is over or dated is left out
+* `--limit <N>` — How many pages at most: in each group (10 when not given), or with --changed, of those the words find (20)
+* `--json` — The same as the pinax.find/1 document
 
 
 

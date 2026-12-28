@@ -23,12 +23,21 @@ Measured on 2026-12-27 and 28, on scratch copies of stores in use:
 
 One search over those 217 pages, by the Python script of the trial, its index made anew in memory, took about 0.1 s; the index and the search measured alone, as below, took 34 ms.
 
-**What the question alone does (ST206), tried on 2026-12-28.** Four pieces of news were each told to four agents, which recorded them in a copy of the store as it was before each: two agents with the question, the list of live projects and the manual that came with them, two without. 26 places over the runs were known to be out of date. With the question the agents mended 13 of them and 37 other pages, for $1.41 and 111 s a time; without it 11 and 10, for $0.98 and 69 s. Every agent with the question was refused once, looked, and committed; for one piece of news both then said `--checked` and had mended nothing. Four of the five places of another were missed by all. Agents asked for advice, not to record, did as well without it. It is a small trial. Its requests, places and scripts are kept beside the loop's records, outside the repository, since they are of a private store.
+**What the question and the search do, tried on 2026-12-28.** Four pieces of news were each told to agents, which recorded them in a copy of the store as it was before each. Four groups had two agents for each piece of news, eight in all: one had neither the question of ST206 nor the search of ST207, one the question, one both, and one both and a small model that read the listed pages first. The figures count the pages that at least three of the eight agents of a piece of news mended: 25 over the four pieces, so 50 over a group's two agents each.
+
+| Group | Mended, of 50 | Dollars each | Seconds each |
+|---|---|---|---|
+| neither the question nor `pinax find` | 19 | 0.98 | 69 |
+| the question on commit | 46 | 1.41 | 111 |
+| the question and `pinax find` | 46 | 1.26 | 97 |
+| the question, `pinax find` and the small model | 49 | 1.56 | 146 |
+
+So the question more than doubles what is mended, and the search finds as much as a search by hand for less. A page that no agent mended is not in this count, and it is a small trial, on one store. A first count, of 26 places listed beforehand, is not kept: most of them, read since, say nothing the news made untrue. Agents asked for advice, not to record, did as well without the question. The requests and scripts are kept beside the loop's records, outside the repository, since they are of a private store.
 
 ## Decision
 
 1. **The commit asks.** `pinax commit` refuses a change of where a live page stands until it is told `--checked` or `--same-facts`. It cannot prove that anyone looked; it makes sure the question was met. (Agreed 2026-12-28.)
-2. **Pinax finds, the agent judges.** `pinax find` starts no agent and calls no service. The small reader is the agent's own, given to it by the folder that connects it (D-078).
+2. **Pinax finds, the agent judges.** `pinax find` starts no agent and calls no service. The agent that asked reads the pages it lists itself.
 3. **Words: SQLite's full-text search**, through `rusqlite`.
 4. **Meaning: `bge-small-en-v1.5`** (MIT, 384 numbers a passage, 133 MB), run by `candle` at full precision. The two orders are put together by reciprocal rank, a few lines of our own (rule 10: no library is worth taking for them), and live projects are weighed up.
 5. **The numbers are committed, one generated file a page**, `.vectors/<the page's path>`, at full precision, since they are slow to make (about 60 ms a passage) and a store is read on computers that did not write it. (Asked for on 2026-12-28.) Each passage's numbers carry the digest of its text, so a commit makes only those of what changed, and numbers that fit no passage are passed over: no other rule keeps them in step. Commits asks Search for the files of the pages it commits and writes them beside the generated ones; a sync does by what it is already handed to make those, so Store lifecycle gains no read.
@@ -50,6 +59,7 @@ One search over those 217 pages, by the Python script of the trial, its index ma
 - **The model as a choice, downloaded by `pinax setup`**: a smaller download for who does not want it, but every commit, sync and search would have a second way to go without it, and `setup` a question, two options and a failed download to answer for.
 - **A multilingual model now**: it found less in English. It can follow, the numbers made again.
 - **Tags or other words written on each page**: they helped less than the model, and are one more thing to keep in step.
+- **A small model that reads the listed pages first**, an agent put in Claude Code's folder, on the smallest model, that could only read files. Built with ST207 and taken out before it landed, by the trial above. It named 37 pages, 30 of which were mended and 7 were not, and cleared 111; the agent that asked still opened as many pages as one without it (114 against 111). So it saved no reading, cost 24% more and took half as long again, for three pages more, which is within what two runs of the same group differ by. It was agreed beforehand that it stays only for a clear gain.
 - **A service or a server that runs beside Pinax**: the store's text would leave the computer, or a program would have to stay up.
 - **A regular check for drift in place of the question**: it found one of the places a search for the changed fact had found at least eight of.
 
@@ -60,3 +70,19 @@ One search over those 217 pages, by the Python script of the trial, its index ma
 ## Reversal
 
 If agents answer `--checked` without looking, the question is worth nothing and goes.
+
+## Amended (ST207)
+
+**The lock asks for the words' file to be taken away through a port of Encryption's, `WordsBeside`**, which the SQLite adapter implements beside Search's `Database`. Point 6 has a lock take the database away and does not say who does it. Encryption owns the lock and may not read Search, so it says what it needs (that no word of a page stays readable there) and the adapter, which alone knows the file, does it. It goes before the tasks' folder and the key, and a lock that cannot take it away then changes nothing else and says so. It is looked for once more when the store is locked, for what a search beside it wrote until then; if it cannot go then, the lock says so and the store is locked all the same. The next `--lock` takes away what is left.
+
+**Views reads Pages' `statelint` and Links**, for what `pinax find` says to check: what a page's `## Tracker` section names.
+
+**The words too common to look for** ("the", "with", "for") are passed over, unless the question has no other: with them, every page holds some of the question. The list is NLTK's, by the crate `stop-words`.
+
+**How many of the words a page has comes before how much it speaks of them.** SQLite's `bm25` alone puts a short page with one of the words before a long one that has them all, since it divides by the page's length, and the pages of projects are the long ones. So Search orders by the number of the words, then live work, then `bm25`. The adapter gives those two numbers for a page or a passage, and Search alone orders.
+
+**The database is that one file, and nothing takes its place.** Where it cannot be written, or there is no repository to keep it in, the search says so and stops, and a damaged one is named, to be deleted. One made in memory for such a run was built and taken out before it landed: it would be a second way to search (D-082), and nobody asked for it.
+
+**A page is cut into passages by code of ours** (rule 10), on pulldown-cmark's blocks: a passage is one paragraph, item, row or heading, and says the line it stands on, since that line is printed and is what a reader goes to. `text-splitter` 0.33 (its `MarkdownSplitter`), tried on 2026-12-28, fills each piece up to its limit: a page of a heading, a paragraph, a list, a table and a second heading came back as one piece of 240 characters or fewer, with a limit of 240 and with a range of 1 to 240 alike, so a found word would be shown with all its neighbours and the line of the first of them. That is nearly every page, no rare case. SQLite's `snippet()` gives words around a match, but not their line, does nothing on a table that keeps no text, and ST208 needs pieces that stay the same whatever is asked.
+
+**What SQLite costs to build**: its C source compiled once wherever the compile cache is cold, about 7 s on the desk (2026-12-28, 27 MB of build files), and nothing to install on the computer that runs Pinax.

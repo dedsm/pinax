@@ -702,7 +702,7 @@ fn ac206a_a_commit_that_changes_where_a_live_page_stands_is_refused_with_what_ch
     let run = commit(&s, &["--log", "[[route]]: moved on", ROUTE, "areas/sea.md"]).code(1);
     assert_eq!(run.stdout, "");
     let said = run.said().join("\n");
-    insta::assert_snapshot!(said, @r"
+    insta::assert_snapshot!(said, @r#"
     pinax: another page may still say what this commit changes of where a live page stands:
       areas/sea.md
         next, was empty
@@ -711,8 +711,8 @@ fn ac206a_a_commit_that_changes_where_a_live_page_stands_is_refused_with_what_ch
         summary, was: Boats that find their way
         next, was: Ask the harbour
         Current state
-    Look for the old words in the other pages, in those `pinax links --to <page>` lists and in the page's parent, and mend what still says them. Then run the commit again with `--checked`, or with `--same-facts` when no fact changed that another page could repeat.
-    ");
+    Run `pinax find --changed <page> "<the new fact, and what it replaces>"`, and mend what still says the old thing in the pages it lists. Then run the commit again with `--checked`, or with `--same-facts` when no fact changed that another page could repeat.
+    "#);
 }
 
 #[test]
@@ -915,4 +915,14 @@ fn ac206c_a_change_made_in_the_web_app_is_committed_without_the_question() {
     assert!(page.contains("\nnext: Ask the port\n") && page.contains("\nstatus: blocked\n"), "{page}");
     puts(&s, ROUTE, "Ask the port", "Rest");
     asks(&s, ROUTE, &["next"]);
+}
+
+#[test]
+fn ac207e_the_refusal_names_the_search_that_finds_what_still_says_the_old_thing() {
+    let s = stands("project", "active", ROUTE);
+    puts(&s, ROUTE, "Ask the harbour", "Ask the port");
+    let run = asks(&s, ROUTE, &["`pinax find --changed <page> \"<the new fact, and what it replaces>\"`"]);
+    assert!(!run.stderr.contains("pinax links --to"), "in place of the search by hand: {}", run.stderr);
+    let found = s.pinax(&["find", "--changed", "route", "Ask the port, not the harbour"]).ok().stdout;
+    assert!(found.contains("[[pat]] Pat") && found.contains(" · linked\n"), "{found}");
 }

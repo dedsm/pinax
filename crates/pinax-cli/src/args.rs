@@ -17,6 +17,7 @@ use crate::cmd::day::DayArgs;
 use crate::cmd::edit::{PageArgs, SetArgs, TagArgs, UnsetArgs};
 use crate::cmd::encrypt::EncryptArgs;
 use crate::cmd::evidence::EvidenceArgs;
+use crate::cmd::find::FindArgs;
 use crate::cmd::health::HealthArgs;
 use crate::cmd::hook::HookArgs;
 use crate::cmd::hooks::HooksArgs;
@@ -86,6 +87,8 @@ pub enum Command {
     /// Structured query over frontmatter: the pages passing every filter given, soonest first (--due-within N, then
     /// due), as text rows or --json.
     Q(QueryArgs),
+    /// The pages that speak of some words; with --changed, those a change of a page may have left out of date.
+    Find(FindArgs),
     /// Write one file under raw/inbox/ (or '-' from stdin); with --title, a named raw file instead.
     Capture(CaptureArgs),
     /// Prepend a dated entry to log.md (the date from the clock); with --for, list a page's entries instead.
@@ -183,6 +186,7 @@ impl Command {
         match self {
             Command::Encrypt(args) => args.never_asks(),
             Command::Links(args) => args.never_asks(),
+            Command::Find(args) => args.never_asks(),
             Command::Meet(args) => args.never_asks(),
             Command::Evidence(args) => args.never_asks(),
             Command::Perf(args) => args.never_asks(),
@@ -214,6 +218,7 @@ impl Command {
             Command::Config(args) => args.class(),
             Command::Normalize(_) => CommandClass::Writer,
             Command::Links(args) => args.class(),
+            Command::Find(args) => args.class(),
             Command::Meet(args) => args.class(),
             Command::Evidence(args) => args.class(),
             Command::Perf(args) => args.class(),
@@ -298,6 +303,9 @@ mod tests {
         assert_eq!(class(&["pinax", "links", "--to", "p"]), Some(CommandClass::PageReader));
         assert_eq!(class(&["pinax", "links", "--to", "p", "--json"]), Some(CommandClass::ContractRead));
         assert_eq!(class(&["pinax", "links", "--to", "", "--json"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "find", "w"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "find", "--changed", "p", "w"]), Some(CommandClass::PageReader));
+        assert_eq!(class(&["pinax", "find", "w", "--json"]), Some(CommandClass::ContractRead));
         assert_eq!(class(&["pinax", "check"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "check", "--strict", "projects/p.md"]), Some(CommandClass::Other));
         assert_eq!(class(&["pinax", "reindex"]), Some(CommandClass::Writer));

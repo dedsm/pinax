@@ -540,3 +540,30 @@ fn ac206e_the_manual_says_to_look_before_advising_and_to_mend_the_old_statement_
         }
     }
 }
+
+#[test]
+fn ac207e_the_manual_says_to_search_with_find_before_advising_and_after_a_fact_changed() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let rules = joined(&read(&s, ".agents/rules/capture-and-query.md"));
+    let changed = rules.split("### When a fact changes").nth(1).expect("its part");
+    assert!(changed.contains("`pinax find --changed <page> \"<the new fact, and what it replaces>\"`"), "{changed}");
+    assert!(!changed.contains("links --to"), "in place of the search by hand: {changed}");
+    let advise = rules.split("Before you advise on a subject").nth(1).and_then(|rest| rest.split("###").next());
+    assert!(advise.expect("its part").contains("`pinax find"), "{rules}");
+    assert!(read(&s, "AGENTS.md").contains("\npinax find "), "among the commands");
+}
+
+#[test]
+fn ac207k_the_manual_names_the_form_that_lists_the_live_projects_and_the_flag_of_a_commit_made_again() {
+    let s = Sandbox::new();
+    s.initialised_store().ok();
+    let workspaces = joined(&read(&s, ".agents/rules/workspaces.md"));
+    let no_hook = workspaces.split("A harness without that hook:").nth(1).expect("what it does");
+    assert!(no_hook.trim_start_matches(['*', ' ']).starts_with("run `pinax where --hook` yourself"), "{no_hook}");
+    let encryption = joined(&read(&s, ".agents/rules/encryption.md"));
+    for step in ["reset --soft HEAD~1`, then ", "cherry-pick --no-commit <sha>`, then "] {
+        let then = encryption.split(step).nth(1).unwrap_or_else(|| panic!("{step:?}"));
+        assert!(then.starts_with("`pinax commit --checked "), "{step:?}: {}", &then[..80]);
+    }
+}
