@@ -641,7 +641,8 @@ lines, N2's commit order, and what became of the tasks of the page's old stem, a
 ### Find
 `pinax find <words>… [--changed P] [--limit N] [--json]` (a page reader; `--json`, a contract read: pinax.find/1) lists the pages that speak of the words, joined by spaces. A page is found when its title, its summary or its
 text has one of them, in any of its English forms (Porter's stems), in any case, with or without accents. Words too common to tell pages apart (the English list of NLTK) are passed over, unless there is no
-other. Not searched: HTML comments, generated blocks, `index.md` and the other generated files. First comes the page that has most of the words, a word given in several forms being one, however long it is; of those with as many, live work, then the one SQLite's `bm25` puts first, then by path. It
+other. Not searched: HTML comments, generated blocks, `index.md` and the other generated files. First comes the page that has most of the words, a word given in several forms being one, however long it is; of those with as many, live work, then the one SQLite's `bm25` puts first, then by path. When it lists a page, it first says how to
+read them, `Excerpts only: open whole the first ten of Current and the first five of Records before you answer, and search once more in other words.`, and a blank line (not with `--changed`, nor in `--json`). It
 has two groups, `Current` and `Records` (done, dropped and archived pages, those under `archive/`, event and digest pages), at most N each (10), under its name, an empty group left out, a blank line between them.
 Per page: `[[<ref>]] <title>[ · <status>][ · updated <date>]`, then up to three passages, those with most of the words first, then by `bm25`, then by line, `  <line>: <text>`, the line of the file it starts on, at most 240 characters (a longer paragraph is cut
 at a word, `…` at the cut); then, active or blocked, `  next: <next>` and `  check: <what its `## Tracker` names, `, `-joined>`. A review or evidence page about a person is never listed: those that
@@ -1805,7 +1806,10 @@ live child `<ref> <status> quiet <n>d`); `Horizon (<n>)` (`<ref> <status> · <ho
 <status> quiet <n>d · due <d> · <progress>`, then `    → <next>`); `Blocked` and `Overdue` (`(none)` when empty; an
 overdue task or milestone as day's item line); the degraded clock's notice (`activity clock degraded (<why>): quiet is
 judged on `created` only — <remedy>`); `Gone quiet[ > <N>d] (<n>)`; `Never verified (<n>)` (the first 8, `, … <n>
-more`); `Oversized > 300 lines`; `Unreadable`; `Undigested raw ≥ 16 KiB (<n>) — pinax new resource <slug> --digest-of
+more`); `Oversized > <N> characters (<n>)` (`<ref> <n> characters`, the longest first: the
+pages past the setting `pages.max_characters`, 1 to 1000000, 12000 by default, by the characters under the frontmatter less the generated blocks and the
+HTML comments, one shown in a fenced block of code being text; left out are a page with `kept_long: true` and what `pinax find` lists among `Records`, but a history);
+`History not linked (<n>)` (`<ref> ↑ <parent>`: each history (below) its parent does not link to, in its body or a field, as `links` reads links); `Unreadable`; `Undigested raw ≥ 16 KiB (<n>) — pinax new resource <slug> --digest-of
 <file> --parent <page>` (`<path> (<kib> KiB)`); `Digest source changed (<n>) — raw/ is immutable; see pinax check`; the
 `now` page's block (`now.md — <n> lines of content[, <n>d behind the newest log entry]`, then `   ⚠ likely holds content
 `pinax review` now generates; …` and `   ⚠ the work moved on without it — …`); `Log (last <n>)` (log.md's first `--log`
@@ -1816,8 +1820,10 @@ most 34. `--json` (uncontracted, in this order): `date`, `focus_pointer`, `goals
 (with `horizon`, `days_until`, `milestones`, `next_milestone` `{date, text}`), `focus`, `working`, `tracking`,
 `blocked`, `unverified`, `overdue` (the page's keys, null for a task, then `type`, `id`, `date`, `days_until`, a
 milestone's or task's own `title` and `summary`, a task's `task`), `quiet` (with `quiet_days`), `clock` `{state,
-detail}`, `oversized` (with `lines`), `unreadable`, `undigested` `[{path, kib, age_days}]`, `digest_drift`,
+detail}`, `oversized` (with `characters`), `history_not_linked` (with `parent`, its reference), `unreadable`, `undigested` `[{path, kib, age_days}]`, `digest_drift`,
 `tasks_open`, `tasks` `{state, detail}`, `inbox_pending`.
+A **history** is the page that holds what is over of another, its parent: its file is named `<parent>-history`, or
+`<parent>-history-<year>` (four digits), and its `parent` names that page (D-084). A page so named with another parent, or none, is none.
 
 `pinax review --since N` (N 0 to 36500 days) is the weekly cut from today less N: `Window <start> → <today>`, `Started
 (<n>)    <refs>`, `Finished (<n>)   <refs>`, `Touched (<n>)    <refs>` (the pages whose `started`, `finished` or

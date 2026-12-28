@@ -73,6 +73,12 @@ pub fn store_pages(files: &[RelPath], store: &dyn StoreFiles) -> Vec<(RelPath, P
         .collect()
 }
 
+fn is_named_history_of(name: &str, parent: &str) -> bool {
+    let is_year = |text: &str| text.len() == 4 && text.bytes().all(|b| b.is_ascii_digit());
+    let rest = name.strip_prefix(parent).and_then(|rest| rest.strip_prefix("-history"));
+    rest.is_some_and(|rest| rest.is_empty() || rest.strip_prefix('-').is_some_and(is_year))
+}
+
 pub struct RefIndex<'a> {
     by_path: BTreeMap<&'a str, &'a (RelPath, Page)>,
     by_stem: BTreeMap<&'a str, Vec<&'a (RelPath, Page)>>,
@@ -106,6 +112,10 @@ impl<'a> RefIndex<'a> {
 
     pub fn parent_of(&self, page: &Page) -> Option<&'a (RelPath, Page)> {
         self.resolve(&page.get("parent").map(Value::to_python_str).unwrap_or_default())
+    }
+
+    pub fn page_of_history(&self, path: &RelPath, page: &Page) -> Option<&'a (RelPath, Page)> {
+        self.parent_of(page).filter(|(parent, _)| is_named_history_of(stem(path.as_str()), stem(parent.as_str())))
     }
 }
 

@@ -35,6 +35,7 @@ They are in `pinax.toml`, in the store. One marked `local.toml` can be, or is on
 | `tasks.owed_alert_days` | `3` | days an owed task may age before it alerts; 0 = never alert |
 | `tasks.waiting_tag` | `"waiting"` | the tag of a task you wait on; empty = off |
 | `verify.grace_days` | `0` | days after `created` before live work never verified is flagged; 0 = at once |
+| `pages.max_characters` | `12000` | most characters a page may hold under its frontmatter before `pinax review` lists it, unless it has `kept_long: true` |
 | `notify.enabled` | `true` | send the periodic desktop notification (also local.toml) |
 | `notify.days` | `["mon"]` | weekdays the notification may fire (also local.toml) |
 | `notify.at` | `"10:00"` | time of day it fires (HH:MM, local time) (also local.toml) |

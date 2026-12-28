@@ -42,6 +42,8 @@ It looks at the fields of a page and not in its text. `pinax find` looks for wor
 
 ```console
 $ pinax find a second gate for the cranes
+Excerpts only: open whole the first ten of Current and the first five of Records before you answer, and search once more in other words.
+
 Current
 [[gate]] A second gate for lorries · active · updated 2027-01-11
   next: ask for a price
@@ -50,7 +52,7 @@ Current
   next: ask the port for test credentials
 ```
 
-A page is found when it has some of the words, in any of their forms: the one that speaks most of them comes first, and
+The first line is for your agent, which would otherwise answer from the few lines it sees. A page is found when it has some of the words, in any of their forms: the one that speaks most of them comes first, and
 of two that speak of them as much, the one you are working on. `Current` is what stands now. `Records`, when there are any, is under it: what is
 finished, and what tells of one day, such as a meeting. Under a page are the lines nearest to the words, each with its number, and the next step of one you are working on. `--limit` says how many pages you want of each, in place of ten.
 

@@ -64,6 +64,37 @@ store already stamped v23
 
 It changes no page you wrote, other than to put its fields in order.
 
+## Keep pages short
+
+A page that is read whole is one that you and your agent can trust. `pinax review` lists the ones that have grown too long, the longest first, under
+`Oversized`, when there are any. What is over can move to a page beside it, its history, named after it:
+
+```console
+$ pinax new project berth-feed --title "Berth data feed" --status active
+projects/berth-feed.md
+$ pinax new resource berth-feed-history --title "Berth data feed: what is over" --status done --parent berth-feed
+resources/berth-feed-history.md
+$ pinax review
+...
+History not linked (1)
+  berth-feed-history ↑ berth-feed
+...
+```
+
+`History not linked` names a history that its page does not lead to. Write `History: [[berth-feed-history]]` as the last line of the page, and it is gone from there.
+
+A page can be long on purpose, such as a list you look things up in. Say so, and it is not listed again:
+
+```console
+$ pinax set berth-feed kept_long true
+projects/berth-feed.md: kept_long = true
+$ pinax commit projects resources
+...
+ create mode 100644 resources/berth-feed-history.md
+```
+
+How long is too long is a setting, `pages.max_characters`.
+
 ## Change a setting
 
 This shows each setting, what it is now, and where that was said:

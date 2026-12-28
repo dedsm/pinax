@@ -34,6 +34,10 @@ pub fn spans(text: &str) -> Vec<Range<usize>> {
     REGION.find_iter(text).map(|region| region.range()).collect()
 }
 
+pub fn left_out(text: &str) -> String {
+    REGION.replace_all(text, "").into_owned()
+}
+
 pub fn blank(text: &str) -> String {
     REGION
         .replace_all(text, |c: &regex::Captures<'_>| c[0].chars().filter(|&ch| ch == '\n').collect::<String>())
@@ -49,6 +53,7 @@ mod tests {
         let text = "intro\n<!-- BEGIN generated: x -->\nPR #12 merged\n<!-- END generated -->\nPR #13 merged\n";
         assert_eq!(blank(text), "intro\n\n\n\nPR #13 merged\n");
         assert_eq!(blank("<!-- BEGIN generated: a -->x<!-- END generated --> y"), " y");
+        assert_eq!(left_out(text), "intro\n\nPR #13 merged\n", "and none when it is left out");
     }
 
     #[test]

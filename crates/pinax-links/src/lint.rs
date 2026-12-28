@@ -157,6 +157,10 @@ fn is_named(target: &str, page: &RelPath) -> bool {
 pub struct Named(BTreeSet<String>);
 
 impl Named {
+    pub fn of(page: &Page) -> Named {
+        Named(page_targets(Some(page), page.body()))
+    }
+
     pub fn by(entry: &Entry) -> Named {
         Named(page_targets(entry.page.as_ref(), entry.body()))
     }

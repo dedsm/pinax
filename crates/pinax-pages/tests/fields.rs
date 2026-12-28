@@ -53,6 +53,7 @@ fn the_shape_fields_and_what_is_settable() {
             "cadence",
             "grace_days",
             "horizon",
+            "kept_long",
             "lead_days",
             "owed_alert_days",
             "quiet_days",

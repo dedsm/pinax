@@ -161,8 +161,8 @@ fn set_refuses_before_it_reads_the_page() {
     assert_eq!(
         refused(&s, &["set", "project-x", "kind", "area"]),
         "pinax: field 'kind' is not settable via `set` (settable: ['attention', 'cadence', 'due', \
-         'finished', 'grace_days', 'horizon', 'lead_days', 'next', 'owed_alert_days', 'owner', 'parent', 'progress', \
-         'quiet_days', 'review_anchor', 'review_cycle', 'started', 'status', 'subject', 'summary', 'task_tag', 'title', \
+         'finished', 'grace_days', 'horizon', 'kept_long', 'lead_days', 'next', 'owed_alert_days', 'owner', 'parent', \
+         'progress', 'quiet_days', 'review_anchor', 'review_cycle', 'started', 'status', 'subject', 'summary', 'task_tag', 'title', \
          'verified', 'with'])"
     );
     assert_eq!(

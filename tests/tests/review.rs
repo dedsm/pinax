@@ -85,6 +85,7 @@ fn the_document_s_keys_and_the_focus_pointer() {
             "quiet",
             "clock",
             "oversized",
+            "history_not_linked",
             "unreadable",
             "undigested",
             "digest_drift",
@@ -295,17 +296,17 @@ fn an_invalid_pinax_toml_is_warned_of_and_the_defaults_used() {
 #[test]
 fn the_store_s_upkeep_in_the_review() {
     let s = store();
-    s.write("projects/big.md", &(project("Big", &[]) + &"line\n".repeat(320)));
+    s.write("projects/big.md", &(project("Big", &[]) + &"a line of it\n".repeat(1000)));
     s.write("raw/2026-11-01-notes.md", &"x".repeat(17 * 1024));
     s.write("raw/inbox/2026-12-08-0900-e-00000001.md", "---\ncaptured: 2026-12-08 09:00\n---\n\na thought\n");
     s.write("mocs/now.md", &format!("---\nupdated: 2026-12-01\n---\n\n{}", "said\n".repeat(61)));
     let d = doc(&s, &[]);
     assert_eq!(values(&d["oversized"], "ref"), [&json!("big")]);
-    assert!(d["oversized"][0]["lines"].as_u64().expect("lines") > 300);
+    assert!(d["oversized"][0]["characters"].as_u64().expect("characters") > 12_000);
     assert_eq!(d["undigested"], json!([{"path": "raw/2026-11-01-notes.md", "kib": 17, "age_days": 38}]));
     assert_eq!(d["inbox_pending"], 1);
     let out = text(&s, &[]);
-    assert!(out.contains("\nOversized > 300 lines (1)\n  big "), "{out}");
+    assert!(out.contains("\nOversized > 12000 characters (1)\n  big "), "{out}");
     assert!(
         out.contains(
             "\nUndigested raw ≥ 16 KiB (1) — pinax new resource <slug> --digest-of <file> --parent <page>\n  \
@@ -403,4 +404,135 @@ fn the_long_lists_are_cut() {
     assert!(out.contains("\nNever verified (10)\n  u00, u01, u02, u03, u04, u05, u06, u07, … 2 more\n"), "{out}");
     assert!(out.contains("\ntasks (12 open)\n  task:u1  +x               a task\n"), "{out}");
     assert!(out.contains("\n  task:u7  +x               a task\n  … 2 more\n"), "{out}");
+}
+
+fn under_the_frontmatter(text: &str) -> usize {
+    text.splitn(3, "---\n").nth(2).expect("a page's text").chars().count()
+}
+
+fn of_length(title: &str, fields: &[(&str, &str)], characters: usize) -> String {
+    let empty = project(title, fields);
+    let missing = characters - under_the_frontmatter(&empty);
+    empty + &"é".repeat(missing)
+}
+
+fn oversized(s: &Sandbox) -> Vec<(String, u64)> {
+    let listed = doc(s, &[])["oversized"].as_array().expect("a list").clone();
+    let of = |page: &Value| {
+        assert!(page.get("lines").is_none(), "{page}");
+        (page["ref"].as_str().expect("its name").to_owned(), page["characters"].as_u64().expect("its characters"))
+    };
+    listed.iter().map(of).collect()
+}
+
+#[test]
+fn ac211a_a_page_past_the_limit_is_listed_with_its_characters_the_longest_first() {
+    let s = store();
+    s.write("pinax.toml", "[pages]\nmax_characters = 1000\n");
+    s.write("projects/at.md", &of_length("At", &[], 1000));
+    s.write("projects/past.md", &of_length("Past", &[], 1001));
+    s.write("projects/z-longest.md", &of_length("Longest", &[], 2500));
+    s.write("projects/many-lines.md", &(project("Lines", &[]) + &"a\n".repeat(400)));
+    s.write("projects/of-fields.md", &project("Fields", &[("next", &"on and on ".repeat(300))]));
+    assert_eq!(oversized(&s), [("z-longest".to_owned(), 2500), ("past".to_owned(), 1001)]);
+    let said = text(&s, &[]);
+    let want = "\nOversized > 1000 characters (2)\n  z-longest  2500 characters\n  past       1001 characters\n";
+    assert!(said.contains(want), "{said}");
+}
+
+#[test]
+fn ac211a_what_pinax_generates_in_a_page_and_its_comments_are_not_counted() {
+    let s = store();
+    s.write("pinax.toml", "[pages]\nmax_characters = 1000\n");
+    let generated = format!("<!-- BEGIN generated: it -->\n{}<!-- END generated -->", "- [[a]]\n".repeat(300));
+    let comment = format!("<!-- {} -->", "said\n".repeat(300));
+    let before = format!("{}\n{comment}\n## Now\n{generated}\n", project("P", &[]));
+    let says = |from: &str| from.replace(&comment, "").replace(&generated, "") + "\nand after it all\n";
+    let so_far = under_the_frontmatter(&says(&before));
+    let page = |characters: usize| format!("{before}{}\nand after it all\n", "é".repeat(characters - so_far));
+    s.write("projects/short.md", &page(1000));
+    s.write("projects/long.md", &page(1001));
+    assert_eq!(oversized(&s), [("long".to_owned(), 1001)]);
+}
+
+#[test]
+fn ac211a_a_record_is_left_out_unless_it_is_a_history() {
+    let s = store();
+    s.write("pinax.toml", "[pages]\nmax_characters = 1000\n");
+    let long = |fields: &[(&str, &str)]| of_length("P", fields, 1500);
+    s.write("projects/live.md", &(long(&[]) + "\n[[live-history]] [[live-history-2025]]"));
+    s.write("projects/done.md", &long(&[("status", "done")]));
+    s.write("projects/dropped.md", &long(&[("status", "archived")]));
+    s.write("archive/put-away.md", &long(&[]));
+    for tag in ["event", "digest"] {
+        s.write(&format!("resources/{tag}.md"), &long(&[("tags", &format!("[{tag}]"))]));
+    }
+    s.write("projects/no-parent-history.md", &long(&[("status", "done")]));
+    for history in ["projects/live-history.md", "archive/live-history-2025.md"] {
+        s.write(history, &long(&[("status", "done"), ("parent", "\"[[live]]\"")]));
+    }
+    let kept = [("status", "done"), ("parent", "\"[[live]]\""), ("kept_long", "true")];
+    s.write("projects/live-history-2024.md", &long(&kept));
+    let listed: Vec<String> = oversized(&s).into_iter().map(|(page, _)| page).collect();
+    assert_eq!(listed, ["live", "live-history", "live-history-2025"]);
+}
+
+#[test]
+fn ac211b_the_limit_is_12000_unless_the_store_sets_it_and_a_page_kept_long_is_never_listed() {
+    let s = store();
+    s.write("projects/at.md", &of_length("At", &[], 12_000));
+    s.write("projects/past.md", &of_length("Past", &[], 12_001));
+    assert_eq!(oversized(&s), [("past".to_owned(), 12_001)]);
+    s.write("pinax.toml", "[pages]\nmax_characters = 12001\n");
+    assert_eq!(oversized(&s), []);
+    assert!(!text(&s, &[]).contains("Oversized"), "left out when empty");
+    s.write("pinax.toml", "[pages]\nmax_characters = 1\n");
+    assert_eq!(oversized(&s).len(), 2);
+    s.write("projects/past.md", &of_length("Past", &[("kept_long", "false")], 12_001));
+    assert_eq!(oversized(&s).len(), 2, "no other value is the mark");
+    s.write("projects/past.md", &of_length("Past", &[("kept_long", "true")], 12_001));
+    assert_eq!(oversized(&s), [("at".to_owned(), 12_000)]);
+}
+
+#[test]
+fn ac211c_a_history_its_parent_does_not_link_to_is_listed_with_the_parent() {
+    let s = store();
+    let history = |s: &Sandbox, path: &str, parent: &str| {
+        s.write(path, &page("H", "project", "done", "2026-12-01", &[("parent", &format!("\"[[{parent}]]\""))]));
+    };
+    let of = |s: &Sandbox, slug: &str, says: &str| {
+        s.write(&format!("projects/{slug}.md"), &(project("P", &[]) + "\n" + says + "\n"));
+    };
+    of(&s, "linked", "History: [[linked-history]], [[archive/linked-history-2024|2024]]");
+    history(&s, "projects/linked-history.md", "linked");
+    history(&s, "archive/linked-history-2024.md", "projects/linked");
+    s.write("projects/by-field.md", &project("P", &[("links", "[\"[[by-field-history]]\"]")]));
+    history(&s, "projects/by-field-history.md", "by-field");
+    assert!(!text(&s, &[]).contains("History not linked"), "left out when empty");
+    assert_eq!(doc(&s, &[])["history_not_linked"], json!([]));
+
+    of(&s, "forgot", "History: [[forgot-history]]");
+    history(&s, "projects/forgot-history.md", "forgot");
+    history(&s, "projects/forgot-history-2025.md", "projects/forgot");
+    s.write("projects/other.md", &(project("P", &[]) + "\n[[forgot-history-2025]]\n"));
+    let of_this_year = s.read("projects/forgot-history.md");
+    s.write("projects/forgot-history.md", &(of_this_year + "\nBefore: [[forgot-history-2025]]\n"));
+    of(&s, "quoted", "`[[quoted-history]]` <!-- [[quoted-history]] -->");
+    history(&s, "resources/quoted-history.md", "quoted");
+    for none in ["ship-history", "forgot-history-25", "forgot-history-notes", "forgot-old-history"] {
+        history(&s, &format!("projects/{none}.md"), "forgot");
+    }
+    s.write("projects/quoted-history-2025.md", &page("H", "project", "done", "2026-12-01", &[]));
+    history(&s, "projects/gone-history.md", "gone");
+    let listed = doc(&s, &[])["history_not_linked"].clone();
+    assert_eq!(values(&listed, "ref"), [&json!("forgot-history-2025"), &json!("quoted-history")]);
+    assert_eq!(values(&listed, "parent"), [&json!("forgot"), &json!("quoted")]);
+    let said = text(&s, &[]);
+    let block = said.split("\nHistory not linked (2)\n").nth(1).and_then(|rest| rest.split("\n\n").next());
+    let lines: Vec<String> = block
+        .unwrap_or_else(|| panic!("the section in\n{said}"))
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    assert_eq!(lines, ["forgot-history-2025 ↑ forgot", "quoted-history ↑ quoted"]);
 }

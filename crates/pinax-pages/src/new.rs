@@ -99,7 +99,8 @@ const PROJECT: &str = concat!(
     r#"
 
 <!-- APPEND. `### <decision> — <date>`, each with why + consequences.
-     Superseded ones stay, struck through, pointing at what replaced them. -->
+     Superseded ones stay, struck through, pointing at what replaced them,
+     until the page is too long: then they move to its history. -->
 
 ## Open
 
@@ -151,7 +152,8 @@ const GOAL: &str = concat!(
     r#"
 
 <!-- APPEND. `### <decision> — <date>`, each with why + consequences.
-     Superseded ones stay, struck through, pointing at what replaced them. -->
+     Superseded ones stay, struck through, pointing at what replaced them,
+     until the page is too long: then they move to its history. -->
 
 ## Open
 

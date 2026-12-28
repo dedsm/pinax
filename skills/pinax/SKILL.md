@@ -119,8 +119,12 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
    - **Query** → `pinax review` answers "what's going on" as a whole;
      `pinax q [--status|--kind|--tag|--attention|--overdue|--due-before|--due-within|--stale|--unverified]` for
      structured cuts, `pinax q --under <page>` for everything below a page through `parent`
-     (an area's goals, their projects, those projects' events and digests), `pinax find "<words>"` for free text (the
-     pages that stand now, then the records, each with its nearest lines); pull open tasks (`pinax task list`) and any linked external issues
+     (an area's goals, their projects, those projects' events and digests). **But anything about a subject starts
+     with `pinax find`**, before you answer, advise or write: search it in two or three wordings; open whole the first ten
+     pages of `Current` and the first five of `Records`, of all the searches together, whatever their excerpts say; tell
+     each fact that would change what the person does, what is missing among them (no owner, no decision, no answer); when
+     you tell how something stands, tell what is being done about it, and the date; where pages disagree, give both; and
+     name a page that may matter and that you did not open. Pull open tasks (`pinax task list`) and any linked external issues
      when relevant; flag stale data; never invent. **Time-range** questions → `pinax review --since
      DAYS`, plus the dated `log.md` (+ `log-archive/`) and `created/started/finished/due` filtered
      to the window (git log as a backstop). **If the answer took synthesizing 3+
@@ -146,11 +150,12 @@ repo's `AGENTS.md` / `.claude/` rules), not here. This skill is the generic mech
      NOT-doing list goes to `mocs/goals.md`, judgment only — the rollup is `review`'s.
    - **Lint/reorg** → run the health pass (`pinax check --strict` and `pinax links` for
      schema/link issues; split/merge/re-file; `pinax rotate-log` if the log is large — mechanical,
-     no approval needed; `pinax reindex`; flag contradictions). Move `done`/`archived` pages with
+     no approval needed; `pinax reindex`; flag contradictions). Move `done`/`archived` pages (a history stays while its page does) with
      **`pinax mv <page> archive/<slug>`** — it rewrites every `[[reference]]` (a hand `mv` breaks
      the path-qualified ones). For an oversized page work the
-     ladder in `.agents/rules/review-and-lint.md` — delete what a tool now generates, what duplicates a system of
-     record, and superseded body sections; then collapse accumulated status; **only then** split
+     ladder in `.agents/rules/review-and-lint.md` — delete what a tool now generates and what duplicates a system of
+     record; collapse accumulated status; move what is over to the page's history, `<page>-history`, which its last
+     line links; **only then** split
      into a hub + children (pin the pre-split commit, move **verbatim by line range**, verify by
      diffing heading sets). A child with **its own lifecycle** (a workstream that can close while
      the hub stays open) is a `kind: project` with `parent: [[hub]]`, so `review` tracks it on its

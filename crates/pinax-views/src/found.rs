@@ -16,6 +16,9 @@ use crate::words::on_a_line;
 
 const NOTHING: &str = "nothing found";
 
+const HOW_TO_READ: &str = "Excerpts only: open whole the first ten of Current and the first five of Records before you \
+                           answer, and search once more in other words.";
+
 /// Why a page is listed: the words asked are in it, it links to the page that changed or that page to it, or it is that
 /// page's parent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -160,6 +163,8 @@ impl FoundView {
         };
         if parts.is_empty() {
             parts.push(format!("{NOTHING}\n"));
+        } else if !is_around_a_change {
+            parts.insert(0, format!("{HOW_TO_READ}\n"));
         }
         let left_out = match self.left_out {
             0 => String::new(),

@@ -8,6 +8,10 @@ pub fn texts(text: &str) -> PageTexts {
     PageTexts::new(text.to_owned(), blanked, lintable)
 }
 
+pub fn characters(body: &str) -> usize {
+    verbatim::characters_but_comments(&region::left_out(body))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

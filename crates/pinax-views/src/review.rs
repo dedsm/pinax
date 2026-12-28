@@ -2,9 +2,7 @@ use std::fmt::Write as _;
 
 use pinax_attention::briefing::{Source, SourceState};
 use pinax_attention::item::ItemType;
-use pinax_attention::review::{
-    DIGEST_MIN_KIB, GoalLine, HorizonLine, Line, OVERSIZE_LINES, Overdue, ReviewView, Window,
-};
+use pinax_attention::review::{DIGEST_MIN_KIB, GoalLine, HorizonLine, Line, Overdue, ReviewView, Window};
 use pinax_pages::page::{Page, Value, reference};
 use pinax_pages::query::PageJson;
 use serde::Serialize;
@@ -119,10 +117,17 @@ impl OverdueJson {
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub struct LinesJson {
+pub struct CharactersJson {
     #[serde(flatten)]
     pub page: PageJson,
-    pub lines: usize,
+    pub characters: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct HistoryJson {
+    #[serde(flatten)]
+    pub page: PageJson,
+    pub parent: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -158,7 +163,8 @@ pub struct ReviewDoc {
     pub overdue: Vec<OverdueJson>,
     pub quiet: Vec<QuietJson>,
     pub clock: StateJson,
-    pub oversized: Vec<LinesJson>,
+    pub oversized: Vec<CharactersJson>,
+    pub history_not_linked: Vec<HistoryJson>,
     pub unreadable: Vec<String>,
     pub undigested: Vec<UndigestedJson>,
     pub digest_drift: Vec<PageJson>,
@@ -208,7 +214,16 @@ impl ReviewDoc {
             overdue: view.overdue.iter().map(OverdueJson::of).collect(),
             quiet: view.quiet.iter().map(quiet).collect(),
             clock: StateJson::of(&view.clock),
-            oversized: view.oversized.iter().map(|(l, n)| LinesJson { page: page_json(l), lines: *n }).collect(),
+            oversized: view
+                .oversized
+                .iter()
+                .map(|(l, n)| CharactersJson { page: page_json(l), characters: *n })
+                .collect(),
+            history_not_linked: view
+                .history_not_linked
+                .iter()
+                .map(|(l, parent)| HistoryJson { page: page_json(l), parent: reference(parent.as_str()).to_owned() })
+                .collect(),
             unreadable: view.unreadable.iter().map(ToString::to_string).collect(),
             undigested: view
                 .undigested
@@ -370,8 +385,13 @@ pub fn text(view: &ReviewView) -> String {
             false,
         );
     }
-    let oversized = view.oversized.iter().map(|(l, lines)| format!("{:<w$} {lines} lines", reference_of(l))).collect();
-    section(&mut out, n(&format!("Oversized > {OVERSIZE_LINES} lines"), view.oversized.len()), oversized, false);
+    let oversized = view.oversized.iter().map(|(l, n)| format!("{:<w$} {n} characters", reference_of(l))).collect();
+    let title = format!("Oversized > {} characters", view.max_characters);
+    section(&mut out, n(&title, view.oversized.len()), oversized, false);
+    let not_linked = &view.history_not_linked;
+    let histories =
+        not_linked.iter().map(|(l, of)| format!("{:<w$} ↑ {}", reference_of(l), reference(of.as_str()))).collect();
+    section(&mut out, n("History not linked", not_linked.len()), histories, false);
     if !view.unreadable.is_empty() {
         let named: Vec<&str> = view.unreadable.iter().map(|p| p.as_str()).collect();
         section(&mut out, n("Unreadable", view.unreadable.len()), vec![named.join(", ")], false);

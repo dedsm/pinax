@@ -33,6 +33,7 @@ A page begins with these, between two lines of `---`. `pinax set` writes one, an
 | `task_tag` | person, series | `[A-Za-z0-9_.-]+` | the tag whose tasks belong to this page |
 | `review_cycle` | person | `[1-9]\d*[dwm]` | how often this person is reviewed: Nd, Nw or Nm (N at least 1) |
 | `review_anchor` | person | YYYY-MM-DD | the date a review cycle counts from |
+| `kept_long` | any page | `true` | the page is long on purpose: `pinax review` never lists it |
 | `summary` | any page | text | what the page is about, in a line |
 | `parent` | any page | a page | the page it serves: a project's goal, a goal's area |
 | `source` | any page | text | where what it says came from; for a digest, the file of `raw/` it reads |

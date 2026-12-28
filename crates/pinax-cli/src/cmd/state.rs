@@ -23,8 +23,9 @@ use pinax_kernel::relpath::RelPath;
 use pinax_kernel::store::{ReadError, log_path};
 use pinax_lifecycle::manual::untouched_personal;
 use pinax_lifecycle::version::{CLI_VERSION, StoreVersion, store_version};
-use pinax_links::blanking::texts;
+use pinax_links::blanking::{characters, texts};
 use pinax_links::generated::{Entry, INDEX};
+use pinax_links::graph::histories;
 use pinax_links::lint::lint;
 use pinax_meetings::items::Meetings;
 use pinax_meetings::prepare::Reviews;
@@ -165,7 +166,7 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         };
     }
     let listed = cx.universe.files();
-    let Paged { pages, bodies, lines, unreadable } = paged(cx, &listed);
+    let Paged { pages, bodies, unreadable } = paged(cx, &listed);
     let dating: Vec<Dating<'_>> = pages.iter().map(|l| (&l.path, Some(&l.page))).collect();
     let activity = activity(cx, if ask.unbounded { None } else { budget(&config) }, &dating);
     let tasks = cx.tasks_unless(ask.no_tasks, &config);
@@ -183,10 +184,10 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
         !cx.is_shared() && pinax_meetings::sensitive::switched_on(config.switch(ContextSwitch::Meetings)).is_ok();
     let sensitive: BTreeSet<RelPath> =
         if meetings_on { pinax_meetings::sensitive::set(&nodes).into_keys().collect() } else { BTreeSet::new() };
-    let index = RefIndex::of(&nodes);
+    let refs = RefIndex::of(&nodes);
     let today = cx.clock.today();
-    let meetings = Meetings::new(&nodes, &index, &config, &sensitive, today);
-    let reviews = Reviews::new(&nodes, &index, &config, &sensitive, today);
+    let meetings = Meetings::new(&nodes, &refs, &config, &sensitive, today);
+    let reviews = Reviews::new(&nodes, &refs, &config, &sensitive, today);
     let dated: Vec<&dyn DatedSource> = if meetings_on { vec![&meetings, &reviews] } else { Vec::new() };
     let token_sources: Vec<&dyn TokenSource> = if meetings_on { vec![&meetings, &reviews] } else { Vec::new() };
     let reading = Reading {
@@ -212,7 +213,10 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
     let briefing = briefing(&reading);
     let review = ask.review.map(|log| {
         let index = cx.files.read_text(&INDEX).ok();
-        review(&reading, &briefing, &ReviewReads { index: index.as_deref(), lines: &lines, log })
+        let characters: Vec<usize> = pages.iter().map(|l| characters(l.page.body())).collect();
+        let histories = histories(&nodes, &refs);
+        let reads = ReviewReads { index: index.as_deref(), characters: &characters, histories: &histories, log };
+        review(&reading, &briefing, &reads)
     });
     let window = config.value("due.window_days").as_int().unwrap_or(14);
     Briefed {
@@ -237,12 +241,11 @@ pub fn briefed(cx: &Context<'_>, ask: Ask) -> Briefed {
 pub struct Paged {
     pub pages: Vec<Listed>,
     pub bodies: Vec<String>,
-    pub lines: Vec<usize>,
     pub unreadable: Vec<RelPath>,
 }
 
 pub fn paged(cx: &Context<'_>, listed: &[RelPath]) -> Paged {
-    let mut out = Paged { pages: Vec::new(), bodies: Vec::new(), lines: Vec::new(), unreadable: Vec::new() };
+    let mut out = Paged { pages: Vec::new(), bodies: Vec::new(), unreadable: Vec::new() };
     for path in discover::pages(listed) {
         let text = match cx.files.read_text(&path) {
             Ok(text) => text,
@@ -252,14 +255,12 @@ pub fn paged(cx: &Context<'_>, listed: &[RelPath]) -> Paged {
                 continue;
             }
         };
-        let lines = text.lines().count();
         let entry = Entry::new(path, text);
         let blanked = texts(entry.body());
         let milestones = scan(&blanked);
         if let Some(page) = entry.page {
             out.pages.push(Listed { page, path: entry.path, milestones });
             out.bodies.push(blanked.blanked().to_owned());
-            out.lines.push(lines);
         }
     }
     out

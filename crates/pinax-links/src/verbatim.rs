@@ -56,9 +56,17 @@ pub fn lintable(text: &str) -> String {
     blanked(text, &spans(text))
 }
 
+fn comments(text: &str) -> Vec<Range<usize>> {
+    spans(text).into_iter().filter(|s| text[s.clone()].starts_with("<!--")).collect()
+}
+
 pub fn without_comments(text: &str) -> String {
-    let comments: Vec<Range<usize>> = spans(text).into_iter().filter(|s| text[s.clone()].starts_with("<!--")).collect();
-    blanked(text, &comments)
+    blanked(text, &comments(text))
+}
+
+pub fn characters_but_comments(text: &str) -> usize {
+    let commented: usize = comments(text).into_iter().map(|s| text[s].chars().count()).sum();
+    text.chars().count() - commented
 }
 
 fn blanked(text: &str, spans: &[Range<usize>]) -> String {
@@ -88,6 +96,12 @@ mod tests {
             without_comments("x <!-- a\nb --> y\n```\n<!-- c -->\n```"),
             "x       \n      y\n```\n<!-- c -->\n```"
         );
+    }
+
+    #[test]
+    fn characters_are_counted_and_not_bytes_and_those_of_a_comment_are_left_out() {
+        assert_eq!(characters_but_comments("é—\n<!-- é\nb --> y"), 5);
+        assert_eq!(characters_but_comments("```\n<!-- c -->\n```"), 18, "code that shows one is text");
     }
 
     #[test]

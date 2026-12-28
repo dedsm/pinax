@@ -735,3 +735,17 @@ fn the_scaffold_uncommented_changes_nothing() {
     assert_eq!(run.stdout, "config ok\n");
     assert_eq!(effective(&s).run.json(), without.run.json());
 }
+
+#[test]
+fn ac211b_the_most_characters_of_a_page_is_a_number_from_1_and_12000_when_none_is_set() {
+    assert_eq!(clean(None, None).get("pages.max_characters"), (json!(12_000), "default".into()));
+    for set in [1, 1_000_000] {
+        let e = clean(Some(&format!("[pages]\nmax_characters = {set}\n")), None);
+        assert_eq!(e.get("pages.max_characters"), (json!(set), "pinax.toml".into()));
+    }
+    for past in [0, 1_000_001] {
+        let said = format!("pinax.toml: pages.max_characters: must be between 1 and 1000000, got {past}");
+        let e = faulted(Some(&format!("[pages]\nmax_characters = {past}\n")), None, &[&said]);
+        assert_eq!(e.get("pages.max_characters"), (json!(12_000), "default".into()));
+    }
+}

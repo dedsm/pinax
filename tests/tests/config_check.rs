@@ -310,7 +310,7 @@ fn an_extra_field_is_a_lowercase_name() {
     );
 }
 
-const BUILT_IN_FIELDS: [&str; 31] = [
+const BUILT_IN_FIELDS: [&str; 32] = [
     "title",
     "kind",
     "status",
@@ -335,6 +335,7 @@ const BUILT_IN_FIELDS: [&str; 31] = [
     "task_tag",
     "review_cycle",
     "review_anchor",
+    "kept_long",
     "summary",
     "parent",
     "source",

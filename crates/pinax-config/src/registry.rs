@@ -302,6 +302,14 @@ static REGISTRY: LazyLock<Vec<ConfigKey>> = LazyLock::new(|| {
             "",
             "days after `created` before live work never verified is flagged; 0 = at once",
         ),
+        int(
+            "pages.max_characters",
+            12_000,
+            1,
+            1_000_000,
+            "",
+            "most characters a page may hold under its frontmatter before `pinax review` lists it, unless it has `kept_long: true`",
+        ),
         ConfigKey {
             key: "notify.enabled",
             rule: Rule::Bool,

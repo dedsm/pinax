@@ -6,9 +6,10 @@ use pinax_kernel::date::Date;
 use pinax_kernel::relpath::RelPath;
 use serde::Serialize;
 
+use crate::discover::bucket_of;
 use crate::milestones::Milestone;
 use crate::page::{Page, Value, reference, stem};
-use crate::schema::{Attention, Kind, Status, is_live_work};
+use crate::schema::{Attention, Bucket, Kind, ShapeTag, Status, is_live_work};
 
 const FINISHED: [Status; 2] = [Status::Done, Status::Archived];
 
@@ -54,6 +55,11 @@ fn is_one_of(page: &Page, key: &str, names: &[&str]) -> bool {
 
 pub fn is_finished(page: &Page) -> bool {
     is_one_of(page, "status", &FINISHED.map(Status::name))
+}
+
+pub fn is_a_record(path: &RelPath, page: Option<&Page>) -> bool {
+    let is_dated = |page: &Page| ShapeTag::Event.on(page) || ShapeTag::Digest.on(page);
+    bucket_of(path) == Some(Bucket::Archive) || page.is_some_and(|page| is_finished(page) || is_dated(page))
 }
 
 fn has_tag(page: &Page, tag: &str) -> bool {
