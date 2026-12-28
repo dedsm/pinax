@@ -1,0 +1,233 @@
+{
+  "story": "ST209",
+  "kind": "feat",
+  "epic": "EP22",
+  "status": "stopped",
+  "head": "f54d32142528e2b6a2bb09029e163dbad8703660",
+  "pull_request": null,
+  "size": null,
+  "spec": {
+    "done_check_chars": 306,
+    "gaps": []
+  },
+  "contexts": [
+    "Pages",
+    "Links",
+    "Gate",
+    "Encryption",
+    "Attention (day, health, review)",
+    "Capture",
+    "Meetings and reviews",
+    "File system adapter",
+    "Command line (composition root)"
+  ],
+  "models": {
+    "builder": {
+      "model": "opus",
+      "effort": "high"
+    },
+    "off": {
+      "model": 0,
+      "effort": 0,
+      "of": 5
+    }
+  },
+  "risk": "high",
+  "forecast": {
+    "risk": {
+      "predicted": {
+        "level": "high",
+        "declared": "high",
+        "reason": "the rules of the gate and the look at what is still encrypted are given their pages by it."
+      },
+      "rerated": null,
+      "actual": {
+        "level": "low",
+        "triggers": []
+      },
+      "miss": "over"
+    },
+    "size": {
+      "declared": "M",
+      "reason": "one reading handed to every part that reads pages for itself; the parts are in many contexts, but none of their rules changes, and half of them handed it would leave two ways to read a page.",
+      "rerated": null,
+      "lines": null
+    },
+    "cost": {
+      "declared": {
+        "size": "M",
+        "dollars": 6.7
+      },
+      "actual": 0.15
+    }
+  },
+  "ran_on": "f54d32142528e2b6a2bb09029e163dbad8703660",
+  "rounds": [],
+  "gates": {
+    "runs": 0,
+    "failed": 0
+  },
+  "ci": {
+    "red": 0,
+    "red_heads": [],
+    "class": "all"
+  },
+  "suite": [],
+  "review": {
+    "findings": 0,
+    "fixed": 0,
+    "rejected": 0,
+    "noted": [],
+    "severities": {},
+    "by_kind": {},
+    "reads": [],
+    "own": null
+  },
+  "repeated": {
+    "times": 20,
+    "tests": [],
+    "failed": [],
+    "seconds": 0
+  },
+  "now_and_then": [],
+  "pictures": null,
+  "usage": {
+    "agents": [
+      {
+        "label": "session",
+        "role": "builder",
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "requests": 5,
+        "tokens": {
+          "input": 14,
+          "output": 1867,
+          "cache_read": 265909,
+          "cache_write": 6866
+        },
+        "first_request": 51004,
+        "dollars": 0.1455,
+        "by_kind": {
+          "input": 0.000056,
+          "output": 0.03734,
+          "cache_read": 0.053182,
+          "cache_write": 0.054928
+        },
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "Write": 1
+        }
+      }
+    ],
+    "roles": {
+      "builder": {
+        "model": "claude-opus-5-6",
+        "effort": "high",
+        "tokens": {
+          "input": 14,
+          "output": 1867,
+          "cache_read": 265909,
+          "cache_write": 6866
+        },
+        "dollars": 0.1455,
+        "by_kind": {
+          "input": 0.0001,
+          "output": 0.0373,
+          "cache_read": 0.0532,
+          "cache_write": 0.0549
+        },
+        "requests": 5,
+        "tools": {
+          "Read": 1,
+          "Bash": 2,
+          "Write": 1
+        },
+        "failures": 0,
+        "ran": [
+          {
+            "model": "claude-opus-5-6",
+            "effort": "high",
+            "requests": 5
+          }
+        ]
+      }
+    },
+    "tokens": {
+      "input": 14,
+      "output": 1867,
+      "cache_read": 265909,
+      "cache_write": 6866
+    },
+    "dollars": 0.15,
+    "prices": "2026-12-21",
+    "unpriced": [],
+    "minutes": 0.5,
+    "ci_wait_minutes": 0,
+    "build_minutes": 0.5,
+    "idle_minutes": 0
+  },
+  "carry": {
+    "tokens": 3857,
+    "carried": 11869,
+    "dollars": 0.0332,
+    "by_tool": {
+      "Bash": {
+        "calls": 2,
+        "tokens": 3671,
+        "carried": 11320,
+        "dollars": 0.0316
+      },
+      "Read": {
+        "calls": 1,
+        "tokens": 121,
+        "carried": 484,
+        "dollars": 0.0011
+      },
+      "Write": {
+        "calls": 1,
+        "tokens": 65,
+        "carried": 65,
+        "dollars": 0.0005
+      }
+    },
+    "by_step": {
+      "brief": {
+        "calls": 4,
+        "tokens": 3857,
+        "carried": 11869,
+        "dollars": 0.0332
+      }
+    }
+  },
+  "steps": {
+    "brief": {
+      "requests": 5,
+      "dollars": 0.1455,
+      "by_kind": {
+        "input": 0.000056,
+        "output": 0.03734,
+        "cache_read": 0.053182,
+        "cache_write": 0.054928
+      },
+      "context_mean": 54558,
+      "findings": 0
+    }
+  },
+  "compactions": [],
+  "trials": [],
+  "loop": {
+    "source": "origin/main",
+    "commit": "f54d32142528e2b6a2bb09029e163dbad8703660",
+    "digest": "176a2d8fe1ecdd25739ce038f66867538fb35df2d512c7d45a22ee43440d323d",
+    "faults": [],
+    "minutes": 0,
+    "dollars": 0,
+    "summary": "loop: clean"
+  },
+  "line": "feat ST209 stopped: $0.15, 274,656 tokens, 0.5 min, 0 agents, 0 gates, loop: clean (loop origin/main f54d32142528 176a2d8fe1ec)",
+  "cleaned": true,
+  "at": "2026-12-28T02:41:37.721Z",
+  "landed_at": null,
+  "run": "run-d2717b5e278297d2"
+}
