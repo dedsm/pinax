@@ -1,6 +1,8 @@
+mod agreed;
 mod design;
 
 use anyhow::{Context, Result, bail};
+use jiff::civil::Date;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -32,6 +34,8 @@ struct Story {
     refactor: Option<String>,
     design: Option<Design>,
     section: Option<Section>,
+    #[serde(skip)]
+    agreed: Option<String>,
     #[serde(skip)]
     has_files: bool,
     #[serde(skip)]
@@ -313,6 +317,10 @@ fn blockers(story: &Story, done: &HashMap<&str, bool>) -> Vec<String> {
     why
 }
 
+fn is_day(day: &str) -> bool {
+    day.parse::<Date>().is_ok_and(|date| date.to_string() == day)
+}
+
 struct Contexts {
     names: Vec<String>,
     drawn: Vec<String>,
@@ -444,6 +452,7 @@ fn parse(text: &str, path: String, names: &Result<Contexts, String>, source: &So
                         "Commands" => story.commands = commands(&value),
                         "Refactor" => story.refactor = Some(value).filter(|v| !v.is_empty()),
                         "Design" => story.design = Some(Design::of(&value)),
+                        "Agreed" => story.agreed = Some(value),
                         "Files" => story.has_files = true,
                         _ => {}
                     }
@@ -476,6 +485,7 @@ fn parse(text: &str, path: String, names: &Result<Contexts, String>, source: &So
         }
         if e.status != "done" {
             epic.problems.extend(declared(e, names));
+            epic.problems.extend(agreed::problem(&e.id, e.agreed.as_deref()).map(Fault::from));
             let drawn = names.as_ref().map_or(&[][..], |held| &held.drawn);
             let design = design::problems(&e.id, e.design.as_ref(), &e.contexts, drawn, source);
             epic.problems.extend(design.into_iter().map(Fault::from));

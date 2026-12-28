@@ -78,7 +78,7 @@ step needs: a loop step its summary, a test or a check its result and its failur
    finding and your reason, and go no further. Then gate and send again. `send` first says any job that
    failed since in the older head's run and that your gate has not run again, and pushes nothing (it ends 1): answer it as the rest, in
    the same round, or send again as it is. A run still going is ended by the push. CI and the closing reviewer, on Sonnet, which reads
-   the fixes and your own trail (what you said, ran and wrote) against the records, run at once on that commit. A later commit that touches the declaration, its check or a decision record and that the closing
+   the fixes and your own trail (what you said, ran and wrote) against the records, run at once on that commit; a fix that changes `architecture.toml` is read by the architecture reviewer first. A later commit that touches the declaration, its check or a decision record and that the closing
    reviewer is not given calls the architecture reviewer again. Each time
    you send is a round, and costs a CI run: never send with an answer still to give.
 9. **A base that moved**: rebase here when `next` or `send` asks for it, `git rebase origin/main`: before a change is first

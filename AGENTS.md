@@ -87,8 +87,9 @@ The simplest thing that does what was asked, and nothing more.
    `scripts/check.d/`, never kept by hand. If you find yourself writing a check that compares two copies, derive one
    from the other instead. The same holds of a run: what it has read or worked out is handed on, never read or worked
    out again. Before writing a reader, a walk or a cache, look for the one that is there, and use it or widen it: a
-   second way to do what the program already does is a high finding (D-082). `tests/tests/one_reading.rs` fails when a
-   command that only reads opens a file of the store twice, but where D-082 excepts it.
+   second way to do what the program already does is a high finding (D-082), and an option, a fallback or a mode is such
+   a way too. One exception stands: a person's answer that asks for it, dated, in the story or the decision record.
+   `tests/tests/one_reading.rs` fails when a command that only reads opens a file of the store twice, but where D-082 excepts it.
 5. **Invalid states cannot be written.** Newtypes and enums for page references, slugs, dates, statuses, store
    states and refusal codes; parse at the edge, never re-validate inside. Outcomes are typed results; a refusal is a
    code from one enum with its remedy, never a string matched later.

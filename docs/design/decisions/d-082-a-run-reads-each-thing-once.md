@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended on 2026-12-28 (decision 4: an option is a second way, and what lets one stand)
 date: 2026-12-28
 ---
 
@@ -18,7 +18,7 @@ On a store of 217 pages (2026-12-28) `check` opened 1,072 files where 402 differ
    Of a file that is not markdown, what asks only whether it is ciphertext reads its first bytes, never the whole: `raw/` may hold large ones. No part of a run needs such a file whole: a digest's source is markdown.
 2. **Memory lasts a run, and never longer on trust.** Another session or a person may edit between two runs. What is kept on the disk to save work (the dates of activity, the search's database, the numbers) is set against the pages, or the commit it was made at, before it answers.
 3. **These go to the disk or to git by themselves, and no others:** a file that a commit, a change of the web app, `sync`, an unlock, `pinax set` or `pinax log` is about to write over, read again just before, so that what another program wrote to it since is refused or kept, as before (D-055), and again when a commit failed and is taken back (`mv`, `reindex` and `normalize` write from the run's one reading, which is as old as the few milliseconds they take); what is staged or in history, which is not what the working tree holds; the git adapter where it makes a commit, which must take the bytes that are there at that moment, for the staged reads that judge it, which read a clean page between two looks at what differs (D-009), and for the attribute files, which it finds by a walk of its own (D-067); git's own reading of a file whose date has changed; the ignore files, which the library that lists the store opens by itself; files outside the store (the machine's settings, Pinax's own notes in the repository's folder), each read once by its adapter; and `pinax web`, which lives on, and forgets at each thing it is asked or told has changed, in one place, and reads once in each.
-4. **It is a rule for all the program does, not for pages alone**, which ST209 adds to AGENTS.md, in rule 4: what a run has read or worked out is handed on. A second way to do what the program already does is a high finding.
+4. **It is a rule for all the program does, not for pages alone**, which ST209 adds to AGENTS.md, in rule 4: what a run has read or worked out is handed on. A second way to do what the program already does is a high finding, and an option, a fallback or a mode is such a way too. One exception stands: a person's answer that asks for it, dated, in the story or the decision record.
 5. **A test holds the part a machine can see.** It takes the commands from Pinax's own list, watches from outside, with strace, which files of the store the program itself opens, and fails on a second time. Watching the files alone would not do: it does not say which program opened one, and git opens some of them by right (point 3). A program started twice for one question, work done twice in memory alone, or the same code written twice, it cannot see: that is the reviewers'.
 
 ## Rejected

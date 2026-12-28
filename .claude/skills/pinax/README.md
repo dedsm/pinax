@@ -240,7 +240,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   each test that failed, a conformance check's own line beside the test whose output holds it.
   The formatter must change nothing, the size is measured (one number, the lines of code and of tests
   together, the loop's own included; no line count refuses or flags a story), the story must be marked done in its
-  epic, no decision record it adds may take a number `origin/main` already holds in another file, every test path
+  epic, no decision record it adds may take a number `origin/main` already holds in another file, which is said before
+  anything runs, every test path
   changed since the red commit is listed (a fixture and the harness named as such), and each dependency the change adds
   is listed (the lock file's packages from outside the workspace whose name the base holds none of, the config's
   `dependencies.lock`, and the npm packages the web app's manifest names, the others its lock gains counted,
@@ -310,7 +311,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   red. In the trail it looks for verification claimed but never run, a test changed after red that weakens what red
   proved, an answer whose fix does not do what the answer says, and a check skipped or weakened. Where the commits touch
   what the architecture reviewer guards, its brief asks that too, as it asks what the docs or the security reviewer
-  would when the round had none.
+  would when the round had none. A commit that changes the declaration itself, made after the architecture reviewer last
+  read it or in a change whose round had none, is that reviewer's first, on it alone, whatever it answers: the closing one is refused until it has read, and
+  so it is after the closing read too. What a rebase made of a commit it read is the closing reviewer's.
   After it, who reads a commit:
 
   | A commit made after the closing read | Read by |
@@ -319,7 +322,8 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   | code or tests that answer none of its findings (a check that failed, a red CI run) | the closing reviewer, on it alone |
   | what a rebase made of a commit whose patch it changed, by itself or by a conflict settled by hand (D-069) | the closing reviewer, on it alone, against both sides |
   | the fix of a medium finding of its own, or of a low one fixed beside it, or a change of documents alone | nobody |
-  | either of those, touching the declaration, its check or a decision record | the architecture reviewer, on it alone |
+  | either of those, touching the declaration's check or a decision record | the architecture reviewer, on it alone |
+  | any commit that changes the declaration | the architecture reviewer, on it alone, before the closing reviewer when that one is due too |
 
   A low finding of its own is noted: it asks for no answer, holds nothing, and is in the report, in the pull request's text
   and in the next retro's brief. Beside a medium or higher one of the same read it may be fixed in that round, and answered.
@@ -452,7 +456,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   and the harness's panic text; such a failure is named, and the run is not red; the harness's helpers that build a
   world, and a test's own `Run::set_up`, fail with `setting up the test: `).
 - `decisions`: the path of a decision record, its first group the number; the gate refuses a record the change adds or
-  changes whose number `origin/main`, fetched, holds in another file, naming both.
+  changes whose number `origin/main`, fetched, holds in another file, naming both, before it runs anything.
 - `epic`: how Pinax's epic reader maps onto the loop (`contexts`: the story's field that names the contexts it
   declares, D-010; `criteria`: the pattern of the story ids a criterion opens with). The reader (`scripts/dev epic`,
   `xtask/`) is the one parser of an epic's Markdown: it gives a story's status, its size and its risk each with its
@@ -479,7 +483,8 @@ Everything that is Pinax's own is in `loop/config.json`:
   `loopPaths`); a row's `reviewer` the reviewer its paths call whatever the risk, a story's or a specs-only change's
   (`architecture`, on the declaration, its check and the decision records, which as docs raise no risk), and call
   again after the closing read on a commit that touches them, on it alone; a row's `always` the paths of it that call it
-  again in a change to the specs alone even in a fix of low findings (the declaration); `loopPaths`: the loop's own paths, one list
+  again whatever a commit answers (the declaration): in a story's build before any closing read, in a change to the
+  specs alone even in a fix of low findings; `loopPaths`: the loop's own paths, one list
   (its scripts, skills, tests and agent, the dev and check scripts its tests drive, CI's workflow and actions, and the
   docs its tests hold to their words), which the risk table's loop row, `scripts/check.d/loop` and CI's loop jobs read
   (through `loop/touches.mjs`): the loop's tests run, in the check and in CI, only when a change touches the loop's

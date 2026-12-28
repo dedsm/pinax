@@ -649,9 +649,12 @@ const rebasesOf = (root, list, records) => {
   )
 }
 
+// The commits made after a review: those it did not read, but for what a rebase made of one it did.
+const laterThan = (root, from, list, x, rebased) => unreadOf(root, from, list, x).filter((c) => !(x.review.commits || []).includes(rebased.get(c.sha)) && !(c.hand && rebased.has(c.sha)))
+
 // The one round of a build's reviews: the commits a reviewer read once every reviewer those call had read, and the
 // change's risk as they and the general reviewer's re-rating make it. A fix after it calls no reviewer the round had none
-// of: the closing reviewer asks what that one would have. Until then the round is the whole change, so code written
+// of but on the declaration (readsOwed): the closing reviewer asks what that one would have. Until then the round is the whole change, so code written
 // after a reviewer run early calls the reviewers its paths name.
 const roundOf = (root, cfg, said, from, mine, after, rebased) => {
   const reviews = after
@@ -660,7 +663,7 @@ const roundOf = (root, cfg, said, from, mine, after, rebased) => {
   const ran = new Set()
   for (const x of reviews) {
     ran.add(x.review.kind)
-    const later = new Set(unreadOf(root, from, mine, x).filter((c) => !(x.review.commits || []).includes(rebased.get(c.sha)) && !(c.hand && rebased.has(c.sha))))
+    const later = new Set(laterThan(root, from, mine, x, rebased))
     const read = mine.filter((c) => !later.has(c))
     const round = read.length ? calledFor(root, cfg, said, read, after) : null
     if (round?.kinds.every((k) => ran.has(k))) return round
@@ -693,17 +696,30 @@ const calledFor = (root, cfg, said, commits, after) => {
 // findings nor a change of documents alone, or that fix a critical or high finding of its own, or that a rebase changed;
 // and, of the commits it is
 // not given, a reviewer a risk row names for those that touch the row's paths (the declaration, its check, a decision
-// record).
+// record). A commit that changes what such a row says is always read again (its `always`: the declaration) is that
+// reviewer's before any closing read, whatever it answers (`before`); one a rebase made of a commit it read is not.
 const documentsAlone = (cfg, c) => {
   const tests = new RegExp(cfg.testPaths)
   return filesOf(c).every((p) => !tests.test(p) && (matches(cfg.docsPaths || [], p) || matches(cfg.documents || [], p)))
 }
 const readsOwed = (root, cfg, from, mine, after, round, rebased) => {
   const closing = latest(after, 'closing')
+  const touches = (c, paths) => filesOf(c).some((p) => matches(paths || [], p))
+  // Each reviewer a row names, on the commits that change its `always`, beside those `owes` takes in that touch its paths;
+  // none the round still waits for, whose first read is of the whole change.
+  const calledOn = (owes) =>
+    (cfg.risk || []).filter((row) => row.reviewer).flatMap((row) => {
+      const last = latest(after, row.reviewer)
+      if (!last && round.kinds.includes(row.reviewer)) return []
+      const always = new Set((last ? laterThan(root, from, mine, last, rebased) : mine).filter((c) => touches(c, row.always)))
+      const unread = new Set(last ? unreadOf(root, from, mine, last) : mine)
+      const commits = mine.filter((c) => always.has(c) || (unread.has(c) && owes(c) && touches(c, row.paths)))
+      return commits.length ? [{ kind: row.reviewer, commits, before: always.size > 0, paths: [...new Set(commits.flatMap(filesOf))].filter((p) => matches(row.paths, p)) }] : []
+    })
   if (!closing) {
     const read = round.kinds.map((kind) => latest(after, kind)).filter(Boolean)
     const unread = new Set(read.length ? read.flatMap((x) => unreadOf(root, from, mine, x)) : mine)
-    return { first: true, commits: mine.filter((c) => unread.has(c) || rebased.has(c.sha)), spared: [], called: [] }
+    return { first: true, commits: mine.filter((c) => unread.has(c) || rebased.has(c.sha)), spared: [], called: calledOn(() => false) }
   }
   const answers = new Map()
   for (const v of after.flatMap((x) => x.reviews || [])) {
@@ -722,13 +738,7 @@ const readsOwed = (root, cfg, from, mine, after, round, rebased) => {
   const commits = since.filter((c) => !spared(c))
   const given = after.flatMap((x) => (x.reviews || []).filter((v) => v.kind === 'closing').flatMap((v) => v.read || []))
   const asked = new Set(unreadOf(root, from, mine, { record: {}, review: { commits: given } }))
-  const called = []
-  for (const row of (cfg.risk || []).filter((x) => x.reviewer)) {
-    const last = latest(after, row.reviewer)
-    const unread = (last ? unreadOf(root, from, mine, last) : mine).filter((c) => asked.has(c) && !commits.includes(c) && filesOf(c).some((p) => matches(row.paths, p)))
-    if (unread.length) called.push({ kind: row.reviewer, commits: unread, paths: [...new Set(unread.flatMap(filesOf))].filter((p) => matches(row.paths, p)) })
-  }
-  return { first: false, commits, spared: since.filter((c) => !commits.includes(c)), called }
+  return { first: false, commits, spared: since.filter((c) => !commits.includes(c)), called: calledOn((c) => asked.has(c) && !commits.includes(c)) }
 }
 
 // The answers whose fix the branch holds no more (dropped, or amended where it stood; one a rebase changed is held):
@@ -1174,13 +1184,15 @@ export const state = (root, cfg, story) => {
   if (stale) return stale
   const owed = readsOwed(root, cfg, from, mine, after, round, rebased)
   if (owed.first || owed.commits.length || owed.called.length) {
+    const before = owed.called.filter((a) => a.before)
+    const closes = !before.length && (owed.first || owed.commits.length > 0)
     const short = (cs) => cs.map((c) => heldAs(c).slice(0, 12)).join(', ')
     const why = [
-      ...owed.called.map((a) => `${short(a.commits)}, after the closing read, ${a.commits.length > 1 ? 'change' : 'changes'} ${a.paths.join(', ')}: the ${a.kind} reviewer reads ${a.commits.length > 1 ? 'them' : 'it'}`),
-      ...(owed.first ? [`the round's findings are answered: one closing reviewer reads ${owed.commits.length ? `the commits since it (${short(owed.commits)}) and ` : ''}the builder's trail`] : []),
-      ...(!owed.first && owed.commits.length ? [`${short(owed.commits)} came after the closing read${redAt ? `, CI having failed at ${redAt.slice(0, 12)}` : ''}: the closing reviewer reads ${owed.commits.length > 1 ? 'them' : 'it'}`] : []),
+      ...owed.called.map((a) => `${short(a.commits)}${owed.first ? '' : ', after the closing read,'} ${a.commits.length > 1 ? 'change' : 'changes'} ${a.paths.join(', ')}: the ${a.kind} reviewer reads ${a.commits.length > 1 ? 'them' : 'it'}${a.before ? ' before the closing read' : ''}`),
+      ...(closes && owed.first ? [`the round's findings are answered: one closing reviewer reads ${owed.commits.length ? `the commits since it (${short(owed.commits)}) and ` : ''}the builder's trail`] : []),
+      ...(closes && !owed.first ? [`${short(owed.commits)} came after the closing read${redAt ? `, CI having failed at ${redAt.slice(0, 12)}` : ''}: the closing reviewer reads ${owed.commits.length > 1 ? 'them' : 'it'}`] : []),
     ]
-    return behind(root, cfg, dir, tip) || reviewGo(why.join('; '), [...owed.called.map((a) => a.kind), ...(owed.first || owed.commits.length ? ['closing'] : [])])
+    return behind(root, cfg, dir, tip) || reviewGo(why.join('; '), [...owed.called.map((a) => a.kind), ...(closes ? ['closing'] : [])])
   }
   return outgoing(root, cfg, dir, story, tip)
 }
@@ -1259,7 +1271,7 @@ const OWN_CODE =
   "A tool, a library or a feature of either turned down for a rare case passes only with a person's answer that names the case, dated, in the decision record. Without it, it is a high finding. A record written with the change is not that answer (AGENTS.md rule 10). Then ask what is there only for a case the use does not meet (AGENTS.md, \"Who it is for\"): each such thing is a finding."
 const FOCUS = {
   general:
-    `Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit; the tests reviewer judged the tests red proved against the criteria, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does is a finding, unless the decision record cited where it is written says why none does the job: a rare case is no such reason without a person's answer (AGENTS.md rule 10). ${OWN_CODE} Name in \`own\` each thing the change adds of our own for a job a tool, a library or a feature of one does, with that tool and the reason it was not taken, whether a decision record says it or not, a finding or not. A second mechanism beside one the context already has for the same job (a second source, provider, parser, id scheme or date routine where the crate or its context has one) is a finding (AGENTS.md rule 4). Each dependency the change adds, as the gate lists them below, is judged: one whose job a crate the workspace already has does is a finding (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false. Then the site: read the pages under site/src/content/docs/ that name what the change alters for a person, the ones it leaves alone too, and ask whether a page now says something untrue. No check can see that: each such sentence is a finding. Then the release (AGENTS.md, "Commits"): a change of what a release holds, or of the root's manifest, lock file or flake that who uses Pinax meets, has its note in changelog.d/, of the right kind, true and in the words of who uses Pinax, and one marked \`internal\` is met by nobody who uses it; and a change that breaks a command, a file or a contract has a commit marked \`!\`. A note or a mark that is missing or wrong is a finding.`,
+    `Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit; the tests reviewer judged the tests red proved against the criteria, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does is a finding, unless the decision record cited where it is written says why none does the job: a rare case is no such reason without a person's answer (AGENTS.md rule 10). ${OWN_CODE} Name in \`own\` each thing the change adds of our own for a job a tool, a library or a feature of one does, with that tool and the reason it was not taken, whether a decision record says it or not, a finding or not. A second mechanism beside one the context already has for the same job (a second source, provider, parser, id scheme or date routine where the crate or its context has one) is a finding (AGENTS.md rule 4). Of each check, guard and fallback the change adds or touches, ask who meets its case and what it costs each command that does not: one whose case nobody meets, or that costs the others more than it saves, is a finding. Each dependency the change adds, as the gate lists them below, is judged: one whose job a crate the workspace already has does is a finding (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false. Then the site: read the pages under site/src/content/docs/ that name what the change alters for a person, the ones it leaves alone too, and ask whether a page now says something untrue. No check can see that: each such sentence is a finding. Then the release (AGENTS.md, "Commits"): a change of what a release holds, or of the root's manifest, lock file or flake that who uses Pinax meets, has its note in changelog.d/, of the right kind, true and in the words of who uses Pinax, and one marked \`internal\` is met by nobody who uses it; and a change that breaks a command, a file or a contract has a commit marked \`!\`. A note or a mark that is missing or wrong is a finding.`,
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
     'Security, on the triggered paths below alone (or, when none is triggered, or the risk is high by more than them, as declared, by the spec or by the general reviewer\'s re-rating, on the whole diff, by the reason the facts below give), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
@@ -1271,7 +1283,7 @@ const FOCUS = {
     'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the range below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
   design:
     "The screens alone, by looking at them: open the pictures listed below and judge what a person sees, never the code. Judge by the guide's checklist, each point of it on each screen that changed, against the approved pictures when the story has them and else against the base's. Look at a whole screen first and say what draws the eye and in what order; then at each part: whether its words, its place and its weight say what it is and what to do with it. A fault the base already had on a screen this change draws is a finding too, its why saying so: the screen is what lands. Each finding names the one picture it shows best in (`picture`, its file name as listed), says where on the screen, and in `where` the file that draws it when you can tell. high: a person would misread the screen or miss what matters most; medium: a point of the checklist broken, or a difference from an approved picture; low: polish.",
-  spec: `The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each \`test\` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each \`person\` criterion says what David checks; each story is one purpose within size M, split only as the loop's README says (.claude/skills/pinax/README.md, "What makes a story one or two"), a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format's "Slicing": each story a vertical slice, ending with something run through \`pinax\` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and \`scripts/dev check\`, never a crate's own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate's internals (the build loop's own stories, whose black box is the loop's scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size's guidelines and the signs one reviewer may not hold a story, weighed, never counted; the risk table's triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. Of each story ask: what here does a tool, the standard library or a maintained crate already do? A story that asks for code of our own where git, git-crypt, gpg, dstask, the standard library or a maintained crate does the job is a finding (AGENTS.md rule 10). ${OWN_CODE} Ask of each story and decision record whether something simpler would do what was asked, and what in it nobody asked for: either is a finding, naming what to drop or what would do. The change holds no code: do not judge any.`,
+  spec: `The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each \`test\` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each \`person\` criterion says what David checks; each story is one purpose within size M, split only as the loop's README says (.claude/skills/pinax/README.md, "What makes a story one or two"), a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format's "Slicing": each story a vertical slice, ending with something run through \`pinax\` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and \`scripts/dev check\`, never a crate's own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate's internals (the build loop's own stories, whose black box is the loop's scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size's guidelines and the signs one reviewer may not hold a story, weighed, never counted; the risk table's triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. Of each story ask: what here does a tool, the standard library or a maintained crate already do? A story that asks for code of our own where git, git-crypt, gpg, dstask, the standard library or a maintained crate does the job is a finding (AGENTS.md rule 10). ${OWN_CODE} Of each story ask which commands would have two ways to go (an option, a fallback or a mode is one), and who asked for the second: one with no person's answer, dated, in the story or its decision record is a finding (AGENTS.md rule 4). Ask of each story and decision record whether something simpler would do what was asked, and what in it nobody asked for: either is a finding, naming what to drop or what would do. The change holds no code: do not judge any.`,
 }
 
 // What the closing reviewer reads once, beside the commits: the builder's trail against the records.
@@ -1407,7 +1419,7 @@ const rerateLines = (cfg, said, mine, gate, risk) => {
   const declared = said.declared || {}
   const paths = [...new Set(mine.flatMap((c) => c.files.map((f) => f.path)))]
   const contexts = contextsOf(declarationTable(), paths)
-  const lines = gate ? (gate.size.lines ?? gate.size.code + gate.size.tests) : null
+  const lines = gate?.size ? (gate.size.lines ?? gate.size.code + gate.size.tests) : null
   const because = (reason) => (reason ? `because "${reason}"` : 'with no reason given')
   return [
     `## Re-rate its size and its risk`,
@@ -1566,7 +1578,7 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
   // It reads the builder's trail once, so it reads last: after every reviewer of the round and every answer.
   if (closing) {
     const read = new Set(after.flatMap((r) => (r.reviews || []).map((v) => v.kind)))
-    const missing = round.kinds.filter((k) => !read.has(k))
+    const missing = [...round.kinds.filter((k) => !read.has(k)), ...owed.called.filter((a) => a.before).map((a) => `${a.kind}, of ${a.commits.map((c) => heldAs(c).slice(0, 12)).join(', ')}`)]
     if (missing.length) refuse(`the closing reviewer reads last: no review yet by ${missing.join(', ')}`)
     const open = openOf(records).map((f) => f.id)
     if (open.length) refuse(`the closing reviewer reads last: findings open: ${open.join(', ')}`)
@@ -1628,7 +1640,7 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
     '',
     `- The commits: ${mine.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}. The tests commit is ${testsCommit.slice(0, 12)}.`,
     `- Red: ${only ? 'none: the story changes the tests alone, its epic aside, so no test should fail' : said.story.refactor && !proven.tests ? 'none: a refactor with no tests commit' : red?.refactor ? `none: a refactor whose tests passed on the code as it was at ${testsCommit.slice(0, 12)} (${red.passed.length})` : red ? `${red.ok ? 'red' : 'not red'} at ${testsCommit.slice(0, 12)}: failed on an assertion ${red.failed.filter((f) => f.assertion).map((f) => f.test).join(', ') || 'none'}; already passing ${red.passed.length ? `${red.passed.length} (${red.passed.join(', ')})` : 'none'}` : 'not run'}.`,
-    `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? `${gate.ok ? 'passed' : 'failed'}, the whole suites CI's; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
+    `- Gate at HEAD ${tip.slice(0, 12)}: ${gate && !gate.size ? 'failed, nothing run' : gate ? `${gate.ok ? 'passed' : 'failed'}, the whole suites CI's; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),
     ...(commits ? [`- The commits you read: ${commits.map((c) => `${heldAs(c).slice(0, 12)} ${c.subject}`).join('; ') || 'none: no commit came after the round of reviews'}. The rest of the change was read.`] : []),

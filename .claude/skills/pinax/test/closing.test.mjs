@@ -75,6 +75,72 @@ test('AC150k: a fix that touches what a reviewer the round had none of would rea
   settled(nextIn(said), 'no reviewer is called for what it read')
 })
 
+const TOML = 'docs/design/architecture/architecture.toml'
+const briefed = (w) => briefText(w.records, 'architecture')
+const closesLast = (w) => {
+  const early = w.loop('review', 'brief', 'closing')
+  assert.equal(early.status, 2, early.out)
+  assert.match(early.out + early.err, /reads last[^\n]*architecture/)
+}
+
+test('AC210f: the first read of the architecture reviewer is of the whole change, whichever of its commits changes the declaration', () => {
+  const w = world('ac210f-first', { at: 'tested' })
+  w.commit({ [TOML]: '[contexts]\n' }, 'feat(new): a context')
+  builtToGate(w, { ...code(1), [RECORD]: '# D-009: A choice\n' })
+  reviewsBy(w, { architecture: [] })
+  assert.match(briefed(w), /^\+\[contexts\]$/m)
+  assert.match(briefed(w), /^\+# D-009: A choice$/m)
+  assert.deepEqual(given(briefed(w)), [1])
+  assert.doesNotMatch(briefed(w), /The rest of the change was read/)
+})
+
+test('AC210f: a fix that changes the declaration after the architecture reviewer read it is read by that reviewer, that commit alone, before the closing read, whatever the finding', () => {
+  for (const [severity, by, beside] of [['low', 'general', code(2)], ['high', 'architecture', {}]]) {
+    const w = world(`ac210f-${severity}`, { at: 'tested' })
+    builtToGate(w, { ...code(1), [TOML]: '[contexts]\n' })
+    reviewsBy(w, { general: [], docs: [], architecture: [], [by]: [finding(severity, 'a word')] })
+    answered(w, w.commit({ ...beside, [TOML]: '[contexts]\n[contexts.new]\n' }, 'fix(new): the word'), 'R1')
+    const next = gateNext(w)
+    assert.deepEqual(next.kinds, ['architecture'], `${severity}: ${next.why}`)
+    closesLast(w)
+    const said = nextIn(reviewBy(w, w.records, 'architecture', 'a2'))
+    assert.match(briefed(w), /^\+\[contexts\.new\]$/m)
+    assert.doesNotMatch(briefed(w), /^\+\[contexts\]$/m, 'nothing it read before')
+    assert.deepEqual([said.step, nextOf(w).kinds], ['review', ['closing']], said.why)
+    settled(nextIn(reviewBy(w, w.records, 'closing', 'c1')), 'each read once')
+  }
+})
+
+test("AC210f: a fix of the declaration's check or of a file generated from it, made before the closing read, stays the closing reviewer's", () => {
+  const w = world('ac210f-rest', { at: 'tested' })
+  builtToGate(w, { ...code(1), [TOML]: '[contexts]\n' })
+  reviewsBy(w, { general: [], docs: [], architecture: [finding('medium', 'a gap')] })
+  answered(w, w.commit({ 'tools/archcheck/src/main.rs': 'fn main() {}\n', 'crates/pinax-new/clippy.toml': '# generated\n' }, 'fix(archcheck): the gap'), 'R1')
+  assert.deepEqual(gateNext(w).kinds, ['closing'])
+})
+
+test('AC210f: a fix that brings the declaration into a change whose round had no architecture reviewer calls it, before the closing read', () => {
+  const w = world('ac210f-none', { at: 'gated' })
+  reviewsBy(w, { general: [finding('medium', 'a gap')] })
+  answered(w, w.commit({ ...code(2), [TOML]: '[contexts]\n' }, 'fix(new): the gap'), 'R1')
+  assert.deepEqual(gateNext(w).kinds, ['architecture'])
+  closesLast(w)
+  reviewBy(w, w.records, 'architecture', 'a1')
+  assert.deepEqual(nextOf(w).kinds, ['closing'])
+})
+
+test("AC210f: after the closing read, the fix of its high finding that changes the declaration is read by the architecture reviewer, then by the closing one", () => {
+  const w = world('ac210f-after', { at: 'gated' })
+  reviewsBy(w, { general: [] })
+  reviewsBy(w, { closing: [finding('high', 'the claim is false')] })
+  answered(w, w.commit({ ...code(2), [TOML]: '[contexts]\n' }, 'fix(new): the claim'), 'R1')
+  assert.deepEqual(gateNext(w).kinds, ['architecture'])
+  closesLast(w)
+  reviewBy(w, w.records, 'architecture', 'a1')
+  assert.deepEqual(nextOf(w).kinds, ['closing'])
+  settled(nextIn(reviewBy(w, w.records, 'closing', 'c2')), 'each read once')
+})
+
 test('AC150k: code written after a reviewer run early calls the reviewers its paths name: the round is over once every one due has read', () => {
   const w = world('ac150k-early', { at: 'gated' })
   reviewsBy(w, { docs: [] })

@@ -1,5 +1,6 @@
 // gate.mjs: the gate, once per commit, and what a pull request and a landing ask of it. It asks first where the base is:
-// a HEAD still to be sent that does not hold its tip is refused before anything runs. Then, on a clean tree: the formatter
+// a HEAD still to be sent that does not hold its tip is refused before anything runs, and so is a change whose decision
+// record takes a number the base holds. Then, on a clean tree: the formatter
 // changes nothing; the quick check passes (scripts/dev check --no-browser: clippy, the conformance checks and every test of
 // the workspace that opens no browser), each failed check named with what it found, read from its own report, and what it
 // spent recorded (its wall, and each phase's wall and own CPU, set against the same phase in the base's last gated build
@@ -87,10 +88,18 @@ export const gate = async () => {
   const before = gatesOf(dir)
   const asked = fetchBase(root, cfg)
   const moved = behind(root, cfg, dir, tip)
+  // Asked before anything long runs: a number the base has taken is another commit, on which all of it would run again.
+  const clashes = decisionClashes(root, cfg, from)
   if (moved) {
     // No record: this tree was never judged. The event says why, so the report counts it as no gate.
-    const text = `gate at ${tip.slice(0, 12)}: not run: ${moved.why} (${moved.run})`
-    return { status: 1, data: { commit: tip, story, ok: false, moved: true, why: [moved.why] }, text, story, fields: { commit: tip, ok: false, moved: true } }
+    const text = `gate at ${tip.slice(0, 12)}: not run: ${[`${moved.why} (${moved.run})`, ...clashes].join('\n  - ')}`
+    return { status: 1, data: { commit: tip, story, ok: false, moved: true, why: [moved.why, ...clashes] }, text, story, fields: { commit: tip, ok: false, moved: true } }
+  }
+  if (clashes.length) {
+    // The tests that failed before it are still owed to the next gate.
+    const record = { commit: tip, tree: treeOf(root, tip), story, ok: false, why: clashes, failed: before.at(-1)?.failed || [], loop: loopInfo(), at: now() }
+    writeJson(recordFile(dir, 'gate', root, tip), record)
+    return { status: 1, data: record, text: [`gate at ${tip.slice(0, 12)}: failed, nothing run`, ...clashes.map((w) => `  - ${w}`)].join('\n'), story, fields: { commit: tip, tree: record.tree, ok: false } }
   }
 
   const fmt = launch(root, cfg, cfg.commands.fmt)
@@ -201,7 +210,6 @@ export const gate = async () => {
   const dependencies_added = dependenciesAdded(root, cfg, from, tip)
   const notDone = spec ? null : epicStatus(root, cfg, said)
   if (notDone) why.push(notDone)
-  why.push(...decisionClashes(root, cfg, from))
   // A change to the specs alone leaves every epic as readable as its base had it (AC124f).
   const epics = spec ? epicProblems(root, cfg, from) : null
   if (epics) why.push(...epics.refused)
@@ -420,7 +428,7 @@ const keptChanged = (root, cfg, from) => {
 }
 
 // Each decision record the change adds or changes whose number the base already holds in another file (AC97): two
-// lanes that took the same number find it at their gate, the base fetched first, never after a rebase. The config's
+// lanes that took the same number find it at their gate, which has fetched the base, before it runs anything. The config's
 // `decisions` is the records' path, its first group the number.
 const decisionClashes = (root, cfg, from) => {
   if (!cfg.decisions) return []
@@ -430,7 +438,6 @@ const decisionClashes = (root, cfg, from) => {
     .filter((p) => fs.existsSync(path.join(root, p)))
     .sort()
   if (!ours.length) return []
-  fetchBase(root, cfg)
   const held = (git(['ls-tree', '-r', '--name-only', '-z', cfg.base], { cwd: root, allow: true }) || '').split('\0').filter((p) => re.test(p))
   return ours.flatMap((p) =>
     held

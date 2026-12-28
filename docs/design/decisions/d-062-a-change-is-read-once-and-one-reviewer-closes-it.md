@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-069 (decisions 3 and 4) and on 2026-12-27 (a low finding of the closing reviewer is noted)
+status: accepted, amended by D-069 (decisions 3 and 4), on 2026-12-27 (a low finding of the closing reviewer is noted) and on 2026-12-28 (a fix of the declaration is the architecture reviewer's)
 date: 2026-12-25
 ---
 
@@ -24,7 +24,10 @@ the change risked. The minutes went the same way: the whole suites ran at every 
 1. **One round, then one closing reviewer.** The reviewers a story's paths and risk call read it once, side by side.
    Once every finding is answered, one `closing` reviewer (on Sonnet, as the two it replaces) reads the commits no
    reviewer of the round read together with the builder's trail. Where those commits touch what a reviewer the round
-   did not have would guard, or what the architecture reviewer guards, its brief asks that too, and starts no other. The
+   did not have would guard, or what the architecture reviewer guards, its brief asks that too, and starts no other but one:
+   a commit that changes the declaration after the architecture reviewer last read it, or in a change whose round had none, is read by that reviewer first,
+   that commit alone, whatever the finding it answers, as in a change to the specs. A commit that touches only the rest
+   of what that reviewer guards, the declaration's check or a decision record, stays the closing reviewer's. The
    round is over once every reviewer its commits call has read, and the closing reviewer is refused before that and
    while a finding is open: code written after a reviewer run early calls its own, and the trail is read whole.
    Every finding is owed an answer but one: a low finding of the closing reviewer is noted. It asks for none and holds
@@ -33,7 +36,8 @@ the change risked. The minutes went the same way: the whole suites ran at every 
 2. **What calls a reader after it.** The fix of a critical or high finding of its own, and any commit of code or tests
    that answers none of its findings (a check that failed, a red CI run, a conflict settled by hand): the closing
    reviewer, on those commits alone. A commit it is not given that touches the declaration, its check or a decision
-   record: the architecture reviewer, on that commit alone. The fix of its medium or low findings, and a change of
+   record: the architecture reviewer, on that commit alone; one that changes the declaration, that reviewer
+   before the closing one, given to it or not. The fix of its medium or low findings, and a change of
    documents alone: nobody.
 3. **A commit is read by its patch.** Each review keeps the commits its brief was made of, so a rebase that changes
    none of them owes no read, and one that changed a commit owes that commit's. A commit the branch still holds stands

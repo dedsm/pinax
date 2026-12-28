@@ -140,6 +140,36 @@ test('the gate refuses a decision record whose number the base already holds in 
   assert.match(line, /D-013/)
 })
 
+test('AC210e: the gate says a decision record takes a number the base holds before it runs anything long, and runs whole once it is another', () => {
+  const w = world('decision-number-first')
+  const [mine, theirs, free] = ['d-013-the-other-lane', 'd-013-one-lane', 'd-014-the-other-lane'].map((n) => `docs/design/decisions/${n}.md`)
+  builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', [mine]: '# D-013: The other lane\n' })
+  w.land({ [theirs]: '# D-013: One lane\n' }, 'docs(decisions): D-013')
+  const long = () => {
+    const calls = path.join(w.fake, 'calls')
+    return fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\n').filter((l) => /^(?:cargo|check|test)\b/.test(l)) : []
+  }
+  const refused = (when) => {
+    fs.rmSync(path.join(w.fake, 'calls'), { force: true })
+    const gate = w.loop('gate')
+    assert.equal(gate.status, 1, `${when}: ${gate.out}${gate.err}`)
+    assert.ok(gate.out.split('\n').some((l) => l.includes(mine) && l.includes(theirs) && l.includes('D-013')), `${when}: both named: ${gate.out}`)
+    assert.deepEqual(long(), [], `${when}: nothing ran`)
+    return gate.out
+  }
+  // While the change is still to be brought onto the base, beside the rebase it names; and once it is on it.
+  assert.match(refused('before the rebase'), /git rebase origin\/main/)
+  w.sh(['git', 'rebase', '-q', 'origin/main'])
+  const next = nextIn(refused('on the base'))
+  assert.equal(next.step, 'build', next.why)
+  assert.ok(next.why.includes(theirs), next.why)
+  w.sh(['git', 'mv', mine, free])
+  w.commit({ [free]: '# D-014: The other lane\n' }, 'docs(decisions): the next free number')
+  const gate = w.loop('gate')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  assert.ok(long().length >= 3, `the formatter, the check and the tests: ${long()}`)
+})
+
 test("the gate runs the done check the epic reader gave and takes the story's status from it, reading no epic itself", () => {
   const w = world('gate-reader')
   // The reader, at the base, gives a done check that runs b.rs; the epic's own Markdown runs a.rs.

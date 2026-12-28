@@ -13,7 +13,7 @@ fn epic(status: &str, contexts: &str, design: &str) -> String {
     format!(
         "# EP9: A planted epic\n\n## When it is done\n\nThe reader reads it.\n\n## Acceptance criteria\n\n\
          - **AC1** `check`: (ST1) One line.\n\n## Stories\n\n### ST1: The planted story\n\nWhat it does.\n\n\
-         - **Size**: XS\n- **Status**: {status}\n- **Depends on**: nothing\n- **Open decisions**: none\n\
+         - **Size**: XS\n- **Status**: {status}\n- **Depends on**: nothing\n- **Open decisions**: none\n- **Agreed**: 2026-12-28, D-081\n\
          - **Done when**: `scripts/dev check`\n- **Contexts**: {contexts}\n{design}"
     )
 }

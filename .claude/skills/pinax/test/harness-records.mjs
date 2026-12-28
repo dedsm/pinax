@@ -121,7 +121,8 @@ export const editKept = (w, name, change) => {
 export const HARDWARE = { cpu: 'AMD Ryzen AI 9 HX 999 w/ Radeon 999M', power: { governor: 'schedutil', profile: 'cool' }, clock_mhz: 3210 }
 // `speed` as the records from before the factor went still hold it.
 export const machineOf = (id, more = {}) => ({ id, os: 'linux', arch: 'x64', cores: 12, kind: 'linux x64, 12 cores', load: 3.5, speed: { at: 1, seconds: 0.09, reference: 0.1, factor: 0.9 }, ...HARDWARE, ...more })
-export const HARDWARE_WORDS = /ryzen|radeon|xeon|6975P|epyc|7763|zarquon|HX 999|999M|7950x|\bM3 Pro|\bapple m\d|i7-12700H|neoverse|cortex|powersave|low-power|schedutil|ondemand|conservative|balanced|governor performance|low power|power saver|\d ?[kmg]hz|hz\W+\d/i
+// A number of a model's stands by itself: among the letters and digits of a random name it is none.
+export const HARDWARE_WORDS = /ryzen|radeon|xeon|epyc|zarquon|HX 999|(?<![a-z\d])(?:6975P|7763|999M|7950x)(?![a-z\d])|\bM3 Pro|\bapple m\d|i7-12700H|neoverse|cortex|powersave|low-power|schedutil|ondemand|conservative|balanced|governor performance|low power|power saver|\d ?[kmg]hz|hz\W+\d/i
 export const HARDWARE_FIELDS = /"(?:cpu": ?["n]|power"|clock_mhz"|governor"|profile")/
 // A story's events as a build's steps left them: a gate that measured its full check in this checkout on this machine,
 // and one step the loop failed in for each reason of `whys`.
