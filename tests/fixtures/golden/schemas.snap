@@ -1157,6 +1157,227 @@ expression: actual
     "title": "pinax.evidence/1",
     "type": "object"
   },
+  "pinax.find/1": {
+    "$defs": {
+      "FoundPage": {
+        "description": "A page listed. `next` and `check`, what its Tracker names, are of one that is active or blocked.",
+        "properties": {
+          "check": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "$ref": "#/$defs/PageRef"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/$defs/FoundPassage"
+            },
+            "type": "array"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "$ref": "#/$defs/Reason"
+          }
+        },
+        "required": [
+          "page",
+          "why",
+          "passages",
+          "check",
+          "next",
+          "status",
+          "updated"
+        ],
+        "type": "object"
+      },
+      "FoundPassage": {
+        "description": "A passage near the words asked, and the line of the page's file it begins on.",
+        "properties": {
+          "line": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "text"
+        ],
+        "type": "object"
+      },
+      "HeadState": {
+        "description": "The store's state, as the contracts publish it.",
+        "enum": [
+          "unlocked",
+          "locked",
+          "plain",
+          "off"
+        ],
+        "type": "string"
+      },
+      "PageRef": {
+        "description": "A page as the contracts name it.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "stem",
+          "title",
+          "sensitive"
+        ],
+        "type": "object"
+      },
+      "Reason": {
+        "description": "Why a page is listed: the words asked are in it, it links to the page that changed or that page to it, or it is that\npage's parent.",
+        "enum": [
+          "found",
+          "linked",
+          "parent"
+        ],
+        "type": "string"
+      },
+      "StoreHead": {
+        "description": "The store a document read.",
+        "properties": {
+          "cli_version": {
+            "description": "The store format this CLI writes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "interrupted": {
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Absolute, its links resolved.",
+            "type": "string"
+          },
+          "remedy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/HeadState"
+          },
+          "version": {
+            "description": "The store's stamp, when it can be read and is a whole number (one too large for 64 bits, which no CLI writes,\nis none).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "cli_version",
+          "state",
+          "interrupted",
+          "remedy",
+          "version"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "pinax.find/1: the pages the words asked find, or with `changed` those a change of that page may have left out of\ndate. `left_out` counts the review and evidence pages about a person that would have been listed. Every key is\nalways present; consumers ignore unknown keys.",
+    "properties": {
+      "changed": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PageRef"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "current": {
+        "items": {
+          "$ref": "#/$defs/FoundPage"
+        },
+        "type": "array"
+      },
+      "date": {
+        "type": "string"
+      },
+      "generated_at": {
+        "type": "string"
+      },
+      "left_out": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "records": {
+        "items": {
+          "$ref": "#/$defs/FoundPage"
+        },
+        "type": "array"
+      },
+      "schema": {
+        "enum": [
+          "pinax.find/1"
+        ],
+        "type": "string"
+      },
+      "store": {
+        "$ref": "#/$defs/StoreHead"
+      },
+      "words": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "schema",
+      "date",
+      "generated_at",
+      "store",
+      "words",
+      "current",
+      "records",
+      "left_out",
+      "changed"
+    ],
+    "title": "pinax.find/1",
+    "type": "object"
+  },
   "pinax.health/2": {
     "$defs": {
       "ClockJson": {

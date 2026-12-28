@@ -14,6 +14,7 @@ pinax-lifecycle = { path = "../pinax-lifecycle" }
 pinax-links = { path = "../pinax-links" }
 pinax-meetings = { path = "../pinax-meetings" }
 pinax-pages = { path = "../pinax-pages" }
+pinax-search = { path = "../pinax-search" }
 pinax-tasks = { path = "../pinax-tasks" }
 percent-encoding.workspace = true
 regex.workspace = true

@@ -175,12 +175,12 @@ pinax review [--since DAYS] [--stale DAYS] [--log N] [--json]   # READ-ONLY brie
 pinax q [--status S | --kind K | --tag T | --attention A | --overdue | --due-before D
          | --due-within DAYS | --stale DAYS [--all] | --unverified [DAYS] | --under PAGE] [--json]
                                    # --under: everything whose parent chain reaches PAGE
+pinax find "<words>" [--changed P]  # pages that speak of it; those a change of P may leave stale
 pinax check [--staged] [--strict]  # validate frontmatter + links + state readings (the gate);
                                    # --staged: only lines a commit ADDS; --strict: whole store
 pinax normalize [paths…]           # repair-on-drift: lowercase status/kind, map synonyms, sort tags
 pinax capture "<text>" | - [--title SLUG] [--about P] [--item ID]
-                                   # one file in raw/inbox/ (what it is about is in its frontmatter),
-                                   # or with --title a raw file
+                                   # one file in raw/inbox/, or with --title a raw file
 pinax log "<what changed> — [[page]]"  # prepend a dated log.md entry (date from the clock)
 pinax log --for <page>             # read that page's log entries (don't re-narrate them in the body)
 pinax rotate-log [--keep N]        # move log.md's older tail into log-archive/, verbatim
@@ -196,8 +196,7 @@ pinax encrypt --status | --unlock | --lock   # the store's state; unlock needs y
 pinax hooks [--install | --check]  # the two git hooks (after an update: `maintaining.md`)
 pinax where [--dir D] [--json | --all]   # which page this directory's project belongs to
 pinax track <page> [--dir D] [--subdir]  # claim this repo (or its subfolder) for <page>
-pinax ignore [--dir D] | pinax snooze [--dir D] [--days N]
-                                   # never ask about this workspace / ask again in N days (30)
+pinax ignore [--dir D] | pinax snooze [--dir D] [--days N]   # never ask here / ask again in N days (30)
 ```
 
 Tokens (`pinax health`, the `Workload:` line) have a class: a *store* token names a command to
@@ -217,8 +216,8 @@ Another agent session, of any harness, may be editing this store. So:
   is plaintext on the remote forever; the narrative goes in `--log`, which is encrypted. A new
   store's first commit is `git -C <store> ls-files -z --cached --others --exclude-standard |
   pinax commit --paths-from-stdin` (one commit).
-- **It stops once when where a live page stands changes**: mend the other pages that still say the old
-  thing, then `--checked`; `--same-facts` when no fact changed (`capture-and-query.md`).
+- **It stops once when where a live page stands changes**: mend what still says the old thing
+  (`pinax find --changed`), then `--checked`; `--same-facts` when no fact changed (`capture-and-query.md`).
 - **Never `git add -A` or `git add .`** — they stage other sessions' half-done work.
 - **Your log entry goes through `--log`, not `pinax log` + commit.** `log.md` is shared, and
   `--log` commits your entry without other sessions' uncommitted ones. Wherever this manual says

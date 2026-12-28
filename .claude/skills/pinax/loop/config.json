@@ -72,7 +72,7 @@
     "tests": "^tests(?:/tests)?/?$|^tests/tests/[^/ ]+\\.rs(?:::\\S+)?$|^\\.claude/skills/pinax/test(?:/[^/ ]+\\.test\\.mjs)?/?$"
   },
   "risk": [
-    { "trigger": "the encryption state, git-crypt or gpg", "level": "high", "paths": ["crates/pinax-encryption/**", "crates/pinax-gitcrypt/**", "crates/pinax-gpg/**", "nix/git-crypt*", "nix/**/git-crypt*"] },
+    { "trigger": "the encryption state, git-crypt or gpg", "level": "high", "paths": ["crates/pinax-encryption/**", "crates/pinax-gitcrypt/**", "crates/pinax-gpg/**", "crates/pinax-sqlite/**", "nix/git-crypt*", "nix/**/git-crypt*"] },
     { "trigger": "the commit gate or a commit's write set", "level": "high", "paths": ["crates/pinax-gate/**", "crates/pinax-commits/**", "crates/pinax-git/**"] },
     { "trigger": "the real-store guard or the store's selection", "level": "medium", "paths": ["crates/pinax-cli/src/root.rs", "crates/pinax-fs/src/store.rs"] },
     { "trigger": "the sandbox, the dev commands or CI", "level": "medium", "paths": ["scripts/**", "flake.nix", "flake.lock", "nix/**", ".github/**", ".envrc", "web/*.js", "web/*.json", "web/*.ts", "web/.*"] },

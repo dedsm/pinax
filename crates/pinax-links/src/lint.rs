@@ -9,6 +9,7 @@ use pinax_pages::frontmatter::parse;
 use pinax_pages::page::{Page, stem};
 use pinax_pages::schema::PERSONAL_FILE;
 
+use crate::generated::Entry;
 use crate::verbatim::lintable;
 use crate::wikilink::{Places, is_external, markdown_targets, page_targets};
 
@@ -149,14 +150,28 @@ pub struct Backlink {
     pub lines: Vec<String>,
 }
 
+fn is_named(target: &str, page: &RelPath) -> bool {
+    target == stem(page.as_str()) || target == page.as_str().strip_suffix(".md").unwrap_or(page.as_str())
+}
+
+pub struct Named(BTreeSet<String>);
+
+impl Named {
+    pub fn by(entry: &Entry) -> Named {
+        Named(page_targets(entry.page.as_ref(), entry.body()))
+    }
+
+    pub fn holds(&self, page: &RelPath) -> bool {
+        self.0.iter().any(|target| is_named(target, page))
+    }
+}
+
 pub fn backlinks(to: &RelPath, listed: &[RelPath], files: &dyn StoreFiles) -> Vec<Backlink> {
-    let by_stem = stem(to.as_str());
-    let by_path = to.as_str().strip_suffix(".md").unwrap_or(to.as_str());
     let mut hits: Vec<Backlink> = readable_pages(listed, files)
         .into_iter()
         .filter(|s| &s.path != to)
         .filter_map(|s| {
-            let names = |target: &str| target == by_stem || target == by_path;
+            let names = |target: &str| is_named(target, to);
             let places = Places::of(s.page.as_ref(), s.body(), &names);
             let Places { fields, lines } = Some(places).filter(|places| !places.is_empty())?;
             Some(Backlink { path: s.path, page: s.page, fields, lines })

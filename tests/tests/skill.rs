@@ -119,7 +119,20 @@ fn ac206e_the_skill_s_step_for_a_commit_names_the_two_flags_and_when_each_fits()
     let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
     let step = skill.split("\n4. **Commit**").nth(1).and_then(|rest| rest.split("\n## ").next()).expect("its step");
     let text = step.split_whitespace().collect::<Vec<_>>().join(" ");
-    for words in ["`--checked`", "`--same-facts`", "`pinax links --to <page>`", "mend"] {
+    for words in ["`--checked`", "`--same-facts`", "`pinax find --changed <page>", "mend"] {
         assert!(text.contains(words), "the step says {words:?}: {text}");
     }
+}
+
+fn skill() -> String {
+    let skill = std::fs::read_to_string(checkout().join("skills/pinax/SKILL.md")).expect("skills/pinax/SKILL.md reads");
+    skill.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn ac207k_the_skill_names_the_form_that_lists_the_live_projects_and_the_flag_of_a_commit_replayed() {
+    let text = skill();
+    assert!(text.contains("a harness without the hook runs `pinax where --hook` itself once"), "{text}");
+    let replayed = text.split("`git cherry-pick --no-commit`, then ").nth(1).expect("how a change is replayed");
+    assert!(replayed.starts_with("`pinax commit --checked"), "{}", &replayed[..80]);
 }

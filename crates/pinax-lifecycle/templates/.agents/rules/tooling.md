@@ -16,7 +16,7 @@ The command list is in `AGENTS.md`; this is what the commands guarantee. Every v
   the 1:1 and review shapes (`meetings-and-reviews.md`).
 - **Dates come from the clock, never from the corpus.** The writers and `pinax log` date
   everything from the system clock; `pinax today` is the authoritative "now". **Never read a date
-  out of `log.md`, git history, or a page and treat it as today** — those are recorded facts. If you must write a date by hand (e.g. a relative `due` like "next Friday"),
+  out of `log.md`, git history, or a page and treat it as today** — those are recorded facts. If you must write a date by hand,
   get today from `pinax today` (or `date +%F`) and compute from it.
 - **`review` writes nothing.** It is the generated half of a "now" page — the goals rollup
   (children, milestones, orphaned/stalled), focus, work grouped by `attention`, blocked, overdue,

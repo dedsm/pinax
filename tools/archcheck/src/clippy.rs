@@ -220,6 +220,17 @@ const THIRD_PARTY: &[ThirdParty] = &[
         types: &["notify::PollWatcher"],
     },
     ThirdParty {
+        reach: Reach::FileSystem,
+        krate: "rusqlite",
+        reason: "a database's file is opened by the SQLite adapter alone",
+        methods: &[
+            "rusqlite::Connection::open",
+            "rusqlite::Connection::open_with_flags",
+            "rusqlite::Connection::open_with_flags_and_vfs",
+        ],
+        types: &[],
+    },
+    ThirdParty {
         reach: Reach::Random,
         krate: "getrandom",
         reason: "an unguessable value is the Secrets port's (the web server adapter)",

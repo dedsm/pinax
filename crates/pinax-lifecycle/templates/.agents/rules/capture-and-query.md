@@ -41,13 +41,14 @@ description: "Workflows for capturing or ingesting information, answering questi
 
 For "what's going on" as a whole, run **`pinax review`** — that's the question it answers.
 
-**Before you advise on a subject, search the store for it** (`pinax q`, `rg`, `index.md`) and open the live project
+**Before you advise on a subject, search the store for it** (`pinax find "<it, in a few words>"`) and open the live project
 it belongs to: what you are about to propose may be done, or turned down. Say how old what the page says is
 (`verified`, the dates in its text), and when it may have moved, look first at the source its `## Tracker` names.
 
 For a specific thing: read `index.md` first, then the relevant page(s)/MOC; use **`pinax q …`** for structured cuts
-(`--status`, `--kind`, `--tag`, `--overdue`, `--due-before`, `--due-within DAYS`, `--stale DAYS`) and `grep`/`rg` for
-free-text. Pull open tasks (`pinax task list`) and referenced external issues when relevant. Answer with
+(`--status`, `--kind`, `--tag`, `--overdue`, `--due-before`, `--due-within DAYS`, `--stale DAYS`) and
+**`pinax find "<words>"`** for free text: the pages that stand now, then the `Records` (events, digests, what is over), each
+with its nearest lines and, when live, its next step and what its `## Tracker` names. Pull open tasks (`pinax task list`) and referenced external issues when relevant. Answer with
 current status. Never invent — if a field is stale, say so and offer to refresh.
 
 **Time-range queries** ("what did I work on in the past 3 months", "what shipped in Q1", "what's
@@ -72,8 +73,9 @@ with **`pinax log "…"`**, `pinax check`, commit.
 ### When a fact changes
 
 1. **Replace the old statement; never add a newer one under it.** A page that says both says neither.
-2. **Look for the old statement in the other pages** and mend it in the same commit: search for its words (`rg`), read the
-   pages `pinax links --to <page>` lists, and the page's parent.
+2. **Look for the old statement in the other pages** and mend it in the same commit: read the pages that
+   `pinax find --changed <page> "<the new fact, and what it replaces>"` lists. It says of each why: the words are in it
+   (`found`), it is `linked`, or it is the `parent`. A last line counts the reviews and evidence about a person it left out.
 3. **Leave dated records as they are**: `log.md`, `raw/`, events, past meetings, `## Decisions`, `## Execution log`. They
    say what was so then.
 

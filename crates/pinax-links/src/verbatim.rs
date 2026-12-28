@@ -53,7 +53,15 @@ pub fn spans(text: &str) -> Vec<Range<usize>> {
 }
 
 pub fn lintable(text: &str) -> String {
-    let spans = spans(text);
+    blanked(text, &spans(text))
+}
+
+pub fn without_comments(text: &str) -> String {
+    let comments: Vec<Range<usize>> = spans(text).into_iter().filter(|s| text[s.clone()].starts_with("<!--")).collect();
+    blanked(text, &comments)
+}
+
+fn blanked(text: &str, spans: &[Range<usize>]) -> String {
     let (mut next, mut covered_to) = (0, 0);
     text.char_indices()
         .map(|(i, c)| {
@@ -72,6 +80,14 @@ mod tests {
 
     fn blanked(text: &str) -> String {
         lintable(text)
+    }
+
+    #[test]
+    fn a_comment_in_a_block_of_code_is_no_comment() {
+        assert_eq!(
+            without_comments("x <!-- a\nb --> y\n```\n<!-- c -->\n```"),
+            "x       \n      y\n```\n<!-- c -->\n```"
+        );
     }
 
     #[test]

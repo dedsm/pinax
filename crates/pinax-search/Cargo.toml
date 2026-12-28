@@ -1,0 +1,19 @@
+[package]
+name = "pinax-search"
+description = "Pinax's search: how a page is cut into passages, which pages the words asked find and in what order, and what the search's database holds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pinax-kernel = { path = "../pinax-kernel" }
+pinax-links = { path = "../pinax-links" }
+pinax-pages = { path = "../pinax-pages" }
+pulldown-cmark.workspace = true
+sha2.workspace = true
+stop-words.workspace = true
+unicode-segmentation.workspace = true
+
+[lints]
+workspace = true

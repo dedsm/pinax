@@ -88,10 +88,10 @@ pub(crate) fn unchecked(moved: &[Moved]) -> Refusal {
     Refusal::new(
         RefusalCode::RelatedUnchecked,
         format!(
-            "another page may still say what this commit changes of where a live page stands:\n{pages}Look for the old \
-             words in the other pages, in those `pinax links --to <page>` lists and in the page's parent, and mend \
-             what still says them. Then run the commit again with `--checked`, or with `--same-facts` when no fact \
-             changed that another page could repeat."
+            "another page may still say what this commit changes of where a live page stands:\n{pages}Run `pinax find \
+             --changed <page> \"<the new fact, and what it replaces>\"`, and mend what still says the old thing in the \
+             pages it lists. Then run the commit again with `--checked`, or with `--same-facts` when no fact changed \
+             that another page could repeat."
         ),
     )
 }

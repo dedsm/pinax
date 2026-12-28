@@ -11,7 +11,7 @@ This makes three pages, so that you see what the rest prints. With pages of your
 ```console
 $ pinax new project gate --title "A second gate for lorries" --status active --next "ask for a price" --due 2027-01-20
 projects/gate.md
-$ pinax new project berth-feed --title "Berth data feed" --status active --next "ask the port for test credentials" --due 2027-01-08
+$ pinax new project berth-feed --title "Berth data feed" --status active --next "ask the port for test credentials" --due 2027-01-08 --summary "The port tells each crane when a berth is free"
 projects/berth-feed.md
 $ pinax new project drills --title "Winter safety drills" --status planned
 projects/drills.md
@@ -26,10 +26,10 @@ $ pinax commit projects
 
 ```console
 $ pinax q --kind project --status active
-active   due 2027-01-08 berth-feed — Berth data feed
+active   due 2027-01-08 berth-feed — The port tells each crane when a berth is free
 active   due 2027-01-20 gate — A second gate for lorries
 $ pinax q --overdue
-active   due 2027-01-08 berth-feed — Berth data feed
+active   due 2027-01-08 berth-feed — The port tells each crane when a berth is free
 $ pinax q --due-within 14
 active   due 2027-01-20 gate — A second gate for lorries
 ```
@@ -38,12 +38,23 @@ The word after the date is the page's name, which the other commands take. `--ta
 `--stale`, for what has not moved in some days, are other filters. [All of them](/pinax/reference/commands/#pinax-q) can go together, and `--json` gives the
 same to a script.
 
-It looks at the fields of a page and not in its text. The pages are files, so `grep` does that:
+It looks at the fields of a page and not in its text. `pinax find` looks for words, in the titles, the summaries and the text of all your pages:
 
 ```console
-$ grep -rl "credentials" ~/pinax/projects
-/home/ana/pinax/projects/berth-feed.md
+$ pinax find a second gate for the cranes
+Current
+[[gate]] A second gate for lorries · active · updated 2027-01-11
+  next: ask for a price
+[[berth-feed]] Berth data feed · active · updated 2027-01-11
+  11: The port tells each crane when a berth is free
+  next: ask the port for test credentials
 ```
+
+A page is found when it has some of the words, in any of their forms: the one that speaks most of them comes first, and
+of two that speak of them as much, the one you are working on. `Current` is what stands now. `Records`, when there are any, is under it: what is
+finished, and what tells of one day, such as a meeting. Under a page are the lines nearest to the words, each with its number, and the next step of one you are working on. `--limit` says how many pages you want of each, in place of ten.
+
+A review or evidence page about another person is never listed: a last line says how many were left out.
 
 For everything at once, what is in focus, late, blocked or quiet:
 
@@ -102,8 +113,8 @@ $ pinax commit log.md
  1 file changed, 0 insertions(+), 0 deletions(-)
 $ pinax done gate
 projects/gate.md: done (2027-01-11)
-$ grep -rlE "second gate|test credentials" ~/pinax --include="*.md" --exclude=index.md
-/home/ana/pinax/projects/gate.md
+$ pinax find --changed gate "the second gate for lorries is there, it waited for a price"
+nothing found
 $ pinax commit --checked --log "Lorries have a gate of their own — [[gate]]" projects
 ...
  5 files changed, 0 insertions(+), 0 deletions(-)
@@ -111,8 +122,9 @@ $ pinax commit --checked --log "Lorries have a gate of their own — [[gate]]" p
 
 Here two projects moved on: the gate is done, and the feed has another next step. When the status, the summary, the next
 step or the current state of a live page changes, another page often still says the old thing, so `pinax commit` refuses until you say that you looked. `--checked`
-says that you looked for the old words and mended what still said them. Here `grep` looks in the whole store for the gate, and for what the feed waited for before,
-and finds the gate's own page alone, so there is nothing to mend. When you only wrote the same thing in better words, give `--same-facts`
+says that you looked and mended what still said it. `pinax find --changed` lists where to look: name the page that changed, and say what is so now and what it
+replaces. It leaves out that page and all that is finished, and says of each page why it is there: the words are in it (`found`), one of the two links to the other
+(`linked`), or it is the page above (`parent`). Here it finds none, so there is nothing to mend. When you only wrote the same thing in better words, give `--same-facts`
 in its place.
 
 The message of the commit is made for you, and names no page. A remote can read it.

@@ -346,3 +346,51 @@ fn ac156g_a_lock_is_refused_while_a_change_no_command_made_is_in_the_tasks_folde
     assert_eq!(std::fs::read_to_string(&file).expect("the task's file"), edited);
     assert_eq!(s.kept_task(TASK)["notes"], "by hand", "the store is still unlocked");
 }
+
+fn words_kept(s: &Sandbox) -> PathBuf {
+    s.store().join(".git/pinax/find-v1.db")
+}
+
+#[test]
+fn ac207j_a_lock_takes_the_search_s_words_away_and_a_locked_store_has_none() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.install_hooks();
+    let key = s.export_key_at(&s.store(), "store");
+    s.write(PAGE, &(pinax_spec::fm("P", "project", "active", &[], "") + "\nThe pilots wait.\n"));
+    s.commit_all("projects: 1 file");
+    let found = s.pinax(&["find", "pilots"]).ok().stdout;
+    assert!(found.contains("The pilots wait."), "{found}");
+    assert!(words_kept(&s).is_file(), "unlocked");
+    assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED);
+    assert!(!words_kept(&s).exists(), "locked");
+    let run = s.pinax(&["find", "pilots"]).code(1);
+    assert!(run.stderr.contains("pinax: store is locked"), "{}", run.stderr);
+    let doc = s.pinax(&["find", "pilots", "--json"]).ok().json();
+    assert_eq!((&doc["store"]["state"], &doc["current"], &doc["records"]), (&json!("locked"), &json!([]), &json!([])));
+    assert!(!words_kept(&s).exists(), "a search of a locked store keeps nothing");
+    s.pinax(&["encrypt", "--unlock", "--key-file", path(&key)]).ok();
+    assert_eq!(s.pinax(&["find", "pilots"]).ok().stdout, found);
+}
+
+#[test]
+fn ac207j_the_words_go_before_the_lock_and_those_an_earlier_one_left_go_too() {
+    let s = Sandbox::new();
+    s.opted_in_store();
+    s.write(PAGE, "---\ntitle: P\nkind: project\nstatus: active\n---\n\nThe pilots.\n");
+    s.pinax(&["find", "pilots"]).ok();
+    let run = s.pinax(&["encrypt", "--lock"]).code(1);
+    assert!(run.stderr.contains("pinax: git-crypt lock failed: "), "{}", run.stderr);
+    assert!(!words_kept(&s).exists(), "they went before git-crypt was asked");
+
+    s.commit_all("projects: 1 file");
+    s.pinax(&["find", "pilots"]).ok();
+    std::fs::write(words_kept(&s).with_file_name("find-v0.db"), "the pilots").expect("one of another Pinax");
+    s.git_crypt_lock();
+    assert!(words_kept(&s).exists(), "git-crypt knows nothing of them");
+    let run = s.pinax(&["encrypt", "--lock"]).code(1);
+    assert!(run.stderr.contains("pinax: nothing to lock: the store is locked"), "{}", run.stderr);
+    let left = std::fs::read_dir(s.store().join(".git/pinax")).expect("the folder");
+    let left: Vec<_> = left.map(|file| file.expect("a file").file_name()).collect();
+    assert!(!left.iter().any(|name| name.to_string_lossy().starts_with("find")), "{left:?}");
+}

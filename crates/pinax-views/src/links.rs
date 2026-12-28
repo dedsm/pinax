@@ -28,7 +28,7 @@ impl Named {
         reference(self.path.as_str())
     }
 
-    fn page_ref(&self) -> PageRef {
+    pub(crate) fn page_ref(&self) -> PageRef {
         PageRef {
             path: self.path.to_string(),
             stem: self.stem().to_owned(),
