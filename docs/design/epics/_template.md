@@ -27,6 +27,7 @@ records (AGENTS.md, "What defines Pinax"); and what this epic rests on beside th
 
 - **Size**: XS | S | M: <why, in a sentence, when it shows a sign of holding too much> (index.md: what it risks and holds, not lines)
 - **Risk**: low | medium | high: <why, in a sentence, the risk table's triggers weighed>
+- **Agreed**: <YYYY-MM-DD>, <what was agreed, or its decision record> | follow-up: <what it mends> | proposal: <id>
 - **Status**: open
 - **Depends on**: nothing | ST<nn>, …
 - **Open decisions**: none

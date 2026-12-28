@@ -20,7 +20,8 @@ browser draws or the words it is given: it looks at the screens `review run` dra
 guide's checklist and the story's approved pictures, each finding naming its picture (D-047); the
 architecture one (Opus) when the change, a story's or the specs', touches the declaration, its check or a decision
 record (`architecture.toml`, `tools/archcheck/**`, a `clippy.toml`, `docs/design/decisions/**`): AGENTS.md rules 1 to
-5, the declaration against the code, the generated files and a decision record in the same change; a commit
+5, the declaration against the code, the generated files and a decision record in the same change; a commit after its
+read that changes `architecture.toml` calls it again before the closing reviewer, on that commit alone, whatever it answers; a commit
 made after the closing read that touches those paths and that the closing reviewer is not given calls the architecture reviewer again,
 on that commit alone (in a change to the specs alone, a fix after its review calls it, but for fixes of low findings alone that
 leave the declaration as it was). A `tests` reviewer (Opus) reads the
@@ -28,7 +29,7 @@ tests commits of every story with a red while its code is written (D-069), whate
 named for it that failed at red, a wrong implementation that would pass named, the published language asserted alone,
 the glossary's cases the criteria reach that no test covers, and the text against the glossary; its findings are
 answered before the change is sent. Each of these reads the
-change once, beside CI, `send` starting each (D-069). The `closing` reviewer (Sonnet) comes once every finding is answered: it reads the commits no reviewer has
+change once, but for the architecture one's reads again, beside CI, `send` starting each (D-069). The `closing` reviewer (Sonnet) comes once every finding is answered: it reads the commits no reviewer has
 read, and the builder's own trail, which its brief gives from the builder's transcript, against the records:
 verification claimed but never run, a test changed after red, an answer whose fix does not do what it says, a check
 skipped or weakened; what a rebase made of a commit, against both sides; and whether the change adds time, by CI's first run

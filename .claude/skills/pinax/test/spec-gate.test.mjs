@@ -45,6 +45,22 @@ test('ac124f: the gate refuses a change to the specs alone that gives any epic a
   assert.ok(calls.includes(`epic problems --at ${w.sh(['git', 'merge-base', 'HEAD', 'origin/main'])}`), calls.join('; '))
 })
 
+test('AC210e: a change to the specs alone whose decision record takes a number the base holds is refused before anything long runs', () => {
+  const w = world('ac210e-spec')
+  const [mine, theirs] = ['d-013-the-other-lane', 'd-013-one-lane'].map((n) => `docs/design/decisions/${n}.md`)
+  w.land({ [theirs]: '# D-013: One lane\n' }, 'docs(decisions): D-013')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.sh(['git', 'reset', '-q', '--hard', 'origin/main'])
+  w.write(mine, '# D-013: The other lane\n')
+  w.sh(['git', 'add', mine])
+  w.sh(['git', 'commit', '-q', '-m', 'docs(decisions): the other lane', '-m', 'Why.'])
+  fs.rmSync(path.join(w.fake, 'calls'), { force: true })
+  const gate = w.loop('gate')
+  assert.equal(gate.status, 1, gate.out + gate.err)
+  assert.ok(gate.out.split('\n').some((l) => l.includes(mine) && l.includes(theirs)), gate.out)
+  assert.ok(!fs.existsSync(path.join(w.fake, 'calls')), 'the launcher was asked nothing')
+})
+
 test('ac124f: a problem already on the base, in other words or not, is named and refuses nothing: the change goes out, and one it adds beside it is refused alone', () => {
   const w = specWorld('ac124f-standing', { 'epic-problems.json': problems(OLD), 'epic-problems-at.json': problems(OLD_BEFORE) }, fast)
   const gate = w.loop('gate')

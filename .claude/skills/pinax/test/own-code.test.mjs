@@ -53,6 +53,12 @@ test('ac170b: both briefs ask what is there only for a case the use does not mee
   }
 })
 
+test('AC210c: the spec reviewer asks of each story which commands would have two ways to go and who asked for the second, and the general one of each guard who meets its case and what it costs the rest', () => {
+  const { general, spec } = bothBriefs('ac210c')
+  assert.match(spec, /[Oo]f each story[^.]*which commands would have two ways to go[^.]*who asked for the second/)
+  assert.match(general, /[Oo]f each check, guard and fallback the change adds or touches[^.]*who meets its case[^.]*what it costs each command that does not/)
+})
+
 test('ac170c: the general reviewer is asked for each thing of our own a tool does, with the tool and the reason, whether a record says it or not, or for the word that there is none', () => {
   const w = world('ac170c-asked', { at: 'gated' })
   answering(w.fake, 'general', [{ output: answerOf([OURS]) }])

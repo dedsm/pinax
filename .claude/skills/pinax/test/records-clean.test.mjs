@@ -206,6 +206,17 @@ test("ac116a: a report holds no processor model, power state or clock, as a fiel
   assert.equal(reportsOn(w).length, 1, 'it is on the branch')
 })
 
+test('AC210g: a random name that only holds a processor\'s number among its letters and digits names no machine, and the number by itself does', () => {
+  const w = world('clean-random-name')
+  const id = 'machine-0127763456789abc'
+  reported(w, { suite: { machine: machineOf(id) } })
+  const { text } = onBranch(w)
+  assert.ok(text.includes(id), 'its record holds the name')
+  assert.doesNotMatch(text, HARDWARE_WORDS)
+  for (const name of ['power-7763456789abcdef', 'published-a6975Pq', 'Zk999Mq', 'b7950x0', 'power-0123456789ab7763', 'published-Zk999M']) assert.doesNotMatch(name, HARDWARE_WORDS)
+  for (const said of ['a 7763', '"7763"', 'a 6975P-C, 4 cores', 'its 999M', 'ryz_9_7950x']) assert.match(said, HARDWARE_WORDS)
+})
+
 test('ac181b: a published record tells a power state apart by an identity of the machine that measured it, and never names it', () => {
   const w = world('clean-state')
   // What the published record adds to a machine whose state is not known, for a check run in this state.

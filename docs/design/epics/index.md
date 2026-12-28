@@ -67,6 +67,10 @@ to.
     each build's report sets the declared calls beside the re-rated ones; a risk the story declares above them is a
     floor too: a raise declared so a reviewer reads the change holds against a lower re-rating, and the re-rating
     never calls fewer reviewers than it.
+  - **Agreed**: what the story was settled by, before it was written, in one of three forms:
+    `- **Agreed**: <YYYY-MM-DD>, <what was agreed, or the decision record that says it>`, the day a person agreed to it;
+    `follow-up: <what it mends>`, for a fault of a landed story; or `proposal: <id>`, for an accepted one. The epic
+    reader names an open story without it, or with a day that is none, as a problem of its epic. A done story needs none.
   - **Status**: `open` until `/pinax:feat` builds it, then `done`.
   - **Depends on**: story ids, from any epic, that must be done first, or `nothing`.
   - **Open decisions**: `none`, or what must be decided first (the story is not ready until then).

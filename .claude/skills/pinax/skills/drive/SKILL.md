@@ -136,6 +136,10 @@ The specs are the epics (`docs/design/epics/`, their format in `index.md`), the 
 A change that adds a picture or changes the guide (`docs/design/web-app/`) is one of documents alone: the gate and CI run
 the checks that read documents and no test.
 
+A design is shown to the owner on one page before a story of it is written: what is kept where, what each command reads and writes, each second
+way to do one thing, and what was left out. What they agree to, and the day, is each story's `Agreed` line, which the gate
+asks of every open one.
+
 A story states what, never how; its criteria are checked at a seam (`test`, `check`, `doc`, `person`), its size and
 risk carry their reasons, and its done check is a command. A decision is cited by its date, its proposal or its
 record, never by who made it; the `person` tag says who checks a criterion. A change to the map (the architecture
@@ -187,6 +191,9 @@ How the two of you work:
 
 - A design is settled with the owner before it goes to review: a reviewer reads what was agreed, not what is still asked.
 - Before they choose, say what each choice gives up, and of each figure whether it was measured or is an estimate.
+- A figure compares the whole time a person waits, before and after, never a part of it alone.
+- What is meant to change what agents do is tried with it and without it, on the same requests, before the next story is
+  built on it.
 - The larger waste goes first: order what you propose by what it costs today.
 - An order you settled goes into the stories the same day, as their dependencies and open decisions.
 

@@ -1,7 +1,6 @@
-use jiff::civil::Date;
 use serde::Serialize;
 
-use crate::Source;
+use crate::{Source, is_day};
 
 const PICTURES: &str = "docs/design/web-app";
 
@@ -45,9 +44,10 @@ impl Design {
     }
 
     fn approve(&mut self, day: &str) {
-        match day.parse::<Date>() {
-            Ok(date) if date.to_string() == day => self.approved = Some(day.to_owned()),
-            _ => self.unread.push(format!("is approved on no day: approved {day:?}")),
+        if is_day(day) {
+            self.approved = Some(day.to_owned());
+        } else {
+            self.unread.push(format!("is approved on no day: approved {day:?}"));
         }
     }
 }

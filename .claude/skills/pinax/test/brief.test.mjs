@@ -351,3 +351,11 @@ test('a story the reader gives no answer for at the base is not ready, with the 
   assert.match(brief.out, /^ {2}- EP1: two stories ST01$/m, brief.out)
   assert.match(brief.out, /ST01 is in no epic on the base as the reader gives it/)
 })
+
+test('AC210a: the epics index and the template hold the field that says what was agreed, with its three forms', () => {
+  for (const rel of ['docs/design/epics/index.md', 'docs/design/epics/_template.md']) {
+    const said = /- \*\*Agreed\*\*[^]*?(?=\n *- \*\*|\n\n|$)/.exec(fs.readFileSync(path.join(CHECKOUT, rel), 'utf8'))?.[0].replace(/\s+/g, ' ')
+    assert.ok(said, `${rel} holds the field`)
+    for (const form of ['<YYYY-MM-DD>', 'follow-up: <what it mends>', 'proposal: <id>']) assert.ok(said.includes(form), `${rel}: ${form}: ${said}`)
+  }
+})

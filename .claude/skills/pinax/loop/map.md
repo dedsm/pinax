@@ -22,23 +22,23 @@ the brief of a story, the one next step from the branch's state, and each review
 - `reratingOf` 543–548
 - `testsFindings` 550–550
 - `calledAgain` 582–592
-- `sentAt` 765–768
-- `ciAt` 770–773
-- `failedJobs` 775–775
-- `jobText` 777–777
-- `macPathsDue` 780–780
-- `MAC_PATHS` 781–781
-- `answersAt` 785–801
-- `behind` 817–820
-- `fixBase` 852–856
-- `state` 1058–1186
-- `TAKEN_UP` 1203–1203
-- `nextOf` 1214–1223
-- `next` 1225–1231
-- `CI_FIRST` 1320–1320
-- `briefLine` 1518–1526
-- `dueBriefs` 1530–1538
-- `reviewBrief` 1541–1655
+- `sentAt` 775–778
+- `ciAt` 780–783
+- `failedJobs` 785–785
+- `jobText` 787–787
+- `macPathsDue` 790–790
+- `MAC_PATHS` 791–791
+- `answersAt` 795–811
+- `behind` 827–830
+- `fixBase` 862–866
+- `state` 1068–1198
+- `TAKEN_UP` 1215–1215
+- `nextOf` 1226–1235
+- `next` 1237–1243
+- `CI_FIRST` 1332–1332
+- `briefLine` 1530–1538
+- `dueBriefs` 1542–1550
+- `reviewBrief` 1553–1667
 
 ## design.mjs
 a screen looked at before it lands (D-047).
@@ -54,17 +54,17 @@ a screen looked at before it lands (D-047).
 ## gate.mjs
 the gate, once per commit, and what a pull request and a landing ask of it.
 
-- `gate` 72–261
-- `ranAtGate` 319–328
-- `dependenciesAdded` 388–399
-- `lastGated` 535–554
-- `ready` 724–733
-- `push` 748–877
-- `roundsOf` 883–883
-- `titleOf` 942–963
-- `describe` 1002–1031
-- `land` 1056–1154
-- `ci` 1276–1524
+- `gate` 73–269
+- `ranAtGate` 327–336
+- `dependenciesAdded` 396–407
+- `lastGated` 542–561
+- `ready` 731–740
+- `push` 755–884
+- `roundsOf` 890–890
+- `titleOf` 949–970
+- `describe` 1009–1038
+- `land` 1063–1161
+- `ci` 1283–1531
 
 ## hardware.mjs
 what says which hardware a machine is (its processor's model, its power state, its clock), told in a field or in a sentence, which no record of the loop's holds (D-037).

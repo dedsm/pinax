@@ -3916,7 +3916,7 @@ The design of EP22 went to review before it was settled: eight rounds and 45 fin
 - **Design**: none: nothing on a screen
 - **Size**: M: a field the epic reader holds, two questions in the briefs, the words that go with them, and three small repairs of the same scripts. One build costs less than several, and one reviewer reads them all in the loop's own files.
 - **Risk**: medium: it changes what the gate refuses and when a reviewer is called.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST209
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test xtask` passes, then `scripts/dev check`

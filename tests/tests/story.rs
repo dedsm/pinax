@@ -44,7 +44,9 @@ fn planted(criteria: &str, fields: &str) -> String {
 }
 
 const READY: &str = "- **Size**: XS\n- **Status**: open\n- **Depends on**: nothing\n- **Open decisions**: none\n\
-                     - **Done when**: `scripts/dev check`\n";
+                     - **Agreed**: 2026-12-28, D-081\n- **Done when**: `scripts/dev check`\n";
+
+const AGREED: &str = "- **Agreed**: 2026-12-28, D-081\n";
 
 const ONE_CONTEXT: &str = "- **Contexts**: Pages\n";
 
@@ -94,7 +96,7 @@ fn a_criterion_that_wraps_by_four_spaces_is_still_read_whole() {
 fn a_field_that_wraps_by_two_spaces_is_read_whole() {
     let fields = format!(
         "- **Size**: XS\n- **Status**: open\n- **Depends on**: nothing\n- **Open decisions**: none\n\
-         - **Done when**: `scripts/dev test tests/tests/epic.rs` and then\n  `scripts/dev check`\n{ONE_CONTEXT}"
+         - **Done when**: `scripts/dev test tests/tests/epic.rs` and then\n  `scripts/dev check`\n{AGREED}{ONE_CONTEXT}"
     );
     let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", &fields));
     assert_eq!(read["story"]["done_when"], "`scripts/dev test tests/tests/epic.rs` and then `scripts/dev check`");
@@ -193,7 +195,7 @@ fn a_nested_list_item_is_never_joined_to_a_criterion_or_a_field() {
     let fields = format!(
         "- **Size**: XS\n- **Status**: open\n- **Depends on**: nothing\n- **Open decisions**: none\n\
          - **Done when**: `scripts/dev check`, which\n  runs everything:\n  - a nested item, not the field's\n\
-         {ONE_CONTEXT}"
+         {AGREED}{ONE_CONTEXT}"
     );
     let read = read(&planted(criteria, &fields));
     assert_eq!(criterion(&read, "AC1"), "(ST1) The criterion's own line and its wrap.");
@@ -218,7 +220,7 @@ fn a_size_with_its_reason_is_the_size_before_the_colon_and_the_reason_after_it()
     let fields = "- **Size**: M: one command and its contract, which a split would leave unseen\n  through pinax\n\
                   - **Risk**: medium: it changes a command\n- **Status**: open\n- **Depends on**: nothing\n\
                   - **Open decisions**: none\n- **Done when**: `scripts/dev check`\n";
-    let sized = read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{fields}{ONE_CONTEXT}")));
+    let sized = read(&planted("- **AC1** `check`: (ST1) One line.\n", &format!("{fields}{AGREED}{ONE_CONTEXT}")));
     assert_eq!(sized["story"]["size"], "M");
     assert_eq!(
         sized["story"]["size_reason"],
@@ -304,7 +306,8 @@ fn a_story_gives_its_risk_with_its_reason_its_done_commands_and_its_status() {
                   - **Risk**: medium: it changes a command people\n  rely on: the store's selection\n\
                   - **Status**: open\n- **Depends on**: nothing\n- **Open decisions**: none\n\
                   - **Done when**: `scripts/dev test tests/tests/a.rs && scripts/dev check`, then\n  \
-                  `scripts/dev check --nix`; the prose between them, `` is no command\n- **Contexts**: Pages\n";
+                  `scripts/dev check --nix`; the prose between them, `` is no command\n- **Contexts**: Pages\n\
+                  - **Agreed**: 2026-12-28, D-081\n";
     let read = read(&planted("- **AC1** `check`: (ST1) One line.\n", fields));
     assert_eq!(read["story"]["size"], "M");
     assert_eq!(read["story"]["size_reason"], "one command and its contract");
@@ -314,7 +317,7 @@ fn a_story_gives_its_risk_with_its_reason_its_done_commands_and_its_status() {
         "the reason after the first colon, its wrapped line joined"
     );
     assert_eq!(read["story"]["status"], "open");
-    assert_eq!(read["story"]["section"], serde_json::json!({ "start": 13, "end": 25 }), "{read:#}");
+    assert_eq!(read["story"]["section"], serde_json::json!({ "start": 13, "end": 26 }), "{read:#}");
     assert_eq!(
         strings(&read, "done_commands"),
         ["scripts/dev test tests/tests/a.rs", "scripts/dev check", "scripts/dev check --nix"],
@@ -583,4 +586,54 @@ fn ac178e_epic_problems_refuses_an_open_story_s_old_lines_and_brain_py_in_a_refe
     assert_eq!(problems(&in_a_story), Vec::<String>::new(), "brain.py in a story, past the end of the Reference");
     let elsewhere = format!("{sound}{}", reference.replace("brain.py, lines 2 to 4", "in Python"));
     assert_eq!(problems(&elsewhere), Vec::<String>::new(), "a Reference that names no brain.py");
+}
+
+#[track_caller]
+fn agreed_problems(status: &str, field: &str) -> Vec<String> {
+    let fields = READY.replace(AGREED, field).replace("**Status**: open", &format!("**Status**: {status}"));
+    let text = planted("- **AC1** `check`: (ST1) One line.\n", &format!("{fields}{ONE_CONTEXT}"));
+    let read = epic(&text, &["problems"]).ok().json();
+    let all = read["problems"].as_array().expect("a list of problems");
+    all.iter().map(|p| p["problem"].as_str().expect("its words").to_owned()).collect()
+}
+
+#[test]
+fn ac210a_a_story_says_the_day_and_what_was_agreed_or_what_it_follows() {
+    for said in [
+        "2026-12-28, D-081",
+        "2026-12-28, D-081; the two repairs are a follow-up of ST206",
+        "2026-12-28: a check that a story says\n  what was agreed",
+        "follow-up: the count ST206 left wrong",
+        "proposal: P107",
+    ] {
+        assert_eq!(agreed_problems("open", &format!("- **Agreed**: {said}\n")), Vec::<String>::new(), "{said}");
+    }
+}
+
+#[test]
+fn ac210a_an_open_story_with_no_agreement_or_a_day_that_is_none_is_a_problem_of_its_epic_and_a_done_one_is_not() {
+    for (field, names) in [
+        ("", "Agreed"),
+        ("- **Agreed**:\n", "Agreed"),
+        ("- **Agreed**: D-081\n", "D-081"),
+        ("- **Agreed**: yesterday, D-081\n", "yesterday"),
+        ("- **Agreed**: 2026-02-30, D-081\n", "2026-02-30"),
+        ("- **Agreed**: 2026-12-281, D-081\n", "2026-12-281"),
+        ("- **Agreed**: 2026-12-28\n", "2026-12-28"),
+        ("- **Agreed**: 2026-12-28, .\n", "2026-12-28"),
+        ("- **Agreed**: follow-up\n", "follow-up"),
+        ("- **Agreed**: follow-up:\n", "follow-up"),
+        ("- **Agreed**: proposal:\n", "proposal"),
+        ("- **Agreed**: proposal: the third one\n", "the third one"),
+    ] {
+        for status in ["open", "blocked"] {
+            let said = agreed_problems(status, field);
+            assert_eq!(said.len(), 1, "{status}: {field:?}: {said:?}");
+            assert!(["ST1", "Agreed", names].iter().all(|word| said[0].contains(word)), "{field:?}: {said:?}");
+        }
+        assert_eq!(agreed_problems("done", field), Vec::<String>::new(), "a done story needs none: {field:?}");
+    }
+    let fields = format!("{}{ONE_CONTEXT}", READY.replace(AGREED, ""));
+    let why = not_ready(&planted("- **AC1** `check`: (ST1) One line.\n", &fields), &["EP9", "--story", "ST1"]);
+    assert!(why.iter().any(|w| w.contains("ST1") && w.contains("Agreed")), "it is not ready either: {why:?}");
 }
