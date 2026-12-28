@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-082 (the dates of activity take a page's working copy from the run's one reading)
 date: 2026-12-19
 ---
 
