@@ -12,13 +12,12 @@ holds rather than its lines, keeps every story a black-box slice, counts every r
 paths from the architecture declaration instead of a copy, holding every published part to the files and to the glossary.
 The tally sees every landed build at its true cost, a rebase that leaves the change as it was keeps its red proof and its
 reviews, a runner shortage never reads as a failure, the gate shows every test change made after red, and a change to the declaration is reviewed with the
-architecture lens. Every landed loop change is judged against what it promised, on cost, time and quality, and no loop proposal, and no revert of a loop change, lands without David; each build's report sets what was predicted beside what happened; and a story's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
+architecture lens. What the loop costs, how long it takes and which defects reach `main` are measured as it is now, no landed change of it by itself (D-087), and no loop proposal, and no revert of a loop change, lands without David; each build's report sets what was predicted beside what happened; and a story's risk, and its size's reason, are declared when it is written, read from `origin/main`, and re-rated from its code.
 The builder is given the files it would read and each reviewer the diff it reads; the numbers count each build as it
 ran, name a single severe event, and call no run landed before its CI passed; and a fix that changes the map is read by
 the architecture reviewer again, while naming a published file is bookkeeping, not a map change. A story declares the
 contexts it works in rather than predicting its files, and the builder's Read list is computed from `origin/main` when
-its build starts. Each report counts its own run alone, the judge sets builds of one size and risk against each other
-by the general reviewer's findings, the loop's tests run by step, in parallel and once a gate, and health measures
+its build starts. Each report counts its own run alone, the loop's tests run by step, in parallel and once a gate, and health measures
 each size against Pinax's own builds. The specs name their units as the usual agile usage does, under letters never
 used before, and every past record stays readable through one mapping (D-012). The check and CI run their independent
 parts side by side, the program's tests on Linux and macOS and the loop's on Linux alone, and CI's time is a measure the loop records for every build,
@@ -3920,4 +3919,29 @@ The design of EP22 went to review before it was settled: eight rounds and 45 fin
 - **Depends on**: ST209
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test xtask` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST215: The loop keeps no judge of its own changes, no trial of models, and one way to record a review
+
+The tally says less and is worked out in less than half the time, and there is less of the loop to read and to test. Three reviewers read the loop on 2026-12-29; D-087 has what they found, what goes and what is given up. More than ten product builds have landed since the loop's own stories were put on hold (ST181), so this one may start.
+
+What stays as it is: the health line, its baselines and what crosses them; CI's time and the suites'; the misses; when a retro is due, the questions it answers and what a proposal must carry; and every check of a reviewer's or a proposer's answer. This ends AC21, AC34, AC51, AC52, AC98b, AC98c, AC103c, AC117a to AC117f and AC181c; what AC20, AC24 and AC32 say of a judge or of a verdict on a role's model; what AC98f and AC167e say of a trial; and what AC23 says of `review record`, whose refusals the run makes.
+
+- **AC215a** `test`: the tally, as text and as JSON, holds no verdict on a landed change of the loop and no comparison of what a proposal expected with what was measured, over builds on both sides of such a change. The retro's brief no longer speaks of one, and no guarantee named for the judge is among those a file enforces. The defects found in landed code are printed as before, under the decision `what a retro proposes against the defects that reach main`, and dollars against lines under `when a retro is due` alone.
+- **AC215b** `test`: every story is briefed on the configured builder and every reviewer on its configured model, and nothing in the settings, a brief, a new report, the tally, health or what the driver is told is due speaks of a trial. A story whose earlier brief put it in one is briefed as any other. A past report of a trial is still read: a build that ran on another model is listed apart with what it ran on, and one on the configured model counts in its window's baseline and in health. A brief and a start fetch no records from the remote; the tally, health and the retro still do.
+- **AC215c** `doc`: over the project's own records, the builds that count, each baseline, the health line, what is crossed and whether a retro is due are the same before and after. The change's description says so, by a comparison made on the same records.
+- **AC215d** `test`: `review record`, `review brief`, `retro record` and `retro brief` are refused as any unknown step is, and the usage names none of them. A reviewer's or a proposer's answer is recorded by the run that starts it alone. Each reason for which an answer is refused today refuses it there, with nothing recorded after the second try, and each has its test. The gate and the run write the briefs they wrote.
+- **AC215e** `test`: the measures of a role's model before and after its last change and of a story's spec weight are gone from the settings and the tally. A report left out of the figures, for its shape or its prices, is still named with why.
+- **AC215f** `doc`: what nothing reads is gone from the loop's scripts, its settings and its tests' helpers, what this story leaves unread among it. What a report or a brief kept for these measures alone is no longer written. The change's description lists what went, and how many lines of code and of tests.
+- **AC215g** `doc`: the tally's figures take at most half the time they took, on the same machine and the same records. The change's description has both times, and health's. A copy without the judge and the trials took 2.8 s against 8.7 s.
+- **AC215h** `doc`: AGENTS.md, the loop's README, the epics' index, the skills of the retro, of the review and of the driver, the reader agent and the words at the head of the proposals' list describe the loop without these parts. The retro's skill has one command that briefs, starts and records. The driver's skill no longer has the hold on the loop's own stories, whose ten builds have landed.
+
+- **Agreed**: 2026-12-29, D-087: delete the judge of past loop changes, the trials of models, the recording of reviews by hand, and the dead code with the measures nobody used
+- **Design**: none: nothing on a screen
+- **Size**: M: one outcome, that the loop holds less, in four parts that meet in the same scripts, tests and documents. Built apart, each would change them again.
+- **Risk**: medium: it takes code from the tally and the brief, and from how a reviewer's answer is recorded, where a check lost would let a bad answer through; the tests of each check are kept, by the way that stays. No product code changes.
+- **Status**: open
+- **Depends on**: ST214
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
