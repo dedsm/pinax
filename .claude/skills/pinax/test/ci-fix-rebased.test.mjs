@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { world, briefText, nextOf, reviewBy } from './harness.mjs'
+import { patchesIn } from './harness-brief.mjs'
 import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
@@ -50,7 +51,7 @@ test("a fix after a red run rebased onto a base another lane moved is its own co
   assert.deepEqual(nextOf(w).kinds, ['closing'])
   reviewBy(w, w.records, 'closing', 'c2')
   const brief = briefText(w.records, 'closing')
-  assert.match(brief, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
+  assert.match(patchesIn(w, brief), /^\+pub fn new\(\) -> u8 \{$/m, 'the fix')
   assert.ok(!brief.includes(lane), "the other lane's file is not in what it reads")
   assert.equal(stepNext(w, 0, 'gate').step, 'push')
   // A second lane lands; the fix is rebased again: its review stands, by the fix's own patch.

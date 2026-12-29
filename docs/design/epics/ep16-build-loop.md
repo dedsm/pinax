@@ -148,7 +148,7 @@ thing is, tried on a few M builds and judged against the builds before it.
 - **AC31** `check`: (ST62) Each reviewer's brief, a story's and a change to the specs' alike, inlines the diff of the
   range it reviews (the whole change, the tests commit, or the fixes since the last review), bounded per file and in
   all as AC30 bounds the brief's files, each file cut or left out named with the `git diff` that shows the rest
-  (proposal P16).
+  (proposal P16). ST217 ends it: no brief holds a diff, AC217b.
 - **AC32** `check`: (ST63) Each report takes every role's model and effort from its transcript, request by request: how
   many requests ran at each model and effort, beside the model and effort the brief set the builder. A build any of
   whose builder requests ran a model other than the configured one is kept out of health, the size baselines, the
@@ -232,7 +232,8 @@ thing is, tried on a few M builds and judged against the builds before it.
   tally, the brief), a step in more than one file when its tests pass the bound, over one shared harness module that is
   not a test file. Every test of `loop.test.mjs` keeps its name and its assertions, and none is lost. Each file of the
   test folder is within the brief's per-file bound (`bounds.file`, 32 KB), and a loop test, reading the bound from the
-  loop's config, fails when one passes it (proposal P34).
+  loop's config, fails when one passes it (proposal P34). Since ST217, which ends the brief's bound, the bound is the config's
+  `testSteps.file`.
 - **AC54** `check`: (ST66) Red runs only the loop's test files a tests commit changes; `scripts/check.d/loop` runs every
   test file of the folder at once, in parallel, each file's throwaway clones apart from every other's; and the gate
   names a change to the harness module since red as the harness (AC18, proposal P34).
@@ -3965,7 +3966,7 @@ Medium builds went from 33 to 46 minutes and no record says in which step. A rev
 - **Design**: none: nothing on a screen
 - **Size**: M: four changes, each small, in the same briefs, records and tally. Built apart, each would change them again.
 - **Risk**: medium: it changes what a reviewer is given and which commits are read again; no product code changes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST215
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

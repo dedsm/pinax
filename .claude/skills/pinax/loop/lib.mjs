@@ -700,6 +700,16 @@ export const launch = (root, cfg, args) => {
   }
   return done
 }
+// Every epic as a commit holds it, its stories by their sections and statuses, as the epic reader gives them.
+export const epicsAt = (root, cfg, rev) => {
+  const done = launch(root, cfg, ['epic', 'stories', '--at', rev])
+  let epics = null
+  try {
+    epics = JSON.parse(done.stdout).epics
+  } catch {}
+  if (!Array.isArray(epics)) refuse(`the epic reader gave no list of the epics' stories at ${rev.slice(0, 12)} (exit ${done.status}): ${(done.stderr || done.stdout).trim().slice(-500)}`)
+  return epics
+}
 
 // The failures in the JUnit reports a run of the checks left in a folder (the config's checkReports.dir), written
 // since `since` (milliseconds): each failed check, named by its report's file, with the first lines of what it found,

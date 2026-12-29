@@ -5,7 +5,7 @@ argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs
 
 Reviews the change a story's commits make ahead of `origin/main` (each with its `Story: <id>` trailer), as
 `/pinax:feat`'s review step does, run on its own: each reviewer is a fresh agent the session did not brief, read-only,
-whose brief a script writes from the story, the criteria naming it, the scripts' facts and the diff, and whose findings
+whose brief a script writes from the story, the criteria naming it and the scripts' facts, and whose findings
 the run that started it records from its own answer. This skill starts the reviewers and records what they found; it
 never reviews, retells or re-judges anything itself. The scripts are the build loop's
 (`.claude/skills/pinax/loop/loop.mjs`, run with `node`, as `origin/main` has them).
@@ -33,7 +33,8 @@ change once, but for the architecture one's reads again, beside CI, `send` start
 read, and the builder's own trail, which its brief gives from the builder's transcript, against the records:
 verification claimed but never run, a test changed after red, an answer whose fix does not do what it says, a check
 skipped or weakened; what a rebase made of a commit, against both sides; and whether the change adds time, by CI's first run
-of it as far as that had come when the fixes were pushed, since it waits for no run then (D-069). It is called again on the fix of a critical or high finding of its own and on a later commit of code
+of it as far as that had come when the fixes were pushed, since it waits for no run then (D-069). What is left of an earlier finding answered as fixed it reports with that finding's id and at its severity, lower only with why
+what is left matters less. It is called again on the fix of a critical, high or medium finding of its own and on a later commit of code
 or tests that answers none of its findings, that commit alone (D-062; the loop's README, "Closing review"). The spec
 reviewer of a change to the specs alone reads again a commit that goes past the findings it answers, that commit and the
 stories it touches alone. The general reviewer's brief lists the changed files of a context with
@@ -41,6 +42,10 @@ published parts that no part names, and the glossary gap found on the diff: each
 part while it leaves the glossary unchanged, a fact to judge, never a refusal (AGENTS.md rule 7, D-010); it gives its
 re-rating flat beside its findings. A review stands by the tree it read, through a reword or a squash, and through a
 rebase, one that changed a commit owing only the closing reviewer's read of what it made of it.
+
+No brief prints the change: it is the branch against `origin/main`, which the reviewer reads with git. A brief names commits only
+to the tests reviewer (those red proved) and to one that reads what came after an earlier read (those), each a rebase changed with
+the commit it was and the base's commits to the same files. The script finds them from its records; `review run` takes kinds, never a commit.
 
 ## Current state
 

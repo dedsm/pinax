@@ -1,6 +1,5 @@
 // The harness's helpers for a story's CI run and its pull request, shared by the test files of ci's fix and of push
-// and land, and the stand-in for gh the harness plants (not a test file itself); beside harness.mjs, which holds the
-// brief's per-file bound.
+// and land, and the stand-in for gh the harness plants (not a test file itself), beside harness.mjs.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'

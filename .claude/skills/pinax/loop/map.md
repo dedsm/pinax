@@ -6,36 +6,36 @@ of the loop, what it does, and its exported functions with their lines: read the
 ## brief.mjs
 the brief of a story, the one next step from the branch's state, and each reviewer's brief.
 
-- `declaredOf` 101–117
-- `contextsOf` 152–153
-- `glossaryGap` 159–166
-- `gapText` 168–168
-- `calledBy` 173–175
-- `brief` 353–423
-- `start` 430–445
-- `reviewRecords` 448–460
-- `findingsOf` 461–461
-- `notedOf` 463–463
-- `openOf` 465–468
-- `reratingOf` 472–477
-- `testsFindings` 479–479
-- `calledAgain` 511–521
-- `sentAt` 704–707
-- `ciAt` 709–712
-- `failedJobs` 714–714
-- `jobText` 716–716
-- `macPathsDue` 719–719
-- `MAC_PATHS` 720–720
-- `answersAt` 724–740
-- `behind` 756–759
-- `fixBase` 791–795
-- `state` 997–1127
-- `TAKEN_UP` 1144–1144
-- `nextOf` 1155–1164
-- `next` 1166–1172
-- `CI_FIRST` 1261–1261
-- `dueBriefs` 1470–1478
-- `reviewBrief` 1481–1595
+- `declaredOf` 102–118
+- `contextsOf` 153–154
+- `glossaryGap` 160–167
+- `gapText` 169–169
+- `calledBy` 174–176
+- `brief` 269–339
+- `start` 346–361
+- `reviewRecords` 364–376
+- `findingsOf` 377–377
+- `notedOf` 379–379
+- `openOf` 381–384
+- `reratingOf` 388–393
+- `testsFindings` 395–395
+- `calledAgain` 427–437
+- `sentAt` 620–623
+- `ciAt` 625–628
+- `failedJobs` 630–630
+- `jobText` 632–632
+- `macPathsDue` 635–635
+- `MAC_PATHS` 636–636
+- `answersAt` 640–656
+- `behind` 672–675
+- `fixBase` 707–711
+- `state` 907–1037
+- `TAKEN_UP` 1054–1054
+- `nextOf` 1065–1074
+- `next` 1076–1082
+- `CI_FIRST` 1171–1171
+- `dueBriefs` 1360–1368
+- `reviewBrief` 1371–1481
 
 ## design.mjs
 a screen looked at before it lands (D-047).
@@ -139,73 +139,75 @@ what the build loop's scripts share.
 - `currentStory` 630–674
 - `event` 687–692
 - `launch` 696–702
-- `junitFailures` 711–760
-- `saidOf` 761–761
-- `measure` 767–787
-- `LEVELS` 791–791
-- `higher` 792–792
-- `riskOf` 793–805
-- `testsCommitOf` 814–844
-- `unprovenOf` 847–847
-- `unprovenWhy` 848–848
-- `correctedWhy` 850–851
-- `namedFor` 855–856
-- `redRecord` 860–873
-- `correctionFile` 876–876
-- `unprovenFixes` 879–889
-- `testsOnly` 895–900
-- `diffRisk` 903–907
-- `riskNow` 914–921
-- `SIZES` 924–924
-- `builderEffort` 928–932
-- `sameModel` 935–939
-- `splitOf` 942–952
-- `offOf` 956–960
-- `splitText` 961–961
-- `offText` 963–966
-- `junitCases` 970–983
-- `requestOfLine` 989–993
-- `requestsOf` 995–1003
-- `priceOf` 1006–1011
-- `KINDS` 1019–1019
-- `kindsAt` 1037–1044
-- `reportToday` 1105–1111
-- `baselineToday` 1143–1150
-- `ciWaitOf` 1157–1169
-- `overlapOf` 1172–1172
-- `sessionFile` 1177–1181
-- `transcriptOf` 1184–1189
-- `projectDir` 1195–1201
-- `sessionId` 1202–1206
-- `options` 1209–1222
-- `treeOf` 1227–1232
-- `recordAt` 1235–1238
-- `recordFile` 1240–1240
-- `gatesOf` 1242–1248
-- `unsquash` 1255–1271
-- `changeOf` 1273–1276
-- `keepCommits` 1279–1288
-- `SEVERITIES` 1292–1292
-- `SEVERE` 1293–1293
-- `TEXT` 1298–1298
-- `OWN_FIELDS` 1300–1300
-- `ownText` 1301–1301
-- `findingsSchema` 1302–1325
-- `readerAgent` 1330–1340
-- `readerTools` 1343–1343
-- `readerAllowed` 1357–1360
-- `READER_RUNS` 1362–1362
-- `readerRuns` 1454–1470
-- `readerEffort` 1475–1475
+- `epicsAt` 704–712
+- `junitFailures` 721–770
+- `saidOf` 771–771
+- `measure` 777–797
+- `LEVELS` 801–801
+- `higher` 802–802
+- `riskOf` 803–815
+- `testsCommitOf` 824–854
+- `unprovenOf` 857–857
+- `unprovenWhy` 858–858
+- `correctedWhy` 860–861
+- `namedFor` 865–866
+- `redRecord` 870–883
+- `correctionFile` 886–886
+- `unprovenFixes` 889–899
+- `testsOnly` 905–910
+- `diffRisk` 913–917
+- `riskNow` 924–931
+- `SIZES` 934–934
+- `builderEffort` 938–942
+- `sameModel` 945–949
+- `splitOf` 952–962
+- `offOf` 966–970
+- `splitText` 971–971
+- `offText` 973–976
+- `junitCases` 980–993
+- `requestOfLine` 999–1003
+- `requestsOf` 1005–1013
+- `priceOf` 1016–1021
+- `KINDS` 1029–1029
+- `kindsAt` 1047–1054
+- `reportToday` 1115–1121
+- `baselineToday` 1153–1160
+- `ciWaitOf` 1167–1179
+- `overlapOf` 1182–1182
+- `sessionFile` 1187–1191
+- `transcriptOf` 1194–1199
+- `projectDir` 1205–1211
+- `sessionId` 1212–1216
+- `options` 1219–1232
+- `treeOf` 1237–1242
+- `recordAt` 1245–1248
+- `recordFile` 1250–1250
+- `gatesOf` 1252–1258
+- `unsquash` 1265–1281
+- `changeOf` 1283–1286
+- `keepCommits` 1289–1298
+- `SEVERITIES` 1302–1302
+- `SEVERE` 1303–1303
+- `TEXT` 1308–1308
+- `OWN_FIELDS` 1310–1310
+- `ownText` 1311–1311
+- `findingsSchema` 1312–1335
+- `readerAgent` 1340–1350
+- `readerTools` 1353–1353
+- `readerAllowed` 1367–1370
+- `READER_RUNS` 1372–1372
+- `readerRuns` 1464–1480
+- `readerEffort` 1485–1485
 
 ## long-files.mjs
 the files of code that have grown past their limit (the config's `long_files`, D-086), which the tally lists and each retro judges: a proposal to split one, or why it stands whole.
 
-- `longFilesOf` 11–35
-- `longFilesText` 38–41
-- `longFilesBrief` 44–54
-- `longFilesSchema` 55–64
-- `longFilesAnswered` 68–80
+- `toBuild` 11–16
+- `longFilesOf` 21–47
+- `longFilesText` 50–53
+- `longFilesBrief` 56–66
+- `longFilesSchema` 67–76
+- `longFilesAnswered` 80–92
 
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.
@@ -262,7 +264,7 @@ the proof that a story's tests failed before its code.
 ## report.mjs
 a feat run's report, written by a script from Claude Code's own records of the session (M0.01n, taken into M0.01zf), however the run ends.
 
-- `report` 277–515
+- `report` 280–523
 
 ## review.mjs
 a reviewer's run, its findings and their answers.
@@ -285,17 +287,18 @@ a run's span, and what the session and its agents spent in it (P32): the one rea
 - `tokensOf` 30–35
 - `dollarsByKind` 37–46
 - `dollarsOf` 47–50
-- `measure` 54–117
-- `spanOfReport` 164–164
-- `othersOf` 168–176
-- `sessionReports` 180–198
-- `startOf` 204–220
-- `spanOf` 223–229
-- `spanRecord` 230–234
-- `insideOf` 235–235
-- `entriesOf` 241–272
-- `idleIn` 277–285
-- `usageOf` 310–330
+- `measure` 55–130
+- `spanOfReport` 177–177
+- `othersOf` 181–189
+- `sessionReports` 193–211
+- `startOf` 217–233
+- `spanOf` 236–242
+- `spanRecord` 243–247
+- `insideOf` 248–248
+- `entriesOf` 254–285
+- `idleIn` 290–298
+- `stepMinutesOf` 338–356
+- `usageOf` 366–386
 
 ## tally.mjs
 the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every ten landed builds, or on a threshold newly crossed.
@@ -308,13 +311,13 @@ the retro's tally, a script over every run's report, this clone's and every othe
 - `baselineOf` 262–287
 - `addedTimeOf` 567–584
 - `factsOf` 624–631
-- `tallyOf` 751–1019
-- `PRINTED` 1126–1126
-- `measuresOver` 1145–1145
-- `tally` 1147–1167
-- `health` 1180–1200
-- `proposalsSchema` 1216–1240
-- `retro` 1446–1458
+- `tallyOf` 770–1039
+- `PRINTED` 1151–1151
+- `measuresOver` 1170–1170
+- `tally` 1172–1192
+- `health` 1205–1225
+- `proposalsSchema` 1241–1265
+- `retro` 1474–1486
 
 ## touches.mjs
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.

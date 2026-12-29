@@ -67,6 +67,7 @@ import {
   unprovenOf,
   unprovenWhy,
   writeJson,
+  epicsAt,
 } from './lib.mjs'
 import { mapOf } from './map.mjs'
 import { addedTimeOf, builds, reports } from './tally.mjs'
@@ -185,52 +186,6 @@ const reviewersFor = (cfg, level, paths) => {
 // The contexts a story declares, in the declaration's order (D-010).
 const storyContexts = (cfg, story, table = declarationTable()) => (table?.contexts || []).filter((c) => (story[cfg.epic?.contexts || 'contexts'] || []).includes(c.name))
 
-// The diff each reviewer reads, bounded so it stays one read (P16): a file's diff is given whole up to the config's
-// bounds.file bytes, cut at a line's end past it, and none past bounds.total in all, each one past it named with its
-// size and line count alone.
-const boundsOf = (cfg) => ({ file: cfg.bounds?.file ?? 32768, total: cfg.bounds?.total ?? 98304, used: 0 })
-
-// The first lines of a text that fit what is left of the bounds: all of them, the first few (cut), or none (shown
-// null), with its size in bytes and its line count. A text is bounded by its own bytes; the whole, by what is printed,
-// each line costing `extra` bytes more (its number). Written here, since no library bounds a text by bytes at a line.
-const take = (bounds, text, extra = 0) => {
-  const all = text === '' ? [] : text.replace(/\n$/, '').split('\n')
-  const bytes = Buffer.byteLength(text)
-  // Room kept for what is printed around a text: its heading, its fences, a diff's opening lines.
-  const left = bounds.total - bounds.used - 512
-  if (bytes <= bounds.file && bytes + extra * all.length <= left) {
-    bounds.used += bytes + extra * all.length
-    return { bytes, lines: all.length, shown: all, cut: false }
-  }
-  let n = 0
-  let size = 0
-  let cost = 0
-  for (const line of all) {
-    const more = Buffer.byteLength(line) + 1
-    if (size + more > bounds.file || cost + more + extra > left) break
-    size += more
-    cost += more + extra
-    n += 1
-  }
-  if (!n) {
-    // Nothing of it fits: its first line alone passes a file's bound, or the whole has reached its own, and then every
-    // text after it is left out too, however small.
-    const long = all.length > 0 && Buffer.byteLength(all[0]) + 1 > bounds.file
-    if (!long) bounds.used = bounds.total
-    return { bytes, lines: all.length, shown: null, cut: false, long }
-  }
-  bounds.used += cost
-  return { bytes, lines: all.length, shown: all.slice(0, n), cut: true }
-}
-
-// A fence longer than any run of backticks in what it holds, so a Markdown file or a diff of one stays inside it.
-const fenceFor = (lines) => '`'.repeat(Math.max(3, ...lines.flatMap((l) => [...l.matchAll(/`+/g)].map((m) => m[0].length + 1))))
-const linesOf = (n) => `${n} ${n === 1 ? 'line' : 'lines'}`
-const fenced = (lines, info = '') => {
-  const f = fenceFor(lines)
-  return [`${f}${info}`, ...lines, f]
-}
-
 // The story's own section of its epic, as the checkout has it, at the lines the epic reader gives (its heading to its
 // last line): its first line's number and its text; empty when the reader gives none or the file cannot be read.
 const sectionOf = (root, record) => {
@@ -243,45 +198,6 @@ const sectionOf = (root, record) => {
   }
   if (!at?.start || !at?.end) return { from: 0, text: '' }
   return { from: at.start, text: text.split('\n').slice(at.start - 1, at.end).join('\n') }
-}
-
-// The diff of a reviewer's range, inlined under the config's bounds: each file's diff whole, cut at
-// a line's end, or left out, each one cut or left out named with the git diff that shows the rest; the brief's text
-// before it counts toward the whole. The paths the gate
-// does not measure (lock files, generated files, the docs) come after the code and the tests.
-const diffOf = (root, cfg, range, before = []) => {
-  const bounds = boundsOf(cfg)
-  // The whole is the brief: what it says before the diff counts.
-  bounds.used = Buffer.byteLength(before.join('\n'))
-  const names = (git(['diff', '--no-renames', '--name-only', '-z', range], { cwd: root, allow: true }) || '').split('\0').filter(Boolean)
-  const skip = new RegExp(cfg.measure.skip)
-  const ordered = [...names.filter((n) => !skip.test(n)), ...names.filter((n) => skip.test(n))]
-  const shown = []
-  const named = []
-  const quote = (p) => (/^[\w./@+-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`)
-  for (const name of ordered) {
-    const command = `\`git diff ${range} -- ${quote(name)}\``
-    const text = git(['diff', '--no-renames', range, '--', name], { cwd: root, allow: true })
-    if (text === null) {
-      named.push(`- \`${name}\`: its diff could not be read here: ${command}`)
-      continue
-    }
-    const got = take(bounds, `${text}\n`)
-    if (got.long) named.push(`- \`${name}\`: left out, ${got.bytes} bytes, ${linesOf(got.lines)} of diff, its first line alone past ${bounds.file} bytes: ${command} shows it`)
-    else if (!got.shown) named.push(`- \`${name}\`: left out, ${got.bytes} bytes, ${linesOf(got.lines)} of diff, past ${bounds.total} bytes in all: ${command} shows it`)
-    else {
-      shown.push(...got.shown)
-      if (got.cut) named.push(`- \`${name}\`: cut at line ${got.shown.length} of its ${got.lines} lines of diff (${got.bytes} bytes), its first ${bounds.file} bytes at most: ${command} shows the rest`)
-    }
-  }
-  return [
-    `## The diff`,
-    '',
-    `\`git diff ${range}\`, ${names.length} files, inlined: each file's diff whole up to ${bounds.file} bytes, cut at a line's end past it, and none past ${bounds.total} bytes in all; the code and the tests first.${named.length ? ' Each file cut or left out is named after it, with the command that shows the rest.' : ''}`,
-    '',
-    ...(shown.length ? fenced(shown, 'diff') : ['No change in the range.']),
-    ...(named.length ? ['', ...named] : []),
-  ]
 }
 
 // The story as the base declares it, whether it is ready, its risk at its floors and the builder's model and effort:
@@ -621,8 +537,8 @@ const calledFor = (root, cfg, said, commits, after) => {
 }
 
 // What a build still owes a reader once its round's findings are answered (D-062): the closing read, once, of every commit
-// some reviewer of the round did not read; after it, of the commits that are neither a fix of its own medium and low
-// findings nor a change of documents alone, or that fix a critical or high finding of its own, or that a rebase changed;
+// some reviewer of the round did not read; after it, of the commits that are neither a fix of its own low
+// findings alone nor a change of documents alone, or that fix a finding of its own above low, or that a rebase changed;
 // and, of the commits it is
 // not given, a reviewer a risk row names for those that touch the row's paths (the declaration, its check, a decision
 // record). A commit that changes what such a row says is always read again (its `always`: the declaration) is that
@@ -654,13 +570,13 @@ const readsOwed = (root, cfg, from, mine, after, round, rebased) => {
   for (const v of after.flatMap((x) => x.reviews || [])) {
     for (const f of v.findings || []) {
       const sha = f.answer?.fixed ? fixNow(root, mine, f.answer) : null
-      if (sha) answers.set(sha, [...(answers.get(sha) || []), { own: v.kind === 'closing', severe: SEVERE.has(f.severity) }])
+      if (sha) answers.set(sha, [...(answers.get(sha) || []), { own: v.kind === 'closing', low: f.severity === 'low' }])
     }
   }
   const spared = (c) => {
     if (rebased.has(c.sha)) return false
     const fixes = answers.get(c.sha) || []
-    if (fixes.some((f) => f.own && f.severe)) return false
+    if (fixes.some((f) => f.own && !f.low)) return false
     return documentsAlone(cfg, c) || (fixes.length > 0 && !c.hand && fixes.every((f) => f.own))
   }
   const since = unreadOf(root, from, mine, closing)
@@ -887,14 +803,8 @@ const storiesAt = (root, cfg) => {
   }
 }
 const heldStories = (root, cfg, rev) => {
-  const done = launch(root, cfg, ['epic', 'stories', '--at', rev])
-  let epics = null
-  try {
-    epics = JSON.parse(done.stdout).epics
-  } catch {}
-  if (!Array.isArray(epics)) refuse(`the epic reader gave no list of the epics' stories at ${rev.slice(0, 12)} (exit ${done.status}): ${(done.stderr || done.stdout).trim().slice(-500)}`)
   return new Map(
-    epics.flatMap((e) => {
+    epicsAt(root, cfg, rev).flatMap((e) => {
       const lines = blobAt(root, rev, e.path)?.toString('utf8').split('\n') || []
       return e.stories.map((s) => {
         const criteria = criteriaOf(cfg, e, s)
@@ -1203,13 +1113,13 @@ const FOCUS = {
     `Correctness, acceptance, architecture and docs. Read the changed tests first: every test path changed since the red commit is listed below, a fixture and the harness among them, and a test changed after it needs a reason in its commit; the tests reviewer judged the tests red proved against the criteria, so judge that each test changed since still proves its criterion, by file and line, or name the criterion it no longer proves. Then the code: wrong behaviour, missed cases, broken error paths, tests that pass without proving the criterion. Then the architecture: AGENTS.md and the rules it imports, layers and adapters, one purpose per change. Then ask: what here does a tool, the standard library or a maintained crate already do? Code the diff adds that git, git-crypt, gpg, dstask, the standard library, a crate the workspace has or a maintained crate already does is a finding, unless the decision record cited where it is written says why none does the job: a rare case is no such reason without a person's answer (AGENTS.md rule 10). ${OWN_CODE} Name in \`own\` each thing the change adds of our own for a job a tool, a library or a feature of one does, with that tool and the reason it was not taken, whether a decision record says it or not, a finding or not. A second mechanism beside one the context already has for the same job (a second source, provider, parser, id scheme or date routine where the crate or its context has one) is a finding (AGENTS.md rule 4). Of each check, guard and fallback the change adds or touches, ask who meets its case and what it costs each command that does not: one whose case nobody meets, or that costs the others more than it saves, is a finding. Each dependency the change adds, as the gate lists them below, is judged: one whose job a crate the workspace already has does is a finding (AGENTS.md rule 10). Then the docs: every behaviour, command or file the change adds or alters is described where the docs keep it, and nothing documented is now false. Then the site: read the pages under site/src/content/docs/ that name what the change alters for a person, the ones it leaves alone too, and ask whether a page now says something untrue. No check can see that: each such sentence is a finding. Then the release (AGENTS.md, "Commits"): a change of what a release holds, or of the root's manifest, lock file or flake that who uses Pinax meets, has its note in changelog.d/, of the right kind, true and in the words of who uses Pinax, and one marked \`internal\` is met by nobody who uses it; and a change that breaks a command, a file or a contract has a commit marked \`!\`. A note or a mark that is missing or wrong is a finding.`,
   docs: 'Docs alone: every behaviour, command or file the change adds or alters is described where the docs keep it (AGENTS.md, the glossary for the published language, the store manual), every link resolves, and nothing documented is now false. Do not judge the code.',
   security:
-    'Security, on the triggered paths below alone (or, when none is triggered, or the risk is high by more than them, as declared, by the spec or by the general reviewer\'s re-rating, on the whole diff, by the reason the facts below give), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
+    'Security, on the triggered paths below alone (or, when none is triggered, or the risk is high by more than them, as declared, by the spec or by the general reviewer\'s re-rating, on the whole change, by the reason the facts below give), by their kind: secrets, keys or store content printed, logged or passed where they should not be; commands built from untrusted input; files read or written outside the store or the sandbox; a real store, home or GnuPG agent reachable from a test; file, process, network or environment calls outside the adapter crates the declaration names; plaintext that could reach git where git-crypt should have encrypted it; anything that would let a branch change what judges it, or let a change land without its gate and review.',
   tests:
     "The tests commits alone, while their code is written: after the change the tests are the story's specification, so judge them as one. 1. Each `test` criterion naming the story is proven by a black-box test, named for it (`ac<n>_…`), that failed at red for the right reason: map each clause of each criterion (its given, its when, its then and each and) to the assertion that proves it, by file and line, or mark it unproven; the tests red found failing and already passing are named below. 2. No test is weaker than its criterion: for each criterion, name a wrong implementation that would pass these tests (one that skips a case, hard-codes an output, ignores a flag, or answers only the example), and make each one you find a finding. 3. The tests assert the published language alone: what a command prints, its exit and refusal codes, the store files it writes, its `--json`; an assertion that fixes a structure (a crate, a type, a file layout behind the published language) is a finding. 4. The glossary's cases: for each command on the story's Commands line, read the glossary's entry and the black-box tests it has, and name each case the criteria reach that no test covers; a contract's golden is an `insta` snapshot. 5. The text the tests assert matches the glossary's entries of the commands, or what the story says changes in them.",
   closing:
-    'The commits below, which no reviewer has read, against the findings and the answers listed below. Is each fixed finding fixed, as its answer says, without breaking anything else? A commit among them that answers no finding is judged as new work: whether it is right, tested and within the story.',
+    'The commits below, which no reviewer has read, against the findings and the answers listed below. Is each fixed finding fixed, as its answer says, without breaking anything else? A commit among them that answers no finding is judged as new work: whether it is right, tested and within the story. What is left of an earlier finding answered as fixed is a finding: report it with that finding\'s id in its title and at that finding\'s severity, lower only when its why says why what is left matters less.',
   architecture:
-    'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the range below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
+    'The architecture alone, as the change touches the declaration (docs/design/architecture/architecture.toml), its check (tools/archcheck, the generated clippy.toml files) or a decision record (docs/design/decisions/). When this brief says you read a change again, judge the fixes since your last review, in the commits named below. Judge it by AGENTS.md rules 1 to 5: contexts own facts, read only through the owner\'s public API and the `reads` the declaration allows; the domain is pure, the outside world reached through ports and adapters alone; one adapter per outside program; every fact has one source, a generated file derived, never kept by hand; invalid states cannot be written. Then the declaration against the code as it stands: each context\'s paths, the facts it owns, what it reads, the outside systems it uses and the published parts it owns are true of the crates, their dependencies and the glossary, and nothing was weakened to make a change pass. Then the generated files: every clippy.toml and the loop\'s declaration.json regenerated from the declaration (`scripts/dev cargo run -q -p archcheck -- --write`) in the same change, none edited by hand. Then the decision record: a change to the map has one in docs/design/decisions/ in the same change, saying why, as rule 1 asks. Do not judge anything else.',
   design:
     "The screens alone, by looking at them: open the pictures listed below and judge what a person sees, never the code. Judge by the guide's checklist, each point of it on each screen that changed, against the approved pictures when the story has them and else against the base's. Look at a whole screen first and say what draws the eye and in what order; then at each part: whether its words, its place and its weight say what it is and what to do with it. A fault the base already had on a screen this change draws is a finding too, its why saying so: the screen is what lands. Each finding names the one picture it shows best in (`picture`, its file name as listed), says where on the screen, and in `where` the file that draws it when you can tell. high: a person would misread the screen or miss what matters most; medium: a point of the checklist broken, or a difference from an approved picture; low: polish.",
   spec: `The specs alone: the epics and docs this change touches, judged by the epic format (docs/design/epics/index.md) and AGENTS.md. Each epic, story and done check states outcomes, criteria and the seam where each is observed, never internals (function names, schema fields, prompt text, file layout) nor the tests to write; each \`test\` criterion can be proven by a test at a seam (a command, a check, a public API, a report), and each \`person\` criterion says what David checks; each story is one purpose within size M, split only as the loop's README says (.claude/skills/pinax/README.md, "What makes a story one or two"), a size being what it risks and holds, never its lines, its dependencies and open decisions stated, and a constraint David decided is kept. Judge slicing by the epic format's "Slicing": each story a vertical slice, ending with something run through \`pinax\` and seen (a command, its output, its exit code, a store file, a contract, a hook), its done check the black-box tests that show it and \`scripts/dev check\`, never a crate's own tests; no story of plumbing alone; each of its tests specifies behaviour through the harness and names no crate's internals (the build loop's own stories, whose black box is the loop's scripts, are the one exception). Each story it adds or changes declares its size and its risk, each with a reason: its size on its Size line, its reason after a colon when it shows a sign of holding too much, and its risk on its Risk line, the level, a colon, then the reason. Judge both calls and their reasons against the epics index (docs/design/epics/index.md, Format: the size's guidelines and the signs one reviewer may not hold a story, weighed, never counted; the risk table's triggers as known risk factors, and the logic of Gate, Encryption or Commits high): a call or a reason the index does not bear out is a finding. Each docs page it changes is true of the code as it stands, and its links resolve. Of each story ask: what here does a tool, the standard library or a maintained crate already do? A story that asks for code of our own where git, git-crypt, gpg, dstask, the standard library or a maintained crate does the job is a finding (AGENTS.md rule 10). ${OWN_CODE} Of each story ask which commands would have two ways to go (an option, a fallback or a mode is one), and who asked for the second: one with no person's answer, dated, in the story or its decision record is a finding (AGENTS.md rule 4). Ask of each story and decision record whether something simpler would do what was asked, and what in it nobody asked for: either is a finding, naming what to drop or what would do. The change holds no code: do not judge any.`,
@@ -1285,39 +1195,32 @@ const timeLines = (root, cfg, dir, mine) => {
   ]
 }
 
-// What a rebase made of each commit the closing reviewer is given that a reviewer read as it was before (D-069): the
-// commit as it was, what the base brought to the same files since, and so both sides of a conflict settled by hand; what
-// it became is in the diff.
-const rebasedLines = (root, cfg, commits, rebased) => {
-  const moved = commits.filter((c) => rebased.has(c.sha))
-  if (!moved.length) return []
-  const bounds = boundsOf(cfg)
-  const left = (sha) => git(['merge-base', cfg.base, sha], { cwd: root, allow: true })
-  const shown = (args) => {
-    const got = take(bounds, `${git(args, { cwd: root, allow: true }) || ''}\n`)
-    return got.shown ? [...fenced(got.shown, 'diff'), ...(got.cut ? ['Cut at a line: the command above shows the rest.'] : [])] : ['Left out, past the bounds of this brief: the command above shows it.']
+// What a brief says of the change: the branch against the base, which its reader reads with git and no brief prints. The
+// commits it reads are named only where the branch does not tell them (`commits`): the tests commits, whose code is written
+// meanwhile, and those after an earlier read, none of them when nothing came. One a rebase changed since it was read is
+// named with the commit it was and what the base brought to the same files, both sides of a conflict settled by hand (D-069).
+const changeLines = (root, cfg, commits, rebased, whole) => {
+  const id = (sha) => sha.slice(0, 12)
+  const branch = `\`git diff ${cfg.base}...HEAD\`, its commits \`git log ${cfg.base}..HEAD\``
+  const movedLines = (c) => {
+    const was = rebased.get(c.sha)
+    if (!was) return []
+    const [from, to] = [was, heldAs(c)].map((sha) => git(['merge-base', cfg.base, sha], { cwd: root, allow: true }))
+    const theirs = from && to ? git(['log', '--abbrev=12', '--format=%h %s', `${from}..${to}`, '--', ...filesOf(c)], { cwd: root, allow: true }) : null
+    return [
+      `  - A rebase changed it since it was read: it was ${id(was)}, and the base brought to the same files ${theirs ? theirs.split('\n').join('; ') : 'no commit'}. Judge it against both sides: whether what the story meant and what the base brought both stand.`,
+    ]
   }
   return [
-    '## What the rebase made of them',
+    '## The change',
     '',
-    'A rebase changed the patch of each commit below since a reviewer read it or an answer named it. Judge what it made of each: whether what the story meant and what the base brought both stand. Where a conflict was settled by hand, hold the result against both sides.',
-    ...moved.flatMap((c) => {
-      const [was, is] = [rebased.get(c.sha), heldAs(c)]
-      const paths = filesOf(c)
-      const [from, to] = [left(was), left(is)]
-      return [
-        '',
-        `### ${is.slice(0, 12)} ${c.subject}, which was ${was.slice(0, 12)}`,
-        '',
-        `Its own side, as it was: \`git show ${was.slice(0, 12)}\``,
-        '',
-        ...shown(['show', '--no-renames', '--format=', was]),
-        '',
-        `The base's side, what it brought to the same files: \`git log -p ${from.slice(0, 12)}..${to.slice(0, 12)} -- ${paths.join(' ')}\``,
-        '',
-        ...shown(['log', '-p', '--no-renames', '--format=commit %h %s', `${from}..${to}`, '--', ...paths]),
-      ]
-    }),
+    ...(!commits
+      ? [`The branch against \`${cfg.base}\`: ${branch}. Read it with git.`]
+      : [
+          `The change is the branch against \`${cfg.base}\` (${branch}). ${commits.length ? `Of it you read these commits, each with \`git show <commit>\`. ${whole}` : 'No commit came after the round of reviews, which read all of it: you read none.'}`,
+          ...(commits.length ? ['', ...commits.flatMap((c) => [`- ${id(heldAs(c))} ${c.subject}`, ...movedLines(c)])] : []),
+        ]),
+    '',
   ]
 }
 
@@ -1377,7 +1280,7 @@ const securityLine = (said, risk, rerating) => {
 
 // One brief per kind and commit, its record beside it: the review it gets is that commit's, whatever is committed or
 // briefed again while it runs.
-const writeBrief = (cfg, dir, kind, of, range, lines, story = {}, more = {}) => {
+const writeBrief = (cfg, dir, kind, of, lines, more) => {
   const name = `review-brief-${kind}-${of.slice(0, 12)}`
   const file = path.join(dir, `${name}.md`)
   const text = `${lines.join('\n')}\n`
@@ -1386,19 +1289,9 @@ const writeBrief = (cfg, dir, kind, of, range, lines, story = {}, more = {}) => 
   const kept = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text && fs.existsSync(path.join(dir, `${name}.json`))
   if (!kept) {
     fs.writeFileSync(file, text)
-    writeJson(path.join(dir, `${name}.json`), { kind, head: of, range, at: now(), ...more })
+    writeJson(path.join(dir, `${name}.json`), { kind, head: of, at: now(), ...more })
   }
-  return { file, model: cfg.models.reviewers[kind], range }
-}
-
-// How a brief gives commits of the change: the last ones as one range to HEAD, what they leave of each other alone; any
-// others each by itself, listed by name, since git reads several ranges as one set and leaves out all but the last.
-const shownAs = (root, list, commits, tip) => {
-  const at = list.indexOf(commits[0])
-  const first = `${heldAs(commits[0])}^`
-  const last = list.length - at === commits.length && git(['merge-base', '--is-ancestor', first, tip], { cwd: root, allow: true }) !== null
-  const ranges = last ? [`${git(['rev-parse', first], { cwd: root })}..${tip}`] : commits.map((c) => `${git(['rev-parse', `${heldAs(c)}^`], { cwd: root })}..${heldAs(c)}`)
-  return { range: ranges.join(' '), diffs: ranges, log: last ? `git log ${ranges[0]}` : `git log --no-walk ${commits.map((c) => heldAs(c).slice(0, 12)).join(' ')}` }
+  return { file, model: cfg.models.reviewers[kind] }
 }
 
 // The brief of a reviewer of a change to the specs alone: the spec reviewer, or one its paths call (the architecture
@@ -1417,39 +1310,36 @@ const specBrief = (root, cfg, story, kind) => {
   // The spec reviewer called by commits that go past its findings reads those alone; owed a fixed critical or high
   // finding's re-read too, the whole change.
   const past = kind === 'spec' && !fixedSince(root, from, spec.commits, records, lastWith(records, 'spec'), (f) => SEVERE.has(f.severity)) ? pastFindings(root, cfg, from, spec.commits, records) : []
-  const given = past.length ? shownAs(root, spec.commits, past.map((x) => x.commit), tip) : null
-  const range = given
-    ? given.range
-    : again && git(['merge-base', '--is-ancestor', again.head, tip], { cwd: root, allow: true }) !== null ? `${again.head}..${tip}` : `${from}..${tip}`
+  const commits = past.length ? past.map((x) => x.commit) : again ? unreadOf(root, from, spec.commits, latest(records, kind)) : null
   const gate = recordAt(dir, 'gate', root, tip)
   const findings = findingsOf(records)
   const lines = [
     `# Review of ${story}: a change to the specs alone (${kind})`,
     '',
-    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. The change's diff is inlined below; run git and read the specs for what it does not hold: \`${given?.log || `git log ${range}`}\`, \`git show <commit>\`.`,
+    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file.`,
     '',
     `## Your focus`,
     '',
     FOCUS[kind],
     '',
+    ...changeLines(root, cfg, commits, rebasesOf(root, spec.commits, records), 'You read the rest before.'),
     `## The facts`,
     '',
     `- The commits: ${spec.commits.map((c) => `${c.sha.slice(0, 12)} ${c.subject}`).join('; ')}.`,
     `- The paths it changes: ${spec.paths.join(', ')}.`,
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate ? (gate.ok ? 'passed' : 'failed') : 'not run'}.`,
-    ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since, ${range}.`] : []),
+    ...(again ? [`- Read again: the ${kind} reviewer read this change at ${again.head.slice(0, 12)}, and a fix since changes ${again.paths.join(', ')}: judge the fixes since.`] : []),
     ...(past.length
       ? [
-          `- Read again, these commits alone: ${past.map((x) => `${x.sha.slice(0, 12)} ${x.why}`).join('; ')}. The rest of the change was read.`,
+          `- Read again, these commits alone: ${past.map((x) => `${x.sha.slice(0, 12)} ${x.why}`).join('; ')}.`,
           `- The stories they touch: ${[...new Set(past.flatMap((x) => x.stories.map((y) => `${y.id} (${y.state})`)))].join(', ') || 'none'}: read each whole in its epic.`,
         ]
       : []),
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, spec.commits, f, notedOf(records)))] : []),
     '',
   ]
-  for (const d of given?.diffs || [range]) lines.push(...diffOf(root, cfg, d, lines), '')
   lines.push(...answerFor(kind))
-  return writeBrief(cfg, dir, kind, tip, range, lines, {}, { commits: commitIds(spec.commits) })
+  return writeBrief(cfg, dir, kind, tip, lines, { commits: commitIds(spec.commits), ...(commits ? { read: commitIds(commits) } : {}) })
 }
 
 export { readerEffort }
@@ -1500,8 +1390,8 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
   const rebased = rebasesOf(root, mine, records)
   const round = roundOf(root, cfg, said, from, mine, after, rebased)
   const owed = kind === 'tests' ? null : readsOwed(root, cfg, from, mine, after, round, rebased)
-  // The commits the closing reviewer is given, and those a reviewer the paths call after it is; any other reads the whole
-  // change.
+  // The commits a reviewer is given: the tests reviewer, those red proved; the closing one, those no other read; and one the
+  // paths call again, those that do. Any other reads the whole change.
   const closing = kind === 'closing'
   // It reads the builder's trail once, so it reads last: after every reviewer of the round and every answer.
   if (closing) {
@@ -1512,9 +1402,7 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
     if (open.length) refuse(`the closing reviewer reads last: findings open: ${open.join(', ')}`)
   }
   const again = owed?.called.find((a) => a.kind === kind) || null
-  const commits = closing ? owed.commits : again ? again.commits : null
-  const given = commits?.length ? shownAs(root, mine, commits, tip) : null
-  const range = kind === 'tests' ? `${from}..${testsCommit}` : given ? given.range : closing && owed ? `${tip}..${tip}` : `${from}..${tip}`
+  const commits = kind === 'tests' ? (leading.length ? leading : null) : closing ? owed.commits : again ? again.commits : null
   const paths = [...new Set((commits || []).flatMap(filesOf))]
   // What the reviewers the round had none of would ask of these commits, and the architecture's question whenever they
   // touch what its reviewer guards (D-062).
@@ -1540,7 +1428,7 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
   const lines = [
     `# Review of ${story}: ${said.story.title} (${kind})`,
     '',
-    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. The diff of the range you review is inlined below; run git and read the code for what it does not hold: \`${given?.log || `git log ${range}`}\`, \`git show <commit>\`, the files around it.`,
+    `You are a reviewer the builder did not brief: this file, written by the build loop's script, is all you are told. Work read-only in ${root}; change no file. Read the change with git, and the code around it.`,
     '',
     `## Your focus`,
     '',
@@ -1550,6 +1438,7 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
     ...(only ? ['', RESHAPE] : []),
     ...(said.story.refactor && kind === 'general' ? ['', refactorLine(said.story.refactor)] : []),
     '',
+    ...changeLines(root, cfg, commits, rebased, kind === 'tests' ? 'Their code is written while you read: none of it is yours to judge.' : 'The rest was read.'),
     `## The story`,
     '',
     `${said.story.id}, size ${said.story.size}, risk ${risk.level} (${risk.declared ? `declared ${risk.declared}` : `briefed ${said.risk?.level || 'low'}`}${rerating ? `, re-rated ${rerating.risk}` : ''}, from the diff ${risk.diff}${risk.spec ? `, the spec ${risk.spec}` : ''}); the contexts it declares: ${(said.contexts || []).join(', ') || 'none'}.`,
@@ -1571,7 +1460,6 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
     `- Gate at HEAD ${tip.slice(0, 12)}: ${gate && !gate.size ? 'failed, nothing run' : gate ? `${gate.ok ? 'passed' : 'failed'}, the whole suites CI's; size ${gate.size.lines ?? gate.size.code + gate.size.tests} lines, code and tests together (${gate.size.deleted} deleted); test paths changed since the red commit: ${gate.tests_changed.join(', ') || 'none'}` : 'not run'}.`,
     ...triggers.map((t) => `- Risk trigger: ${t.trigger} (${t.level}): ${t.paths.join(', ')}`),
     ...(rerating ? [`- Re-rated by the general reviewer: size ${rerating.size}, because "${rerating.size_reason}"; risk ${rerating.risk}, because "${rerating.risk_reason}".`] : []),
-    ...(commits ? [`- The commits you read: ${commits.map((c) => `${heldAs(c).slice(0, 12)} ${c.subject}`).join('; ') || 'none: no commit came after the round of reviews'}. The rest of the change was read.`] : []),
     ...(redAt ? [`- CI failed at ${redAt.slice(0, 12)}, the story's pushed head: ${(readJson(path.join(dir, 'ci.json'))?.why || []).join('; ') || 'its record names no run'}. Judge whether the commits since fix what failed.`] : []),
     ...(kind === 'general' ? [unnamedLine(root, from, tip), gapLine(root, from, tip), dependencyLine(gate)] : []),
     ...(kind === 'security' || asks.includes('security') ? [securityLine(said, risk, rerating)] : []),
@@ -1581,12 +1469,10 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
     ...(findings.length ? ['', '## Findings so far, with their answers', '', ...findings.map((f) => findingLine(root, mine, f, notedOf(records)))] : []),
     ...(kind === 'general' ? ['', ...TIME, '', ...rerateLines(cfg, said, mine, gate, risk)] : []),
     ...(closing && owed.first ? ['', ...timeLines(root, cfg, dir, mine)] : []),
-    ...(closing ? ['', ...rebasedLines(root, cfg, commits, rebased)] : []),
     '',
   ]
-  for (const d of given ? given.diffs : closing ? [] : [range]) lines.push(...diffOf(root, cfg, d, lines), '')
   lines.push(...answerFor(kind, looks))
-  return writeBrief(cfg, dir, kind, kind === 'tests' ? testsCommit : tip, range, lines, said.story, {
+  return writeBrief(cfg, dir, kind, kind === 'tests' ? testsCommit : tip, lines, {
     // A commit the closing read is spared is none it read: one no longer spared (its answer names another) is owed.
     commits: commitIds(kind === 'tests' ? leading : closing ? mine.filter((c) => !owed.spared.includes(c)) : mine),
     ...(commits ? { read: commitIds(commits) } : {}),
@@ -1594,9 +1480,9 @@ export const reviewBrief = (root, cfg, story, kind, { draws = true } = {}) => {
   })
 }
 
-// What the closing reviewer's first read holds beside the diff (D-030, D-062): the builder's trail since the story's first brief, from the transcripts
+// What the closing reviewer's first read holds beside the commits (D-030, D-062): the builder's trail since the story's first brief, from the transcripts
 // of every session that briefed it and this one (each thing it said, each command it ran with the first lines of what came back and whether it
-// failed, each file it wrote), bounded as a diff is, its latest entries kept when it is too long; and the gate's
+// failed, each file it wrote), bounded by the config's `trail` bytes, its latest entries kept when it is too long; and the gate's
 // records of the done check's commands.
 const trailLines = (root, cfg, story, dir) => {
   // Every session that briefed the story, and this one: a build resumed in another session is read whole.
@@ -1638,7 +1524,7 @@ const trailLines = (root, cfg, story, dir) => {
     const tail = r ? `${r.error ? 'failed' : 'returned'}: ${one(r.text.split('\n').filter((l) => l.trim()).slice(-3).join(' | '), 300) || 'nothing'}` : 'no result in the transcript'
     return `- ran: \`${e.text}\` (${tail})`
   })
-  const most = Math.floor((cfg.bounds?.total ?? 98304) / 2)
+  const most = cfg.trail
   const kept = []
   let size = 0
   for (let i = rendered.length - 1; i >= 0; i--) {
@@ -1663,7 +1549,7 @@ const trailLines = (root, cfg, story, dir) => {
   ]
 }
 
-// What the tests reviewer reads beside the diff (D-028): each `test` criterion with the tests red found failing on an
+// What the tests reviewer reads beside the commits (D-028): each `test` criterion with the tests red found failing on an
 // assertion that are named for it; the tests already passing, by name; the glossary.
 const testsLines = (root, cfg, said, red) => {
   const failed = (red?.failed || []).filter((f) => f.assertion).map((f) => f.test)

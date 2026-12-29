@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { notedOf, reratingOf, reviewRecords, state } from './brief.mjs'
 import { nowAndThenLines, nowAndThenOf, repeatedOf, repeatedText } from './now-and-then.mjs'
-import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, sum, usageOf, zero } from './span.mjs'
+import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, stepMinutesOf, sum, usageOf, zero } from './span.mjs'
 import { picturesOf } from './design.mjs'
 import { roundsOf } from './gate.mjs'
 import { cleanRecord, keepReport, shareRecords, shareText, whoOf, withPowerState } from './records.mjs'
@@ -87,6 +87,9 @@ const ciTimeOf = (record) => {
 // The rounds as the report's text says them: how many, and what caused each after the second.
 const roundsText = (rounds) =>
   rounds.length ? `${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'}${rounds.length > 2 ? `: ${rounds.slice(2).map((r, i) => `${i + 3}: ${r.causes.join(' and ')}`).join('; ')}` : ''}` : ''
+const andOf = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : `${xs[0] ?? 'none'}`)
+const stepsText = ({ step_minutes: s, ci_wait_minutes: ci }) =>
+  `minutes: red ${s.red}; gates ${andOf(s.gates)}; reviews ${andOf(s.reviews.map((r) => `${r.minutes}${r.longest ? ` (${r.longest} ${r.longest_minutes})` : ''}`))}; builder ${s.builder}; and CI alone ${ci}`
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 // What was predicted beside what happened (EP16's AC22, Proofhouse's M0.01zt), and the calls declared beside their
@@ -340,11 +343,13 @@ export const report = async (args) => {
   }
   // And every run the loop started, a failed one's too, as review run kept it.
   const kept = path.join(recordsOf(root, cfg, story), READER_RUNS)
+  const readers = []
   for (const line of fs.existsSync(kept) ? fs.readFileSync(kept, 'utf8').split('\n') : []) {
     let a = null
     try {
       a = JSON.parse(line)
     } catch {}
+    if (a?.kind && a.started && a.ended) readers.push({ kind: a.kind, from: ms(a.started), to: ms(a.ended) })
     if (a?.session && a.transcript && !runs.some((r) => r.id === a.session)) runs.push({ id: a.session, transcript: a.transcript, role: a.role })
   }
   const { entries, missing } = entriesOf({ project, session, span, prices: cfg.prices, unpriced, reviewers, runs })
@@ -352,8 +357,9 @@ export const report = async (args) => {
   // When its merge landed it, the merge commit's own time, whoever merged it and whenever it is reported: the retro counts builds by it; null for one that merged nothing.
   const landed_at = merged?.merge ? git(['show', '-s', '--format=%cI', merged.merge], { cwd: root, allow: true }) || null : null
   const steps = events.map((e) => ({ from: ms(e.at), to: ms(e.end || e.at) })).filter((e) => Number.isFinite(e.from) && Number.isFinite(e.to))
-  const { tokens, dollars, roles, minutes, idle } = usageOf(entries, span, { merged: ms(landed_at), steps })
-  const ciWait = ciWaitOf(events, undefined, idle)
+  const { tokens, dollars, roles, ...clock } = usageOf(entries, span, { merged: ms(landed_at), steps })
+  const { minutes, idle } = clock
+  const took = stepMinutesOf({ events, readers, working: builder?.working || [], clock, nested: span.nested, waitOf: (left) => ciWaitOf(events, undefined, left) })
   if (roles.builder) {
     // A transcript that names no effort: the one the brief set the builder.
     roles.builder.effort = roles.builder.effort || said.models?.builder?.effort || null
@@ -396,7 +402,7 @@ export const report = async (args) => {
   // a story merged by hand is never left stopped.
   const status = landedNow ? 'landed' : opts.status || (['push', 'ci', 'land'].includes(s.step) ? 'built' : 'stopped')
   const usage = {
-    agents: entries.map(({ list, going, ...e }) => e),
+    agents: entries.map(({ list, going, working, ...e }) => e),
     roles: Object.fromEntries(Object.keys(roles).sort().map((k) => [k, roles[k]])),
     tokens,
     dollars: round(dollars, 2),
@@ -404,9 +410,11 @@ export const report = async (args) => {
     prices: cfg.prices.read,
     unpriced: [...unpriced].sort(),
     minutes: round(minutes, 1),
-    // The minutes waiting on CI, and the build's own (P22): the tally counts the build's own.
-    ci_wait_minutes: ciWait,
-    build_minutes: round(Math.max(0, minutes - ciWait), 1),
+    // The minutes in which nothing but CI ran, and the build's own (P22), which the tally counts, with where they went:
+    // durations alone, since the shared records say no time (D-037).
+    ci_wait_minutes: took.ci_wait,
+    build_minutes: took.build,
+    step_minutes: took.steps,
     // What the minutes leave out: each stretch longer than an hour in which nothing of the run was going. A report from
     // before it was kept has none, and its minutes are ended at its merge when they are read (records.mjs buildMinutesOf).
     idle_minutes: round(idle.reduce((n, s) => n + s.to - s.from, 0) / 60000, 1),
@@ -511,5 +519,5 @@ export const report = async (args) => {
   writeJson(path.join(dir, 'report.json'), record)
   keepReport(root, record)
   const shared_as = shareText(cfg, shareRecords(root, cfg))
-  return { data: record, text: [record.line, roundsText(rounds), ...ownLines(ours), ...record.review.noted.map((f) => `noted ${f.id} ${f.title} at ${f.where}`), repeatedText(record.repeated), ...nowAndThenLines(record.now_and_then), shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
+  return { data: record, text: [record.line, stepsText(record.usage), roundsText(rounds), ...ownLines(ours), ...record.review.noted.map((f) => `noted ${f.id} ${f.title} at ${f.where}`), repeatedText(record.repeated), ...nowAndThenLines(record.now_and_then), shared_as].filter(Boolean).join('\n'), story, fields: { status, kind } }
 }

@@ -54,7 +54,8 @@ $ARGUMENTS
    the title of one of its proposals or by the figures that say why none: the test suites' speed (`test_speed`), what
    costs most for what it buys in `dollars` and in `minutes`, and what in the product costs more to keep than to replace
    or drop (`product`). With files of code past their limit to judge, it answers for each of them too (`long_files`, D-086): a
-   proposal to split it, or why it stands whole. Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing
+   proposal to split it, the id of an earlier one still open or accepted and not built yet, or why it stands whole; one whose
+   split is accepted then waits for its story, unasked. Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing
    is weighed before trimming it. The brief also names the tests that failed and then passed on the same code and were not
    put right since, and the low findings the closing reviewers noted since the last retro. The loop records them in `docs/design/proposals.json`, each with its id, the state open, the
    script's facts for its files (never the proposer's word), its expectations and its advice, and marks the retro done;
