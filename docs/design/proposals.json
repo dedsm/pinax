@@ -6795,6 +6795,451 @@
       "state": "dropped",
       "reason": "At most $0.10 a build is saved, and the boundaries staying well defined is worth a second look at each fix that touches them",
       "decided": "2026-12-27T16:57:09.134Z"
+    },
+    {
+      "id": "P108",
+      "retro": "2026-12-29T16:54:11.311Z",
+      "kind": "review",
+      "title": "A finding the closing reviewer shows is still not fixed keeps the severity it had, so an unfinished fix is not noted and landed",
+      "why": "P101 lets a low finding of the closing reviewer be noted and hold nothing. That is right for new small faults, and this leaves it so. But the closing reviewer also says when an earlier finding answered as fixed is not fixed, and it may rate what is left as low. In ST207 that let a medium security finding land open. R12 (security, medium): a search running beside `pinax encrypt --lock` can leave the pages' words in the clear in a store that says it is locked. It was answered as fixed. R36 (closing, low) said it was only narrowed, and was answered by a sentence in the glossary. R39 (low) said the fault is still there and that AC207j does not hold, and it was only noted. I read the code: `view()` in crates/pinax-cli/src/cmd/find.rs still reads the pages first and opens the database after, as R39 describes. The change is a few words in the closing reviewer's brief: when a fix leaves part of an earlier finding standing, report it at that finding's severity, name its id, and rate it lower only by saying why what is left matters less. D-062 and the README say the same. The fault itself is the product's and needs a story of its own, whatever is decided here.",
+      "arithmetic": "The closing reviewer's noted findings since the last retro are 17, in 5 builds. Three say that an earlier finding answered as fixed was only partly fixed: ST206 R17 (of R12, low), ST209 R26 (of R24, low) and ST207 R39 (of R36, low, itself of R12, medium). By this rule the first two stay noted and the third is held. So it holds about 1 build in the 10 landed since the last retro. The cost there is one more round: a fix, a gate, a push and a CI run. The later closing reads of this window cost $2.30 for 8, about $0.29 each, and the builder's own steps come on top. The median build does not move: 0 dollars and 0 minutes. It adds no agent. In a build it holds it can cause one more closing read, with that read's cache writes, included in the $0.29.",
+      "files": [
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/closing.test.mjs",
+        ".claude/skills/pinax/test/noted.test.mjs",
+        "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/closing.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/noted.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-062-a-change-is-read-once-and-one-reviewer-closes-it.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It changes words in one brief and strengthens the review guarantee; what is noted and what holds a landing is still decided by severity alone, as today."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P109",
+      "retro": "2026-12-29T16:54:11.311Z",
+      "kind": "check",
+      "title": "The browser tests a story changes are repeated for at most about five minutes, and at least five times each",
+      "why": "`send` runs each browser test a story adds or changes 20 times, whatever that takes, and the round's findings cannot be fixed until it ends, because the tests run in the checkout. With a few tests that is seconds. With many it is longer than CI. The change: the first pass is timed, and the number of passes is set so that the whole stays near CI's own length (about 300 s), never under 5 and never over the 20 of today. The report says how many passes there were. What is given up: a test that fails rarely is missed more often when many change at once. For a test that fails 14 times in 100, 20 runs catch it 95% of the time, 12 runs 84% and 6 runs 60%. Ending the repeat was weighed first and is not proposed: it was added on 2026-12-27 because flaky tests that were not a build's own were sending builds round again, and 20 builds are too few to say it is not needed.",
+      "arithmetic": "Five builds of the 20 ran it: 152 tests, 3,040 runs, 1,541.9 s, and no failure. ST205 took 909.6 s for 127 tests (45.5 s a pass, so 6 passes in 300 s), ST213 476.2 s for 18 tests (23.8 s a pass, so 12). The other three took 129.9, 24.2 and 2 s and stay at 20 passes. The most it saves is 10.2 min in ST205 and 2.9 in ST213. What it really saves is less and not measured: the round also waits for its reviewers, and their times are not in the reports (P81, open, would give them). M medium's rise from 32.8 to 46.1 min, by what made it: (1) larger builds, as far as the tally shows: the same window's dollars are up 28% but 6% down against the lines changed. (2) The builds of 26 and 27 December, most of them 36 to 53 min (ST198 36.4, ST196 44.7, ST195 46.3, ST201 53.3). (3) ST200, 941 min in its report, with a night's gap in it, from before P106. (4) Of the five I found since P105 and P106 landed, three took 18.4, 25.0 and 30.7 min, under the old baseline, and the two slow ones, ST205 (75.1) and ST213 (64.4), are the two with the long repeats. The gate's checks are 94.8 of 1,224.4 min (7.7%) over all 20 builds, so they are not the cause. I found ten of the eleven M medium builds health counts. Both builds this shortens stay above the median, so the median is not expected to move: 0. It shortens the longest builds. Dollars 0, and no agent is added.",
+      "files": [
+        ".claude/skills/pinax/loop/now-and-then.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md",
+        ".claude/skills/pinax/test/repeat.test.mjs",
+        "docs/design/decisions/d-069-what-judges-a-change-runs-at-once.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/now-and-then.mjs",
+          "loop": true,
+          "guarantees": [
+            "ready and push"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/repeat.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "docs/design/decisions/d-069-what-judges-a-change-runs-at-once.md",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M medium",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "M medium",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It weakens a check of the ready and push guarantee that David set two days ago, for a gain on few builds; the time limit and the least number of runs are his to choose."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P110",
+      "retro": "2026-12-29T16:54:11.311Z",
+      "kind": "tests",
+      "title": "The tests of the site, of what is hidden and of what changed are split by what they are about, and those that need no browser leave the browser's files",
+      "why": "AGENTS.md rule 9 says that what the server decides is asked with no browser. These files follow it test by test but not by file, and the loop tells a browser test by its file's name (`browserFiles`). So their server-only tests are left out of the gate, run first in CI, and are repeated 20 times when a story changes them. `web_privacy.rs` holds 13 such tests beside 9 that use a browser, `web_changed.rs` 16 beside 9, and `site.rs` 13 of its 39. They would move to `asks_privacy.rs`, `asks_changed.rs` and `asks_site.rs`, as `asks_inbox.rs` already stands; one of the site's that would cost the gate too much stays, and the story says which and what it takes. `site.rs` is about four things: the published site's checks and reference, its guides, its videos and its keyboard shortcuts. Four merges changed it since the last retro, each a different part. It would become `site.rs`, `site_guides.rs`, `site_videos.rs` and `site_shortcuts.rs`. What two of the new files share goes into the harness once. No test changes its words, so what is proved stays the same.",
+      "arithmetic": "29 server-only tests move out of the first two files, 13 and 16, and up to 13 out of the site's, whose cost in the gate is not measured yet. Of the first two, by ST214's CI run they take about 38 s of wall on the 4-core Linux runners (20.9 and 17.0 s). They would then run at every gate, so a failure is seen before the push instead of after a CI run of about six minutes. The cost is a longer gate: my estimate is 30 to 38 CPU s for the first two, against the 409 CPU s of ST214's suite, spread over the machine's cores. They are not repeated any more either: at least 10 of the 127 tests ST205 ran 20 times were such ones. CI's own work stays the same, so no saving is claimed for the suites. How many of the five red CI heads of this window (ST201, ST207, ST209, ST213, ST214) came from these tests is not known. Splitting `site.rs` saves no time either: its 39 tests are 432 s of wall in whatever file they stand. Dollars and minutes: 0 on the median.",
+      "files": [
+        "tests/tests/site.rs",
+        "tests/tests/web_privacy.rs",
+        "tests/tests/web_changed.rs",
+        "tests/tests/site_guides.rs",
+        "tests/tests/site_videos.rs",
+        "tests/tests/site_shortcuts.rs",
+        "tests/tests/asks_privacy.rs",
+        "tests/tests/asks_changed.rs",
+        "tests/tests/asks_site.rs",
+        "tests/src/site.rs",
+        "tests/src/web.rs"
+      ],
+      "facts": [
+        {
+          "path": "tests/tests/site.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_privacy.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_changed.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/site_guides.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/site_videos.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/site_shortcuts.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/asks_privacy.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/asks_changed.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/asks_site.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/site.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/src/web.rs",
+          "loop": false,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "Tests move with their words unchanged and no guarantee's file is touched; the names of test files in epics and guides that cite them have to follow."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P111",
+      "retro": "2026-12-29T16:54:11.311Z",
+      "kind": "loop",
+      "title": "The loop's two longest scripts are split by step: the gate, the push, the landing and CI; the story's brief, what a review leaves owed, and the reviewers' briefs",
+      "why": "`gate.mjs` holds four steps that change apart: the gate and its checks; the push with its title and description; the landing with GitHub's rebase and signing; and CI with its artifacts and reruns. `brief.mjs` holds three: the story's brief and start; the review records with what `next` finds owed; and the reviewers' briefs. Since the last retro the changes to `gate.mjs` fell in all four parts, each for its own reason: the base asked first, the release title, what the closing reviewer noted, and CI jobs that never ran. Other steps already use the parts as if they were apart: `send.mjs` takes `ci`, `land` and `push` from the gate's file, and `gate.mjs`, `red.mjs`, `report.mjs`, `review.mjs` and `send.mjs` take the review's state from the brief's. Splitting also lets the list of guarantees say which file enforces what: today `gate.mjs` alone is named under the gate, ready and push, CI, landing and the done check, so any change to it touches all five.",
+      "arithmetic": "1,628 and 1,703 lines, each changed by 3 merges since the last retro. By line ranges, `gate.mjs` is about 640 lines of gate, 330 of push, 240 of landing and 350 of CI; `brief.mjs` is about 370 of the story's brief, 730 of review state and 530 of reviewers' briefs. The saving would be in what a builder reads when it changes the loop. The tally does not split its carry by file, so I promise none. It falls only on the loop's own stories, so the median build does not move: 0 dollars, 0 minutes. It is a move with no change of behaviour, which the loop's tests hold, but for the two that change with it: one imports the title from `gate.mjs`, the other names the file that enforces each guarantee. No agent is added.",
+      "files": [
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/brief.mjs",
+        ".claude/skills/pinax/loop/push.mjs",
+        ".claude/skills/pinax/loop/land.mjs",
+        ".claude/skills/pinax/loop/ci.mjs",
+        ".claude/skills/pinax/loop/review-state.mjs",
+        ".claude/skills/pinax/loop/review-brief.mjs",
+        ".claude/skills/pinax/loop/loop.mjs",
+        ".claude/skills/pinax/loop/send.mjs",
+        ".claude/skills/pinax/loop/red.mjs",
+        ".claude/skills/pinax/loop/review.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/map.md",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/title.test.mjs",
+        ".claude/skills/pinax/test/retro.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/push.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/land.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/ci.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review-state.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review-brief.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/loop.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/send.mjs",
+          "loop": true,
+          "guarantees": [
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/red.mjs",
+          "loop": true,
+          "guarantees": [
+            "red"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/map.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/title.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/retro.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "The two files enforce the gate, review, push, CI, landing, the done check and the risk floor, so where each part goes and which guarantee each new file is named under is settled first."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P112",
+      "retro": "2026-12-29T16:54:11.311Z",
+      "kind": "retro",
+      "title": "A long file whose split David accepted is asked about again until it is split",
+      "why": "A retro that finds a long file with an accepted split not built yet is told to answer `whole`, with the proposal as why. `longFilesOf` then keeps that answer until the file has grown by a quarter, and never looks at the proposal. If the story is dropped, or lands without splitting the file, no retro asks again. The closing reviewer noted this in ST214 (R23), and the code still does it (long-files.mjs, lines 30 to 32). The change: such a file is answered with the accepted proposal's id, recorded as waiting for it, and not judged again while that proposal waits to be built. Once a story has landed for it and the file is still past its limit, or the proposal is dropped, the file is asked about again.",
+      "arithmetic": "This retro proposes splits for 5 of the 8 files asked about. If David accepts them and they are not built by the next retro, all five would be recorded as standing whole and left alone up to about 1.25 times their length: about 2,130 lines for `brief.mjs`, 2,115 for `site.rs`, 2,035 for `gate.mjs`. It costs nothing in a build: 0 dollars and 0 minutes. It adds no agent.",
+      "files": [
+        ".claude/skills/pinax/loop/long-files.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/README.md",
+        ".claude/skills/pinax/test/retro-questions.test.mjs"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/long-files.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/retro-questions.test.mjs",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It is a small fix to what a retro remembers, in files that enforce no guarantee."
+      },
+      "state": "open"
     }
   ]
 }
