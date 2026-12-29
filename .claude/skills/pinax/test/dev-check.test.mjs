@@ -12,8 +12,7 @@ import { envOf, passing, BLACK_BOX, FAKE_CARGO, lines, changeTree, EXAMPLE, ever
 
 const RUNNER = path.join(CHECKOUT, 'scripts/conformance')
 
-// A planted tree: scripts/check.d/<name> for each check ({ body, exec }), and other files as given. The harness, at
-// the brief's per-file bound, has no room for the helpers this file shares with check.test.mjs.
+// A planted tree: scripts/check.d/<name> for each check ({ body, exec }), and other files as given.
 const tree = (name, checks, files = {}) => {
   const dir = path.join(BASE, name)
   fs.rmSync(dir, { recursive: true, force: true })

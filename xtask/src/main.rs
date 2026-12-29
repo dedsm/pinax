@@ -116,6 +116,7 @@ struct Held<'a> {
 #[derive(Serialize)]
 struct Placed<'a> {
     id: &'a str,
+    status: &'a str,
     section: Option<Section>,
 }
 
@@ -222,7 +223,11 @@ fn run() -> Result<ExitCode> {
             .map(|e| Held {
                 path: &e.path,
                 epic: &e.id,
-                stories: e.stories.iter().map(|s| Placed { id: &s.id, section: s.section }).collect(),
+                stories: e
+                    .stories
+                    .iter()
+                    .map(|s| Placed { id: &s.id, status: &s.status, section: s.section })
+                    .collect(),
                 criteria: &e.criteria,
             })
             .collect();

@@ -5,7 +5,7 @@
 // scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ANSWERS, assessed, atBase, proposalsOf, retroBrief, retroBy, series, tallied, world } from './harness.mjs'
+import { ANSWERS, EPIC, assessed, atBase, proposalsOf, retroBrief, retroBy, series, tallied, world } from './harness.mjs'
 import { LOOP_LONG } from './harness-long.mjs'
 
 const SPEED = { none: 'no suite grew: 1200 CPU s against 1190' }
@@ -66,6 +66,9 @@ const recorded = (w, proposals, answers) => {
   return JSON.parse(done.out)
 }
 const briefed = (w) => retroBrief(w).text
+// The base's epic with ST07, the story that splits a file: to be built, or landed.
+const epicWith07 = (status) => ({ 'docs/design/epics/ep01-a.md': `${EPIC}\n### ST07: The split\n\nIt splits the file.\n\n- **Status**: ${status}\n` })
+const landed = (w) => atBase(w, epicWith07('done'), 'refactor(kernel): the split')
 
 test('AC214h: a retro is asked about each long file, and an answer that leaves one out, or says neither how it is split nor why it stands, is not recorded', () => {
   const w = world('ac214h-answers')
@@ -107,9 +110,50 @@ test('AC214h: a retro is asked about each long file, and an answer that leaves o
   decided('--drop', 'not now')
   splitsNothing('P1', 'a dropped proposal')
   decided('--accept', 'ST07')
-  splitsNothing('P1', 'an accepted proposal, whose story may have landed')
+  landed(w)
+  splitsNothing('P1', 'an accepted proposal whose story has landed')
+  decided('--accept', 'loop-2026-12-20')
+  splitsNothing('P1', 'one accepted into what no epic holds, built long ago')
 })
 
+test('AC217g: a long file with an accepted split is answered with its id, waits unasked for its story, and is asked about again once that has landed or the proposal is dropped', () => {
+  const w = world('ac217g')
+  atBase(w, { [LONG]: lines(1200), ...epicWith07('open') })
+  recorded(w, [assessed('split the long one', [LONG])], saying({ path: LONG, whole: 'one table, read as one' }))
+  const decided = (...how) => assert.equal(w.loop('retro', 'decide', 'P1', ...how).status, 0)
+  decided('--accept', 'ST07')
+  // Grown by a quarter, it is asked about: its split is accepted, and no retro has said so of it yet.
+  atBase(w, { [LONG]: lines(1500) })
+  assert.match(briefed(w).replace(/\s+/g, ' '), /split is accepted[^.]*its id/)
+  const entry = recorded(w, [], saying({ path: LONG, proposal: 'P1' }))
+  assert.deepEqual(entry.long_files.find((f) => f.path === LONG), { path: LONG, lines: 1500, proposal: 'P1' })
+
+  // However long it grows meanwhile.
+  atBase(w, { [LONG]: lines(2500) })
+  const { out, text } = tallied(w)
+  assert.deepEqual([out.long_files.asked, out.long_files.standing].map((l) => l.some((f) => f.path === LONG)), [false, false])
+  const [waits] = out.long_files.waiting
+  assert.deepEqual([waits.path, waits.lines, waits.proposal, waits.story], [LONG, 2500, 'P1', 'ST07'])
+  const line = text.split('\n').find((l) => l.includes(LONG))
+  for (const word of ['2500 lines', 'waits for ST07', 'P1']) assert.ok(line.includes(word), line)
+  assert.doesNotMatch(briefed(w), /src\/long\.rs/, 'the retro is not asked about it')
+  recorded(w, [], ANSWERS)
+
+  const isAsked = (why) => {
+    const { long_files: said } = tallied(w).out
+    assert.deepEqual([said.asked.some((f) => f.path === LONG), said.waiting], [true, []], why)
+    assert.match(briefed(w), /src\/long\.rs/, why)
+  }
+  decided('--drop', 'not now')
+  isAsked('its split is dropped')
+  decided('--accept', 'ST07')
+  assert.equal(tallied(w).out.long_files.waiting.length, 1)
+  decided('--accept', 'loop-2026-12-20')
+  isAsked('no epic holds the story')
+  decided('--accept', 'ST07')
+  landed(w)
+  isAsked('its story landed and it is still past its limit')
+})
 test('AC214h: a file said to stand whole is listed apart with why, and asked about again only once it has grown by a quarter', () => {
   const w = world('ac214h-whole')
   atBase(w, { [LONG]: lines(1200) })

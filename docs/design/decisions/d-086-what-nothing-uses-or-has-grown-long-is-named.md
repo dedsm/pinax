@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended on 2026-12-29 (a file whose split is accepted waits for its story)
 date: 2026-12-29
 ---
 
@@ -20,7 +20,7 @@ The rules for hooks and promises were tried on the app that day, with a planted 
 
 1. **A module a context's `reads` names and no file of its crate imports is refused**, by the check that refuses one imported and not named. It is asked only between two contexts that each have a crate, as a whole context read and not used is today: what the web server takes of the web app is its built files, which no import shows, and the web app has no Rust file. The declaration then says what is used, and an import that is new shows in it.
 2. **A function of the product's code is at most 150 lines**, by clippy's own lint (`too_many_lines`), the adapters' and the tools' among it. Its threshold is in each generated `clippy.toml`. The adapters and the tools have none of their own, and keep none; rule A5 of the declaration changes so that one is generated at the root too, which clippy reads for a crate without its own. It holds that threshold and no ban, so what an adapter may reach stays as it is. Tests are left out: a walk of a screen is long because its steps are.
-3. **A long file is named at a retro, and an agent judges it.** Over 1,000 lines for a file of the product, and over 1,500 for one of the tests, of the loop or of the scripts, the tally warns. The retro answers for each: a proposal to split it, by what it is about, or why it stands whole. One found to stand whole is not asked about again until it has grown by a quarter. No check fails and no build is told: a length says where to look and nothing about whether the file is good.
+3. **A long file is named at a retro, and an agent judges it.** Over 1,000 lines for a file of the product, and over 1,500 for one of the tests, of the loop or of the scripts, the tally warns. The retro answers for each: a proposal to split it, by what it is about, or why it stands whole. One found to stand whole is not asked about again until it has grown by a quarter. One whose split is accepted is answered with that proposal, and waits unasked until its story has landed or the proposal is dropped. No check fails and no build is told: a length says where to look and nothing about whether the file is good.
 4. **The web app's lint takes those three rules.** The rules for React's compiler are left out. So the plugin is taken at its version 5.2, which has the two rules of React's own and needs no other package: its version 7 brings about thirty, all for the compiler's rules.
 
 ## Rejected

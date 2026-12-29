@@ -39,7 +39,7 @@ the change risked. The minutes went the same way: the whole suites ran at every 
    reviewer, on those commits alone. A commit it is not given that touches the declaration, its check or a decision
    record: the architecture reviewer, on that commit alone; one that changes the declaration, that reviewer
    before the closing one, given to it or not. The fix of its low findings alone, and a change of
-   documents alone: nobody.
+   documents alone that fixes none above low: nobody.
 3. **A commit is read by its patch.** Each review keeps the commits its brief was made of, so a rebase that changes
    none of them owes no read, and one that changed a commit owes that commit's. A commit the branch still holds stands
    for itself alone: code read, reverted and brought back is read again.

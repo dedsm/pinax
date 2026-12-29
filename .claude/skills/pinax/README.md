@@ -262,8 +262,12 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   review without it is not recorded, and the report lists them, `review.own`), and is asked whether a page of the site now says something untrue; docs when the change touches the docs; security when the risk is high: beside the general one
   when it is high before any re-rating (declared so, by the diff's paths or by the spec's own word), after it when its
   re-rating alone makes it high, its brief giving which as the reason it reads; architecture, on Opus, when the change touches the declaration,
-  its check or a decision record. Each brief is the script's, from the story, the criteria, the facts and the diff
-  (inlined, each file's diff up to 32 KB and 96 KB in all), never the builder's notes. `review run` is the one command
+  its check or a decision record. Each brief is the script's, from the story, the criteria and the facts, never the
+  builder's notes, and prints nothing of the change: it says the change is the branch against `origin/main`, which its reader
+  reads with git. It names commits only where the branch does not tell them: to the tests reviewer, the tests commits red
+  proved; and to one that reads what came after an earlier read, the closing reviewer among them, those commits. One a rebase changed is
+  named with the commit it was and the base's commits to the same files. The script finds them, from red's record and from the
+  commits each review keeps (the commit it read at and those it read), and no argument names one. `review run` is the one command
   a review takes (D-035): it briefs the reviewers `next` names (or the kinds given), starts each side by side as
   `claude -p 'Read <brief> and do what it says.' --agent pinax-reader --model <its role's> --effort <its agent's>`, its
   tools those the agent's `tools:` line names, StructuredOutput aside (Bash, Read, Grep, Glob, given as `--tools`; the
@@ -300,21 +304,22 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   commits no reviewer of the round read, against the findings and their answers, together with the builder's own trail
   against the records: what it said, the commands it ran and how each ended, and the files it wrote, from the
   transcripts of every session that briefed the story, since its first brief (the script writes it into the brief,
-  bounded to half of what a diff is given, its latest entries kept), with the gate's record and the tests changed since
+  bounded by the config's `trail`, its latest entries kept), with the gate's record and the tests changed since
   red. In the trail it looks for verification claimed but never run, a test changed after red that weakens what red
   proved, an answer whose fix does not do what the answer says, and a check skipped or weakened. Where the commits touch
   what the architecture reviewer guards, its brief asks that too, as it asks what the docs or the security reviewer
   would when the round had none. A commit that changes the declaration itself, made after the architecture reviewer last
   read it or in a change whose round had none, is that reviewer's first, on it alone, whatever it answers: the closing one is refused until it has read, and
-  so it is after the closing read too. What a rebase made of a commit it read is the closing reviewer's.
+  so it is after the closing read too. What a rebase made of a commit it read is the closing reviewer's. What is left of an
+  earlier finding answered as fixed it reports with that finding's id and at its severity, lower only with why what is left matters less.
   After it, who reads a commit:
 
   | A commit made after the closing read | Read by |
   |---|---|
-  | the fix of a critical or high finding of its own | the closing reviewer, on it alone |
+  | the fix of a critical, high or medium finding of its own, whatever low one it fixes beside it | the closing reviewer, on it alone |
   | code or tests that answer none of its findings (a check that failed, a red CI run) | the closing reviewer, on it alone |
   | what a rebase made of a commit whose patch it changed, by itself or by a conflict settled by hand (D-069) | the closing reviewer, on it alone, against both sides |
-  | the fix of a medium finding of its own, or of a low one fixed beside it, or a change of documents alone | nobody |
+  | the fix of its low findings alone, or a change of documents alone that fixes none above low | nobody |
   | either of those, touching the declaration's check or a decision record | the architecture reviewer, on it alone |
   | any commit that changes the declaration | the architecture reviewer, on it alone, before the closing reviewer when that one is due too |
 
@@ -402,8 +407,10 @@ rebase, then the gate. It keeps the story's commits
   reviewers', and prints one line: dollars, tokens, minutes, agents, gates, the loop's own faults and what the closing read cost and raised (each read of each
   reviewer with its dollars and severities in `review.reads`), then what caused each round after the second (`rounds`), a line for each thing of our own the general reviewer named or one saying there is none, a line for each finding noted (`review.noted`), what the runs of the browser's tests said and took (`repeated`), a line for each test that failed and then passed on the same code (`now_and_then`), and what became of its push ("Where the records are"); `health`
   compares the recent runs with the baseline and says when a retro is due, which the session that started the build
-  runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
-  and `usage.build_minutes`), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
+  runs (`/pinax:retro`). The report keeps the minutes in which nothing but CI ran apart from the build's own (`usage.ci_wait_minutes`
+  and `usage.build_minutes`), where its own went (`usage.step_minutes`, printed under the report's line: red, each gate, each round of reviews, the reviewers that
+  read at once, with the one that took longest, and the builder's own work, which is all the rest; what ran at once is counted once, a reviewer's under the red or the gate it ran beside
+  and the builder's under any step it ran beside, so they add up to the build's own, and they are durations, never a time: D-037), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
   requests that carried it, priced, by tool and by the loop step it ran in), each compaction of its context
   (`compactions`: when, in which step, the context before and after, the requests and findings after it),
   and the builder's own requests by loop step (`steps`: each step's requests, its dollars by kind of token, its mean context
@@ -424,7 +431,7 @@ then name the source `branch`, and `ready` and `land` refuse that once `main` ha
 Everything that is Pinax's own is in `loop/config.json`:
 
 - `testSteps`: the ceiling of the steps the loop's tests run, summed over the suite when `scripts/check.d/loop` runs it
-  whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`).
+  whole (`ceiling`), each snapshot's own steps counted once, and how it was set (`about`); and the most bytes a file of the tests' folder holds (`file`).
 - `base`, `launcher`, `records`, `recordsBranch`, `epics`, `proposals`, `home`: where things are; `commands`: the launcher's fmt,
   check, test and draw argument lists (`scripts/dev check` stops at its first failure itself, so the gate runs no fast
   checks of its own) and, in `nix`, the flag that adds the flake's checks to the check (and, after them,
@@ -461,12 +468,7 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `measure`: what the size counts: the lines of code and of tests a story adds, the loop's own scripts and tests
   among them, which the gate and the review brief report as one number. No line count refuses or flags a story: its
   size is what it risks and holds. `specs`: the done check's word cap.
-- `bounds`: what each reviewer's brief prints, in bytes: a file's diff whole up to `file` (32 KB), cut at a line's end
-  past it with its line count and where it stopped, and nothing past `total` (96 KB) in all, each one left named with
-  its size and line count, so each stays one read; the whole is what is printed, the headings, the line numbers and
-  a reviewer's brief before its diff counted. Each reviewer's brief inlines the diff of the range it reviews (the whole
-  change, the tests commit, or the commits a later read was called for, alone; a change to the specs' alike), the code and the tests
-  before the paths `measure` skips, each file cut or left out named with the `git diff` that shows the rest.
+- `trail`: the bytes of the builder's trail the closing reviewer's brief holds, its latest entries kept.
 - `blackBox`: what a story's done check may run, its full check (`check`) and the black-box tests (`tests`: the
   harness's, and the loop's own, its black box); the brief flags any other command, a crate's own tests most of all
   (the epics index's "Slicing"). The spec reviewer judges slicing by the same section.
@@ -779,8 +781,9 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never |
 | The defects found later in landed code, each with the commit and the story that fixed it (`defects`) | what a retro proposes against the defects that reach main | never |
 | Dollars against measured lines, the least-squares line health reads dollars against (`fit`) | when a retro is due | never |
+| The minutes of each step of a build, red, its gates, its rounds of reviews and the builder's own work, what ran at once counted once, and apart those in which nothing but CI ran: each step's median by size, the reports from before left out and counted (`step_minutes`) | which step a retro's proposal on minutes works on | never |
 | The tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in (`now_and_then`) | which test a retro asks to have put right | never |
-| Each file of code written by hand past its limit, 1,000 lines, or 1,500 for the tests, the loop and the scripts, with its lines, its limit and the merges that changed it since the last retro, the longest first; apart, those a retro said stand whole, with why (`long_files`) | which long file is split | never |
+| Each file of code written by hand past its limit, 1,000 lines, or 1,500 for the tests, the loop and the scripts, with its lines, its limit and the merges that changed it since the last retro, the longest first; apart, those a retro said stand whole, with why, and those that wait for the story that splits them (`long_files`) | which long file is split | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
 | The builder's own requests by loop step, with their dollars by kind of token, their mean context and the findings answered in each, by size (`steps`) | who fixes findings and at what context, when to compact | never |
@@ -816,9 +819,10 @@ dollars (`dollars`) and in minutes (`minutes`), a rise past health's threshold a
 costs more to keep than to replace or drop (`product`), from the code that works around an outside program and the
 decisions amended again and again (the config's `retro.product`), which the brief lists. A retro with a file past its limit to judge answers a fifth (`long_files`, D-086), for each such
 file the tally lists: a proposal that names it in its files and splits it by what it is about, its title or, for one of an
-earlier retro still open, its id; or why it stands whole, as one does whose split is accepted and not built yet. A block that leaves a file out is not recorded. One said to stand whole is asked
+earlier retro still open or accepted and not built yet, its id; or why it stands whole. A block that leaves a file out is not recorded. One said to stand whole is asked
 about again once it has grown by a quarter (the config's `long_files.again`), and one whose split is proposed at every
-retro until it is split. No gate, no check and no build is told of a long file. Any rule, reviewer, check,
+retro until it is accepted: it then waits for its story, unasked, and the tally lists it so, until that story has landed with the file still past its
+limit, or the proposal is dropped. No gate, no check and no build is told of a long file. Any rule, reviewer, check,
 dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it. Every proposal waits
 for the owner, `health` listing the open ones by the saving each expects, the largest first. A loop change that makes
 things worse is fixed forward: the loop undoes nothing and builds no proposal by itself.
@@ -830,7 +834,7 @@ things worse is fixed forward: the loop undoes nothing and builds no proposal by
 process of its own, as many at once as there are cores (one fewer beside the check's other parts), each timed: a file or a few per step (red, the gate, review,
 ready and push, ci, the report, the tally and the retro, the brief and its reference, CI's and the check's
 time, and a landing after `main` moved), a step's split so that no file's tests, which run one after another, hold the
-suite's wall far past the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI
+suite's wall far past the others', each within the config's `testSteps.file`, over the harness, `harness.mjs` and the CI
 and pull request helpers with the stand-in for `gh` in `harness-ci.mjs`, which are no test files; red runs only the
 files its tests commit changes. Each test builds throwaway clones under `tmp/loop-test/<its file>/`, each with a bare
 remote as its origin and the loop committed as `origin/main` has it, a stand-in for `scripts/dev`, for `gh` and for

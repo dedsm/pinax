@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EPIC, briefText, builtToGate, nextOf, reviewBy, reviewsBy, world } from './harness.mjs'
+import { patchesIn, readsIn } from './harness-brief.mjs'
 import { gateNext, nextIn } from './harness-next.mjs'
 import { claudeCalls } from './harness-claude.mjs'
 import { rebaseHere } from './harness-ci.mjs'
@@ -48,7 +49,8 @@ test('AC159k: a rebase that changed the patch of the tests, of the code and of a
   const text = briefText(w.records, 'closing')
   assert.match(text, /rebase/i)
   for (const sha of [...now, ...was]) assert.ok(text.includes(sha.slice(0, 12)), `${sha} as it was and as it is: ${text}`)
-  assert.match(text, /another lane/, 'what the base brought to the same files')
+  const theirs = w.sh(['git', 'log', '-1', '--format=%h', '--abbrev=12', 'origin/main'])
+  for (const read of readsIn(text)) assert.ok(read.said.includes(theirs), `what the base brought to the same files: ${read.said}`)
   assert.notEqual(nextIn(said).step, 'review', 'one read')
 })
 
@@ -58,6 +60,7 @@ test('AC159k: a tests commit and a code commit whose conflicts are settled by ha
   reviewsBy(w, { general: [] })
   const tests = 'tests/tests/a.rs'
   w.land({ [WORK]: nine({ 5: 'another lane' }), [tests]: '#[test]\nfn theirs() {}\n' }, 'feat(new): the same lines')
+  const was = ['HEAD~1', 'HEAD'].map((at) => w.sh(['git', 'rev-parse', at]))
   const settle = (file, text) => {
     w.write(file, text)
     w.sh(['git', 'add', file])
@@ -68,6 +71,7 @@ test('AC159k: a tests commit and a code commit whose conflicts are settled by ha
   assert.throws(goOn, 'both change one line')
   settle(WORK, nine({ 5: 'another lane and the code' }))
   goOn()
+  const theirs = w.sh(['git', 'log', '-1', '--format=%h', '--abbrev=12', 'origin/main'])
   const runs = readers(w)
   const next = nextOf(w)
   assert.equal(next.step, 'gate', next.why)
@@ -77,7 +81,8 @@ test('AC159k: a tests commit and a code commit whose conflicts are settled by ha
   const said = reviewBy(w, w.records, 'closing', 'c1')
   const text = briefText(w.records, 'closing')
   assert.match(text, /both sides/)
-  for (const line of ['fn theirs', 'another lane', 'the code', 'another lane and the code']) assert.match(text, new RegExp(`^[ +-]*\\+.*${line}`, 'm'), line)
+  assert.deepEqual(readsIn(text).map((c) => c.sha), was.map((_, i) => w.sh(['git', 'log', '-1', '--format=%h', '--abbrev=12', `HEAD~${was.length - 1 - i}`])))
+  for (const [i, sha] of was.entries()) for (const side of [sha.slice(0, 12), theirs]) assert.ok(readsIn(text)[i].said.includes(side), `${side}: ${text}`)
   assert.notEqual(nextIn(said).step, 'review', 'one read')
 })
 
@@ -98,11 +103,12 @@ test('AC159k: a conflict settled by hand after the closing read has that commit 
   assert.ok(due.why.includes(w.sh(['git', 'rev-parse', 'HEAD']).slice(0, 12)), due.why)
   const said = reviewBy(w, w.records, 'closing', 'c2')
   const text = briefText(w.records, 'closing')
-  assert.match(text, /^\+another lane and the story$/m)
   assert.match(text, /both sides/)
-  assert.match(text, /^[ +-]*\+the story$/m, 'its own side')
-  assert.match(text, /^[ +-]*\+another lane$/m, "the base's side")
-  assert.doesNotMatch(text, /^\+pub fn new\(\) \{\}$/m, 'nothing a rebase left as it was')
+  const [read, ...others] = readsIn(text)
+  assert.deepEqual(others, [], 'nothing a rebase left as it was')
+  assert.match(patchesIn(w, text), /^\+another lane and the story$/m)
+  assert.ok(read.said.includes(fix.slice(0, 12)), 'its own side')
+  assert.ok(read.said.includes(w.sh(['git', 'log', '-1', '--format=%h', '--abbrev=12', 'origin/main'])), "the base's side")
   assert.notEqual(nextIn(said).step, 'review')
 })
 
@@ -137,6 +143,7 @@ test('AC159k: a conflict settled by hand once the change was sent is read by the
 test('AC159k: a tests commit a rebase changed before any other reviewer read it is still told to the closing one, against both sides', () => {
   const tests = 'tests/tests/a.rs'
   const w = world('ac159k-before-round', { at: 'tested' })
+  const proved = w.sh(['git', 'rev-parse', 'HEAD'])
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   w.land({ [tests]: '#[test]\nfn theirs() {}\n' }, 'feat(new): the same file')
   assert.throws(() => rebaseHere(w), 'both add the test file')
@@ -148,8 +155,8 @@ test('AC159k: a tests commit a rebase changed before any other reviewer read it 
   assert.deepEqual(nextOf(w).kinds, ['closing'])
   reviewBy(w, w.records, 'closing', 'c1')
   const text = briefText(w.records, 'closing')
-  assert.match(text, /What the rebase made of them/)
-  assert.match(text, /assert_eq!\(1, 2\)/, 'what red proved')
+  assert.match(text, /both sides/)
+  assert.ok(readsIn(text)[0].said.includes(proved.slice(0, 12)), 'what red proved')
 })
 
 test('AC159k: a tests commit amended by hand after a rebase is not what red proved', () => {

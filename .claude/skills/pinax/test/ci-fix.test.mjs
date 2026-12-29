@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { world, briefText, nextOf, tallied, reviewBy } from './harness.mjs'
+import { patchesIn } from './harness-brief.mjs'
 import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
@@ -32,8 +33,9 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   assert.match(next.why, new RegExp(fix.slice(0, 12)))
   const read = reviewBy(w, w.records, 'closing', 'c2')
   const brief = briefText(w.records, 'closing')
-  assert.match(brief, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
-  assert.doesNotMatch(brief, /^diff --git a\/tests\/tests\/a\.rs/m, 'and nothing before the red head')
+  const patch = patchesIn(w, brief)
+  assert.match(patch, /^\+pub fn new\(\) -> u8 \{$/m, 'the fix')
+  assert.doesNotMatch(patch, /^diff --git a\/tests\/tests\/a\.rs/m, 'and nothing before the red head')
   assert.match(brief, new RegExp(`CI failed at ${red.slice(0, 12)}`))
   next = nextIn(read)
   assert.equal(next.step, 'push', next.why)

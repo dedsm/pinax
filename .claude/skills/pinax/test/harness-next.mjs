@@ -1,5 +1,5 @@
-// The harness's helpers for the gate a test runs and what a step says is next (not a test file itself); beside
-// harness.mjs, which holds the brief's per-file bound.
+// The harness's helpers for the gate a test runs and what a step says is next (not a test file itself), beside
+// harness.mjs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'

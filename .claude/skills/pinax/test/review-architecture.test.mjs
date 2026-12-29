@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EPIC, world, RED, reviewBy, reviewsBy, nextOf, specDir, builtToGate, briefText } from './harness.mjs'
+import { patchesIn } from './harness-brief.mjs'
 import { claudeCalls } from './harness-claude.mjs'
 import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 
@@ -69,8 +70,9 @@ test('AC150l: once the closing read is made, a commit that changes the declarati
     const after = nextIn(reviewBy(w, w.records, kind, `a${++n}`))
     const said = briefText(w.records, kind)
     assert.match(said, /rules 1 to 5/, file)
-    assert.ok(said.includes(`diff --git a/${file} b/${file}`), `${file}: its diff`)
-    assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, `${file}: nothing before it`)
+    const patch = patchesIn(w, said)
+    assert.ok(patch.includes(`diff --git a/${file} b/${file}`), `${file}: its commit`)
+    assert.doesNotMatch(patch, /^diff --git a\/tests\/tests\/a\.rs/m, `${file}: nothing before it`)
     assert.ok(after.step !== 'review', `${file}: read once`)
   }
 })
@@ -99,8 +101,9 @@ test('a change to the specs alone calls the architecture reviewer again when a f
   next = nextIn(reviewBy(w, specDir(w), 'architecture', 'ar2'))
   assert.equal(next.step, 'push', next.why)
   const said = briefText(specDir(w), 'architecture')
-  assert.match(said, /^\+\[contexts\.new\]$/m, "the fix's diff")
-  assert.doesNotMatch(said, /^\+\[contexts\]$/m, 'nothing before its last review')
+  const patch = patchesIn(w, said)
+  assert.match(patch, /^\+\[contexts\.new\]$/m, 'the fix')
+  assert.doesNotMatch(patch, /^\+\[contexts\]$/m, 'nothing before its last review')
   assert.match(said, /R1 \(low\) the context unnamed[^\n]*fixed in/, 'the findings so far, with their answers')
 })
 

@@ -49,6 +49,7 @@ export const dollarsOf = (u, p) => {
   return d.input + d.output + d.cache_read + d.cache_write
 }
 
+const FOLLOWS_CI = /loop\.mjs (?:send|ci)\b/
 // One transcript's lines the span holds (`inside`, a time's test; all of them when none is given): each request once,
 // its tool calls, its times.
 export const measure = (transcript, inside, prices, unpriced) => {
@@ -59,7 +60,15 @@ export const measure = (transcript, inside, prices, unpriced) => {
   // to the notice of its end.
   const going = []
   const began = new Map()
-  const ended = (id, t) => began.has(id) && going.push({ from: began.get(id), to: t })
+  // Its commands of those, but the ones that follow CI.
+  const working = []
+  const following = new Set()
+  const ended = (id, t) => {
+    if (!began.has(id)) return
+    const span = { from: began.get(id), to: t }
+    going.push(span)
+    if (!following.has(id)) working.push(span)
+  }
   for (const line of readLines(transcript)) {
     const t = ms(line.timestamp)
     if (inside && !inside(t)) continue
@@ -69,7 +78,10 @@ export const measure = (transcript, inside, prices, unpriced) => {
       times.push(t)
       going.push({ from: t, to: t })
       for (const b of Array.isArray(line.message?.content) ? line.message.content : []) {
-        if (b?.type === 'tool_use' && !began.has(b.id)) began.set(b.id, t)
+        if (b?.type === 'tool_use' && !began.has(b.id)) {
+          began.set(b.id, t)
+          if (FOLLOWS_CI.test(b.input?.command || '')) following.add(b.id)
+        }
         if (b?.type === 'tool_result') ended(b.tool_use_id, t)
       }
     }
@@ -113,6 +125,7 @@ export const measure = (transcript, inside, prices, unpriced) => {
     end: times.length ? iso(Math.max(...times)) : null,
     list,
     going,
+    working,
   }
 }
 
@@ -290,7 +303,7 @@ export const idleIn = (going, from, to) => {
 const clockOf = (entries, span, { merged = NaN, steps = [] } = {}) => {
   const starts = entries.map((e) => ms(e.start)).filter(Number.isFinite)
   const ends = entries.map((e) => ms(e.end)).filter(Number.isFinite)
-  if (!starts.length || !ends.length) return { minutes: 0, idle: [] }
+  if (!starts.length || !ends.length) return { minutes: 0, idle: [], from: NaN, to: NaN }
   const from = Math.min(...starts)
   const to = Math.max(from, Number.isFinite(merged) ? merged : Math.max(...ends))
   let left = 0
@@ -302,7 +315,50 @@ const clockOf = (entries, span, { merged = NaN, steps = [] } = {}) => {
     reach = Math.max(reach, n.to)
   }
   const idle = idleIn([...entries.flatMap((e) => e.going), ...steps, ...span.nested], from, to)
-  return { minutes: (to - from - left - overlapOf(idle, from, to)) / 60000, idle }
+  return { minutes: (to - from - left - overlapOf(idle, from, to)) / 60000, idle, from, to }
+}
+
+// Spans as the fewest that cover the same time, none of which overlaps another, in order.
+const united = (spans) => {
+  const out = []
+  for (const s of [...spans].filter((x) => x.to > x.from).sort((a, b) => a.from - b.from)) {
+    const last = out.at(-1)
+    if (last && s.from <= last.to) last.to = Math.max(last.to, s.to)
+    else out.push({ from: s.from, to: s.to })
+  }
+  return out
+}
+const minutesIn = (spans) => spans.reduce((n, s) => n + s.to - s.from, 0) / 60000
+// Where a build's minutes went: red, each gate, and each round of reviews, the reviewers that read at once, with the one
+// that took longest and what it took by itself; and the builder's own work, all the rest, the loop's short steps in it.
+// What ran at once is counted once, under the first of these it is, so they add up to the build's own minutes: the run's
+// less the wait for CI (`ci_wait`), which is the time in which nothing else ran, no step of the loop's but those that
+// follow CI and no command of the builder's (`working`). `clock` is clockOf's, `nested` the span's, `readers` the runs of the
+// reviewers, each `{ kind, from, to }`, and `waitOf` the wait for CI outside the spans it is given.
+export const stepMinutesOf = ({ events, readers, working, clock, nested, waitOf }) => {
+  const at = (...steps) =>
+    events
+      .filter((e) => steps.includes(e.step))
+      .map((e) => ({ from: Math.max(ms(e.at), clock.from), to: Math.min(ms(e.end || e.at), clock.to) }))
+      .filter((s) => s.to > s.from)
+  const [red, gates, rounds] = [united(at('red')), at('gate'), united(at('review run'))]
+  const ci_wait = waitOf(united([...clock.idle, ...nested, ...working, ...at(...new Set(events.map((e) => e.step).filter((step) => !['ci', 'send'].includes(step))))]))
+  let taken = united([...clock.idle, ...nested])
+  const own = (spans) => {
+    const before = minutesIn(taken)
+    taken = united([...taken, ...spans])
+    return round(minutesIn(taken) - before, 1)
+  }
+  const steps = { red: own(red), gates: gates.map((g) => own([g])), reviews: rounds.map((r) => ({ minutes: own([r]), ...longestIn(r, readers) })) }
+  const spent = [steps.red, ...steps.gates, ...steps.reviews.map((r) => r.minutes)].reduce((n, m) => n + m, 0)
+  const build = round(Math.max(0, clock.minutes - ci_wait), 1)
+  return { ci_wait, build, steps: { ...steps, builder: round(Math.max(0, build - spent), 1) } }
+}
+const longestIn = (span, readers) => {
+  const took = new Map()
+  for (const r of readers) if (r.from < span.to && r.to > span.from) took.set(r.kind, (took.get(r.kind) || 0) + r.to - r.from)
+  const [longest, time] = [...took].sort((a, b) => b[1] - a[1])[0] || [null, null]
+  return { longest, longest_minutes: longest && round(time / 60000, 1) }
 }
 
 // The entries' spending, whole and by role: each role's model, effort, tokens, dollars (whole and by kind of token,

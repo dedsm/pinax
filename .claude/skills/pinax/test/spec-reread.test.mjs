@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EPIC, briefText, reviewBy, specDir, world } from './harness.mjs'
+import { patchesIn, readsWhole } from './harness-brief.mjs'
 import { gateNext, nextIn } from './harness-next.mjs'
 
 const FILE = 'docs/design/epics/ep01-a.md'
@@ -51,9 +52,10 @@ test('AC150a: stories a change to the specs adds after its findings are answered
   write(w, epic({ ...fixed, ST04: 'the fourth works' }), 'docs(epics): a fourth')
   write(w, epic({ ...fixed, ST04: 'the fourth works', ST05: 'the fifth works' }), 'docs(epics): a fifth')
   const brief = readAgain(w, 'two stories added')
-  assert.match(brief, /^\+- AC1 test: the fourth works$/m)
-  assert.match(brief, /^\+- AC1 test: the fifth works$/m)
-  assert.doesNotMatch(brief, /^\+- AC1 test: the (second|third)/m, 'nothing it read, nor the fix that owes no read')
+  const patch = patchesIn(w, brief)
+  assert.match(patch, /^\+- AC1 test: the fourth works$/m)
+  assert.match(patch, /^\+- AC1 test: the fifth works$/m)
+  assert.doesNotMatch(patch, /^\+- AC1 test: the (second|third)/m, 'nothing it read, nor the fix that owes no read')
   assert.match(brief, /ST04[^\n]*ST05/, 'the stories they touch, named')
   assert.doesNotMatch(brief, /ST03[^\n]*ST04[^\n]*ST05/)
 })
@@ -69,9 +71,9 @@ test('AC150a: a commit that fixes a finding of one story and rewrites a criterio
 
   const w = read('ac150a-another', [about('low', 'ST02', 'a word')])
   answer(w, 'R1', write(w, epic({ ST02: 'the second works well', ST03: 'the third does something else' }), 'docs(epics): the word, and more'))
-  const brief = readAgain(w, "another story's criterion rewritten")
-  assert.match(brief, /^\+- AC1 test: the third does something else$/m)
-  assert.match(brief, /^-- AC1 test: the third works$/m)
+  const patch = patchesIn(w, readAgain(w, "another story's criterion rewritten"))
+  assert.match(patch, /^\+- AC1 test: the third does something else$/m)
+  assert.match(patch, /^-- AC1 test: the third works$/m)
 })
 
 test('AC150a: a story the line a finding cites only mentions is not one the finding is about', () => {
@@ -88,15 +90,15 @@ test('AC150a: a story the line a finding cites only mentions is not one the find
 test('AC150a: a fix that removes a story besides is read, that commit alone', () => {
   const w = read('ac150a-removed', [about('low', 'ST02', 'a word')])
   answer(w, 'R1', write(w, epic({ ST02: 'the second works well' }), 'docs(epics): the word, the third gone'))
-  const brief = readAgain(w, 'a story removed')
-  assert.match(brief, /^-### ST03: ST03 thing$/m)
-  assert.doesNotMatch(brief, /^\+### ST02/m)
+  const patch = patchesIn(w, readAgain(w, 'a story removed'))
+  assert.match(patch, /^-### ST03: ST03 thing$/m)
+  assert.doesNotMatch(patch, /^\+### ST02/m)
 })
 
 test('AC150a: a fix that adds a story besides is read, that commit alone', () => {
   const w = read('ac150a-slipped', [about('low', 'ST02', 'a word')])
   answer(w, 'R1', write(w, epic({ ST02: 'the second works well', ST03: START.ST03, ST04: 'the fourth works' }), 'docs(epics): the word, and a fourth'))
-  assert.match(readAgain(w, 'a story added'), /^\+### ST04: ST04 thing$/m)
+  assert.match(patchesIn(w, readAgain(w, 'a story added')), /^\+### ST04: ST04 thing$/m)
 })
 
 test("AC150a: a criterion above the stories is the story's it names: another's rewritten is read, the finding's own calls nobody", () => {
@@ -117,9 +119,7 @@ test('AC150a: a fixed high finding and a commit that answers none are one run of
   const w = read('ac150a-both', [about('high', 'ST02', 'a contradiction')])
   answer(w, 'R1', write(w, epic({ ST02: 'the second works, once' }), 'docs(epics): the contradiction, the third gone'))
   write(w, epic({ ST02: 'the second works, once and for all' }), 'docs(epics): a thought')
-  const brief = readAgain(w, 'both due')
-  assert.match(brief, /^\+### ST02: ST02 thing$/m, 'the whole change')
-  assert.match(brief, /^\+- AC1 test: the second works, once and for all$/m)
+  readsWhole(readAgain(w, 'both due'))
 })
 
 test('AC150q: the spec reviewer is asked of each story and decision record what would be simpler and what nobody asked for, each a finding', () => {

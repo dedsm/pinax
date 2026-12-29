@@ -1,5 +1,5 @@
 // The harness's helpers for what `scripts/dev check` runs, shared by the test files of its Rust phases and of the
-// classes of change it checks (not a test file itself); beside harness.mjs, which holds the brief's per-file bound.
+// classes of change it checks (not a test file itself), beside harness.mjs.
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

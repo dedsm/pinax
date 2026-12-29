@@ -27,7 +27,7 @@ case $1 in
         console.log(JSON.stringify({ epics: paths.map((path) => {
           const lines = git("show", at + ":" + path).trimEnd().split("\\n")
           const starts = lines.flatMap((l, i) => (/^### ST/.test(l) ? [i] : []))
-          const stories = starts.map((s, n) => ({ id: lines[s].slice(4).split(":")[0], section: { start: s + 1, end: lines.slice(0, starts[n + 1] ?? lines.length).findLastIndex((l) => l.trim()) + 1 } }))
+          const stories = starts.map((s, n) => ({ id: lines[s].slice(4).split(":")[0], status: (/^- [*][*]Status[*][*]: (.*)$/m.exec(lines.slice(s, starts[n + 1]).join("\\n")) || [])[1] || "", section: { start: s + 1, end: lines.slice(0, starts[n + 1] ?? lines.length).findLastIndex((l) => l.trim()) + 1 } }))
           const criteria = lines.flatMap((l) => (/^- [*][*](AC[^*]+)[*][*] .([a-z]+).: (.*)$/.test(l) ? [{ label: RegExp.$1, tag: RegExp.$2, text: RegExp.$3 }] : []))
           return { path, epic: path, stories, criteria }
         }) }))' "$4"

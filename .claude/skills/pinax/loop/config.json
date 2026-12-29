@@ -63,7 +63,7 @@
     "base": "tmp/base"
   },
   "specs": { "doneWords": 250 },
-  "bounds": { "file": 32768, "total": 98304 },
+  "trail": 49152,
   "decisions": "^docs/design/decisions/d-(\\d+)-[^/]+\\.md$",
   "dependencies": { "lock": "Cargo.lock", "npm": "web/package-lock.json" },
   "generated": ["**/clippy.toml", ".claude/skills/pinax/loop/declaration.json"],
@@ -221,8 +221,9 @@
       {"key": "roles", "measure": "each role's dollars by kind of token, its turns, its tool calls and its reads", "decision": "which role a retro's proposal works on", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
       {"key": "reads", "measure": "what each reviewer's first read of a story and its later ones cost and raised by severity, and the share of a build's minutes its gates' checks take", "decision": "which reviewers read a story and how often, and what its gates run", "from": "D-062"},
       {"key": "rounds", "measure": "the heads of a change CI ran on, those after the second summed by what caused each: a finding, a failed job, a rebase, a new commit", "decision": "what a build's rounds are spent on, and so what the gate runs before the change is sent", "from": "D-069"},
+      {"key": "step_minutes", "measure": "the minutes of each step of a build (red, its gates, its rounds of reviews, the builder's own work between them), what ran at once counted once, and apart those in which nothing but CI ran: each step's median by size", "decision": "which step a retro's proposal on minutes works on", "from": "D-087"},
       {"key": "now_and_then", "measure": "the tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in", "decision": "which test a retro asks to have put right", "from": "D-069"},
-      {"key": "long_files", "measure": "each file of code past its limit (long_files), with its lines and the merges that changed it since the last retro; apart, those a retro said stand whole, with why", "decision": "which long file is split", "from": "D-086"},
+      {"key": "long_files", "measure": "each file of code past its limit (long_files), with its lines and the merges that changed it since the last retro; apart, those a retro said stand whole, with why, and those that wait for the story that splits them", "decision": "which long file is split", "from": "D-086"},
       {"key": "carry", "measure": "what the builder's tool results cost to carry: their tokens times the requests that carry them, by tool and by loop step (D-030)", "decision": "which reads a script takes over, and where a step feeds the builder more than it uses", "from": "D-030"},
       {"key": "steps", "measure": "the builder's own requests by loop step, by the step carry uses: each step's requests, its dollars by kind of token, its mean context and the findings answered in it, summed by size", "decision": "who fixes findings and at what context, when to compact", "from": "P63"},
       {"key": "compactions", "measure": "each compaction of the builder's context, with the build's dollars and the findings recorded after it (P41)", "decision": "how a build handles its context", "from": "P41"},
@@ -280,6 +281,7 @@
   "repeat": { "times": 20 },
   "testSteps": {
     "about": "The ceiling of the steps the loop's tests run, summed over the suite when scripts/check.d/loop runs it whole, the steps that build each snapshot it starts at counted once whether they ran in this run or an earlier one: 2,124 before ST105 (measured on origin/main at 7c60f98; 1,599 when the story was written), 1,626 after it, which set it more than 350 below the count before.",
-    "ceiling": 1700
+    "ceiling": 1700,
+    "file": 32768
   }
 }

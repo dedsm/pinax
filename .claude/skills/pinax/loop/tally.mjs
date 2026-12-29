@@ -13,7 +13,7 @@
 // judges what the loop changed of itself (EP16's AC21, AC22, D-087).
 import fs from 'node:fs'
 import path from 'node:path'
-import { longFilesAnswered, longFilesBrief, longFilesOf, longFilesSchema, longFilesText } from './long-files.mjs'
+import { longFilesAnswered, longFilesBrief, longFilesOf, longFilesSchema, longFilesText, toBuild } from './long-files.mjs'
 import { notPutRight, nowAndThenOver } from './now-and-then.mjs'
 import { buildMinutesOf, cleanRecord, keepRetro, landedAt, powerStateOf, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
 import { add, zero } from './span.mjs'
@@ -735,6 +735,25 @@ const roundsOver = (all) => {
   for (const c of later.flatMap((x) => x.causes || [])) causes[c] = (causes[c] || 0) + 1
   return { builds: kept.length, rounds: kept.reduce((n, x) => n + x.rounds.length, 0), later: later.length, causes: Object.fromEntries(Object.entries(causes).sort((a, b) => b[1] - a[1])) }
 }
+// The minutes each step of a build took, each step's median by size over the builds whose reports keep them, a build's gates
+// and its rounds of reviews each summed; how many reports from before are left out.
+const stepMinutesOver = (all) => {
+  const kept = all.filter((r) => r.usage?.step_minutes)
+  const total = (xs) => xs.reduce((n, x) => n + x, 0)
+  const of = {
+    red: (u) => u.step_minutes.red,
+    gates: (u) => total(u.step_minutes.gates),
+    reviews: (u) => total(u.step_minutes.reviews.map((r) => r.minutes)),
+    builder: (u) => u.step_minutes.builder,
+    ci: (u) => u.ci_wait_minutes || 0,
+  }
+  const by_size = {}
+  for (const size of [...SIZES, null]) {
+    const builds = kept.filter((r) => (SIZES.includes(sizeOf(r)) ? sizeOf(r) : null) === size)
+    if (builds.length) by_size[size || 'unsized'] = { builds: builds.length, ...Object.fromEntries(Object.entries(of).map(([step, minutes]) => [step, round(median(builds.map((r) => minutes(r.usage))), 1)])) }
+  }
+  return { by_size, left_out: all.length - kept.length }
+}
 // The proposals that wait for a decision, by the saving a build each expects, the largest first: in dollars, then in
 // minutes, each the most any size it names saves.
 const openByWorth = (list) => {
@@ -1005,7 +1024,8 @@ export const tallyOf = (root, cfg, found = null) => {
     reads,
     rounds,
     now_and_then: nowAndThen,
-    long_files: longFilesOf(root, cfg, retros),
+    step_minutes: stepMinutesOver(lastLanded),
+    long_files: longFilesOf(root, cfg, retros, list),
     noted,
     roles: ranked,
     shell: shellKinds,
@@ -1107,6 +1127,11 @@ const LINES = {
     x.builds
       ? `rounds: ${x.rounds} over ${x.builds} ${x.builds === 1 ? 'build' : 'builds'}; rounds after the second: ${x.later}${x.later ? `, by cause: ${Object.entries(x.causes).map(([cause, n]) => `${cause} ${n}`).join(', ')}` : ''}`
       : 'rounds: no build recorded them yet',
+  ],
+  step_minutes: ({ step_minutes: x }) => [
+    ...Object.entries(x.by_size).map(([size, m]) => `minutes by step ${size} (${m.builds} build${m.builds === 1 ? '' : 's'}), medians: red ${m.red}, gates ${m.gates}, reviews ${m.reviews}, builder ${m.builder}; CI alone ${m.ci}`),
+    ...(x.left_out ? [`minutes by step: ${x.left_out} build${x.left_out === 1 ? '' : 's'} left out, reported before each step's minutes were kept`] : []),
+    ...(!x.left_out && !Object.keys(x.by_size).length ? ['minutes by step: no build recorded them yet'] : []),
   ],
   now_and_then: ({ now_and_then: xs }) => (xs.length ? xs.map((x) => `fails now and then: ${x.test}, in ${x.builds.join(', ')}`) : ['fails now and then: no test, in the builds that kept it']),
   long_files: (t) => longFilesText(t.long_files),
@@ -1354,10 +1379,13 @@ const proposerBrief = (root, cfg) => {
 
 const factsText = (facts) => facts.map((f) => `${f.path}: ${f.loop ? 'in the loop' : 'not in the loop'}; ${f.guarantees.length ? `enforces ${f.guarantees.join(', ')}` : 'enforces no guarantee'}`).join('\n')
 
-const longOf = (root, cfg, t) => ({ asked: t.long_files.asked, open: mergedList(root, cfg).proposals.filter((p) => p.state === 'open') })
+const longOf = (root, cfg, t) => {
+  const { proposals } = mergedList(root, cfg)
+  return { asked: t.long_files.asked, open: [...proposals.filter((p) => p.state === 'open'), ...toBuild(root, cfg, proposals.filter((p) => t.long_files.asked.some((f) => (p.files || []).includes(f.path))))] }
+}
 
 // Why a proposer's answer is refused, or null: what `retro run` holds it to before it is recorded (D-035). `long` are the
-// long files its brief asked about, with the open proposals, one of which may split one.
+// long files its brief asked about, with the proposals open or to be built, one of which may split one.
 const proposalsRefused = (cfg, data, long) => {
   if (!data || !Array.isArray(data.proposals)) return 'it ended with no proposals ({"proposals": [...]})'
   // Each proposal carries the files it would touch, its expectations and its advice, or none of the block is recorded.

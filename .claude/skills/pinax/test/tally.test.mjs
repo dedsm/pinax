@@ -333,6 +333,6 @@ test('AC214g: with no file over its limit the tally says so', () => {
     },
   })
   const { out, text } = tallied(w)
-  assert.deepEqual(out.long_files, { asked: [], standing: [] })
+  assert.deepEqual(out.long_files, { asked: [], standing: [], waiting: [] })
   lineOf(text, 'long files: none over')
 })

@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { world, briefText, builtToGate, reviewBy, reviewsBy, nextOf, request, toolResult, usage } from './harness.mjs'
+import { patchesIn, readsIn, readsWhole } from './harness-brief.mjs'
 import { gateNext, nextIn } from './harness-next.mjs'
 import { claudeCalls } from './harness-claude.mjs'
 
@@ -20,8 +21,8 @@ const answered = (w, sha, ...ids) => {
     assert.equal(done.status, 0, done.out + done.err)
   }
 }
-// Which commits' lines a brief gives: the values the code took in them.
-const given = (text) => [...text.matchAll(/^\+ {4}(\d+)$/gm)].map((m) => Number(m[1]))
+// What the commits a brief names made of the code: the values it took in them.
+const given = (w, text) => (readsIn(text).length ? [...patchesIn(w, text).matchAll(/^\+ {4}(\d+)$/gm)].map((m) => Number(m[1])) : [])
 const ran = (w) => claudeCalls(w.fake).map((c) => c.kind)
 // What is left once no reviewer is due: the whole suites, then the push.
 const settled = (next, why) => assert.ok(['gate', 'push'].includes(next.step) && !next.kinds, `${why}: ${next.step}: ${next.why}`)
@@ -42,9 +43,8 @@ test('AC150k: each reviewer reads the change once, in one round, then one closin
   assert.equal(early.status, 1, 'not ready before it')
   const said = reviewBy(w, w.records, 'closing', 'c1')
   const text = briefText(w.records, 'closing')
-  assert.deepEqual(given(text), [3], 'the fixes, the round read before them')
-  assert.match(text, /^-    1$/m)
-  assert.doesNotMatch(text, /^diff --git a\/tests\/tests\/a\.rs/m, 'nothing the round read')
+  assert.deepEqual(given(w, text), [2, 3], 'the fixes, the round read before them')
+  assert.doesNotMatch(patchesIn(w, text), /^diff --git a\/tests\/tests\/a\.rs/m, 'nothing the round read')
   assert.match(text, /^- said: Every test passes now\.$/m, "the builder's trail")
   assert.match(text, /R1 \(high\) a crash[^\n]*fixed in/, 'each finding with its answer')
   assert.match(text, /rules 1 to 5/, "a fix of a decision record: the architecture's question is its own")
@@ -88,10 +88,7 @@ test('AC210f: the first read of the architecture reviewer is of the whole change
   w.commit({ [TOML]: '[contexts]\n' }, 'feat(new): a context')
   builtToGate(w, { ...code(1), [RECORD]: '# D-009: A choice\n' })
   reviewsBy(w, { architecture: [] })
-  assert.match(briefed(w), /^\+\[contexts\]$/m)
-  assert.match(briefed(w), /^\+# D-009: A choice$/m)
-  assert.deepEqual(given(briefed(w)), [1])
-  assert.doesNotMatch(briefed(w), /The rest of the change was read/)
+  readsWhole(briefed(w))
 })
 
 test('AC210f: a fix that changes the declaration after the architecture reviewer read it is read by that reviewer, that commit alone, before the closing read, whatever the finding', () => {
@@ -104,8 +101,8 @@ test('AC210f: a fix that changes the declaration after the architecture reviewer
     assert.deepEqual(next.kinds, ['architecture'], `${severity}: ${next.why}`)
     closesLast(w)
     const said = nextIn(reviewBy(w, w.records, 'architecture', 'a2'))
-    assert.match(briefed(w), /^\+\[contexts\.new\]$/m)
-    assert.doesNotMatch(briefed(w), /^\+\[contexts\]$/m, 'nothing it read before')
+    assert.match(patchesIn(w, briefed(w)), /^\+\[contexts\.new\]$/m)
+    assert.doesNotMatch(patchesIn(w, briefed(w)), /^\+\[contexts\]$/m, 'nothing it read before')
     assert.deepEqual([said.step, nextOf(w).kinds], ['review', ['closing']], said.why)
     settled(nextIn(reviewBy(w, w.records, 'closing', 'c1')), 'each read once')
   }
@@ -173,30 +170,57 @@ test('AC150l: code a reviewer read, taken out as a finding asked and brought bac
   assert.ok(next.why.includes(back.slice(0, 12)), next.why)
 })
 
-test('AC150k: the closing reviewer is called again on the fix of a critical or high finding of its own, that fix alone', () => {
-  const w = world('ac150k-own', { at: 'gated' })
-  reviewsBy(w, { general: [finding('low', 'a nit')] })
-  answered(w, w.commit(code(2), 'fix(new): the nit'), 'R1')
-  assert.deepEqual(gateNext(w).kinds, ['closing'])
-  reviewsBy(w, { closing: [finding('high', 'the fix panics')] })
-  answered(w, w.commit(code(3), 'fix(new): the panic'), 'R2')
-  assert.deepEqual(gateNext(w).kinds, ['closing'])
-  const said = reviewBy(w, w.records, 'closing', 'c2')
-  assert.deepEqual(given(briefText(w.records, 'closing')), [3])
-  assert.match(briefText(w.records, 'closing'), /^-    2$/m, 'against the fix it read before')
-  settled(nextIn(said), 'read again once')
+test('AC150k: the closing reviewer is called again on the fix of a critical, high or (AC217f) medium finding of its own, that fix alone', () => {
+  for (const severity of ['high', 'medium']) {
+    const w = world(`ac150k-own-${severity}`, { at: 'gated' })
+    reviewsBy(w, { general: [finding('low', 'a nit')] })
+    answered(w, w.commit(code(2), 'fix(new): the nit'), 'R1')
+    assert.deepEqual(gateNext(w).kinds, ['closing'])
+    reviewsBy(w, { closing: [finding(severity, 'the fix panics')] })
+    answered(w, w.commit(code(3), 'fix(new): the panic'), 'R2')
+    assert.deepEqual(gateNext(w).kinds, ['closing'])
+    const said = reviewBy(w, w.records, 'closing', 'c2')
+    assert.deepEqual(given(w, briefText(w.records, 'closing')), [3])
+    settled(nextIn(said), 'read again once')
+  }
 })
 
-test('AC150l: after the closing read, a fix of its medium or low findings, or a change of documents alone, calls nobody', () => {
-  const w = world('ac150l-nobody', { at: 'gated' })
+test('AC217f: after the closing read, a commit that fixes a medium finding of it is read again, whatever low one it fixes beside it or documents alone it changes, and what fixes its low findings alone, or changes documents for no such finding, calls nobody', () => {
+  const w = world('ac217f-nobody', { at: 'gated' })
   reviewsBy(w, { general: Array.from({ length: 6 }, (_, i) => finding(i % 2 ? 'low' : 'medium', `a nit ${i}`)) })
   for (const n of [1, 2]) answered(w, w.commit(code(n + 1), `fix(new): round ${n}`), ...(n === 1 ? ['R1', 'R2', 'R3'] : ['R4', 'R5', 'R6']))
   assert.deepEqual(gateNext(w).kinds, ['closing'])
-  reviewsBy(w, { closing: [finding('medium', 'a check claimed, never run'), finding('low', 'a word')] })
-  answered(w, w.commit(code(4), 'fix(new): both'), 'R7', 'R8')
-  w.commit({ 'docs/guide.md': '# Guide\n' }, 'docs(new): the guide')
+  reviewsBy(w, { closing: [finding('medium', 'a check claimed, never run'), finding('low', 'a word'), finding('low', 'another'), finding('medium', 'a page untrue')] })
+  const both = w.commit(code(4), 'fix(new): both')
+  answered(w, both, 'R7', 'R8')
+  answered(w, w.commit(code(5), 'fix(new): the other word'), 'R9')
+  const page = w.commit({ 'docs/guide.md': '# Guide\n' }, 'docs(new): the guide')
+  answered(w, page, 'R10')
+  assert.deepEqual(gateNext(w).kinds, ['closing'])
+  const said = reviewsBy(w, { closing: [finding('low', 'a last word')] })
+  assert.deepEqual(readsIn(briefText(w.records, 'closing')).map((c) => c.sha), [both, page].map((sha) => sha.slice(0, 12)))
+  settled(nextIn(said), 'read again once')
+  answered(w, w.commit(code(6), 'fix(new): the last word'), 'R11')
+  w.commit({ 'docs/guide.md': '# A guide\n' }, 'docs(new): its title')
   settled(gateNext(w), 'no reviewer reads either')
-  assert.equal(ran(w).filter((k) => k === 'closing').length, 1, 'many findings, one closing read')
+  assert.equal(ran(w).filter((k) => k === 'closing').length, 2)
+})
+
+test("AC217e: the closing reviewer is asked to report what is left of a finding answered as fixed with that finding's id and at its severity, lower only with why it matters less", () => {
+  const w = world('ac217e-asked', { at: 'gated' })
+  reviewsBy(w, { general: [finding('medium', 'a gap')] })
+  answered(w, w.commit(code(2), 'fix(new): the gap'), 'R1')
+  gateNext(w)
+  // At its first read, and at the one that follows a fix of its own.
+  for (const found of [[finding('high', 'R1 is half mended')], []]) {
+    reviewsBy(w, { closing: found })
+    const focus = /## Your focus\n([^]*?)\n## /.exec(briefText(w.records, 'closing'))[1].replace(/\s+/g, ' ')
+    const asks = focus.split('. ').find((x) => /what is left of/i.test(x)) || ''
+    for (const said of [/answered as fixed/, /\bits id\b|that finding's id/, /at (its|that finding's|the same) severity/, /lower only/, /why/]) assert.match(asks, said, focus)
+    assert.match(briefText(w.records, 'closing'), /R1 \(medium\) a gap[^\n]*fixed in/, 'the id and the severity it had')
+    if (found.length) answered(w, w.commit(code(3), 'fix(new): the rest of it'), 'R2')
+    if (found.length) gateNext(w)
+  }
 })
 
 test('AC150l: after the closing read, a commit that touches the declaration, its check or a decision record is read by the architecture reviewer, that commit alone', () => {
@@ -208,14 +232,14 @@ test('AC150l: after the closing read, a commit that touches the declaration, its
   answered(w, w.commit({ [RECORD]: '# D-009: A choice, reworded\n' }, 'docs(new): the word'), 'R1')
   assert.deepEqual(gateNext(w).kinds, ['architecture'])
   const said = reviewBy(w, w.records, 'architecture', 'a2')
-  assert.match(briefText(w.records, 'architecture'), /^\+# D-009: A choice, reworded$/m)
-  assert.doesNotMatch(briefText(w.records, 'architecture'), /^diff --git a\/crates/m, 'nothing it read before')
+  assert.match(patchesIn(w, briefText(w.records, 'architecture')), /^\+# D-009: A choice, reworded$/m)
+  assert.doesNotMatch(patchesIn(w, briefText(w.records, 'architecture')), /^diff --git a\/crates/m, 'nothing it read before')
   settled(nextIn(said), 'read')
   w.commit({ 'docs/design/architecture/architecture.toml': '[contexts]\n' }, 'docs(new): a context')
   assert.deepEqual(gateNext(w).kinds, ['architecture'])
   const then = reviewBy(w, w.records, 'architecture', 'a3')
-  assert.match(briefText(w.records, 'architecture'), /^\+\[contexts\]$/m)
-  assert.doesNotMatch(briefText(w.records, 'architecture'), /reworded/)
+  assert.match(patchesIn(w, briefText(w.records, 'architecture')), /^\+\[contexts\]$/m)
+  assert.doesNotMatch(patchesIn(w, briefText(w.records, 'architecture')), /reworded/)
   settled(nextIn(then), 'read')
 })
 
@@ -226,8 +250,8 @@ test("AC150l: a fix of the closing read's low finding in the declaration's check
   answered(w, w.commit({ 'tools/archcheck/src/main.rs': 'fn main() {}\n' }, 'fix(archcheck): the word'), 'R1')
   assert.deepEqual(gateNext(w).kinds, ['architecture'])
   const said = reviewBy(w, w.records, 'architecture', 'a1')
-  assert.match(briefText(w.records, 'architecture'), /^\+fn main\(\) \{\}$/m)
-  assert.doesNotMatch(briefText(w.records, 'architecture'), /^diff --git a\/tests/m, 'that commit alone')
+  assert.match(patchesIn(w, briefText(w.records, 'architecture')), /^\+fn main\(\) \{\}$/m)
+  assert.doesNotMatch(patchesIn(w, briefText(w.records, 'architecture')), /^diff --git a\/tests/m, 'that commit alone')
   settled(nextIn(said), 'read')
 })
 
@@ -241,7 +265,7 @@ test('AC150l: after the closing read, a commit of code or of tests for any other
   w.commit(code(4), 'fix(new): what the last check found')
   assert.deepEqual(gateNext(w).kinds, ['closing'])
   const said = reviewBy(w, w.records, 'closing', 'c2')
-  assert.deepEqual(given(briefText(w.records, 'closing')), [4], "never its own finding's fix beside it")
+  assert.deepEqual(given(w, briefText(w.records, 'closing')), [4], "never its own finding's fix beside it")
   settled(nextIn(said), 'read')
   const apart = [w.commit({ 'tests/tests/b.rs': '#[test]\nfn more() {}\n' }, 'test(new): a case')]
   w.commit({ 'docs/guide.md': '# Guide\n' }, 'docs(new): the guide')
@@ -249,9 +273,9 @@ test('AC150l: after the closing read, a commit of code or of tests for any other
   assert.deepEqual(gateNext(w).kinds, ['closing'])
   const then = reviewBy(w, w.records, 'closing', 'c3')
   const text = briefText(w.records, 'closing')
-  for (const fn of ['more', 'last']) assert.match(text, new RegExp(`^\\+fn ${fn}\\(\\) \\{\\}$`, 'm'))
-  assert.ok(text.includes(`\`git log --no-walk ${apart.map((sha) => sha.slice(0, 12)).join(' ')}\``), 'a command that lists both')
-  assert.deepEqual(given(text), [])
+  for (const fn of ['more', 'last']) assert.match(patchesIn(w, text), new RegExp(`^\\+fn ${fn}\\(\\) \\{\\}$`, 'm'))
+  assert.deepEqual(readsIn(text).map((c) => c.sha), apart.map((sha) => sha.slice(0, 12)))
+  assert.deepEqual(given(w, text), [])
   settled(nextIn(then), 'read')
 })
 
@@ -263,7 +287,7 @@ test('AC150l: a commit a rebase changed by hand calls the closing reviewer on it
   w.commit(code(7), 'refactor(new): a value')
   gateNext(w)
   reviewBy(w, w.records, 'closing', 'c1')
-  assert.deepEqual(given(briefText(w.records, 'closing')), [7], 'a commit since the round that answers no finding is read too')
+  assert.deepEqual(given(w, briefText(w.records, 'closing')), [7], 'a commit since the round that answers no finding is read too')
   w.land({ 'crates/pinax-kernel/src/lane.rs': 'pub fn lane() {}\n' }, 'feat(kernel): another lane')
   w.sh(['git', 'fetch', '-q', 'origin'])
   w.sh(['git', 'rebase', '-q', 'origin/main'])
@@ -278,8 +302,8 @@ test('AC150l: a commit a rebase changed by hand calls the closing reviewer on it
   assert.deepEqual(gateNext(w).kinds, ['closing'])
   const said = reviewBy(w, w.records, 'closing', 'c2')
   const text = briefText(w.records, 'closing')
-  assert.match(text, /^\+two, by another lane and mended$/m)
-  assert.deepEqual(given(text), [], 'the commit the rebase left as it was is not read again')
+  assert.match(patchesIn(w, text), /^\+two, by another lane and mended$/m)
+  assert.deepEqual(given(w, text), [], 'the commit the rebase left as it was is not read again')
   settled(nextIn(said), 'read')
 })
 
@@ -293,7 +317,8 @@ test('AC150l: the squash a rebase after the push changed by hand calls the closi
   w.sh(['git', '-c', 'core.editor=true', 'rebase', '--continue'])
   assert.deepEqual(gateNext(w).kinds, ['closing'])
   const said = reviewBy(w, w.records, 'closing', 'c2')
-  assert.deepEqual(given(briefText(w.records, 'closing')), [9, 10], "the base's side, and what the rebase made")
+  assert.deepEqual(given(w, briefText(w.records, 'closing')), [10], 'what the rebase made')
+  assert.ok(readsIn(briefText(w.records, 'closing'))[0].said.includes(w.sh(['git', 'log', '-1', '--format=%h', '--abbrev=12', 'origin/main'])), "the base's side")
   settled(nextIn(said), 'read')
 })
 

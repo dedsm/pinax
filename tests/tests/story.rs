@@ -499,7 +499,11 @@ fn ac124f_epic_problems_lists_the_problems_of_every_epic_in_the_tree_or_at_a_rev
 fn ac150a_epic_stories_gives_every_epic_s_stories_by_their_sections_and_its_criteria_in_the_tree_or_at_a_revision() {
     let one = "- **AC1** `check`: (ST1) One line.\n";
     let ninth = planted(one, &format!("{READY}{ONE_CONTEXT}"));
-    let eighth = ninth.replace("# EP9:", "# EP8:").replace("(ST1)", "(ST2)").replace("### ST1:", "### ST2:");
+    let eighth = ninth
+        .replace("# EP9:", "# EP8:")
+        .replace("(ST1)", "(ST2)")
+        .replace("### ST1:", "### ST2:")
+        .replace("**Status**: open", "**Status**: done");
     let s = Sandbox::new();
     s.write(TABLE, PLANTED_TABLE);
     s.git(&["init", "-q"]).set_up();
@@ -507,19 +511,22 @@ fn ac150a_epic_stories_gives_every_epic_s_stories_by_their_sections_and_its_crit
     s.git(&["add", "-A"]).set_up();
     s.git(&["commit", "-q", "-m", "an epic"]).set_up();
     let read = |args: &[&str]| xtask(&s, &[&["epic", "stories"][..], args].concat()).ok().json();
-    let of = |text: &str, epic: &str, id: &str| {
+    let of = |text: &str, epic: &str, id: &str, status: &str| {
         let start = 1 + text.lines().position(|l| l.starts_with(&format!("### {id}:"))).expect("its heading");
         serde_json::json!({
             "path": format!("{EPICS}/{}-planted.md", epic.to_lowercase()),
             "epic": epic,
-            "stories": [{ "id": id, "section": { "start": start, "end": text.trim_end().lines().count() } }],
+            "stories": [{ "id": id, "status": status, "section": { "start": start, "end": text.trim_end().lines().count() } }],
             "criteria": [{ "label": "AC1", "tag": "check", "text": format!("({id}) One line.") }],
         })
     };
-    let committed = serde_json::json!({ "epics": [of(&ninth, "EP9", "ST1")] });
+    let committed = serde_json::json!({ "epics": [of(&ninth, "EP9", "ST1", "open")] });
     assert_eq!(read(&[]), committed);
     s.write(&format!("{EPICS}/ep8-planted.md"), &eighth);
-    assert_eq!(read(&[]), serde_json::json!({ "epics": [of(&eighth, "EP8", "ST2"), of(&ninth, "EP9", "ST1")] }));
+    assert_eq!(
+        read(&[]),
+        serde_json::json!({ "epics": [of(&eighth, "EP8", "ST2", "done"), of(&ninth, "EP9", "ST1", "open")] })
+    );
     assert_eq!(read(&["--at", "HEAD"]), committed, "the epics as the commit holds them");
     xtask(&s, &["epic", "stories", "--story", "ST1"]).code(2);
 }

@@ -194,7 +194,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
 - `scripts/dev mac-paths`: `scripts/mac-paths` alone, what of a done check's `--nix` CI does not run, which `send` runs beside
   the reviewers.
 - `scripts/dev epic <epic | next> [--story <id>] [--at <rev>]`: the next ready story, as JSON (`--at`: the epics as that
-  commit holds them); `scripts/dev epic stories [--at <rev>]`: every epic's stories, by the lines of
+  commit holds them); `scripts/dev epic stories [--at <rev>]`: every epic's stories, by their status and the lines of
   their sections, and its criteria; `scripts/dev epic problems [--at <rev>]`: every epic's problems, which the gate asks of a change
   to the specs alone; it fetches the crates first, as `test` does, so it runs on a cargo home that never fetched them.
 - `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
