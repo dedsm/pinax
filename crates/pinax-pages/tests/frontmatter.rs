@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 use pinax_pages::frontmatter::{parse, serialize};
 use pinax_pages::page::{Reject, Value};
 use proptest::prelude::*;

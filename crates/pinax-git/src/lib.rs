@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 pub mod activity_cache;
 pub mod history;
 pub mod hooks_dir;

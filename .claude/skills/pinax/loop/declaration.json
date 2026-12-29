@@ -461,6 +461,7 @@
           "paths": [
             "crates/pinax-attention/src/token.rs",
             "crates/pinax-attention/src/briefing.rs",
+            "crates/pinax-attention/src/briefing/tokens.rs",
             "crates/pinax-attention/src/health.rs",
             "crates/pinax-attention/src/notify.rs",
             "crates/pinax-attention/src/item.rs",
@@ -476,6 +477,7 @@
           "paths": [
             "crates/pinax-attention/src/token.rs",
             "crates/pinax-attention/src/briefing.rs",
+            "crates/pinax-attention/src/briefing/tokens.rs",
             "crates/pinax-attention/src/item.rs",
             "crates/pinax-attention/src/hygiene.rs"
           ]
@@ -1286,6 +1288,7 @@
         "tools/**",
         "xtask/**",
         "rustfmt.toml",
+        "clippy.toml",
         "dist-workspace.toml",
         ".gitignore",
         ".envrc",

@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 use pinax_kernel::clock::Clock;
 use pinax_kernel::date::{Cadence, Date, LocalDateTime};
 

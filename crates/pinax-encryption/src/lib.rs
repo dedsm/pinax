@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 pub mod auto_unlock;
 pub mod filters;
 pub mod fixed;

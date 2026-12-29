@@ -21,7 +21,7 @@ The rules for hooks and promises were tried on the app that day, with a planted 
 1. **A module a context's `reads` names and no file of its crate imports is refused**, by the check that refuses one imported and not named. It is asked only between two contexts that each have a crate, as a whole context read and not used is today: what the web server takes of the web app is its built files, which no import shows, and the web app has no Rust file. The declaration then says what is used, and an import that is new shows in it.
 2. **A function of the product's code is at most 150 lines**, by clippy's own lint (`too_many_lines`), the adapters' and the tools' among it. Its threshold is in each generated `clippy.toml`. The adapters and the tools have none of their own, and keep none; rule A5 of the declaration changes so that one is generated at the root too, which clippy reads for a crate without its own. It holds that threshold and no ban, so what an adapter may reach stays as it is. Tests are left out: a walk of a screen is long because its steps are.
 3. **A long file is named at a retro, and an agent judges it.** Over 1,000 lines for a file of the product, and over 1,500 for one of the tests, of the loop or of the scripts, the tally warns. The retro answers for each: a proposal to split it, by what it is about, or why it stands whole. One found to stand whole is not asked about again until it has grown by a quarter. No check fails and no build is told: a length says where to look and nothing about whether the file is good.
-4. **The web app's lint takes those three rules.** The rules for React's compiler are left out.
+4. **The web app's lint takes those three rules.** The rules for React's compiler are left out. So the plugin is taken at its version 5.2, which has the two rules of React's own and needs no other package: its version 7 brings about thirty, all for the compiler's rules.
 
 ## Rejected
 
@@ -32,7 +32,7 @@ The rules for hooks and promises were tried on the app that day, with a planted 
 
 ## Costs
 
-A context that comes to use one more module says so in the declaration, as today, and one that stops takes it out in the same change, which is a change of the map. The lint of the web app reads its types too, so it takes longer: the story measures by how much. Each retro has one more question.
+A context that comes to use one more module says so in the declaration, as today, and one that stops takes it out in the same change, which is a change of the map. The lint of the web app reads its types too, so it does more work. On the machine it was built on, in four runs of each taken in turn, the web app's check took 3.9 to 4.4 seconds without the three rules and 3.3 to 4.8 with them: the rest of the check takes as long beside it. Each retro has one more question.
 
 ## Reversal
 

@@ -285,6 +285,9 @@ const KEYS_REASON: &str = "it goes to whatever has the focus and names nothing: 
 const SLEEP: &str = "std::thread::sleep";
 const SLEEP_REASON: &str = "no sleeps: time is the Clock port's, and no test waits on the real clock";
 
+// D-086
+const LONGEST_FUNCTION: u32 = 150;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Generated {
     pub file: String,
@@ -304,8 +307,27 @@ pub fn generate(declaration: &Declaration, ws: &Workspace) -> Vec<Generated> {
             generated.then(|| Generated { file: join(&p.dir, "clippy.toml"), text: render(&p.name, c, &third_party) })
         })
         .collect();
+    out.push(Generated { file: "clippy.toml".to_owned(), text: for_the_others() });
     out.sort_by(|a, b| a.file.cmp(&b.file));
     out
+}
+
+fn for_the_others() -> String {
+    let mut text = heading();
+    let _ = writeln!(
+        text,
+        "# Clippy reads it for a crate with none of its own, an adapter's or a tool's: it bans nothing."
+    );
+    let _ = writeln!(text, "{}", limit());
+    text
+}
+
+fn heading() -> String {
+    format!("{HEADER}\n# `archcheck --write` writes it, and `scripts/dev check` fails when it differs (A5).\n")
+}
+
+fn limit() -> String {
+    format!("\ntoo-many-lines-threshold = {LONGEST_FUNCTION}")
 }
 
 fn reach(c: &Context) -> BTreeSet<Reach> {
@@ -337,11 +359,10 @@ fn render(package: &str, c: &Context, third_party: &[&ThirdParty]) -> String {
     }
 
     let uses = if c.uses.is_empty() { "nothing".to_owned() } else { c.uses.join(", ") };
-    let mut text = String::new();
-    let _ = writeln!(text, "{HEADER}");
-    let _ = writeln!(text, "# `archcheck --write` writes it, and `scripts/dev check` fails when it differs (A5).");
+    let mut text = heading();
     let _ = writeln!(text, "# {package} is the {} context's crate ({PATH}), which uses {uses}:", c.id);
     let _ = writeln!(text, "# everything else outside its own values is banned, and sleeping everywhere.");
+    let _ = writeln!(text, "{}", limit());
     for (key, entries) in [("disallowed-methods", methods), ("disallowed-types", types)] {
         let _ = writeln!(text, "\n{key} = [");
         for e in entries {
@@ -397,7 +418,7 @@ fn judge(generated: &[Generated], ws: &Workspace, read: Read, report: &mut Repor
     for f in strays(generated, ws, read) {
         report.cross(
             Rule::A5,
-            format!("{f}: none is generated here (the root, an adapter or a tooling crate): delete it"),
+            format!("{f}: none is generated here (an adapter or a tooling crate, which read the root's): delete it"),
         );
     }
 }
@@ -521,7 +542,7 @@ mod tests {
 
     #[test]
     fn a_clippy_toml_where_none_is_generated_is_a_crossing() {
-        for stray in ["clippy.toml", ".clippy.toml", "crates/pinax-fs/clippy.toml", "tools/probe/.clippy.toml"] {
+        for stray in [".clippy.toml", "crates/pinax-fs/clippy.toml", "tools/probe/.clippy.toml"] {
             let report = judged(&tree(&[(stray, "# by hand\n")]));
             let text = report.to_string();
             assert!(!report.holds(), "expected {stray} refused:\n{text}");
@@ -534,7 +555,7 @@ mod tests {
         let files = tree(&[
             ("crates/pinax-kernel/clippy.toml", "# edited by hand\n"),
             ("crates/pinax-fs/clippy.toml", &format!("{HEADER}\nold bans\n")),
-            ("clippy.toml", "# by hand\n"),
+            (".clippy.toml", "# by hand\n"),
         ]);
         let generated = generated();
         let changes = changes(&generated, &workspace(), &|f| files.get(f).cloned());

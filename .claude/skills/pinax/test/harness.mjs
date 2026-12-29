@@ -13,6 +13,7 @@ import { FAKE_CLAUDE, answering } from './harness-claude.mjs'
 import { FAKE_DEV, LOGGING_GIT } from './harness-fakes.mjs'
 import { copyOf, namingOf, sharedSnapshot } from './harness-snapshot.mjs'
 import { FAKE_GH } from './harness-ci.mjs'
+import { LOOP_LONG } from './harness-long.mjs'
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const CHECKOUT = path.resolve(HERE, '../../../..')
@@ -392,11 +393,12 @@ export const specDir = (w) => path.join(w.work, 'tmp', 'loop', fs.readdirSync(pa
 export const LOOP_FILE = (name) => `.claude/skills/pinax/loop/${name}`
 // The retro's proposer, an agent of this session whose last message ends with its proposals and its answer on the test
 // suites' speed (`speed`: a proposal's title, or the measure's reason none is needed; null gives none), its answers to
-// the retro's three questions beside it (ANSWERS): its id.
+// the retro's other questions beside it (ANSWERS): its id.
 export const ANSWERS = {
   dollars: { none: 'the security reviewer is the dearest, $1.10 a build, and raised 6 high findings in 12 builds' },
   minutes: { none: 'the full checks take 20 of 60 minutes a build and failed in 7 of 12' },
   product: { none: 'no outside program costs more than 120 lines, no decision was amended more than once' },
+  ...(LOOP_LONG.length ? { long_files: LOOP_LONG.map((f) => ({ path: f.path, whole: 'one step of the loop, read whole by whoever changes it' })) } : {}),
 }
 export const proposer = (w, id, proposals, speed = { none: 'the measure shows no suite, critical path or test grown on any machine' }, answers = ANSWERS) => {
   const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')

@@ -86,7 +86,7 @@ name = "Build and verification"
 kind = "tooling"
 pattern = "tooling"
 paths = ["Cargo.toml", "Cargo.lock", "flake.nix", "flake.lock", "nix/**", "scripts/**", "tools/**", "xtask/**",
-         "rustfmt.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
+         "rustfmt.toml", "clippy.toml", ".gitignore", ".envrc", ".github/**", ".claude/**", "skills/**"]
 reads = []
 uses = ["cargo", "clippy", "nix"]
 

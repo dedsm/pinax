@@ -499,7 +499,9 @@ Everything that is Pinax's own is in `loop/config.json`:
   from elsewhere (`lib.mjs` `isLoopOwn`): a change of these alone runs, in the check, the loop's tests (but for
   the epic alone, `loopText`) and the checks that read documents and no Rust phase, and in CI no check job's step but prose, and the class never takes a file a
   Rust phase or a test reads (a test holds each); the proposals list is no loop path, so a change of it alone, a
-  decision on a proposal, runs prose, archcheck and commits and none of the loop's tests; `refactor`: what a refactor keeps
+  decision on a proposal, runs prose, archcheck and commits and none of the loop's tests; `long_files`: the most lines of a file of code by its
+  paths (`limits`, the first row that holds it), what is no code written by hand (`skip`), and how much one that stands whole has to grow
+  to be asked about again (`again`), for the tally and the retro alone (D-086); `refactor`: what a refactor keeps
   (`kept`, a pattern of the black-box tests and the goldens), which the gate
   refuses its change to delete or edit when it did not add them, judged on the net change from the base, save lines
   added to a test file (`grows`, a pattern of those that may gain lines and lose none: a test of the fix the swap
@@ -830,6 +832,7 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and what of a landed loop change is fixed forward | never |
 | Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts, or the two models of a trial side by side (`model_trials`) | the model a role runs on | never |
 | The tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in (`now_and_then`) | which test a retro asks to have put right | never |
+| Each file of code written by hand past its limit, 1,000 lines, or 1,500 for the tests, the loop and the scripts, with its lines, its limit and the merges that changed it since the last retro, the longest first; apart, those a retro said stand whole, with why (`long_files`) | which long file is split | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
 | Each compaction of the builder's context, with the findings recorded after it (`compactions`) | how a build handles its context | never |
 | The builder's own requests by loop step, with their dollars by kind of token, their mean context and the findings answered in each, by size (`steps`) | who fixes findings and at what context, when to compact | never |
@@ -872,7 +875,11 @@ fails or ends without valid output is started again once, then reported, nothing
 that leaves one unanswered is not recorded: the test suites' speed (`test_speed`); what costs most for what it buys, in
 dollars (`dollars`) and in minutes (`minutes`), a rise past health's threshold accounted for; and what in the product
 costs more to keep than to replace or drop (`product`), from the code that works around an outside program and the
-decisions amended again and again (the config's `retro.product`), which the brief lists. Any rule, reviewer, check,
+decisions amended again and again (the config's `retro.product`), which the brief lists. A retro with a file past its limit to judge answers a fifth (`long_files`, D-086), for each such
+file the tally lists: a proposal that names it in its files and splits it by what it is about, its title or, for one of an
+earlier retro still open, its id; or why it stands whole, as one does whose split is accepted and not built yet. A block that leaves a file out is not recorded. One said to stand whole is asked
+about again once it has grown by a quarter (the config's `long_files.again`), and one whose split is proposed at every
+retro until it is split. No gate, no check and no build is told of a long file. Any rule, reviewer, check,
 dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it. Every proposal waits
 for the owner, `health` listing the open ones by the saving each expects, the largest first. A loop change that makes
 things worse is fixed forward: the loop undoes nothing and builds no proposal by itself.

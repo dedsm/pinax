@@ -2,9 +2,17 @@ use std::collections::BTreeSet;
 
 use pinax_spec::{Run, Sandbox, checkout};
 
+const TYPES: &str = "web/tsconfig.json";
+
+fn typed(s: &Sandbox) {
+    let how = std::fs::read_to_string(checkout().join(TYPES)).expect("the app's tsconfig.json reads");
+    s.write(TYPES, &how);
+}
+
 fn judged() -> Run {
     let s = Sandbox::new();
     s.plant("web");
+    typed(&s);
     let script = checkout().join("scripts/check.d/web");
     assert!(script.is_file(), "expected the app's check at {}", script.display());
     s.tool_in(&script, &s.store(), &[s.store().to_str().expect("UTF-8")])
@@ -57,6 +65,7 @@ fn uses(from: &str, name: &str) -> String {
 
 fn features() -> Sandbox {
     let s = Sandbox::new();
+    typed(&s);
     let app = |file: &str, text: &str| s.write(&format!("web/src/{file}"), text);
     let names: Vec<&str> = ROWS.concat();
     for name in &names {
@@ -200,4 +209,99 @@ fn ac187b_a_key_read_or_told_outside_the_app_s_one_list_of_shortcuts_fails_the_c
     let said = format!("{}{}", run.stdout, run.stderr);
     assert_eq!(refused(&run), planted, "{said}");
     assert!(said.contains("web/src/shared/shortcuts.ts"), "expected the one file that may read a key, named: {said}");
+}
+
+const HOOKS: [&str; 24] = [
+    "import { useEffect, useState } from 'react'",
+    "",
+    "export const useUnderACondition = (isOpen: boolean) => {",
+    "  if (isOpen) {",
+    "    useState(0)",
+    "  }",
+    "}",
+    "",
+    "export const useAfterAnEnd = (isOpen: boolean) => {",
+    "  if (isOpen) return",
+    "  useState(0)",
+    "}",
+    "",
+    "export const useWhatItLeavesOut = (title: string, says: (what: string) => void) => {",
+    "  useEffect(() => {",
+    "    says(title)",
+    "  }, [says])",
+    "}",
+    "",
+    "export const useWhatItNames = (title: string, says: (what: string) => void) => {",
+    "  const [isOpen] = useState(true)",
+    "  useEffect(() => {",
+    "    if (isOpen) says(title)",
+    "  }, [isOpen, says, title])",
+];
+
+const PROMISES: [&str; 20] = [
+    "const saved = async (what: string): Promise<string> => what",
+    "",
+    "export const forgets = () => {",
+    "  saved('the day')",
+    "}",
+    "",
+    "export const chains = () => {",
+    "  saved('the day').then((what) => what.length)",
+    "}",
+    "",
+    "export const waits = async () => {",
+    "  await saved('the day')",
+    "}",
+    "",
+    "export const handles = () => {",
+    "  saved('the day').catch(() => undefined)",
+    "}",
+    "",
+    "export const letsGo = () => {",
+    "  void saved('the day')",
+];
+
+#[test]
+fn ac214d_a_hook_under_a_condition_an_effect_that_leaves_something_out_and_a_promise_nobody_waits_for_are_refused() {
+    let s = features();
+    let whole = |lines: &[&str]| lines.join("\n") + "\n}\n";
+    s.write("web/src/features/find/hooks.ts", &whole(&HOOKS));
+    s.write("web/src/features/find/promises.ts", &whole(&PROMISES));
+    let component = [
+        "import { useEffect, useState } from 'react'",
+        "",
+        "const saved = async () => 1",
+        "",
+        "export const Boat = ({ title, says }: { title: string; says: (what: string) => void }) => {",
+        "  useEffect(() => {",
+        "    says(title)",
+        "    saved()",
+        "  }, [says])",
+        "  if (title) useState(0)",
+        "  return <p>{title}</p>",
+    ];
+    s.write("web/src/features/find/boat.tsx", &whole(&component));
+    let switched = "// eslint-disable-next-line @typescript-eslint/no-floating-promises -- it is let go\n";
+    s.write("web/src/shared/let-off.ts", &format!("export const saved = async () => 1\n{switched}saved()\n"));
+    let run = lints(&s).code(1);
+    let said = format!("{}{}", run.stdout, run.stderr);
+    let planted: Vec<(String, usize)> = [
+        ("features/find/boat.tsx", 8),
+        ("features/find/boat.tsx", 9),
+        ("features/find/boat.tsx", 10),
+        ("features/find/hooks.ts", 5),
+        ("features/find/hooks.ts", 11),
+        ("features/find/hooks.ts", 17),
+        ("features/find/promises.ts", 4),
+        ("features/find/promises.ts", 8),
+        ("shared/let-off.ts", 2),
+        ("shared/let-off.ts", 3),
+    ]
+    .map(|(file, line)| (file.to_owned(), line))
+    .into();
+    assert_eq!(refused(&run), planted, "{said}");
+    for (line, rule) in [(5, "rules-of-hooks"), (17, "exhaustive-deps")] {
+        let named = said.lines().any(|l| l.contains(&format!("hooks.ts:{line}:")) && l.contains(rule));
+        assert!(named, "expected line {line} refused by {rule}: {said}");
+    }
 }

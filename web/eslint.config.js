@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import primer from 'eslint-plugin-primer-react'
+import hooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 
 const require = createRequire(import.meta.url)
@@ -145,13 +146,21 @@ export default [
   { ignores: ['src/generated.ts'] },
   {
     files,
-    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    // A promise is told by its type, so the types of the tree being read are built, by its own tsconfig.json.
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { ecmaFeatures: { jsx: true }, projectService: true, tsconfigRootDir: process.cwd() },
+    },
     linterOptions: { noInlineConfig: true },
-    plugins: { 'primer-react': primer, app },
+    plugins: { 'primer-react': primer, 'react-hooks': hooks, '@typescript-eslint': tseslint.plugin, app },
     settings: primer.configs.recommended.settings,
     rules: {
       ...Object.fromEntries(Object.keys(primer.rules).map((rule) => [`primer-react/${rule}`, 'error'])),
       ...reached(null),
+      // Of React's lint its two rules alone: the others are for React's compiler, which the app does not use (D-086).
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
       'app/comment': 'error',
       'app/recorded': 'error',
       'no-restricted-imports': ['error', { patterns: [...DEPRECATED, OUTSIDE_UI, OUTSIDE_SHORTCUTS] }],

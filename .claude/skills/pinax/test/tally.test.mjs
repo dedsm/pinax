@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, world, request, toolResult, usage, buildLines, reportOf, landChange, build, series, tallied, changeOf, lineOf } from './harness.mjs'
+import { LOOP, world, request, toolResult, usage, buildLines, reportOf, landChange, build, series, tallied, changeOf, lineOf, builtToGate } from './harness.mjs'
+import { LOOP_LONG } from './harness-long.mjs'
 
 // The measures the loop keeps of itself, as its config declares them (ST80's AC114).
 const measuresOf = () => JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8')).measures
@@ -248,6 +249,107 @@ test('a provisional baseline settles at the median of its first five builds once
   run('ST24', 100, '04')
   run('ST25', 200, '05')
   assert.match(JSON.parse(w.loop('health', '--json').out).line, /S 6 runs \$6\.50 \(baseline \$6\.00/, 'the median of its first five')
+})
+
+const long = (lines) => 'x\n'.repeat(lines)
+// The files given land on the base in a merge of as many commits as `commits`, at a time given.
+const mergedAt = (w, at, files, commits = 1) => {
+  Object.assign(w.env, { GIT_COMMITTER_DATE: at, GIT_AUTHOR_DATE: at })
+  w.sh(['git', 'checkout', '-q', '-b', 'side'])
+  for (let i = commits; i > 0; i--) {
+    for (const [rel, text] of Object.entries(files)) w.write(rel, `${text}${'y\n'.repeat(i - 1)}`)
+    w.sh(['git', 'add', ...Object.keys(files)])
+    w.sh(['git', 'commit', '-q', '-m', 'feat: a part'])
+  }
+  w.sh(['git', 'checkout', '-q', 'main'])
+  w.sh(['git', 'merge', '-q', '--no-ff', '-m', 'feat: a story', 'side'])
+  w.sh(['git', 'branch', '-q', '-D', 'side'])
+  w.sh(['git', 'push', '-q', 'origin', 'main'])
+  delete w.env.GIT_COMMITTER_DATE
+  delete w.env.GIT_AUTHOR_DATE
+}
+const heldRetro = (w, record) => {
+  const shared = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop')
+  fs.mkdirSync(shared, { recursive: true })
+  fs.appendFileSync(path.join(shared, 'retros.jsonl'), `${JSON.stringify({ landed: 0, crossed: [], proposals: [], ...record })}\n`)
+}
+
+test('AC214g: the tally lists each file of code over its limit, the longest first, with its lines, its limit and the merges that changed it since the last retro', () => {
+  const w = world('ac214g-long')
+  mergedAt(w, '2098-01-01T00:00:00Z', { 'crates/pinax-kernel/src/long.rs': long(1001), 'web/src/wide.tsx': long(1002), 'tests/tests/long.rs': long(1600) })
+  heldRetro(w, { at: '2098-02-01T00:00:00Z' })
+  mergedAt(w, '2098-03-01T00:00:00Z', { 'crates/pinax-kernel/src/long.rs': long(1100) }, 3)
+  mergedAt(w, '2098-03-02T00:00:00Z', {
+    'crates/pinax-kernel/src/long.rs': long(1200),
+    'scripts/long': long(1501),
+    'tools/archcheck/src/long.rs': long(1010),
+    'xtask/src/long.rs': long(1011),
+    '.claude/skills/pinax/test/long.test.mjs': long(1511),
+    'tests/src/long.rs': long(1512),
+  })
+  // None is over: each at its limit, or no code written by hand.
+  mergedAt(w, '2098-03-03T00:00:00Z', {
+    'crates/pinax-kernel/src/at.rs': long(1000),
+    'tests/tests/at.rs': long(1500),
+    'tests/src/at.rs': long(1500),
+    'scripts/at': long(1500),
+    '.claude/skills/pinax/test/at.test.mjs': long(1500),
+    'web/src/generated.ts': long(4000),
+    'crates/pinax-kernel/clippy.toml': long(4000),
+    'Cargo.lock': long(4000),
+    'web/package-lock.json': long(4000),
+    'scripts/test-times.json': long(4000),
+    'tests/fixtures/golden/long.snap': long(4000),
+    'docs/design/long.md': long(4000),
+    'README.md': long(4000),
+  })
+  // What is not on the base is not counted.
+  w.write('crates/pinax-kernel/src/mine.rs', long(3000))
+  const { out, text } = tallied(w)
+  const expected = [
+    ...LOOP_LONG.map((f) => ({ ...f, merges: 0 })),
+    { path: 'tests/tests/long.rs', lines: 1600, limit: 1500, merges: 0 },
+    { path: 'tests/src/long.rs', lines: 1512, limit: 1500, merges: 1 },
+    { path: '.claude/skills/pinax/test/long.test.mjs', lines: 1511, limit: 1500, merges: 1 },
+    { path: 'xtask/src/long.rs', lines: 1011, limit: 1000, merges: 1 },
+    { path: 'tools/archcheck/src/long.rs', lines: 1010, limit: 1000, merges: 1 },
+    { path: 'scripts/long', lines: 1501, limit: 1500, merges: 1 },
+    { path: 'crates/pinax-kernel/src/long.rs', lines: 1200, limit: 1000, merges: 2 },
+    { path: 'web/src/wide.tsx', lines: 1002, limit: 1000, merges: 0 },
+  ].sort((a, b) => b.lines - a.lines)
+  assert.deepEqual(out.long_files?.asked, expected)
+  assert.deepEqual(out.long_files.standing, [])
+  const measure = measuresOf().list.find((m) => m.key === 'long_files')
+  assert.equal(measuresOf().list.filter((m) => m.decision === measure.decision).length, 1, 'a decision of its own')
+  const lines = text.split('\n')
+  const at = lines.indexOf(`== ${measure.decision}`)
+  assert.ok(at >= 0, `its heading: ${text}`)
+  const next = lines.findIndex((l, i) => i > at && l.startsWith('== '))
+  const listed = lines.slice(at + 1, next < 0 ? undefined : next)
+  assert.equal(listed.length, expected.length, listed.join('\n'))
+  expected.forEach((f, i) => assert.ok([f.path, `${f.lines} lines`, `${f.limit}`, `${f.merges} merge`].every((x) => listed[i].includes(x)), `${f.path}: ${listed[i]}`))
+  // Nothing else warns of it.
+  const health = w.loop('health')
+  assert.equal(health.status, 0, health.err)
+  assert.doesNotMatch(health.out + health.err, /long\.rs|wide\.tsx|long file/)
+})
+
+test('AC214g: a gate says nothing of a file over its limit', () => {
+  const w = world('ac214g-gate', { at: 'tested' })
+  const said = builtToGate(w, { 'crates/pinax-kernel/src/long.rs': long(1200) })
+  assert.doesNotMatch(said, /long\.rs|long file|over its limit/)
+})
+
+test('AC214g: with no file over its limit the tally says so', () => {
+  const w = world('ac214g-none', {
+    config: (c) => {
+      assert.ok(c.long_files?.limits?.length, 'the config declares the limits')
+      for (const limit of c.long_files.limits) limit.lines = 100000
+    },
+  })
+  const { out, text } = tallied(w)
+  assert.deepEqual(out.long_files, { asked: [], standing: [] })
+  lineOf(text, 'long files: none over')
 })
 
 // A request whose tool calls are those given, each a [name, input] pair; a tool's result follows each call.

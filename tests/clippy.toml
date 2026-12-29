@@ -3,6 +3,8 @@
 # pinax-spec is the acceptance context's crate (docs/design/architecture/architecture.toml), which uses strace (on Linux, D-082), PINAX_BIN, D-Bus (a bus of a test's own), git, git-crypt, gpg, hc, cargo, cargo-dist, curl, zsh, temp dirs, node, headless Chromium, ffmpeg, loopback socket, asynchronous runtime:
 # everything else outside its own values is banned, and sleeping everywhere.
 
+too-many-lines-threshold = 150
+
 disallowed-methods = [
     { path = "std::time::Instant::now", reason = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW" },
     { path = "std::time::SystemTime::now", reason = "the real clock is the Clock port's (the clock adapter); tests run on PINAX_NOW" },

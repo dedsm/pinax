@@ -213,6 +213,15 @@ what the build loop's scripts share.
 - `readerRuns` 1537–1553
 - `readerEffort` 1558–1558
 
+## long-files.mjs
+the files of code that have grown past their limit (the config's `long_files`, D-086), which the tally lists and each retro judges: a proposal to split one, or why it stands whole.
+
+- `longFilesOf` 11–35
+- `longFilesText` 38–41
+- `longFilesBrief` 44–54
+- `longFilesSchema` 55–64
+- `longFilesAnswered` 68–80
+
 ## loop.mjs
 the build loop's one entry, which /pinax:feat, /pinax:review and /pinax:retro run on the host with node.
 
@@ -308,28 +317,28 @@ a run's span, and what the session and its agents spent in it (P32): the one rea
 ## tally.mjs
 the retro's tally, a script over every run's report, this clone's and every other's (records.mjs, D-037; AC16, AC25), the health line that follows each landed story with no agent, and when the retro is due (AC26): every ten landed builds, or on a threshold newly crossed.
 
-- `reports` 101–110
-- `windowOf` 117–117
-- `shellKind` 145–170
-- `sleepSeconds` 174–187
-- `shellReads` 188–188
-- `ranOf` 237–243
-- `builds` 250–264
-- `modelTrialBuilds` 269–276
-- `pairOf` 299–325
-- `turnOf` 329–335
-- `regressionsOf` 381–382
-- `baselineOf` 460–485
-- `addedTimeOf` 768–785
-- `factsOf` 825–832
-- `defectsOf` 864–881
-- `tallyOf` 1159–1498
-- `PRINTED` 1617–1617
-- `measuresOver` 1636–1636
-- `tally` 1638–1658
-- `health` 1671–1692
-- `proposalsSchema` 1708–1731
-- `retro` 1947–1961
+- `reports` 102–111
+- `windowOf` 118–118
+- `shellKind` 146–171
+- `sleepSeconds` 175–188
+- `shellReads` 189–189
+- `ranOf` 238–244
+- `builds` 251–265
+- `modelTrialBuilds` 270–277
+- `pairOf` 300–326
+- `turnOf` 330–336
+- `regressionsOf` 382–383
+- `baselineOf` 461–486
+- `addedTimeOf` 769–786
+- `factsOf` 826–833
+- `defectsOf` 865–882
+- `tallyOf` 1160–1500
+- `PRINTED` 1620–1620
+- `measuresOver` 1639–1639
+- `tally` 1641–1661
+- `health` 1674–1695
+- `proposalsSchema` 1711–1735
+- `retro` 1961–1975
 
 ## touches.mjs
 whether a change touches the loop's paths (the config's loopPaths, the one list the risk table's loop row reads too), so scripts/check.d/loop and CI's loop job run the loop's tests only then (ST78); and, with --class, the change's class (lib.mjs classOf): documents alone (the config's documents) or the loop's own files alone (the config's loopOwn), which run no Rust phase and only the checks that read them, so scripts/dev check and CI's check jobs run those alone, or all, every check.
