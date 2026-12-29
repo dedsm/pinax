@@ -1,12 +1,40 @@
 #!/usr/bin/env bash
-# nextest's wrapper script for every test of the junit profile (scripts/nextest.toml): the test binary as nextest starts
-# it and, given CHECK_TESTS (scripts/dev check --junit), one line appended there: `cargo`, the test (its binary id and
-# name, from nextest's NEXTEST_ATTEMPT_ID), its wall and its own CPU in seconds (the user and system time of the test's
-# process and of those it started and waited for, the binary under test and git among them, from bash's `time`: no
-# other test's or program's work). The check's gate keeps them.
+# nextest's wrapper script for every test (scripts/nextest.toml): the test binary as nextest starts it, and two things of
+# our own around it.
+# - A black-box test in a file of the browser's (the loop config's `browserFiles`), which the gate leaves to CI, fails when
+#   it passed and never asked for a browser: the harness notes in PINAX_SPEC_ASKED that it did, or why the test stays (D-069).
+# - Given CHECK_TESTS (scripts/dev check --junit), one line is appended there: `cargo`, the test (its binary id and
+#   name, from nextest's NEXTEST_ATTEMPT_ID), its wall and its own CPU in seconds (the user and system time of the test's
+#   process and of those it started and waited for, the binary under test and git among them, from bash's `time`: no
+#   other test's or program's work). The check's gate keeps them.
+asked= test=${NEXTEST_TEST_NAME-}
+if [[ ${NEXTEST_BINARY_ID-} == pinax-spec::spec ]]; then
+    # Handed on by scripts/dev, which reads the config once a run: nothing is read again for each of 2,000 tests.
+    [[ -n ${PINAX_SPEC_BROWSER_FILES-} ]] || { echo "scripts/nextest-timed: no PINAX_SPEC_BROWSER_FILES, which names the browser's files: run the tests through scripts/dev" >&2; exit 1; }
+    if [[ $test =~ ^(r#)?($PINAX_SPEC_BROWSER_FILES):: ]]; then
+        asked=$(mktemp) || exit
+        export PINAX_SPEC_ASKED=$asked
+    fi
+fi
+[[ -n $asked || -n ${CHECK_TESTS:-} ]] || exec "$@"
+# asks_for_one <status>: the test's status, or a failure where it passed and asked for no browser.
+asks_for_one() {
+    [[ -n $asked ]] || return "$1"
+    local noted=0
+    [[ ! -s $asked ]] || noted=1
+    rm -f "$asked"
+    (($1 == 0 && !noted)) || return "$1"
+    echo "$test asks for no browser, in a file whose tests the gate leaves to CI because they open one: move it to a file of" \
+        "another name (tests/tests/asks_*.rs), or have it say why it stays (pinax_spec::stays_though_it_opens_no_browser)" >&2
+    return 1
+}
+if [[ -z ${CHECK_TESTS:-} ]]; then
+    "$@"
+    asks_for_one $?
+    exit
+fi
 id=${NEXTEST_ATTEMPT_ID#*:}
 [[ -n ${NEXTEST_ATTEMPT_ID:-} ]] || id="$1\$${3-}"
-[[ -n ${CHECK_TESTS:-} ]] || exec "$@"
 TIMEFORMAT='%3U %3S'
 us() { local t=${EPOCHREALTIME/[.,]/}; echo "$((10#$t))"; }
 ms() { local v=${1/[.,]/}; echo "$((10#$v))"; }
@@ -19,4 +47,4 @@ wall=$((($(us) - began) / 1000))
 read -r user system <"$times" || true
 rm -f "$times"
 printf 'cargo\t%s\t%s\t%s\n' "${id/\$/ }" "$(seconds "$wall")" "$(seconds "$(($(ms "${user:-0.000}") + $(ms "${system:-0.000}")))")" >>"$CHECK_TESTS"
-exit "$status"
+asks_for_one "$status"

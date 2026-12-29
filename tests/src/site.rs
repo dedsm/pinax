@@ -2,9 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use pulldown_cmark::{Event, Parser, Tag, TagEnd};
-
+use crate::waiting::script;
 use crate::{Client, SETUP, Sandbox, SetUp, bin, checkout, on_path};
+use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 
 pub const SITE: &str = "https://dedsm.github.io";
 
@@ -267,3 +267,79 @@ impl Sandbox {
         assert!(self.store().is_dir(), "{SETUP}{name} was followed in no store");
     }
 }
+
+pub const NOW: &str = "2027-01-11T09:00:00Z";
+
+pub const FIRST_STORE: &str = "tutorials/your-first-store.mdx";
+
+pub const ONE_TO_ONE: &str = "guides/hold-a-one-to-one.mdx";
+
+pub const WAITING: &str = "site/unnamed.yaml";
+
+pub fn sandbox() -> Sandbox {
+    Sandbox::new().at(NOW)
+}
+
+#[track_caller]
+pub fn title(name: &str) -> String {
+    let text = page(name);
+    let title = text.lines().find_map(|line| line.strip_prefix("title: ")).expect("a title");
+    title.trim_matches(['"', '\'']).to_owned()
+}
+
+#[derive(Debug)]
+pub struct Film {
+    pub src: String,
+    pub poster: String,
+    pub says: String,
+}
+
+pub const FILMS: &str = "(async () => {
+    const all = [...document.querySelectorAll('main video')].filter((at) => at.checkVisibility());
+    const first = async (at) => {
+        const poster = new Image();
+        poster.src = at.poster;
+        await poster.decode().catch(() => {});
+        return poster.naturalWidth === at.width && poster.naturalHeight === at.height && at.width > 1000;
+    };
+    return Promise.all(all.map(async (at) => [
+        new URL(at.src).pathname, new URL(at.poster).pathname, at.ariaLabel ?? '',
+        `${at.controls} ${at.muted} ${at.autoplay} ${await first(at)}`,
+    ]));
+})()";
+
+#[track_caller]
+pub fn films(client: &mut Client) -> Vec<Film> {
+    let found = script(FILMS).called("the videos of the page");
+    let found = found.map(|found| serde_json::from_value::<Vec<[String; 4]>>(found).expect("the videos of the page"));
+    let wanted =
+        "there, each played when asked, with no sound, its first screen drawn until then, and saying what it shows";
+    let found = client.waits_for(found, wanted, |found| {
+        !found.is_empty() && found.iter().all(|[_, _, says, is]| is == "true true false true" && says.len() > 20)
+    });
+    found.into_iter().map(|[src, poster, says, _]| Film { src, poster, says }).collect()
+}
+
+pub const QUARTER: &str = "guides/plan-the-quarter.md";
+
+pub const SECOND: &str = "guides/use-a-second-machine.md";
+
+pub const CONNECT: &str = "guides/connect-an-agent.md";
+
+pub const BY_HAND: &str = "guides/find-and-change-pages-from-the-command-line.md";
+
+pub const LOOK_AFTER: &str = "guides/look-after-the-store.md";
+
+#[track_caller]
+pub fn followed(name: &str) -> Sandbox {
+    let s = sandbox();
+    s.follows(name, &page(name));
+    s
+}
+
+#[track_caller]
+pub fn is_all_committed(s: &Sandbox) {
+    assert_eq!(s.git(&["status", "--porcelain"]).ok().stdout, "", "all of it is committed");
+}
+
+pub const SHORTCUTS: &str = "reference/keyboard-shortcuts.md";

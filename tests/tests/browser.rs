@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use pinax_spec::waiting::{script, text_of, the_page};
 use pinax_spec::walking::{NOBODY_ANSWERS, interrupted, step_that_complains};
-use pinax_spec::{Client, Sandbox, checkout, is_as_much_as};
+use pinax_spec::{Client, Sandbox, checkout, is_as_much_as, stays_though_it_opens_no_browser};
 use serde_json::{Value, json};
 
 const NOON: &str = "2026-12-09T12:00:00";
@@ -87,6 +87,7 @@ fn ac152d_the_browser_and_its_driver_are_the_pinned_ones_and_the_library_built_d
 
 #[test]
 fn ac152d_the_browser_s_driver_is_given_only_the_variables_it_reads_and_no_home() {
+    stays_though_it_opens_no_browser("it is about what the browser is driven with, not about a page");
     let s = Sandbox::new().with_env("GH_TOKEN", "the person's").with_env("PLAYWRIGHT_BROWSERS_PATH", "/pinned");
     let node = checkout().join("tests/driver/node");
     let said = s.runner(node).run(&["-p", "JSON.stringify(process.env)"]).ok();
@@ -311,6 +312,9 @@ fn ac153a_the_browser_of_a_run_starts_when_a_test_first_asks_and_ends_with_the_r
 
 #[test]
 fn ac153a_a_run_none_of_whose_tests_needs_a_browser_starts_none() {
+    stays_though_it_opens_no_browser(
+        "it is about how a run gives its tests a browser, and none is started when none asks",
+    );
     let s = Sandbox::new();
     let mut run = BrowserRun::start(&s, &[]);
     assert_eq!(run.end(), Some(7));
@@ -635,17 +639,6 @@ fn ac154l_a_browser_that_ends_early_fails_its_own_tests_alone_each_told_so() {
     run.end();
     assert_eq!(run.recorded().len(), 1, "one line for the browsers of a run: {:?}", run.recorded());
     run.left_no_browser();
-}
-
-#[test]
-fn ac177e_what_the_kernel_counts_in_hundredths_is_as_much_as_the_same_in_thousandths() {
-    assert!(is_as_much_as(3.09, 3.091), "one counted in hundredths leaves out the thousandths");
-    assert!(is_as_much_as(3.09, 3.09) && is_as_much_as(3.2, 3.091));
-    assert!(
-        is_as_much_as(3.08, 3.091),
-        "and it adds two figures, the user's time and the system's, each cut to its hundredth"
-    );
-    assert!(!is_as_much_as(3.07, 3.091), "which lose less than two hundredths between them");
 }
 
 const SCRIPT: &str = "/assets/app.js";

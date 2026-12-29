@@ -50,7 +50,7 @@ The question is put by `pinax commit` alone. It is asked for each path of the co
 - **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/commit.rs tests/tests/where.rs tests/tests/session_hooks.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/mv.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/commit.rs tests/tests/where.rs tests/tests/session_hooks.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/mv.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
 - **Contexts**: Kernel; Commits; Store lifecycle (manual and versions); Workspaces; Command line (composition root); Site
 - **Commands**: `pinax commit`, `pinax where`, `pinax session-start`
 
@@ -124,7 +124,7 @@ A person asks for a round over a subject, or over the whole store, and an agent 
 - **Status**: done
 - **Depends on**: ST211
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/manual.rs tests/tests/skill.rs tests/tests/sync.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/manual.rs tests/tests/skill.rs tests/tests/sync.rs tests/tests/asks_site.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Site
 
 ### ST216: A search that runs beside a lock leaves no words behind

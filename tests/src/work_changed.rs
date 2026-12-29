@@ -368,3 +368,24 @@ pub fn settled(client: &mut Client, how: &str, text: &str) {
 pub fn left(client: &mut Client, text: &str) {
     client.until(&format!("!document.querySelector('main').textContent.includes({text:?})"));
 }
+
+pub const QUOTED: &str = "Send \"the chart\": 2 copies #1";
+
+pub const NOTES: &str = "Write the notes";
+
+pub const NAMES: &str = "Two names";
+
+pub fn takes_out_the_task(s: &Sandbox, file: &str) {
+    let folder = s.tasks_folder();
+    s.git_in(&folder, &["rm", "-q", file]).ok();
+    s.git_in(&folder, &["-c", "core.hooksPath=/dev/null", "commit", "-qm", "tasks: 1 file"]).ok();
+}
+
+pub const NOT_SAVED: &str = "Your tasks could not be saved.";
+
+pub fn signs_with_nothing(s: &Sandbox, signs: bool) {
+    s.git(&["config", "commit.gpgsign", if signs { "true" } else { "false" }]).ok();
+    s.git(&["config", "gpg.program", "/nonexistent/gpg"]).ok();
+}
+
+pub const SOON: &str = "a session is about to save this page";

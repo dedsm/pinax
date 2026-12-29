@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::convert::Infallible;
 use std::ffi::OsStr;
 use std::fmt::{Debug, Display};
-use std::io::{BufRead, BufReader, Read};
+use std::fs::OpenOptions;
+use std::io::{BufRead, BufReader, Read, Write as _};
 use std::path::Path;
 use std::process::{Child, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
@@ -148,6 +149,19 @@ enum Whose {
 
 const RUN_BROWSER: &str = "PINAX_RUN_BROWSER";
 const NO_BROWSER: &str = "PINAX_NO_BROWSER";
+const ASKED: &str = "PINAX_SPEC_ASKED";
+
+fn is_noted(what: &str) {
+    let Some(kept) = std::env::var_os(ASKED) else { return };
+    let mut kept = OpenOptions::new().append(true).open(kept).set_up("what the test asked for is kept");
+    writeln!(kept, "{what}").set_up("what the test asked for is kept");
+}
+
+#[track_caller]
+pub fn stays_though_it_opens_no_browser(why: &str) {
+    assert!(!why.trim().is_empty(), "a test that stays in a browser's file and opens none says why");
+    is_noted(why);
+}
 
 pub struct Client {
     runtime: Runtime,
@@ -242,9 +256,10 @@ impl Client {
     fn its_browser(&self) -> Browser {
         assert!(
             self.set_for_the_run(NO_BROWSER).is_none(),
-            "this test asks for a browser, among the tests that open none: it belongs in tests/tests/web_*.rs, site.rs or \
-             browser.rs, which the gate leaves to CI"
+            "this test asks for a browser, among the tests that open none: it belongs in tests/tests/web_*.rs, site*.rs or \
+             browser*.rs, which the gate leaves to CI"
         );
+        is_noted("a browser");
         if self.whose == Whose::ItsOwn {
             return self.ask("launch", Browser::launch(self.env.clone()));
         }

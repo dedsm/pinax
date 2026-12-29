@@ -1,6 +1,6 @@
 use crate::reading::headings;
 use crate::waiting::{self, Reading, items, page_text, script, text_of};
-use crate::workload::page;
+use crate::workload::{page, project};
 use crate::{Client, Sandbox, Serving, words};
 use serde_json::Value;
 
@@ -173,3 +173,107 @@ It has no date.
 
 ### Hire one — 2025-11-01
 ";
+
+pub const FIRST: &str = "projects/p1.md";
+
+pub const OTHER: &str = "projects/p2.md";
+
+pub fn counted_store(pages: usize) -> Sandbox {
+    let s = Sandbox::new().at(NOW);
+    s.hooked_store();
+    for n in 1..=pages {
+        let fields = [("next", "Call the bank"), ("due", "2026-12-20")];
+        s.write(&format!("projects/p{n}.md"), &(project(&format!("Page {n}"), &fields) + "\n## One\n\nFirst.\n"));
+    }
+    s.write("log.md", "# Log\n\nAppend-only activity log. Newest first.\n\n- 2026-10-02 — [[p1]]: begun\n");
+    s.pinax(&["reindex"]).ok();
+    let s = s.counting_programs();
+    s.commit_uncounted("store: the pages");
+    s.bare_remote();
+    s
+}
+
+pub fn rewritten(s: &Sandbox, path: &str, says: &str) {
+    let text = s.read(path);
+    let (head, _) = text.split_once("\n## One\n").expect("its section");
+    s.write(path, &format!("{head}\n## One\n\n{says}\n"));
+}
+
+pub const PAGE_AT: &str = "/api/page?path=projects/p1.md";
+
+pub const OTHER_AT: &str = "/api/page?path=projects/p2.md";
+
+pub const LISTS: [&str; 2] = ["/api/list?of=projects", "/api/list?of=changed"];
+
+pub const OPENED: [(&str, usize); 4] = [(PAGE_AT, 6), (OTHER_AT, 6), (LISTS[0], 4), (LISTS[1], 4)];
+
+#[track_caller]
+pub fn starts(s: &Sandbox, at_most: usize, what: &str, does: impl FnOnce()) -> (String, Vec<String>) {
+    s.programs_started();
+    does();
+    let programs = s.programs_started();
+    assert!(
+        programs.len() <= at_most,
+        "{what}: {} programs, at most {at_most}:\n{}",
+        programs.len(),
+        programs.join("\n")
+    );
+    (what.to_owned(), programs)
+}
+
+pub const WORK: &str = "The work under it";
+
+pub fn parent(of: &str) -> (&str, &str) {
+    ("parent", of)
+}
+
+pub const ONE_HELD: &str = "1 more is under the work above.";
+
+pub const SIX_HELD: &str = "6 more are under the work above.";
+
+pub fn holding() -> Sandbox {
+    let s = store();
+    for (top, path, kind) in [("sail", "goals/sail.md", "goal"), ("sea", "areas/sea.md", "area")] {
+        s.write(path, &page(&format!("The {top}"), kind, "active", "2026-12-01", &[]));
+        let [over, fleet, old, squad, wreck] =
+            ["", "-fleet", "-old", "-squad", "-wreck"].map(|under| format!("[[{top}{under}]]"));
+        for (slug, title, kind, status, over) in [
+            ("fleet", "The fleet", "initiative", "planned", &over),
+            ("boat", "A boat", "project", "active", &fleet),
+            ("crew", "A crew", "project", "blocked", &fleet),
+            ("whim", "A whim", "project", "idea", &fleet),
+            ("squad", "A squadron", "initiative", "active", &fleet),
+            ("dory", "A dory", "project", "active", &squad),
+            ("wreck", "A wreck", "project", "done", &fleet),
+            ("keel", "A keel", "project", "active", &wreck),
+            ("old", "The old fleet", "initiative", "done", &over),
+            ("raft", "A raft", "project", "active", &old),
+        ] {
+            s.write(&format!("projects/{top}-{slug}.md"), &page(title, kind, status, "2026-12-01", &[parent(over)]));
+        }
+        for n in 10..=17 {
+            s.write(&format!("projects/{top}-{n}.md"), &project(&format!("Errand {n}"), &[parent(&over)]));
+        }
+    }
+    for (path, kind) in [("goals/calm.md", "goal"), ("areas/bay.md", "area")] {
+        s.write(path, &page("Calm water", kind, "active", "2026-12-01", &[]));
+        let top = if kind == "goal" { "[[calm]]" } else { "[[bay]]" };
+        s.write(&format!("projects/{kind}-flat.md"), &project("Flat", &[parent(top)]));
+    }
+    for (path, kind) in [("goals/lone.md", "goal"), ("areas/pond.md", "area")] {
+        s.write(path, &page("One held", kind, "active", "2026-12-01", &[]));
+        let (top, held_by) = if kind == "goal" { ("[[lone]]", "[[near-goal]]") } else { ("[[pond]]", "[[near-area]]") };
+        s.write(&format!("goals/near-{kind}.md"), &page("Near", "goal", "active", "2026-12-01", &[parent(top)]));
+        s.write(&format!("projects/{kind}-held.md"), &project("Held", &[parent(held_by)]));
+    }
+    s.write("areas/dry.md", &page("Dry land", "area", "active", "2026-12-01", &[]));
+    s.write("projects/dug.md", &page("A well", "project", "done", "2026-12-01", &[parent("[[dry]]")]));
+    s
+}
+
+pub const PARTED: &str = "\n# Part one\n\n## Milestones\n\n- [x] 2026-12-01 — one\n- [ ] 2026-12-20 — two\n  - [ ] 2026-12-12 — nested\n\n\
+                      1. [ ] counted nowhere\n\n# Part two\n\n## Numbered\n\nText.\n";
+
+pub const LOGGED: &str = "# Log\n\n- 2026-12-05 — [[projects/p]]\n- 2026-12-08 — moved [[p]] past [[q]]\n- 2026-12-07 — not it\n\
+                      - 2026-12-06 — [[p]] sailed by [[q|there]]\n- 2026-12-04 — caulked [[p]]\n\
+                      - 2026-12-03 — [[bare]]: begun with [[other]]\n";

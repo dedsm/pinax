@@ -1,5 +1,5 @@
 ---
-status: accepted, point 1 amended for a shared browser (2026-12-25, below), point 5 and the late answers for the tests that went, and what a browser's CPU is counted by (2026-12-26, both below), and how a test says what the page has (2026-12-27, below)
+status: accepted, point 1 amended for a shared browser (2026-12-25, below), point 5 and the late answers for the tests that went, and what a browser's CPU is counted by (2026-12-26, both below), how a test says what the page has (2026-12-27, below), and which libraries are built optimised (2026-12-29, below)
 date: 2026-12-25
 ---
 
@@ -47,8 +47,12 @@ What the library makes the harness do, for a line that cites this record:
   `launch_persistent_context` takes one and gives a single context, where a test opens several on one browser, each with its scheme and its size. Setting the variable in
   our own process is `unsafe`, which the workspace forbids. The artifacts alone could go elsewhere (`artifacts_dir`), and stay beside the profile. The driver removes
   both when the browser closes, and when the test is killed.
-- It sends the harness the body of an answer as JSON and base64 (every answer's but those of the app's script and stylesheet, which the harness asks for only when a test does), which a debug build reads slowly: 0.2 to 0.4 CPU s of a test. The crates that read it are
-  built optimised in the `dev` profile, which halves that. A clean build of the tests compiles those four crates for 47 s in place of 29 s, and ends 10 s later (88 s, was 78 s, 24 cores).
+- It sends the harness the body of an answer as JSON and base64 (every answer's but those of the app's script and stylesheet, which the harness asks for only when a test does), which a debug build reads slowly: 0.2 to 0.4 CPU s of a test. The crates that read it were
+  built optimised in the `dev` profile first, which halves that. Since 2026-12-29 every library the tests are built with is (`[profile.dev.package."*"]`, `opt-level = 2`), the workspace's own crates as before: the whole suite took 1,558 CPU s
+  where it took 1,713 with those four alone (9% less, two runs each) and the check ended 10 s sooner, on 24 cores. A compile from nothing takes 474 s of CPU in place of 271, paid when the lock file, a manifest's profile or the toolchain changes, which one CI run in 24 and
+  almost no build here meets. A lighter level gave 7% for 386 s, and is not used. It stays because the tests take less on CI's machines too. The change's first run there, stopped at the check's limit in three of its six shares, ran 1,332 to 1,336 tests in the other
+  three that the runs before it ran as well: 835 to 840 s of wall in all, where the seven full runs before it took 1,012 to 1,182 s for the same tests, and 437 to 441 CPU s where they took 546 to 655. A check job with no compile cache takes 10 to more than 15 minutes, so its limit is
+  40 where it was 15. rust-cache reads the crates' manifests for its key and never the root's, which holds the profiles, so the workflows put a digest of these in it: without that the old cache came back as an exact hit, and `main` would have saved no other.
 - It calls a text that turns out to be a function. A text to read is therefore handed to a function of ours as its argument, and that function evaluates it.
 - It tells of each event in a task of its own, and only while the harness asks something of it. Before what was heard is read, the page is asked
   for nothing and an empty task is waited for: the runtime has one thread and runs its tasks in the order they were made, so every event sent before the page's reply is told by then.

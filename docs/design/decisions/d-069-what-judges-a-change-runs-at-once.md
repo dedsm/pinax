@@ -25,7 +25,12 @@ still took as long for their size: what is left is the waiting.
    2026-12-26), then the story's own tests and those that failed last, here or in CI. A test it runs that asks for a
    browser fails. Which tests open one is told by their file (`web*`, `browser*` and `site*` of the black-box tests), so that no
    list is kept. The file is held to it from both sides: a test in one of those that never asks for a browser fails too,
-   wherever it runs, and says to move it, unless it says itself why it stays.
+   wherever it runs, and says to move it, unless it says itself why it stays. `scripts/nextest-timed` refuses it, the program of ours nextest runs every test
+   through: the harness notes there that the test asked for a browser, or why it stays, and one that passed with nothing noted fails. Which files
+   those are `scripts/dev` reads from the config once a run and hands on. nextest and the
+   test runner have no word for what a test used. On 2026-12-29, 171 of the 360 tests in those files opened none; 164 moved to files the gate runs, and seven stay, each
+   saying why: five take more than ten seconds of CPU alone, and two are about how a browser is given to a test. The gate's tests took 29 s of wall and 427 CPU s before and 36 s and 600 after, on
+   24 cores, the libraries they use optimised between the two (D-058).
 2. **The whole suites are CI's.** No step of a build runs them here. A done check's `scripts/dev check` is proven by
    CI's run on the exact head that lands, and of `--nix` only what CI does not run runs here (`scripts/dev mac-paths`),
    beside the reviewers.

@@ -70,8 +70,8 @@
 #       pull requests then restore. It builds the black-box tests alone too, as --for-cache does.
 #       --for-cache builds first, in share 1, what every other share builds, the black-box tests alone: CI's push to
 #       main, whose share 1 alone saves the compile cache.
-#       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser.rs,
-#       site.rs and web*.rs: the loop config's `browserFiles`), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
+#       --no-browser leaves out the tests that open a browser, by the file that holds them (tests/tests/browser*.rs,
+#       site*.rs and web*.rs: the loop config's `browserFiles`), and the loop's own suite (its map alone is checked): what a story's gate runs beside the story's own
 #       tests, the whole suites being CI's. It starts no browser, and a test that asks for one fails.
 #       --no-tests is its name to the gate of a build whose loop is from before D-069.
 #       --nix then runs `nix flake check -L` outside the sandbox (the package, its checks and the Nix module, as
@@ -204,6 +204,13 @@ export_binaries() {
     "$here/target/debug/pinax-schemas" >"$PINAX_SCHEMAS"
 }
 
+# browser_files: the black-box files whose tests open a browser (the loop config's `browserFiles`), read once a run: for the
+# gate's filter, and for what refuses a test there that opens none (scripts/nextest-timed, D-069).
+browser_files() {
+    PINAX_SPEC_BROWSER_FILES=$(node -p 'JSON.parse(require("fs").readFileSync(".claude/skills/pinax/loop/config.json", "utf8")).browserFiles') || return
+    export PINAX_SPEC_BROWSER_FILES
+}
+
 # named_filter: the filterset of the tests on stdin (`<binary id> <name>`, a test a line), into `filter`: each by its name, at
 # most 200 a `-E` (nextest unions them), since one argument may hold no more than 128 KiB on Linux.
 named_filter() {
@@ -301,6 +308,7 @@ rust_tests() {
     # The pinax, archcheck and xtask binaries the black-box tests drive, and the contracts' schemas they validate against.
     cargo build --offline -q -p pinax-cli -p archcheck -p xtask || return 101
     export_binaries || return 101
+    browser_files || return 101
     local filter
     filter=$(IFS='|'; echo "${exprs[*]}")
     local args=(nextest run --config-file scripts/nextest.toml --offline --no-fail-fast --no-tests=warn "${pkgs[@]}" -E "$filter")
@@ -523,10 +531,10 @@ share_s_tests() {
     filter+=(--no-tests=pass)
 }
 tests_phase() {
-    local junit=$1 no_browser=$2 beside=(scripts/with-browser) files
+    local junit=$1 no_browser=$2 beside=(scripts/with-browser)
+    browser_files || return
     if ((no_browser)); then
-        files=$(node -p 'JSON.parse(require("fs").readFileSync(".claude/skills/pinax/loop/config.json", "utf8")).browserFiles') || return
-        filter=(-E "not (package(pinax-spec) & test(/^(r#)?($files)::/))")
+        filter=(-E "not (package(pinax-spec) & test(/^(r#)?($PINAX_SPEC_BROWSER_FILES)::/))")
         beside=(env PINAX_NO_BROWSER=1)
     fi
     # Every test (of the share) through nextest, whose junit profile writes the report; the report is kept even when a
@@ -584,7 +592,7 @@ inside_phases() {
     local packages=(--workspace) filter=()
     [[ $share == 1/1 ]] || timed "tests (built)" share_s_tests "$share"
     if ((no_browser)); then
-        echo "scripts/dev check: --no-browser: the tests of tests/tests/browser.rs, site.rs and web*.rs left out," \
+        echo "scripts/dev check: --no-browser: the tests of tests/tests/browser*.rs, site*.rs and web*.rs left out," \
             "and the loop's own tests"
         timed "tests (no browser)" tests_phase "$junit" "$no_browser"
     else
@@ -790,7 +798,7 @@ case $1 in
             draw) shift; inside_draw "$here/target/debug/pinax-pictures" "$@" ;;
             site) shift; inside_draw scripts/site "$@" ;;
             phases) shift; inside_phases "$@" ;;
-            cargo) shift; if [[ $1 == fmt ]]; then formatted "$@"; else web_app && scripts/with-browser cargo --offline "$@"; fi ;;
+            cargo) shift; if [[ $1 == fmt ]]; then formatted "$@"; else web_app && browser_files && scripts/with-browser cargo --offline "$@"; fi ;;
             *) usage ;;
         esac
         ;;

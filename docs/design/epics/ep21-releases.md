@@ -76,7 +76,7 @@ What a session is told at its start is made today by a script that needs `jq`, a
 - **Status**: done
 - **Depends on**: ST194
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/session_hooks.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/session_hooks.rs tests/tests/asks_site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); File system adapter; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax setup`, `pinax session-start`
 

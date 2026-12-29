@@ -85,8 +85,9 @@ jobs:
     runs-on: ubuntu-latest
     # Every job times out in minutes, so a runner that stops answering never holds one for GitHub's default of 6 hours
     # (run 50587258488's macOS loop share hung, and neither cancel nor force-cancel ended it): every one at 10 but the
-    # check's, at 15: a share 1 with no compile cache took 519 s, and one stopped saves none, so every later run stays cold.
-    timeout-minutes: 15
+    # check's, at 40: with no compile cache each library is compiled optimised (D-058), a share past 15 minutes on a slow
+    # runner and share 1 of a merge, which compiles for every other, longer; one stopped saves none, so every later run stays cold.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -141,12 +142,19 @@ jobs:
       # saves it: a pull request's copy is one no other branch may read, and would take the place of main's older ones.
       # In the background, while Nix installs and the dev shell is fetched, so before the flake's rustc is on PATH:
       # flake.lock, which pins it, is in the key by name (the runner's own rustc is too, as rust-cache reads it).
+      # The workspace's profiles are in the key by this step's digest: rust-cache reads the crates' manifests and never the
+      # root's, which has them, so a profile changed alone would restore what it cannot use and save nothing (D-058).
+      - &profiles
+        name: the profiles the compile cache is made with
+        id: profiles
+        if: steps.what.outputs.run == 'true'
+        run: echo "digest=$(awk '/^\[/ { on = /^\[profile/ } on && !/^(#|$)/' Cargo.toml | git hash-object --stdin | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         id: cache
         background: true
         if: steps.what.outputs.run == 'true'
         with:
-          key: ${{ hashFiles('flake.lock') }}
+          key: ${{ hashFiles('flake.lock') }}-${{ steps.profiles.outputs.digest }}
           save-if: ${{ github.event_name == 'push' && startsWith(matrix.share, '1/') }}
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         if: steps.what.outputs.run == 'true'
@@ -283,7 +291,7 @@ jobs:
     # macOS off for now (2026-12-21: GitHub's macOS runners took no job for hours); to bring it back, restore these lines and the ruleset's macOS checks, give the tests the browser that only the dev shell names (PINAX_BROWSERS) and the programs they run that this job does not install (pinact, cargo-dist), and leave out the checks whose tools this job does not install (--without actions --without commits --without notes), which Linux runs.
     if: false
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -346,11 +354,13 @@ jobs:
       - name: bash at the version the flake pins (macOS ships 3.2)
         if: steps.what.outputs.run == 'true'
         uses: ./.github/actions/bash
+      - *profiles
       # As on Linux: only share 1 of a push saves the compile cache both shares restore.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         id: cache
         if: steps.what.outputs.run == 'true'
         with:
+          key: ${{ steps.profiles.outputs.digest }}
           save-if: ${{ github.event_name == 'push' && startsWith(matrix.share, '1/') }}
       # What the compile cache restored, as on Linux.
       - name: whether the compile cache restored a target directory

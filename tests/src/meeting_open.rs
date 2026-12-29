@@ -274,3 +274,22 @@ pub const COUNTS_ANSWERS: &str = "void (() => {
         return answer;
     };
 })()";
+
+pub const BETWEEN: &str = "Between you";
+
+pub const NOTHING_YET: &str = "Nothing decided yet.";
+
+pub const TYPED: &str = "  Who asks   the [[pat-doe|port]]? ";
+
+pub const PRIVATE: [&str; 3] = ["in private", "ecret words", "Finish"];
+
+pub fn finishes_the_review(s: &Sandbox) {
+    s.tasks(&json!([
+        owed(1, "Finish [[n-abc130]]", &["they-wait", "pat-doe"], "2026-12-01"),
+        owed(2, "Send the notes", &["they-wait", "pat-doe"], "2026-12-08"),
+    ]));
+}
+
+pub const CLOSED: &str = "Meeting closed";
+
+pub const CHANGED_SINCE: &str = "The notes were changed since you opened them. Your words are still here: you can put them in place of what is there now.";

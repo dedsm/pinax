@@ -612,7 +612,7 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   `machine.json` (`scripts/machine.mjs`, outside the sandbox, which hides the power state): an identity of the
   system, its processor model and core count, its kind (what CI's runners of one label share), its power state (the
   CPU governor and the platform profile, each null where the system says none) and clock. Each phase's line in `phases.tsv` adds the load average at its start and end. `tests.tsv` holds
-  each workspace test (nextest runs each through `scripts/nextest-timed`, a wrapper script) and each loop test file
+  each workspace test (nextest runs each through `scripts/nextest-timed`, a wrapper script, which also refuses one in a browser's file that opens none) and each loop test file
   (`scripts/check.d/loop` runs each file in a process of its own under bash's `time`) with its wall and own CPU, the
   processes it started included, and for a loop file the steps its tests ran (the harness notes each in
   `LOOP_TEST_STEPS`). The browsers a run's tests share (`scripts/with-browser`), one for every `cores` cores of
@@ -909,10 +909,10 @@ and the tests' build, the black-box tests' alone too) only when its compile cach
 restore; any other pull request or push runs every check. While the macOS jobs are on (off for now), a run holds three of
 them, the macOS check's two shares and the package job, of the five runners a free account holds at once, so the `ci` step's record of each job's start shows whether
 one waits; the flake's checks run in a package job per platform. Compiled dependencies are cached by
-`Swatinem/rust-cache`, keyed by the lockfile, the manifests and the toolchain (`flake.lock` on Linux, where the cache
+`Swatinem/rust-cache`, keyed by the lockfile, the manifests, the profiles of the root's (which it does not read itself: D-058) and the toolchain (`flake.lock` on Linux, where the cache
 is restored while Nix installs and the dev shell is fetched). Only share 1 of a push to `main` saves it, and it builds
 first what every other share builds (`--for-cache`, or `--no-run`), so the cache holds what each needs. A check job may
-take 15 minutes, every other 10. CI's Nix jobs read a binary cache of
+take 40 minutes, for one that compiles every library, every other 10. CI's Nix jobs read a binary cache of
 their own, the Cachix cache `dedsm-pinax`, which a machine that installs Pinax may read too (the flake names no
 cache): it holds what the package jobs built on `main` (git-crypt, the crates' dependencies, built in a
 derivation of their own by crane in `nix/package.nix`, and the package). Nix takes from it only paths signed by the
