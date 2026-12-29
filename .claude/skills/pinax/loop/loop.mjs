@@ -135,17 +135,17 @@ const reexec = async () => {
 
 const STEPS = {
   brief: () => import('./brief.mjs').then((m) => m.brief),
-  next: () => import('./brief.mjs').then((m) => m.next),
+  next: () => import('./review-state.mjs').then((m) => m.next),
   start: () => import('./brief.mjs').then((m) => m.start),
   red: () => import('./red.mjs').then((m) => m.red),
   gate: () => import('./gate.mjs').then((m) => m.gate),
-  ready: () => import('./gate.mjs').then((m) => m.ready),
+  ready: () => import('./push.mjs').then((m) => m.ready),
   send: () => import('./send.mjs').then((m) => m.send),
   'mac-paths': () => import('./send.mjs').then((m) => m.macPaths),
   repeat: () => import('./now-and-then.mjs').then((m) => m.repeat),
-  push: () => import('./gate.mjs').then((m) => m.push),
-  ci: () => import('./gate.mjs').then((m) => m.ci),
-  land: () => import('./gate.mjs').then((m) => m.land),
+  push: () => import('./push.mjs').then((m) => m.push),
+  ci: () => import('./ci.mjs').then((m) => m.ci),
+  land: () => import('./land.mjs').then((m) => m.land),
   review: () => import('./review.mjs').then((m) => m.review),
   report: () => import('./report.mjs').then((m) => m.report),
   tally: () => import('./tally.mjs').then((m) => m.tally),
@@ -171,7 +171,7 @@ const nextAfter = async (step, story) => {
   try {
     const root = top()
     const cfg = config()
-    const { nextOf } = await import('./brief.mjs')
+    const { nextOf } = await import('./review-state.mjs')
     return `${nextOf(root, cfg, story || currentStory(root, cfg, null)).text}\n`
   } catch {
     return ''

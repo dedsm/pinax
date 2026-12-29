@@ -4009,7 +4009,7 @@ The tests also run every library they use unoptimised but four. With all of them
 - **Size**: M: two long files moved into one for each step, with what imports them; the lines are many and none is new.
 - **Risk**: medium: the files hold the gate, the push and the landing; the loop's own tests, unchanged, hold what they do.
 - **Refactor**: nothing the loop does changes, so its tests pass before and after
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST217
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
