@@ -1,11 +1,13 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::panic::catch_unwind;
 use std::path::Path;
 
 use pinax_spec::inbox::is_there;
 use pinax_spec::site::{
-    BY_HAND, CONNECT, FIRST_STORE, LOOK_AFTER, ONE_TO_ONE, QUARTER, REFERENCE, SECOND, SHORTCUTS, WAITING, followed,
-    is_all_committed, page, pages, planted, sandbox, site_check, yaml_read,
+    BASE, BY_HAND, CONNECT, FIRST_STORE, FOR_AN_AGENT, LOOK_AFTER, ONE_TO_ONE, QUARTER, REFERENCE, SECOND, SHORTCUTS,
+    SITE, WAITING, blocks, codes, followed, is_all_committed, page, pages, planted, sandbox, site_check,
+    text_for_an_agent, under, yaml_read,
 };
 use pinax_spec::{Sandbox, bin, checkout};
 use serde_json::{Value, json};
@@ -81,12 +83,6 @@ fn ac185c_a_command_that_is_not_run_says_why_and_is_listed() {
     }
 }
 
-fn section<'p>(page: &'p str, heading: &str) -> &'p str {
-    let from = page.split_once(&format!("\n## {heading}\n")).map(|(_, rest)| rest);
-    let from = from.unwrap_or_else(|| panic!("expected a part {heading:?} in the reference"));
-    from.split("\n## ").next().expect("the part")
-}
-
 fn lists(part: &str, flag: &str) -> bool {
     let options = part.lines().filter(|line| line.starts_with("* `-"));
     options.flat_map(|line| line.split('`')).any(|code| code.split(' ').next() == Some(flag))
@@ -123,7 +119,7 @@ fn ac185d_the_reference_has_every_command_field_and_setting_and_a_stale_page_is_
     let commands = commands_of(&[]);
     assert!(commands.len() > 30, "{commands:?}");
     for command in &commands {
-        let part = section(&reference, &format!("`pinax {command}`"));
+        let part = under(&reference, &format!("`pinax {command}`"));
         let mut own = part.split("\n### ");
         let its_own = own.next().expect("the command's own part");
         for flag in flags(&[command]) {
@@ -328,7 +324,7 @@ fn ac206f_a_guide_that_commits_where_a_live_page_stands_shows_the_flag_that_fits
 #[test]
 fn ac212e_a_page_says_how_to_ask_for_a_round_over_a_subject_or_the_whole_store_and_what_to_expect() {
     let guide = page(LOOK_AFTER);
-    let round = section(&guide, "Have your agent put a subject in order");
+    let round = under(&guide, "Have your agent put a subject in order");
     let told: Vec<&str> = round.lines().filter_map(|line| line.strip_prefix("> ")).collect();
     assert!(told.iter().any(|said| said.starts_with("/pinax --consolidate ")), "with a subject: {told:?}");
     assert!(told.contains(&"/pinax --consolidate"), "over the whole store: {told:?}");
@@ -365,7 +361,7 @@ fn ac191a_a_second_machine_has_the_store_and_a_clash_is_settled_by_the_guide_s_c
         s.runner("bash").env(&there).run(&["-ec", &at]).ok().stdout
     };
     let follows = |on: &Path, heading: &str| {
-        let commands = commands_of(section(&guide, heading));
+        let commands = commands_of(under(&guide, heading));
         assert!(!commands.is_empty(), "{heading}: it has commands");
         let typed = commands.iter().filter(|(command, _)| !command.starts_with("nix "));
         typed.map(|(command, _)| types(on, command)).collect::<String>()
@@ -449,4 +445,84 @@ fn ac187b_the_page_of_shortcuts_is_made_and_a_stale_one_is_refused() {
             fs::read_to_string(root.join("site/src/content/docs").join(SHORTCUTS)).expect("the page, made again");
         assert_eq!(made, kept);
     }
+}
+
+#[test]
+fn ac222e_the_readme_and_the_tutorial_begin_with_one_sentence_for_an_agent_then_the_installer_then_nix() {
+    let (readme, tutorial) = (of_the_checkout("README.md"), page(FIRST_STORE));
+    let parts = [under(&readme, "Install"), under(&tutorial, "Install Pinax")];
+    for part in parts {
+        let before = part.split("```").next().expect("what is said first").trim();
+        assert!(!before.contains("\n\n"), "the sentence comes first, after a word on what it is: {before}");
+        let ways = blocks(part);
+        let at = |start: &str| ways.iter().position(|block| block.starts_with(start));
+        assert!(Some(0) < at("curl ") && at("curl ") < at("nix "), "the other two ways follow: {ways:?}");
+    }
+    assert_eq!(installs(parts[0]), installs(parts[1]), "by the same lines");
+    let ways = parts.map(blocks);
+    let sentence = &ways[0][0];
+    assert_eq!(sentence, &ways[1][0], "it is the same in both");
+    assert!(sentence.contains(&format!("{SITE}{BASE}{FOR_AN_AGENT}")), "it names the text: {sentence}");
+    assert!(sentence.contains("ask me before you install anything"), "{sentence}");
+    assert!(sentence.contains("never show a key"), "{sentence}");
+    assert_eq!((sentence.lines().count(), sentence.matches(". ").count()), (1, 0), "one sentence: {sentence}");
+}
+
+fn installs(text: &str) -> BTreeSet<String> {
+    let is_one = |line: &String| line.contains("pinax-cli-installer.sh") || line.contains(" profile install ");
+    codes(text).into_iter().filter(is_one).collect()
+}
+
+fn commands_named(code: &str) -> Vec<Vec<&str>> {
+    let typed = code.split(['|', ';', '&', '(', ')', '`']).map(|typed| typed.split_whitespace().collect::<Vec<_>>());
+    let is_pinax = |word: &&str| *word == "pinax" || word.ends_with("/bin/pinax");
+    typed.filter_map(|words| Some(words[words.iter().position(is_pinax)? + 1..].to_vec())).collect()
+}
+
+#[track_caller]
+fn is_declared(reference: &str, words: &[&str]) -> String {
+    let mut verbs = words.iter().filter(|word| !word.starts_with('-'));
+    let command = verbs.next().map_or_else(|| "pinax".to_owned(), |verb| format!("pinax {verb}"));
+    let part = under(reference, &format!("`{command}`"));
+    let (mut its_own, nested) = part.split_once("\n### ").unwrap_or((part, ""));
+    if let Some(under) = verbs.next().filter(|_| !nested.is_empty()) {
+        let mut parts = part.split("\n### ");
+        let named = parts.find(|part| part.starts_with(&format!("`{command} {under}`\n")));
+        its_own = named.unwrap_or_else(|| panic!("no {command} {under}: {words:?}"));
+    }
+    for option in words.iter().filter(|word| word.starts_with('-') && !["--help", "--version"].contains(word)) {
+        assert!(lists(its_own, option), "{command} has no {option}: {words:?}");
+    }
+    command
+}
+
+#[test]
+fn ac222h_each_pinax_command_and_option_the_agent_s_text_names_exists() {
+    let reference = page(COMMANDS);
+    let codes = codes(&text_for_an_agent());
+    let named: Vec<_> =
+        codes.iter().flat_map(|code| commands_named(code)).map(|words| is_declared(&reference, &words)).collect();
+    for command in ["pinax init", "pinax clone", "pinax commit", "pinax setup", "pinax day"] {
+        assert!(named.iter().any(|named| named == command), "{command} is among those looked at: {named:?}");
+    }
+    for wrong in [
+        "$ pinax innit",
+        "~/.local/bin/pinax innit",
+        "PINAX_DIR=x pinax innit",
+        "echo $(pinax innit)",
+        "pinax task lst",
+        "pinax task done --owed",
+        "pinax init --gpg",
+    ] {
+        let looked = || commands_named(wrong).iter().for_each(|words| drop(is_declared(&reference, words)));
+        assert!(catch_unwind(looked).is_err(), "{wrong}: refused");
+    }
+}
+
+#[test]
+fn ac222h_the_agent_s_text_installs_pinax_with_the_lines_of_the_readme() {
+    let readme = of_the_checkout("README.md");
+    let readme = installs(under(&readme, "Install"));
+    assert_eq!(readme.len(), 2, "the README has one line for each way: {readme:?}");
+    assert_eq!(installs(&text_for_an_agent()), readme);
 }

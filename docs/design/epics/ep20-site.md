@@ -152,7 +152,7 @@ The tutorial makes the store with `--no-gpg` and does not say what the other way
 - **Size**: M: one outcome, a store whose key is kept, whichever way it was installed; the two changes of `pinax init` are small and are what both ways rest on.
 - **Risk**: high: it is about the one key that opens a store, which must neither be lost nor shown; and it changes which key a store is made with.
 - **Agreed**: 2026-12-29, a choice of key by what the person has, no product as the only way, in the manual and in a third way to install, by an agent; the two faults of `pinax init` found the same day
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/init.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`

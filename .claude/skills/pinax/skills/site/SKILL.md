@@ -10,7 +10,9 @@ in `site/` (D-074), its pages in `site/src/content/docs/`. Read a page of the sa
 
 ## Find the page
 
-`grep -rn '<the command, the button or the screen>' site/src/content/docs` finds the pages that name what changed.
+`grep -rn '<the command, the button or the screen>' site/src/content/docs site/public` finds the pages that name what changed.
+`site/public/install-with-an-agent.md` is no page: an agent follows it, with nothing else read, to install Pinax with a person. It says what `pinax init`, `clone`,
+`encrypt`, `hooks` and `setup` do and print, so it changes with them, and it sends its reader to no page of the site.
 `site/unnamed.yaml` lists the commands and screens no page names yet, each with the story that writes its page or the
 reason it needs none. A new command or screen goes in a page, or on that list. One that got a page leaves the list.
 

@@ -5,8 +5,8 @@ use std::path::Path;
 
 use pinax_spec::reading::{SHAPES, reads_well};
 use pinax_spec::site::{
-    BASE, FIRST_STORE, ONE_TO_ONE, SITE, Site, WAITING, address, page, pages, planted, sandbox, site_check, title,
-    yaml_edited,
+    BASE, FIRST_STORE, FOR_AN_AGENT, ONE_TO_ONE, SITE, Site, WAITING, address, links, page, pages, planted, sandbox,
+    site_check, text_for_an_agent, title, yaml_edited,
 };
 use pinax_spec::waiting::{Reading, at, focus_where, script, text_of, texts, the_page};
 use pinax_spec::{Client, checkout, stays_though_it_opens_no_browser};
@@ -307,4 +307,25 @@ fn ac185h_everything_on_a_page_is_reached_with_the_keyboard() {
     client.type_on(&at("dialog[open] input"), "half marathon");
     client.until(&format!("document.querySelector('dialog[open] a[href*={:?}]')", address(FIRST_STORE)));
     assert_eq!(client.complaints(), Vec::<String>::new());
+}
+
+#[test]
+fn ac222e_the_text_the_tutorial_gives_an_agent_is_served_whole_as_plain_markdown() {
+    let s = sandbox();
+    let client = &mut s.client();
+    Site::built().opened(client, &address(FIRST_STORE), "light", (1440, 900));
+    let named = "document.querySelector('main pre').innerText.match(/https:\\S+\\.md/)?.[0]";
+    client.has(
+        script(named).called("the address in the first thing to copy"),
+        json!(format!("{SITE}{BASE}{FOR_AN_AGENT}")),
+    );
+    let served = "fetch('/pinax/install-with-an-agent.md').then(async (got) => [got.status, await got.text()])";
+    let text = text_for_an_agent();
+    client.has(script(served).called("the text"), json!([200, text]));
+    assert!(text.starts_with("# "), "it begins with its title, and nothing a site's page has before it");
+    assert!(!text.contains("\nimport "), "it is markdown alone");
+    let ours = format!("{}{BASE}", SITE.trim_start_matches("https://"));
+    let named = |address: &str| text.matches(address).count();
+    assert_eq!(named(&ours), named(&format!("{ours}{FOR_AN_AGENT}")), "it sends its reader to no page of the site");
+    assert!(links(&text).iter().all(|link| link.starts_with("https://")), "nor to one beside it: {:?}", links(&text));
 }

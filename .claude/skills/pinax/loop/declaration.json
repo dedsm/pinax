@@ -1010,6 +1010,7 @@
             "crates/pinax-git/src/history.rs",
             "crates/pinax-git/src/objects.rs",
             "crates/pinax-git/src/index.rs",
+            "crates/pinax-git/src/setup.rs",
             "crates/pinax-git/src/tasks.rs"
           ]
         },

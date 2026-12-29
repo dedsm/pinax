@@ -449,7 +449,7 @@ Arguments:
   [DIR]  Where to make the store (absent: the store this run names); nothing may be there but an empty directory
 
 Options:
-      --gpg-key <K>  The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it, git's user.signingkey
+      --gpg-key <K>  The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it, git's user.signingkey, when git signs with GPG
       --no-gpg       No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key)
   -h, --help         Print help
 

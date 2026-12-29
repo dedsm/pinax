@@ -56,7 +56,7 @@ in that. What that company keeps is in its terms, not in Pinax.
 
 Then the remote is of no use to anyone, you included. There is no second way in, and nobody to ask. Whoever has an
 unlocked copy can still write the key out of it. That is why the first tutorial has you put a copy away before
-anything else.
+anything else. [Keep the store's key](/pinax/guides/keep-the-stores-key/) has the ways to do it.
 
 If someone else gets the key, they can read all that was ever sent, should they reach the remote. Pinax cannot change
 the key of a store. A new store with a new key, and the pages copied into it, is what is left. So keep the remote private too: the

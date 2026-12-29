@@ -106,7 +106,7 @@ pub trait RepoSetup {
 
     fn clone(&self, url: &str, from: &Path, place: Place) -> Result<(), String>;
 
-    fn signing_key(&self) -> Option<String>;
+    fn gpg_signing_key(&self) -> Option<String>;
 
     fn remove(&self, existed: bool);
 }

@@ -38,7 +38,8 @@ The other computer needs the store's key. If you put a copy away when you made t
 git -C ~/pinax crypt export-key ~/pinax.key
 ```
 
-Carry `pinax.key` to the other computer by a way you trust: a USB stick, or a password manager. Never by the remote.
+Carry `pinax.key` to the other computer by a way you trust: a USB stick, or a password manager. Never by the remote. [Keep the store's key](/pinax/guides/keep-the-stores-key/) has
+the ways, and how to know that the copy is good.
 
 ## On the second machine
 
@@ -57,8 +58,8 @@ pinax clone git@github.com:ana/pinax.git ~/pinax --key-file ~/pinax.key
 pinax day
 ```
 
-Use `pinax clone` and not `git clone`, which leaves out the hooks and the encryption. When it is done, keep the key
-somewhere safe and take the copy away.
+Use `pinax clone` and not `git clone`, which leaves out the hooks and the encryption. When it is done, [keep the key
+somewhere safe](/pinax/guides/keep-the-stores-key/) and delete the file from both computers.
 
 If the store is encrypted to your GPG key, there is no key file. Have that GPG key on the second machine, leave out
 `--key-file`, and unlock the store after:

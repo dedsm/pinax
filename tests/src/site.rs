@@ -343,3 +343,51 @@ pub fn is_all_committed(s: &Sandbox) {
 }
 
 pub const SHORTCUTS: &str = "reference/keyboard-shortcuts.md";
+
+pub const FOR_AN_AGENT: &str = "install-with-an-agent.md";
+
+#[track_caller]
+pub fn text_for_an_agent() -> String {
+    let path = checkout().join("site/public").join(FOR_AN_AGENT);
+    fs::read_to_string(&path).unwrap_or_else(|why| panic!("expected the text for an agent {}: {why}", path.display()))
+}
+
+pub fn blocks(text: &str) -> Vec<String> {
+    let mut blocks: Vec<String> = Vec::new();
+    let mut is_in = false;
+    for event in Parser::new(text) {
+        match event {
+            Event::Start(Tag::CodeBlock(_)) => {
+                is_in = true;
+                blocks.push(String::new());
+            }
+            Event::End(TagEnd::CodeBlock) => is_in = false,
+            Event::Text(line) if is_in => blocks.last_mut().expect("a block").push_str(&line),
+            _ => {}
+        }
+    }
+    blocks.into_iter().map(|block| block.trim_end().to_owned()).collect()
+}
+
+pub fn codes(text: &str) -> Vec<String> {
+    let spans = Parser::new(text).filter_map(|event| match event {
+        Event::Code(code) => Some(code.into_string()),
+        _ => None,
+    });
+    spans.chain(blocks(text).iter().flat_map(|block| block.lines().map(str::to_owned))).collect()
+}
+
+pub fn links(text: &str) -> Vec<String> {
+    let links = Parser::new(text).filter_map(|event| match event {
+        Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => Some(dest_url.into_string()),
+        _ => None,
+    });
+    links.collect()
+}
+
+#[track_caller]
+pub fn under<'p>(page: &'p str, heading: &str) -> &'p str {
+    let from = page.split_once(&format!("\n## {heading}\n")).map(|(_, rest)| rest);
+    let from = from.unwrap_or_else(|| panic!("expected a part {heading:?} in the page"));
+    from.split("\n## ").next().expect("the part")
+}
