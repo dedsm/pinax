@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, EPIC, world, RED, TABLE, briefOf, specDir, builtToGate, briefText } from './harness.mjs'
+import { CHECKOUT, EPIC, world, TABLE, briefOf, specDir, builtToGate, briefText, refusedBy, reviewBy, RERATING } from './harness.mjs'
 
 test("the spec reviewer judges slicing by the epic format's Slicing", () => {
   const w = world('spec-slicing')
@@ -12,8 +12,7 @@ test("the spec reviewer judges slicing by the epic format's Slicing", () => {
   w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  const made = w.loop('review', 'brief', 'spec')
-  assert.equal(made.status, 0, made.err)
+  reviewBy(w, specDir(w), 'spec', 's1')
   const dir = fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-'))
   const file = fs.readdirSync(path.join(w.work, 'tmp', 'loop', dir)).find((n) => /^review-brief-spec-[0-9a-f]{12}\.md$/.test(n))
   const said = fs.readFileSync(path.join(w.work, 'tmp', 'loop', dir, file), 'utf8')
@@ -22,32 +21,19 @@ test("the spec reviewer judges slicing by the epic format's Slicing", () => {
   assert.match(said, /names no crate's internals/)
 })
 
-test('review record refuses a finding with no title or an unknown severity, records nothing and asks again', () => {
-  const w = world('review-malformed', { at: 'proven' })
-  w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
-  assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
-  const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => fs.readFileSync(path.join(w.records, n), 'utf8'))
-  const tryWith = (id, findings) => {
-    w.reviewer(id, path.join(w.records, file), findings)
-    return w.loop('review', 'record', 'general', id)
-  }
-  for (const [id, finding, said] of [
-    ['b1', { severity: 'blocker', title: 'a thing', where: 'x:1', why: 'y' }, /blocker/],
-    ['b2', { title: 'a thing', where: 'x:1', why: 'y' }, /severity/],
-    ['b3', { severity: 'high', title: '  ', where: 'x:1', why: 'y' }, /title/],
+test('a reviewer whose finding has no title or an unknown severity is started again, and nothing of its answer is recorded', () => {
+  const w = world('review-malformed', { at: 'gated' })
+  const fine = { severity: 'low', title: 'fine', where: 'x:2', why: 'z' }
+  for (const [finding, said] of [
+    [{ severity: 'blocker', title: 'a thing', where: 'x:1', why: 'y' }, /blocker/],
+    [{ title: 'a thing', where: 'x:1', why: 'y' }, /severity/],
+    [{ severity: 'high', title: '  ', where: 'x:1', why: 'y' }, /title/],
   ]) {
-    const recorded = tryWith(id, [{ severity: 'low', title: 'fine', where: 'x:2', why: 'z' }, finding])
-    assert.equal(recorded.status, 1, recorded.out + recorded.err)
-    assert.match(recorded.out + recorded.err, said)
-    assert.match(recorded.out + recorded.err, /again/)
-    const after = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => fs.readFileSync(path.join(w.records, n), 'utf8'))
-    assert.deepEqual(after, before, 'nothing of it is recorded')
+    const refused = refusedBy(w, 'general', { findings: [fine, finding], ...RERATING })
+    assert.match(refused, said)
+    assert.match(refused, /again/)
   }
-  const fine = tryWith('b4', [{ severity: 'High', title: 'a thing', where: 'x:1', why: 'y' }])
-  assert.equal(fine.status, 0, fine.out + fine.err)
-  assert.match(fine.out, /\(high\) a thing/)
+  assert.match(reviewBy(w, w.records, 'general', 'b4', [{ severity: 'High', title: 'a thing', where: 'x:1', why: 'y' }]), /\(high\) a thing/)
 })
 
 test("the spec reviewer judges each story's size and risk and their reasons against the epics index", () => {
@@ -56,39 +42,11 @@ test("the spec reviewer judges each story's size and risk and their reasons agai
   w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'spec').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'r1')
   const said = fs.readFileSync(briefOf(specDir(w), 'spec'), 'utf8')
   assert.match(said, /size and (?:its|their) risk/)
   assert.match(said, /reason/)
   assert.match(said, /docs\/design\/epics\/index\.md/)
-})
-
-test('review record tells a block that does not parse, with the parser\'s message, from a missing one', () => {
-  const w = world('review-unparsed', { at: 'gated' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  const file = briefOf(w.records, 'general')
-  const before = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n))
-  // The nested re-rating closed in the wrong place, as ST11's general reviewer wrote it.
-  const broken = '{"findings": [], "rerating": {"size": "S", "size_reason": "x"}, "risk": "low", "risk_reason": "y"}}'
-  let message = ''
-  try {
-    JSON.parse(broken)
-  } catch (e) {
-    message = e.message
-  }
-  assert.ok(message, 'the block does not parse')
-  w.reviewerSaying('g1', file, `Checked.\n\`\`\`json\n${broken}\n\`\`\``)
-  const bad = w.loop('review', 'record', 'general', 'g1')
-  assert.equal(bad.status, 1, bad.out + bad.err)
-  assert.match(bad.out + bad.err, /does not parse/)
-  assert.ok((bad.out + bad.err).includes(message), `the parser's message: ${bad.out + bad.err}`)
-  assert.doesNotMatch(bad.out + bad.err, /no findings block/)
-  w.reviewerSaying('g2', file, 'Checked, and nothing to say.')
-  const missing = w.loop('review', 'record', 'general', 'g2')
-  assert.equal(missing.status, 1, missing.out + missing.err)
-  assert.match(missing.out + missing.err, /no findings block/)
-  assert.doesNotMatch(missing.out + missing.err, /does not parse/)
-  assert.deepEqual(fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)), before, 'nothing recorded')
 })
 
 test("the general reviewer's brief lists each changed file of a context with published parts that no part of it names", () => {
@@ -98,7 +56,7 @@ test("the general reviewer's brief lists each changed file of a context with pub
     'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n',
     'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() -> u8 { 1 }\n',
   })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const said = briefText(w.records, 'general')
   const line = said.split('\n').find((l) => /no part of it names/.test(l))
   assert.ok(line, 'a line names the files no published part names')
@@ -131,7 +89,7 @@ test('AGENTS.md rule 1 and D-005 say naming a file in a published part is rule 7
 test("the general and the spec reviewers each ask what a tool, the standard library or a maintained crate already does, a hand-written one where one does a finding", () => {
   const question = /what here does a tool, the standard library or a maintained crate already do\?/
   const w = world('tools-general', { at: 'gated' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const general = briefText(w.records, 'general').replace(/\s+/g, ' ')
   assert.match(general, question)
   assert.match(general, /Code the diff adds that git, git-crypt, gpg, dstask, the standard library[^.]*already does[^.]*is a finding/, 'the general reviewer names such code in the diff as a finding')
@@ -141,25 +99,18 @@ test("the general and the spec reviewers each ask what a tool, the standard libr
   s.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   s.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(s.loop('gate').status, 0)
-  assert.equal(s.loop('review', 'brief', 'spec').status, 0)
+  reviewBy(s, specDir(s), 'spec', 'r1')
   const spec = fs.readFileSync(briefOf(specDir(s), 'spec'), 'utf8').replace(/\s+/g, ' ')
   assert.match(spec, question)
   assert.doesNotMatch(spec, /brain/i, 'the spec reviewer is told of no brain (AC119d)')
   assert.match(spec, /story that asks for code of our own where git, git-crypt[^.]*does the job is a finding/, 'the spec reviewer names a story asking for such code as a finding')
 })
 
-test('a review recorded again numbers its new findings from the highest id recorded: no id repeats, and an answer reaches its own finding', () => {
+test('a review made again numbers its new findings from the highest id recorded: no id repeats, and an answer reaches its own finding', () => {
   const w = world('review-ids', { at: 'gated' })
   const f = (title) => ({ severity: 'low', title, where: 'crates/pinax-new/src/lib.rs:1', why: 'why' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  const general = briefOf(w.records, 'general')
-  w.reviewer('g1', general, [f('first'), f('second')])
-  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
-  // The same reviewer recorded again, as ST22's builder did to get past a parse: its findings replace its own.
-  const again = w.loop('review', 'record', 'general', 'g1')
-  assert.equal(again.status, 0, again.out + again.err)
-  w.reviewer('g2', general, [f('third')])
-  assert.equal(w.loop('review', 'record', 'general', 'g2').status, 0)
+  reviewBy(w, w.records, 'general', 'g1', [f('first'), f('second')])
+  reviewBy(w, w.records, 'general', 'g2', [f('third')])
   const records = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => JSON.parse(fs.readFileSync(path.join(w.records, n), 'utf8')))
   const ids = records.flatMap((r) => r.reviews.flatMap((v) => v.findings.map((x) => [x.id, x.title])))
   assert.equal(new Set(ids.map(([id]) => id)).size, ids.length, `no id repeats: ${JSON.stringify(ids)}`)
@@ -172,7 +123,7 @@ test('a review recorded again numbers its new findings from the highest id recor
 
 test('ac186g: the general reviewer is asked whether a page of the site now says something untrue, one the change leaves alone too', () => {
   const w = world('ac186g-site', { at: 'gated' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const said = briefText(w.records, 'general').replace(/\s+/g, ' ')
   assert.match(said, /pages under site\/src\/content\/docs\/ that name what the change alters for a person, the ones it leaves alone too, and ask whether a page now says something untrue/)
 })

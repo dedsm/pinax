@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, RERATING, TABLE, world, reportOf, tallied, lineOf, landChange, builtToGate, briefOf } from './harness.mjs'
+import { CHECKOUT, LOOP, RERATING, TABLE, world, reportOf, tallied, lineOf, landChange, builtToGate, briefOf, refusedBy, reviewBy } from './harness.mjs'
 
 // The loop's own scripts and its config, as text, each by its name.
 const loopFiles = () =>
@@ -78,11 +78,7 @@ test("a commit's trailer from before D-012 counts for nothing: Fixes-epic: names
 
 test("a general reviewer's re-rating nested under `rerating`, as briefs asked before P29, is no re-rating", () => {
   const w = world('rerating-nested', { at: 'gated' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  w.reviewerSaying('g1', briefOf(w.records, 'general'), `Checked.\n\`\`\`json\n${JSON.stringify({ findings: [], rerating: RERATING })}\n\`\`\``)
-  const record = w.loop('review', 'record', 'general', 'g1')
-  assert.equal(record.status, 1, record.out + record.err)
-  assert.match(record.out + record.err, /no re-rating of the size and the risk/)
+  assert.match(refusedBy(w, 'general', { findings: [], rerating: RERATING }), /no re-rating of the size and the risk/)
 })
 
 test("no path of Proofhouse's Python project remains in the loop or its config", () => {
@@ -116,7 +112,7 @@ test("a reviewer's brief gives each context the story declares, with its paths a
   fs.mkdirSync(path.join(path.dirname(w.records), 'ST00'), { recursive: true })
   fs.writeFileSync(path.join(path.dirname(w.records), 'ST00', 'report.json'), JSON.stringify(before))
   builtToGate(w)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'g1')
   const text = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
   assert.match(text, /^- Context Kernel: crates\/pinax-kernel\/\*\*; 1 past story \(the last: ST00\)\.$/m, text)
   assert.doesNotMatch(text, /^- Context Views/m, 'a context the story does not declare is not given')

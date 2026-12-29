@@ -3940,7 +3940,7 @@ What stays as it is: the health line, its baselines and what crosses them; CI's 
 - **Design**: none: nothing on a screen
 - **Size**: M: one outcome, that the loop holds less, in four parts that meet in the same scripts, tests and documents. Built apart, each would change them again.
 - **Risk**: medium: it takes code from the tally and the brief, and from how a reviewer's answer is recorded, where a check lost would let a bad answer through; the tests of each check are kept, by the way that stays. No product code changes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST214
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

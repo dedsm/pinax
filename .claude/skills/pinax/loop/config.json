@@ -144,15 +144,10 @@
     "builder": {
       "model": "opus",
       "effort": { "low": "medium", "medium": "medium", "high": { "XS": "medium", "S": "medium", "M": "high" } },
-      "from": "David's decision of 2026-12-21 with P49 and P60: medium at low and medium risk, at high risk medium for an XS or S story and high for an M one; the effort trial (P7) counted its builds and held, and is gone"
+      "from": "David's decision of 2026-12-21 with P49 and P60: medium at low and medium risk, at high risk medium for an XS or S story and high for an M one"
     },
     "reviewers": { "general": "opus", "docs": "sonnet", "security": "opus", "tests": "opus", "spec": "opus", "architecture": "opus", "design": "opus", "closing": "sonnet" },
-    "trials": [
-      { "name": "sonnet-5-6-beside-opus-5-6", "role": "builder", "model": "claude-sonnet-5-6", "beside": "claude-opus-5-6", "risks": ["low", "medium"], "effort": "medium", "builds": 8, "product": { "builds": 3, "besides": "tooling" }, "lead": 3, "from": "David's decision of 2026-12-22 on P57's trial: it goes on, on today's models, the two in turn", "ended": { "verdict": "inconclusive", "at": "2026-12-26", "builds": ["ST111", "ST118", "ST122", "ST125", "ST127", "ST129", "ST134", "ST135", "ST137", "ST142", "ST151"], "why": "David's decision: a later defect in ST137, built on Sonnet 5.6, ended it early by its own rule, after six builds on Sonnet and five on Opus of the eight each it asked; and no second change of what is measured while the loop's own, the test suites' CPU as measured, is new. Every story is built on the configured builder" } },
-      { "name": "sonnet-builder", "role": "builder", "model": "sonnet", "risks": ["low", "medium"], "effort": { "low": "medium", "medium": "high" }, "builds": 5, "from": "P57, accepted by David on 2026-12-20; its risks, and its efforts those Opus ran them at before, one variable at a time, David's call of 2026-12-21", "ended": { "verdict": "inconclusive", "at": "2026-12-22", "builds": ["ST100", "ST101", "ST102", "ST103", "ST112", "ST113", "ST114"], "why": "David's decision: about 30% cheaper in as long, with one high finding (ST103), which as many Opus builds showed as well, and no build on the other model beside them" } }
-    ],
-    "window": { "tokens": 400000, "about": "The context a build session's model holds before Claude Code compacts it, which drive/pulse sets a build's context against: read on 2026-12-25 from Claude Code's own status line, 27.0% at 107,755 tokens on Opus 5.6." },
-    "trials_about": "Declared model trials (D-030), each David's: {name, role (builder, or reviewer:<kind> naming its stories), model, effort (the builder's, optional: one for every risk, or one per risk it takes), risks (the risks it takes, optional: a story of another risk is never briefed into it), and stories (ids), or builds (how many) with sizes (optional)}. A story the brief puts in one runs on its model and is counted in it, never kept apart as off-model; in a trial of two models only a build that counts for one of them is. A builder's trial of one model ends as a regression on a critical or high finding, a red run on the pushed head or a later defect in its builds, and then takes no more stories. One of two models has `beside`, the model it sets beside `model` (each a full id, since a build counts for the very version it ran on), and takes them in turn: `builds` each, at least `product.builds` of them of stories whose Contexts name more than the context `product.besides` names by its id in the declaration; it ends early on a later defect in a build on `model`, or when the builds on `model` with a critical or high finding of the general reviewer outnumber the other's by `lead`. `ended`: the decision that ended a trial, its verdict, its day, the builds it read and why; the trial takes no story and is shown so."
+    "window": { "tokens": 400000, "about": "The context a build session's model holds before Claude Code compacts it, which drive/pulse sets a build's context against: read on 2026-12-25 from Claude Code's own status line, 27.0% at 107,755 tokens on Opus 5.6." }
   },
   "prices": {
     "read": "2026-12-21",
@@ -198,12 +193,7 @@
       "settle": 5,
       "last": 10,
       "threshold": 1.25,
-      "ceiling": 180,
-      "linux_split": {
-        "about": "CI's Linux check before it ran in two shares of the workspace's tests and after (P59): each job's wall and its steps' walls in seconds, read from GitHub's record of the run (gh run view --json jobs). The baseline above is the first warm run after the split, once one has run.",
-        "before": { "run": 50687354836, "at": "2026-12-20", "jobs": { "check (linux, nix)": { "seconds": 389, "steps": { "set up": 1, "checkout": 1, "install nix": 5, "the dev shell's cargo and rustc on PATH": 23, "rust-cache": 9, "compile cache: warm": 1, "scripts/dev check": 344, "post rust-cache": 1 } } } },
-        "after": { "run": 50692836551, "at": "2026-12-21", "jobs": { "check (linux, 1/2)": { "seconds": 229, "steps": { "set up": 2, "checkout": 2, "what this share checks": 2, "install nix": 3, "the dev shell's cargo and rustc on PATH": 14, "rust-cache": 9, "scripts/dev check --tests-share 1/2": 192 } }, "check (linux, 2/2)": { "seconds": 330, "steps": { "set up": 2, "checkout": 1, "install nix": 4, "the dev shell's cargo and rustc on PATH": 21, "rust-cache": 7, "scripts/dev check --tests-share 2/2": 290, "post rust-cache": 1 } }, "check (linux, nix)": { "seconds": 3 } }, "note": "share 2's check step: the tests' build 127 s (every share compiles the workspace's crates, the cache holding none), the tests 66 s, the doctests' build 41 s for no doctest" }
-      }
+      "ceiling": 180
     }
   },
   "checkTime": { "threshold": 1.25, "least": 5 },
@@ -220,9 +210,8 @@
     "about": "Every measure the report and the tally keep of the loop, each with the decision David makes with it and, where it has one, the point at which it retires (ST80): the tally prints each under its decision and names one past that point as due for deletion; a measure that informs no decision is deleted. `retires.rule` is how the tally knows the point: `retro` once a retro is held after the story `after` landed. `from` says whether ST80's table set it or its build found it beyond the table, for David to confirm.",
     "list": [
       {"key": "health", "measure": "a build's dollars, its own minutes (its CI wait aside, P22) and agents (the report, its span), health by window (a size and a declared risk, P40) against its baselines, and the retro's rhythm", "decision": "when a retro is due", "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "fit", "measure": "dollars against measured lines, the least-squares line over the counted builds, which health and the judge read dollars against (P48)", "decision": "when a retro is due, and what of a landed loop change is fixed forward", "from": "P48"},
-      {"key": "judge", "measure": "the judge: each loop change on cost, time and quality, defects and red CI among it", "decision": "what of a landed loop change is fixed forward", "from": "ST80's table, as David confirmed it with the spec"},
-      {"key": "model_trials", "measure": "each declared model trial with its builds against their windows (D-030), and a builder's trial's verdict: of one model, by the judge's quality signals, its dollars and minutes beside Opus's builds of its windows at its efforts; of two, the models side by side, with the builds each still asks", "decision": "the model a role runs on", "from": "D-030"},
+      {"key": "fit", "measure": "dollars against measured lines, the least-squares line over the counted builds, which health reads dollars against (P48)", "decision": "when a retro is due", "from": "P48"},
+      {"key": "defects", "measure": "the defects found later in landed code, each with the commit and the story that fixed it (the Fixes-story: trailer)", "decision": "what a retro proposes against the defects that reach main", "from": "D-087"},
       {"key": "forecast", "measure": "the forecast: declared size and risk beside their re-ratings, a miss named twice", "decision": "how stories declare size and risk", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "apart", "measure": "a build run off its model or effort (apart, off_brief)", "decision": "which builds the baselines count", "from": "ST80's table, as David confirmed it with the spec"},
       {"key": "phases", "measure": "the gate's check's phases, each its wall and its own CPU", "decision": "what the gate's quick check runs", "from": "ST80's table, as David confirmed it with the spec"},
@@ -238,9 +227,7 @@
       {"key": "steps", "measure": "the builder's own requests by loop step, by the step carry uses: each step's requests, its dollars by kind of token, its mean context and the findings answered in it, summed by size", "decision": "who fixes findings and at what context, when to compact", "from": "P63"},
       {"key": "compactions", "measure": "each compaction of the builder's context, with the build's dollars and the findings recorded after it (P41)", "decision": "how a build handles its context", "from": "P41"},
       {"key": "shell", "measure": "the builder's shell commands by kind, their output and what it carried into later turns", "decision": "which shell reads a script takes over, how the builder waits, and how much of a command's output it carries", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
-      {"key": "models", "measure": "each role's model and effort judged on the builds before and after their last change", "decision": "keeping a role's model and effort", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
-      {"key": "passed_over", "measure": "the reports kept in a shape from before, passed over", "decision": "whether a kept report is rewritten into the current shape", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
-      {"key": "specs", "measure": "each story's spec weight: its done check's length and its tests against its code (the tally's JSON)", "decision": "how much a story's spec prescribes (index.md's Slicing)", "from": "found by ST80's build beyond its table: kept until David confirms its decision"},
+      {"key": "passed_over", "measure": "the reports kept in a shape from before, passed over", "decision": "whether a kept report is rewritten into the current shape", "from": "D-087"},
       {"key": "spec_runs", "measure": "the runs of a change to the specs alone, apart from the builds: dollars and minutes by role, per run and in all (P46)", "decision": "what writing and reviewing stories costs", "from": "P46"},
       {"key": "proposals", "measure": "the proposals' states: open, accepted, dropped", "decision": "what the next retro proposes, never again what David dropped or took", "from": "found by ST80's build beyond its table: kept until David confirms its decision"}
     ]
@@ -265,12 +252,6 @@
     "every": 10,
     "product": { "outside": "D-042", "amended": 2 },
     "misses": { "repeat": 2 },
-    "judge": {
-      "before": 10,
-      "after": 10,
-      "least": 5,
-      "quality": { "severe": 0, "findings": 1, "ci_red": 0, "defects": 0 }
-    },
     "guarantees": {
       "red": [".claude/skills/pinax/loop/red.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "the gate": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
@@ -279,11 +260,9 @@
       "ci": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/send.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "land": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/send.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/loop.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/skills/feat/SKILL.md"],
       "the done check": [".claude/skills/pinax/loop/gate.mjs", ".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
-      "the risk floor": [".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"],
-      "the judge": [".claude/skills/pinax/loop/tally.mjs", ".claude/skills/pinax/loop/report.mjs", ".claude/skills/pinax/loop/span.mjs", ".claude/skills/pinax/loop/config.json"]
+      "the risk floor": [".claude/skills/pinax/loop/lib.mjs", ".claude/skills/pinax/loop/brief.mjs", ".claude/skills/pinax/loop/config.json"]
     }
   },
-  "cache": { "lifetime": "1h", "from": "P18, David's decision: the builder keeps the 1-hour cache, since a 5-minute cache would also reach his own conversations in this checkout and expire too often; the cache measure retired with it (P55)" },
   "ci": {
     "runs": 1,
     "appear": 180,

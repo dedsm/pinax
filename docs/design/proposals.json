@@ -1,5 +1,5 @@
 {
-  "about": "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with David's reason). `loop.mjs retro record` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.",
+  "about": "The retro's proposals, each with its id and its state: open, accepted (naming its epic) or dropped (with David's reason). `loop.mjs retro run` adds them, `loop.mjs retro decide` records each decision, and the next retro reads them all.",
   "proposals": [
     {
       "id": "P1",

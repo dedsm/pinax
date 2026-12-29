@@ -21,9 +21,6 @@
 //                                the head sent; send starts it
 //   review run [<kind>...]       the reviewers next names (or the kinds given), briefed, started by the loop side by side
 //                                through claude -p and recorded from their answers (D-035)
-//   review brief <kind>          a reviewer's brief, written by the script (general, docs, design, security,
-//                                tests, architecture, closing; spec for a change to the specs alone)
-//   review record <kind> <agent> the findings of a reviewer started by hand, read from its own transcript
 //   review answer <id> --fixed <commit> | --reject <why>
 //   ready                        whether anything is owed before HEAD may land but its checks: land asks it
 //   push, ci, land               what send does, one step alone: the story squashed into one commit on the base's tip, sent
@@ -39,9 +36,7 @@
 //                                with --push; exits 1 while one there holds an address or a key, which a person cleans
 //   retro run                    the proposer's brief written, the proposer started by the loop through claude -p, its
 //                                proposals recorded (D-035)
-//   retro brief                  the proposer's brief, the tally beside it, with each loop file's guarantees first
 //   retro facts <path>...        whether each path is in the loop, and the guarantees it enforces
-//   retro record <agent>         the proposals of a proposer started by hand, read from its transcript, into the project's list
 //   retro decide <id> --accept <story> | --drop <reason>   David's decision on a proposal, in that list
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'

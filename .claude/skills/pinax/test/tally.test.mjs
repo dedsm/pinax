@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, world, request, toolResult, usage, buildLines, reportOf, landChange, build, series, tallied, changeOf, lineOf, builtToGate } from './harness.mjs'
+import { LOOP, world, request, usage, buildLines, reportOf, build, tallied, lineOf, builtToGate } from './harness.mjs'
 import { LOOP_LONG } from './harness-long.mjs'
 
 // The measures the loop keeps of itself, as its config declares them (ST80's AC114).
@@ -28,7 +28,7 @@ test('every measure the tally prints is declared once in the config with the dec
   // The reading and cache measures retired with their verdicts (P55).
   for (const gone of ['reading', 'cache']) assert.ok(!PRINTED.includes(gone) && !keys.includes(gone), `${gone} is retired`)
   // The measures this change adds, each with its decision (D-030, P41, P46, P48).
-  for (const key of ['fit', 'model_trials', 'carry', 'compactions', 'spec_runs']) assert.ok(PRINTED.includes(key) && keys.includes(key), `${key} is printed and declared`)
+  for (const key of ['fit', 'defects', 'carry', 'compactions', 'spec_runs']) assert.ok(PRINTED.includes(key) && keys.includes(key), `${key} is printed and declared`)
 })
 
 test('the tally prints each measure under its decision, names one past its retirement as due for deletion, and one with no entry as declaring none', () => {
@@ -138,7 +138,7 @@ test('the tally names a declared size or risk its re-ratings set lower or higher
 // its report keeps them.
 const OPUS_HIGH = [{ model: 'claude-opus-5-5', effort: 'high', requests: 3 }]
 
-const ranBuild = (w, story, at, { size = 'S', dollars = 10, briefed = { model: 'opus', effort: 'high' }, split = OPUS_HIGH, ranOn = null, status = 'landed' } = {}) => {
+const ranBuild = (w, story, at, { size = 'S', dollars = 10, briefed = { model: 'opus', effort: 'high' }, split = OPUS_HIGH, status = 'landed' } = {}) => {
   const session = `session-${story}`
   const r = reportOf(story, { status, size, dollars, at, start: at, end: at })
   r.session = session
@@ -146,7 +146,6 @@ const ranBuild = (w, story, at, { size = 'S', dollars = 10, briefed = { model: '
   r.usage.roles.builder.model = split[0].model
   r.usage.roles.builder.requests = split.reduce((n, x) => n + x.requests, 0)
   r.models = { builder: briefed }
-  r.ran_on = ranOn
   r.usage.roles.builder.ran = split
   w.report(story, r)
 }
@@ -184,20 +183,6 @@ test('a build any of whose builder requests ran off the configured model is kept
   )
   const line = lineOf(text, 'kept apart', 'ST53')
   assert.ok(line.includes('claude-sonnet-5-5 at high 4') && line.includes('ST11'), line)
-})
-
-test("a build off the configured model is kept out of the judge's verdicts on loop changes and the verdict on a role's model", () => {
-  const w = world('ran-judge')
-  const start = w.sh(['git', 'rev-parse', 'origin/main'])
-  series(w, 13, 5, start)
-  const { head } = landChange(w, 'ST07')
-  ranBuild(w, 'ST1400', '2026-12-14T00:00:00Z', { size: 'M', dollars: 40, ranOn: head, split: [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 4 }] })
-  series(w, 14, 5, head, {}, 1)
-  const { out } = tallied(w)
-  const m = changeOf(out, 'ST07').sizes.M
-  assert.equal(m.after.builds, 5)
-  assert.ok(!m.after.stories.includes('ST1400') && !m.before.stories.includes('ST1400'), JSON.stringify(m))
-  assert.ok(!out.models.some((x) => x.role === 'builder'), `the builder's model never changed by design: ${JSON.stringify(out.models)}`)
 })
 
 test('a report predicts no triggers, and the tally names no trigger miss', () => {
@@ -351,11 +336,3 @@ test('AC214g: with no file over its limit the tally says so', () => {
   assert.deepEqual(out.long_files, { asked: [], standing: [] })
   lineOf(text, 'long files: none over')
 })
-
-// A request whose tool calls are those given, each a [name, input] pair; a tool's result follows each call.
-const calling = (id, at, calls) => [
-  request(id, at, usage(1000, 10, 10), calls.map(([name, input], i) => ({ type: 'tool_use', id: `${id}-t${i}`, name, input }))),
-  ...calls.map((_, i) => toolResult(`${id}-t${i}`, at, 'x')),
-]
-const READ = ['Read', { file_path: 'crates/x.rs' }]
-

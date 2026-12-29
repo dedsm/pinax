@@ -75,8 +75,7 @@ test("ac119d: a story's briefs, the builder's and every reviewer's, name no brai
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': epicWith({ commands: ['q'] }).replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
   for (const kind of ['general', 'docs', 'security', 'architecture']) {
-    const made = w.loop('review', 'brief', kind)
-    assert.equal(made.status, 0, `${kind}: ${made.err}`)
+    reviewBy(w, w.records, kind, kind)
     texts.push([kind, briefText(w.records, kind)])
   }
   reviewBy(w, w.records, 'general', 'g1', [{ severity: 'high', title: 'a crash', where: 'crates/pinax-new/src/lib.rs:1', why: 'it panics' }])
@@ -84,8 +83,7 @@ test("ac119d: a story's briefs, the builder's and every reviewer's, name no brai
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   w.transcript([])
   for (const kind of ['closing']) {
-    const made = w.loop('review', 'brief', kind)
-    assert.equal(made.status, 0, `${kind}: ${made.err}`)
+    reviewBy(w, w.records, kind, kind)
     texts.push([kind, briefText(w.records, kind)])
   }
   for (const [kind, text] of texts) {
@@ -140,7 +138,7 @@ test('no instruction to reach for a tool first reaches the builder: AGENTS.md ru
   w.answers({ 'test.exit': '0' })
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': epicWith().replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const general = flat(briefText(w.records, 'general'))
   assert.match(general, /what here does a tool, the standard library or a maintained crate already do\?/)
   assert.match(general, /A second mechanism beside one the context already has for the same job/, 'a duplicate mechanism is a finding (G2)')

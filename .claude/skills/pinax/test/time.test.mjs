@@ -419,7 +419,7 @@ test("the closing reviewer is asked whether the change adds time, given the unit
   assert.match(gate.out, /phases grown past 125% of ST00's own CPU: tests 150 CPU s \(was 100 CPU s\)/, "the gate's phase deltas, by their own CPU")
   assert.match(gate.out, /doctests 2 s wall, 3 CPU s/)
   reviewBy(w, w.records, 'general', 'g1')
-  assert.equal(w.loop('review', 'brief', 'closing').status, 0)
+  reviewBy(w, w.records, 'closing', 'r1')
   const said = fs.readFileSync(briefOf(w.records, 'closing'), 'utf8')
   assert.match(said, /whether the change adds time/)
   assert.match(said, /a loop step[^\n]*130 ms[^\n]*Linux/)

@@ -137,7 +137,7 @@ const before = (story, size, landed_at, minutes, session = 'session-1') => {
 }
 
 test('ac205c: the tally and health end the minutes of a build already landed at its merge, leave out what they can read, and name what they cannot', () => {
-  const w = world('ac205c-tally', { config: (c) => (c.models.trials = []) })
+  const w = world('ac205c-tally')
   const at = (h, m) => `${DAY}${h}:${m}:00Z`
   w.transcript([ask('m1', at('10', '00')), ask('m2', at('10', '20')), ask('m3', at('13', '20')), ask('m4', at('13', '40')), ask('m5', NEXT)])
   w.report('ST21', before('ST21', 'XS', at('10', '24'), 1407))

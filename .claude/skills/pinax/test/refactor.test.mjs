@@ -117,7 +117,7 @@ test('the brief and the general reviewer name a refactor with what it keeps and 
   assert.match(brief.out, new RegExp(`^refactor: ${REFACTOR.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'm'))
   w.commit({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n', 'docs/design/epics/ep01-a.md': DONE }, 'refactor(kernel): the swap')
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const said = briefText(w.records, 'general').replace(/\s+/g, ' ')
   assert.match(said, /a refactor/i)
   assert.ok(said.includes(REFACTOR), `the deletion its field names: ${said}`)

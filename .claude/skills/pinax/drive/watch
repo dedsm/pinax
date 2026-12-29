@@ -2,7 +2,7 @@
 # drive/watch <name> <story>: waits until the build session has written its story's report and gone idle (or ended),
 # then closes it and prints its last screen; once the story landed, removes its worktree (drive/remove, which leaves one it
 # would lose work with and says why) and compiles main where it landed (drive/compile-main). Then it prints the report's
-# line, what is due (a retro, a trial's end) and main's last CI run. Run it in the background; it gives up after 6 hours.
+# line, what is due (a retro) and main's last CI run. Run it in the background; it gives up after 6 hours.
 # A build drive/pause paused meanwhile is said to be, and nothing more is done: 1.
 # It ends 0 when the report is written, 1 for a session that is not there, that ended with no report, or that it gave up on.
 set -uo pipefail
@@ -52,8 +52,7 @@ fi
 if [[ -n ${ended:-} ]]; then
   # Asked where the clone's main is, which the build's own landing has just brought up to date.
   if health=$(cd "$here" && node ../loop/loop.mjs health --json 2>/dev/null); then
-    due=$(jq -r '(.retro | select(.due) | "due: a retro (\(.why))"),
-      (.model_trials[]? | select((.decided | not) and (.verdict | IN("ended", "due a decision", "regressed", "held"))) | "due: a decision on the trial \(.name), \(.verdict)\(if .ended.why then ": \(.ended.why)" else "" end)")' <<<"$health")
+    due=$(jq -r '.retro | select(.due) | "due: a retro (\(.why))"' <<<"$health")
     echo "${due:-nothing is due}"
   else
     echo "what is due is not known: loop.mjs health failed"

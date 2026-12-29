@@ -55,8 +55,7 @@ to.
     lands before the build, and the spec reviewer judges the call and its reason. `/pinax:feat`'s brief reads the
     size and the risk as `origin/main` has them, never as the build's checkout changes them, and refuses a story with
     no risk or a risk with no reason (D-007, which says why). The builder's model and effort follow the declared risk and size (Opus at medium effort at low and medium risk, and at
-    high risk medium for an XS or S story and high for an M one), unless a declared model trial that names its risks
-    takes the story at its own (the loop's README says how); every reviewer runs at high effort whatever the builder's,
+    high risk medium for an XS or S story and high for an M one); every reviewer runs at high effort whatever the builder's,
     and every story with a red has a reviewer of its tests, who reads them while the code is written, whatever its risk
     (D-028, D-069). The risk is never below what the diff's paths already trigger or a done
     check's own `Risk: high.` sentence; before the code no list of paths predicts a trigger or calls a reviewer: the

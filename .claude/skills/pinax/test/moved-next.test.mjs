@@ -3,7 +3,7 @@
 // and every file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EPIC, RED, nextOf, reviewBy, world } from './harness.mjs'
+import { EPIC, RED, nextOf, world } from './harness.mjs'
 import { gateNext, stepNext } from './harness-next.mjs'
 import { LANE, fast, pushedOf, rebaseHere, remoteRev } from './harness-ci.mjs'
 

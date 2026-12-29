@@ -11,7 +11,7 @@
 // alone from its own first event, to now, less the session's other runs nested in it, read from every report of the
 // session the clone keeps; the span is recorded, so a later report never starts later and the tally reads the run as
 // it was counted. The report says which a run is: a feat build or a specs-only change (`kind`, and the line's first
-// word). Its findings are recorded by reviewer kind and severity, so the judge reads the general reviewer's apart (P33).
+// word).
 import fs from 'node:fs'
 import path from 'node:path'
 import { notedOf, reratingOf, reviewRecords, state } from './brief.mjs'
@@ -35,7 +35,6 @@ import {
   config,
   currentStory,
   diffRisk,
-  findingsByKind,
   git,
   head,
   isSpec,
@@ -56,7 +55,6 @@ import {
   readLines,
   recordAt,
   recordsOf,
-  redHeadsOf,
   requestOfLine,
   refuse,
   riskNow,
@@ -241,15 +239,6 @@ const trailOf = (transcript, span, events, prices, answered = []) => {
   }
 }
 
-// The loop a build ran on: the one its brief ran (the last brief that passed), since every step runs as origin/main
-// has it then; the report's own loop is the one the report step ran, after the build landed, which holds the build's own
-// change. With no brief on record, the first step's loop, else none.
-const ranOnOf = (events) => {
-  const known = events.filter((e) => e.loop?.commit)
-  const briefs = known.filter((e) => e.step === 'brief' && e.exit === 0)
-  return (briefs.length ? briefs[briefs.length - 1] : known[0])?.loop?.commit || null
-}
-
 // The base a change started from: the parent its first commit was made on, before any rebase put another lane's commits
 // under it. A rebase keeps a commit's author, its time and its subject or, reworded, its patch, so the commit as it was
 // first made is the oldest of them in this worktree's reflog; with none there, the first commit's own parent.
@@ -360,15 +349,12 @@ export const report = async (args) => {
   }
   const { entries, missing } = entriesOf({ project, session, span, prices: cfg.prices, unpriced, reviewers, runs })
   const builder = entries.find((e) => e.role === 'builder')
-  const failures = events.filter((e) => (e.step === 'gate' || e.step === 'red') && e.exit === 1 && !e.moved).length
-
   // When its merge landed it, the merge commit's own time, whoever merged it and whenever it is reported: the retro counts builds by it; null for one that merged nothing.
   const landed_at = merged?.merge ? git(['show', '-s', '--format=%cI', merged.merge], { cwd: root, allow: true }) || null : null
   const steps = events.map((e) => ({ from: ms(e.at), to: ms(e.end || e.at) })).filter((e) => Number.isFinite(e.from) && Number.isFinite(e.to))
   const { tokens, dollars, roles, minutes, idle } = usageOf(entries, span, { merged: ms(landed_at), steps })
   const ciWait = ciWaitOf(events, undefined, idle)
   if (roles.builder) {
-    roles.builder.failures = failures
     // A transcript that names no effort: the one the brief set the builder.
     roles.builder.effort = roles.builder.effort || said.models?.builder?.effort || null
   }
@@ -426,15 +412,10 @@ export const report = async (args) => {
     idle_minutes: round(idle.reduce((n, s) => n + s.to - s.from, 0) / 60000, 1),
     ...(missing ? { missing } : {}),
   }
-  const spec = said.story
-    ? {
-        done_check_chars: String(said.story.done_when || '').length,
-        gaps: said.gaps || [],
-      }
-    : null
   const agents = entries.filter((e) => e.role !== 'builder').length
   // The builder against what the brief set it: the requests off its model, off its effort (AC32, AC33).
-  const briefed = said.models?.builder || null
+  const set = said.models?.builder
+  const briefed = set ? { model: set.model, effort: set.effort } : null
   const off = briefed && roles.builder ? offText(briefed, roles.builder.ran) : null
   // Each read of each reviewer, in order: what it cost and what it raised, a kind's first apart from its later ones.
   const nth = {}
@@ -471,7 +452,6 @@ export const report = async (args) => {
     // The span the run counted over: its start, its end and the session's runs nested in it, left out (P32).
     span: spanRecord({ ...span, end: Math.max(Date.now(), ...entries.map((e) => ms(e.end)).filter(Number.isFinite)) }),
     size: lastGate ? lastGate.size : null,
-    spec,
     // The contexts the story declared: a later reviewer's brief counts the stories built in each.
     contexts: said.contexts || [],
     // The builder's model and effort as the brief set them, and the requests its transcript shows off that model and off
@@ -480,18 +460,15 @@ export const report = async (args) => {
     // The risk review ran at: the brief's and the diff's, the higher.
     // The risk the reviews ran at: the declared one, or the highest re-rating, held at its floors.
     risk: said.risk ? riskNow(root, cfg, said, mine, rerating).level : null,
-    // What the brief predicted beside what happened, and the loop the brief ran on, where the tally places the build.
+    // What the brief predicted beside what happened.
     forecast: said.story && said.risk ? forecastOf(root, cfg, said, mine, lastGate?.size, round(dollars, 2), rerating) : null,
-    ran_on: ranOnOf(events),
     // Each head of it CI ran on, with what caused it (D-069): the tally sums those after the second.
     rounds,
     gates: { runs: gates.length, failed: gates.filter((e) => e.exit === 1).length },
-    // The pushed heads whose CI went red, each once however often ci looked: a quality signal the tally weighs. And
-    // what CI spent on the head it last followed, as the ci step recorded it (AC72): each run's wall and each job's,
-    // and whether the compile cache was cold. A report written before records none, and the tally reads it so.
-    // Each red head is kept by name too, the ones the ci step's record carries past a fix included (AC93).
+    // What CI spent on the head it last followed, as the ci step recorded it (AC72): each run's wall and each job's, and
+    // whether the compile cache was cold. A report written before records none, and the tally reads it so.
     // The class of the change CI ran on (lib.mjs classOf): health sets a run only against runs of its class.
-    ci: { red: new Set(events.filter((e) => e.step === 'ci' && e.exit === 1).map((e) => e.commit || e.at)).size, red_heads: redHeadsOf(dir), class: classAt(root, cfg, readJson(path.join(dir, 'ci.json'))?.head, mine), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
+    ci: { class: classAt(root, cfg, readJson(path.join(dir, 'ci.json'))?.head, mine), ...ciTimeOf(readJson(path.join(dir, 'ci.json'))) },
     // What each full check of the run spent, as its gate measured it: each phase's wall, own CPU and load, the machine with
     // the identity of its power state,
     // and the last check's tests and loop test files with theirs; an earlier check's tests are its own gate's
@@ -508,15 +485,12 @@ export const report = async (args) => {
       rejected: findings.filter((f) => f.answer && f.answer.rejected).length,
       // The closing reviewer's low findings nothing answered, which the retro looks at again (D-062).
       noted: notedOf(reviews).map(({ id, title, where, why }) => ({ id, title, where, why })),
-      severities: severitiesOf(findings),
-      // By reviewer kind, each with its severities: the judge counts the general reviewer's (P33).
-      by_kind: findingsByKind(reviews),
       reads,
       own: ours,
     },
     // The tests of the browser it adds or changes, run again and again before it landed; and the tests that failed and then
     // passed on the same code.
-    repeated: spec ? repeatedOf(cfg, dir) : null,
+    repeated: said.story ? repeatedOf(cfg, dir) : null,
     now_and_then: nowAndThenOf(dir),
     // The screens drawn for its reviewers, by name: the pictures themselves stay in the build's records (D-047).
     pictures: picturesOf(dir),
@@ -526,8 +500,6 @@ export const report = async (args) => {
     // The builder's own requests by loop step, with the findings answered in each (ST101); absent from a report written
     // before, which the tally reads as not measured.
     ...((t) => ({ carry: t?.carry || null, steps: t?.steps || null, compactions: t ? t.compactions.map((c) => ({ ...c, findings_after: reviews.flatMap((r) => r.reviews || []).filter((v) => Date.parse(v.at || '') > Date.parse(c.at)).reduce((n, v) => n + (v.findings || []).length, 0) })) : null }))(trailOf(transcript, span, events, cfg.prices, findings.filter((f) => f.answer?.at).map((f) => Date.parse(f.answer.at)).filter(Number.isFinite))),
-    // A declared model trial the brief put the story in (D-030): the tally counts the build there, not apart.
-    trials: said.models?.trials || [],
     loop,
     line,
   }

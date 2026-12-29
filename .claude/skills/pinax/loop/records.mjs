@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { POWER_STATE, detailOf, hardwarePasses } from './hardware.mjs'
-import { HERE, allRecords, blobAt, blobsOf, ciWaitOf, config, git, listDirs, oldShape, overlapOf, readBrief, readJson, readLines, recordsOf, refuse, run, sharedDir, top, transcriptOf } from './lib.mjs'
+import { HERE, blobAt, blobsOf, ciWaitOf, config, git, oldShape, overlapOf, readJson, readLines, refuse, run, sharedDir, top, transcriptOf } from './lib.mjs'
 import { idleIn, measure } from './span.mjs'
 
 const quoted = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -349,7 +349,7 @@ const reach = (root, args, seconds = 30) => run(['git', ...args], { cwd: root, e
 const saidBy = (done) => ((done.stderr || done.error || '').trim().split('\n').filter((l) => !/^hint:/.test(l)).pop() || 'no answer').replace(/\/\/[^/@\s]*@/g, '//').trim()
 // The branch as origin has it, brought here: `why` when origin cannot be reached; an origin with no such branch yet is
 // one that holds no record.
-export const fetchRecords = (root, cfg) => {
+const fetchRecords = (root, cfg) => {
   const { remote, branch, ref } = branchOf(cfg)
   const done = reach(root, ['fetch', '--quiet', '--no-tags', remote, `+refs/heads/${branch}:${ref}`])
   if (done.status === 0) return { why: null }
@@ -376,22 +376,6 @@ const checkoutsOf = (root) => {
   const trees = (git(['worktree', 'list', '--porcelain'], { cwd: root, allow: true }) || '').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length))
   return [...new Set([root, ...trees])]
 }
-// Each story's latest brief in any checkout of the clone (`said`), and whether its run is over: reported, landed or
-// stopped, since it was briefed. One that is not is still being built.
-export const briefsOf = (root, cfg) => {
-  const latest = new Map()
-  for (const tree of checkoutsOf(root)) {
-    for (const story of listDirs(allRecords(tree, cfg))) {
-      const dir = recordsOf(tree, cfg, story)
-      const said = readBrief(dir)
-      if (!said?.story) continue
-      const was = latest.get(story)
-      if (!was || later(said, was.said)) latest.set(story, { story, said, over: Date.parse(readJson(path.join(dir, 'report.json'))?.at) >= Date.parse(said.at) })
-    }
-  }
-  return [...latest.values()]
-}
-
 // This clone's own reports: each in a checkout of it (`where`, its records beside it), then each kept in its shared git
 // directory.
 const localReports = (root, cfg) => {

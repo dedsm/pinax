@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, EPIC, RERATING, atBase, world, request, toolResult, usage, buildLines, specDir, declaring, builtToGate, briefOf } from './harness.mjs'
+import { LOOP, EPIC, RERATING, atBase, world, request, toolResult, usage, buildLines, specDir, declaring, reviewBy } from './harness.mjs'
 
 // ST63: each build counted as it ran. A request of a role as Claude Code records it: its model, and the effort it ran
 // at on its line.
@@ -137,7 +137,7 @@ test("a change to the specs alone counts its own editing from before its first c
 })
 
 test("a run's report is also kept in the clone's shared git directory, where the tally reads it once its worktree is gone", () => {
-  const w = world('shared-report', { at: 'pushed', config: (c) => (c.models.trials = []) })
+  const w = world('shared-report', { at: 'pushed' })
   assert.equal(w.loop('ci').status, 0)
   assert.equal(w.loop('land').status, 0)
   const t0 = Date.now() + 60000
@@ -181,7 +181,7 @@ test('a change to the specs alone is charged from its first edit, never from a s
   assert.equal(said.usage.roles.builder.requests, 2, 'the edit and what followed, not the read before it')
 })
 
-test("each build's report sets the predicted risk, size and cost beside what happened, the loop its brief ran on, and CI's red runs", () => {
+test("each build's report sets the predicted risk, size and cost beside what happened", () => {
   const w = world('forecast', { at: 'pushed', code: { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'scripts/check.d/more': '#!/bin/sh\n' }, config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) })
   const start = w.sh(['git', 'rev-parse', 'origin/main'])
   // The Files predict no trigger; the code also changes a dev command, which raises one.
@@ -193,9 +193,7 @@ test("each build's report sets the predicted risk, size and cost beside what hap
   const done = w.loop('report', '--status', 'landed')
   assert.equal(done.status, 0, done.err)
   const r = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8'))
-  assert.equal(r.ran_on, start, 'the loop its brief ran on')
   assert.notEqual(r.loop.commit, start, "the report's own loop is the one after the push")
-  assert.equal(r.ci?.red, 1, 'one pushed head whose CI went red')
   const f = r.forecast
   assert.ok(f, `the report sets nothing predicted beside what happened: ${Object.keys(r)}`)
   assert.deepEqual(f.risk.predicted, { level: 'low', declared: 'low', reason: 'it adds one function and publishes nothing' })
@@ -217,7 +215,7 @@ test("each build's report sets the predicted risk, size and cost beside what hap
 })
 
 test("a report records each role's requests by model and effort beside the brief's, and the report and next name a builder off its brief", () => {
-  const w = world('ran-report', { config: (c) => (c.models.trials = []) })
+  const w = world('ran-report')
   const brief = JSON.parse(w.loop('brief', 'EP1', 'ST01', '--json').out)
   assert.deepEqual(brief.models.builder, { model: 'opus', effort: 'medium' }, 'a low story at medium')
   const t0 = Date.now() + 60000
@@ -229,7 +227,7 @@ test("a report records each role's requests by model and effort beside the brief
     ranLine('m3', at(20), 'claude-sonnet-5-5', 'medium'),
     ranLine('m3', at(21), 'claude-sonnet-5-5', 'medium'),
   ])
-  w.reviewer('g1', path.join(w.records, 'brief.json'), [])
+  agentLog(w, 'g1', [request('g1', at(5), usage(0, 20, 0))])
 
   const next = w.loop('next')
   assert.equal(next.status, 0, next.err)
@@ -250,7 +248,7 @@ test("a report records each role's requests by model and effort beside the brief
 })
 
 test('the report and next name a builder off its briefed effort alone, on the configured model', () => {
-  const w = world('ran-effort', { config: (c) => (c.models.trials = []) })
+  const w = world('ran-effort')
   assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
   const t0 = Date.now() + 60000
   const at = (s) => new Date(t0 + s * 1000).toISOString()
@@ -398,29 +396,9 @@ test('a later report of a run never starts later than an earlier report of it', 
   assert.equal(r.usage.roles.builder.requests, 2)
 })
 
-test('a report records its findings by reviewer kind and severity', () => {
-  const w = world('findings-by-kind', { at: 'ready' })
-  // The general review's record: the tests review's, at the tests commit, is another.
-  const file = fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).map((n) => path.join(w.records, n)).find((f) => JSON.parse(fs.readFileSync(f, 'utf8')).reviews.some((v) => v.kind === 'general'))
-  const record = JSON.parse(fs.readFileSync(file, 'utf8'))
-  record.reviews.push({ kind: 'docs', agent: 'd1', findings: [{ id: 'R1', severity: 'low', title: 'a word' }, { id: 'R2', severity: 'high', title: 'a claim' }] })
-  record.reviews[0].findings = [{ id: 'R3', severity: 'medium', title: 'a branch', answer: { fixed: 'abc' } }]
-  fs.writeFileSync(file, JSON.stringify(record))
-  assert.equal(w.loop('report', '--status', 'stopped').status, 0)
-  const r = reportJson(w.records)
-  assert.deepEqual(r.review?.by_kind, {
-    closing: { findings: 0, severities: {} },
-    docs: { findings: 2, severities: { high: 1, low: 1 } },
-    general: { findings: 1, severities: { medium: 1 } },
-    tests: { findings: 0, severities: {} },
-  })
-})
-
 test("a declared risk re-rated lower is a miss over in the report's forecast, though it holds the reviewers at it", () => {
   const w = world('forecast-declared-over', { at: 'gated', story: declaring('high: the security reviewer should read the link') })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  w.reviewer('g1', briefOf(w.records, 'general'), [], { ...RERATING, risk: 'medium', risk_reason: 'a link and nothing else' })
-  assert.equal(w.loop('review', 'record', 'general', 'g1').status, 0)
+  reviewBy(w, w.records, 'general', 'g1', [], { risk: 'medium', risk_reason: 'a link and nothing else' })
   const report = w.loop('report', '--status', 'stopped')
   assert.equal(report.status, 0, report.out + report.err)
   const f = JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).forecast

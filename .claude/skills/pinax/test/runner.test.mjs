@@ -1,7 +1,7 @@
 // The build loop's offline tests of the loop starting its own reviewers and the retro's proposer (ST105): through
 // Claude Code's non-interactive mode (the harness's stand-in for `claude -p`, harness-claude.mjs), as the pinax-reader
 // agent at the role's model and high effort, read-only tools given, its answer held to a schema generated from what
-// `review record` and `retro record` check; one command a review, its reviewers side by side.
+// the loop checks before it records it; one command a review, its reviewers side by side.
 // `scripts/dev test .claude/skills/pinax/test/runner.test.mjs`, and every file of the folder in scripts/check.d/loop.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -66,7 +66,7 @@ test('ac105f: review run starts each reviewer as the pinax-reader agent, at its 
   assert.equal(env.SKIP_PINAX_HOOK, '1', "the installed session hook silenced (AC119d)")
   assert.equal(env.SKIP_BRAIN_HOOK, null, 'no other variable set')
   assert.equal(env.CLAUDECODE, null, 'not told it runs inside the build session')
-  // The schema is the one review record checks: the four severities, and the general reviewer's re-rating required.
+  // The schema is what the loop checks before it records: the four severities, and the general reviewer's re-rating required.
   const schema = JSON.parse(opt(argv, '--json-schema'))
   const finding = schema.properties.findings.items
   assert.deepEqual(finding.properties.severity.enum, ['critical', 'high', 'medium', 'low'])

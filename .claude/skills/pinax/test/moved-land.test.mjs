@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { world, pushStory, nextOf } from './harness.mjs'
+import { world, nextOf } from './harness.mjs'
 import { nextIn } from './harness-next.mjs'
 import { LANE, byOtherHands, ciOf, fast, otherCode, pushedOf, rebaseHere, remoteRev } from './harness-ci.mjs'
 

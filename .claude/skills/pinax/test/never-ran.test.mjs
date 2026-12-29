@@ -102,7 +102,7 @@ test('AC201c: send asks for it again once, waits for the new answer, and lands t
   assert.doesNotMatch(out, /failed/)
   assert.equal(reruns(w).length, 1)
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
-  assert.deepEqual([reportOf(w).ci.red, reportOf(w).rounds.length], [0, 1], 'no red run, and no round of its own')
+  assert.equal(reportOf(w).rounds.length, 1, 'no round of its own')
 })
 
 test('AC201c: the second time send stops and says so, and a run asked for again by hand is looked at again', async () => {

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
-import { ANSWERS, RERATING, assessed, buildLines, nextOf, proposalsOf, world } from './harness.mjs'
+import { ANSWERS, RERATING, assessed, buildLines, proposalsOf, world } from './harness.mjs'
 import { nextIn } from './harness-next.mjs'
 
 const opt = (argv, name) => {

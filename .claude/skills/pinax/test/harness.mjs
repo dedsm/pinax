@@ -224,26 +224,6 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story, at
     sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.', '-m', 'Story: ST01'])
     return sh(['git', 'rev-parse', 'HEAD'])
   }
-  // A reviewer, as Claude Code records one: told only to read its brief, ending with its findings, and a general
-  // reviewer's re-rating of the size and the risk beside them (RERATING unless one is given; null gives none).
-  const reviewer = (id, briefFile, findings, rerating = /review-brief-general-/.test(briefFile) ? RERATING : null) =>
-    reviewerSaying(id, briefFile, `Checked.\n\`\`\`json\n${JSON.stringify({ findings, ...(rerating || {}) })}\n\`\`\``)
-  // A reviewer whose last message is the text given, as it wrote it.
-  const reviewerSaying = (id, briefFile, text) => {
-    const folder = path.join(claude, 'projects', work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
-    fs.mkdirSync(folder, { recursive: true })
-    const at = new Date().toISOString()
-    const lines = [
-      { type: 'user', timestamp: at, message: { role: 'user', content: `Read ${briefFile} and do what it says.` } },
-      {
-        type: 'assistant',
-        timestamp: at,
-        message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text }], usage: { input_tokens: 100, output_tokens: 20 } },
-      },
-    ]
-    fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
-    fs.writeFileSync(path.join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'pinax-reader' }))
-  }
   // The session's own transcript, as Claude Code records it, and a run's report in the records, as `report` wrote one.
   const transcript = (lines) => {
     const folder = path.join(claude, 'projects', work.replace(/[^A-Za-z0-9]/g, '-'))
@@ -267,7 +247,7 @@ export const world = (name, { config: tweak, declaration, epic = EPIC, story, at
     sh(['git', 'commit', '-q', '-m', subject, '-m', 'Why.'], other)
     sh(['git', 'push', '-q', 'origin', 'main'], other)
   }
-  return { stage, work, remote, fake, env, sh, loop, commit, answers, reviewer, reviewerSaying, records, write, transcript, report, land, gitCalls }
+  return { stage, work, remote, fake, env, sh, loop, commit, answers, records, write, transcript, report, land, gitCalls }
 }
 // A transcript's lines: a request of the builder's (its usage, its content blocks) and a tool's result.
 export const request = (id, at, usage, content = [{ type: 'text', text: 'ok' }]) => ({
@@ -319,7 +299,6 @@ export const reportOf = (story, { status = 'landed', size = 'S', dollars = 10, s
         dollars,
         requests: 3,
         tools: { Read: 1, Bash: 1 },
-        failures: 0,
       },
     },
   },
@@ -346,7 +325,6 @@ export const TABLE = {
       published: [{ part: 'contracts', what: 'contracts', paths: ['crates/pinax-new/src/wire.rs'] }],
     },
     { id: 'acceptance', name: 'Acceptance', crate: null, paths: ['tests/**'], ports: [], published: [] },
-    // The context the config's trial of two models sets aside.
     { id: 'tooling', name: 'Build and verification', crate: null, paths: ['scripts/**'], ports: [], published: [] },
   ],
 }
@@ -366,7 +344,7 @@ export const landStory = (w) => {
     assert.equal(done.status, 0, `${step}: ${done.out}${done.err}`)
   }
 }
-// A reviewer's brief of a kind, as `review brief` wrote it in a records folder: its file.
+// A reviewer's brief of a kind, as the gate or `review run` wrote it in a records folder: its file.
 export const briefOf = (dir, kind) => {
   const name = fs.readdirSync(dir).filter((n) => new RegExp(`^review-brief-${kind}-[0-9a-f]{12}\\.md$`).test(n)).sort((a, b) => fs.statSync(path.join(dir, a)).mtimeMs - fs.statSync(path.join(dir, b)).mtimeMs).pop()
   assert.ok(name, `a ${kind} brief in ${dir}`)
@@ -380,41 +358,58 @@ export const reviewsBy = (w, by) => {
   return ran.out
 }
 // A reviewer briefed, started and recorded in one step (`review run <kind>`): the loop starts it, the stand-in for
-// Claude Code answering its findings (a general reviewer's with RERATING beside them). The id names nothing since the
+// Claude Code answering its findings (a general reviewer's with RERATING beside them, and `more` over it). The id names nothing since the
 // loop starts its reviewers itself; kept so each call still says which reviewer it stands for.
-export const reviewBy = (w, dir, kind, id, findings = []) => {
-  answering(w.fake, kind, [{ output: { findings, ...(kind === 'general' ? RERATING : {}) } }])
+export const reviewBy = (w, dir, kind, id, findings = [], more = {}) => {
+  answering(w.fake, kind, [{ output: { findings, ...(kind === 'general' ? RERATING : {}), ...more } }])
   const ran = w.loop('review', 'run', kind)
   assert.equal(ran.status, 0, ran.out + ran.err)
   return ran.out
 }
+// A reviewer that gives an answer the loop refuses, both times it is started: what the run said, nothing of it recorded.
+export const refusedBy = (w, kind, output) => {
+  answering(w.fake, kind, [{ output }, { output }])
+  const had = reviewsKept(w)
+  const ran = w.loop('review', 'run', kind)
+  assert.equal(ran.status, 1, `${JSON.stringify(output)}: ${ran.out}${ran.err}`)
+  assert.match(ran.out, /nothing recorded/)
+  assert.deepEqual(reviewsKept(w), had, 'nothing of it is recorded')
+  return ran.out
+}
+export const reviewsKept = (w) => fs.readdirSync(w.records).filter((n) => /^review-[0-9a-f]{40}\.json$/.test(n)).sort().map((n) => JSON.parse(fs.readFileSync(path.join(w.records, n), 'utf8')))
 export const nextOf = (w, ...args) => JSON.parse(w.loop('next', ...args, '--json').out)
 export const specDir = (w) => path.join(w.work, 'tmp', 'loop', fs.readdirSync(path.join(w.work, 'tmp', 'loop')).find((n) => n.startsWith('spec-')))
 export const LOOP_FILE = (name) => `.claude/skills/pinax/loop/${name}`
-// The retro's proposer, an agent of this session whose last message ends with its proposals and its answer on the test
-// suites' speed (`speed`: a proposal's title, or the measure's reason none is needed; null gives none), its answers to
-// the retro's other questions beside it (ANSWERS): its id.
+// What the retro's proposer answers beside its proposals and the test suites' speed, unless a test gives others.
 export const ANSWERS = {
   dollars: { none: 'the security reviewer is the dearest, $1.10 a build, and raised 6 high findings in 12 builds' },
   minutes: { none: 'the full checks take 20 of 60 minutes a build and failed in 7 of 12' },
   product: { none: 'no outside program costs more than 120 lines, no decision was amended more than once' },
   ...(LOOP_LONG.length ? { long_files: LOOP_LONG.map((f) => ({ path: f.path, whole: 'one step of the loop, read whole by whoever changes it' })) } : {}),
 }
-export const proposer = (w, id, proposals, speed = { none: 'the measure shows no suite, critical path or test grown on any machine' }, answers = ANSWERS) => {
-  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
-  fs.mkdirSync(folder, { recursive: true })
-  const at = new Date().toISOString()
-  const lines = [
-    { type: 'user', timestamp: at, message: { role: 'user', content: 'Read the brief and do what it says.' } },
-    {
-      type: 'assistant',
-      timestamp: at,
-      message: { id: `m-${id}`, model: 'claude-opus-5-5', content: [{ type: 'text', text: `Proposed.\n\`\`\`json\n${JSON.stringify({ proposals, ...(speed ? { test_speed: speed } : {}), ...answers })}\n\`\`\`` }], usage: { input_tokens: 100, output_tokens: 20 } },
-    },
-  ]
-  fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
-  fs.writeFileSync(path.join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'pinax-reader', description: 'retro: proposals' }))
-  return id
+// A retro held by the one command that holds it (`retro run`): the loop starts the proposer, the stand-in for Claude Code
+// answering its proposals, its answer on the test suites' speed (null gives none) and those to the other questions, the
+// same again when the loop refuses it and starts another. Its entry on stdout as JSON, its words on stderr.
+export const retroBy = (w, proposals, speed = { none: 'the measure shows no suite, critical path or test grown on any machine' }, answers = ANSWERS) => {
+  const output = { proposals, ...(speed ? { test_speed: speed } : {}), ...answers }
+  answering(w.fake || w.env.FAKE_DIR, 'retro', [{ output }, { output }])
+  const had = retrosKept(w)
+  const ran = w.loop('retro', 'run', '--json')
+  if (ran.status) assert.equal(retrosKept(w), had, 'a retro whose answer is refused is not held')
+  return ran
+}
+// The clone's own log of the retros held.
+const retrosKept = (w) => {
+  const file = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'pinax-loop', 'retros.jsonl')
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+}
+// The retro's brief and the tally beside it, as the run writes them, its proposer giving no answer: nothing is recorded.
+export const retroBrief = (w) => {
+  answering(w.fake || w.env.FAKE_DIR, 'retro', [{ fail: 'no answer' }, { fail: 'no answer' }])
+  const ran = w.loop('retro', 'run')
+  assert.equal(ran.status, 1, ran.out + ran.err)
+  const dir = path.join(w.work, 'tmp', 'loop', 'retro')
+  return { path: path.join(dir, 'brief.md'), text: fs.readFileSync(path.join(dir, 'brief.md'), 'utf8'), tally: JSON.parse(fs.readFileSync(path.join(dir, 'tally.json'), 'utf8')) }
 }
 // A proposal as the proposer must give it: the files it would touch, its expectations in the tally's units, its advice.
 export const assessed = (title, files, extra = {}) => ({
@@ -434,7 +429,7 @@ export const proposalsOf = (w) => {
   const file = path.join(w.work, 'docs/design/proposals.json')
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).proposals : null
 }
-// The judge's world: builds placed as reports, loop changes landed on the base as stories push them, each commit with
+// Changes landed on the base as stories push them, each commit with
 // its Story: trailer (and a fix's Fixes-story:), from a clone of its own.
 export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/SKILL.md', { fixes = null, commits = 1, also = {} } = {}) => {
   const dir = path.dirname(w.work)
@@ -457,28 +452,16 @@ export const landChange = (w, story, file = '.claude/skills/pinax/skills/retro/S
   w.sh(['git', 'fetch', '-q', 'origin'])
   return { first: made[0], head: made[made.length - 1] }
 }
-// A landed build as its report has it: the loop its brief ran on, its cost and time, its findings by severity and the
-// CI runs red on its pushed head (none known when null); given, the risk it declared, its findings by reviewer kind and
-// its builder's reading before its first write. Its findings are the general reviewer's unless `byKind` says otherwise.
-export const build = (w, story, at, ranOn, { size = 'M', dollars = 12, minutes = 60, severities = {}, ciRed = 0, risk = null, byKind = null, reading = null } = {}) => {
+// A landed build as its report has it: its cost and time and, given, the risk it declared.
+export const build = (w, story, at, { size = 'M', dollars = 12, minutes = 60, risk = null } = {}) => {
   const r = reportOf(story, { size, dollars, at, start: at, end: at })
   r.usage.minutes = minutes
-  // The builder's reading before its first write, as its report recorded it (ST72); none for a report from before.
-  if (reading) r.reading = reading
-  r.ran_on = ranOn
-  const n = Object.values(severities).reduce((a, b) => a + b, 0)
-  r.review = { findings: n, fixed: n, rejected: 0, severities, by_kind: byKind || { general: { findings: n, severities } } }
   if (risk) r.forecast = { risk: { predicted: { level: risk, declared: risk, reason: 'as declared' } } }
-  if (ciRed !== null) r.ci = { red: ciRed }
   w.report(story, r)
 }
-export const series = (w, day, n, ranOn, opts = {}, first = 0) => {
-  const stories = []
-  for (let i = first; i < first + n; i++) {
-    const story = `ST${day}${String(i).padStart(2, '0')}`
-    build(w, story, `2026-12-${day}T${String(i).padStart(2, '0')}:00:00Z`, ranOn, opts)
-    stories.push(story)
-  }
+export const series = (w, day, n, opts = {}) => {
+  const stories = Array.from({ length: n }, (_, i) => `ST${day}${String(i).padStart(2, '0')}`)
+  stories.forEach((story, i) => build(w, story, `2026-12-${day}T${String(i).padStart(2, '0')}:00:00Z`, opts))
   return stories
 }
 // One run gives both: under --json a step's text goes to stderr.
@@ -486,11 +469,6 @@ export const tallied = (w) => {
   const tally = w.loop('tally', '--json')
   assert.equal(tally.status, 0, tally.err)
   return { out: JSON.parse(tally.out), text: tally.err }
-}
-export const changeOf = (out, story) => {
-  const found = (out.changes || []).filter((c) => c.stories.includes(story))
-  assert.equal(found.length, 1, `one loop change of ${story}: ${JSON.stringify(out.changes)}`)
-  return found[0]
 }
 export const lineOf = (text, ...words) => {
   const found = text.split('\n').find((l) => words.every((x) => l.includes(x)))

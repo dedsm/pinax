@@ -56,11 +56,7 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
    decision. As many stories build at once as change different files, since none runs the whole suites here (D-069): CI
    does. The machine's load is what limits them: start another only while the load stays under its cores (`uptime`, `nproc`),
    since past that a run is noisy and is judged by nothing. Each one more has a price at every landing too: the others are brought up to
-   date with `main` and run in CI again. While a trial of two models runs, each is started once the one before has briefed
-   (its `tmp/loop/<story>/brief.json`), since the trial gives a story its model by the turns the briefed ones hold.
-   A story whose Contexts name Build and verification alone does not start until ten stories that name another context
-   have landed after the one that wrote this rule (2026-12-26, "Loop LXVI" in `git log --first-parent main`), so the loop's last
-   changes are judged by builds of the product before it changes again. The one exception is a fault that stops a build or has the loop judge one wrongly: its story starts at once.
+   date with `main` and run in CI again.
 2. `drive/start <epic> <story>`: makes the story's worktree and starts the session there in a herdr terminal (the space named
    Pinax, or `PINAX_HERDR_SPACE`), at the model and effort `loop.mjs start` prints. The session runs in the flake's dev
    shell (`nix develop … -c claude`), so `node` and the other tools of `scripts/dev` are on its PATH whatever the
@@ -72,7 +68,7 @@ leaves for a person, exiting 1. The driver never runs it with `--push` unasked.
    is written and the session idle at two looks in a row, `send` no longer writing that report, closes the session, and prints its last screen: the builder's final message. Once
    the story landed it keeps the build's records in the clone (`pinax-loop/builds/`), removes the worktree and compiles
    `main`; a worktree that holds what `origin/main` has not stays, and it says why. Its last lines are the report's line,
-   what is due (a retro, a decision on a trial) and `main`'s last CI run. It
+   what is due (a retro) and `main`'s last CI run. It
    ends 1 when the session is not there, was paused or ended with no report. `drive/start` prints why when the loop refuses the start.
 4. When it ends, read that message and the story's report (`report.json` in the records `drive/watch` says it kept, or in
    the worktree's `tmp/loop/<story>/` when that stays): landed or stopped, the
@@ -166,7 +162,7 @@ Every pull request and every merge to `main` runs CI. A red run on `main` is fix
 landed builds, at once when a measure crosses its threshold, and at the end of every epic. Then, in the `specs`
 checkout (`drive/spec reset` first):
 
-1. `drive/spec tally` and `drive/spec retro brief`; `drive/spec retro run` starts the proposer and records its
+1. `drive/spec tally`, then `drive/spec retro run`, which briefs the proposer, starts it and records its
    proposals in `docs/design/proposals.json`. A refusal names what to fix; the proposer starts again.
 2. Commit the list alone and send it through the spec path.
 3. Bring the owner each proposal with its arithmetic, its expectations and its advice, and ask. Every proposal waits

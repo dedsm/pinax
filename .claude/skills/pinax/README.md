@@ -78,8 +78,7 @@ a red run of a head `main` already holds, pushed there by hand, carries a `Fixes
 builds on a red head the story's push record names, the change is told
 from the base that push left, so its red proof, gate and reviews stand. A pull request's red head stays off `main`, so
 the fix's range begins at the red head itself, found after a rebase by its own patch-id (D-026). The story lands once
-its newest head's CI passed, and its report keeps each red head (`ci.red`, `ci.red_heads`), counted as any landed
-build. The fix's range and its size are its own commits from the base HEAD left, so a rebase onto a base another build
+its newest head's CI passed, counted as any landed build, its report keeping what caused each head after the first (`rounds`). The fix's range and its size are its own commits from the base HEAD left, so a rebase onto a base another build
 moved adds none of that build's, and its review stands through it by the fix's own patch-id. A fix pushed by hand with
 no gate is named by `next`, with the way through: build it again on the red head, gate and review it, and the landing
 finds it in the base by its patches. A red run whose failing jobs failed the same way at the head it was stacked on,
@@ -99,15 +98,13 @@ naming a story are those whose text opens with its id.
 A build session is started by `node loop/loop.mjs start <epic> <story>`, which prints its command line:
 `SKIP_PINAX_HOOK=1 claude --model <model> --effort <effort> '/pinax:feat <epic> <story>'` (the variable silences
 the installed session hook, whose lines on the owner's own store are never the build's: D-040), at the model and the effort the story's
-brief sets the builder: outside a declared model trial, the configured model (Opus) at the builder's effort its
+brief sets the builder: the configured model (Opus) at the builder's effort its
 declared risk and size set (`models.builder.effort`: medium at low and medium risk, and at high risk medium for an XS
-or S story and high for an M one); in a declared model trial (D-030), the trial's model at its effort for the story's
-risk, a model trial that names its risks taking no story of another, and one of two models giving the story one of them
-("A trial of two models", below). Nothing inside a session changes its effort, so
+or S story and high for an M one). Nothing inside a session changes its effort, so
 the brief's effort holds only when the session starts at it: a session started at another effort builds at that one,
 and the tally counts it so. Every reviewer the loop starts (general, tests, security, design, architecture, docs, closing,
 spec) runs at high effort whatever the session's, on its configured model: the agent it runs as
-(`.claude/agents/pinax-reader.md`, the retro's proposer's too, which runs at high as well) sets it, `review brief` names it, and `review record` keeps the reviewer's requests
+(`.claude/agents/pinax-reader.md`, the retro's proposer's too, which runs at high as well) sets it, the brief's line names it, and `review run` keeps the reviewer's requests
 by model and effort (`ran`) and says when it ran off it. `start` refuses a story the brief would, and writes nothing; the session briefs the story itself.
 
 `drive/start <epic> <story>` first makes the build's worktree, `<work>/<story in lower case>`, at `origin/main` (D-066):
@@ -189,7 +186,7 @@ thinner outcomes, never by layer. What is wrong is fixed forward.
 
 What each step of the feat skill does, as its script runs it. `next` names the step, the reason and the command.
 
-What each step prints: its own summary (a refusal goes to stderr, and prints no more), then, as its last lines, what `next` prints once the step has run (`<story>: <step>: <why>`, then `run: <command>`, and any fixes or note lines) for `brief`, `red`, `gate`, `review run`, `review brief`, `review record`, `review answer`, `ready`, `push`, `ci`, `land` and `report`; a step whose verdict is against the change ends with it too. Every command the build runs prints what the next step needs and no more: a loop step its summary, a test or the check its result and its failures, with a longer log in a file the builder reads the lines it needs of (its end, a failure), never the whole.
+What each step prints: its own summary (a refusal goes to stderr, and prints no more), then, as its last lines, what `next` prints once the step has run (`<story>: <step>: <why>`, then `run: <command>`, and any fixes or note lines) for `brief`, `red`, `gate`, `review run`, `review answer`, `ready`, `push`, `ci`, `land` and `report`; a step whose verdict is against the change ends with it too. Every command the build runs prints what the next step needs and no more: a loop step its summary, a test or the check its result and its failures, with a longer log in a file the builder reads the lines it needs of (its end, a failure), never the whole.
 
 - **Brief**: refuses a story that is not ready (an open decision, a dependency not done, a story already done, a story
   `origin/main`'s epic does not hold or whose risk it does not declare with a reason). Otherwise it prints, and keeps in
@@ -197,7 +194,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   with their reasons as the epic reader gives them at `origin/main` (D-007), the risk never below what its diff already
   triggers or a spec's own `Risk: high.` (no list of paths predicts a trigger or calls a reviewer before the code: the
   diff's paths do, D-010), the contexts its Contexts line declares, the models (the builder's, at its risk's and
-  size's effort or a declared model trial's, and each reviewer's), the approved pictures its Design field names with the guide, to look at before any code, or why it has none (D-047),
+  size's effort, and each reviewer's), the approved pictures its Design field names with the guide, to look at before any code, or why it has none (D-047),
   and the story's own section of its epic. It refuses a story declared below high whose Contexts name
   a context whose crate a high row of the risk table holds whole, held by the base or not, and a story declared low whose
   Contexts name a context whose crate the base does not hold: creating the crate generates files the risk table raises. An M story's
@@ -275,21 +272,18 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   dontAsk`: Read, Grep, Glob, and the shell only in commands that read, `lib.mjs`'s `READER_SHELL`; `--disallowedTools`
   refusing what writes whatever its first words, `READER_DENIED`), the agent's definition the base's, given whole
   (`--agents`), and none of the checkout's settings loaded (`--setting-sources ''`), its answer held to
-  the JSON Schema `lib.mjs` generates from what `review record` checks (`--json-schema`: the severities, and the general
+  the JSON Schema `lib.mjs` generates from what an answer is held to (`--json-schema`: the severities, and the general
   reviewer's re-rating and what it names of our own), its session named (`--session-id`) so its transcript is found, the builder's session variables
   removed, the installed session hook silenced and its cache written for five minutes (`FORCE_PROMPT_CACHING_5M`, every
   variable that asks for another life taken out; the builder's session keeps its own); and records each from its structured output, numbering the findings (R1, R2, …),
   with its session, transcript and cost (dollars, turns, tokens), which the report counts under its role, every run's,
   a failed one's too, kept in the story's `reader-runs.jsonl`. A run that fails, ends without valid output or gives an
-  answer the record refuses is started again once; twice, both reasons are printed and nothing of it is
+  answer the loop refuses (no findings block, a finding with no title or a severity outside the four, a design finding that
+  names no picture drawn, a general review without its re-rating or what it names of our own) is started again once; twice, both reasons are printed and nothing of it is
   recorded, and `next` names it again. The builder runs it in the background when it may outlast the foreground's limit,
   its turn ending until it finishes. A passing gate writes the briefs of the reviewers then due and names each (`the
-  <kind> reviewer's brief: …`), as `review brief` does; `review brief` run after it writes nothing again, a brief the
-  script already wrote with the same words standing as it was. `review record <kind> <agent id>` still records a
-  reviewer started by hand from its transcript, and with no agent id every finished one of the session waiting (a
-  reviewer still at work is left for a later call, one tried with nothing new since is not tried again); a transcript
-  that ends without its block, or with one that does not parse, sends the builder to `review run <kind>`, never to ask
-  it again.
+  <kind> reviewer's brief: …`); a brief the script already wrote with the same words stands as it was when `review run`
+  asks for it. An answer is recorded by the run that started its reviewer alone (D-087).
 - **Design review** (D-047): due on a change to what the browser draws (the web app's source but its generated types) or to
   the words it is given (the config's `design.paths`, and the files the declaration publishes for the contexts of
   `design.published`, less `design.except`), and on no other, on Opus, beside the general reviewer. `review run`
@@ -299,8 +293,7 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   base's first, and points at the guide, its checklist and the pictures the story was approved by, or says there are none
   and the base's are what it judges against. Each finding names the picture it is seen in, or is not recorded; it is
   answered as any other. After a fix that changes what is drawn, the screens are drawn again for the closing
-  reviewer, beside those the design reviewer saw, and its brief tells it to look. `review brief` of a reviewer that looks at
-  pictures draws them too, as `review run` does. The gate, which draws nothing, writes no brief for a reviewer that needs
+  reviewer, beside those the design reviewer saw, and its brief tells it to look. The gate, which draws nothing, writes no brief for a reviewer that needs
   pictures and says so. The pictures stay in the story's records (`pictures/<commit>/`), never published: the report
   keeps their names and how many (`pictures`), and the reviewer's cost is its role's.
 - **Closing review** (D-062): once every finding of the round is answered, one read-only reviewer on Sonnet reads the
@@ -412,9 +405,9 @@ rebase, then the gate. It keeps the story's commits
   runs (`/pinax:retro`). The report keeps the minutes the build waited on CI apart from its own (`usage.ci_wait_minutes`
   and `usage.build_minutes`), what the builder's reads cost to carry (`carry`: each tool result's tokens times the
   requests that carried it, priced, by tool and by the loop step it ran in), each compaction of its context
-  (`compactions`: when, in which step, the context before and after, the requests and findings after it), the
-  builder's own requests by loop step (`steps`: each step's requests, its dollars by kind of token, its mean context
-  and the findings answered in it), and the model trials it was briefed into (`trials`).
+  (`compactions`: when, in which step, the context before and after, the requests and findings after it),
+  and the builder's own requests by loop step (`steps`: each step's requests, its dollars by kind of token, its mean context
+  and the findings answered in it).
 
 ## The steps run as origin/main has them
 
@@ -508,14 +501,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   makes), which it names for the reviewer. The loop keeps no map of the tree of its own: the declaration's contexts and
   their paths are the one map (D-010), and `loopPaths` the loop's files.
 - `models`: the builder's model and its effort by risk, an entry by size where the size matters (at high risk), and
-  each reviewer's model (the closing one's among them); `trials`: the declared model trials (D-030), each a name, a role (the
-  builder, or `reviewer:<kind>`), a model, the builder's effort when it sets one (one for every risk, or one per risk),
-  the risks it takes when it names them (a model trial that names its risks takes no story of another, even one it
-  names), and the stories it names or how many builds (of which sizes) it counts: a story the brief puts in one starts
-  on its model and is counted in it, never kept apart as off-model (in a trial of two models, when it counts for one of
-  them); a builder's trial of two models names the second
-  (`beside`), the builds it asks of each (`builds`), how many of them the product's (`product`) and the lead that ends it
-  (`lead`); `ended`, the decision that ended a trial, which then takes no story; `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
+  each reviewer's model (the closing one's among them); `prices`: today's dollars per million tokens, dated, with the page they were read from, and the
   earlier tables (`earlier`), each by the day it was read. Every measure in dollars reads today's: a report names the
   table that priced it (`usage.prices`; one that names none, `unmarked`'s), and the tally reads an earlier table's
   dollars of each kind of token again at today's rate over that table's. A model that came after the table was read is
@@ -523,8 +509,7 @@ Everything that is Pinax's own is in `loop/config.json`:
   priced from its tokens, all its cache writes at the hour's rate, since it keeps one count of them; its dollars by step
   are named as not measured. A report whose agent ran on several models is not priced so, its tokens kept as one count,
   whatever the config prices. Such a build, or one whose models still have no price, is named by health and the tally
-  and is in no median of dollars. A proposal names the table its expected dollars were set at (`prices`), and the judge
-  reads one set at an earlier table, or naming none, by the factor of the builds before the change it was set against;
+  and is in no median of dollars;
   `health`: the baseline of a window, a size and a declared risk (`M medium`), or a size alone for a build that
   declared none, a decision recorded with its date (`at`), the loop commit whose tally computed it (`commit`), the
   builds it was taken from (`builds`) and the prices it was measured at (`prices`; one at an earlier table holds its
@@ -552,15 +537,11 @@ Everything that is Pinax's own is in `loop/config.json`:
 - `costs`: the unit costs of CI and check time the closing reviewer is given (a loop step, a test world, a black-box
   test that starts the binary), each with the platform it was measured on, its date (`at`) and what measured it
   (`from`): a unit measured again keeps its own date.
-- `retro`: its rhythm (`every`, ten landed builds); the loop's files that are generated from elsewhere (the config's top-level `generated`,
-  which also names every `clippy.toml` and the declaration's table, which archcheck regenerates for a product story, so
-  such a story is no loop change); the guarantees and the files that enforce each (`guarantees`: red, the gate, review,
-  ready and push, ci, land, the done check, the risk floor, the judge), which `retro brief` and `retro facts` give the
-  proposer; the judge (`judge`: how many builds before a change it compares, the `least` each side of a window must
-  hold, and each quality signal's threshold, `quality`, in findings, red runs or defects a build: 0 for critical and
-  high findings, red runs and later defects, so a single one in a window of builds is a regression, and 1 for
-  findings; a build that kept its rounds has no red-run signal, a draft's red run being ordinary news, D-069); and how often a miss (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
-- `cache`: the builder's cache lifetime (`1h`) and the decision that set it.
+- `generated`: the files of the loop's paths and beyond that a tool writes from elsewhere (every `clippy.toml` and the
+  declaration's table, which archcheck writes): a change of one is no change of the loop, and none is asked about as a long file.
+- `retro`: its rhythm (`every`, ten landed builds); the guarantees and the files that enforce each (`guarantees`: red, the gate, review,
+  ready and push, ci, land, the done check, the risk floor), which `retro run` and `retro facts` give the
+  proposer; and how often a miss (a declared call re-rated) must repeat before the tally names it (`misses.repeat`).
 - `ci`: how many runs a push makes, how long to wait for them to appear, how often to look (`poll`), and the most
   `send`, or `ci` alone, waits (`timeout`, 50 minutes: the builder's cache lives an hour); and how long `land` waits for the
   head GitHub's rebase of a pull request makes to show (`update`, 120 s). What has not answered then is
@@ -652,7 +633,7 @@ a build counts as landed, so CI's wall is in every build's minutes, and the whol
   upload their reports and machine as an artifact named for the job; the `ci` step reads each test's wall from it,
   with the runner's kind, and the tally ranks the costliest tests by local CPU, among the builds of the machine and state its suite last ran in, and, apart, by CI's wall on each runner
   kind, and names the tests each build added with their cost. The retro's brief asks for a proposal with its
-  arithmetic from this measure, or the measure's reason none is needed, and `retro record` refuses a block that
+  arithmetic from this measure, or the measure's reason none is needed, and `retro run` refuses a block that
   answers neither.
 - The closing reviewer's brief asks whether the change adds time, by CI's first run of it, as far as that run had come when
   the fixes replaced it: the wall of the tests it adds, in all and the slowest, each job's against its median, and the unit
@@ -698,14 +679,12 @@ shared and is kept in the clone's `pinax-loop/builds/<story>--<when>/` once its 
   which order the runs and say when a retro is due. How long each took stays. The clone's own copy keeps them, since the
   tally finds a session's transcripts by its id and the report leaves out a run nested in another by their times. A report
   whose start nothing tells is counted by no tally and is not published.
-- **Pushed** by `report` and by `retro run` (or `retro record`), with every record of the clone that still waits. Each is
+- **Pushed** by `report` and by `retro run`, with every record of the clone that still waits. Each is
   read again first: one that still holds any of those, an email address or a key is not pushed, and the step names the
   record and the field, never the value, at each push until it is cleaned by hand in the file it names. A push that
   fails, or an `origin` out of reach, fails no step: the record waits and goes with the next.
-- **Fetched** by `tally`, `health` and the retro's steps before they count, by `report` before it pushes, and by `brief`
-  and `start`, since a model trial takes stories until every machine's builds in it are enough. When `origin` cannot be
-  reached they count what the clone has and say it may be behind (`start`, whose output is a command line, leaves that to the
-  session's brief). A reviewer's brief
+- **Fetched** by `tally`, `health` and `retro run` before they count, and by `report` before it pushes. When `origin` cannot be
+  reached they count what the clone has and say it may be behind. A brief and a `start` fetch none. A reviewer's brief
   names the context's past stories as last fetched. A retro is due by the builds that landed after the latest retro on
   any machine, each by its merge's time, whenever it was reported.
 - **Earlier records**, those a machine wrote before they were shared, are pushed by nothing until a person carries them:
@@ -754,8 +733,7 @@ longer than an hour in which nothing of the run was going (no request, no comman
 is left out of them, and the report's line and `usage.idle_minutes` say how long it was: a long command is work. A report from before
 this was kept has its minutes ended at its merge as the tally and `health` read it, and such stretches left out where its
 transcripts are on this machine; one longer than an hour whose transcripts are not is named. The report records its span (`span`, with the runs nested in it), and a later
-report of a run never starts later. Each report records its findings by reviewer kind and severity
-(`review.by_kind`). The tally reads every report as it is written, in one shape: a report in another (its story an
+report of a run never starts later. The tally reads every report as it is written, in one shape: a report in another (its story an
 `E` id, from before D-012) is never mapped or read again from transcripts, but named with why (`passed_over`) and
 passed over.
 
@@ -764,39 +742,12 @@ effort, request by request (`usage.roles.<role>.ran`), beside the model and effo
 (`models.builder`) and the builder's requests off either (`models.off`). Nothing in the loop sets a session's effort:
 the brief only says it, so the report's line and `next` name a builder that ran off its brief, with its split (`next`
 in a `note:` line, and in its JSON as `off_brief`, counting this session's requests since the story was first briefed).
-A build any of whose builder requests ran a model other than the configured one is kept out of health, the size
-baselines, the judge's verdicts on loop changes and the verdict on a role's model, and the tally lists it apart with
-its split (`apart`); a report that kept no split is read from its transcripts while they remain. A session's
+A build any of whose builder requests ran a model other than the configured one is kept out of health and the size
+baselines, and the tally lists it apart with its split (`apart`); one on the configured model counts, whatever trial of
+models an old brief put it in (D-087). A session's
 transcripts stay on the machine that ran it: a measure read from them (each role's reads, the builder's shell and its
-waits) names each run whose transcripts are not here as not measured, and never gives the report's smaller count. A build the brief put
-in a declared model trial and whose builder ran on that trial's model is counted in the trial (`model_trials`, with
-each build's window and dollars), never kept apart as off-model; in a trial of two models that holds for a build that
-counts for one of them (below), and one off the configured model that counts for neither is kept apart. One off-model
-and in no declared trial stays apart.
-The verdict of a trial of one model: regressed once any of its builds has a critical or high finding, a red run on its pushed head (of a build from before D-069 alone) or a
-defect later found in its landed code (and the brief then takes no more stories into it), else running until it has
-counted its builds, then held. A builder's trial is set beside the counted builds of its windows (a size and a declared
-risk) whose every builder request ran on the configured model at the trial's effort for their risk, the builds of the
-effort trial that ran before it left out: its median dollars and build minutes beside theirs, each signal a build on
-both sides. A report written while the effort trial ran is read as any other. A trial a decision ended keeps the builds
-the decision read and is shown with its verdict.
+waits) names each run whose transcripts are not here as not measured, and never gives the report's smaller count.
 
-**A trial of two models** (D-030) takes them in turn, so each story built on one has another beside it. A story of its
-risks goes to the model with fewer builds of its declared size, to the model tried when they are level. The builds are
-every machine's landed ones, and those being built: a story briefed into the trial in any checkout of the clone holds
-its turn until its run is reported, so the driver starts a second story once the first is briefed. Need comes before the
-turn: a model needs any story until it has its builds, then the product's alone (a story whose Contexts name more than
-Build and verification) until it has those; a model that alone needs a story takes it, and one neither needs is built
-as outside the trial. A story briefed again keeps its model, and one being built outside the trial stays
-outside it; a stopped run counts for neither. A build counts for a
-model when every builder request ran on that very version at the trial's effort; the others are named with what they
-ran on. A build on the configured model stays in health and the baselines, one on the other stays out of them.
-It ends early on a later defect in a build on the model tried, or when that model's builds with a critical or high
-finding of the general reviewer outnumber the other's by three (`lead`), never on one such finding or a red CI run;
-with every build it asks counted, it is due a decision, which the owner makes. The tally and health print the two side
-by side: the builds counted, still asked and being built, the product's among them, the median dollars by size, the
-builds with a critical or high finding, the red CI runs and the later defects, and build minutes only between builds
-of one size on one machine.
 `report --status landed` refuses (exit 2), naming the step the change is at, a run whose CI on its pushed head has not
 passed: still running, rerun for a job that never ran, failed, or not yet seen.
 
@@ -805,16 +756,14 @@ A story's size and risk are judged, each with a reason, by the agent that writes
 reason; what runs before the code (the builder's model and effort) follows the declared risk and size, never below its floors (what the
 diff's paths trigger, a spec's own `Risk: high.`); the general reviewer re-rates both from the facts its brief gives
 (the calls with their reasons, the diff's triggers, the lines measured, the contexts reached, and the changed files of
-a context with published parts that no part names), giving the re-rating flat beside its findings, and `review record`
-refuses its review without them, and tells a findings block that does not parse, with the parser's message, from a
-missing one; the highest re-rating, at the same floors and never below the risk the story declared (a raise declared
+a context with published parts that no part names), giving the re-rating flat beside its findings, and `review run`
+refuses its review without them; the highest re-rating, at the same floors and never below the risk the story declared (a raise declared
 so a reviewer reads the change holds), sets whether the security reviewer reads it.
 
 Each report also sets what was predicted beside what happened (`forecast`): the risk the brief took, with the level
 and reason the story declared, beside the general reviewer's re-rating with its reason and the level the story's diff
 raises, and whether the prediction ran over or under; the declared size and its reason beside its re-rating and the
-lines the gate measured; and the declared size's baseline beside what the build cost. It names the loop its brief ran
-on (`ran_on`), where the tally places the build, and the pushed heads whose CI went red (`ci.red`). The tally names a
+lines the gate measured; and the declared size's baseline beside what the build cost. The tally names a
 declared size or risk its re-ratings set lower or higher in two builds or more.
 
 ### Each measure and the decision it serves
@@ -822,15 +771,14 @@ declared size or risk its re-ratings set lower or higher in two builds or more.
 Every measure the loop keeps of itself names the decision the owner makes with it, and one that informs no decision is
 deleted. The config's `measures` declares each once; the tally prints each measure's lines under its decision
 (`== <decision>`), names one past its retirement `due for deletion`, and prints a measure with no entry under
-`== no decision declared`, which the loop's tests refuse. `roles`, `shell`, `models`, `passed_over`, `specs` and
+`== no decision declared`, which the loop's tests refuse. `roles`, `shell` and
 `proposals` are kept until the owner confirms the decision each serves.
 
 | Measure (`key`) | The decision it serves | Retires |
 |---|---|---|
 | A build's dollars, minutes and agents, health by size against its baselines, the retro's rhythm (`health`) | when a retro is due | never |
-| The judge: each loop change on cost, time and quality, defects and red CI among it (`judge`) | what of a landed loop change is fixed forward | never |
-| Dollars against measured lines, the least-squares line health and the judge read dollars against (`fit`) | when a retro is due, and what of a landed loop change is fixed forward | never |
-| Each declared model trial with its builds against their windows, a builder's trial's verdict with its dollars and minutes beside Opus's builds of its windows at its efforts, or the two models of a trial side by side (`model_trials`) | the model a role runs on | never |
+| The defects found later in landed code, each with the commit and the story that fixed it (`defects`) | what a retro proposes against the defects that reach main | never |
+| Dollars against measured lines, the least-squares line health reads dollars against (`fit`) | when a retro is due | never |
 | The tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in (`now_and_then`) | which test a retro asks to have put right | never |
 | Each file of code written by hand past its limit, 1,000 lines, or 1,500 for the tests, the loop and the scripts, with its lines, its limit and the merges that changed it since the last retro, the longest first; apart, those a retro said stand whole, with why (`long_files`) | which long file is split | never |
 | What the builder's tool results cost to carry, by tool and by loop step (`carry`) | which reads a script takes over, and where a step feeds the builder more than it uses | never |
@@ -847,31 +795,22 @@ deleted. The config's `measures` declares each once; the tally prints each measu
 | What each reviewer's first read of a story and its later ones cost and raised by severity, and the share of a build's minutes its gates' checks take (`reads`) | which reviewers read a story and how often, and what its gates run | never |
 | The heads of a change CI ran on, those after the second summed by what caused each (`rounds`) | what a build's rounds are spent on, and so what the gate runs before the change is sent | never |
 | The builder's shell commands by kind and what they carried into later turns, the seconds its `sleep` commands slept, the commands its shell moved to the background and those it asked to run there, by size (`shell`) | which shell reads a script takes over, how the builder waits, and how much of a command's output it carries | never |
-| Each role's model and effort judged before and after their last change (`models`) | keeping a role's model and effort | never |
 | The reports kept in a shape from before, passed over (`passed_over`) | whether a kept report is rewritten into the current shape | never |
 | The proposals' states (`proposals`) | what the next retro proposes | never |
-| Each story's spec weight: its done check's length and its tests against its code, in the tally's JSON (`specs`) | how much a story's spec prescribes (index.md's Slicing) | never |
 
-## Loop changes are judged, and wait for the owner
+## Loop changes wait for the owner
 
-Loop changes are judged: each landed loop change (a story whose commits change a file of the loop's paths, `loopPaths`)
-is set by the tally against the builds before it, like with like: each size and declared risk is a window of its own
-(the risk its forecast declared), judged once each side holds five builds, and a thinner one reads too early, naming
-the builds each side holds. It compares dollars and minutes, and quality (critical and high findings and all findings,
-the general reviewer's alone, every other kind's shown apart and never a regression; CI runs red on the pushed head, of the builds from before D-069 alone;
-and defects later found in their landed code, which a fix names with its `Fixes-story:` trailer, AGENTS.md's Commits).
-A cost or time past the health threshold, or a quality signal past its own, is a regression named with both sides; each
-accepted proposal's expectations are set against what was measured. Each window's dollars are read against what its
-builds' measured lines predict, and its minutes are the builds' own, their CI wait aside. The tally prints one line
-per window of builds, the changes sharing it named once, and a regression points at the set of changes whose windows
-share builds with it. A story's fix of its own red CI head is no defect; a fix of another story's landed code is.
-Before the retro's proposer proposes, `retro brief` gives it each file of the loop with the guarantees it enforces;
+Nothing in the loop judges what a change of the loop brought (D-087): health says when the builds' cost or time passes
+its baseline, whatever moved it, and a retro looks at why. The tally names each defect later found in landed code, which a
+fix names with its `Fixes-story:` trailer (AGENTS.md's Commits): a story's fix of its own red CI head is none, a fix of
+another story's landed code is one.
+Before the proposer proposes, `retro run` gives it each file of the loop with the guarantees it enforces;
 each proposal it records carries its files with those facts, its expectations in the tally's units and its advice, and
-`retro record` refuses a block in which one lacks them. `retro run` is the retro's one command (D-035): it writes the
+a block in which one lacks them is refused. `retro run` is the retro's one command (D-035): it writes the
 brief, starts the proposer itself through `claude -p` as the pinax-reader agent on Opus at its agent's effort, its
-answer held to the JSON Schema the tally generates from what `retro record` checks (`proposalsSchema`: the sizes, the
-measures and the routes, and the answer to each question), and records it as `retro record` would; a run that
-fails or ends without valid output is started again once, then reported, nothing of it recorded. Every retro answers four questions, each by a proposal of its block or by the figures that say why none, and a block
+answer held to the JSON Schema the tally generates from what a block is held to (`proposalsSchema`: the sizes, the
+measures and the routes, and the answer to each question), and records it; a run that
+fails, ends without valid output or gives a block the loop refuses is started again once, then reported, nothing of it recorded. Every retro answers four questions, each by a proposal of its block or by the figures that say why none, and a block
 that leaves one unanswered is not recorded: the test suites' speed (`test_speed`); what costs most for what it buys, in
 dollars (`dollars`) and in minutes (`minutes`), a rise past health's threshold accounted for; and what in the product
 costs more to keep than to replace or drop (`product`), from the code that works around an outside program and the
@@ -889,7 +828,7 @@ things worse is fixed forward: the loop undoes nothing and builds no proposal by
 `scripts/dev test .claude/skills/pinax/test` runs the loop offline with `node --test`, every test file at once, and
 `scripts/check.d/loop` (every check and CI job that a change to the loop reaches) runs each file in a `node --test`
 process of its own, as many at once as there are cores (one fewer beside the check's other parts), each timed: a file or a few per step (red, the gate, review,
-ready and push, ci, the report, the tally, its judge and the retro, the brief and its reference, CI's and the check's
+ready and push, ci, the report, the tally and the retro, the brief and its reference, CI's and the check's
 time, and a landing after `main` moved), a step's split so that no file's tests, which run one after another, hold the
 suite's wall far past the others', each within the brief's per-file bound, over the harness, `harness.mjs` and the CI
 and pull request helpers with the stand-in for `gh` in `harness-ci.mjs`, which are no test files; red runs only the

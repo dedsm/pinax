@@ -116,47 +116,12 @@ test("the tally lists the builds whose context was compacted, and what the build
   lineOf(text, 'carry by step: gate $0.05')
 })
 
-test('a build briefed into a declared model trial and run on its model is counted there, never kept apart; one off-model and in no trial is (D-030)', () => {
-  const trial = { name: 'fable-builder', role: 'builder', model: 'fable', builds: 2 }
-  const w = world('model-trial', { config: (c) => (c.models.trials = [trial]) })
-  built(w, 'ST10', 1, { dollars: 10 })
-  const fable = (story, hour, trials) => {
-    built(w, story, hour, { dollars: 20, trials, models: { builder: { model: 'fable', effort: 'high', ...(trials.length ? { model_trial: 'fable-builder' } : {}) } } })
-    const file = path.join(w.work, 'tmp/loop', story, 'report.json')
-    const r = JSON.parse(fs.readFileSync(file, 'utf8'))
-    r.usage.roles.builder.model = 'claude-fable-5-2'
-    r.usage.roles.builder.ran = [{ model: 'claude-fable-5-2', effort: 'high', requests: 3 }]
-    fs.writeFileSync(file, JSON.stringify(r))
-  }
-  fable('ST11', 2, ['fable-builder'])
-  fable('ST12', 3, [])
-  const { out, text } = tallied(w)
-  assert.deepEqual(out.model_trials[0].builds.map((b) => b.story), ['ST11'])
-  assert.deepEqual(out.apart.map((a) => a.story), ['ST12'], 'off-model and in no trial: apart')
-  assert.equal(out.runs, 1, 'neither counts in health')
-  lineOf(text, 'model trial fable-builder (builder on fable): 1 of 2 builds', 'ST11 (M medium) $20.00')
-})
-
 test("a story's fix of its own red CI head is no defect; its fix of another story's landed code is (P56)", () => {
   const w = world('defects-own')
   landChange(w, 'ST20', 'crates/pinax-kernel/src/a.rs', { fixes: 'ST20' })
   landChange(w, 'ST21', 'crates/pinax-kernel/src/b.rs', { fixes: 'ST19' })
   const { out } = tallied(w)
   assert.deepEqual(out.defects.map((d) => [d.story, d.fixes]), [['ST21', 'ST19']])
-})
-
-test('the judge writes one line per window of builds, the changes sharing it named once (A4)', () => {
-  const w = world('judge-one-line')
-  const start = w.sh(['git', 'rev-parse', 'origin/main'])
-  built(w, 'ST10', 1, { ran_on: start })
-  const one = landChange(w, 'ST07').head
-  const two = landChange(w, 'ST08', '.claude/skills/pinax/skills/review/SKILL.md').head
-  for (let i = 0; i < 3; i++) built(w, `ST3${i}`, 20 + i, { ran_on: two })
-  const { out, text } = tallied(w)
-  assert.ok(out.changes.some((c) => c.commit === one) && out.changes.some((c) => c.commit === two))
-  const early = text.split('\n').filter((l) => /too early/.test(l) && !l.startsWith('loop health'))
-  assert.equal(early.length, 1, `one line for the window both share: ${early.join('\n')}`)
-  assert.match(early[0], /^M medium: 3 builds on loop changes [0-9a-f]{12} \(ST07\), [0-9a-f]{12} \(ST08\), 1 before: too early/)
 })
 
 test("a step's output piped whole, however long: the loop exits once stdout has drained (A5)", () => {

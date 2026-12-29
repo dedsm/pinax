@@ -46,7 +46,7 @@ test("AC150o: the tally gives what each reviewer's first read and its later ones
     ],
   }
   for (const [story, minutes] of [['ST10', 60], ['ST11', 40], ['ST12', 50]]) {
-    build(w, story, `2026-12-0${story.slice(3)}T10:00:00Z`.replace('-00T', '-09T'), null, { minutes })
+    build(w, story, `2026-12-0${story.slice(3)}T10:00:00Z`.replace('-00T', '-09T'), { minutes })
     const file = path.join(w.work, 'tmp/loop', story, 'report.json')
     const r = JSON.parse(fs.readFileSync(file, 'utf8'))
     if (reads[story]) r.review.reads = reads[story]

@@ -2,9 +2,9 @@
 // fix: `scripts/dev test .claude/skills/pinax/test/review-architecture.test.mjs`, and every file of the folder in
 // scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import { test } from 'node:test'
-import { EPIC, world, RED, briefOf, reviewBy, reviewsBy, nextOf, specDir, builtToGate, briefText } from './harness.mjs'
+import { EPIC, world, RED, reviewBy, reviewsBy, nextOf, specDir, builtToGate, briefText } from './harness.mjs'
+import { claudeCalls } from './harness-claude.mjs'
 import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 
 test("a story's change to the declaration or its check needs the architecture reviewer before it is ready", () => {
@@ -23,14 +23,13 @@ test("a story's change to the declaration or its check needs the architecture re
   let next = nextIn(reviewsBy(w, { general: [], docs: [] }))
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
-  const made = JSON.parse(w.loop('review', 'brief', 'architecture', '--json').out)
-  assert.equal(made.model, 'opus')
-  const said = fs.readFileSync(briefOf(w.records, 'architecture'), 'utf8')
+  reviewBy(w, w.records, 'architecture', 'a1')
+  const { argv } = claudeCalls(w.fake).find((c) => c.kind === 'architecture')
+  assert.equal(argv[argv.indexOf('--model') + 1], 'opus')
+  const said = briefText(w.records, 'architecture')
   assert.match(said, /rules 1 to 5/)
   assert.match(said, /decision record/)
   assert.match(said, /generated/)
-  w.reviewer('a1', briefOf(w.records, 'architecture'), [])
-  assert.equal(w.loop('review', 'record', 'architecture', 'a1').status, 0)
   // Last before ready, the closing read.
   assert.deepEqual(nextOf(w).kinds, ['closing'])
   next = nextIn(reviewBy(w, w.records, 'closing', 'c1'))
@@ -97,14 +96,12 @@ test('a change to the specs alone calls the architecture reviewer again when a f
   next = stepNext(w, 0, 'review', 'answer', 'R1', '--fixed', fix)
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
-  assert.equal(w.loop('review', 'brief', 'architecture').status, 0)
+  next = nextIn(reviewBy(w, specDir(w), 'architecture', 'ar2'))
+  assert.equal(next.step, 'push', next.why)
   const said = briefText(specDir(w), 'architecture')
   assert.match(said, /^\+\[contexts\.new\]$/m, "the fix's diff")
   assert.doesNotMatch(said, /^\+\[contexts\]$/m, 'nothing before its last review')
   assert.match(said, /R1 \(low\) the context unnamed[^\n]*fixed in/, 'the findings so far, with their answers')
-  w.reviewer('ar2', briefOf(specDir(w), 'architecture'), [])
-  next = stepNext(w, 0, 'review', 'record', 'architecture', 'ar2')
-  assert.equal(next.step, 'push', next.why)
 })
 
 test('a decision record calls the architecture reviewer at its first review', () => {
@@ -114,6 +111,6 @@ test('a decision record calls the architecture reviewer at its first review', ()
   const next = nextIn(reviewsBy(w, { general: [], docs: [] }))
   assert.equal(next.step, 'review', next.why)
   assert.match(next.why, /architecture/)
-  assert.equal(w.loop('review', 'brief', 'architecture').status, 0)
+  reviewBy(w, w.records, 'architecture', 'a1')
   assert.match(briefText(w.records, 'architecture'), /decision record/)
 })

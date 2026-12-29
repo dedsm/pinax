@@ -208,7 +208,7 @@ test('ac192f: a workflow with no run on main yet is said so, and the others are 
   assert.match(lineOf(done.out, 'mac package'), /last run success/)
 })
 
-const HEALTH = (retro, trial) => JSON.stringify({ retro: { due: retro, why: '7 landed since the last retro' }, model_trials: [{ name: 'a-trial', verdict: trial, ended: { why: 'a later defect' }, decided: null }, { name: 'an-old-trial', verdict: 'ended', decided: '2026-12-22' }] })
+const HEALTH = (retro) => JSON.stringify({ retro: { due: retro, why: '7 landed since the last retro' } })
 const watched = (m, report) => {
   m.answer('session-st01', JSON.stringify({ state: 'live', status: { state: 'idle' } }))
   m.report(report)
@@ -221,24 +221,23 @@ const watched = (m, report) => {
 test("ac167e: when a build ended drive/watch prints its report's line, what is due and main's CI run", () => {
   const m = building('ac167e')
   m.landStory()
-  m.answer('health', HEALTH(true, 'ended'))
+  m.answer('health', HEALTH(true))
   const done = watched(m, {})
   assert.equal(done.status, 0, done.out)
   assert.match(done.out, /feat ST01: \$13\.66, 105 min/)
   assert.match(done.out, /^due: .*retro.*7 landed since the last retro/m)
-  assert.match(done.out, /^due: .*a-trial.*ended/m)
-  assert.doesNotMatch(done.out, /an-old-trial/)
   assert.match(done.out, /^main\b.*https:\/\/ci\/1/m)
 })
 
-test('ac167e: each verdict that asks for the end of a trial is due, and a health that fails is said, never called nothing', () => {
-  for (const verdict of ['due a decision', 'regressed', 'held']) {
-    const m = building(`ac167e-${verdict.replace(/ /g, '-')}`)
-    m.answer('health', HEALTH(false, verdict))
-    const done = watched(m, { status: 'stopped' })
-    assert.match(done.out, new RegExp(`^due: .*a-trial.*${verdict}`, 'm'))
-    assert.doesNotMatch(done.out, /nothing is due|retro/)
-  }
+test('AC215b: what the driver is told is due speaks of no trial, whatever the health of an older loop holds', () => {
+  const m = building('ac215b-due')
+  m.answer('health', JSON.stringify({ ...JSON.parse(HEALTH(false)), model_trials: [{ name: 'a-trial', verdict: 'ended', ended: { why: 'a later defect' }, decided: null }] }))
+  const done = watched(m, { status: 'stopped' })
+  assert.match(done.out, /^nothing is due$/m)
+  assert.doesNotMatch(done.out, /trial/)
+})
+
+test('ac167e: a health that fails is said, never called nothing', () => {
   const m = building('ac167e-health-fails')
   m.answer('health-fails')
   const done = watched(m, { status: 'stopped' })
@@ -249,7 +248,7 @@ test('ac167e: each verdict that asks for the end of a trial is due, and a health
 
 test('ac167e: a build that stopped is told the same, and with nothing due that is said', () => {
   const m = building('ac167e-stopped')
-  m.answer('health', HEALTH(false, 'running'))
+  m.answer('health', HEALTH(false))
   const done = watched(m, { status: 'stopped' })
   assert.equal(done.status, 0, done.out)
   assert.match(done.out, /feat ST01: \$13\.66/)
