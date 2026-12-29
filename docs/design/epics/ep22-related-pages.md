@@ -126,3 +126,23 @@ A person asks for a round over a subject, or over the whole store, and an agent 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/manual.rs tests/tests/skill.rs tests/tests/sync.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Site
+
+### ST216: A search that runs beside a lock leaves no words behind
+
+`pinax find` reads the pages first and opens its database after. A lock that falls between the two takes the database away, and the search then makes it again and fills it with the words it had read: the store says it is locked, and its words are in clear on this computer. Two more faults of the same file are mended with it. Nothing changes in what a search finds, or in how the lock works: it already takes the database away before it encrypts the pages and once more after.
+
+- **AC216a** `test`: a search opens its database before it reads any page, a first search as any other.
+- **AC216b** `test`: when the database is taken away after a search has opened it, no `find-v*` file that holds a page's words is there once the search has ended, whether it answers or stops with the message the glossary has for its database. A search that finds the pages encrypted is refused as a locked store is today, and leaves no words either.
+- **AC216c** `test`: two first searches at once both answer, whether the database is missing or is of another version: one makes it, and the other waits for it and uses it.
+- **AC216d** `test`: a database that cannot be taken away to be made again stops the search with the glossary's message, `pinax: the search's database, .git/pinax/find-v1.db: <why>`, exit 1.
+
+- **Agreed**: 2026-12-29: open the database before any page is read, one of two first searches makes it, and the documented message where it cannot be deleted
+- **Design**: none: nothing on a screen
+- **Size**: S: the order of two steps of one command, and how one file is made.
+- **Risk**: high: it is about page text left in clear in a locked store.
+- **Status**: open
+- **Depends on**: ST207
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/find.rs tests/tests/encrypt.rs tests/tests/one_reading.rs` passes, then `scripts/dev check`
+- **Contexts**: SQLite adapter; Command line (composition root)
+- **Commands**: `pinax find`

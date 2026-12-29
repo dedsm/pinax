@@ -3945,3 +3945,71 @@ What stays as it is: the health line, its baselines and what crosses them; CI's 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST217: A build says where its minutes go, a reviewer reads the change itself, and an unfinished fix is not passed over
+
+Four small changes of the loop, from the retro of 2026-12-29 and two older proposals (P81, P89, P108, P112). They meet in the reviewers' briefs, the report and the tally.
+
+Medium builds went from 33 to 46 minutes and no record says in which step. A reviewer's brief prints up to 96 KB of the change; 11 of the last 17 builds were larger, and in the two last ones the general reviewer ran 21 commands each to read diffs and commits all the same. A medium finding answered as fixed was found unfinished by the closing reviewer, rated low, and landed (ST207). And a long file whose split was accepted is written down as one that stands whole. This ends AC31, and what AC150k and AC150l say of the fix of a medium finding.
+
+- **AC217a** `test`: a build's report says how many minutes each of its steps took: red, each gate, each round of reviews with the reviewer that took longest, and the builder's own work between them. What ran at once is counted once, so they add up to the build's own minutes, which leave the wait for CI out as they do today. That wait is said apart: the time in which nothing but CI ran. The tally prints each step's median by size, under the decision `which step a retro's proposal on minutes works on`; a report from before is left out of it, and the tally says how many are. The shared records hold durations alone, never when a step began or ended (D-037).
+- **AC217b** `test`: no reviewer's brief holds a diff, a story's or a change to the specs' alike, nor what a rebase made of a commit. It says that the change is the branch against `origin/main`, for the reviewer to read with git. Two kinds of reader are named the commits they read, since the branch does not tell them: the tests reviewer, the tests commit red proved; and one that reads what came after an earlier read, the closing reviewer among them, those commits. Of a commit a rebase changed, its reader is also named the commit it was and the base's commits to the same files (D-069).
+- **AC217c** `test`: the script alone finds those commits, from red's record and from what each review read: no argument of `review run` names one. Each review is still recorded with the commit it read at and the commits it read.
+- **AC217d** `doc`: the code that ordered, cut and printed the diffs is gone, with the settings and the tests nothing else needs. The change's description says how many lines.
+- **AC217e** `test`: the closing reviewer's brief asks that what is left of an earlier finding answered as fixed is reported with that finding's id and at its severity, and lower only with why what is left matters less.
+- **AC217f** `test`: a commit that fixes a medium finding of the closing reviewer's is read again by it, as the fix of a high one is. The fix of a low one alone, and a change of documents alone, still call nobody.
+- **AC217g** `test`: a retro answers a long file that has an accepted split with that proposal's id. The file is not asked about while the proposal's story is still to be built, and the tally lists it as waiting for it. It is asked about again once that story has landed and the file is still past its limit, or once the proposal is dropped.
+- **AC217h** `doc`: D-062, the loop's README and the skills of the review and of the retro say the same.
+
+- **Agreed**: 2026-12-29: P81, P89 as a deletion with the two commits found by the script, P108 with the fixes of medium findings read again, and P112
+- **Design**: none: nothing on a screen
+- **Size**: M: four changes, each small, in the same briefs, records and tally. Built apart, each would change them again.
+- **Risk**: medium: it changes what a reviewer is given and which commits are read again; no product code changes.
+- **Status**: open
+- **Depends on**: ST215
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+
+### ST218: A test is in a browser's file only when it opens a browser, and the tests' libraries are built optimised
+
+The gate leaves the browser's tests to CI and tells them by their file. Run with the browser forbidden on 2026-12-29, 171 of the 360 tests in those files passed: they never open one. So nearly half of what a build learns only from CI, minutes after it was sent, could be told before; and `send` runs such a test 20 times when a story changes it, for nothing. They are in 20 files and take 278 s of CPU together, some 10 s more of a gate on 24 cores. A test elsewhere that asks for a browser is refused already; the other side is not, which is how they gathered (P110).
+
+The tests also run every library they use unoptimised but four. With all of them optimised the whole suite took 1,558 s of CPU where it took 1,713 (9% less, two runs each) and the check ended 10 s sooner; a compile from nothing took 474 s where it took 271, which one CI run in 24 and almost no build here makes (P88). A lighter level gave 7% for 386 s.
+
+- **AC218a** `test`: a test in a file of the browser's (`browserFiles`) that ends without having asked for a browser fails, in a run of it alone as in any other, and says to move it to a file of another name. One that stays says why in the test itself, and that reason is what lets it pass.
+- **AC218b** `doc`: each of the 171 runs in the gate, with its words and what it proves unchanged. Two kinds may stay, and say so: a test that takes more than 10 s of CPU by itself, five of them on 2026-12-29, and one about how a browser is given to a test, three of them.
+- **AC218c** `doc`: `tests/tests/site.rs` is no longer over the limit of a long file. What still opens a browser there is split by what it is about when it is: the site's pages, its guides, its videos, its shortcuts.
+- **AC218d** `doc`: every library the tests are built with is optimised in the `dev` profile, the workspace's own crates as before. It stays when the tests themselves, the compile aside, take no longer on CI's machines than in the last runs before it; the change's own runs compile every library again, since the setting is in the cache's key, so their whole time tells nothing. The change's description has both times, and D-058 what holds.
+- **AC218e** `doc`: the change's description says how many tests moved, how many stay and why, and the gate's wall and CPU before and after, on this machine.
+- **AC218f** `doc`: AGENTS.md rule 9 and D-069 say that a file of the browser's holds only tests that open one, and what refuses another. The names of tests and files that epics, guides and `scripts/test-times.json` cite follow the move.
+
+- **Agreed**: 2026-12-29: P110 with a refusal that keeps it from coming back, and P88 where it was measured to help
+- **Design**: none: nothing on a screen
+- **Size**: M: one refusal in the harness and one line of the manifest; the rest is tests that move whole.
+- **Risk**: medium: the harness refuses more, and tests that move could be lost on the way, which their number before and after shows; no product code changes.
+- **Status**: open
+- **Depends on**: ST215
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/browser.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification; Site
+
+### ST219: The loop's two longest scripts are split by step
+
+`gate.mjs` and `brief.mjs` are the longest files of the loop, about 1,600 and 1,700 lines, and each holds steps that change apart (P111). Nothing the loop does changes: this is a move.
+
+- **AC219a** `doc`: each step the two hold is in a file of its own: the gate with its checks, the push with the pull request's title and description, the landing, and CI; the story's brief with its start, what a review leaves owed with the one next step, and the reviewers' briefs. None is over the limit for a long file.
+- **AC219b** `test`: the loop's tests pass as they are but for the names of the files they import or cite, and each step prints what it printed.
+- **AC219c** `test`: each guarantee names the file that now enforces it, and none names a file that enforces nothing of it, so a change to one step is told to touch that step's guarantee alone.
+- **AC219d** `doc`: the loop's map, its README and AGENTS.md name the files as they are.
+
+- **Agreed**: 2026-12-29, P111: split both by step
+- **Design**: none: nothing on a screen
+- **Size**: M: two long files moved into one for each step, with what imports them; the lines are many and none is new.
+- **Risk**: medium: the files hold the gate, the push and the landing; the loop's own tests, unchanged, hold what they do.
+- **Refactor**: nothing the loop does changes, so its tests pass before and after
+- **Status**: open
+- **Depends on**: ST217
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
