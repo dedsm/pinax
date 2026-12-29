@@ -33,10 +33,9 @@ impl RepoSetup for Repo {
         self.made_in(place, &["clone", "-q", "--", &source, "."])
     }
 
-    fn signing_key(&self) -> Option<String> {
-        let out = self.git.run(["config", "--get", "user.signingkey"]).ok()?;
-        let key = String::from_utf8_lossy(&out).trim().to_owned();
-        (!key.is_empty()).then_some(key)
+    fn gpg_signing_key(&self) -> Option<String> {
+        let signs_with_gpg = self.setting("gpg.format").is_none_or(|format| format == "openpgp");
+        self.setting("user.signingkey").filter(|_| signs_with_gpg)
     }
 
     fn remove(&self, existed: bool) {
@@ -62,6 +61,12 @@ impl RepoSetup for Repo {
 impl Repo {
     pub(crate) fn missing_git(&self) -> Option<Missing> {
         self.git.tool().missing(self.path.as_deref())
+    }
+
+    fn setting(&self, key: &str) -> Option<String> {
+        let out = self.git.run(["config", "--get", key]).ok()?;
+        let value = String::from_utf8_lossy(&out).trim().to_owned();
+        (!value.is_empty()).then_some(value)
     }
 
     fn made_in(&self, place: Place, args: &[&str]) -> Result<(), String> {

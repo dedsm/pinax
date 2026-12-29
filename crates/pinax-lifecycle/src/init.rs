@@ -70,7 +70,7 @@ pub fn make(
     contributed: &[&dyn ManualTable],
     owners: &Owners<'_>,
     notes: &mut dyn Write,
-) -> Result<(), Refusal> {
+) -> Result<Option<String>, Refusal> {
     let place = setup.place();
     if place == Place::Taken {
         return Err(taken(dest));
@@ -96,19 +96,19 @@ fn steps(
     files: &[(RelPath, Vec<u8>)],
     owners: &Owners<'_>,
     notes: &mut dyn Write,
-) -> Result<(), Refusal> {
+) -> Result<Option<String>, Refusal> {
     let key = match key {
         Key::Given(key) => Some(key.to_owned()),
-        Key::Signing => Some(setup.signing_key().ok_or_else(no_key)?),
+        Key::Signing => Some(setup.gpg_signing_key().ok_or_else(no_key)?),
         Key::None => None,
     };
     for (path, bytes) in files {
         writer.write(path, bytes).map_err(|why| unwritten(path, &why.to_string()))?;
     }
     (owners.crypt_init)().map_err(|why| failed(Step::GitCryptInit, &why))?;
-    if let Some(key) = key {
-        let _ = writeln!(notes, "{}", encrypting_to(&key));
-        (owners.add_gpg_user)(&key).map_err(|why| match why {
+    if let Some(key) = &key {
+        let _ = writeln!(notes, "{}", encrypting_to(key));
+        (owners.add_gpg_user)(key).map_err(|why| match why {
             NotAdded::NoGpg(why) => Refusal::new(Step::AddGpgUser.code(), why),
             NotAdded::Refused(why) => failed(Step::AddGpgUser, &why),
         })?;
@@ -121,7 +121,7 @@ fn steps(
         return Err(hooks_unverified(&problems));
     }
     match (owners.state)() {
-        CryptState::Unlocked => Ok(()),
+        CryptState::Unlocked => Ok(key),
         state => Err(not_unlocked(&state)),
     }
 }
@@ -186,6 +186,18 @@ pub fn initialised(dest: &Path, bare: Option<&Path>) -> String {
     )
 }
 
+pub fn opened_by(dest: &Path, gpg_key: Option<&str>) -> String {
+    match gpg_key {
+        Some(key) => format!("The GPG key {key} opens this store: if you lose that key, you lose the store."),
+        None => format!(
+            "The key is in this store alone: without a copy of it, nobody can open the store on another computer. \
+             Write it to a file:\n  git -C {} crypt export-key ~/pinax.key\nPut that file where you keep your \
+             secrets, off this computer, then delete it here.",
+            quote(dest)
+        ),
+    }
+}
+
 pub(crate) fn pinax_for(dest: &Path, bare: Option<&Path>) -> String {
     if bare == Some(dest) { "pinax".to_owned() } else { format!("PINAX_DIR={} pinax", quote(dest)) }
 }
@@ -238,7 +250,7 @@ mod tests {
         fn clone(&self, _url: &str, _from: &Path, _place: Place) -> Result<(), String> {
             unreachable!("init never clones")
         }
-        fn signing_key(&self) -> Option<String> {
+        fn gpg_signing_key(&self) -> Option<String> {
             self.signing_key.map(str::to_owned)
         }
         fn remove(&self, existed: bool) {
@@ -256,7 +268,12 @@ mod tests {
         }
     }
 
-    fn run(ground: &Ground, key: Key<'_>, failing: &str, store: &MemoryStore) -> (Result<(), Refusal>, String) {
+    fn run(
+        ground: &Ground,
+        key: Key<'_>,
+        failing: &str,
+        store: &MemoryStore,
+    ) -> (Result<Option<String>, Refusal>, String) {
         let step = |name: &'static str| {
             ground.did(name);
             name == failing
@@ -304,7 +321,7 @@ mod tests {
         let ground = Ground::free();
         let store = MemoryStore::new();
         let (made, notes) = run(&ground, Key::Given("ABCD"), "", &store);
-        assert_eq!(made, Ok(()));
+        assert_eq!(made, Ok(Some("ABCD".to_owned())));
         assert_eq!(notes, "encrypting to ABCD\n");
         assert_eq!(
             ground.done(),
@@ -327,7 +344,7 @@ mod tests {
     fn without_a_key_git_crypt_is_not_asked_to_encrypt_to_one() {
         let ground = Ground::free();
         let (made, notes) = run(&ground, Key::None, "", &MemoryStore::new());
-        assert_eq!(made, Ok(()));
+        assert_eq!(made, Ok(None));
         assert_eq!(notes, "");
         assert!(!ground.done().iter().any(|d| d.starts_with("add-gpg-user")));
     }
@@ -335,7 +352,7 @@ mod tests {
     #[test]
     fn the_signing_key_is_the_key_when_none_is_given_and_none_refuses_after_undoing_the_repository() {
         let ground = Ground { signing_key: Some("SIGN"), ..Ground::free() };
-        run(&ground, Key::Signing, "", &MemoryStore::new()).0.expect("made");
+        assert_eq!(run(&ground, Key::Signing, "", &MemoryStore::new()).0, Ok(Some("SIGN".to_owned())));
         assert!(ground.done().contains(&"add-gpg-user SIGN".to_owned()));
 
         let ground = Ground::free();

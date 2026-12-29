@@ -6,7 +6,7 @@ use pinax_config::registry::KeysTable;
 use pinax_encryption::filters::set_filter;
 use pinax_encryption::ports::GpgError;
 use pinax_kernel::refusal::{Refusal, RefusalCode};
-use pinax_lifecycle::init::{Key, NotAdded, Owners, initialised, make, unwritten};
+use pinax_lifecycle::init::{Key, NotAdded, Owners, initialised, make, opened_by, unwritten};
 use pinax_pages::normalize::{Target, normalize};
 
 use super::{Context, Ran, install_hooks, unreadable};
@@ -17,7 +17,7 @@ pub struct InitArgs {
     /// Where to make the store (absent: the store this run names); nothing may be there but an empty directory.
     pub dir: Option<PathBuf>,
     /// The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it,
-    /// git's user.signingkey.
+    /// git's user.signingkey, when git signs with GPG.
     #[arg(long, value_name = "K", conflicts_with = "no_gpg")]
     pub gpg_key: Option<String>,
     /// No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key).
@@ -54,7 +54,7 @@ pub fn run(args: &InitArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
         hooks: &|| install_hooks(cx).map(|()| problems(cx.git)),
         state: &|| cx.crypt_state(),
     };
-    make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, err)?;
-    writeln!(out, "{}", initialised(cx.store, cx.bare_store))?;
+    let gpg_key = make(cx.store, key, cx.git, cx.writer, &[&KeysTable, &VerbsTable], &owners, err)?;
+    writeln!(out, "{}\n{}", initialised(cx.store, cx.bare_store), opened_by(cx.store, gpg_key.as_deref()))?;
     Ok(0)
 }

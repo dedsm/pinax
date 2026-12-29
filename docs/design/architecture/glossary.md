@@ -272,7 +272,7 @@ without DIR, the store the run names: `--store`, PINAX_DIR, `~/pinax`). Refused 
 that holds anything but an empty directory, or is a link, `pinax: <dest> exists and is not empty — init only creates a
 new store` (BadValue); git that is missing (Tools, NotARepository); git-crypt that is missing or not found, as the unlock says it (StorePlain). Then, in order: the directory and `git
 init -q -b main` in it (whatever init.defaultBranch says); the key, `--gpg-key K` as given, else git's `user.signingkey`
-as the new repository reads it, none with `--no-gpg` (none: `pinax: no GPG key: pass --gpg-key, or --no-gpg for a
+as the new repository reads it when git signs with OpenPGP (`gpg.format` not set, or `openpgp`), none with `--no-gpg` (none, or a `gpg.format` of another kind: `pinax: no GPG key: pass --gpg-key, or --no-gpg for a
 symmetric key you export yourself (git-crypt export-key)`, MissingArgument; `--gpg-key` with `--no-gpg` is a usage
 error, exit 2); the scaffold and the manual written; `git-crypt init`; with a key, `encrypting to <K>` on stderr and
 `git-crypt add-gpg-user --no-commit <K>` (Pinax resolves and checks no key: a key git-crypt refuses is `pinax: git-crypt
@@ -285,7 +285,9 @@ when it was an empty directory before; exit 1. Nothing is committed. On stdout, 
 main, v23, encrypted, hooks installed); nothing is committed yet. First commit:` then `  git -C <dest> ls-files -z
 --cached --others --exclude-standard | <pinax> commit --paths-from-stdin`, the store's path absolute and quoted as a
 shell reads it, `<pinax>` being `pinax` when the store is the one a bare `pinax` reaches (PINAX_DIR, else `~/pinax`),
-else `PINAX_DIR=<dest> pinax`. Its class is none the table refuses, and it waits on no unlock.
+else `PINAX_DIR=<dest> pinax`. Then what opens the store: with `--no-gpg`, `The key is in this store alone: without a copy of it, nobody can
+open the store on another computer. Write it to a file:`, `  git -C <dest> crypt export-key ~/pinax.key` and `Put that file where you keep your secrets, off this
+computer, then delete it here.`; with a GPG key, `The GPG key <K> opens this store: if you lose that key, you lose the store.` Its class is none the table refuses, and it waits on no unlock.
 `pinax clone URL [DIR] [--key-file F]` brings a store to a new machine at DIR (read as init reads it; without DIR, the
 store the run names). URL is git's: a URL or an scp-like address as given, a path (no `:`, or a `/` before the first
 one) read from the working directory. Refused before anything is made, exit 1: a place that holds anything but an empty

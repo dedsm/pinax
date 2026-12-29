@@ -747,7 +747,7 @@ implements = ["kernel::Revisions", "encryption::RepoProbe", "gate::StagedTree",
 published = [
   { part = "files", paths = ["crates/pinax-git/src/activity_cache.rs", "crates/pinax-git/src/seen.rs", "crates/pinax-git/src/tasks.rs"] },
   { part = "output", paths = ["crates/pinax-git/src/staged.rs", "crates/pinax-git/src/draft.rs", "crates/pinax-git/src/history.rs",
-                              "crates/pinax-git/src/objects.rs", "crates/pinax-git/src/index.rs", "crates/pinax-git/src/tasks.rs"] },
+                              "crates/pinax-git/src/objects.rs", "crates/pinax-git/src/index.rs", "crates/pinax-git/src/setup.rs", "crates/pinax-git/src/tasks.rs"] },
   { part = "test-seam", paths = ["crates/pinax-git/src/repo.rs", "crates/pinax-git/src/cmd.rs"] },
 ]
 reads = [{ context = "kernel", surface = ["store", "relpath", "message", "date"] }, { context = "encryption", surface = ["ports"] }, { context = "gate", surface = ["ports"] },

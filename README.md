@@ -25,7 +25,13 @@ and why Pinax is as it is.
 
 ## Install
 
-On Linux (x86-64 or ARM, with glibc 2.35 or later, as Ubuntu 22.04 and Debian 12 have), or on a Mac with Apple silicon and macOS 15 or later, with `git`, `git-crypt`
+Your coding agent can do it with you, and make your store and put its key away too. Give it this sentence, and answer what it asks:
+
+```text
+Follow https://dedsm.github.io/pinax/install-with-an-agent.md to set up Pinax with me: ask me before you install anything, and never show a key.
+```
+
+Or do it yourself. On Linux (x86-64 or ARM, with glibc 2.35 or later, as Ubuntu 22.04 and Debian 12 have), or on a Mac with Apple silicon and macOS 15 or later, with `git`, `git-crypt`
 and `curl` there:
 
 ```sh

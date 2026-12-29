@@ -52,7 +52,7 @@ mod tests {
             self.asked.borrow_mut().push((url.to_owned(), place));
             self.cloned.clone()
         }
-        fn signing_key(&self) -> Option<String> {
+        fn gpg_signing_key(&self) -> Option<String> {
             None
         }
         fn remove(&self, _existed: bool) {}

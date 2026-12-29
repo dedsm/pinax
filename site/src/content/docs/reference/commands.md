@@ -563,7 +563,7 @@ Make a new encrypted store: its manual and files, a git repository on main, git-
 
 **Options:**
 
-* `--gpg-key <K>` — The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it, git's user.signingkey
+* `--gpg-key <K>` — The GPG key git-crypt encrypts the store's key to, passed to `git-crypt add-gpg-user` as given; without it, git's user.signingkey, when git signs with GPG
 * `--no-gpg` — No GPG recipient: the store's key stays symmetric, for you to export yourself (git-crypt export-key)
 
 

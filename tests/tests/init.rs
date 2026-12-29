@@ -30,6 +30,15 @@ fn initialised(dest: &Path, prefix: &str) -> String {
 }
 
 fn initialised_as(dest: &Path, quoted: &str, prefix: &str) -> String {
+    let key = format!(
+        "The key is in this store alone: without a copy of it, nobody can open the store on another computer. \
+         Write it to a file:\n  git -C {quoted} crypt export-key ~/pinax.key\n\
+         Put that file where you keep your secrets, off this computer, then delete it here.\n"
+    );
+    made_as(dest, quoted, prefix) + &key
+}
+
+fn made_as(dest: &Path, quoted: &str, prefix: &str) -> String {
     format!(
         "initialised {d} (branch main, v23, encrypted, hooks installed); nothing is committed yet. First commit:\n  \
          git -C {quoted} ls-files -z --cached --others --exclude-standard | {prefix}pinax commit --paths-from-stdin\n",
@@ -147,6 +156,55 @@ fn git_s_signing_key_is_the_key_when_none_is_given() {
     global(&s, "user.signingkey", &fpr);
     let run = s.initialised_store_with(&[]).ok();
     assert!(run.stderr.contains(&format!("encrypting to {fpr}\n")), "{}", run.stderr);
+    assert_eq!(listing(&s.store().join(RECIPIENTS)), [format!("{fpr}.gpg")]);
+}
+
+#[test]
+fn ac222a_the_line_init_prints_writes_the_key_that_opens_the_store_and_nobody_else_can_read_the_file() {
+    let s = Sandbox::new();
+    let dest = s.root().join("my store");
+    let run = s.pinax(&["init", path(&dest), "--no-gpg"]).ok();
+    let said = run.stdout.lines().find(|line| line.contains("export-key")).expect("the command that writes the key");
+    s.runner("bash").run(&["-c", said]).ok();
+    let file = s.home().join("pinax.key");
+    let is_the_key = fs::read(&file).expect("the file") == fs::read(s.installed_key(&dest)).expect("the store's key");
+    assert!(is_the_key, "the file holds the store's key");
+    assert_eq!(fs::metadata(&file).expect("the file").permissions().mode() & 0o777, 0o600);
+}
+
+#[test]
+fn ac222a_init_names_the_key_that_opens_the_store_whichever_git_signs_with() {
+    let s = Sandbox::new();
+    let (signing, given) = (s.gpg_key("signing"), s.gpg_key("given"));
+    global(&s, "user.signingkey", &signing);
+    for (dest, args, key) in [("one", &["--gpg-key", given.as_str()][..], &given), ("two", &[], &signing)] {
+        let dest = s.root().join(dest);
+        let run = s.pinax(&[&["init", path(&dest)], args].concat()).ok();
+        let first = made_as(&dest, path(&dest), &format!("PINAX_DIR={} ", dest.display()));
+        let opens = format!("The GPG key {key} opens this store: if you lose that key, you lose the store.\n");
+        assert_eq!(run.stdout, first + &opens, "{args:?}");
+    }
+    assert_eq!(s.initialised_store().ok().stdout, initialised(&s.store(), ""), "no GPG key opens this one");
+}
+
+#[test]
+fn ac222b_git_s_signing_key_is_a_gpg_key_only_when_git_signs_with_openpgp() {
+    let s = Sandbox::new();
+    let fpr = s.gpg_key("main");
+    for key in ["~/.ssh/id_ed25519.pub", &fpr] {
+        global(&s, "user.signingkey", key);
+        for format in ["ssh", "x509"] {
+            global(&s, "gpg.format", format);
+            let run = s.initialised_store_with(&[]).code(1);
+            assert_eq!((run.stdout.as_str(), run.said()), ("", vec![NO_KEY.trim_end()]), "{format}, {key}");
+            assert!(!s.store().exists(), "{format}, {key}");
+        }
+    }
+    for (dest, option) in [("given", &["--gpg-key", fpr.as_str()][..]), ("none", &["--no-gpg"])] {
+        s.pinax(&[&["init", path(&s.root().join(dest))], option].concat()).ok();
+    }
+    global(&s, "gpg.format", "openpgp");
+    s.initialised_store_with(&[]).ok();
     assert_eq!(listing(&s.store().join(RECIPIENTS)), [format!("{fpr}.gpg")]);
 }
 
