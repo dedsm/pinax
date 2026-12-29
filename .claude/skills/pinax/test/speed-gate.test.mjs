@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, world, builtToGate, pushStory } from './harness.mjs'
+import { CHECKOUT, world, builtToGate } from './harness.mjs'
 import { wholeGate } from './harness-next.mjs'
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))

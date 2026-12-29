@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, world, reportOf, lineOf, proposer, assessed, proposalsOf } from './harness.mjs'
+import { CHECKOUT, LOOP, world, reportOf, lineOf, retroBrief, retroBy, assessed, proposalsOf } from './harness.mjs'
 import { HOST, eventsOf, keptIn, onMachine } from './harness-records.mjs'
 
 const machine = (id, cores = 8) => ({ id, os: 'linux', arch: 'x64', cpu: `CPU of ${id}`, cores, kind: `linux x64, ${cores} cores`, power: { governor: 'schedutil', profile: 'balanced' }, clock_mhz: null })
@@ -208,9 +208,7 @@ test('ac181b: the costliest tests are ranked by the builds of one machine in one
 test("ac181a: the retro's brief asks of the CPU as measured", () => {
   const w = speedWorld('speed-retro-measured')
   measured(w, 'ST10')
-  const done = w.loop('retro', 'brief', '--json')
-  assert.equal(done.status, 0, done.out + done.err)
-  const text = fs.readFileSync(JSON.parse(done.out).path, 'utf8')
+  const { text } = retroBrief(w)
   assert.match(text, /## The test suites' speed/)
   assert.doesNotMatch(text, /speed factor|divided by/)
 })
@@ -368,12 +366,10 @@ test("ac153f: a record that holds the browser as a suite of one test is read as 
   lineOf(healthOf(w).text, 'test speed', 'cargo 70 CPU s, no median of its machine yet, the browser of the run 40 of them')
 })
 
-test("ac104g: the retro's brief asks for the test suites' speed every retro, and retro record refuses a block that answers neither", () => {
+test("ac104g: the retro's brief asks for the test suites' speed every retro, and one that answers neither is not recorded", () => {
   const w = speedWorld('speed-retro')
   measured(w, 'ST10')
-  const brief = w.loop('retro', 'brief', '--json')
-  assert.equal(brief.status, 0, brief.err)
-  const text = fs.readFileSync(JSON.parse(brief.out).path, 'utf8')
+  const { text } = retroBrief(w)
   const at = text.indexOf("## The test suites' speed")
   assert.ok(at >= 0, text)
   const section = text.slice(at, text.indexOf('\n## ', at + 1) < 0 ? undefined : text.indexOf('\n## ', at + 1))
@@ -381,18 +377,18 @@ test("ac104g: the retro's brief asks for the test suites' speed every retro, and
   assert.match(section, /arithmetic/, 'a proposal with its arithmetic from the measure')
   assert.match(section, /reason/, "or the measure's reason none is needed")
   // Neither: nothing recorded.
-  const none = w.loop('retro', 'record', proposer(w, 'p1', [assessed('a script', ['.claude/skills/pinax/loop/gate.mjs'])], null))
+  const none = retroBy(w, [assessed('a script', ['.claude/skills/pinax/loop/gate.mjs'])], null)
   assert.equal(none.status, 1, none.out + none.err)
   assert.match(none.out + none.err, /test suites' speed/)
   assert.equal(proposalsOf(w), null, 'no proposal recorded')
   // A proposal the block does not hold: refused too.
-  const stray = w.loop('retro', 'record', proposer(w, 'p2', [assessed('a script', ['.claude/skills/pinax/loop/gate.mjs'])], { proposal: 'no such title' }))
+  const stray = retroBy(w, [assessed('a script', ['.claude/skills/pinax/loop/gate.mjs'])], { proposal: 'no such title' })
   assert.equal(stray.status, 1, stray.out)
   // A proposal of the block, or the measure's reason none is needed: recorded with the answer.
-  const named = w.loop('retro', 'record', proposer(w, 'p3', [assessed('split gate.test.mjs', ['.claude/skills/pinax/test/gate.test.mjs'])], { proposal: 'split gate.test.mjs' }), '--json')
+  const named = retroBy(w, [assessed('split gate.test.mjs', ['.claude/skills/pinax/test/gate.test.mjs'])], { proposal: 'split gate.test.mjs' })
   assert.equal(named.status, 0, named.out + named.err)
   assert.deepEqual(JSON.parse(named.out).test_speed, { proposal: 'P1' })
-  const reason = w.loop('retro', 'record', proposer(w, 'p4', []), '--json')
+  const reason = retroBy(w, [])
   assert.equal(reason.status, 0, reason.out + reason.err)
   assert.match(JSON.parse(reason.out).test_speed?.none || '', /no suite/)
 })

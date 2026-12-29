@@ -7,7 +7,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { publishedOf } from '../loop/records.mjs'
-import { assessed, buildLines, lineOf, proposer, reportOf, request, usage, world } from './harness.mjs'
+import { answering, claudeCalls } from './harness-claude.mjs'
+import { ANSWERS, assessed, buildLines, lineOf, retroBrief, retroBy, reportOf, request, usage, world } from './harness.mjs'
 import { BRANCH, cloneOf, eventsOf, onBranch, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
 
 const tallyOf = (c) => {
@@ -26,7 +27,7 @@ const landedOn = (c, story, minute, extra = {}) => {
 const BEHIND = /may be behind/
 
 test("ac115b: a run reported in one clone is counted once by the next tally, health and retro of another, with no step made by hand", () => {
-  const w = world('shared-run', { at: 'pushed', config: (c) => (c.models.trials = []) })
+  const w = world('shared-run', { at: 'pushed' })
   for (const step of ['ci', 'land']) assert.equal(w.loop(step).status, 0, step)
   const t0 = Date.now() + 60000
   w.transcript(buildLines((s) => new Date(t0 + s * 1000).toISOString()))
@@ -46,10 +47,9 @@ test("ac115b: a run reported in one clone is counted once by the next tally, hea
   assert.deepEqual([here.landed, here.runs], [1, 1], 'once where it was recorded')
   assert.deepEqual(there.health, here.health, 'with the same dollars and minutes')
   // The retro reads it too, as the first step of a clone: the proposer's tally, and the entry a retro records.
-  const brief = cloneOf(w, 'briefs').loop('retro', 'brief', '--json')
-  assert.equal(JSON.parse(fs.readFileSync(JSON.parse(brief.out).tally, 'utf8')).landed, 1)
+  assert.equal(retroBrief(cloneOf(w, 'briefs')).tally.landed, 1)
   const records = cloneOf(w, 'records', { session: 'session-1' })
-  const retro = records.loop('retro', 'record', proposer(records, 'p1', [assessed('A thing', ['scripts/dev'])]), '--json')
+  const retro = retroBy(records, [assessed('A thing', ['scripts/dev'])])
   assert.equal(retro.status, 0, retro.err)
   assert.equal(JSON.parse(retro.out).landed, 1)
   // The branch shares no history with main.
@@ -69,7 +69,7 @@ test('ac115b: two clones that record at the same time both keep their records, a
   assert.equal(stopped(w, 'ST01').status, 0)
   // As this clone pushes its retro, the other records one of its own first; as it pushes again, the other reports a run.
   eventsOf(other, 'ST03')
-  const agent = proposer(other, 'p2', [assessed('Another thing', ['scripts/dev'])])
+  answering(w.fake, 'retro', ['A thing', 'Another thing'].map((title) => ({ output: { proposals: [assessed(title, ['scripts/dev'])], test_speed: { none: 'no suite grew' }, ...ANSWERS } })))
   const quoted = (words) => words.map((a) => `'${String(a).replaceAll("'", "'\\''")}'`).join(' ')
   const theirs = (...args) => quoted(['env', '-i', ...Object.entries(other.env).map(([k, v]) => `${k}=${v}`), process.execPath, path.join(other.work, '.claude/skills/pinax/loop/loop.mjs'), ...args])
   const raced = path.join(w.fake, 'raced')
@@ -81,22 +81,23 @@ test('ac115b: two clones that record at the same time both keep their records, a
 echo x >> '${raced}'
 cd '${other.work}'
 case $(wc -l < '${raced}') in
-  *1) ${theirs('retro', 'record', agent)} >/dev/null 2>&1 ;;
+  *1) ${theirs('retro', 'run')} >/dev/null 2>&1 ;;
   *2) ${theirs('report', '--story', 'ST03', '--status', 'stopped')} >/dev/null 2>&1 ;;
 esac
 exit 0
 `,
     { mode: 0o755 },
   )
-  const done = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])]))
+  const done = w.loop('retro', 'run')
   assert.equal(done.status, 0, done.err)
   assert.ok(fs.existsSync(raced), 'the other clone recorded while this one pushed')
   assert.deepEqual(reportsOn(w).map((r) => r.story).sort(), ['ST01', 'ST03'])
-  assert.deepEqual(retrosOn(w).map((r) => r.run).sort(), ['p1', 'p2'].map((agent) => publishedOf({ agent }).run).sort())
+  assert.deepEqual(retrosOn(w).map((r) => r.run).sort(), claudeCalls(w.fake).map((c) => publishedOf({ agent: c.argv[c.argv.indexOf('--session-id') + 1] }).run).sort())
+  assert.equal(retrosOn(w).length, 2)
 })
 
 test('ac115b: only the builds landed after the latest retro on any machine count towards the next', () => {
-  const w = world('shared-retro', { config: (c) => (c.models.trials = []) })
+  const w = world('shared-retro')
   const other = cloneOf(w, 'other', { session: 'session-1' })
   for (let i = 0; i < 20; i++) landedOn(w, `ST${100 + i}`, i)
   for (let i = 0; i < 3; i++) landedOn(other, `ST${200 + i}`, 30 + i)
@@ -107,7 +108,7 @@ test('ac115b: only the builds landed after the latest retro on any machine count
   }
   heldIn(w, '2026-11-30T10:00:00.000Z')
   assert.equal(tallyOf(w).out.retro.landed_since, 20)
-  const done = other.loop('retro', 'record', proposer(other, 'p1', [assessed('A thing', ['scripts/dev'])]))
+  const done = retroBy(other, [assessed('A thing', ['scripts/dev'])])
   assert.equal(done.status, 0, done.out + done.err)
   assert.equal(retrosOn(w).length, 1, 'the retro is on the branch')
   const { out, text } = tallyOf(w)
@@ -137,13 +138,11 @@ test('ac115d: with origin out of reach the step that recorded succeeds and says 
   const health = w.loop('health')
   assert.equal(health.status, 0, health.err)
   assert.match(health.out, BEHIND)
-  const brief = w.loop('retro', 'brief')
-  assert.equal(brief.status, 0, brief.err)
-  assert.match(brief.out, BEHIND)
-  assert.match(w.loop('brief', 'EP1', 'ST01').out, BEHIND, "a story's brief counts a trial's builds")
-  const retro = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])]))
+  assert.doesNotMatch(w.loop('brief', 'EP1', 'ST01').out, BEHIND, "a story's brief reads no other clone's record")
+  const retro = retroBy(w, [assessed('A thing', ['scripts/dev'])])
   assert.equal(retro.status, 0, retro.err)
-  assert.match(retro.out, /waits/)
+  assert.match(retro.err, /waits/)
+  assert.match(retro.err, BEHIND)
   assert.deepEqual(reportsOn(w).map((r) => r.story), ['ST01'])
   // Within reach again: both go with the next.
   w.sh(['git', 'remote', 'set-url', 'origin', url])
@@ -165,7 +164,7 @@ test('ac115d: a push origin refuses leaves the record waiting, and it goes with 
   lineOf(refused.out, 'ST01--session-1', 'waits')
   assert.equal(onBranch(w).tip, null)
   assert.match(tallyOf(w).text, BEHIND, 'the clone holds a record no other clone has')
-  for (const step of [['health'], ['retro', 'brief']]) assert.match(w.loop(...step).out, BEHIND, step.join(' '))
+  assert.match(w.loop('health').out, BEHIND)
   fs.rmSync(hook)
   // Another program holds the clone's own name for the branch: what was pushed is pushed all the same.
   const lock = path.join(w.sh(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir']), 'refs', 'remotes', 'origin', `${BRANCH}.lock`)
@@ -178,7 +177,7 @@ test('ac115d: a push origin refuses leaves the record waiting, and it goes with 
 })
 
 test("ac115f: a run whose transcripts are not on this machine is named as not measured, never given the report's smaller count", () => {
-  const w = world('shared-transcripts', { config: (c) => (c.models.trials = []) })
+  const w = world('shared-transcripts')
   const t0 = Date.parse('2026-12-01T10:00:00Z')
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   // ST01 ran here: one Read, and one read through the shell its report does not count.
@@ -210,7 +209,7 @@ test("ac115f: a run whose transcripts are not on this machine is named as not me
 })
 
 test("ac115f: the reads of a reviewer the loop started are read from its own session's transcript where it is", () => {
-  const w = world('shared-reader', { config: (c) => (c.models.trials = []) })
+  const w = world('shared-reader')
   const t0 = Date.parse('2026-12-01T10:00:00Z')
   const at = (s) => new Date(t0 + s * 1000).toISOString()
   w.transcript(buildLines(at))
@@ -227,7 +226,7 @@ test("ac115f: the reads of a reviewer the loop started are read from its own ses
 })
 
 test("a published record names no session and no agent, and no time but its own and its merge's, in its text, its path or its commit; the clone's copy keeps them, and the run is counted once", () => {
-  const w = world('shared-anonymous', { config: (c) => (c.models.trials = []) })
+  const w = world('shared-anonymous')
   const session = '0f8fad5b-d9cb-469f-a165-70867728950e'
   const agent = 'a5f2c11710ad7dfeb'
   const time = (m) => `2026-12-01T10:${m}:00.000Z`

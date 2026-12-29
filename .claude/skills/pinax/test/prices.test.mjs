@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { LOOP, world, request, usage, reportOf, landChange, tallied, changeOf, proposer, assessed, proposalsOf } from './harness.mjs'
+import { LOOP, world, request, usage, reportOf, tallied } from './harness.mjs'
 
 const CONFIG = () => JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
 const near = (a, b, why) => assert.ok(Number.isFinite(a) && Math.abs(a - b) <= 0.01, `${why}: ${a} against ${b}`)
@@ -54,13 +54,13 @@ const carryAt = (when) => {
 // A build's report of WORK: as `report` writes it today (`reportOf`'s, at today's rates), or as it wrote it before this
 // change, at the table of 2026-12-13, with its dollars by kind of token (from ST86) or without them (before it); its
 // lines measured as given.
-const reportAt = (story, when, { at, ranOn = null, size = 'M', kinds = true, lines = 20 } = {}) => {
+const reportAt = (story, when, { at, size = 'M', kinds = true, lines = 20 } = {}) => {
   const r = reportOf(story, { size, at, start: at, end: at })
   r.size = { ...r.size, code: lines - 10, tests: 10 }
   const roles = Object.fromEntries(
     Object.entries(WORK).map(([role, w]) => {
       const k = byKind(when, w)
-      return [role, { model: w.model, effort: 'high', tokens: w.tokens, dollars: Math.round(total(k) * 1e4) / 1e4, ...(kinds ? { by_kind: k } : {}), requests: 3, tools: {}, failures: 0 }]
+      return [role, { model: w.model, effort: 'high', tokens: w.tokens, dollars: Math.round(total(k) * 1e4) / 1e4, ...(kinds ? { by_kind: k } : {}), requests: 3, tools: {} }]
     }),
   )
   const agents = Object.entries(WORK).map(([role, w], i) => ({ id: `agent-${i}`, label: role, role, model: w.model, tokens: w.tokens, dollars: roles[role].dollars, ...(kinds ? { by_kind: byKind(when, w) } : {}), start: at, end: at }))
@@ -75,9 +75,6 @@ const reportAt = (story, when, { at, ranOn = null, size = 'M', kinds = true, lin
   // The builder's steps (ST101): one step holding the builder's dollars by kind at the table it was priced at.
   const builder = byKind(when, WORK.builder)
   r.steps = { build: { requests: 3, dollars: Math.round(total(builder) * 1e4) / 1e4, by_kind: builder, context_mean: 1000, findings: 0 } }
-  r.ran_on = ranOn
-  r.review = { findings: 0, fixed: 0, rejected: 0, severities: {}, by_kind: { general: { findings: 0, severities: {} } } }
-  r.ci = { red: 0 }
   return r
 }
 
@@ -112,36 +109,27 @@ test("ac96b: a run's report prices at today's rates: a million Opus 5.5 cached r
   near(out.roles.find((x) => x.role === 'builder')?.dollars, 0.2, "the tally's reading of the report")
 })
 
-test('ac96c: the tally, health and the judge read a report written before this change at today\'s rates, the same dollars as a new report of the same tokens', () => {
+test('ac96c: the tally and health read a report written before this change at today\'s rates, the same dollars as a new report of the same tokens', () => {
   const then = dollarsAt('then')
   const today = dollarsAt('today')
   assert.ok(then > today * 1.5, `the tables differ: ${then} against ${today}`)
   const w = world('prices-before')
-  const start = w.sh(['git', 'rev-parse', 'origin/main'])
-  // Five builds before a loop change, as earlier reports wrote them: their dollars by kind (ST86's) or without them,
+  // Five builds as earlier reports wrote them: their dollars by kind (ST86's) or without them,
   // their lines apart, so the tally fits dollars to lines (P48). The first compacted once.
   for (let i = 0; i < 5; i++) {
-    const r = reportAt(`ST13${i}`, 'then', { at: `2026-12-13T1${i}:00:00Z`, ranOn: start, kinds: i % 2 === 0, lines: 20 + 10 * i })
+    const r = reportAt(`ST13${i}`, 'then', { at: `2026-12-13T1${i}:00:00Z`, kinds: i % 2 === 0, lines: 20 + 10 * i })
     if (!i) r.compactions = [{ at: `2026-12-13T10:00:00Z`, step: 'build', trigger: 'auto', pre_tokens: 1, context_after: 1, requests_after: 1, cache_read_after: 1 }]
     w.report(`ST13${i}`, r)
   }
   // A change to the specs alone, as an earlier report wrote it.
   w.report('spec-0123456789ab', reportAt('spec-0123456789ab', 'then', { at: '2026-12-13T16:00:00Z' }))
-  const { head } = landChange(w, 'ST07')
-  // Five after it, as `report` writes them today: the same tokens, cache writes and lines.
-  for (let i = 0; i < 5; i++) w.report(`ST14${i}`, reportAt(`ST14${i}`, 'today', { at: `2026-12-14T1${i}:00:00Z`, ranOn: head, lines: 20 + 10 * i }))
+  // Five more, as `report` writes them today: the same tokens, cache writes and lines.
+  for (let i = 0; i < 5; i++) w.report(`ST14${i}`, reportAt(`ST14${i}`, 'today', { at: `2026-12-14T1${i}:00:00Z`, lines: 20 + 10 * i }))
 
   const { out, text } = tallied(w)
   // Health: every build of the window at today's rates, the median a new report's.
   near(out.health.M.dollars, today, "health's dollars")
   near(out.health.M.per_predicted, 1, "health's dollars against what their lines predict")
-  // The judge: the builds before the change and after it cost the same.
-  const m = changeOf(out, 'ST07').sizes.M
-  near(m.before.dollars, today, 'the builds before the change')
-  near(m.after.dollars, today, 'the builds after it')
-  near(m.before.per_predicted, 1, 'the builds before it against their lines')
-  near(m.after.per_predicted, 1, 'the builds after it against their lines')
-  assert.ok(!(m.regressions || []).includes('dollars'), `no regression in dollars: ${JSON.stringify(m)}`)
   // The tally: each role's dollars and their kinds, and the carry, over ten builds of the same work.
   const builder = out.roles.find((x) => x.role === 'builder')
   near(builder.dollars, 10 * total(byKind('today', WORK.builder)), "the builder's dollars")
@@ -196,30 +184,6 @@ test("ac96d: each of health's fixed baselines names the prices it was measured a
   for (const key of ['M', 'S']) near(baselines.find((b) => b.size === key)?.dollars, dollarsAt('today'), `health's baseline ${key}`)
 })
 
-test("ac96c: the judge reads a proposal's expected change in dollars, set at the earlier table, at today's rates beside what it measured", () => {
-  const w = world('prices-expected')
-  const start = w.sh(['git', 'rev-parse', 'origin/main'])
-  for (let i = 0; i < 5; i++) w.report(`ST13${i}`, reportAt(`ST13${i}`, 'then', { at: `2026-12-13T1${i}:00:00Z`, ranOn: start }))
-  // One proposal recorded before this change, expecting $2 less a build at the table of 2026-12-13, and one recorded
-  // today, expecting $1 less at today's.
-  const before = { ...assessed('Trim the brief', ['.claude/skills/pinax/skills/retro/SKILL.md']), expectations: [{ size: 'M', measure: 'dollars', change: -2 }] }
-  assert.equal(w.loop('retro', 'record', proposer(w, 'p1', [before])).status, 0)
-  const file = path.join(w.work, 'docs/design/proposals.json')
-  const list = JSON.parse(fs.readFileSync(file, 'utf8'))
-  list.proposals = list.proposals.map(({ prices: _, ...p }) => p)
-  fs.writeFileSync(file, JSON.stringify(list, null, 2))
-  const today = { ...assessed('Trim the review', ['.claude/skills/pinax/skills/retro/SKILL.md']), expectations: [{ size: 'M', measure: 'dollars', change: -1 }] }
-  assert.equal(w.loop('retro', 'record', proposer(w, 'p2', [today])).status, 0)
-  for (const p of proposalsOf(w)) assert.equal(w.loop('retro', 'decide', p.id, '--accept', 'ST07').status, 0)
-  const { head } = landChange(w, 'ST07')
-  for (let i = 0; i < 5; i++) w.report(`ST14${i}`, reportAt(`ST14${i}`, 'today', { at: `2026-12-14T1${i}:00:00Z`, ranOn: head }))
-
-  const { out } = tallied(w)
-  const dollars = changeOf(out, 'ST07').sizes.M.expectations.find((e) => e.measure === 'dollars')
-  near(dollars.expected, -2 * (dollarsAt('today') / dollarsAt('then')) - 1, 'the expected change at today\'s rates')
-  near(dollars.measured, 0, 'what it measured: the same work, the same dollars')
-})
-
 // A landed build whose report was written while its models had no price, as ST115's was: its tokens kept, its dollars none.
 const TOKENS = {
   builder: { input: 185, output: 169887, cache_read: 18813780, cache_write: 561204 },
@@ -233,7 +197,7 @@ const unpricedAt = (story, at, models = { builder: 'claude-opus-5-6', 'reviewer:
     dollars: 0,
     prices: '2026-12-21',
     unpriced: [...new Set(Object.values(models))],
-    roles: Object.fromEntries(Object.entries(models).map(([role, model]) => [role, { model, effort: 'high', tokens: TOKENS[role], ...none, requests: 3, tools: {}, failures: 0, ran: [{ model, effort: 'high', requests: 3 }] }])),
+    roles: Object.fromEntries(Object.entries(models).map(([role, model]) => [role, { model, effort: 'high', tokens: TOKENS[role], ...none, requests: 3, tools: {}, ran: [{ model, effort: 'high', requests: 3 }] }])),
     agents: Object.entries(models).map(([role, model]) => ({ id: role, label: role, role, model, effort: 'high', requests: 3, tokens: TOKENS[role], ...none, start: at, end: at })),
   }
   r.carry = { ...CARRY, dollars: 0, by_tool: { Read: { calls: 1, ...CARRY, dollars: 0 } }, by_step: { gate: { calls: 1, ...CARRY, dollars: 0 } } }
@@ -266,7 +230,7 @@ test('ac116c: a request on Opus 5.6 or Sonnet 5.6 is priced at its rates, a cach
 })
 
 test("ac116c: a build whose report was written while its models had no price is counted at its tokens' price, its cache writes at the hour's rate and its dollars by step named as not measured", () => {
-  const w = world('prices-late', { config: (c) => (c.models.trials = []) })
+  const w = world('prices-late')
   const r = unpricedAt('ST01', '2026-12-22T10:00:00Z')
   // Beside them a reviewer that had its price, its cache writes at five minutes' rate, and a role of two agents of which
   // one had: what was priced stands.
@@ -274,8 +238,8 @@ test("ac116c: a build whose report was written while its models had no price is 
   const kinds = byKind('today', work)
   const had = { model: work.model, tokens: work.tokens, dollars: Math.round(total(kinds) * 1e4) / 1e4, by_kind: kinds, requests: 3 }
   const doubled = Object.fromEntries(Object.entries(work.tokens).map(([k, n]) => [k, n + TOKENS['reviewer:docs'][k]]))
-  r.usage.roles['reviewer:general'] = { ...had, effort: 'high', tools: {}, failures: 0 }
-  r.usage.roles['reviewer:fix'] = { ...had, tokens: doubled, requests: 6, effort: 'high', tools: {}, failures: 0, ran: [{ model: work.model, effort: 'high', requests: 3 }, { model: 'claude-sonnet-5-6', effort: 'high', requests: 3 }] }
+  r.usage.roles['reviewer:general'] = { ...had, effort: 'high', tools: {} }
+  r.usage.roles['reviewer:fix'] = { ...had, tokens: doubled, requests: 6, effort: 'high', tools: {}, ran: [{ model: work.model, effort: 'high', requests: 3 }, { model: 'claude-sonnet-5-6', effort: 'high', requests: 3 }] }
   r.usage.agents.push(...['reviewer:general', 'reviewer:fix'].map((role) => ({ id: `had-${role}`, label: role, role, ...had })), { ...r.usage.agents[1], id: 'late', label: 'reviewer:fix', role: 'reviewer:fix' })
   r.usage.dollars = Math.round(2 * had.dollars * 100) / 100
   w.report('ST01', r)
@@ -301,15 +265,13 @@ test("ac116c: a build whose report was written while its models had no price is 
 })
 
 test('ac116c: a build whose models still have no price is named, and is in no median of dollars', () => {
-  const w = world('prices-none', { config: (c) => ((c.models.trials = []), (c.health.baseline = {})) })
-  const start = w.sh(['git', 'rev-parse', 'origin/main'])
-  const { head } = landChange(w, 'ST07')
-  w.report('ST00', { ...reportOf('ST00', { dollars: 10, at: '2026-12-21T10:00:00Z', start: '2026-12-21T10:00:00Z', end: '2026-12-21T10:00:00Z' }), ran_on: start })
+  const w = world('prices-none', { config: (c) => (c.health.baseline = {}) })
+  w.report('ST00', reportOf('ST00', { dollars: 10, at: '2026-12-21T10:00:00Z', start: '2026-12-21T10:00:00Z', end: '2026-12-21T10:00:00Z' }))
   // Its builder on a model with no price, its reviewer on one that has: no part of it is given for the whole.
-  w.report('ST01', { ...unpricedAt('ST01', '2026-12-22T10:00:00Z', { builder: 'claude-opus-9-9', 'reviewer:docs': 'claude-sonnet-5-6' }), ran_on: head })
+  w.report('ST01', unpricedAt('ST01', '2026-12-22T10:00:00Z', { builder: 'claude-opus-9-9', 'reviewer:docs': 'claude-sonnet-5-6' }))
   for (const [i, dollars] of [10, 12, 20].entries()) {
     const at = `2026-12-22T1${i + 1}:00:00Z`
-    w.report(`ST0${i + 2}`, { ...reportOf(`ST0${i + 2}`, { dollars, at, start: at, end: at }), ran_on: head })
+    w.report(`ST0${i + 2}`, reportOf(`ST0${i + 2}`, { dollars, at, start: at, end: at }))
   }
   // And one whose builder ran on two models, each with a price: its tokens are not told apart, and that is said.
   const two = unpricedAt('ST08', '2026-12-20T10:00:00Z')
@@ -321,8 +283,6 @@ test('ac116c: a build whose models still have no price is named, and is in no me
   assert.equal(out.health.S.dollars, 11, "health's median of 10, 10, 12 and 20")
   assert.equal(out.health.S.baseline.dollars, 11, "its window's baseline")
   assert.equal(out.health.S.runs, 5, 'its minutes still count')
-  const { after } = changeOf(out, 'ST07').sizes.S
-  assert.deepEqual([after.builds, after.dollars], [4, 12], "the judge's median of 10, 12 and 20, the build still judged")
   assert.match(text, /no price[^\n]*ST01[^\n]*claude-opus-9-9/)
   assert.deepEqual(out.steps.not_measured.includes('ST01'), true)
   const health = w.loop('health').out

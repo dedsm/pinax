@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { answering } from './harness-claude.mjs'
-import { RERATING, lineOf, nextOf, world } from './harness.mjs'
+import { RERATING, lineOf, nextOf, retroBrief, world } from './harness.mjs'
 import { gateNext } from './harness-next.mjs'
 import { FIXED, reportOf } from './harness-ci.mjs'
 
@@ -34,9 +34,7 @@ test("AC201e: a low finding of the closing reviewer asks for no answer and holds
   assert.deepEqual(review.noted.map((f) => [f.id, f.title, f.where, f.why]), [['R1', 'a loose word', 'crates/pinax-new/src/lib.rs:1', 'y'], ['R2', 'a longer way', 'crates/pinax-new/src/lib.rs:1', 'y']])
   assert.deepEqual([review.findings, review.fixed, review.rejected], [2, 0, 0])
   lineOf(done.out, 'noted', 'R1', 'a loose word')
-  const brief = w.loop('retro', 'brief', '--json')
-  assert.equal(brief.status, 0, brief.err)
-  lineOf(fs.readFileSync(JSON.parse(brief.out).path, 'utf8'), 'ST01', 'a loose word')
+  lineOf(retroBrief(w).text, 'ST01', 'a loose word')
 })
 
 test('AC201e: beside a medium finding of the same read it may be fixed in that round, and the change lands with it noted when it is not', () => {

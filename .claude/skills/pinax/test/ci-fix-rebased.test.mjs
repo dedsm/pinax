@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { world, pushStory, briefText, nextOf, reviewBy } from './harness.mjs'
+import { world, briefText, nextOf, reviewBy } from './harness.mjs'
 import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 

@@ -6,7 +6,7 @@ argument-hint: '--epic=<epic id or path> --story=<story id> [--kind=general|docs
 Reviews the change a story's commits make ahead of `origin/main` (each with its `Story: <id>` trailer), as
 `/pinax:feat`'s review step does, run on its own: each reviewer is a fresh agent the session did not brief, read-only,
 whose brief a script writes from the story, the criteria naming it, the scripts' facts and the diff, and whose findings
-a script reads from the reviewer's own transcript. This skill starts the reviewers and records what they found; it
+the run that started it records from its own answer. This skill starts the reviewers and records what they found; it
 never reviews, retells or re-judges anything itself. The scripts are the build loop's
 (`.claude/skills/pinax/loop/loop.mjs`, run with `node`, as `origin/main` has them).
 
@@ -67,7 +67,7 @@ $ARGUMENTS
 
 ## Report
 
-The findings as `review record` printed them, each with its id and severity, and which reviewers found nothing. Each
+The findings as `review run` printed them, each with its id and severity, and which reviewers found nothing. Each
 finding is answered by the builder (`review answer <id> --fixed <commit>` or `--reject "<why>"`); a critical or high
 finding rejected stops the build for the owner. A low finding of the `closing` reviewer is noted: it asks for no answer and
 holds nothing (D-062).

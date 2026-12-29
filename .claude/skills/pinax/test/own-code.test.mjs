@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RERATING, briefOf, briefText, build, lineOf, reportOf, specDir, world } from './harness.mjs'
+import { EPIC, RERATING, briefOf, briefText, build, lineOf, refusedBy, reportOf, reviewBy, specDir, world } from './harness.mjs'
 import { answering, claudeCalls } from './harness-claude.mjs'
 import { sharedOf } from './harness-records.mjs'
 
@@ -14,13 +14,13 @@ const flat = (text) => text.replace(/\s+/g, ' ')
 // The two briefs that ask it, each as its reviewer reads it.
 const bothBriefs = (name) => {
   const w = world(`${name}-general`, { at: 'gated' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'g1')
   const s = world(`${name}-spec`)
   s.write('docs/design/epics/ep01-a.md', `${EPIC}\nA clearer line.\n`)
   s.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   s.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(s.loop('gate').status, 0)
-  assert.equal(s.loop('review', 'brief', 'spec').status, 0)
+  reviewBy(s, specDir(s), 'spec', 's1')
   return { general: flat(briefText(w.records, 'general')), spec: flat(fs.readFileSync(briefOf(specDir(s), 'spec'), 'utf8')) }
 }
 // What the general reviewer names of our own, and the rest of an answer that is recorded with it.
@@ -68,7 +68,7 @@ test('ac170c: the general reviewer is asked for each thing of our own a tool doe
   assert.match(said, /each thing the change adds of our own for a job a tool, a library or a feature of one does, with that tool and the reason it was not taken/)
   assert.match(said, /whether a decision record says it or not/)
   assert.match(said, /an empty list is your word that there is none/)
-  assert.match(said, /```json \{"findings": [^`]*"own": \[\{"what": "[^"]+", "tool": "[^"]+", "why": "[^"]+"\}\][^`]*```/, 'the shape of its answer holds it, which one started by hand has alone')
+  assert.match(said, /```json \{"findings": [^`]*"own": \[\{"what": "[^"]+", "tool": "[^"]+", "why": "[^"]+"\}\][^`]*```/, 'the shape of its answer holds it')
   const argv = claudeCalls(w.fake).find((c) => c.kind === 'general').argv
   const schema = JSON.parse(argv[argv.indexOf('--json-schema') + 1])
   assert.ok(schema.required.includes('own'), 'its answer is held to it')
@@ -79,25 +79,13 @@ test('ac170c: the general reviewer is asked for each thing of our own a tool doe
 
 test('ac170c: an answer that names neither such a thing nor that there is none, or one with no tool or no reason, is not recorded', () => {
   const w = world('ac170c-refused', { at: 'gated' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  const file = briefOf(w.records, 'general')
   const { own: _, ...without } = answerOf([])
   const answers = [without, answerOf('none that I saw'), answerOf(null), ...['what', 'tool', 'why'].flatMap((k) => [answerOf([OURS, { ...THEIRS, [k]: ' ' }]), answerOf([OURS, { ...THEIRS, [k]: undefined }])])]
-  answers.forEach((answer, i) => {
-    w.reviewerSaying(`g${i}`, file, `Checked.\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``)
-    const refused = w.loop('review', 'record', 'general', `g${i}`)
-    assert.equal(refused.status, 1, `${JSON.stringify(answer)}: ${refused.out}${refused.err}`)
-    assert.match(refused.out + refused.err, /of our own/, 'and it says what is missing')
-  })
-  answering(w.fake, 'general', [{ output: answerOf([{ ...OURS, tool: ' ' }]) }, { output: without }])
-  const run = w.loop('review', 'run', 'general')
-  assert.equal(run.status, 1, run.out + run.err)
-  assert.match(run.out + run.err, /nothing recorded[^\n]*of our own/, 'the loop holds its own runs to it too')
+  for (const answer of answers) assert.match(refusedBy(w, 'general', answer), /nothing recorded[^\n]*of our own/, `${JSON.stringify(answer)}: it says what is missing`)
   assert.deepEqual(reviewsIn(w), [], 'nothing recorded')
-  w.reviewerSaying('last', file, `Checked.\n\`\`\`json\n${JSON.stringify(answerOf([]))}\n\`\`\``)
-  const none = w.loop('review', 'record', 'general', 'last', '--json')
+  answering(w.fake, 'general', [{ output: answerOf([]) }])
+  const none = w.loop('review', 'run', 'general')
   assert.equal(none.status, 0, none.out + none.err)
-  assert.deepEqual(JSON.parse(none.out).own, [], 'and told in its JSON')
   assert.deepEqual(reviewsIn(w).map((v) => v.own), [[]], 'the word that there is none is recorded')
 })
 
@@ -158,7 +146,7 @@ test('ac170d: a retro is due from the tenth build landed since the last one on, 
 test('ac170d: a measure that newly crosses its threshold makes one due at once, and one the last retro saw does not', () => {
   const w = world('ac170d-crossed')
   heldRetro(w, '2026-12-01T09:00:00.000Z', [])
-  for (let i = 1; i <= 5; i++) build(w, `ST${100 + i}`, `2026-12-01T1${i}:00:00Z`, null, { risk: 'medium', dollars: 100, minutes: 10 })
+  for (let i = 1; i <= 5; i++) build(w, `ST${100 + i}`, `2026-12-01T1${i}:00:00Z`, { risk: 'medium', dollars: 100, minutes: 10 })
   const crossed = healthOf(w)
   assert.equal(crossed.landed_since, 5)
   assert.equal(crossed.due, true, crossed.why)

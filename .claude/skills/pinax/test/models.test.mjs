@@ -1,12 +1,12 @@
 // The build loop's offline tests of the model and the effort each role runs at (EP16's ST98): the builder's table by
-// risk and size, a declared model trial filtered by risk with its verdict, the effort trial gone, and the reviewers at
-// high. `scripts/dev test .claude/skills/pinax/test/models.test.mjs`, and every file of the folder in
+// risk and size, the effort trial gone, and the reviewers at high. `scripts/dev test .claude/skills/pinax/test/models.test.mjs`, and every file of the folder in
 // scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, LOOP, RED, world, epicJson, build, builtToGate, tallied, lineOf, landChange, atBase, briefOf, usage, reviewBy } from './harness.mjs'
+import { CHECKOUT, LOOP, RED, world, epicJson, reportOf, builtToGate, tallied, usage, reviewBy } from './harness.mjs'
+import { answering, claudeCalls } from './harness-claude.mjs'
 
 const CONFIG = JSON.parse(fs.readFileSync(path.join(LOOP, 'config.json'), 'utf8'))
 const read = (rel) => fs.readFileSync(path.join(CHECKOUT, rel), 'utf8')
@@ -29,8 +29,8 @@ const briefed = (w) => {
   return { record: JSON.parse(done.out), text: done.err }
 }
 
-test("ac98a: outside a model trial the builder runs on Opus at its risk's and size's effort, which the brief and start say", () => {
-  const w = world('models-table', { config: (c) => (c.models.trials = []) })
+test("ac98a: the builder runs on Opus at its risk's and size's effort, which the brief and start say", () => {
+  const w = world('models-table')
   const table = [
     ['low', 'XS', 'medium'],
     ['low', 'M', 'medium'],
@@ -50,130 +50,20 @@ test("ac98a: outside a model trial the builder runs on Opus at its risk's and si
   }
 })
 
-// A trial of one model as P57's was declared, before the trial of two models that the config holds took its place.
-const P57 = { name: 'sonnet-builder', role: 'builder', model: 'sonnet', risks: ['low', 'medium'], effort: { low: 'medium', medium: 'high' }, builds: 5 }
-
-test('ac98b: a low or medium story goes to the declared trial at its effort for that risk; a high one never does; once counted, medium goes to Opus at medium', () => {
-  const w = world('models-p57', { config: (c) => (c.models.trials = [P57]) })
-  const { name } = P57
-  storyAt(w, 'low', 'S')
-  assert.deepEqual(started(w).argv, ['claude', '--model', 'sonnet', '--effort', 'medium', '/pinax:feat EP1 ST01'])
-  storyAt(w, 'medium', 'M')
-  assert.deepEqual(started(w).argv, ['claude', '--model', 'sonnet', '--effort', 'high', '/pinax:feat EP1 ST01'])
-  const { record, text } = briefed(w)
-  assert.deepEqual(record.models.builder, { model: 'sonnet', effort: 'high', model_trial: name })
-  assert.deepEqual(record.models.trials, [name])
-  assert.match(text, new RegExp(`^builder: sonnet at effort high \\(the model trial ${name}\\)`, 'm'))
-  storyAt(w, 'high', 'S')
-  assert.deepEqual(started(w).argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'], 'high risk: not the trial')
-  assert.deepEqual(briefed(w).record.models.trials, [])
-
-  // Four builds landed on Sonnet and one stopped: the trial has counted four of its five.
-  for (let i = 0; i < 4; i++) landedOn(w, `ST1${i}`, `2026-12-21T0${i}:00:00Z`, { model: 'sonnet', effort: 'high', trial: name })
-  landedOn(w, 'ST15', '2026-12-21T05:00:00Z', { model: 'sonnet', effort: 'high', trial: name, status: 'stopped' })
-  storyAt(w, 'medium', 'M')
-  assert.equal(started(w).model, 'sonnet', 'a stopped run is not counted')
-  // Five builds counted on Sonnet: a medium story is the table's again.
-  landedOn(w, 'ST14', '2026-12-21T04:00:00Z', { model: 'sonnet', effort: 'high', trial: name })
-  assert.deepEqual(started(w).argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'], 'the trial has its builds')
-})
-
-test('ac98b: a trial that names its risks takes no story of another risk, even one it names', () => {
-  const trial = { name: 'fable-low', role: 'builder', model: 'fable', risks: ['low'], effort: { low: 'xhigh' }, stories: ['ST01'] }
-  const w = world('models-risks', { config: (c) => (c.models.trials = [trial]) })
-  storyAt(w, 'low', 'S')
-  assert.deepEqual(started(w).argv, ['claude', '--model', 'fable', '--effort', 'xhigh', '/pinax:feat EP1 ST01'])
-  storyAt(w, 'medium', 'S')
-  assert.deepEqual(started(w).argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'])
-  const { record } = briefed(w)
-  assert.equal(record.models.builder.model_trial, undefined)
-  assert.deepEqual(record.models.trials, [])
-})
-
-// A landed build as its report has it: its window, its builder as the brief set it and as it ran (every request on that
-// model at that effort), its trial when the brief put it in one, and its quality.
-function landedOn(w, story, at, { model = 'opus', effort = 'high', trial = null, effortTrial = false, size = 'M', risk = 'medium', dollars = 12, minutes = 60, severities = {}, ciRed = 0, status = 'landed', byKind = null } = {}) {
-  build(w, story, at, null, { size, risk, dollars, minutes, severities, ciRed, byKind })
-  const file = path.join(w.work, 'tmp', 'loop', story, 'report.json')
-  const r = JSON.parse(fs.readFileSync(file, 'utf8'))
-  r.status = status
-  r.models = { builder: { model, effort, ...(trial ? { model_trial: trial } : {}), ...(effortTrial ? { trial: true } : {}) } }
-  if (trial) r.trials = [trial]
-  r.usage.roles.builder.model = `claude-${model}-5-5`
-  r.usage.roles.builder.ran = [{ model: `claude-${model}-5-5`, effort, requests: 3 }]
-  w.report(story, r)
-}
-
-test("ac98c: the tally gives the trial's verdict by the judge's quality signals against Opus's builds of the same windows at the trial's effort, its dollars and minutes beside theirs", () => {
-  const name = 'sonnet-builder'
-  const trial = { name, role: 'builder', model: 'sonnet', risks: ['low', 'medium'], effort: { low: 'medium', medium: 'high' }, builds: 3 }
-  const w = world('models-verdict', { config: (c) => (c.models.trials = [trial]) })
-  // Opus's builds: two of the trial's windows at the trial's effort for their risk; the rest at another effort, in the
-  // effort trial, of another risk or of another size. Their findings, red runs and defects are theirs, never the trial's.
-  landedOn(w, 'ST01', '2026-12-20T01:00:00Z', { size: 'M', risk: 'medium', effort: 'high', dollars: 12, minutes: 60, severities: { high: 1 } })
-  landedOn(w, 'ST02', '2026-12-20T02:00:00Z', { size: 'S', risk: 'low', effort: 'medium', dollars: 8, minutes: 30 })
-  landedOn(w, 'ST03', '2026-12-20T03:00:00Z', { size: 'M', risk: 'medium', effort: 'medium', dollars: 50 })
-  landedOn(w, 'ST04', '2026-12-20T04:00:00Z', { size: 'S', risk: 'low', effort: 'medium', effortTrial: true, dollars: 50 })
-  landedOn(w, 'ST05', '2026-12-20T05:00:00Z', { size: 'M', risk: 'high', effort: 'high', dollars: 50, severities: { critical: 1 }, ciRed: 1 })
-  landChange(w, 'ST21', 'crates/pinax-kernel/src/a.rs', { fixes: 'ST05' })
-  landedOn(w, 'ST06', '2026-12-20T06:00:00Z', { size: 'XS', risk: 'low', effort: 'medium', dollars: 50 })
-  // The trial's builds on Sonnet, clean but for a medium and a low finding.
-  landedOn(w, 'ST11', '2026-12-21T01:00:00Z', { model: 'sonnet', trial: name, size: 'M', risk: 'medium', effort: 'high', dollars: 6, minutes: 40, severities: { medium: 1, low: 1 } })
-  landedOn(w, 'ST12', '2026-12-21T02:00:00Z', { model: 'sonnet', trial: name, size: 'S', risk: 'low', effort: 'medium', dollars: 4, minutes: 20 })
-  const of = () => tallied(w).out.model_trials.find((m) => m.name === name)
-  let m = of()
-  assert.deepEqual(m.builds.map((b) => b.story), ['ST11', 'ST12'])
-  assert.equal(m.verdict, 'running', JSON.stringify(m))
-  assert.deepEqual(m.against.stories, ['ST01', 'ST02'], 'the counted builds of its windows on Opus at its effort for their risk')
-  assert.deepEqual([m.dollars, m.against.dollars], [5, 10])
-  assert.deepEqual([m.minutes, m.against.minutes], [30, 45])
-  // Still running and clean: a medium story goes to it.
-  storyAt(w, 'medium', 'M')
-  assert.equal(started(w).model, 'sonnet')
-
-  landedOn(w, 'ST13', '2026-12-21T03:00:00Z', { model: 'sonnet', trial: name, size: 'M', risk: 'medium', effort: 'high', dollars: 6, minutes: 40 })
-  m = of()
-  assert.equal(m.verdict, 'held', JSON.stringify(m))
-  assert.deepEqual(m.regressions, [])
-  const line = lineOf(tallied(w).text, `model trial ${name}`, '3 of 3 builds')
-  assert.ok(line.includes('held') && line.includes('$6.00 and 40 min a build against $10.00 and 45 min'), line)
-
-  // Another reviewer's high finding is not the judge's: the general reviewer's alone counts, as the judge counts it.
-  landedOn(w, 'ST13', '2026-12-21T03:00:00Z', { model: 'sonnet', trial: name, effort: 'high', dollars: 6, minutes: 40, severities: { high: 1 }, byKind: { general: { findings: 0, severities: {} }, security: { findings: 1, severities: { high: 1 } } } })
-  assert.equal(of().verdict, 'held', 'a security reviewer\'s high finding')
-  // A critical or high finding, a red run on the pushed head, a later defect: each ends it as a regression.
-  landedOn(w, 'ST13', '2026-12-21T03:00:00Z', { model: 'sonnet', trial: name, effort: 'high', severities: { high: 1 } })
-  m = of()
-  assert.equal(m.verdict, 'regressed', JSON.stringify(m))
-  assert.deepEqual(m.regressions, [{ signal: 'severe', stories: ['ST13'] }])
-  lineOf(tallied(w).text, `model trial ${name}`, 'regressed')
-  landedOn(w, 'ST13', '2026-12-21T03:00:00Z', { model: 'sonnet', trial: name, effort: 'high', severities: { critical: 1 } })
-  assert.deepEqual(of().regressions, [{ signal: 'severe', stories: ['ST13'] }])
-  landedOn(w, 'ST13', '2026-12-21T03:00:00Z', { model: 'sonnet', trial: name, effort: 'high', ciRed: 1 })
-  assert.deepEqual(of().regressions, [{ signal: 'ci_red', stories: ['ST13'] }])
-  landedOn(w, 'ST13', '2026-12-21T03:00:00Z', { model: 'sonnet', trial: name, effort: 'high' })
-  landChange(w, 'ST20', 'crates/pinax-new/src/lib.rs', { fixes: 'ST12' })
-  m = of()
-  assert.equal(m.verdict, 'regressed')
-  assert.deepEqual(m.regressions, [{ signal: 'defects', stories: ['ST12'] }])
-
-  // Ended before it counted its builds: no story goes to it.
-  fs.rmSync(path.join(w.work, 'tmp', 'loop', 'ST13'), { recursive: true })
-  assert.equal(of().verdict, 'regressed')
-  storyAt(w, 'medium', 'M')
-  assert.deepEqual(started(w).argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'], 'a regressed trial takes no story')
-})
-
 test('ac98d: the effort trial is gone: no story is briefed into it, the tally prints no measure of it, its entry leaves the config', () => {
   assert.equal(CONFIG.models.builder.trial, undefined, 'no effort trial in the config')
   assert.ok(!CONFIG.measures.list.some((m) => m.key === 'trial'), 'no measure of it')
-  const w = world('models-no-effort-trial', { config: (c) => (c.models.trials = []) })
+  const w = world('models-no-effort-trial')
   storyAt(w, 'high', 'S')
   const said = started(w)
   assert.ok(!('trial' in said), JSON.stringify(said))
   assert.deepEqual(briefed(w).record.models.builder, { model: 'opus', effort: 'medium' })
   // A report written while it ran, briefed into it, is still read and counted.
-  landedOn(w, 'ST60', '2026-12-15T01:00:00Z', { size: 'S', risk: 'low', effort: 'medium', effortTrial: true })
+  const at = '2026-12-15T01:00:00Z'
+  const old = reportOf('ST60', { at, start: at, end: at })
+  old.models = { builder: { model: 'opus', effort: 'medium', trial: true } }
+  old.usage.roles.builder.ran = [{ model: 'claude-opus-5-5', effort: 'medium', requests: 3 }]
+  w.report('ST60', old)
   const { out, text } = tallied(w)
   assert.equal(out.trial, undefined)
   assert.ok(!out.measures.some((m) => m.key === 'trial'))
@@ -193,20 +83,8 @@ const frontmatter = (rel) => {
   assert.ok(m, `${rel} has frontmatter`)
   return m[1]
 }
-// A reviewer's transcript, its requests at the effort given.
-const reviewerAt = (w, id, briefFile, effort, model = 'claude-opus-5-5') => {
-  const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'), 'session-1', 'subagents')
-  fs.mkdirSync(folder, { recursive: true })
-  const at = new Date().toISOString()
-  const text = `Checked.\n\`\`\`json\n${JSON.stringify({ findings: [] })}\n\`\`\``
-  const lines = [
-    { type: 'user', timestamp: at, message: { role: 'user', content: `Read ${briefFile} and do what it says.` } },
-    { type: 'assistant', timestamp: at, effort, message: { id: `m-${id}-1`, model, content: [{ type: 'text', text: 'Reading.' }], usage: usage(100, 10, 10) } },
-    { type: 'assistant', timestamp: at, effort, message: { id: `m-${id}-2`, model, content: [{ type: 'text', text }], usage: usage(100, 10, 10) } },
-  ]
-  fs.writeFileSync(path.join(folder, `agent-${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`)
-  fs.writeFileSync(path.join(folder, `agent-${id}.meta.json`), JSON.stringify({ agentType: 'pinax-reader' }))
-}
+// What the loop asked of a run by an argument.
+const asked = (argv, name) => argv[argv.indexOf(name) + 1]
 const reviews = (w) =>
   fs
     .readdirSync(w.records)
@@ -223,50 +101,41 @@ test("ac98e: every reviewer the loop starts runs as pinax-reader at high effort,
   w.commit({ 'tests/tests/a.rs': '#[test]\nfn works() { assert_eq!(1, 2) }\n' }, 'test(kernel): the thing works')
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
-  const made = w.loop('review', 'brief', 'tests')
-  assert.equal(made.status, 0, made.out + made.err)
-  assert.match(made.out, /pinax-reader on opus at effort high/, 'the brief says the effort its agent sets')
-  reviewerAt(w, 't1', briefOf(w.records, 'tests'), 'high')
-  const recorded = w.loop('review', 'record', 'tests', 't1')
-  assert.equal(recorded.status, 0, recorded.out + recorded.err)
-  assert.deepEqual(reviews(w).find((v) => v.agent === 't1').ran, [{ model: 'claude-opus-5-5', effort: 'high', requests: 2 }])
-  assert.doesNotMatch(recorded.out, /off its effort/)
+  const run = (kind, answer = {}) => {
+    answering(w.fake, kind, [{ output: { findings: [] }, ...answer }])
+    const done = w.loop('review', 'run', kind)
+    assert.equal(done.status, 0, done.out + done.err)
+    return { out: done.out, argv: claudeCalls(w.fake).pop().argv, review: reviews(w).pop() }
+  }
+  const { out, argv, review } = run('tests')
+  assert.deepEqual([asked(argv, '--model'), asked(argv, '--effort')], ['opus', 'high'], 'started at the effort its agent sets')
+  assert.deepEqual(review.ran, [{ model: 'claude-opus-5-5', effort: 'high', requests: 1 }])
+  assert.doesNotMatch(out, /off its effort/)
   // A reviewer that ran at another effort is recorded, and its record says so.
-  reviewerAt(w, 't2', briefOf(w.records, 'tests'), 'medium')
-  const off = w.loop('review', 'record', 'tests', 't2')
-  assert.equal(off.status, 0, off.out + off.err)
-  assert.deepEqual(reviews(w).find((v) => v.agent === 't2').ran, [{ model: 'claude-opus-5-5', effort: 'medium', requests: 2 }])
-  assert.match(off.out, /ran off its effort \(high\): claude-opus-5-5 at medium 2/)
+  const off = run('tests', { effort: 'medium' })
+  assert.deepEqual(off.review.ran, [{ model: 'claude-opus-5-5', effort: 'medium', requests: 1 }])
+  assert.match(off.out, /ran off its effort \(high\): claude-opus-5-5 at medium 1/)
 })
 
-test('ac98e: after the gate, every reviewer kind is briefed at high on its own model, a Sonnet reviewer recorded at high too', () => {
+test('ac98e: after the gate, every reviewer kind runs at high on its own model', () => {
   const agent = '.claude/agents/pinax-reader.md'
   const w = world('models-reviewer-kinds', { config: (c) => (c.models.reviewers.general = 'sonnet') })
   // The harness plants the checkout's agent in every world, as origin/main holds it.
   builtToGate(w)
   const models = { general: 'sonnet', docs: CONFIG.models.reviewers.docs, closing: CONFIG.models.reviewers.closing }
   for (const [kind, model] of Object.entries(models)) {
-    // The closing reviewer is briefed once the round has read.
-    if (kind === 'closing') reviewBy(w, w.records, 'general', 'g1')
-    const made = w.loop('review', 'brief', kind)
-    assert.equal(made.status, 0, made.out + made.err)
-    assert.match(made.out, new RegExp(`pinax-reader on ${model} at effort high`), `${kind}: ${made.out}`)
+    assert.doesNotMatch(reviewBy(w, w.records, kind, kind), /off its effort/, kind)
+    const { argv } = claudeCalls(w.fake).pop()
+    assert.deepEqual([asked(argv, '--model'), asked(argv, '--effort')], [model, 'high'], kind)
+    assert.deepEqual(reviews(w).find((v) => v.kind === kind).ran, [{ model: `claude-${model}-5-5`, effort: 'high', requests: 1 }])
   }
-  reviewerAt(w, 'd1', briefOf(w.records, 'docs'), 'high', 'claude-sonnet-5-5')
-  const recorded = w.loop('review', 'record', 'docs', 'd1')
-  assert.equal(recorded.status, 0, recorded.out + recorded.err)
-  assert.deepEqual(reviews(w).find((v) => v.agent === 'd1').ran, [{ model: 'claude-sonnet-5-5', effort: 'high', requests: 2 }])
-  assert.doesNotMatch(recorded.out, /off its effort/)
 })
 
-test("ac98f: AGENTS.md, the loop's README and the epics' index say how the builder's model and effort are set, that a trial can name its risks, and that the reviewers run at high", () => {
+test("ac98f: AGENTS.md, the loop's README and the epics' index say how the builder's model and effort are set and that the reviewers run at high", () => {
   for (const rel of ['AGENTS.md', '.claude/skills/pinax/README.md', 'docs/design/epics/index.md']) {
     const text = flat(read(rel))
     assert.match(text, /builder's (?:model and )?effort[^.]*(?:declared )?risk and (?:its )?size/i, `${rel}: the builder's effort by risk and size`)
     assert.match(text, /reviewers? [^.]*at high effort/i, `${rel}: the reviewers at high`)
     assert.doesNotMatch(text, /effort trial's for an XS or S story|its effort trial;/, `${rel}: no effort trial`)
-  }
-  for (const rel of ['AGENTS.md', '.claude/skills/pinax/README.md', 'docs/design/epics/index.md']) {
-    assert.match(flat(read(rel)), /model trial[^.]*names? (?:the |its )?risks/i, `${rel}: a declared trial can name its risks`)
   }
 })

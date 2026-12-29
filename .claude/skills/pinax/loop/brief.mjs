@@ -59,8 +59,6 @@ import {
   specChange,
   splitOf,
   strayPaths,
-  takesRisk,
-  trialEffort,
   testsCommitOf,
   testsOnly,
   top,
@@ -71,8 +69,7 @@ import {
   writeJson,
 } from './lib.mjs'
 import { mapOf } from './map.mjs'
-import { briefsOf, fetchRecords } from './records.mjs'
-import { addedTimeOf, builds, modelTrialBuilds, pairOf, regressionsOf, reports, turnOf } from './tally.mjs'
+import { addedTimeOf, builds, reports } from './tally.mjs'
 
 const ENTRY = `node ${config().home}/loop.mjs`
 
@@ -180,70 +177,13 @@ export const calledBy = (cfg, paths) => [
 // The reviewers a risk calls for, each with its model: the general one and the docs part at every risk, one on the
 // tests before the build for every story with a red (a refactor's tests pass on the code as it is, so it has none
 // unless one fails: D-028), at high risk one on the triggered paths (security), and those the paths call.
-const reviewersFor = (cfg, level, paths, story = {}) => {
+const reviewersFor = (cfg, level, paths) => {
   // The tests reviewer reads every story whose tests commit red proves red, a refactor's too when one fails (D-028).
   const kinds = ['general', 'docs', 'tests', ...(level === 'high' ? ['security'] : []), ...(drawnOf(cfg, paths).length ? ['design'] : []), ...calledBy(cfg, paths), 'closing']
-  return kinds.map((kind) => ({ kind, model: reviewerModel(cfg, kind, story) }))
+  return kinds.map((kind) => ({ kind, model: cfg.models.reviewers[kind] }))
 }
-// A reviewer's model: the config's for its kind, or a declared trial's that names the story (models.trials, its role
-// `reviewer:<kind>`).
-export const reviewerModel = (cfg, kind, story = {}) =>
-  (cfg.models?.trials || []).find((t) => t.role === `reviewer:${kind}` && t.model && Array.isArray(t.stories) && t.stories.includes(story.id))?.model || cfg.models.reviewers[kind]
-
 // The contexts a story declares, in the declaration's order (D-010).
 const storyContexts = (cfg, story, table = declarationTable()) => (table?.contexts || []).filter((c) => (story[cfg.epic?.contexts || 'contexts'] || []).includes(c.name))
-
-// The builder's model and effort: the configured model at its risk's and size's effort, or a declared model trial's
-// model, at its effort for the risk when it sets one.
-const builderFor = (root, cfg, level, story, past, saved) => {
-  const builder = { model: cfg.models.builder.model, effort: builderEffort(cfg, level, story.size) }
-  const declared = modelTrialFor(root, cfg, 'builder', story, past, saved, level)
-  if (declared) return { model: declared.model, effort: trialEffort(declared.trial, level) || builder.effort, model_trial: declared.trial.name }
-  return builder
-}
-
-const pairModel = (root, cfg, t, story, past, saved) => {
-  const was = briefsOf(root, cfg).find((b) => b.story === story.id)
-  const had = (was?.said.models?.trials || []).includes(t.name) ? was.said.models.builder.model : null
-  if (had && !was.over) return had
-  if (t.ended) return null
-  if (saved && was && !was.over) return null
-  const pair = pairOf(root, cfg, t, builds(root, cfg, past).landed, { story: story.id })
-  if (pair.ended) return null
-  return had || turnOf(t, pair, { size: story.size, contexts: storyContexts(cfg, story).map((c) => c.name) })
-}
-
-// The declared model trial a role of this story runs in (the config's models.trials, D-030): never one that does not
-// take the story's risk; else one that names the story, or one of its size that has counted fewer builds than it asks,
-// as the tally counts them (briefed into it, run on its model), and has not ended as a regression. A story briefed into
-// a trial stays in it when briefed again at a risk it takes; briefed again at one it does not (its diff raised it), it
-// leaves it, and a session still on the trial's model is kept apart as off its brief: the trial never counts a build of
-// a risk it does not take. A trial of two models (`beside`) gives the story one of them (tally.mjs turnOf); a story
-// briefed again keeps the model it had, in whichever checkout of the clone it was briefed, unless its run is over and
-// the trial has ended, and one being built here outside the trial stays outside it. One a decision ended (`ended`)
-// takes no story. The trial with the model it gives; null when none.
-export const modelTrialFor = (root, cfg, role, story, past, saved, level) => {
-  for (const t of cfg.models?.trials || []) {
-    if (t.role !== role || !t.name || !t.model || !takesRisk(t, level)) continue
-    if (t.beside) {
-      const model = pairModel(root, cfg, t, story, past, saved)
-      if (model) return { trial: t, model }
-      continue
-    }
-    const given = { trial: t, model: t.model }
-    if (t.ended) continue
-    if ((saved?.models?.trials || []).includes(t.name)) return given
-    if (Array.isArray(t.stories)) {
-      if (t.stories.includes(story.id)) return given
-      continue
-    }
-    if (t.sizes && !t.sizes.includes(story.size)) continue
-    if (!Number.isFinite(t.builds)) continue
-    const theirs = modelTrialBuilds(cfg, t, builds(root, cfg, past).landed)
-    if (theirs.length < t.builds && !regressionsOf(root, cfg, theirs).length) return given
-  }
-  return null
-}
 
 // The diff each reviewer reads, bounded so it stays one read (P16): a file's diff is given whole up to the config's
 // bounds.file bytes, cut at a line's end past it, and none past bounds.total in all, each one past it named with its
@@ -406,16 +346,13 @@ const planFrom = (root, cfg, out, story, criteria, saved, declared, spec, doneCo
   const deleted = [...new Set(changed.filter((f) => f.status === 'D').map((f) => f.path))]
   const fromDiff = riskOf(cfg, [...new Set(changed.map((f) => f.path))], deleted)
   const level = [declared.risk || 'low', fromDiff.level, spec || 'low'].reduce(higher, 'low')
-  const past = reports(root, cfg).filter((r) => r.story !== story.id)
-  const builder = builderFor(root, cfg, level, story, past, saved)
-  return { out, saved, story, criteria, declared, doneCommands, at, changed, fromDiff, spec, level, past, builder }
+  const builder = { model: cfg.models.builder.model, effort: builderEffort(cfg, level, story.size) }
+  return { out, saved, story, criteria, declared, doneCommands, at, changed, fromDiff, spec, level, builder }
 }
 
 export const brief = async (args) => {
   const root = top()
   const cfg = config()
-  // A model trial's builds are counted over every machine's: with origin out of reach, as this clone last fetched them.
-  const { why: behind } = fetchRecords(root, cfg)
   const plan = planOf(root, cfg, args, 'usage: brief <epic> [<story>]')
   if (plan.status) return plan
   const { out, saved, story, criteria, declared, doneCommands, changed, fromDiff, spec, level } = plan
@@ -439,12 +376,7 @@ export const brief = async (args) => {
     models: {
       builder: plan.builder,
       // The reviewers paths call, from the diff's paths alone.
-      reviewers: reviewersFor(cfg, level, [...new Set(changed.map((f) => f.path))], story),
-      // The declared model trials the story runs in, by name (D-030): the tally counts it in them, not apart.
-      trials: [
-        ...(plan.builder.model_trial ? [plan.builder.model_trial] : []),
-        ...(cfg.models?.trials || []).filter((t) => String(t.role).startsWith('reviewer:') && Array.isArray(t.stories) && t.stories.includes(story.id)).map((t) => t.name),
-      ],
+      reviewers: reviewersFor(cfg, level, [...new Set(changed.map((f) => f.path))]),
     },
     loop: loopInfo(),
     at: now(),
@@ -473,8 +405,7 @@ export const brief = async (args) => {
     ...gaps.map((g) => `gap: ${g}`),
     ...record.flags.map((f) => `flag: ${f}`),
     ...triggers.map((t) => `trigger: ${t.trigger} (${t.level}): ${t.paths.slice(0, 5).join(', ')}${t.paths.length > 5 ? ', …' : ''}`),
-    `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}${record.models.builder.model_trial ? ` (the model trial ${record.models.builder.model_trial})` : ''}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
-    ...(behind ? [`records: origin could not be reached (${behind}): a model trial's builds are counted from what the clone has, and may be behind`] : []),
+    `builder: ${record.models.builder.model} at effort ${record.models.builder.effort}; reviewers: ${record.models.reviewers.map((r) => `${r.kind} (${r.model})`).join(', ')}`,
     ...(record.map
       ? [
           record.map_fresh
@@ -500,8 +431,6 @@ export const start = async (args) => {
   if (!args[1]) refuse('usage: start <epic> <story>')
   const root = top()
   const cfg = config()
-  // Its output is a command line and nothing more: the session's own brief says when the count may be behind.
-  fetchRecords(root, cfg)
   const plan = planOf(root, cfg, args, 'usage: start <epic> <story>')
   if (plan.status) return plan
   const { builder } = plan
@@ -510,7 +439,7 @@ export const start = async (args) => {
   const env = { SKIP_PINAX_HOOK: '1' }
   const line = [...Object.entries(env).map(([k, v]) => `${k}=${v}`), ...argv.map(quoted)].join(' ')
   return {
-    data: { epic: plan.out.epic, story: plan.story.id, model: builder.model, effort: builder.effort, ...(builder.model_trial ? { model_trial: builder.model_trial } : {}), env, argv, line },
+    data: { epic: plan.out.epic, story: plan.story.id, model: builder.model, effort: builder.effort, env, argv, line },
     text: line,
   }
 }
@@ -759,7 +688,7 @@ const touchesDocs = (cfg, paths) =>
   paths.some((p) => matches(cfg.docsPaths || [], p) && !matches(cfg.docsSkip || [], p))
 
 // A step that starts reviewers names their kinds too (`kinds`, in the order they are started), each a brief the next step
-// writes beforehand: the gate writes them all, as `review brief` does.
+// writes beforehand: the gate writes them all.
 const go = (step, why, run = null, kinds = null) => {
   const out = { step, why, run: run || (step === 'stop' ? null : `${ENTRY} ${step === 'review-tests' ? 'review run' : step}`) }
   const named = kinds || (step === 'review-tests' ? ['tests'] : null)
@@ -1403,7 +1332,7 @@ const LOOK = ' The fixes change what is drawn: open the pictures below, after th
 const answerFor = (kind, looks = kind === 'design') => [
   `## Your answer`,
   '',
-  'Say what you checked, briefly. Your answer is held to a schema: give it as the structured output your run asks for (started by hand, end your last message with it as one fenced JSON block and nothing after it), in this shape:',
+  'Say what you checked, briefly. Your answer is held to a schema: give it as the structured output your run asks for, in this shape:',
   '',
   '```json',
   `{${kind === 'design' ? FINDINGS.replace(/\}\]$/, PICTURE) : FINDINGS}${kind === 'general' ? `, ${OWN}, ${RERATING}` : ''}}`,
@@ -1459,7 +1388,7 @@ const writeBrief = (cfg, dir, kind, of, range, lines, story = {}, more = {}) => 
     fs.writeFileSync(file, text)
     writeJson(path.join(dir, `${name}.json`), { kind, head: of, range, at: now(), ...more })
   }
-  return { file, model: reviewerModel(cfg, kind, story), range }
+  return { file, model: cfg.models.reviewers[kind], range }
 }
 
 // How a brief gives commits of the change: the last ones as one range to HEAD, what they leave of each other alone; any
@@ -1525,9 +1454,8 @@ const specBrief = (root, cfg, story, kind) => {
 
 export { readerEffort }
 
-// The line that starts a reviewer on a brief the script wrote, as `review brief` prints it and the gate prints it for each
-// reviewer then due.
-export const briefLine = (root, made, kind) => {
+// The line that starts a reviewer on a brief the script wrote, as the gate prints it for each reviewer then due.
+const briefLine = (root, made, kind) => {
   const file = path.relative(root, made.file)
   const effort = readerEffort(root)
   return {

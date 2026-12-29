@@ -23,8 +23,7 @@ export const FAKE_GH = `#!/usr/bin/env bash
 # A stand-in for gh, each call logged in $FAKE_DIR/gh-calls: run list answers runs-<commit>.json for the commit it names
 # when there is one, else runs.json; run view <id> answers jobs-<id>.json (else no jobs); run download <id> --dir <dir>
 # copies the artifacts of artifacts-<id>/ (a folder each) into <dir> (none: it fails, as gh does), or with --name the
-# files of that one alone; run rerun and watch end at once. After each run list, the first file of runs-next/ (when
-# there is one) takes the place of runs.json: what GitHub answers the next time it is asked.
+# files of that one alone; run rerun and watch end at once.
 echo "$*" >> "$FAKE_DIR/gh-calls"
 F=$FAKE_DIR; code() { cat "$F/$1.exit" 2>/dev/null || echo 0; }
 n=$(cat "$F/pr-number" 2>/dev/null || echo 5); url=https://github.test/o/r/pull/$n
@@ -51,8 +50,7 @@ case "$1 $2" in
       const after = (flag) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined
       let runs = JSON.parse(require("node:fs").readFileSync(file, "utf8"))
       if (after("--workflow") === "ci.yml") runs = runs.filter((r) => r.name !== "mac package")
-      process.stdout.write(JSON.stringify(runs.slice(0, Number(after("--limit") || 20))))' "$runs" "$@"
-    for next in "$F"/runs-next/*; do if [[ -f $next ]]; then mv "$next" "$F/runs.json"; fi; break; done ;;
+      process.stdout.write(JSON.stringify(runs.slice(0, Number(after("--limit") || 20))))' "$runs" "$@" ;;
   "run view") if [[ -f $FAKE_DIR/jobs-$3.json ]]; then cat "$FAKE_DIR/jobs-$3.json"; else echo '{"jobs":[]}'; fi ;;
   "run download")
     id=$3 d= one=; while [[ $# -gt 0 ]]; do case $1 in --dir | -D) d=$2 ;; --name | -n) one=/$2 ;; esac; shift; done
@@ -129,11 +127,6 @@ export const artifact = (w, run, job, files) => {
   const dir = path.join(w.fake, `artifacts-${run}`, `junit-${job.replace(/[^A-Za-z0-9]+/g, '-').replace(/-$/, '')}`)
   fs.mkdirSync(dir, { recursive: true })
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text)
-}
-// What GitHub answers the next times its runs are asked for, one after another.
-export const thenRuns = (w, ...answers) => {
-  fs.mkdirSync(path.join(w.fake, 'runs-next'), { recursive: true })
-  answers.forEach((runs, i) => fs.writeFileSync(path.join(w.fake, 'runs-next', `${i}.json`), JSON.stringify(runs)))
 }
 export const ghCalls = (w) => {
   const file = path.join(w.fake, 'gh-calls')

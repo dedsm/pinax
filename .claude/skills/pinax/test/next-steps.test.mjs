@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, RED, world, briefOf, briefText, pushStory } from './harness.mjs'
+import { EPIC, RED, RERATING, world, briefText, reviewBy } from './harness.mjs'
+import { answering } from './harness-claude.mjs'
 
 const next = (w) => w.loop('next').out
 const fast = { config: (c) => Object.assign(c.ci, { timeout: 2, poll: 1 }) }
@@ -34,18 +35,13 @@ test('ac103a_every_step_of_a_build_ends_with_the_step_next_names_after_it', () =
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(step('red', 'red').status, 0)
   w.answers({ 'test.exit': '0' })
-  step('review brief tests', 'review', 'brief', 'tests')
-  w.reviewer('t1', briefOf(w.records, 'tests'), [])
-  assert.equal(step('review record tests', 'review', 'record', 'tests', 't1').status, 0)
+  assert.equal(step('review run tests', 'review', 'run', 'tests').status, 0)
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(step('gate', 'gate').status, 0)
-  step('review brief general', 'review', 'brief', 'general')
-  w.reviewer('a1', briefOf(w.records, 'general'), [finding])
-  assert.equal(step('review record general', 'review', 'record', 'general', 'a1').status, 0)
+  answering(w.fake, 'general', [{ output: { findings: [finding], ...RERATING } }])
+  assert.equal(step('review run general', 'review', 'run', 'general').status, 0)
   assert.equal(step('review answer', 'review', 'answer', 'R1', '--reject', 'a nit the story does not touch').status, 0)
-  step('review brief closing', 'review', 'brief', 'closing')
-  w.reviewer('c1', briefOf(w.records, 'closing'), [])
-  assert.equal(step('review record closing', 'review', 'record', 'closing', 'c1').status, 0)
+  assert.equal(step('review run closing', 'review', 'run', 'closing').status, 0)
   assert.equal(step('ready', 'ready').status, 0)
   assert.equal(step('push', 'push').status, 0)
   assert.equal(step('ci', 'ci').status, 0)
@@ -66,9 +62,7 @@ test('ac103a_a_step_that_refuses_the_change_ends_with_next_too', () => {
   w.answers({ 'junit.xml': RED, 'test.exit': '100' })
   assert.equal(w.loop('red').status, 0)
   w.answers({ 'test.exit': '0' })
-  assert.equal(w.loop('review', 'brief', 'tests').status, 0)
-  w.reviewer('t1', briefOf(w.records, 'tests'), [])
-  assert.equal(w.loop('review', 'record', 'tests', 't1').status, 0)
+  reviewBy(w, w.records, 'tests', 't1')
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   w.answers({ 'check.exit': '1' })
   const gate = w.loop('gate')
@@ -95,15 +89,11 @@ test('ac103b_a_passing_gate_writes_the_briefs_of_the_reviewers_then_due_and_prin
   const written = briefsIn(w.records).filter((n) => !/-tests-/.test(n)).map((n) => n.replace(/^review-brief-(\w+)-.*$/, '$1'))
   assert.deepEqual([...new Set(written)].sort(), ['docs', 'general'], `the briefs the gate wrote: ${briefsIn(w.records)}`)
   assert.match(next(w), /^ST01: review: no review yet by general, docs/)
-  for (const kind of ['general', 'docs']) {
-    const line = w.loop('review', 'brief', kind).out.trim().split('\n')[0]
-    assert.match(line, new RegExp(`^the ${kind} reviewer's brief: \\S+, for pinax-reader on \\w+[^;]*; review run starts it`))
-    assert.ok(gate.out.split('\n').includes(line), `the gate prints the ${kind} reviewer's brief line, as review brief does:\n${line}\n--- gate:\n${gate.out}`)
-  }
+  for (const kind of ['general', 'docs']) assert.match(gate.out, new RegExp(`^ *the ${kind} reviewer's brief: \\S+, for pinax-reader on \\w+[^;\\n]*; review run starts it`, 'm'))
 })
 
 
-test('ac103b_review_brief_after_the_gate_writes_nothing_new', () => {
+test('ac103b_the_run_after_the_gate_reads_the_briefs_the_gate_wrote_and_writes_none', () => {
   const w = world('gate-briefs-kept', { ...fast, at: 'tested' })
   const gate = toGate(w, CODE)
   assert.equal(gate.status, 0, gate.out + gate.err)
@@ -112,15 +102,10 @@ test('ac103b_review_brief_after_the_gate_writes_nothing_new', () => {
   assert.equal(names.length, 2, `a brief of each kind: ${Object.keys(before)}`)
   const json = fs.readdirSync(w.records).filter((n) => /^review-brief-(general|docs)-[0-9a-f]{12}\.json$/.test(n))
   const jsonBefore = Object.fromEntries(json.map((n) => [n, [fs.readFileSync(path.join(w.records, n), 'utf8'), fs.statSync(path.join(w.records, n)).mtimeMs]]))
-  const listing = fs.readdirSync(w.records).sort()
-  for (const kind of ['general', 'docs']) {
-    const again = w.loop('review', 'brief', kind)
-    assert.equal(again.status, 0, again.out + again.err)
-    assert.ok(gate.out.includes(again.out.trim().split('\n')[0]), 'the same line the gate printed')
-  }
+  const ran = w.loop('review', 'run', 'general', 'docs')
+  assert.equal(ran.status, 0, ran.out + ran.err)
   assert.deepEqual(stamped(w.records), before, 'no brief rewritten: the same bytes, the same time')
   for (const n of json) assert.deepEqual([fs.readFileSync(path.join(w.records, n), 'utf8'), fs.statSync(path.join(w.records, n)).mtimeMs], jsonBefore[n], `${n} untouched`)
-  assert.deepEqual(fs.readdirSync(w.records).sort().filter((n) => !/^(events|asked)/.test(n)), listing.filter((n) => !/^(events|asked)/.test(n)), 'no file added')
   // The brief a reviewer reads is the one the gate wrote.
   assert.match(briefText(w.records, 'general'), /Gate at HEAD [0-9a-f]{12}: passed/)
 })
@@ -151,15 +136,13 @@ test('ac103b_the_gate_briefs_only_the_reviewers_then_due', () => {
 test('ac103b_a_second_gate_after_a_fixed_finding_briefs_the_closing_reviewer', () => {
   const w = world('gate-briefs-fix', { ...fast, at: 'tested' })
   assert.equal(toGate(w, LONE).status, 0)
-  w.reviewer('a1', briefOf(w.records, 'general'), [finding])
-  assert.equal(w.loop('review', 'record', 'general', 'a1').status, 0)
+  reviewBy(w, w.records, 'general', 'a1', [finding])
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\npub fn more() {}\n' }, 'fix(new): the nit')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   const gate = w.loop('gate')
   assert.equal(gate.status, 0, gate.out + gate.err)
   assert.ok(briefsIn(w.records).some((n) => /^review-brief-closing-[0-9a-f]{12}\.md$/.test(n)), `the closing reviewer's brief: ${briefsIn(w.records)}`)
-  const line = w.loop('review', 'brief', 'closing').out.trim().split('\n')[0]
-  assert.ok(gate.out.split('\n').includes(line), `the gate prints the line that starts the closing reviewer:\n${line}\n--- gate:\n${gate.out}`)
+  assert.match(gate.out, /^ *the closing reviewer's brief: \S+, for pinax-reader on \w+/m, 'the gate prints the line of the closing reviewer')
   endsWithNext(w, 'gate', gate)
 })
 
@@ -170,11 +153,11 @@ test('ac103a_the_steps_that_stop_short_of_done_end_with_next_too', () => {
   const ready = w.loop('ready')
   assert.equal(ready.status, 1, ready.out + ready.err)
   endsWithNext(w, 'ready', ready)
-  // A reviewer that ended with no findings block: the loop starts another.
-  w.reviewerSaying('g1', briefOf(w.records, 'general'), 'Looks fine to me.')
-  const missed = w.loop('review', 'record', 'general', 'g1')
+  // A reviewer that gives no findings, both times it is started.
+  answering(w.fake, 'general', [{ none: true }, { none: true }])
+  const missed = w.loop('review', 'run', 'general')
   assert.equal(missed.status, 1, missed.out + missed.err)
-  endsWithNext(w, 'review record', missed)
+  endsWithNext(w, 'review run', missed)
 })
 
 test('ac103a_ci_ends_with_next_while_it_runs_and_when_it_failed', () => {

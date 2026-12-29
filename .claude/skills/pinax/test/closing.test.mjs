@@ -6,8 +6,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { world, briefOf, briefText, builtToGate, reviewBy, reviewsBy, nextOf, request, toolResult, usage } from './harness.mjs'
-import { gateNext, nextIn, stepNext } from './harness-next.mjs'
+import { world, briefText, builtToGate, reviewBy, reviewsBy, nextOf, request, toolResult, usage } from './harness.mjs'
+import { gateNext, nextIn } from './harness-next.mjs'
 import { claudeCalls } from './harness-claude.mjs'
 
 const RECORD = 'docs/design/decisions/d-009-a-choice.md'
@@ -58,7 +58,7 @@ test('AC150k: the closing read asks the architecture nothing where no fix touche
   reviewsBy(w, { general: [finding('low', 'a nit')], docs: [], architecture: [] })
   answered(w, w.commit(code(2), 'fix(new): the nit'), 'R1')
   assert.deepEqual(gateNext(w).kinds, ['closing'])
-  assert.equal(w.loop('review', 'brief', 'closing').status, 0)
+  reviewBy(w, w.records, 'closing', 'c1')
   assert.doesNotMatch(briefText(w.records, 'closing'), /rules 1 to 5/)
 })
 
@@ -78,7 +78,7 @@ test('AC150k: a fix that touches what a reviewer the round had none of would rea
 const TOML = 'docs/design/architecture/architecture.toml'
 const briefed = (w) => briefText(w.records, 'architecture')
 const closesLast = (w) => {
-  const early = w.loop('review', 'brief', 'closing')
+  const early = w.loop('review', 'run', 'closing')
   assert.equal(early.status, 2, early.out)
   assert.match(early.out + early.err, /reads last[^\n]*architecture/)
 }
@@ -155,7 +155,7 @@ test('AC150k: the closing reviewer reads last: none is briefed before the round 
   assert.match(early.out + early.err, /reads last[^\n]*general/)
   assert.deepEqual(ran(w).filter((k) => k !== 'tests'), [], 'nothing started')
   reviewsBy(w, { general: [finding('low', 'a nit')] })
-  const open = w.loop('review', 'brief', 'closing')
+  const open = w.loop('review', 'run', 'closing')
   assert.equal(open.status, 2)
   assert.match(open.out + open.err, /R1/)
 })
@@ -314,8 +314,7 @@ test("the closing reviewer reads the builder's own trail since its first brief: 
     request('m3', at(4), usage(1, 1, 1), [{ type: 'tool_use', id: 't3', name: 'Bash', input: { command: 'scripts/dev check' } }]),
     toolResult('t3', at(5), 'check passed'),
   ])
-  const brief = w.loop('review', 'brief', 'closing')
-  assert.equal(brief.status, 0, brief.out + brief.err)
+  const said = reviewBy(w, w.records, 'closing', 'c1')
   const text = briefText(w.records, 'closing')
   assert.match(text, /verification claimed but never run/)
   assert.match(text, /a test changed after red/)
@@ -327,8 +326,7 @@ test("the closing reviewer reads the builder's own trail since its first brief: 
   assert.match(text, /^- ran: `scripts\/dev test tests\/tests\/a\.rs` \(failed: test a \.\.\. FAILED \| 1 failed\)$/m)
   assert.match(text, /^- wrote: tests\/tests\/a\.rs$/m)
   assert.match(text, /^- ran: `scripts\/dev check` \(returned: check passed\)$/m)
-  w.reviewer('c1', briefOf(w.records, 'closing'), [])
-  assert.equal(stepNext(w, 0, 'review', 'record', 'closing', 'c1').step, 'push')
+  assert.equal(nextIn(said).step, 'push')
 })
 
 test('the closing reviewer reads the trail of every session that briefed the story, a build resumed in another session whole', () => {
@@ -343,24 +341,9 @@ test('the closing reviewer reads the trail of every session that briefed the sto
   const folder = path.join(path.dirname(w.work), 'claude', 'projects', w.work.replace(/[^A-Za-z0-9]/g, '-'))
   const earlier = request('m1', new Date(Date.parse(first) + 1000).toISOString(), usage(1, 1, 1), [{ type: 'text', text: 'The check passed in the first session.' }])
   fs.writeFileSync(path.join(folder, 'session-0.jsonl'), `${JSON.stringify(earlier)}\n`)
-  assert.equal(w.loop('review', 'brief', 'closing').status, 0)
+  reviewBy(w, w.records, 'closing', 'c1')
   const text = briefText(w.records, 'closing')
   assert.match(text, /^- said: The check passed in the first session\.$/m)
   assert.match(text, /^- said: Resumed here\.$/m)
   assert.ok(text.indexOf('The check passed in the first session.') < text.indexOf('Resumed here.'), 'in the order they happened')
-})
-
-test('ac105f: a reviewer started by hand whose transcript ends without its block is not asked once more: the loop starts another', () => {
-  const w = world('ask-once-more', { at: 'gated' })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
-  w.reviewerSaying('g1', briefOf(w.records, 'general'), 'I read it all and it looks fine.')
-  const first = w.loop('review', 'record', 'general', 'g1')
-  assert.equal(first.status, 1)
-  assert.match(first.out, /ended with no findings block/)
-  assert.match(first.out, /review run general/)
-  assert.doesNotMatch(first.out, /SendMessage|once more|fresh brief/)
-  // The loop's own run of it answers with its block: recorded.
-  const ran = w.loop('review', 'run', 'general')
-  assert.equal(ran.status, 0, ran.out + ran.err)
-  assert.match(nextIn(ran.out).why, /one closing reviewer/, 'the general review recorded: the closing read is next')
 })

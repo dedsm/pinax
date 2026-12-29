@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { RED, epicJson, junit, world, storied, atBase, builtToGate, reviewBy, nextOf, briefText } from './harness.mjs'
+import { claudeCalls } from './harness-claude.mjs'
 import { nextIn, stepNext } from './harness-next.mjs'
 
 const flat = (s) => s.replace(/\s+/g, ' ')
@@ -25,8 +26,9 @@ test("a story with a red has its tests read before the build at low risk too, on
   const next = stepNext(w, 0, 'red')
   assert.equal(next.step, 'review-tests', next.why)
   assert.equal(next.run, `node .claude/skills/pinax/loop/loop.mjs review run`)
-  const made = JSON.parse(w.loop('review', 'brief', 'tests', '--json').out)
-  assert.equal(made.model, 'opus')
+  reviewBy(w, w.records, 'tests', 't1')
+  const [{ argv }] = claudeCalls(w.fake)
+  assert.equal(argv[argv.indexOf('--model') + 1], 'opus')
   const text = flat(briefText(w.records, 'tests'))
   assert.match(text, /name a wrong implementation that would pass these tests/)
   assert.match(text, /for each command on the story's Commands line, read the glossary's entry/)
@@ -99,7 +101,7 @@ test('red refuses a test criterion that no failing test is named for, naming it;
   assert.equal(red.status, 0, red.err)
   assert.deepEqual([JSON.parse(red.out).unproven, JSON.parse(red.out).passing], [[], ['AC3']])
   assert.match(red.err + red.out, /AC3: its tests pass already, none failed: the tests reviewer judges/)
-  assert.equal(w.loop('review', 'brief', 'tests').status, 0)
+  reviewBy(w, w.records, 'tests', 'r1')
   assert.match(flat(briefText(w.records, 'tests')), /- AC3: none failed at red, its tests pass already: pinax-spec::a::ac3_other: judge whether it was true before this story/)
 })
 
@@ -112,7 +114,7 @@ test("the gate lists each dependency the change adds from outside the workspace,
   const gate = w.loop('gate', '--json')
   assert.deepEqual(JSON.parse(gate.out).dependencies_added, ['sha1_smol 1.0.1', 'npm @primer/react 3.0.0', '1 other npm packages (web/package-lock.json)'], 'a version bump and a workspace crate are none')
   assert.match(gate.err, /^ {2}dependencies added: sha1_smol 1\.0\.1, npm @primer\/react 3\.0\.0, 1 other npm packages \(web\/package-lock\.json\): a fact for the general reviewer/m)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   assert.match(briefText(w.records, 'general'), /^- Dependencies the change adds \(the lock file's packages from outside the workspace, new since the base\): sha1_smol 1\.0\.1, npm @primer\/react 3\.0\.0, 1 other npm packages \(web\/package-lock\.json\)\.$/m)
   // The tests reviewer read the tests red proved: the general reviewer maps no clause again.
   assert.match(flat(briefText(w.records, 'general')), /the tests reviewer judged the tests red proved against the criteria/)

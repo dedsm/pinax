@@ -1,11 +1,10 @@
 // The build loop's offline tests of retro: `scripts/dev test .claude/skills/pinax/test/retro.test.mjs`, and every
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 import { test } from 'node:test'
-import { world, LOOP_FILE, proposer, assessed, proposalsOf } from './harness.mjs'
+import { world, LOOP_FILE, retroBrief, retroBy, assessed, proposalsOf } from './harness.mjs'
 
-const GUARANTEES = ['red', 'the gate', 'review', 'ready and push', 'ci', 'the done check', 'the risk floor', 'the judge']
+const GUARANTEES = ['red', 'the gate', 'review', 'ready and push', 'ci', 'the done check', 'the risk floor']
 
 const factsOf = (w, ...paths) => {
   const done = w.loop('retro', 'facts', ...paths, '--json')
@@ -40,7 +39,7 @@ test('retro facts says whether each path is in the loop and which guarantees it 
   has(LOOP_FILE('brief.mjs'), 'review', 'the done check', 'the risk floor')
   has(LOOP_FILE('lib.mjs'), 'red', 'the risk floor')
   has(LOOP_FILE('loop.mjs'), 'red', 'the gate', 'review', 'ready and push', 'ci')
-  has(LOOP_FILE('tally.mjs'), 'the judge')
+  has(LOOP_FILE('tally.mjs'))
   has('.claude/agents/pinax-reader.md', 'review')
   assert.deepEqual(found['.claude/skills/pinax/README.md'], { path: '.claude/skills/pinax/README.md', loop: true, guarantees: [] })
   assert.deepEqual(found['crates/pinax-kernel/src/lib.rs'], { path: 'crates/pinax-kernel/src/lib.rs', loop: false, guarantees: [] })
@@ -53,20 +52,15 @@ test('retro facts says whether each path is in the loop and which guarantees it 
 
 test("the proposer's brief gives it the loop's files and the guarantees each enforces before it proposes", () => {
   const w = world('retro-brief')
-  const done = w.loop('retro', 'brief', '--json')
-  assert.equal(done.status, 0, done.out + done.err)
-  const out = JSON.parse(done.out)
-  assert.ok(fs.existsSync(out.path), `the brief written: ${out.path}`)
-  assert.ok(fs.existsSync(out.tally), `the tally written beside it: ${out.tally}`)
-  const text = fs.readFileSync(out.path, 'utf8')
-  assert.ok(text.includes(out.tally), 'the brief names the tally its proposer reads')
+  const { text, tally } = retroBrief(w)
+  assert.ok(text.includes('tmp/loop/retro/tally.json'), 'the brief names the tally its proposer reads, written beside it')
+  assert.equal(tally.landed, 0)
   for (const g of GUARANTEES) assert.ok(text.includes(g), `the brief names the guarantee ${g}`)
   assert.ok(text.includes(LOOP_FILE('red.mjs')) && text.includes(LOOP_FILE('gate.mjs')), "the brief gives the loop's files")
   assert.ok(text.includes('retro facts'), 'the brief says how to ask for any other path')
   assert.ok(text.includes('David'), 'the brief says every proposal waits for David')
-  const red = out.facts.find((f) => f.path === LOOP_FILE('red.mjs'))
-  assert.ok(red && red.guarantees.includes('red'), `the brief's facts: ${JSON.stringify(out.facts)}`)
-  assert.ok(out.facts.every((f) => f.loop), 'the brief lists the files of the loop')
+  const red = text.split('\n').find((l) => l.startsWith('- red: '))
+  assert.ok(red.includes(LOOP_FILE('red.mjs')) && !red.includes(LOOP_FILE('gate.mjs')), `the files that enforce red: ${red}`)
 })
 
 test("each recorded proposal keeps the script's facts for its files, its expectations and its advice, and waits for David", () => {
@@ -74,9 +68,9 @@ test("each recorded proposal keeps the script's facts for its files, its expecta
   const gateFile = LOOP_FILE('gate.mjs')
   const claims = assessed("Narrow the gate's output", [gateFile], { facts: [{ path: gateFile, loop: false, guarantees: [] }] })
   const other = assessed('Widen the fact sheet', ['crates/pinax-kernel/src/lib.rs'], { advice: { route: 'design', why: 'the brief decides what the builder reads' } })
-  const done = w.loop('retro', 'record', proposer(w, 'p1', [claims, other]))
+  const done = retroBy(w, [claims, other])
   assert.equal(done.status, 0, done.out + done.err)
-  assert.match(done.out, /David/)
+  assert.match(done.err, /David/)
   const [gate, kernel] = proposalsOf(w)
   assert.deepEqual(gate.files, [gateFile])
   assert.equal(gate.facts.length, 1)
@@ -106,8 +100,9 @@ test('a block in which a proposal lacks its files, expectations or advice is ref
     { ...good, expectations: [{ size: 'M', measure: '__proto__', change: 1 }] },
     { ...good, expectations: [{ size: 'constructor', measure: 'dollars', change: 1 }] },
   ]
+  bad.push('a thing')
   bad.forEach((proposal, i) => {
-    const done = w.loop('retro', 'record', proposer(w, `bad${i}`, [good, proposal]))
+    const done = retroBy(w, [good, proposal])
     assert.equal(done.status, 1, `case ${i} was recorded: ${done.out}${done.err}`)
     assert.equal(proposalsOf(w), null, `case ${i} wrote the list`)
   })

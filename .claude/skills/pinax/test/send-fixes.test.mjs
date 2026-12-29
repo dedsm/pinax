@@ -213,13 +213,12 @@ test("AC179c: only a run that passed whole on the exact head lands the change, w
   assert.ok(!merged(w))
 })
 
-test('AC179c: a run ended by a push is no red run and no round of its own in the report', () => {
+test('AC179c: a run ended by a push is no round of its own in the report', () => {
   const { w } = mended('ac179c-report')
   sent(w, 0)
   assert.ok(merged(w))
   assert.equal(w.loop('report', '--status', 'landed').status, 0)
-  const { ci, rounds } = reportOf(w)
-  assert.deepEqual([ci.red, ci.red_heads, rounds.map((r) => r.causes)], [0, [], [[], ['a finding']]])
+  assert.deepEqual(reportOf(w).rounds.map((r) => r.causes), [[], ['a finding']])
 })
 
 test('AC179c: the minutes a build waited on CI are counted from the push whose run answered, never from one whose run a push ended', () => {

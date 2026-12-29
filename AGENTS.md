@@ -198,13 +198,8 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   their sections, and its criteria; `scripts/dev epic problems [--at <rev>]`: every epic's problems, which the gate asks of a change
   to the specs alone; it fetches the crates first, as `test` does, so it runs on a cargo home that never fetched them.
 - `node .claude/skills/pinax/loop/loop.mjs start <epic> <story>`: the command line that starts a story's build
-  session, `claude` at the model and the effort the story's brief sets the builder (outside a declared model trial,
-  Opus at the builder's effort its declared risk and size set: medium at low and medium risk, and at high risk medium
-  for an XS or S story and high for an M one; in a declared model trial, the trial's model at its effort for the
-  story's risk, a model trial that names its risks taking no story of another; a trial of two models gives a story to
-  the one with fewer counted builds of its size, the stories being built counted too, among those that still need it,
-  the model tried when level, and ends early on a later defect in a build on the model tried, or when that model's
-  builds with a critical or high finding of the general reviewer outnumber the other's by three) with `/pinax:feat <epic> <story>` as
+  session, `claude` at the model and the effort the story's brief sets the builder (Opus at the builder's effort
+  its declared risk and size set: medium at low and medium risk, and at high risk medium for an XS or S story and high for an M one) with `/pinax:feat <epic> <story>` as
   its first message and `SKIP_PINAX_HOOK=1`, which silences the installed session hook in the build. A build
   session is started by it: nothing inside a session changes its effort, so the brief's effort holds only when the
   session starts at it. Every reviewer the loop starts runs at high effort whatever the session's, as the agent it

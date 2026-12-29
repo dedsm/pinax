@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { world, pushStory, briefText, nextOf, tallied, reviewBy } from './harness.mjs'
+import { world, briefText, nextOf, tallied, reviewBy } from './harness.mjs'
 import { gateNext, nextIn, stepNext } from './harness-next.mjs'
 import { fast, runOf, headOf, ciOf, commitWith, FIXED } from './harness-ci.mjs'
 
@@ -67,8 +67,6 @@ test("after a red CI run on its pushed head, the story's fix goes through gate, 
   assert.equal(written.pull_request.squash, squash)
   assert.equal(written.head, w.sh(['git', 'rev-parse', 'main'], w.remote))
   assert.equal(written.pull_request.commits.length, 3, 'its tests, its code and its fix')
-  assert.equal(written.ci.red, 1)
-  assert.deepEqual(written.ci.red_heads, [red])
   // Counted as any landed build: the tally's CI builds hold it.
   assert.ok(tallied(w).out.ci.builds.some((b) => b.story === 'ST01'), 'the landed build is counted')
   assert.equal(nextOf(w).step, 'done')

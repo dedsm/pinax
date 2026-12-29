@@ -41,7 +41,7 @@ const tallyOf = (c) => {
 const countOf = (t) => ({ landed: t.landed, runs: t.runs, health: t.health, ci: t.ci.builds.map((b) => b.story), since: t.retro.landed_since, dollars: t.roles.map((r) => [r.role, r.dollars]), speed: [t.speed.latest, t.speed.counts, t.speed.costliest.local] })
 
 test("ac115e: one command shows what a clone's earlier records would publish, pushes them cleaned only when told to, and adds nothing run again", () => {
-  const w = world('carry', { config: (c) => (c.models.trials = []) })
+  const w = world('carry')
   person(w, 'Ada Byron', 'abyron7', { config: true })
   plant(w)
   const before = tallyOf(w)
@@ -129,7 +129,7 @@ const at = (r) => `reports/${nameOf(r)}.json`
 const keptAt = (r) => `reports/${r.story}--${r.session}.json`
 
 test("ac116b: a published record that holds what cleaning takes out is shown with its fields, and replaced by its cleaned copy, whichever machine wrote it, only when told to", () => {
-  const w = world('carry-replace', { config: (c) => (c.models.trials = []) })
+  const w = world('carry-replace')
   person(w, 'Ada Byron', 'abyron7')
   const measures = { lines: { speed: ['measured on machine-0123456789abcdef (AMD Ryzen AI 9 HX 999 w/ Radeon 999M, 12 cores)'] } }
   const [hardware, named, clean] = [theirs('ST01', '10', { measures }), theirs('ST02', '11', { notes: ['seen in /home/zoe/x', 'Byron asked', `on ${HOST}`] }), theirs('ST03', '12')]

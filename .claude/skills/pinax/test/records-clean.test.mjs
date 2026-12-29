@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CHECKOUT, atBase, proposer, assessed, reportOf, request, toolResult, usage, world } from './harness.mjs'
+import { CHECKOUT, atBase, retroBy, assessed, reportOf, request, toolResult, usage, world } from './harness.mjs'
 import { wholeGate } from './harness-next.mjs'
 import { HARDWARE, HOST, cloneOf, editKept, HARDWARE_FIELDS, HARDWARE_WORDS, eventsOf, holdsName, keptIn, machineOf, onBranch, onMachine, person, reportsOn, retrosOn, sharedOf } from './harness-records.mjs'
 
@@ -97,7 +97,7 @@ test("ac115a: a person whose name is one of the loop's own words leaves what the
 test("ac115a: a retro's entry holds no home path, person's name or host name", () => {
   const w = world('clean-retro')
   person(w, 'Ada Byron', 'abyron7')
-  const done = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])], { none: `Byron (abyron7) measured it on ${HOST}, /home/ada/tally.json: no suite grew` }))
+  const done = retroBy(w, [assessed('A thing', ['scripts/dev'])], { none: `Byron (abyron7) measured it on ${HOST}, /home/ada/tally.json: no suite grew` })
   assert.equal(done.status, 0, done.out + done.err)
   const kept = fs.readFileSync(path.join(sharedOf(w), 'retros.jsonl'), 'utf8')
   clean(kept, "the retros' log")
@@ -278,7 +278,7 @@ test("ac181b: two machines that keep one secret, in the same state, have an iden
 
 test("ac116a: a retro's entry holds none of them either", () => {
   const w = world('clean-hardware-retro')
-  const done = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])], { none: 'on the AMD Ryzen AI 9 HX 999, 12 cores, at 3210 MHz with the governor powersave: no suite grew' }))
+  const done = retroBy(w, [assessed('A thing', ['scripts/dev'])], { none: 'on the AMD Ryzen AI 9 HX 999, 12 cores, at 3210 MHz with the governor powersave: no suite grew' })
   assert.equal(done.status, 0, done.out + done.err)
   const [entry] = retrosOn(w)
   assert.match(entry.test_speed.none, /^on the .*, 12 cores, at .*: no suite grew$/)
@@ -331,9 +331,9 @@ test("ac115c: a retro's entry that holds one is refused and named as a report is
   const landedAt = '2026-12-01T10:00:00Z'
   w.report('ST09', reportOf('ST09', { dollars: 1, start: landedAt, end: landedAt, at: landedAt }))
   const key = KEYS['a GitHub token']
-  const done = w.loop('retro', 'record', proposer(w, 'p1', [assessed('A thing', ['scripts/dev'])], { none: `no suite grew, says ${KEYS['an email address']} with ${key}` }))
+  const done = retroBy(w, [assessed('A thing', ['scripts/dev'])], { none: `no suite grew, says ${KEYS['an email address']} with ${key}` })
   assert.equal(done.status, 0, done.out + done.err)
-  const said = done.out + done.err
+  const said = done.err
   assert.ok(said.includes('test_speed.none'), `the field is named: ${said}`)
   assert.match(said, /retro/)
   assert.ok(!said.includes(key) && !said.includes(KEYS['an email address']), `never the value: ${said}`)

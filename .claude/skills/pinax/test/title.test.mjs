@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, world, reviewBy, nextOf } from './harness.mjs'
+import { EPIC, world, reviewBy } from './harness.mjs'
 import { stepNext } from './harness-next.mjs'
 import { titleOf } from '../loop/gate.mjs'
 

@@ -16,7 +16,7 @@ const started = (w, ...args) => {
 }
 
 test("ac119d: start prints the session's command line with the installed session hook silenced, at the effort the declared risk and size set, with /pinax:feat as its first message", () => {
-  const w = world('start-risk', { story: declaring(HIGH, M), config: (c) => (c.models.trials = []) })
+  const w = world('start-risk', { story: declaring(HIGH, M) })
   const { json, text, said } = started(w, 'EP1', 'ST01')
   assert.equal(json.status, 0, json.err)
   assert.equal(text.status, 0, text.err)
@@ -67,26 +67,5 @@ test('AGENTS.md and the README say how a build session starts and why; the retro
     assert.match(text, /nothing inside a session (?:can )?changes? its effort/i, `${rel} says why`)
   }
   const retro = read('.claude/skills/pinax/skills/retro/SKILL.md')
-  assert.match(retro, /never a prompt of your own/i, 'the proposer gets the brief retro brief writes')
-})
-
-test('a story a declared model trial names starts on its model, its reviewers on theirs, and the brief records the trial (D-030)', () => {
-  const trials = [
-    { name: 'fable-builder', role: 'builder', model: 'fable', effort: 'xhigh', stories: ['ST01'] },
-    { name: 'fable-general', role: 'reviewer:general', model: 'fable', stories: ['ST01'] },
-  ]
-  const w = world('start-model-trial', { story: declaring('medium: it changes the loop', M), config: (c) => (c.models.trials = trials) })
-  const { json, said } = started(w, 'EP1', 'ST01')
-  assert.equal(json.status, 0, json.err)
-  assert.deepEqual(said.argv, ['claude', '--model', 'fable', '--effort', 'xhigh', '/pinax:feat EP1 ST01'])
-  const brief = w.loop('brief', 'EP1', 'ST01', '--json')
-  assert.equal(brief.status, 0, brief.err)
-  const record = JSON.parse(brief.out)
-  assert.equal(record.models.builder.model_trial, 'fable-builder')
-  assert.deepEqual(record.models.trials, ['fable-builder', 'fable-general'])
-  assert.equal(record.models.reviewers.find((r) => r.kind === 'general').model, 'fable')
-  assert.equal(record.models.reviewers.find((r) => r.kind === 'docs').model, JSON.parse(fs.readFileSync(path.join(CHECKOUT, '.claude/skills/pinax/loop/config.json'), 'utf8')).models.reviewers.docs)
-  // A story no trial names starts as the config sets it.
-  const other = world('start-no-trial', { story: declaring('medium: it changes the loop', M), config: (c) => (c.models.trials = trials.map((t) => ({ ...t, stories: ['ST99'] }))) })
-  assert.deepEqual(started(other, 'EP1', 'ST01').said.argv, ['claude', '--model', 'opus', '--effort', 'medium', '/pinax:feat EP1 ST01'])
+  assert.match(retro, /never a prompt of your own/i, 'the proposer gets the brief the run writes')
 })

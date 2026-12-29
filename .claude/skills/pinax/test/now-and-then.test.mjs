@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { junit, lineOf, reportOf as reported, tallied, world } from './harness.mjs'
+import { junit, lineOf, reportOf as reported, retroBrief, tallied, world } from './harness.mjs'
 import { gateNext } from './harness-next.mjs'
 import { CHECK, FIXED, artifact, ghCalls, jobOf, reportOf, runOf } from './harness-ci.mjs'
 
@@ -27,11 +27,7 @@ const landed = (w) => {
   assert.equal(report.status, 0, report.err)
   return report.out
 }
-const retroOf = (w) => {
-  const brief = w.loop('retro', 'brief', '--json')
-  assert.equal(brief.status, 0, brief.err)
-  return fs.readFileSync(JSON.parse(brief.out).path, 'utf8')
-}
+const retroOf = (w) => retroBrief(w).text
 
 test('AC201b: a test that failed in a gate and passed in the next one on the same code is kept in the report by name, and one a commit mended is not', () => {
   const w = world('ac201b-gate', { ...round, at: 'gated' })

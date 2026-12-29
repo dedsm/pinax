@@ -126,7 +126,7 @@ test('AC150q: the spec reviewer is asked of each story and decision record what 
   const w = world('ac150q')
   write(w, epic(START), 'docs(epics): two stories')
   gateNext(w)
-  assert.equal(w.loop('review', 'brief', 'spec').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'r1')
   const brief = briefText(specDir(w), 'spec').replace(/\s+/g, ' ')
   assert.match(brief, /each story and (each )?decision record[^.]*something simpler would do what was asked[^.]*what in it nobody asked for[^.]*(either|each) is a finding/i)
 })

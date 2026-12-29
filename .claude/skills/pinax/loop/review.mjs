@@ -1,11 +1,10 @@
-// review.mjs: a reviewer's brief, its findings and their answers. The brief is the script's, the findings the
-// reviewer's own (read from its transcript in Claude Code's records, never retold by the builder), and each answer
+// review.mjs: a reviewer's run, its findings and their answers. The brief is the script's, the findings the
+// reviewer's own (the answer of the run the loop started, never retold by the builder), and each answer
 // is the builder's: a commit that fixes the finding, or a reason in writing. A rejected critical or high finding
 // stops the build for David.
-import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { briefLine, findingsOf, openOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
+import { findingsOf, openOf, readerEffort, reratingOf, reviewBrief, reviewRecords, state } from './brief.mjs'
 import {
   LEVELS,
   OWN_FIELDS,
@@ -13,13 +12,11 @@ import {
   SEVERE,
   SEVERITIES,
   SIZES,
-  briefedAgent,
   base,
   commitPatch,
   commits,
   config,
   currentStory,
-  finalJson,
   git,
   head,
   now,
@@ -27,10 +24,8 @@ import {
   options,
   ownText,
   patchOf,
-  projectDir,
   readBrief,
   readJson,
-  readLines,
   readerRuns,
   reviewingFile,
   alive,
@@ -42,14 +37,12 @@ import {
   refuse,
   Stop,
   riskNow,
-  sessionId,
   splitOf,
   splitText,
   top,
   treeOf,
   writeJson,
 } from './lib.mjs'
-
 
 // The general reviewer's re-rating as it gave it (D-007): one of the sizes or past the largest, a risk level, each with
 // its reason, flat beside its findings, as its brief asks (P29); null when any of it is missing.
@@ -77,39 +70,9 @@ const settle = (record) => {
   return record
 }
 
-const brief = (root, cfg, story, rest) => {
-  const [kind] = rest
-  if (!kind) refuse('usage: review brief <general|docs|design|security|tests|spec|architecture|closing>')
-  const made = reviewBrief(root, cfg, story, kind)
-  const line = briefLine(root, made, kind)
-  return { data: { story, kind, ...made, effort: line.effort, file: line.file }, text: line.text, story }
-}
-
-const recordOne = (root, cfg, story, kind, agentId, opts) => {
-  // A review is the script's: a read-only reviewer, told only to read the brief the script wrote for this kind
-  // (`Read <the brief> and do what it says.`, as review brief prints it).
-  const { agent, told: named } = briefedAgent(root, sessionId(opts.session), agentId, 'pinax-reader', `review-brief-${kind}-[0-9a-f]{12}\\.md`, 'the reviewer')
-  const told = named && [named[0], named[1].replace(/\.md$/, '')]
-  if (!told) {
-    refuse(`the agent ${agent.id} was not told only to read a ${kind} brief the script wrote ("Read <brief> and do what it says."): its brief is the script's alone`)
-  }
-  const briefed = readJson(path.join(recordsOf(root, cfg, story), `${told[1]}.json`))
-  if (!briefed) refuse(`no record of the brief ${told[1]}: run review brief ${kind}, and start the reviewer on it`)
-  const { data, model, error } = finalJson(agent.transcript)
-  // A reviewer started by hand whose transcript ends without its block is not asked again: the loop starts one itself,
-  // its answer held to the schema (D-035).
-  const missed = (why) => ({ status: 1, text: `the reviewer ${agent.id} ${why}: run review run ${kind}, and the loop starts the ${kind} reviewer itself`, story })
-  if (error) return missed(`ended with a findings block that does not parse (${error})`)
-  if (!data || !Array.isArray(data.findings)) return missed('ended with no findings block (a fenced JSON {"findings": [...]})')
-  return recordData(root, cfg, story, kind, { id: agent.id, data, model: model || agent.meta.model || null, briefed, ran: splitOf(requestsOf(agent.transcript)) })
-}
-
-// A reviewer's answer recorded against the commit its brief named: its findings numbered, the general reviewer's
-// re-rating beside them, and its run (its session, transcript and cost) when the loop started it.
-// Why the record refuses a reviewer's answer, or null: what review record checks, which a run the loop started is held
-// to before it is recorded (D-035).
+// Why a reviewer's answer is refused, or null: what a run is held to before it is recorded (D-035).
 const findingsRefused = (kind, data, pictures = []) => {
-  if (!data || !Array.isArray(data.findings)) return 'it ended with no findings block (a fenced JSON {"findings": [...]})'
+  if (!data || !Array.isArray(data.findings)) return 'it ended with no findings ({"findings": [...]})'
   // A finding with no title, or with a severity outside the four, is the reviewer's to say again: none of its block is
   // recorded, so no finding stands at a severity nobody gave it.
   const malformed = data.findings.flatMap((f, i) => {
@@ -162,11 +125,10 @@ const alone = (dir, work) => {
   }
 }
 
+// A reviewer's answer its run was held to, recorded against the commit its brief named: its findings numbered, the general
+// reviewer's re-rating beside them, and its run (its session, transcript and cost).
 const recordData = (root, cfg, story, kind, given) => alone(recordsOf(root, cfg, story), () => recordOneOf(root, cfg, story, kind, given))
-const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, run = null }) => {
-  const agent = { id }
-  const refused = findingsRefused(kind, data, briefed.pictures)
-  if (refused) return { status: 1, text: `the ${kind} reviewer ${agent.id}: ${refused}: start it again with review run ${kind}, which the loop runs itself`, story }
+const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, run }) => {
   const rerating = kind === 'general' ? reratingIn(data) : null
   const own = kind === 'general' ? ownIn(data) : null
   // The reviewer's requests by model and effort, as its transcript shows them, beside the effort its agent sets.
@@ -202,14 +164,14 @@ const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, ru
   delete out.file
   // The commits its brief was made of, and those a later brief gave it alone: what no reviewer read is asked of these.
   out.reviews = [
-    ...(out.reviews || []).filter((v) => v.agent !== agent.id),
-    { kind, agent: agent.id, model, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}), ...(own ? { own } : {}), ...(briefed.commits ? { commits: briefed.commits } : {}), ...(briefed.read ? { read: briefed.read } : {}), ...(run || {}) },
+    ...(out.reviews || []).filter((v) => v.agent !== id),
+    { kind, agent: id, model, effort, ran, at: now(), findings, ...(rerating ? { rerating } : {}), ...(own ? { own } : {}), ...(briefed.commits ? { commits: briefed.commits } : {}), ...(briefed.read ? { read: briefed.read } : {}), ...run },
   ]
   writeJson(file, settle(out))
   const lines = findings.length
     ? findings.map((f) => `${f.id} (${f.severity}) ${f.title} at ${f.where}${f.picture ? `, seen in ${f.picture}` : ''}: ${f.why}`)
     : [`the ${kind} reviewer found nothing`]
-  if (offOf(ran, { effort }).effort) lines.push(`the ${kind} reviewer ${agent.id} ran off its effort (${effort}): ${splitText(ran)}`)
+  if (offOf(ran, { effort }).effort) lines.push(`the ${kind} reviewer ${id} ran off its effort (${effort}): ${splitText(ran)}`)
   for (const o of own || []) lines.push(`of our own: ${ownText(o)}`)
   if (rerating) {
     // The risk the reviewers now follow: the highest re-rating, held at its floors.
@@ -226,78 +188,10 @@ const recordOneOf = (root, cfg, story, kind, { id, data, model, briefed, ran, ru
     )
   }
   return {
-    data: { story, head: tip, kind, agent: agent.id, findings, ...(rerating ? { rerating } : {}), ...(own ? { own } : {}) },
+    data: { story, head: tip, kind, agent: id, findings, ...(rerating ? { rerating } : {}), ...(own ? { own } : {}) },
     text: lines.join('\n'),
     story,
     fields: { findings: findings.length },
-  }
-}
-
-// The reviewers of the session that finished and wait to be recorded: of the type the loop starts them as, told only a
-// brief the script wrote for this story, whose review is not recorded, and whose last record is a message of its own
-// (not a tool call whose result is still to come), in the order they were started. And those still at work.
-const digestOf = (file) => createHash('sha1').update(fs.readFileSync(file)).digest('hex')
-const BRIEF_TOLD = /^Read (?:\S*\/)?(review-brief-(\w+)-[0-9a-f]{12}\.md) and do what it says\.$/
-const waitingReviewers = (root, cfg, story, session) => {
-  const folder = path.join(projectDir(root, session), session, 'subagents')
-  const dir = recordsOf(root, cfg, story)
-  const recorded = new Set(reviewRecords(root, cfg, story).flatMap((r) => (r.reviews || []).map((v) => v.agent)))
-  const ids = fs.existsSync(folder) ? fs.readdirSync(folder).flatMap((n) => /^agent-(.+)\.jsonl$/.exec(n)?.[1] || []) : []
-  const found = ids.flatMap((id) => {
-    const transcript = path.join(folder, `agent-${id}.jsonl`)
-    if (recorded.has(id) || readJson(path.join(folder, `agent-${id}.meta.json`), {}).agentType !== 'pinax-reader') return []
-    const lines = readLines(transcript)
-    const first = lines.find((l) => l.type === 'user' && l.message)
-    const said = first ? (typeof first.message.content === 'string' ? first.message.content : JSON.stringify(first.message.content)) : ''
-    const told = BRIEF_TOLD.exec(said.trim())
-    if (!told || !fs.existsSync(path.join(dir, `${told[1].replace(/\.md$/, '')}.json`))) return []
-    // Finished, past the last message anyone sent it: its last message has no tool call, or it handed its report back (a tool
-    // call named for it, which Claude Code answers with the delivery). At work: the result of a tool call, a call not
-    // answered yet, or a message sent after it handed back (the ask for its block) not answered.
-    const sent = (l) => l.type === 'user' && l.message && (typeof l.message.content === 'string' || (Array.isArray(l.message.content) && !l.message.content.some((b) => b && b.type === 'tool_result')))
-    const since = lines.slice(lines.map(sent).lastIndexOf(true) + 1).filter((l) => l.message && Array.isArray(l.message.content))
-    const last = since[since.length - 1]
-    const handed = since.some((l) => l.type === 'assistant' && l.message.content.some((b) => b && b.type === 'tool_use' && /handback/i.test(b.name || '')))
-    const done = handed || (last?.type === 'assistant' && !last.message.content.some((b) => b && b.type === 'tool_use'))
-    // One already tried with nothing new since (its transcript as it was) is not tried again: it said what it said.
-    if (readJson(path.join(dir, `tried-${id}.json`))?.digest === digestOf(transcript)) return []
-    return [{ id, transcript, kind: told[2], done, at: Date.parse(first.timestamp) || 0 }]
-  })
-  return found.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
-}
-
-// `review record` with no agent id: each finished reviewer waiting, recorded as recording it alone would be (its own
-// result, its own refusal), so one build call replaces one per reviewer.
-const recordAll = (root, cfg, story, opts) => {
-  const waiting = waitingReviewers(root, cfg, story, sessionId(opts.session))
-  const finished = waiting.filter((w) => w.done)
-  const working = waiting.filter((w) => !w.done)
-  const still = working.map((w) => `the ${w.kind} reviewer ${w.id} is still working: record it once it has finished`)
-  if (!finished.length) {
-    refuse(`no finished reviewer of this session is waiting to be recorded${still.length ? `:\n${still.join('\n')}` : ''}`)
-  }
-  const lines = []
-  const results = []
-  let status = 0
-  for (const w of finished) {
-    let ran
-    try {
-      ran = recordOne(root, cfg, story, w.kind, w.id, opts)
-    } catch (e) {
-      if (!(e instanceof Stop)) throw e
-      ran = { status: e.status, text: e.message }
-    }
-    status = Math.max(status, ran.status || 0)
-    if (ran.status) writeJson(path.join(recordsOf(root, cfg, story), `tried-${w.id}.json`), { agent: w.id, digest: digestOf(w.transcript), at: now() })
-    lines.push(`${w.kind} reviewer ${w.id}:`, ...String(ran.text).split('\n').map((l) => `  ${l}`))
-    results.push({ kind: w.kind, agent: w.id, status: ran.status || 0, ...(ran.data ? { findings: ran.data.findings } : {}) })
-  }
-  return {
-    status,
-    data: { story, recorded: results },
-    text: [...lines, ...still].join('\n'),
-    story,
-    fields: { findings: results.reduce((n, r) => n + (r.findings?.length || 0), 0), recorded: results.length },
   }
 }
 
@@ -369,13 +263,6 @@ const runReviewers = async (root, cfg, story, rest) => {
   }
 }
 
-const record = (root, cfg, story, rest, opts) => {
-  const [kind, agentId] = rest
-  if (!kind && !agentId) return recordAll(root, cfg, story, opts)
-  if (!kind || !agentId) refuse('usage: review record [<kind> <agent id>] [--session <id>]: with neither, every finished reviewer waiting')
-  return recordOne(root, cfg, story, kind, agentId, opts)
-}
-
 const answer = (root, cfg, story, rest, opts) => alone(recordsOf(root, cfg, story), () => answerOf(root, cfg, story, rest, opts))
 const answerOf = (root, cfg, story, rest, opts) => {
   const [id] = rest
@@ -424,9 +311,7 @@ export const review = async (args) => {
   const root = top()
   const cfg = config()
   const story = currentStory(root, cfg, opts.story)
-  if (sub === 'brief') return brief(root, cfg, story, rest)
-  if (sub === 'record') return record(root, cfg, story, rest, opts)
   if (sub === 'answer') return answer(root, cfg, story, rest, opts)
   if (sub === 'run') return runReviewers(root, cfg, story, rest)
-  refuse('usage: review <run|brief|record|answer> …')
+  refuse('usage: review <run|answer> …')
 }

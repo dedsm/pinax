@@ -4,7 +4,7 @@
 // variables it was given, those of its prompt cache apart), writes its transcript where Claude Code writes a session's ($CLAUDE_CONFIG_DIR/projects/<the
 // folder, every character but a letter or a digit made ->/<--session-id>.jsonl), and prints the one JSON result
 // `--output-format json` prints. What it answers is the next of $FAKE_DIR/answers/<kind>.json (a list, each
-// `{ "output": … }` its structured output, `{ "fail": "<why>" }` a run that fails, `{ "none": true }` a run that ends
+// `{ "output": … }` its structured output, `effort` beside it the one it ran at where that is not the one asked, `{ "fail": "<why>" }` a run that fails, `{ "none": true }` a run that ends
 // with no structured output), the kind read from the brief its prompt names (`review-brief-<kind>-…`, else `retro`);
 // with none left, an empty review (a general reviewer's with the harness's re-rating). Given $FAKE_DIR/barrier (the
 // kinds, one a line), each run waits up to 5 s for every kind it names to have started, and notes `alone-<kind>` when
@@ -50,7 +50,7 @@ const project = path.join(process.env.CLAUDE_CONFIG_DIR, 'projects', process.cwd
 fs.mkdirSync(project, { recursive: true })
 const lines = [
   { type: 'user', timestamp: at, sessionId: session, message: { role: 'user', content: prompt } },
-  { type: 'assistant', timestamp: at, sessionId: session, message: { id: 'm-' + session, role: 'assistant', model, content: [{ type: 'text', text: 'Read.' }], usage } },
+  { type: 'assistant', timestamp: at, sessionId: session, effort: answer.effort || opt('--effort'), message: { id: 'm-' + session, role: 'assistant', model, content: [{ type: 'text', text: 'Read.' }], usage } },
 ]
 fs.writeFileSync(path.join(project, session + '.jsonl'), lines.map((l) => JSON.stringify(l)).join('\\n') + '\\n')
 fs.appendFileSync(path.join(dir, 'claude-calls.jsonl'), JSON.stringify({ argv, cwd: process.cwd(), kind, at, noted: fs.globSync(path.join(process.cwd(), 'tmp/loop/*/reviewing*.json')).map((f) => JSON.parse(fs.readFileSync(f, 'utf8')))[0] || null, end: new Date().toISOString(), env: { SKIP_PINAX_HOOK: process.env.SKIP_PINAX_HOOK || null, SKIP_BRAIN_HOOK: process.env.SKIP_BRAIN_HOOK || null, CLAUDECODE: process.env.CLAUDECODE || null }, cache: Object.fromEntries(Object.entries(process.env).filter(([k]) => /PROMPT_CACH/.test(k))) }) + '\\n')

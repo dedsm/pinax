@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
-import { EPIC, epicJson, junit, world, RED, nodeJunit, GLOSSARY, TABLE, atBase, briefOf, builtToGate } from './harness.mjs'
+import { EPIC, epicJson, junit, world, RED, nodeJunit, GLOSSARY, TABLE, atBase, briefOf, builtToGate, reviewBy } from './harness.mjs'
 import { nextIn } from './harness-next.mjs'
 
 test('a gate on a failing check fails and names it', () => {
@@ -35,7 +35,7 @@ test("the gate reports one size, code and tests together, measures the loop's ow
   assert.equal(JSON.parse(gate.out).size.lines, 502, "the loop's 500 lines of code and 2 of tests, together")
   assert.match(gate.err, /^ {2}size: 502 lines, code and tests together/m)
   assert.doesNotMatch(gate.err, /\blimit\b|\bover\b/, 'no cap is set against the size')
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const file = fs.readdirSync(w.records).find((n) => /^review-brief-general-[0-9a-f]{12}\.md$/.test(n))
   const said = fs.readFileSync(path.join(w.records, file), 'utf8')
   assert.match(said, /size 502 lines, code and tests together/)
@@ -71,7 +71,7 @@ test('the gate and the general reviewer\'s brief name a published file the chang
   const again = w.loop('gate')
   assert.equal(again.status, 0, again.out + again.err)
   assert.match(again.out + again.err, /^ {2}[^\n]*glossary[^\n]*crates\/pinax-new\/src\/wire\.rs \(contracts, New things\)/m)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const said = fs.readFileSync(briefOf(w.records, 'general'), 'utf8')
   assert.match(said, /^- [^\n]*glossary[^\n]*`crates\/pinax-new\/src\/wire\.rs` \(contracts, New things\)/m, 'the general reviewer is told')
 
@@ -79,7 +79,7 @@ test('the gate and the general reviewer\'s brief name a published file the chang
   const v = world('glossary-said', { at: 'tested', declaration: TABLE })
   builtToGate(v, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'crates/pinax-new/src/wire.rs': 'pub struct Wire;\n', [GLOSSARY]: '# Glossary\n\nThe wire.\n' })
   assert.deepEqual(gateAt(v).glossary_gap, [], 'no gap once the glossary changes')
-  assert.equal(v.loop('review', 'brief', 'general').status, 0)
+  reviewBy(v, v.records, 'general', 'r1')
   assert.match(fs.readFileSync(briefOf(v.records, 'general'), 'utf8'), /^- [^\n]*glossary[^\n]*: none/m)
 })
 

@@ -18,7 +18,7 @@ export const configOf = (cfg) => {
   for (const row of cfg.risk || []) {
     if (typeof row.paths !== 'string') continue
     // A row that reads another key's list names it (`from`): the loop's row passes over the files generated from
-    // elsewhere (P54), as the judge does.
+    // elsewhere (P54).
     row.from = row.paths
     row.paths = cfg[row.paths] || []
   }
@@ -281,7 +281,7 @@ const redPast = (root, folders, dir, red) => {
 const isAncestor = (root, a, b) => run(['git', 'merge-base', '--is-ancestor', a, b], { cwd: root }).status === 0
 // The heads of a story CI ran red on, as its ci step recorded them: each earlier one it kept, and the one it follows
 // when that went red. Empty before CI.
-export const redHeadsOf = (dir) => {
+const redHeadsOf = (dir) => {
   const ci = readJson(path.join(dir, 'ci.json'))
   if (!ci?.head) return []
   return [...new Set([...(ci.red || []), ...(ci.ok === false ? [ci.head] : [])])]
@@ -672,7 +672,7 @@ export const currentStory = (root, cfg, given) => {
   }
   refuse('no story: run brief <epic> <story> first')
 }
-export const listDirs = (dir) => {
+const listDirs = (dir) => {
   try {
     return fs
       .readdirSync(dir, { withFileTypes: true })
@@ -783,7 +783,7 @@ export const measure = (root, cfg, from, size, { testsOnly: only = false, to = '
     out.code += out.tests
     out.tests = 0
   }
-  return { declared: size || null, lines: out.code + out.tests, ...out, tests_only: only }
+  return { declared: size || null, lines: out.code + out.tests, ...out }
 }
 
 // The risk the paths raise: each trigger whose globs a path matches, with the paths; deleted paths raise the
@@ -923,18 +923,13 @@ export const riskNow = (root, cfg, said, mine, rerating = null) => {
 // The sizes a story may have, smallest first, as the epics index gives them; past the largest it should have split.
 export const SIZES = ['XS', 'S', 'M']
 
-// The builder's effort outside a model trial: the config's for the risk, or, where the risk's entry is by size, the
+// The builder's effort: the config's for the risk, or, where the risk's entry is by size, the
 // size's (the largest's for a size it does not name).
 export const builderEffort = (cfg, risk, size) => {
   const at = cfg.models.builder.effort[risk]
   if (!at || typeof at === 'string') return at || null
   return at[size] || at[SIZES.filter((s) => at[s]).pop()] || null
 }
-// A declared model trial's effort for a risk: one for every risk, or the risk's own; null when it sets none.
-export const trialEffort = (t, risk) => (typeof t.effort === 'string' ? t.effort : t.effort?.[risk] || null)
-// Whether a declared model trial takes a story of this risk: every risk unless it names the ones it takes.
-export const takesRisk = (t, risk) => !Array.isArray(t.risks) || t.risks.includes(risk)
-
 // Whether a run ran as configured, for the brief, the report and the tally (EP16's AC32, AC33). A model the config
 // names by its family (opus) is any id of that family (claude-opus-5-5, dated or not); a full id is itself.
 export const sameModel = (configured, ran) => {
@@ -963,32 +958,11 @@ export const offOf = (split, { model, effort } = {}) => ({
   effort: effort ? requestsIn(split.filter((x) => x.effort && x.effort !== effort)) : 0,
   of: requestsIn(split),
 })
-// Every request of a split at this effort: an unknown effort is not proven to be it.
-export const allAt = (split, effort) => split.length > 0 && split.every((x) => x.effort === effort)
 export const splitText = (split) => split.map((x) => `${x.model}${x.effort ? ` at ${x.effort}` : ''} ${x.requests}`).join(', ')
 // What a report and `next` say of a builder that ran off its brief, or null when it ran as briefed.
 export const offText = (briefed, split) => {
   const off = offOf(split, briefed)
   return off.model || off.effort ? `the builder ran off its brief (${briefed.model} at ${briefed.effort}): ${splitText(split)}` : null
-}
-// The findings of a story's review records by reviewer kind, each kind's count and severities, the kinds in order: what
-// a report records, and what the tally reads from the records for a report written before it did (P33).
-export const findingsByKind = (records) => {
-  const out = {}
-  for (const r of records || []) {
-    for (const v of r.reviews || []) {
-      const k = (out[v.kind] = out[v.kind] || { findings: 0, severities: {} })
-      for (const f of v.findings || []) {
-        k.findings += 1
-        k.severities[f.severity] = (k.severities[f.severity] || 0) + 1
-      }
-    }
-  }
-  return Object.fromEntries(
-    Object.keys(out)
-      .sort()
-      .map((k) => [k, { findings: out[k].findings, severities: Object.fromEntries(Object.keys(out[k].severities).sort().map((s) => [s, out[k].severities[s]])) }]),
-  )
 }
 // Each test case of a JUnit report, its name, class, file (node's reporter gives it), time in seconds and whether it
 // failed: what the gate
@@ -1046,7 +1020,7 @@ export const KINDS = ['input', 'output', 'cache_read', 'cache_write']
 const RATE = { input: 'input', output: 'output', cache_read: 'cache_read', cache_write: 'cache_write_5m' }
 const cents = (n, places) => Math.round(n * 10 ** places) / 10 ** places
 // The table the day names, today's or an earlier one the config keeps; null when it keeps none of that day.
-export const tableOf = (prices, day) => {
+const tableOf = (prices, day) => {
   const read = day ?? prices.unmarked
   if (!read || read === prices.read) return prices
   return (prices.earlier || []).find((t) => t.read === read) || null
@@ -1164,13 +1138,6 @@ const repriced = (prices, then, r) => {
   const steps = r.steps ? Object.fromEntries(Object.entries(r.steps).map(([k, v]) => [k, stepToday(v)])) : r.steps
   return { ...r, usage, carry, ...(r.steps ? { steps } : {}) }
 }
-// What a dollar of `rs`' builds as their reports were written is at today's prices: the factor an amount set against
-// them at an earlier table (a proposal's expected change) is read again by, its kinds of token unknown; 1 when none
-// was repriced.
-export const writtenToday = (rs) => {
-  const [today, written] = rs.reduce(([t, w], r) => (Number.isFinite(r.usage?.dollars) ? [t + r.usage.dollars, w + (r.usage.written?.dollars ?? r.usage.dollars)] : [t, w]), [0, 0])
-  return written > 0 ? today / written : 1
-}
 // A baseline at today's prices: one measured at an earlier table holds its dollars by model and kind (`by_kind`), each
 // read again at today's rate; one that names no table, or today's, as written.
 export const baselineToday = (prices, b) => {
@@ -1238,53 +1205,6 @@ export const sessionId = (given) => {
   return id
 }
 
-// An agent of the session: its meta and its transcript.
-export const agentOf = (root, session, agent) => {
-  const folder = path.join(projectDir(root, session), session, 'subagents')
-  const id = agent.replace(/^agent-/, '')
-  const transcript = path.join(folder, `agent-${id}.jsonl`)
-  if (!fs.existsSync(transcript)) refuse(`no agent ${id} in this session's records (${folder})`)
-  return { id, transcript, meta: readJson(path.join(folder, `agent-${id}.meta.json`), {}) }
-}
-
-// An agent that ran on a brief the script wrote: of the type given, and told only `Read <brief> and do what it says.`,
-// its brief's file name matching `brief` (a pattern of the name alone). It returns the agent and that file name's match.
-export const briefedAgent = (root, session, agentId, type, brief, what) => {
-  const agent = agentOf(root, session, agentId)
-  if (agent.meta.agentType !== type) refuse(`the agent ${agent.id} ran as ${agent.meta.agentType || 'an unknown type'}, not ${type}: start ${what} as that type`)
-  const first = readLines(agent.transcript).find((l) => l.type === 'user' && l.message)
-  const said = first ? (typeof first.message.content === 'string' ? first.message.content : JSON.stringify(first.message.content)) : ''
-  const told = said.trim().match(new RegExp(`^Read (?:\\S*/)?(${brief}) and do what it says\\.$`))
-  return { agent, told }
-}
-
-// A message's text, and what it handed back to its caller: a subagent may end by a hand-back tool, its report the
-// tool's input.
-const messageText = (m) =>
-  m.content
-    .map((b) => (b && b.type === 'text' ? b.text : b && b.type === 'tool_use' && /handback/i.test(b.name || '') ? String(b.input?.message || b.input?.report || '') : ''))
-    .filter(Boolean)
-    .join('\n')
-// The JSON an agent's last message ends with, in a ```json fence: what the agent itself said, read from its own
-// transcript, never retold. A fence whose JSON does not parse gives no data and the parser's message, so a block that
-// is there but broken is told from one that is missing (P29).
-export const finalJson = (transcript) => {
-  const lines = readLines(transcript)
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = lines[i].message
-    if (lines[i].type !== 'assistant' || !m || !Array.isArray(m.content)) continue
-    const text = messageText(m)
-    const fences = [...text.matchAll(/```json\s*\n([\s\S]*?)\n```/g)]
-    if (!fences.length) continue
-    try {
-      return { data: JSON.parse(fences[fences.length - 1][1]), model: m.model || null }
-    } catch (e) {
-      return { data: null, model: m.model || null, error: e.message }
-    }
-  }
-  return { data: null, model: null }
-}
-
 // Options after the positional arguments: --name value, or --flag alone for the names in `flags`.
 export const options = (args, flags = []) => {
   const positional = []
@@ -1326,9 +1246,6 @@ export const gatesOf = (dir) => {
     return []
   }
 }
-// Whether a record made at a commit (its `head` or `commit`, its `tree`) is of `c`, a commit of the list: the same
-// commit, or the same tree.
-export const atCommit = (record, c) => Boolean(record && c && ((record.head || record.commit) === c.sha || (record.tree && record.tree === c.tree)))
 
 // A story's own commits after `push` squashed them (D-030): push makes HEAD one commit on the base's tip (`git reset
 // --soft` and `git commit`), and records the commits it stands for (push.json's `originals`, each with its tree and
@@ -1370,12 +1287,12 @@ export const keepCommits = (root, story, sha) => {
   git(['update-ref', ref, to], { cwd: root, allow: true })
 }
 
-// A finding's severities, most severe first: the one list review record checks, the reviewers' schema gives, and the
+// A finding's severities, most severe first: the one list a review is held to, the reviewers' schema gives, and the
 // tally counts by.
 export const SEVERITIES = ['critical', 'high', 'medium', 'low']
 export const SEVERE = new Set(['critical', 'high'])
 // What a reviewer answers, as the JSON Schema Claude Code holds its run's output to (D-035): generated from the lists
-// review record checks, so the run and the record read one shape. The general reviewer re-rates the size and the risk
+// an answer is held to, so the run and the record read one shape. The general reviewer re-rates the size and the risk
 // beside its findings (D-007).
 // A text the record takes: one that holds more than blanks.
 export const TEXT = { type: 'string', minLength: 1, pattern: '\\S' }

@@ -13,5 +13,4 @@ Never read, write or run anything against `~/pinax`, `~/.gnupg` or a real GnuPG 
 Use only the tools you have, and never ask questions: no one is there to answer.
 When the brief does not allow a step, do not take it, and report what stopped you.
 Your answer is read by a script: give it as the structured output your run asks for (StructuredOutput), in the shape
-the brief gives; started by hand with no such tool, end your final message with it as one fenced JSON block and nothing
-after it.
+the brief gives.

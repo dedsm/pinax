@@ -314,7 +314,7 @@ export const usageOf = (entries, span, clock) => {
   for (const e of entries) {
     add(tokens, e.tokens)
     dollars += e.dollars || 0
-    const r = (roles[e.role] = roles[e.role] || { model: e.model, effort: e.effort, tokens: zero(), dollars: null, by_kind: null, requests: 0, tools: {}, failures: 0 })
+    const r = (roles[e.role] = roles[e.role] || { model: e.model, effort: e.effort, tokens: zero(), dollars: null, by_kind: null, requests: 0, tools: {} })
     r.effort = r.effort || e.effort
     add(r.tokens, e.tokens)
     if (e.by_kind) add((r.by_kind = r.by_kind || zero()), e.by_kind)

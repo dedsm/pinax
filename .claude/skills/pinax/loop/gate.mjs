@@ -235,7 +235,6 @@ export const gate = async () => {
     glossary_gap,
     dependencies_added,
     ...(epics ? { epic_problems: { added: epics.added, standing: epics.standing } } : {}),
-    tests_only: only,
     refactor: refactor ? { field: refactor, red: noRed ? false : Boolean(red?.ok), grown: kept.grown } : null,
     red: red ? red.commit : null,
     loop: loopInfo(),

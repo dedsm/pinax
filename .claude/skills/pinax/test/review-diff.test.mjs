@@ -2,8 +2,8 @@
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EPIC, world, RED, briefOf, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
-import { gateNext, stepNext } from './harness-next.mjs'
+import { EPIC, world, reviewBy, nextOf, specDir, declaring, builtToGate, briefText } from './harness.mjs'
+import { gateNext, nextIn } from './harness-next.mjs'
 
 // `n` numbered lines of 40 bytes each: 1,000 of them pass the 32 KB a file is given whole.
 const bulk = (n, tag = 'x') => Array.from({ length: n }, (_, i) => `${tag} ${String(i + 1).padStart(5, '0')} ${'.'.repeat(39 - tag.length - 7)}`).join('\n') + '\n'
@@ -12,28 +12,26 @@ test("each reviewer's brief inlines the diff of the range it reviews: the whole 
   // At high risk, a reviewer of the tests commit reads its diff alone.
   const w = world('diff-ranges', { at: 'proven', story: declaring('high: it changes the gate') })
   assert.equal(nextOf(w).step, 'review-tests')
-  assert.equal(w.loop('review', 'brief', 'tests').status, 0)
+  reviewBy(w, w.records, 'tests', 't1')
   let said = briefText(w.records, 'tests')
   assert.match(said, /^diff --git a\/tests\/tests\/a\.rs b\/tests\/tests\/a\.rs$/m, "the tests commit's diff")
   assert.match(said, /^\+fn works\(\) \{ assert_eq!\(1, 2\) \}$/m)
-  reviewBy(w, w.records, 'tests', 't1')
 
   // The general reviewer reads the whole change.
   w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', 'docs/design/epics/ep01-a.md': EPIC.replace('**Status**: open', '**Status**: done') }, 'feat(new): the thing')
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  const general = reviewBy(w, w.records, 'general', 'g1', [{ severity: 'high', title: 'a fault', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
   said = briefText(w.records, 'general')
   assert.match(said, /^diff --git a\/crates\/pinax-new\/src\/lib\.rs b\/crates\/pinax-new\/src\/lib\.rs$/m, "the code's diff")
   assert.match(said, /^\+pub fn new\(\) \{\}$/m)
   assert.match(said, /^diff --git a\/tests\/tests\/a\.rs b\/tests\/tests\/a\.rs$/m, "and the tests'")
-  w.reviewer('g1', briefOf(w.records, 'general'), [{ severity: 'high', title: 'a fault', where: 'crates/pinax-new/src/lib.rs:1', why: 'y' }])
-  if (stepNext(w, 0, 'review', 'record', 'general', 'g1').step === 'review') reviewBy(w, w.records, 'security', 's1')
+  if (nextIn(general).step === 'review') reviewBy(w, w.records, 'security', 's1')
 
   // The closing reviewer reads the fixes since the round of reviews alone.
   const fix = w.commit({ 'crates/pinax-new/src/lib.rs': 'pub fn new() -> u8 {\n    1\n}\n' }, 'fix(new): the fault')
   assert.equal(w.loop('review', 'answer', 'R1', '--fixed', fix).status, 0)
   assert.deepEqual(gateNext(w).kinds, ['closing'])
-  assert.equal(w.loop('review', 'brief', 'closing').status, 0)
+  reviewBy(w, w.records, 'closing', 'r1')
   said = briefText(w.records, 'closing')
   assert.match(said, /^\+pub fn new\(\) -> u8 \{$/m, "the fix's diff")
   assert.doesNotMatch(said, /^diff --git a\/tests\/tests\/a\.rs/m, 'nothing before the last review')
@@ -45,7 +43,7 @@ test("a spec reviewer's brief inlines the change's diff", () => {
   w.sh(['git', 'add', 'docs/design/epics/ep01-a.md'])
   w.sh(['git', 'commit', '-q', '-m', 'docs(epics): a clearer line', '-m', 'Why.'])
   assert.equal(w.loop('gate').status, 0)
-  assert.equal(w.loop('review', 'brief', 'spec').status, 0)
+  reviewBy(w, specDir(w), 'spec', 'r1')
   const said = briefText(specDir(w), 'spec')
   assert.match(said, /^diff --git a\/docs\/design\/epics\/ep01-a\.md b\/docs\/design\/epics\/ep01-a\.md$/m)
   assert.match(said, /^\+A clearer line\.$/m)
@@ -55,7 +53,7 @@ test("a reviewer's diff is bounded: a file's cut at 32 KB and past 96 KB left ou
   const w = world('diff-bounds', { at: 'tested' })
   const big = { 'crates/pinax-new/src/a.rs': bulk(1000, 'a'), 'crates/pinax-new/src/b.rs': bulk(1000, 'b'), 'crates/pinax-new/src/c.rs': bulk(1000, 'c'), 'crates/pinax-new/src/d.rs': bulk(1000, 'd'), 'crates/pinax-new/src/e.rs': bulk(1000, 'e') }
   builtToGate(w, { 'crates/pinax-new/src/lib.rs': 'pub fn new() {}\n', ...big })
-  assert.equal(w.loop('review', 'brief', 'general').status, 0)
+  reviewBy(w, w.records, 'general', 'r1')
   const said = briefText(w.records, 'general')
   const range = '[0-9a-f]{40}\\.\\.[0-9a-f]{40}'
   assert.match(said, /^\+a 00001 /m, 'the first file given')

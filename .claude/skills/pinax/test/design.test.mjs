@@ -172,7 +172,7 @@ test("ac127d: a design finding names its picture, is open until it is answered, 
   const [published] = reportsOn(w)
   assert.ok(published, `the report is on the branch: ${done.out}${done.err}`)
   for (const report of [own, published]) {
-    assert.deepEqual(report.review.by_kind.design, { findings: 1, severities: { medium: 1 } })
+    assert.deepEqual(report.review.reads.find((r) => r.kind === 'design').severities, { medium: 1 })
     assert.ok(report.usage.roles['reviewer:design'].dollars > 0, 'its cost is a role of its own')
     assert.deepEqual(report.pictures, { count: DRAWN.length, names: DRAWN })
   }
