@@ -1,8 +1,10 @@
 // The build loop's offline tests of retro: `scripts/dev test .claude/skills/pinax/test/retro.test.mjs`, and every
 // file of the folder in scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import { test } from 'node:test'
-import { world, LOOP_FILE, retroBrief, retroBy, assessed, proposalsOf } from './harness.mjs'
+import { world, CHECKOUT, LOOP_FILE, retroBrief, retroBy, assessed, proposalsOf } from './harness.mjs'
 
 const GUARANTEES = ['red', 'the gate', 'review', 'ready and push', 'ci', 'the done check', 'the risk floor']
 
@@ -20,6 +22,9 @@ test('retro facts says whether each path is in the loop and which guarantees it 
     LOOP_FILE('gate.mjs'),
     LOOP_FILE('review.mjs'),
     LOOP_FILE('brief.mjs'),
+    LOOP_FILE('push.mjs'),
+    LOOP_FILE('ci.mjs'),
+    LOOP_FILE('review-state.mjs'),
     LOOP_FILE('lib.mjs'),
     LOOP_FILE('loop.mjs'),
     LOOP_FILE('tally.mjs'),
@@ -34,9 +39,12 @@ test('retro facts says whether each path is in the loop and which guarantees it 
     for (const g of gs) assert.ok(found[file].guarantees.includes(g), `${file} enforces ${g}: ${found[file].guarantees}`)
   }
   has(LOOP_FILE('red.mjs'), 'red')
-  has(LOOP_FILE('gate.mjs'), 'the gate', 'ready and push', 'ci', 'the done check')
+  has(LOOP_FILE('gate.mjs'), 'the gate', 'the done check')
+  has(LOOP_FILE('push.mjs'), 'ready and push')
+  has(LOOP_FILE('ci.mjs'), 'ci')
   has(LOOP_FILE('review.mjs'), 'review')
-  has(LOOP_FILE('brief.mjs'), 'review', 'the done check', 'the risk floor')
+  has(LOOP_FILE('review-state.mjs'), 'review')
+  has(LOOP_FILE('brief.mjs'), 'the done check', 'the risk floor')
   has(LOOP_FILE('lib.mjs'), 'red', 'the risk floor')
   has(LOOP_FILE('loop.mjs'), 'red', 'the gate', 'review', 'ready and push', 'ci')
   has(LOOP_FILE('tally.mjs'))
@@ -48,6 +56,26 @@ test('retro facts says whether each path is in the loop and which guarantees it 
   assert.equal(found['scripts/dev'].loop, true, 'scripts/dev is one of the loop paths')
   assert.equal(found['docs/design/decisions/d-099-a-thing.md'].loop, false, 'a decision record no loop test reads is no loop path')
   assert.equal(w.loop('retro', 'facts').status, 2, 'facts of no path is refused')
+})
+
+test("AC219c: a change to one step is told to touch that step's guarantee alone, and each guarantee names files the loop holds", () => {
+  const w = world('ac219c')
+  const steps = {
+    'gate.mjs': ['the gate', 'the done check'],
+    'epic-problems.mjs': ['the gate', 'land'],
+    'test-reports.mjs': ['the gate', 'ready and push', 'ci', 'the done check'],
+    'push.mjs': ['ready and push'],
+    'ci.mjs': ['ci'],
+    'land.mjs': ['land'],
+    'pull-request.mjs': ['ready and push', 'ci', 'land'],
+    'brief.mjs': ['the done check', 'the risk floor'],
+    'review-state.mjs': ['the gate', 'review', 'ready and push', 'ci', 'land', 'the done check'],
+    'review-brief.mjs': ['review'],
+  }
+  const found = factsOf(w, ...Object.keys(steps).map(LOOP_FILE))
+  for (const [file, guarantees] of Object.entries(steps)) assert.deepEqual(found[LOOP_FILE(file)].guarantees, guarantees, file)
+  const { guarantees } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, LOOP_FILE('config.json')), 'utf8')).retro
+  for (const [name, files] of Object.entries(guarantees)) for (const file of files) assert.ok(fs.existsSync(path.join(CHECKOUT, file)), `${name} names ${file}`)
 })
 
 test("the proposer's brief gives it the loop's files and the guarantees each enforces before it proposes", () => {

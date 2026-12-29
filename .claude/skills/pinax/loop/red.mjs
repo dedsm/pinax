@@ -46,7 +46,7 @@ import {
   unprovenFixes,
   writeJson,
 } from './lib.mjs'
-import { reviewRecords, testsFindings } from './brief.mjs'
+import { reviewRecords, testsFindings } from './review-state.mjs'
 
 const sax = createRequire(import.meta.url)('./vendor/sax.cjs')
 

@@ -14,11 +14,11 @@
 // word).
 import fs from 'node:fs'
 import path from 'node:path'
-import { notedOf, reratingOf, reviewRecords, state } from './brief.mjs'
+import { notedOf, reratingOf, reviewRecords, state } from './review-state.mjs'
 import { nowAndThenLines, nowAndThenOf, repeatedOf, repeatedText } from './now-and-then.mjs'
 import { add, dollarsByKind, dollarsOf, entriesOf, insideOf, othersOf, round, sessionReports, spanOf, spanRecord, startOf, stepMinutesOf, sum, usageOf, zero } from './span.mjs'
 import { picturesOf } from './design.mjs'
-import { roundsOf } from './gate.mjs'
+import { roundsOf } from './pull-request.mjs'
 import { cleanRecord, keepReport, shareRecords, shareText, whoOf, withPowerState } from './records.mjs'
 import { baselineOf, builds, measuresOver } from './tally.mjs'
 import {

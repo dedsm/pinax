@@ -416,6 +416,14 @@ rebase, then the gate. It keeps the story's commits
   and the builder's own requests by loop step (`steps`: each step's requests, its dollars by kind of token, its mean context
   and the findings answered in it).
 
+## Each step in a file of its own
+
+Each step of a build is in a file of its own in `loop/`, named for it, and `loop/map.md`, generated from the code, says what each file does.
+`start` is in `brief.mjs`; `next` is in `review-state.mjs`, since the one next step is what the change still owes, and `ready` in `push.mjs`. Pieces the gate,
+the push, CI and the landing share are apart from them, in `pull-request.mjs`, `epic-problems.mjs` and `test-reports.mjs`, but for two:
+`land` takes the pull request's text from `push.mjs` (`describe`), and `ci` what a job compiled from `gate.mjs` (`phasesOf`).
+`config.json`'s `guarantees` say which files enforce each guarantee.
+
 ## The steps run as origin/main has them
 
 Every step takes the loop's folder from `origin/main` into `tmp/loop/loop/<commit>/` and runs that copy,

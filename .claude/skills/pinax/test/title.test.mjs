@@ -7,7 +7,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { EPIC, world, reviewBy } from './harness.mjs'
 import { stepNext } from './harness-next.mjs'
-import { titleOf } from '../loop/gate.mjs'
+import { titleOf } from '../loop/push.mjs'
 
 const gh = (w) => fs.readFileSync(path.join(w.fake, 'gh-calls'), 'utf8')
 const remoteHead = (w) => w.sh(['git', 'rev-parse', 'refs/heads/story/ST01'], w.remote)
