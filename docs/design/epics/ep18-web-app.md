@@ -1012,3 +1012,26 @@ D-085 has the choices.
 - **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_privacy.rs tests/tests/web_reviews.rs tests/tests/web_design.rs tests/tests/site_shortcuts.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web app (the browser's side); Command line (composition root); Site
 - **Commands**: `pinax web`
+
+### ST221: A meeting is prepared with an agent from its page
+
+`Prepare with an agent`, beside `Since you last met`, opens a session on the page and asks it to prepare the meeting, as it would be asked in a terminal: the manual says how, once for both (D-088).
+
+- **AC221a** `test`: the button is at the right of the heading `Since you last met`, on the page of a regular meeting and on that of a meeting not held yet, also when the part says that nothing is new. It is not there when no meeting was held yet, while what is private is hidden, or with `Show only this page`.
+- **AC221b** `test`: pressed with no session of this page open, it starts one as `Start a session` does and shows it; once the program can take a line it is sent one message: `Prepare me for this meeting: run pinax meet <the regular meeting's id> --prep and follow "Prepare a meeting" in .agents/rules/meetings-and-reviews.md.` It is sent once, names no person and holds nothing of the page.
+- **AC221c** `test`: with a session of this page not ended, it opens that one, the one `Show the session` would, and sends it the message. When that one waits for an answer nothing is sent, and the session's foot says so in the words it has for a session that cannot be told of a page.
+- **AC221d** `test`: when the program ends or never takes a line, nothing is typed later: the same red line says that the session was not told. Two presses send one message while the first is under way.
+- **AC221e** `test`: with the keyboard, in the two shapes a screen is looked at in, no WCAG 2 A or AA violation.
+- **AC221f** `doc`: the glossary says that a session is sent one of two messages and nothing else; the site's guide on holding a 1:1 has the button as a step.
+- **AC221g** `person`: pressed on a store in use, it ends in topics proposed, and nothing written before they are agreed to.
+
+- **Design**: meeting-prepared-light-wide.png, meeting-prepared-dark-narrow.png, series-no-date-light-wide.png, series-no-date-dark-wide.png, approved 2026-12-29
+- **Size**: S: one button that starts or opens a session as two others do, and one message sent the way another is.
+- **Risk**: medium: it types into a program of the person's that acts on their store, so that it is sent once, and never into a question the program asks, is what matters.
+- **Agreed**: 2026-12-29, D-088
+- **Status**: open
+- **Depends on**: ST220
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_meeting.rs tests/tests/web_privacy.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Attention (day, health, review); Web; Web app (the browser's side); hc adapter; Command line (composition root); Site
+- **Commands**: `pinax web`

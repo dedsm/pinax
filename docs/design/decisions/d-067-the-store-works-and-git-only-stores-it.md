@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-081 (the search's database holds words of the pages), and by D-082 (the dates of activity take a page's working copy from the run's one reading)
+status: accepted, amended by D-081 (the search's database holds words of the pages), and by D-082 (the dates of activity take a page's working copy from the run's one reading), and by D-088 (its comparison is made with a past day too)
 date: 2026-12-25
 ---
 
