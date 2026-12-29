@@ -158,3 +158,20 @@ The tutorial makes the store with `--no-gpg` and does not say what the other way
 - **Done when**: `scripts/dev test tests/tests/init.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Encryption; Store lifecycle (manual and versions); git adapter; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax init`
+
+### ST226: What is chosen while installing is in the guides and in the agent's text
+
+A choice that Pinax's install gains is told to who installs by hand and to the agent that installs for somebody, or the check fails.
+
+- **AC226a** `test`: an option of the Home Manager module that a person turns on or off, and a question or an option of `pinax setup`, is named by the install guides and by the text an agent installs from; one that either does not name is refused, by name, as a command that no page names is, unless the same list gives the reason.
+- **AC226b** `doc`: AGENTS.md, under the pages of the site, says that a story which changes how Pinax is installed changes both.
+
+- **Design**: none: a check, and words where some are missing
+- **Size**: XS: one more kind of name in a check that is there.
+- **Risk**: medium: it is one of the checks, and a wrong refusal stops every story after it.
+- **Agreed**: 2026-12-30, asked for that day: the install guide and the agent's instructions are brought up to date by each story that adds to the install, the app first
+- **Status**: open
+- **Depends on**: ST222
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
+- **Contexts**: Build and verification; Site
