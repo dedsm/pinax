@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-087 (recording by hand)
 date: 2026-12-21
 ---
 

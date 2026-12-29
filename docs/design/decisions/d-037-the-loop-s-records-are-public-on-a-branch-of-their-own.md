@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-066 (which checks are compared)
+status: accepted, amended by D-066 (which checks are compared), D-087 (a brief no longer fetches or counts a trial's builds)
 date: 2026-12-22
 ---
 
