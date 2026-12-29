@@ -1859,7 +1859,9 @@
         "route": "design",
         "why": "It needs a per-session setting that never reaches David's own conversations, shared with P21. The threshold's semantics in Claude Code must be checked. It also needs the compaction measure first, and a trial rule beside the effort trial's in config.json and tally.mjs (the done check, the risk floor, the judge)."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: at today's prices of cache reads a compaction costs about what it saves",
+      "decided": "2026-12-29T20:32:15.284Z"
     },
     {
       "id": "P43",
@@ -2412,7 +2414,9 @@
         "route": "design",
         "why": "It changes who answers findings, which the review guarantee rests on (feat SKILL.md and review.mjs). It reverses a stated design choice of the loop and adds a role the report and the judge must count. It needs settling against open P42 first."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: priced again on the 32 builds since ST181, it saves between -$0.24 and $0.16 on a median M build and loses on an S one",
+      "decided": "2026-12-29T20:32:15.377Z"
     },
     {
       "id": "P51",
@@ -3360,7 +3364,9 @@
         "route": "design",
         "why": "It adds a writing agent to the review and gate path (feat SKILL.md, review.mjs, loop.mjs) and changes who commits a fix, which the fix reviewer, the audit's trail and the report's span all read. The handoff and the agent's permissions need design first, and P42's compaction trial should be weighed against it."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: P50 priced a second time; dropped with it",
+      "decided": "2026-12-29T20:32:15.468Z"
     },
     {
       "id": "P63",
@@ -4472,7 +4478,9 @@
         "why": "The code is one condition in riskOf, but it lowers the risk floor and would have cost ST122 a medium security finding. Settle first which paths of the web app and the file system adapter should call the security reviewer for their own sake, and take this only with that."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: it would save about $1.24 on a few builds, and the review it would have skipped in ST122 found a medium fault",
+      "decided": "2026-12-29T20:32:15.558Z"
     },
     {
       "id": "P78",
@@ -4676,7 +4684,9 @@
         "why": "It only adds facts to two briefs and drops none, though brief.mjs and config.json enforce the review guarantee and the risk floor. The one thing to watch is that the tests reviewer never trades a criterion's proof for a cheaper test."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: the browsers are shared since, and AGENTS.md rule 9 says when a test may open one",
+      "decided": "2026-12-29T20:32:15.649Z"
     },
     {
       "id": "P81",
@@ -4752,7 +4762,9 @@
         "why": "It adds one measure read from records the loop already writes and changes no verdict of the judge, whose files it touches. Only durations may be published, never the times a step began or ended (D-037)."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST217",
+      "decided": "2026-12-29T20:32:14.638Z"
     },
     {
       "id": "P82",
@@ -5065,7 +5077,9 @@
         "why": "It repeats P59's split one share further, and every test still runs once. The doctests must follow the last share, and the case lines for documents, the loop's own files and merges must hold for a third share. If P79 is accepted first, measure again before adding the runner."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: done since: CI's Linux check runs in six shares",
+      "decided": "2026-12-29T20:32:15.744Z"
     },
     {
       "id": "P86",
@@ -5276,7 +5290,9 @@
         "why": "One profile entry that touches no guarantee, no test and no released build; the only risk is a longer build when the cache is cold, which the measurement each way settles."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST218",
+      "decided": "2026-12-29T20:32:15.102Z"
     },
     {
       "id": "P89",
@@ -5335,7 +5351,9 @@
         "why": "brief.mjs enforces the review guarantee, but no review, file or byte bound goes away: only the order and what is printed change, and each file not printed stays named with its command. ST150 edits the same file, so build it with or after that story."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "accepted",
+      "story": "ST217",
+      "decided": "2026-12-29T20:32:14.733Z"
     },
     {
       "id": "P90",
@@ -5391,7 +5409,9 @@
         "why": "It changes what the judge compares, so past verdicts will read differently. Decide first how the baselines' own builds and the model trials are placed, what a build with no re-rating uses, and where a build past M goes."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: it was for the judge, which D-087 took away, and health reads dollars against the lines changed",
+      "decided": "2026-12-29T20:32:15.837Z"
     },
     {
       "id": "P91",
@@ -5442,7 +5462,9 @@
         "why": "Closing the three is David's decision and needs no code. The mark is one condition in the list ST150 adds, best built with it; it touches the judge's file but none of its verdicts."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: P42, P50 and P62 are dropped, and new proposals name no price table",
+      "decided": "2026-12-29T20:32:15.925Z"
     },
     {
       "id": "P92",
@@ -5642,7 +5664,9 @@
         "why": "It takes a read away from the review guarantee, so it is David's call. Settle how the risk row tells a story from a specs-only change, and whether the records keep raising the risk to medium. It overlaps open P76 and P82, which only make the same reviewer's later reads cheaper."
       },
       "prices": "2026-12-21",
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: over the last 20 builds it would have saved about $0.09 a build, for a read given up",
+      "decided": "2026-12-29T20:32:16.005Z"
     },
     {
       "id": "P94",
@@ -6858,7 +6882,9 @@
         "route": "obvious",
         "why": "It changes words in one brief and strengthens the review guarantee; what is noted and what holds a landing is still decided by severity alone, as today."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST217",
+      "decided": "2026-12-29T20:32:14.829Z"
     },
     {
       "id": "P109",
@@ -6928,7 +6954,9 @@
         "route": "design",
         "why": "It weakens a check of the ready and push guarantee that David set two days ago, for a gain on few builds; the time limit and the least number of runs are his to choose."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "2026-12-29: it saves at most ten minutes on a rare build, and would miss more tests that fail now and then",
+      "decided": "2026-12-29T20:32:16.076Z"
     },
     {
       "id": "P110",
@@ -7023,7 +7051,9 @@
         "route": "obvious",
         "why": "Tests move with their words unchanged and no guarantee's file is touched; the names of test files in epics and guides that cite them have to follow."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST218",
+      "decided": "2026-12-29T20:32:15.011Z"
     },
     {
       "id": "P111",
@@ -7186,7 +7216,9 @@
         "route": "design",
         "why": "The two files enforce the gate, review, push, CI, landing, the done check and the risk floor, so where each part goes and which guarantee each new file is named under is settled first."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST219",
+      "decided": "2026-12-29T20:32:15.193Z"
     },
     {
       "id": "P112",
@@ -7239,7 +7271,9 @@
         "route": "obvious",
         "why": "It is a small fix to what a retro remembers, in files that enforce no guarantee."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST217",
+      "decided": "2026-12-29T20:32:14.920Z"
     }
   ]
 }

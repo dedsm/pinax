@@ -1,5 +1,5 @@
 ---
-status: accepted, amended by D-069 (decisions 3 and 4), on 2026-12-27 (a low finding of the closing reviewer is noted) and on 2026-12-28 (a fix of the declaration is the architecture reviewer's)
+status: accepted, amended by D-069 (decisions 3 and 4), on 2026-12-27 (a low finding of the closing reviewer is noted), on 2026-12-28 (a fix of the declaration is the architecture reviewer's) and on 2026-12-29 (the fix of a medium finding is read again, what is left of an earlier finding keeps its severity, and a brief prints no diff)
 date: 2026-12-25
 ---
 
@@ -32,12 +32,13 @@ the change risked. The minutes went the same way: the whole suites ran at every 
    while a finding is open: code written after a reviewer run early calls its own, and the trail is read whole.
    Every finding is owed an answer but one: a low finding of the closing reviewer is noted. It asks for none and holds
    nothing, and the report and the pull request's text have it as noted. Beside a medium or higher one of the same read it
-   may be fixed in that round, and answered so. The retro looks at the noted findings again, each named in its brief.
-2. **What calls a reader after it.** The fix of a critical or high finding of its own, and any commit of code or tests
+   may be fixed in that round, and answered so. What is left of an earlier finding answered as fixed is no new low finding: it
+   keeps that finding's severity, unless the reviewer says why what is left matters less. The retro looks at the noted findings again, each named in its brief.
+2. **What calls a reader after it.** The fix of a critical, high or medium finding of its own, and any commit of code or tests
    that answers none of its findings (a check that failed, a red CI run, a conflict settled by hand): the closing
    reviewer, on those commits alone. A commit it is not given that touches the declaration, its check or a decision
    record: the architecture reviewer, on that commit alone; one that changes the declaration, that reviewer
-   before the closing one, given to it or not. The fix of its medium or low findings, and a change of
+   before the closing one, given to it or not. The fix of its low findings alone, and a change of
    documents alone: nobody.
 3. **A commit is read by its patch.** Each review keeps the commits its brief was made of, so a rebase that changes
    none of them owes no read, and one that changed a commit owes that commit's. A commit the branch still holds stands
@@ -49,8 +50,16 @@ the change risked. The minutes went the same way: the whole suites ran at every 
 5. **A change to the specs alone** is read again, on the commits that go past its findings: one that answers none, that
    adds or removes a story, or that changes a story no finding it answers is about.
 
+6. **A reviewer reads the change itself.** Its brief prints no diff: the change is the branch against `main`, which it
+   reads with git. The script names commits only where the branch does not tell them: the tests commit, to the tests
+   reviewer, since code is written while it reads; what came after an earlier read, to who reads that; and, of a commit
+   a rebase changed, the commit it was and what the base brought to the same files, to who reads it against both sides
+   (D-069). It prints none of them. The script finds them from its own records, and nothing the builder says chooses them.
+
 ## Rejected
 
+- **Print the diff in each brief**, as was done until 2026-12-29: it was bounded at 96 KB, 11 of 17 changes were larger,
+  and the reviewers read the diff with git all the same.
 - **Keep the three and let each spare low fixes**: each still waits for its own gate, and a rule of what each spares is
   three rules to keep.
 - **No read after the round**: the fixes are commits no one else reads, and the trail is the one place where a claim
@@ -60,8 +69,9 @@ the change risked. The minutes went the same way: the whole suites ran at every 
 
 ## Costs
 
-The fix of a medium finding of the closing reviewer's lands unread, and so does that of a low one fixed beside it; a low one
-nobody fixes lands as it is, noted. A break a middle gate does not run is found at the
+The fix of a low finding of the closing reviewer's lands unread; a low one nobody fixes lands as it is, noted. The fix of a
+medium one costs one more closing read, about $0.29 in the builds before 2026-12-29. A reviewer may leave a file of the
+change unread, which what the reviews raise would show. A break a middle gate does not run is found at the
 last one, which then costs one more whole run. The report says what the closing read cost and raised, and the tally
 what each reviewer's first read and its later ones did.
 

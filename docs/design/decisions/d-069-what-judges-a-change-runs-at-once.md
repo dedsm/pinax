@@ -1,5 +1,5 @@
 ---
-status: accepted, amended on 2026-12-27 (decision 3, the browser's tests run 20 times and the jobs that never ran; decision 9, added)
+status: accepted, amended on 2026-12-27 (decision 3, the browser's tests run 20 times and the jobs that never ran; decision 9, added) and on 2026-12-29 (decision 1, a test in a browser's file opens one)
 date: 2026-12-26
 ---
 
@@ -23,8 +23,9 @@ still took as long for their size: what is left is the waiting.
 1. **The gate is quick.** It runs formatting, clippy, the build, the conformance checks and every test of the workspace
    that opens no browser (`scripts/dev check --no-browser`: 2,041 tests in 33 s of a check of 1 min 56 s, measured
    2026-12-26), then the story's own tests and those that failed last, here or in CI. A test it runs that asks for a
-   browser fails. Which tests open one is told by their file (`web*` and `browser*` of the black-box tests), so that no
-   list is kept: 401 tests are left to CI, some 34 of which open none.
+   browser fails. Which tests open one is told by their file (`web*`, `browser*` and `site*` of the black-box tests), so that no
+   list is kept. The file is held to it from both sides: a test in one of those that never asks for a browser fails too,
+   wherever it runs, and says to move it, unless it says itself why it stays.
 2. **The whole suites are CI's.** No step of a build runs them here. A done check's `scripts/dev check` is proven by
    CI's run on the exact head that lands, and of `--nix` only what CI does not run runs here (`scripts/dev mac-paths`),
    beside the reviewers.
@@ -84,7 +85,7 @@ still took as long for their size: what is left is the waiting.
 - **Keep one whole run here, before the change is sent**: the same tests, tools and fonts as CI's, for the minutes they
   take, and three builds could not run beside each other.
 - **A list of the tests that open a browser**: a second source that a new test would leave stale; the file's name and
-  the refusal hold it.
+  the two refusals hold it.
 - **Merge by GitHub's auto-merge**: it knows the checks, not the reads owed nor the findings open.
 - **End the command at the first failure**: the builder would fix one thing and send again, a round for each.
 
