@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 mod clippy;
 mod comments;
 mod decisions;

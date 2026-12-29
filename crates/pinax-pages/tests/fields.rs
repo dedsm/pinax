@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 use pinax_pages::fields::{FIELDS, FieldType, field, is_builtin, names, position};
 use pinax_pages::schema::{Kind, ShapeTag};
 

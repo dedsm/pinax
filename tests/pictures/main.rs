@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_lines)]
+
 mod films;
 mod stores;
 

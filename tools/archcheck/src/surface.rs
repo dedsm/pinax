@@ -5,7 +5,7 @@ use syn::buffer::{Cursor, TokenBuffer};
 use syn::visit::{self, Visit};
 use syn::{ItemExternCrate, ItemUse, Macro, UseTree};
 
-use crate::declaration::{Declaration, ReadOf};
+use crate::declaration::{Declaration, ReadOf, Reads};
 use crate::deps::{Package, Workspace, join};
 use crate::report::{Report, Rule};
 
@@ -16,6 +16,7 @@ pub fn check(root: &Path, declaration: &Declaration, ws: &Workspace, files: &[St
             crates.insert(lib, c.id.as_str());
         }
     }
+    let mut imported: BTreeSet<(&str, &str, String)> = BTreeSet::new();
     let packages: BTreeSet<&str> = files.iter().filter_map(|f| f.strip_suffix("/Cargo.toml")).collect();
     for package in &ws.packages {
         let Some(c) = package.context.as_deref().and_then(|id| declaration.context(id)) else { continue };
@@ -51,6 +52,7 @@ pub fn check(root: &Path, declaration: &Declaration, ws: &Workspace, files: &[St
                 if target == c.id {
                     continue;
                 }
+                imported.insert((c.id.as_str(), target, module.clone()));
                 let surface = declaration.context(target).map(|t| t.surface.as_slice()).unwrap_or_default();
                 let what = format!("{file}: {} imports {name}::{module}", c.id);
                 if !surface.contains(&module) {
@@ -65,6 +67,30 @@ pub fn check(root: &Path, declaration: &Declaration, ws: &Workspace, files: &[St
                     }
                     ReadOf::Nothing => report.cross(Rule::A3, format!("{what}, but its reads do not name {target}")),
                 }
+            }
+        }
+    }
+    check_unused(declaration, ws, &crates, &imported, report);
+}
+
+fn check_unused(
+    declaration: &Declaration,
+    ws: &Workspace,
+    crates: &BTreeMap<String, &str>,
+    imported: &BTreeSet<(&str, &str, String)>,
+    report: &mut Report,
+) {
+    for (c, _) in declaration.with_crates().filter(|(_, krate)| ws.at(krate).is_some()) {
+        let Reads::Some(reads) = &c.reads else { continue };
+        for read in reads.iter().filter(|r| crates.values().any(|id| *id == r.context)) {
+            let (id, target) = (c.id.as_str(), read.context.as_str());
+            for module in read.surface.iter().filter(|m| !imported.contains(&(id, target, (*m).clone()))) {
+                report.cross(
+                    Rule::A3,
+                    format!(
+                        "{id} reads {target}::{module}, which no file of its crate imports: take it out of its reads"
+                    ),
+                );
             }
         }
     }

@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 pub mod crypt_rules;
 pub mod deep;
 pub mod message_rules;

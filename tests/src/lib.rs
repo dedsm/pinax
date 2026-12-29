@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_lines)]
+
 mod asking;
 mod browser;
 pub mod changing;
@@ -16,13 +18,16 @@ mod herdr;
 mod hooks;
 pub mod inbox;
 mod machine;
+pub mod meeting_open;
 mod opened;
+pub mod page_read;
 mod pages;
 mod programs;
 pub mod reading;
 pub mod release;
 mod request;
 mod series;
+pub mod session_beside;
 pub mod sheets;
 pub mod site;
 mod starting;
@@ -33,6 +38,7 @@ pub mod waiting;
 pub mod walking;
 mod watched;
 mod web;
+pub mod work_changed;
 pub mod workload;
 mod workspace;
 

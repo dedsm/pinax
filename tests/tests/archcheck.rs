@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use pinax_spec::{Run, Sandbox, archcheck, checkout};
+use pinax_spec::{Run, Sandbox, archcheck, checkout, golden};
 
 struct Tree {
     s: Sandbox,
@@ -896,4 +896,214 @@ fn ac182d_the_declaration_holds_tasks_and_no_promises_and_nothing_of_the_old_pro
     assert!(named("tasks").is_some_and(|tasks| tasks.contains("\nname = \"Tasks\"\n")), "the context Tasks");
     let left: Vec<&str> = text.lines().filter(|line| line.to_lowercase().contains("dstask")).collect();
     assert!(left.is_empty(), "{left:?}");
+}
+
+const READS_THE_DATE: &str = "reads = [{ context = \"kernel\", surface = [\"date\"] }]";
+
+const READS_THE_PATH_TOO: &str = "reads = [{ context = \"kernel\", surface = [\"date\", \"relpath\"] }]";
+
+const USES_THE_PATH: &str = "pinax_kernel::relpath::RelPath(\"boat.md\".to_owned())";
+
+#[test]
+fn ac214a_a_module_a_context_reads_and_no_file_of_its_crate_imports_is_refused_whoever_else_imports_it() {
+    for unused in ["relpath", "store"] {
+        let t = Tree::plant("passing");
+        let reads = format!("reads = [{{ context = \"kernel\", surface = [\"date\", \"{unused}\"] }}]");
+        t.edit(DECLARATION, READS_THE_DATE, &reads);
+        t.generate();
+        let run = t.check();
+        let said = said(&run);
+        crosses(run, "A3", &["pages", &format!("kernel::{unused}")]);
+        for used in ["fs reads", "kernel::date"] {
+            assert!(!said.contains(used), "expected {unused} alone named, and pages alone:\n{said}");
+        }
+    }
+}
+
+#[test]
+fn ac214a_a_module_a_test_alone_imports_is_used() {
+    let places = [
+        ("crates/pinax-pages/tests/paths.rs", format!("#[test]\nfn a_path() {{\n    let _ = {USES_THE_PATH};\n}}\n")),
+        (
+            "crates/pinax-pages/src/internal.rs",
+            format!(
+                "#[cfg(test)]\nmod tests {{\n    #[test]\n    fn a_path() {{\n        let _ = {USES_THE_PATH};\n    }}\n}}\n"
+            ),
+        ),
+    ];
+    for (file, text) in places {
+        let t = Tree::plant("passing");
+        t.edit(DECLARATION, READS_THE_DATE, READS_THE_PATH_TOO);
+        t.s.write(file, &text);
+        t.generate();
+        passes(t.check());
+    }
+}
+
+#[test]
+fn ac214a_a_read_of_or_by_a_context_with_no_crate_is_not_asked_about() {
+    let t = Tree::plant("passing");
+    t.edit(
+        DECLARATION,
+        "paths = [\"tests/**\"]\nreads = []",
+        "paths = [\"tests/**\"]\nsurface = [\"built\"]\nreads = [{ context = \"kernel\", surface = [\"relpath\"] }]",
+    );
+    t.edit(
+        DECLARATION,
+        "reads = [{ context = \"kernel\", surface = [\"store\"] }]",
+        "reads = [{ context = \"kernel\", surface = [\"store\"] }, { context = \"acceptance\", surface = [\"built\"] }]",
+    );
+    t.generate();
+    passes(t.check());
+}
+
+const LONG: &str = "too_many_lines";
+
+const LIMIT: &str = "too-many-lines-threshold = 150";
+
+fn a_function(name: &str, lines: usize) -> String {
+    let body = "    let _ = std::hint::black_box(1);\n".repeat(lines);
+    format!("fn {name}() {{\n{body}}}\n")
+}
+
+fn lines_of_the_checkout(file: &str, holding: &str) -> String {
+    let text = std::fs::read_to_string(checkout().join(file)).unwrap_or_else(|e| panic!("reading {file}: {e}"));
+    text.lines().filter(|line| line.contains(holding)).map(|line| format!("{line}\n")).collect()
+}
+
+fn a_tree_with_the_checkout_s_lints() -> Tree {
+    let t = Tree::plant("passing");
+    t.append("Cargo.toml", &format!("\n[workspace.lints.clippy]\n{}", lines_of_the_checkout("Cargo.toml", LONG)));
+    for package in ["crates/pinax-kernel", "crates/pinax-pages", "crates/pinax-fs", "tools/probe", "tests"] {
+        t.append(&format!("{package}/Cargo.toml"), "\n[lints]\nworkspace = true\n");
+    }
+    t.s.write("crates/pinax-pages/tests/walk.rs", "");
+    for (root, of) in [
+        ("crates/pinax-pages/src/lib.rs", "crates/pinax-pages/src/lib.rs"),
+        ("crates/pinax-pages/tests/walk.rs", "crates/pinax-pages/tests/fields.rs"),
+        ("crates/pinax-fs/src/lib.rs", "crates/pinax-fs/src/lib.rs"),
+        ("tools/probe/src/main.rs", "tools/archcheck/src/main.rs"),
+        ("tests/tests/smoke.rs", "tests/spec.rs"),
+    ] {
+        let text: String = t.read(root).lines().filter(|l| !l.starts_with("//!")).map(|l| format!("{l}\n")).collect();
+        t.s.write(root, &format!("{}{text}", lines_of_the_checkout(of, LONG)));
+    }
+    t.generate();
+    t
+}
+
+#[test]
+fn ac214c_a_function_of_the_product_over_the_limit_is_refused_in_a_context_an_adapter_and_a_tool_alike() {
+    let t = a_tree_with_the_checkout_s_lints();
+    for (package, file) in [
+        ("pinax-pages", "crates/pinax-pages/src/page.rs"),
+        ("pinax-fs", "crates/pinax-fs/src/store.rs"),
+        ("probe", "tools/probe/src/main.rs"),
+    ] {
+        t.append(file, &format!("\npub {}", a_function("goes_on", 151)));
+        let run = t.clippy(&["-p", package, "--all-targets"]);
+        let said = said(&run);
+        assert_ne!(run.code, 0, "expected {package}'s long function refused:\n{said}");
+        for name in [file, "too many lines", "(151/150)"] {
+            assert!(said.contains(name), "expected {name:?} of {package}'s long function:\n{said}");
+        }
+    }
+}
+
+#[test]
+fn ac214c_a_function_under_the_limit_passes_and_a_long_test_does_in_every_crate() {
+    let t = a_tree_with_the_checkout_s_lints();
+    for file in ["crates/pinax-pages/src/page.rs", "crates/pinax-fs/src/store.rs"] {
+        let test = a_function("a_walk", 160).replace('\n', "\n    ");
+        t.append(
+            file,
+            &format!(
+                "\npub {}\n#[cfg(test)]\nmod tests {{\n    #[test]\n    {}\n}}\n",
+                a_function("goes_on", 120),
+                test.trim_end()
+            ),
+        );
+    }
+    for file in ["tests/tests/smoke.rs", "crates/pinax-pages/tests/walk.rs", "tools/probe/src/main.rs"] {
+        t.append(file, &format!("\n#[test]\n{}", a_function("a_walk", 160)));
+    }
+    let run = t.clippy(&["--workspace", "--all-targets"]);
+    assert_eq!(run.code, 0, "expected 120 lines, and a test of 160, to pass:\n{}", said(&run));
+}
+
+#[test]
+fn ac214c_every_generated_file_holds_the_one_limit_and_the_root_s_holds_no_ban() {
+    let t = Tree::plant("passing");
+    t.generate();
+    let read = |root: &Path| std::fs::read_to_string(root.join("clippy.toml")).unwrap_or_default();
+    for (whose, text) in [("the tree's", read(&t.root())), ("the checkout's", read(&checkout()))] {
+        assert!(text.lines().any(|line| line == LIMIT), "expected {whose} root clippy.toml to hold the limit:\n{text}");
+        assert!(
+            !text.contains("disallowed"),
+            "expected no ban in {whose} root clippy.toml, which the adapters read:\n{text}"
+        );
+    }
+    for rel in GENERATED {
+        let text = t.read(rel);
+        assert!(text.lines().any(|line| line == LIMIT), "expected {rel} to hold the limit:\n{text}");
+        assert!(text.contains("disallowed-methods"), "expected {rel} to keep its bans:\n{text}");
+    }
+    t.append("clippy.toml", "# edited by hand\n");
+    t.track();
+    crosses(t.check(), "A5", &["clippy.toml: differs"]);
+}
+
+fn bans(text: &str) -> Vec<&str> {
+    text.lines().filter(|line| line.starts_with("    { path = ")).collect()
+}
+
+#[test]
+fn ac214c_the_limit_lifts_no_ban_of_a_crate() {
+    let root = checkout();
+    let read = |rel: &str| std::fs::read_to_string(root.join(rel)).unwrap_or_else(|e| panic!("reading {rel}: {e}"));
+    let kernel = read("crates/pinax-kernel/clippy.toml");
+    let settled = |text: &str| text.lines().skip_while(|line| line.starts_with('#')).collect::<Vec<_>>().join("\n");
+    golden("bans", &settled(&kernel));
+    let mut others = 0;
+    for entry in std::fs::read_dir(root.join("crates")).expect("the crates") {
+        let file = entry.expect("a crate").path().join("clippy.toml");
+        let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        others += 1;
+        if text.contains("which uses nothing:") {
+            assert_eq!(settled(&text), settled(&kernel), "{} bans what the kernel's does", file.display());
+            continue;
+        }
+        let given: Vec<&str> = bans(&kernel).into_iter().filter(|ban| !bans(&text).contains(ban)).collect();
+        assert!(given.iter().all(|ban| ban.contains("\"std::env::")), "{} lifts more: {given:#?}", file.display());
+    }
+    assert!(others > 10, "expected the crates' files read: {others}");
+}
+
+#[test]
+fn ac214c_every_crate_takes_the_limit_and_lets_off_its_tests_alone() {
+    let root = checkout();
+    let mut wrong = Vec::new();
+    let mut packages = 0;
+    for top in ["crates", "tools", "xtask"] {
+        let sources: Vec<PathBuf> = walkdir::WalkDir::new(root.join(top))
+            .into_iter()
+            .map(|entry| entry.expect("a file of the checkout").into_path())
+            .collect();
+        for manifest in sources.iter().filter(|p| p.ends_with("Cargo.toml")) {
+            let text = std::fs::read_to_string(manifest).expect("a manifest reads");
+            packages += 1;
+            if !text.contains("[lints]\nworkspace = true") {
+                wrong.push(format!("{}: takes no lint of the workspace", manifest.display()));
+            }
+        }
+        for source in sources.iter().filter(|p| p.extension().is_some_and(|e| e == "rs")) {
+            let text = std::fs::read_to_string(source).expect("a source reads");
+            let let_off = text.lines().filter(|l| l.contains(LONG) || l.contains("clippy::pedantic"));
+            wrong.extend(
+                let_off.filter(|l| !l.contains("cfg_attr(test,")).map(|l| format!("{}: {l}", source.display())),
+            );
+        }
+    }
+    assert!(packages > 20, "expected the packages of the checkout read: {packages}");
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

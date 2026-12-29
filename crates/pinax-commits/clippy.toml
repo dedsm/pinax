@@ -3,6 +3,8 @@
 # pinax-commits is the commits context's crate (docs/design/architecture/architecture.toml), which uses nothing:
 # everything else outside its own values is banned, and sleeping everywhere.
 
+too-many-lines-threshold = 150
+
 disallowed-methods = [
     { path = "std::fs::canonicalize", reason = "the file system is reached through a port, implemented by the fs adapter" },
     { path = "std::fs::copy", reason = "the file system is reached through a port, implemented by the fs adapter" },

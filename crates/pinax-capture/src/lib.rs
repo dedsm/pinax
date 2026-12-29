@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::too_many_lines))]
+
 pub mod capture;
 pub mod findings;
 pub mod inbox;

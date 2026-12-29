@@ -136,6 +136,9 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
+# A function of the product is at most as long as the generated clippy.toml files say (D-086). Each crate lifts it for its
+# tests' build alone.
+too_many_lines = "deny"
 
 # What a page is answered reaches a browser test as JSON and base64 (D-058): unoptimised, reading it is about a tenth of
 # the test's CPU.

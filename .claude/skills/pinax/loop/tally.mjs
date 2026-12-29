@@ -16,6 +16,7 @@
 // M0.01zt and M0.01zu).
 import fs from 'node:fs'
 import path from 'node:path'
+import { longFilesAnswered, longFilesBrief, longFilesOf, longFilesSchema, longFilesText } from './long-files.mjs'
 import { notPutRight, nowAndThenOver } from './now-and-then.mjs'
 import { briefsOf, buildMinutesOf, cleanRecord, keepRetro, landedAt, powerStateOf, readRecords, retrosOf, runsOf, shareRecords, shareText, whoOf } from './records.mjs'
 import { add, zero } from './span.mjs'
@@ -1481,6 +1482,7 @@ export const tallyOf = (root, cfg, found = null) => {
     reads,
     rounds,
     now_and_then: nowAndThen,
+    long_files: longFilesOf(root, cfg, retros),
     noted,
     roles: ranked,
     shell: shellKinds,
@@ -1601,6 +1603,7 @@ const LINES = {
       : 'rounds: no build recorded them yet',
   ],
   now_and_then: ({ now_and_then: xs }) => (xs.length ? xs.map((x) => `fails now and then: ${x.test}, in ${x.builds.join(', ')}`) : ['fails now and then: no test, in the builds that kept it']),
+  long_files: (t) => longFilesText(t.long_files),
   reads: (t) => {
     const told = (x) => (x.reads ? `${x.reads} reads, ${money(x.dollars)}, ${SEVERITIES.filter((k) => x.severities[k]).map((k) => `${x.severities[k]} ${k}`).join(', ') || 'no finding'}` : 'none')
     const f = t.reads.full_checks
@@ -1705,7 +1708,7 @@ const QUESTIONS = {
 }
 // What the retro's proposer answers, as the JSON Schema Claude Code holds its run's output to (D-035): generated from
 // what retro record checks (assessmentOf, and the answer to each question).
-export const proposalsSchema = (cfg) => {
+export const proposalsSchema = (cfg, asked = []) => {
   const text = TEXT
   const expectation = {
     type: 'object',
@@ -1727,7 +1730,8 @@ export const proposalsSchema = (cfg) => {
   }
   // One of the two answers, as the record asks: a proposal's title, or the figures that say why none.
   const answer = { type: 'object', properties: { proposal: text, none: text }, anyOf: [{ required: ['proposal'] }, { required: ['none'] }] }
-  return { type: 'object', properties: { proposals: { type: 'array', items: proposal }, ...Object.fromEntries(Object.keys(QUESTIONS).map((k) => [k, answer])) }, required: ['proposals', ...Object.keys(QUESTIONS)] }
+  const long = asked.length ? { long_files: longFilesSchema(asked, text) } : {}
+  return { type: 'object', properties: { proposals: { type: 'array', items: proposal }, ...Object.fromEntries(Object.keys(QUESTIONS).map((k) => [k, answer])), ...long }, required: ['proposals', ...Object.keys(QUESTIONS), ...Object.keys(long)] }
 }
 
 const assessmentOf = (cfg, p) => {
@@ -1825,6 +1829,7 @@ const proposerBrief = (root, cfg) => {
     '',
     'Any rule, reviewer, check, dependency or feature may be proposed for removal, and ending a thing is weighed before trimming it.',
     '',
+    ...longFilesBrief(t.long_files.asked),
     '## What each proposal carries',
     '',
     '- `files`: the paths it would change.',
@@ -1834,13 +1839,13 @@ const proposerBrief = (root, cfg) => {
     'End with one fenced JSON block:',
     '',
     '```json',
-    `{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "${ROUTES[ROUTES.length - 1]}", "why": "..."}}], ${Object.keys(QUESTIONS).map((k) => `"${k}": {"none": "..."}`).join(', ')}}`,
+    `{"proposals": [{"kind": "...", "title": "...", "why": "...", "arithmetic": "...", "files": ["..."], "expectations": [{"size": "M", "measure": "dollars", "change": -1.5}], "advice": {"route": "${ROUTES[ROUTES.length - 1]}", "why": "..."}}], ${Object.keys(QUESTIONS).map((k) => `"${k}": {"none": "..."}`).join(', ')}${t.long_files.asked.length ? ', "long_files": [{"path": "...", "whole": "..."}]' : ''}}`,
     '```',
   ]
   const file = path.join(dir, 'brief.md')
   fs.writeFileSync(file, `${lines.join('\n')}\n`)
   return {
-    data: { path: file, tally: tallyFile, facts },
+    data: { path: file, tally: tallyFile, facts, long: longOf(root, cfg, t) },
     text: `the proposer's brief: ${file}; retro run starts the proposer on it and records its proposals${shared.text ? `\n${shared.text}` : ''}`,
   }
 }
@@ -1856,10 +1861,13 @@ const record = (root, cfg, rest) => {
   return recordProposals(root, cfg, agent, data)
 }
 
+const longOf = (root, cfg, t) => ({ asked: t.long_files.asked, open: mergedList(root, cfg).proposals.filter((p) => p.state === 'open') })
+
 // The proposer's answer recorded into the project's list, or why none of it is.
 // Why the record refuses a proposer's answer, or null: what retro record checks, which a run the loop started is held to
-// before it is recorded (D-035).
-const proposalsRefused = (cfg, data) => {
+// before it is recorded (D-035). `long` are the long files its brief asked about, with
+// the open proposals, one of which may split one.
+const proposalsRefused = (cfg, data, long) => {
   if (!data || !Array.isArray(data.proposals)) return 'it ended with no proposals block (a fenced JSON {"proposals": [...]})'
   // Each proposal carries the files it would touch, its expectations and its advice, or none of the block is recorded.
   const wrong = data.proposals.flatMap((p, i) => assessmentOf(cfg, p).map((why) => `proposal ${i + 1} (${String(p?.title || 'untitled')}): ${why}`))
@@ -1872,14 +1880,18 @@ const proposalsRefused = (cfg, data) => {
     if (typeof said?.none === 'string' && (key === 'test_speed' ? said.none.trim() : /\d/.test(said.none))) return []
     return [`"${key}" (${asks}), {"proposal": "<a title of its proposals>"} or {"none": "<the figures that say why none>"}${said?.proposal ? `; no proposal of the block is titled ${JSON.stringify(said.proposal)}` : said?.none ? '; its reason names no figures' : ''}`]
   })
+  const { missing } = longFilesAnswered(long.asked, data.long_files, { open: long.open, added: data.proposals })
+  if (missing.length) unanswered.push(`"long_files" (each file past its limit), {"path": "<the file>", "proposal": "<a title of its proposals>"} or {"path": "<the file>", "whole": "<why it stands whole>"} for each, with none that holds for ${missing.join(', ')}`)
   return unanswered.length ? `it left a question unanswered, so nothing is recorded: its block needs ${unanswered.join('; and ')}` : null
 }
 
-const recordProposals = (root, cfg, agent, data) => {
-  const refused = proposalsRefused(cfg, data)
-  if (refused) return { status: 1, text: `the proposer ${agent.id}: ${refused}` }
+const recordProposals = (root, cfg, agent, data, briefed = null) => {
   const shared = readRecords(root, cfg)
   const t = tallyOf(root, cfg)
+  // The files its brief asked about, whatever landed since: with no brief at hand, those a brief would ask about now.
+  const long = briefed || longOf(root, cfg, t)
+  const refused = proposalsRefused(cfg, data, long)
+  if (refused) return { status: 1, text: `the proposer ${agent.id}: ${refused}` }
   const at = now()
   const list = mergedList(root, cfg)
   let n = maxId(list.proposals)
@@ -1901,6 +1913,7 @@ const recordProposals = (root, cfg, agent, data) => {
   }))
   const titles = data.proposals.map((p) => String(p?.title || ''))
   const answers = Object.fromEntries(Object.keys(QUESTIONS).map((key) => [key, titles.includes(data[key].proposal) ? { proposal: added[titles.indexOf(data[key].proposal)].id } : { none: data[key].none.trim() }]))
+  if (long.asked.length) answers.long_files = longFilesAnswered(long.asked, data.long_files, { open: long.open, added }).answers
   const { record: entry } = cleanRecord(whoOf(root, cfg), { at, landed: t.landed, crossed: t.crossed.map((c) => `${c.size} ${c.measure}`), proposals: added.map((p) => p.id), ...answers, agent: agent.id })
   // Written once nothing before it can fail: a step run again would add the proposals a second time.
   list.proposals.push(...added)
@@ -1920,9 +1933,10 @@ const recordProposals = (root, cfg, agent, data) => {
 // recorded (D-035); a run that fails or ends without its answer is started again once, then reported.
 const runProposer = async (root, cfg) => {
   const made = proposerBrief(root, cfg)
-  const [r] = await readerRuns(root, [{ brief: made.data.path, model: 'opus', effort: readerEffort(root) || 'high', schema: proposalsSchema(cfg), check: (data) => proposalsRefused(cfg, data) }])
+  const { long } = made.data
+  const [r] = await readerRuns(root, [{ brief: made.data.path, model: 'opus', effort: readerEffort(root) || 'high', schema: proposalsSchema(cfg, long.asked), check: (data) => proposalsRefused(cfg, data, long) }])
   if (!r.ok) return { status: 1, text: `the proposer gave no answer, nothing recorded: its first run ${r.why[0]}; started again, ${r.why[1]}` }
-  const out = recordProposals(root, cfg, { id: r.session }, r.data)
+  const out = recordProposals(root, cfg, { id: r.session }, r.data, long)
   return { ...out, text: `${r.failed ? `the proposer was started again: its first run ${r.failed[0]}\n` : ''}${out.text}` }
 }
 

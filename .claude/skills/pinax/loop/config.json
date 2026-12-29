@@ -233,6 +233,7 @@
       {"key": "reads", "measure": "what each reviewer's first read of a story and its later ones cost and raised by severity, and the share of a build's minutes its gates' checks take", "decision": "which reviewers read a story and how often, and what its gates run", "from": "D-062"},
       {"key": "rounds", "measure": "the heads of a change CI ran on, those after the second summed by what caused each: a finding, a failed job, a rebase, a new commit", "decision": "what a build's rounds are spent on, and so what the gate runs before the change is sent", "from": "D-069"},
       {"key": "now_and_then", "measure": "the tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in", "decision": "which test a retro asks to have put right", "from": "D-069"},
+      {"key": "long_files", "measure": "each file of code past its limit (long_files), with its lines and the merges that changed it since the last retro; apart, those a retro said stand whole, with why", "decision": "which long file is split", "from": "D-086"},
       {"key": "carry", "measure": "what the builder's tool results cost to carry: their tokens times the requests that carry them, by tool and by loop step (D-030)", "decision": "which reads a script takes over, and where a step feeds the builder more than it uses", "from": "D-030"},
       {"key": "steps", "measure": "the builder's own requests by loop step, by the step carry uses: each step's requests, its dollars by kind of token, its mean context and the findings answered in it, summed by size", "decision": "who fixes findings and at what context, when to compact", "from": "P63"},
       {"key": "compactions", "measure": "each compaction of the builder's context, with the build's dollars and the findings recorded after it (P41)", "decision": "how a build handles its context", "from": "P41"},
@@ -250,6 +251,15 @@
       { "what": "a test world (the loop tests' harness world())", "cost": "about 25 ms of CPU, a copy of its test file's template; the first world of each distinct start about 110 ms more, which builds the template", "platform": "Linux", "at": "2026-12-19", "from": "ST71's measure: 31 worlds against 1 in one process, 3 rounds interleaved with the harness before (105 to 148 ms a world), at load 15 to 27" },
       { "what": "a black-box test that starts the binary", "cost": "about twice as costly on macOS as on Linux", "platform": "macOS against Linux", "at": "2026-12-19", "from": "ST68's measures of the loop's tests and of CI" }
     ]
+  },
+  "long_files": {
+    "about": "The files of code written by hand that have grown long (D-086), which the tally lists and each retro judges, and nothing else reads: `limits`, the most lines of a file by the first row whose paths hold it; `skip`, what is no code written by hand (documents, data, what a tool writes, code that is another's), with the files of `generated`; and `again`, how many times its length when a retro said it stands whole a file has to reach to be asked about again.",
+    "limits": [
+      { "paths": ["tests/**", "crates/*/tests/**", ".claude/**", "scripts/**"], "lines": 1500 },
+      { "paths": ["**"], "lines": 1000 }
+    ],
+    "skip": ["docs/**", "**/*.md", "**/*.mdx", "**/*.json", "**/*.lock", "**/*.snap", "**/*.proptest-regressions", "tests/fixtures/**", "**/vendor/**", "web/src/generated.ts", ".github/workflows/release.yml"],
+    "again": 1.25
   },
   "retro": {
     "every": 10,
