@@ -49,7 +49,7 @@ Publishing is a job of its own after a merge, which nothing waits for. GitHub Pa
 - **Status**: done
 - **Depends on**: ST184
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check --nix`
+- **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/asks_site.rs tests/tests/site_guides.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Command line (composition root); Build and verification
 
 ### ST188: The site shows Pinax at work in videos
@@ -71,7 +71,7 @@ broken without making one; one short recording is made there, to prove that reco
 - **Status**: done
 - **Depends on**: ST185
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check --nix`
+- **Done when**: `scripts/dev test tests/tests/site_videos.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Build and verification
 
 ### ST186: The site has a guide for what a person does in the app each day, and pages stay true as Pinax changes
@@ -89,7 +89,7 @@ A person finds the page for what they want to do, with its video, and a story th
 - **Status**: done
 - **Depends on**: ST188
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site_guides.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
 ### ST191: The site has the guides for what is done now and then, a first week to follow, and why Pinax is as it is
@@ -108,7 +108,7 @@ A person who prepares a review, plans a quarter or sets up a second machine has 
 - **Status**: done
 - **Depends on**: ST186
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/site.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site_guides.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
 ### ST187: The reference lists the web app's keyboard shortcuts
@@ -128,5 +128,5 @@ Ctrl does, the page says so once, above both. Keys the app does not read, which 
 - **Status**: done
 - **Depends on**: ST185, ST189
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/site.rs tests/tests/web_find.rs tests/tests/web_change.rs tests/tests/web_meeting.rs tests/tests/web_session.rs tests/tests/web_walk_inbox.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site_shortcuts.rs tests/tests/web_find.rs tests/tests/web_change.rs tests/tests/web_meeting.rs tests/tests/web_session.rs tests/tests/web_walk_inbox.rs` passes, then `scripts/dev check`
 - **Contexts**: Web app (the browser's side); Build and verification

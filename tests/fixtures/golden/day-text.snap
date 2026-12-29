@@ -1,5 +1,5 @@
 ---
-source: tests/tests/web_day.rs
+source: tests/tests/asks_day.rs
 expression: actual
 ---
 pinax day — Wed 2026-12-09 · store v23 · tasks ok

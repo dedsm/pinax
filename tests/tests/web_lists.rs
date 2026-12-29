@@ -1,34 +1,13 @@
+use pinax_spec::lists_shown::{CREATED, NOW, area, at, every_list, goal, meet, meets, project, resource, store};
 use pinax_spec::reading::{SHAPES, breaks_no_rule};
 use pinax_spec::waiting::{Part, Reading, at as part_at, focus_where, items, script};
 use pinax_spec::walking::step;
-use pinax_spec::workload::{build_clean_store, page};
-use pinax_spec::{Asking, Client, Sandbox, Serving, evidence_page, meeting_with, review_page, series_page};
+use pinax_spec::workload::page;
+use pinax_spec::{Client, Sandbox, Serving, series_page};
 use serde_json::{Value, json};
 
 const NOT_IN_THE_TREE: &str =
     "![...document.querySelectorAll('[role=tree]')].some((tree) => tree.innerText.includes('Berth feed'))";
-
-const NOW: &str = "2026-12-09T09:00:00Z";
-
-const CREATED: &str = "2026-12-01";
-
-fn store() -> Sandbox {
-    let s = Sandbox::new().at(NOW);
-    s.clean_store();
-    s
-}
-
-fn goal(title: &str, fields: &[(&str, &str)]) -> String {
-    page(title, "goal", "active", CREATED, fields)
-}
-
-fn project(title: &str, fields: &[(&str, &str)]) -> String {
-    page(title, "project", "active", CREATED, fields)
-}
-
-fn area(title: &str, fields: &[(&str, &str)]) -> String {
-    page(title, "area", "active", CREATED, fields)
-}
 
 fn under(title: &str, parent: &str) -> String {
     let parent = format!("[[{parent}]]");
@@ -39,12 +18,6 @@ fn under(title: &str, parent: &str) -> String {
 fn opens(client: &mut Client, web: &Serving<'_>, scheme: &str, size: (u32, u32)) {
     client.open_as(web.address(), scheme, size);
     client.shows("Wednesday 9 December");
-}
-
-#[track_caller]
-fn at(client: &mut Client, web: &Serving<'_>, path: &str, shows: &str) {
-    client.goto(&format!("{}/{path}", web.origin()));
-    client.shows(shows);
 }
 
 const ENTRIES: &str = "[...document.querySelectorAll('[aria-label=\"Lists\"] a')].filter((at) => at.checkVisibility()).map((at) => {
@@ -173,106 +146,6 @@ fn toggle(client: &mut Client) {
     client.does("document.evaluate('//button[@aria-labelledby=//*[normalize-space()=\"Side bar\"]/@id or @aria-label=\"Side bar\"]', document, null, 9, null).singleNodeValue.click()");
 }
 
-fn resource(title: &str, status: &str, tag: &str, fields: &[(&str, &str)]) -> String {
-    let tags = format!("[{tag}]");
-    let fields: Vec<(&str, &str)> =
-        fields.iter().copied().chain((!tag.is_empty()).then_some(("tags", tags.as_str()))).collect();
-    page(title, "resource", status, CREATED, &fields)
-}
-
-fn meets(s: &Sandbox, sid: &str, date: &str, status: &str, topics: &[&str]) {
-    s.write(&format!("resources/{sid}/{date}-{sid}.md"), &meeting_with(sid, date, status, topics, &[]));
-}
-
-fn meet(s: &Sandbox) {
-    for (slug, name, summary) in [
-        ("bo", "Bo Dahl", "Crane crew"),
-        ("ines", "Ines Carvalho", "Head of operations"),
-        ("noor", "noor Haddad", ""),
-        ("ravi", "Ravi Menon", "Port integrations"),
-        ("dag", "Dag Vik", "Finance"),
-        ("zoe", "Zoe Ames", "Customs"),
-        ("alma", "alma Aalto", "Harbour office"),
-        ("cy", "Cy Holm", ""),
-    ] {
-        s.write(&format!("resources/{slug}.md"), &resource(name, "active", "person", &[("summary", summary)]));
-    }
-    s.write("resources/left.md", &resource("Gone Person", "archived", "person", &[]));
-    s.write("resources/n-aaaaaa.md", &series_page("1:1 with Bo Dahl", &["bo"], ""));
-    s.write("resources/n-bbbbbb.md", &series_page("harbour weekly", &["ines", "noor"], "").replace("1w", "2w"));
-    s.write("resources/n-cccccc.md", &series_page("Closed today", &["ravi"], "").replace("1w", "3m"));
-    s.write("resources/n-dddddd.md", &series_page("Late ones", &["dag"], "").replace("cadence: 1w\n", ""));
-    s.write("resources/n-eeeeee.md", &series_page("Ended", &["cy"], "").replace("status: active", "status: archived"));
-    meets(
-        s,
-        "n-aaaaaa",
-        "2026-12-08",
-        "planned",
-        &["Rota", "↩ 2026-12-01#abc123 — Budget", "~~Dropped~~", "Talked through"],
-    );
-    meets(s, "n-aaaaaa", "2026-12-31", "planned", &["Only one"]);
-    meets(s, "n-aaaaaa", "2027-01-05", "planned", &[]);
-    meets(s, "n-bbbbbb", "2026-12-09", "planned", &[]);
-    meets(s, "n-cccccc", "2026-12-09", "done", &["Was said"]);
-    meets(s, "n-cccccc", "2026-12-16", "archived", &["Called off"]);
-    meets(s, "n-dddddd", "2026-12-01", "planned", &["All said"]);
-    for (path, topic) in [
-        ("resources/n-aaaaaa/2026-12-08-n-aaaaaa.md", "- [ ] Talked through"),
-        ("resources/n-dddddd/2026-12-01-n-dddddd.md", "- [ ] All said"),
-    ] {
-        s.write(path, &s.read(path).replace(topic, &topic.replace("[ ]", "[x]")));
-    }
-    meets(s, "n-eeeeee", "2026-12-20", "planned", &[]);
-}
-
-fn every_list() -> Sandbox {
-    let s = Sandbox::new().at(NOW);
-    s.built_once("every list", build_every_list);
-    s
-}
-
-fn build_every_list(s: &Sandbox) {
-    build_clean_store(s);
-    s.write("projects/quiet.md", &page("Old handbook", "project", "active", "2026-11-01", &[]));
-    s.write("projects/held.md", &page("Berth feed", "project", "blocked", "2026-11-01", &[]));
-    s.write("projects/slow.md", &page("Slow burner", "project", "active", "2026-11-01", &[("quiet_days", "50")]));
-    s.write("projects/aging.md", &page("Aging dues", "project", "active", "2026-11-01", &[("due", "2027-02-01")]));
-    s.commit_on("2026-11-01", "quiet");
-    s.write("areas/house.md", &area("House", &[("summary", "The house through the year")]));
-    s.write("areas/writing.md", &area("Writing", &[]));
-    s.write(
-        "projects/focus.md",
-        &project("Route planner", &[("attention", "focus"), ("next", "decide the solver"), ("due", "2026-12-20")]),
-    );
-    s.write(
-        "projects/late.md",
-        &project("Customs pilot", &[("due", "2026-12-04"), ("next", "get it signed"), ("parent", "[[house]]")]),
-    );
-    s.write("projects/later.md", &project("Windows", &[("due", "2027-01-08"), ("parent", "[[house]]")]));
-    s.write("projects/soon.md", &project("Yard", &[("due", "2026-12-30")]));
-    s.write("projects/stuck.md", &page("Stuck focus", "project", "blocked", CREATED, &[("attention", "focus")]));
-    s.write("projects/wanted.md", &page("Wanted focus", "project", "planned", CREATED, &[("attention", "focus")]));
-    s.write("projects/deep.md", &project("Deep one", &[("parent", "[[delays]]")]));
-    s.write("projects/gone.md", &page("Gone initiative", "initiative", "done", CREATED, &[("parent", "[[house]]")]));
-    s.write("projects/under.md", &page("Under the gone", "project", "planned", CREATED, &[("parent", "[[gone]]")]));
-    s.write("projects/maybe.md", &page("Tide essay", "project", "idea", CREATED, &[("parent", "[[writing]]")]));
-    s.write("projects/plan.md", &page("Night rota", "initiative", "planned", CREATED, &[]));
-    s.write("projects/done.md", &page("Finished one", "project", "done", CREATED, &[("parent", "[[house]]")]));
-    s.write(
-        "goals/delays.md",
-        &(goal("Cut delays", &[("due", "2026-12-28"), ("parent", "[[house]]"), ("summary", "Faster ports")])
-            + "\n## Milestones\n\n- [x] 2026-12-01 — one port\n- [ ] 2027-01-15 — every port\n- [ ] 2026-12-20 — a full week\n"),
-    );
-    s.write("goals/nights.md", &goal("Quiet nights", &[("horizon", "half"), ("summary", "Sleep through")]));
-    s.write("goals/zeta.md", &goal("Zeta late", &[("horizon", "quarter"), ("due", "2026-12-05")]));
-    s.write("goals/alpha.md", &goal("Alpha aim", &[("horizon", "quarter")]));
-    s.write("goals/warm.md", &goal("A warm house", &[("horizon", "year"), ("due", "2027-11-30")]));
-    meet(s);
-    s.write("resources/tides.md", &resource("Tides", "active", "", &[("summary", "Twice a day")]));
-    s.write("resources/vik.md", &resource("Vik", "active", "org", &[]));
-    s.commit_on("2026-12-08", "the rest");
-}
-
 fn uncounted(marked: &str) -> Value {
     let names = [
         "Today",
@@ -288,33 +161,6 @@ fn uncounted(marked: &str) -> Value {
         "Other pages",
     ];
     names.iter().map(|name| json!([name, *name == marked])).collect()
-}
-
-fn others() -> Sandbox {
-    let s = store();
-    s.person("pat");
-    s.write("resources/vik.md", &resource("port of Vik", "active", "org", &[]));
-    s.write("resources/kestrel.md", &resource("Kestrel Legal", "active", "org", &[("summary", "Contracts")]));
-    s.write("resources/closed.md", &resource("Closed Org", "archived", "org", &[]));
-    s.write("resources/tides.md", &resource("How the tides work", "active", "", &[("summary", "Twice a day")]));
-    s.write("resources/books.md", &resource("books to lend", "active", "", &[]));
-    s.write("resources/talk.md", &resource("A talk heard", "done", "event", &[]));
-    s.write("resources/fair.md", &resource("The boat fair", "planned", "event", &[]));
-    s.write("mocs/map.md", &page("Map of harbours", "moc", "active", CREATED, &[]));
-    s.write(
-        "resources/n-abc123.md",
-        &evidence_page(Some("pat"), &["- 2026-12-02 — shipped it"]).replace("Evidence", "Praise kept"),
-    );
-    s.write("resources/mine.md", &evidence_page(None, &[]).replace("title: Evidence", "title: My own praise"));
-    s.write(
-        "resources/n-abc124.md",
-        &review_page("2026-12-20", "planned", Some("pat"), CREATED, "").replace("Review", "Judgement"),
-    );
-    s.write(
-        "projects/judged.md",
-        &project("Judged as work", &[("tags", "[perf-review]"), ("subject", "[[pat]]"), ("attention", "focus")]),
-    );
-    s
 }
 
 const EVERYTHING_KEPT: &str = "indexedDB.databases().then((databases) => JSON.stringify([localStorage, sessionStorage, document.cookie, history.state, databases, caches ? [] : []]))";
@@ -995,145 +841,6 @@ fn ac134f_a_locked_store_shows_neither_titles_nor_counts() {
         client.gone("Secret project");
         nothing_is_told(client, "Projects");
     });
-}
-
-fn listed(app: &mut Asking, list: &str) -> Value {
-    let answer = app.get(&format!("/api/list?of={list}"));
-    let words = |row: &Value| -> Vec<Value> {
-        let held = [&row["title"], &row["blocked"], &row["line"], &row["at"]["said"]];
-        held.into_iter().filter(|word| !word.is_null()).cloned().collect()
-    };
-    let groups = answer["list"]["groups"].as_array().unwrap_or_else(|| panic!("no list of {list}: {answer}"));
-    groups
-        .iter()
-        .map(|group| {
-            json!([group["name"], group["rows"].as_array().expect("its rows").iter().map(words).collect::<Vec<_>>()])
-        })
-        .collect()
-}
-
-fn counts(app: &mut Asking) -> Value {
-    let side = app.get("/api/side");
-    side["lists"].as_array().expect("the lists").iter().map(|entry| json!([entry["name"], entry["count"]])).collect()
-}
-
-#[test]
-fn ac134c_ac135a_ac135b_the_server_words_groups_and_orders_the_lists_and_says_which_holds_a_page() {
-    let s = every_list();
-    let web = s.serve(&[]);
-    let app = &mut web.asked_by(&s);
-    let focus = json!([
-        "In focus",
-        [["Route planner", "Next: decide the solver", "Due 20 December"], ["Stuck focus"], ["Wanted focus"]]
-    ]);
-    let projects = listed(app, "projects");
-    assert_eq!(projects[0], focus);
-    assert_eq!(projects[1][1][0], json!(["Customs pilot", "Next: get it signed", "5 days late"]));
-    assert_eq!(projects[1][1][5], json!(["Old handbook", "Quiet for 38 days"]));
-    let every = [
-        ("Goals", 5),
-        ("Projects", 14),
-        ("Tasks", 0),
-        ("Areas", 2),
-        ("People", 8),
-        ("Meetings", 6),
-        ("Reviews", 0),
-        ("Other pages", 2),
-    ];
-    assert_eq!(counts(app), json!(every));
-    for (path, list) in [
-        ("resources/bo.md", "people"),
-        ("resources/n-aaaaaa.md", "meetings"),
-        ("resources/n-cccccc/2026-12-09-n-cccccc.md", "meetings"),
-        ("resources/tides.md", "other"),
-        ("areas/house.md", "areas"),
-        ("projects/done.md", "projects"),
-        ("goals/delays.md", "goals"),
-    ] {
-        assert_eq!(app.page(path)["page"]["list"], list, "{path}");
-    }
-}
-
-#[test]
-fn ac135b_ac135c_how_often_is_said_in_words_and_a_review_kept_as_a_meeting_is_in_neither_list() {
-    let s = store();
-    for (at, cadence) in ["1d", "1m", "10d", "14d", "12w"].iter().enumerate() {
-        let series = series_page(&format!("Meeting {at}"), &["pat"], "").replace("1w", cadence);
-        s.write(&format!("resources/n-aaaaa{at}.md"), &series);
-    }
-    s.series("n-aaaaaa", "Harbour weekly", &["pat"]);
-    meets(&s, "n-aaaaaa", "2026-12-16", "planned", &[]);
-    s.write(
-        "resources/n-aaaaaa/2026-12-10-n-aaaaaa.md",
-        &meeting_with("n-aaaaaa", "2026-12-10", "planned", &["Judged"], &[]).replace("[event]", "[event, perf-review]"),
-    );
-    s.write(
-        "resources/n-bbbbbb.md",
-        &series_page("Praise kept", &["pat"], "").replace("[series]", "[series, evidence]"),
-    );
-    let web = s.serve(&[]);
-    let app = &mut web.asked_by(&s);
-    let meetings = json!([
-        ["Coming", [["Harbour weekly", "Nothing to talk about yet", "16 December"]]],
-        [
-            "Regular meetings",
-            [
-                ["Harbour weekly", "Every week"],
-                ["Meeting 0", "Every day"],
-                ["Meeting 1", "Every month"],
-                ["Meeting 2", "Every ten days"],
-                ["Meeting 3", "Every 14 days"],
-                ["Meeting 4", "Every 12 weeks"]
-            ]
-        ]
-    ]);
-    assert_eq!(listed(app, "meetings"), meetings);
-    assert_eq!(listed(app, "people"), json!([["You meet regularly", [["pat", "Next 16 December"]]]]));
-}
-
-#[test]
-fn ac135c_other_pages_are_the_open_ones_no_other_list_holds_and_never_a_review_or_evidence() {
-    let s = others();
-    let web = s.serve(&[]);
-    let app = &mut web.asked_by(&s);
-    let other = json!([
-        ["Organisations", [["Kestrel Legal", "Contracts"], ["port of Vik"]]],
-        [
-            "Reference",
-            [["books to lend"], ["How the tides work", "Twice a day"], ["Map of harbours"], ["The boat fair"]]
-        ]
-    ]);
-    assert_eq!(listed(app, "other"), other);
-    let every = [
-        ("Goals", 0),
-        ("Projects", 0),
-        ("Tasks", 0),
-        ("Areas", 0),
-        ("People", 1),
-        ("Meetings", 0),
-        ("Reviews", 2),
-        ("Other pages", 6),
-    ];
-    assert_eq!(counts(app), json!(every));
-    let lists = ["projects", "people", "meetings", "other"].map(|list| format!("/api/list?of={list}"));
-    for at in lists.iter().map(String::as_str).chain(["/api/side", "/api/changes"]) {
-        let heard = app.answer("GET", at, "");
-        assert_eq!(heard.status, 200, "{at}");
-        for told in ["Judge", "judged", "raise", "n-abc12", "mine.md"] {
-            assert!(!heard.body.contains(told), "{told:?} is told by {at}: {}", heard.body);
-        }
-    }
-    for (path, title, list) in [
-        ("resources/talk.md", "A talk heard", "other"),
-        ("resources/vik.md", "port of Vik", "other"),
-        ("resources/mine.md", "My own praise", "reviews"),
-        ("resources/n-abc123.md", "Praise kept", "reviews"),
-        ("resources/n-abc124.md", "Review of pat", "reviews"),
-        ("projects/judged.md", "Review of pat", "reviews"),
-    ] {
-        let shown = app.page(path);
-        assert_eq!((&shown["page"]["title"], &shown["page"]["list"]), (&json!(title), &json!(list)), "{path}");
-    }
 }
 
 const TOLD_WHOLE: &str = "[...document.querySelectorAll('[role=tooltip], [popover]')]

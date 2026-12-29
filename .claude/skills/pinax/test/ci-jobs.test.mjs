@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
+import { BASE } from './harness.mjs'
 import { changeTree, envOf, GIT_ENV } from './harness-check.mjs'
 import { code, jobsOf, scriptOf, sharesOf, stepsOf as stepsIn, workflowText } from './harness-workflow.mjs'
 
@@ -247,7 +248,32 @@ test('ac176d: the Linux check restores its compile cache while Nix installs and 
   for (const step of steps.slice(0, waited)) assert.doesNotMatch(step, /steps\.cache\.|\btarget\b|scripts\/dev /)
 })
 
-test('ac176f: a check job may take 15 minutes', () => {
+test('ac176f: a check job may take 40 minutes, for one with no compile cache, which compiles every library optimised', () => {
   const jobs = jobsOf(workflow())
-  for (const name of ['linux', 'macos']) assert.match(code(jobs[name]), /^    timeout-minutes: 15$/m, name)
+  for (const name of ['linux', 'macos']) assert.match(code(jobs[name]), /^    timeout-minutes: 40$/m, name)
+})
+
+test("ac218d: each compile cache's key holds the profiles of the root's manifest, which rust-cache does not read, and nothing else of it", () => {
+  const caching = ['ci.yml', 'site.yml'].flatMap((file) => Object.values(jobsOf(workflowText(file))).map((job) => stepsIn(workflowText(file), job))).filter((steps) => steps.some((s) => /uses: Swatinem\/rust-cache@/.test(s)))
+  assert.equal(caching.length, 3, "Linux's check, macOS's and the site's")
+  const dir = fs.mkdtempSync(path.join(BASE, 'profiles-'))
+  const digest = (step, manifest) => {
+    fs.writeFileSync(path.join(dir, 'Cargo.toml'), manifest)
+    fs.writeFileSync(path.join(dir, 'output'), '')
+    const done = spawnSync('bash', ['-eo', 'pipefail', '-c', step.match(/^        run: (.*)$/m)[1]], { cwd: dir, env: { PATH: process.env.PATH, GITHUB_OUTPUT: path.join(dir, 'output') }, encoding: 'utf8' })
+    assert.equal(done.status, 0, done.stderr)
+    return fs.readFileSync(path.join(dir, 'output'), 'utf8').match(/^digest=([0-9a-f]{16})$/m)[1]
+  }
+  const manifest = (version, level) => `[workspace.package]\nversion = "${version}"\n\n# Why.\n[profile.dev.package."*"]\nopt-level = ${level}\n\n[profile.release]\ndebug = false\n`
+  const said = caching.map((steps) => {
+    const at = steps.findIndex((s) => /^        id: profiles$/m.test(s))
+    const cache = steps.findIndex((s) => /uses: Swatinem\/rust-cache@/.test(s))
+    assert.ok(at >= 0 && at < cache, 'the digest is there before the cache asks for it')
+    assert.match(steps[cache], /^          key: .*\$\{\{ steps\.profiles\.outputs\.digest \}\}$/m)
+    const [was, released, changed] = [manifest('1.0.0', 2), manifest('1.1.0', 2), manifest('1.0.0', 1)].map((m) => digest(steps[at], m))
+    assert.equal(released, was, 'a release keeps the cache')
+    assert.notEqual(changed, was, 'another profile does not')
+    return was
+  })
+  assert.equal(new Set(said).size, 1, "the site reads the cache of Linux's check, so they say it alike")
 })

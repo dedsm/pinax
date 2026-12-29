@@ -2712,7 +2712,7 @@ fewer stories that only correct how an earlier one looks (ST125 cost $10.36 and 
 - **Status**: done
 - **Depends on**: ST122, ST123
 - **Open decisions**: none
-- **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs && scripts/dev check`
+- **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs tests/tests/pictures.rs && scripts/dev check`
 - **Contexts**: Build and verification
 
 ### ST150: Loop L: one round of reviews, two full checks, and a retro that asks what to end
@@ -3191,7 +3191,7 @@ And of `tests/tests/web_changed.rs`:
 - **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/asks_change.rs tests/tests/web_changed.rs tests/tests/asks_changed.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
 ### ST172: Loop LVIII: the pages, the people and the lists are tested in walks
@@ -3206,7 +3206,7 @@ The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten 
 - **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_lists.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/asks_page.rs tests/tests/web_person.rs tests/tests/asks_person.rs tests/tests/web_lists.rs tests/tests/asks_lists.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
 Found:
@@ -3219,7 +3219,7 @@ All three files are walks and rows now, and none kept its old tests: none takes 
 | `tests/tests/web_person.rs` | 27, 20 | 126.3, 123.2, 118.8 | 54.5, 61.8, 29.1 | 44% |
 | `tests/tests/web_lists.rs` | 26, 11 | 129.3, 97.8, 145.7 | 67.0, 76.9, 76.8 | 59% |
 
-`web_page.rs` holds in both the three tests that count the programs the app starts, which use no browser and stay as they were. The new tests passed five times of five.
+`web_page.rs` holds in both the three tests that count the programs the app starts, which use no browser and stay as they were (two of the three are in `asks_page.rs` since ST218). The new tests passed five times of five.
 
 Five faults were planted in each file's part of the app, one at a time, chosen before the new tests were read. The new tests caught all fifteen, and so did the old: none was missed by the old ones alone.
 
@@ -3370,7 +3370,7 @@ The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten 
 - **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_meeting.rs tests/tests/web_reviews.rs tests/tests/web_session.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_meeting.rs tests/tests/asks_meeting.rs tests/tests/web_reviews.rs tests/tests/asks_reviews.rs tests/tests/web_session.rs tests/tests/asks_session.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
 Found:
@@ -3558,7 +3558,7 @@ The Inbox's browser tests, written as walks, took 52% of the CPU and caught ten 
 - **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_day.rs tests/tests/web_find.rs tests/tests/web.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_live.rs tests/tests/web_day.rs tests/tests/asks_day.rs tests/tests/web_find.rs tests/tests/asks_find.rs tests/tests/web.rs tests/tests/asks_web.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 
 Found:
@@ -3722,7 +3722,7 @@ Each of CI's Linux shares compiles every crate's unit tests, which take ten seco
 - **AC176c** `test`: CI runs six Linux shares, and `check (linux, nix)` passes only when all six did, so the ruleset stays as it is.
 - **AC176d** `test`: the workflow restores the compile cache while Nix installs and the dev shell is fetched, and its key holds what pins the compiler, `flake.lock`. A run that restores nothing (documents alone, the loop's own files alone, a merge that compiles nothing) still passes, as the trial's three such runs did; the pull request names them.
 - **AC176e** `test`: only share 1 of a push to `main` saves the compile cache, and it builds first what every other share builds, so the cache holds what each needs. The first warm run after the landing shows it: no share compiles a crate of the registry, which the loop's `ci` step records of the next story's run.
-- **AC176f** `test`: a check job may take 15 minutes. The first runs after this one start with no cache, and a share 1 with none took 519 s of the 600 allowed: stopped, it saves nothing, and every later run stays cold.
+- **AC176f** `test`: a check job may take 15 minutes. The first runs after this one start with no cache, and a share 1 with none took 519 s of the 600 allowed: stopped, it saves nothing, and every later run stays cold. ST218 made it 40: with no compile cache each library is now compiled optimised, which took more than 15 minutes on a slow runner.
 - **AC176g** `test`: health judges a run of CI against runs of as many Linux shares alone. Until five warm ones of six are recorded it has no baseline for them, says so and flags none, so the slower runs of four shares hide no slowdown.
 - **AC176h** `doc`: the texts that say four shares, or what share 1 runs, say what is.
 
@@ -3756,7 +3756,7 @@ The commits `46f2240a`, `8d368ec2` and `c49ca0fa` on the branch `trial/cheap-loa
 - **Status**: done
 - **Depends on**: ST169
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs tests/tests/web_find.rs tests/tests/browser.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/asks_web.rs tests/tests/web_live.rs tests/tests/web_find.rs tests/tests/browser.rs tests/tests/harness.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web server adapter; Command line (composition root); Build and verification
 
 ### ST178: Loop LXIV: the loop's tests run in half the time, and not for a story's text
@@ -3989,7 +3989,7 @@ The tests also run every library they use unoptimised but four. With all of them
 - **Design**: none: nothing on a screen
 - **Size**: M: one refusal in the harness and one line of the manifest; the rest is tests that move whole.
 - **Risk**: medium: the harness refuses more, and tests that move could be lost on the way, which their number before and after shows; no product code changes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST215
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/browser.rs tests/tests/site.rs` passes, then `scripts/dev check`

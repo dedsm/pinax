@@ -1,0 +1,452 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use pinax_spec::inbox::is_there;
+use pinax_spec::site::{
+    BY_HAND, CONNECT, FIRST_STORE, LOOK_AFTER, ONE_TO_ONE, QUARTER, REFERENCE, SECOND, SHORTCUTS, WAITING, followed,
+    is_all_committed, page, pages, planted, sandbox, site_check, yaml_read,
+};
+use pinax_spec::{Sandbox, bin, checkout};
+use serde_json::{Value, json};
+
+const COMMANDS: &str = "reference/commands.md";
+
+const PLAIN_FILES: &str = "explanation/why-plain-files.md";
+
+const NOT_RUN: &str = "```sh unrun=\"";
+
+fn commands_of(part: &str) -> Vec<(String, Option<String>)> {
+    let mut reason = None;
+    let mut commands = Vec::new();
+    for line in part.lines() {
+        if line.starts_with("```") {
+            let named = line.strip_prefix(NOT_RUN);
+            reason = named.map(|named| named.strip_suffix('"').expect("a reason, and its commands").to_owned());
+        } else if let Some(command) = line.strip_prefix("$ ") {
+            commands.push((command.to_owned(), None));
+        } else if reason.is_some() {
+            commands.push((line.to_owned(), reason.clone()));
+        }
+    }
+    commands
+}
+
+fn not_run(page: &str) -> Vec<(String, String)> {
+    commands_of(page).into_iter().filter_map(|(command, reason)| Some((command, reason?))).collect()
+}
+
+#[test]
+fn ac185c_a_command_that_is_not_run_says_why_and_is_listed() {
+    let (code, said) = site_check("site", &[], &checkout());
+    assert_eq!(code, Some(0), "{said}");
+    let marked: Vec<_> = pages()
+        .into_iter()
+        .flat_map(|name| not_run(&page(&name)).into_iter().map(move |one| (name.clone(), one)))
+        .collect();
+    assert!(marked.iter().any(|(name, (command, _))| name == FIRST_STORE && command == "pinax web"), "{marked:?}");
+    for (name, (command, reason)) in &marked {
+        let listed = |line: &str| [name, command, reason].iter().all(|part| line.contains(part.as_str()));
+        assert!(!reason.trim().is_empty() && said.lines().any(listed), "{name}: {command}: {reason}\n{said}");
+    }
+    let faults = [
+        (FIRST_STORE, "pinax day --one", "```sh\nCOMMAND\n```\n"),
+        (ONE_TO_ONE, "pinax day --two", "```bash\nCOMMAND\n```\n"),
+        (PLAIN_FILES, "pinax day --three", "```sh unrun=\"\"\nCOMMAND\n```\n"),
+        ("index.mdx", "pinax day --four", "```console frame=\"none\"\n$ COMMAND\n```\n"),
+        (FIRST_STORE, "pinax day --five", "```\n$ COMMAND\n```\n"),
+        (ONE_TO_ONE, "pinax day --six", "1. A step\n\n   ```console\n   $ COMMAND\n   ```\n"),
+        (FIRST_STORE, "pinax day --seven", "```console\n$ COMMAND\n...\n```\n"),
+        (ONE_TO_ONE, "pinax day --eight", "```console\n$ pinax day\nCOMMAND — [..]\n```\n"),
+        (FIRST_STORE, "pinax day --nine", "> ```sh\n> COMMAND\n> ```\n"),
+        ("index.mdx", "pinax day --ten", "````\n```console\n$ COMMAND\n```\n````\n"),
+        (ONE_TO_ONE, "pinax day --eleven", "Then run `COMMAND`.\n"),
+        ("index.mdx", "pinax day --twelve", "Run: **`COMMAND`**.\n"),
+        (PLAIN_FILES, "pinax day --thirteen", "Run the command [`COMMAND`](/pinax/reference/commands/).\n"),
+        (FIRST_STORE, "pinax day --unclosed", "```console\n$ COMMAND\n"),
+    ];
+    let s = sandbox();
+    let root = planted(&s, |root| {
+        for (name, command, planted_as) in faults {
+            let file = root.join("site/src/content/docs").join(name);
+            let text = fs::read_to_string(&file).expect("a page");
+            fs::write(&file, format!("{text}\n{}", planted_as.replace("COMMAND", command))).expect("a command planted");
+        }
+    });
+    let (code, said) = site_check("site", &[], &root);
+    assert_eq!(code, Some(1), "{said}");
+    for (name, command, planted_as) in faults {
+        let is_named = |line: &str| line.contains(name) && line.contains(command);
+        assert!(said.lines().any(is_named), "{planted_as}: {command}: {said}");
+    }
+}
+
+fn section<'p>(page: &'p str, heading: &str) -> &'p str {
+    let from = page.split_once(&format!("\n## {heading}\n")).map(|(_, rest)| rest);
+    let from = from.unwrap_or_else(|| panic!("expected a part {heading:?} in the reference"));
+    from.split("\n## ").next().expect("the part")
+}
+
+fn lists(part: &str, flag: &str) -> bool {
+    let options = part.lines().filter(|line| line.starts_with("* `-"));
+    options.flat_map(|line| line.split('`')).any(|code| code.split(' ').next() == Some(flag))
+}
+
+fn row<'p>(page: &'p str, name: &str) -> Vec<&'p str> {
+    let row = page.lines().find(|line| line.starts_with(&format!("| `{name}` |")));
+    let row = row.unwrap_or_else(|| panic!("expected a row for {name}"));
+    row.trim_matches('|').split(" | ").map(str::trim).collect()
+}
+
+#[test]
+fn ac185d_the_reference_has_every_command_field_and_setting_and_a_stale_page_is_refused() {
+    let (code, said) = site_check("site-reference", &[], &checkout());
+    assert_eq!(code, Some(0), "{said}");
+    let s = sandbox();
+    let flags = |args: &[&str]| -> Vec<String> {
+        let help = s.pinax(&[args, &["--help"]].concat()).ok().stdout;
+        let options = help.lines().map(str::trim).filter(|line| line.starts_with('-'));
+        let named = options.map(|line| line.split("  ").next().expect("a flag").to_owned());
+        let each = named.flat_map(|named| named.split(", ").map(str::to_owned).collect::<Vec<_>>());
+        let flags = each.map(|flag| flag.split([' ', '[']).next().expect("a flag").to_owned());
+        flags.filter(|flag| flag != "--help" && flag != "-h").collect()
+    };
+    let commands_of = |args: &[&str]| -> Vec<String> {
+        let help = s.pinax(&[args, &["--help"]].concat()).ok().stdout;
+        let Some((_, listed)) = help.split_once("\nCommands:\n") else { return Vec::new() };
+        let listed = listed.lines().take_while(|line| !line.is_empty());
+        let names =
+            listed.filter_map(|line| line.strip_prefix("  ")?.split(' ').next().filter(|name| !name.is_empty()));
+        names.filter(|name| *name != "help").map(str::to_owned).collect()
+    };
+    let reference = page(COMMANDS);
+    let commands = commands_of(&[]);
+    assert!(commands.len() > 30, "{commands:?}");
+    for command in &commands {
+        let part = section(&reference, &format!("`pinax {command}`"));
+        let mut own = part.split("\n### ");
+        let its_own = own.next().expect("the command's own part");
+        for flag in flags(&[command]) {
+            assert!(lists(its_own, &flag), "{command}: {flag}");
+        }
+        let nested: Vec<&str> = own.collect();
+        let under = commands_of(&[command]);
+        assert_eq!(nested.len(), under.len(), "{command}: {under:?}");
+        for (part, under) in nested.iter().zip(under) {
+            assert!(part.starts_with(&format!("`pinax {command} {under}`\n")), "{command} {under}");
+            for flag in flags(&[command, &under]) {
+                assert!(lists(part, &flag), "{command} {under}: {flag}");
+            }
+        }
+    }
+    s.committed_store();
+    let settings = s.pinax(&["config", "--json"]).ok().json();
+    let settings = settings["keys"].as_array().expect("the settings").clone();
+    let page_of_settings = page("reference/settings.md");
+    assert!(settings.len() > 20);
+    for setting in &settings {
+        let key = setting["key"].as_str().expect("a key");
+        let default = match &setting["default"] {
+            Value::Null => "(unset)".to_owned(),
+            Value::Array(items) => {
+                let items: Vec<String> = items.iter().map(ToString::to_string).collect();
+                format!("[{}]", items.join(", "))
+            }
+            other => other.to_string(),
+        };
+        let row = row(&page_of_settings, key);
+        assert_eq!((row.len(), row[1]), (3, format!("`{default}`").as_str()), "{key}: {row:?}");
+    }
+    let manual = |file: &str| fs::read_to_string(s.store().join(file)).expect("the store's manual");
+    let of_agents = manual("AGENTS.md");
+    let block = of_agents.split("```yaml\n---\n").nth(1).and_then(|block| block.split("\n---\n").next());
+    let core = block.expect("the fields every page may have").lines().filter_map(|line| line.split_once(':'));
+    let core =
+        core.filter(|(name, _)| name.chars().all(|c| c.is_ascii_alphanumeric())).map(|(name, _)| name.to_owned());
+    let schema = manual(".agents/rules/schema.md");
+    let rows = schema.split("| Field |").nth(1).expect("the table of fields").lines().skip(2);
+    let rows =
+        rows.take_while(|line| line.starts_with("| `")).filter_map(|line| line.split('`').nth(1).map(str::to_owned));
+    let fields: Vec<String> = core.chain(rows).collect();
+    assert!(fields.len() > 28 && fields.contains(&"sha256".to_owned()), "{fields:?}");
+    let page_of_fields = page("reference/fields.md");
+    for field in &fields {
+        let row = row(&page_of_fields, field);
+        assert!(row.len() == 4 && row.iter().all(|cell| !cell.is_empty()), "the field {field}: {row:?}");
+    }
+
+    for name in pages().iter().filter(|name| name.starts_with(REFERENCE)) {
+        let s = sandbox();
+        let root = planted(&s, |root| {
+            let file = root.join("site/src/content/docs").join(name);
+            let text = fs::read_to_string(&file).expect("a page of the reference");
+            fs::write(&file, text + "\nWritten by hand.\n").expect("a stale page");
+        });
+        let (code, said) = site_check("site-reference", &[], &root);
+        assert_eq!(code, Some(1), "{name}: {said}");
+        assert!(said.contains(name) && said.contains("scripts/dev conform site-reference --write"), "{name}: {said}");
+        assert_eq!(site_check("site-reference", &["--write"], &root).0, Some(0));
+        assert_eq!(site_check("site-reference", &[], &root), (Some(0), String::new()), "{name} is made again");
+    }
+}
+
+fn waiting(group: &str) -> BTreeMap<String, String> {
+    let list = yaml_read(WAITING);
+    let named = list[group].as_object().expect("a name and why, each").iter();
+    named.map(|(name, why)| (name.clone(), why.as_str().expect("why").to_owned())).collect()
+}
+
+fn names_a_story(why: &str) -> bool {
+    why.split("ST").skip(1).any(|rest| rest.starts_with(|next: char| next.is_ascii_digit()))
+}
+
+#[test]
+fn ac186d_ac191d_nothing_waits_for_its_page_and_capture_and_the_commands_of_tasks_have_theirs() {
+    let (commands, screens) = (waiting("commands"), waiting("screens"));
+    let waits: Vec<_> = commands.iter().chain(&screens).filter(|(_, why)| names_a_story(why)).collect();
+    assert_eq!(waits, [], "each has a page, or says why it needs none");
+    assert!(names_a_story("ST191") && !names_a_story("for agents"));
+    let has_a_page = |name: &&String| *name == "pinax capture" || name.starts_with("pinax task");
+    assert_eq!(commands.keys().filter(has_a_page).collect::<Vec<_>>(), Vec::<&String>::new());
+}
+
+#[test]
+fn ac191a_the_quarter_is_planned_by_the_guide_s_commands() {
+    let s = followed(QUARTER);
+    is_all_committed(&s);
+    let goals = s.pinax(&["q", "--kind", "goal", "--json"]).ok().json();
+    let of = |status: &str| goals.as_array().expect("the goals").iter().filter(|goal| goal["status"] == status).count();
+    assert!(of("active") >= 2, "the goals of the quarter: {goals}");
+    let mut active = goals.as_array().expect("the goals").iter().filter(|goal| goal["status"] == "active");
+    assert!(active.all(|goal| goal["due"].as_str() >= Some("2027-03-31")), "each to its new day: {goals}");
+    assert_eq!(of("idea"), 0, "each idea is judged: {goals}");
+    let ideas = page(QUARTER);
+    let idea = ideas.lines().find_map(|line| line.strip_prefix("idea ")).expect("an idea that waited is shown");
+    let slug = idea.split_whitespace().next().expect("its name");
+    assert!(s.read(&format!("goals/{slug}.md")).contains("status: active"), "and one is begun: {slug}");
+    assert!(s.tree().keys().any(|path| path.starts_with("archive/") && path.ends_with(".md")), "one is put away");
+    let settings = s.pinax(&["config", "--json"]).ok().json();
+    let limit = settings["keys"].as_array().expect("the settings").iter().find(|one| one["key"] == "limits.focus.max");
+    assert_ne!(limit.expect("the limit of focus")["value"], json!(0), "how much may be in focus is said");
+}
+
+fn of_the_checkout(path: &str) -> String {
+    fs::read_to_string(checkout().join(path)).expect("a file of the checkout")
+}
+
+#[test]
+fn ac191a_an_agent_is_connected_by_what_pinax_has_for_it() {
+    let guide = page(CONNECT);
+    let (flake, module) = (of_the_checkout("flake.nix"), of_the_checkout("nix/module.nix"));
+    for (named, declared, said) in [
+        ("inputs.pinax.homeManagerModules.default", "homeManagerModules.default", &flake),
+        ("programs.pinax.enable = true", "options.programs.pinax", &module),
+    ] {
+        assert!(guide.contains(named), "{named}: with Home Manager");
+        assert!(said.contains(declared), "{declared}");
+    }
+    assert!(!guide.lines().any(|line| line.starts_with("curl ")), "nothing is brought by hand");
+}
+
+#[test]
+fn ac195h_the_pages_connect_an_agent_with_pinax_setup_and_ask_nobody_to_edit_their_settings() {
+    for (name, text) in
+        [(CONNECT, page(CONNECT)), (FIRST_STORE, page(FIRST_STORE)), ("README.md", of_the_checkout("README.md"))]
+    {
+        assert!(
+            text.lines().any(|line| line.trim_start_matches("$ ").starts_with("pinax setup")),
+            "{name}: as a command"
+        );
+        assert!(!text.contains("settings.json") && !text.contains("claudeCode.sessionStart"), "{name}");
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(text.contains("again after") || text.contains("again when"), "{name}: it is run again after an update");
+    }
+}
+
+#[test]
+fn ac191a_the_folders_an_agent_tracks_are_said_by_the_guide_s_commands() {
+    let s = followed(CONNECT);
+    is_all_committed(&s);
+    let all = s.pinax(&["where", "--all"]).ok().stdout;
+    let starts = |word: &str| all.lines().any(|line| line.starts_with(word));
+    assert!(starts("tracked") && starts("ignored") && starts("snoozed"), "each of the three: {all}");
+}
+
+#[test]
+fn ac191a_a_page_is_found_changed_finished_and_put_away_by_the_guide_s_commands() {
+    let s = followed(BY_HAND);
+    is_all_committed(&s);
+    let gate = s.read("archive/gate.md");
+    assert!(gate.contains("status: done") && s.read("log.md").contains("[[gate]]"), "{gate}");
+    for command in ["q", "set", "unset", "tag", "done", "mv", "log", "review"] {
+        assert!(page(BY_HAND).contains(&format!("\n$ pinax {command}")), "{command}");
+    }
+}
+
+#[test]
+fn ac191a_the_store_is_looked_after_with_its_settings_and_its_reminders_by_the_guide_s_commands() {
+    let s = followed(LOOK_AFTER);
+    is_all_committed(&s);
+    let said = s.pinax(&["notify", "--status"]).ok().stdout;
+    let plain = sandbox();
+    plain.committed_store();
+    let schedule =
+        |said: &str| said.lines().find(|line| line.starts_with("schedule:")).expect("the schedule").to_owned();
+    let before = plain.pinax(&["notify", "--status"]).ok().stdout;
+    assert_ne!(schedule(&said), schedule(&before), "the reminders are when the page sets them");
+    let settings = |s: &Sandbox| {
+        let all = s.pinax(&["config", "--json"]).ok().json()["keys"].clone();
+        let others = all.as_array().expect("the settings").iter();
+        let others = others.filter(|one| !one["key"].as_str().expect("its name").starts_with("notify."));
+        others.map(|one| (one["key"].to_string(), one["value"].clone())).collect::<Vec<_>>()
+    };
+    assert_ne!(settings(&s), settings(&plain), "and a setting of another kind is what the page says");
+    for command in ["health", "check", "config", "notify", "hooks", "sync", "encrypt --lock", "encrypt --unlock"] {
+        assert!(page(LOOK_AFTER).contains(&format!("\n$ pinax {command}")), "{command}");
+    }
+    assert!(s.pinax(&["encrypt", "--status"]).ok().stdout.contains("unlocked"), "locked by the page, and opened again");
+}
+
+#[test]
+fn ac206f_a_guide_that_commits_where_a_live_page_stands_shows_the_flag_that_fits_and_why_it_is_asked() {
+    for (guide, asked) in [
+        (BY_HAND, "$ pinax commit --checked --log \"Lorries have a gate of their own — [[gate]]\" projects"),
+        (SECOND, "pinax commit --checked projects/berth-feed.md projects/cranes.md"),
+    ] {
+        let text = page(guide);
+        assert!(text.lines().any(|line| line == asked), "{guide}: facts changed, so the flag is --checked");
+        let prose = text.split("```").step_by(2).collect::<String>();
+        let why = prose.split("\n\n").map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "));
+        let mut told = why.filter(|part| part.contains("`--checked`") && part.contains("still says the old thing"));
+        assert!(told.next().is_some_and(|part| part.contains("you looked")), "{guide}: says why it is asked");
+    }
+    let s = followed(BY_HAND);
+    let gate = s.git(&["log", "--format=%s", "--", "projects/gate.md"]).ok().stdout;
+    assert_eq!(gate.lines().count(), 3, "made, finished and moved, each by a command of the page: {gate}");
+}
+
+#[test]
+fn ac212e_a_page_says_how_to_ask_for_a_round_over_a_subject_or_the_whole_store_and_what_to_expect() {
+    let guide = page(LOOK_AFTER);
+    let round = section(&guide, "Have your agent put a subject in order");
+    let told: Vec<&str> = round.lines().filter_map(|line| line.strip_prefix("> ")).collect();
+    assert!(told.iter().any(|said| said.starts_with("/pinax --consolidate ")), "with a subject: {told:?}");
+    assert!(told.contains(&"/pinax --consolidate"), "over the whole store: {told:?}");
+    let said = round.split_whitespace().collect::<Vec<_>>().join(" ");
+    for expected in [
+        "asks you nothing",
+        "a second agent",
+        "disagree",
+        "Each subject is one commit",
+        "taken back without the others",
+        "stop after any of them",
+        "At the end it tells you what moved where, what no source settles, and which tasks and questions follow",
+    ] {
+        assert!(said.contains(expected), "what to expect, {expected:?}: {said}");
+    }
+}
+
+const OF_ANA: &str = "git@github.com:ana/pinax.git";
+
+#[test]
+fn ac191a_a_second_machine_has_the_store_and_a_clash_is_settled_by_the_guide_s_commands() {
+    let s = followed(FIRST_STORE);
+    s.pinax(&["task", "add", "Order the winter gloves"]).ok();
+    let guide = page(SECOND);
+    let (remote, second) = (s.root().join("remote.git"), s.root().join("second"));
+    s.git_in(s.root(), &["init", "-q", "--bare", "-b", "main", &remote.to_string_lossy()]).ok();
+    let types = |on: &Path, command: &str| {
+        let at = command.replace(OF_ANA, &remote.to_string_lossy()).replace("~/pinax.key", "~/KEY");
+        let at = at.replace("~/pinax", &on.to_string_lossy()).replace("~/KEY", "~/pinax.key");
+        let programs = bin().parent().expect("pinax's folder").display().to_string();
+        let path = format!("{programs}:{}", std::env::var("PATH").expect("PATH"));
+        let new = s.root().join("template").display().to_string();
+        let there = [("PINAX_DIR", &*on.to_string_lossy()), ("PATH", &path), ("GIT_TEMPLATE_DIR", &new)];
+        s.runner("bash").env(&there).run(&["-ec", &at]).ok().stdout
+    };
+    let follows = |on: &Path, heading: &str| {
+        let commands = commands_of(section(&guide, heading));
+        assert!(!commands.is_empty(), "{heading}: it has commands");
+        let typed = commands.iter().filter(|(command, _)| !command.starts_with("nix "));
+        typed.map(|(command, _)| types(on, command)).collect::<String>()
+    };
+    follows(&s.store(), "On the first machine");
+    follows(&second, "On the second machine");
+    assert!(types(&second, "pinax task list").contains("Order the winter gloves"), "the tasks are there too");
+    assert!(types(&second, "pinax encrypt --status").contains("unlocked"));
+
+    let adds = |on: &Path, slug: &str| {
+        types(on, &format!("pinax new project {slug} --title 'Of {slug}' && pinax commit ~/pinax/projects"))
+    };
+    adds(&second, "drills");
+    follows(&s.store(), "When you change machines");
+    assert!(is_there(&s, "projects/drills.md"), "what the other wrote has come");
+    adds(&second, "gate");
+    adds(&s.store(), "berth-feed");
+    adds(&s.store(), "cranes");
+    let behind = s.git(&["rev-list", "--count", "HEAD..origin/main"]).ok().stdout;
+    assert_eq!(behind.trim(), "1", "the two have gone apart");
+    let listed = follows(&s.store(), "When both wrote at once");
+    for of_mine in ["projects/berth-feed.md", "projects/cranes.md"] {
+        assert!(listed.lines().any(|line| line == of_mine), "each page written here is listed, {of_mine}: {listed}");
+        assert!(is_there(&s, of_mine), "and brought back: {of_mine}");
+    }
+    assert!(is_there(&s, "projects/gate.md"), "and the other's is kept");
+    let apart = s.git(&["rev-list", "--count", "HEAD...origin/main"]).ok().stdout;
+    assert_eq!(apart.trim(), "0", "and both are sent");
+    is_all_committed(&s);
+
+    let steps = |on: &Path, next: &str| {
+        types(on, &format!("pinax set berth-feed next '{next}' && pinax commit --checked ~/pinax/projects"))
+    };
+    follows(&second, "When you change machines");
+    steps(&second, "wait for the port");
+    types(&s.store(), "pinax set cranes next 'grease the third'");
+    steps(&s.store(), "ask the port again");
+    let shown = follows(&s.store(), "When both wrote at once");
+    let differs = |sign: &str, next: &str| shown.lines().any(|line| line == format!("{sign}next: {next}"));
+    assert!(
+        differs("-", "wait for the port") && differs("+", "ask the port again"),
+        "what each wrote is seen: {shown}"
+    );
+    assert!(s.read("projects/berth-feed.md").contains("next: ask the port again"), "the page is as this one had it");
+    assert!(s.read("projects/cranes.md").contains("next: grease the third"), "so is one the clash did not name");
+    let theirs = s.git(&["show", "--textconv", "HEAD~1:projects/berth-feed.md"]).ok().stdout;
+    assert!(theirs.contains("next: wait for the port"), "and what the other wrote stays in what came before: {theirs}");
+    let apart = s.git(&["rev-list", "--count", "HEAD...origin/main"]).ok().stdout;
+    assert_eq!(apart.trim(), "0", "and it is sent");
+    is_all_committed(&s);
+}
+
+#[test]
+fn ac187b_the_page_of_shortcuts_is_made_and_a_stale_one_is_refused() {
+    let kept = page(SHORTCUTS);
+    let s = sandbox();
+    let root = planted(&s, |root| {
+        let file = root.join("web/src/shared/shortcuts.ts");
+        let declared = fs::read_to_string(&file).expect("the app's one list of shortcuts");
+        let another = declared.replace("Leave the session's screen", "Go away from the session's screen");
+        assert_ne!(another, declared);
+        fs::write(&file, another).expect("another list");
+    });
+    assert_eq!(site_check("site-reference", &[], &root).0, Some(1), "the app declares other words than the page has");
+    assert_eq!(site_check("site-reference", &["--write"], &root).0, Some(0));
+    let made = fs::read_to_string(root.join("site/src/content/docs").join(SHORTCUTS)).expect("the page, made again");
+    assert_eq!(made, kept.replace("Leave the session's screen", "Go away from the session's screen"));
+
+    for edit in [|text: String| text.replace("Ctrl+Shift+L", "Ctrl+Shift+Q"), |_| String::new()] {
+        let s = sandbox();
+        let root = planted(&s, |root| {
+            let stale = edit(kept.clone());
+            assert_ne!(stale, kept);
+            fs::write(root.join("site/src/content/docs").join(SHORTCUTS), stale).expect("a stale page");
+        });
+        let (code, said) = site_check("site-reference", &[], &root);
+        assert_eq!(code, Some(1), "{said}");
+        assert!(said.contains(SHORTCUTS) && said.contains("scripts/dev conform site-reference --write"), "{said}");
+        assert_eq!(site_check("site-reference", &["--write"], &root).0, Some(0));
+        let made =
+            fs::read_to_string(root.join("site/src/content/docs").join(SHORTCUTS)).expect("the page, made again");
+        assert_eq!(made, kept);
+    }
+}

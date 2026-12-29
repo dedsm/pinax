@@ -140,13 +140,10 @@ all = { level = "deny", priority = -1 }
 # tests' build alone.
 too_many_lines = "deny"
 
-# What a page is answered reaches a browser test as JSON and base64 (D-058): unoptimised, reading it is about a tenth of
-# the test's CPU.
-[profile.dev.package]
-base64 = { opt-level = 2 }
-memchr = { opt-level = 2 }
-playwright-rs = { opt-level = 2 }
-serde_json = { opt-level = 2 }
+# The tests run these libraries, in `pinax` and in the harness, far more often than anything compiles them: optimised, the
+# suite takes 9% less CPU (D-058). The workspace's own crates, which an edit compiles again, are left as they are.
+[profile.dev.package."*"]
+opt-level = 2
 
 [profile.release]
 debug = false

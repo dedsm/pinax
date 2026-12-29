@@ -118,6 +118,9 @@ The simplest thing that does what was asked, and nothing more.
    step of one: a test that goes through the screen in named steps (`pinax_spec::walking::step`, which looks at the page
    after each), at most about twelve, from a store and a window of its own. What the server decides is a row of a table
    (`tests/tests/asks_inbox.rs`).
+   A file whose name says it is the browser's (the loop config's `browserFiles`: `web*`, `site*` and `browser*`) holds only tests that open one, since the gate leaves those files to CI. A test there that
+   passes and never asked for a browser fails, in any run: `scripts/nextest-timed`, which nextest runs every test through, refuses it and says to move it to a file of another name, or, when it stays on purpose (it alone
+   takes more than ten seconds of CPU, or it is about how a browser is given to a test), to say why in the test itself, `stays_though_it_opens_no_browser("<why>")` (D-069).
    A test of the page waits for what it checks, never looks once: `has` and `waits_for` of what is read (`pinax_spec::waiting`), `shows`, `gone`,
    `lists`, `is_at`, `has_value` and the like look again until it is so, or fail saying what was wanted and what the page had last. A key and typed text name
    the part of the page they are for (`press_on`, `type_on`) and are sent once it has the focus. The generated bans refuse the harness's other reads of the page and its keys that name nothing. What was
@@ -186,7 +189,7 @@ Run from the checkout root; `scripts/dev` enters the flake's dev shell itself:
   compile cache's key is new), the black-box tests alone among it, as every share but the first builds them, which
   `--for-cache` has share 1 build first beside its own (CI's push to `main`, whose share 1 alone saves the compile cache).
   `--no-browser` runs everything but the tests that open a browser, those of the black-box files named `web*`,
-  `browser*` and `site` (and, of the loop's, its map's freshness alone), and a test among those it runs that asks for a browser fails:
+  `browser*` and `site*` (and, of the loop's, its map's freshness alone), and a test among those it runs that asks for a browser fails:
   what a story's gate runs, whose whole suites are CI's (D-069).
   `--nix` then runs `nix flake check` (as CI does; stage new files first, the flake sees only tracked files) and
   `scripts/mac-paths` (CI does not: a tree that differs by an epic alone gives the Mac package the same store path, one

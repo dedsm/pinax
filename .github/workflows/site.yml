@@ -35,12 +35,17 @@ jobs:
   linux:
     name: "site: videos, pictures and pages"
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # As a check job of ci.yml's, for a run that starts before main has saved the compile cache it reads.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # As ci.yml's check does, which says why.
+      - name: the profiles the compile cache is made with
+        id: profiles
+        run: echo "digest=$(awk '/^\[/ { on = /^\[profile/ } on && !/^(#|$)/' Cargo.toml | git hash-object --stdin | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: ${{ hashFiles('flake.lock') }}
+          key: ${{ hashFiles('flake.lock') }}-${{ steps.profiles.outputs.digest }}
           save-if: false
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:

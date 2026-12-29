@@ -1,14 +1,15 @@
 use std::os::unix::fs::symlink;
 
 use pinax_spec::page_read::{
-    DECIDED, HISTORY, MENTIONED, NOW, OPEN, PEOPLE, PLACE, SHEETS, TODAY, WORKED, body, chapters, fields, heading,
-    left_by_keyboard, path_of, rows_of, said, said_of, section, sections, store, tells, the_day,
+    DECIDED, FIRST, HISTORY, LISTS, MENTIONED, NOW, OPEN, OPENED, OTHER, PAGE_AT, PEOPLE, PLACE, TODAY, WORKED, body,
+    chapters, counted_store, fields, heading, left_by_keyboard, path_of, rewritten, rows_of, said, starts, store,
+    tells, the_day,
 };
 use pinax_spec::reading::{SHAPES, at, breaks_no_rule, headings, long_lines, reads_well, under};
 use pinax_spec::waiting::{Reading, history, items, page_text, script};
 use pinax_spec::walking::{step, step_to_nothing};
 use pinax_spec::workload::{page, project};
-use pinax_spec::{Client, Sandbox, fm, meeting_with, task, words};
+use pinax_spec::{Client, Sandbox, fm, meeting_with, stays_though_it_opens_no_browser, task};
 use serde_json::{Value, json};
 
 const SECRET: &str = "Move the archive to Lisbon";
@@ -443,127 +444,6 @@ fn ac121e_a_pick_opens_its_page_and_back_returns_to_the_day_where_it_was() {
     });
 }
 
-const SAID_ONCE: [(&str, usize); 5] = [
-    ("The way there, by night. It is long.", 1),
-    ("The way there,\nby night", 1),
-    ("The way there, by nightfall.", 2),
-    ("Not The way there, by night", 2),
-    ("## The way there, by night\n\nSo.", 2),
-];
-
-const NEXT_STEPS: [(&str, &str, &str, Option<&str>); 8] = [
-    ("project", "active", "", Some("No next step is set")),
-    ("initiative", "planned", "", Some("No next step is set")),
-    ("goal", "blocked", "", Some("No next step is set")),
-    ("project", "done", "", None),
-    ("goal", "archived", "", None),
-    ("area", "active", "", None),
-    ("resource", "active", "", None),
-    ("area", "active", "Ask Sam", Some("Ask Sam")),
-];
-
-#[test]
-fn ac138c_a_summary_the_text_says_is_said_once_and_which_page_has_a_next_step() {
-    let s = store();
-    for (nth, (text, _)) in SAID_ONCE.iter().enumerate() {
-        let said = project("Said once", &[("summary", "The way there, by night")]);
-        s.write(&format!("projects/said-{nth}.md"), &(said + "\n" + text + "\n"));
-    }
-    for (nth, (kind, status, next, _)) in NEXT_STEPS.iter().enumerate() {
-        let step = [("next", *next)];
-        let fields = if next.is_empty() { &[][..] } else { &step };
-        s.write(
-            &format!("projects/k-{nth}.md"),
-            &(page("Of a kind", kind, status, "2026-12-01", fields) + "\nIn the text.\n"),
-        );
-    }
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(&s);
-    for (nth, (text, times)) in SAID_ONCE.iter().enumerate() {
-        let sheet = app.sheet(&format!("projects/said-{nth}.md"));
-        let shown = format!("{}\n{}", said_of(&sheet["summary"]["said"]), said_of(&sheet["body"]));
-        assert_eq!(shown.matches("The way there, by night").count(), *times, "{text:?}: {shown}");
-    }
-    for (nth, (kind, status, next, band)) in NEXT_STEPS.iter().enumerate() {
-        let sheet = app.sheet(&format!("projects/k-{nth}.md"));
-        let said = sheet["next"].is_object().then(|| said_of(&sheet["next"]["said"]));
-        assert_eq!(said.as_deref(), *band, "{kind} {status}");
-        assert_eq!(sheet["next"]["is_set"].as_bool(), band.map(|_| !next.is_empty()), "{kind} {status}");
-        assert_eq!(said_of(&sheet["body"]), SHEETS);
-    }
-}
-
-#[test]
-fn ac138h_a_template_s_comment_is_not_told_and_any_other_is_told_as_text() {
-    let s = store();
-    for (kind, slug) in [
-        ("project", "new-one"),
-        ("goal", "new-goal"),
-        ("area", "new-area"),
-        ("moc", "new-map"),
-        ("resource", "new-note"),
-    ] {
-        s.pinax(&["new", kind, slug, "--status", "active"]).ok();
-    }
-    for (shape, slug) in [("--org", "new-org"), ("--event", "2026-12-09-new-event")] {
-        s.pinax(&["new", "resource", slug, shape]).ok();
-    }
-    s.write("raw/2026-01-10-contract.md", "As it came.\n");
-    s.pinax(&["new", "resource", "new-digest", "--digest-of", "raw/2026-01-10-contract.md"]).ok();
-    let written = s.read("projects/new-one.md");
-    let why = "<!-- The rationale, written once so it isn't re-litigated. Touch only if the premise changes. -->";
-    let open = "<!-- Questions, risks, blockers. Delete lines as they close — this section should SHRINK. -->";
-    assert!(written.contains(why) && written.contains(open), "{written}");
-    let kept = written
-        .replace(why, &format!("{why}\n\nSo that boats arrive.\n\n<!-- Ask Sam:\n     is it so? -->"))
-        .replace(open, "<!-- Questions, risks and blockers. -->\n\n`<!-- in code -->`")
-        .replace("## Tracker\n", &format!("## Tracker\n\n    {why}\n"));
-    s.write("projects/kept.md", &kept);
-    let new_store = s.root().join("made");
-    s.pinax(&["init", new_store.to_str().expect("UTF-8"), "--no-gpg"]).ok();
-    let maps = ["goals", "now", "people", "orgs", "meetings"].map(|name| format!("mocs/{name}.md"));
-    for map in &maps {
-        s.write(map, &std::fs::read_to_string(new_store.join(map)).expect("a map of a new store"));
-    }
-    let made = ["org", "event", "digest", "note"].map(|name| match name {
-        "event" => "resources/2026-12-09-new-event.md".to_owned(),
-        name => format!("resources/new-{name}.md"),
-    });
-    let work = ["projects/new-one.md", "goals/new-goal.md", "areas/new-area.md", "mocs/new-map.md"].map(str::to_owned);
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(&s);
-    for path in work.iter().chain(&made).chain(&maps) {
-        let answer = app.page(path);
-        let (sheet, told) = (&answer["page"]["laid"]["sheet"], answer.to_string());
-        assert!(sheet["body"].is_array(), "{path}: {told}");
-        assert!(!told.contains("<!--") && !told.contains("-->"), "{path}: {told}");
-        let empty = [
-            "Why this exists",
-            "Why this goal",
-            "Current state",
-            "Decisions",
-            "Milestones",
-            "Pages",
-            "Takeaway",
-            "Before",
-            "What happened",
-            "Not covered",
-            "Why this order",
-            "Not doing this quarter",
-        ];
-        assert!(!sections(&sheet["body"]).iter().any(|name| empty.contains(&name.as_str())), "{path}: {told}");
-    }
-    let body = app.sheet("projects/kept.md")["body"].clone();
-    assert_eq!(sections(&body)[..3], ["Why this exists", "Open", "Tracker"]);
-    for (name, told) in [
-        ("Why this exists", &["So that boats arrive.", "<!-- Ask Sam:", "is it so? -->"][..]),
-        ("Open", &["<!-- Questions, risks and blockers. -->", "<!-- in code -->"]),
-        ("Tracker", &[why]),
-    ] {
-        assert_eq!(words(&Value::from(section(&body, name))), told, "{name}");
-    }
-}
-
 const LONG: &str = "Agree with the harbour master on the winter berths, the fuel dock and the timetable of ferries";
 
 fn crowded() -> Sandbox {
@@ -671,53 +551,6 @@ fn ac138i_a_page_reads_in_dark_narrow_with_what_is_beside_it_below_and_no_line_p
     reads(SHAPES[1], &[760]);
 }
 
-const FIRST: &str = "projects/p1.md";
-
-const OTHER: &str = "projects/p2.md";
-
-fn counted_store(pages: usize) -> Sandbox {
-    let s = Sandbox::new().at(NOW);
-    s.hooked_store();
-    for n in 1..=pages {
-        let fields = [("next", "Call the bank"), ("due", "2026-12-20")];
-        s.write(&format!("projects/p{n}.md"), &(project(&format!("Page {n}"), &fields) + "\n## One\n\nFirst.\n"));
-    }
-    s.write("log.md", "# Log\n\nAppend-only activity log. Newest first.\n\n- 2026-10-02 — [[p1]]: begun\n");
-    s.pinax(&["reindex"]).ok();
-    let s = s.counting_programs();
-    s.commit_uncounted("store: the pages");
-    s.bare_remote();
-    s
-}
-
-fn rewritten(s: &Sandbox, path: &str, says: &str) {
-    let text = s.read(path);
-    let (head, _) = text.split_once("\n## One\n").expect("its section");
-    s.write(path, &format!("{head}\n## One\n\n{says}\n"));
-}
-
-const PAGE_AT: &str = "/api/page?path=projects/p1.md";
-
-const OTHER_AT: &str = "/api/page?path=projects/p2.md";
-
-const LISTS: [&str; 2] = ["/api/list?of=projects", "/api/list?of=changed"];
-
-const OPENED: [(&str, usize); 4] = [(PAGE_AT, 6), (OTHER_AT, 6), (LISTS[0], 4), (LISTS[1], 4)];
-
-#[track_caller]
-fn starts(s: &Sandbox, at_most: usize, what: &str, does: impl FnOnce()) -> (String, Vec<String>) {
-    s.programs_started();
-    does();
-    let programs = s.programs_started();
-    assert!(
-        programs.len() <= at_most,
-        "{what}: {} programs, at most {at_most}:\n{}",
-        programs.len(),
-        programs.join("\n")
-    );
-    (what.to_owned(), programs)
-}
-
 fn programs_of_the_app(pages: usize) -> Vec<(String, Vec<String>)> {
     let s = counted_store(pages);
     let git = s.watched_git();
@@ -780,73 +613,8 @@ fn programs_of_the_app(pages: usize) -> Vec<(String, Vec<String>)> {
 
 #[test]
 fn ac162a_a_change_a_page_a_list_and_a_commit_start_few_programs_and_no_more_in_a_store_of_200_pages() {
+    stays_though_it_opens_no_browser("it alone takes more than ten seconds of CPU, which the gate would wait for");
     for ((what, few), (_, many)) in programs_of_the_app(10).into_iter().zip(programs_of_the_app(200)) {
         assert_eq!(few.len(), many.len(), "{what}, ten pages, then two hundred:\n{few:#?}\n{many:#?}");
-    }
-}
-
-#[test]
-fn ac162a_what_a_commit_made_beside_the_app_costs_its_next_answer_is_as_little() {
-    let s = counted_store(10);
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(&s);
-    for (nth, (at, at_most)) in OPENED.into_iter().enumerate() {
-        app.get(at);
-        rewritten(&s, OTHER, &format!("Committed{}.", " again".repeat(nth)));
-        app.is_told_of(OTHER);
-        app.get(at);
-        starts(&s, at_most, &format!("{at} after another program committed a page"), || {
-            s.commit_uncounted("projects: 1 file");
-            app.is_told();
-            app.get(at);
-        });
-    }
-}
-
-#[test]
-fn ac162b_what_another_program_does_shows_in_the_next_answer_and_a_locked_store_shows_nothing() {
-    let s = Sandbox::new().at(NOW);
-    let page = |says: &str| project("Page 1", &[("due", "2026-12-08")]) + "\n## One\n\n" + says + "\n";
-    s.clone_unlocked(&[(FIRST, &page("First.")), (OTHER, &project("Page 2", &[]))]);
-    let s = s.counting_programs();
-    let web = s.serve(&[]);
-    let mut app = web.asked_by(&s);
-    let projects = |app: &mut pinax_spec::Asking| app.get(LISTS[0]).to_string();
-    app.page(FIRST);
-    projects(&mut app);
-    s.programs_started();
-    assert!(app.page(FIRST).to_string().contains("First."));
-    projects(&mut app);
-    assert_eq!(s.programs_started(), Vec::<String>::new(), "nothing changed, and it is known");
-
-    s.write(FIRST, &page("Second."));
-    let shown = app.page(FIRST).to_string();
-    assert!(shown.contains("Second.") && !shown.contains("First."), "written: {shown}");
-    let was = s.store().join(FIRST);
-    let modified = std::fs::metadata(&was).and_then(|held| held.modified()).expect("when it was written");
-    s.write(FIRST, &page("Thirds."));
-    std::fs::File::options().write(true).open(&was).and_then(|at| at.set_modified(modified)).expect("its time kept");
-    assert!(app.page(FIRST).to_string().contains("Thirds."), "written in the same moment, as long as it was");
-    std::fs::rename(&was, s.store().join("projects/renamed.md")).expect("renamed");
-    assert_eq!(app.answer("GET", PAGE_AT, "").status, 404, "renamed");
-    assert!(app.page("projects/renamed.md").to_string().contains("Thirds."));
-    for at in [LISTS[0], LISTS[1], "/api/day"] {
-        let answer = app.get(at).to_string();
-        assert!(answer.contains("projects/renamed.md") && !answer.contains(FIRST), "{at}, renamed: {answer}");
-    }
-    std::fs::remove_file(s.store().join("projects/renamed.md")).expect("removed");
-    for at in [LISTS[0], LISTS[1], "/api/day", "/api/side"] {
-        assert!(!app.get(at).to_string().contains("renamed.md"), "{at}, removed");
-    }
-    s.git(&["checkout", "-q", "--", FIRST]).ok();
-    assert!(app.page(FIRST).to_string().contains("First."), "written back by git");
-
-    s.pinax(&["encrypt", "--lock"]).ok();
-    for at in [PAGE_AT, "/api/side", LISTS[0], LISTS[1], "/api/day"] {
-        let heard = app.answer("GET", at, "");
-        let says_so = at == "/api/side" || heard.body.contains("Your store is locked");
-        assert!(heard.status == 200 && says_so, "{at}, locked: {} {}", heard.status, heard.body);
-        let answer = heard.body;
-        assert!(!["First.", "Page 1", "Page 2"].iter().any(|word| answer.contains(word)), "{at}, locked: {answer}");
     }
 }

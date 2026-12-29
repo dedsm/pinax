@@ -64,7 +64,7 @@ ones a story adds, D-043 says; its `web/` side has no crate, and every story her
 - **Status**: done
 - **Depends on**: ST119
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_day.rs` passes, then `scripts/dev check --nix`
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/asks_web.rs tests/tests/web_day.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Kernel; Views; Command line (composition root); Build and verification
 - **Commands**: `pinax web`
 
@@ -198,7 +198,7 @@ A Claude Code session started from a page runs beside it, and outlives the brows
 - **Status**: done
 - **Depends on**: ST121
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_session.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/asks_session.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Configuration; Web; Web server adapter; Command line (composition root)
 - **Commands**: `pinax web`, `pinax where`
 
@@ -228,7 +228,7 @@ program whole, as a paste; a page's name reaches the agent as a name; and who fi
 - **Status**: done
 - **Depends on**: ST123
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/where.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/asks_session.rs tests/tests/where.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Web; Command line (composition root)
 - **Commands**: `pinax web`, `pinax where`
 
@@ -287,7 +287,7 @@ From any screen, what else is there is one click away: today, a list of each kin
 - **Status**: done
 - **Depends on**: ST127, ST133
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_lists.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_lists.rs tests/tests/asks_lists.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Activity; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -324,7 +324,7 @@ anywhere in the app.
 - **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_lists.rs tests/tests/web_find.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_lists.rs tests/tests/asks_lists.rs tests/tests/web_find.rs tests/tests/asks_find.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Activity; Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -367,7 +367,7 @@ tick on a promise and a row's menu, in the pictures, come with the stories that 
 - **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_day.rs tests/tests/web_live.rs tests/tests/day.rs tests/tests/meet_day.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_day.rs tests/tests/asks_day.rs tests/tests/web_live.rs tests/tests/day.rs tests/tests/meet_day.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Store lifecycle (manual and versions); Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`, `pinax day`
 
@@ -403,7 +403,7 @@ Where the pictures differ, this holds: the order of the rows under a goal and an
 - **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/asks_page.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Links; Activity; Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -433,7 +433,7 @@ What is known of their performance comes with the stories of reviews.
 - **Status**: done
 - **Depends on**: ST138
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_person.rs tests/tests/asks_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
 - **Contexts**: Promises; Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -465,7 +465,7 @@ counts, and its words show only when asked for. This changes what ST139 left out
 - **Status**: done
 - **Depends on**: ST135, ST139
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_reviews.rs tests/tests/web_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_reviews.rs tests/tests/asks_reviews.rs tests/tests/web_person.rs tests/tests/asks_person.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
 - **Contexts**: Meetings and reviews; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -509,7 +509,7 @@ A page that is slow, gone, locked or no longer followed is told apart from an em
 - **Status**: done
 - **Depends on**: ST134
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/asks_web.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -544,7 +544,7 @@ that change alone. It adds no rule of its own: what may be written, and what the
 - **Status**: done
 - **Depends on**: ST137, ST138
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/asks_change.rs tests/tests/web_live.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Commits; git adapter; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -569,7 +569,7 @@ it again; each is one choice in the same menus, writes one status or one step wi
 - **Status**: done
 - **Depends on**: ST143
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_change.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_change.rs tests/tests/asks_change.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Capture; Commits; git adapter; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -631,7 +631,7 @@ Where the pictures and the guide differ, this holds: no row says who made a chan
 - **Status**: done
 - **Depends on**: ST138, ST140, ST144
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/web_live.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/asks_changed.rs tests/tests/web_live.rs tests/tests/web_page.rs` passes, then `scripts/dev check`
 - **Contexts**: Pages; Activity; Capture; Commits; Meetings and reviews; Views; Web; git adapter; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -680,7 +680,7 @@ A meeting's page is read before it, during it and after it, and says something e
 - **Status**: done
 - **Depends on**: ST139, ST145
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_meeting.rs tests/tests/web_person.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_meeting.rs tests/tests/asks_meeting.rs tests/tests/web_person.rs` passes, then `scripts/dev check`
 - **Contexts**: Meetings and reviews; Promises; Commits; Views; Web; Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -728,7 +728,7 @@ What a person does and reads stays as it is, but faster, except for what is give
 - **Status**: done
 - **Depends on**: ST148
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/web_change.rs tests/tests/web_live.rs tests/tests/web_page.rs tests/tests/web_lists.rs tests/tests/encrypt_status.rs tests/tests/commit.rs tests/tests/check_staged.rs tests/tests/encryption_rules.rs tests/tests/push_rules.rs tests/tests/hooks.rs tests/tests/hook_post_commit.rs tests/tests/session_hooks.rs tests/tests/sync.rs tests/tests/health.rs tests/tests/query.rs tests/tests/day.rs tests/tests/unlock.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/procedures.rs` passes, then `scripts/dev check --nix`
+- **Done when**: `scripts/dev test tests/tests/web_changed.rs tests/tests/asks_changed.rs tests/tests/web_change.rs tests/tests/web_live.rs tests/tests/web_page.rs tests/tests/asks_page.rs tests/tests/web_lists.rs tests/tests/encrypt_status.rs tests/tests/commit.rs tests/tests/check_staged.rs tests/tests/encryption_rules.rs tests/tests/push_rules.rs tests/tests/hooks.rs tests/tests/hook_post_commit.rs tests/tests/session_hooks.rs tests/tests/sync.rs tests/tests/health.rs tests/tests/query.rs tests/tests/day.rs tests/tests/unlock.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/procedures.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Pages; Gate; Encryption; Commits; Activity; Attention (day, health, review); Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); git adapter; File system adapter; Build and verification; Command line (composition root)
 - **Commands**: `pinax web`, `pinax commit`, `pinax check`, `pinax hooks`, `pinax hook`, `pinax health`, `pinax q`, `pinax day`
 
@@ -771,7 +771,7 @@ Small faults of the screens, seen by the design reviewers of four stories, each 
 - **Status**: done
 - **Depends on**: ST144
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/web_find.rs tests/tests/web_walk_inbox.rs tests/tests/web_live.rs tests/tests/web_changed.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_page.rs tests/tests/asks_find.rs tests/tests/web_walk_inbox.rs tests/tests/web_live.rs tests/tests/asks_changed.rs` passes, then `scripts/dev check`
 - **Contexts**: Capture; Views; Web; Web app (the browser's side)
 - **Commands**: `pinax web`
 
@@ -843,7 +843,7 @@ Changing a task's text, its notes or whom it is with is left to an agent or `pin
 - **Status**: done
 - **Depends on**: ST183, ST182
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_tasks.rs tests/tests/web_lists.rs tests/tests/web_day.rs tests/tests/web_change.rs tests/tests/web_person.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_session.rs tests/tests/where.rs tests/tests/session_hooks.rs tests/tests/skill.rs tests/tests/manual.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_tasks.rs tests/tests/asks_tasks.rs tests/tests/web_lists.rs tests/tests/asks_day.rs tests/tests/web_change.rs tests/tests/web_person.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_session.rs tests/tests/where.rs tests/tests/session_hooks.rs tests/tests/skill.rs tests/tests/manual.rs` passes, then `scripts/dev check`
 - **Contexts**: Attention (day, health, review); Tasks; Store lifecycle (manual and versions); Workspaces; Views; Web; Web app (the browser's side); Web server adapter; hc adapter; Command line (composition root)
 - **Commands**: `pinax web`, `pinax where`
 
@@ -868,7 +868,7 @@ Nothing a person sees or does changes, and no request, answer or address. It has
 - **Status**: done
 - **Depends on**: ST184
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_day.rs tests/tests/web_design.rs tests/tests/web_find.rs tests/tests/web_lists.rs tests/tests/web_live.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_pictures.rs tests/tests/web_reviews.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_walk_inbox.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web.rs tests/tests/web_change.rs tests/tests/web_changed.rs tests/tests/web_day.rs tests/tests/web_design.rs tests/tests/design_checks.rs tests/tests/web_find.rs tests/tests/web_lists.rs tests/tests/web_live.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/pictures.rs tests/tests/web_reviews.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_walk_inbox.rs` passes, then `scripts/dev check`
 - **Contexts**: Web app (the browser's side); Build and verification
 
 ### ST190: What is private is hidden with one key, while a screen is shared
@@ -898,7 +898,7 @@ What is private is left out by Pinax before it answers, never hidden by the page
 - **Status**: done
 - **Depends on**: ST189
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_privacy.rs tests/tests/web_day.rs tests/tests/web_lists.rs tests/tests/web_page.rs tests/tests/web_changed.rs tests/tests/web_find.rs tests/tests/web_live.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_meeting.rs tests/tests/manual.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_privacy.rs tests/tests/asks_privacy.rs tests/tests/web_day.rs tests/tests/web_lists.rs tests/tests/web_page.rs tests/tests/web_changed.rs tests/tests/web_find.rs tests/tests/web_live.rs tests/tests/web_session.rs tests/tests/web_tasks.rs tests/tests/web_meeting.rs tests/tests/manual.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Views; Web; Web app (the browser's side); Command line (composition root)
 - **Commands**: `pinax web`
 
@@ -921,7 +921,7 @@ Five things a person meets are put right, and a test that fails now and then sto
 - **Status**: done
 - **Depends on**: ST187, ST190, ST186
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_find.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/web_person.rs tests/tests/web_session.rs tests/tests/task.rs tests/tests/config.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_find.rs tests/tests/web_meeting.rs tests/tests/web_page.rs tests/tests/asks_person.rs tests/tests/web_session.rs tests/tests/task.rs tests/tests/config.rs tests/tests/day_tasks.rs tests/tests/health.rs tests/tests/meet.rs tests/tests/perf.rs tests/tests/site_shortcuts.rs` passes, then `scripts/dev check`
 - **Contexts**: Configuration; Tasks; Attention (day, health, review); Meetings and reviews; Views; Web app (the browser's side); Site
 - **Commands**: `pinax task add`, `pinax task list`, `pinax meet`, `pinax health`, `pinax config`, `pinax web`
 
@@ -1009,6 +1009,6 @@ D-085 has the choices.
 - **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
-- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_privacy.rs tests/tests/web_reviews.rs tests/tests/web_design.rs tests/tests/site.rs` passes, then `scripts/dev check`
+- **Done when**: `scripts/dev test tests/tests/web_session.rs tests/tests/web_privacy.rs tests/tests/web_reviews.rs tests/tests/web_design.rs tests/tests/site_shortcuts.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web app (the browser's side); Command line (composition root); Site
 - **Commands**: `pinax web`

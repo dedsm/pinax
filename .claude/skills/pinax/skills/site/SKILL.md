@@ -56,7 +56,7 @@ the page's steps, in their order.
    button at a row's end, `Writes` into a field, `Fills` one that holds something or a day, `Tells` a session, `Sees`
    what is only read. `IsShown` waits for what a press brings, `IsGone` for what it takes away: these two take no name.
 3. What the video needs in the store goes in that file's store, which every video shares: walk the others after it.
-4. Add a test that walks it and asks what the store holds after, beside those of `tests/tests/site.rs`, and run it.
+4. Add a test that walks it and asks what the store holds after, beside those of `tests/tests/site_guides.rs`, and run it.
 5. Record it and watch it: `scripts/dev site --videos tmp/site`, then `tmp/site/videos/<name>.webm`. About a minute at most.
 
 A video is never committed. The publishing workflow records them all after the merge.
@@ -76,5 +76,5 @@ A video is never committed. The publishing workflow records them all after the m
 | `the site is not built`, with a link | The link goes to no page or part. A heading that was reworded has a new address |
 | `… is not what Pinax declares` | `scripts/dev conform site-reference --write` |
 
-`scripts/dev test tests/tests/site.rs` runs the pages and walks. `scripts/dev conform site` runs the rest, once
+`scripts/dev test tests/tests/site.rs tests/tests/site_guides.rs tests/tests/site_videos.rs tests/tests/site_shortcuts.rs tests/tests/asks_site.rs` runs the pages and walks. `scripts/dev conform site` runs the rest, once
 `scripts/dev draw --list` ran. No check knows whether a sentence is true. Read each page your change touches from its first line, as someone who follows it.

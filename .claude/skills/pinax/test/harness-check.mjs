@@ -135,11 +135,15 @@ export const plantSandbox = (bin) => {
 }
 // What scripts/dev runs the tests beside: the browser they share.
 export const RUN_BROWSER = ['scripts/with-browser', 'scripts/run-browser.mjs', 'tests/driver/node', 'tests/driver/browser.json']
+// What scripts/dev reads the names of the browser's files from.
+export const NAMES_THE_BROWSER_S = '.claude/skills/pinax/loop/config.json'
 // The part of it outside scripts/, and the black-box tests' crate, for a tree that copies every script.
 export const plantDriver = (dir) => {
   fs.mkdirSync(path.join(dir, 'tests/driver'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'tests/Cargo.toml'), BLACK_BOX)
   for (const rel of RUN_BROWSER.filter((r) => r.startsWith('tests/'))) fs.copyFileSync(path.join(CHECKOUT, rel), path.join(dir, rel))
+  fs.mkdirSync(path.join(dir, path.dirname(NAMES_THE_BROWSER_S)), { recursive: true })
+  fs.copyFileSync(path.join(CHECKOUT, NAMES_THE_BROWSER_S), path.join(dir, NAMES_THE_BROWSER_S))
 }
 export const lines = (dir, file) => (fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), 'utf8').split('\n').filter(Boolean) : [])
 

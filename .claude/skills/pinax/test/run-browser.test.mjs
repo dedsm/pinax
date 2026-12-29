@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { BASE, CHECKOUT } from './harness.mjs'
-import { envOf, FAKE_TINI, lines } from './harness-check.mjs'
+import { envOf, FAKE_TINI, lines, NAMES_THE_BROWSER_S } from './harness-check.mjs'
 
 // A program that runs tests: each of $D/asking's (a line a test) asks for the browser of the run, and notes what it is
 // told; it fails when $D/fails is there. Then it notes what it was run with.
@@ -103,6 +103,7 @@ const planted = (name) => {
   }
   write('tests/driver/node', fs.readFileSync(path.join(CHECKOUT, 'tests/driver/node'), 'utf8'), 0o755)
   write('tests/driver/browser.json', '{ "args": ["--one-of-each-browser"], "cores": 1000000 }\n')
+  write(NAMES_THE_BROWSER_S, fs.readFileSync(path.join(CHECKOUT, NAMES_THE_BROWSER_S), 'utf8'))
   write('fonts.conf', '<fontconfig/>\n')
   write('scripts/check.d/one', '#!/usr/bin/env bash\n', 0o755)
   write('bin/cargo', CARGO, 0o755)
