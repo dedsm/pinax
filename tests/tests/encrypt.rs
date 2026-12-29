@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use pinax_spec::{CRYPT_HEADER, PAGE, Sandbox, git_crypt, not_here, task};
+use pinax_spec::{CRYPT_HEADER, PAGE, SEARCH_DATABASE, Sandbox, git_crypt, not_here, task};
 use serde_json::json;
 
 const LOCKED: &str = "locked: the working tree is ciphertext and the key is gone from this checkout\n";
@@ -393,4 +393,57 @@ fn ac207j_the_words_go_before_the_lock_and_those_an_earlier_one_left_go_too() {
     let left = std::fs::read_dir(s.store().join(".git/pinax")).expect("the folder");
     let left: Vec<_> = left.map(|file| file.expect("a file").file_name()).collect();
     assert!(!left.iter().any(|name| name.to_string_lossy().starts_with("find")), "{left:?}");
+}
+
+type Beside = (&'static str, fn(&Sandbox), &'static [&'static str]);
+
+fn is_searched_for_the_first_time(_: &Sandbox) {}
+
+fn was_searched_by_another_version(s: &Sandbox) {
+    s.pinax(&["find", "pilots"]).set_up();
+    s.search_was_kept_by_another_version();
+}
+
+fn was_searched_before_a_page_changed(s: &Sandbox) {
+    s.pinax(&["find", "pilots"]).set_up();
+    s.write("projects/z.md", &(s.read("projects/z.md") + "\nStill, the pilots wait.\n"));
+    s.commit_all("projects: 1 file");
+}
+
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "strace, which stops a run at what it opens, is Linux's alone")]
+fn ac216b_a_search_that_a_lock_falls_beside_is_refused_or_answers_and_leaves_no_words() {
+    let (first, last) = ("projects/a.md", "projects/z.md");
+    let cases: [Beside; 8] = [
+        (SEARCH_DATABASE, is_searched_for_the_first_time, &[]),
+        (SEARCH_DATABASE, was_searched_by_another_version, &[]),
+        (SEARCH_DATABASE, was_searched_before_a_page_changed, &["--json"]),
+        (first, is_searched_for_the_first_time, &["--json"]),
+        (first, was_searched_before_a_page_changed, &["--changed", "p"]),
+        (last, is_searched_for_the_first_time, &["--json"]),
+        (last, was_searched_by_another_version, &["--changed", "p"]),
+        (last, was_searched_before_a_page_changed, &[]),
+    ];
+    for (at, before, more) in cases {
+        let s = Sandbox::new();
+        s.opted_in_store();
+        for name in ["a", "z"] {
+            let says = pinax_spec::fm(name, "project", "active", &[], "") + "\nThe pilots wait.\n";
+            s.write(&format!("projects/{name}.md"), &says);
+        }
+        s.commit_all("projects: 2 files");
+        before(&s);
+        let stopped = s.stopped_as_it_opens(at, &[&["find", "pilots"], more].concat());
+        assert_eq!(s.pinax(&["encrypt", "--lock"]).ok().stdout, LOCKED);
+        let run = stopped.goes_on();
+        s.keeps_no_words(&["projects/", "pilot"]);
+        let as_it_said = format!("at {at}, {more:?}: {}{}", run.stdout, run.stderr);
+        let is_refused = run.stderr.contains("is still ciphertext — run `pinax encrypt --unlock");
+        let is_stopped = run.stderr.contains("pinax: the search's database, .git/pinax/find-v1.db: ");
+        match run.code {
+            0 => assert!(at == last && run.stdout.contains("The pilots wait."), "{as_it_said}"),
+            code => assert!(code == 1 && run.stdout.is_empty(), "{as_it_said}"),
+        }
+        assert!(run.code == 0 || is_refused || is_stopped && at != first, "{as_it_said}");
+    }
 }

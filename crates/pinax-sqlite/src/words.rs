@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::ErrorKind;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use pinax_kernel::relpath::RelPath;
 use pinax_search::passages::Passage;
 use pinax_search::ports::{Database, Digest, Kept, Near, Speaks, Weight};
 use pinax_search::words::Words;
-use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, params};
 
 const DIR: &str = "pinax";
 
@@ -75,32 +75,42 @@ impl WordsFile {
 
 fn kept_in(dir: &Path) -> Result<Connection, String> {
     fs::create_dir_all(dir).map_err(said)?;
+    if let Ok(Some(kept)) = of_this_version(dir) {
+        return Ok(kept);
+    }
+    let one_at_a_time = File::open(dir).map_err(said)?;
+    one_at_a_time.lock().map_err(said)?;
+    if let Some(kept) = of_this_version(dir)? {
+        return Ok(kept);
+    }
+    take_away(dir).map_err(said)?;
+    made(dir)
+}
+
+fn of_this_version(dir: &Path) -> Result<Option<Connection>, String> {
+    if !dir.join(FILE).exists() {
+        return Ok(None);
+    }
     let kept = at(dir)?;
     match kept.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0)) {
-        Ok(VERSION) => return Ok(kept),
-        Err(why) if !is_damaged(&why) => return Err(said(why)),
-        Ok(_) | Err(_) => drop(kept),
+        Ok(VERSION) => Ok(Some(kept)),
+        Err(why) if !is_damaged(&why) => Err(said(why)),
+        Ok(_) | Err(_) => Ok(None),
     }
-    take_away(dir)?;
-    made(at(dir)?)
 }
 
 fn at(dir: &Path) -> Result<Connection, String> {
-    let file = dir.join(FILE);
-    let new = OpenOptions::new().create_new(true).append(true).mode(0o600).open(&file);
-    if let Err(why) = new.map(drop)
-        && why.kind() != ErrorKind::AlreadyExists
-    {
-        return Err(said(why));
-    }
-    Connection::open(&file).map_err(said)
+    let only_what_is_there = OpenFlags::default().difference(OpenFlags::SQLITE_OPEN_CREATE);
+    Connection::open_with_flags(dir.join(FILE), only_what_is_there).map_err(said)
 }
 
 fn is_damaged(why: &rusqlite::Error) -> bool {
     matches!(why.sqlite_error_code(), Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt))
 }
 
-fn made(database: Connection) -> Result<Connection, String> {
+fn made(dir: &Path) -> Result<Connection, String> {
+    OpenOptions::new().create_new(true).append(true).mode(0o600).open(dir.join(FILE)).map_err(said)?;
+    let database = at(dir)?;
     database.execute_batch(&format!("BEGIN; {TABLES} PRAGMA user_version = {VERSION}; COMMIT;")).map_err(said)?;
     Ok(database)
 }
@@ -113,7 +123,12 @@ fn take_away(dir: &Path) -> Result<(), String> {
     for file in listed {
         let file = file.map_err(|why| why.to_string())?;
         if file.file_name().to_string_lossy().starts_with(OF_ANY_VERSION) {
-            fs::remove_file(file.path()).map_err(|why| format!("{}: {why}", file.path().display()))?;
+            match fs::remove_file(file.path()) {
+                Err(why) if why.kind() != ErrorKind::NotFound => {
+                    return Err(format!("{}: {why}", file.path().display()));
+                }
+                _ => {}
+            }
         }
     }
     Ok(())

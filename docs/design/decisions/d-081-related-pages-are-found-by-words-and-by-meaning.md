@@ -1,5 +1,5 @@
 ---
-status: accepted, amended on 2026-12-28 (the search is by words alone: decisions 4 and 9 do not stand, nor what decisions 5 and 7 say of the numbers and the model; the database of decision 5 stands)
+status: accepted, amended on 2026-12-28 (the search is by words alone: decisions 4 and 9 do not stand, nor what decisions 5 and 7 say of the numbers and the model; the database of decision 5 stands), and on 2026-12-29 (when the database is opened, and who makes it)
 date: 2026-12-28
 ---
 
@@ -74,6 +74,8 @@ If agents answer `--checked` without looking, the question is worth nothing and 
 ## Amended (ST207)
 
 **The lock asks for the words' file to be taken away through a port of Encryption's, `WordsBeside`**, which the SQLite adapter implements beside Search's `Database`. Point 6 has a lock take the database away and does not say who does it. Encryption owns the lock and may not read Search, so it says what it needs (that no word of a page stays readable there) and the adapter, which alone knows the file, does it. It goes before the tasks' folder and the key, and a lock that cannot take it away then changes nothing else and says so. It is looked for once more when the store is locked, for what a search beside it wrote until then; if it cannot go then, the lock says so and the store is locked all the same. The next `--lock` takes away what is left.
+
+**A search opens the database before it reads any page, and one search at a time makes it** (ST216). Opened after, a lock between the two took it away and the search made it again with the words it had read. Opening it never makes it, so one that is gone when it is written stops the search. To make it, or make it again, a search holds a lock (`flock`) on the folder `.git/pinax` itself and looks once more, so of two first searches one makes it and the other uses it; one that finds it as it should be takes no lock. The git adapter locks the same folder for the notes of what was seen, which `pinax web` reads and writes. A first search may wait for that, and that for a first search, for as long as an empty database takes to make; no run takes both. A lock file of its own would part them, for one more file kept in the folder.
 
 **Views reads Pages' `statelint` and Links**, for what `pinax find` says to check: what a page's `## Tracker` section names.
 
