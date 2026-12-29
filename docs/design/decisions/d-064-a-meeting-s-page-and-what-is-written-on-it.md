@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, amended by D-088 (one part more, what moved since the last meeting, and point 2 for a group's promises)
 date: 2026-12-25
 ---
 

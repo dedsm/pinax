@@ -84,6 +84,7 @@ A row: the icon says what kind of thing it is, bold title, grey second line, dat
 - **Person** (`person`): all of them on one page, below.
 - **Regular meeting** (`series`): the band is the next one. Under it every one held: the date, what was decided, the topics; twelve, then `Show n more`.
 - **Meeting today** (`meeting`): the band is what was last decided. Topics are boxes to tick, a carried-over one saying since when; notes are an open field, `Saved` and its `Undo` beside it; `Add a decision`; `Close the meeting` is the one green button. **Still to come** (`meeting-ahead`): the topics, each with a circle and no box, and a field to add one, then what you owe each other and what you decided; no notes and no green button yet.
+- **Preparing** (`meeting-prepared`, `series-no-date`): `Since you last met` stands after the topics, and first on a regular meeting's page: each page of the work with where it stands at the right edge and its news under it in grey, then what was done between you. `Prepare with an agent` is a quiet button beside the heading. A regular meeting with no next date says so in its band.
 - **No page yet**: the band of the person and of the regular meeting says when you meet, with the same field.
 - **Meeting held** (`meeting-held`): the band is when you meet again. Then what was decided, what was talked about, the notes.
 - **Any other page** (`plain`) is plain text on the same sheet. That must look good too.
