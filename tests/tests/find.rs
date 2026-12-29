@@ -1,14 +1,18 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::PathBuf;
 
-use pinax_spec::{Run, Sandbox, evidence_page, fm, golden, meeting_page, path_of_meeting, review_page};
+use pinax_spec::{
+    Run, Running, SEARCH_DATABASE, Sandbox, evidence_page, fm, golden, meeting_page, path_of_meeting, review_page,
+};
 use serde_json::{Value, json};
 
 const SAYS: &str = "The pilots wait for credentials.";
 
 const HOW_TO_READ: &str = "Excerpts only: open whole the first ten of Current and the first five of Records before you answer, and search once \
                        more in other words.";
+
+const UNUSABLE: &str = "pinax: the search's database, .git/pinax/find-v1.db: ";
 
 const ASKED: [&str; 3] = ["find", "pilots", "credentials"];
 
@@ -46,7 +50,7 @@ fn passages(said: &str) -> Vec<(usize, &str)> {
 }
 
 fn database(s: &Sandbox) -> PathBuf {
-    s.store().join(".git/pinax/find-v1.db")
+    s.store().join(SEARCH_DATABASE)
 }
 
 #[track_caller]
@@ -590,8 +594,7 @@ fn ac207i_a_search_whose_database_cannot_be_used_says_why_and_never_answers_from
     let stops = |says: &str| {
         let run = find(&s, &["pilots"]).code(1);
         assert_eq!(run.stdout, "");
-        let start = "pinax: the search's database, .git/pinax/find-v1.db: ";
-        assert!(run.stderr.contains(start) && run.stderr.contains(says), "{}", run.stderr);
+        assert!(run.stderr.contains(UNUSABLE) && run.stderr.contains(says), "{}", run.stderr);
     };
     s.write("projects/gate.md", &page("Gate", "project", "active", SAYS));
     may(0o400, 0o500);
@@ -606,6 +609,144 @@ fn ac207i_a_search_whose_database_cannot_be_used_says_why_and_never_answers_from
     stops("; delete it, and the next search makes it again");
     fs::remove_file(&file).expect("deleted");
     assert_eq!(found(&s, &["pilots"]), said);
+}
+
+fn made_by_another_version(s: &Sandbox) {
+    found(s, &["pilots"]);
+    s.search_was_kept_by_another_version();
+}
+
+fn is_no_database(s: &Sandbox) {
+    found(s, &["pilots"]);
+    fs::write(database(s), "not one").expect("written");
+}
+
+fn is_missing(s: &Sandbox) {
+    let _ = fs::remove_file(database(s));
+}
+
+type Before = (&'static str, fn(&Sandbox));
+
+const MADE_AGAIN: [Before; 2] = [("of another version", made_by_another_version), ("no database", is_no_database)];
+
+const FIRST_SEARCHES: [Before; 3] = [("missing", is_missing), MADE_AGAIN[0], MADE_AGAIN[1]];
+
+const FORMS: [&[&str]; 3] = [&[], &["--json"], &["--changed", "cranes"]];
+
+const LATER_SEARCHES: [Before; 2] = [
+    ("up to date", |s| drop(found(s, &["pilots"]))),
+    ("behind a page", |s| {
+        found(s, &["pilots"]);
+        s.write("projects/late.md", &page("Late", "project", "active", SAYS));
+    }),
+];
+
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "strace, which tells what a run opens, is Linux's alone")]
+fn ac216a_a_search_opens_its_database_before_it_reads_any_page() {
+    for (what, before) in FIRST_SEARCHES.into_iter().chain(LATER_SEARCHES) {
+        for more in FORMS {
+            let s = encrypted();
+            before(&s);
+            let watched = s.opened_in_the_store(&[&ASKED[..], more].concat(), "");
+            let said = watched.run.ok().stdout;
+            assert!(said.contains(SAYS), "{what}, {more:?}: {said}");
+            let first = |is_it: &dyn Fn(&str) -> bool| watched.in_order.iter().position(|file| is_it(file));
+            let (opens, reads) = (first(&|file| file == SEARCH_DATABASE), first(&|file| file.ends_with(".md")));
+            assert!(opens.is_some() && opens < reads, "{what}, {more:?}: {:?}", watched.in_order);
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "strace, which stops a run at what it opens, is Linux's alone")]
+fn ac216b_a_search_whose_database_is_taken_away_leaves_no_words() {
+    for (what, before) in FIRST_SEARCHES.into_iter().chain(LATER_SEARCHES) {
+        for more in FORMS {
+            let s = encrypted();
+            before(&s);
+            let stopped = s.stopped_as_it_opens("projects/feed.md", &[&ASKED[..], more].concat());
+            for file in s.kept_for_a_search().into_keys() {
+                fs::remove_file(file).expect("taken away");
+            }
+            let run = stopped.goes_on();
+            s.keeps_no_words(&["projects/", "pilot"]);
+            match run.code {
+                0 => assert!(run.stdout.contains(SAYS), "{what}, {more:?}: {}", run.stdout),
+                _ => {
+                    assert!(run.stdout.is_empty() && run.stderr.contains(UNUSABLE), "{what}, {more:?}: {}", run.stderr)
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "strace, which stops a run at what it opens, is Linux's alone")]
+fn ac216c_the_second_of_two_first_searches_waits_for_the_first_and_uses_what_it_made() {
+    let (s, other) = (encrypted(), encrypted());
+    let answer = found(&other, &ASKED[1..]);
+    for (what, before) in FIRST_SEARCHES {
+        before(&s);
+        let as_it_fills_it = format!("{SEARCH_DATABASE}-journal");
+        let first = s.stopped_as_it_opens(&as_it_fills_it, &ASKED);
+        let made = fs::metadata(database(&s)).expect("the one it makes").ino();
+        let mut second = s.start(&[], &ASKED);
+        second.until("PINAX_NOW");
+        for _ in 0..3 {
+            assert_eq!(found(&other, &ASKED[1..]), answer, "a search as long as the second would be");
+        }
+        assert!(!second.is_over(), "{what}: the second waits: {:?}", second.finish());
+        for run in [first.goes_on(), second.finish()] {
+            assert_eq!((run.code, &run.stdout), (0, &answer), "{what}: {}", run.stderr);
+        }
+        assert_eq!(fs::metadata(database(&s)).expect("the one both used").ino(), made, "{what}: another was made");
+    }
+}
+
+#[test]
+fn ac216c_two_first_searches_at_once_both_answer() {
+    let s = encrypted();
+    let answer = found(&s, &ASKED[1..]);
+    for (what, before) in FIRST_SEARCHES {
+        for round in 0..10 {
+            before(&s);
+            let both = [s.start(&[], &ASKED), s.start(&[], &ASKED)];
+            for run in both.map(Running::finish) {
+                assert_eq!((run.code, &run.stdout), (0, &answer), "{what}, round {round}: {}", run.stderr);
+            }
+            let kept = s.kept_for_a_search().into_keys().collect::<Vec<_>>();
+            assert_eq!(kept, [database(&s)], "{what}, round {round}");
+        }
+    }
+}
+
+#[test]
+fn ac216c_a_search_whose_database_is_up_to_date_waits_for_nobody() {
+    let s = encrypted();
+    let answer = found(&s, &ASKED[1..]);
+    let folder = fs::File::open(s.store().join(".git/pinax")).expect("the folder");
+    folder.lock().expect("held, as a first search or the web app holds it");
+    let pinax = pinax_spec::bin().display().to_string();
+    let run = s.runner("timeout").run(&[&["20", &pinax][..], &ASKED].concat());
+    assert_eq!((run.code, run.stdout), (0, answer), "{}", run.stderr);
+}
+
+#[test]
+fn ac216d_a_database_that_cannot_be_taken_away_stops_the_search_with_its_message() {
+    let s = encrypted();
+    for (what, before) in MADE_AGAIN {
+        before(&s);
+        let folder = s.store().join(".git/pinax");
+        let may = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode)).expect("the folder's mode");
+        may(0o500);
+        let run = find(&s, &["pilots"]);
+        may(0o700);
+        let run = run.code(1);
+        assert_eq!(run.stdout, "", "{what}");
+        assert!(run.stderr.contains(UNUSABLE) && run.stderr.contains("Permission denied"), "{what}: {}", run.stderr);
+        assert_eq!(named(&found(&s, &["pilots"])), ["feed"], "{what}: once it can be, it is made again");
+    }
 }
 
 #[test]

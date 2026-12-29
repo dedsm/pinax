@@ -409,7 +409,7 @@ the table refuses it), `pinax: store is locked: unlocking it first (`pinax encry
 then `pinax: unlocked (<n> file(s) decrypted); carrying on` on stderr (`1 file`, else `<n> files`), the unlock's stdout
 counted, never printed; an unlock that leaves the store locked says its refusal (`pinax: …`) and the command is refused
 as the table refuses it. `pinax encrypt --lock` locks an unlocked checkout by `git-crypt lock` (the key removed from its
-git directory, the filter unset, the encrypted files checked out as ciphertext), once the search's database (Find), then the tasks' folder and its key are gone, and takes the database away once more after the lock, for what a search beside it wrote until then (one that read the pages before the lock and writes after it leaves a database, which the next `--lock` takes away), and prints `locked: the working tree is
+git directory, the filter unset, the encrypted files checked out as ciphertext), once the search's database (Find), then the tasks' folder and its key are gone, and takes the database away once more after the lock, for what a search beside it wrote until then (none is left with words of the pages: see Find), and prints `locked: the working tree is
 ciphertext and the key is gone from this checkout`, exit 0. Refused, exit 1: a store that is not unlocked (`pinax:
 nothing to lock: the store is <state>`; NotARepository, StorePlain or StoreLocked by the state; a locked one has a database or a tasks' folder left there taken away all the same), a repository where git
 reads `diff.git-crypt.cachetextconv` as true (`pinax: diff.git-crypt.cachetextconv is true: git keeps decrypted diffs
@@ -652,8 +652,8 @@ words find, then every other page that links to P or that P links to, by path, b
 about a person are left out and counted as above. `--limit` is a whole number, 1 or more (else a usage error); words with no letter or digit in them are `pinax: there is no word to look for in '<words>'`, exit 2.
 A page that cannot be read stops it as it stops `q`.
 What it reads is kept in `.git/pinax/find-v1.db`, an SQLite database that its owner alone may read, whose `user_version` is 1: for each page its path, the SHA-256 of its text, its words and its passages. It is
-the one file of that folder that holds words of the pages (D-081). Nothing commits or sends it. Each run reads every page and brings the database up to date with those whose digest differs, so an edit made in any way is found. One that
-is missing, of another version or no database is made again. One that cannot be written, or is damaged further in, stops the search: `pinax: the search's database, .git/pinax/find-v1.db: <why>`, and for a damaged one `; delete it, and the next search makes it again`, exit 1; so does a store with no repository to keep it in, `pinax: <store> is not a git repository` (NotARepository). `pinax encrypt --lock` takes away every `find-v*` there.
+the one file of that folder that holds words of the pages (D-081). Nothing commits or sends it. Each run opens it, then reads every page and brings the database up to date with those whose digest differs, so an edit made in any way is found. One that
+is missing, of another version or no database is made again, by one search at a time: another waits for it and uses it. One that cannot be taken away to be made again, cannot be written (a lock took it away meanwhile), or is damaged further in, stops the search: `pinax: the search's database, .git/pinax/find-v1.db: <why>`, and for a damaged one `; delete it, and the next search makes it again`, exit 1; so does a store with no repository to keep it in, `pinax: <store> is not a git repository` (NotARepository). `pinax encrypt --lock` takes away every `find-v*` there.
 
 ### Links
 `pinax links [--strict] [--json]` (a page reader) lints the store's internal links. A `[[wikilink]]` (`[[target]]`,

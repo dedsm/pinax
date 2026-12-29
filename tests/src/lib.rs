@@ -53,7 +53,7 @@ pub use figures::is_as_much_as;
 pub use gpg::RECIPIENTS;
 pub use herdr::{HERDR_ON_PATH, Herdr};
 pub use hooks::HOOKS;
-pub use opened::{Opened, is_as_git_ignores_or_filters};
+pub use opened::{Opened, SEARCH_DATABASE, Stopped, is_as_git_ignores_or_filters};
 pub use pages::{BRAIN_PERSONAL, GITKEEP, PERSONAL, STAMP, bucket, fm};
 pub use series::{
     dated, evidence_page, is_neutral, meeting_page, meeting_with, path_of_meeting, review_page, series_page,
@@ -181,6 +181,11 @@ impl Running {
                 }
             }
         }
+    }
+
+    #[track_caller]
+    pub fn is_over(&mut self) -> bool {
+        self.child.try_wait().set_up("whether it ended").is_some()
     }
 
     pub fn finish(mut self) -> Run {
@@ -365,26 +370,7 @@ impl Sandbox {
     }
 
     pub fn start(&self, env: &[(&str, &str)], args: &[&str]) -> Running {
-        let runner = self.runner(bin()).env(env);
-        let mut child = runner
-            .command(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap_or_else(|e| panic!("{}: {e}", runner.runs()));
-        let stderr = child.stderr.take().expect("its stderr");
-        let (send, lines) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            use std::io::BufRead;
-            for line in std::io::BufReader::new(stderr).lines() {
-                let Ok(line) = line else { break };
-                if send.send(line).is_err() {
-                    break;
-                }
-            }
-        });
-        Running { child, lines, seen: Vec::new() }
+        self.runner(bin()).env(env).start(args)
     }
 
     pub fn pinax_with_input(&self, args: &[&str], input: &str) -> Run {
@@ -537,5 +523,27 @@ impl Runner<'_> {
 
     pub fn run(self, args: &[&str]) -> Run {
         Run::from(self.output(args))
+    }
+
+    pub fn start(self, args: &[&str]) -> Running {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap_or_else(|e| panic!("{}: {e}", self.runs()));
+        let stderr = child.stderr.take().expect("its stderr");
+        let (send, lines) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            for line in std::io::BufReader::new(stderr).lines() {
+                let Ok(line) = line else { break };
+                if send.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        Running { child, lines, seen: Vec::new() }
     }
 }

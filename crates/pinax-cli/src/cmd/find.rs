@@ -68,6 +68,7 @@ pub fn run(args: &FindArgs, cx: &Context<'_>, out: &mut dyn Write, err: &mut dyn
 
 fn view(args: &FindArgs, words: &Words, cx: &Context<'_>) -> Result<FoundView, Stop> {
     cx.repository()?;
+    let database = WordsFile::of(cx.repo.git_dir().as_deref()).open().map_err(Stop::Failed)?;
     let changed = args.changed.as_deref().map(|named| cx.page(named)).transpose()?;
     let catalog =
         Catalog::read(&cx.universe.files(), cx.files).map_err(|Unreadable { path, error }| unreadable(&path, error))?;
@@ -75,7 +76,6 @@ fn view(args: &FindArgs, words: &Words, cx: &Context<'_>) -> Result<FoundView, S
         catalog.pages().iter().filter_map(|entry| Some((entry.path.clone(), entry.page.clone()?))).collect();
     let sensitive = set(&nodes);
     let is_left_out = |path: &RelPath| sensitive.get(path) == Some(&Sensitive::Report);
-    let database = WordsFile::of(cx.repo.git_dir().as_deref()).open().map_err(Stop::Failed)?;
     let search = Search { catalog: &catalog, nodes: &nodes, database: &database, words, is_left_out: &is_left_out };
     let found = match &changed {
         Some(changed) => search.around(changed, args.limit.unwrap_or(AROUND_A_CHANGE)),

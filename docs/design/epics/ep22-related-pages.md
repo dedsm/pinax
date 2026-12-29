@@ -140,7 +140,7 @@ A person asks for a round over a subject, or over the whole store, and an agent 
 - **Design**: none: nothing on a screen
 - **Size**: S: the order of two steps of one command, and how one file is made.
 - **Risk**: high: it is about page text left in clear in a locked store.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST207
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/find.rs tests/tests/encrypt.rs tests/tests/one_reading.rs` passes, then `scripts/dev check`
