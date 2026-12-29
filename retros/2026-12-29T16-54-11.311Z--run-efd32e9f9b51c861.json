@@ -1,0 +1,70 @@
+{
+  "landed": 184,
+  "crossed": [
+    "M medium minutes"
+  ],
+  "proposals": [
+    "P108",
+    "P109",
+    "P110",
+    "P111",
+    "P112"
+  ],
+  "test_speed": {
+    "none": "Nothing in the measure is flagged. ST214's suite took 409.2 CPU s against this machine's median of 350.2 in the same power state: 17% more, under the 25% threshold, with 2,294 tests (8 more). The critical path is install::ac204h at 11.15 CPU s. The costliest local tests are left as they are: install ac204h (9.8 CPU s) installs a release for real; one_reading ac209e (8.0) and ac209c (7.5) are the guard ST209 was built for. ac209e runs its whole setup twice, for `commit` and for `sync`, so part of its 8.0 s could be saved, too little for a story of its own. In CI (Linux x64, 4 cores) the costliest are the loop's send-fixes (50.3 s) and send (47.5 s) and the site's ac188b_ac188d (38.8 s), keyboard walk (34.2 s) and colours (31.5 and 29.4 s). The site's 39 tests are 432 s of about 1,810 s of test wall in ST214's run, 24%, the largest part of any file. <name> has decided that the keyboard walk stays on every page, and I found no cut in the others that keeps what they prove. Check share 1 of 6 is slower than the others, about 286 s against 245 on average over 19 runs, but by my estimate moving tests off it would save only about 6 s a run, and P92 was dropped for a like reason. The proposal that splits the test files moves 28 tests to the gate and claims no saving."
+  },
+  "dollars": {
+    "none": "The largest cost is the builder: $166.52 of about $294 over 20 builds, $81.09 of it cache writes, $50.55 cache reads and $34.87 output. In the 15 M builds the brief step, where it reads and writes the code, is $63.37, of which $40.43 is cache writes. Earlier proposals to cut that reading (P18, P19, P37, P43, P51) were dropped or showed no saving. P42, P50 and P62 (earlier compaction, a fresh agent for the fixes) are still open, and I have no new evidence for them. The $20.42 of other agents is almost all one build, ST200, whose six agents rewrote the browser tests' checks. Among the reviewers' first reads, dollars for each medium or higher finding are: tests 0.23, docs 0.58, general 0.90, closing 1.18, security 1.44, architecture 1.71, design 2.98. Design is the dearest by that measure but ran in 5 builds for $5.96 in all, 2% of the total, and is the only reviewer that looks at the screens. Architecture's first reads cost $13.65 for 8 medium findings; P93 (open) would spare those called by a decision record alone, and P107, on its later reads, was dropped. M medium's dollars are up 28% to $13.26 but 6% down against the lines changed, so the builds are larger, not dearer for their size."
+  },
+  "minutes": {
+    "proposal": "P109"
+  },
+  "product": {
+    "none": "The code that cites D-042 is spread thin: 33 citations in 22 files, the most in crates/pinax-hc/src/sessions.rs (4), then crates/pinax-cli/src/root.rs and crates/pinax-git/src/setup.rs (3 each). I judged this from the counts and did not read each place, but no file is mostly workaround, and nothing in the tally shows one outside program causing repeated rounds or defects. The most amended records are D-043, the web app (15), D-042 (12) and D-058, the browser tests' tool (12). D-043 grows with the web app's features, and I found no sign in the tally of the same choice being reversed. D-058 was last amended for ST200 and ST205, which moved the tests to the library's own checks. In the 20 builds since ST194 the repeated browser tests failed 0 times in 3,040 runs, so replacing the tool now would throw away work that has just begun to pay. The site is the dearest part to test, 432 s of about 1,810 s of test wall in ST214's CI run. It is what a new person reads first, and <name> kept its longest walk whole, so I do not propose dropping any of it. The search's database (ST207) is the newest part to watch: three noted findings (R39, R40, R41) are about it, one of them the pages' words left in a locked store. Those are faults to fix. If more follow, holding the database in memory for each search, which D-081 timed at 34 ms to 0.1 s, should be weighed against keeping the file."
+  },
+  "long_files": [
+    {
+      "path": ".claude/skills/pinax/loop/brief.mjs",
+      "lines": 1703,
+      "proposal": "P111"
+    },
+    {
+      "path": "tests/tests/site.rs",
+      "lines": 1692,
+      "proposal": "P110"
+    },
+    {
+      "path": ".claude/skills/pinax/loop/gate.mjs",
+      "lines": 1628,
+      "proposal": "P111"
+    },
+    {
+      "path": "tests/tests/web_privacy.rs",
+      "lines": 1618,
+      "proposal": "P110"
+    },
+    {
+      "path": "tests/tests/web_changed.rs",
+      "lines": 1589,
+      "proposal": "P110"
+    },
+    {
+      "path": "tests/pictures/stores.rs",
+      "lines": 1559,
+      "whole": "It is one catalogue: the states of the app that are drawn, one short function each, over a few invented stores they share (`busy`, `sailing`, `saved` and others). A build that adds a screen adds a function and reads only the stores it draws on. Split by screen, the shared stores would need a file of their own that every part imports, and nothing would be easier to change. One merge changed it since the last retro. I read its first 314 lines and the outline of the rest."
+    },
+    {
+      "path": "crates/pinax-commits/src/apart.rs",
+      "lines": 1079,
+      "whole": "It does one thing: it carries out a change to the store whole, or takes it back whole. Its three entry points (`commit_apart`, `commit_together`, `commit_whole`) share the same `Change`, `Written` and `Before`, which hold what was read, what is written and how it comes back. Splitting them would spread one promise, that nothing is left half done, over several files. 573 of its 1,079 lines are code; the rest are its unit tests. One merge changed it since the last retro."
+    },
+    {
+      "path": "crates/pinax-web/src/app.rs",
+      "lines": 1028,
+      "whole": "It is the one place where the web app's features are put together: which feature answers a request, the checks every request passes first, and the `Screen` and `Answers` types that name what each feature gives. Each feature already has a folder of its own since ST198, and what is left here is what joins them. Only about 311 of its 1,028 lines are code; the rest are its tests, which ask the assembled app. One merge changed it since the last retro, by 4 lines."
+    }
+  ],
+  "cleaned": true,
+  "at": "2026-12-29T16:54:11.311Z",
+  "run": "run-efd32e9f9b51c861"
+}
