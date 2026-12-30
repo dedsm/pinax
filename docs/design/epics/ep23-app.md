@@ -65,3 +65,22 @@ With `programs.pinax.app.enable`, a person has Pinax in their menu: one window w
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/uninstall.rs tests/tests/install.rs tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check --nix`
 - **Contexts**: Store lifecycle (manual and versions); File system adapter; Command line (composition root); Build and verification; Site
 - **Commands**: `pinax setup`, `pinax uninstall`
+
+### ST238: The app's first start makes a store with no terminal
+
+Who installs the app and has no store yet is led through making one or opening theirs, in the app.
+
+- **AC238a** `test`: the app opened with no store offers to make one or to open one that is there, and each goes to its end with nothing typed in a terminal.
+- **AC238b** `test`: a new store is made with a GPG key the person has or with a key of its own, as `pinax init` makes it. With a key of its own, the app writes the copy of it where the person says, checks that the copy is whole, and says that without it nobody opens the store on another computer; until that is done or refused in so many words, the store is not shown as ready.
+- **AC238c** `test`: a store that is there is opened from its address, as `pinax clone` does, with the person's GPG key or with the key file, which the app asks for; a key that does not open it is said to be the wrong one, and another can be given.
+- **AC238d** `doc`: a remote for a new store is not asked for: the app says that the pages are on this computer alone until one is added, and names the guide that says how.
+
+- **Agreed**: 2026-12-30: an app a person without expertise can use; its screens are still to be drawn and approved
+- **Design**: none: not drawn yet, which its open decision holds it for
+- **Size**: M: what `pinax init` and `pinax clone` take, on screens of their own.
+- **Risk**: high: it makes the only key of a store.
+- **Status**: open
+- **Depends on**: ST225
+- **Open decisions**: the screens, drawn and approved; their pictures then take the place of `none` in the Design field, before this decision is closed
+- **Done when**: `scripts/dev test tests/tests/app.rs tests/tests/init.rs tests/tests/clone.rs` passes, then `scripts/dev check`
+- **Contexts**: App; Store lifecycle (manual and versions); Web; Web app (the browser's side); Command line (composition root)

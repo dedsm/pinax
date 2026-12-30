@@ -186,3 +186,25 @@ The pictures hold but for this: `Prepare with an agent` is ST221's; a page that 
 - **Done when**: `scripts/dev test tests/tests/meet.rs tests/tests/meet_contracts.rs tests/tests/web_meeting.rs tests/tests/web_privacy.rs tests/tests/one_reading.rs tests/tests/manual.rs tests/tests/skill.rs tests/tests/site.rs` passes, then `scripts/dev check`
 - **Contexts**: Activity; Tasks; Store lifecycle (manual and versions); Meetings and reviews; Views; Web; Web app (the browser's side); git adapter; Command line (composition root); Site
 - **Commands**: `pinax meet`, `pinax web`
+
+### ST234: What moved since the last meeting is told, and the keyboard keeps its place
+
+Who prepares a meeting is told of the milestones reached and the changes of status, a task says which meeting it came from, and who uses the keyboard stays where they were (P116).
+
+Four faults that the last read of ST220 and ST221 noted.
+
+- **AC234a** `test`: a milestone ticked since the last meeting is told, whatever became of others, unless one ticked that day is gone and had the same date: it is then that one reworded. One with no date is always told: a rewording told as reached misleads less than a milestone left out. Example: `- [x] 2026-11-01 — A crew` tidied away and `- [x] 2026-12-20 — The first week` added since: `reached: The first week`. Given up: of two with the same date, one tidied away hides one newly ticked.
+- **AC234b** `test`: a task named on a meeting of a series that is with more than one person never says `your 1:1`, whether each has a page or not; it names the meeting.
+- **AC234c** `test`: a page that went from `idea` to `planned`, or back, is told on the screen as `pinax meet --prep` tells it: `Now planned`, `Now an idea`. Other statuses are worded as they are.
+- **AC234d** `test`: on a meeting shown alone, `Show` pressed with the keyboard leaves the focus on the heading of the part it shows, and there it stays once the part is drawn. The fault is shown first: the focus was on the page's top in 9 of 40 runs.
+- **AC234e** `doc`: the glossary says the same.
+
+- **Agreed**: 2026-12-30, P116, plain faults, mended without being shown first: a rewording is known by its date, and `planned` and `idea` are told by their names
+- **Design**: none: a line of words where there was none, on a screen drawn already
+- **Size**: S: four faults, each in one place.
+- **Risk**: medium: it changes what a person is told before a meeting.
+- **Status**: open
+- **Depends on**: ST220, ST221
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/meet.rs tests/tests/asks_prepared.rs tests/tests/asks_tasks.rs tests/tests/web_privacy.rs` passes, then `scripts/dev check`
+- **Contexts**: Views; Web; Web app (the browser's side)

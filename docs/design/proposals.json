@@ -7370,7 +7370,9 @@
         "route": "design",
         "why": "It reverses a cost D-066 accepted, and two things need settling: what to do when main is still compiling or has moved past the base, and that the clone never runs main's own program. No guarantee changes: of the files that enforce one, only config.json is touched, in its `about` text."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST232",
+      "decided": "2026-12-30T04:43:47.451Z"
     },
     {
       "id": "P114",
@@ -7438,7 +7440,9 @@
         "route": "obvious",
         "why": "One condition over loads the check already records. gate.mjs enforces the gate and the done check, but this verdict only decides what a measure is compared with, never whether a gate passes."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST233",
+      "decided": "2026-12-30T04:43:47.515Z"
     },
     {
       "id": "P115",
@@ -7491,7 +7495,9 @@
         "route": "obvious",
         "why": "A filter in the two places that make a job's median, in a file that enforces no guarantee."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST233",
+      "decided": "2026-12-30T04:43:47.585Z"
     },
     {
       "id": "P116",
@@ -7568,7 +7574,9 @@
         "route": "design",
         "why": "It touches no guarantee of the loop, but two answers are a person's to give: how a reworded milestone is told from a new one (by its date, perhaps), and what the screen says of a change between two statuses it words alike. The focus fault has to be reproduced first."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST234",
+      "decided": "2026-12-30T04:43:47.656Z"
     }
   ]
 }
