@@ -21,10 +21,11 @@ if [[ $(cat target/compiled-at 2>/dev/null) == "$at" ]]; then
   exit 0
 fi
 rm -f target/compiled-at
-# What cargo compiled of earlier sources stays until the folder goes: past 30 GB it is emptied.
+# What cargo compiled of earlier sources stays until the folder goes: past 30 GB it is emptied, but for the epic reader's
+# (scripts/dev epic), which a look at the builds would wait for.
 if [[ -d target ]] && (($(du -sk target | cut -f1) > 30 * 1024 * 1024)); then
   echo "main's compiled files are past 30 GB: emptied"
-  rm -rf target
+  find target -mindepth 1 -maxdepth 1 ! -name epic -exec rm -rf {} +
 fi
 began=$SECONDS
 scripts/dev compile || { echo "main does not compile at ${at:0:12}" >&2; exit 1; }

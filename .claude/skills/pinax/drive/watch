@@ -28,7 +28,7 @@ while :; do
   st=$(hc get "$name" --json 2>/dev/null | jq -r '.state + "/" + ((.status.state? // .status) // "" | tostring)')
   if [[ $st != live/* ]]; then
     echo "session $name is ${st:-not there}"
-    if [[ -s $tree/tmp/loop/$story/paused.md ]]; then echo "$story is paused: drive/start takes it up again"
+    if [[ $("$here/pulse" --paused "$tree" "$story") == yes ]]; then echo "$story is paused: drive/start takes it up again"
     elif written; then ended=0
     else echo "$story has no report"; ended=1; fi
     break

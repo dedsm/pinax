@@ -9,7 +9,7 @@ import path from 'node:path'
 import { checkoutsOf, retrosOf, runsOf, treesOf } from './records.mjs'
 import { shellCommands } from './shell.mjs'
 import { dollarsOf, idleIn, measure, median, round } from './span.mjs'
-import { epicsAt, git, isSpec, linesOf, priceOf, projectDir, readLines, requestOfLine, runKind, sharedDir } from './lib.mjs'
+import { epicsAt, git, isSpec, linesOf, pausedNotes, priceOf, projectDir, readLines, requestOfLine, runKind, sharedDir } from './lib.mjs'
 
 const minutesOf = (ms) => Math.round(ms / 60000)
 const money = (n) => `$${n.toFixed(2)}`
@@ -126,7 +126,7 @@ const costOf = (root, cfg, since) => {
 const eventFiles = (root, cfg) => {
   const kept = path.join(sharedDir(root), 'builds')
   return [
-    ...checkoutsOf(root).flatMap((tree) => namesIn(path.join(tree, cfg.records)).map((n) => ({ story: n, dir: path.join(tree, cfg.records, n), here: true }))),
+    ...checkoutsOf(root).flatMap((tree) => namesIn(path.join(tree, cfg.records)).map((n) => ({ story: n, dir: path.join(tree, cfg.records, n), here: tree }))),
     ...namesIn(kept).map((n) => ({ story: n.split('--')[0], dir: path.join(kept, n) })),
   ]
     .map((x) => ({ ...x, file: path.join(x.dir, 'events.jsonl') }))
@@ -179,13 +179,13 @@ const waitsOf = (root, cfg, since, starts, landed, now) => {
 // The builds of the time since the last retro: those that stopped, and those that went an hour or longer with no step of
 // the loop, from the end of one to the start of the next, or until now in one with no report yet. The time after a report,
 // a pause's among them, is no build's.
-const buildsOf = (since, runs, files, landed, now) => {
+const buildsOf = (cfg, since, runs, files, landed, now) => {
   const mine = runs.filter((r) => runKind(r) === 'feat' && Date.parse(r.at) >= since)
   const longest = new Map()
   const told = new Set()
   for (const { story, dir, here, events } of files) {
     if (!events.length) continue
-    const goes = here && !landed.has(story) && events.at(-1).step !== 'report' && !['report.json', 'paused.md'].some((n) => fs.existsSync(path.join(dir, n)))
+    const goes = here && !landed.has(story) && events.at(-1).step !== 'report' && !fs.existsSync(path.join(dir, 'report.json')) && !pausedNotes(here, cfg, story)
     if (!goes && !events.some((e) => Date.parse(e.end || e.at) >= since)) continue
     told.add(story)
     // Its runs, each up to its report: steps that ran at once are looked at together. A silence the last retro fell in is
@@ -235,7 +235,7 @@ export const driverOf = (root, cfg) => {
     since: lastRetro?.at || null,
     cost: known(() => costOf(root, cfg, since)),
     waits: known(() => waitsOf(root, cfg, since, startsOf(runs, files, landed), landed, now)),
-    builds: known(() => buildsOf(since, runs, files, landed, now)),
+    builds: known(() => buildsOf(cfg, since, runs, files, landed, now)),
     spec_rounds: known(() => specRoundsOf(since, runs)),
     before: lastRetro?.driver || null,
   }

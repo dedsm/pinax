@@ -693,7 +693,8 @@ case $1 in
         shift
         # The reader runs offline, so a cargo home that never fetched the workspace's crates fetches them first.
         cargo fetch -q
-        exec cargo run --offline -q -p xtask -- epic "$@"
+        # In a folder of its own: cargo keeps one to one user at a time, and the checkout's is a build's for minutes.
+        exec cargo run --offline -q --target-dir target/epic -p xtask -- epic "$@"
         ;;
     test)
         shift

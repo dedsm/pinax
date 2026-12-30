@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { config, epicsAt, readJson } from '../loop/lib.mjs'
+import { config, epicsAt, pausedNotes, readJson } from '../loop/lib.mjs'
 
 export const work = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..')
 export const main = path.join(work, 'main')
@@ -36,7 +36,7 @@ export const builds = () =>
     })
 export const isBuilding = (b) => b.unknown || b.session?.state === 'live'
 export const stateOf = (b) => (b.unknown ? 'herdr does not say how its session is' : String(b.session.status?.state ?? b.session.status ?? 'state not known'))
-export const pausedAt = (b) => [path.join(b.records, 'paused.md')].find((file) => fs.existsSync(file))
+export const pausedAt = (b) => pausedNotes(b.dir, config(), b.story)
 export const reportOf = (b) => {
   const report = readJson(path.join(b.records, 'report.json'))
   return report ? `its report says ${report.status}` : 'no report'

@@ -29,20 +29,22 @@ look() {
 }
 look
 [[ $state == live/* ]] || { echo "$story has no session to pause" >&2; exit 1; }
-# The notes of an earlier pause are not this one's.
-if [[ -f $records/paused.md ]]; then mv "$records/paused.md" "$records/resumed.md"; fi
+# The notes of an earlier pause are not this one's, and stay: a session that never answered leaves the build paused by them.
+asked=$gitdir/pinax-pausing
+touch "$asked"
+noted() { [[ -s $records/paused.md && $records/paused.md -nt $asked ]]; }
 hc send "$name" "The driver pauses this build: its session will be closed and another will go on from what you leave. Start no new step. If a review runs, let it end and be recorded. Commit the tests you have finished (tests alone, with the Story: trailer); leave the rest of your changes in the worktree, uncommitted. Then write tmp/loop/$story/paused.md: what you know that the commits and the loop's records do not say (what you found out, what you decided and why, what you tried that failed, what is not committed and how far it is), and what you were about to do. Write it last, once nothing runs, then stop and end your turn." >/dev/null
 began=$(date +%s)
 while :; do
   look
   if [[ $state != live/* ]]; then
-    echo "$story: its session ended by itself; $([[ -s $records/paused.md ]] && echo "its notes are in $records/paused.md" || echo "it wrote no notes")" >&2
-    [[ -s $records/paused.md ]] && break
+    echo "$story: its session ended by itself; $(noted && echo "its notes are in $records/paused.md" || echo "it wrote no notes")" >&2
+    noted && break
     exit 1
   fi
-  if [[ -s $records/paused.md && ($state == live/idle || $state == live/done) && $("$here/pulse" --reviewing "$records") == no ]]; then break; fi
+  if noted && [[ ($state == live/idle || $state == live/done) && $("$here/pulse" --reviewing "$records") == no ]]; then break; fi
   if (($(date +%s) - began >= minutes * 60)); then
-    if [[ $("$here/pulse" --reviewing "$records") != no ]]; then why="a review still runs"; elif [[ -s $records/paused.md ]]; then why="its notes are written and its session is still at work"; else why="it wrote no notes"; fi
+    if [[ $("$here/pulse" --reviewing "$records") != no ]]; then why="a review still runs"; elif noted; then why="its notes are written and its session is still at work"; else why="it wrote no notes"; fi
     echo "$story is left as it is after $minutes minutes: $why ($state): look at it in herdr, then drive/pause $story again" >&2
     exit 1
   fi
