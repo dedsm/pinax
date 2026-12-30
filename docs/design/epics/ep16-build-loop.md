@@ -564,7 +564,7 @@ although P43 asks for known reads together.
 
 ## A pause of the loop's changes
 
-Agreed on 2026-12-30: the loop is shared with another project, and two builds of it at once would step on each other. After ST260 no change of the loop is built until a person says so. One may still come before the pause, a limit on what a command prints to the builder: it has no story yet, and whether it is built is a person's to say. Retros go on, and what they and the driver find waits in the list of proposals, plain faults among it. One that stops builds is brought to the person at once.
+Agreed on 2026-12-30: the loop is shared with another project, and two builds of it at once would step on each other. ST260 was the last story of this epic, and ST259, on how a release is rehearsed, the last of another that changed the loop. No story that changes the loop's files is built until a person says so, whatever epic holds it. Retros go on, and what they and the driver find waits in the list of proposals, plain faults among it. One that stops builds is brought to the person at once.
 
 ## Stories
 
