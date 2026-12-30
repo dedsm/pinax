@@ -49,10 +49,15 @@ says_nothing_of_pinax() {
     case $said in *pinax*) fail "a new terminal says: $said" ;; esac
 }
 
-# A command at a terminal of its own, which is where the app is asked for: a Mac's `script` takes the command as words, and
-# Linux's as one line.
-at_a_terminal() {
-    if [ "$(uname -s)" = Darwin ]; then script -q /dev/null "$@"; else script -qec "$*" /dev/null; fi
+# `pinax setup` at a terminal of its own, which is where the app is asked for, each question answered yes once it is asked. By
+# expect and not `script`: a Mac's, once the pipe that gave it the answers has ended, types the end of input before them, and
+# the first question takes that for its answer.
+sets_up_with_a_yes() {
+    pinax=$pinax expect -c '
+        set timeout 600
+        spawn -noecho $env(pinax) setup
+        expect -ex {[y/N] } { send "y\r"; exp_continue } eof
+    '
 }
 
 git config --global user.name >/dev/null || git config --global user.name "A release's trial"
@@ -87,9 +92,10 @@ else
     program=$app/electron
     entry=$HOME/.local/share/applications/pinax.desktop
 fi
-# Where no systemd answers, setup says so again and ends with 1, though it adds the app: what is there tells. The app is asked
-# for last, after what is left of the other two.
-printf 'y\ny\ny\n' | at_a_terminal "$pinax" setup || true
+# Where no systemd answers, setup says so again and ends with 1, though it adds the app: what is there tells, and
+# expect ends with 0 whatever setup ended with. The app is asked for last, after what is left of the other two.
+sets_up_with_a_yes | tee "$now/asked"
+if grep -q 'the app was not added' "$now/asked"; then fail 'pinax setup did not take the yes to its question of the app'; fi
 [ -x "$program" ] || fail "pinax setup did not put the app in its place: no $program"
 [ -f "$entry" ] || fail "the app has no entry in the menu: no $entry"
 

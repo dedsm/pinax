@@ -975,7 +975,7 @@ published = [
   { part = "commands", paths = ["nix/app.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "Electron (packed for the Home Manager module, D-089; and its makers' release, which the dev shell has for the tests, D-094)", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock, and the machine's turns for full checks in $XDG_STATE_HOME/check-turns/, D-096)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "Electron (packed for the Home Manager module, D-089; and its makers' release, which the dev shell has for the tests, D-094)", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock, and the machine's turns for full checks in $XDG_STATE_HOME/check-turns/, D-096)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)", "expect (what a release's trial answers setup's questions with, D-077)"]
 
 [[context]]
 id = "acceptance"
@@ -984,7 +984,7 @@ kind = "tooling"
 pattern = "black-box tests (PINAX_BIN)"
 paths = ["tests/**"]
 reads = []
-uses = ["strace (on Linux, D-082)", "PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "towncrier", "curl", "zsh", "temp dirs", "node", "headless Chromium", "Electron, on a virtual screen (Xvfb, openbox and xdotool, on Linux, D-092)", "ffmpeg", "loopback socket", "asynchronous runtime"]
+uses = ["strace (on Linux, D-082)", "PINAX_BIN", "D-Bus (a bus of a test's own)", "git", "git-crypt", "gpg", "hc", "cargo", "cargo-dist", "towncrier", "curl", "zsh", "expect", "temp dirs", "node", "headless Chromium", "Electron, on a virtual screen (Xvfb, openbox and xdotool, on Linux, D-092)", "ffmpeg", "loopback socket", "asynchronous runtime"]
 
 [[context]]
 id = "site"

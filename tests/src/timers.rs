@@ -60,6 +60,27 @@ case $1 in
 esac
 "#;
 
+const WATCHES_THE_TERMINAL: &str = r#"#!/usr/bin/env bash
+at=${0%/*}/../timers
+if { exec 3<>/dev/tty; } 2> /dev/null; then
+    if [ ! -e "$at/watched" ]; then
+        : > "$at/watched"
+        rm -f "$at/active" "$at/enabled" "$at/loaded"
+    fi
+    IFS= read -r -t 1 -u 3 early
+    if [ $? -le 128 ]; then
+        echo "typed: $early" >> "$at/unasked"
+        stty -icanon min 0 time 0 <&3
+    fi
+fi
+exec "${0%/*}/systemctl" "$@"
+"#;
+
+const ENDS_THE_INPUT_AT_A_YES: &str = r#"#!/bin/sh
+stty eof y < /dev/tty 2> /dev/null
+exec "${0%/*}/systemctl" "$@"
+"#;
+
 pub struct Timers {
     at: PathBuf,
 }
@@ -124,12 +145,35 @@ impl Sandbox {
         self.with_env(variable, at.to_str().set_up("UTF-8"))
     }
 
+    #[track_caller]
+    fn with_timers_through(self, name: &str, does: &str) -> Sandbox {
+        let s = self.with_timers();
+        let at = s.programs().join(name);
+        script(&at, does);
+        s.with_env("PINAX_SYSTEMCTL", at.to_str().set_up("UTF-8"))
+    }
+
+    #[track_caller]
+    pub fn with_timers_that_stop_and_watch_the_terminal(self) -> Sandbox {
+        self.with_timers_through("systemctl-watches", WATCHES_THE_TERMINAL)
+    }
+
+    #[track_caller]
+    pub fn with_timers_that_make_a_yes_the_end_of_the_input(self) -> Sandbox {
+        self.with_timers_through("systemctl-ends-the-input", ENDS_THE_INPUT_AT_A_YES)
+    }
+
     pub fn timers(&self) -> Timers {
         Timers { at: self.real().join("timers") }
     }
 }
 
 impl Timers {
+    pub fn typed_unasked(&self) -> Option<Vec<String>> {
+        let typed = fs::read_to_string(self.at.join("unasked")).unwrap_or_default();
+        self.at.join("watched").exists().then(|| typed.lines().map(str::to_owned).collect())
+    }
+
     pub fn running(&self) -> Option<String> {
         let is_on = ["active", "enabled"].iter().all(|mark| self.at.join(mark).exists());
         is_on.then(|| fs::read_to_string(self.at.join("loaded")).set_up("the timer that runs"))

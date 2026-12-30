@@ -191,7 +191,7 @@ A release that works on a Mac passes its trial there, and one that does not is s
 - **Design**: none: nothing on a screen
 - **Size**: S: how one step of a script answers, and its proof on a Mac.
 - **Risk**: medium: it is the last thing between a broken release and who installs it.
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST225
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/install.rs` passes, then `scripts/dev check`
