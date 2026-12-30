@@ -1,7 +1,7 @@
-import { useContext } from 'react'
+import { useContext, useEffect } from 'react'
 import type { Piece } from '../../generated'
 import { Button } from '../../ui'
-import { showKept } from '../opening/opening'
+import { isLastShown, showKept } from '../opening/opening'
 import { Within } from './cut'
 
 function toTheHeading(id: string | undefined) {
@@ -13,8 +13,18 @@ function toTheHeading(id: string | undefined) {
 
 export function Kept({ part }: Extract<Piece, { is: 'kept' }>) {
   const { named } = useContext(Within)
+  useEffect(
+    () => () => {
+      if (isLastShown(part) && document.activeElement === document.body) toTheHeading(named)
+    },
+    [part, named],
+  )
+  const show = () => {
+    toTheHeading(named)
+    void showKept(part)
+  }
   return (
-    <Button size="small" aria-describedby={named} onClick={() => void showKept(part).then(() => toTheHeading(named))}>
+    <Button size="small" aria-describedby={named} onClick={show}>
       Show
     </Button>
   )

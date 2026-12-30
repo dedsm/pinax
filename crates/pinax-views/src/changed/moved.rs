@@ -66,23 +66,23 @@ fn decided(body: &str, since: Date) -> Vec<Moved> {
     headings.filter_map(|heading| decision(&heading.name)).collect()
 }
 
-fn milestones(body: &str) -> (Vec<String>, Vec<String>) {
-    let (ticked, open): (Vec<_>, Vec<_>) = scan(&texts(body)).into_iter().partition(|of| of.ticked);
-    let words = |of: Vec<Milestone>| of.iter().map(|of| on_a_line(&of.text)).collect();
-    (words(ticked), words(open))
+fn milestones(body: &str) -> (Vec<Milestone>, Vec<Milestone>) {
+    let all = scan(&texts(body)).into_iter().map(|of| Milestone { text: on_a_line(&of.text), ..of });
+    all.partition(|of| of.ticked)
 }
 
 fn reached(was: &str, now: &str) -> Vec<Moved> {
-    let ((mut before, open), (ticked, _)) = (milestones(was), milestones(now));
-    let mut take = |text: &String| before.iter().position(|of| of == text).map(|at| before.remove(at));
-    let new: Vec<String> = ticked.into_iter().filter(|text| take(text).is_none()).collect();
-    let mut reworded = before.len();
-    let is_reached = |text: &String| {
-        let is_reworded = !open.contains(text) && reworded > 0;
-        reworded -= usize::from(is_reworded);
-        !is_reworded
+    let ((mut gone, open), (ticked, _)) = (milestones(was), milestones(now));
+    let mut take = |is_it: &dyn Fn(&Milestone) -> bool| gone.iter().position(is_it).map(|at| gone.remove(at));
+    let is_same = |of: &Milestone, new: &Milestone| of.text == new.text && of.dated == new.dated;
+    let mut was_ticked = |new: &Milestone| {
+        let was_open = open.iter().any(|of| is_same(of, new));
+        take(&|of| is_same(of, new) || (!was_open && of.text == new.text)).is_some()
     };
-    new.into_iter().filter(is_reached).map(Moved::Reached).collect()
+    let new: Vec<Milestone> = ticked.into_iter().filter(|new| !was_ticked(new)).collect();
+    let mut is_reworded = |new: &Milestone| new.dated.is_some() && take(&|of| of.dated == new.dated).is_some();
+    let reached = new.into_iter().filter(|new| !is_reworded(new));
+    reached.map(|new| Moved::Reached(new.text)).collect()
 }
 
 fn said(page: &Page, field: &str) -> Option<String> {

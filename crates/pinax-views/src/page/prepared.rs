@@ -5,6 +5,7 @@ use pinax_meetings::meet::work::{By, Done};
 use pinax_meetings::state::{SeriesState, is_active};
 use pinax_pages::page::{Page, stem};
 use pinax_pages::resolve::RefIndex;
+use pinax_pages::schema::Status;
 
 use super::talks::Owing;
 use super::{Dates, Day, status_of, status_said};
@@ -84,13 +85,14 @@ pub(crate) fn stands_now(page: &Page) -> Option<String> {
 fn told(news: &Moved, page: &Page, dates: Dates) -> Option<NewsTold> {
     let with = |label: &str, said: &str| NewsTold { label: format!("{label}: "), said: Some(said.to_owned()) };
     let alone = |label: String| NewsTold { label, said: None };
-    let words = |status: &str| status.parse().ok().map(|status| status_said(status).1);
+    let stood = |was: &Option<String>| was.as_deref()?.parse::<Status>().ok();
     Some(match news {
         Moved::New => alone("New".to_owned()),
-        Moved::Now { status, was } => match was.as_deref().and_then(words) {
-            Some(was) if words(status) == Some(was) => return None,
-            Some(was) => alone(format!("Was {}", was.to_lowercase())),
-            None => alone(stands_now(page)?),
+        Moved::Now { status, was } => match (stood(was), status.parse().ok()) {
+            (Some(Status::Idea), Some(Status::Planned)) => alone("Now planned".to_owned()),
+            (Some(Status::Planned), Some(Status::Idea)) => alone("Now an idea".to_owned()),
+            (Some(was), _) => alone(format!("Was {}", status_said(was).1.to_lowercase())),
+            (None, _) => alone(stands_now(page)?),
         },
         Moved::Reached(milestone) => with("Reached", milestone),
         Moved::Decided(on, decision) => with(&format!("Decided {}", dates.day(*on).said), decision),
