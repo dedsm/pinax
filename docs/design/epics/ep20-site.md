@@ -192,7 +192,7 @@ The three trials of ST222 (2026-12-30, clean Ubuntu 24.04 containers, Pinax 0.5.
 - **Size**: XS: one text, from what three readers met in it.
 - **Risk**: medium: it is what leads an agent through the key of a store.
 - **Agreed**: follow-up: ST222's trials of 2026-12-30
-- **Status**: open
+- **Status**: done
 - **Depends on**: ST222
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/asks_site.rs tests/tests/site.rs` passes, then `scripts/dev check`

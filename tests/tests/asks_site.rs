@@ -675,3 +675,159 @@ fn ac226a_the_reference_has_each_question_setup_asks() {
     let listed: Vec<_> = setup.lines().filter(|line| line.ends_with("?`")).collect();
     assert_eq!(listed, questions.iter().map(|question| format!("* `{question}`")).collect::<Vec<_>>(), "{setup}");
 }
+
+fn in_a_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[track_caller]
+fn is_said_in_order(text: &str, said: &[&str]) {
+    let mut rest = text;
+    for one in said {
+        let at = rest.find(one).unwrap_or_else(|| panic!("{one:?} is not said after what comes before it: {text}"));
+        rest = &rest[at + one.len()..];
+    }
+}
+
+const AGREED: &str = "Install once the person has agreed";
+
+#[test]
+fn ac229a_what_apt_and_dnf_would_bring_is_seen_first_and_what_is_missing_comes_with_no_question() {
+    let text = text_for_an_agent();
+    let part = in_a_line(under(&text, "3. Install Pinax"));
+    is_said_in_order(&part, &["`sudo apt-get update`", "`apt-get install -s <missing>`", AGREED]);
+    is_said_in_order(&part, &["GnuPG", AGREED]);
+    is_said_in_order(&part, &["`sudo dnf install --assumeno <missing>`", AGREED]);
+    is_said_in_order(&part, &[AGREED, "`sudo apt-get install -y <missing>`"]);
+    is_said_in_order(&part, &[AGREED, "`sudo dnf install -y <missing>`"]);
+    assert!(part.contains("`<missing>` is the names of those that are missing, and no other"), "{part}");
+    is_said_in_order(&part, &["what is missing of `git`, `git-crypt` and `curl`", "`<missing>` is the names of those"]);
+    let brings = |code: &String| ["apt ", "apt-get ", "dnf "].iter().any(|by| code.contains(by));
+    let lines: Vec<_> = codes(&text).into_iter().filter(brings).filter(|code| code.contains(" install ")).collect();
+    assert_eq!(lines.len(), 4, "a look and an install for each: {lines:?}");
+    for line in lines {
+        let asks_nothing = [" -y ", " -s ", " --assumeno "].iter().any(|option| line.contains(option));
+        assert!(asks_nothing && line.ends_with(" <missing>"), "{line}");
+    }
+}
+
+#[test]
+fn ac229b_the_rule_to_stop_says_what_is_no_failure_and_sudo_is_looked_at_before_it_is_used() {
+    let text = text_for_an_agent();
+    let rule = in_a_line(text.split("\n## ").next().expect("what comes before the first part"));
+    is_said_in_order(&rule, &["When a command fails", "stop there", "no failure"]);
+    let (_, none) = rule.split_once("no failure").expect("what is none");
+    for one in ["finds nothing", "`pinax setup` with no terminal", "left out the reminders alone"] {
+        assert!(none.contains(one), "{one:?}: {none}");
+    }
+    let part = in_a_line(under(&text, "3. Install Pinax"));
+    is_said_in_order(
+        &part,
+        &[
+            "`sudo -n true`",
+            "When it says nothing, you can run the lines that begin with `sudo`",
+            "When it says anything else, the person runs each of them in a terminal of their own",
+            "`sudo apt-get update`",
+        ],
+    );
+    let (before, _) = text.split_once("`sudo -n true`").expect("the look at sudo");
+    assert!(!codes(before).iter().any(|code| code.contains("sudo ")), "nothing is run with sudo before it: {before}");
+
+    let s = sandbox().with_env("PINAX_SYSTEMCTL", "/nowhere").with_env("PINAX_LAUNCHCTL", "/nowhere");
+    let shown = s.pinax(&["setup"]).code(2);
+    assert!(shown.stdout.contains(".claude/skills/pinax"), "it shows what it would do: {}", shown.stdout);
+    let done = s.pinax(&["setup", "--yes"]).code(1);
+    assert!(done.stdout.contains("Claude Code") && done.stderr.contains("reminders: "), "{}", done.stderr);
+}
+
+#[test]
+fn ac229c_what_three_readers_had_to_find_out_is_said_where_it_is_needed() {
+    let text = text_for_an_agent();
+    for (heading, said) in [
+        (
+            "1. Look, and change nothing",
+            vec!["/usr/share/applications", "~/.local/share/applications", "/Applications"],
+        ),
+        ("3. Install Pinax", vec!["adds a line to the files a shell reads at its start"]),
+        (
+            "5. Choose how the key is kept",
+            vec![
+                "says they have a GPG key, and none was found",
+                "Look once more",
+                "make none, and take a key file",
+                "is not at hand",
+                "at the end of step 6",
+            ],
+        ),
+        (
+            "6. Make the store, and put its key away",
+            vec![
+                "is not at hand",
+                "`~/pinax-key/pinax.key` stays where it is",
+                "the only copy of the key is still on this computer",
+                "go on with step 7, or with step 8 when the store was there already",
+                "When they have the disk",
+            ],
+        ),
+        (
+            "9. Connect the agents",
+            vec![
+                "Claude Code's folder always",
+                "Antigravity's when `~/.gemini` is there",
+                "so it may propose one folder or both",
+                "The reminders need systemd or launchd",
+            ],
+        ),
+        (
+            "10. End with the day",
+            vec![
+                "not put away yet",
+                "what to tell their agent once they have it",
+                "at step 6, from 'Put the file away'",
+            ],
+        ),
+    ] {
+        let part = in_a_line(under(&text, heading));
+        is_said_in_order(&part, &said);
+    }
+}
+
+#[test]
+fn ac229d_a_store_is_made_its_key_kept_and_all_committed_by_the_commands_the_text_gives_itself() {
+    let text = text_for_an_agent();
+    let (makes, commits) =
+        (under(&text, "6. Make the store, and put its key away"), under(&text, "7. Make the first commit"));
+    let (with_gpg, with_a_file) = makes.split_once("### With a key file").expect("the way with a file");
+    let s = sandbox();
+    let types = |command: &str| {
+        let at = command.replace("~/pinax-key", "~/KEY").replace("~/pinax", &s.store().to_string_lossy());
+        let programs = bin().parent().expect("pinax's folder").display().to_string();
+        let path = format!("{programs}:{}", std::env::var("PATH").expect("PATH"));
+        s.runner("bash").env(&[("PATH", path.as_str())]).run(&["-ec", &at.replace("~/KEY", "~/pinax-key")]).ok().stdout
+    };
+    assert_eq!(blocks(with_gpg), ["pinax init ~/pinax --gpg-key <ID>", "pinax encrypt --verify-key"]);
+    let steps = blocks(with_a_file);
+    assert_eq!(steps.len(), 4, "made, written, compared and taken away: {steps:?}");
+    types(&steps[0]);
+    types(&steps[1]);
+    types("cp ~/pinax-key/pinax.key ~/pinax-key/back.key");
+    assert_eq!(types(&steps[2]).trim(), "same");
+    types(&steps[3]);
+    assert!(!s.home().join("pinax-key").exists(), "the files are gone");
+    let commit = blocks(commits);
+    assert_eq!(commit.len(), 1, "{commit:?}");
+    s.git(&["config", "pinax.fixedClockCommits", "true"]).ok();
+    types(&commit[0]);
+    is_all_committed(&s);
+    assert_eq!(s.git(&["rev-list", "--count", "HEAD"]).ok().stdout.trim(), "1", "the first commit");
+
+    let told = in_a_line(&[makes, commits].concat());
+    assert!(!told.contains("`pinax init` print"), "what a version prints is not leaned on: {told}");
+    let counts = ["one", "two", "three", "four", "first", "second", "third", "last"];
+    let words: Vec<_> = told.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect();
+    let counted = |pair: &&[&str]| {
+        counts.contains(&pair[0].to_lowercase().as_str()) || pair[0].chars().all(|c| c.is_ascii_digit())
+    };
+    let commands = words.windows(2).filter(|pair| pair[1].starts_with("command")).find(counted);
+    assert_eq!(commands, None, "nor are its commands counted: {told}");
+}
