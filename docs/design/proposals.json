@@ -7693,7 +7693,9 @@
         "route": "design",
         "why": "It touches no guarantee, but it changes what the owner hears while something builds, so it is no plain fault. The conditions are written in the skill already; how often the owner still wants a word is theirs to say."
       },
-      "state": "open"
+      "state": "dropped",
+      "reason": "the looks it would replace cost $1.98 by the retro of the evening of 2026-12-30, against the $4 to $5 it was priced at",
+      "decided": "2026-12-30T17:23:53.601Z"
     },
     {
       "id": "P119",
@@ -7855,6 +7857,364 @@
       "advice": {
         "route": "obvious",
         "why": "It can be built as stated and touches no guarantee of the loop. It is not a plain fault: it gives up two planted cases, so it is the owner's to accept."
+      },
+      "state": "open"
+    },
+    {
+      "id": "P122",
+      "retro": "2026-12-30T16:52:12.386Z",
+      "kind": "check",
+      "title": "A change of documents and the loop's own files together runs the checks that read either, and no Rust phase",
+      "why": "A change of documents alone runs no Rust phase, and neither does a change of the loop's own files alone. A change that holds both runs everything: clippy, the build, the workspace's tests at each gate, and all six test shares in CI. `classOf` in `lib.mjs` answers `all` for it, though the rule for each class is that no Rust phase reads any file of it.\n\nThe driver meets this most. The loop's epic and the proposals list count as the loop's own files, and every other epic is a document. So a retro's block, a batch of stories to build or the day's faults nearly always holds both. #291 changed 36 lines of six epics and the proposals list, and ran the workspace's tests three times here and in six jobs of CI.\n\nThe change: such a change runs the union of what the two classes run today:\n- prose, archcheck, commits and icon;\n- the loop's tests, when it touches a loop path that they read.\n\nIn CI, share 1 runs the documents' checks and the other shares end in seconds. The loop's two jobs decide for themselves, as today. The gate then takes no turn on the machine for it. A change that also holds any other file still runs every check.\n\nThe drive skill says only that a change of documents alone runs no test. It would say this too.\n\nFor the rest of the driver I found nothing to change:\n- It cost $16.00 against $21.43 at the retro before.\n- Its median wait to start a story fell from 67 to 24 min, with no build stopped or still for an hour.\n- The looks fell from $6.40 to $1.98, so P118 (open) now saves less than the $4 to $5 it was priced at.",
+      "arithmetic": "**How often.** Three of the five changes to the specs since the last retro were of both kinds (#279, #282, #291). So was one build of the tally's 20, ST236: all its files are the loop's own but one decision record.\n\n**Gates**, from the shared reports:\n\n| Change | Kind | Minutes of each gate |\n|---|---|---|\n| #279 | both | 5.9, 2.6, 2.1 |\n| #282 | both | 6.4, 2.8, 2.0 |\n| #291 | both | 2.6, 2.7, 1.8 |\n| #285 | documents alone | 1.4, 1.2 |\n\nThat is 28.9 min over nine gates, 3.2 each, against 1.3. About 17 min would be saved over the three changes.\n\n**CPU here.** The tests phase alone took 3,592 CPU s over #279's three gates and 2,969 over #291's.\n\n**CI's wall.** 389, 395 and 421 s for the three, against 136 s for #285 and 62 s for #287 (the loop's own files alone). About 4 min less a run. The six check shares of #291's last run took 1,860 s of runner time (linux x64, 4 cores). ST236's run took 409 s, where the two builds of the loop's own files alone took 164 and 178 s.\n\n**Expected.** No median of the builds moves, since one build of 20 is touched: 0. The saving is to be read in `spec_runs`: about 6 min of gates and 4 min of CI for each such change. No agent and no cache write is added.\n\nIt makes no single test cheaper: it stops running the suites where they can prove nothing.",
+      "files": [
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/loop/touches.mjs",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        "scripts/dev",
+        ".github/workflows/ci.yml",
+        ".claude/skills/pinax/test/loop-class.test.mjs",
+        ".claude/skills/pinax/test/dev-check.test.mjs",
+        ".claude/skills/pinax/test/ci-jobs.test.mjs",
+        ".claude/skills/pinax/test/ci-health.test.mjs",
+        ".claude/skills/pinax/skills/drive/SKILL.md",
+        ".claude/skills/pinax/README.md",
+        "AGENTS.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/touches.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "scripts/dev",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/loop-class.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/dev-check.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/ci-jobs.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/test/ci-health.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/drive/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": "AGENTS.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It can be built as stated, and every check that reads a file of the change still runs. It is not only a plain fault: AGENTS.md and a test (ac108b) state today's rule on purpose, and it touches files that enforce the gate and the done check, so it is the owner's to accept."
+      },
+      "state": "accepted",
+      "story": "ST258",
+      "decided": "2026-12-30T17:23:53.319Z"
+    },
+    {
+      "id": "P123",
+      "retro": "2026-12-30T16:52:12.386Z",
+      "kind": "fault",
+      "title": "The faults the last builds noted: a refusal of a meeting's notes is told when its page goes, and two of the loop's texts say what they should",
+      "why": "I read each of these in the code on `main`. None was run, and no open story holds them.\n\n1. **A refusal can go untold while the person stays** (ST237 R9). `stays` in `saving.ts` decides where to tell it when the answer comes. If the box is away then and expected back, the refusal is held for the box. If the box never returns (the file is removed, left empty or cannot be read), only leaving the screen tells it. Before ST237 it was told at the foot at once. The words typed are still held.\n2. **No answer from Pinax while the box is away is untested** (ST237 R10). A step whose held request fails would cover it.\n3. **`send` can hide why the design reviewer gave no answer** (ST232 R12). Its closing summary takes the log's first three lines, which are now the drawing's progress lines. The whole log is still printed earlier.\n4. **The idea skill leaves out one limit of a plain fault** (ST242 R11): a setting outside the repository's files. A session that goes by it could write such a story without asking a person, where the drive skill asks first.\n\nThe first two are a story of the web app. The last two fit ST250 (open, small faults of the loop, not started when the tally was taken) as two criteria, which saves a build.\n\n**Left as they are:**\n- ST253 R20 (the fixed waits in the turns' tests) is already ST250's AC250e.\n- ST251 R9: an answer named the wrong commit once. The fixes are on the branch, and a finding may rightly be fixed in another file, so a check of the commit would guess.\n- ST251 R10 and ST245 R9 are test time whose reviewers asked for no change.\n\n**The two tests that failed now and then:**\n- `ac224c_it_asks_before_it_drops…` is ST247's AC247b, with 50 runs to show the mend.\n- `ac213e_a_large_session…` is ST249's AC249b, which asks whether its cause is the line lost when a session ends.",
+      "arithmetic": "Four of the eight findings noted since the last retro: ST237 R9 and R10, ST232 R12, ST242 R11.\n\nThe cost is one build, once, for the web app's part: S medium's median is $6.37 and 45 min. The loop's part adds two small criteria to a build that is already to be made. No saving per build is claimed. No agent is added.",
+      "files": [
+        "web/src/shared/saving/saving.ts",
+        "tests/tests/web_meeting_notes.rs",
+        ".claude/skills/pinax/loop/send.mjs",
+        ".claude/skills/pinax/test/send.test.mjs",
+        ".claude/skills/pinax/skills/idea/SKILL.md"
+      ],
+      "facts": [
+        {
+          "path": "web/src/shared/saving/saving.ts",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": "tests/tests/web_meeting_notes.rs",
+          "loop": false,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/send.mjs",
+          "loop": true,
+          "guarantees": [
+            "ready and push",
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/test/send.test.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/skills/idea/SKILL.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "S medium",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "S medium",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "obvious",
+        "why": "It only mends plain faults: a refusal is told as it was before ST237, one test is added, and two texts say what was meant. It gives up no check or feature and costs one small build. `send.mjs` is among the files that enforce ready and push, CI and landing, but only a summary's words change."
+      },
+      "state": "accepted",
+      "story": "ST256",
+      "decided": "2026-12-30T16:52:58.716Z"
+    },
+    {
+      "id": "P124",
+      "retro": "2026-12-30T16:52:12.386Z",
+      "kind": "split",
+      "title": "The loop's shared script is split by what it is about: the readers it starts, the prices, and the change as git holds it",
+      "why": "`lib.mjs` holds several things that change for different reasons and that few scripts need together:\n- **the readers the loop starts** (about 185 lines at its end): what a reviewer must answer, the shell commands it may run, how `claude -p` is started and started again;\n- **the prices** (about 145 lines): dollars by kind of token, earlier price tables, reports read again at today's rates;\n- **the change as git holds it** (about 330 lines): the base, patches through a rebase, the squash and the commits it stands for, where a story landed.\n\nWhat every step uses would stay: running a program, git's cached answers, JSON records, the config and its classes of files.\n\nThe two merges since the last retro touched neither the readers nor the prices. One added what the loop's tests read of a change, the other when a build counts as paused.\n\nThe file is also named under four guarantees: red, landing, the done check and the risk floor. Today a new price or a reader's timeout changes a file that enforces all four. After the split the list says which part enforces what.",
+      "arithmetic": "1,507 lines against a limit of 1,500, changed by 2 merges since the last retro. 24 of the loop's scripts import it.\n\nThe tally does not split what a builder's reads cost by file, so I promise no saving: 0 dollars, 0 minutes. The cost is one build, once: S medium's median is $6.37 and 45 min. It moves code and changes no behaviour, which the loop's tests hold. No agent is added.\n\nThe gain is small, so it can wait behind anything that saves time. It is best not built at the same time as the first proposal, which changes the same file.",
+      "files": [
+        ".claude/skills/pinax/loop/lib.mjs",
+        ".claude/skills/pinax/loop/readers.mjs",
+        ".claude/skills/pinax/loop/prices.mjs",
+        ".claude/skills/pinax/loop/change.mjs",
+        ".claude/skills/pinax/loop/review.mjs",
+        ".claude/skills/pinax/loop/tally.mjs",
+        ".claude/skills/pinax/loop/report.mjs",
+        ".claude/skills/pinax/loop/span.mjs",
+        ".claude/skills/pinax/loop/driver.mjs",
+        ".claude/skills/pinax/loop/red.mjs",
+        ".claude/skills/pinax/loop/gate.mjs",
+        ".claude/skills/pinax/loop/push.mjs",
+        ".claude/skills/pinax/loop/land.mjs",
+        ".claude/skills/pinax/loop/ci.mjs",
+        ".claude/skills/pinax/loop/review-state.mjs",
+        ".claude/skills/pinax/loop/review-brief.mjs",
+        ".claude/skills/pinax/loop/config.json",
+        ".claude/skills/pinax/loop/map.md",
+        ".claude/skills/pinax/README.md"
+      ],
+      "facts": [
+        {
+          "path": ".claude/skills/pinax/loop/lib.mjs",
+          "loop": true,
+          "guarantees": [
+            "red",
+            "land",
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/readers.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/prices.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/change.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/tally.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/report.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci",
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/span.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/driver.mjs",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/loop/red.mjs",
+          "loop": true,
+          "guarantees": [
+            "red"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/gate.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/push.mjs",
+          "loop": true,
+          "guarantees": [
+            "ready and push"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/land.mjs",
+          "loop": true,
+          "guarantees": [
+            "land"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/ci.mjs",
+          "loop": true,
+          "guarantees": [
+            "ci"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review-state.mjs",
+          "loop": true,
+          "guarantees": [
+            "the gate",
+            "review",
+            "ready and push",
+            "ci",
+            "land",
+            "the done check"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/review-brief.mjs",
+          "loop": true,
+          "guarantees": [
+            "review"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/config.json",
+          "loop": true,
+          "guarantees": [
+            "the done check",
+            "the risk floor"
+          ]
+        },
+        {
+          "path": ".claude/skills/pinax/loop/map.md",
+          "loop": true,
+          "guarantees": []
+        },
+        {
+          "path": ".claude/skills/pinax/README.md",
+          "loop": true,
+          "guarantees": []
+        }
+      ],
+      "expectations": [
+        {
+          "size": "M",
+          "measure": "dollars",
+          "change": 0
+        },
+        {
+          "size": "M",
+          "measure": "minutes",
+          "change": 0
+        }
+      ],
+      "advice": {
+        "route": "design",
+        "why": "It changes no behaviour, but the file enforces red, landing, the done check and the risk floor. Where each part goes, and which guarantee each new file is named under, is settled first."
       },
       "state": "open"
     }

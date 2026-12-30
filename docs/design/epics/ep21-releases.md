@@ -219,3 +219,29 @@ Who goes from 0.5.0 to 0.6.1 is told what is new since 0.5.0, on the release's p
 - **Done when**: `scripts/dev test tests/tests/health.rs tests/tests/sync.rs tests/tests/notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Build and verification
 - **Build**: 2026-12-30
+
+### ST257: An agent does the whole installation, and the person answers in the chat
+
+Who asks an agent to install Pinax says yes or no in the chat, types the computer's password only in a window of their own system, and ends with Pinax and, when they want it, its app. No terminal is opened, but for who keeps the key with GPG or with a password manager's command, whose own password they ask for.
+
+Today the text the agent follows sends a person to a terminal for the app, which `pinax setup --yes` leaves out, for a no to the reminders alone, and for each command that needs the administrator's password.
+
+- **AC257a** `test`: `pinax setup --yes --app` adds the app with no question and no terminal, as a yes to its question does. Without `--app`, `--yes` leaves it out as today, and its line names `--app`. Where Nix or Home Manager has it in hand, `--app` changes nothing and says what does it there.
+- **AC257b** `test`: `--no-reminders` leaves the reminders as they are, neither started nor taken away, says so in a line, and does the rest.
+- **AC257c** `test`: at a terminal each of the two answers its own question and the others are asked as today; with `--remove` either is a usage error.
+- **AC257d** `test`: the agent's text asks each choice in the chat, says first what it brings and its size, and then runs `pinax setup` itself with the options that say so. It sends nobody to a terminal for a yes or a no, and no longer offers the reminders without the agents' part: who installs through an agent connects it.
+- **AC257e** `test`: for what needs the administrator's password, the agent's text says first what the command does, then runs it so that the system's own window asks for the password, on a Linux desktop as on a Mac, with nothing installed but from its makers. A terminal is named only where there is no such window. The steps where GPG or a password manager's command asks for its own password stay as today, and the text says why. The agent never asks for a password, nor sees or passes one.
+- **AC257f** `test`: the sentence a person gives the agent is `Follow https://dedsm.github.io/pinax/install-with-an-agent.md to set up Pinax with me.`, in the README and the first tutorial. What it said of asking first and of the key is in the text, which says both today.
+- **AC257g** `test`: a release's trial, on each system, adds the app by `--yes --app`, with no terminal, besides the trial of the questions.
+- **AC257h** `person`: on a real Ubuntu desktop with no git-crypt, and on a Mac with no Homebrew, an agent goes through the text to the app's window with no terminal opened. What could not be done so is written into the text.
+
+- **Agreed**: 2026-12-30: the agent runs everything, the person answers in the chat and in their system's own password windows, a terminal is the fallback, and the sentence is shorter
+- **Design**: none: words and options
+- **Size**: S: two options and the text that uses them.
+- **Risk**: medium: an agent asks for the administrator's leave on a person's computer.
+- **Status**: open
+- **Depends on**: ST247
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/asks_site.rs tests/tests/site.rs tests/tests/install.rs` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Command line (composition root); Build and verification; Site
+- **Commands**: `pinax setup`

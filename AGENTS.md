@@ -62,6 +62,10 @@ handle: commits are to be made with `pinax commit` alone, and git's settings, th
 taken as Pinax left them. When a tool or library in use does the job but for a rare case, that case is asked about,
 with what it costs, and is never by itself a reason to build our own.
 
+How well a person protects what is theirs is their choice (2026-12-30). Pinax recommends the strong way and says what a weaker one
+risks, once, in plain words, where the choice is made; it does not refuse the weaker one, ask twice or keep reminding.
+What Pinax itself promises stands whatever they choose: no page's text in the clear on a remote, a locked store shut.
+
 Never read or write a real store.
 
 ## Rules
