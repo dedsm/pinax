@@ -1119,3 +1119,4 @@ A run of CI of 2026-12-30 has it (52744918156, the test of AC183f): the program 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test tests/tests/web_session_moves.rs tests/tests/web_session_large.rs` passes, then `scripts/dev check`
 - **Contexts**: Web; Web app (the browser's side)
+- **Build**: 2026-12-30

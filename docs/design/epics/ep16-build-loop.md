@@ -4200,6 +4200,7 @@ Since ST235 `drive/pulse` and `drive/next` read the epics by a program compiled 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST246: The driver's figures count what they say
 
@@ -4220,25 +4221,28 @@ The closing read of ST241 noted three ways they can be wrong, and the retro of 2
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST250: The loop's checks and steps end as they should
 
-Three small faults of the loop that the builds of 2026-12-30 met, each of which costs a round or a wait.
+Four small faults of the loop that the builds of 2026-12-30 met, each of which costs a round or a wait.
 
 - **AC250a** `test`: the gate refuses a file of the loop's tests past the size limit, as CI does. ST232's went through the gate and failed in CI.
 - **AC250b** `test`: a step of the loop that has printed all it had to say ends, with its own status, however slowly its output is read, and also when the reader stops early. The first was tried with the same logic in a script on 2026-12-30: with 65,536 bytes and then 9,000 it never ended. The second was told, and not seen here.
 - **AC250c** `test`: two drawings of the web app's screens from one tree and one store give the same pictures. ST232 met some that differ, `tasks-new` and `inbox-project` among them, so a design reviewer may be told of a change that is none. The difference is shown first, by drawing those two again and again.
 - **AC250d** `doc`: the change's description says what made them differ. When 30 drawings of each show no difference, it says so, and AC250c is taken out.
+- **AC250e** `doc`: the loop's tests of the turns no longer wait a set time for what they can wait to see, 8 s of it in the test of AC253c; the change's description gives their time before and after. ST253's two files added 33.8 s of tests to CI.
 
 - **Agreed**: follow-up: faults of the loop met by ST232 and by who drives
 - **Design**: none: nothing looks different
-- **Size**: S: three small faults, the cause of one still to be found.
+- **Size**: S: four small faults, the cause of one still to be found.
 - **Risk**: medium: a gate and the pictures a reviewer judges by.
 - **Status**: open
-- **Depends on**: ST232
+- **Depends on**: ST232, ST253
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+- **Build**: 2026-12-30
 
 ### ST253: Full checks take turns, two at a time
 
