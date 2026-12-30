@@ -362,7 +362,8 @@ failed_how_often() {
 inside_draw() {
     # Its list alone is stdout's: what a build says goes to stderr.
     web_app >&2 || return
-    cargo build --offline -q -p pinax-cli >&2 || return
+    # By choices of packages `compile` built: cargo compiles the dependencies again for another.
+    cargo build --offline -q "${programs[@]}" >&2 || return
     cargo build --offline -q -p pinax-spec --bin pinax-pictures >&2 || return
     binaries
     scripts/with-browser "$@"
@@ -505,8 +506,9 @@ formatted() {
 clippy_phase() {
     counted clippy --offline --workspace --all-targets -q -- -D warnings
 }
+programs=(-p pinax-cli -p archcheck -p xtask -p pinax-web)
 build_phase() {
-    counted build --offline -q -p pinax-cli -p archcheck -p xtask -p pinax-web || return
+    counted build --offline -q "${programs[@]}" || return
     export_binaries
 }
 # The tests of the packages named, built and not run. Cargo compiles a dependency again for each choice of packages that

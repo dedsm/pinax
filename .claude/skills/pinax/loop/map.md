@@ -20,11 +20,11 @@ a screen looked at before it lands (D-047).
 
 - `drawnOf` 11–15
 - `picturesOf` 23–28
-- `treeAt` 32–42
-- `drawBoth` 70–82
-- `pictureLines` 85–96
-- `againstLines` 99–104
-- `designLine` 107–110
+- `treeAt` 36–51
+- `drawBoth` 81–93
+- `pictureLines` 96–107
+- `againstLines` 110–115
+- `designLine` 118–121
 
 ## driver.mjs
 the session that drives the builds, as the retro judges it: what it cost since the last retro by kind of work, how long each ready story a person said to build waited for its start, the builds that stopped or went an hour with no step, and the rounds of review each change of the specs took.

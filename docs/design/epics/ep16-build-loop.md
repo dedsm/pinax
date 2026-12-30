@@ -4034,7 +4034,7 @@ A new worktree starts as a copy of `main`, compiled. The tree the screens are dr
 - **Design**: none: nothing on a screen
 - **Size**: S: a copy that is there already, used in a second place.
 - **Risk**: medium: a stale copy would show a reviewer the wrong screens; no product code changes.
-- **Status**: open
+- **Status**: done
 - **Depends on**: nothing
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`

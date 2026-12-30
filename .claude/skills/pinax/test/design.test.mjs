@@ -2,14 +2,16 @@
 // pictures a story was approved by, given to its builder; the design reviewer, when it is due and what it is given; its
 // findings, each of a picture; and the pictures, which stay on the machine. The harness's `scripts/dev draw` makes a
 // picture of its screen's source. `scripts/dev test .claude/skills/pinax/test/design.test.mjs`, and every file of the
-// folder in scripts/check.d/loop.
+// folder in scripts/check.d/loop. And the tree the base is drawn in, which starts as a copy of a compiled `main`.
 import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { answering, claudeCalls } from './harness-claude.mjs'
 import { EPIC, RERATING, briefText, buildLines, landStory, nextOf, reviewsBy, world } from './harness.mjs'
 import { onBranch, reportsOn } from './harness-records.mjs'
+import { CP, lines, until } from './harness-worktrees.mjs'
 
 const GUIDE = 'docs/design/web-app/guide.md'
 const DAY = 'web/src/screens/day.tsx'
@@ -19,7 +21,7 @@ const FINDING = { severity: 'medium', title: 'the counts read as body text', whe
 const SCREENS = { [DAY]: 'the day before\n', [PAGE]: 'the page\n' }
 
 // A story that changes the day, over a base that holds the day and the page.
-const drawnWorld = (name, { story, base = {}, code = {} } = {}) => world(name, { at: 'gated', story, base: { ...SCREENS, ...base }, code: { [DAY]: 'the day after\n', ...code } })
+const drawnWorld = (name, { story, base = {}, code = {}, copy } = {}) => world(name, { at: 'gated', story, copy, base: { ...SCREENS, ...base }, code: { [DAY]: 'the day after\n', ...code } })
 const draws = (w) => {
   const file = path.join(w.fake, 'draws')
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => l.split(' ')) : []
@@ -213,4 +215,120 @@ test('ac127d: a reason answers a medium design finding, and a rejected high one 
   assert.match(open, /^ST01: fix: .*R2/)
   assert.ok(!open.includes('R1'), open)
   assert.match(nextAfter('R2', 'it is as approved'), /^ST01: stop: .*R2/)
+})
+
+// A drawn world with `main` compiled beside its checkout, as a build machine holds it: at the commit the change sits on,
+// unless `at` names another. Its cp shares blocks, or not, as harness-worktrees.mjs says.
+const COMPILED = { 'target/debug/app': 'compiled in main\n', 'web/node_modules/primer/index.js': 'primer\n', 'web/dist/index.html': 'app\n' }
+// A source that holds the folder it was compiled in.
+const EMBEDS = 'tests/src/here.rs'
+const besideMain = (name, { at = 'origin/main', copy } = {}) => {
+  const w = drawnWorld(name, { copy, base: { '.gitignore': 'tmp/\n/target\n/web/dist/\n/web/node_modules/\n', [EMBEDS]: 'const HERE: &str = env!("CARGO_MANIFEST_DIR");\n' } })
+  const main = path.join(path.dirname(w.work), 'main')
+  w.sh(['git', 'worktree', 'add', '-q', '--detach', main, at])
+  for (const rel of w.sh(['git', 'ls-files'], main).split('\n')) fs.utimesSync(path.join(main, rel), 1.7e9, 1.7e9)
+  for (const [rel, text] of Object.entries({ ...COMPILED, 'target/compiled-at': `${w.sh(['git', 'rev-parse', 'HEAD'], main)}\n` })) {
+    fs.mkdirSync(path.dirname(path.join(main, rel)), { recursive: true })
+    fs.writeFileSync(path.join(main, rel), text)
+  }
+  fs.writeFileSync(path.join(w.fake, 'bin', 'cp'), CP, { mode: 0o755 })
+  w.env.D = w.fake
+  return { ...w, main, tree: path.join(w.work, 'tmp/base') }
+}
+const lookedAt = (w) => {
+  const ran = w.loop('review', 'run', 'design')
+  assert.equal(ran.status, 0, ran.out + ran.err)
+  w.said = ran.out + ran.err
+  return shown(w, briefText(w.records, 'design'))
+}
+// What was compiled in the base's tree when each of its drawings began.
+const startedWith = (w) => draws(w).filter(([tree]) => tree === w.tree).map(([, , made]) => made || '')
+const ALL = 'target,web/node_modules,web/dist,'
+const mtime = (tree, rel) => fs.statSync(path.join(tree, rel)).mtimeMs
+const tracked = (w) => w.sh(['git', 'ls-files'], w.main).split('\n')
+const holdsNothing = (w, why) => {
+  assert.deepEqual(startedWith(w), [''], why)
+  for (const made of ['target', 'web/node_modules', 'web/dist']) assert.ok(!fs.existsSync(path.join(w.tree, made)), `${why}: ${made}`)
+}
+
+test("ac232a: where main is compiled at the commit the change sits on, the base is drawn in a tree that starts with its compiled files, its web packages and its sources' times", () => {
+  // By origin/main's copy of the loop, as a build runs it.
+  const w = besideMain('ac232a', { copy: true })
+  lookedAt(w)
+  assert.deepEqual(startedWith(w), [ALL], 'before it is drawn')
+  assert.match(w.said, /base.* starts as a copy of main/)
+  for (const what of ['the change', 'the base']) assert.match(w.said, new RegExp(`${what} .*drawn in \\d+ s`))
+  for (const [rel, text] of Object.entries(COMPILED)) assert.equal(fs.readFileSync(path.join(w.tree, rel), 'utf8'), text, rel)
+  for (const rel of [...Object.keys(COMPILED), ...tracked(w).filter((f) => f !== EMBEDS)]) assert.equal(mtime(w.tree, rel), mtime(w.main, rel), rel)
+  assert.ok(mtime(w.tree, EMBEDS) > mtime(w.tree, 'target/debug/app'), "a source that holds main's folder compiles again")
+  assert.equal(w.sh(['git', 'status', '--porcelain'], w.tree), '')
+  assert.equal(w.sh(['git', 'rev-parse', 'HEAD'], w.tree), w.sh(['git', 'rev-parse', 'origin/main']))
+})
+
+test("ac232a: a later look, at a base that moved, finds the tree as its first one left it: what it compiled, and the times of the sources that did not change", () => {
+  const w = besideMain('ac232a-later')
+  lookedAt(w)
+  fs.writeFileSync(path.join(w.tree, 'target/debug/app'), 'compiled here\n')
+  w.land({ 'crates/pinax-kernel/src/lib.rs': 'pub fn kernel() { }\n' }, 'feat(kernel): a change')
+  w.sh(['git', 'fetch', '-q', 'origin'])
+  w.sh(['git', 'rebase', '-q', 'origin/main'])
+  const gate = w.loop('gate')
+  assert.equal(gate.status, 0, gate.out + gate.err)
+  lookedAt(w)
+  assert.deepEqual(startedWith(w), [ALL, ALL])
+  assert.equal(w.sh(['git', 'rev-parse', 'HEAD'], w.tree), w.sh(['git', 'rev-parse', 'origin/main']))
+  assert.equal(fs.readFileSync(path.join(w.tree, 'target/debug/app'), 'utf8'), 'compiled here\n')
+  for (const rel of tracked(w).filter((f) => ![EMBEDS, 'crates/pinax-kernel/src/lib.rs'].includes(f))) assert.equal(mtime(w.tree, rel), mtime(w.main, rel), rel)
+})
+
+test('ac232a: main is not compiled while the tree is copied from it', async () => {
+  const w = besideMain('ac232a-copying')
+  const hold = path.join(w.fake, 'hold-cp')
+  fs.writeFileSync(hold, '')
+  const look = spawn(process.execPath, [path.join(w.work, '.claude/skills/pinax/loop/loop.mjs'), 'review', 'run', 'design'], { cwd: w.work, env: w.env })
+  const over = new Promise((done) => look.on('close', done))
+  try {
+    await until('the copy', () => lines(path.join(w.fake, 'copies')).length > 0)
+    assert.equal(spawnSync('flock', ['-n', path.join(w.work, '.git/pinax-loop/compile-main.lock'), 'true']).status, 1, "compile-main's lock is held")
+  } finally {
+    fs.rmSync(hold)
+  }
+  assert.equal(await over, 0)
+  assert.deepEqual(startedWith(w), [ALL])
+})
+
+test('ac232b: where main is not compiled at that commit, is being compiled or shares no blocks, the tree starts with nothing compiled and nothing half copied, and the pictures are the same', async () => {
+  const copied = besideMain('ac232b-copied')
+  const pictures = lookedAt(copied)
+  assert.deepEqual(startedWith(copied), [ALL], 'what the others are set against starts as a copy')
+
+  for (const [why, plant, at] of [
+    ['another commit', () => {}, 'origin/main~1'],
+    ['compiled before it came to this commit', (w) => fs.writeFileSync(path.join(w.main, 'target/compiled-at'), `${w.sh(['git', 'rev-parse', 'HEAD~1'], w.main)}\n`)],
+    ['no word of what it was compiled at', (w) => fs.rmSync(path.join(w.main, 'target/compiled-at'))],
+    ['a change of its own', (w) => fs.writeFileSync(path.join(w.main, DAY), 'the day changed in main\n')],
+    // Its packages are copied in part, and then no more can be.
+    ['no shared blocks', (w) => fs.writeFileSync(path.join(w.fake, 'no-reflink'), 'node_modules')],
+  ]) {
+    const w = besideMain(`ac232b-${why.replace(/\W+/g, '-')}`, { at })
+    plant(w)
+    assert.deepEqual(lookedAt(w), pictures, why)
+    holdsNothing(w, why)
+    assert.match(w.said, /base.* starts with nothing compiled: .*main/, `the log says why: ${why}`)
+    if (why === 'no shared blocks') assert.ok(lines(path.join(w.fake, 'copies')).includes('part'), 'a copy was begun')
+  }
+
+  const compiling = besideMain('ac232b-compiling')
+  const lock = path.join(compiling.work, '.git/pinax-loop/compile-main.lock')
+  fs.mkdirSync(path.dirname(lock), { recursive: true })
+  const holder = spawn('flock', [lock, 'sh', '-c', 'echo held; cat'])
+  try {
+    let said = ''
+    holder.stdout.on('data', (b) => (said += b))
+    await until('the lock', () => said.includes('held'))
+    assert.deepEqual(lookedAt(compiling), pictures)
+  } finally {
+    holder.stdin.end()
+  }
+  holdsNothing(compiling, 'being compiled')
 })

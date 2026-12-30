@@ -76,7 +76,7 @@ export const macPaths = async () => {
       return treeOf(root, head(root)) === treeOf(root, sha) && !dirty(root).length
     }
     const here = !apart && holds()
-    if (!here) clone = treeAt(root, cfg, sha, `-mac-paths-${treeOf(root, sha).slice(0, 12)}`)
+    if (!here) clone = treeAt(root, cfg, sha, { name: `-mac-paths-${treeOf(root, sha).slice(0, 12)}` })
     const ran = launch(clone || root, cfg, cfg.commands.macPaths)
     if (here && !holds()) return { status: 1, text: `${MAC_PATHS} at ${sha.slice(0, 12)}: nothing recorded: the checkout changed while it ran`, story, fields: { commit: sha } }
     const ok = ran.status === 0

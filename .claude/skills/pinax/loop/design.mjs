@@ -4,7 +4,7 @@
 // They stay in the build's records on this machine, a folder a commit (`pictures/<commit>`): a report keeps their names.
 import fs from 'node:fs'
 import path from 'node:path'
-import { Stop, declarationTable, git, matches, readJson, recordsOf, run, writeJson } from './lib.mjs'
+import { HERE, Stop, declarationTable, git, matches, readJson, recordsOf, run, writeJson } from './lib.mjs'
 
 // The paths of a change the browser draws or is given its words by: the config's, and the published files of the
 // contexts it names, which the declaration lists.
@@ -27,17 +27,26 @@ export const picturesOf = (dir) => {
   return names.length ? { count: names.length, names } : null
 }
 
+// What a step says as it goes, beside what it ends with: `send` keeps both in the records (send-design.log).
+const say = (text) => process.stderr.write(`${text}\n`)
+
 // The base's tree, in a clone of this one that borrows its objects: never a worktree, and kept as long as the checkout is,
-// so the build's later looks find it built.
-export const treeAt = (root, cfg, commit, name = '') => {
+// so the build's later looks find it built. One made to be `compiled` starts as a copy of the `main` beside the checkout where
+// that is compiled at this commit, as a build's worktree does (copy-main, D-066), and with nothing compiled elsewhere.
+export const treeAt = (root, cfg, commit, { name = '', compiled = false } = {}) => {
   const at = path.join(root, `${cfg.design.base}${name}`)
-  if (!fs.existsSync(path.join(at, '.git'))) {
+  const made = !fs.existsSync(path.join(at, '.git'))
+  if (made) {
     fs.rmSync(at, { recursive: true, force: true })
     fs.mkdirSync(path.dirname(at), { recursive: true })
     git(['clone', '-q', '--shared', '--no-checkout', git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root }), at], { cwd: root })
   }
   git(['checkout', '-q', '--force', '--detach', commit], { cwd: at })
   git(['clean', '-fdq'], { cwd: at })
+  if (made && compiled) {
+    const copy = run(['bash', path.join(HERE, 'copy-main'), path.join(path.dirname(root), 'main'), at])
+    say(`the base's tree starts ${copy.status === 0 ? 'as a copy of main, compiled' : `with nothing compiled: ${(copy.stderr || copy.error || '').trim()}`}`)
+  }
   return at
 }
 
@@ -48,6 +57,7 @@ const draw = (dir, cfg, tree, commit, what) => {
   if (kept) return kept.names
   const into = path.join(cfg.design.drawn, commit.slice(0, 12))
   fs.rmSync(path.join(tree, into), { recursive: true, force: true })
+  const began = Date.now()
   const done = run([path.join(tree, cfg.launcher), ...cfg.commands.draw, into], { cwd: tree })
   const names = done.stdout.split('\n').filter((n) => n.endsWith('.png'))
   const missing = names.filter((n) => !fs.existsSync(path.join(tree, into, n)))
@@ -62,6 +72,7 @@ const draw = (dir, cfg, tree, commit, what) => {
   fs.cpSync(path.join(tree, into), to, { recursive: true })
   fs.rmSync(path.join(tree, into), { recursive: true, force: true })
   writeJson(`${to}.json`, { commit, names })
+  say(`${what} ${commit.slice(0, 12)}: drawn in ${Math.round((Date.now() - began) / 1000)} s`)
   return names
 }
 
@@ -72,7 +83,7 @@ export const drawBoth = (root, cfg, story, { tip, base, before = null }) => {
   const dir = recordsOf(root, cfg, story)
   const from = before && drawnAt(dir, before) ? before : base
   const after = draw(dir, cfg, root, tip, 'the change')
-  const was = drawnAt(dir, from)?.names || draw(dir, cfg, treeAt(root, cfg, from), from, 'the base')
+  const was = drawnAt(dir, from)?.names || draw(dir, cfg, treeAt(root, cfg, from, { compiled: true }), from, 'the base')
   const at = (commit, name) => path.join(folderOf(dir, commit), name)
   const pictures = [...new Set([...after, ...was])].map((name) => {
     const [a, b] = [after.includes(name) ? at(tip, name) : null, was.includes(name) ? at(from, name) : null]

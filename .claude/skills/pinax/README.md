@@ -111,7 +111,7 @@ by model and effort (`ran`) and says when it ran off it. `start` refuses a story
 `drive/start <epic> <story>` first makes the build's worktree, `<work>/<story in lower case>`, at `origin/main` (D-066):
 the scripts make and remove a build's worktree, never an agent by hand. It starts as a copy of `main`: its `target/`, its
 `web/node_modules` and `web/dist`, their blocks shared on a file system that can (`cp --reflink=always`), each source with
-the time it has in `main`, by which cargo tells what changed, and `.claude/settings.local.json`. A source that holds
+the time it has in `main`, by which cargo tells what changed, all by `loop/copy-main`, and `.claude/settings.local.json`. A source that holds
 `env!("CARGO_MANIFEST_DIR")` alone is made newer, so it compiles again and finds the copy's own files. Where there is no
 such copy to take, `scripts/dev compile` starts there at once, beside the session, its output in the worktree's
 `tmp/compile.log`.
@@ -309,7 +309,9 @@ What each step prints: its own summary (a refusal goes to stderr, and prints no 
   the words it is given (the config's `design.paths`, and the files the declaration publishes for the contexts of
   `design.published`, less `design.except`), and on no other, on Opus, beside the general reviewer. `review run`
   first draws the app's screens with `scripts/dev draw`: at the change in the checkout, at the base in a clone the loop
-  keeps in `tmp/base` (its first build takes minutes, later ones what changed). A drawing that fails ends the run with its
+  keeps in `tmp/base`. That clone starts as a copy of the compiled `main`, made by the script that makes a worktree's
+  (`loop/copy-main`); where it can make none, the first build is from nothing and takes minutes. Later ones build what
+  changed. The step says which it was and why, and how long each drawing took (`send-design.log` in the records). A drawing that fails ends the run with its
   reason, exit 1, no reviewer started and the review still due. The brief lists the pictures, those that differ from the
   base's first, and points at the guide, its checklist and the pictures the story was approved by, or says there are none
   and the base's are what it judges against. Each finding names the picture it is seen in, or is not recorded; it is

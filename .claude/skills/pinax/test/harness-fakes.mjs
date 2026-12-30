@@ -97,8 +97,9 @@ case $1 in
   draw)
     # The pictures of the app's screens, as the tree it runs in draws them: each holds its own name and its screen's
     # source, so a picture differs between two trees when its screen does. A tree whose web/broken says so fails, its
-    # reason on stderr; each run is a line of $FAKE_DIR/draws: the tree it ran in and the commit there.
-    echo "$PWD $(git rev-parse HEAD)" >> "$FAKE_DIR/draws"
+    # reason on stderr; each run is a line of $FAKE_DIR/draws: the tree it ran in, the commit there and
+    # what is compiled there as it begins (of target, the web app's packages and the app built).
+    echo "$PWD $(git rev-parse HEAD) $(for made in target web/node_modules web/dist; do [[ ! -e $made ]] || printf '%s,' "$made"; done)" >> "$FAKE_DIR/draws"
     # Given $FAKE_DIR/draw-after (a reviewer's kind), it waits up to 5 s for that one to have started, and notes
     # draw-first when it never did: the drawing held it back.
     if [[ -f $FAKE_DIR/draw-after ]]; then
