@@ -7632,7 +7632,9 @@
         "route": "design",
         "why": "It touches the file that enforces the gate and the done check, though not what they prove. What waits, and for how long, has to be settled first: a lock held by a long run would cost more than it saves."
       },
-      "state": "open"
+      "state": "accepted",
+      "story": "ST253",
+      "decided": "2026-12-30T13:51:39.056Z"
     },
     {
       "id": "P118",

@@ -4239,3 +4239,48 @@ Three small faults of the loop that the builds of 2026-12-30 met, each of which 
 - **Open decisions**: none
 - **Done when**: `scripts/dev test .claude/skills/pinax/test tests/tests/web_pictures.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
+
+### ST253: Full checks take turns, two at a time
+
+Who builds several stories on one machine, of one project or of two, waits less for each check, since no more run at once than the machine has cores for.
+
+In the ten builds before the retro of 2026-12-30, 2 of 29 full checks ran with a load under the machine's cores, and by an estimate each build lost about four minutes to it (P117). One gate's check, measured that day on a crowded machine, kept about 12 of its 24 cores busy, so two fit and a third does not. P117 asked for one at a time, so that a check's speed could be judged as well; two were chosen, so a check beside another may still count as noisy, and this story promises no more of the measure.
+
+- **AC253a** `test`: a gate's check that builds or tests waits while as many run as the machine has turns: one for every 12 cores, at least one. It starts as soon as one ends, also one that was killed.
+- **AC253b** `test`: a gate that waits says so at once, and after five minutes with no turn ends by saying that none was free and that it is asked again; nothing is recorded as failed.
+- **AC253c** `test`: the time waited is recorded apart from the check's own, in the build's report and in the tally.
+- **AC253d** `test`: the turns are the machine's, not a clone's: another project's program that holds one with `flock` counts as one that runs. `drive/pulse` says who has a turn and who waits.
+- **AC253e** `test`: a check with nothing to build or test, the red step, a builder's own tests and the repeated runs of a browser's test wait for nothing and hold no turn, as today. One whose turn has come starts at once, whatever the load.
+- **AC253f** `doc`: the driver's skill says how many builds fit with turns, in place of its rule on the load, and where another project finds the turns. A program that needs more than one takes them in the order of their numbers, so that two such never wait for each other. The repeated runs, 51 to 811 s in seven builds, would keep a turn too long; the change's description says so, for a retro to judge by the figures.
+
+- **Agreed**: 2026-12-30: turns, shared with the other project on the machine, two at once on this one (P117)
+- **Design**: none: nothing on a screen
+- **Size**: S: a wait before one step, and its time in the figures.
+- **Risk**: medium: a turn that is never given back would stop every build.
+- **Status**: open
+- **Depends on**: ST236
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+- **Build**: 2026-12-30
+
+### ST254: The next release's pull request lists each story once
+
+Who reads the next release's pull request before merging it reads each change once.
+
+A story's commit and its merge commit carry one title, a Conventional Commit, and the list is made of both: #250 had each story twice, and its breaking change twice. D-077 left it so, since it changes no version and no changelog; D-028 titles the merge.
+
+- **AC254a** `test`: a story's merge commit is titled `Merge #270: <the story's title without its type and scope>`, which is no Conventional Commit, with the body and the trailers it has today; the story's own commit and its pull request keep their titles. Example: `Merge #283: Why a meeting's notes were not saved is said beside them`. A change of the specs alone is merged the same way.
+- **AC254b** `doc`: D-026, D-028 and D-077 say so, and so do the loop's README, the comments and AGENTS.md wherever they say that the merge carries the title.
+- **AC254c** `person`: the next version follows from the stories' own commits as before, and the first release's pull request made only of merges of the new form lists each story once.
+
+- **Agreed**: 2026-12-30: each change once, with the merges in `main`'s history titled so
+- **Design**: none: nothing on a screen
+- **Size**: S: one title, and the texts that name it.
+- **Risk**: medium: the next version is counted from these commits.
+- **Status**: open
+- **Depends on**: ST236
+- **Open decisions**: none
+- **Done when**: `scripts/dev test .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Build and verification
+- **Build**: 2026-12-30
