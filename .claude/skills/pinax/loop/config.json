@@ -196,6 +196,7 @@
       "ceiling": 180
     }
   },
+  "turns": { "cores": 12, "wait": 300 },
   "checkTime": { "threshold": 1.25, "least": 5 },
   "specRuns": {
     "about": "The reports of a change to the specs alone the tally leaves out of what writing and reviewing stories costs (spec_runs), each with why (ST124): measured wrongly, their transcripts no longer all here to measure them again, so they stay as they were written.",
@@ -221,7 +222,7 @@
       {"key": "roles", "measure": "each role's dollars by kind of token, its turns, its tool calls and its reads", "decision": "which role a retro's proposal works on", "from": "found by ST80's build beyond its table: kept until the owner confirms its decision"},
       {"key": "reads", "measure": "what each reviewer's first read of a story and its later ones cost and raised by severity, and the share of a build's minutes its gates' checks take", "decision": "which reviewers read a story and how often, and what its gates run", "from": "D-062"},
       {"key": "rounds", "measure": "the heads of a change CI ran on, those after the second summed by what caused each: a finding, a failed job, a rebase, a new commit", "decision": "what a build's rounds are spent on, and so what the gate runs before the change is sent", "from": "D-069"},
-      {"key": "step_minutes", "measure": "the minutes of each step of a build (red, its gates, its rounds of reviews, the builder's own work between them), what ran at once counted once, and apart those in which nothing but CI ran: each step's median by size", "decision": "which step a retro's proposal on minutes works on", "from": "D-087"},
+      {"key": "step_minutes", "measure": "the minutes of each step of a build (red, its gates, its rounds of reviews, the builder's own work between them), what ran at once counted once, and apart those in which nothing but CI ran: each step's median by size; and what the checks waited for a turn, in all", "decision": "which step a retro's proposal on minutes works on", "from": "D-087"},
       {"key": "now_and_then", "measure": "the tests that failed and then passed on the same code, in a gate or in CI, each with the builds it failed in", "decision": "which test a retro asks to have put right", "from": "D-069"},
       {"key": "long_files", "measure": "each file of code past its limit (long_files), with its lines and the merges that changed it since the last retro; apart, those a retro said stand whole, with why, and those that wait for the story that splits them", "decision": "which long file is split", "from": "D-086"},
       {"key": "carry", "measure": "what the builder's tool results cost to carry: their tokens times the requests that carry them, by tool and by loop step (D-030)", "decision": "which reads a script takes over, and where a step feeds the builder more than it uses", "from": "D-030"},

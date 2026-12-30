@@ -335,7 +335,7 @@ const united = (spans) => {
   return out
 }
 const minutesIn = (spans) => spans.reduce((n, s) => n + s.to - s.from, 0) / 60000
-// Where a build's minutes went: red, each gate, and each round of reviews, the reviewers that read at once, with the one
+// Where a build's minutes went: red, the waits for a turn (turns.mjs), each gate less its own, and each round of reviews, the reviewers that read at once, with the one
 // that took longest and what it took by itself; and the builder's own work, all the rest, the loop's short steps in it.
 // What ran at once is counted once, under the first of these it is, so they add up to the build's own minutes: the run's
 // less the wait for CI (`ci_wait`), which is the time in which nothing else ran, no step of the loop's but those that
@@ -348,6 +348,9 @@ export const stepMinutesOf = ({ events, readers, working, clock, nested, waitOf 
       .map((e) => ({ from: Math.max(ms(e.at), clock.from), to: Math.min(ms(e.end || e.at), clock.to) }))
       .filter((s) => s.to > s.from)
   const [red, gates, rounds] = [united(at('red')), at('gate'), united(at('review run'))]
+  const turns = events
+    .filter((e) => e.waited)
+    .map((e) => ({ from: Math.max(ms(e.waited.at), clock.from), to: Math.min(ms(e.waited.end), clock.to) }))
   const ci_wait = waitOf(united([...clock.idle, ...nested, ...working, ...at(...new Set(events.map((e) => e.step).filter((step) => !['ci', 'send'].includes(step))))]))
   let taken = united([...clock.idle, ...nested])
   const own = (spans) => {
@@ -355,8 +358,8 @@ export const stepMinutesOf = ({ events, readers, working, clock, nested, waitOf 
     taken = united([...taken, ...spans])
     return round(minutesIn(taken) - before, 1)
   }
-  const steps = { red: own(red), gates: gates.map((g) => own([g])), reviews: rounds.map((r) => ({ minutes: own([r]), ...longestIn(r, readers) })) }
-  const spent = [steps.red, ...steps.gates, ...steps.reviews.map((r) => r.minutes)].reduce((n, m) => n + m, 0)
+  const steps = { red: own(red), turns: own(turns), gates: gates.map((g) => own([g])), reviews: rounds.map((r) => ({ minutes: own([r]), ...longestIn(r, readers) })) }
+  const spent = [steps.red, steps.turns, ...steps.gates, ...steps.reviews.map((r) => r.minutes)].reduce((n, m) => n + m, 0)
   const build = round(Math.max(0, clock.minutes - ci_wait), 1)
   return { ci_wait, build, steps: { ...steps, builder: round(Math.max(0, build - spent), 1) } }
 }

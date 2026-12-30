@@ -975,7 +975,7 @@ published = [
   { part = "commands", paths = ["nix/app.nix"] },
 ]
 reads = []
-uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "Electron (packed for the Home Manager module, D-089; and its makers' release, which the dev shell has for the tests, D-094)", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
+uses = ["cargo", "clippy", "nix", "node", "headless Chromium", "Electron (packed for the Home Manager module, D-089; and its makers' release, which the dev shell has for the tests, D-094)", "ffmpeg", "loopback socket", "bubblewrap", "tini", "strace (on Linux, D-082)", "flock (the clone's pinax-loop/compile-main.lock, and the machine's turns for full checks in $XDG_STATE_HOME/check-turns/, D-096)", "AppArmor (on CI's Linux machines)", "GitHub Pages", "release-please", "towncrier", "committed", "pinact", "cargo-dist", "GitHub's releases", "docker (a release's trials, in containers of Ubuntu and Fedora, D-077)"]
 
 [[context]]
 id = "acceptance"

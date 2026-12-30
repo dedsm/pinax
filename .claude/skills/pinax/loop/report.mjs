@@ -89,7 +89,7 @@ const roundsText = (rounds) =>
   rounds.length ? `${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'}${rounds.length > 2 ? `: ${rounds.slice(2).map((r, i) => `${i + 3}: ${r.causes.join(' and ')}`).join('; ')}` : ''}` : ''
 const andOf = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : `${xs[0] ?? 'none'}`)
 const stepsText = ({ step_minutes: s, ci_wait_minutes: ci }) =>
-  `minutes: red ${s.red}; gates ${andOf(s.gates)}; reviews ${andOf(s.reviews.map((r) => `${r.minutes}${r.longest ? ` (${r.longest} ${r.longest_minutes})` : ''}`))}; builder ${s.builder}; and CI alone ${ci}`
+  `minutes: red ${s.red}; ${s.turns ? `waits for a turn ${s.turns}; ` : ''}gates ${andOf(s.gates)}; reviews ${andOf(s.reviews.map((r) => `${r.minutes}${r.longest ? ` (${r.longest} ${r.longest_minutes})` : ''}`))}; builder ${s.builder}; and CI alone ${ci}`
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
 // What was predicted beside what happened (EP16's AC22, Proofhouse's M0.01zt), and the calls declared beside their
@@ -392,8 +392,8 @@ export const report = async (args) => {
 
   const tip = head(root)
   const mine = (ownCommits || changeOf(root, cfg, base(root, cfg))).filter((c) => c.story === story)
-  // One refused before it ran, the base having moved, judged nothing.
-  const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3 && !e.moved)
+  // One that ran nothing, the base having moved or no turn being free, judged nothing.
+  const gates = events.filter((e) => e.step === 'gate' && e.exit !== 3 && !e.moved && !e.no_turn)
   const lastGate = gates.length ? recordAt(dir, 'gate', root, gates[gates.length - 1].commit) : null
   const reviews = reviewRecords(root, cfg, story)
   const findings = reviews.flatMap((r) => (r.reviews || []).flatMap((v) => v.findings || []))

@@ -62,6 +62,8 @@ case $1 in
       cat "$FAKE_DIR/repeat.out" 2>/dev/null
       exit "$(code repeat)"
     fi
+    # Held until the test's file hold-test is gone.
+    for ((i = 0; i < 600; i++)); do [[ -f $FAKE_DIR/hold-test ]] || break; sleep 0.05; done
     if [[ -n $report && -f $FAKE_DIR/junit.xml ]]; then mkdir -p "$(dirname "$report")"; cp "$FAKE_DIR/junit.xml" "$report"; fi
     # The tree it ran in: the sources there, and each test file it was given, whole.
     { for f in crates/*/src/*.rs; do echo "source $f"; done; for f in "$@"; do echo "== $f"; cat "\${f%%::*}" 2>/dev/null; done; } > "$FAKE_DIR/tested"
@@ -78,6 +80,10 @@ case $1 in
       if [[ \${args[i]} == --junit ]]; then rm -f "\${args[i + 1]}"/*.xml "\${args[i + 1]}"/{phases,tests}.tsv; fi
       if [[ \${args[i]} == --junit && " $* " != *" --no-tests "* ]]; then mkdir -p "\${args[i + 1]}"; cp "$FAKE_DIR"/check-junit/* "\${args[i + 1]}"/ 2>/dev/null; fi
     done
+    # With leave-behind there, a program of its own outlives it for ten seconds, whatever it was handed still open.
+    if [[ -f $FAKE_DIR/leave-behind ]]; then sleep 10 < /dev/null > /dev/null 2>&1 & fi
+    # Held until the test's file hold-check is gone.
+    for ((i = 0; i < 600; i++)); do [[ -f $FAKE_DIR/hold-check ]] || break; sleep 0.05; done
     # What it printed: $FAKE_DIR/check.out, when planted.
     cat "$FAKE_DIR/check.out" 2>/dev/null
     # The real command stops at the first failing phase, so the flake's checks run only after a passing run of the rest:

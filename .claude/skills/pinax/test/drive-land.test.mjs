@@ -231,6 +231,21 @@ test('ac167c: of two reviewers, the last line names the one that gave no answer,
   assert.match(done.last, /drive\/spec-land/)
 })
 
+test('ac253b: spec-land asks the gate again when no turn was free, and lands', () => {
+  const t = planted('ac253b-no-turn', { gate: `2 the check waits for a turn, 5 minutes at most: turn 1: another|gate at abc: not run: no turn was free in 300 s: ask the gate again\n${WELL.gate}` })
+  const done = t.run('spec-land')
+  assert.equal(done.status, 0, done.out)
+  assert.match(done.out, /no turn was free/)
+  assert.deepEqual(went(done), ['gate', 'gate', 'send'])
+})
+
+test('ac253b: a gate that waited for its turn and then failed is what spec-land says stopped it', () => {
+  const t = planted('ac253b-failed', { gate: '1 the check waits for a turn, 5 minutes at most: turn 1: another|gate at abc: failed|  - prose' })
+  const done = t.run('spec-land')
+  assert.equal(done.status, 1, done.out)
+  assert.match(done.last, /gate at abc: failed: prose/)
+})
+
 test('ac167c: a gate that failed and a red CI run say how each is asked again', () => {
   for (const [name, steps] of [
     ['gate', { gate: '1 gate at abc: failed' }],

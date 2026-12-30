@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # drive/spec-land [<minutes>]: takes the specs checkout's committed change to main: waits as long as a story's pull
 # request is open, saying which when that changes (no longer than the minutes given), rebases onto origin/main, then runs what the loop's next names until the change is
-# merged: the gate, and send, which sends it as a draft beside its reviewers and merges it once they and CI have answered
+# merged: the gate, asked again as long as no turn is free for its check, and send, which sends it as a draft beside its reviewers and merges it once they and CI have answered
 # (D-069), its report written; then main compiled where it landed (drive/compile-main, whose failure is said and is none of the
 # landing's). A commit made while it runs is what next is asked of, so it is gated and read before anything lands. Ends 0
 # only when it is merged, its last line `landed …`. What needs the driver (a finding, a conflict), a step that refuses or a
@@ -49,9 +49,11 @@ while [[ -z $merged ]]; do
     gate)
       out=$("$spec" gate 2>&1) && status=0 || status=$?
       grep -v '^    ' <<<"$out" | tail -2
+      # Nothing was gated: every turn of the machine's was held (loop/turns.mjs).
+      [[ $out != *'no turn was free'* ]] || continue
       # Refused, where HEAD moved since next was asked: next is asked again, of the commit made meanwhile.
       ((status == 0)) || [[ $(git rev-parse HEAD) != "$at" ]] ||
-        stop gate "$(head -1 <<<"$out")$(grep -m1 '^  - ' <<<"$out" | sed 's/^  - /: /'): $again gate, then drive/spec-land"
+        stop gate "$(grep -m1 '^gate at ' <<<"$out" || head -1 <<<"$out")$(grep -m1 '^  - ' <<<"$out" | sed 's/^  - /: /'): $again gate, then drive/spec-land"
       ;;
     rebase) rebase; refused='' ;;
     review | push | ci | land)

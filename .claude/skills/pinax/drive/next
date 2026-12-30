@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // drive/next: what is built, from the specs on origin/main and this machine's worktrees, with no agent: the stories
 // building; those a person said to build that are ready, the day it was said first; those that wait, and for what; the open
-// ones no person said to build; the criteria a person checks that landed stories still owe; and the machine's load beside its cores, by which the
-// driver judges whether another build fits. drive/pulse ends with the same list, shortened.
+// ones no person said to build; the criteria a person checks that landed stories still owe; and the machine's load beside its cores. drive/pulse ends with the same list, shortened.
 import { builds, listOf, loadLine, stateOf } from './driving.mjs'
 
 const part = (heading, lines) => [`${heading}:`, ...(lines.length ? lines : ['none']).map((l) => `  ${l}`)]

@@ -2,32 +2,13 @@
 // tally: `scripts/dev test .claude/skills/pinax/test/step-minutes.test.mjs`, and every file of the folder in
 // scripts/check.d/loop. The world each test builds is harness.mjs's.
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
 import { test } from 'node:test'
-import { lineOf, reportOf, request, tallied, toolResult, usage, world } from './harness.mjs'
+import { lineOf, reportOf, tallied, world } from './harness.mjs'
+import { spent } from './harness-minutes.mjs'
 import { reportsOn } from './harness-records.mjs'
 
-// A stopped run of ST01 by the minute: the builder's requests, each command of its own `[from, to]`, the loop's steps `[step, from, to, fields]` and the
-// reviewers' runs `[kind, from, to]`, and the span of another run of the session nested in it.
-const spent = (name, asked, steps, readers, nested = null) => {
-  const w = world(name)
-  assert.equal(w.loop('brief', 'EP1', 'ST01').status, 0)
-  const t0 = Date.now() + 60000
-  const at = (minute) => new Date(t0 + minute * 60000).toISOString()
-  const ask = (m, content) => request(`m${m}`, at(m), usage(1000, 10, 10), content)
-  const command = ([from, to]) => [ask(from, [{ type: 'tool_use', id: `t${from}`, name: 'Bash', input: { command: 'scripts/dev test tests/tests/a.rs' } }]), toolResult(`t${from}`, at(to), 'ok')]
-  w.transcript(asked.flatMap((m) => (Array.isArray(m) ? command(m) : [ask(m)])))
-  const keep = (file, list) => fs.appendFileSync(path.join(w.records, file), list.map((e) => `${JSON.stringify(e)}\n`).join(''))
-  keep('events.jsonl', steps.map(([step, from, to, fields = {}]) => ({ step, at: at(from), end: at(to), exit: 0, ...fields })))
-  keep('reader-runs.jsonl', readers.map(([kind, from, to]) => ({ kind, role: `reviewer:${kind}`, started: at(from), ended: at(to) })))
-  if (nested) w.report('spec-0123456789ab', reportOf('spec-0123456789ab', { at: at(nested[1]), start: at(nested[0]), end: at(nested[1]) }))
-  const done = w.loop('report', '--status', 'stopped')
-  assert.equal(done.status, 0, done.err)
-  return { w, out: done.out, usage: JSON.parse(fs.readFileSync(path.join(w.records, 'report.json'), 'utf8')).usage }
-}
 const reads = (...kinds) => ({ kinds })
-const sumOf = (s) => Math.round((s.red + s.builder + [...s.gates, ...s.reviews.map((r) => r.minutes)].reduce((n, m) => n + m, 0)) * 10) / 10
+const sumOf = (s) => Math.round((s.red + s.turns + s.builder + [...s.gates, ...s.reviews.map((r) => r.minutes)].reduce((n, m) => n + m, 0)) * 10) / 10
 const round = (minutes, longest, longest_minutes) => ({ minutes, longest, longest_minutes })
 
 test("AC217a: a build's report says the minutes of red, of each gate, of each round of reviews with its longest reviewer and of the builder between them, which add up to its own, the wait for CI apart, and the shared records hold no time of them", () => {
@@ -51,7 +32,7 @@ test("AC217a: a build's report says the minutes of red, of each gate, of each ro
     [['tests', 12, 20], ['docs', 35, 38], ['general', 35, 45], ['closing', 53, 57]],
   )
   assert.deepEqual([u.minutes, u.build_minutes, u.ci_wait_minutes], [70, 60, 10])
-  const steps = { red: 2, gates: [4, 2], reviews: [round(8, 'tests', 8), round(10, 'general', 10), round(4, 'closing', 4)], builder: 30 }
+  const steps = { red: 2, turns: 0, gates: [4, 2], reviews: [round(8, 'tests', 8), round(10, 'general', 10), round(4, 'closing', 4)], builder: 30 }
   assert.deepEqual(u.step_minutes, steps)
   assert.equal(sumOf(steps), u.build_minutes)
   lineOf(out, 'red 2', 'gates 4 and 2', 'reviews 8 (tests 8), 10 (general 10) and 4 (closing 4)', 'builder 30', 'CI alone 10')
@@ -83,7 +64,7 @@ test('AC217a: what ran at once is counted once, a stretch in which nothing ran i
   // builder ran a command in one; of the 10 from the second, a gate ran in 3.
   assert.deepEqual([u.idle_minutes, u.minutes, u.ci_wait_minutes, u.build_minutes], [70, 70, 3 + 7, 60])
   // What a reviewer shares with red or a gate is theirs, the longest reviewer's minutes its own whole run's.
-  const steps = { red: 2, gates: [5, 3], reviews: [round(11, 'tests', 15), round(11, 'docs', 8)], builder: 28 }
+  const steps = { red: 2, turns: 0, gates: [5, 3], reviews: [round(11, 'tests', 15), round(11, 'docs', 8)], builder: 28 }
   assert.deepEqual(u.step_minutes, steps)
   assert.equal(sumOf(steps), u.build_minutes)
 })
@@ -111,6 +92,7 @@ test("AC217a: the tally prints each step's median by size under its decision, an
   assert.deepEqual(out.step_minutes, {
     by_size: { S: { builds: 1, red: 3, gates: 1, reviews: 2, builder: 7, ci: 1 }, M: { builds: 3, red: 2, gates: 4, reviews: 9, builder: 20, ci: 6 } },
     left_out: 2,
+    turns: { builds: 0, minutes: 0 },
   })
   const lines = text.split('\n')
   const at = lines.indexOf(`== ${DECISION}`)

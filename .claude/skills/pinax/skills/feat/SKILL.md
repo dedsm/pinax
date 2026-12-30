@@ -65,7 +65,8 @@ step needs: a loop step its summary, a test or a check its result and its failur
    Mark the story done in its epic (`- **Status**: done`). Commit with the `Story:` trailer.
 6. **Gate**: `loop.mjs gate`, in the foreground. When `main` moved past a change still to be sent it runs nothing, names
    the rebase and exits 1: rebase, and gate again. Else the quick check, every test that opens no browser in it, your story's
-   tests and those that failed last. The whole suites run in CI alone. Failed: fix, commit, gate again.
+   tests and those that failed last. The whole suites run in CI alone. Failed: fix, commit, gate again. While other checks
+   have every turn of the machine's it waits; where none was free in five minutes it says so and exits 2, nothing failed: gate again.
 7. **Send**: `loop.mjs send`, in the background, and end the turn until it finishes: one command that opens the pull
    request as a draft, starts every reviewer the change calls (each as the pinax-reader agent through Claude Code's
    non-interactive mode, D-035) beside CI, says each result as it comes, calls the closing reviewer once nothing the rest
