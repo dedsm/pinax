@@ -197,6 +197,7 @@ A release that works on a Mac passes its trial there, and one that does not is s
 - **Done when**: `scripts/dev test tests/tests/install.rs` passes, then `scripts/dev check`
 - **Contexts**: Build and verification
 - **Build**: 2026-12-30
+- **Checked**: AC251d, 2026-12-30: 0.6.1 passed its trial on the Mac and was not published: both Ubuntu trials waited at a package's question (ST259)
 
 ### ST252: What 0.6.0 held is told by 0.6.1
 
@@ -219,6 +220,7 @@ Who goes from 0.5.0 to 0.6.1 is told what is new since 0.5.0, on the release's p
 - **Done when**: `scripts/dev test tests/tests/health.rs tests/tests/sync.rs tests/tests/notes.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Build and verification
 - **Build**: 2026-12-30
+- **Checked**: AC252d, 2026-12-30: 0.6.1 was not published; what it held goes to 0.7.0 (ST259)
 
 ### ST257: An agent does the whole installation, and the person answers in the chat
 
@@ -245,3 +247,33 @@ Today the text the agent follows sends a person to a terminal for the app, which
 - **Done when**: `scripts/dev test tests/tests/setup.rs tests/tests/asks_site.rs tests/tests/site.rs tests/tests/install.rs` passes, then `scripts/dev check`
 - **Contexts**: Store lifecycle (manual and versions); Command line (composition root); Build and verification; Site
 - **Commands**: `pinax setup`
+
+### ST259: A release is rehearsed before its version is made
+
+Who releases Pinax knows before the merge whether what a release would build installs, works and is taken off on each system it is for.
+
+Who goes from 0.5.0 to 0.7.0 is told what 0.6.1 held, which was never published.
+
+0.6.0 and 0.6.1 were tagged and never published: each met, in its trial, a fault nobody could meet before the tag. 0.6.0's was how the trial answered on a Mac. 0.6.1's came with its mend: the trial installs `expect` since ST251, on Ubuntu that brings a package which asks for a time zone, and both Ubuntu trials waited for an answer until they were cut after 20 minutes. Tried on 2026-12-30 in a container of Ubuntu 22.04 (x86-64) with what 0.6.1's run built: as it is it waits at that question; with the packages told to ask nothing the whole trial passes in 29 s. The Mac's and Fedora's had passed.
+
+- **AC259a** `test`: no trial waits for an answer to what a system's packages ask: they are installed with no question.
+- **AC259b** `test`: a rehearsal builds what a release would, for each system a release is for, and puts it through the trials a release goes through. Both the build and the trials have the one source the release has, with no second copy of either. It makes no tag, no release and no draft, and has no leave to.
+- **AC259c** `test`: it runs each night when what a release holds or is made by has changed since the last rehearsal that passed, and says why it did not run when nothing has.
+- **AC259d** `test`: it runs on a pull request that changes how a release is built, tried or published, the version and the changelog alone aside, and on no other: the checks of any other story, and the release's own pull request, are as today. This changes AC204e, which had no pull request run the trials; that nothing is published unless every trial passed stays.
+- **AC259e** `test`: a story whose pull request has a rehearsal lands only once that rehearsal has passed on the head that lands. One that failed, and one no machine was found for, each stop it, told apart. No other story waits for one, and it is no check `main` requires.
+- **AC259f** `test`: `drive/pulse` says which commit was last rehearsed and how that ended, a failure told apart from no machine found, and whether what a release holds or is made by has changed since.
+- **AC259g** `doc`: a rehearsal can be started by hand. The drive skill has the driver say, when it tells a person that a release is ready, whether what it holds was rehearsed, and start one first when it was not. D-077 says how a release is rehearsed, and that the tag is still made at the merge: made after the trials instead, `main` could move, and the tool of the release's pull request run, between the merge and the version.
+- **AC259h** `check`: `changelog.d/` holds again, under their names, the notes 0.6.1 had gathered, and the changelog has no part for 0.6.1, as D-077 says of a version tagged and never published.
+- **AC259i** `doc`: before the change lands, its own rehearsal has passed on every system, and the change's description names the run.
+- **AC259j** `person`: 0.7.0 is published, and its page lists the Pinax app, the preparation of meetings and the log that archives itself.
+
+- **Agreed**: 2026-12-30: a rehearsal each night when Pinax changed, before a change of the release's own files lands, and by the driver before a release is merged when something landed since the last; the release itself as it is, its files built again, and no build on its pull request
+- **Design**: none: nothing on a screen
+- **Size**: M: the release's build and trials run without publishing, when a rehearsal is due, a landing that waits for one, a line of the look, the mend of the Ubuntu trials, and one version's notes put back.
+- **Risk**: medium: it is what a person trusts before they release.
+- **Status**: open
+- **Depends on**: ST251, ST252
+- **Open decisions**: none
+- **Done when**: `scripts/dev test tests/tests/install.rs tests/tests/notes.rs tests/tests/health.rs tests/tests/sync.rs .claude/skills/pinax/test` passes, then `scripts/dev check`
+- **Contexts**: Store lifecycle (manual and versions); Build and verification
+- **Build**: 2026-12-30
