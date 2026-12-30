@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::manual;
 use crate::ports::PersonHome;
-use crate::setup::{Act, Part, Said};
+use crate::setup::{Act, Part, Question, Said};
 
 static SHIPPED: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../skills");
 
@@ -248,11 +248,8 @@ impl Part for Plan<'_> {
         self.changes().map(|(folder, stand)| self.line(folder, what(stand))).collect()
     }
 
-    fn question(&self) -> &'static str {
-        match self.act {
-            Act::Write => "Write this? [y/N] ",
-            Act::Remove => "Take this away? [y/N] ",
-        }
+    fn question(&self) -> Question {
+        Question::Agents
     }
 
     fn refused(&self) -> &'static str {

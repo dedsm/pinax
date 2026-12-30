@@ -2,6 +2,7 @@
 
 mod agreed;
 mod design;
+mod switches;
 
 use anyhow::{Context, Result, bail};
 use jiff::civil::Date;
@@ -183,10 +184,16 @@ fn main() -> ExitCode {
 fn run() -> Result<ExitCode> {
     const USAGE: &str = "usage: xtask epic <epic id | path | next> [--story <id>] [--at <rev>]\n       \
                          xtask epic problems [--at <rev>]\n       \
-                         xtask epic stories [--at <rev>]";
+                         xtask epic stories [--at <rev>]\n       \
+                         xtask switches <the Home Manager module>";
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("epic") => {}
+        Some("switches") => {
+            let [_, module] = args.as_slice() else { bail!(USAGE) };
+            println!("{}", serde_json::to_string(&switches::of_the_module(module)?)?);
+            return Ok(ExitCode::SUCCESS);
+        }
         _ => bail!(USAGE),
     }
     let target = args.get(1).context(USAGE)?;

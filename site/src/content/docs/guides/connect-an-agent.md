@@ -15,9 +15,9 @@ This is for Claude Code and Antigravity, however you installed Pinax, unless Hom
 pinax setup
 ```
 
-It says which folders it would write, one for each agent, and asks. Answer `y`. Each folder has a skill, which says how your store is
+It says which folders it would write, one for each agent, and asks `Write this?`. Answer `y`. Each folder has a skill, which says how your store is
 used, and a hook, which tells the agent two things as a session starts: what the store needs, and which page the folder belongs to, with the live projects under that page. Your
-own settings stay as they are. Then it asks whether to start the [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you), which are apart: a no to them leaves your agents connected.
+own settings stay as they are. Then it asks `Start the reminders?`. The [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you) are apart: a no to them leaves your agents connected. `pinax setup --yes` does both, and asks nothing.
 
 A folder that is there already and that `pinax setup` did not write is left alone, and named. If you once put the skill there by hand,
 move that folder away and begin again.
@@ -43,7 +43,13 @@ If you keep your programs with [Home Manager](https://github.com/nix-community/h
 ```
 
 It installs Pinax, connects both agents, and sends you [reminders](/pinax/guides/look-after-the-store/#when-it-reminds-you).
-It looks after the store in `~/pinax`.
+It looks after the store in `~/pinax`. To leave a part out, turn it off:
+
+```nix
+programs.pinax.claudeCode.enable = false;    # nothing for Claude Code
+programs.pinax.antigravity.enable = false;   # nothing for Antigravity
+programs.pinax.notify.enable = false;        # no reminders
+```
 
 ## See that it is
 

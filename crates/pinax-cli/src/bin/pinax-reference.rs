@@ -12,6 +12,7 @@ use pinax_kernel::manual_table::ManualTable;
 use pinax_kernel::store::StoreFiles;
 use pinax_lifecycle::manual::{every_field, unsettable_fields};
 use pinax_lifecycle::notes::Note;
+use pinax_lifecycle::setup::Question;
 use pinax_pages::ports::PageUniverse;
 
 const MADE_BY: &str = "scripts/dev conform site-reference --write";
@@ -30,9 +31,17 @@ fn as_a_line(line: &str) -> String {
     parts.collect::<Vec<_>>().join("`").replace("###### **", "**")
 }
 
+fn setup_asks() -> String {
+    let asks: Vec<_> = Question::all().map(|asks| format!("* `{asks}`")).collect();
+    format!("**Questions:**\n\n{}", asks.join("\n"))
+}
+
 fn commands() -> String {
     let options = MarkdownOptions::new().show_footer(false).show_table_of_contents(false);
-    let said = help_markdown_command_custom(&pinax_cli::command_line(), &options);
+    let command_line = pinax_cli::command_line().mut_subcommands(|command| {
+        if command.get_name() == "setup" { command.after_help(setup_asks()) } else { command }
+    });
+    let said = help_markdown_command_custom(&command_line, &options);
     let commands = said.lines().skip_while(|line| !line.starts_with("## "));
     commands.map(as_a_line).collect::<Vec<_>>().join("\n")
 }
